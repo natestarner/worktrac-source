@@ -3,6 +3,7 @@ import {
   PR_MEASURE_OPTIONS,
   formatPrMeasure,
   measureEntry,
+  measureFallback,
   measureUnavailableCaption,
   prMeasureSpec,
 } from './prMeasures';
@@ -47,13 +48,15 @@ const plank = {
 describe('PR measure options', () => {
   // The board's picker and the Trends chart's switcher are the same five words, read off the same
   // specs. If this ever diverges, "Volume" means different things on two screens.
-  it('offers exactly the five the exercise chart plots, in the same order', () => {
+  it('offers the five the exercise chart plots, in the same order, then cardio’s two', () => {
     expect(PR_MEASURE_OPTIONS.map((o) => o.value)).toEqual([
       'est1rm',
       'heaviest',
       'sessionVolume',
       'bestSetVolume',
       'totalReps',
+      'longestDistance',
+      'bestPace',
     ]);
     expect(PR_MEASURE_OPTIONS.map((o) => o.label)).toEqual([
       'Est. 1RM',
@@ -61,6 +64,8 @@ describe('PR measure options', () => {
       'Volume',
       'Best set',
       'Reps',
+      'Distance',
+      'Pace',
     ]);
   });
 
@@ -345,5 +350,36 @@ describe('session volume in each exercise’s own unit', () => {
   // Resilience axis D: a row cached before volumeKind existed was always pounds.
   it('reads a row cached before volumeKind existed as pounds', () => {
     expect(formatPrMeasure(measureEntry(loaded, 'sessionVolume'), 'sessionVolume', loaded, 'lb').value).toBe('4,625 lb');
+  });
+});
+
+describe('cardio with a distance', () => {
+  const best = { weight: 0, reps: 0, durationSeconds: 2235, unit: 'lb', sessionStartedAt: '2026-12-05T12:00:00Z' };
+  const row = {
+    exerciseId: 5, exerciseName: 'Run', best, durationTracked: true, bodyweightOnly: true, volumeKind: 'seconds', distanceUnit: 'mi',
+    measures: {
+      heaviest: null, bestSetVolume: null, totalReps: null, sessionVolume: { value: 2235, sets: [], setCount: 1 },
+      longestDistance: { distance: 4.2, distanceUnit: 'mi', durationSeconds: 2235, sessionStartedAt: '2026-12-05T12:00:00Z' },
+      bestPace: { distance: 5, distanceUnit: 'km', durationSeconds: 1500, sessionStartedAt: '2026-12-19T12:00:00Z' },
+    },
+  };
+  const drawn = (measure, style = 'pace') => formatPrMeasure(measureEntry(row, measure), measure, row, 'lb', style);
+
+  it('leads with the longest distance, and names it', () => {
+    expect(drawn('est1rm')).toEqual({ value: '4.2 mi', caption: 'Longest distance' });
+    expect(measureFallback(row, 'lb', 'pace')).toEqual({ value: '4.2 mi', caption: 'Longest distance' });
+  });
+
+  it('shows each record with the rest of its run, in the unit last used', () => {
+    expect(drawn('longestDistance')).toEqual({ value: '4.2 mi', caption: '37:15 · 8:52 /mi' });
+    expect(drawn('bestPace')).toEqual({ value: '8:03 /mi', caption: '3.11 mi in 25:00' });
+    expect(drawn('bestPace', 'speed').value).toBe('7.5 mph');
+  });
+
+  it('has neither for a lift, a run logged by time alone, or a row from before them', () => {
+    const before = { ...row, measures: { sessionVolume: row.measures.sessionVolume } };
+    expect(measureEntry(before, 'longestDistance')).toBeNull();
+    expect(measureEntry(before, 'bestPace')).toBeNull();
+    expect(measureFallback(before, 'lb', 'pace')).toEqual({ value: '37:15', caption: 'Longest time' });
   });
 });

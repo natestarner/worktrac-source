@@ -1,4 +1,4 @@
-import { comparableValue, epley, isBetterRecord, ranksOnValue, ranksOnWeight, setHasNumbers, weightLb } from './formulas';
+import { comparableValue, distanceMeasure, epley, isBetterRecord, ranksOnValue, ranksOnWeight, setHasNumbers, speedMeasure, weightLb } from './formulas';
 import { sessionVolume, volumeKindOf } from './sessionVolume';
 
 // Client-side mirror of StatsService#getLastSession / #getBest
@@ -12,6 +12,7 @@ export function deriveExerciseSummaryFromHistory(history, exerciseId, excludeSes
     lastSession: deriveLastSession(history, exerciseId, excludeSessionId),
     best: deriveBest(history, exerciseId),
     heaviestWeightLb: deriveHeaviestWeightLb(history, exerciseId),
+    ...deriveDistanceBests(history, exerciseId),
     ...deriveBestSessionVolume(history, exerciseId, excludeSessionId, liveSessionStartedAt),
   };
 }
@@ -198,6 +199,64 @@ function deriveHeaviestWeightLb(history, exerciseId) {
     }
   }
   return heaviest;
+}
+
+// Cardio's two records (V178), each naming the set behind it: { distance, distanceUnit,
+// durationSeconds, sessionStartedAt }, the server's DistanceBestDto. One rule everywhere one is chosen:
+// the higher value, then the better other half (the faster of two equal distances, the farther of two
+// equal paces), then the earlier set (StatsService#longestDistance, #bestPace).
+const DISTANCE_RANK = {
+  longestDistance: { value: distanceMeasure, beats: (a, b) => a.durationSeconds < b.durationSeconds },
+  bestPace: { value: speedMeasure, beats: (a, b) => distanceMeasure(a) > distanceMeasure(b) },
+};
+
+// `b` when it takes the record from `a`; a full tie leaves it with `a`.
+export function betterDistanceBest(type, a, b) {
+  const { value, beats } = DISTANCE_RANK[type];
+  const next = value(b);
+  if (next == null) return a ?? null;
+  const held = value(a);
+  if (held == null || next > held) return b;
+  return next === held && beats(b, a) ? b : a;
+}
+
+export function distanceBestOf(set, sessionStartedAt) {
+  return {
+    distance: Number(set.distance),
+    distanceUnit: set.distanceUnit,
+    durationSeconds: set.durationSeconds,
+    sessionStartedAt,
+  };
+}
+
+function deriveDistanceBests(history, exerciseId) {
+  let longestDistance = null;
+  let bestPace = null;
+  // Oldest first, so the earlier of two equal sets keeps the record.
+  for (const session of [...(history || [])].reverse()) {
+    for (const set of findEntry(session, exerciseId)?.sets ?? []) {
+      if (!ranksOnValue(set) || distanceMeasure(set) == null) continue;
+      const candidate = distanceBestOf(set, session.startedAt);
+      longestDistance = betterDistanceBest('longestDistance', longestDistance, candidate);
+      bestPace = betterDistanceBest('bestPace', bestPace, candidate);
+    }
+  }
+  return { longestDistance, bestPace };
+}
+
+// The two records against everything the device knows: the summary's, history's, and the sets on screen
+// that haven't synced. Maxes throughout, for every reason given at mergeBestWithLocalSets and at the two
+// merges below.
+export function effectiveDistanceBests(summary, derivedSummary, sets, localSessionStartedAt) {
+  const best = (type) => {
+    let merged = betterDistanceBest(type, summary?.[type] ?? null, derivedSummary?.[type] ?? null);
+    for (const set of sets || []) {
+      if (!ranksOnValue(set) || distanceMeasure(set) == null) continue;
+      merged = betterDistanceBest(type, merged, distanceBestOf(set, localSessionStartedAt ?? new Date().toISOString()));
+    }
+    return merged;
+  };
+  return { longestDistance: best('longestDistance'), bestPace: best('bestPace') };
 }
 
 // Biggest single-session volume for this exercise across every session OTHER than the one in

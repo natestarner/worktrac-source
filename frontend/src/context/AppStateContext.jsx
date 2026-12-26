@@ -56,6 +56,10 @@ const PERSON_DEFAULTS = {
   // would have worked -- and would have left a field named `reps` holding seconds, which is how
   // the "(sec)" exercise-name hack this feature replaces went wrong in the first place.
   durationDraft: 30,
+  // Cardio's distance beside its time, and the unit it is in ("Distance in", in Customize). Null for
+  // every other exercise, and for a distance not entered yet.
+  distanceDraft: null,
+  distanceUnitDraft: null,
   // A running hold timer's start, as an epoch millisecond timestamp, or null. It lives here rather
   // than only in UIContext because this slice is persisted to localStorage SYNCHRONOUSLY -- so a
   // max hold survives swUpdate.js's silent post-deploy reload instead of being destroyed at 1:55.
@@ -386,6 +390,8 @@ export function reducer(state, action) {
         weightDraft: action.weight,
         repsDraft: action.reps,
         durationDraft: action.durationSeconds,
+        distanceDraft: action.distance ?? null,
+        distanceUnitDraft: action.distanceUnit ?? null,
         draftExerciseId: action.exerciseId,
         draftSetCount: action.setCount,
         draftSource: action.source,
@@ -741,8 +747,8 @@ export function AppStateProvider({ children }) {
         dispatch({ type: 'RECORD_VOLUME_PR_CELEBRATED', exerciseId, latch }),
       clearVolumePrCelebrated: (exerciseId) =>
         dispatch({ type: 'CLEAR_VOLUME_PR_CELEBRATED', exerciseId }),
-      setDraft: ({ exerciseId, weight, reps, durationSeconds, setCount, source }) =>
-        dispatch({ type: 'SET_DRAFT', exerciseId, weight, reps, durationSeconds, setCount, source }),
+      setDraft: ({ exerciseId, weight, reps, durationSeconds, distance, distanceUnit, setCount, source }) =>
+        dispatch({ type: 'SET_DRAFT', exerciseId, weight, reps, durationSeconds, distance, distanceUnit, setCount, source }),
       setHoldStartedAt: (startedAt) => dispatch({ type: 'SET_HOLD_STARTED_AT', startedAt }),
       setRestTimer: (options) =>
         dispatch({

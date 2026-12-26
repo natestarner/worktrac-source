@@ -78,6 +78,9 @@ export default function WeightRepsStepper({
   unit,
   value,
   displayValue,
+  // What the box holds while it is typed in, where that isn't displayValue: 2000 for a "2,000", so
+  // deleting a digit can't leave "2,00", which reads as 2.
+  typedValue,
   parse,
   onDec,
   onInc,
@@ -229,7 +232,7 @@ export default function WeightRepsStepper({
               // Seeds with displayValue so a formatted field (Time) stays formatted while you edit
               // it -- swapping "1:00" for "60" the instant you tap is a value changing shape under
               // your finger, and it silently teaches that only raw seconds are accepted.
-              setDraft(String(displayValue ?? value ?? ''));
+              setDraft(String(typedValue ?? displayValue ?? value ?? ''));
               setNote(null);
               e.target.select();
             }}

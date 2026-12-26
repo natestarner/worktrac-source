@@ -5444,6 +5444,67 @@ button.person-row {
   margin-top: var(--space-1);
 }
 
+/* The pace under a distance and a time, worked out as they change. One line whether or not there is one
+   yet, so nothing below it moves. */
+.log-pace {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 26px;
+  margin: 0 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.log-pace b {
+  color: var(--color-text);
+  font-size: var(--text-lg);
+}
+
+.edit-set-pace {
+  margin: 0 0 var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.set-row-pace {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cardio's two records on the card beside Last time: each with its glyph, its number and its day. */
+.distance-records {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  color: var(--color-record-text);
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+}
+
+.distance-records li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.distance-records b {
+  font-size: var(--text-base);
+}
+
+.distance-records li > span:last-child {
+  font-size: var(--text-xs);
+}
+
 /* "1 more rep for a PR": a chip in the record tint, centered over Log set (Duet loop 4). */
 .pr-hint-chip {
   display: flex;
@@ -6830,6 +6891,37 @@ button.person-row {
 
     .stepper-pair > .stepper-row:not(:only-child) .stepper-value--fit-2 {
       font-size: var(--text-base);
+    }
+
+    /* A distance beside a time: one size for both, stepped down together when either runs long
+       ("2,000", "1:52:30"), because two sizes side by side read as one number mattering less. The wider
+       number gets the wider share. */
+    .stepper-pair--distance {
+      --pair-size: 28px;
+      --distance-share: 0.42;
+    }
+
+    .stepper-pair--distance.has-long {
+      --pair-size: 23px;
+      --distance-share: 0.52;
+    }
+
+    .stepper-pair--distance.has-hours {
+      --pair-size: 20px;
+      --distance-share: 0.41;
+    }
+
+    .stepper-pair--distance > .stepper-row {
+      --stepper-share: var(--distance-share);
+    }
+
+    .stepper-pair--distance > .stepper-row:last-child {
+      --stepper-share: calc(1 - var(--distance-share));
+    }
+
+    .stepper-pair--distance > .stepper-row:not(:only-child) .stepper-controls .stepper-value {
+      font-size: var(--pair-size);
+      font-variant-numeric: tabular-nums;
     }
   }
 
@@ -8345,6 +8437,15 @@ button.person-row {
   color: var(--color-text);
   font-size: 13px;
   font-weight: 400;
+}
+
+/* A cardio set's pace, worked out from the pill beside it: plain text, so it never reads as a set. */
+.set-pace {
+  align-self: center;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* Two to a row in the Last time card on a phone, where one to a row pushed Log set off the screen. */

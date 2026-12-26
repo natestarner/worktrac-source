@@ -5,12 +5,14 @@ import {
   comparableValue,
   computePrefillDraft,
   convertWeight,
+  distanceMeasure,
   epley,
   setHasNumbers,
   EST_1RM_REP_CAP,
   isBetterRecord,
   ranksOnValue,
   ranksOnWeight,
+  speedMeasure,
   activeSeconds,
   toLb,
   weightLb,
@@ -44,6 +46,13 @@ describe('the shared set-measure rules', () => {
       expect(ranksOnWeight(c.set)).toBe(c.expected.onWeight);
       expect(activeSeconds(c.set)).toBe(c.expected.activeSeconds);
       expect(setHasNumbers(c.set)).toBe(c.expected.hasNumbers);
+    });
+  }
+  const orNull = (text) => (text == null ? null : Number(text));
+  for (const c of shared.distances) {
+    it(`distances: ${c.name}`, () => {
+      expect(distanceMeasure(c.set)).toBe(orNull(c.expected.distance));
+      expect(speedMeasure(c.set)).toBe(orNull(c.expected.speed));
     });
   }
 });
