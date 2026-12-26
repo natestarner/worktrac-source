@@ -36,7 +36,6 @@ import {
 import { PLAY_PATH, isPlayPath } from '../components/timed/playRoutes';
 import { roundsOf } from '../utils/timedSteps';
 import { isTheirsAlone, watchSteps, withWatchState } from '../utils/watchTimed';
-import { watchRunsWorkout } from '../lib/watchRunning';
 import { closeRun, publishRun, watchRun } from '../lib/groupRunSync';
 import {
   applySnapshot,
@@ -177,10 +176,11 @@ export function TimedPlayProvider({ children }) {
       const current = runRef.current;
       if (document.visibilityState === 'hidden') {
         if (current?.status !== PLAYING) return;
-        // The Watch carrying this run on taps the wrist at each change itself.
-        if (watchRunsWorkout() && currentPeople(current).length === 1) return;
         const names = Object.fromEntries(current.steps.map((s) => [s.exerciseId, s.exerciseName]));
-        scheduleStepAlerts(stepAlertsFrom(current, Date.now(), (id) => names[id] ?? null));
+        // Whatever the Watch is doing, for the reason in useRestNotifications. Pausing or skipping there takes
+        // these back (WatchLink.swift#removeAlerts), which only someone training alone can do.
+        const playing = currentPeople(current);
+        scheduleStepAlerts(stepAlertsFrom(current, Date.now(), (id) => names[id] ?? null), playing.length === 1 ? playing[0] : null);
       } else {
         cancelStepAlerts();
         lastTickRef.current = { at: 0, view: null };

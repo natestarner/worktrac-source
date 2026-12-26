@@ -44,7 +44,6 @@ struct WatchQueue: Codable {
     /// The last ones stored, for the Watch. They outlive the entries: the page may take one before the
     /// Watch has heard that it arrived.
     private(set) var receipts: [String] = []
-    private(set) var running: WatchRunning?
     /// Optional: a queue stored before this existed has none.
     private var recordings: [WatchRecording]?
 
@@ -57,14 +56,12 @@ struct WatchQueue: Codable {
     mutating func receive(_ item: WatchItem) -> Bool {
         guard !receipts.contains(item.receipt) else { return false }
         receipts = (receipts + [item.receipt]).suffix(Self.receiptsKept)
-        if let now = item.running {
-            if now.at >= running?.at ?? 0 { running = now }
-            return true
-        }
         if let new = item.recording {
             record(new)
             return true
         }
+        // Something this version doesn't know, from a Watch app that is older or newer.
+        guard item.set != nil || item.edit != nil || item.routine != nil || item.finish != nil else { return true }
         guard let i = entries.firstIndex(where: { $0.item.key == item.key }) else {
             var entry = Entry(item: item)
             // A change to a set not held here: the page took it earlier and may have saved it.

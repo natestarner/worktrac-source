@@ -50,10 +50,19 @@ enum Demo {
         return workout
     }
 
+    /// Opens every exercise drawing the way Thumb does, names the ones watchOS can't, and quits.
+    private static func tryDrawings() {
+        let paths = Bundle.main.paths(forResourcesOfType: "webp", inDirectory: "exercise-images")
+        let broken = paths.filter { UIImage(contentsOfFile: $0)?.cgImage?.dataProvider?.data == nil }
+        print("DRAWINGS \(paths.count) in the app, \(broken.count) don't open: \(broken.map { ($0 as NSString).lastPathComponent }.sorted().joined(separator: " "))")
+        exit(0)
+    }
+
     /// The way to the screen, as somebody would have tapped it.
     @MainActor
     static func show(_ nav: Nav, finish: () -> Void) async {
         guard let screen = screen else { return }
+        if screen == "drawings" { tryDrawings() }
         try? await Task.sleep(for: .milliseconds(600))
         let workout = PhoneLink.shared.workout
         let second = workout.step(1).map { workout.today(1, $0.exerciseId) }?.dropFirst().first ?? WatchPlan.SetFacts(weight: 0, reps: 0, seconds: nil)
