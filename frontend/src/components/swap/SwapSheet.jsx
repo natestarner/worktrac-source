@@ -36,7 +36,7 @@ export function SwapChoices({ options, value, onPick, exerciseOf, catalog, detai
 
 // Swap for today, on the Log page and in a timed routine's review. Its caller holds the pick until Done; the
 // X changes nothing. `keep` ({ on, onChange, usual }) offers to make it the exercise used every time; `usual` is what
-// next time starts with otherwise.
+// next time uses otherwise.
 export default function SwapSheet({ title, onClose, onDone, stay = null, keep = null, children, ...choices }) {
   const doing = choices.options.find((o) => String(o.exerciseId) === String(choices.value));
   return (
@@ -49,7 +49,7 @@ export default function SwapSheet({ title, onClose, onDone, stay = null, keep = 
           <span>
             <strong>Keep for next time</strong>
             <span className="swap-keep-hint">
-              {keep.on ? `Next time, this routine starts with ${doing?.exerciseName ?? 'this one'}.` : `Just today. Next time, this routine starts with ${keep.usual}.`}
+              {keep.on ? `Next time, this routine uses ${doing?.exerciseName ?? 'this one'}.` : `Just today. Next time, this routine uses ${keep.usual}.`}
             </span>
           </span>
           <Switch checked={keep.on} onChange={keep.onChange} label="Keep for next time" />
