@@ -134,7 +134,8 @@ public class StatsService {
         // 220.5, hid a 100 kg top-weight record online that the offline path correctly found.
         return new ExerciseSummaryDto(lastSession, best, heaviestWeightLb,
                 bestSessionVolume, volumeKind == null ? null : volumeKind.wire(),
-                scaled(legacyBestSessionVolumeLb), bestVolumeSession);
+                scaled(legacyBestSessionVolumeLb), bestVolumeSession,
+                DistanceBestDto.of(longestDistance(all)), DistanceBestDto.of(bestPace(all)));
     }
 
     // Max estimated 1RM across every set ever logged for this person + exercise,
@@ -240,7 +241,7 @@ public class StatsService {
                     SessionVolume.Kind volumeKind = sessionVolume.kindOf(durationTracked, sets);
                     return new PrRowDto(exercise.getId(), exercise.getName(), toBestDto(best),
                             buildPrMeasures(sets, bodyweightOnly, durationTracked, volumeKind),
-                            bodyweightOnly, durationTracked, volumeKind.wire());
+                            bodyweightOnly, durationTracked, volumeKind.wire(), latestDistanceUnit(sets));
                 })
                 .sorted(Comparator.comparing(PrRowDto::exerciseName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -292,7 +293,46 @@ public class StatsService {
                 bodyweightOnly ? null : setMeasure(setMeasures.weightLb(heaviest), heaviest),
                 sessionMeasure(volumeBySession, anySetInSession, setsBySession),
                 noVolumeMeasure ? null : setMeasure(setVolumeLb(bestSetVolume), bestSetVolume),
-                durationTracked ? null : sessionRepMeasure(repsBySession, anySetInSession, setsBySession));
+                durationTracked ? null : sessionRepMeasure(repsBySession, anySetInSession, setsBySession),
+                DistanceBestDto.of(longestDistance(sets)), DistanceBestDto.of(bestPace(sets)));
+    }
+
+    // The two distance records, each naming its set: the higher value, then the better other half (the
+    // faster of two equal distances, the farther of two equal paces), then the earlier set. Null when
+    // no set competes. statsFromHistory.js applies the same rule on the device.
+    private static WorkoutSet longestDistance(List<WorkoutSet> sets) {
+        WorkoutSet best = null;
+        for (WorkoutSet s : sets) {
+            Long distance = SetMeasures.distance(s);
+            if (distance == null) continue;
+            if (best == null || distance > SetMeasures.distance(best)
+                    || (distance.equals(SetMeasures.distance(best)) && s.getDurationSeconds() < best.getDurationSeconds())) {
+                best = s;
+            }
+        }
+        return best;
+    }
+
+    private static WorkoutSet bestPace(List<WorkoutSet> sets) {
+        WorkoutSet best = null;
+        for (WorkoutSet s : sets) {
+            Double speed = SetMeasures.speed(s);
+            if (speed == null) continue;
+            if (best == null || speed > SetMeasures.speed(best)
+                    || (speed.equals(SetMeasures.speed(best)) && SetMeasures.distance(s) > SetMeasures.distance(best))) {
+                best = s;
+            }
+        }
+        return best;
+    }
+
+    // `sets` are chronological, so the last one with a distance is the latest.
+    private static String latestDistanceUnit(List<WorkoutSet> sets) {
+        String unit = null;
+        for (WorkoutSet s : sets) {
+            if (s.getDistanceUnit() != null) unit = s.getDistanceUnit();
+        }
+        return unit;
     }
 
     // How many collapsed runs a session-level record's breakdown may carry. A cap rather than the

@@ -1,6 +1,7 @@
 package com.worktrac.backend.routine;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * One exercise in a routine, with whatever the trainer prescribed for it.
@@ -24,6 +25,13 @@ import java.math.BigDecimal;
  * on a standard one they are kept, hidden, for when Timed is turned back on. All null on a step that has
  * never been in a timed routine, and the app then fills in a default.
  *
+ * <p>{@code targetSets} (V176) is the person's different target for each set, from the first (so its
+ * first entry repeats the three target fields), or null when the one target is for every set. A build
+ * from before it reads the three fields and plays the first set's target every round.
+ *
+ * <p>{@code targetSetCount} (V180) is how many sets the person plans on a self-paced routine, or null for no
+ * number. Only ever their own: on a family routine nobody is shown another person's.
+ *
  * <p><b>A prescription, not a limit.</b> Nothing validates a logged set against these numbers, and
  * nothing should: a client who lifts more than prescribed has had a good day, not made a mistake.
  */
@@ -31,7 +39,7 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                                  BigDecimal targetWeight, Integer targetReps, String targetUnit, Long id,
                                  boolean ownTarget,
                                  String stepMode, Integer durationSeconds, Integer restAfterSeconds, String note,
-                                 String section) {
+                                 String section, List<TargetSet> targetSets, Integer targetSetCount) {
 
     /**
      * The step with the targets of the person whose list it is in (phase 2a): their own when they have
@@ -47,10 +55,13 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
         BigDecimal weight = null;
         Integer reps = null;
         String unit = null;
+        List<TargetSet> sets = null;
         if (own != null && !own.isEmpty()) {
             weight = own.getTargetWeight();
             reps = own.getTargetReps();
             unit = own.getTargetUnit();
+            List<TargetValues> every = own.everySet();
+            sets = every.isEmpty() ? null : every.stream().map(TargetSet::from).toList();
         } else if (family) {
             reps = step.getSharedReps();
         }
@@ -66,6 +77,8 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                 step.getSettings().durationSeconds(),
                 step.getSettings().restAfterSeconds(),
                 step.getSettings().note(),
-                step.getSection());
+                step.getSection(),
+                sets,
+                own == null ? null : own.getSetCount());
     }
 }

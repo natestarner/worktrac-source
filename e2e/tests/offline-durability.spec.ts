@@ -37,7 +37,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
     await expect(page).toHaveURL(/\/app\/log/);
     await expect(offlineSavedLocallyBanner(page)).toBeVisible();
     // The person from the snapshot renders -- proof we booted an authenticated session offline.
-    await expect(page.locator('.person-pill-bar').getByRole('button', { name: /Jordan/ })).toBeVisible();
+    await expect(page.locator('.person-pill-scroll').getByRole('button', { name: /Jordan/ })).toBeVisible();
 
     await page.context().setOffline(false);
   });
@@ -267,7 +267,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
     // The person pill's live-session dot is the other consumer of the same query -- same signal
     // offline-reads.spec.ts uses.
     await expect(
-      page.locator('.person-pill-bar').getByRole('button', { name: /Quinn/ }).getByTestId('live-session-dot'),
+      page.locator('.person-pill-scroll').getByRole('button', { name: /Quinn/ }).getByTestId('live-session-dot'),
     ).toHaveCount(0);
 
     await page.context().setOffline(false);

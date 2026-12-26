@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import useHoldRepeat from '../../hooks/useHoldRepeat';
 import { refusedReason, textAfter, typedNumber } from '../../utils/typedNumber';
 
@@ -78,6 +78,9 @@ export default function WeightRepsStepper({
   unit,
   value,
   displayValue,
+  // What the box holds while it is typed in, where that isn't displayValue: 2000 for a "2,000", so
+  // deleting a digit can't leave "2,00", which reads as 2.
+  typedValue,
   parse,
   onDec,
   onInc,
@@ -126,6 +129,8 @@ export default function WeightRepsStepper({
   // "12") and makes a decimal impossible to enter digit by digit. Committing only on
   // blur/Enter keeps typing free-form and mirrors the old keypad's explicit "Done".
   const [draft, setDraft] = useState(null);
+  // Whether the press in progress is the one that focuses the box (see onMouseUp below).
+  const focusingPress = useRef(false);
   // A long number shrinks to fit, so "9999.99" shows whole rather than "9999." (Duet loop 5, L2).
   const shownLength = String(draft ?? displayValue ?? value ?? '').length;
   const fitClass = shownLength >= 7 ? ' stepper-value--fit-2' : shownLength === 6 ? ' stepper-value--fit-1' : shownLength === 5 ? ' stepper-value--fit-0' : '';
@@ -229,9 +234,22 @@ export default function WeightRepsStepper({
               // Seeds with displayValue so a formatted field (Time) stays formatted while you edit
               // it -- swapping "1:00" for "60" the instant you tap is a value changing shape under
               // your finger, and it silently teaches that only raw seconds are accepted.
-              setDraft(String(displayValue ?? value ?? ''));
+              const text = String(typedValue ?? displayValue ?? value ?? '');
+              // Written here as well, before selecting: "2,000" becoming "2000" in the render after
+              // this would drop the selection, and typing 5000 would then read "20005000".
+              if (e.target.value !== text) e.target.value = text;
+              setDraft(text);
               setNote(null);
               e.target.select();
+            }}
+            // WebKit clears a selection made on focus when the press that focused the box is let go,
+            // so typing 5 over an 8 gave 58. Only that press: a later one still places the caret.
+            onMouseDown={(e) => {
+              focusingPress.current = document.activeElement !== e.currentTarget;
+            }}
+            onMouseUp={(e) => {
+              if (focusingPress.current) e.preventDefault();
+              focusingPress.current = false;
             }}
             // Refused before it lands, so the number that was selected stays selected.
             onBeforeInput={(e) => {

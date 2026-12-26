@@ -217,9 +217,9 @@ describe('ExerciseDetail Target line', () => {
     return screen.getByText('Target').parentElement;
   }
 
-  it('on a standard routine shows the targets alone, as before', () => {
+  it('is a timed routine’s only', () => {
     renderExerciseDetail({ prescribed: step, prescribedRestSeconds: 60 });
-    expect(targetLine()).toHaveTextContent(/^Target135 lb × 10$/);
+    expect(screen.queryByText('Target')).toBeNull();
   });
 
   it('on a timed routine shows the time, the targets, the rest after and the step note', () => {
@@ -243,6 +243,90 @@ describe('ExerciseDetail Target line', () => {
   it('shows no Target line with nothing to show', () => {
     renderExerciseDetail({ prescribed: { exerciseId: exercise.id, stepMode: 'until_done' }, prescribedTimed: true });
     expect(screen.queryByText('Target')).toBeNull();
+  });
+});
+
+// A self-paced routine's target (V180): the first page of the summary card, and what the set starts at.
+describe('ExerciseDetail with a self-paced target', () => {
+  const t = (targetWeight, targetReps) => ({ targetWeight, targetReps, targetUnit: targetWeight == null ? null : 'lb' });
+  const same = { count: 3, sets: [t(55, 8)], differ: false };
+  const each = { count: 3, sets: [t(45, 12), t(55, 10), t(65, 8)], differ: true };
+  const lastSession = { sessionId: 5, startedAt: '2026-12-21T10:00:00Z', sets: [{ id: 1, weight: 50, reps: 10, unit: 'lb' }, { id: 2, weight: 50, reps: 9, unit: 'lb' }] };
+
+  let setDraft;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [] });
+    const state = { ...typedDraft(), draftSource: 'prefill', draftExerciseId: null };
+    setDraft = state.setDraft;
+    useAppState.mockReturnValue(state);
+    useUI.mockReturnValue({ showCelebration: vi.fn(), showToast: vi.fn(), startRestTimer: vi.fn(), openConfirm: vi.fn() });
+    getExerciseSummary.mockResolvedValue({ lastSession, best: null });
+    listSessionSets.mockResolvedValue([]);
+    getSessionExerciseNote.mockResolvedValue(null);
+  });
+  const seeded = (numbers) => waitFor(() => expect(setDraft).toHaveBeenLastCalledWith(expect.objectContaining({ ...numbers, source: 'prefill' })));
+
+  it('starts each set at its own target, and one past the last from last time', async () => {
+    const { unmount } = renderExerciseDetail({ target: each, targetSetsLogged: 1 });
+    await seeded({ weight: 55, reps: 10 });
+    unmount();
+    renderExerciseDetail({ target: each, targetSetsLogged: 3 });
+    await seeded({ weight: 50, reps: 10 });
+  });
+
+  it('takes a weight the target leaves blank from last time', async () => {
+    renderExerciseDetail({ target: { count: 3, sets: [t(null, 12)], differ: false } });
+    await seeded({ weight: 50, reps: 12 });
+  });
+
+  it('never replaces a number the person typed', async () => {
+    useAppState.mockReturnValue({ ...typedDraft({ weight: 60, reps: 6 }), setDraft });
+    renderExerciseDetail({ target: same });
+    await screen.findByText('55 lb × 8');
+    expect(setDraft).not.toHaveBeenCalled();
+  });
+
+  it('opens on the target, says which set is next, and pages on to last time and back', async () => {
+    renderExerciseDetail({ target: same, targetSetsLogged: 1 });
+    expect(await screen.findByText('55 lb × 8')).toBeInTheDocument();
+    expect(screen.getByText('Set 2 of 3')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show last time' }));
+    expect(screen.getByText('Last time').closest('.summary-card-page')).not.toHaveAttribute('aria-hidden');
+    fireEvent.click(screen.getByRole('button', { name: 'Show target' }));
+    expect(screen.getByText('Target').closest('.summary-card-page')).not.toHaveAttribute('aria-hidden');
+  });
+
+  it('gives a target the row to itself until there is a best', async () => {
+    getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+    renderExerciseDetail({ target: same });
+    expect(await screen.findByText('55 lb × 8')).toBeInTheDocument();
+    expect(screen.queryByText('No PR yet')).not.toBeInTheDocument();
+  });
+
+  it('picks out the next set’s pill where the sets differ, and none once they are done', async () => {
+    const { unmount } = renderExerciseDetail({ target: each, targetSetsLogged: 1 });
+    expect(await screen.findByText('55×10')).toHaveClass('set-pill--next');
+    expect(document.querySelectorAll('.set-pill--next')).toHaveLength(1);
+    unmount();
+    renderExerciseDetail({ target: each, targetSetsLogged: 3 });
+    expect(await screen.findByText('All 3 sets done')).toBeInTheDocument();
+    expect(document.querySelector('.set-pill--next')).toBeNull();
+  });
+
+  it('is the only page for someone who has never done the exercise', async () => {
+    getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+    renderExerciseDetail({ target: same });
+    expect(await screen.findByText('55 lb × 8')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Show / })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Last time/)).not.toBeInTheDocument();
+  });
+
+  it('says nothing about sets for a target kept from when the routine was Timed', async () => {
+    renderExerciseDetail({ target: { count: null, sets: [t(135, 5)], differ: false } });
+    expect(await screen.findByText('135 lb × 5')).toBeInTheDocument();
+    expect(screen.queryByText(/^Set \d of/)).not.toBeInTheDocument();
+    await seeded({ weight: 135, reps: 5 });
   });
 });
 

@@ -67,6 +67,7 @@ public class RoutineRunService {
     private final RoutineRepository routineRepository;
     private final RoutineExerciseRepository stepRepository;
     private final PersonService personService;
+    private final RoutineTargets targets;
     private final WorkoutSessionRepository workoutSessionRepository;
     private final SubscriptionService subscriptionService;
     private final Clock clock;
@@ -74,13 +75,14 @@ public class RoutineRunService {
     public RoutineRunService(RoutineRunRepository runRepository, RoutineRepository routineRepository,
                              RoutineExerciseRepository stepRepository, PersonService personService,
                              WorkoutSessionRepository workoutSessionRepository,
-                             SubscriptionService subscriptionService, Clock clock) {
+                             SubscriptionService subscriptionService, RoutineTargets targets, Clock clock) {
         this.runRepository = runRepository;
         this.routineRepository = routineRepository;
         this.stepRepository = stepRepository;
         this.personService = personService;
         this.workoutSessionRepository = workoutSessionRepository;
         this.subscriptionService = subscriptionService;
+        this.targets = targets;
         this.clock = clock;
     }
 
@@ -103,6 +105,7 @@ public class RoutineRunService {
         RoutineRun run = runRepository.findByClientKey(key).orElse(null);
         if (run == null) {
             run = runRepository.saveAndFlush(open(person, key, ref, loggedAt));
+            targets.keepForRun(run);
         } else if (!run.getPersonId().equals(person.getId())) {
             // Another person's run. A device names a run per person -- people who start a family routine
             // together each get their own run, tied by its group key (phase 2b) -- so this is a forged
@@ -171,6 +174,7 @@ public class RoutineRunService {
         RoutineRun run = runRepository.findByClientKey(key).orElse(null);
         if (run == null) {
             run = runRepository.saveAndFlush(open(person, key, ref, startedAt));
+            targets.keepForRun(run);
         } else if (!run.getPersonId().equals(person.getId())) {
             return;
         }

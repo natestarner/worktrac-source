@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { loadTypeOf } from '../../utils/exerciseLoad';
+import { distanceStyleOf } from '../../utils/distance';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useExerciseScreen } from './useExerciseScreen';
 import ExerciseSearchScreen from './ExerciseSearchScreen';
@@ -18,9 +19,10 @@ import { useHistory } from '../../hooks/useHistory';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { isTempExerciseId, resolveExerciseId } from '../../lib/exerciseIdMap';
+import { resolveSetId } from '../../lib/setIdMap';
 import { formatTime } from '../../utils/datetime';
 import { progressOfRun, routineQuestion } from '../../utils/routineProgress';
-import { isTimedRoutine, restAfter } from '../../utils/timedSteps';
+import { isTimedRoutine, restAfter, stepTarget } from '../../utils/timedSteps';
 import ExercisePicker from './ExercisePicker';
 import ExerciseDetail from './ExerciseDetail';
 import SessionSummary from './SessionSummary';
@@ -62,6 +64,7 @@ export default function LogTab() {
     activeRoutineId,
     routineIndex,
     routineLoggedSteps,
+    routineSets,
     routineRun,
     editingSession,
     jumpToRoutineIndex,
@@ -69,6 +72,7 @@ export default function LogTab() {
     endRoutine,
     recordRoutineStepLogged,
     forgetRoutineStepsLogged,
+    forgetRoutineSet,
     doneEditingSession,
     updateEditingSession,
     clearVolumePrCelebrated,
@@ -341,7 +345,13 @@ export default function LogTab() {
   // Which routine steps are done / skipped, and where "Next exercise" goes -- see
   // utils/routineProgress.js. sessionEntries already includes still-queued sets, so a step logged
   // with no signal turns green at once, by the same path as online.
-  const progress = activeRoutine ? progressOfRun(activeRoutine, routineIndex, routineLoggedSteps, sessionEntries) : null;
+  const progress = activeRoutine ? progressOfRun(activeRoutine, { routineIndex, routineLoggedSteps, routineSets }, sessionEntries) : null;
+
+  // The step the routine is on, when its own exercise is the one open and this screen (not the player)
+  // is running it; and that exercise's catalog row, which knows more than the person's own.
+  const currentStep = inPlayer ? null : (activeRoutine?.exercises[routineIndex] ?? null);
+  const onStep = currentStep != null && currentStep.exerciseId === selectedExercise?.id;
+  const selectedRow = selectedExercise && (catalog.find((e) => e.id === selectedExercise.id) ?? selectedExercise);
 
   // Record marks for the workout in progress, from the SAME fold History uses -- so an exercise
   // row in "This workout" and the same row on History cannot disagree about which records
@@ -548,9 +558,15 @@ export default function LogTab() {
       }
       return;
     }
-    if (activeRoutine?.exercises[routineIndex]?.exerciseId === selectedExercise?.id) {
-      recordRoutineStepLogged(routineIndex);
+    if (onStep) {
+      recordRoutineStepLogged(routineIndex, currentStep.id == null ? null : { id: logged.tempId, stepId: currentStep.id });
     }
+  }
+
+  // A deleted set no longer counts toward the step it was logged at, which may not be the one on screen.
+  function handleSetDeleted(set) {
+    const held = (routineSets ?? []).find((s) => s.id === set.tempId || s.id === set.id || resolveSetId(s.id) === set.id);
+    if (held) forgetRoutineSet(held.id, activeRoutine?.exercises.findIndex((e) => e.id === held.stepId));
   }
 
   // Bailing out of a routine partway through asks the same question as finishing it. It was a bare
@@ -713,8 +729,8 @@ export default function LogTab() {
               index={routineIndex}
               progress={progress}
               catalog={catalog}
-              // On a phone Next lives in the bottom bar (layout/RoutineBar.jsx). When something else has
-              // the bar's place (a timed routine on this device), the card keeps its own.
+              // Next lives in the bottom bar (layout/RoutineBar.jsx). When something else has the bar's
+              // place (a timed routine on this device), the card keeps its own.
               barHasNext={!timedPlay.run}
               onJump={(idx) => {
                 jumpToRoutineIndex(idx);
@@ -745,11 +761,10 @@ export default function LogTab() {
                 // Removing an exercise from the session is saying it wasn't done, so its routine
                 // steps stop reading as done -- see utils/routineProgress.js for why this is explicit.
                 if (removedExerciseId != null && activeRoutine) {
-                  forgetRoutineStepsLogged(
-                    activeRoutine.exercises
-                      .map((e, idx) => (e.exerciseId === removedExerciseId ? idx : -1))
-                      .filter((idx) => idx >= 0),
-                  );
+                  const removed = activeRoutine.exercises
+                    .map((e, index) => ({ index, stepId: e.id, exerciseId: e.exerciseId }))
+                    .filter((e) => e.exerciseId === removedExerciseId);
+                  forgetRoutineStepsLogged(removed.map((e) => e.index), removed.map((e) => e.stepId));
                 }
                 refetchHistory();
               }}
@@ -795,14 +810,16 @@ export default function LogTab() {
               exercise={selectedExercise}
               // Muscles live on the catalog row, not the person's picker row selectedExercise usually
               // is. Looked up by id; anything missing them answers empty lists (utils/muscles.js).
-              muscles={exerciseMuscles(catalog.find((e) => e.id === selectedExercise.id) ?? selectedExercise)}
+              muscles={exerciseMuscles(selectedRow)}
               // So is the load type (utils/exerciseLoad.js): how the weight box is labelled, and how
               // a first set asks for its weight. Unknown reads as 'external'.
-              loadType={loadTypeOf(catalog.find((e) => e.id === selectedExercise.id) ?? selectedExercise)}
+              loadType={loadTypeOf(selectedRow)}
+              // And whether it takes a distance (utils/distance.js).
+              distanceStyle={distanceStyleOf(selectedRow)}
               // The how-to video lives on the catalog row too (library exercises only).
-              video={exerciseVideo(catalog.find((e) => e.id === selectedExercise.id) ?? selectedExercise)}
+              video={exerciseVideo(selectedRow)}
               // And the picture beside the name (utils/exerciseImage.js).
-              imageKey={(catalog.find((e) => e.id === selectedExercise.id) ?? selectedExercise).imageKey ?? null}
+              imageKey={selectedRow.imageKey ?? null}
               personId={activePersonId}
               tags={tags}
               onPersonalizationChanged={refreshPersonalization}
@@ -819,7 +836,7 @@ export default function LogTab() {
               // showing none, because it is confidently wrong.
               //
               // Null whenever no routine is running, which is most of the time.
-              prescribed={inPlayer ? null : (activeRoutine?.exercises?.[routineIndex] ?? null)}
+              prescribed={currentStep}
               // A timed routine's step also shows its time, the rest after it and its step note on the
               // Target line (phase 3). The rest is as it is RUN: none after the last step.
               prescribedTimed={isTimedRoutine(activeRoutine)}
@@ -849,6 +866,12 @@ export default function LogTab() {
                   : null
               }
               onSetLogged={handleSetLogged}
+              onSetDeleted={handleSetDeleted}
+              // What this person aims for at this step of a self-paced routine, and the sets they have
+              // logged at it in this run. Only while the step's own exercise is open: one opened from
+              // the picker has no target.
+              target={onStep && !isTimedRoutine(activeRoutine) ? stepTarget(currentStep, selectedRow) : null}
+              targetSetsLogged={progress?.sets[routineIndex]?.logged ?? 0}
             />
             </div>
           )}

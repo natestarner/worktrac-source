@@ -293,9 +293,14 @@ Finished workouts from the iPhone, no Watch needed (2026-12-25). App settings â†
 
 ## The Apple Watch app
 
-A routine (timed or not) or any exercise, each set, the rest, the finish; free for everyone. Designs:
-https://claude.ai/artifact/9h7kTXmaSNX7DjoZSc2of7. What is in it and what isn't:
-https://claude.ai/artifact/3Dy7S6Gqez1o56ZpAGrnnh.
+A routine (timed or not) or any exercise, each set, the rest, the finish; free for everyone. The design:
+https://claude.ai/artifact/NA5kLpstfkT5YwWmQDNN2a.
+
+**Three steps deep and no further** (`Nav`): start, the workout, the exercise, and Back always goes up one. What hangs
+off the exercise is behind its name. The log screen was drawn again on 2026-12-26 after Nate found it crowded, so
+before adding to it, know what was taken off: last time's numbers (the boxes start from them), heart rate (on the
+workout's list), a rest screen of its own (rest is a ring and one line, and moves nothing), and Undo after ten
+seconds (the set is under the exercise's name). Next says Skip until a set is logged.
 
 1. `WatchSync.jsx` builds the plan (`utils/watchPlan.js`): every exercise with its other names, the people
    this login can log for, their routines, last time's sets and today's, and the lists the picker opens with. `WatchLink.swift` passes it on as the application context.
@@ -320,8 +325,36 @@ https://claude.ai/artifact/3Dy7S6Gqez1o56ZpAGrnnh.
 - **Timed routines.** Phone and Watch hold the same state (when the segment on screen began), so either can carry on
   the other's run: the page's in the plan (`utils/watchTimed.js`), the Watch's as a `WatchRoutine`. `TimedRun.swift` is
   `timedPlay.js` again for one person; `shared/timed-player/cases.json` runs through both. While the Watch runs one,
-  the phone sends no step alerts. A family run with several people stays on the phone. Saving on the Watch uses the
-  review's own keys (`review-<runKey>-<step>`), so saving on both makes one set.
+  the phone sends no step alerts. Saving on the Watch uses the review's own keys (`review-<runKey>-<step>`), so saving
+  on both makes one set. The Watch's list can jump to a step, which the page takes over like any other state.
+- **With other people in it, the Watch only follows** (`follows`, Nate 2026-12-26): whoever moves a group on uses a
+  phone, an iPad or a computer. The Watch counts by itself with the iPhone locked, and says what a step without a
+  clock is waiting for. If the run is on someone else's device (`joined`), a pause or skip there reaches the Watch
+  only once Huddle on this iPhone has heard of it. A family routine started on the Watch is for the wearer alone.
+- **Correcting a set.** One logged on the Watch is the same item with a higher `rev`. The server answers a repeated key
+  with the set as first saved, so `WatchQueue` compares what it answered (`told`) and sends a PATCH when they differ;
+  the page queues an `EDIT_SET` behind the create for the same reason. One logged on the iPhone goes by its server id
+  (`WatchEdit`), which the plan has only for exercises whose sets this page has read (`watchSets.js#withSetIds`):
+  without one the set can be read but not changed. What was corrected on the Watch wins there for the rest of the day.
+- **Swapping an exercise** is the Watch's alone (`Place.swaps`): the step counts as done, the set is saved under what was
+  done with no step id, and the routine is unchanged. The iPhone shows the routine's own exercise at that step. It keeps
+  the number of sets to do, not the target's weight and reps.
+- **Targets in a self-paced routine** come as `sets` and `aims` (`watchPlan.js#aimsOf`), counted at the step, by the Log
+  screen's rules (`WatchWorkout.draft`, `doneAt`). They show only as "Log set 2/3" and "1 of 3 sets".
+- **A set deleted on the iPhone** goes from the Watch once a plan that had it no longer does for ten seconds
+  (`goneAfter`): the page's own list loses a set for a moment while it syncs. Taking back a step's last set, on either
+  side, un-does the step on both.
+- **Whose wrist.** `wearer` is the person chosen in App settings > Apple Health. Somebody else's workout on the same
+  iPhone then doesn't open the Watch or go into the wearer's Health; one logged for them on the Watch still taps for
+  their rest, and is thrown away. With nobody chosen it isn't known, and every workout counts as the wearer's.
+- **Health refused** is said once (`HealthOffView`): without a workout session, a tap can come late with the wrist down.
+- **Screens are a `Page`, not a `List`**, whose gaps are too wide here, and a question is a screen (`AskView`), because
+  the system's dialog hides the "no" behind an X. What loses something is never the bright button or a double tap.
+  Last buttons keep `Fit.side` and `Fit.bottom` from the edge, clear of the ring.
+- **Drawings** are the app's own files (`public/exercise-images`), copied into the Watch app by a folder reference, about
+  5 MB. RepDB's credit is in Help.
+- **Wrist down.** With a workout running watchOS redraws about once a second, so clocks keep counting; without one
+  (Health refused), once a minute, so they say the time it ends (`seldom`).
 - **Any exercise.** The search runs on the Watch (`ExerciseSearch.swift`, the page's rules, checked by
   `shared/exercise-search/cases.json`). Speaking is Apple's own text entry, which may need a connection, so the lists
   come first. With no routine, "next" is what they did after this exercise last time.
@@ -332,6 +365,8 @@ https://claude.ai/artifact/3Dy7S6Gqez1o56ZpAGrnnh.
 - **Opening on the Watch**: `startWatchApp`, for a routine started on the iPhone, once Health is allowed. Its answer
   can hang when the Watch is off, so nothing waits for it.
 - **An iPad has none of it**: a Watch pairs only with an iPhone.
+- **Seeing it without a Mac:** `mobile-ci.yml` photographs the main screens on every run (`scripts/watch-screens.sh`). For
+  every screen and size, pass `all`, about 35 minutes on `macos-26-intel`.
 
 **32-bit Ints.** Series 4 to 8 run apps with a 32-bit `Int`; every simulator and newer Watch has 64. Build 81
 (2026-12-24) used `Int(now)`, a time in milliseconds, as an item's `rev` when a workout started. It passed

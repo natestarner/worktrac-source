@@ -74,6 +74,36 @@ exercise catalog predates V50's conversion of `Plank (sec)` / `Side Plank (sec)`
 holds that cache for its whole outage), and those numbers already *were* seconds. Widening the
 rejections here is a data-loss bug, not a strictness improvement.
 
+## Distance (`exercises.distance_style`, `workout_sets.distance` + `distance_unit`, V177-V179)
+
+A run, a ride or a row records how far beside how long. Huddle works out the pace and stores none of it.
+The line, agreed with Nate (2026-12-25): what a person can type in seconds. No heart rate, elevation,
+routes or calories.
+
+- **It is an optional measure on a timed set, not a third `tracking_type`.** App Store builds and the
+  Watch read any other type as weight and reps, so a Run would lose its time there. For the same reason
+  a run with no distance is exactly what it was.
+- **`distance_style` says how the pace reads**: `pace` (time per mile or kilometer), `speed` (mph or
+  km/h, bikes and the elliptical) or `split` (time per 500 m, rowers and ski machines, always meters).
+  Null, or a value a build doesn't know, means the exercise takes no distance. Set by migration only.
+- **The unit is stored on the set, as weight's is**, and is never converted. There is no preference to
+  keep: the Log screen starts from the unit of the exercise's last set, and before that from the
+  household's lb or kg.
+- **A bad distance never refuses the set** (`SetDistance#of` answers null). A refused set that waited
+  in the outbox is lost for good, and the time is still worth having.
+- **On an edit, absent means "leave it"; 0 clears it.** Older App Store builds and the Watch edit a
+  set without knowing the field, and would otherwise wipe it.
+- **Records** (`SetMeasures#distance`, `#speed`, mirrored in `formulas.js`): Longest
+  distance and Best pace. Pace counts from 1 mi, 1 km or 500 m, so a sprint to the corner isn't the
+  record forever. Distances are compared in meters. A SET with a distance is not also celebrated
+  for time or volume, since a farther run would win all of them at once; a run logged as a time alone
+  still can be. The first set with a distance is a starting mark (`prDetection.js#isRecordMark`).
+- **What can be added later without changing this:** weekly charts, best pace by length, a distance
+  target on a routine step (a column there), and reading from Apple Health.
+
+Tests: `SetDistanceTest`, `SetDistanceFlowTest`, `utils/distance.test.js`,
+`ExerciseDetail.distance.test.jsx`, `parity-cardio-distance.spec.ts`.
+
 ## How weight applies to an exercise (`exercises.load_type`, V107/V108)
 
 A second axis BESIDE `tracking_type`, never folded into it: `tracking_type` is what you count (reps,
@@ -420,9 +450,8 @@ dialog that held the routine, the search and its results in one scrolling panel 
 - **Targets are the active person's OWN, and ride along on every save** (phase 2a,
   `routine_step_targets`). A row's `targetWeight` / `targetReps` / `targetUnit` go back on every
   save and are written as that person's targets alone; dropping them would wipe a trainer's numbers
-  on a rename. Target fields show on screen ("Your targets" in an opened step) only on a TIMED
-  routine (`routineDraft.js#showsTargets`) -- see "Family
-  routines" below.
+  on a rename. In an opened step of a self-paced routine they are one "Your targets: Add" row until asked
+  for -- see "Family routines" below.
 - **The add screen picks several, in the order ticked** (`ExerciseSearchResults`' `selected`:
   `aria-pressed` and a numbered mark, the accessible name untouched), and "Add N" appends them in
   that order. Ticks are that screen's own state: Cancel adds nothing. It does NOT focus its field on
@@ -566,6 +595,32 @@ timed and cardio steps in routines", Phase 2.
   step somebody else adds, they start as that person's. On the step because the maker may be a login
   with no targets of its own, or be gone. The Log screen's Target line reads it unchanged, so every build shows each
   person their own.
+- **A different target each round (V176, `routine_step_target_sets`).** One row per later round:
+  `step_target_id`, `position` (2 and up; "position", not "round", because a self-paced step's sets can
+  use the same rows), and a weight, reps, both or neither. Having any is what "different each round"
+  means; there is no flag. Cascades from the target.
+  - The DTO's `targetSets` lists every round from the first (null: one target for all), and its first
+    entry repeats the three target fields, which is all an older build reads.
+  - In a save, **null is a build that doesn't know them**: the rounds stay, unless that step's one target
+    changed, which is then the target for every round (what that phone shows). `[]` is one target; a list
+    is the rounds. The client sends `[]` when they all came out alike.
+  - Fetched with the target in one statement (`RoutineStepTargetRepository`), and changed in place by
+    position: Hibernate inserts before it deletes, against the unique index.
+  - Rounds belong to the routine and targets to each person, so the counts can disagree: a short plan
+    carries its last round on, a long one's extra rounds are ignored (`timedSteps.js#roundTargets`).
+  - In the draft, the switch going off parks the rounds (`sameTargetSets`) and lowering Rounds hides them;
+    both come back until the save. The review parks its weights the same way (`timedReview.js#splitWeight`).
+  - Only a Workout step with weight and reps, in a routine that repeats. The AI connector still reads and
+    writes round 1.
+- **A number of sets (V180, `routine_step_targets.set_count`), for a self-paced step.** Null: no number. In a
+  save `targetSetCount` null keeps what is there (a build that doesn't know it) and 0 takes it off; the
+  limit is 20. A target may be a number of sets alone. Sets that differ are V176's rows, one per set.
+  Turning a routine Timed keeps the number unread, so turning it back loses nothing.
+- **The target as it was on the day (V181, `routine_run_targets`).** A plan is edited in place, so "did they
+  hit it?" can't be asked later without this. `RoutineTargets` copies the person's own targets
+  for every step, one row per set planned, once, when the run opens. Written from the start, read by nothing yet: the trainer's
+  view of target against actual is paused. ⚠️ An offline workout gets the target the server has when it
+  syncs, not the one the phone showed.
 - **Two writers, one person each.** Create/update write the request rows' targets as `personId`'s
   own, by position; `PUT .../routines/{id}/targets` writes only that person's, for someone who may
   not change the routine. Neither ever touches another person's row. A step id that isn't the

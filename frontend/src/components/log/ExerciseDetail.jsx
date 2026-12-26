@@ -24,7 +24,18 @@ import {
 } from '../../lib/queryClient';
 import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
 import { isCreateInEndedWorkout, isSessionEnded } from '../../lib/endedSessions';
-import { comparableValue, computePrefillDraft, convertWeight, epley, ranksOnValue, setHasNumbers, weightLb } from '../../utils/formulas';
+import {
+  comparableValue,
+  computePrefillDraft,
+  convertWeight,
+  distanceMeasure,
+  epley,
+  prefillWithTarget,
+  ranksOnValue,
+  setHasNumbers,
+  speedMeasure,
+  weightLb,
+} from '../../utils/formulas';
 import { isCertainFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from '../../utils/prDetection';
 import {
   captionVolumeKind,
@@ -40,6 +51,7 @@ import { buildHistoryPrFlags, liveSessionPrFlagKey } from '../../utils/historyPr
 import { resolveRestTargetSeconds } from '../../utils/restTarget';
 import {
   deriveExerciseSummaryFromHistory,
+  effectiveDistanceBests,
   lastKnownNumbers,
   mergeBestWithHistory,
   mergeBestVolumeSessionWithHistory,
@@ -49,8 +61,24 @@ import {
   mergePriorWithHistory,
 } from '../../utils/exerciseSummaryFromHistory';
 import { formatDateLabel, formatRestTime, MIN_HOLD_SECONDS, toLocalDateStr } from '../../utils/datetime';
-import { formatSetSpaced } from '../../utils/formatSet';
-import { formatStepTarget } from '../../utils/timedSteps';
+import {
+  DISTANCE_MAX,
+  METERS,
+  convertDistance,
+  defaultDistanceUnit,
+  distanceLabel,
+  formatDistance,
+  formatDistanceNumber,
+  formatPace,
+  hasDistance,
+  paceParts,
+  paceRecordName,
+  paceWord,
+  stepDistance,
+} from '../../utils/distance';
+import { bestInUnit, distancePrHint } from '../../utils/distancePrHint';
+import { formatSetSpaced, formatTarget } from '../../utils/formatSet';
+import { formatStepTarget, setsLabel, targetForNextSet } from '../../utils/timedSteps';
 import WeightRepsStepper from './WeightRepsStepper';
 import { FIELD_LIMITS, clampWeight } from '../../utils/fieldLimits';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
@@ -98,6 +126,13 @@ const LONG_NAME = 18;
 // How long the log button says "Set 3 logged" (showLogged).
 const LOGGED_MS = 1100;
 
+function distancePairSize(distanceText, seconds) {
+  const hours = seconds >= 3600;
+  if (distanceText.length > (hours ? 5 : 6)) return ' has-longest';
+  if (hours) return ' has-hours';
+  return distanceText.length > 4 ? ' has-long' : '';
+}
+
 export default function ExerciseDetail({
   exercise,
   personId,
@@ -123,6 +158,13 @@ export default function ExerciseDetail({
   // startedAt, stepId }. Carried on the set's own durable variables, so a set queued offline still
   // opens or joins its run when it lands.
   routineRun = null,
+  // What this person aims for here in a self-paced routine (timedSteps.js#stepTarget), or null, and how many
+  // sets they have logged at this step of this run. The next set starts from its target, and the target is
+  // the summary card's first page.
+  target = null,
+  targetSetsLogged = 0,
+  // Optional: called with a set's row when it is deleted, so its routine step can count one fewer.
+  onSetDeleted,
   // Optional: called once per set logged here, after the write is dispatched. LogTab uses it to
   // mark the routine step the set was logged at.
   onSetLogged,
@@ -138,17 +180,20 @@ export default function ExerciseDetail({
   // looked up by LogTab like the muscles: the person's picker row carries none. Null or absent draws
   // ExerciseThumb's dumbbell.
   imageKey = null,
+  // 'pace' | 'speed' | 'split' from the CATALOG row for cardio that takes a distance, else null
+  // (utils/distance.js#distanceStyleOf). Like trackingType it varies by exercise, never by connection.
+  distanceStyle = null,
 }) {
   const { account, people } = useAuth();
   // The account-wide muscle highlighter switch: the strip's thumbnail and the About sheet's diagram.
   const muscleMap = useMuscleMap();
   const activePersonName = people.length >= 2 ? people.find((p) => p.id === personId)?.name : null;
   const activePersonFirstName = activePersonName?.split(' ')[0];
-  // Null whenever no routine is running, or the routine prescribes nothing at this position. On a
-  // timed routine: "6:00 · 135 lb × 10 · rest 1:00 · Easy pace" (timedSteps.js#formatStepTarget).
+  // The Target line, for a TIMED routine followed here rather than in the player:
+  // "6:00 · 135 lb × 10 · rest 1:00 · Easy pace" (timedSteps.js#formatStepTarget).
   const targetLabel =
     [
-      formatStepTarget(prescribed, { timed: prescribedTimed, restSeconds: prescribedRestSeconds }),
+      formatStepTarget(prescribed, { timed: prescribedTimed, restSeconds: prescribedRestSeconds, exercise: { loadType } }),
       prescribedTimed ? prescribed?.note?.trim() : null,
     ]
       .filter(Boolean)
@@ -157,6 +202,8 @@ export default function ExerciseDetail({
     weightDraft,
     repsDraft,
     durationDraft,
+    distanceDraft,
+    distanceUnitDraft,
     holdStartedAt,
     draftExerciseId,
     draftSetCount,
@@ -234,7 +281,7 @@ export default function ExerciseDetail({
   // was chosen on, because the routine strip swaps `exercise` without remounting this component --
   // a choice made on bench must not carry over to rows. Plain local state is enough: it is a
   // display choice for the screen in view, and every exercise opens on "Last time".
-  const [lastCardView, setLastCardView] = useState({ exerciseId: null, view: 'last' });
+  const [lastCardView, setLastCardView] = useState({ place: null, view: null });
   // Resolvers for handleLogSet's tap-ack promise, keyed by tempId -- see logSetMutation's
   // onMutate below.
   const logAckResolvers = useRef(new Map());
@@ -528,7 +575,7 @@ export default function ExerciseDetail({
         const key = queryKeys.sessionSets(contextSessionId, exercise.id);
         await queryClient.cancelQueries({ queryKey: key });
         const previous = queryClient.getQueryData(key);
-        const optimisticSet = { id: vars.tempId, weight: vars.weight, reps: vars.reps, durationSeconds: vars.durationSeconds ?? null, unit: defaultUnit, optimistic: true };
+        const optimisticSet = { id: vars.tempId, weight: vars.weight, reps: vars.reps, durationSeconds: vars.durationSeconds ?? null, unit: defaultUnit, ...distanceOf(vars), optimistic: true };
         queryClient.setQueryData(key, (old = []) => [...old, optimisticSet]);
         setJustAddedSetId(vars.tempId);
         return { previous, key };
@@ -611,6 +658,8 @@ export default function ExerciseDetail({
       // ONLY source of those rows while contextSessionId is null (the person's whole outage).
       durationSeconds: mutation.state.variables?.durationSeconds,
       unit: mutation.state.variables?.unit,
+      distance: mutation.state.variables?.distance,
+      distanceUnit: mutation.state.variables?.distanceUnit,
       clientLoggedAt: mutation.state.variables?.clientLoggedAt,
       // A timed routine's review facts (phase 5), so a queued one ranks as it will once saved.
       elapsedSeconds: mutation.state.variables?.elapsedSeconds,
@@ -667,6 +716,7 @@ export default function ExerciseDetail({
     .filter((m) => !sessionSets.some((real) => real.id === m.tempId || real.tempId === m.tempId))
     .map((m) => ({
       id: m.tempId, optimistic: true, weight: m.weight, reps: m.reps, durationSeconds: m.durationSeconds ?? null, unit: m.unit, clientLoggedAt: m.clientLoggedAt,
+      ...distanceOf(m),
       ...(m.elapsedSeconds != null ? { elapsedSeconds: m.elapsedSeconds } : {}),
       ...(m.clockTimed ? { clockTimed: true } : {}),
       ...(m.weightNotRecorded ? { weightNotRecorded: true } : {}),
@@ -716,6 +766,12 @@ export default function ExerciseDetail({
     displaySets,
   );
 
+  // And once more for cardio's two records (V178), for the same reasons.
+  const distanceBests = distanceStyle
+    ? effectiveDistanceBests(summary, derivedSummary, displaySets, liveSession?.startedAt)
+    : null;
+  const hasDistanceRecord = distanceBests?.longestDistance != null;
+
   // WHICH RECORDS EACH ROW BELOW TOOK -- the same derivation History uses, filtered to this
   // exercise so it is not a whole-history walk on the app's hottest screen.
   //
@@ -758,7 +814,9 @@ export default function ExerciseDetail({
     () => lastKnownNumbers(history, exercise.id, contextSessionId),
     [history, exercise.id, contextSessionId],
   );
-  const prefill = summary ? computePrefillDraft(lastSession, displaySets, defaultUnit, earlierNumbers) : null;
+  const usual = summary ? computePrefillDraft(lastSession, displaySets, defaultUnit, earlierNumbers, distanceStyle) : null;
+  // A set with a target starts at its target, every time; only its blanks come from the above.
+  const prefill = prefillWithTarget(usual, targetForNextSet(target, targetSetsLogged), defaultUnit);
 
   // The "Last time" card's other view: the earlier session holding this exercise's volume record.
   // Checked against history's like lastSession is, ranked in one merged kind like the volume prior.
@@ -776,20 +834,30 @@ export default function ExerciseDetail({
     : null;
   // What "Last time" draws: a workout saved with no weights, reps or times has nothing to say ("— — —").
   const shownLast = lastSession?.sets.some((s) => setHasNumbers(s) || s.elapsedSeconds != null) ? lastSession : null;
-  const lastIsBestVolume = !!lastSession && !!bestVolumeSession && bestVolumeSession.sessionId === lastSession.sessionId;
-  const canShowBestVolume = !!shownLast && !!bestVolumeSession && !lastIsBestVolume;
-  const showingBestVolume =
-    canShowBestVolume && lastCardView.exerciseId === exercise.id && lastCardView.view === 'bestVolume';
+  // Not for cardio with a distance, whose card beside this one already holds its two records: its volume
+  // is only its total time, a third number about the same run.
+  const lastIsBestVolume = !hasDistanceRecord && !!lastSession && !!bestVolumeSession && bestVolumeSession.sessionId === lastSession.sessionId;
+  const canShowBestVolume = !hasDistanceRecord && !!shownLast && !!bestVolumeSession && !lastIsBestVolume;
+  // The card's pages, first the one an exercise opens on: its target when it has one (Nate, 2026-12-25:
+  // "shown first/default"), then the two above. One that isn't there is left out, and with one page there
+  // is nothing to turn. Turned, it stays turned while sets are logged; another exercise, or the same one at
+  // another step, opens on its first page again.
+  const cardPages = [
+    target && { view: 'target', name: 'Target' },
+    shownLast && { view: 'last', name: 'Last time', session: lastSession },
+    canShowBestVolume && { view: 'bestVolume', name: 'Best volume', session: bestVolumeSession },
+  ].filter(Boolean);
+  const cardPlace = `${exercise.id}:${target ? (prescribed?.id ?? '') : ''}`;
+  const lastCardPage = lastCardView.place === cardPlace ? Math.max(0, cardPages.findIndex((page) => page.view === lastCardView.view)) : 0;
+  const nextCardPage = (lastCardPage + 1) % Math.max(1, cardPages.length);
 
-  // The card's two pages are a horizontal scroll-snap strip, so a swipe is the browser's own scroll
+  // The pages are a horizontal scroll-snap strip, so a swipe is the browser's own scroll
   // and `lastCardView` follows it (handleLastCardScroll). The pager button goes the other way: it
   // sets the view and scrolls to it. While that scroll is in flight its intermediate positions are
   // ignored -- read halfway, they would flip the view straight back.
   const lastCardPagerRef = useRef(null);
   const pagerScrollTarget = useRef(null);
-  const lastCardPage = showingBestVolume ? 1 : 0;
-  const setLastCardPage = (page) =>
-    setLastCardView({ exerciseId: exercise.id, view: page === 1 ? 'bestVolume' : 'last' });
+  const setLastCardPage = (page) => setLastCardView({ place: cardPlace, view: cardPages[page]?.view });
   function showLastCardPage(page) {
     setLastCardPage(page);
     const el = lastCardPagerRef.current;
@@ -813,7 +881,7 @@ export default function ExerciseDetail({
   }
   // Keep the strip on the page the state names whenever they disagree outside a gesture: a remount
   // (the summary skeleton, a person switch back) starts the strip at page 0, and the routine strip
-  // swaps exercises WITHOUT remounting, which resets the view to "Last time" but not the scroll.
+  // swaps exercises WITHOUT remounting, which resets the view to the first page but not the scroll.
   // Mid-swipe they agree by construction -- the scroll handler moves the state at the halfway point.
   useLayoutEffect(() => {
     const el = lastCardPagerRef.current;
@@ -865,7 +933,8 @@ export default function ExerciseDetail({
   // honest blank beats another exercise's rep count.
   const [weightTyping, setWeightTyping] = useState(false);
   // Which exercise "+ Add weight" was tapped on (N32): by id, since a routine swaps the exercise
-  // without remounting this screen.
+  // without remounting this screen. Compared through resolveExerciseId, like the draft's stamp: a new
+  // exercise's temp id becomes its real one when the create syncs, and the box must not close then.
   const [addWeightFor, setAddWeightFor] = useState(null);
   const shownWeightOrBlank = userOwnsDraft ? weightDraft : (prefill?.weight ?? null);
   // ## A first set asks for its weight according to the exercise's load type (decided 2026-11-24)
@@ -880,16 +949,16 @@ export default function ExerciseDetail({
   // Only blank is affected: a prefill, a carried-forward set or a typed 0 always logs as it reads.
   // Not a connectivity branch -- the load type rides on the cached catalog row.
   const bodyweightLoad = isBodyweightLoad(loadType);
-  // Both readings of a blank wait for `prefill` (the screen KNOWS there is no history): before that
+  // Both readings of a blank wait for `usual` (the screen KNOWS there is no history): before that
   // the em dash stays, or a bodyweight exercise with weighted history would flash 0 before its 25
   // (`log-workout.spec.ts` / `parity-active-loop.spec.ts` sample every frame for that flash).
-  // "Known to have nothing to fill in from": the summary has answered (prefill exists), OR the
+  // "Known to have nothing to fill in from": the summary has answered (`usual` exists), OR the
   // device's own History already says there is no earlier session and nothing logged today. The
   // second matters under lie-fi, where the summary request keeps retrying for seconds -- without it
   // Log set read "Log set" and then flipped to "Enter a weight" under the thumb.
-  const blankIsKnown = prefill != null || (derivedSummary != null && !derivedSummary.lastSession && displaySets.length === 0);
+  const blankIsKnown = usual != null || (derivedSummary != null && !derivedSummary.lastSession && displaySets.length === 0);
   const shownWeight = shownWeightOrBlank ?? (bodyweightLoad && blankIsKnown ? 0 : null);
-  // `prefill != null` is "the screen KNOWS there is nothing to fill in from" (it exists once a
+  // `usual != null` is "the screen KNOWS there is nothing to fill in from" (it exists once a
   // summary does, server or derived from History). While that is still loading, a blank must not
   // flash "Enter a weight" over an exercise that has history. If it can never be known (a device
   // that has never held this person's History, with no connection), the old reading stands: blank
@@ -900,9 +969,16 @@ export default function ExerciseDetail({
   // N32 (Duet loop 5): on a bodyweight move the weight stepper ("lb added") is hidden behind
   // "+ Add weight" until it is asked for on this exercise, or there is added weight to show (a
   // prefill from last time, or a typed value). Hidden, the weight logs as 0, as a blank always has.
-  const showWeightStepper = !bodyweightLoad || addWeightFor === exercise.id || (shownWeight ?? 0) > 0;
+  // Cardio with a distance has no "+ Add weight": a run in a vest is rare, so its switch is in Customize.
+  const showWeightStepper = !bodyweightLoad || resolveExerciseId(addWeightFor) === resolveExerciseId(exercise.id) || (shownWeight ?? 0) > 0;
   const shownReps = userOwnsDraft ? repsDraft : (prefill?.reps ?? null);
   const shownDuration = userOwnsDraft ? durationDraft : (prefill?.durationSeconds ?? null);
+  // A distance is optional, so a blank one stays blank and never waits for anything. Its unit is the one
+  // this exercise was last logged in (computePrefillDraft), until "Distance in" changes it here.
+  const distanceUnit = distanceStyle
+    ? ((userOwnsDraft ? distanceUnitDraft : prefill?.distanceUnit) ?? defaultDistanceUnit(distanceStyle, defaultUnit))
+    : null;
+  const shownDistance = distanceStyle ? ((userOwnsDraft ? distanceDraft : prefill?.distance) ?? null) : null;
 
   // Everything that has to produce a NUMBER -- stepping, and the logged value itself -- reads
   // these; only the on-screen value keeps the null so it can render as an em dash. 8 is
@@ -910,13 +986,21 @@ export default function ExerciseDetail({
   // blocking the tap, exactly as a blank weight logs as 0. 30 seconds is the same idea for a hold.
   const weightValue = shownWeight ?? 0;
   const repsValue = shownReps ?? 8;
-  const durationValue = shownDuration ?? 30;
+  // Cardio with a distance has no such default: a 30 second run is nobody's, so its time starts from
+  // nothing and Log set waits for one (needsTime).
+  const durationValue = shownDuration ?? (distanceStyle ? 0 : 30);
 
   // While a hold is running the stepper shows live elapsed time rather than the stored draft --
   // the number IS the timer. Stopping commits it through commitDraft like any typed value.
   const runningHoldElapsed = holdTimers[personId]?.elapsed ?? null;
   const holdRunning = isDuration && runningHoldElapsed !== null;
   const displayedDuration = holdRunning ? runningHoldElapsed : shownDuration;
+  // Never logs a time nobody entered. It says "Enter a time" once the screen knows there is no earlier one
+  // to fill in from, the same wait as "Enter a weight" above, so the words can't flash over a real one.
+  const needsTime = !!distanceStyle && shownDuration == null && !holdRunning;
+  const pace = distanceStyle && !holdRunning
+    ? paceParts({ distance: shownDistance, distanceUnit, durationSeconds: shownDuration }, distanceStyle)
+    : null;
 
   // Every user edit carries the whole on-screen state and claims ownership. `...patch` sits before
   // setCount/source so a caller can't accidentally override them.
@@ -926,6 +1010,7 @@ export default function ExerciseDetail({
       weight: shownWeight,
       reps: shownReps,
       durationSeconds: shownDuration,
+      ...(distanceStyle ? { distance: shownDistance, distanceUnit } : {}),
       ...patch,
       setCount: displaySets.length,
       source: 'user',
@@ -967,6 +1052,19 @@ export default function ExerciseDetail({
     commitDraft({ durationSeconds: value == null ? null : Math.max(MIN_HOLD_SECONDS, Math.round(value)) });
   }
 
+  function changeDistance(value) {
+    commitDraft({ distance: value > 0 ? value : null });
+  }
+  // From Customize. The distance on screen is re-read in the new unit rather than kept as a number: 5 miles
+  // turned into 5 kilometers would be a different run.
+  function changeDistanceUnit(unit) {
+    if (unit !== distanceUnit) commitDraft({ distance: convertDistance(shownDistance, distanceUnit, unit), distanceUnit: unit });
+  }
+  function changeAddedWeight(on) {
+    setAddWeightFor(on ? exercise.id : null);
+    if (!on && weightValue > 0) commitDraft({ weight: 0 });
+  }
+
   // Start fills the field hands-free; Stop just writes the elapsed seconds into the draft. Stop
   // deliberately does NOT log: a mis-tap would otherwise commit a set, and "review, then tap Log
   // set" is what the primary button means on every other exercise. The timer is a nicer way to
@@ -1003,9 +1101,9 @@ export default function ExerciseDetail({
   // While this person rests, the Lock Screen's card names the set these fields would log.
   const restStart = editingSessionId ? null : (restTimers[personId]?.startedAt ?? null);
   const nextSet = isDuration
-    ? { weight: weightValue, durationSeconds: durationValue, unit: defaultUnit }
+    ? { weight: weightValue, durationSeconds: durationValue, unit: defaultUnit, ...distanceOf({ distance: shownDistance, distanceUnit }) }
     : { weight: weightValue, reps: repsValue, unit: defaultUnit };
-  const restNext = restStart == null ? null : needsWeight ? exercise.name : `${exercise.name} ${formatSetSpaced(nextSet)}`;
+  const restNext = restStart == null ? null : needsWeight || needsTime ? exercise.name : `${exercise.name} ${formatSetSpaced(nextSet)}`;
   useEffect(() => {
     if (restNext) setRestNext(personId, restNext);
   }, [restNext, restStart, personId, setRestNext]);
@@ -1020,6 +1118,7 @@ export default function ExerciseDetail({
       weight: prefill.weight,
       reps: prefill.reps,
       durationSeconds: prefill.durationSeconds,
+      ...(distanceStyle ? { distance: prefill.distance, distanceUnit: prefill.distanceUnit } : {}),
       setCount: displaySets.length,
       source: 'prefill',
     });
@@ -1029,7 +1128,7 @@ export default function ExerciseDetail({
     // the recorded seed must follow it. It is always one of two stable cached objects, never a fresh
     // one, so it cannot loop -- and `userOwnsDraft` above still keeps it off a typed value.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercise.id, summary, lastSession, displaySets.length, userOwnsDraft, prefill?.weight, prefill?.reps, prefill?.durationSeconds]);
+  }, [exercise.id, summary, lastSession, displaySets.length, userOwnsDraft, prefill?.weight, prefill?.reps, prefill?.durationSeconds, prefill?.distance, prefill?.distanceUnit]);
 
   function showLogged(setNumber) {
     clearTimeout(loggedTimer.current);
@@ -1040,7 +1139,7 @@ export default function ExerciseDetail({
   function handleLogSet() {
     // The button is disabled while a first set's weight is missing; this is the backstop for a
     // keyboard Enter or a click that raced the render.
-    if (needsWeight) return;
+    if (needsWeight || needsTime) return;
     // A running hold is the value being logged -- take it rather than the stale draft, and clear
     // the timer so the next set starts from zero.
     let loggedDuration = durationValue;
@@ -1088,6 +1187,7 @@ export default function ExerciseDetail({
         reps: isDuration ? 0 : repsValue,
         durationSeconds: isDuration ? Math.max(MIN_HOLD_SECONDS, loggedDuration) : null,
         unit: defaultUnit,
+        ...distanceOf({ distance: shownDistance, distanceUnit }),
       };
       // effectiveBest / effectiveHeaviestLb are the bests BEFORE this set: displaySets has not grown
       // yet at this point in the tap.
@@ -1096,6 +1196,8 @@ export default function ExerciseDetail({
         // A tie on est. 1RM at a heavier load is a record (prDetection.js#beatsPrior).
         comparableWeightLb: effectiveBest ? weightLb(effectiveBest) : null,
         heaviestLb: effectiveHeaviestLb,
+        distance: distanceMeasure(distanceBests?.longestDistance),
+        speed: speedMeasure(distanceBests?.bestPace),
       };
       // The quiet "First <exercise>" card, only when the server has confirmed this person never
       // logged it -- otherwise the full "New PR!" below. See prDetection.js#isCertainFirstEver.
@@ -1130,6 +1232,8 @@ export default function ExerciseDetail({
       );
       const alreadyCelebrated = latchedVolume(volumePrCelebrated?.[exercise.id], volumeKind);
       const volumePr =
+        // Judged on its distance instead, like its sets (prDetection.js#isRecordMark).
+        !todaysSets.some(hasDistance) &&
         crossesSessionVolume(volumeBefore, volumeAfter, priorVolume) &&
         // The churn backstop, not the mechanism -- see PERSON_DEFAULTS.volumePrCelebrated.
         (alreadyCelebrated == null || volumeAfter > alreadyCelebrated);
@@ -1173,6 +1277,21 @@ export default function ExerciseDetail({
               type,
               valueText: formatVolume(volumeAfter, volumeKind, defaultUnit),
               caption: `${todaysSets.length} ${todaysSets.length === 1 ? 'set' : 'sets'} this workout`,
+            };
+          }
+          if (type === 'longestDistance') {
+            return {
+              type,
+              valueText: formatDistance(loggedSet.distance, loggedSet.distanceUnit),
+              caption: `${formatRestTime(loggedSet.durationSeconds)} · ${formatPace(loggedSet, distanceStyle)}`,
+            };
+          }
+          if (type === 'bestPace') {
+            return {
+              type,
+              label: paceRecordName(distanceStyle),
+              valueText: formatPace(loggedSet, distanceStyle),
+              caption: `${formatDistance(loggedSet.distance, loggedSet.distanceUnit)} in ${formatRestTime(loggedSet.durationSeconds)}`,
             };
           }
           // est1rm. ONE caption, chosen here rather than a boolean the overlay re-interprets.
@@ -1249,6 +1368,7 @@ export default function ExerciseDetail({
       // predates the floor. Sending 0 is a 400, and a definitive 4xx discards the queued write
       // for good rather than bouncing it back to be fixed.
       durationSeconds: isDuration ? Math.max(MIN_HOLD_SECONDS, loggedDuration) : null,
+      ...distanceOf({ distance: shownDistance, distanceUnit }),
       tempId,
       idempotencyKey: newId(),
       clientLoggedAt: new Date().toISOString(),
@@ -1264,6 +1384,7 @@ export default function ExerciseDetail({
   const deleteSetMutation = useDurableMutation({ mutationKey: DELETE_SET_MUTATION_KEY });
 
   function handleDeleteSet(set) {
+    onSetDeleted?.(set);
     // Optimistically remove the row so it disappears immediately (offline too). Guarded on
     // contextSessionId because a set logged before any session exists yet (pendingBeforeSession)
     // was never written into this cache in the first place -- nothing to strip there.
@@ -1313,7 +1434,8 @@ export default function ExerciseDetail({
   // the PR overlay use, so the three cannot call one record different things.
   // Before any set: name the record a first set will actually take -- reps on a bodyweight
   // exercise, where "Est. 1RM" promised a weight-based number that would never appear.
-  const bestCardLabel = effectiveBest
+  // Cardio with a distance holds two records, each with its own day (`distanceRecords`).
+  const bestCardLabel = hasDistanceRecord ? 'Personal records' : effectiveBest
     ? est1rmLabelForSet(effectiveBest)
     : isDuration
       ? 'Longest time'
@@ -1322,9 +1444,24 @@ export default function ExerciseDetail({
         : 'Est. 1RM';
   // The same pair `lastLabel` uses above -- toLocalDateStr first, because slicing a UTC ISO string
   // directly lands on the wrong day either side of midnight (see utils/datetime.js).
-  const bestDateLabel = effectiveBest?.sessionStartedAt
+  const bestDateLabel = !hasDistanceRecord && effectiveBest?.sessionStartedAt
     ? formatDateLabel(toLocalDateStr(effectiveBest.sessionStartedAt))
     : '';
+
+  // In the unit being logged now, so the record and the box below it compare at a glance.
+  const distanceRecords = hasDistanceRecord
+    ? ['longestDistance', 'bestPace']
+        .filter((type) => distanceBests[type])
+        .map((type) => {
+          const best = bestInUnit(distanceBests[type], distanceUnit);
+          return {
+            type,
+            value: type === 'longestDistance' ? formatDistance(best.distance, best.distanceUnit) : formatPace(distanceBests[type], distanceStyle, distanceUnit),
+            name: type === 'longestDistance' ? 'Longest distance' : paceRecordName(distanceStyle),
+            date: best.sessionStartedAt ? formatDateLabel(toLocalDateStr(best.sessionStartedAt)) : '',
+          };
+        })
+    : null;
 
   const bestComparable = effectiveBest ? comparableValue(effectiveBest) : null;
 
@@ -1354,6 +1491,11 @@ export default function ExerciseDetail({
   // reminder of how far off you are, and it would be on screen for every warm-up set of every
   // exercise. Silence is the right answer far more often than a number is.
   const prHint = (() => {
+    // A set with a distance is held to its distance and pace, as its badges are.
+    if (distanceStyle && shownDistance > 0) {
+      if (holdRunning) return null;
+      return distancePrHint({ distance: shownDistance, distanceUnit, durationSeconds: shownDuration }, distanceBests, distanceStyle);
+    }
     if (bestComparable == null) return null; // nothing to beat yet
     // The draft as a set, so both the measure and its NAME come from the same place the row badge
     // and the celebration read.
@@ -1400,6 +1542,11 @@ export default function ExerciseDetail({
     }
     return null;
   })();
+
+  // Which size the two numbers share on a phone (index.css, .stepper-pair--distance).
+  const distancePairClass = !distanceStyle
+    ? ''
+    : ` stepper-pair--distance${distancePairSize(formatDistanceNumber(shownDistance), displayedDuration)}`;
 
   return (
     <div>
@@ -1562,15 +1709,11 @@ export default function ExerciseDetail({
             </div>
           )}
 
-          {/* ⚠️ A PRESCRIPTION, NEVER A LIMIT. Nothing validates a logged set against these
-              numbers and nothing should: a client who lifts more than prescribed has had a good
-              day, not made a mistake, and the app arguing with the gym floor is the one thing a
-              logging-first product must not do. This renders the target and stops there -- it does
-              not prefill the steppers, because a prefill the person did not type is exactly the
-              race that logged a 315 deadlift as 0 (see docs/incidents/2026-08-12).
-
-              Rendered above the summary cards rather than inside one: it is about the set ABOUT to
-              be logged, while both cards below are about sets already logged. */}
+          {/* ⚠️ A PRESCRIPTION, NEVER A LIMIT, here and on the Target page below. Nothing validates a
+              logged set against these numbers and nothing should: a client who lifts more than
+              prescribed has had a good day, not made a mistake, and the app arguing with the gym floor
+              is the one thing a logging-first product must not do. This line is a timed routine's, whose
+              numbers the player and its review fill in, so it only says them. */}
           {targetLabel && (
             <div
               style={{
@@ -1592,43 +1735,52 @@ export default function ExerciseDetail({
           {/* A brand-new exercise goes straight to the entry card (Duet loop 5, P2): "No sets yet"
               and "No PR yet" say nothing yet. Both cards appear with the first set, which is also
               the first best. */}
-          {ready && (shownLast || effectiveBest) && (
-            <div className="summary-cards-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+          {ready && (cardPages.length > 0 || effectiveBest) && (
+            <div
+              className="summary-cards-grid"
+              // Only a target: the best card waits for the first set, so this one has the row to itself.
+              style={{ display: 'grid', gridTemplateColumns: effectiveBest || !target ? '1fr 1fr' : 'minmax(0, 1fr)' }}
+            >
               <div
-                className={canShowBestVolume ? 'summary-card summary-card--paged' : 'summary-card'}
+                className={cardPages.length > 1 ? 'summary-card summary-card--paged' : 'summary-card'}
                 style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}
               >
-                {canShowBestVolume ? (
+                {cardPages.length > 1 ? (
                   <>
-                    {/* Two pages side by side in a horizontal scroll-snap strip: a swipe (or a
-                        trackpad's sideways scroll) moves between them natively, and both pages
-                        stretch to the taller one, so switching never moves the steppers below.
+                    {/* Its pages side by side in a horizontal scroll-snap strip: a swipe (or a
+                        trackpad's sideways scroll) moves between them natively, and all of them
+                        stretch to the tallest one, so switching never moves the steppers below.
                         The button in the corner is the visible, clickable half -- dots say "there
-                        are two of these", the accent chevron says "tap" and which way the other
-                        one is. Bare muted dots were not recognized as a control; keep the chevron.
+                        are more of these", the accent chevron says "tap" and which way the next
+                        one is (back to the first from the last). Bare muted dots were not recognized as a control; keep the chevron.
                         (Why it has no fill: index.css, .summary-card-pager-btn.) */}
                     <button
                       type="button"
                       className="summary-card-pager-btn pressable"
-                      onClick={() => showLastCardPage(showingBestVolume ? 0 : 1)}
-                      aria-label={showingBestVolume ? 'Show last time' : 'Show best volume'}
+                      onClick={() => showLastCardPage(nextCardPage)}
+                      aria-label={`Show ${cardPages[nextCardPage].name.toLowerCase()}`}
                     >
                       <span className="summary-card-dots" aria-hidden="true">
-                        <span className={showingBestVolume ? undefined : 'is-active'} />
-                        <span className={showingBestVolume ? 'is-active' : undefined} />
+                        {cardPages.map(({ view }, page) => (
+                          <span key={view} className={page === lastCardPage ? 'is-active' : undefined} />
+                        ))}
                       </span>
-                      {showingBestVolume ? <IconChevronLeft size={14} /> : <IconChevronRight size={14} />}
+                      {nextCardPage === 0 ? <IconChevronLeft size={14} /> : <IconChevronRight size={14} />}
                     </button>
                     <div ref={lastCardPagerRef} className="summary-card-pager" onScroll={handleLastCardScroll}>
-                      {[
-                        ['Last time', lastSession],
-                        ['Best volume', bestVolumeSession],
-                      ].map(([name, session], page) => {
-                        const isBest = page === 1;
-                        const hidden = isBest !== showingBestVolume;
+                      {cardPages.map(({ view, name, session }, page) => {
+                        const isBest = view === 'bestVolume';
+                        const hidden = page !== lastCardPage;
+                        if (view === 'target') {
+                          return (
+                            <div key={view} className="summary-card-page" aria-hidden={hidden || undefined} inert={hidden || undefined}>
+                              <TargetPage target={target} logged={targetSetsLogged} paged />
+                            </div>
+                          );
+                        }
                         return (
                           <div
-                            key={name}
+                            key={view}
                             className="summary-card-page"
                             aria-hidden={hidden || undefined}
                             inert={hidden || undefined}
@@ -1651,6 +1803,8 @@ export default function ExerciseDetail({
                       })}
                     </div>
                   </>
+                ) : target ? (
+                  <TargetPage target={target} logged={targetSetsLogged} />
                 ) : (
                   <>
                     {/* The separator belongs to the date, not to the label: with no previous session
@@ -1672,7 +1826,7 @@ export default function ExerciseDetail({
                       )}
                     </div>
                     {shownLast ? (
-                      <SetPillRow sets={shownLast.sets} style={{ marginTop: 2 }} />
+                      <SetPillRow sets={shownLast.sets} style={{ marginTop: 2 }} distanceStyle={distanceStyle} />
                     ) : (
                       <div className="summary-card-value" style={{ fontWeight: 'var(--weight-bold)' }}>No sets yet</div>
                     )}
@@ -1682,6 +1836,7 @@ export default function ExerciseDetail({
               </div>
               {/* Record-tinted only once there IS a record: "No PR yet" on the record colour read as
                   a record (1.5 test pass). Until then it is the plain card "Last time" is. */}
+              {(effectiveBest || !target) && (
               <div
                 className="summary-card"
                 style={effectiveBest
@@ -1696,8 +1851,22 @@ export default function ExerciseDetail({
                   {bestCardLabel}
                   {bestDateLabel && ` · ${bestDateLabel}`}
                 </div>
-                <div className="summary-card-value" style={{ fontWeight: 700, color: effectiveBest ? 'var(--color-record-text)' : undefined }}>{bestText}</div>
+                {distanceRecords ? (
+                  <ul className="distance-records">
+                    {distanceRecords.map((record) => (
+                      <li key={record.type}>
+                        <PrBadge type={record.type} size={14} />
+                        <span className="sr-only">{record.name}</span>
+                        <b>{record.value}</b>
+                        <span>{record.date}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="summary-card-value" style={{ fontWeight: 700, color: effectiveBest ? 'var(--color-record-text)' : undefined }}>{bestText}</div>
+                )}
               </div>
+              )}
             </div>
           )}
 
@@ -1705,10 +1874,26 @@ export default function ExerciseDetail({
               is the moment the summary cards would draw (`ready`): e2e's tapLogSet waits on it,
               since a brand-new exercise draws no cards since P2 (Duet loop 5). */}
           <div className="log-entry-card" data-ready={ready ? 'true' : 'false'}>
-            <div className={`stepper-pair${isDuration ? ' stepper-pair--time' : ''}`} data-tour-anchor={TOUR_ANCHORS.SET_ENTRY}>
+            <div className={`stepper-pair${isDuration ? ' stepper-pair--time' : ''}${distancePairClass}`} data-tour-anchor={TOUR_ANCHORS.SET_ENTRY}>
               {/* A bodyweight move shows only its reps (or time) until "+ Add weight" below, or
                   until there is added weight to show (Duet loop 5, N32). */}
-              {showWeightStepper && (
+              {distanceStyle ? (
+                // Always there, not behind a "+ Add distance": a control you have to find is one most
+                // people never use. Left empty, the set is a time, as it always was.
+                <WeightRepsStepper
+                  label={distanceLabel(distanceUnit)}
+                  unit={distanceUnit}
+                  hideLabel
+                  value={shownDistance}
+                  displayValue={shownDistance == null ? undefined : formatDistanceNumber(shownDistance)}
+                  typedValue={shownDistance ?? ''}
+                  onDec={() => changeDistance(stepDistance(shownDistance, distanceUnit, -1))}
+                  onInc={() => changeDistance(stepDistance(shownDistance, distanceUnit, 1))}
+                  onChange={changeDistance}
+                  atMin={shownDistance == null}
+                  max={DISTANCE_MAX[distanceUnit]}
+                />
+              ) : showWeightStepper && (
               <WeightRepsStepper
                 label={weightLabel(loadType, defaultUnit)}
                 unit={bodyweightLoad ? `${defaultUnit} added` : defaultUnit}
@@ -1744,7 +1929,8 @@ export default function ExerciseDetail({
                   coherent answer for what happens when you let go. Stop, then adjust. */}
               <WeightRepsStepper
                 label={isDuration ? 'Time' : 'Reps'}
-                unit={isDuration ? undefined : 'reps'}
+                // Named under its number only beside a distance, where a bare second number would be a puzzle.
+                unit={isDuration ? (distanceStyle ? 'time' : undefined) : 'reps'}
                 hideLabel
                 value={isDuration ? displayedDuration : shownReps}
                 displayValue={isDuration && displayedDuration != null ? formatRestTime(displayedDuration) : undefined}
@@ -1757,7 +1943,8 @@ export default function ExerciseDetail({
                 // Reps dims at 0 because another - genuinely does nothing there. Time deliberately
                 // does NOT: on this screen there is no value where - is inert -- from blank it
                 // jumps to durationValue's ?? 30 default -- so dimming it would be a lie.
-                atMin={!isDuration && repsValue <= 0}
+                // Cardio with a distance has no default to jump to, so there - at blank is inert.
+                atMin={isDuration ? needsTime : repsValue <= 0}
                 // ...but a HELD - on Time floors one step above blank and stops there. Stepping off
                 // the bottom to blank stays reachable by a deliberate tap (that invariant is
                 // load-bearing -- see .claude/rules/log-screen.md), while a finger held down can no
@@ -1771,7 +1958,35 @@ export default function ExerciseDetail({
                 repeatOnHold={!holdRunning}
               />
             </div>
-            {!showWeightStepper && (
+            {distanceStyle && showWeightStepper && (
+              <WeightRepsStepper
+                label={weightLabel(loadType, defaultUnit)}
+                unit={bodyweightLoad ? `${defaultUnit} added` : defaultUnit}
+                hideLabel
+                value={shownWeight}
+                onDec={decWeight}
+                onInc={incWeight}
+                onChange={(weight) => commitDraft({ weight: clampWeight(weight) })}
+                atMin={weightValue <= 0}
+                max={FIELD_LIMITS.maxWeight}
+              />
+            )}
+            {distanceStyle && (
+              <p className="log-pace" aria-live={holdRunning ? 'off' : 'polite'}>
+                {pace ? (
+                  <>
+                    <b>{pace.value}</b> {pace.unit}
+                  </>
+                ) : holdRunning ? (
+                  'Stop fills in the time'
+                ) : shownDistance == null ? (
+                  `Add a distance to see your ${paceWord(distanceStyle)}`
+                ) : (
+                  `Add a time to see your ${paceWord(distanceStyle)}`
+                )}
+              </p>
+            )}
+            {!showWeightStepper && !distanceStyle && (
               <div className="add-weight-row">
                 <ReadOnlyWrap personId={personId}>
                   <button type="button" className="add-weight-link pressable" onClick={() => setAddWeightFor(exercise.id)}>
@@ -1811,7 +2026,7 @@ export default function ExerciseDetail({
                     same event the row below is about to show -- same icon, same tint. While still
                     counting down it stays text-only; a record glyph over a set you have not done
                     yet would be claiming something untrue. */}
-                {prHint.arrived && <PrBadge type="est1rm" set={prHint.set} size={14} />}
+                {prHint.arrived && <PrBadge type={prHint.type ?? 'est1rm'} set={prHint.set} size={14} />}
                 {prHint.text}
               </div>
             )}
@@ -1829,13 +2044,15 @@ export default function ExerciseDetail({
               variant="primary"
               size="lg"
               fullWidth
-              disabled={needsWeight}
+              disabled={needsWeight || needsTime}
               className="log-set-button"
               data-tour-anchor={TOUR_ANCHORS.LOG_SET}
             >
               <span className={`log-set-label${loggedSetNumber != null ? ' log-set-label--logged' : ''}`}>
                 {needsWeight
                   ? 'Enter a weight'
+                  : needsTime && blankIsKnown
+                  ? 'Enter a time'
                   : activePersonFirstName
                     ? `Log set for ${activePersonFirstName}`
                     : 'Log set'}
@@ -1955,6 +2172,7 @@ export default function ExerciseDetail({
                             set-handling and PR-badge coverage for a subtle refinement. */}
                         <div style={{ fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-bold)', color: 'var(--color-text)' }}>
                           {formatSetSpaced(set)}
+                          {distanceStyle && hasDistance(set) && <span className="set-row-pace">{formatPace(set, distanceStyle)}</span>}
                         </div>
                         {prTypes.length > 0 && (
                           // The same glyphs, the same tint and the same accessible name History's
@@ -1966,8 +2184,8 @@ export default function ExerciseDetail({
                           // The set is passed so an est.-1RM record on a pull-up reads "most reps"
                           // and on a plank "longest time" -- see est1rmLabelForSet.
                           <span
-                            title={prBadgeTitle(prTypes, set)}
-                            aria-label={prBadgeLabel(prTypes, set)}
+                            title={prBadgeTitle(prTypes, set, distanceStyle)}
+                            aria-label={prBadgeLabel(prTypes, set, distanceStyle)}
                             style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-1)' }}
                           >
                             {prTypes.map((type) => (
@@ -2105,6 +2323,14 @@ export default function ExerciseDetail({
           onLoadTypeSaved={patchCatalogRow}
           imageKey={exercisePicture.imageKey}
           onPictureSaved={patchCatalogRow}
+          distance={
+            distanceStyle && {
+              unit: distanceUnit === METERS ? null : distanceUnit,
+              onUnitChange: changeDistanceUnit,
+              addedWeight: showWeightStepper,
+              onAddedWeightChange: changeAddedWeight,
+            }
+          }
         />
       )}
 
@@ -2116,6 +2342,8 @@ export default function ExerciseDetail({
           exerciseName={exercise.name}
           sessionId={contextSessionId}
           loadType={loadType}
+          distanceStyle={distanceStyle}
+          distanceUnit={distanceUnit}
           onClose={() => setEditingSet(null)}
           onSaved={() => {
             setEditingSet(null);
@@ -2147,6 +2375,7 @@ export default function ExerciseDetail({
           // rather than at the 30s default, which would silently pre-answer the question.
           valueSeconds={shownDuration ?? 0}
           onChange={changeSecond}
+          hours={!!distanceStyle}
           onClose={() => setShowDurationPicker(false)}
         />
       )}
@@ -2166,12 +2395,56 @@ const cardLabelStyle = {
   marginBottom: 'var(--space-1)',
 };
 
+// A set's distance as its two fields, or neither: absent, never null, so a set without one is written
+// exactly as it was before there were distances.
+function distanceOf({ distance, distanceUnit }) {
+  return distance > 0 ? { distance, distanceUnit } : {};
+}
+
 // " · 4,200 lb" after the card's date, or nothing when the workout's volume isn't known: its sets were
 // saved without a weight or reps, and "Today · 0 lb" read as a result.
 function captionVolume(sets, kind, unit) {
   const shownKind = captionVolumeKind(sets, kind);
   const volume = sessionVolume(sets, shownKind);
   return volume > 0 ? ` · ${formatVolume(volume, shownKind, unit)}` : '';
+}
+
+// The summary card's first page in a self-paced routine: what to aim for, and which set comes next. One
+// line where every set is the same, a pill each where they differ, with the next set's picked out.
+function TargetPage({ target, logged, paged = false }) {
+  const { count, sets, differ } = target;
+  const done = count != null && logged >= count;
+  // Pills that share a unit say it once, beside the label: with it in every pill, three sets stack one
+  // to a line on a phone and push Log set under the bottom bar.
+  const units = new Set(sets.filter((set) => Number(set.targetWeight) > 0).map((set) => set.targetUnit || 'lb'));
+  const sharedUnit = differ && units.size === 1 ? [...units][0] : null;
+  const allDone = count === 1 ? 'Set done' : count === 2 ? 'Both sets done' : `All ${count} sets done`;
+  return (
+    <>
+      <div style={{ ...cardLabelStyle, paddingRight: paged ? 'var(--space-8)' : undefined }}>
+        Target{sharedUnit && ` · ${sharedUnit}`}
+      </div>
+      {differ ? (
+        <div className="set-pill-row" style={{ marginTop: 2 }}>
+          {sets.map((set, i) => (
+            <span key={i} className={`set-pill${i === logged ? ' set-pill--next' : ''}`}>
+              {formatTarget(set, { tight: true, unitless: sharedUnit != null }) ?? '–'}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <div className="summary-card-value" style={{ fontWeight: 'var(--weight-bold)' }}>
+          {formatTarget(sets[0]) ?? setsLabel(count)}
+        </div>
+      )}
+      {count != null && (
+        <div className="summary-card-caption summary-card-caption--sets">
+          {done && <IconCheck size={14} />}
+          {done ? allDone : `Set ${logged + 1} of ${count}`}
+        </div>
+      )}
+    </>
+  );
 }
 
 // The note left on the last session, under its sets on the "Last time" card -- in both the plain

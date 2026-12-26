@@ -59,10 +59,9 @@ test.describe('Pro — programs', () => {
     await expect(page.getByText('185 lb × 5')).toBeVisible();
   });
 
-  // ⚠️ A PRESCRIPTION, NOT A PREFILL. The steppers must keep their own value: a prefill nobody
-  // typed is the race that logged a 315 deadlift as 0 (docs/incidents/2026-08-12), and the app
-  // arguing with the gym floor is the one thing a logging-first product must not do.
-  test('does not prefill the steppers with the target', async ({ page, request }) => {
+  // A target fills the boxes when the exercise opens, on purpose (Nate, 2026-12-25). What it must never
+  // do is replace a number somebody typed (docs/incidents/2026-08-12).
+  test('starts the steppers at the target, and never over a typed number', async ({ page, request }) => {
     const ownerEmail = await registerHousehold(page, request, 'Nate');
     await setBillingPlan(request, ownerEmail, 'PRO');
     await seedRoutineWithTarget(request, ownerEmail, 'Heavy', { targetWeight: 225, targetUnit: 'lb' });
@@ -76,7 +75,12 @@ test.describe('Pro — programs', () => {
     // The Weight STEPPER specifically -- the same locator setStepper uses, rather than a bare
     // getByRole('spinbutton').first(), which would match whatever number field happens to be first.
     const weight = page.locator('.stepper-row:has(input[aria-label^="Weight"], input[aria-label^="Added"])').locator('.stepper-value');
-    await expect(weight).not.toHaveValue('225');
+    await expect(weight).toHaveValue('225');
+    await weight.fill('205');
+    await weight.press('Enter');
+    // Long enough for a late read to land and re-seed.
+    await page.waitForTimeout(1500);
+    await expect(weight).toHaveValue('205');
   });
 
   // A routine built for somebody else is an assignment, and their list says who put it there.

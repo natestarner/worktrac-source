@@ -6,6 +6,9 @@ import WatchKit
 /// running with the wrist down (which is what lets "rest's up" tap it on time), and one workout saved to
 /// Health at the end.
 ///
+/// It is the wearer's: started for somebody else's sets, for the tap, it is thrown away at the end, where Huddle
+/// has been told whose Apple Health this is.
+///
 /// Heart rate is only shown. Nothing read here is stored, sent to the iPhone or to Huddle's servers. With
 /// Health refused, everything else works; only the tap then waits until the wrist is raised.
 @MainActor
@@ -17,6 +20,8 @@ final class HealthWorkout: NSObject, ObservableObject {
     @Published private(set) var heartRate: Int?
     @Published private(set) var averageHeartRate: Int?
     @Published private(set) var saved: Saved = .not
+    /// They said no, and haven't been told yet what that changes. Said once (Screens.swift#HealthOffView).
+    @Published private(set) var shouldSayItIsOff = false
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
@@ -25,6 +30,18 @@ final class HealthWorkout: NSObject, ObservableObject {
     private var openedForWorkout = false
     private var startedAt = 0.0
     private var nudges: [Timer] = []
+
+    /// Kept through a crash, like the workout.
+    private static var wasWearers: Bool {
+        get { UserDefaults.standard.bool(forKey: "workoutIsWearers") }
+        set { UserDefaults.standard.set(newValue, forKey: "workoutIsWearers") }
+    }
+
+    private static let saidItIsOff = "saidHealthIsOff"
+    func saidItIsOff() {
+        UserDefaults.standard.set(true, forKey: Self.saidItIsOff)
+        shouldSayItIsOff = false
+    }
 
     /// Shorter than this it was opened by mistake, and isn't kept.
     private static let shortest: TimeInterval = 60
@@ -40,9 +57,11 @@ final class HealthWorkout: NSObject, ObservableObject {
         if Demo.screen != nil { return }
         #endif
         if opened { openedForWorkout = true }
+        if workout.wearerIsTraining { Self.wasWearers = true }
         if workout.training.isEmpty {
             if session != nil { Task { await end() } }
-        } else if session == nil, !starting, openedForWorkout || WKApplication.shared().applicationState != .background {
+        } else if session == nil, !starting, workout.isForThisWatch,
+                  openedForWorkout || WKApplication.shared().applicationState != .background {
             Task { await start() }
         }
         scheduleNudges(workout)
@@ -54,8 +73,9 @@ final class HealthWorkout: NSObject, ObservableObject {
         openedForWorkout = false
         defer { starting = false }
         try? await store.requestAuthorization(toShare: [HKQuantityType.workoutType()], read: [HKQuantityType(.heartRate)])
-        guard store.authorizationStatus(for: HKQuantityType.workoutType()) == .sharingAuthorized,
-              !PhoneLink.shared.workout.training.isEmpty else { return }
+        let allowed = store.authorizationStatus(for: HKQuantityType.workoutType()) == .sharingAuthorized
+        shouldSayItIsOff = !allowed && !UserDefaults.standard.bool(forKey: Self.saidItIsOff)
+        guard allowed, !PhoneLink.shared.workout.training.isEmpty else { return }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
         configuration.locationType = .indoor
@@ -85,6 +105,7 @@ final class HealthWorkout: NSObject, ObservableObject {
         averageHeartRate = nil
         saved = .not
         if source != nil {
+            Self.wasWearers = PhoneLink.shared.workout.wearerIsTraining
             let now = Date()
             new.startActivity(with: now)
             try? await builder.beginCollection(at: now)
@@ -103,13 +124,15 @@ final class HealthWorkout: NSObject, ObservableObject {
         self.session = nil
         self.builder = nil
         heartRate = nil
-        let now = Date()
+        // Ended by watchOS or another app, it may be told late. Health counts only the time it ran.
+        let now = session.endDate ?? Date()
         let from = startedAt
+        let ran = min(builder.elapsedTime, now.timeIntervalSince(builder.startDate ?? now))
         session.end()
         PhoneLink.shared.change { $0.setRunning(false, now: $1) }
-        guard now.timeIntervalSince(builder.startDate ?? now) >= Self.shortest else {
+        guard ran >= Self.shortest, Self.wasWearers else {
             builder.discardWorkout()
-            tell(from, now, .tooShort)
+            tell(from, now, .tooShort) // or not theirs: either way nothing is in Health
             return
         }
         saved = .saving
@@ -137,8 +160,9 @@ final class HealthWorkout: NSObject, ObservableObject {
         nudges = []
         let now = nowMs()
         for person in workout.training {
-            if let run = workout.places[person.id]?.timed {
-                run.changes(after: now).forEach { nudge(at: $0) }
+            if let place = workout.places[person.id], let run = place.timed {
+                // One it only follows: the iPhone's own alert for each step is what reaches the wrist.
+                if place.follows != true { run.changes(after: now).forEach { nudge(at: $0) } }
             } else if let rest = workout.rest(person.id, now: now), !rest.isUp(now) {
                 nudge(at: rest.upAt)
             }

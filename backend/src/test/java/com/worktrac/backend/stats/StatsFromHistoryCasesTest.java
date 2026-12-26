@@ -138,6 +138,7 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
             }
         }
         addLongStreak(cases);
+        addCardio(cases);
         assertCovered(cases);
 
         String generated = render(cases);
@@ -218,6 +219,40 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
         cases.add(snapshot("30 weeks in a row, with failed lifts", h, "America/New_York"));
         setPlus(h.accountId(), false);
         cases.add(snapshot("30 weeks in a row, with failed lifts", h, "America/New_York"));
+    }
+
+    // Distances (V178), which the random runs don't log: miles against kilometers, the ties each record
+    // breaks its own way, sets too short for a pace, added weight, and a run with no distance at all.
+    private void addCardio(ArrayNode cases) throws Exception {
+        Household h = household(11L);
+        Map<String, Long> ids = new HashMap<>();
+        for (JsonNode e : read("/api/exercises", h.token(), Map.of())) ids.put(e.get("name").asText(), e.get("id").asLong());
+        Object[][] sets = {
+                // days ago, exercise, distance, unit, seconds, added weight
+                {200, "Run", 13.1, "mi", 7200, 0}, {40, "Run", null, null, 1800, 0}, {38, "Run", 5, "km", 1500, 0},
+                {38, "Run", 3.11, "mi", 1500, 0}, {30, "Run", 3.11, "mi", 1500, 0}, {29, "Run", 3.11, "mi", 1480, 0},
+                {20, "Run", 0.25, "mi", 60, 0}, {12, "Run", 1, "mi", 475, 20}, {10, "Run", 2, "mi", 950, 0},
+                {9, "Rowing Machine", 2000, "m", 480, 0}, {8, "Rowing Machine", 400, "m", 75, 0},
+                {7, "Bike Ride", 0.5, "mi", 90, 0}, {5, "Walk", null, null, 1200, 0}, {3, "Run", 8, "km", 2700, 0},
+        };
+        for (Object[] s : sets) {
+            Instant start = clock.instant().minus(Duration.ofDays((int) s[0]));
+            long session = objectMapper.readTree(request(post("/api/people/" + h.personId() + "/sessions"), h.token(),
+                    Map.of("startedAt", start.toString()))).get("id").asLong();
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("exerciseId", ids.get((String) s[1]));
+            body.put("weight", s[5]);
+            body.put("reps", 0);
+            body.put("durationSeconds", s[4]);
+            if (s[2] != null) {
+                body.put("distance", s[2]);
+                body.put("distanceUnit", s[3]);
+            }
+            request(post("/api/sessions/" + session + "/sets"), h.token(), body);
+        }
+        cases.add(snapshot("cardio with distances", h, "America/New_York"));
+        setPlus(h.accountId(), false);
+        cases.add(snapshot("cardio with distances", h, "America/New_York"));
     }
 
     // ── one snapshot: what the device holds, and what the server says about it ─────────────────
@@ -343,6 +378,8 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
             if (fourWeeks.get("currentStreakWeeks").asInt() > 26) seen.add("a streak longer than the range");
             if (fourWeeks.get("streakMayBeLonger").asBoolean()) seen.add("a streak that reaches the Free window's edge");
             for (JsonNode row : c.get("expected").get("prs")) {
+                if (row.get("measures").hasNonNull("longestDistance") && !row.get("measures").hasNonNull("bestPace")) seen.add("a distance too short for a pace");
+                if (row.get("measures").hasNonNull("bestPace")) seen.add("a pace record");
                 if (row.get("bodyweightOnly").asBoolean()) seen.add("a bodyweight-only exercise");
                 if (row.get("durationTracked").asBoolean()) seen.add("a hold");
                 if (row.get("durationTracked").asBoolean() && row.get("best").get("weight").asDouble() > 0) seen.add("a hold with added load");
@@ -353,7 +390,7 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
                 "a server answer dated in the viewer's zone, not UTC", "a snapshot read just after the viewer's midnight",
                 "a workout within an hour of a daylight-saving change in the viewer's zone", "a kg set", "the same set twice (a tie)",
                 "a failed lift", "a streak longer than the range", "a streak that reaches the Free window's edge",
-                "a bodyweight-only exercise", "a hold", "a hold with added load");
+                "a bodyweight-only exercise", "a hold", "a hold with added load", "a pace record", "a distance too short for a pace");
         List<String> missing = required.stream().filter(r -> !seen.contains(r)).toList();
         assertEquals(List.of(), missing, "the generated cases never contain these, so they would prove nothing about them");
     }

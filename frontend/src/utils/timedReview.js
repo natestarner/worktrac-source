@@ -35,6 +35,12 @@ import { MAIN, sectionOf } from './timedSteps';
 // Steps the person was not there for are included, turned off, so a line shows every round ("–").
 export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit = 'lb' } = {}) {
   const edits = run.review?.[personId] ?? {};
+  // A round with no weight planned is in the unit its exercise's other rounds are in: a line has one.
+  const units = {};
+  for (const [index, step] of (run.steps ?? []).entries()) {
+    const key = step.baseIndex ?? index;
+    units[key] ??= step.targets?.[personId]?.unit;
+  }
   return (run.steps ?? []).map((step, index) => {
     const result = run.results?.[index]?.[personId] ?? null;
     const exercise = exerciseOf(step.exerciseId);
@@ -45,12 +51,11 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
     const edit = edits[index] ?? {};
 
     let weight = null;
-    let unit = defaultUnit;
+    let unit = units[step.baseIndex ?? index] || defaultUnit;
     // A target of 0 on an exercise that takes a weight is no weight at all, so it is asked for like a
     // missing one rather than saved as bodyweight (Duet, Dec 11: a 0 lb x 0 bench target saved "BW x —").
     if (target?.weight != null && (Number(target.weight) > 0 || bodyweight || timed)) {
       weight = Number(target.weight);
-      unit = target.unit || defaultUnit;
     } else if (bodyweight || timed) {
       // A bodyweight exercise's 0 is real, and so is a hold's with nothing added.
       weight = 0;
@@ -150,6 +155,11 @@ function numberText(value) {
   return value == null ? '?' : String(value);
 }
 
+// Beside rounds with weight added, a bodyweight round says so rather than "0".
+function weightText(value, bodyweight) {
+  return bodyweight && value != null && Number(value) === 0 ? 'BW' : numberText(value);
+}
+
 function holdSeconds(row) {
   if (row.saved && row.savedSet?.durationSeconds != null) return row.savedSet.durationSeconds;
   return Math.max(1, Math.round(row.seconds ?? row.fallbackSeconds ?? 30));
@@ -173,7 +183,7 @@ export function shownSeconds(row) {
 //   "35 lb × 12, 12, 10"    one weight
 //   "15, 15, 15 reps"       at bodyweight (nothing added)
 //   "0:20, 0:20, 0:15"      a hold
-//   "25×10, 20×10, 20×8 lb" the weight changes
+//   "25×10, 20×10, 20×8 lb" the weight changes ("BW×15, 5×10 lb" at bodyweight, then with some added)
 // A round that won't be saved is "–", a number nobody knows "?", and a line with every round off is
 // "Skipped". `state` is 'off', 'need' or ''.
 export function lineText(line) {
@@ -195,7 +205,7 @@ export function lineText(line) {
     return { text: `${numberText(w)} ${unit} × ${reps}`, state };
   }
   const each = rounds
-    .map((r) => (on(r) ? `${numberText(shownWeight(r))}×${numberText(shownReps(r))}` : DASH))
+    .map((r) => (on(r) ? `${weightText(shownWeight(r), line.bodyweight)}×${numberText(shownReps(r))}` : DASH))
     .join(', ');
   return { text: `${each} ${unit}`, state };
 }
@@ -294,6 +304,28 @@ export function editLine(run, personId, key, change) {
     ...run,
     review: { ...(run.review ?? {}), [personId]: { ...forPerson, [id]: { ...(forPerson[id] ?? {}), ...change } } },
   };
+}
+
+// The review sheet's switch. Off, the first round's weight is every round's, and the ones it replaced are
+// parked in the line's setting, so going back on restores them; typing the one weight drops them
+// (setEveryWeight). Rounds saved during the workout are never touched.
+export function splitWeight(run, personId, line, split) {
+  const open = line.rounds.filter((r) => !r.saved);
+  if (split) {
+    const parked = run.review?.[personId]?.[`line-${line.key}`]?.weights ?? {};
+    const back = open.reduce((r, row) => (row.index in parked ? editRow(r, personId, row.index, { weight: parked[row.index] }) : r), run);
+    return editLine(back, personId, line.key, { split: true, weights: null });
+  }
+  const weights = Object.fromEntries(open.map((r) => [r.index, r.weight]));
+  const same = editRows(run, personId, open.map((r) => r.index), { weight: open[0]?.weight ?? null });
+  return editLine(same, personId, line.key, { split: false, weights });
+}
+
+// The one weight, typed for every round.
+export function setEveryWeight(run, personId, line, weight) {
+  const indexes = line.rounds.filter((r) => !r.saved).map((r) => r.index);
+  const next = editRows(run, personId, indexes, { weight });
+  return run.review?.[personId]?.[`line-${line.key}`] ? editLine(next, personId, line.key, { weights: null }) : next;
 }
 
 // Whether a line shows a weight per round: chosen in the sheet, or because its rounds already differ.
