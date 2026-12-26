@@ -163,7 +163,9 @@ doc). Everything wider keeps the chrome above.
 - **The bar above laps the tabs by 1px**, and its rest line (or a timed routine's parts) lies on that seam
   as the divider. Without the lap a sliver of page showed there at some screen densities.
 - **`--tab-bar-height` is 0 when there are no tabs on the page** (signed out, admin, the full-page
-  screens), so a toast there doesn't float over nothing.
+  screens), so nothing there makes room for tabs that aren't drawn.
+- **Toasts sit at the top of the screen** (`.toast`), in the surface color (2.5). At the bottom they had to
+  climb over the tabs, the workout bar, the rest strip and the routine page's bar, each a different height.
 - **The bars hide while a field has focus.** In the app the page ends at the keyboard's top, so they would
   ride on it; in Safari, fixed bars have drifted around the keyboard in several iOS 26 versions (WebKit
   297779, 301857, 311821). The rule keys on focus, not the keyboard, which no browser reports the same way.

@@ -42,7 +42,7 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - The add screen adds in the order ticked and doesn't take focus. Builder screens hide the chrome.
 - `api/routines.js#routineBody` names every field sent: add new ones there.
 - Equipment is read from the name (`utils/exerciseEquipment.js`).
-- The bar keeps room above it for the Undo toast. Feedback inside a sheet is a line, never a toast.
+- Toasts drop in at the top (`.toast`), clear of the bar. Feedback inside a sheet is a line, never a toast.
 
 ## Runs and stable step ids
 
