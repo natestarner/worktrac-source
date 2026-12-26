@@ -307,11 +307,11 @@ function PRsTabContent() {
                       </div>
                     )}
                   </div>
-                  {/* maxWidth, not flexShrink: 0 alone. The caption for a session-level record is now
+                  {/* A max width (.pr-row-side), not flexShrink: 0 alone. The caption for a session-level record is now
                       a breakdown of the work behind it ("135lb×10, 3×155lb×8"), which is far longer
                       than the "One session" it replaced -- unbounded it would push the exercise name
                       on the left out of the row on a phone. */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, maxWidth: '58%' }}>
+                  <div className="pr-row-side" style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                     <div style={{ textAlign: 'right', minWidth: 0 }}>
                       {shown ? (
                         <>

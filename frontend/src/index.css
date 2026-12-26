@@ -969,6 +969,17 @@ button:not(.pressable):active:not(:disabled) {
   height: 44px;
 }
 
+.pr-row-side {
+  max-width: 58%;
+}
+
+/* On the narrowest phones "Longest distance" takes two lines, so "Rowing Machine" doesn't take four. */
+@media (max-width: 359px) {
+  .pr-row-side {
+    max-width: 43%;
+  }
+}
+
 .pr-row-value {
   color: var(--color-record-text);
   font-size: var(--text-xl);
@@ -6894,21 +6905,32 @@ button.person-row {
     }
 
     /* A distance beside a time: one size for both, stepped down together when either runs long
-       ("2,000", "1:52:30"), because two sizes side by side read as one number mattering less. The wider
-       number gets the wider share. */
-    .stepper-pair--distance {
+       ("2,000", "1:52:30"), as `.stepper-pair--distance` does everywhere. The wider number gets the
+       wider share. */
+    .stepper-pair.stepper-pair--distance {
       --pair-size: 28px;
       --distance-share: 0.42;
     }
 
-    .stepper-pair--distance.has-long {
+    .stepper-pair.stepper-pair--distance.has-long {
       --pair-size: 23px;
       --distance-share: 0.52;
     }
 
-    .stepper-pair--distance.has-hours {
+    .stepper-pair.stepper-pair--distance.has-hours {
       --pair-size: 20px;
-      --distance-share: 0.41;
+      --distance-share: 0.42;
+    }
+
+    /* A rowing marathon, "42,195" beside "3:05:10". */
+    .stepper-pair.stepper-pair--distance.has-longest {
+      --pair-size: 17px;
+      --distance-share: 0.49;
+    }
+
+    /* A note under one of the two ("Up to 999,999") leaves them level. */
+    .stepper-pair--distance {
+      align-items: flex-start;
     }
 
     .stepper-pair--distance > .stepper-row {
@@ -6917,11 +6939,6 @@ button.person-row {
 
     .stepper-pair--distance > .stepper-row:last-child {
       --stepper-share: calc(1 - var(--distance-share));
-    }
-
-    .stepper-pair--distance > .stepper-row:not(:only-child) .stepper-controls .stepper-value {
-      font-size: var(--pair-size);
-      font-variant-numeric: tabular-nums;
     }
   }
 
@@ -10949,6 +10966,29 @@ button.person-row {
   font-size: var(--text-base);
 }
 
+/* A distance and its time are always one size, on every width: two sizes side by side read as one
+   number mattering less. The phone rules set their own smaller sizes. */
+.stepper-pair--distance {
+  --pair-size: 28px;
+}
+
+.stepper-pair--distance.has-long {
+  --pair-size: var(--text-2xl);
+}
+
+.stepper-pair--distance.has-hours {
+  --pair-size: var(--text-xl);
+}
+
+.stepper-pair--distance.has-longest {
+  --pair-size: 17px;
+}
+
+.stepper-pair--distance > .stepper-row:not(:only-child) .stepper-controls .stepper-value {
+  font-size: var(--pair-size);
+  font-variant-numeric: tabular-nums;
+}
+
 /* N32: "+ Add weight" on a bodyweight move, under the reps, until it is asked for. */
 .add-weight-row {
   display: flex;
@@ -11462,10 +11502,11 @@ button.person-row {
    the same way.
    `display: none` for the reason at `.exercise-filter-input` above. The room they take stays reserved
    (.app-shell's padding), so nothing on the page moves when they go or come back. Fields that open no
-   keyboard are left out. */
+   keyboard are left out, the read-only Time box with them: it opens a wheel, and the bars coming back
+   as a finger landed on Log set took the tap. */
 @media (max-width: 599px), (hover: none) and (pointer: coarse) {
   .app-shell:has(
-      input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='date'], [type='time'], [type='datetime-local']):focus,
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='date'], [type='time'], [type='datetime-local'], [readonly]):focus,
       textarea:focus,
       [contenteditable='true']:focus
     )
@@ -11476,7 +11517,7 @@ button.person-row {
 
 @media (max-width: 599px) {
   .app-shell:has(
-      input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='date'], [type='time'], [type='datetime-local']):focus,
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='date'], [type='time'], [type='datetime-local'], [readonly]):focus,
       textarea:focus,
       [contenteditable='true']:focus
     )
