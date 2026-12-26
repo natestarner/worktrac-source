@@ -84,6 +84,15 @@ thousands mark before three digits (a weight has at most two decimals). Reps are
 - Formatting (`formatRestTime`) and parsing (`parseDuration`) of `m:ss` stay in step.
 - Start/Stop timer is `variant="dark"`; `secondary` disappears on this card.
 
+## Distance beside time (`distanceStyle`, from the CATALOG row)
+
+- With no history both start blank and Log set reads "Enter a time": nothing is made up.
+- The distance is optional and has no "+ Add". Emptied or stepped to 0 it is null.
+- Units and the vest switch live in Customize and store nothing: the unit follows the last set, so
+  they work offline.
+- Both numbers are always one size (`.stepper-pair--distance`). The Time box opens no keyboard, so it is
+  left out of the rule that hides the bottom bars.
+
 ## Timers are wall-clock, never counted ticks
 
 iOS suspends timers when the screen locks. Starts are persisted through `AppStateContext`, so the

@@ -41,7 +41,8 @@ public class AiConnectController {
     public record RequestKey(String request) {
     }
 
-    public record Approval(String request, List<Long> people, String timeZone) {
+    // adult: the consent page's "I'm 18 or older" tick. Absent (a page loaded before it existed) is no.
+    public record Approval(String request, List<Long> people, String timeZone, Boolean adult) {
     }
 
     public record Redirect(String redirectUrl) {
@@ -57,7 +58,7 @@ public class AiConnectController {
     @RequiresPermission(anyMember = true)
     public Redirect approve(@RequestBody Approval body) {
         return new Redirect(oauth.approve(currentUser.access(), currentUser.get().tokenVersion(), body.request(),
-                body.people(), body.timeZone()));
+                body.people(), body.timeZone(), Boolean.TRUE.equals(body.adult())));
     }
 
     @PostMapping("/requests/deny")

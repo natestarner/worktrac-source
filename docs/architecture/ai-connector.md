@@ -15,7 +15,9 @@ the "Huddle AI Connector Plan" doc (decisions table at its top). Invariants a ch
 2. The AI app sends them to `app.huddle.fitness/connect`. Signed out, they sign in with the app's
    ordinary sign-in (password, Apple, Google) and come straight back (`lib/afterSignIn.js`).
 3. The consent page names the app and the domain it will return to, and lists the people they can
-   share, with only "you" ticked. **Allow** sends them back to the AI app with a one-time code.
+   share, with only "you" ticked. They confirm "I'm 18 or older" (unticked to start, for every login and
+   every app; `approve` refuses without it; nothing is stored, and connections made before 2.4 were
+   never asked). **Allow** sends them back to the AI app with a one-time code.
 4. App Settings → **Connected AI apps** lists their connections (whose training each reads, last
    used, requests today and this month) with **Disconnect**. The owner sees every connection in the
    household. Anyone included in somebody else's connection is told so there.

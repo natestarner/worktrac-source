@@ -2097,8 +2097,8 @@ export default function HelpTab() {
             steps and the address to copy.
           </li>
           <li>
-            Sign in to Huddle when it asks, tick whose training the app can read, and tap{' '}
-            <T>Allow</T>. Only you are ticked to start.
+            Sign in to Huddle when it asks, tick whose training the app can read, confirm
+            you&rsquo;re 18 or older, and tap <T>Allow</T>. Only you are ticked to start.
           </li>
           <li>
             <strong>Claude:</strong> works on every Claude plan, including Free, which allows one custom

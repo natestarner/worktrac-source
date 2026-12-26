@@ -159,7 +159,7 @@ every current export carries.
 `manual` is true unless the file positively says every row was live, so a spreadsheet with no
 `Session Type` column yields manual sessions throughout — the truthful reading of a backfill.
 
-### `Session End` is the workout's own end (the last column)
+### `Session End` is the workout's own end
 
 Every export since the end-time edit (#715) writes each workout's `endedAt`, blank while it is
 still going, on every row of it, after `Reps Not Recorded` so no earlier column moves. An import
@@ -182,6 +182,15 @@ fall before the start.
 > ⚠️ **`endedAt` is never left null on a created session.** `WorkoutSessionService.getLiveSession`
 > takes the person's first session with a null `endedAt`, so an imported 2019 workout with an open
 > end would become their live session and quietly swallow the next set they logged.
+
+### `Distance` and `Distance Unit` (the last two columns)
+
+After `Session End`, so no earlier column moves. Written only where a set has a distance; the unit is
+`mi`, `km` or `m`. An import reads a file without them as before.
+
+- **Not part of a set's identity.** A file exported before the columns existed must still match the
+  sets it came from, so a re-import skips the set rather than adding it twice (and doesn't fill in a
+  distance on a set that is already there).
 
 ### `Set #` is advisory, never structural
 
