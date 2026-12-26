@@ -37,27 +37,24 @@ test.describe('Numbers typed on Log', () => {
 
   // Typed before last time had loaded, the weight left Reps at a dash for good and Log set saved 8.
   test('a weight typed before last time has loaded never logs reps that are not on screen', async ({ page, request }) => {
-    await registerHousehold(page, request, 'Casey');
-    await pickExercise(page, 'Barbell Bench Press');
-    await logSetAt(page, 135, 5);
-    await waitForOutboxDrain(page);
-
-    // Both places last time comes from: the exercise's summary, and History.
+    // Both places last time comes from: the exercise's summary, and History. Held from the start, so
+    // nothing on the device has the answer either.
     let release = () => {};
     const held = new Promise<void>((resolve) => { release = resolve; });
     await page.route(/\/api\/people\/.*\/(summary|history)\b/, async (route) => { await held; await route.fallback(); });
-    await page.reload();
+    await registerHousehold(page, request, 'Casey');
     await pickExercise(page, 'Barbell Bench Press');
     const weight = page.getByRole('textbox', { name: 'Weight (lb)' });
     await weight.fill('140');
     await weight.press('Enter');
     await expect(weight).toHaveValue('140');
+    await expect(page.getByRole('button', { name: 'Log set' })).toBeDisabled();
     release();
-    await expect(page.getByRole('textbox', { name: 'Reps' })).toHaveValue('5');
+    await expect(page.getByRole('textbox', { name: 'Reps' })).toHaveValue('8');
     await expect(weight).toHaveValue('140');
     await logSetButton(page).click();
     await dismissPrCelebration(page);
-    await expect(page.getByText('140 lb × 5').first()).toBeVisible();
+    await expect(page.getByText('140 lb × 8').first()).toBeVisible();
   });
 
   test('typing over a number that was just tapped replaces it', async ({ page, request }) => {
