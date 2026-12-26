@@ -155,7 +155,8 @@ function Playing() {
   // measured is the same with and without it; see useHeroRoom.
   const heroTakenRef = useRef(0);
   const heroRoom = useHeroRoom(heroRef, heroTakenRef);
-  const hero = onStep && heroRoom >= HERO_MIN;
+  // Getting ready shows it too, for the step about to start (Nate, 2026-12-26); a rest is about resting.
+  const hero = (onStep || view.kind === SEGMENT.READY) && heroRoom >= HERO_MIN;
   useLayoutEffect(() => {
     heroTakenRef.current = hero ? heroRoom + HERO_GAP : 0;
   }, [hero, heroRoom]);
@@ -163,6 +164,8 @@ function Playing() {
   const lanesRef = useRef(null);
   const nextBarRef = useRef(null);
   const lastSeg = useRef(view.segIndex);
+  // The get-ready's big picture is already the first step's: nothing flies when that step starts.
+  const heroStays = useRef(false);
   const lastNextRect = useRef(null);
   const [sweeping, setSweeping] = useState(false);
   useLayoutEffect(() => {
@@ -172,7 +175,7 @@ function Playing() {
       const forward = view.segIndex > from;
       const rect = lastNextRect.current;
       const thumb = nowThumbRef.current;
-      if (forward && rect && thumb) {
+      if (forward && rect && thumb && !heroStays.current) {
         const to = thumb.getBoundingClientRect();
         if (to.width > 0) {
           const dx = rect.left + rect.width / 2 - (to.left + to.width / 2);
@@ -201,6 +204,7 @@ function Playing() {
       });
       setSweeping(true);
     }
+    heroStays.current = hero && view.kind === SEGMENT.READY;
     lastNextRect.current = nextThumbRef.current?.getBoundingClientRect() ?? null;
   });
   useEffect(() => {

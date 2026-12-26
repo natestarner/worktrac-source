@@ -2494,7 +2494,7 @@ describe('ExerciseDetail PR badge folds in sets that have not synced yet', () =>
   }
 
   function rowFor(text) {
-    return screen.getByText(text).parentElement;
+    return screen.getByText(text, { ignore: '.best-set' }).parentElement;
   }
 
   function logSetButton() {
@@ -2804,6 +2804,50 @@ describe('ExerciseDetail weight prefill', () => {
     expect(screen.getByLabelText('Weight (lb)')).toHaveValue('100');
     fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
     await waitFor(() => expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining({ weight: 100, reps: 12 })));
+  });
+
+  // Nate, 2026-12-26: an emptied box saved 0. It asks instead, from the moment it is empty, and last time's
+  // number never creeps back into it.
+  it.each([
+    ['Weight (lb)', 'Enter a weight', '105', { weight: 105, reps: 12 }],
+    ['Reps', 'Enter reps', '6', { weight: 95, reps: 6 }],
+  ])('an emptied %s asks for its number, and logs the one typed next', async (label, ask, typed, saved) => {
+    getExerciseSummary.mockResolvedValue({ lastSession: { sets: [{ weight: 95, reps: 12, unit: 'lb' }] }, best: null });
+    renderWithQuery(<Harness loadType="external" />);
+    await waitFor(() => expect(screen.getByLabelText('Weight (lb)')).toHaveValue('95'));
+    const box = screen.getByLabelText(label);
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '' } });
+    expect(screen.getByRole('button', { name: ask })).toBeDisabled();
+    fireEvent.blur(box);
+    expect(box).toHaveValue('');
+    expect(box).toHaveClass('stepper-value--needed');
+    fireEvent.click(screen.getByRole('button', { name: ask }));
+
+    // The other number can be changed without this one coming back.
+    fireEvent.click(screen.getByTitle(label === 'Reps' ? 'Increase Weight (lb)' : 'Increase Reps'));
+    fireEvent.click(screen.getByTitle(label === 'Reps' ? 'Decrease Weight (lb)' : 'Decrease Reps'));
+    expect(box).toHaveValue('');
+    expect(logLiveSet).not.toHaveBeenCalled();
+
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: typed } });
+    fireEvent.blur(box);
+    fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
+    await waitFor(() => expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining(saved)));
+  });
+
+  it('emptied added weight on a bodyweight move is none, and shows it', async () => {
+    getExerciseSummary.mockResolvedValue({ lastSession: { sets: [{ weight: 25, reps: 8, unit: 'lb' }] }, best: null });
+    renderWithQuery(<Harness loadType="bodyweight" />);
+    await waitFor(() => expect(screen.getByLabelText('Added (lb)')).toHaveValue('25'));
+    fireEvent.click(screen.getByTitle('Increase Added (lb)')); // keeps the box open at 0
+    const added = screen.getByLabelText('Added (lb)');
+    fireEvent.focus(added);
+    fireEvent.change(added, { target: { value: '' } });
+    fireEvent.blur(added);
+    fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
+    await waitFor(() => expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining({ weight: 0, reps: 8 })));
   });
 
   // A catalog cached before load types existed (axis D) has no loadType: the safe reading.

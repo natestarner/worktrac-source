@@ -18,8 +18,7 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { IconTrash } from '../shared/icons';
 import BackLink from '../shared/BackLink';
 import { useGoBack } from '../../hooks/useGoBack';
-import useSelectOnFocus from '../../hooks/useSelectOnFocus';
-import { FIELD_LIMITS } from '../../utils/fieldLimits';
+import TargetField from '../routines/TargetField';
 
 /**
  * Check-ins for the ACTIVE person: a weigh-in, a note, or both.
@@ -36,7 +35,6 @@ import { FIELD_LIMITS } from '../../utils/fieldLimits';
  * forbids.
  */
 export default function CheckInsTab() {
-  const selectOnFocus = useSelectOnFocus();
   const goBack = useGoBack();
   const queryClient = useQueryClient();
   const { account, people } = useAuth();
@@ -132,19 +130,13 @@ export default function CheckInsTab() {
           <label htmlFor="check-in-weight" style={fieldLabelStyle}>
             Body weight ({account?.defaultUnit || 'lb'})
           </label>
-          <input
+          {/* Whatever it can't take (a letter, a third decimal) is refused as it is typed, like every
+              number box: a number input showed "62,5" and handed over nothing. */}
+          <TargetField
             id="check-in-weight"
-            type="number"
-            inputMode="decimal"
-            min={0}
-            // The column's ceiling (FIELD_LIMITS.maxWeight); past it the server says so, and the
-            // draft stays as typed.
-            max={FIELD_LIMITS.maxWeight}
-            step="any"
-            {...selectOnFocus}
-            value={draft.bodyWeight}
-            onChange={(e) => setCheckInDraft({ bodyWeight: e.target.value })}
-            style={inputStyle}
+            decimal
+            value={draft.bodyWeight === '' ? null : Number(draft.bodyWeight)}
+            onCommit={(weight) => setCheckInDraft({ bodyWeight: weight == null ? '' : String(weight) })}
           />
 
           <label htmlFor="check-in-body" style={{ ...fieldLabelStyle, marginTop: 'var(--space-3)' }}>

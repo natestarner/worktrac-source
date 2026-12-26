@@ -17,11 +17,12 @@ import {
 import { useStepperIncrements } from '../../hooks/useStepperIncrements';
 import WeightRepsStepper from '../log/WeightRepsStepper';
 import { FIELD_LIMITS, clampWeight } from '../../utils/fieldLimits';
+import { leaveNumberBox } from '../../utils/typedNumber';
 import DurationWheel from './DurationWheel';
 import Modal from './Modal';
 import { cancelButtonStyle } from './ConfirmDialog';
 import Button from './Button';
-import { weightLabel } from '../../utils/exerciseLoad';
+import { isBodyweightLoad, weightLabel } from '../../utils/exerciseLoad';
 
 // exerciseId/sessionId are always taken from the caller's own context (ExerciseDetail already
 // knows both) rather than read off `set` -- a synced set carries them too, but an offline-logged,
@@ -80,8 +81,15 @@ export default function EditSetModal({
   // The question Log set asks in a dialog, asked in place: a dialog here would be a modal over a modal.
   const pace = takesDistance ? formatPace({ distance, distanceUnit, durationSeconds }, style) : null;
   const tooFast = takesDistance && isImplausiblePace({ distance, distanceUnit, durationSeconds }, style);
+  // A box emptied here asks for its number, as on the Log screen, and only added weight may be left empty.
+  const [typing, setTyping] = useState({});
+  const blank = (field, value) => typing[field] === 'empty' || (value == null && typing[field] == null);
+  const mayBeEmpty = isBodyweightLoad(loadType);
+  const needsWeight = !mayBeEmpty && blank('weight', weight);
+  const needsReps = !isDuration && blank('reps', reps);
 
   function handleSave() {
+    if (leaveNumberBox()) return;
     // Show the new values immediately (offline included, where the write settles only on
     // reconnect). Skipped when there's no session yet -- the very first set(s) of an offline
     // workout live only as mutation state, not in this cache (see pendingBeforeSession).
@@ -113,13 +121,15 @@ export default function EditSetModal({
       label={weightLabel(loadType, set.unit || 'lb')}
       value={weight}
       size="sm"
-      onDec={() => setWeight(Math.max(0, Math.round((weight - step) * 2) / 2))}
-      onInc={() => setWeight(clampWeight(Math.round((weight + step) * 2) / 2))}
+      onDec={() => setWeight(Math.max(0, Math.round(((weight ?? set.weight) - step) * 2) / 2))}
+      onInc={() => setWeight(clampWeight(Math.round(((weight ?? set.weight) + step) * 2) / 2))}
       // Clamped like the - button is: a typed "-50" parses to -50, and EditSetRequest answers a
       // negative weight with a 400 -- terminal for a durable write, so the edit would be
       // discarded rather than corrected.
-      onChange={(next) => setWeight(clampWeight(next))}
-      atMin={weight <= 0}
+      onChange={(next) => setWeight(next != null ? clampWeight(next) : mayBeEmpty ? 0 : null)}
+      onTypingChange={(state) => setTyping((now) => ({ ...now, weight: state }))}
+      highlight={needsWeight}
+      atMin={weight != null && weight <= 0}
       max={FIELD_LIMITS.maxWeight}
     />
   );
@@ -194,10 +204,12 @@ export default function EditSetModal({
           label="Reps"
           value={reps}
           size="sm"
-          onDec={() => setReps(Math.max(0, reps - 1))}
-          onInc={() => setReps(reps + 1)}
-          onChange={(next) => setReps(Math.max(0, next))}
-          atMin={reps <= 0}
+          onDec={() => setReps(Math.max(0, (reps ?? set.reps) - 1))}
+          onInc={() => setReps((reps ?? set.reps) + 1)}
+          onChange={(next) => setReps(next == null ? null : Math.max(0, next))}
+          onTypingChange={(state) => setTyping((now) => ({ ...now, reps: state }))}
+          highlight={needsReps}
+          atMin={reps != null && reps <= 0}
           whole
           max={FIELD_LIMITS.maxReps}
         />
@@ -216,12 +228,13 @@ export default function EditSetModal({
         </button>
         <Button
           onClick={handleSave}
-          disabled={tooShort}
+          disabled={tooShort || needsWeight || needsReps}
           style={{ flex: 1, padding: 14, background: 'var(--color-accent)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}
         >
-          {tooFast ? 'Save anyway' : 'Save'}
+          {needsWeight ? 'Enter a weight' : needsReps ? 'Enter reps' : tooFast ? 'Save anyway' : 'Save'}
         </Button>
       </div>
+      {needsWeight && <p className="first-set-weight-hint">Enter 0 for bodyweight</p>}
     </Modal>
   );
 }

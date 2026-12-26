@@ -226,7 +226,76 @@ check(w.sets.isEmpty && w.waiting == 1 && w.outbox.allSatisfy { $0.login == "1:2
 let kept = try! JSONDecoder().decode(WatchWorkout.self, from: JSONEncoder().encode(w))
 check(kept.waiting == 1 && kept.login == "5:6", "all of it survives a restart")
 
+print("Watch: what a number box shows is what is saved")
+// The web app's own is e2e/tests/number-boxes.spec.ts.
+/// What was just sent, written the way the boxes write it.
+func boxes(_ set: WatchSet) -> [String] { [Say.weight(set.weight), set.durationSeconds.map { Say.clock($0) } ?? "\(set.reps)"] }
+func boxes(_ edit: WatchEdit) -> [String] { [Say.weight(edit.weight), edit.durationSeconds.map { Say.clock($0) } ?? "\(edit.reps)"] }
+func boxes(_ draft: WatchWorkout.Draft, hold: Bool) -> [String] { [draft.shown(.weight), draft.shown(hold ? .seconds : .reps)] }
+/// Last time's numbers as a history can hold them, for the first exercise (a lift) or the second (a hold).
+func from(_ weight: Double, _ reps: Int, _ seconds: Int?, today: Bool = false) -> WatchPlan {
+    var p = plan(at: t0)
+    let fact = WatchPlan.SetFacts(weight: weight, reps: reps, seconds: seconds, at: today ? t0 - 60_000 : nil, id: today ? 70 : nil)
+    var tree = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as! [String: Any]
+    var people = tree["people"] as! [[String: Any]]
+    let set = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(fact))
+    people[0]["numbers"] = [seconds == nil ? "1" : "2": ["last": today ? [] : [set], "today": today ? [set] : []] as [String: Any]]
+    tree["people"] = people
+    p = try! JSONDecoder().decode(WatchPlan.self, from: JSONSerialization.data(withJSONObject: tree))
+    return p
+}
+let starts: [(Double, Int, Int?)] = [
+    (0, 0, nil), (95, 5, nil), (102.25, 8, nil), (33.333, 8, nil), (9999.99, 999, nil), (20_000, 2_000, nil), (-5, -1, nil),
+    (0, 0, 0), (10.125, 0, 45), (0, 0, 3600)]
+let turns = [0, 1, -1, 3, -200, 20_000]
+var apart: [String] = []
+for start in starts {
+    let hold = start.2 != nil, second: WatchWorkout.Draft.Field = hold ? .seconds : .reps
+    for up in turns {
+        for along in turns {
+            // The set to log next.
+            w = fresh(from(start.0, start.1, start.2))
+            w.start(w.person!.routines[0], for: 7, now: t0)
+            if hold { w.go(to: 1, for: 7, now: t0) }
+            var typed: WatchWorkout.Typed?
+            for (field, clicks) in [(WatchWorkout.Draft.Field.weight, up), (second, along)] where clicks != 0 {
+                typed = .init(spot: w.spot(7), draft: w.numbers(7, typed).turned(field, by: clicks, for: w.person!))
+            }
+            var shown = w.numbers(7, typed)
+            w.log(shown, for: 7, now: t0 + 1000)
+            if boxes(shown, hold: hold) != boxes(w.outbox.last { $0.set != nil }!.set!) { apart.append("log \(start) \(up) \(along)") }
+            // One logged here, then changed.
+            shown = WatchWorkout.Draft(w.today(7, hold ? 2 : 1)[0]).turned(.weight, by: up, for: w.person!).turned(second, by: along, for: w.person!)
+            w.change(w.today(7, hold ? 2 : 1)[0], of: w.step(7)!, for: 7, to: shown, now: t0 + 2000)
+            if boxes(shown, hold: hold) != boxes(w.outbox.last { $0.set != nil }!.set!) { apart.append("change \(start) \(up) \(along)") }
+            // One logged on the iPhone, then changed here.
+            w = fresh(from(start.0, start.1, start.2, today: true))
+            w.start(w.person!.routines[0], for: 7, now: t0)
+            if hold { w.go(to: 1, for: 7, now: t0) }
+            shown = WatchWorkout.Draft(w.today(7, hold ? 2 : 1)[0]).turned(.weight, by: up, for: w.person!).turned(second, by: along, for: w.person!)
+            w.change(w.today(7, hold ? 2 : 1)[0], of: w.step(7)!, for: 7, to: shown, now: t0 + 2000)
+            if boxes(shown, hold: hold) != boxes(w.outbox.last { $0.edit != nil }!.edit!) { apart.append("edit \(start) \(up) \(along)") }
+        }
+    }
+}
+check(apart.isEmpty, "from every start, turned every way, logged or corrected \(apart.prefix(5))")
+w = fresh(from(95, 5, nil))
+w.start(w.person!.routines[0], for: 7, now: t0)
+let mine = WatchWorkout.Typed(spot: w.spot(7), draft: w.draft(7).turned(.weight, by: 4, for: w.person!))
+check(w.numbers(7, mine).weight == 105, "four clicks are four of their steps")
+w.take(from(135, 3, nil), login: "1:2", held: [], now: t0 + 1000)
+check(w.numbers(7, mine).weight == 105 && w.numbers(7, nil).weight == 135, "numbers they changed stay when the iPhone sends others")
+w.go(to: 1, for: 7, now: t0 + 2000)
+check(w.numbers(7, mine) == w.draft(7), "and never land on another exercise")
+
 print("Watch: correcting a set")
+let three = #"[{"weight":80,"reps":9,"seconds":null,"at":\#(Int(t0 - 90_000)),"id":70},{"weight":85,"reps":9,"seconds":null,"at":\#(Int(t0 - 60_000)),"id":71}]"#
+w = fresh(plan(at: t0, today: three))
+let open = w.today(7, 1)[1]
+w.take(plan(at: t0 + 1000, today: #"[{"weight":85,"reps":9,"seconds":null,"at":\#(Int(t0 - 60_000)),"id":71}]"#), login: "1:2", held: [], now: t0 + 1000)
+check(w.find(open, 7, 1)?.id == 71, "the set they opened is still the one, with one before it deleted on the iPhone")
+w.take(plan(at: t0 + 2000), login: "1:2", held: [], now: t0 + 2000)
+check(w.find(open, 7, 1) == nil, "and none, once it is deleted too")
 w = fresh(plan(at: t0))
 w.start(w.person!.routines[0], for: 7, now: t0)
 w.log(w.draft(7), for: 7, now: t0 + 1000)
@@ -357,7 +426,7 @@ let state = #"{"play":\#(circuit),"state":{"seg":3,"segStartedAt":\#(Int(t0 + 60
 w = fresh(plan(at: t0 + 61_000, active: "a", timed: state))
 check(timed(t0 + 70_000).remaining(t0 + 70_000) == 20_000 && w.title(7) == "Legs", "started on the iPhone, it runs on here")
 w.play(7, now: t0 + 95_000) { $0.end($1) }
-check(w.places[7]!.timed!.sets(for: 7, run: w.places[7]!.run!).map(\.exerciseId) == [2], "a set already logged on the iPhone isn't saved twice, and ending on a step that waits isn't doing it")
+check(w.places[7]!.timed!.sets(for: 7, run: w.places[7]!.run!).map(\.exerciseId) == [2, 3], "a set already logged on the iPhone isn't saved twice")
 w.finishTimed(7, saving: false, now: t0 + 96_000)
 check(w.waiting == 0 && w.training.isEmpty, "not saving saves nothing")
 w = fresh(plan(at: t0 + 61_000, active: "a", timed: String(state.dropLast()) + #","follows":true}"#))

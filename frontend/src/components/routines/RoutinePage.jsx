@@ -9,24 +9,22 @@ import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useRoutines } from '../../hooks/useRoutines';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
-import { formatRestTime } from '../../utils/datetime';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { routineFacts, routineMeta, routineMetaExtra, routineWho } from '../../utils/routineCard';
-import { COUNTDOWN, MAIN, SECTIONS, SECTION_NAMES, hasSections, isTimedRoutine, roundsOf, sectionOf } from '../../utils/timedSteps';
+import { isTimedRoutine } from '../../utils/timedSteps';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
-import ExerciseThumb from '../shared/ExerciseThumb';
 import HuddleMark from '../shared/HuddleMark';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
-import SectionLabel from '../shared/SectionLabel';
 import Skeleton from '../shared/Skeleton';
-import { IconClipboardList, IconLock, IconShare } from '../shared/icons';
+import { IconClipboardList, IconLock, IconPlay, IconShare } from '../shared/icons';
 import RoutineDrawings from './RoutineDrawings';
+import RoutineSteps from './RoutineSteps';
 import RoutineUpdateLine from './RoutineUpdate';
 import ShareSheet from './ShareSheet';
 import { ROUTINES_PATH } from './routineRoutes';
@@ -34,7 +32,8 @@ import { useOpenBuilder } from './useOpenBuilder';
 import { useRoutineStart } from './useRoutineStart';
 
 // A routine's own page (the routines list hand-off, phase 1): up to four drawings, the name, the meta
-// line, who it comes from, then the steps as Warm-up, Workout (boxed, "Repeats 3 times") and Cool-down.
+// line, who it comes from, then the steps as Warm-up, Workout (boxed, "Repeats 3 times") and Cool-down,
+// in the builder's and the player's own containers.
 // A bar at the bottom holds Start and Edit (Your targets for someone following a family routine
 // somebody else manages, on a timed routine only). Someone who can only look gets no bar at all (Duet
 // loop 5, N23): the notice at the top already says whose it is.
@@ -193,13 +192,7 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
             {facts.rest.map((fact) => ` · ${fact}`).join('')}
           </p>
         </div>
-        {/* Under the dark cover the list needs a heading of its own (Duet loop 5, round 2). */}
-        {routine.exercises.length > 0 && (
-          <SectionLabel as="h2" className="shared-steps-label">
-            Exercises
-          </SectionLabel>
-        )}
-        <Steps routine={routine} exerciseById={exerciseById} />
+        <RoutineSteps routine={routine} exerciseById={exerciseById} />
       </>
     );
   }
@@ -224,67 +217,9 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
       {extra && <div className="routine-page-meta-extra">{extra}</div>}
       {who && <div className="routine-page-who">{who}</div>}
       {notice}
-      <Steps routine={routine} exerciseById={exerciseById} />
+      <RoutineSteps routine={routine} exerciseById={exerciseById} />
     </>
   );
-}
-
-// Sections and rounds only on a timed routine: on a standard one they are not played (Nate, Dec 13),
-// so its steps are one list, names only.
-function Steps({ routine, exerciseById }) {
-  const timed = isTimedRoutine(routine);
-  if (!timed || !hasSections(routine)) {
-    return (
-      <section className="routine-page-steps" aria-label="Steps">
-        <StepList steps={routine.exercises} timed={timed} exerciseById={exerciseById} />
-      </section>
-    );
-  }
-  const rounds = roundsOf(routine);
-  return (
-    <div className="routine-page-steps">
-      {SECTIONS.map((section) => {
-        const steps = routine.exercises.filter((s) => sectionOf(s) === section);
-        if (steps.length === 0) return null;
-        const repeats = section === MAIN && rounds > 1;
-        return (
-          <section key={section} aria-label={SECTION_NAMES[section]} className={repeats ? 'routine-page-repeats' : undefined}>
-            <h2 className="routine-page-section">
-              {SECTION_NAMES[section]}
-              {repeats && <span>{`Repeats ${rounds} times`}</span>}
-            </h2>
-            <StepList steps={steps} timed exerciseById={exerciseById} />
-          </section>
-        );
-      })}
-    </div>
-  );
-}
-
-function StepList({ steps, timed, exerciseById }) {
-  return (
-    <ol className="routine-page-list">
-      {steps.map((step, i) => (
-        <li key={step.id ?? `${step.exerciseId}-${i}`}>
-          <div className="routine-page-step-row">
-            <ExerciseThumb exercise={exerciseById.get(step.exerciseId) ?? { name: step.exerciseName }} />
-            <span className="routine-page-step-name">{step.exerciseName}</span>
-            {timed && <span className="routine-page-step-time">{stepTime(step)}</span>}
-          </div>
-          {/* The step note (Duet loop 3, S1): a quiet secondary line, as in the builder, running the
-              full width UNDER the step's row (round 1: beside the time it squeezed to a sliver at
-              320px). Its line breaks are kept. Your own routine and a shared one alike. */}
-          {step.note && <p className="routine-step-setting-line routine-page-step-note">{step.note}</p>}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-// "0:40" for a countdown with a time, else "Until done" (an Until done step, or a countdown with no
-// time yet, which plays as Until done).
-function stepTime(step) {
-  return step.stepMode === COUNTDOWN && step.durationSeconds > 0 ? formatRestTime(step.durationSeconds) : 'Until done';
 }
 
 // The bottom bar, in the page's flow and stuck above the session bar (--bottom-bar-height, which the
@@ -310,6 +245,7 @@ function PageBar({ routine, personId, canWrite, ownerName, familyAccess, onStart
         </Button>
       ) : (
         <Button variant="primary" onClick={onStart} aria-label={`Start ${routine.name}`} style={{ flex: 1 }}>
+          <IconPlay size={16} />
           Start
         </Button>
       )}
