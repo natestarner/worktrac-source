@@ -4,6 +4,8 @@
 #
 # Both lanes first ran green on 2026-10-24 (certificates, then beta for Huddle Lower).
 
+require_relative "listing"
+
 default_platform(:ios)
 
 # The two app variants. Lower is TestFlight-only and points at the lower backend; it is never
@@ -133,5 +135,45 @@ platform :ios do
 
     # Promotion from TestFlight to the App Store stays a manual click in App Store Connect.
     upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: true)
+  end
+
+  # app-store-listing.yml. Never submits for review: listing.rb refuses it, and so does the call below.
+  desc "Fill in Huddle's App Store version page, or only check it"
+  lane :listing do |options|
+    writing = options.fetch(:mode) == "fill-in"
+    Listing.guard(writing: writing)
+    asc_api_key # fastlane keeps it for every call below
+    identifier = VARIANTS["production"][:bundle_id]
+    begin
+      page = Listing::Page.new(
+        app: Spaceship::ConnectAPI::App.find(identifier),
+        version: options.fetch(:version).to_s,
+        build: options.fetch(:build),
+        notes_file: options[:notes],
+        pictures: options[:pictures],
+        log: ->(line) { UI.message(line) },
+      )
+      if writing
+        page.fill_in
+        if options[:pictures]
+          upload_to_app_store(
+            app_identifier: identifier,
+            screenshots_path: options[:pictures],
+            overwrite_screenshots: true,
+            skip_metadata: true,
+            skip_binary_upload: true,
+            skip_app_version_update: true,
+            submit_for_review: false,
+            run_precheck_before_submit: false,
+            force: true,
+          )
+        end
+        page.confirm
+      else
+        page.check
+      end
+    rescue Listing::Problem => e
+      UI.user_error!(e.message)
+    end
   end
 end
