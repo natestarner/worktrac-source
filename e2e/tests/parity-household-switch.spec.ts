@@ -103,6 +103,6 @@ forEachConnectivityMode<void>('a set logged after switching household behaves th
   // NOT prove the persisted scope key is right; see the header for why, and where that is proven.)
   afterReconnect: async (page) => {
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText(EXERCISE, { exact: true }).first()).toBeVisible();
+    await expect(page.locator('#main-content').getByText(EXERCISE, { exact: true }).first()).toBeVisible();
   },
 });

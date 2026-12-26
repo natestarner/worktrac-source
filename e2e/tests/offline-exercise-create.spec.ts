@@ -13,7 +13,7 @@ test.describe('Offline mode — create an exercise and log against it', () => {
     await goHardOffline(page);
     // Create the exercise offline -- opens its detail screen on a temp id.
     await addOwnExercise(page, 'Zorp Squat');
-    await expect(page.getByText('Zorp Squat')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Zorp Squat')).toBeVisible();
 
     // Log a set against the not-yet-synced exercise; both the create and the set are now queued
     // (already editable/deletable -- see offline-outbox.spec.ts's note on paused rows).
