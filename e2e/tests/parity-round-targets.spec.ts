@@ -97,8 +97,8 @@ forEachConnectivityMode<void>('each round shows and reviews its own planned numb
     await sheet.getByRole('button', { name: 'Done', exact: true }).click();
     await review(page).getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page).toHaveURL(/\/app\/log$/);
-    const done = page.getByRole('dialog', { name: `End ${NAME}?` });
-    await done.getByRole('button', { name: 'End routine & workout' }).click();
+    const done = page.getByRole('dialog', { name: 'End this workout?' });
+    await done.getByRole('button', { name: 'End workout' }).click();
     const workoutDone = page.getByRole('dialog', { name: 'Workout done' });
     await workoutDone.getByRole('button', { name: 'Just me' }).click();
     await expect(workoutDone).toHaveCount(0);
