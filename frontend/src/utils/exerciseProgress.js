@@ -1,6 +1,6 @@
 import { combineExercise, exerciseTrend, isoDay, localDay, prBoard } from './statsFromHistory';
 import { convertDistance, hasDistance, paceNumber } from './distance';
-import { ranksOnValue } from './formulas';
+import { comparableLb, distanceMeasure, ranksOnValue, speedMeasure } from './formulas';
 
 // One exercise over the period picked, as Trends draws it: its line on its own page, and its row in the list.
 // Read off the History digests (statsFromHistory.js), so it works with no signal by the same code.
@@ -19,8 +19,9 @@ function kindOf(exercise, points) {
 }
 
 // `style` is how the exercise says its pace (distance.js#distanceStyleOf). Null for an exercise with no sets here.
-// Each point is exerciseTrend's, plus the sets, the note left on that exercise that day, and how far and how
-// fast, in the unit of the latest set with a distance.
+// Each point is exerciseTrend's, plus the sets, the note left on that exercise that day, the best estimate among the
+// sets with weight on (est1rmLb is a rep count when a bodyweight set was the best one), and how far and how fast, in
+// the unit of the latest set with a distance.
 export function exerciseProgress(digests, exerciseId, { weeks, zone, now, windowStart = null, style = null }) {
   const exercise = combineExercise(digests, exerciseId);
   if (!exercise) return null;
@@ -34,13 +35,20 @@ export function exerciseProgress(digests, exerciseId, { weeks, zone, now, window
   const points = exerciseTrend(digests, exerciseId, { weeks, zone, now, windowStart }).map((trend) => {
     const { session, items } = workouts.get(trend.sessionId);
     const sets = items.map((i) => i.set);
+    const loaded = items
+      .filter((i) => i.loaded && i.set.durationSeconds == null && ranksOnValue(i.set))
+      .map(({ set }) => comparableLb(set.weight, set.reps, set.unit));
     let distance = null;
     let pace = null;
+    let sprint = null;
     for (const set of sets) {
       if (!hasDistance(set) || !ranksOnValue(set)) continue;
       distance = Math.max(distance ?? 0, convertDistance(set.distance, set.distanceUnit, unit));
       const speed = paceNumber(set, style, unit);
-      if (speed && (pace == null || (speed.style === 'speed' ? speed.n > pace : speed.n < pace))) pace = speed.n;
+      if (!speed) continue;
+      const faster = (than) => than == null || (speed.style === 'speed' ? speed.n > than : speed.n < than);
+      if (speedMeasure(set) == null) sprint = faster(sprint) ? speed.n : sprint;
+      else pace = faster(pace) ? speed.n : pace;
     }
     return {
       ...trend,
@@ -48,13 +56,23 @@ export function exerciseProgress(digests, exerciseId, { weeks, zone, now, window
       isPr: trend.isPr && session !== firstEver,
       sets,
       note: session.entries?.find((e) => e.exerciseId === exerciseId)?.note || null,
+      loadedEst1rmLb: loaded.length ? Math.round(Math.max(...loaded) * 10) / 10 : null,
       distance,
       pace,
+      sprint,
     };
   });
 
+  // A set too short for Best pace is not on the line either, or a sprint would sit above the record beside it. Where
+  // every one in view is that short, they are what there is to draw.
+  const onlySprints = points.every((p) => p.pace == null);
+  for (const point of points) {
+    if (onlySprints) point.pace = point.sprint;
+    delete point.sprint;
+  }
+
   const kind = kindOf(exercise, points);
-  if (kind === 'distance') markDistanceRecords(points, [...workouts.values()], unit);
+  if (kind === 'distance') markDistanceRecords(points, [...workouts.values()]);
   const lastDay = Math.max(...[...workouts.values()].map(({ session }) => localDay(session.startedAt, zone)));
   return {
     exerciseId,
@@ -73,14 +91,15 @@ export function exerciseProgress(digests, exerciseId, { weeks, zone, now, window
   };
 }
 
-// On a run the record a dot marks is the distance, where exerciseTrend's is the time.
-function markDistanceRecords(points, workouts, unit) {
+// On a run the record a dot marks is the distance, where exerciseTrend's is the time. Measured as the record is:
+// read in one unit, 5 and 5.01 km are the same 3.11 miles.
+function markDistanceRecords(points, workouts) {
   const byId = new Map(points.map((p) => [p.sessionId, p]));
   let best = null;
   for (const { session, items } of [...workouts].sort((a, b) => (a.session.startedAt < b.session.startedAt ? -1 : 1))) {
     const far = items
       .filter(({ set }) => hasDistance(set) && ranksOnValue(set))
-      .reduce((most, { set }) => Math.max(most, convertDistance(set.distance, set.distanceUnit, unit)), 0);
+      .reduce((most, { set }) => Math.max(most, distanceMeasure(set)), 0);
     const point = byId.get(session.id);
     if (point) point.isPr = best != null && far > best;
     if (far > 0) best = Math.max(best ?? 0, far);

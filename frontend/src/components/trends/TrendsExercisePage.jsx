@@ -11,6 +11,7 @@ import { resolveExerciseId } from '../../lib/exerciseIdMap';
 import { formatDay } from '../../utils/dateRange';
 import { formatRestTime } from '../../utils/datetime';
 import { formatDistance, hasDistance } from '../../utils/distance';
+import { distanceMeasure } from '../../utils/formulas';
 import { exerciseMuscles, muscleName } from '../../utils/muscles';
 import { ALL_WEEKS } from '../../utils/trendsPeriod';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
@@ -64,7 +65,7 @@ function PageSkeleton() {
 function workoutText({ sets, ...point }, kind, unit) {
   const count = `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`;
   if (kind === 'distance') {
-    const far = sets.filter(hasDistance).sort((a, b) => b.distance - a.distance)[0];
+    const far = sets.filter(hasDistance).sort((a, b) => distanceMeasure(b) - distanceMeasure(a) || a.durationSeconds - b.durationSeconds)[0];
     if (far) return `${count} · ${formatDistance(far.distance, far.distanceUnit)} in ${formatRestTime(far.durationSeconds)}`;
   }
   if (kind === 'time' || kind === 'distance') return `${count} · best ${formatRestTime(point.bestHoldSeconds ?? 0)}`;

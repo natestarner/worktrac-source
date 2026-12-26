@@ -24,6 +24,20 @@ describe('exerciseViews', () => {
     const [est1rm] = exerciseViews({ kind: 'weight' }, 'lb', null);
     expect(points.map(est1rm.plot)[0]).toBeNull();
   });
+
+  it('keeps a day with both on it, for its loaded sets', () => {
+    // 15 reps outrank the 12.7 lb estimate, which took the day off the line and its 10 lb with it.
+    const pullUps = progress({ 1: { 3: [lift(0, 15), lift(10, 8)] }, 8: { 3: [lift(10, 5)] } }, 3);
+    const shown = Object.fromEntries(exerciseViews(pullUps, 'lb', null).map((v) => [v.value, pullUps.points.map(v.plot)]));
+    expect(shown).toMatchObject({ est1rm: [11.7, 12.7], heaviest: [10, 10], sessionVolume: [50, 80], bestSetVolume: [50, 80] });
+  });
+
+  it('reads a kilo household’s numbers as Log and the records do', () => {
+    const kg = (weight, reps) => ({ ...lift(weight, reps), unit: 'kg' });
+    const bench = progress({ 1: { 1: [kg(41.25, 1)] }, 8: { 1: [kg(100, 5)] } }, 1);
+    const views = exerciseViews(bench, 'kg', null);
+    expect(bench.points.map((p) => sayText(views[0], views[0].plot(p)))).toEqual(['116.7 kg', '41.3 kg']);
+  });
 });
 
 describe('headline', () => {

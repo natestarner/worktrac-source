@@ -1,4 +1,4 @@
-import { convertWeight, displayWeight } from '../../utils/formulas';
+import { displayWeight, fromLb } from '../../utils/formulas';
 import { formatDistanceNumber } from '../../utils/distance';
 import { formatRestTime } from '../../utils/datetime';
 import { formatWhole } from '../../utils/formatSet';
@@ -20,9 +20,10 @@ const clock = (key, step) => ({
   words: ['longer', 'shorter'],
 });
 
-// A workout with nothing on the bar is left off a loaded exercise's weight views: its "est. 1RM" is a rep count.
+// A workout with nothing on the bar is left off a loaded exercise's weight views. One with some sets loaded and some
+// not is on them, for the loaded ones.
 const pounds = (key, unit, { whole = false } = {}) => ({
-  plot: (p) => (p.weightLb > 0 ? convertWeight(p[key], 'lb', unit) : null),
+  plot: (p) => (p[key] > 0 ? fromLb(p[key], unit) : null),
   say: (n) => ({ value: whole ? formatWhole(n) : String(tenth(n)), unit }),
   tick: (n) => (n >= 1000 ? `${tenth(n / 1000)}k` : String(n)),
   fromZero: whole,
@@ -42,7 +43,7 @@ function views({ kind, distanceUnit }, unit, style) {
   if (kind === 'reps') return { est1rm: reps('reps'), totalReps: reps('totalReps') };
   if (kind !== 'distance') {
     return {
-      est1rm: pounds('est1rmLb', unit),
+      est1rm: pounds('loadedEst1rmLb', unit),
       heaviest: pounds('heaviestWeightLb', unit),
       sessionVolume: pounds('sessionVolume', unit, { whole: true }),
       bestSetVolume: pounds('bestSetVolumeLb', unit, { whole: true }),

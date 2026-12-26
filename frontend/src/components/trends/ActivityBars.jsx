@@ -30,7 +30,7 @@ export default function ActivityBars({ period, spec, unit, picked, onPick, marks
   const every = count <= 6 ? 1 : Math.ceil(count / (monthly ? 3 : 4));
   const isDated = (i) => i === count - 1 || (i % every === 0 && count - 1 - i >= every * 0.7);
   const latest = bars[bars.length - 1].from;
-  const usual = !marks && metricValue(spec, period.before) > 0 ? chartValue(spec, period.before, unit) / period.weeks : null;
+  const usual = !marks && metricValue(spec, period.before) > 0 ? chartValue(spec, period.before, unit) / period.weeksBefore : null;
   const rows = Math.max(1, ...inView.map((bar) => metricValue(spec, bar)));
 
   // One Tab stop for the chart, with the arrow keys moving between bars, as on the calendar.

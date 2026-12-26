@@ -1,6 +1,6 @@
 import { formatActiveTime } from '../../utils/activeTime';
 import { formatWhole } from '../../utils/formatSet';
-import { convertWeight } from '../../utils/formulas';
+import { fromLb } from '../../utils/formulas';
 
 // The five ways the chart at the top of Trends (ActivityCard) can count a period, a week or a month. Split
 // out of the component (and mirroring exerciseMetrics.js, which was always its twin) so chartHelp.js can
@@ -103,14 +103,14 @@ export const metricValue = (spec, row) => Number(row?.[spec.dataKey]) || 0;
 // The same number as the bars are drawn from: pounds in the household's unit, time in minutes.
 export function chartValue(spec, row, unit) {
   const value = metricValue(spec, row);
-  if (spec.isWeight) return convertWeight(value, 'lb', unit);
+  if (spec.isWeight) return fromLb(value, unit);
   return spec.toChart ? spec.toChart(value) : value;
 }
 
 // A number as { value, unit }: "7,840" "lb", "5" "workouts", "1 hr 12 min" with nothing after it.
 export function metricParts(spec, value, unit) {
   if (spec.formatValue) return { value: value > 0 ? spec.formatValue(value) : '0 min', unit: '' };
-  if (spec.isWeight) return { value: formatWhole(convertWeight(value, 'lb', unit)), unit };
+  if (spec.isWeight) return { value: formatWhole(fromLb(value, unit)), unit };
   return { value: formatWhole(value), unit: countNoun(spec, value) };
 }
 
@@ -125,7 +125,7 @@ export function metricBrief(spec, value, unit) {
     const minutes = Math.round(spec.toChart(value));
     return minutes < 100 ? `${minutes} min` : `${Math.round(minutes / 60)} hr`;
   }
-  const n = Math.round(spec.isWeight ? convertWeight(value, 'lb', unit) : value);
+  const n = Math.round(spec.isWeight ? fromLb(value, unit) : value);
   if (n >= 999500) return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
   return n >= 10000 ? `${Math.round(n / 1000)}k` : formatWhole(n);
 }

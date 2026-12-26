@@ -1,4 +1,4 @@
-import { convertWeight, displayWeight, distanceMeasure, epley, ranksOnValue, ranksOnWeight, speedMeasure, toLb, weightLb } from './formulas';
+import { displayWeight, distanceMeasure, epley, fromLb, ranksOnValue, ranksOnWeight, speedMeasure, toLb, weightLb } from './formulas';
 import { SET_MEASURE_VALUE, beatsPrior } from './prDetection';
 import { convertDistance, formatDistance, paceNumber } from './distance';
 import { sessionVolume } from './sessionVolume';
@@ -79,7 +79,7 @@ export function shownVolume(value, volumeKind, unit) {
   if (value == null) return null;
   if (volumeKind === 'seconds') return { kind: 'seconds', n: Math.round(value), unit: '' };
   if (volumeKind === 'reps') return { kind: 'reps', n: Math.round(value), unit: '' };
-  return { kind: 'total', n: Math.round(convertWeight(value, 'lb', unit)), unit };
+  return { kind: 'total', n: Math.round(fromLb(value, unit)), unit };
 }
 
 export function measureText(measure) {

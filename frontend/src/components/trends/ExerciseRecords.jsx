@@ -3,7 +3,7 @@ import PrBadge from '../shared/PrBadge';
 import { IconChevronRight } from '../shared/icons';
 import { formatDay } from '../../utils/dateRange';
 import { formatRestTime, toLocalDateStr } from '../../utils/datetime';
-import { formatDistance, formatPace, paceRecordName } from '../../utils/distance';
+import { formatDistance, formatDistanceNumber, formatPace, paceRecordName } from '../../utils/distance';
 import { formatWhole } from '../../utils/formatSet';
 import { displayWeight } from '../../utils/formulas';
 import { dtoVolumeKind, formatVolume } from '../../utils/sessionVolume';
@@ -94,13 +94,15 @@ function rowsFor(progress, records, unit, style) {
 }
 
 const brief = (n) => (n >= 10000 ? `${Math.round(n / 1000)}k` : formatWhole(n));
+// A few short runs come to 3.1 miles, not 3.
+const distanceBrief = (n) => (n < 100 ? formatDistanceNumber(Math.round(n * 10) / 10) : brief(n));
 
 function totalsFor(progress, records, unit) {
   const time = { label: 'time', value: formatVolume(records.totalHoldSeconds, 'seconds', unit) };
   const sets = { label: records.totalSets === 1 ? 'set' : 'sets', value: formatWhole(records.totalSets) };
   const reps = { label: 'reps', value: formatWhole(records.totalReps) };
   const workouts = { label: progress.workoutCount === 1 ? 'workout' : 'workouts', value: formatWhole(progress.workoutCount) };
-  if (progress.totalDistance > 0) return [workouts, { label: progress.distanceUnit, value: brief(progress.totalDistance) }, time];
+  if (progress.totalDistance > 0) return [workouts, { label: progress.distanceUnit, value: distanceBrief(progress.totalDistance) }, time];
   if (records.durationTracked) return [workouts, sets, time];
   if (records.bodyweightOnly) return [workouts, sets, reps];
   return [workouts, sets, reps, { label: `${unit} lifted`, value: brief(displayWeight(records.totalVolumeLb, unit)) }];

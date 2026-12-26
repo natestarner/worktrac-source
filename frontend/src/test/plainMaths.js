@@ -261,6 +261,48 @@ export function plainOverview(history, { weeks, zone, now }) {
   };
 }
 
+// ── Trends' top card ──────────────────────────────────────────────────────────────────────────
+
+// The period, and the same days of the one before it (null unless they were training by its first week).
+// `weeks` null is All: from the first workout.
+export function plainPeriod(history, { weeks, zone, now }) {
+  const today = plainDay(now, zone);
+  const workouts = history.map((w) => ({ day: plainDay(w.startedAt, zone), sets: w.entries.flatMap((e) => e.sets) }))
+    .filter((w) => w.sets.length && w.day <= today);
+  const first = workouts.map((w) => w.day).sort()[0];
+  const total = (a, b) => {
+    const list = workouts.filter((w) => w.day >= a && w.day <= b);
+    const sets = list.flatMap((w) => w.sets);
+    return {
+      workoutCount: list.length, totalSets: sets.length, totalReps: reps(sets), totalVolumeLb: asPounds(sum(sets.filter(counts), volumeOfSet)),
+      totalHoldSeconds: sets.reduce((n, s) => n + (s.durationSeconds ?? s.elapsedSeconds ?? 0), 0),
+    };
+  };
+  const from = weeks ? firstMonday(now, zone, weeks) : first;
+  const earlier = weeks && addDays(from, -7 * weeks);
+  return {
+    totals: total(from, today),
+    before: weeks && first <= addDays(earlier, 6) ? total(earlier, addDays(today, -7 * weeks)) : null,
+    between: total,
+  };
+}
+
+// ── an exercise's own page ────────────────────────────────────────────────────────────────────
+
+// Each workout's best estimate among the sets with weight on, and its farthest and fastest in meters.
+export function plainLine(history, exerciseId) {
+  return readExercise(history, exerciseId).counted.map(({ workout, sets }) => {
+    const loaded = sets.filter((s) => !isHold(s) && Number(s.weight) > 0);
+    const far = sets.filter(wentFar);
+    return {
+      sessionId: workout.id,
+      loadedEst1rmLb: loaded.length ? asPounds(scoreOf(best(loaded, scoreOf))) : null,
+      farthest: far.length ? metersOf(best(far, metersOf)) : null,
+      paced: far.some(paced),
+    };
+  });
+}
+
 // ── what each set earned as it was logged ─────────────────────────────────────────────────────
 
 // For each workout, oldest first: { workoutId, exerciseId, sets: [[measures]], volume }. A set takes a record

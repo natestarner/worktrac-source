@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import shared from '../../../shared/record-rules/stats-from-history-cases.json';
-import { plainBadges, plainBoard, plainOverview, plainRecords, plainTrend } from '../test/plainMaths';
+import { counts, plainBadges, plainBoard, plainLine, plainOverview, plainPeriod, plainRecords, plainTrend } from '../test/plainMaths';
 import { madeUpHistory } from '../test/madeUpHistory';
 import { exerciseRecords, exerciseTrend, historyDigests, prBoard, trendsOverview } from './statsFromHistory';
 import { buildHistoryPrFlags, historyPrFlagKey } from './historyPrFlags';
 import { deriveExerciseSummaryFromHistory, effectiveDistanceBests, mergeBestWithLocalSets, mergeHeaviestWithLocalSets } from './exerciseSummaryFromHistory';
 import { comparableValue, distanceMeasure, speedMeasure, weightLb } from './formulas';
 import { setPrTypes } from './prDetection';
+import { ALL_WEEKS, trendsPeriod } from './trendsPeriod';
+import { bestAtEachRepCount, exerciseProgress } from './exerciseProgress';
 
 // Every number on the PRs board and Trends against a second, plain calculation from the written rules
 // (test/plainMaths.js). statsFromHistory.test.js proves the app and the server agree; this proves what
@@ -75,6 +77,39 @@ describe("the app's answers are the written rules', over made-up years of traini
         const key = historyPrFlagKey(badge.workoutId, id);
         expect(setMarks.get(key), `badges of ${id} in ${badge.workoutId}`).toEqual(badge.sets);
         expect(sessionMarks.has(key), `volume badge of ${id} in ${badge.workoutId}`).toBe(badge.volume);
+      }
+    }
+  });
+});
+
+// Trends' volume is exact until it is read; the plain one is already to a tenth.
+const toTenth = ({ totalVolumeLb, ...sum }) => ({ ...sum, totalVolumeLb: Math.round(totalVolumeLb * 10) / 10 });
+
+describe("Trends' top card and an exercise's page", () => {
+  it.each(SEEDS)('history %i', (seed) => {
+    const { history, zone, now } = madeUpHistory(seed);
+    const digests = historyDigests({ months: byMonth(history) });
+    for (const weeks of [4, 12, ALL_WEEKS]) {
+      const period = trendsPeriod(digests, { weeks, zone, now });
+      const plain = plainPeriod(history, { weeks: weeks === ALL_WEEKS ? null : weeks, zone, now });
+      expect(toTenth(period.totals), `${weeks} weeks`).toEqual(plain.totals);
+      expect(period.before && toTenth(period.before), `before ${weeks} weeks`).toEqual(plain.before);
+      for (const { from, to, ...bar } of period.bars) expect(toTenth(bar), from).toEqual(plain.between(from, to));
+    }
+    for (const { exerciseId: id, bestPace } of plainBoard(history)) {
+      const { points, kind } = exerciseProgress(digests, id, { weeks: ALL_WEEKS, zone, now });
+      const line = plainLine(history, id);
+      expect(points.map((p) => [p.sessionId, p.loadedEst1rmLb]), `line of ${id}`).toEqual(line.map((p) => [p.sessionId, p.loadedEst1rmLb]));
+      if (kind === 'distance') {
+        const best = line.map((_, i) => line.slice(0, i).filter((p) => p.farthest != null));
+        expect(points.map((p) => p.isPr), `farthest of ${id}`).toEqual(
+          line.map((p, i) => p.farthest != null && best[i].length > 0 && best[i].every((b) => p.farthest > b.farthest)),
+        );
+        if (bestPace) expect(points.map((p) => p.pace != null), `pace of ${id}`).toEqual(line.map((p) => p.paced));
+      }
+      const sets = history.flatMap((w) => w.entries.filter((e) => e.exerciseId === id).flatMap((e) => e.sets)).filter(counts);
+      for (const { reps, weightLb: heaviest } of bestAtEachRepCount(digests, id) ?? []) {
+        expect(heaviest, `${reps} reps of ${id}`).toBeCloseTo(Math.max(...sets.filter((s) => s.reps >= reps).map(weightLb)), 4);
       }
     }
   });

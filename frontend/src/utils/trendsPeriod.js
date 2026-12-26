@@ -106,6 +106,8 @@ export function trendsPeriod(digests, { weeks, zone, now, windowStart = null }) 
     lastWorkout: days.length ? isoDay(last) : null,
     totals: finished(totals),
     before: comparable ? finished(before) : null,
+    // How long that is in weeks: the week under way is only as far along as today, there as here.
+    weeksBefore: (today - from + 1) / 7,
     // How many weeks of it they have been training: what an average is over.
     weeksTraining: (today - mondayOf(Math.max(first, from)) + 1) / 7,
     monthly,

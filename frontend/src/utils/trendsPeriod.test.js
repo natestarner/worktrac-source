@@ -19,6 +19,12 @@ describe('trendsPeriod', () => {
     expect(before.workoutCount).toBe(2);
   });
 
+  it('knows that is less than whole weeks, which an average of it is over', () => {
+    const daily = every(1, 80, 0, bench);
+    const monday = trendsPeriod(digestsOf(daily), { weeks: 4, zone: ZONE, now: NOW - 5 * 864e5 });
+    expect(monday.before.workoutCount / monday.weeksBefore).toBeCloseTo(7);
+  });
+
   it('compares with nothing when they had not started, or when Free cannot see that far back', () => {
     expect(period({ 1: bench(), 40: bench() }, 4).before).toBeNull();
     const log = every(3, 200, 1, bench);

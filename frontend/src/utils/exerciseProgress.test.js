@@ -45,6 +45,18 @@ describe('exerciseProgress', () => {
     expect([distanceUnit, totalDistance]).toEqual(['mi', 10]);
   });
 
+  it('leaves a sprint too short for Best pace off the pace line, unless there is nothing else', () => {
+    const pace = (log) => progress(log, 5, { style: 'pace' }).points.map((p) => p.pace);
+    expect(pace({ 1: { 5: [run(0.25, 90), run(2, 1200)] }, 3: { 5: [run(0.25, 90)] } })).toEqual([null, 600]);
+    expect(pace({ 1: { 5: [run(0.25, 90)] } })).toEqual([360]);
+  });
+
+  it('marks the farthest by the exact distance, whatever unit it is read in', () => {
+    const km = (distance) => ({ ...run(distance, 1800), distanceUnit: 'km' });
+    const { points } = progress({ 1: { 5: [run(1, 600)] }, 5: { 5: [km(5.01)] }, 9: { 5: [km(5)] } }, 5);
+    expect(points.map((p) => p.isPr)).toEqual([false, true, false]);
+  });
+
   it('is null for an exercise with no sets here, and empty for one not done lately', () => {
     expect(progress({ 1: { 1: [lift(135, 5)] } }, 99)).toBeNull();
     expect(progress({ 200: { 1: [lift(135, 5)] } }, 1)).toMatchObject({ points: [], lastWorkout: dayAgo(200) });
