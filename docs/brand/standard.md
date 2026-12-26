@@ -31,12 +31,14 @@ Nate has chosen these. Don't change one without asking.
 | Warnings (2.4) | Soft sand (`--color-warning-*`), for real warnings only, with outlined buttons. A missing number is an empty box with one orange "Add" | Yellow panels, filled yellow rows and buttons |
 | History cards | The date is the divider, and the routine name is quieter | |
 | Watch buttons (2.4) | "Log set", "Next step". "Finish" ends the workout | "Done" |
+| Plus on History, PRs and Trends (2.5) | One quiet heading above the content: "Last 90 days", and "22 earlier workouts", which explains Plus. The offer comes once, at the end of History | The gray See Plus box, an offer only at the end |
+| One word (2.5) | "Workout" | "Session" |
 | Marketing | The Daylight look, below | The charcoal pictures |
 | Name and line | "Huddle: Workout Tracker", "One screen, everyone's workout" | "Sets" in the line |
 | Tone | Never looks or sounds like a social app | "Community", "train together", "share" as a selling point |
 | Photos | Resistance training. The banner is all home workouts | Stretching, young children, stock poses |
 
-Rows marked 2.4 arrive with that version. Until it ships, the app on `main` can still look different.
+Rows marked 2.4 or 2.5 arrive with that version. Until it ships, the app on `main` can still look different.
 
 ## How the app already works
 
@@ -83,6 +85,4 @@ Don't build these without a yes.
 
 - One arrangement for the top of every page: a way back, a title, then the tools in one row.
 - No solid black buttons (`variant="dark"`).
-- "Workout" everywhere, in place of "session".
-- An offer for Plus never comes before the content.
 - New photos are always at home, not only on the banner, and never show AI-made people.
