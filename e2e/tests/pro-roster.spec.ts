@@ -38,7 +38,7 @@ test.describe('Pro — the roster', () => {
     // which the server derives from the tier.
     await expect(page.getByRole('heading', { name: 'Clients', level: 1 })).toBeVisible();
     // The trainer is not their own client -- only Sam belongs on this screen.
-    await expect(page.getByText('Sam', { exact: true })).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Sam', { exact: true })).toBeVisible();
     // Scoped to the page: the header's account menu shows the owner's name.
     await expect(page.locator('#main-content').getByText('Nate', { exact: true })).not.toBeVisible();
   });

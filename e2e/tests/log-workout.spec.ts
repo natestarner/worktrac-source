@@ -83,8 +83,7 @@ test.describe('Log workout', () => {
     await expect(sessionList.getByText('Barbell Bench Press')).toBeVisible();
 
     await sessionList.getByRole('button', { name: 'Remove' }).click();
-    // ConfirmDialog's confirm button is always labelled "Delete", whatever the action.
-    await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
 
     await expect(sessionList.getByText('Barbell Bench Press')).toBeHidden();
     // The refetch that races the delete would resurrect the row here if the write hadn't landed.

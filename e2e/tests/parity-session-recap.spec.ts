@@ -226,7 +226,7 @@ test.describe('Session recap after deleting everything logged', () => {
     await expect(page.locator('.session-exercises').getByText('Barbell Bench Press', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Remove' }).click();
-    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
     await expect(page.getByText('Nothing logged in this workout yet. Pick an exercise below to start.')).toBeVisible();
 
     await page.getByRole('button', { name: 'End workout' }).click();
@@ -288,7 +288,7 @@ test.describe('Session recap after deleting everything logged', () => {
     // Second row: server entries come first and a pending-only exercise is appended after them
     // (useSessionEntries), and the icon buttons are all named just "Remove".
     await sessionList.getByRole('button', { name: 'Remove' }).nth(1).click();
-    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
     await expect(sessionList.getByText('Barbell Bench Press', { exact: true })).toHaveCount(0);
 
     heldCreate.stop();
