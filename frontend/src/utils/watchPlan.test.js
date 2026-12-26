@@ -98,3 +98,17 @@ it('sends how many sets a target is and what each starts from, in this household
   expect(theirs.target).toBeNull();
   expect(theirs.sets).toBeUndefined();
 });
+
+// A timed routine saved without weights or reps stores 0 for "nobody knew". The Watch offered that as the next set.
+it('starts each set from what the Log screen would, where last time left a number out', () => {
+  const at = (id, day, sets) => ({ id, startedAt: `2026-12-${day}T10:00:00Z`, entries: [{ exerciseId: 1, sets }] });
+  const unknown = { weight: 0, reps: 0, unit: 'lb', weightNotRecorded: true, repsNotRecorded: true };
+  const known = { weight: 100, reps: 5, unit: 'lb' };
+  const last = (...sessions) => build({ history: sessions, session: null }).numbers[1].last.map((s) => [s.weight, s.reps]);
+  // No numbers at all: the workout before it.
+  expect(last(at(3, 20, [unknown, unknown]), at(2, 10, [known, { ...known, reps: 4 }]))).toEqual([[100, 5], [100, 4]]);
+  // Reps only: its own reps, and the last weight there is.
+  expect(last(at(3, 20, [{ ...unknown, reps: 12, repsNotRecorded: false }]), at(2, 10, [known]))).toEqual([[100, 12]]);
+  // Never any: what a new exercise starts from.
+  expect(last(at(3, 20, [unknown]))).toEqual([[0, 8]]);
+});

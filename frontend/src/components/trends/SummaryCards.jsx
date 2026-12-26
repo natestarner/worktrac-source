@@ -1,4 +1,4 @@
-import { convertWeight } from '../../utils/formulas';
+import { fromLb } from '../../utils/formulas';
 import SectionLabel from '../shared/SectionLabel';
 import Card from '../shared/Card';
 import { addDays, todayStr } from '../../utils/dateRange';
@@ -30,8 +30,8 @@ function trainedInLast30Days(workoutDays) {
 }
 
 export default function SummaryCards({ overview, defaultUnit }) {
-  const thisMonth = convertWeight(overview.volumeThisMonthLb, 'lb', defaultUnit);
-  const lastMonth = convertWeight(overview.volumeLastMonthLb, 'lb', defaultUnit);
+  const thisMonth = fromLb(overview.volumeThisMonthLb, defaultUnit);
+  const lastMonth = fromLb(overview.volumeLastMonthLb, defaultUnit);
   const hasComparison = lastMonth > 0;
   const pctChange = hasComparison ? Math.round(((thisMonth - lastMonth) / lastMonth) * 100) : null;
 
