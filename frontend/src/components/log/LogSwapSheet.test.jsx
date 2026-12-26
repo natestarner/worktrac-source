@@ -31,7 +31,7 @@ it('changes nothing until Done, and is just for today unless kept', () => {
   expect(screen.queryByRole('switch')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /Dumbbell Bench Press/ }));
   expect(onDone).not.toHaveBeenCalled();
-  expect(screen.getByText('Just today. Next time starts with Bench Press.')).toBeInTheDocument();
+  expect(screen.getByText('Just today. Next time, this routine starts with Bench Press.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
   expect(onDone).toHaveBeenCalledWith({ exerciseId: 2, exerciseName: 'Dumbbell Bench Press', trackingType: 'strength' }, false);
 });
@@ -42,7 +42,7 @@ it('takes any other exercise, and keeps it', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Something else' }));
   fireEvent.click(screen.getByRole('button', { name: /Cable Fly/ }));
   fireEvent.click(screen.getByRole('switch', { name: 'Keep for next time' }));
-  expect(screen.getByText('Next time starts with Cable Fly.')).toBeInTheDocument();
+  expect(screen.getByText('Next time, this routine starts with Cable Fly.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Done' }));
   expect(onDone).toHaveBeenCalledWith({ exerciseId: 3, exerciseName: 'Cable Fly', trackingType: 'strength' }, true);
 });

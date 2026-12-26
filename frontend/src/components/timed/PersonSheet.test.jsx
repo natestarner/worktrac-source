@@ -35,12 +35,28 @@ beforeEach(() => {
   mockCanJoin = [];
 });
 
-it('swaps their exercise in one tap, and closes', () => {
+it('shows only what they are doing, with the alternatives behind Swap', () => {
   open();
+  expect(screen.getByText('Push-up')).toBeInTheDocument();
+  expect(screen.queryByText('Knee Push-up')).toBeNull();
+  expect(screen.queryByText('Something else')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
   expect(screen.getByRole('button', { name: /^Push-up/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Mark Max done' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /^Knee Push-up/ }));
   expect(play.swap).toHaveBeenCalledWith(8, 0, expect.objectContaining(KNEE));
-  expect(onClose).toHaveBeenCalled();
+  // The list folds away and the sheet stays, ready to mark them done.
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.queryByText('Something else')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Swap' })).toHaveFocus();
+});
+
+it('picking what they already do changes nothing', () => {
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Push-up/ }));
+  expect(play.swap).not.toHaveBeenCalled();
+  expect(screen.queryByText('Something else')).toBeNull();
 });
 
 it('marks them done and drops them out', () => {
@@ -63,4 +79,6 @@ it('on your own is only the swap', () => {
   open({ people: [7], personId: 7 });
   expect(screen.getByRole('dialog', { name: 'Swap Push-up' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /done|Drop out|Add someone/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^Knee Push-up/ }));
+  expect(onClose).toHaveBeenCalled();
 });

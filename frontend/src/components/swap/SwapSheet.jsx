@@ -49,7 +49,7 @@ export default function SwapSheet({ title, onClose, onDone, stay = null, keep = 
           <span>
             <strong>Keep for next time</strong>
             <span className="swap-keep-hint">
-              {keep.on ? `Next time starts with ${doing?.exerciseName ?? 'this one'}.` : `Just today. Next time starts with ${keep.usual}.`}
+              {keep.on ? `Next time, this routine starts with ${doing?.exerciseName ?? 'this one'}.` : `Just today. Next time, this routine starts with ${keep.usual}.`}
             </span>
           </span>
           <Switch checked={keep.on} onChange={keep.onChange} label="Keep for next time" />

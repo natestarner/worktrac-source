@@ -61,7 +61,14 @@ test('each person does their own exercise in a family routine', async ({ page, r
 
   // Their name is their sheet. Out, and back in with one tap.
   await player(page).getByText('Milo', { exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Drop out' }).click();
+  const milo = page.getByRole('dialog');
+  await expect(milo.getByText(`Instead of ${PUSH_UP}`)).toBeVisible();
+  // The alternatives wait behind Swap, and fold away again once one is picked.
+  await expect(milo.getByRole('button', { name: 'Something else' })).toHaveCount(0);
+  await milo.getByRole('button', { name: 'Swap', exact: true }).click();
+  await milo.getByRole('button', { name: new RegExp(`^${KNEE}`) }).click();
+  await expect(milo.getByRole('button', { name: 'Something else' })).toHaveCount(0);
+  await milo.getByRole('button', { name: 'Drop out' }).click();
   await player(page).getByText('Tap to rejoin').click();
   await player(page).getByRole('button', { name: 'Petra done' }).click();
   await player(page).getByRole('button', { name: 'Milo done' }).click();

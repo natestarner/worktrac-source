@@ -6,7 +6,8 @@ import { SEGMENT } from '../../utils/timedPlay';
 import Button from '../shared/Button';
 import Modal from '../shared/Modal';
 import PersonCircle from '../shared/PersonCircle';
-import { IconPlus } from '../shared/icons';
+import { IconPlus, IconSwap } from '../shared/icons';
+import { ExerciseOptions } from '../swap/ExerciseOptions';
 import { SwapChoices } from '../swap/SwapSheet';
 import { usePlayPeople } from './playPeople';
 import { barDetail, clockText, targetText } from './playText';
@@ -16,8 +17,12 @@ import { useCanJoin, useJoinRun } from './useJoinRun';
 // drop-out list): the exercise they do here, marking them done, dropping out, and adding somebody. On your
 // own it is only the swap.
 //
-// A swap is for today, from this step on, and closes the sheet: one tap in the middle of a set. Keeping it
-// for next time is asked in the review, not while the clock runs.
+// Swapping is the rare thing here, so the alternatives wait behind Swap and picking one folds them away
+// again (Nate, 2026-12-26). On your own the player's own Swap opened this, so they show at once and a pick
+// closes the sheet. A swap is for today, from this step on. Keeping it for next time is asked in the
+// review, not while the clock runs.
+const focusOnMount = (el) => el?.focus();
+
 export default function PersonSheet({ personId, index, view, together, onClose }) {
   const play = useTimedPlay();
   const { run } = play;
@@ -27,6 +32,8 @@ export default function PersonSheet({ personId, index, view, together, onClose }
   const canJoin = useCanJoin();
   const join = useJoinRun();
   const [adding, setAdding] = useState(false);
+  // 'closed', 'open', or 'picked': closed again, with the focus back on Swap.
+  const [list, setList] = useState(together ? 'closed' : 'open');
 
   const person = personOf(personId);
   const step = index == null ? null : run.steps[index];
@@ -36,6 +43,9 @@ export default function PersonSheet({ personId, index, view, together, onClose }
   const isIn = view.people.some((id) => String(id) === String(personId));
   const checked = view.checks.map(String).includes(String(personId));
   const canCheck = together && isIn && now && view.waits && view.people.length > 1;
+
+  const swapped = step && String(doing.exerciseId) !== String(step.exerciseId);
+  const detailOf = (option) => targetText(targetFor(step, personId, option));
 
   if (adding) {
     return (
@@ -78,19 +88,36 @@ export default function PersonSheet({ personId, index, view, together, onClose }
 
   return (
     <Modal title={title} onClose={onClose} align="bottom" width={480} initialFocus="dialog">
-      {step && (
-        <SwapChoices
+      {step && list !== 'open' && (
+        <ExerciseOptions
           label={`Exercise for ${person.name}`}
-          options={stepOptions({ ...step, chosen: step.chosen?.[personId] }, doing)}
-          value={doing.exerciseId}
-          onPick={(exercise) => {
-            play.swap(personId, index, exercise);
-            onClose();
-          }}
+          options={[{ ...doing, note: swapped ? `Instead of ${step.exerciseName}` : null }]}
           exerciseOf={(id) => byId.get(String(id))}
-          catalog={exercises}
-          detailOf={(option) => targetText(targetFor(step, personId, option))}
+          detailOf={detailOf}
+          end={() => (
+            <Button variant="ghost" size="sm" className="player-person-swap" aria-expanded={false} autoFocus={list === 'picked'} onClick={() => setList('open')}>
+              <IconSwap size={16} />
+              Swap
+            </Button>
+          )}
         />
+      )}
+      {step && list === 'open' && (
+        <div ref={together ? focusOnMount : null} tabIndex={-1} className="player-person-choices">
+          <SwapChoices
+            label={`Exercise for ${person.name}`}
+            options={stepOptions({ ...step, chosen: step.chosen?.[personId] }, doing)}
+            value={doing.exerciseId}
+            onPick={(exercise) => {
+              if (String(exercise.exerciseId) !== String(doing.exerciseId)) play.swap(personId, index, exercise);
+              if (together) setList('picked');
+              else onClose();
+            }}
+            exerciseOf={(id) => byId.get(String(id))}
+            catalog={exercises}
+            detailOf={detailOf}
+          />
+        </div>
       )}
       {canCheck && (
         <Button

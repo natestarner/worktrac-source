@@ -12524,6 +12524,15 @@ button.player-lane-open:active,
   font-variant-numeric: tabular-nums;
 }
 
+.player-person-swap {
+  flex: none;
+  margin-right: var(--space-1);
+}
+
+.player-person-choices {
+  outline: none;
+}
+
 .player-person-done {
   margin-top: var(--space-3);
 }

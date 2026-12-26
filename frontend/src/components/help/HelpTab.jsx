@@ -897,7 +897,8 @@ export default function HelpTab() {
             on this phone or iPad.
           </p>
           <p>
-            Tap someone&rsquo;s name to change their exercise, <T>Drop out</T>, or <T>Add someone</T> partway.
+            Tap someone&rsquo;s name to see their exercise, with <T>Swap</T> to change it, <T>Drop out</T>, or{' '}
+            <T>Add someone</T> partway.
             Whoever drops out stays on screen, dimmed: tap them to rejoin. The big picture is the exercise most
             of you are doing, and anyone doing another has it by their name. On your own, <T>Swap</T> is
             by the exercise when it has alternatives. A swap here covers the rounds still to come, today only.

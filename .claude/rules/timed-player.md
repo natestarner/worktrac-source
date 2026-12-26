@@ -55,7 +55,7 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
   clear of the dock. `timed-player-layout.spec.ts`.
 - **The big picture is what MOST people in the run do** (`shownStep`; a tie is the routine's own). Only whoever
   does another has it named on their tile. A phone with one person shows that person's.
-- **A name opens that person's sheet** (`PersonSheet`: exercise, Mark done, Drop out, Add someone); the check beside
+- **A name opens that person's sheet** (`PersonSheet`: their exercise with the alternatives behind Swap, Mark done, Drop out, Add someone); the check beside
   it is its own button. Dropped out, the tile stays in place, dimmed, and one tap rejoins, so it never needs a menu.
 - **Swap in the player is today only, and covers the rounds still to come** (`swapFrom`, `run.swaps`). A round done
   keeps the exercise it was done with. Swaps live on the run, not the steps: a follower's steps are replaced each second.
