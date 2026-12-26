@@ -275,8 +275,8 @@ describe('ExercisePicker routine quick-start row', () => {
       'Routine 5',
       'Routine 6',
       'Routine 7',
-      'and 7 more',
     ]);
+    expect(rest).toHaveTextContent('and 7 more');
 
     fireEvent.click(rest);
     expect(mockNavigate).toHaveBeenCalledWith('/app/routines');
@@ -294,6 +294,7 @@ describe('ExercisePicker routine quick-start row', () => {
     renderPicker({ routines: routines(6) });
     const rest = screen.getByRole('button', { name: 'All 6 routines' });
     expect([...rest.querySelectorAll('.all-routines-name')].map((n) => n.textContent)).toEqual(['Routine 5', 'Routine 6']);
+    expect(rest).not.toHaveTextContent('more');
   });
 
   // Back from the Routines tab, the row is where it was left; the next person's starts at its start.

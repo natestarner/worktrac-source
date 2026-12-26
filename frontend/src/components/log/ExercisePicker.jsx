@@ -7,7 +7,7 @@ import EmptyState from '../shared/EmptyState';
 import ExerciseSearchResults from '../shared/ExerciseSearchResults';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
-import { IconChevronDown, IconChevronRight, IconDumbbell, IconPlus } from '../shared/icons';
+import { IconChevronDown, IconChevronRight, IconClipboardList, IconDumbbell, IconPlus } from '../shared/icons';
 import ScrollArrows from '../shared/ScrollArrows';
 import { useChipRowOverflow } from '../../hooks/useChipRowOverflow';
 import { useSideScroll } from '../../hooks/useSideScroll';
@@ -389,20 +389,28 @@ function ChipGroup({ group, catalogById, expanded, onToggle, onSelectExercise })
 
 // The end of the "Start a routine" row when there are more routines than it shows: it names the next
 // few, so swiping to the end says there is more and where it is (Nate, 2026-12-26: four cards and then
-// nothing looked like all of them). One button, the size of the cards before it.
+// nothing looked like all of them). One button, the size of the cards before it, with the Routines tab's
+// own icon.
 function AllRoutinesCard({ total, rest, onOpen }) {
   const more = rest.length - REST_NAMES_COUNT;
   return (
     <button type="button" className="all-routines-card pressable" onClick={onOpen} aria-label={`All ${total} routines`}>
-      <span className="all-routines-title">All {total} routines</span>
+      <span className="all-routines-head">
+        <span className="all-routines-icon">
+          <IconClipboardList size={24} />
+        </span>
+        <span className="all-routines-title">All {total} routines</span>
+      </span>
       {rest.slice(0, REST_NAMES_COUNT).map((r) => (
         <span key={r.id} className="all-routines-name">
           {r.name}
         </span>
       ))}
-      {more > 0 && <span className="all-routines-name">and {more} more</span>}
-      <span className="all-routines-go">
-        <IconChevronRight size={20} />
+      <span className="all-routines-foot">
+        {more > 0 && <span>and {more} more</span>}
+        <span className="all-routines-go">
+          <IconChevronRight size={20} />
+        </span>
       </span>
     </button>
   );

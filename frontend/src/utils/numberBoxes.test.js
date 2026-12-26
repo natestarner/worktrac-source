@@ -15,9 +15,7 @@ const TESTED = {
 const INPUTS = [
   'components/log/WeightRepsStepper.jsx',
   'components/routines/TargetField.jsx',
-  'components/profile/ChangeEmailModal.jsx',
-  'routes/ConfirmEmailPage.jsx',
-  'routes/ResetPasswordPage.jsx',
+  'components/auth/CodeInput.jsx',
 ];
 
 const SRC = join(process.cwd(), 'src');
