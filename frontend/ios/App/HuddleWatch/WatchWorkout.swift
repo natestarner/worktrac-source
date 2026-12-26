@@ -667,7 +667,10 @@ struct WatchWorkout: Codable {
 
     #if DEBUG
     /// For Demo.swift: as if several people were in it.
-    mutating func follow(_ id: Int, with others: [String]) { (places[id]?.follows, places[id]?.with) = (true, others) }
+    mutating func follow(_ id: Int, with others: [String]) {
+        places[id]?.follows = true
+        places[id]?.with = others
+    }
     #endif
 
     private mutating func endRoutine(_ id: Int, now: Double) {
