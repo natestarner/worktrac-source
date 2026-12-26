@@ -1,5 +1,8 @@
 # The Huddle brand kit (v3)
 
+This file is about the logo. How screens, marketing and words should feel is in
+[standard.md](standard.md).
+
 `huddle-tokens.css` and `huddle-tokens.json` in this folder are copied **verbatim** from the
 brand kit and are the in-repo source of truth for the mark's colours and rules. The full kit —
 the printable brand sheet, the icon-backgrounds sheet, and every exported file — lives outside
