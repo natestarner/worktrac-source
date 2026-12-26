@@ -484,12 +484,14 @@ export default function EndWorkoutSheet({
               ? `To leave the workouts for ${listNames([personId, ...alsoEnds], people)} open, tap Keep logging.`
               : `${routine.name} is finished. To add more sets, tap Keep logging.`}
           </p>
-          <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-            <Button variant="secondary" size="lg" onClick={onEndRoutineOnly} style={{ flex: 1 }}>
+          {/* The two fit the card at its 380px with a slimmer inset, and stack where a phone is narrower
+              still: at the full one, End workout ran past the card's edge. */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+            <Button variant="secondary" size="lg" onClick={onEndRoutineOnly} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
               Keep logging
             </Button>
             <ReadOnlyWrap personId={personId}>
-              <Button variant="primary" size="lg" onClick={handleEnd} style={{ flex: 1 }}>
+              <Button variant="primary" size="lg" onClick={handleEnd} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
                 {alsoEnds.length > 0 ? 'End workouts' : 'End workout'}
               </Button>
             </ReadOnlyWrap>

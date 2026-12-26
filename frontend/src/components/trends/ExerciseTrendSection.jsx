@@ -53,9 +53,11 @@ export default function ExerciseTrendSection({
   // The same board the PRs tab reads (derived from History), so the dropdown can't diverge from it.
   const { prs: loggedExercises } = usePrs(personId);
 
-  // Default the dropdown to the first exercise once the list has loaded and none is selected yet.
+  // Default the dropdown to the first exercise once the list has loaded and none is selected yet, or the
+  // remembered one has left it (its last set was deleted): the box then showed the first exercise over
+  // an empty chart for the other.
   useEffect(() => {
-    if (!exerciseId && loggedExercises.length > 0) {
+    if (loggedExercises.length > 0 && !loggedExercises.some((e) => e.exerciseId === exerciseId)) {
       onSelectExercise(loggedExercises[0].exerciseId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

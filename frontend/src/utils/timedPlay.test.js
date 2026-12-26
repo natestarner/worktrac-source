@@ -179,8 +179,13 @@ describe('controls', () => {
       expect(r.results[1][1]).toMatchObject({ seconds: 50, skipped: false });
     });
 
-    it('takes the redo when it was under way at End', () => {
+    it('keeps what it had when End finds the redo under way but not ticked', () => {
       const r = end(reopened(), DONE_AT + s(1 + 12));
+      expect(r.results[1][1]).toMatchObject({ seconds: 37, skipped: false });
+    });
+
+    it('takes the redo when it was ticked at End', () => {
+      const r = end(toggleCheck(reopened(), 1, DONE_AT + s(5)), DONE_AT + s(1 + 12));
       expect(r.results[1][1]).toMatchObject({ seconds: 12, skipped: false });
     });
 
@@ -231,6 +236,20 @@ describe('a family run: one clock, each person\'s own presence', () => {
     const r = end(run(people), AT_STEP_1 + s(25));
     expect(r.results[0][1].seconds).toBe(25);
     expect(r.results[0][2].seconds).toBe(25);
+  });
+
+  // Regression, 2026-12-26: "0 of 2 done" on the screen, then two sets ready to save.
+  it('End counts an Until done step only for whoever ticked it', () => {
+    const on = AT_STEP_1 + s(45);
+    const nobody = end(catchUp(run(people), on), on + s(14));
+    expect(nobody.results[1][1]).toMatchObject({ seconds: null, skipped: true });
+    expect(nobody.results[1][2]).toMatchObject({ seconds: null, skipped: true });
+    // The Countdown before it still counts for both.
+    expect(nobody.results[0][2]).toMatchObject({ seconds: 30, skipped: false });
+
+    const one = end(toggleCheck(catchUp(run(people), on), 2, on + s(8)), on + s(14));
+    expect(one.results[1][1]).toMatchObject({ skipped: true });
+    expect(one.results[1][2]).toMatchObject({ seconds: 14, skipped: false });
   });
 
   it('someone removed mid-run is reviewed only for the steps they were there for', () => {

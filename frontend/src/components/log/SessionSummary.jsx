@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import SectionLabel from '../shared/SectionLabel';
 import { useUI } from '../../context/UIContext';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { listSessionSets } from '../../api/sets';
 import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
@@ -49,6 +50,9 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
   const { openConfirm } = useUI();
   const distanceStyles = useDistanceStyles();
   const queryClient = useQueryClient();
+  // Someone else's workout, for a login that may only look: the server refuses both buttons, so neither
+  // is offered (the notice above the page says why). An exercise still opens from the picker below.
+  const canWrite = useAccountAccess().canWritePerson(personId);
 
   async function handleRemove(entry) {
     // Decided before anything below touches the mutation cache -- see mayHaveServerRows.
@@ -171,28 +175,30 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
                 ~90-110px on every row, long name or not; the labels stay exactly "Edit" and
                 "Remove" as the accessible name, so every e2e assertion that selects these by name
                 (`getByRole('button', { name: 'Edit' })` etc.) is unaffected. */}
-            <div style={{ display: 'flex', gap: 'var(--space-1)', flexShrink: 0 }}>
-              <IconButton onClick={() => onSelectExercise(entry.exerciseId)} label="Edit" icon={IconPencil} tone="accent" />
-              {/* Removing an entry that may have server rows still needs a connection: the deletes
-                  themselves are durable now, but enumerating which rows to delete needs a live
-                  listSessionSets read (see mayHaveServerRows). An entry that is only offline-logged
-                  so far can still be removed offline -- deleteQueuedSet handles each pending create. */}
-              <OfflineDisabledWrap
-                message="Removing this needs a connection."
-                when={mayHaveServerRows(queryClient, entry, { personId, sessionId })}
-              >
-                <IconButton
-                  onClick={() => openConfirm(
-                      `The ${entry.sets.length} set${entry.sets.length === 1 ? '' : 's'} you logged for it in this workout will be deleted.`,
-                      () => handleRemove(entry),
-                      { title: `Remove ${entry.exerciseName}?` },
-                    )}
-                  label="Remove"
-                  icon={IconTrash}
-                  tone="danger"
-                />
-              </OfflineDisabledWrap>
-            </div>
+            {canWrite && (
+              <div style={{ display: 'flex', gap: 'var(--space-1)', flexShrink: 0 }}>
+                <IconButton onClick={() => onSelectExercise(entry.exerciseId)} label="Edit" icon={IconPencil} tone="accent" />
+                {/* Removing an entry that may have server rows still needs a connection: the deletes
+                    themselves are durable now, but enumerating which rows to delete needs a live
+                    listSessionSets read (see mayHaveServerRows). An entry that is only offline-logged
+                    so far can still be removed offline -- deleteQueuedSet handles each pending create. */}
+                <OfflineDisabledWrap
+                  message="Removing this needs a connection."
+                  when={mayHaveServerRows(queryClient, entry, { personId, sessionId })}
+                >
+                  <IconButton
+                    onClick={() => openConfirm(
+                        `The ${entry.sets.length} set${entry.sets.length === 1 ? '' : 's'} you logged for it in this workout will be deleted.`,
+                        () => handleRemove(entry),
+                        { title: `Remove ${entry.exerciseName}?` },
+                      )}
+                    label="Remove"
+                    icon={IconTrash}
+                    tone="danger"
+                  />
+                </OfflineDisabledWrap>
+              </div>
+            )}
           </div>
         ))}
       </div>

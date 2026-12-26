@@ -23,7 +23,8 @@ import {
   isUnsyncedWrite,
 } from '../../lib/queryClient';
 import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
-import { isCreateInEndedWorkout, isSessionEnded } from '../../lib/endedSessions';
+import { isSessionEnded } from '../../lib/endedSessions';
+import { isQueuedSetOf } from '../../lib/queuedSetOf';
 import {
   comparableValue,
   computePrefillDraft,
@@ -652,6 +653,9 @@ export default function ExerciseDetail({
     filters: { mutationKey: ['logSet', personId], predicate: isForThisExercise },
     select: (mutation) => ({
       tempId: mutation.state.variables?.tempId,
+      mode: mutation.state.variables?.mode,
+      sessionId: mutation.state.variables?.sessionId,
+      exerciseId: mutation.state.variables?.exerciseId,
       status: mutation.state.status,
       isPaused: mutation.state.isPaused,
       failureCount: mutation.state.failureCount,
@@ -676,8 +680,9 @@ export default function ExerciseDetail({
     // runs (offlineSetEdits.js's deleteQueuedSet) -- the row is gone as far as the person is concerned.
     .filter((m) => m.tempId && isUnsyncedWrite(m) && !isDeleteQueuedFor(queryClient, m.tempId))
     // A set still queued from a workout already ended is that workout's, not this one's: offline,
-    // neither has a server id, so without this the next workout listed it (Duet run, Dec 8).
-    .filter((m) => editingSessionId || !isCreateInEndedWorkout(personId, m.tempId));
+    // neither has a server id, so without this the next workout listed it (Duet run, Dec 8). The same
+    // for one logged into another workout than the one open here (queuedSetOf.js).
+    .filter((m) => isQueuedSetOf(queryClient, m, { personId, sessionId: editingSessionId, liveSessionId: liveSession?.id }));
 
   // "Saving..." is reserved for a write's very first attempt while it's genuinely in flight.
   // Once it's paused (offline), already failed at least once and is retrying, or sitting in a

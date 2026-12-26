@@ -963,8 +963,10 @@ save (phase 5), so in-player logging can later go through the same save path. It
   reason as the app-state snapshot); `timedPlay.js#catchUp` moves it on from timestamps, never by
   counting ticks, so a reload, a kill or a locked phone comes back where the clock says it is.
   `persistedCompatibility.test.js`'s `timedRunV1` freezes the shape.
-- **A step left in its first 5 seconds is skipped** (`SKIP_FLOOR_MS`); after that End keeps the time it
-  ran. **Skip on a Countdown is always a skip** and goes straight to the next step, past the rests in
+- **A step left in its first 5 seconds is skipped** (`SKIP_FLOOR_MS`); after that End keeps a
+  Countdown's time. **End counts an Until done step only for whoever ticked their check** (regression,
+  2026-12-26: "0 of 2 done" on the screen, then two sets ready to save); on your own there is no check, so
+  Done counts it and End does not. **Skip on a Countdown is always a skip** and goes straight to the next step, past the rests in
   between (Nate, Dec 13: Skip means "didn't do it"; Duet saw six seconds of bench come in as its
   target). **Skip on an Until done step moves on like Done**, counted for everyone whether or not they
   checked in (past the floor). `timedPlay.js#skip`.

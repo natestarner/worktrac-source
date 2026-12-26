@@ -217,7 +217,9 @@ class MemberPermissionsTest extends AbstractIntegrationTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(
                                     Map.of("exerciseId", 1, "weight", 100, "reps", 5))))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isForbidden())
+                    // What lets the client drop a refused edit or delete from its queue (useLostEditNotice).
+                    .andExpect(jsonPath("$.code").value("READ_ONLY_PERSON"));
 
             mockMvc.perform(put("/api/people/" + ownerPersonId + "/rest-timer-preference")
                             .header("Authorization", bearer(memberToken))
