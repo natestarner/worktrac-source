@@ -46,5 +46,10 @@ red run.**
 - A production build runs as three copies under one approval, because GitHub often has no free Mac; only
   the first to start builds. The run can be red with the build uploaded.
 - **One Xcode major everywhere**: bump the runner label and the `select-xcode.sh` argument in all three
-  places. It is 26 for now because GitHub drops Xcode 27 jobs; Apple needs 27 from April 2027.
+  places. Apple needs 27 from April 2027. It is **27.0, not later**: from 27.1 the pages run under iPhone
+  Duo's side clock. GitHub can drop an Xcode 27 job that waits 15 minutes for a Mac:
+  "cancelled" with no steps means re-run it, not that the app broke.
+- `scripts/check-ios-upload.sh` runs before every upload: each bundle's SDK, and both Watch chips
+  (`arm64_32` is every Watch before Series 9). Don't drop it.
+- Phone jobs use the Mac's own Java, never `setup-java`: it downloads from Adoptium.
 - Commit `Gemfile.lock`; keep decisions out of the Fastfile.

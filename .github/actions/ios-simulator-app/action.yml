@@ -29,9 +29,9 @@ runs:
 
     # The same Xcode the signed release uses (mobile-release.yml), so this gate proves the toolchain
     # that ships. Fails rather than falling back; the reason is in the script.
-    - name: Select Xcode 26
+    - name: Select Xcode 27.0
       shell: bash
-      run: bash "$GITHUB_WORKSPACE/scripts/select-xcode.sh" 26
+      run: bash "$GITHUB_WORKSPACE/scripts/select-xcode.sh" 27.0
 
     - name: Build the web bundle and copy it into the iOS project
       shell: bash
@@ -112,10 +112,15 @@ runs:
           grep -rqF -- "$want" "$meta" || { echo "::error::App Intents metadata lacks: $want"; cat "$meta/extract.actionsdata" | head -c 6000; exit 1; }
         done
 
-    - uses: actions/setup-java@v6
-      with:
-        java-version: '21'
-        distribution: 'temurin'
+    # The Mac's own Java. setup-java doesn't see it on Apple chip Macs and downloads one from Adoptium, which
+    # was offline after a security incident on 2026-12-24 and failed the job.
+    - name: Use the Mac's own Java 21 (Maestro needs one)
+      shell: bash
+      run: |
+        java="${JAVA_HOME_21_arm64:-${JAVA_HOME_21_X64:-}}"
+        test -x "$java/bin/java" || { echo "::error::No Java 21 on this Mac."; exit 1; }
+        echo "JAVA_HOME=$java" >> "$GITHUB_ENV"
+        echo "$java/bin" >> "$GITHUB_PATH"
 
     # Straight from the release, checksum-verified, rather than piping get.maestro.mobile.dev to bash.
     # The SHA-256 is the release's checksums_sha256.txt; bump the two together.

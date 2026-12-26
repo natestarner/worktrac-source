@@ -131,6 +131,10 @@ platform :ios do
       ].join(" "),
     )
 
+    # Before anything leaves this Mac: the right SDK in all four bundles, and a Watch app that older Watches
+    # can open too. fastlane runs this from fastlane/.
+    sh("bash", "../../scripts/check-ios-upload.sh", lane_context[SharedValues::IPA_OUTPUT_PATH])
+
     # Promotion from TestFlight to the App Store stays a manual click in App Store Connect.
     upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: true)
   end

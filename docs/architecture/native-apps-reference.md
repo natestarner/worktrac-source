@@ -623,22 +623,36 @@ secrets sign and upload as Huddle.
   another build service (Capawesome Cloud is the fallback; Appflow is end-of-life) can replace
   fastlane without moving any decision.
 - **One Xcode major everywhere, chosen loudly.** Every macOS job (`mobile-ci`, `mobile-flows`,
-  the release's `ios`) runs on the runner label for that major (`macos-26`) and calls
-  `scripts/select-xcode.sh 26`, which picks the newest non-beta install and **fails** if there is
+  the release's `ios`) runs on the runner label for that major (`xcode-27`) and calls
+  `scripts/select-xcode.sh 27.0`, which picks the newest non-beta install and **fails** if there is
   none or it lacks that major's iOS SDK. The old step fell back silently to the image default, so builds
   31 and earlier went up on the iOS 26.2 SDK, and Apple warned that from April 2027 uploads need
   the iOS 27 SDK or later (ITMS-90725). Each new Xcode major means bumping the label and the
   argument together, in all three places. The deployment target (iOS 15.0) is still inside
   Xcode 27's upload range (iOS 15–27).
-  **Back on 26 since 2026-12-24, on purpose, and only until April 2027.** Builds ran on `xcode-27`
-  from November, but GitHub has too few Apple chip Macs of any kind and drops a job that waits 15
-  minutes. The 2.3.0 upload got none on four tries, three copies at once included; `macos-26` and
-  `macos-15` jobs were dropped the same afternoon. The Intel Macs are a separate supply, started
-  within two minutes and carry Xcode 26 but not 27. So the release asks for `macos-26-intel`,
-  `macos-15-intel` and `macos-26` under one approval. The simulator check runs on
-  `macos-26-intel` too (43 minutes instead of about 25, but it starts at once); so do the phone
-  flows, which also keeps them off Adoptium's Java download (a security incident there on 2026-12-24). Go back to `xcode-27` and `27` before April 2027, once its jobs start
-  reliably.
+  **Which Macs.** Xcode 27 runs only on Apple chips, so `xcode-27` is the one standard GitHub label that
+  has it; the Intel Macs stop at 26. On 2026-12-23 and 24 GitHub was so short of them that jobs were
+  dropped after 15 minutes ("cancelled", no steps), four approved production tries among them. The builds
+  went back to Xcode 26 on Intel Macs from then until this move, so 2.3.0 (build 77) carries the iOS 26.5
+  SDK, while 2.2.0 (build 62) carried 27.3. If the shortage returns before April 2027, reverting the commit
+  that moved them here is a safe way out; after that Apple refuses such a build.
+  **Which 27.** 27.0, though the Macs carry newer ones. Pictures from the iPhone Duo simulator on
+  2026-12-25: built with 27.3, the login card ran under the clock and Wi-Fi symbol down the phone's right
+  side; built with 27.0, iOS keeps the app to their left. Before moving to 27.1 or later, the pages must
+  leave room for a one-sided `safe-area-inset-right`, and Apple then wants iPhone Duo screenshots too.
+  If GitHub drops 27.0 from its Macs first, the build fails loudly here.
+- **What the iOS 27 SDK changes for Huddle.** Almost everything on screen is the web page, which looks the
+  same whichever SDK built the app. What does depend on it:
+  - Scenes are required (`SceneDelegate.swift`) and so is a launch screen; Huddle has both.
+  - **iPhone Duo** (the folding one): built with 26 the app sits in a small centered window; with 27.0 it
+    stops at the status bar; with 27.1 or later it fills the screen, with the status bar down one side. So
+    the left and right safe areas differ. `mobile-ci` takes a picture of it folded; nothing opens it there.
+  - **Dynamic Island in landscape and on iPhone Duo**: built with 26, iOS shows the `minimal` view there;
+    with 27 it shows the compact pair in less width. Never leave `compactTrailing` empty: iOS 27 draws a gap.
+- **`scripts/check-ios-upload.sh` looks inside the signed app before it goes to Apple**: every bundle built
+  with the iOS or watchOS 27 SDK or later, and the Watch app and its face carrying both `arm64` (Series 9
+  on, which Apple requires) and `arm64_32` (every Watch before that). Losing the second would shut out
+  those Watches with nothing on a simulator to show it.
 - **`Gemfile.lock` is committed** (from the first release run, 2026-10-24), so every release
   installs the same gems. There is no Ruby here: after bumping fastlane in the `Gemfile`, commit the
   lock the next run uploads as its `gemfile-lock` artifact.
