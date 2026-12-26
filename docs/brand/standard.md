@@ -34,6 +34,9 @@ Nate has chosen these. Don't change one without asking.
 | Plus on History, PRs and Trends (2.5) | One quiet heading above the content: "Last 90 days", and "22 earlier workouts", which explains Plus. The offer comes once, at the end of History | The gray See Plus box, an offer only at the end |
 | A new PR (2.5) | One charcoal card: the exercise's drawing with the record's symbol, one big number, how much it beat the old best. Swipe to see the climb. Confetti across the whole screen | A generic triangle on a white card |
 | Tools on PRs, History and Routines (2.5) | Search first, then round buttons in the same row. History's record key is one line, "What the record badges mean" | Gray named menus above search, one button for everything |
+| The workout bar (2.5) | The last exercise: picture, name, "2 sets · since 9:41 AM", the rest clock and End. Drawn like the routine and timed bars | "Session in progress" with nothing about the workout |
+| Trends (2.5) | Muscle bars in the calendar's peach. Exercises are chosen from a sheet with pictures and search. On Free, headings say "last 90 days" | Near-black bars, the browser's own menu, "All-time" over 90 days of data |
+| Emails (2.5) | A soft charcoal band with the logo, a white body, fluid width, the code or button first. Footer: "One screen, everyone's workout." | A fixed 600px width, white on light orange, cream on cream |
 | One word (2.5) | "Workout" | "Session" |
 | Marketing | The Daylight look, below | The charcoal pictures |
 | Name and line | "Huddle: Workout Tracker", "One screen, everyone's workout" | "Sets" in the line |
