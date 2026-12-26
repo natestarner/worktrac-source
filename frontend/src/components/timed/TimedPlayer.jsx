@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
@@ -15,6 +15,7 @@ import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { SEGMENT, viewOf } from '../../utils/timedPlay';
 import { COOLDOWN, MAIN, WARMUP, restAfter, sectionOf } from '../../utils/timedSteps';
+import { sameTarget, targetSetParts } from '../../utils/formatSet';
 import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
@@ -611,6 +612,30 @@ function NextBar({ label, name, row, thumbRef, primary, disabled, onClick }) {
   );
 }
 
+// One person's target in the list: every round's where they planned them apart, the one shown in bold.
+function planTarget(run, step, personId, exercise) {
+  const rounds = run.steps
+    .filter((s) => step.round != null && s.round != null && s.baseIndex === step.baseIndex)
+    .map(({ targets }) => {
+      const t = targets?.[personId];
+      return { targetWeight: t?.weight, targetReps: t?.reps, targetUnit: t?.unit };
+    });
+  if (rounds.length < 2 || rounds.every((t) => sameTarget(t, rounds[0]))) return targetText(step.targets?.[personId]);
+  const { before, parts, after } = targetSetParts(rounds, exercise);
+  return (
+    <>
+      {before}
+      {parts.map((part, i) => (
+        <Fragment key={i}>
+          {i > 0 && ', '}
+          {i + 1 === step.round ? <strong>{part}</strong> : part}
+        </Fragment>
+      ))}
+      {after}
+    </>
+  );
+}
+
 // The whole routine, to read (taps on it do nothing: the transport moves the run). The warm-up, the
 // workout once ("repeats 3 times") with the rest between rounds at its foot, the cool-down; rests as
 // slim lines; the step on screen
@@ -668,11 +693,12 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
                         {step.note && <span className="plan-note">{step.note}</span>}
                         <span className="plan-tags">
                           {view.people.map((id) => {
-                            const t = targetText(step.targets?.[id]);
+                            const t = planTarget(run, step, id, rowOf(step));
                             if (!t) return null;
                             return (
                               <span key={id} className="plan-tag" style={{ '--person-color': personOf(id).color }}>
-                                {together ? `${personOf(id).name} ${t}` : t}
+                                {together && `${personOf(id).name} `}
+                                {t}
                               </span>
                             );
                           })}

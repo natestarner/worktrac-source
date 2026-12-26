@@ -6,10 +6,16 @@ import {
   SECTIONS,
   ROUTINE_STANDARD,
   ROUTINE_TIMED,
+  ifDiffering,
   isTimedRoutine,
+  roundTargets,
   roundsOf,
   sectionOf,
   sectionRank,
+  setCountOf,
+  SETS_DEFAULT,
+  SETS_MAX,
+  targetsFor,
   withStepDefaults,
 } from '../../utils/timedSteps';
 
@@ -28,6 +34,7 @@ import {
 //   editable: boolean,        // may this login change the routine itself (RoutineDto.editable)
 //   managedByName: string|null, // who manages a family routine, for the locked page's line
 //   rows: [{ key, stepId, exerciseId, targetWeight, targetReps, targetUnit, inheritedReps,
+//            targetSets, sameTargetSets, targetSetCount,
 //            stepMode, durationSeconds, restAfterSeconds, note }],
 //   nextKey: number,          // keys are never reused, and must survive a reload
 //   base: { name, family, timed, steps }, // what was loaded, to tell whether anything changed
@@ -50,6 +57,17 @@ import {
 // are kept as `inheritedReps`, shown as a hint and never saved as the person's own. A step from a
 // build before 2a has no `ownTarget` and reads as the person's own, as it always did.
 //
+// A different target each round (V176): `targetSets` holds one target per round, the first always the
+// same as the row's own three fields. Null: the one target is for every round. The switch going off
+// parks them in `sameTargetSets`, so going back on before saving restores them, until the one target is
+// typed over. Rounds past the routine's stay in the list, hidden (lowering Rounds by mistake loses
+// nothing), and are dropped on the way out. `targetSets` UNDEFINED is a draft, or a cached routine, from
+// a build that didn't know them: it goes back absent, which tells the server to keep what it has.
+//
+// On a self-paced routine the same list is one target per SET, and `targetSetCount` says how many sets
+// (V180; undefined goes back absent for the same reason). Turning Timed on or off changes neither, so each
+// kind's numbers are still there when it is turned back.
+//
 // A draft persisted before 2a has no family/editable/managedByName: it reads as an ordinary routine
 // this login may change, which is what every routine was then.
 //
@@ -68,14 +86,6 @@ import {
 // each section as one run of rows and the request is already in the order the server keeps. A draft
 // persisted before sections has none of these: one round, every row main.
 
-// Whether a routine's page shows everyone's own targets: only on a TIMED routine (Nate, Dec 6). On
-// a plain routine the fields were one more thing per step to look past. `routine` is a RoutineDto or
-// a draft. Only the fields are hidden: the targets still load, ride along and go back on save, and
-// their own write (saveRoutineTargets, PUT .../targets) is the same either way.
-export function showsTargets(routine) {
-  return isTimedRoutine(routine);
-}
-
 function settingsOf(r) {
   return [r.stepMode ?? null, r.durationSeconds ?? null, r.restAfterSeconds ?? null, r.note ?? null, sectionOf(r)];
 }
@@ -92,8 +102,31 @@ function inSectionOrder(rows) {
     .map(([r]) => r);
 }
 
-function stepsOf(rows) {
-  return rows.map((r) => [r.exerciseId, r.targetWeight ?? null, r.targetReps ?? null, r.targetUnit ?? null, ...settingsOf(r)]);
+// How many targets a row's list is kept to: its rounds in a timed routine's Workout, else its sets. A
+// timed routine never cuts the list below the sets it had, which are waiting for Timed to go off.
+function listLength(row, draft) {
+  const sets = setCountOf({ targetSetCount: row.targetSetCount, targetSets: isTimedRoutine(draft) ? null : row.targetSets }) ?? 1;
+  return isTimedRoutine(draft) && sectionOf(row) === MAIN ? Math.max(roundsOf(draft), sets) : sets;
+}
+
+function differingList(row, draft) {
+  return ifDiffering(targetsFor(row, listLength(row, draft))) ?? [];
+}
+
+function countOf(row, draft) {
+  return (isTimedRoutine(draft) ? row.targetSetCount : setCountOf(row)) ?? null;
+}
+
+function stepsOf(rows, draft) {
+  return rows.map((r) => [
+    r.exerciseId,
+    r.targetWeight ?? null,
+    r.targetReps ?? null,
+    r.targetUnit ?? null,
+    ...settingsOf(r),
+    differingList(r, draft).map((t) => [t.targetWeight ?? null, t.targetReps ?? null]),
+    countOf(r, draft),
+  ]);
 }
 
 export function draftFromRoutine(routine) {
@@ -106,6 +139,8 @@ export function draftFromRoutine(routine) {
       targetWeight: own ? (e.targetWeight ?? null) : null,
       targetReps: own ? (e.targetReps ?? null) : null,
       targetUnit: own ? (e.targetUnit ?? null) : null,
+      targetSets: own ? e.targetSets : null,
+      targetSetCount: own ? e.targetSetCount : null,
       inheritedReps: own ? null : (e.targetReps ?? null),
       stepMode: e.stepMode ?? null,
       durationSeconds: e.durationSeconds ?? null,
@@ -134,9 +169,16 @@ export function draftFromRoutine(routine) {
     roundRestUntilReady,
     rows,
     nextKey: rows.length + 1,
-    base: { name, family, timed, rounds, roundRestSeconds, roundRestUntilReady, steps: stepsOf(rows) },
+    base: { name, family, timed, rounds, roundRestSeconds, roundRestUntilReady, steps: stepsOf(rows, { timed, rounds }) },
   };
 }
+
+// A draft persisted by an older build is missing the last fields of its base's steps (a target for each
+// round, then a number of sets): it had none.
+function baseSteps(draft) {
+  return (draft.base?.steps ?? []).map((step) => [...step, ...NO_TARGETS.slice(step.length)]);
+}
+const NO_TARGETS = stepsOf([{}], {})[0];
 
 // Whether leaving would lose anything. A new routine with nothing typed has nothing to lose.
 export function isDraftDirty(draft) {
@@ -145,7 +187,7 @@ export function isDraftDirty(draft) {
   if (!!draft.family !== !!draft.base?.family) return true;
   if (!!draft.timed !== !!draft.base?.timed) return true;
   if (JSON.stringify(roundsPartOf(draft)) !== JSON.stringify(roundsPartOf(draft.base))) return true;
-  return JSON.stringify(stepsOf(draft.rows)) !== JSON.stringify(draft.base?.steps ?? []);
+  return JSON.stringify(stepsOf(draft.rows, draft)) !== JSON.stringify(baseSteps(draft));
 }
 
 export function setDraftName(draft, name) {
@@ -163,9 +205,19 @@ export function setDraftTimed(draft, timed, exerciseOf) {
   return { ...draft, timed: true, rows: draft.rows.map((r) => withStepDefaults(r, exerciseOf?.(r.exerciseId))) };
 }
 
-// The Rounds stepper (1 to ROUNDS_MAX). Going back to 1 keeps the rest between rounds, hidden.
-export function setDraftRounds(draft, rounds) {
-  return { ...draft, rounds: Math.max(1, Math.min(ROUNDS_MAX, Math.floor(rounds) || 1)) };
+// The Rounds stepper (1 to ROUNDS_MAX). Going back to 1 keeps the rest between rounds, hidden. A step
+// with a target per round gets one for each new round, a copy of its last.
+export function setDraftRounds(draft, value) {
+  const rounds = Math.max(1, Math.min(ROUNDS_MAX, Math.floor(value) || 1));
+  return {
+    ...draft,
+    rounds,
+    rows: draft.rows.map((r) => (r.targetSets?.length < rounds ? { ...r, targetSets: padded(r.targetSets, rounds) } : r)),
+  };
+}
+
+function padded(sets, rounds) {
+  return [...sets, ...Array.from({ length: Math.max(0, rounds - sets.length) }, () => ({ ...sets.at(-1) }))];
 }
 
 // The rest between rounds: a time (picking one turns Until ready off), or Until ready.
@@ -213,8 +265,9 @@ export function duplicateRow(draft, key) {
   return { ...draft, rows, nextKey: draft.nextKey + 1 };
 }
 
-// One step's own targets. A weight with no unit takes the one given (the account's default); a
-// cleared weight clears its unit, the server's pairing rule (RoutineStepTarget#set).
+// One step's own target, for every round. A weight with no unit takes the one given (the account's
+// default); a cleared weight clears its unit, the server's pairing rule (RoutineStepTarget#set). Typing
+// it is choosing it for every round, so targets the switch had parked are gone.
 export function setRowTarget(draft, key, { targetWeight, targetReps }, defaultUnit) {
   return {
     ...draft,
@@ -227,8 +280,87 @@ export function setRowTarget(draft, key, { targetWeight, targetReps }, defaultUn
         targetWeight: weight,
         targetReps: reps,
         targetUnit: weight == null ? null : (r.targetUnit ?? defaultUnit ?? 'lb'),
+        sameTargetSets: null,
       };
     }),
+  };
+}
+
+// The unit a step's targets are in: the one they were written in, else the account's default.
+export function targetUnitOf(row, defaultUnit) {
+  return row.targetUnit ?? row.targetSets?.find((t) => t.targetUnit)?.targetUnit ?? defaultUnit ?? 'lb';
+}
+
+// The targets a step's sheet draws a line each for, or null where one is for all of them.
+export function splitTargets(row, draft) {
+  return isTimedRoutine(draft) ? roundTargets(row, roundsOf(draft)) : targetsFor(row, setCountOf(row));
+}
+
+// The Sets stepper, and "Add" (which starts at SETS_DEFAULT). A step with a target per set gets one for
+// each new set, a copy of its last; sets taken away stay in the list, hidden, until the save.
+export function setRowSetCount(draft, key, value = SETS_DEFAULT) {
+  const count = Math.max(1, Math.min(SETS_MAX, Math.floor(value) || 1));
+  return {
+    ...draft,
+    rows: draft.rows.map((r) => {
+      if (r.key !== key) return r;
+      const targetSets = r.targetSets?.length < count ? padded(r.targetSets, count) : r.targetSets;
+      return { ...r, targetSetCount: count, targetSets };
+    }),
+  };
+}
+
+export function clearRowTarget(draft, key) {
+  const none = { targetWeight: null, targetReps: null, targetUnit: null, targetSets: null, sameTargetSets: null, targetSetCount: null };
+  return { ...draft, rows: draft.rows.map((r) => (r.key === key ? { ...r, ...none } : r)) };
+}
+
+// "Different weight and reps each round" (or each set). On, every one starts with the numbers already
+// there, or with the ones going off had parked. Off, the first's are for all of them.
+export function setRowSplit(draft, key, split) {
+  return {
+    ...draft,
+    rows: draft.rows.map((r) => {
+      if (r.key !== key) return r;
+      // Off on a list with no number of sets keeps how many it was (setCountOf).
+      if (!split) return { ...r, targetSets: null, sameTargetSets: r.targetSets ?? null, targetSetCount: countOf(r, draft) ?? r.targetSetCount };
+      const { targetWeight = null, targetReps = null, targetUnit = null } = r;
+      return { ...r, targetSets: padded(r.sameTargetSets ?? [{ targetWeight, targetReps, targetUnit }], listLength(r, draft)), sameTargetSets: null };
+    }),
+  };
+}
+
+// One round's or set's target (`index` from 0). The first is also the step's own.
+export function setRowRoundTarget(draft, key, index, patch, defaultUnit) {
+  return {
+    ...draft,
+    rows: draft.rows.map((r) => {
+      if (r.key !== key || !r.targetSets) return r;
+      const unit = targetUnitOf(r, defaultUnit);
+      const targetSets = padded(r.targetSets, listLength(r, draft)).map((t, i) => {
+        if (i !== index) return t;
+        const next = { ...t, ...patch };
+        return { ...next, targetUnit: next.targetWeight == null ? null : unit };
+      });
+      return { ...r, ...(index === 0 ? targetSets[0] : null), targetSets };
+    }),
+  };
+}
+
+// A row's targets as the server stores them. ⚠️ A weight with no unit is uninterpretable, and the
+// database refuses the pairing (CK_routine_step_targets_unit). A loaded row keeps the unit it was
+// WRITTEN in. `targetSets` is always sent, empty for one target every round, and `targetSetCount`, 0 for
+// no number; undefined (above) is left out of the JSON, and the server keeps what it has.
+function targetsOf(row, draft, defaultUnit) {
+  const written = (t) => ({
+    targetWeight: t.targetWeight ?? null,
+    targetReps: t.targetReps ?? null,
+    targetUnit: t.targetWeight == null ? null : (t.targetUnit ?? defaultUnit ?? 'lb'),
+  });
+  return {
+    ...written(row),
+    targetSets: row.targetSets === undefined ? undefined : differingList(row, draft).map(written),
+    targetSetCount: countOf(row, draft) ?? (row.targetSetCount === undefined ? undefined : 0),
   };
 }
 
@@ -245,6 +377,8 @@ export function appendExercises(draft, exerciseIds, exerciseOf, section = MAIN) 
       targetWeight: null,
       targetReps: null,
       targetUnit: null,
+      targetSets: null,
+      targetSetCount: null,
       stepMode: null,
       durationSeconds: null,
       restAfterSeconds: null,
@@ -314,11 +448,7 @@ export function routineRequest(draft, defaultUnit, exerciseOf) {
       return {
         ...(row.stepId != null ? { id: row.stepId } : {}),
         exerciseId: row.exerciseId,
-        targetWeight: row.targetWeight ?? null,
-        targetReps: row.targetReps ?? null,
-        // ⚠️ A weight with no unit is uninterpretable, and the database refuses the pairing
-        // (CK_routine_exercises_target_unit). A loaded row keeps the unit it was WRITTEN in.
-        targetUnit: row.targetWeight == null ? null : (row.targetUnit ?? defaultUnit ?? 'lb'),
+        ...targetsOf(row, draft, defaultUnit),
         stepMode: row.stepMode ?? null,
         durationSeconds: row.durationSeconds ?? null,
         restAfterSeconds: row.restAfterSeconds ?? null,
@@ -337,9 +467,7 @@ export function targetsRequest(draft, defaultUnit) {
     .filter((row) => row.stepId != null)
     .map((row) => ({
       stepId: row.stepId,
-      targetWeight: row.targetWeight ?? null,
-      targetReps: row.targetReps ?? null,
-      targetUnit: row.targetWeight == null ? null : (row.targetUnit ?? defaultUnit ?? 'lb'),
+      ...targetsOf(row, draft, defaultUnit),
     }));
 }
 

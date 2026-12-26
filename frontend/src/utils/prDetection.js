@@ -1,4 +1,5 @@
-import { comparableValue, isBetterRecord, ranksOnValue, ranksOnWeight, weightLb } from './formulas';
+import { hasDistance } from './distance';
+import { comparableValue, distanceMeasure, isBetterRecord, ranksOnValue, ranksOnWeight, speedMeasure, weightLb } from './formulas';
 import { formatSetSpaced } from './formatSet';
 import { CELEBRATED_PR_TYPES, SET_PR_TYPES } from '../components/trends/exerciseMetrics';
 
@@ -54,7 +55,22 @@ import { CELEBRATED_PR_TYPES, SET_PR_TYPES } from '../components/trends/exercise
 export const SET_MEASURE_VALUE = {
   est1rm: (set) => (ranksOnValue(set) ? comparableValue(set) : null),
   heaviest: (set) => (ranksOnWeight(set) ? weightLb(set) : null),
+  longestDistance: (set) => (ranksOnValue(set) ? distanceMeasure(set) : null),
+  bestPace: (set) => (ranksOnValue(set) ? speedMeasure(set) : null),
 };
+
+const DISTANCE_TYPES = new Set(['longestDistance', 'bestPace']);
+
+// Whether a new best on `type` is a record to celebrate and badge, or only a number to beat next time.
+//
+//   - A set with a distance is judged on its distance and pace alone. A longer run is nearly always a
+//     longer time and the most volume as well, and four badges for one good run says less than one.
+//     Its time, load and volume still raise those bests, so a run without a distance is held to them.
+//   - The first set with a distance is a starting mark, never a record, however long the exercise has
+//     been logged: there was no distance before it to beat. The same as volume's first workout.
+export function isRecordMark(type, set, prior) {
+  return DISTANCE_TYPES.has(type) ? prior != null : !hasDistance(set);
+}
 
 // Which set-level records this set takes, given the bests BEFORE it.
 //
@@ -70,18 +86,23 @@ export function beatsPrior(type, value, set, prior, priorWeightLb) {
   return value > prior;
 }
 
-// `priorBests` is `{ comparable, comparableWeightLb, heaviestLb }` -- null/undefined on a measure means "nothing
+// `priorBests` is `{ comparable, comparableWeightLb, heaviestLb, distance, speed }` -- null/undefined on a measure means "nothing
 // logged on it yet". A missing prior is treated as beatable, so a genuine first set is reported;
 // callers that want to present that differently ask isFirstEver() rather than getting a quieter
 // answer from here. Returned in CELEBRATED_PR_TYPES precedence order so every consumer renders a
 // given combination the same way round.
 export function setPrTypes(set, priorBests) {
   if (!set) return [];
-  const priors = { est1rm: priorBests?.comparable, heaviest: priorBests?.heaviestLb };
+  const priors = {
+    est1rm: priorBests?.comparable,
+    heaviest: priorBests?.heaviestLb,
+    longestDistance: priorBests?.distance,
+    bestPace: priorBests?.speed,
+  };
   return SET_PR_TYPES.filter((type) => {
     const value = SET_MEASURE_VALUE[type](set);
     if (!Number.isFinite(value) || value <= 0) return false;
-    return beatsPrior(type, value, set, priors[type], priorBests?.comparableWeightLb);
+    return isRecordMark(type, set, priors[type]) && beatsPrior(type, value, set, priors[type], priorBests?.comparableWeightLb);
   });
 }
 

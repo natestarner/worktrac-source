@@ -45,6 +45,8 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 
 - **A 0 target means none** (`playSteps.js#targetOf`): show a dash. Weight 0 stays 0 on a bodyweight or
   timed exercise.
+- **Each round's step carries its own target** (`playSteps.js`, V176), so lanes, the Lock Screen and the
+  Watch need nothing. A round left blank is a dash, never another round's number.
 - **Lanes list everyone, always**; getting ready and resting show the NEXT step's target. **Solo is
   the exception**: one "Target" lane, only when there is a target.
 - A check-in marks a person done; it saves and moves nothing. The Next bar's Done moves everyone on.
@@ -58,6 +60,7 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 ## The review (`TimedReview.jsx`)
 
 - One line per exercise, grouped by the builder's sections, each opening a sheet. No edit mode.
+- Its lines per round are the builder's (`RoundLines.jsx`): change both sheets together.
 - A missing number is an empty box with "Add", never required and never in the warning colors. Edits go into the persisted run, so a reload keeps them.
 - Person pills only for two or more people this login may log for.
 - Save dispatches one durable `LOG_SET` per ticked round, then the routine's end question if the run is

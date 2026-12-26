@@ -156,7 +156,7 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
 
         String source = exportCsv(personId);
         String[] lines = source.split("\n");
-        assertTrue(lines[0].trim().endsWith(",Time Taken (sec),Clock Timed,Weight Not Recorded,Reps Not Recorded,Session End"),
+        assertTrue(lines[0].trim().endsWith(",Time Taken (sec),Clock Timed,Weight Not Recorded,Reps Not Recorded,Session End,Distance,Distance Unit"),
                 lines[0]);
         // Each row's four facts, then the workout's end.
         assertTrue(lines[1].trim().matches(".*,42,,Yes,,[^,]+$"), "time taken + weight not recorded: " + lines[1]);

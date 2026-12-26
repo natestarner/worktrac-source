@@ -8,7 +8,7 @@ const native = vi.hoisted(() => ({
   onChange: null, forgetWatchSets: vi.fn(), openOnWatch: vi.fn(), publishToWatch: vi.fn(),
   listenForWatch: vi.fn((fn) => { native.onChange = fn; return () => {}; }),
 }));
-const app = vi.hoisted(() => ({ activePersonId: 7, routinePlacesByPerson: {}, restTimersByPerson: {}, watchRunsByPerson: {}, applyWatchRoutine: vi.fn(), endRoutineFor: vi.fn(), setRestTimer: vi.fn() }));
+const app = vi.hoisted(() => ({ activePersonId: 7, routinePlacesByPerson: {}, restTimersByPerson: {}, watchRunsByPerson: {}, applyWatchRoutine: vi.fn(), applyWatchRoutineSets: vi.fn(), endRoutineFor: vi.fn(), setRestTimer: vi.fn() }));
 const ui = vi.hoisted(() => ({ startRestTimer: vi.fn(), clearRestTimer: vi.fn() }));
 const timed = vi.hoisted(() => ({ run: null, takeFromWatch: vi.fn(), clear: vi.fn() }));
 const live = vi.hoisted(() => ({ session: null, history: [] }));

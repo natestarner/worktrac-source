@@ -396,6 +396,25 @@ export const IconLayers = (props) => (
   </Icon>
 );
 
+// Longest distance: Lucide's "route", two ends and the way between them.
+export const IconRoute = (props) => (
+  <Icon strokeWidth={1.5} {...props}>
+    <circle cx="5" cy="19" r="2.2" />
+    <circle cx="19" cy="5" r="2.2" />
+    <path d="M7.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h8.5" />
+  </Icon>
+);
+
+// Best pace, and Best speed: a gauge, after Lucide's. Not a clock or a stopwatch: those are Longest time
+// and the rest timer.
+export const IconGauge = (props) => (
+  <Icon strokeWidth={1.5} {...props}>
+    <path d="M3.6 18a9.5 9.5 0 1 1 16.8 0" />
+    <path d="m12 14 4-5" />
+    <circle cx="12" cy="14.5" r="1.2" />
+  </Icon>
+);
+
 // Trends tab: the line-and-arrow "trending up" mark, not a dumbbell -- this screen is about the
 // shape of the data over time, not the fact of a workout.
 export const IconTrendingUp = (props) => (

@@ -29,7 +29,6 @@ import { IconClipboardList, IconLock, IconShare } from '../shared/icons';
 import RoutineDrawings from './RoutineDrawings';
 import RoutineUpdateLine from './RoutineUpdate';
 import ShareSheet from './ShareSheet';
-import { showsTargets } from './routineDraft';
 import { ROUTINES_PATH } from './routineRoutes';
 import { useOpenBuilder } from './useOpenBuilder';
 import { useRoutineStart } from './useRoutineStart';
@@ -302,7 +301,7 @@ function PageBar({ routine, personId, canWrite, ownerName, familyAccess, onStart
     );
   }
   const editable = routine.editable !== false;
-  const targets = !editable && familyAccess && showsTargets(routine);
+  const targets = !editable && familyAccess;
   return (
     <div className="routine-page-bar">
       {onOpenPlayer ? (

@@ -38,5 +38,40 @@ it('reads a slice saved before the Watch existed', () => {
 });
 
 it('lists only the people in a routine', () => {
-  expect(selectRoutinePlacesByPerson({ ...state(here).byPerson, 8: PERSON_DEFAULTS })).toEqual({ 7: { run: run('a'), index: 0, loggedSteps: [2] } });
+  expect(selectRoutinePlacesByPerson({ ...state(here).byPerson, 8: PERSON_DEFAULTS })).toEqual({ 7: { run: run('a'), index: 0, loggedSteps: [2], sets: [] } });
+});
+
+const sets = (s, list) => reducer(s, { type: 'APPLY_WATCH_ROUTINE_SETS', personId: 7, sets: list });
+const squat = (id, over) => ({ id, runKey: 'a', stepId: 11, undone: false, ...over });
+
+it('counts a set the Watch logged at its step once, however often it is offered, and not once undone', () => {
+  const one = sets(state(here), [squat('x')]);
+  expect(one.byPerson[7].routineSets).toEqual([{ id: 'x', stepId: 11 }]);
+  expect(sets(one, [squat('x')])).toBe(one);
+  expect(sets(one, [squat('x', { undone: true })]).byPerson[7].routineSets).toEqual([]);
+});
+
+it('counts none from another run, or for an exercise that is not a step', () => {
+  const s = state(here);
+  expect(sets(s, [squat('x', { runKey: 'b' }), squat('y', { stepId: null })])).toBe(s);
+  expect(sets(state(), [squat('x')]).byPerson[7].routineSets).toEqual([]);
+});
+
+it('counts each set at its step, and a step with none left is no longer done', () => {
+  const log = (s, id) => reducer(s, { type: 'RECORD_ROUTINE_STEP_LOGGED', index: 0, set: { id, stepId: 11 } });
+  const two = log(log(state({ ...here, routineLoggedSteps: [] }), 'a'), 'b');
+  expect(two.byPerson[7]).toMatchObject({ routineLoggedSteps: [0], routineSets: [{ id: 'a', stepId: 11 }, { id: 'b', stepId: 11 }] });
+  const one = reducer(two, { type: 'FORGET_ROUTINE_SET', id: 'a', index: 0 });
+  expect(one.byPerson[7]).toMatchObject({ routineLoggedSteps: [0], routineSets: [{ id: 'b', stepId: 11 }] });
+  // Taken back on the Watch while somebody else is on screen.
+  const none = reducer({ ...one, activePersonId: 8 }, { type: 'FORGET_ROUTINE_SET', id: 'b', index: 0, personId: 7 });
+  expect(none.byPerson[7]).toMatchObject({ routineLoggedSteps: [], routineSets: [] });
+});
+
+it('counts sets in a routine that was already running before an update', () => {
+  const old = state(here);
+  delete old.byPerson[7].routineSets;
+  const next = reducer(old, { type: 'RECORD_ROUTINE_STEP_LOGGED', index: 0, set: { id: 'a', stepId: 11 } });
+  expect(next.byPerson[7]).toMatchObject({ routineLoggedSteps: [2, 0], routineSets: [{ id: 'a', stepId: 11 }] });
+  expect(reducer(old, { type: 'FORGET_ROUTINE_SET', id: 'a', index: 0 })).toBe(old);
 });

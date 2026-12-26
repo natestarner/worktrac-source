@@ -1,3 +1,4 @@
+import { formatPace, hasDistance } from '../../utils/distance';
 import { formatSet } from '../../utils/formatSet';
 import PrBadge, { prBadgeLabel } from './PrBadge';
 
@@ -26,7 +27,11 @@ import PrBadge, { prBadgeLabel } from './PrBadge';
 // `collapseRuns` folds consecutive identical sets into one pill with a leading count
 // ("4×105lb×10"), the way the PRs board reads a session-volume record's sets. Only for a caller
 // that passes no prMarks: a run has no single set to carry a mark.
-export default function SetPillRow({ sets, prMarks, style, collapseRuns = false }) {
+//
+// `distanceStyle` is a cardio exercise's (utils/distance.js#distanceStyleOf). With it, the one set of an
+// entry says its pace beside its pill, in muted text: pace is worked out, not logged, so it is never a
+// pill of its own. With several sets it would be a line of numbers nobody could match to a set.
+export default function SetPillRow({ sets, prMarks, style, collapseRuns = false, distanceStyle = null }) {
   if (!sets?.length) return null;
   if (collapseRuns) {
     return (
@@ -50,7 +55,7 @@ export default function SetPillRow({ sets, prMarks, style, collapseRuns = false 
         const text = formatSet(s);
         // The SET is passed so an est.-1RM record on a pull-up reads "most reps" and on a plank
         // "longest time", not "est. 1rm" -- see est1rmLabelForSet.
-        const label = isPr ? prBadgeLabel(types, s) : undefined;
+        const label = isPr ? prBadgeLabel(types, s, distanceStyle) : undefined;
         return (
           <span
             key={s.id ?? i}
@@ -65,6 +70,9 @@ export default function SetPillRow({ sets, prMarks, style, collapseRuns = false 
           </span>
         );
       })}
+      {distanceStyle && sets.length === 1 && hasDistance(sets[0]) && (
+        <span className="set-pace">{formatPace(sets[0], distanceStyle)}</span>
+      )}
     </div>
   );
 }

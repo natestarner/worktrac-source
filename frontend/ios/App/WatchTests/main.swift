@@ -100,6 +100,41 @@ w.finish(7, now: t0 + 62_000)
 check(w.training.isEmpty && w.outbox.contains { $0.finish?.personId == 7 }, "finished")
 check(w.outbox.first { $0.routine != nil }?.routine?.ended == t0 + 62_000, "and the routine ended with its time")
 
+print("Watch: a target with sets")
+func aimed(sets: String, active: String = "null", index: Int = 0) -> WatchPlan {
+    let json = String(data: try! JSONEncoder().encode(plan(at: t0, active: active, index: index)), encoding: .utf8)!
+    var tree = try! JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any]
+    var people = tree["people"] as! [[String: Any]]
+    var routines = people[0]["routines"] as! [[String: Any]]
+    var steps = routines[0]["steps"] as! [[String: Any]]
+    steps[0]["sets"] = 2
+    steps[0]["aims"] = [["weight": 60, "reps": 12], ["reps": 10]]
+    routines[0]["steps"] = steps
+    people[0]["routines"] = routines
+    if var now = people[0]["active"] as? [String: Any] {
+        now["sets"] = try! JSONSerialization.jsonObject(with: Data(sets.utf8))
+        people[0]["active"] = now
+    }
+    tree["people"] = people
+    return try! JSONDecoder().decode(WatchPlan.self, from: JSONSerialization.data(withJSONObject: tree))
+}
+w = fresh(aimed(sets: "[]"))
+w.start(w.person!.routines[0], for: 7, now: t0)
+check(w.draft(7) == .init(weight: 60, reps: 12, seconds: 30), "the first set starts at its target, not last time")
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+check(w.draft(7) == .init(weight: 100, reps: 10, seconds: 30), "a blank half comes from last time")
+check(!w.isDone(7) && w.nextIndex(7) == 1, "one of two is not done, and Next still works")
+w.log(w.draft(7), for: 7, now: t0 + 2000)
+check(w.isDone(7), "two of two is")
+check(w.draft(7) == .init(weight: 100, reps: 4, seconds: 30), "a set past the target starts from last time")
+w.undo(7)
+check(!w.isDone(7) && w.draft(7).reps == 10, "Undo takes it back")
+w = fresh(aimed(sets: #"[{"id":"optimistic-x","stepId":11},{"id":"optimistic-y","stepId":12}]"#, active: "a"))
+check(w.draft(7).reps == 10, "a set logged on the iPhone counts, at its own step")
+let key = w.sets.last?.key ?? { w.log(w.draft(7), for: 7, now: t0 + 1000); return w.sets.last!.key }()
+w.take(aimed(sets: #"[{"id":"optimistic-x","stepId":11},{"id":"optimistic-\#(key)","stepId":11}]"#, active: "a"), login: "1:2", held: [], now: t0 + 2000)
+check(w.isDone(7) && w.draft(7).reps == 4, "and one logged here that the iPhone has taken counts once")
+
 print("Watch: new plans")
 w = fresh(plan(at: t0, active: "a"))
 check(w.places[7]?.run?.key == "a", "a routine started on the iPhone is here")

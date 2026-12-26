@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, logSetAt, pickExercise, tapLogSet, startNewRoutine } from './support/exercises';
+import { addExerciseToRoutine, addExercisesToRoutine, dismissPrCelebration, logSetAt, pickExercise, tapLogSet, startNewRoutine } from './support/exercises';
 import { chooseFromRoutineMenu } from './support/routineCards';
 
 const BENCH = 'Barbell Bench Press';
@@ -48,11 +48,10 @@ test('a finished routine is counted, named in History and reported', async ({ pa
   await expect(bar.getByRole('button', { name: 'Finish routine' })).toBeVisible();
   await expect(bar.getByRole('button', { name: 'End workout' })).toHaveCount(0);
   await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
-  // One sheet: the routine's card and which time this is, while it asks.
-  const ask = page.getByRole('dialog', { name: 'End Push Day?' });
-  await expect(ask.getByText('2 of 2 done · 1st time', { exact: true })).toBeVisible();
+  // Every exercise done, so it is the workout's own sheet.
+  const ask = page.getByRole('dialog', { name: 'End this workout?' });
   await expect(ask.locator('.brand-card__stat').first()).toHaveText(/^2\s*exercises$/);
-  await ask.getByRole('button', { name: 'End routine & workout' }).click();
+  await ask.getByRole('button', { name: 'End workout' }).click();
 
   // A one-person household is still asked who else trains with them, on "Workout done", as after
   // any workout.
@@ -112,15 +111,15 @@ test('the routine\'s end sheet names a best set during the run', async ({ page, 
   await routinesTab(page).click();
   await startNewRoutine(page);
   await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Bench Only');
-  await addExerciseToRoutine(page, BENCH);
+  await addExercisesToRoutine(page, [BENCH, PRESS]);
   await page.getByRole('button', { name: 'Save routine' }).click();
   await expect(page.getByText('Not done yet', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: /^Start / }).click();
-  await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
   await logSetAt(page, 100, 5);
   await logSetAt(page, 110, 5);
-  await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
+  await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'End routine' }).click();
 
   const ask = page.getByRole('dialog', { name: 'End Bench Only?' });
   await expect(ask.getByRole('list', { name: 'New records' }).getByText(`New best on ${BENCH}`, { exact: true })).toBeVisible();
@@ -149,10 +148,9 @@ test('ending a routine shows the whole workout, even one that began before it', 
   await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
   await logSetAt(page, 135, 5);
   await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
-  const ask = page.getByRole('dialog', { name: 'End Bench Only?' });
-  await expect(ask.getByText('1 of 1 done · 1st time', { exact: true })).toBeVisible();
+  const ask = page.getByRole('dialog', { name: 'End this workout?' });
   await expect(ask.locator('.brand-card__stat').first()).toHaveText(/^2\s*exercises$/);
-  await ask.getByRole('button', { name: 'End routine & workout' }).click();
+  await ask.getByRole('button', { name: 'End workout' }).click();
 
   // A one-person household is still asked who else trains, as after any workout.
   const done = page.getByRole('dialog', { name: 'Workout done' });

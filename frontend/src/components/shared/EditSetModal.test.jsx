@@ -263,3 +263,40 @@ describe('EditSetModal negative values', () => {
     );
   });
 });
+
+describe('EditSetModal, cardio with a distance', () => {
+  const run = { id: 55, weight: 0, reps: 0, durationSeconds: 1668, unit: 'lb' };
+  const open = (set) =>
+    renderWithQuery(
+      <EditSetModal set={set} personId={7} exerciseId={5} sessionId={101} loadType="bodyweight" distanceStyle="pace" distanceUnit="mi" onClose={vi.fn()} onSaved={vi.fn()} />,
+    );
+  const type = (value) => {
+    const box = screen.getByLabelText(/Distance/);
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value } });
+    fireEvent.blur(box);
+  };
+  const saved = () => editSet.mock.calls.at(-1)?.[1];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    editSet.mockResolvedValue({});
+  });
+
+  it('adds a distance to an old run', async () => {
+    open(run);
+    expect(screen.getByText('Leave distance empty to keep just the time')).toBeInTheDocument();
+    type('3.1');
+    expect(screen.getByText('8:58 /mi')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saved()).toMatchObject({ durationSeconds: 1668, distance: 3.1, distanceUnit: 'mi' }));
+  });
+
+  it('takes one off by sending 0, in the unit it was logged in', async () => {
+    open({ ...run, distance: 5, distanceUnit: 'km' });
+    expect(screen.getByLabelText('Distance (km)')).toHaveValue('5');
+    type('');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saved()).toMatchObject({ distance: 0, distanceUnit: 'km' }));
+  });
+});

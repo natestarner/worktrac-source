@@ -586,6 +586,8 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
       // A timed routine's review (phase 5): absent on every other set, and on anything an older build
       // queued.
       if (vars.elapsedSeconds != null) payload.elapsedSeconds = vars.elapsedSeconds;
+      // How far a cardio set went (V178): absent on one logged without a distance.
+      if (vars.distance > 0) Object.assign(payload, { distance: vars.distance, distanceUnit: vars.distanceUnit });
       if (vars.clockTimed) payload.clockTimed = true;
       if (vars.weightNotRecorded) payload.weightNotRecorded = true;
       if (vars.repsNotRecorded) payload.repsNotRecorded = true;
@@ -903,6 +905,8 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
           weight: vars.weight,
           reps: vars.reps,
           durationSeconds: vars.durationSeconds,
+          // Only when the edit was about one (0 takes it off); absent, the server keeps the set's own.
+          ...(vars.distance != null ? { distance: vars.distance, distanceUnit: vars.distanceUnit } : {}),
         });
       } catch (error) {
         if (error?.status === 404) return null;

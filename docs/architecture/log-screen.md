@@ -882,8 +882,14 @@ earlier exercise as complete.
   it counted the step just logged as skipped. `parity-routine-progress.spec.ts` caught it
   intermittently; delaying `/history` reproduces it every time.
 - **Un-greening is explicit:** Remove on "This workout" forgets that exercise's steps
-  (`FORGET_ROUTINE_STEPS_LOGGED`). Deleting sets one by one on the exercise screen leaves the step
-  done — accepted, not an oversight.
+  (`FORGET_ROUTINE_STEPS_LOGGED`), and so does deleting the last set logged at a step
+  (`FORGET_ROUTINE_SET`). Until 2.4 that one was left done; counting sets made it easy to get right.
+- **A step with a target number of sets is done at that many.** `routineSets` (`[{ id, stepId }]`, beside
+  `routineLoggedSteps`) holds the sets logged at each step of this run, by the device's own name for
+  them, so counting never waits for the server and never loses a set between its save and `history`'s
+  refetch. Nothing logged outside the routine counts. Part-way is neither done nor skipped: stopping
+  early is the person's call. A run saved by a build without `routineSets` counts one set for each
+  recorded step.
 - **Skipped = not done and before the furthest point reached** (the later of the current step and
   the last done one), so going back to fill a gap leaves the steps in between reading as skipped.
 - **A step opens at its top** (`useStepSlide`'s `scrollTo`; Duet, 2026-12-25). Next is always in reach in
@@ -895,7 +901,25 @@ earlier exercise as complete.
   icon, not colour alone. Use `aria-label` rather than an `sr-only` span: browsers differ on
   whitespace around a visually hidden span, and e2e selects pills by exact name.
 
-### The Target line: what the routine prescribes here, shown and NEVER prefilled
+### A self-paced routine's targets: the card's first page, and what each set starts from
+
+Nate's three rules (2026-12-25), after a first design put a Target line and a set counter on the screen:
+
+1. The target is the **first page of the "Last time" card**, not another line: "55 lb × 8", "Set 2 of 3",
+   then "All 3 sets done". Where the sets differ each is a pill with the next one tinted, and a shared
+   unit goes on the label ("Target · lb"): repeated in every pill it stacked them one to a line on a
+   phone and pushed Log set under the bar.
+2. The **picture's corner** counts: ×3 until the first set, 1/3, then the check.
+3. **A set with a target starts at it, always.** Not at the weight just lifted, not at last time's. Without
+   one, everything is as it was. This replaces "a target never prefills": what the 2026-08-12 incident
+   was about is a prefill replacing a number somebody TYPED, and that still can't happen, because the
+   target is part of `prefill`, which the stamp already guards.
+
+A person sees only their own target, never a family routine's `sharedReps`. A hold has sets only. On an iPad on its side, and
+a short laptop window, the page loses a little air while a routine runs so Log set clears the bar
+(`index.css`, last block). Pinned by `parity-self-paced-targets.spec.ts` in every mode.
+
+### A timed routine's Target line: shown and NEVER prefilled
 
 `ExerciseDetail`'s Target line reads the routine step at `routineIndex` (`prescribed`, from
 `LogTab`; by position, never by exercise id, since a routine may repeat an exercise). It is text
@@ -905,8 +929,7 @@ and nothing else: it never writes the weight, reps or Time fields
 - **On a TIMED routine (phase 3) it also carries the step's time, the rest after it and the step
   note** ("Target 5:00 · rest 0:30 · Easy pace"): `prescribedTimed` / `prescribedRestSeconds` from
   `LogTab`, formatted by `timedSteps.js#formatStepTarget`, the one rule the builder uses too. The rest
-  is as it is RUN (`restAfter`: none after the last step). On any other routine it is the targets
-  alone, exactly as before.
+  is as it is RUN (`restAfter`: none after the last step). Any other routine has no line (above).
 - **Nothing counts down here, ever: the player does (phase 4).** Starting a timed
   routine opens the player (`components/timed/`, below) instead of today's routine flow, so this
   line shows the step's time only where the player is not running it. Don't start a timer from it.
@@ -1038,7 +1061,7 @@ save (phase 5), so in-player logging can later go through the same save path. It
   offline modes broken) and `timed-player-resume.spec.ts` (online only: a reload offline needs the
   service worker).
 
-### The routine card: pictures, and one panel for what comes next
+### The routine card: pictures, with Next in the bar
 
 A self-paced routine felt "less premium" than the timed player (Nate, 2026-12-24). `RoutineRunCard.jsx`
 replaced a row of text pills, a scrollbar and a dark button; `layout/RoutineBar.jsx` gave the bottom bar
@@ -1046,11 +1069,13 @@ the mini player's look, so the two kinds of routine read as one app.
 
 - **Turned down by Nate:** a big hero picture per exercise (too much space, too much scrolling), a
   checklist you log from (too different from logging a set), a big dark Next button ("clunky"), and a
-  small peach Next in the card's top line. The picked one is the cream panel at the card's right end,
-  which is one button.
-- **Where Next is.** On a phone the panel would cost the row that keeps Log set in view, so Next is in
-  the bottom bar, which is also on every other tab. From 600px the panel is there on Log, so the bar
-  leaves its Next out. `barHasNext` covers the bar being taken by something else.
+  small peach Next in the card's top line. A cream "Up next" panel at the card's right end shipped to
+  lower and went after Nate used it on a phone held sideways (2026-12-26): it took a quarter of the card
+  to repeat what the bar under it already said.
+- **Where Next is.** In the bottom bar, at every width and on every tab. `barHasNext` false covers the
+  bar being taken by something else: the card then has a Next row under its pictures. On the last
+  exercise with one still to do, wide screens show no Finish in the bar on Log, since End routine and End
+  workout are both there.
 - **Next on another tab moves the routine and stays on that tab**, as the timed bar's button does; it
   sets the Log tab's place (`setLastLogPath`). A tap on the rest of the bar, or a swipe up, opens the
   exercise.
@@ -1058,17 +1083,15 @@ the mini player's look, so the two kinds of routine read as one app.
   there from the start of the routine, before the first set, because a phone has no other Next.
 - **A phone's bar has no End workout**: there is no room beside the clock and Next, and End routine on Log
   offers it. The workout's start time is left out for the same reason; History has it.
-- **Finishing.** With nothing left ahead the panel goes and the pictures take its room. The card's own
+- **Finishing.** The card's own
   `End routine` is the way out, and once every exercise has its check it becomes a softly tinted
   `Finish routine`. At the same moment the bar has a `Finish` in the same tint at every size, in place
   of `End workout` on wide screens (same sheet): after the last set the card can be scrolled away. Nate turned down
-  a finish block in the panel's place (a ring and a peach glow) once it was on a real screen: it looked
+  a finish block at the card's end (a ring and a peach glow) once it was on a real screen: it looked
   out of place in this app (2026-12-25). A finish tile at the end of the row was the other idea; it
   would scroll out of view and read as one more exercise.
-- **Long names.** The library's longest is 48 letters and a household's can be 200. Past 30 the panel
-  drops a size and gives up its arrow for three lines.
 - **Double taps.** Next turns into the exercise after it, so the second half of a double tap would skip
-  one, or on the last step land on a picture where the panel was (so the pictures share its guard).
+  one, or on the last step land on whatever took its place (so the pictures share its guard).
   iPhone Safari reports every tap as a first click, so `useMultiTapGuard` also goes by time there.
 - **On a phone the weight and reps sit side by side** and the muscles go under the name, so Log set
   stays above the bars at 402px wide. At 320px the steppers stack as before.
@@ -1080,7 +1103,7 @@ the mini player's look, so the two kinds of routine read as one app.
 ### Every routine control lives in the card, and none of them may be gated on `selectedExercise`
 
 `LogTab`'s routine card renders above **both** the picker and the exercise screen, which makes it
-on Log for the whole life of a routine. That is why it carries the controls (Next aside, on a phone:
+on Log for the whole life of a routine. That is why it carries the controls (Next aside:
 above), and why a gate on `selectedExercise` is wrong on any of them: the picker is a normal mid-routine
 place to be (back out, log something off-script, resume), and a gated control leaves a position
 readout there with nothing but the pictures to act on.
@@ -1113,6 +1136,14 @@ readout there with nothing but the pictures to act on.
   choice, not an "are you sure?", which is why the old "no confirm on End routine" rule no longer
   applies. Labels are mutually containing ("End routine" ⊂ "End routine only"): scope selectors
   to the dialog, `exact: true` for the bare one.
+- **A finished routine asks the workout's question, not the routine's (Nate, 2026-12-26, on his phone:
+  "it is the wrong card - it should be the end workout card").** `routineQuestion`'s `finished` (every
+  step done; `TimedReview` sets it by the same rule) turns the sheet into the plain End workout one:
+  "End this workout?", the workout's card with its headline in place of the records list, no status
+  line. `Keep logging` replaces Cancel and is "End routine only"; the X and Escape change nothing (after
+  a timed review they still end the routine). It keeps the question in the title rather than saying
+  "Workout done", because nothing has ended yet and someone closing it would leave a workout running.
+  With any exercise not done, or no workout to end, it is the routine's question as below.
 - **The question carries the WHOLE workout's card, and nothing follows it (phase 1d; one sheet since
   Nate, 2026-12-06; the whole workout always since 2026-12-25).** Read live while it asks, from what
   the device holds, the same for a self-paced routine and after a timed one's review:

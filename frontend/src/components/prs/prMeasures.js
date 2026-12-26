@@ -1,14 +1,19 @@
-import { EXERCISE_METRICS, metricSpec } from '../trends/exerciseMetrics';
-import { comparableValue, displayWeight, weightLb } from '../../utils/formulas';
+import { DISTANCE_METRICS, EXERCISE_METRICS, metricSpec } from '../trends/exerciseMetrics';
+import { comparableValue, displayWeight, distanceMeasure, speedMeasure, weightLb } from '../../utils/formulas';
+import { formatDistance, formatPace } from '../../utils/distance';
+import { bestInUnit } from '../../utils/distancePrHint';
 import { formatRestTime } from '../../utils/datetime';
 import { dtoVolumeKind, formatVolume, volumeKindOf } from '../../utils/sessionVolume';
 import { formatWhole } from '../../utils/formatSet';
 
-// The PRs board's record picker: the five ways one exercise's all-time best can be measured.
+// The PRs board's record picker: the ways one exercise's all-time best can be measured.
 //
-// These are deliberately the SAME five as the Trends exercise chart's metric switcher, read off the
+// The first five are deliberately the SAME five as the Trends exercise chart's metric switcher, read off the
 // same EXERCISE_METRICS specs, so "Volume" cannot mean a session total on one screen and a single
 // set on the other. Adding a measure here means adding it there; there is one table, not two.
+//
+// Distance and Pace (DISTANCE_METRICS) follow them, for cardio logged with a distance. They are the
+// board's alone for now: there is no chart of either.
 //
 // ONE deliberate divergence from the chart: there is no visibleMetricOptions-style filtering here.
 // The chart shows one exercise at a time, so it can hide the weight-derived metrics for a
@@ -16,7 +21,9 @@ import { formatWhole } from '../../utils/formatSet';
 // is decided PER ROW instead -- measureEntry returns null and the row renders a dash. Filtering the
 // picker would mean hiding "Top weight" from the whole board because one pull-up row cannot use it.
 
-export const PR_MEASURE_OPTIONS = Object.entries(EXERCISE_METRICS).map(([value, m]) => ({
+const PR_MEASURES = { ...EXERCISE_METRICS, ...DISTANCE_METRICS };
+
+export const PR_MEASURE_OPTIONS = Object.entries(PR_MEASURES).map(([value, m]) => ({
   label: m.label,
   value,
 }));
@@ -26,6 +33,10 @@ export const DEFAULT_PR_MEASURE = 'est1rm';
 // Unknown/undefined keys fall back rather than throwing -- a persisted UI slice written before this
 // control existed hydrates without one. Never index EXERCISE_METRICS directly from a consumer; this
 // is the same rule metricSpec exists for (see the hover-blank-page incident).
+export function resolvePrMeasure(measure) {
+  return PR_MEASURES[measure] ? measure : DEFAULT_PR_MEASURE;
+}
+
 export function prMeasureSpec(measure) {
   return metricSpec(measure);
 }
@@ -39,7 +50,12 @@ export function prMeasureSpec(measure) {
 // the rep count at weight 0 included -- and its load through #weightLb. This used to re-implement
 // those three branches here, a second copy of the rule that the shared set-measure cases could not
 // see; now there is nothing here to drift.
+//
+// Cardio with a distance has a better one-number answer than its longest time, so its row leads with
+// that: its longest distance (Nate's plan, 2026-12-25).
 function est1rmEntry(row) {
+  const farthest = distanceEntry(row, 'longestDistance');
+  if (farthest) return farthest;
   const best = row?.best;
   if (!best) return null;
   const isHold = best.durationSeconds != null;
@@ -54,6 +70,21 @@ function est1rmEntry(row) {
   };
 }
 
+// Distance and Pace, or null for a row with none: any other exercise, cardio logged by time alone, and a
+// row from a cache or a server that predates them. `value` is what they rank on (utils/formulas.js), so
+// miles and kilometers sort together; `distance` is the set itself, which is what gets drawn.
+const DISTANCE_VALUE = { longestDistance: distanceMeasure, bestPace: speedMeasure };
+
+function distanceEntry(row, key) {
+  const best = row?.measures?.[key];
+  const value = best && DISTANCE_VALUE[key](best);
+  if (value == null) return null;
+  return { value, distance: best, durationSeconds: best.durationSeconds, sessionStartedAt: best.sessionStartedAt, volumeKind: DISTANCE_KIND };
+}
+
+// A distance is no more or less than a number of pounds, so it ranks among its own (prSort.js).
+export const DISTANCE_KIND = 'distance';
+
 // The one normalized shape the row renders and the sort ranks, whichever measure is selected.
 // Returns null when the measure means nothing for this exercise -- never a zero. A null here is
 // what the dash on the row and the sorts-last rule in prSort.js both key off.
@@ -63,8 +94,9 @@ function est1rmEntry(row) {
 // row degrades to a dash on the four new measures and stays completely correct on est. 1RM, which
 // reads `best` exactly as it always did.
 export function measureEntry(row, measure) {
-  const key = EXERCISE_METRICS[measure] ? measure : DEFAULT_PR_MEASURE;
+  const key = resolvePrMeasure(measure);
   if (key === 'est1rm') return est1rmEntry(row);
+  if (DISTANCE_VALUE[key]) return distanceEntry(row, key);
   const entry = row?.measures?.[key];
   if (!entry || entry.value == null) return null;
   return {
@@ -159,10 +191,10 @@ export function measureUnavailableCaption(row) {
 // make a pull-up rank above a genuinely light lift on a weight-based sort. PRsTab draws it in
 // --color-muted rather than the record colour for the same reason: it is context, not the
 // selected record.
-export function measureFallback(row, defaultUnit) {
+export function measureFallback(row, defaultUnit, distanceStyle) {
   const entry = est1rmEntry(row);
   if (!entry) return null;
-  return formatPrMeasure(entry, 'est1rm', row, defaultUnit);
+  return formatPrMeasure(entry, 'est1rm', row, defaultUnit, distanceStyle);
 }
 
 export function measureUnavailableTitle(row, measure) {
@@ -170,6 +202,17 @@ export function measureUnavailableTitle(row, measure) {
   if (row?.durationTracked) return `A Time exercise has no ${spec.label.toLowerCase()}.`;
   if (row?.bodyweightOnly) return `A bodyweight exercise has no ${spec.label.toLowerCase()}.`;
   return `No ${spec.label.toLowerCase()} recorded for this exercise.`;
+}
+
+function formatDistanceRecord(best, key, row, distanceStyle) {
+  const unit = row?.distanceUnit ?? best.distanceUnit;
+  const { distance, durationSeconds } = bestInUnit(best, unit);
+  const went = formatDistance(distance, unit);
+  const time = formatRestTime(durationSeconds);
+  const pace = formatPace(best, distanceStyle, unit);
+  if (key === 'bestPace') return { value: pace, caption: `${went} in ${time}` };
+  // Under any other record it stands in for, it names itself, as "Longest time" does.
+  return { value: went, caption: key === 'longestDistance' ? `${time} · ${pace}` : 'Longest distance' };
 }
 
 // What the row prints: a headline and the qualifier under it. One derivation for all five measures
@@ -180,8 +223,12 @@ export function measureUnavailableTitle(row, measure) {
 // rendering, which printed the SET's own unit: it meant a kg set on an lb account displayed "100
 // kg" while the sort ranked it as 220 lb, so the order on screen contradicted the numbers on
 // screen. ExerciseRecordsTable has always converted; the board now agrees with it.
-export function formatPrMeasure(entry, measure, row, defaultUnit) {
-  const key = EXERCISE_METRICS[measure] ? measure : DEFAULT_PR_MEASURE;
+//
+// A distance is the exception: shown in the unit the exercise was last logged in (row.distanceUnit),
+// which is what "Distance in" on the Log screen sets. `distanceStyle` is the exercise's, off the catalog.
+export function formatPrMeasure(entry, measure, row, defaultUnit, distanceStyle) {
+  const key = resolvePrMeasure(measure);
+  if (entry.distance) return formatDistanceRecord(entry.distance, key, row, distanceStyle);
   const w = (lb) => displayWeight(lb, defaultUnit);
 
   if (key === 'est1rm') {
