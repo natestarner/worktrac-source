@@ -986,6 +986,10 @@ save (phase 5), so in-player logging can later go through the same save path. It
   when the run moves on). The Next bar's Done moves everyone on, checked or not, and its time counts.
 - **The routine list (the progress bar's sheet) is to read, never to jump**: its rows are not
   buttons. Back/Skip move the run.
+  It is drawn in the builder's and the review's containers (`RoutineSection`, Nate, 2026-12-26: a line of
+  words said the workout repeats, where the other two screens put a box around it). The workout is there
+  once, not once per round: its box carries "Repeats 3 times" and, while it is under way, "Round 2 of 3" in
+  the exercise count's place, because the checks and the highlight are that round's alone.
 - **The finish shows only for a run that reached its end** (`finished`, set by `moveOn`; End never
   sets it), once (`celebrated`), before the review.
 - **Lanes list everyone, always** (the player hand-off, replacing Dec 7's "no targets on the

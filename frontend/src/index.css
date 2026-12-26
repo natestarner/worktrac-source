@@ -1685,6 +1685,15 @@ p.routine-round-rest {
   cursor: default;
 }
 
+/* To read, not to tap: no accent. */
+p.routine-round-rest {
+  margin: 0;
+}
+
+p.routine-round-rest .routine-round-rest-value {
+  color: var(--color-muted);
+}
+
 /* The whole row but the grip opens the step's sheet. */
 .routine-step-open {
   display: flex;
@@ -10383,27 +10392,9 @@ button.person-row {
   flex: none;
 }
 
-/* The whole routine, in a sheet. */
-.plan-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.plan-heading {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  color: var(--color-muted);
-}
-
-.plan-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+/* The whole routine, in a sheet: the builder's sections and containers (.routine-section, .routine-list). */
+.plan-item {
+  padding: var(--space-1);
 }
 
 .plan-row {
@@ -10478,7 +10469,7 @@ button.person-row {
 .plan-tag {
   font-size: var(--text-2xs);
   padding: 1px var(--space-2);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md); /* a pill on one line, a box when every round's target wraps */
   border: 1px solid var(--person-color);
   color: var(--color-text);
 }
@@ -10497,15 +10488,9 @@ button.person-row {
 
 .plan-rest {
   margin: 0;
-  padding-left: calc(40px + var(--space-3) + var(--space-2));
+  padding: var(--space-1) 0 var(--space-1) calc(40px + var(--space-3) + var(--space-2));
   font-size: var(--text-xs);
   color: var(--color-muted);
-}
-
-/* The rest between rounds, under the workout's last step: not indented like a step's own rest. */
-.plan-rest--round {
-  margin-top: var(--space-2);
-  padding-left: var(--space-2);
 }
 
 /* The finish. */
