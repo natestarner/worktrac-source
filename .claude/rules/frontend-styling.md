@@ -48,10 +48,13 @@ resting box only. The lockup SVGs have a cropped `viewBox`: read `docs/brand/REA
 
 ## Sticky chrome (top)
 
-- **Two layouts, one rule: a window under 600px is a phone** (`usePhoneLayout` and index.css's "Phone
-  chrome", the same number). Phone: tabs fixed at the bottom with icons, no logo row, and the person bar
-  always sticks with the account button at its end. 600px and up: as below, tabs are words alone. No
-  setting, no third layout, no device check.
+- **A window under 600px is a phone** (`usePhoneLayout` and index.css's "Phone chrome", the same query).
+  Phone: tabs fixed at the bottom with icons, no logo row, and the person bar always sticks with the account
+  button at its end. 600px and up: as below, tabs are words alone. No setting.
+- **A phone on its side is the same chrome with the tabs down the left edge** (`PHONE_SIDEWAYS`, and index.css's
+  "A phone on its side"). The one place that asks what the device is, so an iPad's split window with the
+  keyboard up is never matched. Anything `fixed` to the left clears `--tab-rail-width`; the notch is
+  `--page-inset-left`, not `env()`. `phone-sideways.spec.ts`.
 - **One `UserMenu`, one `TabsNav`.** CSS moves the tabs; only the account menu changes parent. e2e finds
   the menu's button by `.account-menu`, never `.header-bar` (a phone has none).
 - `AppShell` renders **one** sticky box (`.app-chrome`), a contiguous run ending at the tab bar. The

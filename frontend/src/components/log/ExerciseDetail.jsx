@@ -1651,7 +1651,10 @@ export default function ExerciseDetail({
   return (
     <div>
       <div className="exercise-detail-grid">
-        <div>
+        <div className="exercise-detail-main">
+          {/* Everything about the exercise, apart from the card that logs it: a phone on its side puts the
+              two side by side (index.css). */}
+          <div className="exercise-detail-about">
           {/* The exercise's picture, then its name (2026-12-16). The icons moved off this line into
               the strip below (decided 2026-11-06), so the name shares it only with the picture,
               which is about two lines of the name tall: a long name wraps beside it. The picture is
@@ -1768,7 +1771,7 @@ export default function ExerciseDetail({
           {exercise.note && (
             <ReadOnlyWrap personId={personId}>
               <button onClick={() => setShowConfigureModal(true)} className="pressable" style={pinnedNoteStyle}>
-                <IconPin size={14} style={{ marginTop: 2, color: 'var(--color-faint)' }} />
+                <IconPin size={14} style={{ flexShrink: 0, marginTop: 2, color: 'var(--color-faint)' }} />
                 <span>{exercise.note}</span>
               </button>
             </ReadOnlyWrap>
@@ -1776,7 +1779,7 @@ export default function ExerciseDetail({
 
           {sessionNote && (
             <button onClick={() => setShowSessionNoteModal(true)} className="pressable" style={sessionNoteStyle}>
-              <IconNote size={14} style={{ marginTop: 2, color: 'var(--color-accent)' }} />
+              <IconNote size={14} style={{ flexShrink: 0, marginTop: 2, color: 'var(--color-accent)' }} />
               <span>{sessionNote}</span>
             </button>
           )}
@@ -1979,6 +1982,8 @@ export default function ExerciseDetail({
             )}
             </div>
           )}
+
+          </div>
 
           {/* One raised card: the numbers and the button that logs them (Duet loop 4). `data-ready`
               is the moment the summary cards would draw (`ready`): e2e's tapLogSet waits on it,

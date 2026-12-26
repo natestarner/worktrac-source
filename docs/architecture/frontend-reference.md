@@ -172,6 +172,26 @@ doc). Everything wider keeps the chrome above.
 - **The open account menu lifts `.app-chrome` over the bottom bars** and scrolls inside itself, because the
   row it hangs from never scrolls away.
 
+### A phone on its side
+
+Nate, 2026-12-26 (it was first left as a wide window, with three rows on top): on a 844x390 phone the logo, the
+people, the tabs and the workout bar took 222 of the 390px, and Log set and the timed player's clock were both
+out of sight. Now it has the phone's chrome with the tabs down the left edge, so only the people row and the
+workout bar take any height.
+
+- **Why it asks about the device.** By its window alone it can't be told from an iPad's split window with the
+  keyboard up (678x410) or a small browser window, and Nate wanted those left exactly as they were. So the
+  query also needs a screen whose shorter side is under 600px. Two halves, because iOS always reports the
+  upright screen (`device-width`) and Android the turned one (`device-height`).
+- **`usePhoneLayout.js` and `index.css` hold the same query**; `usePhoneLayout.test.jsx` fails if they differ.
+- **The notch.** iOS gives the same inset on both sides whichever way the phone is turned, so the layout is the
+  same both ways. The tabs stand in front of the inset (8px of them in it, clear of the Dynamic Island), and
+  `--page-inset-left` is 0 beside them and the inset on the full-page screens, which have no tabs.
+- **The tabs stay while someone types**, unlike upright: they don't ride on the keyboard, and hiding them would
+  leave an empty strip.
+- **The exercise and the timed player**: `log-screen.md` and the block's own comments. Under 296px, the entry
+  card has a smaller share-out of its own, so the weight and the reps still stand side by side on an iPhone SE.
+
 ### The bottom chrome: one fixed bar that reserves its own space
 
 `SessionBar` is the counterpart to `.app-chrome` at the other edge — **one** `position: fixed` box

@@ -5,6 +5,7 @@ import { useUI } from '../../context/UIContext';
 import { usePlayClock, useTimedPlay } from '../../context/TimedPlayContext';
 import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
+import { usePhoneSideways } from '../../hooks/usePhoneLayout';
 import { exerciseVideo } from '../../utils/exerciseVideo';
 import { formatRestTime } from '../../utils/datetime';
 import { queryClient } from '../../lib/queryClient';
@@ -88,6 +89,7 @@ const HERO_MIN = 100;
 const HERO_MAX = 340;
 const HERO_WIDTH = 0.6;
 const HERO_GAP = 8;
+const HERO_BESIDE_WIDTH = 0.42;
 
 // How far a page has grown past the one screen it is laid out for (.player's min-height), in px.
 function overflowOf(page) {
@@ -159,12 +161,15 @@ function Playing() {
   // What the big picture already takes of the room (its size and the gap it adds), so the room
   // measured is the same with and without it; see useHeroRoom.
   const heroTakenRef = useRef(0);
-  const heroRoom = useHeroRoom(heroRef, heroTakenRef);
+  // One person's phone on its side: the picture stands beside the clock (index.css), so it takes the
+  // height of the stage, not the room left over, and there is always enough for one.
+  const beside = usePhoneSideways() && !together;
+  const heroRoom = useHeroRoom(heroRef, heroTakenRef, beside);
   // Getting ready shows it too, for the step about to start (Nate, 2026-12-26); a rest is about resting.
   const hero = (onStep || view.kind === SEGMENT.READY) && heroRoom >= HERO_MIN;
   useLayoutEffect(() => {
-    heroTakenRef.current = hero ? heroRoom + HERO_GAP : 0;
-  }, [hero, heroRoom]);
+    heroTakenRef.current = hero && !beside ? heroRoom + HERO_GAP : 0;
+  }, [hero, heroRoom, beside]);
   const nextThumbRef = useRef(null);
   const lanesRef = useRef(null);
   const nextBarRef = useRef(null);
@@ -442,13 +447,22 @@ function Playing() {
 // and then grows the PAGE, which the box can't see: it kept the last step's picture and pushed the
 // controls off a small phone (Duet loop 6). So the page is watched too, and the picture gives back
 // whatever the page has grown past one screen.
-function useHeroRoom(ref, takenRef) {
+//
+// `beside` (a phone on its side) is simpler: the picture is out of the flow next to the clock, so it is as
+// tall as the stage, and never under HERO_MIN, since a short browser window scrolls there anyway.
+function useHeroRoom(ref, takenRef, beside) {
   const [room, setRoom] = useState(0);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
     const page = el.closest('.player');
+    const stage = el.parentElement;
     const measure = () => {
+      if (beside) {
+        const height = stage.clientHeight - overflowOf(page) - HERO_GAP;
+        setRoom(Math.floor(Math.max(HERO_MIN, Math.min(height, stage.clientWidth * HERO_BESIDE_WIDTH, HERO_MAX))));
+        return;
+      }
       const height = el.clientHeight * 2 + takenRef.current - HERO_GAP - overflowOf(page);
       setRoom(Math.max(0, Math.floor(Math.min(height, el.clientWidth * HERO_WIDTH, HERO_MAX))));
     };
@@ -456,8 +470,9 @@ function useHeroRoom(ref, takenRef) {
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     observer.observe(page);
+    if (beside) observer.observe(stage);
     return () => observer.disconnect();
-  }, [ref, takenRef]);
+  }, [ref, takenRef, beside]);
   return room;
 }
 

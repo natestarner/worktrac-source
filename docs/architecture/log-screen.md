@@ -1383,6 +1383,11 @@ the page above the keyboard, so a portrait phone typing a weight is ~390x300, wh
 2026-11-27). The same goes for any new height-based query. `log-keyboard-shrink.spec.ts`
 (`@critical`) pins it. `docs/incidents/2026-11-27-brave-keyboard-collapses-log-form.md`.
 
+**A phone on its side splits the screen differently** (2026-12-26; `frontend-reference.md`, "A phone on its
+side"): what the exercise is (`.exercise-detail-about`) on the left, the entry card and then this workout's sets
+on the right, so Log set is on screen without scrolling. The routine's row of pictures goes under both. Every
+other landscape window keeps the card under the exercise and the sets in a narrow column of their own.
+
 ### The empty sets column (Duet loop 4, option A)
 
 On the two-column layout only, an exercise with no sets this session shows a quiet placeholder in

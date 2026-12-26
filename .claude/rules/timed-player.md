@@ -54,7 +54,8 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
   the exception**: one "Target" lane, only when there is a target.
 - A check-in marks a person done; it saves and moves nothing. The Next bar's Done moves everyone on.
 - **A phone on its side puts a family beside the clock** (`index.css`, landscape block), so every name is
-  clear of the dock. `timed-player-layout.spec.ts`.
+  clear of the dock. `timed-player-layout.spec.ts`. One person gets a big picture beside a big clock there
+  (phones only, `phone-sideways.spec.ts`), and what comes next is right of the controls.
 - **The big picture is what MOST people in the run do** (`shownStep`; a tie is the routine's own). Only whoever
   does another has it named on their tile. A phone with one person shows that person's.
 - **A name opens that person's sheet** (`PersonSheet`: their exercise with the alternatives behind Swap, Mark done, Drop out, Add someone); the check beside
