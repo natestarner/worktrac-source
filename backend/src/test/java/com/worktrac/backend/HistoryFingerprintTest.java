@@ -501,7 +501,8 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
                 "id", "startedAt", "endedAt", "manual",   // workout_sessions.row_version
                 "routineName",                             // workout_sessions.row_version (V135; no backfill,
                                                            // so no FORMAT_VERSION bump -- see HistoryEpoch)
-                "entries"));                               // derived from the sets below
+                "entries",                                 // derived from the sets below
+                "parts"));                                 // the sets' runs, as HistoryEntryDto.routineName
         covered.put(HistoryEntryDto.class, Set.of(
                 "exerciseId", "sets",                      // workout_sets.row_version
                 "exerciseName",                            // exercises.row_version

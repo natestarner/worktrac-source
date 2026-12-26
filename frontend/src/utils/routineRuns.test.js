@@ -61,6 +61,31 @@ describe('groupByRoutine', () => {
     expect(groupByRoutine({ routineName: 'Push Day', entries }, entries).map((g) => g.name)).toEqual(['Push Day', 'Core', null]);
   });
 
+  it('lists an exercise done in two routines under each, with the sets done in it', () => {
+    const bench = { exerciseId: 1, routineName: 'Circuit', note: 'n', sets: ['a', 'b', 'c'] };
+    const hold = { exerciseId: 4, routineName: 'Push Day', sets: ['p'] };
+    const session = {
+      routineName: 'Circuit',
+      entries: [bench, hold],
+      parts: [
+        { exerciseId: 1, routineName: 'Circuit', sets: [0] },
+        { exerciseId: 4, routineName: 'Push Day', sets: [0] },
+        { exerciseId: 1, routineName: 'Push Day', sets: [1, 2] },
+      ],
+    };
+    const shape = (entries) =>
+      groupByRoutine(session, entries).map((g) => [g.name, g.entries.map((e) => [e.exerciseId, e.sets, e.again])]);
+    expect(shape([bench, hold])).toEqual([
+      ['Circuit', [[1, ['a'], false]]],
+      ['Push Day', [[4, ['p'], false], [1, ['b', 'c'], true]]],
+    ]);
+    // A search still finds it under both.
+    expect(shape([bench])).toEqual([
+      ['Circuit', [[1, ['a'], false]]],
+      ['Push Day', [[1, ['b', 'c'], true]]],
+    ]);
+  });
+
   it('still says an exercise was added when a search leaves only that one', () => {
     expect(groupByRoutine({ routineName: 'Push Day', entries: [push, curl] }, [curl])).toEqual([
       { kind: 'added', name: null, entries: [curl] },

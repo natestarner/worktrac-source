@@ -513,6 +513,10 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   table it reads that the fingerprint does not cover: a run's name and person are `updatable = false`,
   and `HistoryFingerprintTest` fails if that changes. A workout where a routine was
   started but only other exercises were logged shows them under no heading.
+- **An exercise done in two routines of one workout is listed under each** (2026-12-26), with the sets done
+  in it: `HistorySessionDto.parts`, sent only for such a workout, and split by `groupByRoutine`. Its entry
+  stays whole, because records, volume and "Last time" read an exercise's workout as one. A set in no
+  routine stays with the routine the exercise was last done in. The note and the volume record show once.
 - **A run that ends with no sets gives its name back.** A timed start names the workout before anything is
   logged, so discarding it left a routine nobody did on the workout. `RoutineRunService.end` renames the
   workout to the first run that has sets in it, or to nothing. A set that arrives after the end (a queued
