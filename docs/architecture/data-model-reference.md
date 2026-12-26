@@ -587,7 +587,7 @@ timed and cardio steps in routines", Phase 2.
   limit is 20. A target may be a number of sets alone. Sets that differ are V176's rows, one per set.
   Turning a routine Timed keeps the number unread, so turning it back loses nothing.
 - **The target as it was on the day (V181, `routine_run_targets`).** A plan is edited in place, so "did they
-  hit it?" can't be asked later without this. `RoutineRunService` copies the person's own targets
+  hit it?" can't be asked later without this. `RoutineTargets` copies the person's own targets
   for every step, one row per set planned, once, when the run opens. Written from the start, read by nothing yet: the trainer's
   view of target against actual is paused. ⚠️ An offline workout gets the target the server has when it
   syncs, not the one the phone showed.
