@@ -8,8 +8,7 @@ struct ExerciseView: View {
     @EnvironmentObject private var phone: PhoneLink
     @Environment(\.isLuminanceReduced) private var reduced
     @Environment(\.accessibilityReduceMotion) private var still
-    /// Here, not in the set's own view: that one goes while the wrist is down, and took their numbers with it.
-    @State private var typed: WatchWorkout.Typed?
+    @EnvironmentObject private var nav: Nav
 
     private var dimmed: Bool { isDim(reduced) }
 
@@ -30,16 +29,15 @@ struct ExerciseView: View {
                 ZStack {
                     if let rest = rest { ring(rest, now) }
                     if dimmed {
-                        DimmedSet(person: person, step: step, draft: phone.workout.numbers(person.id, typed), rest: rest, now: now, seldom: seldom)
+                        DimmedSet(person: person, step: step, draft: phone.workout.numbers(person.id, nav.typed), rest: rest, now: now, seldom: seldom)
                     } else {
-                        SetView(person: person, step: step, typed: $typed, rest: rest, now: now, finish: finish)
+                        SetView(person: person, step: step, rest: rest, now: now, finish: finish)
                             .id("\(place?.index ?? 0)-\(step.exerciseId)")
                             .transition(still ? .identity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
                     }
                 }
             }
         }
-        .onChange(of: phone.workout.spot(person.id)) { typed = nil }
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -54,7 +52,6 @@ struct ExerciseView: View {
 struct SetView: View {
     let person: WatchPlan.Person
     let step: WatchPlan.Step
-    @Binding var typed: WatchWorkout.Typed?
     let rest: WatchWorkout.Rest?
     let now: Double
     let finish: () -> Void
@@ -155,11 +152,14 @@ struct SetView: View {
 
     // MARK: The numbers and the buttons
 
-    private var numbers: WatchWorkout.Draft { workout.numbers(person.id, typed) }
+    private var numbers: WatchWorkout.Draft { workout.numbers(person.id, nav.typed) }
 
     private var boxes: some View {
-        NumberBoxes(
-            numbers: Binding(get: { numbers }, set: { typed = .init(spot: workout.spot(person.id), draft: $0) }), step: step, person: person, unit: workout.plan?.unit ?? "lb",
+        let spot = workout.spot(person.id)
+        return NumberBoxes(
+            numbers: Binding(get: { numbers }, set: { nav.typed = .init(spot: spot, draft: $0) }),
+            chosen: Binding(get: { nav.chosen?.spot == spot ? nav.chosen?.field : nil }, set: { nav.chosen = $0.map { .init(spot: spot, field: $0) } }),
+            step: step, person: person, unit: workout.plan?.unit ?? "lb", type: { nav.path.append(.pad($0, of: nil)) },
             // Never done before: the weight is the one to set.
             startsAtWeight: !step.bodyweight && !step.hold && numbers.weight == 0)
     }
@@ -209,7 +209,7 @@ struct SetView: View {
         let set = numbers
         WKInterfaceDevice.current().play(.success)
         justLogged = true
-        typed = nil
+        nav.typed = nil
         withAnimation(still ? nil : .easeOut(duration: 0.2)) { phone.change { $0.log(set, for: person.id, now: $1) } }
         HealthWorkout.shared.follow(phone.workout)
         Task {
@@ -220,7 +220,7 @@ struct SetView: View {
 
     private func undo() {
         WKInterfaceDevice.current().play(.click)
-        typed = nil
+        nav.typed = nil
         withAnimation(still ? nil : .easeOut(duration: 0.2)) { phone.change { workout, _ in workout.undo(person.id) } }
         HealthWorkout.shared.follow(phone.workout)
     }
@@ -232,21 +232,22 @@ struct SetView: View {
     }
 }
 
-/// Weight, and reps or time. A tap chooses one and the crown changes it.
+/// Weight, and reps or time. A tap chooses one and the crown changes it. Another tap types it.
 struct NumberBoxes: View {
     @Binding var numbers: WatchWorkout.Draft
+    @Binding var chosen: WatchWorkout.Draft.Field?
     let step: WatchPlan.Step
     let person: WatchPlan.Person
     let unit: String
+    let type: (WatchWorkout.Draft.Field) -> Void
     var startsAtWeight = false
-    @State private var onWeight = false
     @State private var crown = 0.0
     @State private var turned = 0
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var still
 
     private typealias Field = WatchWorkout.Draft.Field
-    private var editing: Field { onWeight ? .weight : step.hold ? .seconds : .reps }
+    private var editing: Field { chosen ?? (step.hold ? .seconds : .reps) }
 
     var body: some View {
         // The weight has the longer number.
@@ -271,14 +272,15 @@ struct NumberBoxes: View {
         }
         .onAppear {
             focused = true
-            if startsAtWeight { onWeight = true }
+            if chosen == nil, startsAtWeight { chosen = .weight }
         }
     }
 
     private func box(_ which: Field, _ unit: String, _ label: String, _ amount: Double) -> some View {
         let on = editing == which, value = numbers.shown(which)
         return Button {
-            onWeight = which == .weight
+            if on { type(which) }
+            chosen = which
             focused = true
         } label: {
             VStack(spacing: Fit.isSmall ? -4 : -2) {
@@ -289,7 +291,10 @@ struct NumberBoxes: View {
                     .minimumScaleFactor(0.5)
                     // A long number shrinks, and its unit stays level with the other box's.
                     .frame(height: Fit.isSmall ? 34 : 38)
-                Text(unit).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
+                HStack(spacing: 4) {
+                    Text(unit).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
+                    if on { Image(systemName: "circle.grid.3x3.fill").font(.system(size: Fit.isSmall ? 8 : 9)).foregroundStyle(Color.title) }
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.horizontal, 6)
@@ -301,14 +306,114 @@ struct NumberBoxes: View {
         .accessibilityLabel(label)
         .accessibilityValue("\(value) \(unit)")
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityHint(on ? "Opens a number pad" : "Chooses it")
         .accessibilityAdjustableAction { direction in
-            onWeight = which == .weight
+            chosen = which
             change(by: direction == .increment ? 1 : -1)
         }
     }
 
     private func change(by amount: Int) {
         withAnimation(still ? nil : .snappy(duration: 0.12)) { numbers = numbers.turned(editing, by: amount, for: person) }
+    }
+}
+
+/// Any number, typed. Nothing is saved here: Done puts it in its box.
+struct PadView: View {
+    let person: WatchPlan.Person
+    let step: WatchPlan.Step
+    /// A set being corrected, not the one to log next.
+    let isLogged: Bool
+    @State var pad: WatchWorkout.Pad
+    @EnvironmentObject private var phone: PhoneLink
+    @EnvironmentObject private var nav: Nav
+
+    private static let gap: CGFloat = 4
+
+    var body: some View {
+        VStack(spacing: Fit.isSmall ? 3 : 5) {
+            number.frame(height: Fit.isSmall ? 22 : 28)
+            GeometryReader { space in
+                let row = (space.size.height - Self.gap * 3) / 4
+                HStack(spacing: Self.gap) {
+                    VStack(spacing: Self.gap) {
+                        ForEach(["123", "456", "789", pad.field == .weight ? ".0 " : " 0 "].map(Array.init), id: \.self) { keys in
+                            HStack(spacing: Self.gap) { ForEach(keys.indices, id: \.self) { key(keys[$0]) } }
+                        }
+                    }
+                    VStack(spacing: Self.gap) {
+                        Button { pad.delete() } label: { Image(systemName: "delete.left").font(.system(size: 17, weight: .semibold)) }
+                            .buttonStyle(Key())
+                            .frame(height: row)
+                            .accessibilityLabel("Delete")
+                        Button("Done", action: done)
+                            .buttonStyle(Key(primary: true))
+                            .doubleTap(pad.draft != nil)
+                            .disabled(pad.draft == nil)
+                            .opacity(pad.draft == nil ? 0.4 : 1)
+                    }
+                    .frame(width: (space.size.width - Self.gap * 3) / 4)
+                }
+            }
+        }
+        .padding(.horizontal, Fit.side - 5)
+        .padding(.bottom, Fit.bottom - 4)
+        .ignoresSafeArea(edges: .bottom)
+        .navigationBarTitleDisplayMode(.inline)
+        // Moved on from the iPhone: the number was for the exercise before.
+        .onChange(of: phone.workout.spot(person.id)) { nav.back() }
+    }
+
+    private var unit: String {
+        let weight = phone.workout.plan?.unit ?? "lb"
+        switch pad.field {
+        case .weight: return step.bodyweight ? "\(weight) added" : weight
+        case .reps: return "reps"
+        case .seconds: return pad.means.map { "is \($0)" } ?? "hold"
+        }
+    }
+
+    private var number: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(pad.shown)
+                .font(.system(size: Fit.isSmall ? 24 : 30, weight: .bold, design: .rounded).monospacedDigit())
+                // Still the one from before.
+                .foregroundStyle(pad.isEmpty ? Color.muted : Color.ink)
+            Text(unit).font(.footnote).foregroundStyle(Color.muted)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func key(_ key: Character) -> some View {
+        if key == " " {
+            Color.clear
+        } else {
+            Button(String(key)) { pad.press(key) }.buttonStyle(Key()).accessibilityLabel(key == "." ? "Point" : String(key))
+        }
+    }
+
+    private func done() {
+        guard let draft = pad.draft else { return }
+        if isLogged { nav.edited = draft } else { nav.typed = .init(spot: phone.workout.spot(person.id), draft: draft) }
+        nav.back()
+    }
+
+    private struct Key: ButtonStyle {
+        var primary = false
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .font(.system(size: primary ? (Fit.isSmall ? 12 : 15) : Fit.isSmall ? 18 : 21, weight: primary ? .bold : .semibold, design: primary ? .default : .rounded))
+                .fixedSize() // "Done" is cut off rather than shrunk on the small Watches
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .foregroundStyle(primary ? Color.white : Color.ink)
+                .background(primary ? Color.accent : Color.raised, in: RoundedRectangle(cornerRadius: 13))
+                .contentShape(Rectangle())
+                .opacity(configuration.isPressed ? 0.6 : 1)
+        }
     }
 }
 

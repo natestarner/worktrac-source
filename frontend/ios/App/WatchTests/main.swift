@@ -288,6 +288,82 @@ check(w.numbers(7, mine).weight == 105 && w.numbers(7, nil).weight == 135, "numb
 w.go(to: 1, for: 7, now: t0 + 2000)
 check(w.numbers(7, mine) == w.draft(7), "and never land on another exercise")
 
+print("Watch: a set the iPhone sends back without its time")
+// History's sets carry neither a time nor an id, so this is a set logged here once the page has only that.
+let noTime = #"{"weight":95,"reps":5,"seconds":null,"at":null}"#
+w = fresh(plan(at: t0))
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+w.confirm(Set(w.outbox.map(\.receipt)))
+w.take(plan(at: t0 + 2000, active: w.places[7]!.run!.key, today: "[\(noTime)]", logged: "[0]"), login: "1:2", held: [], now: t0 + 2000)
+check(w.today(7, 1).count == 1 && w.setNumber(7) == 2, "is the one logged here, not a second")
+check(w.draft(7).weight == 100, "so the next set starts from last time’s second")
+w.expire(now: t0 + 60_000)
+check(w.today(7, 1).first?.canChange == true, "and it can still be corrected here a minute later")
+w.log(.init(weight: 95, reps: 5, seconds: 30), for: 7, now: t0 + 90_000)
+check(w.today(7, 1).count == 2, "a second with the same numbers is a second")
+w.confirm(Set(w.outbox.map(\.receipt)))
+w.take(plan(at: t0 + 91_000, active: w.places[7]!.run!.key, today: "[\(noTime),\(noTime),\(noTime)]", logged: "[0]"), login: "1:2", held: [], now: t0 + 91_000)
+check(w.today(7, 1).count == 3, "and a third, logged on the iPhone, is a third")
+w.undo(7)
+check(w.today(7, 1).count == 2, "one taken back here goes, before the iPhone has heard")
+
+// Seen with its time while it was queued on the iPhone, then without: not one that was deleted there.
+w = fresh(plan(at: t0))
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+w.confirm(Set(w.outbox.map(\.receipt)))
+let withTime = #"[{"weight":95,"reps":5,"seconds":null,"at":\#(Int(t0 + 1000))}]"#
+w.take(plan(at: t0 + 2000, active: w.places[7]!.run!.key, today: withTime, logged: "[0]"), login: "1:2", held: [], now: t0 + 2000)
+w.take(plan(at: t0 + 3000, active: w.places[7]!.run!.key, today: "[\(noTime)]", logged: "[0]"), login: "1:2", held: [], now: t0 + 3000)
+check(w.today(7, 1).count == 1 && !w.hasGone, "one at every moment of its saving")
+w.expire(now: t0 + 600_000)
+check(w.today(7, 1).map(\.canChange) == [true], "and still theirs to correct")
+w.change(w.today(7, 1)[0], of: w.step(7)!, for: 7, to: .init(weight: 97.5, reps: 5, seconds: 30), now: t0 + 601_000)
+check(w.today(7, 1).map(\.weight) == [97.5], "corrected, the old numbers aren’t listed beside it")
+w.change(w.today(7, 1)[0], of: w.step(7)!, for: 7, to: nil, now: t0 + 602_000)
+check(w.today(7, 1).isEmpty, "deleted, nothing is left that looks like a second")
+
+// The same routine again, the workout before it ended here and the iPhone's plan still from before that.
+w = fresh(plan(at: t0, today: "[\(noTime)]", workout: #"{"startedAt":\#(t0 - 600_000),"at":\#(t0 - 60_000),"exerciseId":1}"#))
+w.finish(7, now: t0 + 1000)
+w.start(w.person!.routines[0], for: 7, now: t0 + 2000)
+check(w.today(7, 1).isEmpty && w.setNumber(7) == 1, "one from a workout that ended isn’t in the next")
+w.take(plan(at: t0 + 3000, active: w.places[7]!.run!.key, today: "[\(noTime)]", workout: #"{"startedAt":\#(t0 + 2500),"at":\#(t0 + 2500),"exerciseId":1}"#), login: "1:2", held: [], now: t0 + 3000)
+check(w.today(7, 1).count == 1, "one in the new one is")
+
+let storedApart = try! JSONEncoder().encode(w.withoutPlan)
+var back = try! JSONDecoder().decode(WatchWorkout.self, from: storedApart)
+back.restore(w.plan!)
+check(storedApart.count < 5000 && back.today(7, 1) == w.today(7, 1) && back.places.count == w.places.count, "stored storedApart from its plan, it comes back whole")
+
+print("Watch: typing a number")
+func pad(_ field: WatchWorkout.Draft.Field, _ keys: String, from: WatchWorkout.Draft = .init(weight: 37.5, reps: 12, seconds: 45)) -> WatchWorkout.Pad {
+    var pad = WatchWorkout.Pad(field, from: from)
+    for key in keys { if key == "<" { pad.delete() } else { pad.press(key) } }
+    return pad
+}
+check(pad(.weight, "").shown == "37.5" && pad(.weight, "").isEmpty && pad(.weight, "").draft == .init(weight: 37.5, reps: 12, seconds: 45), "nothing typed keeps the number")
+check(pad(.weight, "37").draft == .init(weight: 37, reps: 12, seconds: 45), "37, and the reps stay")
+check(pad(.weight, "37<<").draft?.weight == 37.5 && pad(.weight, "37<<<").isEmpty, "all of it deleted, the one from before is back")
+check(pad(.weight, "<").shown == "37." && pad(.weight, "<<").draft?.weight == 37, "Delete first takes from the number that was there")
+check(pad(.weight, "0").draft?.weight == 0 && pad(.weight, "007").shown == "7" && pad(.reps, "0").draft?.reps == 0, "0 is a number, not in front of one")
+check(pad(.weight, "..5").shown == "0.5" && pad(.weight, "2.2.5").draft?.weight == 2.25 && pad(.weight, "12.").draft?.weight == 12, "one point")
+check(pad(.weight, "22.6796").draft?.weight == 22.67 && pad(.weight, "99999.999").draft?.weight == 9999.99, "two decimals, and no more than Huddle can keep")
+check(pad(.reps, "1.5").draft?.reps == 15 && pad(.reps, "12345").draft?.reps == 123, "reps are whole")
+check(pad(.seconds, "").shown == "0:45" && pad(.seconds, "33").shown == "0:33" && pad(.seconds, "130").draft?.seconds == 90, "a time fills from the right")
+check(pad(.seconds, "175").shown == "1:75" && pad(.seconds, "175").means == "2:15" && pad(.seconds, "175").draft?.seconds == 135 && pad(.seconds, "130").means == nil, "1:75 says it is 2:15")
+check(pad(.seconds, "0").draft == nil && pad(.seconds, "000").draft == nil && pad(.seconds, "0<").draft?.seconds == 45, "a hold of no time can’t be done")
+check(pad(.seconds, "999999").draft?.seconds == 9 * 3600 + 99 * 60 + 99 && pad(.seconds, "<", from: .init(weight: 0, reps: 0, seconds: 3725)).shown == "10:20", "an hour and more")
+for typed in ["37", "0.5", "12.25", "9999.99", "8", "53", "100.1", "22.67"] {
+    w = fresh(plan(at: t0))
+    w.start(w.person!.routines[0], for: 7, now: t0)
+    let own = WatchWorkout.Typed(spot: w.spot(7), draft: pad(.weight, typed, from: w.draft(7)).draft!)
+    w.log(w.numbers(7, own), for: 7, now: t0 + 1000)
+    let sent = w.outbox.last { $0.set != nil }!.set!
+    check(Say.weight(sent.weight) == typed && w.draft(7).seconds == 30, "\(typed) typed is \(typed) saved")
+}
+
 print("Watch: correcting a set")
 let three = #"[{"weight":80,"reps":9,"seconds":null,"at":\#(Int(t0 - 90_000)),"id":70},{"weight":85,"reps":9,"seconds":null,"at":\#(Int(t0 - 60_000)),"id":71}]"#
 w = fresh(plan(at: t0, today: three))

@@ -11,7 +11,7 @@ struct TimedView: View {
     let seldom: Bool
     let finish: () -> Void
     @EnvironmentObject private var phone: PhoneLink
-    @EnvironmentObject private var health: HealthWorkout
+    private let health = HealthWorkout.shared
     @EnvironmentObject private var nav: Nav
     @Environment(\.isLuminanceReduced) private var reduced
 
