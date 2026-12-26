@@ -214,7 +214,8 @@ test.describe('Log workout', () => {
     const deadline = Date.now() + 1000;
     while (Date.now() < deadline) {
       if ((await weightInput.count()) > 0) expect(['', '0']).toContain(await weightInput.inputValue());
-      expect(await repsInput.inputValue()).toBe('');
+      // 8 is a first set's own number: this device's History knows there is no earlier one.
+      expect(['', '8']).toContain(await repsInput.inputValue());
       await page.waitForTimeout(50);
     }
 

@@ -8,6 +8,8 @@ import { listSessionSets, deleteSet, logLiveSet } from '../../api/sets';
 import SessionSummary from './SessionSummary';
 import { buildHistoryPrFlags } from '../../utils/historyPrFlags';
 
+const access = vi.hoisted(() => ({ canWritePerson: () => true }));
+vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => access }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../api/sets', () => ({
   listSessionSets: vi.fn(),
@@ -40,6 +42,7 @@ describe('SessionSummary', () => {
     listSessionSets.mockResolvedValue([]);
     deleteSet.mockResolvedValue();
     onlineManager.setOnline(true);
+    access.canWritePerson = () => true;
   });
 
   afterEach(() => onlineManager.setOnline(true));
@@ -52,6 +55,18 @@ describe('SessionSummary', () => {
 
     expect(screen.getByText('Bench Press')).toBeInTheDocument();
     expect(screen.getByText('135lb×5')).toBeInTheDocument();
+  });
+
+  // A member looking at someone else's workout got a live pencil and trash; the server refused the delete
+  // and it stayed in their queue (regression, 2026-12-26).
+  it('offers no Edit or Remove on a workout this login may only look at', () => {
+    access.canWritePerson = (id) => id !== 7;
+    const entries = [{ exerciseId: 1, exerciseName: 'Bench Press', sets: [{ id: 55, weight: 135, reps: 5, unit: 'lb' }] }];
+    renderWithQuery(
+      <SessionSummary entries={entries} loading={false} sessionId={101} personId={7} onSelectExercise={onSelectExercise} onChanged={onChanged} />,
+    );
+    expect(screen.getByText('135lb×5')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   // "Remove X from this session?" read like it un-files an exercise, while handleRemove DELETES

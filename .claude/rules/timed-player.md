@@ -30,7 +30,8 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 
 ## Skip, End, Back
 
-- A step left in its first 5 seconds is skipped (`SKIP_FLOOR_MS`); later, End keeps the time it ran.
+- A step left in its first 5 seconds is skipped (`SKIP_FLOOR_MS`); later, End keeps a Countdown's time.
+- **End counts an Until done step only for whoever ticked it** (solo: Done, never End). `TimedRun.swift` matches.
 - **Skip on a Countdown is always a skip**, past the rests between. On an Until done step it counts
   like Done, for everyone.
 - **End pauses the clock while it asks; Cancel resumes it**, unless it was already paused. The step is

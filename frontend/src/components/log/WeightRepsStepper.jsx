@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import useHoldRepeat from '../../hooks/useHoldRepeat';
+import useSelectOnFocus from '../../hooks/useSelectOnFocus';
 import { refusedReason, textAfter, typedNumber } from '../../utils/typedNumber';
 
 // Reused by the live logging flow (large) and EditSetModal (slightly smaller).
@@ -129,8 +130,17 @@ export default function WeightRepsStepper({
   // "12") and makes a decimal impossible to enter digit by digit. Committing only on
   // blur/Enter keeps typing free-form and mirrors the old keypad's explicit "Done".
   const [draft, setDraft] = useState(null);
-  // Whether the press in progress is the one that focuses the box (see onMouseUp below).
-  const focusingPress = useRef(false);
+  const selectOnFocus = useSelectOnFocus((e) => {
+    // Seeds with displayValue so a formatted field (Time) stays formatted while you edit
+    // it -- swapping "1:00" for "60" the instant you tap is a value changing shape under
+    // your finger, and it silently teaches that only raw seconds are accepted.
+    const text = String(typedValue ?? displayValue ?? value ?? '');
+    // Written here as well, before selecting: "2,000" becoming "2000" in the render after
+    // this would drop the selection, and typing 5000 would then read "20005000".
+    if (e.target.value !== text) e.target.value = text;
+    setDraft(text);
+    setNote(null);
+  });
   // A long number shrinks to fit, so "9999.99" shows whole rather than "9999." (Duet loop 5, L2).
   const shownLength = String(draft ?? displayValue ?? value ?? '').length;
   const fitClass = shownLength >= 7 ? ' stepper-value--fit-2' : shownLength === 6 ? ' stepper-value--fit-1' : shownLength === 5 ? ' stepper-value--fit-0' : '';
@@ -230,27 +240,7 @@ export default function WeightRepsStepper({
             // Select-all on focus is the whole trick -- see the header comment. The first
             // keystroke replaces the selection, which is exactly the "replace, don't
             // append" behaviour the keypad used to fake with a manual "fresh buffer" flag.
-            onFocus={(e) => {
-              // Seeds with displayValue so a formatted field (Time) stays formatted while you edit
-              // it -- swapping "1:00" for "60" the instant you tap is a value changing shape under
-              // your finger, and it silently teaches that only raw seconds are accepted.
-              const text = String(typedValue ?? displayValue ?? value ?? '');
-              // Written here as well, before selecting: "2,000" becoming "2000" in the render after
-              // this would drop the selection, and typing 5000 would then read "20005000".
-              if (e.target.value !== text) e.target.value = text;
-              setDraft(text);
-              setNote(null);
-              e.target.select();
-            }}
-            // WebKit clears a selection made on focus when the press that focused the box is let go,
-            // so typing 5 over an 8 gave 58. Only that press: a later one still places the caret.
-            onMouseDown={(e) => {
-              focusingPress.current = document.activeElement !== e.currentTarget;
-            }}
-            onMouseUp={(e) => {
-              if (focusingPress.current) e.preventDefault();
-              focusingPress.current = false;
-            }}
+            {...selectOnFocus}
             // Refused before it lands, so the number that was selected stays selected.
             onBeforeInput={(e) => {
               const reason = refused(textAfter(e));

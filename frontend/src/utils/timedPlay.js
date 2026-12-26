@@ -195,10 +195,11 @@ function totalMs(segment, run) {
 // person already did it, and going back to it then moving on (or leaving, or ending) before the redo
 // was under way is not "didn't do it" (Duet, Dec 17: Max had done Air Squat, Nate tapped Back to it,
 // Max left, and Air Squat came into Max's review skipped).
-function recordStep(run, segIndex, segment, { seconds, skipped, endedAt, clockTimed }) {
+function recordStep(run, segIndex, segment, { seconds, skipped: skippedFor, endedAt, clockTimed }) {
   if (segment.kind !== STEP) return run.results;
   const forStep = { ...(run.results[segment.step] ?? {}) };
   for (const personId of presentAt(run, segIndex)) {
+    const skipped = typeof skippedFor === 'function' ? skippedFor(personId) : skippedFor;
     // A set saved from the Log page stays with its step through a Back (undone keeps it too), so the
     // review never saves it twice.
     const set = forStep[personId]?.set ?? run.undone?.[segment.step]?.[personId]?.set ?? null;
@@ -284,13 +285,14 @@ function touched(run, now) {
 }
 
 // Leaves the current segment early (Skip, Done, End). A step done for at least SKIP_FLOOR_MS keeps the
-// time it ran; less is a skip, and so is a Countdown left by Skip (`skipped`). A Countdown's time stays
-// the clock's.
+// time it ran; less is a skip, and so is a Countdown left by Skip (`skipped`, or a function of the person
+// where it differs between them). A Countdown's time stays the clock's.
 function leaveCurrent(run, now, { done = false, skipped: skippedOutright = false } = {}) {
   const segments = segmentList(run);
   const segment = segments[run.seg];
   const ran = elapsedMs(run, now);
-  const skipped = skippedOutright || (!done && ran < SKIP_FLOOR_MS);
+  const skipped =
+    typeof skippedOutright === 'function' ? skippedOutright : skippedOutright || (!done && ran < SKIP_FLOOR_MS);
   return recordStep(run, run.seg, segment, {
     seconds: ran / 1000,
     skipped,
@@ -409,12 +411,15 @@ export function addTime(run, now, seconds = ADD_TIME_SECONDS) {
   return touched({ ...caught, extra: (caught.extra ?? 0) + seconds }, now);
 }
 
-// End: the step on screen is kept if it was really under way (as Skip keeps it), and every step not
-// reached has no result, which the review shows unticked.
+// End: a Countdown on screen is kept if it was really under way. An Until done step counts only for
+// whoever ticked their check: nobody said the set was done, and the screen asks them to (regression,
+// 2026-12-26: "0 of 2 done", then two sets ready to save). Every step not reached has no result, which
+// the review shows unticked.
 export function end(run, now) {
   const caught = catchUp(run, now);
   if (caught.status !== PLAYING) return caught;
-  const results = leaveCurrent(caught, now);
+  const ticked = new Set((caught.checks ?? []).map(String));
+  const results = leaveCurrent(caught, now, waitsOnStep(caught) ? { skipped: (personId) => !ticked.has(String(personId)) } : {});
   // Paused when End was confirmed (the player pauses while it asks): that wait is paused time too.
   const pausedMs = (caught.pausedMs ?? 0) + (caught.pausedAt != null ? now - caught.pausedAt : 0);
   return { ...caught, results, status: REVIEW, endedAt: now, pausedAt: null, pausedMs, extra: 0, lastActionAt: now };

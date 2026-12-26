@@ -27,8 +27,8 @@ export default function MuscleMapOffNote({ muscleMap, link = true }) {
         <>Want to see these muscles on a body diagram? Turn on the muscle highlighter on the {settings}.</>
       ) : (
         <>
-          Body diagrams are turned off. Your {muscleMap.owner} can turn on the muscle highlighter on the{' '}
-          {settings}.
+          {/* Named, never linked: the page would show them a switch they can't change. */}
+          Body diagrams are turned off. Your {muscleMap.owner} can turn on the muscle highlighter on the Settings page.
         </>
       )}
     </p>

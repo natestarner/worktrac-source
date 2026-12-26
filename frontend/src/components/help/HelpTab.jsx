@@ -978,7 +978,8 @@ export default function HelpTab() {
             logged while it plays: when it ends, the player shows a <strong>review</strong>. Each exercise is
             one line with its rounds together, starting from the time each round actually took and the weight
             and reps from your own targets in the routine (nothing else is filled in); a skipped round shows a dash (a
-            Countdown you skipped, or any step left in its first 5 seconds, counts as skipped). Tap a line to change it: the weight
+            Countdown you skipped, or any step left in its first 5 seconds, counts as skipped; so does an Until done step
+            still waiting when you end the routine, unless it was checked off). Tap a line to change it: the weight
             (or one for each round, with <T>Different weight each round</T>), each round&rsquo;s reps or time, which rounds you did, or not to save it at all. If you did another exercise, tap <T>Swap</T> in there and
             say which, for every round or just some, and turn on <T>Keep for next time</T> to do it from now on. Together, each
             person has a tab. A number nobody knows is an empty box with <strong>Add</strong> beside it; type it in if
@@ -1076,7 +1077,8 @@ export default function HelpTab() {
         </p>
         <p>
           In <a href="#history">History</a>, each workout is headed by its date, with the routine&rsquo;s
-          name over the exercises you did in it. Anything you logged outside the routine is listed below
+          name over the exercises you did in it. An exercise you did in two routines is listed under both,
+          each with its own sets. Anything you logged outside the routine is listed below
           them, under <T>Also in this workout</T>. A routine you discard without saving any sets
           isn&rsquo;t named there.
         </p>

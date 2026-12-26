@@ -140,6 +140,10 @@ const RETRYABLE_4XX = new Set([408, 429]);
 // literal on both sides and each names the other.
 export const MEMBER_LOGIN_PAUSED = 'MEMBER_LOGIN_PAUSED';
 
+// The server's code for "this login may look at that person, never change them"
+// (PersonService.READ_ONLY_PERSON). Read by useLostEditNotice, which drops a refused edit or delete.
+export const READ_ONLY_PERSON = 'READ_ONLY_PERSON';
+
 // `error.terminal` is the one non-HTTP way retries end, and it is deliberately NOT a network
 // judgement: it is set only by the dependency check below, which asks a purely LOCAL question --
 // "is the create this write depends on still in the mutation cache?". Nothing a backend does can

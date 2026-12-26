@@ -407,7 +407,15 @@ which: `draftExerciseId`, `draftSetCount`, `draftSource` (`'prefill' | 'user'`).
   `endurance.spec.ts`'s "dialled before the new exercise finishes saving" holds the create's
   response until after the dial, so it is red every run without the resolve.
 - Reps has a `null`/em-dash state for the same reason weight does — an honest blank beats another
-  exercise's rep count. `repsValue` (`?? 8`) is what gets logged, mirroring `weightValue` (`?? 0`).
+  exercise's rep count.
+- **Nothing is logged that wasn't on screen (2026-12-26).** The defaults in `repsValue` (`?? 8`),
+  `weightValue` (`?? 0`) and `durationValue` (`?? 30`) used to be logged under a dash. On lower a weight
+  typed before "Last time" had loaded claimed the draft with Reps still unknown, so Reps stayed a dash and
+  Log set saved 8. Now a `null` in a typed draft falls through to `prefill` when that arrives, and Log set
+  waits while a number is blank (`missing`): under its own name while the answer may still come, then
+  "Enter a weight", "Enter reps" or "Enter a time". Two things keep that wait short: History saying there
+  is no earlier workout is enough to fill in a first set, and the summary's first failed attempt is enough
+  to fall back on History.
 
 `WeightRepsStepper`'s value is a real `<input>` that **selects its text on focus**, so the first
 keystroke replaces the prefilled value instead of appending to it. Without that, tapping a
@@ -496,11 +504,10 @@ register; that list is specifically for behaviour that differs by network state.
        end here**: it leaves no way to commit the thing Clear just did. A countdown timer has no
        "unset" to fall back on, so refusing is all it can do. This screen does have one.
 
-    `null` is already how Weight and Reps say "no value chosen yet" (an em dash), and **blank must
-    never be a validation gate** — see the prefill section above. So a cleared duration lands in
-    exactly that state, `Log set` still works, and `durationValue`'s `?? 30` supplies the default
-    at log time exactly as `weightValue`'s `?? 0` does. `null` is not `0`, so the `@Min(1)` floor
-    is untouched by any of this.
+    `null` is already how Weight and Reps say "no value chosen yet" (an em dash), so a cleared duration
+    lands in exactly that state, and Log set then reads "Enter a time" (since 2026-12-26; until then it
+    logged 0:30, a time nobody had seen). `null` is not `0`, so the `@Min(1)` floor is untouched by any
+    of this.
 
     **The `−` button follows the same rule**, on both screens: stepping off the bottom (from
     `0:05` or less) goes to empty/`0:00` rather than parking on `0:01`. A minimum left sitting in
@@ -510,9 +517,8 @@ register; that list is specifically for behaviour that differs by network state.
     **A HELD `−` stops one step above that, and the difference is deliberate.** Press-and-hold
     (`hooks/useHoldRepeat.js`) repeats the step, and `ExerciseDetail` passes it
     `holdFloor={durationValue <= DURATION_STEP}` — so a finger held down lands on `0:05` and stops,
-    while a deliberate tap still clears to the em dash. Blank is not a validation gate, so a blank
-    field logs `durationValue`'s `?? 30`: reachable by six considered taps is a choice, reachable by
-    leaving a thumb down is an accident. Note `atMin` (the dimmed-bound treatment) is **false** on
+    while a deliberate tap still clears to the em dash: reachable by six considered taps is a choice,
+    reachable by leaving a thumb down is an accident. Note `atMin` (the dimmed-bound treatment) is **false** on
     this control, unlike every other `−` in the app — there is no value here where `−` does
     nothing, because from blank it jumps back to 25.
 
@@ -957,8 +963,10 @@ save (phase 5), so in-player logging can later go through the same save path. It
   reason as the app-state snapshot); `timedPlay.js#catchUp` moves it on from timestamps, never by
   counting ticks, so a reload, a kill or a locked phone comes back where the clock says it is.
   `persistedCompatibility.test.js`'s `timedRunV1` freezes the shape.
-- **A step left in its first 5 seconds is skipped** (`SKIP_FLOOR_MS`); after that End keeps the time it
-  ran. **Skip on a Countdown is always a skip** and goes straight to the next step, past the rests in
+- **A step left in its first 5 seconds is skipped** (`SKIP_FLOOR_MS`); after that End keeps a
+  Countdown's time. **End counts an Until done step only for whoever ticked their check** (regression,
+  2026-12-26: "0 of 2 done" on the screen, then two sets ready to save); on your own there is no check, so
+  Done counts it and End does not. **Skip on a Countdown is always a skip** and goes straight to the next step, past the rests in
   between (Nate, Dec 13: Skip means "didn't do it"; Duet saw six seconds of bench come in as its
   target). **Skip on an Until done step moves on like Done**, counted for everyone whether or not they
   checked in (past the floor). `timedPlay.js#skip`.

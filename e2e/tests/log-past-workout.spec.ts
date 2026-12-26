@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
-import { dismissPrCelebration, pickExercise, tapLogSet, searchTrigger } from './support/exercises';
+import { dismissPrCelebration, logSetAt, pickExercise, tapLogSet, searchTrigger } from './support/exercises';
+import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
 import { openAppSettingsList } from './support/appSettings';
 import { addPerson } from './support/people';
 import { expectEditingPastWorkout, openDateAndTime, openLogPastWorkout, pastWorkout, pickWorkoutDay, saveDateAndTime, showWholePastWorkout } from './support/history';
@@ -112,6 +113,48 @@ test.describe('Log a past workout', () => {
     await page.reload();
     await expect(page.getByText('Barbell Bench Press')).toBeVisible();
     await expect(page.getByText('Barbell Back Squat')).toHaveCount(0);
+  });
+
+  // Every set still waiting to sync was listed in whichever workout was open, with a trash beside it that
+  // would have deleted it from today (regression, 2026-12-26).
+  test('a set logged today with no signal stays out of the past workout opened next', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Jamie');
+    await page.getByRole('link', { name: 'History' }).click();
+    await openLogPastWorkout(page);
+    const modal = page.getByRole('dialog');
+    await pickWorkoutDay(modal, yesterday());
+    await modal.getByRole('button', { name: 'Start adding sets' }).click();
+    await pickExercise(page, 'Barbell Bench Press');
+    await logSetAt(page, 135, 5);
+    await waitForOutboxDrain(page);
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Log', exact: true }).click();
+    await pickExercise(page, 'Barbell Bench Press');
+    await expect(page.locator('.log-entry-card[data-ready="true"]')).toBeVisible();
+    await goHardOffline(page);
+    await logSetAt(page, 155, 5);
+    await expect(outboxCountText(page, 1)).toBeVisible();
+
+    // Yesterday's workout: its own set in the list and on the exercise's page, not today's.
+    await page.getByRole('link', { name: 'History' }).click();
+    await page.getByRole('button', { name: /^Edit/ }).first().click();
+    await expectEditingPastWorkout(page);
+    const list = page.locator('.session-exercises');
+    await expect(list.getByText('135lb×5')).toBeVisible();
+    await expect(list.getByText('155lb×5')).toHaveCount(0);
+
+    // Today's own list still has it.
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('link', { name: 'Log', exact: true }).click();
+    const back = page.getByRole('button', { name: '← Log' });
+    await expect(back.or(searchTrigger(page))).toBeVisible();
+    if (await back.isVisible()) await back.click();
+    await expect(list.getByText('155lb×5')).toBeVisible();
+    await expect(list.getByText('135lb×5')).toHaveCount(0);
+    await goOnline(page);
+    await waitForOutboxDrain(page);
   });
 
   // Left open, the next set meant for today went into the old workout (Duet, 2026-12-25).
