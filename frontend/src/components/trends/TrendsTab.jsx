@@ -15,7 +15,7 @@ import Skeleton from '../shared/Skeleton';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import EmptyState from '../shared/EmptyState';
-import HistoryWindowNotice from '../shared/HistoryWindowNotice';
+import HistoryWindowNotice, { HistoryWindowHeading } from '../shared/HistoryWindowNotice';
 import { IconTrendingUp } from '../shared/icons';
 import { rangeReachesPastWindow, windowLabel } from '../shared/historyWindowCopy';
 import Card from '../shared/Card';
@@ -171,12 +171,14 @@ export default function TrendsTab() {
   // The range toggle is the control this notice qualifies, so when the selected range reaches back
   // past the window, say so in those terms -- "All" promising five years while the charts stop at
   // 90 days is the sharpest version of the problem. Inside the window (4wk, 12wk) the charts for
-  // that range really are complete, so the lead would be false and is left off.
+  // that range really are complete, so the lead would be false and is left off (its heading then
+  // names the range, not the window).
   //
-  // The notice still shows on those ranges, because the consistency grid is a FIXED trailing window
+  // The heading still shows on those ranges, because the consistency grid is a FIXED trailing window
   // that ignores the toggle entirely (see .claude/rules/trends.md) -- so it is clipped on every
   // range, not just the wide one.
-  const trendsLead = rangeReachesPastWindow(trendsRangeWeeks, historyWindow?.windowStart)
+  const pastWindow = rangeReachesPastWindow(trendsRangeWeeks, historyWindow?.windowStart);
+  const trendsLead = pastWindow
     ? `This range shows ${windowLabel(historyWindow?.windowStart)} on Free.`
     : undefined;
   const windowNotice = (
@@ -265,7 +267,11 @@ export default function TrendsTab() {
 
       {/* Directly under the toggle and above the cards: the toggle is the control making the
           promise, and the cards are the numbers it qualifies. */}
-      {windowNotice}
+      <HistoryWindowHeading
+        plan={account?.plan}
+        historyWindow={historyWindow}
+        period={pastWindow ? undefined : `Last ${trendsRangeWeeks} weeks`}
+      />
 
       <SummaryCards overview={overview} defaultUnit={defaultUnit} />
 

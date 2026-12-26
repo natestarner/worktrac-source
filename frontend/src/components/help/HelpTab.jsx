@@ -1963,7 +1963,8 @@ export default function HelpTab() {
           <p>
             You don&rsquo;t have to keep track of this yourself. Whenever your full history holds
             more than History, PRs, Trends or a routine report is showing, that screen says so and tells you how many
-            workouts &mdash; tap <T>About your full history</T> there for the details.
+            workouts. On History, PRs and Trends it is the line over the list, such as{' '}
+            <T>22 earlier workouts</T>. Tap it for the details.
           </p>
         </Note>
 

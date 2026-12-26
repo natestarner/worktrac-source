@@ -182,9 +182,9 @@ retired. Spend 700 sparingly or it stops meaning anything — which is exactly w
 
 ## Button hierarchy
 
-`primary` / `secondary` / `ghost` / `danger` / `danger-solid` / `dark`, in `sm` / `md` / `lg`.
+`primary` / `secondary` / `ghost` / `quiet` / `danger` / `danger-solid` / `dark`, in `sm` / `md` / `lg`.
 
-**Backing out is gray** (2.5): Cancel, Keep logging and the like are a `ghost` with `.btn-quiet`. In the
+**Backing out is gray** (2.5): Cancel, Keep logging and the like are `quiet`. In the
 accent, "Cancel" competed with the button it stands beside.
 
 **At most one `primary` visible per screen.** The History tab previously put "Log a past workout"

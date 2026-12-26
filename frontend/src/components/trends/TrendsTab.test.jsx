@@ -352,11 +352,11 @@ describe('TrendsTab and the Free-tier window', () => {
 
     renderTrends();
 
-    expect(screen.getByText(/Your full history has 21 more workouts/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /21 earlier workouts/ })).toBeInTheDocument();
   });
 
   // 12 weeks is 84 days and fits inside a 90-day window, so the charts for THAT range are complete
-  // and a "this range is clipped" lead would be false. The notice still shows, because the
+  // and "Last 90 days" over them would be false. The heading still shows, because the
   // consistency grid ignores the range toggle and is clipped on every range.
   it('does not claim a range is clipped when that range fits inside the window', () => {
     mockAppState(12);
@@ -364,7 +364,7 @@ describe('TrendsTab and the Free-tier window', () => {
 
     renderTrends();
 
-    expect(screen.queryByText(/This range shows/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Last 12 weeks 21 earlier workouts' })).toBeInTheDocument();
   });
 
   // "All" promises five years while the charts stop at 90 days. That is the sharpest version of the
@@ -375,7 +375,7 @@ describe('TrendsTab and the Free-tier window', () => {
 
     renderTrends();
 
-    expect(screen.getByText(/This range shows the last 90 days on Free/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Last 90 days 21 earlier workouts' })).toBeInTheDocument();
   });
 
   // "Try a wider range" is a loop for someone on Free: widening the range is exactly what the

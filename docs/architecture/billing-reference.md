@@ -284,8 +284,16 @@ about a workout the app had just saved.
   the specs for no reader's benefit. Just never let the field name leak into a sentence.
 - **The notice carries no mark; the explainer's benefits block does.** See "The mark names the
   PRODUCT" below for the convention and why the sentence about someone's own data is excluded.
-- **`HistoryWindowNotice` is the one way any screen says this**, and it composes `PlusUpsell` rather
-  than replacing it, so "one way to ask for an upgrade" still holds. Three fail-closed gates:
+- **`HistoryWindowNotice.jsx` is the one way any screen says this**, in three shapes behind one gate
+  (Nate, 2026-12-26: the gray box used to come before people's own workouts on all three tabs):
+  - **`HistoryWindowHeading`**, over the content of History, PRs and Trends: "Last 90 days · 22 earlier
+    workouts". It opens the explainer and offers nothing itself. On Trends it names the range instead
+    when the range fits in the window.
+  - **`HistoryWindowEnding`**, once, after History's last workout: "22 earlier workouts are saved" and
+    See Plus. Only under a whole list with no search, tag or date on: the count isn't a filtered one.
+  - **The box**, in an empty screen and a routine's report. It composes `PlusUpsell`.
+
+  Not dismissible, any of them: a cut-short list must never look complete. Three fail-closed gates:
   unknown plan, unanswered query, or a zero count all render **nothing** — which is why a Free
   household inside the window sees no change anywhere in the app.
 - **`PastSessionModal` warns, it does not block.** No `min` on the date input and no disabled
@@ -293,7 +301,7 @@ about a workout the app had just saved.
   limit into a data-entry limit and contradict "nothing is deleted, ever".
 - **`HistoryWindowModal` is a modal, and `PlusUpsell`'s header says never to use one.** The
   distinction is solicited vs unsolicited — that rule forbids an upgrade prompt that *interrupts*.
-  This one only ever opens from an explicit tap on "About your full history". Nothing may be
+  This one only ever opens from an explicit tap on the heading or on "About your full history". Nothing may be
   changed to open it automatically.
 - **This adds no connectivity branch**, so nothing about it belongs on `resilience.md`'s register.
   `historyWindow` is in `offlineCacheWarm.js` (`refreshAfterRestore: true` — the server wholly owns
@@ -582,7 +590,7 @@ Full design: `docs/in-app-purchase-plan.md`. App Review rejected the US link-out
   "Manage subscription" (the store's sheet); anything else gets one sentence saying where, **with no
   link** -- a link out of the app is the thing 3.1.1 rejected.
 - **On `none` the factual sentence stays; only the way to buy goes.** `PlusUpsell` keeps its text
-  and drops "See Plus".
+  and drops "See Plus", and so does `HistoryWindowEnding`.
 - **Kept for old app builds:** `POST /api/billing/checkout-link`, `/checkout-complete` and the
   `checkout-complete` scheme link. 1.0-1.2 still call them; delete them once
   `NATIVE_MIN_SUPPORTED_BUILD` reaches the first build with In-App Purchase (`api-compatibility.md`).

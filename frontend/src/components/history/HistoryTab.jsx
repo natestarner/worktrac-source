@@ -34,7 +34,7 @@ import OfflineDataNotice from '../shared/OfflineDataNotice';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import EmptyState from '../shared/EmptyState';
-import HistoryWindowNotice from '../shared/HistoryWindowNotice';
+import HistoryWindowNotice, { HistoryWindowEnding, HistoryWindowHeading } from '../shared/HistoryWindowNotice';
 import { windowLabel } from '../shared/historyWindowCopy';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import SetPillRow from '../shared/SetPillRow';
@@ -417,13 +417,6 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
 
-      {/* Above the list, not below it: someone should know their history is clipped before they
-          read it and conclude it is complete. It renders nothing at all unless something really is
-          hidden, so a Free household inside the window sees no change here. */}
-      {!loading && history.length > 0 && (
-        <HistoryWindowNotice plan={account?.plan} historyWindow={historyWindow} />
-      )}
-
       {/* The controls block: search, tags, and the key to the badges below. Its rows sit
           --space-3 apart and the whole block sits --space-6 above the first session, so it reads
           as one toolbar over the list rather than as more list. The legend lives here, not after
@@ -451,6 +444,12 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
           {/* Last, just above the first workout, whose badges it explains (Duet loop 6). */}
           {hasAnyRecordMark && <RecordLegend />}
         </div>
+      )}
+
+      {/* The list's own heading, so someone knows it is not everything before they read it. Nothing at all
+          unless there is more. A day before the window has its own notice, below. */}
+      {!loading && history.length > 0 && !(filteredSessions.length === 0 && beforeWindow(filter.dateRange, historyWindow)) && (
+        <HistoryWindowHeading plan={account?.plan} historyWindow={historyWindow} />
       )}
 
       {loading &&
@@ -601,6 +600,10 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
           </div>
           <Skeleton height={96} radius={16} />
         </div>
+      )}
+
+      {!loading && !more && filteredSessions.length > 0 && !filter.isActive && (
+        <HistoryWindowEnding plan={account?.plan} historyWindow={historyWindow} />
       )}
 
       {showPastSessionModal && <PastSessionModal onClose={() => setShowPastSessionModal(false)} />}

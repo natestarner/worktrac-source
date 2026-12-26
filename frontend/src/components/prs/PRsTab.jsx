@@ -26,7 +26,7 @@ import RefreshIndicator from '../shared/RefreshIndicator';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import ExerciseFilterBar from '../shared/ExerciseFilterBar';
 import EmptyState from '../shared/EmptyState';
-import HistoryWindowNotice from '../shared/HistoryWindowNotice';
+import HistoryWindowNotice, { HistoryWindowHeading } from '../shared/HistoryWindowNotice';
 import ChartHelp from '../shared/ChartHelp';
 import Select from '../shared/Select';
 import Modal from '../shared/Modal';
@@ -128,10 +128,6 @@ function PRsTabContent() {
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
 
-      {!loading && prs.length > 0 && (
-        <HistoryWindowNotice plan={account?.plan} historyWindow={historyWindow} lead={prsLead} />
-      )}
-
       {/* The controls block -- see controlsBlockStyle. */}
       {!loading && prs.length > 0 && (
         <div style={controlsBlockStyle}>
@@ -188,6 +184,8 @@ function PRsTabContent() {
           />
         </div>
       )}
+
+      {!loading && prs.length > 0 && <HistoryWindowHeading plan={account?.plan} historyWindow={historyWindow} />}
 
       {loading && (
         <div style={rowListStyle}>

@@ -837,7 +837,16 @@ describe('HistoryTab and the Free-tier window', () => {
 
     renderHistoryTab();
 
-    expect(await screen.findByText(/Your full history has 12 more workouts/)).toBeInTheDocument();
+    // The list's heading says so, and the offer comes once, after the last workout.
+    expect(await screen.findByRole('button', { name: /12 earlier workouts/ })).toBeInTheDocument();
+    const offer = screen.getByRole('link', { name: 'See Plus' });
+    const lastWorkout = screen.getByText('Squat');
+    expect(lastWorkout.compareDocumentPosition(offer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // The count is of every earlier workout, so it is not offered as the rest of a search.
+    fireEvent.change(screen.getByPlaceholderText('Search exercises'), { target: { value: 'squ' } });
+    expect(screen.queryByRole('link', { name: 'See Plus' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /12 earlier workouts/ })).toBeInTheDocument();
   });
 });
 

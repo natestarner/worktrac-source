@@ -535,6 +535,8 @@ describe('PRsTab and the Free-tier window', () => {
 
     renderPRsTab();
 
-    expect(await screen.findByText(/Bests here cover the last 90 days/)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Last 90 days 8 earlier workouts' })).toBeInTheDocument();
+    // The offer itself is only at the end of History.
+    expect(screen.queryByRole('link', { name: 'See Plus' })).not.toBeInTheDocument();
   });
 });

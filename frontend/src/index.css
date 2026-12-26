@@ -6598,6 +6598,106 @@ button.person-row {
   font-size: var(--text-base);
 }
 
+/* What a Free household's History, PRs and Trends cover, as the heading of the list under it, with how much
+   there is before that (HistoryWindowNotice.jsx). 44px tall, so it sits closer than a block's own gap. */
+.window-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 44px;
+  margin: calc(-1 * var(--space-2)) 0 var(--space-1);
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.window-heading-period {
+  font-weight: var(--weight-bold);
+}
+
+.window-heading-earlier {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-muted);
+  font-weight: var(--weight-medium);
+}
+
+.window-heading-earlier svg {
+  flex: none;
+}
+
+/* The end of a Free History: a card with the edges of the earlier workouts showing under it. */
+.window-ending {
+  position: relative;
+  margin-bottom: var(--space-8);
+}
+
+.window-ending::before,
+.window-ending::after {
+  content: '';
+  position: absolute;
+  height: 40px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.window-ending::before {
+  right: var(--space-6);
+  bottom: calc(-1 * var(--space-4));
+  left: var(--space-6);
+  opacity: 0.7;
+}
+
+.window-ending::after {
+  right: var(--space-3);
+  bottom: calc(-1 * var(--space-2));
+  left: var(--space-3);
+}
+
+.window-ending-card {
+  position: relative;
+  z-index: 1;
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.window-ending-title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+
+.window-ending-body {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-base);
+  line-height: 1.45;
+}
+
+.window-ending-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  margin-top: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-subtle-bg);
+  color: var(--color-accent-text);
+  font-weight: var(--weight-bold);
+  text-decoration: none;
+}
+
 /* The "Last time" card when it can page to the best-volume workout (ExerciseDetail).
 
    The two pages sit side by side in a horizontal scroll-snap strip, so a swipe -- or a

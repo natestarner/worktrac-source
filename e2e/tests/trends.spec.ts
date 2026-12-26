@@ -144,7 +144,7 @@ test.describe('Trends analytics', () => {
       await expect(trigger).toBeVisible();
     }
     await expect(page.getByRole('button', { name: 'What the workouts chart shows' })).toHaveCount(0);
-    await expect(page.getByText(/One dot per workout session/)).toBeHidden();
+    await expect(page.getByText(/One dot per workout/)).toBeHidden();
 
     // Each "?" opens its explanation as a dialog; it closes from its X or Escape.
     const sheet = page.getByRole('dialog');
@@ -168,7 +168,7 @@ test.describe('Trends analytics', () => {
     const weeklyMetric = page.getByRole('group', { name: 'Weekly metric' });
 
     // Workouts is the default, so this is the first explanation a new household sees here. What it
-    // has to say is the same thing the standalone chart's "?" said: a bar is SESSIONS, not
+    // has to say is the same thing the standalone chart's "?" said: a bar is WORKOUTS, not
     // exercises and not sets.
     await expect(await open(weeklyHelp)).toContainText(/counts separate workouts/);
     await close();
@@ -186,8 +186,8 @@ test.describe('Trends analytics', () => {
 
     // --- The line chart: one dot per session, and what the dot measures follows the metric ---
     const progress = await open(progressHelp);
-    await expect(progress).toContainText(/One dot per workout session/);
-    await expect(progress).toContainText(/Two sessions in the same day give you two dots/);
+    await expect(progress).toContainText(/One dot per workout/);
+    await expect(progress).toContainText(/Two workouts in the same day give you two dots/);
     await expect(progress).toContainText(/best single set, scored by estimated 1RM/);
     // The PR rule the chart gives no other clue about: green is judged on one measure regardless
     // of the metric, so a PR dot need not be the high point of the line you are looking at. It
@@ -196,7 +196,7 @@ test.describe('Trends analytics', () => {
     await expect(progress).toContainText(/not always the highest point on this chart/);
     await expect(progress).toContainText(/rep count for a bodyweight exercise/);
     await close();
-    await expect(page.getByText(/One dot per workout session/)).toBeHidden();
+    await expect(page.getByText(/One dot per workout/)).toBeHidden();
 
     // A session TOTAL has to say so -- reading "Volume" as a best set is the misunderstanding
     // this whole affordance exists to prevent.
@@ -210,7 +210,7 @@ test.describe('Trends analytics', () => {
     // ...and a best-set metric has to say THAT, including that it is often a different set.
     await exerciseMetric.getByRole('button', { name: 'Top weight', exact: true }).click();
     const top = await open(progressHelp);
-    await expect(top).toContainText(/heaviest weight you touched that session/);
+    await expect(top).toContainText(/heaviest weight you touched that workout/);
     await expect(top).not.toContainText(/all your sets of this exercise, not just one/);
     await close();
   });
