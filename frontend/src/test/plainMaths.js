@@ -35,6 +35,11 @@ function scoreOf(s) {
   return pounds(hundredths(plainEst1rm(s)), s.unit);
 }
 
+// Reps with nothing on are counted, not weighed, so they are ranked only against each other, below any other set.
+const onlyReps = (s) => !isHold(s) && Number(s.weight) === 0;
+const inItsClass = (s) => (onlyReps(s) ? 0n : 1n);
+const alike = (s) => (other) => onlyReps(other) === onlyReps(s);
+
 // A number left out, or a lift with no reps, is in no record and no volume.
 export const counts = (s) => !s.weightNotRecorded && !s.repsNotRecorded && (isHold(s) || s.reps > 0);
 
@@ -129,7 +134,7 @@ export function plainBoard(history) {
   return exerciseIds(history).flatMap((exerciseId) => {
     const { workouts, counted, rows, kind, timed, unloaded } = readExercise(history, exerciseId);
     if (!rows.length) return [];
-    const top = best(rows, (r) => scoreOf(r.s), load);
+    const top = best(rows, (r) => inItsClass(r.s), (r) => scoreOf(r.s), load);
     const heaviest = best(rows, load, (r) => r.s.reps);
     const bestSet = best(rows, (r) => volumeOfSet(r.s), load);
     const volume = best(counted, (w) => exactVolume(w.sets, kind));
@@ -193,6 +198,13 @@ export function plainRecords(history, exerciseId, zone) {
   };
 }
 
+// Whether a set is a record after those `before` it: it beats every one of its own class. The first bodyweight
+// set after weighted ones beat nothing, so it is a starting mark.
+function takesIt(s, before, beats) {
+  const rivals = before.filter(alike(s));
+  return onlyReps(s) && !rivals.length ? !before.length : rivals.every(beats);
+}
+
 // ── an exercise over time ─────────────────────────────────────────────────────────────────────
 
 const firstMonday = (now, zone, weeks) => addDays(mondayOf(plainDay(now, zone)), -7 * (weeks - 1));
@@ -203,12 +215,12 @@ export function plainTrend(history, exerciseId, { weeks, zone, now, windowStart 
   return counted.flatMap(({ workout, sets }, i) => {
     const date = plainDay(workout.startedAt, zone);
     if (date < from) return [];
-    const top = best(sets, scoreOf, weightOf);
+    const top = best(sets, inItsClass, scoreOf, weightOf);
     const heaviest = best(sets, weightOf, (s) => s.reps);
     const before = counted.slice(0, i).flatMap((w) => w.sets);
     return [{
       date, sessionId: workout.id, weightLb: asPounds(weightOf(top)), reps: top.reps, est1rmLb: asPounds(scoreOf(top)),
-      isPr: scoreOf(top) > 0n && before.every((s) => scoreOf(s) < scoreOf(top)),
+      isPr: takesIt(top, before, (s) => scoreOf(s) < scoreOf(top)),
       heaviestWeightLb: asPounds(weightOf(heaviest)), heaviestWeightReps: heaviest.reps,
       bestSetVolumeLb: asPounds(volumeOfSet(best(sets, volumeOfSet))),
       sessionVolume: volumeOf(sets, kind), volumeKind: kind, totalReps: reps(sets), setCount: sets.length,
@@ -306,7 +318,7 @@ export function plainLine(history, exerciseId) {
 // ── what each set earned as it was logged ─────────────────────────────────────────────────────
 
 // For each workout, oldest first: { workoutId, exerciseId, sets: [[measures]], volume }. A set takes a record
-// when it beats every set before it (est. 1RM: or equals it with more weight on). One with a distance is judged on
+// when it beats every set before it (est. 1RM: see takesIt, and equal with more weight on is enough). One with a distance is judged on
 // distance and pace alone, and its first is a starting mark; so is a first workout's volume.
 export function plainBadges(history, exerciseId) {
   const { workouts, kind } = readExercise(history, exerciseId);
@@ -329,7 +341,7 @@ export function plainBadges(history, exerciseId) {
       const beats = (r) => scoreOf(s) > scoreOf(r) || (scoreOf(s) === scoreOf(r) && weightOf(s) > weightOf(r));
       return [
         weightOf(s) > 0n && earlier.every((r) => weightOf(s) > weightOf(r)) ? 'heaviest' : null,
-        earlier.every(beats) ? 'est1rm' : null,
+        takesIt(s, earlier, beats) ? 'est1rm' : null,
       ].filter(Boolean);
     }),
     volume: sets.length > 0 && !all.some(wentFar) && exactVolume(sets, kind) > 0n

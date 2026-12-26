@@ -4,8 +4,8 @@ import { counts, plainBadges, plainBoard, plainLine, plainOverview, plainPeriod,
 import { madeUpHistory } from '../test/madeUpHistory';
 import { exerciseRecords, exerciseTrend, historyDigests, prBoard, trendsOverview } from './statsFromHistory';
 import { buildHistoryPrFlags, historyPrFlagKey } from './historyPrFlags';
-import { deriveExerciseSummaryFromHistory, effectiveDistanceBests, mergeBestWithLocalSets, mergeHeaviestWithLocalSets } from './exerciseSummaryFromHistory';
-import { comparableValue, distanceMeasure, speedMeasure, weightLb } from './formulas';
+import { deriveExerciseSummaryFromHistory, effectiveBodyweightReps, effectiveDistanceBests, mergeBestWithLocalSets, mergeHeaviestWithLocalSets } from './exerciseSummaryFromHistory';
+import { distanceMeasure, speedMeasure, weightLb } from './formulas';
 import { setPrTypes } from './prDetection';
 import { ALL_WEEKS, trendsPeriod } from './trendsPeriod';
 import { bestAtEachRepCount, exerciseProgress } from './exerciseProgress';
@@ -122,15 +122,15 @@ describe('the celebration says what the badge will, set by set', () => {
     // Entered for the same moment as another, which of the two is under way can't be told.
     if (past[0]?.startedAt === live.startedAt) return;
     for (const { exerciseId, sets } of live.entries) {
-      const { best, heaviestWeightLb, ...distances } = deriveExerciseSummaryFromHistory(past, exerciseId, null, live.startedAt);
+      const { best, bodyweightReps, heaviestWeightLb, ...distances } = deriveExerciseSummaryFromHistory(past, exerciseId, null, live.startedAt);
       const badges = plainBadges([live, ...past], exerciseId).at(-1).sets;
       sets.forEach((set, i) => {
         const before = sets.slice(0, i);
         const held = mergeBestWithLocalSets(best, before, live.startedAt);
         const { longestDistance, bestPace } = effectiveDistanceBests(distances, distances, before, live.startedAt);
         expect(setPrTypes(set, {
-          comparable: held && comparableValue(held),
-          comparableWeightLb: held && weightLb(held),
+          best: held,
+          bodyweightReps: effectiveBodyweightReps(null, { bodyweightReps }, before),
           heaviestLb: mergeHeaviestWithLocalSets(heaviestWeightLb, before),
           distance: distanceMeasure(longestDistance),
           speed: speedMeasure(bestPace),

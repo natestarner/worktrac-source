@@ -157,12 +157,21 @@ describe('buildHistoryPrFlags', () => {
       expect(setTypes(history, 1, 1)).toEqual([['est1rm']]);
     });
 
-    it('marks top weight the first time load is added to a bodyweight exercise', () => {
+    it('marks both the first time load is added to a bodyweight exercise', () => {
       const history = [
         session(1, '2026-07-01T12:00:00Z', 1, 'Pull-Up', [{ weight: 0, reps: 12, unit: 'lb' }]),
         session(2, '2026-07-08T12:00:00Z', 1, 'Pull-Up', [{ weight: 10, reps: 5, unit: 'lb' }]),
       ];
-      expect(setTypes(history, 2, 1)).toContainEqual(['heaviest']);
+      expect(setTypes(history, 2, 1)).toEqual([['heaviest', 'est1rm']]);
+    });
+
+    // Nate, Dec 26, 2026: weighted sets lead, and most reps at bodyweight is a record of its own.
+    it('holds bodyweight sets to bodyweight sets once any had weight on it', () => {
+      const day = (id, ...sets) => session(id, `2026-07-0${id}T12:00:00Z`, 1, 'Pull-Up', sets.map(([weight, reps]) => ({ weight, reps, unit: 'lb' })));
+      const history = [day(1, [25, 8]), day(2, [0, 35], [0, 36]), day(3, [25, 9], [0, 36]), day(4, [0, 37])];
+      expect(setTypes(history, 2, 1)).toEqual([[], ['est1rm']]);
+      expect(setTypes(history, 3, 1)).toEqual([['est1rm'], []]);
+      expect(setTypes(history, 4, 1)).toEqual([['est1rm']]);
     });
 
     it('matches the celebration predicate for a hold, ranking on seconds', () => {

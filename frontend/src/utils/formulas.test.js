@@ -12,6 +12,7 @@ import {
   setHasNumbers,
   EST_1RM_REP_CAP,
   isBetterRecord,
+  outranks,
   ranksOnValue,
   ranksOnWeight,
   speedMeasure,
@@ -48,6 +49,12 @@ describe('the shared set-measure rules', () => {
       expect(ranksOnWeight(c.set)).toBe(c.expected.onWeight);
       expect(activeSeconds(c.set)).toBe(c.expected.activeSeconds);
       expect(setHasNumbers(c.set)).toBe(c.expected.hasNumbers);
+    });
+  }
+  for (const c of shared.outranks) {
+    it(`outranks: ${c.name}`, () => {
+      expect(outranks(c.set, c.best)).toBe(c.expected);
+      if (c.expected) expect(outranks(c.best, c.set)).toBe(false);
     });
   }
   const orNull = (text) => (text == null ? null : Number(text));

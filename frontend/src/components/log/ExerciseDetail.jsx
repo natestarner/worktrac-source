@@ -30,12 +30,10 @@ import {
   computePrefillDraft,
   distanceMeasure,
   epley,
-  isBetterRecord,
+  isBodyweightReps,
   prefillWithTarget,
-  ranksOnValue,
   setHasNumbers,
   speedMeasure,
-  weightLb,
 } from '../../utils/formulas';
 import { isCertainFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from '../../utils/prDetection';
 import { withGains } from '../../utils/prCard';
@@ -53,6 +51,7 @@ import { buildHistoryPrFlags, liveSessionPrFlagKey } from '../../utils/historyPr
 import { resolveRestTargetSeconds } from '../../utils/restTarget';
 import {
   deriveExerciseSummaryFromHistory,
+  effectiveBodyweightReps,
   effectiveDistanceBests,
   isBeforePast,
   lastKnownNumbers,
@@ -781,6 +780,9 @@ export default function ExerciseDetail({
     liveSession?.startedAt,
   );
 
+  // What a set at bodyweight has to beat, which is not the best above once any set had weight on it.
+  const bodyweightReps = effectiveBodyweightReps(summary, derivedSummary, displaySets);
+
   // The same fold, one measure over, for the top-weight record. Both bests have to see the sets
   // on screen that have not synced, or a PR logged offline goes uncelebrated and the NEXT, lighter
   // set gets celebrated against the frozen value instead -- the exact failure mergeBestWithLocalSets
@@ -1259,9 +1261,8 @@ export default function ExerciseDetail({
       // effectiveBest / effectiveHeaviestLb are the bests BEFORE this set: displaySets has not grown
       // yet at this point in the tap.
       const priorBests = {
-        comparable: effectiveBest ? comparableValue(effectiveBest) : null,
-        // A tie on est. 1RM at a heavier load is a record (prDetection.js#beatsPrior).
-        comparableWeightLb: effectiveBest ? weightLb(effectiveBest) : null,
+        best: effectiveBest,
+        bodyweightReps,
         heaviestLb: effectiveHeaviestLb,
         distance: distanceMeasure(distanceBests?.longestDistance),
         speed: speedMeasure(distanceBests?.bestPace),
@@ -1408,7 +1409,7 @@ export default function ExerciseDetail({
             volumeKind,
             volumeAfter,
             priors: {
-              best: effectiveBest,
+              best: isBodyweightReps(loggedSet) ? { weight: 0, reps: bodyweightReps, unit: defaultUnit } : effectiveBest,
               heaviestLb: effectiveHeaviestLb,
               longestDistance: distanceBests?.longestDistance,
               bestPace: distanceBests?.bestPace,
@@ -1563,8 +1564,6 @@ export default function ExerciseDetail({
         })
     : null;
 
-  const bestComparable = effectiveBest ? comparableValue(effectiveBest) : null;
-
   // The nudge under the steppers: how much more the numbers ON SCREEN need before they take a
   // record, or -- once they already would -- that they already do.
   //
@@ -1596,7 +1595,7 @@ export default function ExerciseDetail({
       if (holdRunning) return null;
       return distancePrHint({ distance: shownDistance, distanceUnit, durationSeconds: shownDuration }, distanceBests, distanceStyle);
     }
-    if (bestComparable == null || missing) return null; // nothing to beat yet, or nothing to beat it with
+    if (!effectiveBest || missing) return null; // nothing to beat yet, or nothing to beat it with
     // The draft as a set, so both the measure and its NAME come from the same place the row badge
     // and the celebration read.
     const draftSet = isDuration
@@ -1607,17 +1606,17 @@ export default function ExerciseDetail({
     // record's name, which varies by set shape. Sounded from the first letter -- "Est." reads
     // "ess", so it takes "an".
     const article = /^[AEIOU]/.test(recordName) ? 'an' : 'a';
-    const current = comparableValue(draftSet);
     // The celebration's own question, ties included: equal to the best with more weight on takes it.
-    const takesIt = (value) => isBetterRecord(value, weightLb(draftSet), bestComparable, weightLb(effectiveBest));
+    const takesIt = (set) => setPrTypes(set, { best: effectiveBest, bodyweightReps }).includes('est1rm');
     // A failed set (0 reps) is no record, whatever is on the bar.
-    if (ranksOnValue(draftSet) && Number.isFinite(current) && takesIt(current)) {
+    if (takesIt(draftSet)) {
       return { arrived: true, text: `This would be ${article} ${recordName} PR`, set: draftSet };
     }
     if (isDuration) {
       const seconds = durationValue;
       if (!Number.isFinite(seconds)) return null;
-      const needed = bestComparable + (takesIt(bestComparable) ? 0 : 1) - seconds;
+      const longest = comparableValue(effectiveBest);
+      const needed = longest + (takesIt({ ...draftSet, durationSeconds: longest }) ? 0 : 1) - seconds;
       if (needed <= 0 || needed > MAX_HINT_SECONDS) return null;
       return { arrived: false, text: `${formatRestTime(needed)} longer for ${article} ${recordName} PR` };
     }
@@ -1636,8 +1635,7 @@ export default function ExerciseDetail({
     // At most MAX_HINT_REPS iterations, and it is automatically correct at weight 0 (where the
     // comparable IS the rep count) and for any future change to the formula.
     for (let gap = 1; gap <= MAX_HINT_REPS; gap += 1) {
-      const candidate = comparableValue({ weight, reps: reps + gap, unit: defaultUnit });
-      if (takesIt(candidate)) {
+      if (takesIt({ weight, reps: reps + gap, unit: defaultUnit })) {
         const noun = gap === 1 ? '1 more rep' : `${gap} more reps`;
         return { arrived: false, text: `${noun} for ${article} ${recordName} PR` };
       }

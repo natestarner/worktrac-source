@@ -87,6 +87,7 @@ public class StatsService {
 
         LastSessionDto lastSession = buildLastSession(all, person.getId(), exerciseId, excludeSessionId).orElse(null);
         BestDto best = bestSet(all).map(this::toBestDto).orElse(null);
+        int bodyweightReps = mostBodyweightReps(all);
         // Every record and volume below reads only sets whose weight was recorded (phase 5): "Last
         // time" above shows what was done, but an unknown weight ranks for nothing and adds no volume.
         all = weighed(all);
@@ -137,7 +138,7 @@ public class StatsService {
         // Rounding them to 0.1 made the online answer differ from the offline fallback, which
         // derives the same thresholds from history without rounding -- a 220.46 lb best, sent as
         // 220.5, hid a 100 kg top-weight record online that the offline path correctly found.
-        return new ExerciseSummaryDto(lastSession, best, heaviestWeightLb,
+        return new ExerciseSummaryDto(lastSession, best, bodyweightReps > 0 ? bodyweightReps : null, heaviestWeightLb,
                 bestSessionVolume, volumeKind == null ? null : volumeKind.wire(),
                 scaled(legacyBestSessionVolumeLb), bestVolumeSession,
                 DistanceBestDto.of(longestDistance(all)), DistanceBestDto.of(bestPace(all)));
@@ -225,7 +226,7 @@ public class StatsService {
         List<WorkoutSet> all = workoutSetRepository.loadPersonChronologically(person.getId());
 
         // The Free-tier window, applied to what is DISPLAYED. Note this is deliberately NOT applied
-        // to getBestComparableValue below, which is what WorkoutSetService asks when deciding
+        // to getPriorBests below, which is what WorkoutSetService asks when deciding
         // whether a new set is a PR: detection reads the person's whole history, so a Free
         // household is never congratulated for beating a 90-day best that is not their real best.
         // Telling someone they set a record they did not set is worse than withholding one.
@@ -431,27 +432,30 @@ public class StatsService {
                 : sets.stream().filter(SetMeasures::ranksOnWeight).toList();
     }
 
-    // THE tie rule for a record that names one set: the higher value, then the heavier load, then
-    // the earlier set -- `sets` arrive chronologically (workout start, then as logged), so "first
+    // THE rule for a record that names one set (SetMeasures#outranks): one with weight on it before reps at
+    // bodyweight, then the higher value, then the heavier load, then the earlier set -- `sets` arrive chronologically (workout start, then as logged), so "first
     // wins" is "the earlier workout keeps it". 185x9 and 195x7 both estimate 240.5; the 195 holds
     // it, as the records table's bestEst1rm always did (Epley extrapolates less from fewer reps).
     // A full tie -- repeating your best -- leaves it with the workout that set it, which is also
     // what History's badges say. statsFromHistory.js applies the same rule on the device.
     private Optional<WorkoutSet> bestSet(List<WorkoutSet> sets) {
         WorkoutSet best = null;
-        BigDecimal bestComparable = null;
         for (WorkoutSet s : sets) {
-            if (!SetMeasures.ranksOnValue(s)) {
-                continue;
-            }
-            BigDecimal comparable = setMeasures.comparableValue(s);
-            if (bestComparable == null
-                    || isBetter(comparable, setMeasures.weightLb(s), bestComparable, setMeasures.weightLb(best))) {
-                bestComparable = comparable;
+            if (SetMeasures.ranksOnValue(s) && (best == null || setMeasures.outranks(s, best))) {
                 best = s;
             }
         }
         return Optional.ofNullable(best);
+    }
+
+    // The most reps in one set at bodyweight, 0 for none: what a bodyweight set is held to, however much
+    // weight the exercise's best set has on it.
+    private static int mostBodyweightReps(List<WorkoutSet> sets) {
+        return sets.stream()
+                .filter(s -> SetMeasures.isBodyweightReps(s) && SetMeasures.ranksOnValue(s))
+                .mapToInt(WorkoutSet::getReps)
+                .max()
+                .orElse(0);
     }
 
     private BestDto toBestDto(WorkoutSet set) {
@@ -465,11 +469,29 @@ public class StatsService {
                 set.getSession().getStartedAt());
     }
 
-    // Used by WorkoutSetService to determine isPR when logging a new set: the previous
-    // best must be read BEFORE the new set is inserted, and compared in a common unit.
-    public Optional<BigDecimal> getBestComparableValue(Long personId, Long exerciseId) {
-        return bestSet(workoutSetRepository.loadExerciseChronologically(personId, exerciseId))
-                .map(setMeasures::comparableValue);
+    // What the next set of an exercise has to beat. WorkoutSetService reads it BEFORE inserting the set.
+    public PriorBests getPriorBests(Long personId, Long exerciseId) {
+        List<WorkoutSet> sets = workoutSetRepository.loadExerciseChronologically(personId, exerciseId);
+        return new PriorBests(bestSet(sets).orElse(null), mostBodyweightReps(sets));
+    }
+
+    public record PriorBests(WorkoutSet best, int bodyweightReps) {
+    }
+
+    // Whether a set beats everything before it. One at bodyweight is held to the most reps at bodyweight; the
+    // first of those on an exercise already done with weight is a starting mark (prDetection.js#beatsPrior).
+    public boolean isRecord(WorkoutSet set, PriorBests before) {
+        if (!SetMeasures.ranksOnValue(set)) {
+            return false;
+        }
+        if (before.best() == null) {
+            return true;
+        }
+        if (SetMeasures.isBodyweightReps(set)) {
+            return before.bodyweightReps() > 0 && set.getReps() > before.bodyweightReps();
+        }
+        return SetMeasures.isBodyweightReps(before.best())
+                || setMeasures.comparableValue(set).compareTo(setMeasures.comparableValue(before.best())) > 0;
     }
 
     // "Today"/"this week" only mean the same thing to the viewer as to this bucketing if
@@ -672,7 +694,10 @@ public class StatsService {
 
         // Seed the running best from everything before the window so a PR from outside the
         // requested range isn't wrongly re-flagged as new once it scrolls into view.
+        // A bodyweight day is held to the most reps at bodyweight, and any other to the best before it. The
+        // first bodyweight day after weighted ones is a starting mark (statsFromHistory.js#exerciseTrend).
         BigDecimal runningBestLb = BigDecimal.ZERO;
+        int runningReps = 0;
         Map<Long, List<WorkoutSet>> sessionsInWindow = new LinkedHashMap<>();
         for (WorkoutSet s : all) {
             LocalDate date = LocalDate.ofInstant(s.getSession().getStartedAt(), zoneId);
@@ -680,9 +705,10 @@ public class StatsService {
                 if (!SetMeasures.ranksOnValue(s)) {
                     continue;
                 }
-                BigDecimal estLb = setMeasures.comparableValue(s);
-                if (estLb.compareTo(runningBestLb) > 0) {
-                    runningBestLb = estLb;
+                if (SetMeasures.isBodyweightReps(s)) {
+                    runningReps = Math.max(runningReps, s.getReps());
+                } else {
+                    runningBestLb = runningBestLb.max(setMeasures.comparableValue(s));
                 }
             } else {
                 sessionsInWindow.computeIfAbsent(s.getSession().getId(), k -> new ArrayList<>()).add(s);
@@ -703,10 +729,14 @@ public class StatsService {
             }
             BigDecimal weightLb = setMeasures.weightLb(best);
             BigDecimal est1rmLb = setMeasures.comparableValue(best);
-            boolean isPr = est1rmLb.compareTo(runningBestLb) > 0;
-            if (isPr) {
-                runningBestLb = est1rmLb;
+            boolean isPr;
+            if (SetMeasures.isBodyweightReps(best)) {
+                isPr = best.getReps() > runningReps && (runningReps > 0 || runningBestLb.signum() == 0);
+            } else {
+                isPr = est1rmLb.compareTo(runningBestLb) > 0;
+                runningBestLb = runningBestLb.max(est1rmLb);
             }
+            runningReps = Math.max(runningReps, mostBodyweightReps(sessionSets));
 
             // The other four ways to read the same session, so the client's metric switcher plots
             // all of them from this one response. Note heaviestWeight is genuinely a different set

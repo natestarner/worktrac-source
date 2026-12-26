@@ -464,6 +464,21 @@ describe('ExerciseDetail PR celebration payload', () => {
     expect(rowFor('est1rm').label).toBe('Most reps');
   });
 
+  // Nate, Dec 26, 2026: the best is the weighted set, and the most reps without weight is still a record.
+  it('celebrates more reps at bodyweight on an exercise whose best has weight on it, and says by how many', async () => {
+    getExerciseSummary.mockResolvedValue({
+      lastSession: null, best: { weight: 25, reps: 8, unit: 'lb', est1rm: 31.7 }, bodyweightReps: 12, heaviestWeightLb: 25, bestSessionVolume: null,
+    });
+    useAppState.mockReturnValue(typedDraft({ weight: 0, reps: 14 }));
+    renderExerciseDetail();
+    expect(await screen.findByText('This would be a Most reps PR')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Log set'));
+
+    await waitFor(() => expect(showCelebration).toHaveBeenCalled());
+    expect(rowFor('est1rm')).toMatchObject({ label: 'Most reps', valueText: '14 reps', gain: { words: '2 reps' } });
+  });
+
   it('names a hold record by its duration, weighted or not', async () => {
     useAppState.mockReturnValue(typedDraft({ weight: 25, reps: 0 }));
     renderExerciseDetail({ exercise: { ...exercise, trackingType: 'duration' } });
@@ -1553,6 +1568,16 @@ describe('ExerciseDetail close-to-a-PR hint', () => {
     renderExerciseDetail();
 
     expect(await screen.findByText('1 more rep for a Most reps PR')).toBeInTheDocument();
+  });
+
+  it('counts to the best with weight on once there is some on the draft, whatever was done without', async () => {
+    getExerciseSummary.mockResolvedValue({
+      lastSession: null, best: { weight: 25, reps: 8, unit: 'lb', est1rm: 31.7 }, bodyweightReps: 35, heaviestWeightLb: 25, bestSessionVolumeLb: null,
+    });
+    useAppState.mockReturnValue(typedDraft({ weight: 25, reps: 7 }));
+    renderExerciseDetail();
+
+    expect(await screen.findByText('2 more reps for an Est. 1RM PR')).toBeInTheDocument();
   });
 });
 

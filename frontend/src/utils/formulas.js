@@ -226,6 +226,9 @@ export function comparableLb(weight, reps, unit) {
 // THE number a set is ranked by for the est.-1RM record, whichever measure it uses. Mirrors
 // SetMeasures.java#comparableValue, pinned by the shared set-measure cases.
 //
+// ⚠️ Not enough on its own to rank two sets: 35 reps at bodyweight is 35 here and 25 lb x 8 is 31.7. Compare
+// whole sets with outranks() below.
+//
 // Every comparison this feeds is within ONE exercise, and an exercise has exactly one measure, so
 // seconds are never weighed against pounds. For a hold the value is the duration and added load
 // deliberately does not enter it: a load-adjusted hold would need the person's bodyweight, which
@@ -283,4 +286,20 @@ export function activeSeconds(set) {
 // load"). A full tie (an exact repeat) is never better, so repeating your best is never a record.
 export function isBetterRecord(value, tiebreak, bestValue, bestTiebreak) {
   return value > bestValue || (value === bestValue && Number(tiebreak) > Number(bestTiebreak));
+}
+
+// Reps with nothing added: ranked by a rep count, where a loaded lift is ranked by pounds.
+export function isBodyweightReps(set) {
+  return set != null && set.durationSeconds == null && Number(set.weight) === 0;
+}
+
+// Whether `set` is a better set of an exercise than `best`: the one ranking of whole sets, behind the PRs
+// board, the Best card and a chart's dots. A set with weight on it is above any set of reps without, however
+// many (Nate, Dec 26, 2026: 35 pull-ups held the board over 25 lb x 8, a rep count beating pounds). Most reps
+// at bodyweight is a record of its own (prDetection.js#beatsPrior). Mirrors SetMeasures.java#outranks, pinned
+// by the shared "outranks" cases.
+export function outranks(set, best) {
+  const repsOnly = isBodyweightReps(set);
+  if (repsOnly !== isBodyweightReps(best)) return !repsOnly;
+  return isBetterRecord(comparableValue(set), weightLb(set), comparableValue(best), weightLb(best));
 }

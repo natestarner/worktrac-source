@@ -19,7 +19,7 @@ that isn't one.
 | The handbook tells users… | It goes wrong if you change… |
 |---|---|
 | est. 1RM is Epley, `weight × (1 + reps ÷ 30)`, a single rep is reported as itself, **and only the first 12 reps of a set count** | `EpleyCalculator.java` (incl. `EST_1RM_REP_CAP`), `utils/formulas.js#epley` |
-| PRs rank by est. 1RM (loaded), reps (bodyweight), seconds (holds) | `SetMeasures#comparableValue`, `utils/formulas.js#comparableValue`, `utils/prSort.js` |
+| PRs rank by est. 1RM (loaded), reps (bodyweight), seconds (holds); **a set with weight on it leads any without, and most reps at bodyweight stays its own record** | `SetMeasures#comparableValue`, `#outranks`, `utils/formulas.js` (same names), `utils/prDetection.js#beatsPrior`, `utils/prSort.js` |
 | a workout auto-closes 8 hours after its last set | `WorkoutSessionService.AUTOCLOSE` |
 | **a workout's times are fixed from History's Edit**: Date and Start move the whole workout and keep its length; each field saves when you leave it; End changes only the end; an end earlier than the start is the next day, for up to 12 hours; cleared = no length; none while in progress; needs a connection | `WorkoutSessionService#editSession` / `#checkedEnd` (`MAX_EDITED_LENGTH`), `utils/sessionTimes.js`, `components/log/PastSessionTimes.jsx` |
 | the rest timer targets 90s and freezes at 10 min | `utils/restTarget.js` |

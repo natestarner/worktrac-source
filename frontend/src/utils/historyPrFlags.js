@@ -1,7 +1,6 @@
-import { ranksOnWeight } from './formulas';
 import { hasDistance } from './distance';
 import { SET_MEASURE_VALUE, beatsPrior, isRecordMark } from './prDetection';
-import { weightLb } from './formulas';
+import { isBodyweightReps, ranksOnWeight, weightLb } from './formulas';
 import { sessionVolume, takesSessionVolumeRecord, volumeKindOf } from './sessionVolume';
 import { SET_PR_TYPES, SESSION_PR_TYPES } from '../components/trends/exerciseMetrics';
 
@@ -109,7 +108,7 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
   // ascending order regardless of how the caller's array happens to be sorted.
   sessions.sort(byStart);
 
-  // { [exerciseId]: { est1rm, heaviest, longestDistance, bestPace } } -- one running best per measure per exercise.
+  // { [exerciseId]: { est1rm, est1rmWeightLb, bodyweightReps, heaviest, longestDistance, bestPace } } -- one running best per measure per exercise.
   const runningBests = new Map();
   // { [exerciseId]: best session volume so far }, for the session-level marker.
   const runningSessionVolume = new Map();
@@ -145,12 +144,16 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
           // `value > 0` is the same self-guarding rule prDetection uses: it is what stops every
           // bodyweight set claiming a top-weight record, with no exercise-type flag involved.
           if (!Number.isFinite(value) || value <= 0) continue;
-          if (beatsPrior(type, value, set, best[type], best.est1rmWeightLb)) {
-            const prior = best[type];
+          const prior = best[type];
+          const beats = beatsPrior(type, value, set, best);
+          if (type === 'est1rm' && isBodyweightReps(set)) {
+            // Kept whether or not it is a record: the first one after weighted sets is what the next must beat.
+            best.bodyweightReps = Math.max(best.bodyweightReps ?? 0, value);
+          } else if (beats) {
             best[type] = value;
             if (type === 'est1rm') best.est1rmWeightLb = weightLb(set);
-            if (isRecordMark(type, set, prior)) taken.push(type);
           }
+          if (beats && isRecordMark(type, set, prior)) taken.push(type);
         }
         return taken;
       });

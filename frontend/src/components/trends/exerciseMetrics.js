@@ -60,7 +60,7 @@ export const EXERCISE_METRICS = {
       'Your best single set ever, scored by estimated 1RM: one number that combines the weight ' +
       'and the reps. Only the first 12 reps of a set count towards it, so a very long light set ' +
       'cannot outrank a heavy one. A bodyweight exercise has no weight to estimate from, so the ' +
-      'row shows your rep count. A Time exercise has no estimate either, so the row shows its longest ' +
+      'row shows your rep count, until you add weight. A Time exercise has no estimate either, so the row shows its longest ' +
       'time, or its longest distance if you log one.',
   },
   heaviest: {
