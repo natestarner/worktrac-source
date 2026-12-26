@@ -7,8 +7,7 @@ import { errorBannerStyle, inputStyle, primaryButtonStyle } from '../components/
 import Spinner from '../components/shared/Spinner';
 import { FIELD_LIMITS } from '../utils/fieldLimits';
 import PasswordInput from '../components/shared/PasswordInput';
-import { codeFromInput } from '../utils/verificationCode';
-import PasteCodeButton from '../components/auth/PasteCodeButton';
+import CodeInput from '../components/auth/CodeInput';
 import AuthScene from '../components/auth/AuthScene';
 
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -112,36 +111,18 @@ export default function ResetPasswordPage() {
         )}
 
         <label htmlFor="reset-code" style={labelStyle}>Reset code</label>
-        <input
+        <CodeInput
           autoFocus
           id="reset-code"
-          name="one-time-code"
-          autoComplete="one-time-code"
-          inputMode="numeric"
-          // No maxLength: it would cut a paste before the digits are pulled out (utils/verificationCode.js).
-          // No placeholder: "123456" read as a real code (1.5 test pass), and the label names the field.
           value={code}
-          onChange={(e) => {
-            setCode(codeFromInput(e.target.value));
+          onChange={(next) => {
+            setCode(next);
             if (codeError) setCodeError(false);
           }}
-          className={`input ${codeError ? 'input-invalid' : ''}`}
-          style={{
-            ...inputStyle,
-            textAlign: 'center',
-            // Deliberate one-off, outside the type scale -- see ConfirmEmailPage.
-            fontSize: 24,
-            letterSpacing: '0.3em',
-          }}
+          invalid={codeError}
+          style={inputStyle}
         />
         {codeError && <div style={fieldErrorStyle}>Enter the 6-digit code.</div>}
-        <PasteCodeButton
-          disabled={submitting}
-          onCode={(pasted) => {
-            setCode(pasted);
-            setCodeError(false);
-          }}
-        />
 
         <label htmlFor="new-password" style={labelStyle}>New password</label>
         <PasswordInput

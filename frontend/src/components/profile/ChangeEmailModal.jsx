@@ -6,7 +6,7 @@ import Button from '../shared/Button';
 import Input from '../shared/Input';
 import PasswordInput from '../shared/PasswordInput';
 import ProviderButtons from '../auth/ProviderButtons';
-import PasteCodeButton from '../auth/PasteCodeButton';
+import CodeInput from '../auth/CodeInput';
 import { useAuth } from '../../context/AuthContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useSignInMethods } from '../../hooks/useSignInMethods';
@@ -17,7 +17,6 @@ import {
   resendEmailChangeCode,
   startEmailChange,
 } from '../../api/emailChange';
-import { codeFromInput } from '../../utils/verificationCode';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 
 const OFFLINE = 'Changing your email needs a connection.';
@@ -281,26 +280,14 @@ function CodeStep({ pending, onResent, onDifferentEmail, onConfirmed, onCancelle
       </p>
 
       <label htmlFor="email-change-code" style={fieldLabelStyle}>Code</label>
-      <Input
+      <CodeInput
         id="email-change-code"
-        name="one-time-code"
-        autoComplete="one-time-code"
-        inputMode="numeric"
-        // No maxLength: it would cut a paste before the digits are pulled out (utils/verificationCode.js).
         value={code}
-        onChange={(e) => {
-          setCode(codeFromInput(e.target.value));
+        onChange={(next) => {
+          setCode(next);
           if (codeError) setCodeError(false);
         }}
         error={codeError ? 'Enter the 6-digit code.' : undefined}
-        style={{ textAlign: 'center', fontSize: 24, letterSpacing: '0.3em' }}
-      />
-      <PasteCodeButton
-        disabled={busy}
-        onCode={(pasted) => {
-          setCode(pasted);
-          setCodeError(false);
-        }}
       />
 
       <div style={buttonRowStyle}>
