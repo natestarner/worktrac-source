@@ -291,7 +291,7 @@ about a workout the app had just saved.
     when the range fits in the window.
   - **`HistoryWindowEnding`**, once, after History's last workout: "22 earlier workouts are saved" and
     See Plus. Only under a whole list with no search, tag or date on: the count isn't a filtered one.
-  - **The box**, in an empty screen and a routine's report. It composes `PlusUpsell`.
+  - **The box**, in an empty screen. It composes `PlusUpsell`.
 
   Not dismissible, any of them: a cut-short list must never look complete. Three fail-closed gates:
   unknown plan, unanswered query, or a zero count all render **nothing** — which is why a Free
@@ -309,9 +309,8 @@ about a workout the app had just saved.
   `free-window-notice.spec.ts`. Dropping it from the warm makes the three tabs look **complete**
   while offline, which is the divergence the contract forbids outright.
 - **`hasAnyHistory` must stay pre-clamp.** See `trends.md`.
-- **A routine's report clamps its runs, never its count** (`RoutineRunService#report`,
-  `workout-data-model.md`). The runs shown are the window's, and `RoutineReport` says so with
-  `HistoryWindowNotice` ("Runs here cover the last 90 days."); times done stays whole-history,
+- **A routine's page clamps its runs, never its count** (`workout-data-model.md`). It is read off
+  History, so the runs shown are the window's, and it says so as Trends does; the routine list's times done stays whole-history,
   because the routine's end sheet's "Nth time" is counted from it, the same reason PR detection is.
 
 ## The mark names the PRODUCT, not the entitlement

@@ -3,6 +3,9 @@ import {
   CONSISTENCY_HELP,
   EXERCISE_LIST_HELP,
   MUSCLE_MAP_HELP,
+  ROUTINE_EXERCISES_HELP,
+  ROUTINE_LIST_HELP,
+  ROUTINE_TIMES_HELP,
   exerciseTrendHelp,
   prRecordHelp,
   weeklyMetricHelp,
@@ -14,6 +17,9 @@ const allHelp = [
   CONSISTENCY_HELP,
   EXERCISE_LIST_HELP,
   MUSCLE_MAP_HELP,
+  ROUTINE_LIST_HELP,
+  ROUTINE_TIMES_HELP,
+  ROUTINE_EXERCISES_HELP,
   ...Object.keys(WEEKLY_METRICS).map(weeklyMetricHelp),
   ...Object.keys(EXERCISE_METRICS).map(exerciseTrendHelp),
   ...Object.keys(EXERCISE_METRICS).map(prRecordHelp),
@@ -112,7 +118,7 @@ describe('chart help copy', () => {
     expect(prRecordHelp('nonsense').lines[1]).toBe(EXERCISE_METRICS.est1rm.recordMeaning);
   });
 
-  it('keeps the six button labels mutually non-containing', () => {
+  it('keeps the nine button labels mutually non-containing', () => {
     // Trends' four "?" buttons are on one screen at once, and Playwright matches an accessible name as a
     // case-insensitive SUBSTRING, so one label containing another turns a single getByRole into a strict-mode
     // violation. An exercise's page and the PRs board have one each, on their own screens, but labels are only easy
@@ -120,7 +126,7 @@ describe('chart help copy', () => {
     //
     // Adding a METRIC must not add a label: the activity metrics share one, and so do an exercise's.
     const labels = [...new Set(allHelp.map((h) => h.label))];
-    expect(labels).toHaveLength(6);
+    expect(labels).toHaveLength(9);
 
     for (const a of labels) {
       for (const b of labels) {

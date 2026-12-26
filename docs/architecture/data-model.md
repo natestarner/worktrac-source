@@ -481,7 +481,7 @@ RPE, tempo and per-side disambiguation are out of scope for a different reason â
 
 Phase 1d of the timed and family routines plan: each time someone does a routine is a **run**, and
 the workout and each set point back to it. That gives History its routine line ("Push Day Â· 52
-min"), each routine a report, and the end of a routine its "Push Day complete" screen.
+min"), each routine a page of its own on Trends (`trends.md`), and the end of a routine its "Push Day complete" screen.
 
 **Why the device names the run.** Starting a routine has always worked offline, because it is
 pure client state. A run created by a server call would have made it an online-only write, or
@@ -495,7 +495,9 @@ ends the run without each path having to remember.
 
 **Why a run counts only once it has a set.** A routine started and abandoned before a set was
 logged leaves no row at all (the server never saw its key), and one opened by a set is "done".
-`timesDone` and the report read the same rule (`findDoneRuns`), so the two never disagree.
+`timesDone` and the report read the same rule (`findDoneRuns`), so the two never disagree. (The report's
+screen became the routine's page on Trends on 2026-12-26, read off History, where a run with no set isn't either.
+The endpoint stays for installed apps, and for `others`.)
 
 **Why Free clamps the report's runs but not the count.** The Free-tier window (`billing.md`) is
 applied to what the report SHOWS: its recent runs, their lengths and average, and each step's
@@ -505,8 +507,7 @@ report and on the Routines list. The routine's end sheet's "Nth time" is counted
 clamped count would tell somebody their 20th run was their first: the same false claim as a PR
 against the visible window, which is why PR detection reads full history on Free. A clamped count
 would also read "Not done yet" for a routine last done four months ago, the "looks complete"
-failure. The report says what its runs cover with `HistoryWindowNotice`, and shows its summary
-alone when every run is before the window. `RoutineRunFreeWindowTest` pins both halves and the
+failure. A routine whose runs are all before the window says that, going by the list's count. `RoutineRunFreeWindowTest` pins both halves and the
 downgrade-then-upgrade round trip.
 
 **Why steps needed stable ids first.** The routine edit used to clear its steps and rebuild them,
@@ -606,7 +607,7 @@ index). Who took part is "the runs with this group key that have a set", read wi
 |---|---|
 | The run | One per person, as before. Each person ends their own on the one end sheet (2a's design), so ending never touches several people at once (#688 is not made worse) |
 | "Nth time" | Per person: a run counts for whoever logged a set in it |
-| The report's Who | The person first, then everyone who did it with them across the report's runs, by name (`RoutineRunService#who`) |
+| The report endpoint's `people` (no longer on screen since 2026-12-26; "Who has it" is) | The person first, then everyone who did it with them across the report's runs, by name (`RoutineRunService#who`) |
 | History's routine line | Unchanged. "with Sam" would need another person's data in History's fingerprint |
 | Preselection | `RoutineDto.lastTogether`: the people in the person's latest done run's group (just the person for a run started alone, empty for a routine never done) |
 

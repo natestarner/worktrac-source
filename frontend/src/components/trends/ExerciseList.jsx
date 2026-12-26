@@ -33,7 +33,7 @@ export function ExerciseRow({ exercise, catalogById, detail, end, onOpen }) {
   );
 }
 
-function Change({ words }) {
+export function Change({ words }) {
   if (words.note) return words.text;
   return (
     <>

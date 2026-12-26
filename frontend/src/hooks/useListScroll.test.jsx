@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useKeepPlace, useRestoreListScroll } from './useListScroll';
+import { useKeepPlace, useOpensAtTop, useRestoreListScroll } from './useListScroll';
 
 function List({ ready = true }) {
   const navigate = useNavigate();
@@ -59,5 +59,29 @@ describe('coming back to a long page', () => {
     expect(window.scrollTo).not.toHaveBeenCalled();
     rerender(at(true));
     expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith(0, 300);
+  });
+
+  it('opens a detail at its top, and comes Back to its place in it', () => {
+    function Middle() {
+      const navigate = useNavigate();
+      const keepPlace = useKeepPlace();
+      useOpensAtTop(true);
+      return <button type="button" onClick={() => { keepPlace(); navigate('/detail'); }}>Deeper</button>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/list']}>
+        <Routes>
+          <Route path="/list" element={<Link to="/middle">Open</Link>} />
+          <Route path="/middle" element={<Middle />} />
+          <Route path="/detail" element={<Detail />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Open' }));
+    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 0);
+    window.scrollY = 420;
+    fireEvent.click(screen.getByRole('button', { name: 'Deeper' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 420);
   });
 });

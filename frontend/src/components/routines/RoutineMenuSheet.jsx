@@ -13,13 +13,13 @@ import {
   IconUnlink,
 } from '../shared/icons';
 
-// A routine card's ⋯ (the routines list hand-off): Copy to…, Edit, See report and Delete, Delete last
+// A routine card's ⋯ (the routines list hand-off): Copy to…, Edit, View progress and Delete, Delete last
 // and set apart, titled with the routine's full name (the card may have cut it). Someone following a
 // family routine somebody else manages gets Set targets in place of Edit, and no Delete: RoutineDto.editable is the server's own answer.
 //
 // Copy to…, Edit, Set targets and Delete are online-only writes, so offline they are greyed by
 // OfflineDisabledWrap (ReadOnlyWrap inside it, so a read-only message wins) and say why underneath;
-// See report is a read and always works.
+// View progress is a read and always works.
 //
 // Share… and Stop sharing (Duet loop 2) show only where the server says this login may share the
 // routine (RoutineDto.canShare: your own routine, never one a trainer assigned); both are online-only.
@@ -67,7 +67,7 @@ export default function RoutineMenuSheet({
             </ReadOnlyWrap>
           </OfflineDisabledWrap>
         )}
-        <MenuItem icon={IconTrendingUp} onClick={pick(onReport)}>See report</MenuItem>
+        <MenuItem icon={IconTrendingUp} onClick={pick(onReport)}>View progress</MenuItem>
         {routine.sourceShareCode && onSeeOriginal && (
           <MenuItem icon={IconClipboardList} onClick={pick(onSeeOriginal)}>See original</MenuItem>
         )}

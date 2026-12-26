@@ -66,7 +66,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 // When it was last done, in a few words: "Mon" within the week, "Dec 3" this year, "Dec 3, 2025"
 // before it. Today is said by the caller ("Done today").
-function lastDoneWhen(lastDoneAt, now) {
+export function lastDoneWhen(lastDoneAt, now = new Date()) {
   const then = new Date(lastDoneAt);
   const days = Math.round((localDay(now) - localDay(then)) / DAY_MS);
   if (days >= 1 && days <= 6) return localeFormat(then, { weekday: 'short' });

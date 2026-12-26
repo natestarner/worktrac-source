@@ -488,6 +488,20 @@ one of those passes or gets a projection/`@Query` aggregate — it does not add 
   sans, so borrowing that trick from `sticky-chrome.spec.ts` makes the test weaker while looking
   stricter.
 
+## Routines over time
+
+- **A run is one time; the page and the card count runs, not workouts.** Two routines in a workout are one time each, and the
+  same one twice is two. `routinesDone` cuts each workout down to a run's own sets in the shape a workout has, so
+  `trendsPeriod` and `exercisesInPeriod` work on a routine unchanged. Don't write a second fold.
+- **Queued sets join the run they were logged in** (`useSessionEntries` passes `routineRun` on). They join the latest run History
+  has for that routine in this workout, so a set logged offline is not a second time.
+- **The step's alternatives count as part of the routine** (`exerciseIdsOf`), and so does whatever was done last time, so a swap is
+  never under "No longer in it".
+- **`timesDone` on the routine list is the check on "never"**: a copy of History from before format 4 has runs without saying so,
+  and Free can hide them all.
+- **"N of M up" counts only exercises still in it and done in it twice**, and is left out at zero: after two or three times a zero says
+  little and discourages.
+
 ## Every chart carries a "?" — keep it honest and keep it on screen
 
 `components/shared/ChartHelp.jsx` + `trends/chartHelp.js`. A dot on the line chart is **one

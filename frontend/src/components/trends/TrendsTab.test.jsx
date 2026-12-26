@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // OfflineDataNotice reads the durable outbox count straight off the mutation cache, so the tree needs a real
 // QueryClient around it.
 import { renderWithQuery } from '../../test/queryWrapper';
-import { CATALOG, NOW, dayAgo, every, hold, lift, run, statsReady } from '../../test/trendsHistory';
+import { CATALOG, NOW, dayAgo, every, hold, lift, routineRun, run, statsReady } from '../../test/trendsHistory';
 import Whereabouts from '../../test/Whereabouts';
 import TrendsTab from './TrendsTab';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
+import { useRoutines } from '../../hooks/useRoutines';
 import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 
 // Everything below the History this device holds is real: the numbers, the cards and the charts, which are plain DOM.
@@ -18,6 +19,7 @@ vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useHistoryWindow', () => ({ useHistoryWindow: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: CATALOG }) }));
+vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
 vi.mock('../../hooks/useStatsFromHistory', async (original) => ({ ...(await original()), useStatsFromHistory: vi.fn() }));
 
 const bench = (day) => ({ 1: [lift(200 - day, 5), lift(200 - day, 5)] });
@@ -38,9 +40,9 @@ function setState(over = {}) {
   useAppState.mockReturnValue(state);
 }
 
-function renderTrends(log, { window: historyWindow = null } = {}) {
+function renderTrends(log, { window: historyWindow = null, runs = {} } = {}) {
   useHistoryWindow.mockReturnValue({ historyWindow });
-  useStatsFromHistory.mockReturnValue(Array.isArray(log) || log?.status ? log : statsReady(log, historyWindow));
+  useStatsFromHistory.mockReturnValue(Array.isArray(log) || log?.status ? log : statsReady(log, historyWindow, runs));
   return renderWithQuery(
     <MemoryRouter initialEntries={['/app/trends']}>
       <TrendsTab />
@@ -56,6 +58,7 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   onlineManager.setOnline(true);
   useAuth.mockReturnValue({ account: { defaultUnit: 'lb' } });
+  useRoutines.mockReturnValue({ routines: [] });
   setState();
 });
 afterEach(() => {
@@ -205,6 +208,39 @@ describe('the exercises', () => {
     expect(sheet.getByText('21 sets · last 12 weeks')).toBeInTheDocument();
     expect(sheet.getByText(/Helped by/)).toBeInTheDocument();
     expect(sheet.getByRole('button', { name: /Bench Press/ })).toHaveTextContent('21');
+  });
+});
+
+describe('the routines', () => {
+  const routines = () => within(screen.getByTestId('routines-card'));
+  const step = (id, exerciseId, exerciseName) => ({ id, exerciseId, exerciseName });
+  const PUSH = { id: 3, name: 'Push Day', exercises: [step(31, 1, 'Bench Press')] };
+  const push = [routineRun(3, 'Push Day')];
+
+  it('is not there when none was done in the period', () => {
+    renderTrends(twiceAWeek);
+    expect(screen.queryByTestId('routines-card')).not.toBeInTheDocument();
+  });
+
+  it('says how often, when last and what is up, and opens its page', () => {
+    useRoutines.mockReturnValue({ routines: [PUSH] });
+    renderTrends(twiceAWeek, { runs: { 1: push, 5: push, 8: push } });
+    expect(routines().getByRole('heading', { name: 'Your routines · last 12 weeks' })).toBeInTheDocument();
+    fireEvent.click(routines().getByRole('button', { name: /^Push Day 3 times · last .* 1 of 1 exercise up$/ }));
+    expect(whereabouts()).toEqual({ pathname: '/app/trends/routine/3', state: { from: 'trends' } });
+  });
+
+  it('shows three on a phone and the rest behind All, with a search once there are many', () => {
+    const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'Upper'];
+    renderTrends(twiceAWeek, { runs: { 1: names.map((name, i) => routineRun(i + 1, name)) } });
+    expect(routines().getAllByRole('listitem')).toHaveLength(3);
+    fireEvent.click(routines().getByRole('button', { name: 'All 8 routines' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Your routines' }));
+    expect(sheet.getAllByRole('listitem')).toHaveLength(8);
+    fireEvent.change(sheet.getByRole('searchbox', { name: 'Search your routines' }), { target: { value: 'upp' } });
+    expect(sheet.getAllByRole('listitem')).toHaveLength(1);
+    fireEvent.change(sheet.getByRole('searchbox', { name: 'Search your routines' }), { target: { value: 'zzz' } });
+    expect(sheet.getByText('None of your routines match.')).toBeInTheDocument();
   });
 });
 

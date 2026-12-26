@@ -21,7 +21,8 @@ behind a menu became, in order:
    it carrying their own totals, so they replaced the summary tiles as well as the switcher. The control stays
    in view while the page scrolls.
 2. **Your exercises**, each with how it moved and its line, instead of one chart behind a menu. Each opens a page.
-3. **Worth a look**, muscles, and the calendar.
+3. **Your routines**, for whoever did one in the period (its own section below).
+4. **Worth a look**, muscles, and the calendar.
 
 Everything on the page opens what it is made of: a bar, a day or a record its workouts in History, a muscle its
 exercises, the streak when it began. Nate picked it from three designs, then four additions from a round of market
@@ -32,6 +33,25 @@ monthly look back ("Your November") is wanted later, on its own.
 Given up knowingly: this month against last month's volume, which didn't follow the control. What's below is older; where a
 section names a chart that is gone (`WeeklyMetricChart`, `ExerciseTrendSection`, the summary tiles), its
 reasoning is why the new ones are as they are.
+
+## Routines over time (2026-12-26)
+
+Nate asked how Trends should track routines, "especially looking forward to when we get to building full programs", and
+picked the first of three designs: a card on Trends, and a page for each routine that replaced the Routines tab's report.
+Not picked: a switch inside the exercises card, and narrowing all of Trends to one routine.
+
+- **What it says**: how often, how each exercise goes in it, each time with its length, and who else has it.
+- **What it leaves out, because it would mislead.** Total weight falls when somebody goes heavier for fewer reps, and
+  jumps when a set is added. "Finished 5 of 6" scolds a sensible skip. Being faster is not progress, so a length is shown
+  and never compared. A longer hold in a timed routine is the clock's doing, so it is not "up".
+- **Where it comes from**: History names each run in a workout by routine id with its sets (`HistoryRunDto`), so it is
+  folded on the device like everything else here, works offline, and Free's window already applies. A routine keeps its times
+  through a rename, an edit or being deleted.
+- **What it can't know**: routines were first kept track of in production on December 14, 2026, and a set added to a past
+  workout belongs to none. The "?" says both.
+- **Only "Who has it" is fetched** (the old report's endpoint), because it is about other people.
+
+What a routine held at each start is recorded separately, for programs: `data-model-reference.md`.
 
 ## The 2026-08-07 expansion
 

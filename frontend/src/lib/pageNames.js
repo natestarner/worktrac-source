@@ -35,7 +35,7 @@ export function pageNameFor(pathname) {
   let page = pathname.toLowerCase();
   if (page.length > 1 && page.endsWith('/')) page = page.slice(0, -1);
   if (page.startsWith('/app/log/exercise/')) page = '/app/log/exercise';
-  // An exercise's page is part of Trends, and counted as it.
-  if (page.startsWith('/app/trends/exercise/')) page = '/app/trends';
+  // An exercise's page and a routine's are part of Trends, and counted as it.
+  if (/^\/app\/trends\/(exercise|routine)\//.test(page)) page = '/app/trends';
   return COUNTED.has(page) ? page : null;
 }

@@ -46,14 +46,16 @@ import { useRoutineStart } from './useRoutineStart';
 // Share sits at the top, for the same routines and with the same sheet as the card's ⋯ menu
 // (RoutineDto.canShare; Stop sharing is in the sheet). Nate, Dec 23.
 //
-// Opened from a card on the Routines tab or the Log page; `location.state.from` names which, for the
-// back link. Back is the browser's (useGoBack), so the list comes back where it was left
+// Opened from a card on the Routines tab or the Log page, or from the routine's progress; `location.state.from`
+// names which, for the back link. Back is the browser's (useGoBack), so the list comes back where it was left
 // (routinePageNav.js).
+const BACK_TO = { log: '← Log', progress: '← Progress' };
+
 export default function RoutinePage() {
   const { routineId: idParam } = useParams();
   const location = useLocation();
-  const fromLog = location.state?.from === 'log';
-  const goBack = useGoBack(fromLog ? '/app/log' : ROUTINES_PATH);
+  const from = location.state?.from;
+  const goBack = useGoBack(from === 'log' ? '/app/log' : ROUTINES_PATH);
   const { activePersonId } = useAppState();
   const { account, people } = useAuth();
   const { canWritePerson } = useAccountAccess();
@@ -94,7 +96,7 @@ export default function RoutinePage() {
           )
         }
       >
-        {fromLog ? '← Log' : '← Routines'}
+        {BACK_TO[from] ?? '← Routines'}
       </BackLink>
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />

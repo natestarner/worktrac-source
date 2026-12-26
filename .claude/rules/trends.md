@@ -15,6 +15,8 @@ paths:
   - "frontend/src/utils/worthALook*"
   - "frontend/src/hooks/useTrendsOverview.js"
   - "frontend/src/hooks/useExerciseProgress.js"
+  - "frontend/src/utils/routineTrends*"
+  - "frontend/src/hooks/useRoutineTrends.js"
   - "frontend/src/components/shared/PrBadge.jsx"
   - "shared/record-rules/**"
 ---
@@ -94,6 +96,16 @@ IS a new record (`beatsPrior`); top weight and trend dots stay strict `>`.
   `worthALook.js`.
 - An exercise's progress is a PAGE (`trendsExercisePath`), never a sheet. Leaving Trends for a detail goes
   through `useKeepPlace`, so Back returns to the same place and the same bar.
+
+## Routines over time (`utils/routineTrends.js`, `TrendsRoutinePage.jsx`)
+
+- **A routine is its ID**, read off History's `runs`, never a name. Each run is one TIME, with only the sets done in it.
+- **No total weight, no "finished 5 of 6", nothing about being faster**: each would mislead. Lengths are shown,
+  never compared.
+- A hold the routine's clock ended (`clockTimed`) is never "up". A routine with none up says nothing, never "0 of 6".
+- **Never "Not done yet" or a first time on History's word alone**: the routine list's `timesDone` decides.
+- One page at two addresses (Trends, and the Routines tab's View progress). Only "Who has it" is fetched, and it
+  never goes on Trends itself, which is about one person.
 
 ## Muscle map (`utils/muscleSets.js`)
 

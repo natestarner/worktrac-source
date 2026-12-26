@@ -10,13 +10,15 @@ import { chartValue, metricReading, metricValue } from './weeklyMetrics';
 // rather than swapping one chart for another: that is what makes the control visibly do something.
 //
 // A dashed line marks what an average week of the period before came to. The sentence above it carries its key.
+//
+// `marks` draws small counts as that many blocks, with no axis: a routine done twice in a week is two of them.
 
 export const barName = (bar, monthly) =>
   monthly ? formatDay(bar.from, { month: 'long', year: 'numeric' }) : `Week of ${formatDay(bar.from)}`;
 
 const tickText = (tick) => (tick >= 1000 ? `${tick / 1000}k` : String(tick));
 
-export default function ActivityBars({ period, spec, unit, picked, onPick }) {
+export default function ActivityBars({ period, spec, unit, picked, onPick, marks = false }) {
   const barsRef = useRef(null);
   const { bars, barsInView: count, monthly } = period;
   const hidden = bars.length - count;
@@ -27,11 +29,13 @@ export default function ActivityBars({ period, spec, unit, picked, onPick }) {
   // A date under every bar while they fit, then three or four spread along it, and always the last.
   const every = count <= 6 ? 1 : Math.ceil(count / (monthly ? 3 : 4));
   const isDated = (i) => i === count - 1 || (i % every === 0 && count - 1 - i >= every * 0.7);
-  const usual = metricValue(spec, period.before) > 0 ? chartValue(spec, period.before, unit) / period.weeks : null;
+  const latest = bars[bars.length - 1].from;
+  const usual = !marks && metricValue(spec, period.before) > 0 ? chartValue(spec, period.before, unit) / period.weeks : null;
+  const rows = Math.max(1, ...inView.map((bar) => metricValue(spec, bar)));
 
   // One Tab stop for the chart, with the arrow keys moving between bars, as on the calendar.
   function move(event) {
-    const at = bars.findIndex((bar) => bar.from === picked);
+    const at = bars.findIndex((bar) => bar.from === (picked ?? latest));
     const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: hidden, End: bars.length - 1 }[event.key];
     if (to == null) return;
     event.preventDefault();
@@ -41,8 +45,8 @@ export default function ActivityBars({ period, spec, unit, picked, onPick }) {
   }
 
   return (
-    <div className="activity-plot">
-      {axis.ticks
+    <div className={`activity-plot${marks ? ' is-marks' : ''}`} style={marks ? { '--rows': rows } : undefined}>
+      {(marks ? [] : axis.ticks)
         .filter((tick) => tick > 0)
         .map((tick) => (
           <div key={tick} className="activity-grid" style={{ '--at': tick / axis.top }}>
@@ -73,12 +77,20 @@ export default function ActivityBars({ period, spec, unit, picked, onPick }) {
               className={`activity-bar${last ? ' is-now' : ''}${bar.from === picked ? ' is-picked' : ''}`}
               style={{ left: `${at * width}%`, width: `${width}%` }}
               aria-hidden={at < 0 || undefined}
-              tabIndex={bar.from === picked ? 0 : -1}
+              tabIndex={bar.from === (picked ?? latest) ? 0 : -1}
               aria-pressed={bar.from === picked}
               aria-label={`${barName(bar, monthly)}: ${metricReading(spec, metricValue(spec, bar), unit)}`}
               onClick={() => onPick(bar.from)}
             >
-              <span className="activity-bar-fill" style={{ height: height(chartValue(spec, bar, unit)) }} />
+              {marks ? (
+                <span className="activity-bar-marks">
+                  {Array.from({ length: metricValue(spec, bar) }, (_, n) => (
+                    <i key={n} />
+                  ))}
+                </span>
+              ) : (
+                <span className="activity-bar-fill" style={{ height: height(chartValue(spec, bar, unit)) }} />
+              )}
               {at >= 0 && isDated(at) && (
                 <span className={`activity-bar-date${last ? ' is-last' : at === 0 ? ' is-first' : ''}`}>
                   {monthly ? formatDay(bar.from, { month: 'short', year: 'numeric' }) : formatDay(bar.from, { month: 'short', day: 'numeric' })}

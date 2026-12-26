@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -91,12 +91,15 @@ describe('RoutinePage', () => {
     onlineManager.setOnline(true);
   });
 
-  it('says "← Routines" from the Routines tab and "← Log" from the Log page', () => {
+  it('names where it was opened from: the Routines tab, the Log page or its progress', () => {
     const { unmount } = renderPage(7, { from: 'routines' });
     expect(screen.getByRole('button', { name: '← Routines' })).toBeInTheDocument();
     unmount();
     renderPage(7, { from: 'log' });
     expect(screen.getByRole('button', { name: '← Log' })).toBeInTheDocument();
+    cleanup();
+    renderPage(7, { from: 'progress' });
+    expect(screen.getByRole('button', { name: '← Progress' })).toBeInTheDocument();
   });
 
   // The same rule as the card's ⋯ menu: the server's canShare, whoever is looking.

@@ -105,10 +105,10 @@ test.describe('Family routines', () => {
     await expect(page.getByText('Family Night', { exact: true })).toBeVisible();
     await expect(familyTagOn(page, 'Family Night')).toBeVisible();
     await expect(page.getByText('Managed by Nate', { exact: true })).toBeVisible();
-    // Its ⋯ offers Copy to… and See report, never Edit or Delete. Sam's targets are
+    // Its ⋯ offers Copy to… and View progress, never Edit or Delete. Sam's targets are
     // Sam's own, so Set targets is there.
     const menu = await openRoutineMenu(page, 'Family Night');
-    await expect(routineMenuItem(menu, 'See report')).toBeVisible();
+    await expect(routineMenuItem(menu, 'View progress')).toBeVisible();
     await expect(routineMenuItem(menu, 'Edit')).toHaveCount(0);
     await expect(routineMenuItem(menu, 'Delete')).toHaveCount(0);
     await expect(routineMenuItem(menu, 'Set targets')).toBeVisible();
@@ -217,9 +217,9 @@ test.describe('Family routines', () => {
     await page.keyboard.press('Escape');
     await expect(ask).toBeHidden();
 
-    // Its report says who else did it and who hasn't: "Not done yet" used to be all a trainer saw
+    // Its page says who else did it and who hasn't: "Not done yet" used to be all a trainer saw
     // about a routine a client had done (Duet, 2026-12-25).
-    await routineMenuItem(await openRoutineMenu(page, 'Family Night'), 'See report').click();
+    await routineMenuItem(await openRoutineMenu(page, 'Family Night'), 'View progress').click();
     const others = page.getByRole('region', { name: 'Who has it' });
     await expect(others.getByRole('listitem').filter({ hasText: 'Lily' })).toContainText(/Today · 1 of 1 exercise/);
     await expect(others.getByRole('listitem').filter({ hasText: 'Sam' })).toContainText('Not done yet');

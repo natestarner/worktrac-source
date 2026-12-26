@@ -45,7 +45,7 @@ async function openTab(page: Page, name: string, url: RegExp) {
 // "Who's doing this?" (phase 2b): a family routine started for two people at once. Starting writes
 // nothing to the server -- the device names each person's run and their shared group key -- so the
 // question, the start and each person's own card, position and pills must be the same with no
-// signal as online. Once the sets land, the report names everyone who did it together.
+// signal as online. Once the sets land, the routine's page says when each of the others did it.
 //
 // Making the routine Family needs a connection (routine CRUD is gated), so the owner builds it
 // online in setup. Everything from the Start tap on runs in the mode.
@@ -133,11 +133,12 @@ forEachConnectivityMode<Record<string, never>>('a family routine starts for ever
     await personPill(page, 'Nate').click();
   },
 
-  // Both runs reached the server, tied together: Nate's report names Sam beside Nate.
+  // Both runs reached the server: Nate's page for it says Sam did it too.
   afterReconnect: async (page) => {
     await openTab(page, 'Routines', /\/app\/routines$/);
     await expect(page.getByText(/^Done today/)).toBeVisible({ timeout: 15000 });
-    await chooseFromRoutineMenu(page, 'Family Night', 'See report');
-    await expect(page.locator('dt', { hasText: 'Who' }).locator('+ dd')).toHaveText('Nate, Sam', { timeout: 15000 });
+    await chooseFromRoutineMenu(page, 'Family Night', 'View progress');
+    const others = page.getByRole('region', { name: 'Who has it' });
+    await expect(others.getByRole('listitem').filter({ hasText: 'Sam' })).toContainText('Today', { timeout: 15000 });
   },
 });

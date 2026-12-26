@@ -19,7 +19,11 @@ export const hold = (durationSeconds, weight = 0) => ({ weight, reps: 0, duratio
 export const run = (distance, durationSeconds) => ({ ...hold(durationSeconds), distance, distanceUnit: 'mi' });
 
 // { 5: { 1: [lift(135, 8)], 4: { sets: [hold(60)], note: 'Steady' } } }: five days ago, bench and a plank.
-export function digestsOf(log) {
+export const digestsOf = (log) => [digestSessions(sessionsOf(log))];
+
+// The same as workouts, newest first, as History has them. `runs` are the routines done, by the same days ago:
+// { 5: [routineRun(3, 'Push Day')] }.
+export function sessionsOf(log, runs = {}) {
   const sessions = Object.entries(log).map(([ago, entries]) => {
     const at = new Date(NOW);
     at.setDate(at.getDate() - ago);
@@ -32,10 +36,14 @@ export function digestsOf(log) {
         sets: done.sets ?? done,
         note: done.note ?? null,
       })),
+      runs: runs[ago] ?? [],
     };
   });
-  return [digestSessions(sessions.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1)))];
+  return sessions.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
 }
+
+// HistoryRunDto: without `parts`, every set of the workout was done in it.
+export const routineRun = (routineId, routineName, { seconds = 2400, parts = null } = {}) => ({ routineId, routineName, seconds, parts });
 
 // `entries(day)` every `step` days, from `from` days ago to `to`.
 export function every(step, from, to, entries) {
@@ -45,8 +53,10 @@ export function every(step, from, to, entries) {
 }
 
 // What useStatsFromHistory answers once History is here.
-export const statsReady = (log, historyWindow = null) => ({
+export const statsReady = (log, historyWindow = null, runs = {}) => ({
   digests: digestsOf(log),
+  history: sessionsOf(log, runs),
+  live: null,
   status: 'ready',
   historyWindow,
   isFetching: false,

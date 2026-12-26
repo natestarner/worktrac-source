@@ -28,18 +28,23 @@ import ExerciseList from './ExerciseList';
 import MuscleMapCard from './MuscleMapCard';
 import MuscleSheet from './MuscleSheet';
 import PeriodToggle from './PeriodToggle';
+import RoutinesCard from './RoutinesCard';
 import StreakSheet from './StreakSheet';
 import WorthALook from './WorthALook';
 import { periodWords } from './periodWords';
-import { trendsExercisePath } from './trendsRoutes';
+import { trendsExercisePath, trendsRoutinePath } from './trendsRoutes';
 
-// Trends: one big chart leads (Nate, 2026-12-26), then the exercises behind it, anything worth a look, the muscles and
-// the calendar. Everything on it opens something: a bar, a day or a record its workouts in History, an exercise its own
-// page (TrendsExercisePage), a muscle the exercises that worked it.
+// Trends: one big chart leads (Nate, 2026-12-26), then the exercises and the routines behind it, anything worth a look, the
+// muscles and the calendar. Everything on it opens something: a bar, a day or a record its workouts in History, an exercise or a
+// routine its own page (TrendsExercisePage, TrendsRoutinePage), a muscle the exercises that worked it.
 
 // How many exercises the list shows before "All N exercises": enough to fill the column beside the muscles.
 const ROWS = 4;
 const ROWS_WIDE = 8;
+// Routines have fewer, since most people do three or four in turn, and take some of the exercises' room there.
+const ROWS_BESIDE_ROUTINES = 5;
+const ROUTINE_ROWS = 3;
+const ROUTINE_ROWS_WIDE = 4;
 
 // Each placeholder is about the size of the card it stands for, so little moves when the numbers arrive.
 function TrendsSkeleton({ muscleMapOn }) {
@@ -90,7 +95,7 @@ function TrendsContent() {
   const navigate = useNavigate();
   const keepPlace = useKeepPlace();
 
-  const { overview, period, exercises, muscleSets, notices, digests, loading, isFetching, isPaused, isError, updatedAt } =
+  const { overview, period, exercises, routines, muscleSets, notices, digests, loading, isFetching, isPaused, isError, updatedAt } =
     useTrendsOverview(activePersonId, weeks);
   const { historyWindow } = useHistoryWindow(activePersonId);
   const windowStart = historyWindow?.windowStart ?? null;
@@ -113,6 +118,7 @@ function TrendsContent() {
     navigate(path, { state });
   }
   const openExercise = (exerciseId) => open(trendsExercisePath(exerciseId), { from: 'trends' });
+  const openRoutine = (routineId) => open(trendsRoutinePath(routineId), { from: 'trends' });
   const openDates = (range) => open('/app/history', { historyDates: { ...range, backTo: 'Trends' } });
 
   // Nothing held AND nothing coming. Trends is built on this device from the person's History
@@ -220,11 +226,22 @@ function TrendsContent() {
                   <ExerciseList
                     exercises={exercises}
                     period={words}
-                    count={wide ? ROWS_WIDE : ROWS}
+                    count={!wide ? ROWS : routines.length ? ROWS_BESIDE_ROUTINES : ROWS_WIDE}
                     catalogById={catalogById}
                     styles={styles}
                     unit={unit}
                     onOpen={openExercise}
+                  />
+                  <RoutinesCard
+                    routines={routines}
+                    period={words}
+                    count={wide ? ROUTINE_ROWS_WIDE : ROUTINE_ROWS}
+                    weeks={weeks}
+                    windowStart={windowStart}
+                    catalogById={catalogById}
+                    styles={styles}
+                    unit={unit}
+                    onOpen={openRoutine}
                   />
                   <WorthALook
                     notices={notices}

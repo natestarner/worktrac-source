@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 
 // Leaving a long page for one of its details, and coming Back to the same place in it.
 //
@@ -28,4 +28,16 @@ export function useRestoreListScroll(ready) {
     done.current = true;
     window.scrollTo(0, target);
   }, [ready, target]);
+}
+
+// Both ends at once, for a detail that has details of its own: opened, it starts at its top; come Back to, it
+// returns to its place.
+export function useOpensAtTop(ready) {
+  const navigationType = useNavigationType();
+  useLayoutEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+    // Only on opening: keeping this entry's state is a navigation too.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useRestoreListScroll(navigationType === 'POP' && ready);
 }

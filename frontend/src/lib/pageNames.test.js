@@ -8,6 +8,8 @@ describe('pageNameFor', () => {
     // An id never leaves the device: every exercise is the same page.
     expect(pageNameFor('/app/log/exercise/123')).toBe('/app/log/exercise');
     expect(pageNameFor('/app/log/exercise/temp-exercise-abc')).toBe('/app/log/exercise');
+    expect(pageNameFor('/app/trends/exercise/12')).toBe('/app/trends');
+    expect(pageNameFor('/app/trends/routine/12')).toBe('/app/trends');
     expect(pageNameFor('/register')).toBe('/register');
   });
 

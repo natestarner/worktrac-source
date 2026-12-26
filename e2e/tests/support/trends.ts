@@ -25,3 +25,8 @@ export async function openExerciseTrends(page: Page, name: string) {
 
 export const exerciseRecord = (page: Page, label: string) =>
   page.getByTestId('exercise-records').getByRole('button', { name: new RegExp(`^${label}`) });
+
+// A routine's own page: from its row on Trends, or "View progress" on the Routines tab.
+export const routinesCard = (page: Page) => page.getByTestId('routines-card');
+export const routineCount = (page: Page) => page.getByTestId('routine-count');
+export const routineExercises = (page: Page) => page.getByTestId('routine-exercises');

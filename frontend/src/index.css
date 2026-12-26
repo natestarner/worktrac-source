@@ -3739,90 +3739,6 @@ p.routine-round-rest .routine-round-rest-value {
   color: var(--color-muted);
 }
 
-/* A routine's report (RoutineReport.jsx). */
-.routine-report-title {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-bold);
-}
-
-.routine-report-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: var(--space-3);
-  margin: 0;
-}
-
-.routine-report-stats dt {
-  font-size: var(--text-xs);
-  color: var(--color-muted);
-}
-
-.routine-report-stats dd {
-  margin: 0;
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
-}
-
-.routine-report-section {
-  margin-top: var(--space-5);
-}
-
-.routine-report-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-2);
-}
-
-.routine-report-step-name {
-  font-weight: var(--weight-semibold);
-  margin-bottom: var(--space-2);
-}
-
-.routine-report-points {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
-}
-
-.routine-report-points li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.routine-report-others {
-  margin-bottom: var(--space-5);
-}
-
-.routine-report-others .card {
-  margin-top: var(--space-2);
-}
-
-.routine-report-others li {
-  min-height: 36px;
-  align-items: center;
-}
-
-.routine-report-person {
-  min-width: 0;
-  font-weight: var(--weight-semibold);
-  overflow-wrap: anywhere;
-}
-
-.routine-report-others .routine-report-muted {
-  flex-shrink: 0;
-}
-
-.routine-report-muted {
-  color: var(--color-muted);
-}
-
 /* The Routines tab's "Unsaved changes" card (RoutinesTab.jsx): a routine left half-built on the
    builder, one tap from where it was. */
 .routine-draft-card {
@@ -5703,6 +5619,50 @@ button.person-row {
   transform: none;
 }
 
+/* Small counts as blocks, one for each: as tall as the busiest week needs, and no axis to read them by. */
+.activity-plot.is-marks {
+  --mark: clamp(9px, calc(84px / var(--rows)), 20px);
+  height: max(64px, calc(var(--bar-dates) + var(--rows) * (var(--mark) + 3px) + 6px));
+}
+
+.is-marks .activity-strip {
+  inset: 0;
+}
+
+.activity-bar-marks {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: var(--bar-dates);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 3px;
+  max-width: 40px;
+  margin: 0 auto;
+}
+
+.activity-bar-marks i {
+  height: var(--mark);
+  border-radius: 5px;
+  background: var(--color-muscle-bar);
+}
+
+.is-marks .activity-bar::before {
+  max-width: 40px;
+}
+
+.activity-bar.is-now .activity-bar-marks i {
+  background: var(--color-accent);
+}
+
+.activity-bar.is-picked .activity-bar-marks i {
+  background: var(--chart-heat-3);
+}
+
+.activity-bar.is-picked.is-now .activity-bar-marks i {
+  background: var(--color-accent-strong);
+}
+
 /* The line under a chart: what is picked on it, and the way to those workouts. */
 .chart-reading {
   display: flex;
@@ -5930,7 +5890,13 @@ button.person-row {
     width: 60px;
   }
 
-  .trends-row .exercise-thumb {
+  /* A routine's row has three lines to fit, and says how many times in one of them. */
+  .trends-row .week-marks {
+    display: none;
+  }
+
+  .trends-row .exercise-thumb,
+  .trends-row .routine-tile {
     width: 44px;
     height: 44px;
   }
@@ -5957,6 +5923,124 @@ button.person-row {
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   cursor: pointer;
+}
+
+.trends-list-note {
+  padding: 2px var(--space-4) var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.trends-list-heading {
+  padding: var(--space-3) var(--space-4) 0;
+  border-top: 1px solid var(--color-subtle-bg);
+}
+
+/* A routine, wherever Trends shows one: its first drawings as one square. */
+.routine-tile {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.routine-tile[data-count='1'] {
+  grid-template-columns: 1fr;
+}
+
+.routine-tile[data-count='3'] .routine-drawing:first-child {
+  grid-row: span 2;
+}
+
+.routine-tile .routine-drawing {
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 0;
+  font-size: var(--text-2xs);
+}
+
+.routine-tile.is-large {
+  width: 76px;
+  height: 76px;
+  border-radius: var(--radius-lg);
+}
+
+.week-marks rect {
+  fill: var(--color-muscle-bar);
+}
+
+.week-marks .is-now {
+  fill: var(--color-accent);
+}
+
+.week-marks .is-none {
+  fill: var(--color-border);
+}
+
+.routine-head-name {
+  font-size: 22px;
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.is-long .routine-head-name {
+  font-size: 18px;
+}
+
+/* In reading order on a phone. Side by side, the exercises take the second column and the other four stack beside
+   them; the last row takes whatever a long list of exercises needs, so it never pushes those four apart. */
+.routine-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+@media (min-width: 700px) {
+  .routine-columns {
+    grid-template-rows: repeat(4, auto) 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .routine-columns > * {
+    grid-column: 1;
+  }
+
+  .routine-columns > .routine-exercises {
+    grid-row: 1 / span 5;
+    grid-column: 2;
+  }
+}
+
+.who-has-it ul {
+  margin: 0;
+  padding: var(--space-1) var(--space-4) var(--space-2);
+  list-style: none;
+}
+
+.who-has-it li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 40px;
+}
+
+.who-has-it .trends-row-detail {
+  flex-shrink: 0;
+}
+
+.who-has-it .trends-sheet-note {
+  padding: var(--space-1) var(--space-4) var(--space-4);
 }
 
 .trends-none.card {
@@ -6059,7 +6143,8 @@ button.person-row {
 }
 
 @media (max-width: 359px) {
-  .exercise-head .exercise-thumb {
+  .exercise-head .exercise-thumb,
+  .routine-tile.is-large {
     width: 60px;
     height: 60px;
   }

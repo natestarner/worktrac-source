@@ -12,7 +12,7 @@ import { WEEKLY_METRICS, metricBrief, metricParts, metricReading, metricValue, w
 
 // "↑ 3 more than the 12 weeks before", with the dashed line's key after it. Up is green and down is plain: training
 // less is a fact, not a warning.
-function Comparison({ words, dashed }) {
+export function Comparison({ words, dashed }) {
   const cut = words.rest.lastIndexOf(' ') + 1;
   return (
     <p className="activity-comparison">

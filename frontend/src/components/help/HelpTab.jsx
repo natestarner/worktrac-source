@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { useLocation } from 'react-router-dom';
 import { DISTANCE_METRICS, EXERCISE_METRICS, TIME_METRICS } from '../trends/exerciseMetrics';
 import { WEEKLY_METRICS } from '../trends/weeklyMetrics';
-import { EXERCISE_LIST_HELP, MUSCLE_MAP_HELP } from '../trends/chartHelp';
+import { EXERCISE_LIST_HELP, MUSCLE_MAP_HELP, ROUTINE_LIST_HELP } from '../trends/chartHelp';
 import { DEFAULT_REST_TARGET_SECONDS, REST_CEILING_SECONDS } from '../../utils/restTarget';
 import { useUI } from '../../context/UIContext';
 import { useAuth } from '../../context/AuthContext';
@@ -682,7 +682,7 @@ export default function HelpTab() {
           anywhere else on the card to open its page, which lists every step (on a timed routine, by
           warm-up, workout and cool-down, with each step&rsquo;s time and rests), with your targets, and has <T>Start</T> and{' '}
           <T>Edit</T> at the bottom, and <T>Share</T> at the top of your own routines. The card&rsquo;s <T>&#8943;</T> holds <T>Copy to&hellip;</T>,{' '}
-          <T>Edit</T>, <T>See report</T>, <T>Share&hellip;</T> on your own routines, and{' '}
+          <T>Edit</T>, <T>View progress</T>, <T>Share&hellip;</T> on your own routines, and{' '}
           <T>Delete</T>. The page opens with no signal too, showing the routine as this device last saw
           it.
         </p>
@@ -802,7 +802,8 @@ export default function HelpTab() {
             time), so a regular group is one tap. Each person ticked gets the routine on their own Log,
             at their own step with their own pills: switch people to log for each, and each picks up
             where they left off. Each person ends it on their own, and it counts as a time done for
-            each person who logged a set. The routine&rsquo;s report lists who did it with you.
+            each person who logged a set. <T>Who has it</T> on the routine&rsquo;s own page says when each of them last
+            did it.
           </p>
           <p>
             Whatever each person logs is still their own. <T>Copy to&hellip;</T> on a family routine gives
@@ -1035,10 +1036,20 @@ export default function HelpTab() {
         <h3 className="help-h3">How often, and how it&rsquo;s going</h3>
         <p>
           Each routine on the <T>Routines</T> tab says how many times it&rsquo;s been done and when
-          last. A routine counts as done once you&rsquo;ve logged at least one set in it. Tap{' '}
-          <T>See report</T> for the times done, the last time, who did it, the average length, and
-          each step&rsquo;s best set, time by time. Changing a routine keeps its history: moving,
-          renaming or adding a step doesn&rsquo;t reset the others.
+          last. A routine counts as done once you&rsquo;ve logged at least one set in it.
+        </p>
+        <p>
+          Tap <T>View progress</T> on its <T>&#8943;</T>, or the routine under <T>Your routines</T> on Trends, for
+          its own page: how often you do it, how each exercise is going in it, and each time you did it, with its
+          length. The times down the page follow the <strong>4 weeks</strong>, <strong>12 weeks</strong> or{' '}
+          <strong>All</strong> at the top. Tap an exercise for its whole story, or a time to see that workout in
+          History. The exercises count only the sets you did in this routine, so a lift you also do on its own can
+          read differently there.
+        </p>
+        <p>
+          Changing a routine keeps its history: moving, renaming or adding an exercise doesn&rsquo;t reset the
+          others, and one you take out moves to <T>No longer in it</T>. A routine you delete stays on Trends for
+          the times you did it.
         </p>
         <p>
           <T>Who has it</T> lists everybody else with the routine, whether you copied it to them or it&rsquo;s
@@ -1046,8 +1057,7 @@ export default function HelpTab() {
           <T>Not done yet</T>. You see the people you can already see in Huddle, and nobody else.
         </p>
         <p>
-          On <T>Free</T> the report&rsquo;s runs and each step&rsquo;s sets cover the last 90 days,
-          like History. How many times you&rsquo;ve done a routine always counts every time, so the
+          On <T>Free</T> a routine&rsquo;s page covers the last 90 days, like History. How many times you&rsquo;ve done a routine always counts every time, so the
           screen at the end of a routine never calls your tenth time your first. See{' '}
           <a href="#plan">Free and Plus</a>.
         </p>
@@ -1059,9 +1069,9 @@ export default function HelpTab() {
           isn&rsquo;t named there.
         </p>
         <p>
-          The report needs a connection the first time you open it on a device; after that it shows
-          what it last read. On a new device with no connection, the <T>Routines</T> tab says
-          routines need a connection the first time, instead of saying you have none.
+          A routine&rsquo;s progress works with no signal. Only <T>Who has it</T> needs a connection the first
+          time; after that it shows what it last read. On a new device with no connection, the{' '}
+          <T>Routines</T> tab says routines need a connection the first time, instead of saying you have none.
         </p>
 
         <h3 className="help-h3">Going off-script</h3>
@@ -1418,6 +1428,12 @@ export default function HelpTab() {
         {EXERCISE_LIST_HELP.lines.map((line) => (
           <p key={line}>{line}</p>
         ))}
+
+        <h3 className="help-h3">Your routines</h3>
+        {ROUTINE_LIST_HELP.lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+        <p>It is there only when you did a routine in the time you picked.</p>
 
         <h3 className="help-h3">Worth a look</h3>
         <p>
@@ -2018,7 +2034,7 @@ export default function HelpTab() {
 
         <Note title="Nothing you log is ever deleted">
           <p>
-            On Free, History, PRs, Trends and routine reports <strong>show the last 90 days</strong>. Everything
+            On Free, History, PRs and Trends <strong>show the last 90 days</strong>. Everything
             older is still saved &mdash; every set stays exactly where it was, and the moment you
             subscribe your whole history is on screen again. If you later cancel, you keep Plus until
             the period you paid for ends, and then those screens go back to 90 days.{' '}
@@ -2026,7 +2042,7 @@ export default function HelpTab() {
           </p>
           <p>
             You don&rsquo;t have to keep track of this yourself. Whenever your full history holds
-            more than History, PRs, Trends or a routine report is showing, that screen says so and tells you how many
+            more than History, PRs, Trends or a routine&rsquo;s own page is showing, that screen says so and tells you how many
             workouts. On History, PRs and Trends it is the line over the list, such as{' '}
             <T>22 earlier workouts</T>. Tap it for the details.
           </p>
@@ -2262,7 +2278,7 @@ export default function HelpTab() {
               <li>Changing units or the rest-timer setting</li>
               <li>Logging a past workout, changing a workout&rsquo;s times, or deleting one</li>
               <li>Playing an exercise&rsquo;s how-to video</li>
-              <li>Opening a routine&rsquo;s report for the first time on a device</li>
+              <li>Seeing who else has a routine, for the first time on a device</li>
               <li>Import and export</li>
               <li>Changing your plan or managing billing</li>
               <li>Changing your email or password</li>

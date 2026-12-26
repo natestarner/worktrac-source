@@ -1,0 +1,187 @@
+import { exercisesInPeriod } from './exerciseProgress';
+import { digestSessions, isoDay, localDay, trendsRange } from './statsFromHistory';
+
+// A routine over time, for Trends: which routines were done, how often, and how each exercise went in them.
+//
+// Read off the same History every other number there is. Each workout is cut down to the sets done in the routine
+// (HistorySessionDto.runs), in the shape a workout has, so the folds Trends and an exercise's page use work on a
+// routine unchanged. One cut is one TIME the routine was done: twice in a workout is two times, and two routines
+// in a workout are one time each, with their own sets.
+//
+// A routine is its ID. It shows the name it has now, so renaming it keeps its history; one since deleted shows
+// the last name it had. Nothing from before runs were kept (2.2) can be tied to a routine, and neither can a set
+// added to a past workout.
+
+// History says which sets by position, or not at all when they were all of the workout's.
+const partsOf = (run, session) =>
+  run.parts ?? session.entries.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.map((_, i) => i) }));
+
+// [{ routineId, name, time }], the first done first.
+function timesIn(session) {
+  return (session.runs ?? []).map((run, nth) => {
+    const byExercise = new Map(session.entries.map((e) => [e.exerciseId, e]));
+    const entries = partsOf(run, session)
+      .map(({ exerciseId, sets }) => {
+        const entry = byExercise.get(exerciseId);
+        return entry && { ...entry, sets: sets.map((i) => entry.sets[i]).filter(Boolean) };
+      })
+      .filter((entry) => entry?.sets.length);
+    return {
+      routineId: run.routineId,
+      name: run.routineName,
+      time: {
+        id: nth === 0 ? session.id : `${session.id}:${nth}`,
+        startedAt: session.startedAt,
+        seconds: run.seconds ?? null,
+        entries,
+      },
+    };
+  });
+}
+
+// { routineId: { name, times } } for a run of workouts, newest first as History is.
+function cut(sessions) {
+  const routines = new Map();
+  for (const session of sessions ?? []) {
+    for (const { routineId, name, time } of timesIn(session).reverse()) {
+      if (!time.entries.length) continue;
+      if (!routines.has(routineId)) routines.set(routineId, { name, times: [] });
+      routines.get(routineId).times.push(time);
+    }
+  }
+  return routines;
+}
+
+// One per month the sync did not touch (statsFromHistory.js#monthDigest): logging a set cuts one month again.
+const cuts = new WeakMap();
+function cutOnce(month, sessions) {
+  if (!cuts.has(month)) cuts.set(month, cut(sessions));
+  return cuts.get(month);
+}
+const digests = new WeakMap();
+function digestOnce(times) {
+  if (!digests.has(times)) digests.set(times, digestSessions(times));
+  return digests.get(times);
+}
+
+// The workout in progress with the sets still waiting to sync, which carry their routine themselves
+// (useSessionEntries). They join the time History already has for it, if any. The server drops a set of an
+// exercise that isn't in the routine; `routines`, the ones on this device, say so before it can.
+function withQueuedRuns(live, synced, routines) {
+  const runs = (synced?.runs ?? []).map((run) => ({
+    ...run,
+    parts: partsOf(run, synced).map((part) => ({ ...part, sets: [...part.sets] })),
+  }));
+  for (const { exerciseId, sets } of live.entries) {
+    sets.forEach((set, at) => {
+      const { routineId, routineName, startedAt, stepId } = set.routineRun ?? {};
+      if (routineId == null) return;
+      const routine = routines.find((r) => r.id === routineId);
+      if (stepId == null && routine && !exerciseIdsOf(routine).has(exerciseId)) return;
+      let run = runs.filter((r) => r.routineId === routineId).pop();
+      if (!run) runs.push((run = { routineId, routineName: routineName ?? routine?.name, seconds: null, parts: [] }));
+      let part = run.parts.find((p) => p.exerciseId === exerciseId);
+      if (!part) run.parts.push((part = { exerciseId, sets: [] }));
+      part.sets.push(at);
+      const seconds = Math.round((Date.parse(set.loggedAt) - Date.parse(startedAt)) / 1000);
+      if (seconds > (run.seconds ?? 0)) run.seconds = seconds;
+    });
+  }
+  return { ...live, runs };
+}
+
+// Every exercise that belongs to the routine as it is now, an alternative somebody can do instead included.
+export function exerciseIdsOf(routine) {
+  return new Set(
+    (routine?.exercises ?? []).flatMap((step) => [step.exerciseId, ...(step.alternatives ?? []).map((a) => a.exerciseId)]),
+  );
+}
+
+// Every routine this person has done: Map of id to { routineId, name, routine, times, digests }.
+//   routine  as it is now, null when it is no longer theirs
+//   times    each time, newest first: { id, startedAt, seconds, entries }
+//   digests  the same times for the folds, oldest first
+// `history` is History's cache value and `live` the workout in progress (useStatsFromHistory).
+export function routinesDone(history, { live = null, routines = [] } = {}) {
+  const months = Array.isArray(history)
+    ? [[history, history]]
+    : Object.keys(history?.months ?? {})
+        .sort()
+        .map((key) => [history.months[key], history.months[key].sessions]);
+  let synced = null;
+  const parts = months.map(([month, sessions]) => {
+    const copy = live?.id != null ? sessions.find((s) => s.id === live.id) : null;
+    if (!copy) return cutOnce(month, sessions);
+    synced = copy;
+    return cut(sessions.filter((s) => s !== copy));
+  });
+  if (live) parts.push(cut([withQueuedRuns(live, synced, routines)]));
+
+  const done = new Map();
+  for (const part of parts) {
+    for (const [routineId, { name, times }] of part) {
+      if (!done.has(routineId)) {
+        const routine = routines.find((r) => r.id === routineId) ?? null;
+        done.set(routineId, { routineId, routine, name, times: [], digests: [] });
+      }
+      const entry = done.get(routineId);
+      entry.name = entry.routine?.name ?? name;
+      entry.times.unshift(...times);
+      entry.digests.push(digestOnce(times));
+    }
+  }
+  return done;
+}
+
+export const setCount = (time) => time.entries.reduce((sum, e) => sum + e.sets.length, 0);
+
+// The usual length of the times given, in seconds, or null when none could be measured.
+export function averageSeconds(times) {
+  const measured = times.map((t) => t.seconds).filter((s) => s > 0);
+  return measured.length ? Math.round(measured.reduce((a, b) => a + b, 0) / measured.length) : null;
+}
+
+const MAX_MARKS = 26;
+const MAX_MONTH_MARKS = 12;
+
+// The routines done in the range, the most done first, each with `inPeriod` (its times there), `lastDay` and
+// `marks`: how many times in each week of `period` (trendsPeriod.js), or in each of its last months, so every
+// row of the card is on one scale.
+export function routinesInPeriod(done, period, { weeks, zone, now }) {
+  const { today, rangeStart } = trendsRange({ weeks, zone, now });
+  const columns = period.bars.slice(-Math.min(period.barsInView, period.monthly ? MAX_MONTH_MARKS : MAX_MARKS));
+  return [...done.values()]
+    .map((entry) => {
+      const inPeriod = entry.times.filter((t) => {
+        const day = localDay(t.startedAt, zone);
+        return day >= rangeStart && day <= today;
+      });
+      const days = inPeriod.map((t) => isoDay(localDay(t.startedAt, zone)));
+      return {
+        ...entry,
+        inPeriod,
+        lastDay: days[0] ?? null,
+        marks: columns.map((bar) => days.filter((day) => day >= bar.from && day <= bar.to).length),
+      };
+    })
+    .filter((entry) => entry.inPeriod.length > 0)
+    .sort((a, b) => b.inPeriod.length - a.inPeriod.length || (a.lastDay < b.lastDay ? 1 : -1));
+}
+
+// The exercises done in the routine in the range, in its order, as exerciseProgress.js has them, plus:
+//   current  still part of it: in it now, offered as an alternative, or done the last time (a swap)
+//   clocked  a hold the routine's own clock ended: how long it lasted is the routine's doing, so a longer one
+//            is not progress
+export function routineExercises(entry, range) {
+  const now = entry.routine && exerciseIdsOf(entry.routine);
+  const lastTime = new Set(entry.times[0].entries.map((e) => e.exerciseId));
+  const order = [...(now ?? lastTime)];
+  const at = (id) => (order.includes(id) ? order.indexOf(id) : order.length);
+  return exercisesInPeriod(entry.digests, range)
+    .map((exercise) => ({
+      ...exercise,
+      current: !now || now.has(exercise.exerciseId) || lastTime.has(exercise.exerciseId),
+      clocked: exercise.kind === 'time' && exercise.points.some((p) => p.sets.some((s) => s.clockTimed)),
+    }))
+    .sort((a, b) => at(a.exerciseId) - at(b.exerciseId));
+}

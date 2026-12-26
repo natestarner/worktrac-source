@@ -2,8 +2,10 @@ import { useMemo } from 'react';
 import { VIEWER_ZONE, useStatsFromHistory } from './useStatsFromHistory';
 import { useDistanceStyles } from './useDistanceStyles';
 import { useExercises } from './useExercises';
+import { useRoutines } from './useRoutines';
 import { exercisesInPeriod } from '../utils/exerciseProgress';
 import { muscleSets as countMuscleSets } from '../utils/muscleSets';
+import { routinesDone, routinesInPeriod } from '../utils/routineTrends';
 import { trendsOverview } from '../utils/statsFromHistory';
 import { trendsPeriod } from '../utils/trendsPeriod';
 import { worthALook } from '../utils/worthALook';
@@ -15,6 +17,7 @@ import { worthALook } from '../utils/worthALook';
 //   overview    the same answer GET /trends/overview gives: the streak, the calendar, whether anything is logged
 //   period      the range picked, its totals, the time before it and the bars (utils/trendsPeriod.js)
 //   exercises   each exercise done in the range, with its line (utils/exerciseProgress.js)
+//   routines    each routine done in the range (utils/routineTrends.js)
 //   muscleSets  the muscle map, with each exercise's muscles from the catalog -- null when either is missing,
 //               never "no muscles worked"
 //   notices     "Worth a look" (utils/worthALook.js), which ignores the range
@@ -25,7 +28,8 @@ export function useTrendsOverview(personId, weeks) {
   const stats = useStatsFromHistory(personId);
   const { exercises: catalog } = useExercises();
   const styles = useDistanceStyles();
-  const { digests } = stats;
+  const { routines: mine } = useRoutines(personId);
+  const { digests, history, live } = stats;
   const ready = stats.status === 'ready';
   const hiddenSessions = stats.historyWindow?.hiddenSessions ?? 0;
   const windowStart = stats.historyWindow?.windowStart ?? null;
@@ -42,6 +46,12 @@ export function useTrendsOverview(personId, weeks) {
       exercises: exercisesInPeriod(digests, { ...range, styles }),
     };
   }, [ready, digests, weeks, hiddenSessions, windowStart, styles, day]);
+  const done = useMemo(() => (ready ? routinesDone(history, { live, routines: mine }) : null), [ready, history, live, mine]);
+  const { period } = inRange;
+  const routines = useMemo(
+    () => (done && period ? routinesInPeriod(done, period, { weeks, zone: VIEWER_ZONE, now: Date.now() }) : null),
+    [done, period, weeks, day],
+  );
   const muscleSets = useMemo(
     () => (ready ? countMuscleSets(digests, catalog, { weeks, zone: VIEWER_ZONE, now: Date.now() }) : null),
     [ready, digests, catalog, weeks, day],
@@ -54,6 +64,7 @@ export function useTrendsOverview(personId, weeks) {
 
   return {
     ...inRange,
+    routines,
     muscleSets,
     notices,
     digests,

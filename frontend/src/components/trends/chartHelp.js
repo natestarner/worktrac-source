@@ -72,6 +72,42 @@ export const EXERCISE_LIST_HELP = {
   ],
 };
 
+// The two things a count of routines can't know, said wherever one is shown.
+const ROUTINES_SINCE =
+  'Huddle has kept track of routines since December 14, 2026. A workout from before then can’t be counted, and neither can a set you add to a past workout.';
+
+export const ROUTINE_LIST_HELP = {
+  label: 'What the marks beside your routines mean',
+  title: 'Your routines',
+  lines: [
+    'The routines you did in the time you picked, the ones you did most first. Each mark is one time you did it, and each column is a week, or a month over a longer time.',
+    '“4 of 6 exercises up” compares each exercise with itself, from its first time to its latest, counting only the sets you did in that routine. A hold the routine’s clock ended is left out, because the clock decides how long it lasts.',
+    'Tap one for its own page.',
+    ROUTINES_SINCE,
+  ],
+};
+
+export const ROUTINE_TIMES_HELP = {
+  label: 'How the times are counted',
+  title: 'How often',
+  lines: [
+    'Every time you did this routine and logged at least one set in it. Doing it twice in one workout counts as two.',
+    'Each column is a week, starting Monday, or a month over a longer time. Tap one to read it, then the line underneath to see those workouts in History.',
+    'The length is the usual time from starting the routine to its last set. Shorter is not better, so it is never compared.',
+    ROUTINES_SINCE,
+  ],
+};
+
+export const ROUTINE_EXERCISES_HELP = {
+  label: 'What counts as an exercise going up',
+  title: 'Exercises in this routine',
+  lines: [
+    'Each exercise compared with itself, from its first time in the time you picked to its latest, counting only the sets you did in this routine. Its own page has every set you have done.',
+    'A hold the routine’s clock ended shows its latest time and is not compared, because the clock decides how long it lasts.',
+    'An exercise you did instead of another stays in the list. One you have since taken out of the routine is under “No longer in it”.',
+  ],
+};
+
 export function exerciseTrendHelp(metric) {
   const spec = metricSpec(metric);
   return {

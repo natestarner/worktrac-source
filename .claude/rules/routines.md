@@ -55,8 +55,9 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
   this workout"; null means unknown, and stays with the routine.
 - **A run that ends with no sets gives the workout's name back** (`end`, under the live-session lock); a late set names it again.
 - Routine and step ids on a run are soft references; the run keeps the routine's NAME.
-- The report's `others` (who else has it, by copy or as a family routine) needs VIEW_OTHER_PEOPLE.
-- A run counts once it has a set. On Free the report's RUNS are clamped; the COUNT never is.
+- The report endpoint's `others` (who else has it, by copy or as a family routine) needs VIEW_OTHER_PEOPLE. It is all
+  this app reads there now; a routine's page is in `trends.md`. The rest stays for installed apps.
+- A run counts once it has a set. On Free the RUNS shown are clamped; the COUNT never is.
 
 ## Family routines and targets
 

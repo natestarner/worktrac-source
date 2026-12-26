@@ -73,7 +73,7 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 // offline, a tab switch, a reload -- is one tap from where it was.
 //
 // The cards themselves are RoutineCard (the routines list hand-off, phase 1): tapping one opens the
-// routine's page, Start starts it, and Copy to... / Edit / See report / Delete live in its ⋯
+// routine's page, Start starts it, and Copy to... / Edit / View progress / Delete live in its ⋯
 // (RoutineMenuSheet). Above them: search (which also matches the tag words and a trainer's name, since
 // Duet loop 5's N6 took the filter chips away) and the sort menu (Your order, Recently done, Name A–Z,
 // and Reorder routines, which opens the mode below).

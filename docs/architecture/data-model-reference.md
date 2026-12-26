@@ -527,8 +527,9 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   range and length by however long the device was offline (2a's test pass: "2 min" in
   History, "1 min" on the routine's end sheet). The length on a History card is still the WORKOUT's and
   the routine's end sheet / the report the RUN's: they differ by the gap between Start routine and the
-  first set, and by any training after "End routine only". Showing the run's own length in History
-  would need the run's times in History's DTO, fingerprint and covering indexes.
+  first set, and by any training after "End routine only". History carries each run's length for a routine's
+  page (`HistoryRunDto.seconds`), start to LAST SET: its end is stamped later without a set changing, which
+  the fingerprint would miss.
 - **A finished workout's end can be corrected afterwards** (`PATCH /api/sessions/{id}` with
   `endedAt`, the Date and time sheet's End field). Only the end moves; the start, the sets and
   `last_activity_at` stay. Refused (it is a gated write, so a 4xx is shown, never discarded): an end
@@ -540,7 +541,8 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
 - **A run counts as done once it has a set** (`findDoneRuns`, `tallyByRoutine`). The list's
   `timesDone` + `lastRunKey` tell the routine's end sheet whether this run is already counted
   (`utils/routineRuns.js#nthTimeOf`).
-- **On Free the report's RUNS are clamped to the history window; the COUNT never is.**
+- **On Free a routine's RUNS are clamped to the history window; the COUNT never is.** Its page reads them off
+  History, already clamped.
   `RoutineRunService#report` filters the runs it shows (lengths, average, step points) by
   `historyFloor`; `timesDone` / `lastDoneAt` (report and `tallyByRoutine`) stay whole-history, or
   the routine's end sheet's "Nth time" would call a 20th run the first (PR detection's rule, `billing.md`).
@@ -687,7 +689,7 @@ Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
   reload it starts from the list restored off the device, which can predate the last run's other sets;
   the `refreshAfterRestore` answer then brings the whole group. Capturing either at the tap ticked only
   the starter (nightly, Dec 18; `family-routines.spec.ts` with a 750ms API delay, 1 in 3 red).
-- **The report's `others` is who else has the routine and when each last did it** (Duet, 2026-12-25:
+- **The report's `others` ("Who has it" on the routine's page) is who else has the routine and when each last did it** (Duet, 2026-12-25:
   a trainer's report said "Not done yet." about a routine the client had done, because a client does
   their own COPY). `Routine.sourceRoutineId` now records what Copy to was made from (set only when
   the copy is for somebody else); copies from before that are recognized by who made them, the name

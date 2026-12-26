@@ -6,9 +6,8 @@ paths:
   - "backend/src/main/java/com/worktrac/backend/export/**"
   - "frontend/src/components/trends/**"
   - "frontend/src/components/help/**"
-  # Routine runs: what the handbook says about times done, the report and the Free window.
+  # Routine runs: what the handbook says about times done, a routine's page and the Free window.
   - "backend/src/main/java/com/worktrac/backend/routine/RoutineRunService.java"
-  - "frontend/src/components/routines/RoutineReport.jsx"
   # What the handbook says about updates to a copy.
   - "backend/src/main/java/com/worktrac/backend/routine/RoutineUpdateService.java"
   - "frontend/src/components/routines/RoutineUpdate.jsx"
@@ -71,7 +70,7 @@ matching row there when you change one of these files.**
 | what a chart dot is, the 26-week grid, the muscle map's counting | `exerciseMetrics.js`, `weeklyMetrics.js`, `consistencyGrid.js`, `muscleSets.js` |
 | Free, Plus and Pro contents, the 90-day window, free export, who takes a client place ⚠️ also on `for-trainers.html`, `pricing.html` and `terms.html` | `SubscriptionService`, `BillingPlan.features()`, `QuotaService` |
 | the muscle highlighter is off by default and the owner turns it on | `AccountController#setMuscleMap`, `useMuscleMap.js` |
-| routines: when one counts as done, the end question, the report, the Free window on runs | `RoutineRunService`, `EndWorkoutSheet.jsx`, `RoutineReport.jsx`, `routineRuns.js` |
+| routines: when one counts as done, the end question, a routine's own page, the Free window on it | `RoutineRunService`, `EndWorkoutSheet.jsx`, `TrendsRoutinePage.jsx`, `routineRuns.js` |
 | targets in a self-paced routine: optional, where each set starts, how sets are counted | `timedSteps.js`, `formulas.js`, `routineProgress.js` |
 | family routines: who changes, starts and copies; "Who's doing this?" | `RoutineService`, `RoutinesTab.jsx`, `useRoutineStart.jsx` |
 | a routine you added from a link: updates from its creator, and what they keep | `RoutineUpdateService`, `RoutineUpdate.jsx` |

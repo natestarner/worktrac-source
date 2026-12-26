@@ -1,12 +1,12 @@
-import { useLayoutEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useCatalogById } from '../../hooks/useCatalogById';
 import { useExerciseProgress } from '../../hooks/useExerciseProgress';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
-import { useKeepPlace, useRestoreListScroll } from '../../hooks/useListScroll';
+import { useKeepPlace, useOpensAtTop } from '../../hooks/useListScroll';
 import { resolveExerciseId } from '../../lib/exerciseIdMap';
 import { formatDay } from '../../utils/dateRange';
 import { formatRestTime } from '../../utils/datetime';
@@ -94,14 +94,7 @@ function ExercisePage({ personId, exerciseId }) {
   const [picked, setPicked] = useState(() => location.state?.pickedWorkout ?? null);
   const [showingAbout, setShowingAbout] = useState(false);
 
-  // A page opened from part way down a list starts at its top; Back to it returns to its place.
-  const navigationType = useNavigationType();
-  useLayoutEffect(() => {
-    if (navigationType !== 'POP') window.scrollTo(0, 0);
-    // Only on opening: scrubbing or keeping this entry's state is a navigation too.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useRestoreListScroll(navigationType === 'POP' && progress != null);
+  useOpensAtTop(progress != null);
 
   const choices = useMemo(
     () => all.map((row) => ({ ...catalogById.get(row.exerciseId), id: row.exerciseId, name: row.exerciseName })),
