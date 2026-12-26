@@ -140,6 +140,7 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
             Map.entry("person_exercise.person_id", "cascade"),
             Map.entry("push_devices.user_id", "cascade"),
             Map.entry("routine_groups.account_id", "cascade"),
+            Map.entry("routine_run_plans.person_id", "cascade"),
             Map.entry("routine_runs.person_id", "cascade"),
             Map.entry("routines.person_id", "cascade"),
             Map.entry("routines.assigned_by_user_id", "set null"),

@@ -625,6 +625,22 @@ timed and cardio steps in routines", Phase 2.
   for every step, one row per set planned, once, when the run opens. Written from the start, read by nothing yet: the trainer's
   view of target against actual is paused. ⚠️ An offline workout gets the target the server has when it
   syncs, not the one the phone showed.
+- **What the routine held on the day (V185 to V187, `routine_run_plans`).** Approved by Nate, 2026-12-26, for programs
+  of several weeks: "did 5 of 6" can't be asked of a routine that has been edited since. When the server opens a
+  run, `RoutineRunPlans` compares the routine with the person's latest plan for it and either points the run at
+  that one (`routine_runs.plan_id`) or saves a new one. The table grows with edits, not with workouts.
+  - A step holds its id, position, exercise, the exercise the person does there instead, how many times it
+    plays (rounds, or 1 in a warm-up or cool-down) and a countdown's seconds. Not the name, start, end or group
+    (`routine_runs`) and not the targets (V181), which change far more often: the two are read together by step id.
+    The exercise a V181 target was for is `chosen_exercise_id`, else `exercise_id`.
+  - Compared by content, not by `routines.version`: that moves for a rename and doesn't for a person's choice.
+  - One per person even on a family routine, so removing somebody takes theirs and nobody else's.
+  - Not unique, on purpose: a unique index could refuse the set that opened the run. A duplicate only costs rows.
+  - ⚠️ As with the targets, an offline workout gets the routine as the server has it when it syncs.
+  - Null means unknown (before V187, or the routine was gone by then). Never fill it from today's routine.
+  - A swap for today is not in it: the set says what was done, at that step.
+  - Done steps are the plan's step ids that have a set in the run. A set at a step the plan doesn't have was
+    added to the routine during that workout: extra, never a missing one.
 - **Two writers, one person each.** Create/update write the request rows' targets as `personId`'s
   own, by position; `PUT .../routines/{id}/targets` writes only that person's, for someone who may
   not change the routine. Neither ever touches another person's row. A step id that isn't the

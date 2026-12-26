@@ -69,6 +69,7 @@ public class RoutineRunService {
     private final RoutineExerciseRepository stepRepository;
     private final PersonService personService;
     private final RoutineTargets targets;
+    private final RoutineRunPlans plans;
     private final WorkoutSessionRepository workoutSessionRepository;
     private final SubscriptionService subscriptionService;
     private final Clock clock;
@@ -76,7 +77,8 @@ public class RoutineRunService {
     public RoutineRunService(RoutineRunRepository runRepository, RoutineRepository routineRepository,
                              RoutineExerciseRepository stepRepository, PersonService personService,
                              WorkoutSessionRepository workoutSessionRepository,
-                             SubscriptionService subscriptionService, RoutineTargets targets, Clock clock) {
+                             SubscriptionService subscriptionService, RoutineTargets targets,
+                             RoutineRunPlans plans, Clock clock) {
         this.runRepository = runRepository;
         this.routineRepository = routineRepository;
         this.stepRepository = stepRepository;
@@ -84,6 +86,7 @@ public class RoutineRunService {
         this.workoutSessionRepository = workoutSessionRepository;
         this.subscriptionService = subscriptionService;
         this.targets = targets;
+        this.plans = plans;
         this.clock = clock;
     }
 
@@ -202,7 +205,7 @@ public class RoutineRunService {
         // cannot start after its own first set.
         Instant startedAt = ref.startedAt() == null || ref.startedAt().isAfter(loggedAt) ? loggedAt : ref.startedAt();
         return new RoutineRun(person.getId(), key, routine == null ? null : routine.getId(), name, startedAt,
-                cleanKey(ref.groupKey()));
+                cleanKey(ref.groupKey()), routine == null ? null : plans.keep(person.getId(), routine));
     }
 
     /**
