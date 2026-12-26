@@ -18,6 +18,7 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { IconClose } from '../shared/icons';
 import BackLink from '../shared/BackLink';
 import { useGoBack } from '../../hooks/useGoBack';
+import useSelectOnFocus from '../../hooks/useSelectOnFocus';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 
 /**
@@ -35,6 +36,7 @@ import { FIELD_LIMITS } from '../../utils/fieldLimits';
  * forbids.
  */
 export default function CheckInsTab() {
+  const selectOnFocus = useSelectOnFocus();
   const goBack = useGoBack();
   const queryClient = useQueryClient();
   const { account, people } = useAuth();
@@ -137,6 +139,7 @@ export default function CheckInsTab() {
             // draft stays as typed.
             max={FIELD_LIMITS.maxWeight}
             step="any"
+            {...selectOnFocus}
             value={draft.bodyWeight}
             onChange={(e) => setCheckInDraft({ bodyWeight: e.target.value })}
             style={inputStyle}

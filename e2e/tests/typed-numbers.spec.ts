@@ -1,6 +1,16 @@
-import { test, expect } from '@playwright/test';
-import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, logSetAt, logSetButton, pickExercise, prCelebration, setStepperPair } from './support/exercises';
+import { test, expect, type Locator } from '@playwright/test';
+import { registerHousehold, setEarlyAccess } from './support/auth';
+import {
+  addExercisesToRoutine,
+  dismissPrCelebration,
+  logSetAt,
+  logSetButton,
+  pickExercise,
+  prCelebration,
+  routineBuilder,
+  setStepperPair,
+  startNewRoutine,
+} from './support/exercises';
 import { waitForOutboxDrain } from './support/offline';
 
 // Duet's Round 2, 2026-12-25: numbers typed on Log were changed without a word (1,250 was saved as 1),
@@ -65,6 +75,42 @@ test.describe('Numbers typed on Log', () => {
     await reps.click();
     await reps.pressSequentially('5');
     await expect(reps).toHaveValue('5');
+  });
+
+  // The regression run on lower, 2026-12-26: 100 typed over a 95 saved 9105 lb.
+  test('typing over a number replaces it in the routine builder and in a timed review too', async ({ page, request }) => {
+    const replaces = async (box: Locator) => {
+      await box.fill('95');
+      await box.blur();
+      await box.click();
+      await box.pressSequentially('100');
+      await expect(box).toHaveValue('100');
+    };
+    const email = await registerHousehold(page, request, 'Casey');
+    await setEarlyAccess(request, email, 'timed_routines');
+    await page.reload();
+    await page.getByRole('link', { name: 'Routines' }).click();
+    await startNewRoutine(page);
+    const builder = routineBuilder(page);
+    await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill('Zorp Typing');
+    await addExercisesToRoutine(page, ['Barbell Bench Press']);
+    await builder.getByRole('switch', { name: 'Timed' }).check();
+    await builder.getByRole('button', { name: /^Details: Barbell Bench Press/ }).click();
+    const details = page.getByRole('dialog', { name: 'Barbell Bench Press' });
+    await replaces(details.getByLabel(/^Target weight/));
+    await replaces(details.getByLabel(/^Target reps/));
+    await details.getByRole('button', { name: 'Done', exact: true }).click();
+    await builder.getByRole('button', { name: 'Save routine' }).click();
+    await expect(page).toHaveURL(/\/app\/routines$/);
+
+    await page.getByRole('button', { name: /^Start / }).click();
+    await page.getByRole('region', { name: 'Routine player' }).getByRole('button', { name: 'End', exact: true }).click();
+    await page.getByRole('dialog', { name: 'End Zorp Typing?' }).getByRole('button', { name: 'End' }).click();
+    await page.getByRole('region', { name: 'Routine review' }).getByRole('button', { name: /^Barbell Bench Press, Skipped/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Barbell Bench Press' });
+    await sheet.getByRole('button', { name: 'Save this after all' }).click();
+    await replaces(sheet.getByRole('textbox', { name: /^Weight/ }));
+    await replaces(sheet.getByRole('textbox', { name: /^Reps/ }));
   });
 
   test('a lift of 0 reps stays in the list and is never a record', async ({ page, request }) => {

@@ -59,7 +59,7 @@ it. It feeds `prefill`, so a typed number still wins. The Watch has the same rul
   added weight isn't missing one.
 - A number still `null` in a `user` draft falls through to `prefill`: they set the other one first.
 - The value is a real `<input>` that **selects its text on focus** and commits on blur/Enter, not per
-  keystroke. Keep the `mouseup` guard on the focusing press: WebKit drops the selection without it.
+  keystroke. **Every number box in the app uses `useSelectOnFocus`** (WebKit needs its `mouseup` guard).
 
 ## What a number box takes (`utils/typedNumber.js`)
 
