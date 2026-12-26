@@ -5,6 +5,7 @@ import { stepExercise } from '../../utils/routineProgress';
 import { setsLabel } from '../../utils/timedSteps';
 import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
+import ProgressBadge from '../shared/ProgressBadge';
 import ScrollArrows from '../shared/ScrollArrows';
 import { IconCheck, IconChevronRight } from '../shared/icons';
 
@@ -87,18 +88,7 @@ export default function RoutineRunCard({ routine, index, progress, catalog, barH
               >
                 <span className="routine-run-picture">
                   <ExerciseThumb exercise={stepExercise(step, catalog)} />
-                  {/* In the check's own corner, and it becomes the check (Nate, 2026-12-25): how many
-                      sets the target is, then how many of them are in. */}
-                  {setsLeft && (
-                    <span className={`routine-run-sets${logged > 0 ? ' routine-run-sets--on' : ''}`} aria-hidden="true">
-                      {logged > 0 ? `${logged}/${of}` : `×${of}`}
-                    </span>
-                  )}
-                  {isDone && (
-                    <span className={`routine-run-check${idx === justDone ? ' routine-run-check--new' : ''}`} aria-hidden="true">
-                      <IconCheck size={12} />
-                    </span>
-                  )}
+                  <ProgressBadge count={logged} of={of} done={isDone} isNew={idx === justDone} />
                 </span>
                 <span className="routine-run-step-name">{step.exerciseName}</span>
               </button>
