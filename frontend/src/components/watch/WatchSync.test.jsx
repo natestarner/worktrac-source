@@ -11,10 +11,11 @@ const native = vi.hoisted(() => ({
 const app = vi.hoisted(() => ({ activePersonId: 7, routinePlacesByPerson: {}, restTimersByPerson: {}, watchRunsByPerson: {}, applyWatchRoutine: vi.fn(), applyWatchRoutineSets: vi.fn(), forgetRoutineSet: vi.fn(), endRoutineFor: vi.fn(), setRestTimer: vi.fn() }));
 const ui = vi.hoisted(() => ({ startRestTimer: vi.fn(), clearRestTimer: vi.fn() }));
 const timed = vi.hoisted(() => ({ run: null, takeFromWatch: vi.fn(), clear: vi.fn() }));
-const live = vi.hoisted(() => ({ session: null, history: [] }));
-const work = vi.hoisted(() => ({ takeWatchSets: vi.fn(() => []), endWorkoutNow: vi.fn(), dispatchDurableWrite: vi.fn(), useRoutines: vi.fn(() => ({ routines: [] })) }));
+const live = vi.hoisted(() => ({ session: null, history: [], updatedAt: 0 }));
+const work = vi.hoisted(() => ({ listSessionSets: vi.fn(), takeWatchSets: vi.fn(() => []), endWorkoutNow: vi.fn(), dispatchDurableWrite: vi.fn(), useRoutines: vi.fn(() => ({ routines: [] })) }));
 vi.mock('../../lib/native', async (real) => ({ ...(await real()), ...native }));
 vi.mock('../../lib/watchSets', async (original) => ({ ...(await original()), takeWatchSets: work.takeWatchSets }));
+vi.mock('../../api/sets', async (real) => ({ ...(await real()), listSessionSets: work.listSessionSets }));
 vi.mock('../../lib/endWorkout', () => ({ endWorkoutNow: work.endWorkoutNow }));
 vi.mock('../../lib/queryClient', async (real) => ({ ...(await real()), dispatchDurableWrite: work.dispatchDurableWrite }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: () => app }));
@@ -27,7 +28,7 @@ vi.mock('../../context/AuthContext', () => ({
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: (id) => id === 7 }) }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: work.useRoutines }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [] }) }));
-vi.mock('../../hooks/useHistory', () => ({ useHistory: () => ({ history: live.history, updatedAt: 0 }) }));
+vi.mock('../../hooks/useHistory', () => ({ useHistory: () => ({ history: live.history, updatedAt: live.updatedAt }) }));
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: () => ({ session: live.session }) }));
 
 const client = new QueryClient();
@@ -40,7 +41,7 @@ beforeEach(() => {
   app.routinePlacesByPerson = {};
   app.watchRunsByPerson = {};
   timed.run = null;
-  Object.assign(live, { session: null, history: [] });
+  Object.assign(live, { session: null, history: [], updatedAt: 0 });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -163,4 +164,31 @@ it('hands a timed routine to the player, and clears it once the Watch saved it',
   render(ui_());
   held({ routines: [{ key: 'm', personId: 7, run, ended: Date.now(), startedOnWatch: true }] });
   expect(timed.clear).toHaveBeenCalledWith({ ended: true });
+});
+
+it('sends each saved set with its id and time, so the Watch knows the ones it logged', async () => {
+  vi.useRealTimers();
+  const at = '2026-12-24T12:00:00Z';
+  work.listSessionSets.mockResolvedValue([{ id: 70, weight: 95, reps: 5, unit: 'kg', createdAt: at }]);
+  Object.assign(live, { session: { id: 90, startedAt: at }, history: [{ id: 90, startedAt: at, entries: [{ exerciseId: 1, sets: [{ weight: 95, reps: 5, unit: 'kg' }] }] }] });
+  render(ui_());
+  held();
+  await vi.waitFor(() => expect(native.publishToWatch.mock.lastCall?.[0].plan.people[0].numbers[1].today).toEqual([{ weight: 95, reps: 5, seconds: null, at: Date.parse(at), id: 70 }]));
+  expect(work.listSessionSets).toHaveBeenCalledWith(90, 1);
+});
+
+it('reads the sets again when History has one from another device, so that one can be corrected too', async () => {
+  vi.useRealTimers();
+  const row = (id, minute) => ({ id, weight: 95, reps: 5, unit: 'kg', createdAt: `2026-12-24T12:0${minute}:00Z` });
+  const history = (count) => [{ id: 91, startedAt: '2026-12-24T12:00:00Z', entries: [{ exerciseId: 1, sets: Array(count).fill({ weight: 95, reps: 5, unit: 'kg' }) }] }];
+  const ids = () => native.publishToWatch.mock.lastCall?.[0].plan.people[0].numbers[1]?.today.map((s) => s.id);
+  work.listSessionSets.mockResolvedValue([row(70, 0)]);
+  Object.assign(live, { session: { id: 91, startedAt: '2026-12-24T12:00:00Z' }, history: history(1) });
+  const view = render(ui_());
+  held();
+  await vi.waitFor(() => expect(ids()).toEqual([70]));
+  work.listSessionSets.mockResolvedValue([row(70, 0), row(71, 1)]);
+  Object.assign(live, { history: history(2), updatedAt: Date.now() + 1 });
+  view.rerender(ui_());
+  await vi.waitFor(() => expect(ids()).toEqual([70, 71]));
 });

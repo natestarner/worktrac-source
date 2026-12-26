@@ -64,21 +64,27 @@ name: The first rest timer asks to send notifications
     text: 'Nice'
     optional: true
 - assertVisible: 'End workout'
-- launchApp:
-    appId: com.apple.Preferences
 # iOS 27's Settings has no top-level Notifications row (run 4, 2026-11-25): per-app settings live
 # under Apps, and an app's page lists "Notifications" only once the app has asked for permission.
-- scrollUntilVisible:
-    element: '^Apps$'
-    direction: DOWN
-    # An Intel Mac on iOS 26.5 took 60s to read this page ONCE, so 60s ran out after one swipe, with
-    # Apps on the screen (2026-12-25, all four tries).
-    timeout: 240000
-# Retried: a tap on Apps while Settings was still settling from the scroll was dropped once
-# (run 45732972677), leaving Settings on its first page.
+#
+# Every try starts Settings afresh, because both ways this failed on 2026-12-26 left the next try in a
+# place it could not recover from: the scroll carried Huddle past the top (it only ever goes down), or
+# left the row at the very top, where the app's own "Rest's up" banner covered it and took the tap.
 - retry:
-    maxRetries: 2
+    maxRetries: 3
     commands:
+      - launchApp:
+          appId: com.apple.Preferences
+          stopApp: true
+      - scrollUntilVisible:
+          element: '^Apps$'
+          direction: DOWN
+          # An Intel Mac on iOS 26.5 took 60s to read this page ONCE, so 60s ran out after one swipe,
+          # with Apps on the screen (2026-12-25, all four tries).
+          timeout: 240000
+      # A tap while Settings was still settling from the scroll was dropped once (run 45732972677).
+      - waitForAnimationToEnd:
+          timeout: 5000
       - tapOn: '^Apps$'
       # Below the page title, so this never matches the "◀ Huddle" return-to-app link.
       - scrollUntilVisible:
@@ -86,11 +92,9 @@ name: The first rest timer asks to send notifications
             text: '^Huddle$'
             below: '^Apps$'
           direction: DOWN
+          # Slower than the default 40, so a swipe can't carry the row past the top of the screen.
+          speed: 20
           timeout: 45000
-# The same, one page on (2026-12-24): the list was still there ten seconds after the tap.
-- retry:
-    maxRetries: 2
-    commands:
       - tapOn:
           text: '^Huddle$'
           below: '^Apps$'

@@ -5,22 +5,56 @@ import WatchKit
 /// always goes up one of these.
 @MainActor
 final class Nav: ObservableObject {
-    enum Route: Hashable { case everyone, find(PickExercise.For), workout, log, detail, edit(WatchPlan.SetFacts), swap, healthOff, ask(Question) }
+    enum Route: Hashable { case everyone, find(PickExercise.For), workout, log, detail, edit(WatchPlan.SetFacts), swap, healthOff, ask(Question)
+        /// Typing one number, of the set to log next or of one already logged.
+        case pad(WatchWorkout.Draft.Field, of: WatchPlan.SetFacts?)
+    }
 
     /// Asked on a screen of its own, one step on from where it was tapped. Back is no.
     enum Question: Hashable { case finish, startInstead(routine: Int), dropTimed, deleteSet(WatchPlan.SetFacts) }
 
     @Published var path: [Route] = []
 
+    // Here, not in the views: a set's own view goes while the wrist is down, and the pad is a screen away.
+    /// Numbers they have changed for the set to log next.
+    @Published var typed: WatchWorkout.Typed?
+    /// Which of the two the crown turns, and for which exercise. Nil is the usual one.
+    @Published var chosen: Chosen?
+    /// The numbers of the logged set they are correcting.
+    @Published var edited: WatchWorkout.Draft?
+
+    struct Chosen: Equatable {
+        let spot: String
+        let field: WatchWorkout.Draft.Field
+    }
+
     /// The exercise they are on, with their workout one step back.
     func open() { path = [.workout, .log] }
+    func edit(_ set: WatchPlan.SetFacts) {
+        edited = nil
+        path.append(.edit(set))
+    }
+    func forgetNumbers() { (typed, chosen) = (nil, nil) }
     func ask(_ question: Question) { path.append(.ask(question)) }
     func back() { if !path.isEmpty { path.removeLast() } }
 }
 
+/// Observes Apple Health for RootView, which doesn't.
+private struct WhenHealthIsOff: ViewModifier {
+    let say: () -> Void
+    @EnvironmentObject private var health: HealthWorkout
+
+    init(_ say: @escaping () -> Void) { self.say = say }
+
+    func body(content: Content) -> some View {
+        content.onChange(of: health.shouldSayItIsOff) { _, now in if now { say() } }
+    }
+}
+
 struct RootView: View {
     @EnvironmentObject private var phone: PhoneLink
-    @EnvironmentObject private var health: HealthWorkout
+    /// Not observed: with every heartbeat the whole stack, Back included, would be made again under a finger.
+    private let health = HealthWorkout.shared
     @StateObject private var nav = Nav()
     @State private var finished: Finished?
 
@@ -46,15 +80,17 @@ struct RootView: View {
         .onChange(of: phone.workout.training.map(\.id)) { _, _ in health.follow(phone.workout) }
         // Started, ended or changed to someone else, here or on the iPhone.
         .onChange(of: workoutKey, initial: true) { _, key in
+            nav.forgetNumbers()
             if key == nil { nav.path = [] } else { nav.open() }
         }
+        .onChange(of: person.map { phone.workout.spot($0.id) }) { nav.forgetNumbers() }
         // In the middle of a workout, and only once the exercise is there to go back to.
-        .onChange(of: health.shouldSayItIsOff) { _, now in
-            guard now, workoutKey != nil else { return }
+        .modifier(WhenHealthIsOff {
+            guard workoutKey != nil else { return }
             nav.open()
             nav.path.append(.healthOff)
             health.saidItIsOff()
-        }
+        })
         #if DEBUG
         .task { await Demo.show(nav) { finish() } }
         #endif
@@ -80,10 +116,23 @@ struct RootView: View {
                     case .edit(let set): EditSetView(person: person, opened: set)
                     case .swap: PickExercise(person: person, reason: .swap)
                     case .healthOff: HealthOffView()
+                    case .pad(let field, let set): pad(field, set, person)
                     case .ask(let question): ask(question, person)
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func pad(_ field: WatchWorkout.Draft.Field, _ set: WatchPlan.SetFacts?, _ person: WatchPlan.Person) -> some View {
+        if let step = phone.workout.step(person.id) {
+            let from = set.map { nav.edited ?? WatchWorkout.Draft($0) } ?? phone.workout.numbers(person.id, nav.typed)
+            #if DEBUG
+            PadView(person: person, step: step, isLogged: set != nil, pad: Demo.typed(.init(field, from: from)))
+            #else
+            PadView(person: person, step: step, isLogged: set != nil, pad: .init(field, from: from))
+            #endif
         }
     }
 
