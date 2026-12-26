@@ -3,7 +3,8 @@
 // page frozen, so it holds everything a whole workout needs and nothing that has to be asked for.
 //
 // Built from what this device already holds, so it is the same in every connectivity mode.
-import { convertWeight } from './formulas';
+import { computePrefillDraft, convertWeight, setHasNumbers } from './formulas';
+import { lastKnownNumbers } from './exerciseSummaryFromHistory';
 import { searchable } from './exerciseSearch';
 import { isTempExerciseId, resolveExerciseId } from '../lib/exerciseIdMap';
 import { isTempSetId, resolveSetId } from '../lib/setIdMap';
@@ -74,17 +75,34 @@ export function watchExercises(exercises) {
 }
 
 // For each exercise, last time's sets and what came after it that day. One walk over a History that is
-// already newest first (exerciseSummaryFromHistory.js#deriveLastSession is the same rule for one).
+// already newest first (exerciseSummaryFromHistory.js#deriveLastSession is the same rule for one): a workout
+// saved without any numbers gives way to the one before it that has some.
 function lastTimes(history, liveSessionId) {
   const found = new Map();
   for (const session of history ?? []) {
     if (liveSessionId && session.id === liveSessionId) continue;
     (session.entries ?? []).forEach((entry, i) => {
       const id = resolveExerciseId(entry.exerciseId);
-      if (!found.has(id)) found.set(id, { sets: entry.sets ?? [], then: session.entries[i + 1]?.exerciseId ?? null });
+      const known = found.get(id);
+      const sets = entry.sets ?? [];
+      const hasNumbers = sets.some(setHasNumbers);
+      if (known && (known.hasNumbers || !hasNumbers)) return;
+      found.set(id, { exerciseId: entry.exerciseId, sets, hasNumbers, then: session.entries[i + 1]?.exerciseId ?? null });
     });
   }
   return found;
+}
+
+// Last time's sets as the Watch starts from them. One a timed routine saved with a number nobody knew has a 0
+// there, and is given what the Log screen would fill in instead (formulas.js#computePrefillDraft): "BW × 0" was
+// ready to log.
+function lastFacts({ exerciseId, sets }, { history, liveSessionId, unit }) {
+  if (!sets.some((s) => s.weightNotRecorded || s.repsNotRecorded)) return sets.map(setFacts(unit));
+  const earlier = lastKnownNumbers(history, exerciseId, liveSessionId);
+  return sets.map((set, i) => {
+    const { weight, reps } = computePrefillDraft({ sets }, sets.slice(0, i), unit, earlier);
+    return { ...setFacts(unit)(set), weight: inUnit(weight, unit, unit), reps };
+  });
 }
 
 function numbers({ history, liveSessionId, entries, unit, ids, notes, most }) {
@@ -94,9 +112,10 @@ function numbers({ history, liveSessionId, entries, unit, ids, notes, most }) {
   const facts = {};
   for (const id of wanted) {
     if (!last.has(id) && !today.has(id) && !notes.has(id)) continue;
-    const { sets = [], then = null } = last.get(id) ?? {};
+    const before = last.get(id);
+    const then = before?.then ?? null;
     facts[id] = {
-      last: sets.map(setFacts(unit)),
+      last: before ? lastFacts(before, { history, liveSessionId, unit }) : [],
       today: (today.get(id) ?? []).map(todayFacts(unit)),
       then: then != null && known(then) ? resolveExerciseId(then) : null,
       ...noteOf(notes.get(id)),

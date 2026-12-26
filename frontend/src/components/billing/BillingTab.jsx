@@ -30,6 +30,7 @@ import { PLUS_BENEFITS, PRO_ADDITIONS, PRO_BANDS, planCopy, yearlyPerMonth, year
 import { accountVocab } from '../../utils/accountVocab';
 import { isPaidPlan, planIncludes } from '../../utils/planFeatures';
 import BackLink from '../shared/BackLink';
+import PageTitle from '../shared/PageTitle';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useBillingChannel } from '../../hooks/useBillingChannel';
 import {
@@ -472,6 +473,7 @@ export default function BillingTab() {
     <div>
       {/* On the payment form, Back is one step: the plans. */}
       <BackLink onClick={checkout ? () => setCheckout(null) : goBack}>&larr; Back</BackLink>
+      <PageTitle>Plan &amp; billing</PageTitle>
 
       {checkout ? (
         <>

@@ -30,7 +30,7 @@ export default function AdminOverview() {
         { label: 'Households', value: overview.totalAccounts },
         { label: 'Users', value: overview.totalUsers },
         { label: 'People tracked', value: overview.totalPeople },
-        { label: 'Workout sessions', value: overview.totalSessions },
+        { label: 'Workouts', value: overview.totalSessions },
         { label: 'Sets logged', value: overview.totalSets },
         { label: 'Pending registrations', value: overview.pendingRegistrations },
       ],

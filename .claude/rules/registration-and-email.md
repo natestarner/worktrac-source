@@ -82,7 +82,9 @@ An email with no account gets the same 200, body and **rate-limit use** as a rea
 
 ## Templates and defaults
 
-- HTML-escape every name. **No CSS `transform`** (Gmail strips it).
+- HTML-escape every name, the button's label included. **No CSS `transform`** (Gmail strips it).
+- **Every email is `frame.html` around a body, and none scrolls sideways**: no fixed width in it, nothing
+  `nowrap` but each half of a code, no layout in `<style>`. A new email joins `EveryEmailTest`.
 - **A CTA with its own path builds on `EmailService.appOrigin`**, never `appUrl`, which already has one.
 - **The default account name (`"{name}'s Household"`) has a copy in `RegisterPage.jsx`**
   (`defaultAccountName`, `accountNamePlaceholder`): change both. A Pro arrival sends "'s Account".

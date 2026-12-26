@@ -49,6 +49,7 @@ class PersonGuardTest {
         membershipRepository = mock(AccountMembershipRepository.class);
         personService = new PersonService(personRepository, mock(AccountRepository.class), mock(QuotaService.class),
                 membershipRepository, mock(RoutineStepTargetRepository.class),
+                mock(com.worktrac.backend.routine.RoutineStepChoiceRepository.class),
                 mock(com.worktrac.backend.routine.RoutineListPositionRepository.class),
                 mock(com.worktrac.backend.csvimport.ImportBatchCleanup.class),
                 mock(com.worktrac.backend.routine.FamilyRoutines.class));

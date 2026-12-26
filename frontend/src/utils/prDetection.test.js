@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { comparableValue } from './formulas';
 import { beatsPrior, isCertainFirstEver, isFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from './prDetection';
 
 // The four shapes a set can take in this app. Every assertion below is driven across them rather
@@ -12,8 +11,10 @@ const HOLD = { weight: 0, reps: 0, durationSeconds: 60, unit: 'lb' };
 const WEIGHTED_HOLD = { weight: 25, reps: 0, durationSeconds: 60, unit: 'lb' };
 
 // A prior best that nothing can beat, used to prove a measure is OFF rather than merely unbeaten.
-const UNBEATABLE = { comparable: 1e9, heaviestLb: 1e9 };
-const NOTHING = { comparable: null, heaviestLb: null };
+const UNBEATABLE = { best: { weight: 1e9, reps: 1, unit: 'lb' }, bodyweightReps: 1e9, heaviestLb: 1e9 };
+const NOTHING = { best: null, heaviestLb: null };
+// A best set of so many estimated pounds.
+const est = (lb) => ({ weight: lb, reps: 1, unit: 'lb' });
 
 describe('setPrTypes', () => {
   describe('a first-ever set reports every measure it can actually take', () => {
@@ -41,7 +42,7 @@ describe('setPrTypes', () => {
 
   describe('strict > , never >=', () => {
     it('reports nothing when the set exactly ties the prior best', () => {
-      const tie = { comparable: comparableValue(LOADED), heaviestLb: 135 };
+      const tie = { best: LOADED, heaviestLb: 135 };
       expect(setPrTypes(LOADED, tie)).toEqual([]);
     });
 
@@ -57,9 +58,9 @@ describe('setPrTypes', () => {
       // against a prior 200. Top weight falls; est. 1RM does not. This is the whole reason the
       // two are separate records.
       const heavySingle = { weight: 185, reps: 1, durationSeconds: null, unit: 'lb' };
-      expect(setPrTypes(heavySingle, { comparable: 200, heaviestLb: 135 })).toEqual(['heaviest']);
+      expect(setPrTypes(heavySingle, { best: est(200), heaviestLb: 135 })).toEqual(['heaviest']);
       // And the mirror: more reps at a lighter load moves the estimate but not the bar.
-      expect(setPrTypes(LOADED, { comparable: 100, heaviestLb: 225 })).toEqual(['est1rm']);
+      expect(setPrTypes(LOADED, { best: est(100), heaviestLb: 225 })).toEqual(['est1rm']);
     });
   });
 
@@ -68,12 +69,38 @@ describe('setPrTypes', () => {
     // done unloaded IS a top-weight record, and it is exactly the moment worth marking.
     it('fires top weight the first time load is added to a bodyweight exercise', () => {
       const loadedPullUp = { weight: 10, reps: 5, durationSeconds: null, unit: 'lb' };
-      expect(setPrTypes(loadedPullUp, { comparable: 12, heaviestLb: 0 })).toContain('heaviest');
+      expect(setPrTypes(loadedPullUp, { best: { ...BODYWEIGHT, reps: 12 }, heaviestLb: 0 })).toContain('heaviest');
     });
 
     // And the one that must not: another unloaded rep is not a top-weight record.
     it('never fires top weight while the exercise stays bodyweight', () => {
-      expect(setPrTypes(BODYWEIGHT, { comparable: 5, heaviestLb: 0 })).toEqual(['est1rm']);
+      expect(setPrTypes(BODYWEIGHT, { best: { ...BODYWEIGHT, reps: 5 }, heaviestLb: 0 })).toEqual(['est1rm']);
+    });
+  });
+
+  // Nate, Dec 26, 2026: a set with weight on it leads, and most reps at bodyweight is a record of its own.
+  describe('an exercise done with and without weight', () => {
+    const reps = (n) => ({ ...BODYWEIGHT, reps: n });
+    const weighted = (weight, n) => ({ weight, reps: n, durationSeconds: null, unit: 'lb' });
+
+    it('gives the first weighted set the est. 1RM record, however many reps were done without', () => {
+      expect(setPrTypes(weighted(25, 8), { best: reps(35), bodyweightReps: 35, heaviestLb: 0 })).toEqual(['heaviest', 'est1rm']);
+    });
+
+    it('holds a bodyweight set to the most reps at bodyweight, not to the weighted best', () => {
+      const priors = { best: weighted(100, 5), bodyweightReps: 12, heaviestLb: 100 };
+      expect(setPrTypes(reps(13), priors)).toEqual(['est1rm']);
+      expect(setPrTypes(reps(12), priors)).toEqual([]);
+    });
+
+    it('takes the first bodyweight set after weighted ones as a starting mark, so a warm-up is no record', () => {
+      expect(setPrTypes(reps(40), { best: weighted(25, 8), bodyweightReps: null, heaviestLb: 25 })).toEqual([]);
+    });
+
+    it('holds a weighted set to the weighted best alone', () => {
+      const priors = { best: weighted(25, 8), bodyweightReps: 35, heaviestLb: 25 };
+      expect(setPrTypes(weighted(25, 9), priors)).toEqual(['est1rm']);
+      expect(setPrTypes(weighted(25, 7), priors)).toEqual([]);
     });
   });
 
@@ -86,8 +113,8 @@ describe('setPrTypes', () => {
   it('ranks across units, so a kg set is comparable to an lb best', () => {
     const kg = { weight: 100, reps: 1, durationSeconds: null, unit: 'kg' };
     // 100 kg is 220.5 lb, so it beats a 200 lb bar and loses to a 225 lb one.
-    expect(setPrTypes(kg, { comparable: 1e9, heaviestLb: 200 })).toContain('heaviest');
-    expect(setPrTypes(kg, { comparable: 1e9, heaviestLb: 225 })).not.toContain('heaviest');
+    expect(setPrTypes(kg, { best: est(1e9), heaviestLb: 200 })).toContain('heaviest');
+    expect(setPrTypes(kg, { best: est(1e9), heaviestLb: 225 })).not.toContain('heaviest');
   });
 
   it('returns types in a fixed precedence order, whichever way they are beaten', () => {
@@ -96,7 +123,7 @@ describe('setPrTypes', () => {
 
   // Duet, 2026-12-25: a missed attempt at 1,000 lb got "New PR!" for top weight and est. 1RM.
   it('gives a failed lift nothing, however heavy', () => {
-    expect(setPrTypes({ weight: 1000, reps: 0, unit: 'lb' }, { comparable: 200, heaviestLb: 185 })).toEqual([]);
+    expect(setPrTypes({ weight: 1000, reps: 0, unit: 'lb' }, { best: est(200), heaviestLb: 185 })).toEqual([]);
     expect(setPrTypes({ weight: 1000, reps: 0, unit: 'lb' }, {})).toEqual([]);
   });
 
@@ -106,11 +133,11 @@ describe('setPrTypes', () => {
 });
 
 describe('isFirstEver', () => {
-  it('is true only when there is no prior comparable at all', () => {
+  it('is true only when there is no best set at all', () => {
     expect(isFirstEver(NOTHING)).toBe(true);
     expect(isFirstEver(undefined)).toBe(true);
-    expect(isFirstEver({ comparable: 0, heaviestLb: null })).toBe(false);
-    expect(isFirstEver({ comparable: 171, heaviestLb: 135 })).toBe(false);
+    expect(isFirstEver({ best: { ...BODYWEIGHT, reps: 0 }, heaviestLb: null })).toBe(false);
+    expect(isFirstEver({ best: LOADED, heaviestLb: 135 })).toBe(false);
   });
 });
 
@@ -173,13 +200,13 @@ describe('isCertainFirstEver', () => {
   // Option (c): only the first set ever is quiet. Set 2 of the same first workout has set 1 folded
   // into its prior bests (mergeBestWithLocalSets) -- so a heavier set 2 is a real "New PR!".
   it('is false for every later set, including later sets of the same first workout', () => {
-    expect(isCertainFirstEver({ comparable: 171.0, heaviestLb: 135 }, true)).toBe(false);
+    expect(isCertainFirstEver({ best: LOADED, heaviestLb: 135 }, true)).toBe(false);
   });
 
-  // A bodyweight or hold prior has no top weight -- the comparable alone must still count.
+  // A bodyweight or hold prior has no top weight -- the best set alone must still count.
   it('is false once anything at all has a prior, on either measure', () => {
-    expect(isCertainFirstEver({ comparable: 10, heaviestLb: null }, true)).toBe(false);
-    expect(isCertainFirstEver({ comparable: null, heaviestLb: 95 }, true)).toBe(false);
+    expect(isCertainFirstEver({ best: BODYWEIGHT, heaviestLb: null }, true)).toBe(false);
+    expect(isCertainFirstEver({ best: null, heaviestLb: 95 }, true)).toBe(false);
   });
 });
 
@@ -197,26 +224,22 @@ describe('startingMarkText', () => {
 // is celebrated; top weight stays strictly heavier (an equal weight for more reps is not).
 describe('setPrTypes: ties', () => {
   const tie = { weight: 100, reps: 8, unit: 'lb' };
-  const best = { comparable: comparableValue({ weight: 95, reps: 10, unit: 'lb' }), heaviestLb: 100 };
+  const best = { best: { weight: 95, reps: 10, unit: 'lb' }, heaviestLb: 100 };
 
   it('celebrates an est. 1RM tie at a heavier load', () => {
-    expect(setPrTypes(tie, { ...best, comparableWeightLb: 95 })).toEqual(['est1rm']);
+    expect(setPrTypes(tie, best)).toEqual(['est1rm']);
   });
 
   it('does not celebrate the lighter side of a tie', () => {
     const lighter = { weight: 95, reps: 10, unit: 'lb' };
-    const prior = { comparable: comparableValue(tie), comparableWeightLb: 100, heaviestLb: 100 };
+    const prior = { best: tie, heaviestLb: 100 };
     expect(setPrTypes(lighter, prior)).toEqual([]);
-  });
-
-  it('treats a tie as no record when the best one\'s load is unknown (an older summary)', () => {
-    expect(setPrTypes(tie, best)).toEqual([]);
   });
 });
 
 describe('beatsPrior', () => {
   it('beats a missing prior, and top weight only when strictly heavier', () => {
-    expect(beatsPrior('heaviest', 100, { weight: 100, reps: 3, unit: 'lb' }, null, null)).toBe(true);
-    expect(beatsPrior('heaviest', 100, { weight: 100, reps: 12, unit: 'lb' }, 100, 100)).toBe(false);
+    expect(beatsPrior('heaviest', 100, { weight: 100, reps: 3, unit: 'lb' }, {})).toBe(true);
+    expect(beatsPrior('heaviest', 100, { weight: 100, reps: 12, unit: 'lb' }, { heaviest: 100 })).toBe(false);
   });
 });

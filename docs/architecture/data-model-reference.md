@@ -527,8 +527,9 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   range and length by however long the device was offline (2a's test pass: "2 min" in
   History, "1 min" on the routine's end sheet). The length on a History card is still the WORKOUT's and
   the routine's end sheet / the report the RUN's: they differ by the gap between Start routine and the
-  first set, and by any training after "End routine only". Showing the run's own length in History
-  would need the run's times in History's DTO, fingerprint and covering indexes.
+  first set, and by any training after "End routine only". History carries each run's length for a routine's
+  page (`HistoryRunDto.seconds`), start to LAST SET: its end is stamped later without a set changing, which
+  the fingerprint would miss.
 - **A finished workout's end can be corrected afterwards** (`PATCH /api/sessions/{id}` with
   `endedAt`, the Date and time sheet's End field). Only the end moves; the start, the sets and
   `last_activity_at` stay. Refused (it is a gated write, so a 4xx is shown, never discarded): an end
@@ -540,7 +541,8 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
 - **A run counts as done once it has a set** (`findDoneRuns`, `tallyByRoutine`). The list's
   `timesDone` + `lastRunKey` tell the routine's end sheet whether this run is already counted
   (`utils/routineRuns.js#nthTimeOf`).
-- **On Free the report's RUNS are clamped to the history window; the COUNT never is.**
+- **On Free a routine's RUNS are clamped to the history window; the COUNT never is.** Its page reads them off
+  History, already clamped.
   `RoutineRunService#report` filters the runs it shows (lengths, average, step points) by
   `historyFloor`; `timesDone` / `lastDoneAt` (report and `tallyByRoutine`) stay whole-history, or
   the routine's end sheet's "Nth time" would call a 20th run the first (PR detection's rule, `billing.md`).
@@ -625,6 +627,25 @@ timed and cardio steps in routines", Phase 2.
   for every step, one row per set planned, once, when the run opens. Written from the start, read by nothing yet: the trainer's
   view of target against actual is paused. ⚠️ An offline workout gets the target the server has when it
   syncs, not the one the phone showed.
+  The rows go to the database together (`RoutineRunTargetWriter`), because an 8-exercise, 4-set routine is 32 of them,
+  written while the start holds the person's lock and a connection. Saved one at a time, with 16 people starting
+  together on a database slowed to lower's speed, a typical start took 5.5 s. Together, 2.3 s (2026-12-26).
+- **What the routine held on the day (V185 to V187, `routine_run_plans`).** Approved by Nate, 2026-12-26, for programs
+  of several weeks: "did 5 of 6" can't be asked of a routine that has been edited since. When the server opens a
+  run, `RoutineRunPlans` compares the routine with the person's latest plan for it and either points the run at
+  that one (`routine_runs.plan_id`) or saves a new one. The table grows with edits, not with workouts.
+  - A step holds its id, position, exercise, the exercise the person does there instead, how many times it
+    plays (rounds, or 1 in a warm-up or cool-down) and a countdown's seconds. Not the name, start, end or group
+    (`routine_runs`) and not the targets (V181), which change far more often: the two are read together by step id.
+    The exercise a V181 target was for is `chosen_exercise_id`, else `exercise_id`.
+  - Compared by content, not by `routines.version`: that moves for a rename and doesn't for a person's choice.
+  - One per person even on a family routine, so removing somebody takes theirs and nobody else's.
+  - Not unique, on purpose: a unique index could refuse the set that opened the run. A duplicate only costs rows.
+  - ⚠️ As with the targets, an offline workout gets the routine as the server has it when it syncs.
+  - Null means unknown (before V187, or the routine was gone by then). Never fill it from today's routine.
+  - A swap for today is not in it: the set says what was done, at that step.
+  - Done steps are the plan's step ids that have a set in the run. A set at a step the plan doesn't have was
+    added to the routine during that workout: extra, never a missing one.
 - **Two writers, one person each.** Create/update write the request rows' targets as `personId`'s
   own, by position; `PUT .../routines/{id}/targets` writes only that person's, for someone who may
   not change the routine. Neither ever touches another person's row. A step id that isn't the
@@ -660,6 +681,42 @@ timed and cardio steps in routines", Phase 2.
   family routine somebody else manages therefore offers no way into the builder on a plain routine
   (its card lists the steps; Start, Copy to... and the report remain).
 
+## Alternatives and each person's own exercise (V182 to V184)
+
+Approved by Nate, 2026-12-26, for 2.5: one routine with alternatives in it, not a second "mod" routine that has to
+be kept in step by hand. Three things, each with one owner:
+
+- **The list is the routine's** (`routine_step_alternatives`, V182): exercises in order, each with a short note
+  ("No bar needed"). It is content, so it is in `contentOf`, goes with copies and links, and a creator's change to
+  it is offered to copies like any other. Null in a save is a build that doesn't know them, and keeps them.
+- **The choice is the person's** (`routine_step_choices`, V183), used every time until they change it; no row is the
+  step's own exercise. `PUT /api/people/{id}/routines/{id}/steps/{id}/choice` is its only way in and `RoutineChoices` its only
+  writer. It may be ANY exercise they can use, not only a listed one. Taking an alternative off the routine leaves whoever does it
+  doing it. A choice never travels: not in a copy, a link or a client's routine, and it never marks a copy as edited.
+  `person_id` is a soft reference, so `PersonService.remove` deletes them.
+- **The target is per person AND exercise** (`routine_step_targets.exercise_id`, V184; null is the step's own, so
+  nothing already stored changed). With none for the exercise somebody does, the sets and reps planned for the step's
+  own carry over and the weight never does: 12 knee push-ups is a fair start, a barbell's weight on dumbbells is not.
+  Reps never carry between a hold and an exercise counted in reps.
+
+**Older apps** read the fields they always had, which stay the step's own exercise and target, and play the routine
+as written. What a person chose is in new fields beside them (`alternatives`, `chosen`, `alternativeTargets`), and
+`utils/stepAlternatives.js` is the one place that lays the choice over the step.
+
+**A private client's exercise** counts as theirs to use when it is an alternative in a routine they have
+(`ExerciseRepository#findUsableByMember`), or their set would be refused and lost.
+
+**Swap is for today.** In a self-paced routine it is `routineSwaps` in the app's state, by step position; in the timed player
+`run.swaps`, for the rounds still to come. Neither is a request. "Keep for next time" (the Log page and the review,
+not the player, where the clock is running) also queues the choice, through the ordinary outbox, so it works with
+no signal. It is queued in the same tap: the page may be gone a moment later.
+
+Not built: swaps from the Watch into a step's record of the day (`routine_run_targets` still holds the step's own
+target), alternatives over the AI connector, one choice for a whole multi-week program.
+
+Pinned by `parity-step-alternatives.spec.ts` (every mode), `family-step-alternatives.spec.ts`,
+`stepAlternatives.test.js` and `stepChoice.test.js`.
+
 ## Runs done together (phase 2b, V141)
 
 Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
@@ -687,7 +744,7 @@ Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
   reload it starts from the list restored off the device, which can predate the last run's other sets;
   the `refreshAfterRestore` answer then brings the whole group. Capturing either at the tap ticked only
   the starter (nightly, Dec 18; `family-routines.spec.ts` with a 750ms API delay, 1 in 3 red).
-- **The report's `others` is who else has the routine and when each last did it** (Duet, 2026-12-25:
+- **The report's `others` ("Who has it" on the routine's page) is who else has the routine and when each last did it** (Duet, 2026-12-25:
   a trainer's report said "Not done yet." about a routine the client had done, because a client does
   their own COPY). `Routine.sourceRoutineId` now records what Copy to was made from (set only when
   the copy is for somebody else); copies from before that are recognized by who made them, the name
@@ -920,6 +977,8 @@ Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
   routine exists (deleting it deletes the code with the row), and the sharer's login can use Huddle
   (owner, or an ACTIVE membership: a paused member's links are off). Everything else is a 404 that
   says "This link isn't active", never a 403 that tells a stranger something exists.
+  That page still leads somewhere (Nate, 2026-12-26): signed out, what Huddle is, Start free and Sign in, which
+  don't come back to a dead link; signed in, "Go to your routines".
 - **Add makes the person's own copy and never a second one.** Your own routine, or a copy you already
   have (`findFirstByPerson_IdAndSourceRoutineIdOrderByIdAsc`), is answered with that routine and
   `alreadyHad: true` (Duet, B; Copy to... still makes another). The copy keeps the original name, the

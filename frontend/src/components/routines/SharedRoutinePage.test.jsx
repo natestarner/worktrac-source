@@ -99,6 +99,16 @@ describe('SharedRoutinePage', () => {
       expect(screen.getByText("This link isn't active")).toBeInTheDocument();
     });
 
+    it('an off link still leads into Huddle, and signing in does not come back to it', () => {
+      useSharedRoutine.mockReturnValue(read({ routine: null, inactive: true }));
+      renderAt('/r/AbCdE12345');
+      expect(screen.getByRole('heading', { name: 'What is Huddle?' })).toBeInTheDocument();
+      expect(screen.queryByText(/like this one/)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Start free' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+      expect(sessionStorage.getItem('huddle-after-sign-in')).toBeNull();
+    });
+
     it('says too many opens, with Try again', () => {
       const refetch = vi.fn();
       useSharedRoutine.mockReturnValue(read({ routine: null, busy: true, refetch }));
@@ -113,6 +123,14 @@ describe('SharedRoutinePage', () => {
       renderAt('/r/AbCdE12345');
       expect(screen.getByText('Opening a shared routine needs a connection')).toBeInTheDocument();
     });
+  });
+
+  it("signed in, a link that isn't active leads back to your routines, with nothing to sign up for", () => {
+    useSharedRoutine.mockReturnValue(read({ routine: null, inactive: true }));
+    renderAt('/app/shared/AbCdE12345');
+    expect(screen.getByRole('button', { name: 'Go to your routines' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'What is Huddle?' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start free' })).not.toBeInTheDocument();
   });
 
   it('signed in, the link becomes the page inside the app', () => {

@@ -1,5 +1,6 @@
 import { formatPace, hasDistance } from '../../utils/distance';
 import { formatSet } from '../../utils/formatSet';
+import { toRuns } from '../../utils/setRuns';
 import PrBadge, { prBadgeLabel } from './PrBadge';
 
 // The pills are classes in index.css (.set-pill), not style objects: History draws thousands of
@@ -75,16 +76,4 @@ export default function SetPillRow({ sets, prMarks, style, collapseRuns = false,
       )}
     </div>
   );
-}
-
-// Consecutive sets that read the same are one run. Keyed on the formatted text, so "the same" is
-// exactly "would draw the same pill".
-function toRuns(sets) {
-  const runs = [];
-  for (const set of sets) {
-    const last = runs[runs.length - 1];
-    if (last && formatSet(last.set) === formatSet(set)) last.count += 1;
-    else runs.push({ set, count: 1 });
-  }
-  return runs;
 }

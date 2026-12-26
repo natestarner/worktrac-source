@@ -10,7 +10,7 @@ import { useExerciseTagMap } from '../../hooks/useExerciseTagMap';
 import { useExerciseFilter } from '../../hooks/useExerciseFilter';
 import { formatDateLabel, toLocalDateStr } from '../../utils/datetime';
 import { collectTagVocabulary, filterPrRows } from '../../utils/exerciseFilter';
-import { PR_SORT_LABELS_ANY_MEASURE, prSortOptions, sortPrRows } from '../../utils/prSort';
+import { prSortOptions, resolvePrSort, sortPrRows } from '../../utils/prSort';
 import {
   PR_MEASURE_OPTIONS,
   formatPrMeasure,
@@ -21,14 +21,16 @@ import {
   prMeasureSpec,
 } from './prMeasures';
 import { prRecordHelp } from '../trends/chartHelp';
+import { trendsExercisePath } from '../trends/trendsRoutes';
 import Skeleton from '../shared/Skeleton';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import ExerciseFilterBar from '../shared/ExerciseFilterBar';
 import EmptyState from '../shared/EmptyState';
-import HistoryWindowNotice from '../shared/HistoryWindowNotice';
+import HistoryWindowNotice, { HistoryWindowHeading } from '../shared/HistoryWindowNotice';
 import ChartHelp from '../shared/ChartHelp';
 import Select from '../shared/Select';
+import SortSheet, { SortButton } from '../shared/SortControl';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
@@ -61,6 +63,7 @@ function PRsTabContent() {
   // The row whose destination chooser is open, or null. ONE modal for the whole board rather than
   // one per row -- a board can run to dozens of exercises.
   const [navTarget, setNavTarget] = useState(null);
+  const [sortOpen, setSortOpen] = useState(false);
   // The exercise whose muscles and video are open (the menu's "About this exercise").
   const [preview, setPreview] = useState(null);
   const activePersonName = people.find((p) => p.id === activePersonId)?.name || '';
@@ -70,6 +73,10 @@ function PRsTabContent() {
   // training life is the most misleading of the three clamped screens: the number on the row is a
   // real record, just not necessarily the person's real record.
   const prsLead = `Bests here cover ${windowLabel(historyWindow?.windowStart)}.`;
+
+  // The third choice is the record on screen, so the choices follow it ("Best est. 1RM", "Heaviest weight").
+  const sortOptions = prSortOptions(prsMeasure);
+  const sort = resolvePrSort(prsSort);
 
   const allExerciseIds = useMemo(() => prs.map((pr) => pr.exerciseId), [prs]);
   const tagVocabulary = useMemo(
@@ -97,8 +104,7 @@ function PRsTabContent() {
   //
   // History reuses the same deep-link machinery as ExerciseDetail's "View exercise history"
   // link (see HistoryTab.jsx), just without fromLog, since there's no exercise-logging screen to
-  // offer a "Back to" link for on this path. Trends mirrors it with its own seed key -- see
-  // TrendsTab.jsx, which consumes and scrubs it the same way.
+  // offer a "Back to" link for on this path.
   function goHistory(pr) {
     navigate('/app/history', {
       state: { historyExerciseFilter: { exerciseId: pr.exerciseId, exerciseName: pr.exerciseName } },
@@ -106,7 +112,7 @@ function PRsTabContent() {
   }
 
   function goProgress(pr) {
-    navigate('/app/trends', { state: { trendsExerciseFocus: { exerciseId: pr.exerciseId } } });
+    navigate(trendsExercisePath(pr.exerciseId), { state: { from: 'prs' } });
   }
 
   // The board is built on this device from the person's History (usePrs), so it works offline
@@ -128,51 +134,9 @@ function PRsTabContent() {
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
 
-      {!loading && prs.length > 0 && (
-        <HistoryWindowNotice plan={account?.plan} historyWindow={historyWindow} lead={prsLead} />
-      )}
-
       {/* The controls block -- see controlsBlockStyle. */}
       {!loading && prs.length > 0 && (
         <div style={controlsBlockStyle}>
-          {/* Record on the left, Sort on the right: the record decides what every number on the
-              board MEANS, the sort only decides their order, so the more consequential control
-              reads first. Both are native selects rather than the SegmentedToggle the Trends
-              switchers use -- these labels are too long for a phone-width segmented control, and
-              both are set-and-forget preferences rather than something you flick between mid-set.
-
-              ONE row at every width, never wrapping: stacked, the pair spent ~100px of a phone
-              screen on two preferences. Each starts at its widest option's width and the two
-              share out whatever is left, so they span the row like the search field below. Record
-              never shrinks (its longest label is short); on the narrowest phones Sort gives way
-              and ellipsizes instead. */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-            <Select
-              id="prs-measure"
-              label="Record"
-              value={prsMeasure}
-              onChange={setPrsMeasure}
-              options={PR_MEASURE_OPTIONS}
-              menu
-              style={{ flex: '1 0 auto' }}
-            >
-              {/* Anchored to the picker it explains: three of these five are a single best set and
-                  two are session totals, and nothing on the board shows the difference. */}
-              <ChartHelp help={prRecordHelp(prsMeasure)} />
-            </Select>
-
-            <Select
-              id="prs-sort"
-              label="Sort"
-              value={prsSort}
-              onChange={setPrsSort}
-              options={prSortOptions(prsMeasure)}
-              sizeToLabels={PR_SORT_LABELS_ANY_MEASURE}
-              menu
-              style={{ flex: '1 1 auto' }}
-            />
-          </div>
-
           <ExerciseFilterBar
             text={filter.text}
             onTextChange={filter.setText}
@@ -185,9 +149,22 @@ function PRsTabContent() {
             isActive={filter.isActive}
             matchCount={filteredPrs.length}
             totalCount={prs.length}
+            actions={<SortButton label={sortOptions.find((option) => option.value === sort).label} onClick={() => setSortOpen(true)} />}
           />
+
+          {/* Search first with the sort beside it, like Routines and History (Nate, 2026-12-26). The record
+              keeps a button that names it, last and so nearest the board, because it decides what every
+              number there MEANS. A native select, not Trends' SegmentedToggle: its labels are too long
+              for a phone-width one. */}
+          <Select id="prs-measure" label="Record" value={prsMeasure} onChange={setPrsMeasure} options={PR_MEASURE_OPTIONS} menu style={{ alignSelf: 'flex-start' }}>
+            {/* Anchored to the picker it explains: three of these five are a single best set and
+                two are session totals, and nothing on the board shows the difference. */}
+            <ChartHelp help={prRecordHelp(prsMeasure)} />
+          </Select>
         </div>
       )}
+
+      {!loading && prs.length > 0 && <HistoryWindowHeading plan={account?.plan} historyWindow={historyWindow} />}
 
       {loading && (
         <div style={rowListStyle}>
@@ -374,6 +351,10 @@ function PRsTabContent() {
             );
           })}
         </div>
+      )}
+
+      {sortOpen && (
+        <SortSheet title="Sort PRs" options={sortOptions} value={sort} onChange={setPrsSort} onClose={() => setSortOpen(false)} />
       )}
 
       {/* A chooser rather than a straight jump, because a record now leads two useful places and

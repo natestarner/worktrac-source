@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 // The routine cards (the routines list hand-off, loop 1, Dec 20, 2026). Each card's name is a button
 // that opens the routine's page, Start is "Start <name>", and ⋯ ("More: <name>") opens a sheet with
-// Copy to…, Edit (or Set targets), See report and Delete. Sort ("Sort: <choice>") opens a sheet with
+// Copy to…, Edit (or Set targets), View progress and Delete. Sort ("Sort: <choice>") opens a sheet with
 // the three orders and "Reorder routines".
 
 // One routine's card, found by its exact name.

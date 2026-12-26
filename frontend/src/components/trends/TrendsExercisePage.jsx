@@ -1,0 +1,322 @@
+import { useMemo, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useAppState } from '../../context/AppStateContext';
+import { useAuth } from '../../context/AuthContext';
+import { useCatalogById } from '../../hooks/useCatalogById';
+import { useExerciseProgress } from '../../hooks/useExerciseProgress';
+import { useGoBack } from '../../hooks/useGoBack';
+import { useHistoryWindow } from '../../hooks/useHistoryWindow';
+import { useKeepPlace, useOpensAtTop } from '../../hooks/useListScroll';
+import { resolveExerciseId } from '../../lib/exerciseIdMap';
+import { formatDay } from '../../utils/dateRange';
+import { formatRestTime } from '../../utils/datetime';
+import { formatDistance, hasDistance } from '../../utils/distance';
+import { distanceMeasure } from '../../utils/formulas';
+import { exerciseMuscles, muscleName } from '../../utils/muscles';
+import { ALL_WEEKS } from '../../utils/trendsPeriod';
+import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
+import LastWorkoutNote from '../log/LastWorkoutNote';
+import BackLink from '../shared/BackLink';
+import Button from '../shared/Button';
+import Card from '../shared/Card';
+import ChartHelp from '../shared/ChartHelp';
+import EmptyState from '../shared/EmptyState';
+import ExerciseSelect from '../shared/ExerciseSelect';
+import ExerciseThumb from '../shared/ExerciseThumb';
+import OfflineDataNotice from '../shared/OfflineDataNotice';
+import PrBadge from '../shared/PrBadge';
+import RefreshIndicator from '../shared/RefreshIndicator';
+import Skeleton from '../shared/Skeleton';
+import { windowHeading, windowLabel } from '../shared/historyWindowCopy';
+import { IconChevronRight, IconClock, IconInfo, IconTrendingUp } from '../shared/icons';
+import ExerciseLine from './ExerciseLine';
+import ExerciseRecords from './ExerciseRecords';
+import MetricTiles from './MetricTiles';
+import PeriodToggle from './PeriodToggle';
+import RepBests from './RepBests';
+import { exerciseTrendHelp } from './chartHelp';
+import { changeWords, exerciseViews, setWeight } from './exerciseChart';
+import { PROGRESS_FROM, TRENDS_PATH, exerciseIdFromParam, trendsExercisePath } from './trendsRoutes';
+
+// One exercise over time: a page of Trends. Opened from the list there, a muscle, "Worth a look", or a PRs or History
+// row's "View progress". Everything on it is read off the History this device holds (useExerciseProgress), so it works
+// with no signal once History is here.
+export default function TrendsExercisePage() {
+  const { activePersonId } = useAppState();
+  const { exerciseId } = useParams();
+  // An exercise created offline has a new id once it syncs; its old address still opens it.
+  const id = resolveExerciseId(exerciseIdFromParam(exerciseId));
+  // Another person's, or another exercise's, page starts fresh: nothing picked, no sheet open.
+  return <ExercisePage key={`${activePersonId} ${id}`} personId={activePersonId} exerciseId={id} />;
+}
+
+function PageSkeleton() {
+  return (
+    <div data-testid="trends-exercise-skeleton" className="trends-page">
+      <Skeleton width="100%" height={76} radius={16} />
+      <Skeleton width="100%" height={44} radius={12} />
+      <Skeleton width="100%" height={380} radius={16} />
+      <Skeleton width="100%" height={300} radius={16} />
+    </div>
+  );
+}
+
+// "3 sets · best 135 lb × 8": what was done that day, beside the way to all of it.
+function workoutText({ sets, ...point }, kind, unit) {
+  const count = `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`;
+  if (kind === 'distance') {
+    const far = sets.filter(hasDistance).sort((a, b) => distanceMeasure(b) - distanceMeasure(a) || a.durationSeconds - b.durationSeconds)[0];
+    if (far) return `${count} · ${formatDistance(far.distance, far.distanceUnit)} in ${formatRestTime(far.durationSeconds)}`;
+  }
+  if (kind === 'time' || kind === 'distance') return `${count} · best ${formatRestTime(point.bestHoldSeconds ?? 0)}`;
+  if (point.weightLb > 0) return `${count} · best ${setWeight(point.weightLb, unit)} × ${point.reps}`;
+  return `${count} · best ${point.reps} ${point.reps === 1 ? 'rep' : 'reps'}`;
+}
+
+function ExercisePage({ personId, exerciseId }) {
+  const { trendsRangeWeeks: weeks, setTrendsRange, trendsExerciseMetric, setTrendsExerciseMetric } = useAppState();
+  const { account } = useAuth();
+  const unit = account?.defaultUnit || 'lb';
+  const navigate = useNavigate();
+  const location = useLocation();
+  const from = PROGRESS_FROM[location.state?.from];
+  const goBack = useGoBack(TRENDS_PATH);
+  const keepPlace = useKeepPlace();
+  const catalogById = useCatalogById();
+  const { historyWindow } = useHistoryWindow(personId);
+  const windowStart = historyWindow?.windowStart ?? null;
+  const freePeriod = windowStart ? windowHeading(windowStart).toLowerCase() : null;
+  const { progress, records, repBests, all, next, style, loading, unavailable, isFetching, updatedAt } = useExerciseProgress(
+    personId,
+    exerciseId,
+    weeks,
+  );
+  // The workout read on the line, by its session; the latest until one is picked.
+  const [picked, setPicked] = useState(() => location.state?.pickedWorkout ?? null);
+  const [showingAbout, setShowingAbout] = useState(false);
+
+  useOpensAtTop(progress != null);
+
+  const choices = useMemo(
+    () => all.map((row) => ({ ...catalogById.get(row.exerciseId), id: row.exerciseId, name: row.exerciseName })),
+    [all, catalogById],
+  );
+
+  const back = (
+    <BackLink onClick={from ? goBack : () => navigate(TRENDS_PATH, { replace: true })}>&larr; {from ?? 'Trends'}</BackLink>
+  );
+  if (loading) {
+    return (
+      <div>
+        {back}
+        <PageSkeleton />
+      </div>
+    );
+  }
+  const exercise = catalogById.get(exerciseId);
+  if (!progress) {
+    return (
+      <div>
+        {back}
+        {unavailable ? (
+          <EmptyState
+            icon={IconTrendingUp}
+            title="Trends need a connection"
+            body="This person’s workouts haven’t downloaded to this device yet. You can still log sets; once they download, Trends works offline too."
+          />
+        ) : (
+          <EmptyState
+            icon={IconTrendingUp}
+            title={`Nothing logged for ${exercise?.name ?? 'this exercise'}`}
+            body={freePeriod ? `Trends shows the ${freePeriod}.` : 'Its progress shows up here once it is in a workout.'}
+          />
+        )}
+      </div>
+    );
+  }
+
+  const { name, kind } = progress;
+  const views = exerciseViews(progress, unit, style);
+  // The chosen view is one preference for every exercise. One that means nothing here shows the first instead, and
+  // the preference stays as it was for the next exercise that has it.
+  const view = views.find((v) => v.value === trendsExerciseMetric) ?? views[0];
+  const points = progress.points.map((p) => ({ ...p, value: view.plot(p) })).filter((p) => p.value != null);
+  const found = points.findIndex((p) => p.sessionId === picked);
+  const at = found < 0 ? points.length - 1 : found;
+  const point = points[at];
+
+  const openExercise = (nextId) => navigate(trendsExercisePath(nextId), { replace: true, state: location.state?.from ? { from: location.state.from } : null });
+  function openHistory(state) {
+    keepPlace({ pickedWorkout: picked });
+    navigate('/app/history', { state });
+  }
+  const openDates = (range) => openHistory({ historyDates: { ...range, backTo: name } });
+
+  const muscles = exerciseMuscles(exercise);
+  const worked = [...muscles.primary, ...muscles.secondary].map(muscleName).filter(Boolean).slice(0, 3);
+
+  return (
+    <div>
+      {back}
+      <RefreshIndicator show={isFetching} />
+      <div className="trends-page">
+        <OfflineDataNotice updatedAt={updatedAt} />
+        <div className={`exercise-head${name.length > 34 ? ' is-long' : ''}`}>
+          <ExerciseThumb exercise={exercise ?? { id: exerciseId, name }} large />
+          <div className="exercise-head-text">
+            <h2 className="sr-only">{name}</h2>
+            <ExerciseSelect exercises={choices} value={exerciseId} onChange={openExercise} />
+            {worked.length > 0 && <p>{worked.join(', ')}</p>}
+          </div>
+        </div>
+        <PeriodToggle
+          weeks={weeks}
+          windowStart={windowStart}
+          onChange={(value) => {
+            setPicked(null);
+            setTrendsRange(value);
+          }}
+        />
+        <div className="trends-columns">
+          <Card as="section" size="dense" className="activity-card" data-testid="exercise-progress">
+            {point ? (
+              <ExerciseChart
+                points={points}
+                at={at}
+                view={view}
+                views={views}
+                kind={kind}
+                unit={unit}
+                weeks={weeks}
+                onPick={(i) => setPicked(points[i].sessionId)}
+                onView={setTrendsExerciseMetric}
+                onOpenDates={openDates}
+              />
+            ) : (
+              <div className="trends-none">
+                <h2>Not done in the last {weeks === ALL_WEEKS ? '5 years' : `${weeks} weeks`}</h2>
+                <p>The last time was {formatDay(progress.lastWorkout)}.</p>
+                {weeks !== ALL_WEEKS && (
+                  <Button variant="secondary" onClick={() => setTrendsRange(ALL_WEEKS)}>
+                    {windowStart ? `See ${windowLabel(windowStart)}` : 'See everything'}
+                  </Button>
+                )}
+              </div>
+            )}
+          </Card>
+          <div className="trends-column">
+            <ExerciseRecords
+              progress={progress}
+              records={records}
+              unit={unit}
+              style={style}
+              period={freePeriod}
+              onOpenDates={openDates}
+            />
+            <RepBests bests={repBests} unit={unit} period={freePeriod} onOpenDates={openDates} />
+            <Card as="section" flush className="trends-links">
+              <button
+                type="button"
+                className="pressable pressable-subtle"
+                onClick={() => openHistory({ historyExerciseFilter: { exerciseId, exerciseName: name, fromTrends: true } })}
+              >
+                <IconClock size={20} />
+                <span>Exercise history</span>
+                <IconChevronRight size={16} />
+              </button>
+              <button type="button" className="pressable pressable-subtle" aria-haspopup="dialog" onClick={() => setShowingAbout(true)}>
+                <IconInfo size={20} />
+                <span>Muscles and video</span>
+                <IconChevronRight size={16} />
+              </button>
+            </Card>
+            {next && (
+              <button type="button" className="card trends-next pressable pressable-subtle" onClick={() => openExercise(next.exerciseId)}>
+                <ExerciseThumb exercise={catalogById.get(next.exerciseId) ?? { id: next.exerciseId, name: next.name }} />
+                <span className="trends-row-text">
+                  <span className="trends-card-title">Next exercise</span>{' '}
+                  <span className="trends-row-name">{next.name}</span>
+                </span>
+                <IconChevronRight size={18} />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+      {showingAbout && <ExercisePreviewSheet exerciseId={exerciseId} exerciseName={name} onClose={() => setShowingAbout(false)} />}
+    </div>
+  );
+}
+
+const RECORD_GLYPH = { distance: 'longestDistance', time: 'longestTime' };
+
+// The line with its reading: the workout picked, how it compares with the first in view, its note, and the way to it.
+function ExerciseChart({ points, at, view, views, kind, unit, weeks, onPick, onView, onOpenDates }) {
+  const point = points[at];
+  const first = points[0];
+  const { value, unit: said } = view.say(point.value);
+  const change = at > 0 ? changeWords(view, first.value, point.value) : null;
+  let comparison;
+  if (points.length === 1) comparison = 'One workout here so far. Log it again to start the line.';
+  else if (at === 0) comparison = 'The first on the chart.';
+  else if (!change) comparison = `Same as ${formatDay(first.date)}`;
+  else {
+    comparison = (
+      <>
+        <b className={change.better ? 'is-better' : undefined}>
+          <span aria-hidden="true">{change.better ? '↑' : '↓'} </span>
+          {change.text}
+        </b>{' '}
+        than {formatDay(first.date)}
+      </>
+    );
+  }
+  return (
+    <>
+      <div className="trends-card-head">
+        <h2 className="trends-card-title">
+          {at === points.length - 1 ? `Latest · ${formatDay(point.date)}` : formatDay(point.date, dayWords(point.date))}
+        </h2>
+        {point.isPr && (
+          <span className="new-record">
+            <PrBadge glyph={RECORD_GLYPH[kind] ?? 'est1rm'} size={14} />
+            New PR
+          </span>
+        )}
+        <ChartHelp help={exerciseTrendHelp(view.value)} />
+      </div>
+      <p className="trends-figure" data-testid="exercise-figure">
+        {value}
+        <small>
+          {said && ` ${said}`}
+          {view.title !== said && ` ${view.title}`}
+        </small>
+      </p>
+      <p className="activity-comparison">{comparison}</p>
+      <ExerciseLine key={`${view.value} ${weeks}`} points={points} view={view} picked={at} onPick={onPick} />
+      {point.note && <LastWorkoutNote key={point.sessionId} note={point.note} about="note from this workout" />}
+      <button type="button" className="chart-reading" onClick={() => onOpenDates({ from: point.date, to: point.date })}>
+        <span className="chart-reading-more">{workoutText(point, kind, unit)}</span>{' '}
+        <b className="chart-link">See workout</b>
+        <IconChevronRight size={16} />
+      </button>
+      <MetricTiles
+        ariaLabel="Exercise metric"
+        value={view.value}
+        onChange={onView}
+        options={views.map((v) => {
+          const n = v.plot(point);
+          return { value: v.value, label: v.label, number: n == null ? '–' : v.say(n).value, empty: n == null };
+        })}
+      />
+    </>
+  );
+}
+
+const dayWords = (date) => ({
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  ...(date.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: 'numeric' }),
+});
+

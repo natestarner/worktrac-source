@@ -246,9 +246,9 @@ test.describe('sign in with Apple or Google', () => {
     await expect(page.getByRole('button', { name: PROVIDER_BUTTON })).toBeEnabled();
   });
 
-  // A new account can be created from the LOG IN page (the name step), which shows no Terms of its
+  // A new account can be created from the SIGN IN page (the name step), which shows no Terms of its
   // own. The agreement sits under the button that creates it, and the links work.
-  test('a sign-up that starts on Log in shows the Terms beside the button that creates the account', async ({ page }) => {
+  test('a sign-up that starts on Sign in shows the Terms beside the button that creates the account', async ({ page }) => {
     await page.goto('/login');
     await page.getByRole('button', { name: PROVIDER_BUTTON }).click();
     await expect(page.getByLabel('Your name')).toBeVisible();
@@ -305,7 +305,7 @@ test.describe('sign in with Apple or Google', () => {
     await expect(page.getByTestId('forgot-password-provider-hint')).toContainText(
       'Signed up with Test provider? This device has signed in with Test provider before.',
     );
-    await page.getByRole('link', { name: 'Log in screen' }).click();
+    await page.getByRole('link', { name: 'Sign in screen' }).click();
     await expect(page).toHaveURL(/\/login/);
 
     // A password sign-in on this device (a password registration here) replaces it.
@@ -337,7 +337,7 @@ test.describe('sign in with Apple or Google', () => {
     await expect(hint).toContainText('No code? If you signed up with');
     await expect(hint).toContainText('Test provider');
     await expect(hint).toContainText('your account has no password to reset');
-    await page.getByRole('link', { name: 'Log in screen' }).click();
+    await page.getByRole('link', { name: 'Sign in screen' }).click();
     await expect(page.getByRole('button', { name: PROVIDER_BUTTON })).toBeVisible();
   });
 });

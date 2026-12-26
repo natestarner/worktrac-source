@@ -6,6 +6,7 @@ import {
   formatDistance,
   formatPace,
   hasDistance,
+  isImplausiblePace,
   stepDistance,
 } from './distance';
 import { formatRestTime } from './datetime';
@@ -89,6 +90,28 @@ describe('a set with a distance, as text', () => {
   });
 });
 
+describe('a pace nobody goes', () => {
+  const went = (distance, distanceUnit, durationSeconds) => ({ distance, distanceUnit, durationSeconds });
+
+  it('is one past the fastest there is, for each kind of cardio', () => {
+    expect(isImplausiblePace(went(3.1, 'mi', 60), 'pace')).toBe(true);
+    expect(isImplausiblePace(went(20, 'mi', 600), 'speed')).toBe(true);
+    expect(isImplausiblePace(went(2000, 'm', 60), 'split')).toBe(true);
+  });
+
+  it('is never a real one, however fast', () => {
+    expect(isImplausiblePace(went(0.06, 'mi', 9.6), 'pace')).toBe(false); // a 100 m sprint
+    expect(isImplausiblePace(went(1, 'mi', 223), 'pace')).toBe(false); // the mile record
+    expect(isImplausiblePace(went(40, 'mi', 3600), 'speed')).toBe(false);
+    expect(isImplausiblePace(went(500, 'm', 69), 'split')).toBe(false);
+  });
+
+  it('needs both halves to say anything', () => {
+    expect(isImplausiblePace(went(null, null, 60), 'pace')).toBe(false);
+    expect(isImplausiblePace(went(3.1, 'mi', 0), 'pace')).toBe(false);
+  });
+});
+
 describe('what cardio opens on', () => {
   const session = (...sets) => ({ sets });
 
@@ -107,6 +130,14 @@ describe('what cardio opens on', () => {
     expect(computePrefillDraft(session(timed), [], 'kg', null, 'pace')).toMatchObject({
       durationSeconds: 2190, distance: null, distanceUnit: 'km',
     });
+  });
+
+  // Once today has gone past last time, a lift keeps last time's last set and a run takes today's latest.
+  it('repeats the run just finished, not an older one, once last time runs out', () => {
+    const today = { ...run, durationSeconds: 1500, distance: 3.1 };
+    expect(computePrefillDraft(session(run), [today], 'lb', null, 'pace')).toMatchObject({ durationSeconds: 1500, distance: 3.1 });
+    const second = { ...run, durationSeconds: 600, distance: 1 };
+    expect(computePrefillDraft(session(run, second), [today], 'lb', null, 'pace')).toMatchObject({ durationSeconds: 600, distance: 1 });
   });
 
   it('says nothing about distance for any other exercise', () => {

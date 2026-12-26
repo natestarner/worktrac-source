@@ -92,13 +92,13 @@ describe('ResetPasswordPage', () => {
   // The one hint that works on a new device: an Apple "Hide My Email" account is under a relay
   // address, so the email typed here matches nothing and no code will come.
   describe('"No code?" for an Apple or Google account', () => {
-    it('names the providers this build offers and points at Log in', () => {
+    it('names the providers this build offers and points at Sign in', () => {
       availableSignInProviders.mockReturnValue(['apple', 'google']);
       renderWithEmail();
       expect(screen.getByTestId('reset-no-code-provider-hint')).toHaveTextContent(
-        'No code? If you signed up with Apple or Google, your account has no password to reset: tap Continue with Apple or Google on the Log in screen instead.',
+        'No code? If you signed up with Apple or Google, your account has no password to reset: tap Continue with Apple or Google on the Sign in screen instead.',
       );
-      expect(screen.getByRole('link', { name: 'Log in screen' })).toHaveAttribute('href', '/login');
+      expect(screen.getByRole('link', { name: 'Sign in screen' })).toHaveAttribute('href', '/login');
     });
 
     it('is not shown where no provider is offered', () => {

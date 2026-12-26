@@ -1,4 +1,4 @@
-import { comparableValue, distanceMeasure, epley, isBetterRecord, ranksOnValue, ranksOnWeight, setHasNumbers, speedMeasure, weightLb } from './formulas';
+import { comparableValue, distanceMeasure, epley, isBodyweightReps, outranks, ranksOnValue, ranksOnWeight, setHasNumbers, speedMeasure, weightLb } from './formulas';
 import { sessionVolume, volumeKindOf } from './sessionVolume';
 
 // Client-side mirror of StatsService#getLastSession / #getBest
@@ -7,10 +7,14 @@ import { sessionVolume, volumeKindOf } from './sessionVolume';
 // this produces the SAME answer as the server endpoint, not a degraded approximation. Used by
 // ExerciseDetail.jsx as a fallback when the live exerciseSummary query has no data yet
 // (offline, or lie-fi where the fetch is attempted but fails).
-export function deriveExerciseSummaryFromHistory(history, exerciseId, excludeSessionId, liveSessionStartedAt) {
+//
+// `pastStartedAt` is the start of the past workout on screen, or null for today's: "Last time" there is
+// the workout before it, never one done since. The records stay all-time.
+export function deriveExerciseSummaryFromHistory(history, exerciseId, excludeSessionId, liveSessionStartedAt, pastStartedAt = null) {
   return {
-    lastSession: deriveLastSession(history, exerciseId, excludeSessionId),
+    lastSession: deriveLastSession(history, exerciseId, excludeSessionId, pastStartedAt),
     best: deriveBest(history, exerciseId),
+    bodyweightReps: mostBodyweightReps((history || []).flatMap((s) => findEntry(s, exerciseId)?.sets ?? [])),
     heaviestWeightLb: deriveHeaviestWeightLb(history, exerciseId),
     ...deriveDistanceBests(history, exerciseId),
     ...deriveBestSessionVolume(history, exerciseId, excludeSessionId, liveSessionStartedAt),
@@ -52,14 +56,21 @@ function findEntry(session, exerciseId) {
   return session.entries.find((e) => e.exerciseId === exerciseId);
 }
 
+// Whether a workout comes before the past one on screen. Always, when that is today's (`pastStartedAt`
+// null): a live workout is the newest there is, and its start can be this device's own clock.
+export function isBeforePast(startedAt, pastStartedAt) {
+  return pastStartedAt == null || Date.parse(startedAt) < Date.parse(pastStartedAt);
+}
+
 // Most recent *other* session (history is already ordered most-recent-first by the backend)
 // whose entries include this exercise. Mirrors StatsService#getLastSession's exclusion, and its
 // choice to pass over a workout with no numbers in it (a timed routine saved without any) while an
 // earlier one has some: "Last time" is there to be beaten, and "— — —" hid the useful one.
-export function deriveLastSession(history, exerciseId, excludeSessionId) {
+export function deriveLastSession(history, exerciseId, excludeSessionId, pastStartedAt = null) {
   let withoutNumbers = null;
   for (const session of history || []) {
     if (excludeSessionId && session.id === excludeSessionId) continue;
+    if (!isBeforePast(session.startedAt, pastStartedAt)) continue;
     const entry = findEntry(session, exerciseId);
     if (!entry) continue;
     const last = { sessionId: session.id, startedAt: session.startedAt, sets: entry.sets, note: entry.note ?? null };
@@ -72,11 +83,12 @@ export function deriveLastSession(history, exerciseId, excludeSessionId) {
 // The latest set with its weight recorded and the latest with its reps recorded, from any workout
 // but the one in view: what the Log fields fall back to when the last workout has neither
 // (formulas.js#computePrefillDraft). Each is a set or null; `history` is newest first.
-export function lastKnownNumbers(history, exerciseId, excludeSessionId) {
+export function lastKnownNumbers(history, exerciseId, excludeSessionId, pastStartedAt = null) {
   let weighed = null;
   let counted = null;
   for (const session of history || []) {
     if (excludeSessionId && session.id === excludeSessionId) continue;
+    if (!isBeforePast(session.startedAt, pastStartedAt)) continue;
     const sets = [...(findEntry(session, exerciseId)?.sets ?? [])].reverse();
     weighed ??= sets.find((s) => !s.weightNotRecorded) ?? null;
     counted ??= sets.find((s) => !s.repsNotRecorded) ?? null;
@@ -98,29 +110,25 @@ export function lastKnownNumbers(history, exerciseId, excludeSessionId) {
 // asked "does this TIE the all-time best", so a later, lighter set that happened to tie the
 // PRE-offline best got badged instead.)
 //
-// Ranks on comparableLb (never raw est1rm) so the weight-0 bodyweight guard is preserved, and uses
-// strict `>` so an equal set never displaces the one already recorded -- same rules as deriveBest.
+// Ranks with outranks(), so an equal set never displaces the one already recorded -- same rule as deriveBest.
 //
 // Deliberately a max, so it can only ever RAISE the best. An offline DELETE (or downward edit) of
 // an already-synced set that was the all-time best therefore still leaves the best stale-high
 // until the outbox drains -- a known, accepted gap; see `.claude/rules/log-screen.md`.
-// Ranks through comparableValue, so a hold is folded on its DURATION. Routing a hold through
+// outranks() ranks through comparableValue, so a hold is folded on its DURATION. Routing a hold through
 // comparableLb instead would read its weight-0/reps-0 pair as a comparable of 0, the max would
 // silently become a no-op, and the PR pill would land on the wrong row for the entire outage --
 // the exact failure this function exists to prevent, just via a different measure.
 export function mergeBestWithLocalSets(best, sets, localSessionStartedAt) {
   let merged = best ?? null;
-  let mergedComparable = merged ? comparableValue(merged) : null;
   for (const set of sets || []) {
     const isHold = set?.durationSeconds != null;
     if (!isHold && (set?.weight == null || set?.reps == null)) continue;
     if (isHold && set?.weight == null) continue;
     if (!ranksOnValue(set)) continue;
-    const candidateComparable = comparableValue(set);
-    // A tie goes to the heavier load (formulas.js#isBetterRecord), like the server's best, so the
-    // celebration compares the next set against the right weight.
-    if (mergedComparable === null || isBetterRecord(candidateComparable, weightLb(set), mergedComparable, weightLb(merged))) {
-      mergedComparable = candidateComparable;
+    // A tie goes to the heavier load, like the server's best, so the celebration compares the next set
+    // against the right weight.
+    if (merged === null || outranks(set, merged)) {
       // A set that hasn't synced has no SERVER session to date it by, but it does have a date:
       // it was logged into the session happening right now. `localSessionStartedAt` carries that,
       // falling back to now for the offline stretch where the session itself has no id or start
@@ -143,16 +151,14 @@ export function mergeBestWithLocalSets(best, sets, localSessionStartedAt) {
 // mirrors StatsService#getBest, which never excludes a session either.
 function deriveBest(history, exerciseId) {
   let best = null;
-  let bestComparable = null;
-  for (const session of history || []) {
+  // Oldest first, so the day you first did it keeps the record, as on the PRs board.
+  for (const session of [...(history || [])].reverse()) {
     const entry = findEntry(session, exerciseId);
     if (!entry) continue;
     for (const set of entry.sets) {
       // A weight not recorded or a Countdown's time ranks for nothing on value (StatsService#bestSet).
       if (!ranksOnValue(set)) continue;
-      const candidateComparable = comparableValue(set);
-      if (bestComparable === null || isBetterRecord(candidateComparable, weightLb(set), bestComparable, weightLb(best))) {
-        bestComparable = candidateComparable;
+      if (best === null || outranks(set, best)) {
         best = {
           weight: set.weight,
           reps: set.reps,
@@ -351,16 +357,29 @@ function isRankableBest(best) {
   return best != null && typeof best === 'object' && Number.isFinite(comparableValue(best));
 }
 
-// The stronger of the summary's best and history's, ranked like every other best (comparableValue,
-// strict `>` so the summary's stands on a tie). With no usable history best this returns `best`
+// The stronger of the summary's best and history's, ranked like every other best (formulas.js#outranks, so
+// the summary's stands on a tie). With no usable history best this returns `best`
 // untouched -- including whatever the summary held -- so a missing, empty or failed history leaves
 // the record check exactly as it was.
 export function mergeBestWithHistory(best, historyBest) {
   if (!isRankableBest(historyBest)) return best ?? null;
   if (!isRankableBest(best)) return historyBest;
-  return isBetterRecord(comparableValue(historyBest), weightLb(historyBest), comparableValue(best), weightLb(best))
-    ? historyBest
-    : best;
+  return outranks(historyBest, best) ? historyBest : best;
+}
+
+// The most reps in one set at bodyweight, or null for none: what a bodyweight set is held to, however much
+// weight the exercise's best set has on it (prDetection.js#beatsPrior). Mirrors ExerciseSummaryDto's.
+function mostBodyweightReps(sets) {
+  return sets.filter((set) => isBodyweightReps(set) && ranksOnValue(set)).reduce((most, set) => Math.max(most ?? 0, set.reps), null);
+}
+
+// That number against everything the device knows: the summary's, history's and the sets on screen. A summary
+// from before it carried one says only its best set, by the old ranking, which no bodyweight set of theirs was
+// above. So that is what stands in for it, and no record is claimed that isn't one.
+export function effectiveBodyweightReps(summary, derivedSummary, sets) {
+  const unsaid = summary?.best != null && summary.bodyweightReps === undefined;
+  const known = unsaid ? Math.ceil(comparableValue(summary.best)) : summary?.bodyweightReps;
+  return mergePriorWithHistory(mergePriorWithHistory(known, derivedSummary?.bodyweightReps), mostBodyweightReps(sets || []));
 }
 
 // The higher of two numeric priors (top weight, or a session volume already re-expressed in one

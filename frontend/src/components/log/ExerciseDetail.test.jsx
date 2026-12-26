@@ -67,6 +67,11 @@ beforeEach(() => {
 });
 const exercise = { id: 1, name: 'Bench Press', tags: [], isFavorite: true, setupFields: [] };
 
+// The record card's number and the set behind it, which is an element of its own (.best-set) so a phone
+// can put it on a second line. A row of the day's sets reads the same as that set: ignore it there.
+const recordCard = (text) => (_, element) =>
+  element.classList.contains('summary-card-value') && text.test(element.textContent);
+
 // "Typed more recently than anything currently on screen." ExerciseDetail only re-seeds the draft
 // once the set count has INCREASED past the stamp, so a count nothing can exceed keeps a seeded
 // draft owned for a whole test. That is exactly what these cases mean: the person typed this
@@ -284,13 +289,13 @@ describe('ExerciseDetail with a self-paced target', () => {
   it('never replaces a number the person typed', async () => {
     useAppState.mockReturnValue({ ...typedDraft({ weight: 60, reps: 6 }), setDraft });
     renderExerciseDetail({ target: same });
-    await screen.findByText('55 lb × 8');
+    await screen.findByText('55 lb × 8', { ignore: '.best-set' });
     expect(setDraft).not.toHaveBeenCalled();
   });
 
   it('opens on the target, says which set is next, and pages on to last time and back', async () => {
     renderExerciseDetail({ target: same, targetSetsLogged: 1 });
-    expect(await screen.findByText('55 lb × 8')).toBeInTheDocument();
+    expect(await screen.findByText('55 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
     expect(screen.getByText('Set 2 of 3')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Show last time' }));
     expect(screen.getByText('Last time').closest('.summary-card-page')).not.toHaveAttribute('aria-hidden');
@@ -301,7 +306,7 @@ describe('ExerciseDetail with a self-paced target', () => {
   it('gives a target the row to itself until there is a best', async () => {
     getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
     renderExerciseDetail({ target: same });
-    expect(await screen.findByText('55 lb × 8')).toBeInTheDocument();
+    expect(await screen.findByText('55 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
     expect(screen.queryByText('No PR yet')).not.toBeInTheDocument();
   });
 
@@ -318,14 +323,14 @@ describe('ExerciseDetail with a self-paced target', () => {
   it('is the only page for someone who has never done the exercise', async () => {
     getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
     renderExerciseDetail({ target: same });
-    expect(await screen.findByText('55 lb × 8')).toBeInTheDocument();
+    expect(await screen.findByText('55 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Show / })).not.toBeInTheDocument();
     expect(screen.queryByText(/Last time/)).not.toBeInTheDocument();
   });
 
   it('says nothing about sets for a target kept from when the routine was Timed', async () => {
     renderExerciseDetail({ target: { count: null, sets: [t(135, 5)], differ: false } });
-    expect(await screen.findByText('135 lb × 5')).toBeInTheDocument();
+    expect(await screen.findByText('135 lb × 5', { ignore: '.best-set' })).toBeInTheDocument();
     expect(screen.queryByText(/^Set \d of/)).not.toBeInTheDocument();
     await seeded({ weight: 135, reps: 5 });
   });
@@ -388,6 +393,36 @@ describe('ExerciseDetail PR celebration payload', () => {
     expect(rowFor('est1rm')).toMatchObject({ caption: '185 lb × 5', valueText: '215.8 lb' });
   });
 
+  // What the card adds: how much was beaten, from the priors the record was judged against, and the climb,
+  // from the History on this device. The two read different sources on purpose (Free's History is 90 days).
+  it('says what each record beat, and draws the climb from History', async () => {
+    useAppState.mockReturnValue(typedDraft({ weight: 185, reps: 5 }));
+    getExerciseSummary.mockResolvedValue({
+      lastSession: null,
+      best: { weight: 175, reps: 5, unit: 'lb', est1rm: 204.2, sessionStartedAt: '2026-03-01T10:00:00Z' },
+      heaviestWeightLb: 180,
+    });
+    const workout = (id, startedAt, weight) => ({
+      id, startedAt, entries: [{ exerciseId: 1, sets: [{ id, weight, reps: 5, unit: 'lb' }], note: null }],
+    });
+    getHistory.mockResolvedValue([workout(3, '2026-02-01T10:00:00Z', 155), workout(2, '2026-01-01T10:00:00Z', 135)]);
+    const { queryClient } = renderExerciseDetail();
+    await waitFor(() => {
+      expect(queryClient.getQueryData(queryKeys.history(7))).toHaveLength(2);
+      expect(queryClient.isFetching()).toBe(0);
+    });
+
+    fireEvent.click(await screen.findByText('Log set'));
+
+    await waitFor(() => expect(showCelebration).toHaveBeenCalled());
+    expect(rowFor('est1rm').gain).toEqual({ words: '11.6 lb', short: '+11.6 lb' });
+    expect(rowFor('heaviest')).toMatchObject({ caption: 'for 5 reps', gain: { short: '+5 lb' } });
+    expect(showCelebration.mock.calls[0][0]).toMatchObject({
+      picture: { name: 'Bench Press' },
+      climb: { points: [{ label: '157.5 lb' }, { label: '180.8 lb' }, { label: '215.8 lb' }], prs: 2 },
+    });
+  });
+
   // THE REGRESSION, reported from the app: create a timed exercise, put a weight AND a time on it,
   // log it, and the PR overlay called it "Bodyweight".
   //
@@ -427,6 +462,21 @@ describe('ExerciseDetail PR celebration payload', () => {
 
     await waitFor(() => expect(showCelebration).toHaveBeenCalled());
     expect(rowFor('est1rm').label).toBe('Most reps');
+  });
+
+  // Nate, Dec 26, 2026: the best is the weighted set, and the most reps without weight is still a record.
+  it('celebrates more reps at bodyweight on an exercise whose best has weight on it, and says by how many', async () => {
+    getExerciseSummary.mockResolvedValue({
+      lastSession: null, best: { weight: 25, reps: 8, unit: 'lb', est1rm: 31.7 }, bodyweightReps: 12, heaviestWeightLb: 25, bestSessionVolume: null,
+    });
+    useAppState.mockReturnValue(typedDraft({ weight: 0, reps: 14 }));
+    renderExerciseDetail();
+    expect(await screen.findByText('This would be a Most reps PR')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Log set'));
+
+    await waitFor(() => expect(showCelebration).toHaveBeenCalled());
+    expect(rowFor('est1rm')).toMatchObject({ label: 'Most reps', valueText: '14 reps', gain: { words: '2 reps' } });
   });
 
   it('names a hold record by its duration, weighted or not', async () => {
@@ -600,7 +650,7 @@ describe('ExerciseDetail PR celebration payload', () => {
 
     // Wait for the prior best to actually land: `ready` lets "Log set" render while the summary
     // query is still in flight, so clicking immediately races it and the set reads as first-ever.
-    await screen.findByText(/\(100 lb × 5\)/);
+    await screen.findByText(recordCard(/from 100 lb × 5/));
     fireEvent.click(await screen.findByText('Log set'));
 
     await waitFor(() => expect(showCelebration).toHaveBeenCalled());
@@ -623,7 +673,7 @@ describe('ExerciseDetail PR celebration payload', () => {
 
     // Same race as above: without this the summary has not landed, the set looks first-ever, and
     // the assertion below passes or fails on timing rather than on the rule it is testing.
-    await screen.findByText(/\(500 lb × 5\)/);
+    await screen.findByText(recordCard(/from 500 lb × 5/));
     fireEvent.click(await screen.findByText('Log set'));
 
     // The set still logs -- that is the part that matters.
@@ -820,7 +870,7 @@ describe('ExerciseDetail first-time celebration: quiet only when certain', () =>
 
     await retype({ weight: 125, reps: 8 });
     await logSet();
-    expect(await screen.findByText('125 lb × 8')).toBeInTheDocument();
+    expect(await screen.findByText('125 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
 
     expect(showCelebration).toHaveBeenCalledTimes(1);
   });
@@ -1271,6 +1321,20 @@ describe('ExerciseDetail Last time card: switching to the best-volume session', 
     expect(screen.getByRole('button', { name: 'Show best volume' })).toBeInTheDocument();
   });
 
+  // The note is the last workout's. Under another workout's sets it would read as theirs, but its space
+  // stays, so turning the card never moves the steppers.
+  it("hides the last workout's note while the best-volume page shows", async () => {
+    getExerciseSummary.mockResolvedValue(summaryWith(LAST, BEST));
+    useAppState.mockReturnValue(prefillDraft());
+    const { queryClient } = renderExerciseDetail();
+    await bothLanded(queryClient);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show best volume' }));
+    expect(screen.getByText('last note')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Show last time' }));
+    expect(screen.getByText('last note')).toBeVisible();
+  });
+
   // The header no longer carries the date, so each view says when -- and how much, the number the
   // best-volume workout is best at.
   it("captions each view with that workout's total volume", async () => {
@@ -1379,6 +1443,21 @@ describe('ExerciseDetail close-to-a-PR hint', () => {
     renderExerciseDetail();
 
     expect(await screen.findByText('2 more reps for an Est. 1RM PR')).toBeInTheDocument();
+  });
+
+  // 100 x 8 ties 95 x 10 at 126.7 with more on the bar, which logging it celebrates.
+  it('counts a tie at a heavier load, as the celebration does', async () => {
+    getExerciseSummary.mockResolvedValue({
+      lastSession: null, best: { weight: 95, reps: 10, unit: 'lb', est1rm: 126.7 }, heaviestWeightLb: 95, bestSessionVolumeLb: 100000,
+    });
+    useAppState.mockReturnValue(typedDraft({ weight: 100, reps: 8 }));
+    const { unmount } = renderExerciseDetail();
+    expect(await screen.findByText('This would be an Est. 1RM PR')).toBeInTheDocument();
+    unmount();
+
+    useAppState.mockReturnValue(typedDraft({ weight: 100, reps: 7 }));
+    renderExerciseDetail();
+    expect(await screen.findByText('1 more rep for an Est. 1RM PR')).toBeInTheDocument();
   });
 
   it('singularizes at one rep', async () => {
@@ -1490,6 +1569,16 @@ describe('ExerciseDetail close-to-a-PR hint', () => {
 
     expect(await screen.findByText('1 more rep for a Most reps PR')).toBeInTheDocument();
   });
+
+  it('counts to the best with weight on once there is some on the draft, whatever was done without', async () => {
+    getExerciseSummary.mockResolvedValue({
+      lastSession: null, best: { weight: 25, reps: 8, unit: 'lb', est1rm: 31.7 }, bodyweightReps: 35, heaviestWeightLb: 25, bestSessionVolumeLb: null,
+    });
+    useAppState.mockReturnValue(typedDraft({ weight: 25, reps: 7 }));
+    renderExerciseDetail();
+
+    expect(await screen.findByText('2 more reps for an Est. 1RM PR')).toBeInTheDocument();
+  });
 });
 
 // The session note glyph must be ghosted with no callout when the current session has no
@@ -1514,7 +1603,7 @@ describe('ExerciseDetail exercise notes', () => {
     getSessionExerciseNote.mockResolvedValue(null);
     renderExerciseDetail({ liveSession: { id: 101 } });
 
-    expect(await screen.findByRole('button', { name: 'Add a note for this session' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Add a note for this workout' })).toBeInTheDocument();
     expect(screen.queryByText('Shoulder felt off today')).not.toBeInTheDocument();
   });
 
@@ -1522,7 +1611,7 @@ describe('ExerciseDetail exercise notes', () => {
     getSessionExerciseNote.mockResolvedValue({ sessionId: 101, exerciseId: 1, note: 'Shoulder felt off today' });
     renderExerciseDetail({ liveSession: { id: 101 } });
 
-    expect(await screen.findByRole('button', { name: 'Edit note for this session' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Edit note for this workout' })).toBeInTheDocument();
     expect(screen.getByText('Shoulder felt off today')).toBeInTheDocument();
   });
 
@@ -1544,7 +1633,7 @@ describe('ExerciseDetail exercise notes', () => {
     saveLiveExerciseNote.mockResolvedValue({ sessionId: 101, exerciseId: 1, note: 'Cut it short' });
     renderExerciseDetail({ liveSession: null });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add a note for this session' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a note for this workout' }));
     fireEvent.change(screen.getByPlaceholderText('Write a note...'), { target: { value: 'Cut it short' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -1558,7 +1647,7 @@ describe('ExerciseDetail exercise notes', () => {
     saveSessionExerciseNote.mockResolvedValue({ sessionId: 55, exerciseId: 1, note: 'Backfilled note' });
     renderExerciseDetail({ editingSessionId: 55, liveSession: null });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add a note for this session' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a note for this workout' }));
     fireEvent.change(screen.getByPlaceholderText('Write a note...'), { target: { value: 'Backfilled note' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -1581,7 +1670,7 @@ describe('ExerciseDetail exercise notes', () => {
 
     onlineManager.setOnline(false);
     try {
-      fireEvent.click(await screen.findByRole('button', { name: 'Add a note for this session' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Add a note for this workout' }));
       fireEvent.change(screen.getByPlaceholderText('Write a note...'), { target: { value: 'Cut it short' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -1592,7 +1681,7 @@ describe('ExerciseDetail exercise notes', () => {
       // text -- while it's still open, the modal's own <textarea> also contains "Cut it short",
       // which would collide with the callout's text.
       await waitFor(() => expect(screen.queryByPlaceholderText('Write a note...')).not.toBeInTheDocument());
-      expect(await screen.findByRole('button', { name: 'Edit note for this session' })).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Edit note for this workout' })).toBeInTheDocument();
       expect(screen.getByText('Cut it short')).toBeInTheDocument();
 
       onlineManager.setOnline(true);
@@ -1834,7 +1923,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
     fireEvent.click(await screen.findByText('Log set'));
 
     await waitFor(() => expect(setsList()).not.toBeNull());
-    expect(screen.getByText('135 lb × 8')).toBeInTheDocument();
+    expect(screen.getByText('135 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
     expect(screen.getByText(/Saving/)).toBeInTheDocument();
 
     listSessionSets.mockResolvedValue([{ id: 201, weight: 135, reps: 8, unit: 'lb' }]);
@@ -1917,7 +2006,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
     try {
       fireEvent.click(await screen.findByText('Log set'));
 
-      expect(await screen.findByText('135 lb × 8')).toBeInTheDocument();
+      expect(await screen.findByText('135 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
       expect(logLiveSet).not.toHaveBeenCalled();
@@ -1944,7 +2033,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
-      await waitFor(() => expect(screen.queryByText('135 lb × 8')).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByText('135 lb × 8', { ignore: '.best-set' })).not.toBeInTheDocument());
       // Cancelled outright -- not left queued as a delete against a set id that doesn't exist.
       expect(queryClient.getMutationCache().getAll().filter((m) => m.state.status === 'pending')).toHaveLength(0);
     } finally {
@@ -1968,7 +2057,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
     onlineManager.setOnline(false);
     try {
       fireEvent.click(await screen.findByText('Log set'));
-      expect(await screen.findByText('135 lb × 8')).toBeInTheDocument();
+      expect(await screen.findByText('135 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
       const createBefore = queryClient.getMutationCache().getAll().find((m) => m.options.mutationKey[0] === 'logSet');
 
       fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
@@ -1979,7 +2068,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
       // The row shows the correction immediately...
-      expect(await screen.findByText('137.5 lb × 8')).toBeInTheDocument();
+      expect(await screen.findByText('137.5 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
       // ...but the CREATE itself was never removed or recreated -- same object, same slot in the
       // shared outbox scope, so it can't be pushed out of enqueue order the way the old
       // replacePendingLogSet approach could.
@@ -2015,7 +2104,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
       // "Set 2" (by array/insertion order): dispatched first, but with a LATER clientLoggedAt --
       // through the real UI flow.
       fireEvent.click(button);
-      expect(await screen.findByText('135 lb × 8')).toBeInTheDocument();
+      expect(await screen.findByText('135 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
 
       // "Set 1" (by true clientLoggedAt): dispatched SECOND against the mutation cache (bypassing
       // the mocked, static useAppState draft), but stamped with an EARLIER clientLoggedAt -- e.g.
@@ -2039,9 +2128,9 @@ describe('ExerciseDetail in-flight visual feedback', () => {
       });
 
       // Despite arriving SECOND in the cache, its EARLIER clientLoggedAt puts it first on screen.
-      const earlierRow = (await screen.findByText('145 lb × 12')).parentElement;
+      const earlierRow = (await screen.findByText('145 lb × 12', { ignore: '.best-set' })).parentElement;
       expect(within(earlierRow).getByText('Set 1')).toBeInTheDocument();
-      const laterRow = screen.getByText('135 lb × 8').parentElement;
+      const laterRow = screen.getByText('135 lb × 8', { ignore: '.best-set' }).parentElement;
       expect(within(laterRow).getByText('Set 2')).toBeInTheDocument();
     } finally {
       onlineManager.setOnline(true);
@@ -2062,7 +2151,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
     ]);
     logLiveSet.mockImplementation(() => new Promise(() => {}));
     const { queryClient } = renderExerciseDetail({ liveSession: { id: 101 } });
-    expect(await screen.findByText('135 lb × 5')).toBeInTheDocument();
+    expect(await screen.findByText('135 lb × 5', { ignore: '.best-set' })).toBeInTheDocument();
 
     onlineManager.setOnline(false);
     try {
@@ -2086,9 +2175,9 @@ describe('ExerciseDetail in-flight visual feedback', () => {
           .catch(() => {});
       });
 
-      const laterRow = (await screen.findByText('185 lb × 8')).parentElement;
+      const laterRow = (await screen.findByText('185 lb × 8', { ignore: '.best-set' })).parentElement;
       expect(within(laterRow).getByText('Set 2')).toBeInTheDocument();
-      const baselineRow = screen.getByText('135 lb × 5').parentElement;
+      const baselineRow = screen.getByText('135 lb × 5', { ignore: '.best-set' }).parentElement;
       expect(within(baselineRow).getByText('Set 1')).toBeInTheDocument();
     } finally {
       onlineManager.setOnline(true);
@@ -2120,7 +2209,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
     try {
       await queueSetUnder(queryClient, tempId, { weight: 60, reps: 10, tempId: 'test-temp-remapped' });
 
-      const row = (await screen.findByText('60 lb × 10')).parentElement;
+      const row = (await screen.findByText('60 lb × 10', { ignore: '.best-set' })).parentElement;
       expect(within(row).getByText('Set 1')).toBeInTheDocument();
     } finally {
       onlineManager.setOnline(true);
@@ -2143,9 +2232,9 @@ describe('ExerciseDetail in-flight visual feedback', () => {
       // A set for THIS exercise as a positive control, so the absences below are not vacuous.
       await queueSetUnder(queryClient, exercise.id, { weight: 90, reps: 10, tempId: 'test-temp-mine' });
 
-      expect(await screen.findByText('90 lb × 10')).toBeInTheDocument();
-      expect(screen.queryByText('70 lb × 10')).not.toBeInTheDocument();
-      expect(screen.queryByText('80 lb × 10')).not.toBeInTheDocument();
+      expect(await screen.findByText('90 lb × 10', { ignore: '.best-set' })).toBeInTheDocument();
+      expect(screen.queryByText('70 lb × 10', { ignore: '.best-set' })).not.toBeInTheDocument();
+      expect(screen.queryByText('80 lb × 10', { ignore: '.best-set' })).not.toBeInTheDocument();
     } finally {
       onlineManager.setOnline(true);
     }
@@ -2259,7 +2348,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
 
     fireEvent.click(await screen.findByText('Log set'));
 
-    await waitFor(() => expect(screen.getByText('135 lb × 8')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('135 lb × 8', { ignore: '.best-set' })).toBeInTheDocument());
     expect(await screen.findByRole('button', { name: 'Edit' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
     expect(screen.queryByText(/Saving/)).not.toBeInTheDocument();
@@ -2288,7 +2377,7 @@ describe('ExerciseDetail in-flight visual feedback', () => {
 
     fireEvent.click(await screen.findByText('Log set'));
 
-    await waitFor(() => expect(screen.getByText('135 lb × 8')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('135 lb × 8', { ignore: '.best-set' })).toBeInTheDocument());
     expect(showToast).not.toHaveBeenCalled();
     expect(setsList()).not.toBeNull();
   });
@@ -2318,7 +2407,7 @@ describe('ExerciseDetail sets list independent of the summary/PR read', () => {
     renderExerciseDetail({ liveSession: { id: 101 } });
 
     await waitFor(() => expect(setsList()).not.toBeNull());
-    expect(screen.getByText('135 lb × 8')).toBeInTheDocument();
+    expect(screen.getByText('135 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
     // The summary cards, unlike the sets list, legitimately stay in their loading state.
     expect(screen.queryByText(/Last time/)).not.toBeInTheDocument();
   });
@@ -2332,7 +2421,7 @@ describe('ExerciseDetail sets list independent of the summary/PR read', () => {
     fireEvent.click(await screen.findByText('Log set'));
 
     await waitFor(() => expect(setsList()).not.toBeNull());
-    expect(screen.getByText('135 lb × 8')).toBeInTheDocument();
+    expect(screen.getByText('135 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
     expect(screen.queryByText(/Last time/)).not.toBeInTheDocument();
   });
 });
@@ -2398,7 +2487,7 @@ describe('ExerciseDetail summary fallback to warmed history (offline + lie-fi)',
       );
 
       expect(await screen.findByText('135lb×8')).toBeInTheDocument();
-      expect(screen.getByText(/171 lb\s*\(135 lb × 8\)/)).toBeInTheDocument();
+      expect(screen.getByText(recordCard(/171 lb from 135 lb × 8/))).toBeInTheDocument();
       expect(getExerciseSummary).not.toHaveBeenCalled();
     } finally {
       onlineManager.setOnline(true);
@@ -2414,7 +2503,7 @@ describe('ExerciseDetail summary fallback to warmed history (offline + lie-fi)',
     renderExerciseDetail();
 
     expect(await screen.findByText('135lb×8')).toBeInTheDocument();
-    expect(screen.getByText(/171 lb\s*\(135 lb × 8\)/)).toBeInTheDocument();
+    expect(screen.getByText(recordCard(/171 lb from 135 lb × 8/))).toBeInTheDocument();
     await waitFor(() => expect(getExerciseSummary).toHaveBeenCalled());
   });
 
@@ -2489,7 +2578,7 @@ describe('ExerciseDetail PR badge folds in sets that have not synced yet', () =>
   }
 
   function rowFor(text) {
-    return screen.getByText(text).parentElement;
+    return screen.getByText(text, { ignore: '.best-set' }).parentElement;
   }
 
   function logSetButton() {
@@ -2515,15 +2604,15 @@ describe('ExerciseDetail PR badge folds in sets that have not synced yet', () =>
       );
 
       // Baseline: the warmed-history best, before anything is logged this session.
-      expect(await screen.findByText(/171 lb\s*\(135 lb × 8\)/)).toBeInTheDocument();
+      expect(await screen.findByText(recordCard(/171 lb from 135 lb × 8/))).toBeInTheDocument();
 
       fireEvent.click(screen.getByText('Log set'));
-      expect(await screen.findByText('185 lb × 8')).toBeInTheDocument();
+      expect(await screen.findByText('185 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
 
       // The offline set beats the warmed best, so it is the PR -- and the Best card must move
       // with it, even though `history` cannot know about it until the outbox drains.
       expect(within(rowFor('185 lb × 8')).getByTitle(/^Personal record/)).toBeInTheDocument();
-      expect(screen.getByText(/234.3 lb\s*\(185 lb × 8\)/)).toBeInTheDocument();
+      expect(screen.getByText(recordCard(/234.3 lb from 185 lb × 8/))).toBeInTheDocument();
 
       // ⚠️ It NAMES which records fell, exactly as History does -- this row took both, because
       // 185 beats the 135 top weight as well as the 171 est. 1RM. The old green "PR" token said
@@ -2537,7 +2626,7 @@ describe('ExerciseDetail PR badge folds in sets that have not synced yet', () =>
       // click fired immediately would be silently swallowed.
       await waitFor(() => expect(logSetButton()).not.toHaveAttribute('aria-busy'));
       fireEvent.click(screen.getByText('Log set'));
-      expect(await screen.findByText('135 lb × 8')).toBeInTheDocument();
+      expect(await screen.findByText('135 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
 
       // The lighter set ties the PRE-offline best (171) but not the real one (234.3). Exactly one
       // badge, and it is still on the 185 row.
@@ -2559,12 +2648,12 @@ describe('ExerciseDetail PR badge folds in sets that have not synced yet', () =>
 
     renderWithQuery(<Harness />);
 
-    expect(await screen.findByText(/171 lb\s*\(135 lb × 8\)/)).toBeInTheDocument();
+    expect(await screen.findByText(recordCard(/171 lb from 135 lb × 8/))).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Log set'));
-    expect(await screen.findByText('185 lb × 8')).toBeInTheDocument();
+    expect(await screen.findByText('185 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
 
-    await waitFor(() => expect(screen.getByText(/234.3 lb\s*\(185 lb × 8\)/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(recordCard(/234.3 lb from 185 lb × 8/))).toBeInTheDocument());
     expect(within(rowFor('185 lb × 8')).getByTitle(/^Personal record/)).toBeInTheDocument();
   });
 
@@ -2593,12 +2682,12 @@ describe('ExerciseDetail PR badge folds in sets that have not synced yet', () =>
         </QueryClientProvider>,
       );
 
-      expect(await screen.findByText(/285 lb\s*\(225 lb × 8\)/)).toBeInTheDocument();
+      expect(await screen.findByText(recordCard(/285 lb from 225 lb × 8/))).toBeInTheDocument();
 
       fireEvent.click(screen.getByText('Log set')); // 185x8 -> 234.3, below the 285 best
-      expect(await screen.findByText('185 lb × 8')).toBeInTheDocument();
+      expect(await screen.findByText('185 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
 
-      expect(screen.getByText(/285 lb\s*\(225 lb × 8\)/)).toBeInTheDocument();
+      expect(screen.getByText(recordCard(/285 lb from 225 lb × 8/))).toBeInTheDocument();
       expect(screen.queryByTitle(/^Personal record/)).not.toBeInTheDocument();
     } finally {
       onlineManager.setOnline(true);
@@ -3382,6 +3471,13 @@ describe('ExerciseDetail duration-tracked exercises', () => {
       expect(screen.getByRole('button', { name: /Stop timer/ })).toHaveTextContent('0:42');
     });
 
+    it('its picture is a decoration: the button is named by its words alone', async () => {
+      renderExerciseDetail({ exercise: plank });
+
+      const start = await screen.findByRole('button', { name: 'Start timer' });
+      expect(start.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    });
+
     // Stop fills the field and nothing else. A mis-tap must never commit a set, and "review, then
     // tap Log set" is what the primary button means on every other exercise.
     it('stopping writes the elapsed seconds into the draft without logging', async () => {
@@ -3463,7 +3559,7 @@ describe('ExerciseDetail Customize is unavailable until the exercise exists on t
     renderExerciseDetail({ exercise: { ...exercise, id: 'temp-exercise-abc', optimistic: true } });
 
     expect(screen.getByRole('button', { name: /favorites/ })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /note for this session/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /note for this workout/ })).toBeEnabled();
   });
 });
 
@@ -3513,7 +3609,7 @@ describe('ExerciseDetail Customize is read-only on somebody else\u2019s screen',
     expect(screen.getByRole('button', { name: 'Customize this exercise' })).toBeDisabled();
     // Its neighbours, which were already wrapped -- asserted alongside so the three read as one row.
     expect(screen.getByRole('button', { name: /favorites/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /note for this session/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /note for this workout/ })).toBeDisabled();
   });
 
   it('disables the pinned standing note too, since it opens the same modal', () => {
@@ -3586,6 +3682,18 @@ describe('ExerciseDetail stepper increments, bounds and hold', () => {
     fireEvent.click(await screen.findByTitle('Increase Weight (lb)'));
 
     expect(draft.setDraft).toHaveBeenCalledWith(expect.objectContaining({ weight: 145, source: 'user' }));
+  });
+
+  // 41.25 kg and one tap of 2.5 made 44: the Watch, with the same tap, said 43.75.
+  it('steps by exactly the increment from a weight in quarters', async () => {
+    const draft = typedDraft({ weight: 41.25 });
+    useAppState.mockReturnValue(draft);
+    renderExerciseDetail();
+
+    fireEvent.click(await screen.findByTitle('Increase Weight (lb)'));
+    expect(draft.setDraft).toHaveBeenLastCalledWith(expect.objectContaining({ weight: 43.75 }));
+    fireEvent.click(screen.getByTitle('Decrease Weight (lb)'));
+    expect(draft.setDraft).toHaveBeenLastCalledWith(expect.objectContaining({ weight: 38.75 }));
   });
 
   it('defaults the weight step to 2.5 when the person row predates the preference', async () => {

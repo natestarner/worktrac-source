@@ -417,6 +417,23 @@ export const IconGauge = (props) => (
 
 // Trends tab: the line-and-arrow "trending up" mark, not a dumbbell -- this screen is about the
 // shape of the data over time, not the fact of a workout.
+// Lucide "flame": weeks in a row on Trends.
+export const IconFlame = (props) => (
+  <Icon {...props}>
+    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+  </Icon>
+);
+
+// Not Lucide's: a line that hasn't moved, for a lift that has been level (WorthALook).
+export const IconLevel = (props) => (
+  <Icon {...props}>
+    <path d="M3 12h18" />
+    <circle cx="6" cy="12" r="1.6" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+    <circle cx="18" cy="12" r="1.6" fill="currentColor" />
+  </Icon>
+);
+
 export const IconTrendingUp = (props) => (
   <Icon strokeWidth={1.5} {...props}>
     <path d="M16 7h6v6" />
@@ -469,10 +486,28 @@ export const IconLink = (props) => (
   </Icon>
 );
 
+export const IconUnlink = (props) => (
+  <Icon {...props}>
+    <path d="m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71" />
+    <path d="m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71" />
+    <line x1="8" x2="8" y1="2" y2="5" />
+    <line x1="2" x2="5" y1="8" y2="8" />
+    <line x1="16" x2="16" y1="19" y2="22" />
+    <line x1="19" x2="22" y1="16" y2="16" />
+  </Icon>
+);
+
 export const IconCopy = (props) => (
   <Icon {...props}>
     <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
     <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+  </Icon>
+);
+
+// Lucide "square", filled and a little smaller, so it reads as Stop. The Log page's running timer.
+export const IconStop = (props) => (
+  <Icon {...props} fill="currentColor">
+    <rect width="14" height="14" x="5" y="5" rx="2" />
   </Icon>
 );
 
@@ -578,6 +613,16 @@ export const IconLogOut = (props) => (
     <path d="m16 17 5-5-5-5" />
     <path d="M21 12H9" />
     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+  </Icon>
+);
+
+// Swap an exercise for another: arrows each way (lucide's arrow-right-left, drawn to the set's weight).
+export const IconSwap = (props) => (
+  <Icon {...props}>
+    <path d="m16 3 4 4-4 4" />
+    <path d="M20 7H4" />
+    <path d="m8 21-4-4 4-4" />
+    <path d="M4 17h16" />
   </Icon>
 );
 

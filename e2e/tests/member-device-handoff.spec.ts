@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold } from './support/auth';
-import { outboxCountText, waitForOutboxDrain } from './support/offline';
+import { anyChangesWaiting, outboxCountText, waitForOutboxDrain } from './support/offline';
 import { failNetwork } from './support/faults';
 import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercises';
 
@@ -117,7 +117,7 @@ test.describe('Two members sharing a device', () => {
     // retrying, OR terminally errored. Under the account-only key Sam's writes flushed under Alex's
     // token, the person guards refused them, and a 403 is terminal -- so they would sit in Alex's
     // banner as dead writes, and this assertion is what says they do not.
-    await expect(page.getByText(/waiting to sync/i)).toBeHidden();
+    await expect(anyChangesWaiting(page)).toBeHidden();
     // And Alex is on Alex's own screen, not parked on whoever used the device last.
     await expect(personPill(page, 'Alex')).toHaveAttribute('aria-pressed', 'true');
 
@@ -138,7 +138,7 @@ test.describe('Two members sharing a device', () => {
     blocked.stop();
     await waitForOutboxDrain(page);
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
   });
 
   // BOTH members carrying queued work at once -- the shape the eviction is most dangerous in.
@@ -179,13 +179,13 @@ test.describe('Two members sharing a device', () => {
     blocked.stop();
     await waitForOutboxDrain(page);
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
 
     await logout(page);
     await loginAs(page, alex.email, alex.password);
     await waitForOutboxDrain(page);
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
   });
 
   // THE UPGRADE PATH, in a browser. Everything above is about a device that has only ever known

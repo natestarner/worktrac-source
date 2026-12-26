@@ -6,11 +6,13 @@ import {
   computePrefillDraft,
   prefillWithTarget,
   convertWeight,
+  displayWeight,
   distanceMeasure,
   epley,
   setHasNumbers,
   EST_1RM_REP_CAP,
   isBetterRecord,
+  outranks,
   ranksOnValue,
   ranksOnWeight,
   speedMeasure,
@@ -47,6 +49,12 @@ describe('the shared set-measure rules', () => {
       expect(ranksOnWeight(c.set)).toBe(c.expected.onWeight);
       expect(activeSeconds(c.set)).toBe(c.expected.activeSeconds);
       expect(setHasNumbers(c.set)).toBe(c.expected.hasNumbers);
+    });
+  }
+  for (const c of shared.outranks) {
+    it(`outranks: ${c.name}`, () => {
+      expect(outranks(c.set, c.best)).toBe(c.expected);
+      if (c.expected) expect(outranks(c.best, c.set)).toBe(false);
     });
   }
   const orNull = (text) => (text == null ? null : Number(text));
@@ -123,6 +131,26 @@ describe('convertWeight', () => {
     expect(lb).toBeCloseTo(220.5, 1);
     const backToKg = convertWeight(lb, 'lb', 'kg');
     expect(backToKg).toBeCloseTo(100, 0);
+  });
+});
+
+// The PRs board and Trends get pounds to one decimal, and showed 41.25 kg as 41.5.
+describe('displayWeight', () => {
+  const asSent = (kg) => Math.round(toLb(kg, 'kg') * 10) / 10;
+
+  it('gives a kilo household back the weight it logged, to the quarter and the tenth', () => {
+    for (let tenths = 5; tenths <= 5000; tenths += 1) expect(displayWeight(asSent(tenths / 10), 'kg')).toBe(tenths / 10);
+    for (let quarters = 1; quarters <= 2000; quarters += 1) expect(displayWeight(asSent(quarters / 4), 'kg')).toBe(quarters / 4);
+  });
+
+  it("agrees with the Log screen's own estimate", () => {
+    expect(epley(100, 5)).toBe(116.7);
+    expect(displayWeight(asSent(epley(100, 5)), 'kg')).toBe(116.7);
+  });
+
+  it('reads a pound lift in kilos, and a kilo lift in pounds, to one decimal', () => {
+    expect(displayWeight(225, 'kg')).toBe(102.1);
+    expect(displayWeight(111.33331, 'lb')).toBe(111.3);
   });
 });
 

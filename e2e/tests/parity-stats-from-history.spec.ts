@@ -3,10 +3,11 @@ import { registerHousehold } from './support/auth';
 import { logSetAt, pickExercise, logSetButton, searchTrigger } from './support/exercises';
 import { waitForOutboxDrain } from './support/offline';
 import { forEachConnectivityMode } from './support/parity';
+import { exerciseRecord, openExerciseTrends } from './support/trends';
 
 // The PRs board and Trends are built on the device from History (hooks/useStatsFromHistory.js),
 // with the workout in progress folded in -- its queued sets included. So a record set logged in ANY
-// mode is on the board and in the Trends records table at once, by one code path, and Trends works
+// mode is on the board and on its page in Trends at once, by one code path, and Trends works
 // with no connection at all. docs/architecture/prs-trends-from-history.md.
 //
 // Before this, both were server answers: offline, a record set logged in the basement was absent
@@ -52,10 +53,9 @@ forEachConnectivityMode<void>('a record logged in any mode is on the PRs board a
     await expect(row).toContainText('215.8 lb');
     await expect(row).toContainText('185 lb × 5');
 
-    await page.getByRole('link', { name: 'Trends' }).click();
-    await expect(page).toHaveURL(/\/app\/trends/);
-    await expect(page.getByText('Trends need a connection')).toBeHidden();
-    await expect(page.getByText(/215\.8 lb \(185 lb × 5\)/)).toBeVisible();
+    await openExerciseTrends(page, EXERCISE);
+    await expect(page.getByTestId('exercise-figure')).toHaveText('215.8 lb est. 1RM');
+    await expect(exerciseRecord(page, 'Best est. 1RM')).toContainText('185 lb × 5');
   },
 
   // Synced now: the same record, read from History rather than from the queue.

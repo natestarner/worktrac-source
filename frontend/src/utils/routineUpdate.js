@@ -46,10 +46,12 @@ function typeText(type) {
   return type === 'timed' ? 'Timed' : 'Self-paced';
 }
 
-// Its settings on one line ("0:45 · Rest 0:15"), and a note, which can be long, on its own.
+// Its settings on one line ("0:45 · Rest 0:15"), and a note, which can be long, and each alternative on
+// lines of their own.
 function stepLines(details) {
-  const settings = details.filter((d) => d.field !== 'note').map(stepDetail).filter(Boolean).join(' · ');
-  return [settings, ...details.filter((d) => d.field === 'note').map(stepDetail)].filter(Boolean);
+  const alone = (d) => d.field === 'note' || d.field.startsWith('alternative');
+  const settings = details.filter((d) => !alone(d)).map(stepDetail).filter(Boolean).join(' · ');
+  return [settings, ...details.filter(alone).map(stepDetail)].filter(Boolean);
 }
 
 function stepDetail({ field, from, to }) {
@@ -58,6 +60,9 @@ function stepDetail({ field, from, to }) {
   if (field === 'section') return `In the ${(SECTION_NAMES[to] ?? SECTION_NAMES.main).toLowerCase()}`;
   if (field === 'position') return `Now step ${to}`;
   if (field === 'note') return to == null ? 'Note removed' : `Note: ${to}`;
+  if (field === 'alternative') return to == null ? `Not an alternative now: ${from}` : `New alternative: ${to}`;
+  if (field === 'alternativeKept') return `Not an alternative now: ${from}. You do this one, so it stays yours.`;
+  if (field === 'alternativeNote') return to == null ? `${from}: note removed` : `${from}: ${to}`;
   return null;
 }
 

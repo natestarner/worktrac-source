@@ -10,6 +10,7 @@ import {
   formatDistanceNumber,
   formatPace,
   hasDistance,
+  isImplausiblePace,
   stepDistance,
   styleForSet,
 } from '../../utils/distance';
@@ -77,6 +78,9 @@ export default function EditSetModal({
   // inline wheel by scrolling, the - button by stepping off the bottom -- so this is the single
   // floor they share, and it is deliberately the only one: neither control clamps on its own.
   const tooShort = isDuration && durationSeconds < MIN_HOLD_SECONDS;
+  // The question Log set asks in a dialog, asked in place: a dialog here would be a modal over a modal.
+  const pace = takesDistance ? formatPace({ distance, distanceUnit, durationSeconds }, style) : null;
+  const tooFast = takesDistance && isImplausiblePace({ distance, distanceUnit, durationSeconds }, style);
   // A box emptied here asks for its number, as on the Log screen, and only added weight may be left empty.
   const [typing, setTyping] = useState({});
   const blank = (field, value) => typing[field] === 'empty' || (value == null && typing[field] == null);
@@ -117,8 +121,8 @@ export default function EditSetModal({
       label={weightLabel(loadType, set.unit || 'lb')}
       value={weight}
       size="sm"
-      onDec={() => setWeight(Math.max(0, Math.round(((weight ?? set.weight) - step) * 2) / 2))}
-      onInc={() => setWeight(clampWeight(Math.round(((weight ?? set.weight) + step) * 2) / 2))}
+      onDec={() => setWeight(Math.max(0, Math.round(((weight ?? set.weight) - step) * 100) / 100))}
+      onInc={() => setWeight(clampWeight(Math.round(((weight ?? set.weight) + step) * 100) / 100))}
       // Clamped like the - button is: a typed "-50" parses to -50, and EditSetRequest answers a
       // negative weight with a 400 -- terminal for a durable write, so the edit would be
       // discarded rather than corrected.
@@ -213,7 +217,9 @@ export default function EditSetModal({
       {takesDistance && weightStepper}
       {takesDistance && (
         <p className="edit-set-pace" aria-live="polite">
-          {formatPace({ distance, distanceUnit, durationSeconds }, style) ?? 'Leave distance empty to keep just the time'}
+          {tooFast
+            ? `${pace} looks too fast. Check the distance and the time.`
+            : (pace ?? 'Leave distance empty to keep just the time')}
         </p>
       )}
       <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
@@ -225,7 +231,7 @@ export default function EditSetModal({
           disabled={tooShort || needsWeight || needsReps}
           style={{ flex: 1, padding: 14, background: 'var(--color-accent)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}
         >
-          {needsWeight ? 'Enter a weight' : needsReps ? 'Enter reps' : 'Save'}
+          {needsWeight ? 'Enter a weight' : needsReps ? 'Enter reps' : tooFast ? 'Save anyway' : 'Save'}
         </Button>
       </div>
       {needsWeight && <p className="first-set-weight-hint">Enter 0 for bodyweight</p>}

@@ -23,7 +23,7 @@ vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 let mockCanWrite = () => true;
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: (id) => mockCanWrite(id) }) }));
-vi.mock('../../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), LOG_SET_MUTATION_KEY: ['logSet'] }));
+vi.mock('../../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), LOG_SET_MUTATION_KEY: ['logSet'], KEEP_STEP_CHOICE_MUTATION_KEY: ['keepStepChoice'] }));
 // Ending a workout is lib/endWorkout's (EndWorkoutSheet shares it); here only whether Discard asks.
 let mockHasSets = false;
 vi.mock('../../lib/endWorkout', () => ({ endWorkoutNow: vi.fn(), liveWorkoutHasSets: vi.fn(() => mockHasSets) }));
@@ -503,5 +503,67 @@ describe('TimedReview, after leaving someone else\'s routine', () => {
     expect(setEndSheet).toHaveBeenCalledWith(
       expect.objectContaining({ routine: expect.objectContaining({ saved: true }) }),
     );
+  });
+});
+
+describe('TimedReview, somebody did another exercise', () => {
+  const GOBLET = { stepId: 2, exerciseId: 22, exerciseName: 'Goblet Squat', trackingType: 'strength', stepMode: 'until_done', durationSeconds: null, targets: { 7: { weight: 50, unit: 'lb', reps: 12 } } };
+  const SPLIT = { exerciseId: 24, exerciseName: 'Split Squat', trackingType: 'strength' };
+  const rounds = [1, 2, 3].map((round) => ({ ...GOBLET, round, baseIndex: 0, alternatives: [{ ...SPLIT, note: null }] }));
+
+  function open() {
+    useExercises.mockReturnValue({ exercises: [...CATALOG, { id: 24, name: 'Split Squat', trackingType: 'strength', loadType: 'external' }] });
+    setRun([person(7), person(8)], Object.fromEntries(rounds.map((_, i) => [i, { 7: did(40, 60_000 * (i + 1)) }])));
+    play.run = { ...play.run, steps: rounds, rounds: 3 };
+    // The run held as the provider holds it, so a change shows.
+    play.replace = vi.fn((fn) => {
+      play = { ...play, run: fn(play.run) };
+      useTimedPlay.mockReturnValue(play);
+    });
+    const view = mount();
+    return { ...view, again: () => view.rerender(tree()) };
+  }
+
+  it('changes some of the rounds, and keeps it for next time once saved', async () => {
+    const { again } = open();
+    fireEvent.click(screen.getByRole('button', { name: /Goblet Squat/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'What did Nate do?' }));
+    fireEvent.click(sheet.getByRole('button', { name: /^Split Squat/ }));
+    fireEvent.click(sheet.getByRole('button', { name: 'Round 1' }));
+    fireEvent.click(sheet.getByRole('switch', { name: 'Keep for next time' }));
+    expect(play.replace).not.toHaveBeenCalled();
+    fireEvent.click(sheet.getByRole('button', { name: 'Done' }));
+    again();
+
+    // The sheet is now the swapped rounds' line.
+    expect(screen.getByRole('dialog')).toHaveTextContent('Instead of Goblet Squat');
+    expect([0, 1, 2].map((i) => play.run.swaps[7][i]?.exerciseId)).toEqual([undefined, 24, 24]);
+    expect(play.run.keep[7][2]).toEqual(SPLIT);
+  });
+
+  it('changes nothing from the X', () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /Goblet Squat/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Split Squat/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(play.replace).not.toHaveBeenCalled();
+  });
+
+  it('sends each kept choice with the save', async () => {
+    const { again } = open();
+    play.run = { ...play.run, keep: { 7: { 2: SPLIT } }, swaps: { 7: { 0: SPLIT, 1: SPLIT, 2: SPLIT } }, people: [person(7)] };
+    useTimedPlay.mockReturnValue(play);
+    again();
+    // Weight never carries to another exercise, so it is asked for.
+    play.run = { ...play.run, review: { 7: Object.fromEntries([0, 1, 2].map((i) => [i, { weight: 20 }])) } };
+    useTimedPlay.mockReturnValue(play);
+    again();
+    fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+    await vi.waitFor(() =>
+      expect(dispatchDurableWrite).toHaveBeenCalledWith(client, ['keepStepChoice'], expect.objectContaining({ personId: 7, routineId: 5, stepId: 2, exerciseId: 24 })),
+    );
+    expect(writes().filter((w) => w.reps != null).map((w) => w.exerciseId)).toEqual([24, 24, 24]);
   });
 });

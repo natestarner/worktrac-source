@@ -253,7 +253,7 @@ test.describe('Member logins', () => {
     // Asserted alongside its neighbours so the three read as one row -- those two were already
     // wrapped, and the point is that this one now matches them.
     await expect(page.getByRole('button', { name: /favorites/ })).toBeDisabled();
-    await expect(page.getByRole('button', { name: /note for this session/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /note for this workout/ })).toBeDisabled();
   });
 
   // Visibility OFF is a PRO household -- a private client. It used to be reachable on any tier via

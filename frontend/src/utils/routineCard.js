@@ -66,7 +66,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 // When it was last done, in a few words: "Mon" within the week, "Dec 3" this year, "Dec 3, 2025"
 // before it. Today is said by the caller ("Done today").
-function lastDoneWhen(lastDoneAt, now) {
+export function lastDoneWhen(lastDoneAt, now = new Date()) {
   const then = new Date(lastDoneAt);
   const days = Math.round((localDay(now) - localDay(then)) / DAY_MS);
   if (days >= 1 && days <= 6) return localeFormat(then, { weekday: 'short' });
@@ -137,13 +137,13 @@ export function initialsOf(name) {
 
 // The sort menu. 'own' is the person's own order (the server's), the default.
 export const ROUTINE_SORTS = [
-  { id: 'own', label: 'Your order' },
-  { id: 'recent', label: 'Recently done' },
-  { id: 'name', label: 'Name A–Z' },
+  { value: 'own', label: 'Your order' },
+  { value: 'recent', label: 'Recently done' },
+  { value: 'name', label: 'Name A–Z' },
 ];
 
-export function routineSortLabel(id) {
-  return (ROUTINE_SORTS.find((s) => s.id === id) ?? ROUTINE_SORTS[0]).label;
+export function routineSortLabel(sort) {
+  return (ROUTINE_SORTS.find((s) => s.value === sort) ?? ROUTINE_SORTS[0]).label;
 }
 
 const byName = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });

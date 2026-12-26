@@ -240,6 +240,37 @@ class WorkoutFlowTest extends AbstractIntegrationTest {
         assertEquals(120.0, sets.get(2).get("weight").asDouble());
     }
 
+    // Nate, Dec 26, 2026: 35 reps at bodyweight used to outrank 25 lb x 8, a rep count beating pounds.
+    @Test
+    void aWeightedSetLeadsAndMostRepsAtBodyweightStaysARecordOfItsOwn() throws Exception {
+        assertTrue(logLiveSet(0, 35).get("isPR").asBoolean());
+        JsonNode weighted = logLiveSet(25, 8);
+        assertTrue(weighted.get("isPR").asBoolean());
+        assertEquals(25.0, weighted.get("best").get("weight").asDouble());
+        assertFalse(logLiveSet(0, 35).get("isPR").asBoolean());
+        JsonNode moreReps = logLiveSet(0, 36);
+        assertTrue(moreReps.get("isPR").asBoolean());
+        assertEquals(25.0, moreReps.get("best").get("weight").asDouble());
+
+        JsonNode summary = objectMapper.readTree(mockMvc.perform(get("/api/people/" + personId + "/exercises/" + exerciseId + "/summary")
+                        .header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getContentAsString());
+        assertEquals(25.0, summary.get("best").get("weight").asDouble());
+        assertEquals(36, summary.get("bodyweightReps").asInt());
+        JsonNode prs = objectMapper.readTree(mockMvc.perform(get("/api/people/" + personId + "/prs")
+                        .header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getContentAsString());
+        assertEquals(25.0, prs.get(0).get("best").get("weight").asDouble());
+    }
+
+    // A warm-up without weight is no record, however many reps, until there is one to beat.
+    @Test
+    void theFirstBodyweightSetAfterWeightedOnesIsAStartingMark() throws Exception {
+        logLiveSet(25, 8);
+        assertFalse(logLiveSet(0, 40).get("isPR").asBoolean());
+        assertTrue(logLiveSet(0, 41).get("isPR").asBoolean());
+    }
+
     @Test
     void prRankingComparesAcrossUnits() throws Exception {
         JsonNode lbSet = logLiveSet(135, 5); // est1rm 157.5 lb
@@ -336,6 +367,29 @@ class WorkoutFlowTest extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(set)))
                 .andExpect(status().isOk());
+    }
+
+    // Editing December 23, "Last time" showed a set from the 26th (Claude's regression, 2026-12-26).
+    @Test
+    void lastTimeForAPastWorkoutIsTheOneBeforeItNotOneDoneSince() throws Exception {
+        long older = pastWorkout("2026-01-01T09:00:00Z");
+        addSet(older, Map.of("exerciseId", exerciseId, "weight", 100, "reps", 8, "unit", "lb"));
+        long edited = pastWorkout("2026-01-05T09:00:00Z");
+        addSet(edited, Map.of("exerciseId", exerciseId, "weight", 110, "reps", 8, "unit", "lb"));
+        long live = logLiveSet(185, 5).get("session").get("id").asLong();
+
+        assertEquals(older, lastSessionIdBeside(edited).asLong());
+        assertTrue(lastSessionIdBeside(older).isMissingNode(), "nothing came before the first workout");
+        assertEquals(edited, lastSessionIdBeside(live).asLong());
+    }
+
+    private JsonNode lastSessionIdBeside(long sessionInView) throws Exception {
+        String summary = mockMvc.perform(get("/api/people/" + personId + "/exercises/" + exerciseId + "/summary")
+                        .param("excludeSessionId", String.valueOf(sessionInView))
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(summary).path("lastSession").path("sessionId");
     }
 
     @Test

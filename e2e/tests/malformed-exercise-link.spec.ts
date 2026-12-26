@@ -27,7 +27,7 @@ test('a malformed exercise link opens the Log page, not the error screen', async
   await expect(page).toHaveURL(/\/app\/log\/exercise\/%E0$/);
 
   await expect(searchTrigger(page)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Go to login' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Go to sign in' })).toHaveCount(0);
   await expect(page.getByText('Something went wrong', { exact: false })).toHaveCount(0);
   expect(errors.filter((message) => /URI/i.test(message))).toEqual([]);
 

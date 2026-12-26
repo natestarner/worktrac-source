@@ -42,7 +42,7 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - The add screen adds in the order ticked and doesn't take focus. Builder screens hide the chrome.
 - `api/routines.js#routineBody` names every field sent: add new ones there.
 - Equipment is read from the name (`utils/exerciseEquipment.js`).
-- The bar keeps room above it for the Undo toast. Feedback inside a sheet is a line, never a toast.
+- Toasts drop in at the top (`.toast`), clear of the bar. Feedback inside a sheet is a line, never a toast.
 
 ## Runs and stable step ids
 
@@ -55,8 +55,9 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
   this workout"; null means unknown, and stays with the routine.
 - **A run that ends with no sets gives the workout's name back** (`end`, under the live-session lock); a late set names it again.
 - Routine and step ids on a run are soft references; the run keeps the routine's NAME.
-- The report's `others` (who else has it, by copy or as a family routine) needs VIEW_OTHER_PEOPLE.
-- A run counts once it has a set. On Free the report's RUNS are clamped; the COUNT never is.
+- The report endpoint's `others` (who else has it, by copy or as a family routine) needs VIEW_OTHER_PEOPLE. It is all
+  this app reads there now; a routine's page is in `trends.md`. The rest stays for installed apps.
+- A run counts once it has a set. On Free the RUNS shown are clamped; the COUNT never is.
 
 ## Family routines and targets
 
@@ -81,7 +82,19 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
   targets only.
 - **`routine_run_targets` (V181) keeps each target as it was that day**, copied by the server
   for every step when the run opens, never rewritten. Nothing reads it yet. An offline workout keeps the
-  targets the server has when it syncs.
+  targets the server has when it syncs. **All of a run's rows are written together** (`RoutineRunTargetWriter`),
+  never with `saveAll`, which is one trip a set (`RoutineRunTargetsTest`).
+- **`routine_run_plans` (V185, V186) keeps what the routine HELD at the start**: steps, exercises, rounds, times and
+  the person's own choice, one per person and VERSION, shared by every run until it changes
+  (`routine_runs.plan_id`). `RoutineRunPlans` is the one writer; never rewrite a plan or fill in a null one.
+  Nothing reads it yet. A new thing a step is judged by goes in `RoutineRunPlan.Step`.
+- **Alternatives belong to the ROUTINE** (`routine_step_alternatives`, V182, a note each); **which one a person
+  does is theirs** (`routine_step_choices`, V183, `RoutineChoices` the one writer; no row: the step's own).
+  A choice never enters `contentOf`, a copy, a link or a client's routine. Null `alternatives` in a save keeps them.
+- **A target is per exercise** (`routine_step_targets.exercise_id`, V184; null: the step's own). With none for a
+  chosen exercise, sets and reps carry, **weight never**, reps never between a hold and reps.
+- **`utils/stepAlternatives.js` is the only place that puts a choice on a step.** Screens that run a routine read
+  `stepAsDone` / `routineAsDone`; the builder reads `writtenStep`. The DTO's old fields stay the step's own.
 - The DTO shows a person's own target, else on a family routine `sharedReps` (its maker's), never a weight.
 - Sharing places a row on every other list; unsharing deletes them. `person_id` is a soft reference, so
   `PersonService.remove` cleans up targets and positions. `created_by_user_id` is cleared before a

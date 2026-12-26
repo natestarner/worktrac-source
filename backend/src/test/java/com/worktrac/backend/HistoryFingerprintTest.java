@@ -13,6 +13,7 @@ import com.worktrac.backend.support.MutableClock;
 import com.worktrac.backend.support.RegistrationTestSupport;
 import com.worktrac.backend.user.TestCodeCache;
 import com.worktrac.backend.workoutsession.HistoryEntryDto;
+import com.worktrac.backend.workoutsession.HistoryRunDto;
 import com.worktrac.backend.workoutsession.HistoryEpoch;
 import com.worktrac.backend.workoutsession.HistoryFingerprints;
 import com.worktrac.backend.workoutsession.HistorySessionDto;
@@ -502,7 +503,12 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
                 "routineName",                             // workout_sessions.row_version (V135; no backfill,
                                                            // so no FORMAT_VERSION bump -- see HistoryEpoch)
                 "entries",                                 // derived from the sets below
-                "parts"));                                 // the sets' runs, as HistoryEntryDto.routineName
+                "parts",                                   // the sets' runs, as HistoryEntryDto.routineName
+                "runs"));                                  // the same, below
+        covered.put(HistoryRunDto.class, Set.of(
+                "routineId", "routineName",                // fixed when a run is opened (asserted below)
+                "seconds",                                 // its start, fixed, to its last set's created_at
+                "parts"));                                 // which sets carry the run
         covered.put(HistoryEntryDto.class, Set.of(
                 "exerciseId", "sets",                      // workout_sets.row_version
                 "exerciseName",                            // exercises.row_version
@@ -593,10 +599,10 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         Set<String> loadedRange = tablesIn(loadSql(true));
         Set<String> fingerprinted = tablesIn(sqlConstant(HistoryFingerprints.class, "AGGREGATE"));
         assertEquals(loaded, loadedRange, "a range load and a full load must read the same tables");
-        // The one table read and not fingerprinted: a run's name is fixed when it is opened, and the set
+        // The one table read and not fingerprinted: what is read of a run is fixed when it is opened, and the set
         // that points at the run is fingerprinted. Asserted, so making it changeable fails here.
         assertTrue(loaded.remove("routine_runs"));
-        for (String fixed : java.util.List.of("routineName", "personId")) {
+        for (String fixed : java.util.List.of("routineName", "personId", "routineId", "startedAt")) {
             assertFalse(com.worktrac.backend.routine.RoutineRun.class.getDeclaredField(fixed)
                     .getAnnotation(jakarta.persistence.Column.class).updatable(), fixed + " must not change after a run is opened");
         }

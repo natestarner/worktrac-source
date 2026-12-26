@@ -65,17 +65,23 @@ public class RoutineRun {
     @Column(name = "workout_session_id")
     private Long workoutSessionId;
 
+    // What the routine held for this person when they started it (V185, V187), shared with every other run
+    // started from the same version. Null for a run from before it, or of a routine already gone.
+    @Column(name = "plan_id", updatable = false)
+    private Long planId;
+
     protected RoutineRun() {
     }
 
     public RoutineRun(Long personId, String clientKey, Long routineId, String routineName, Instant startedAt,
-                      String groupKey) {
+                      String groupKey, Long planId) {
         this.personId = personId;
         this.clientKey = clientKey;
         this.routineId = routineId;
         this.routineName = routineName;
         this.startedAt = startedAt;
         this.groupKey = groupKey;
+        this.planId = planId;
     }
 
     @PrePersist

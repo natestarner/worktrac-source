@@ -1228,7 +1228,8 @@ img {
    - Lit from the upper right (the hero photo's windows): the soft shadows fall down and to the
      left, tight, mid, and a wide one using the site's --contact-shadow; the rim catches the light.
    - Glass: a faint reflection and a light warm tint over the screen (.device__screen::after).
-   Every length is a fraction of --dev-w, which each placement sets. */
+   Every length is a fraction of --dev-w, which each placement sets.
+   MIRRORED in the app's sign-in page (frontend/src/index.css, .auth-phone): change the two together. */
 .device.device--iphone {
   --rx: 15deg;
   --ry: -20deg;
@@ -1259,7 +1260,7 @@ img {
     /* tight, mid and wide soft shadows, all falling down and to the left */
     calc(var(--dev-w) * -0.006) calc(var(--dev-w) * 0.012) calc(var(--dev-w) * 0.016) var(--shade-tight),
     calc(var(--dev-w) * -0.04) calc(var(--dev-w) * 0.06) calc(var(--dev-w) * 0.1) var(--shade-mid),
-    calc(var(--dev-w) * -0.1) calc(var(--dev-w) * 0.16) calc(var(--dev-w) * 0.26) var(--contact-shadow);
+    calc(var(--dev-w) * -0.1) calc(var(--dev-w) * var(--wide-drop, 0.16)) calc(var(--dev-w) * var(--wide-blur, 0.26)) var(--contact-shadow);
 }
 
 /* The screen at the capture's own 440 x 956, status bar included: the bar's 62pt sits on top of
@@ -1345,15 +1346,24 @@ img {
 
 /* A section holding a tilted phone keeps the phone's wide soft shadow inside it. The phone's
    transform makes it its own layer, painted over the NEXT section's background, so without this
-   the shadow showed as a grey smudge across the band below (2026-11-25). */
+   the shadow showed as a grey smudge across the band below (2026-11-25). It ends inside: the room
+   under the phone is the shadow's reach (--wide-drop + --wide-blur of its width, below), or the
+   section's edge cut it off in a straight line. */
 .section--holds-device {
   overflow: hidden;
+}
+
+.section.section--holds-device {
+  padding-bottom: clamp(84px, 8vw, 104px);
 }
 
 /* A phone standing on its own in a section column: the household clip and the offline screen. It
    takes its own perspective (the hero's sits on its parent), at the same 6x its width. */
 .device--iphone.device--solo {
   --dev-w: min(300px, 66vw);
+  /* A little closer than the hero's, whose shadow has a photo to fall on. */
+  --wide-drop: 0.1;
+  --wide-blur: 0.2;
   margin: 0 auto;
   transform: perspective(calc(var(--dev-w) * 6)) rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(var(--rz));
 }
