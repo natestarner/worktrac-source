@@ -406,10 +406,8 @@ struct PadView: View {
 
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
-                .font(.system(size: primary ? 15 : Fit.isSmall ? 18 : 21, weight: primary ? .bold : .semibold, design: primary ? .default : .rounded))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, 4)
+                .font(.system(size: primary ? (Fit.isSmall ? 12 : 15) : Fit.isSmall ? 18 : 21, weight: primary ? .bold : .semibold, design: primary ? .default : .rounded))
+                .fixedSize() // "Done" is cut off rather than shrunk on the small Watches
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .foregroundStyle(primary ? Color.white : Color.ink)
                 .background(primary ? Color.accent : Color.raised, in: RoundedRectangle(cornerRadius: 13))
