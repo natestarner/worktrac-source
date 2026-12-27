@@ -1,7 +1,7 @@
 // What a program's screens say, from programPlan.js's answers. Pure, so the Log card, the Routines tab and the
 // program's page say it alike.
 
-import { formatDateLabel, localeFormat, toLocalDateStr } from './datetime';
+import { formatDateLabel, formatTime, localeFormat, toLocalDateStr } from './datetime';
 import { MAIN, sectionOf } from './timedSteps';
 import { DONE, SKIPPED, WEEKDAYS, finishDay, nextDay, trainingDayCount, weekdayOf, weeksIn, weeksNeeded } from './programPlan';
 
@@ -84,6 +84,12 @@ export function trainingDaysText(days) {
   if (!days) return null;
   if (trainingDayCount(days) === 7) return 'Every day';
   return WEEKDAYS.filter((d) => days & d.bit).map((d) => d.short).join(', ');
+}
+
+// The same with this device's reminder: "Mon, Wed, Fri · Reminder at 7:00 AM".
+export function trainingDaysHint(days, remindedAt) {
+  if (!days) return 'Not set';
+  return `${trainingDaysText(days)}${remindedAt ? ` · Reminder at ${formatTime(new Date(`2000-01-01T${remindedAt}`))}` : ''}`;
 }
 
 // The line under a workout that is done or skipped: "Monday", "Sunday, done early", "Skipped".

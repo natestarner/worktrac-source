@@ -38,7 +38,8 @@ story, the adapter table and tests are in `docs/architecture/native-apps-referen
 - **Rating requests use Apple's sheet only**, never a screen of ours first. `lib/reviewPrompt.js` owns
   when.
 - Notification permission is asked at the first rest with no celebration showing, push permission when
-  starting or joining a family routine. Neither at launch. Rest notifications cancel only their own.
+  starting or joining a family routine, and for training days when their switch is turned on. None at launch. Each
+  kind (`rest`, `step`, `program`) cancels only its own.
 
 ## Links into the app
 

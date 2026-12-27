@@ -318,7 +318,9 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 #   refused means the line shows again; the mark itself is an ordinary queued edit and never reads it.
 # 102 with queryClient.js#saveScreensNow (+1): the screens saved as the app is put away. Refused, the
 #   persister's own save a second later is what there was before. Queued writes are stored apart.
-EXPECTED_LIB_SWALLOWS=102
+# 104 with lib/programReminders.js (+2): who this device reminds on their training days. Storage refused or
+#   damaged reads as "off", which the switch then shows. No Huddle data is involved.
+EXPECTED_LIB_SWALLOWS=104
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"

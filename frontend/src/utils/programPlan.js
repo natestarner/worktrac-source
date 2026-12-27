@@ -140,6 +140,18 @@ export function nextDay(program, now = new Date()) {
   return day;
 }
 
+// The training days from the next one on, `within` days from now.
+export function trainingDaysAhead(program, now, within) {
+  const first = nextDay(program, now);
+  const days = [];
+  if (!first) return days;
+  for (let i = 0; i < within; i += 1) {
+    const day = plusDays(now, i);
+    if (day >= first && isTraining(program.mine.trainingDays, day)) days.push(day);
+  }
+  return days;
+}
+
 // About when `left` workouts are done, one each training day from `first`.
 export function finishDay(days, left, first) {
   if (!days || !left) return null;

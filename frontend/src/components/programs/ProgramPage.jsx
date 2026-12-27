@@ -6,7 +6,9 @@ import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
+import { useProgramReminders } from '../../hooks/useProgramReminders';
 import { usePrograms } from '../../hooks/usePrograms';
+import { setReminder } from '../../lib/programReminders';
 import { useRoutines } from '../../hooks/useRoutines';
 import { runSlot } from '../../lib/programEntries';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
@@ -88,6 +90,7 @@ function Program({ program, programs, fromLog, goBack, notices }) {
   const exerciseById = useMemo(() => new Map((exercises ?? []).map((e) => [e.id, e])), [exercises]);
   const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const actions = useProgramActions(activePersonId, program);
+  const { login, reminders } = useProgramReminders();
   const [open, setOpen] = useState(null); // the sheet: 'menu' | 'days' | 'week' | 'start' | 'share' | a slot | { swap: slot }
   const [shownWeek, setShownWeek] = useState(null); // a week tapped open; null follows the one they are on
 
@@ -203,6 +206,7 @@ function Program({ program, programs, fromLog, goBack, notices }) {
           program={program}
           plan={doing ? plan : null}
           onClose={close}
+          remindedAt={reminders[activePersonId]}
           onDays={() => setOpen('days')}
           onRepeat={() => actions.goTo(plan.current)}
           onGoTo={() => setOpen('week')}
@@ -239,9 +243,11 @@ function Program({ program, programs, fromLog, goBack, notices }) {
           program={program}
           left={plan.left}
           initial={program.mine.trainingDays}
+          reminder={reminders[activePersonId] ?? null}
           onClose={close}
-          onSave={async (days) => {
-            if (await actions.setTrainingDays(days)) close();
+          onSave={async (days, reminder) => {
+            setReminder(login, [activePersonId], reminder);
+            if (days === (program.mine.trainingDays ?? 0) || (await actions.setTrainingDays(days))) close();
           }}
         />
       )}

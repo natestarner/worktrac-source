@@ -6,6 +6,8 @@ paths:
   - "frontend/src/hooks/usePrograms*"
   - "frontend/src/lib/programEntries*"
   - "frontend/src/utils/program*"
+  - "frontend/src/lib/programReminders*"
+  - "frontend/src/utils/reminders*"
 ---
 
 # Programs
@@ -26,6 +28,8 @@ Story, words and reasons: `docs/architecture/programs.md`. Behind `EarlyAccessFe
 - One program at a time per person; starting another stops the first and keeps its place.
 - A routine inside a program (`routines.program_id`) is on nobody's list. `useRoutines` gives `routines` (the list) and
   `everyRoutine`: look a routine up by id in the second, or a program's workout "is gone" halfway through.
+- **Reminders belong to the device** (`lib/programReminders.js`), are set only by `ProgramReminders.jsx`, and name what `planOf` says
+  is next. iPhone and iPad app only, off until turned on.
 - The card that ends a program leaves out what History can't vouch for (`programResult.js`).
 - **Making one is a draft** (`programDraft` in `AppStateContext`, changed only by `programDraft.js`), as a routine's is:
   a refused save loses nothing. A row keeps its workout's `id` wherever it moves, or what people did in it is lost.

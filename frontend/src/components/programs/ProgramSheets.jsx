@@ -4,9 +4,11 @@ import Modal from '../shared/Modal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import PersonCircle from '../shared/PersonCircle';
 import { IconCheck, IconChevronRight } from '../shared/icons';
+import { hasReminders } from '../../lib/native';
 import { WEEKDAYS, nextDay, planOf, weeksIn } from '../../utils/programPlan';
+import RemindMe from './RemindMe';
 import RoutinePickList from './RoutinePickList';
-import { daysMeaning, slotName, slotText, trainingDaysText, weekText } from '../../utils/programWords';
+import { daysMeaning, slotName, slotText, trainingDaysHint, trainingDaysText, weekText } from '../../utils/programWords';
 
 // A program's bottom sheets, in the routine menu's own rows (.routine-menu).
 
@@ -92,7 +94,7 @@ export function SwapSheet({ slot, routines, onOnce, onEvery, onClose }) {
 
 // Everything about the whole program, in one place. `plan` only while they are doing it; onEdit and onDelete only
 // for whoever may change it, onShare for whoever it is to share.
-export function ProgramMenuSheet({ program, plan, onDays, onRepeat, onGoTo, onStartOver, onStop, onShare, onEdit, onDelete, onClose }) {
+export function ProgramMenuSheet({ program, plan, remindedAt, onDays, onRepeat, onGoTo, onStartOver, onStop, onShare, onEdit, onDelete, onClose }) {
   const pick = (action) => () => {
     onClose();
     action();
@@ -103,7 +105,7 @@ export function ProgramMenuSheet({ program, plan, onDays, onRepeat, onGoTo, onSt
       <div className="routine-menu" role="group" aria-label={`Options for ${program.name}`}>
         {plan && (
           <OfflineDisabledWrap message="Training days need a connection.">
-            <MenuRow label="Training days" hint={trainingDaysText(program.mine.trainingDays) ?? 'Not set'} onClick={pick(onDays)} />
+            <MenuRow label="Training days" hint={trainingDaysHint(program.mine.trainingDays, remindedAt)} onClick={pick(onDays)} />
           </OfflineDisabledWrap>
         )}
         {week && week.slots.some((s) => s.state) && (
@@ -151,9 +153,11 @@ export function WeekSheet({ title, plan, current, onPick, onClose }) {
   );
 }
 
-// Training days, and what they mean for when it ends. `left`: workouts still to do.
-export function TrainingDaysSheet({ name, program, left, initial, onSave, onClose }) {
+// Training days, and what they mean for when it ends. `left`: workouts still to do. `reminder`: when this device says
+// so on each of them ('HH:MM'), or null.
+export function TrainingDaysSheet({ name, program, left, initial, reminder = null, onSave, onClose }) {
   const [days, setDays] = useState(initial ?? 0);
+  const [remindAt, setRemindAt] = useState(reminder);
   const perWeek = Math.round(program.workouts.length / Math.max(1, weeksIn(program)));
   const first = nextDay({ ...program, mine: { entries: program.mine?.entries ?? [], trainingDays: days } });
   const meaning = first && daysMeaning(days, left, perWeek, first);
@@ -187,7 +191,8 @@ export function TrainingDaysSheet({ name, program, left, initial, onSave, onClos
           </>
         )}
       </div>
-      <Button variant="primary" size="lg" fullWidth onClick={() => onSave(days)}>
+      {hasReminders() && days > 0 && <RemindMe time={remindAt} onChange={setRemindAt} />}
+      <Button variant="primary" size="lg" fullWidth onClick={() => onSave(days, remindAt)}>
         Done
       </Button>
     </Modal>
@@ -195,11 +200,12 @@ export function TrainingDaysSheet({ name, program, left, initial, onSave, onClos
 }
 
 // Who, from where, and on which days: one sheet with everything already answered. `doing` names the program each
-// person is doing now, which this one stops (keeping their place).
-export function StartProgramSheet({ program, people, activePersonId, doing, onStart, onClose }) {
+// person is doing now, which this one stops (keeping their place). `reminder` goes back only if the days were opened.
+export function StartProgramSheet({ program, people, activePersonId, doing, reminder = null, onStart, onClose }) {
   const [picked, setPicked] = useState(() => new Set([activePersonId]));
   const [week, setWeek] = useState(null);
   const [days, setDays] = useState(null);
+  const [remindAt, setRemindAt] = useState(undefined);
   const [asking, setAsking] = useState(null); // 'week' | 'days'
   const hintId = useId();
   const plan = planOf({ ...program, mine: null });
@@ -226,8 +232,10 @@ export function StartProgramSheet({ program, people, activePersonId, doing, onSt
         program={{ ...program, mine: null }}
         left={left}
         initial={days}
-        onSave={(d) => {
+        reminder={remindAt === undefined ? reminder : remindAt}
+        onSave={(d, at) => {
           setDays(d || null);
+          setRemindAt(at);
           setAsking(null);
         }}
         onClose={() => setAsking(null)}
@@ -277,7 +285,7 @@ export function StartProgramSheet({ program, people, activePersonId, doing, onSt
         size="lg"
         fullWidth
         disabled={chosen.length === 0}
-        onClick={() => onStart({ personIds: chosen.map((p) => p.id), startAt: { lap: at.lap, week: at.week }, trainingDays: days })}
+        onClick={() => onStart({ personIds: chosen.map((p) => p.id), startAt: { lap: at.lap, week: at.week }, trainingDays: days, reminder: remindAt })}
       >
         Start program
       </Button>

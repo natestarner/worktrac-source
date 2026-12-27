@@ -46,6 +46,22 @@ The workout that finishes a program ends on the program's card instead of the wo
 got heavier between the first time and the last. It finds each workout's sets in History by routine and time, because
 History names a run's routine and not its key. Log then says "Program finished" until it is done again or closed.
 
+## Reminders
+
+In the iPhone and iPad app, under the training days, off until turned on (Nate's plan, 2026-12-27). The device holds them
+as its own notifications, so there is no server part, and none on the web. `ProgramReminders.jsx` sets them afresh
+whenever what is next changes and whenever Huddle comes back on screen.
+
+- **A setting of the device, per sign-in** (`lib/programReminders.js`), and of the person rather than the program: two
+  devices reminding somebody would say it twice, and the next program picks up where they left it. Signing out takes the
+  waiting ones back.
+- **Each names the workout that is next now** (`utils/reminders.js`). A closed app can't work out a new one, so a workout
+  done on another device is still named until Huddle is opened here.
+- **Two weeks ahead, twelve at most.** iOS keeps 64 for the app and a timed routine may need 48. After two weeks without
+  opening Huddle they stop, which is right for somebody who has stopped.
+- People doing the same workout at the same time share one. A tap opens Log on that person.
+- iOS is asked the first time the switch is turned on, never before, and the switch shows off once iOS says no.
+
 ## Making one
 
 The Routines tab's + asks "Make something new": a routine or a program (only the first, without programs). The program

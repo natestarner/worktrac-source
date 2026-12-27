@@ -67,6 +67,10 @@ vi.mock('@capacitor/haptics', () => ({
 }));
 
 import {
+  askForReminders,
+  hasReminders,
+  remindersAllowed,
+  scheduleProgramReminders,
   saveFile,
   openExternal,
   openInBrowser,
@@ -300,6 +304,41 @@ describe('keep the screen awake', () => {
 describe('currentStoreSubscription', () => {
   it('holds nothing on the web', async () => {
     await expect(currentStoreSubscription()).resolves.toEqual({ held: false });
+  });
+});
+
+describe("training days' reminders", () => {
+  const item = { personId: 7, at: Date.parse('2026-12-28T12:00:00Z'), title: 'Today: Legs', body: 'Week 1, workout 1.' };
+
+  it('do nothing on the web', async () => {
+    await scheduleProgramReminders([item]);
+    expect(hasReminders()).toBe(false);
+    expect(await askForReminders()).toBe(false);
+    expect(plugins.schedule).not.toHaveBeenCalled();
+    expect(plugins.checkPermissions).not.toHaveBeenCalled();
+  });
+
+  it('replace only their own, and never ask by themselves', async () => {
+    native.on = true;
+    plugins.getPending.mockResolvedValue({ notifications: [{ id: 680000003, extra: { kind: 'program' } }, { id: 700000001, extra: { kind: 'rest' } }] });
+    plugins.checkPermissions.mockResolvedValue({ display: 'granted' });
+    await scheduleProgramReminders([item]);
+    expect(plugins.schedule.mock.calls[0][0].notifications[0]).toMatchObject({ id: 680000000, title: 'Today: Legs', extra: { kind: 'program', personId: 7 } });
+    expect(plugins.cancel).toHaveBeenCalledWith({ notifications: [{ id: 680000003 }] });
+
+    plugins.schedule.mockClear();
+    plugins.checkPermissions.mockResolvedValue({ display: 'prompt' });
+    await scheduleProgramReminders([item]);
+    expect(plugins.schedule).not.toHaveBeenCalled();
+    expect(plugins.requestPermissions).not.toHaveBeenCalled();
+  });
+
+  it('ask iOS when somebody turns them on', async () => {
+    native.on = true;
+    plugins.checkPermissions.mockResolvedValue({ display: 'prompt' });
+    plugins.requestPermissions.mockResolvedValue({ display: 'granted' });
+    expect(await askForReminders()).toBe(true);
+    expect(await remindersAllowed()).toBe(false); // asked nothing: iOS still says 'prompt' here
   });
 });
 
