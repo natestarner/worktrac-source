@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { clear, get } from 'idb-keyval';
 import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { __resetOutboxScopeForTests, attachOutboxPersistence, awaitNextLoginsOutbox, restoreOutbox, setOutboxScope } from './outboxPersistence';
+import { __resetOutboxScopeForTests, attachOutboxPersistence, awaitNextLoginsOutbox, awaitOutboxRestore, restoreOutbox, setOutboxScope } from './outboxPersistence';
 import * as queue from './queryClient';
 import { patchPendingLogSetDisplay, withQueuedChanges } from './offlineSetEdits';
 import { setAuthToken } from '../api/client';
@@ -239,4 +239,19 @@ it('keeps showing a correction when the set it corrects is confirmed first', asy
   client.resumePausedMutations();
   await vi.waitFor(() => expect(editSet).toHaveBeenCalled());
   expect(client.getQueryData(['session-sets', 3, 5])).toMatchObject([{ id: 9, tempId: 'temp-a', weight: 105, reps: 6 }]);
+});
+
+it('keeps a stored set whose number in the queue was given out again, because the counter was cleared', async () => {
+  localStorage.removeItem('worktrac-outbox-seq');
+  await leaveQueued(ALEX, ['old']);
+  localStorage.removeItem('worktrac-outbox-seq');
+  const { client } = openPage(ALEX);
+  awaitOutboxRestore();
+  log(client, 'new');
+  await restoreOutbox(client);
+  await settle();
+  expect(held(client).sort()).toEqual(['new', 'old']);
+  expect((await onDisk(ALEX)).sort()).toEqual(['new', 'old']);
+  await restoreOutbox(client); // and still never the same one twice
+  expect(held(client)).toHaveLength(2);
 });

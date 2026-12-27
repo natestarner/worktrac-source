@@ -354,6 +354,11 @@ const readOutboxKeyTwice = (key, scope) => readOutboxKey(key, scope).catch(async
   return readOutboxKey(key, scope);
 });
 
+// ⚠️ The whole write, never its enqueueSeq alone. The counter is in localStorage, which can be cleared while the
+// queue survives: a new set then has an old one's number, and the old one was dropped as already here. A write
+// read as different when it isn't is only sent twice, which every one of them allows.
+const sameWriteKey = (m) => JSON.stringify([m.mutationKey ?? m.options?.mutationKey, { ...m.state.variables, mayHaveBeenSent: undefined }]);
+
 async function readBackQueue(queryClient, scope) {
   if (!idbAvailable) return;
   try {
@@ -368,8 +373,8 @@ async function readBackQueue(queryClient, scope) {
     // Set BEFORE the early return so the empty case counts too.
     reconciledKey = key;
     // Never one that is here already: opening and a sign-in can both ask for the same queue.
-    const here = new Set(queryClient.getMutationCache().getAll().map((m) => m.state.variables?.enqueueSeq).filter((seq) => seq != null));
-    if (dehydrated?.mutations) dehydrated.mutations = dehydrated.mutations.filter((m) => !here.has(m.state.variables?.enqueueSeq));
+    const here = new Set(queryClient.getMutationCache().getAll().map(sameWriteKey));
+    if (dehydrated?.mutations) dehydrated.mutations = dehydrated.mutations.filter((m) => !here.has(sameWriteKey(m)));
     if (!dehydrated?.mutations?.length) return;
 
     const maxSeq = dehydrated.mutations.reduce((max, m) => Math.max(max, m.state.variables?.enqueueSeq ?? 0), 0);
