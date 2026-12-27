@@ -6,24 +6,31 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * How Huddle finds an exercise by name: the same rule as the app's own search
  * (frontend/src/utils/exerciseSearch.js), so asking an AI app finds what typing in the app finds.
  *
  * <p>⚠️ This is a second copy of that rule, in Java because the AI tools answer on the server and
- * the app's search must work offline. Change both together: shared/exercise-search/cases.json is
- * checked by both sides (ExerciseSearchCasesTest here, exerciseSearch.test.js there), so a change to
- * one copy alone fails that side's tests.
+ * the app's search must work offline. The Watch has a third (ExerciseSearch.swift). Change them
+ * together: shared/exercise-search/cases.json is checked by every side (ExerciseSearchCasesTest here),
+ * so a change to one copy alone fails that side's tests.
  *
  * <p>Every word typed must be in the name, in any order ("barbell squat" finds "Barbell Back Squat").
  * Ranked: the name starts with what was typed, then contains it, then contains every word; then the
- * same three against another name ("OHP"). Above them all, a whole name, then a whole other name:
+ * same three against another name ("OHP"), then every word somewhere among all its names. Plurals,
+ * hyphens and apostrophes are ignored ("pull ups" finds Pull-up) and "db", "kb", "bb" and "bw" are read
+ * as their words. Above them all, a whole name, then a whole other name:
  * "Squat" is another name of Barbell Back Squat, so the common version leads and its variations
  * follow. Ties go to the name with fewer words, then alphabetically. The app also matches a main
  * muscle below those; search_exercises has its own muscle input, so that tier is not ported.
@@ -37,15 +44,71 @@ public final class ExerciseSearch {
     private static final int EXACT_NAME_TIER = -2;
     private static final int EXACT_ALIAS_TIER = -1;
     private static final int ALIAS_TIER = 3;
+    private static final int TOGETHER_TIER = 6;
+    private static final Pattern APOSTROPHES = Pattern.compile("['\u2019]");
+    private static final Pattern WORDS = Pattern.compile("[\\p{L}\\p{N}]+");
+    // Short forms and the two commonest misspellings, a whole word at a time ("bb" is in "dumbbell").
+    private static final Map<String, String> SHORT_FORMS = Map.of("db", "dumbbell", "kb", "kettlebell",
+            "bb", "barbell", "bw", "bodyweight", "dumbell", "dumbbell", "dumbel", "dumbbell", "barbel", "barbell");
+
+    /** Text as the search compares it: the folded letters, its words, and the words without plurals. */
+    private record Text(String full, List<String> words, List<String> singulars) {
+        static Text of(String text) {
+            String full = WORDS.matcher(APOSTROPHES.matcher(fold(text)).replaceAll(""))
+                    .replaceAll(m -> Matcher.quoteReplacement(SHORT_FORMS.getOrDefault(m.group(), m.group())));
+            List<String> words = WORDS.matcher(full).results().map(MatchResult::group).toList();
+            return new Text(full, words, words.stream().map(ExerciseSearch::singular).toList());
+        }
+
+        boolean isWhole(Text typed) {
+            return full.equals(typed.full)
+                    || (!words.isEmpty() && String.join("", singulars).equals(String.join("", typed.singulars)));
+        }
+
+        boolean says(Text typed) {
+            return full.contains(typed.full)
+                    || IntStream.range(0, words.size()).anyMatch(i -> wordsMatch(typed, i));
+        }
+
+        /** Whether the words from {@code start} say what was typed, whatever the spacing; the last may be half typed. */
+        boolean wordsMatch(Text typed, int start) {
+            String whole = String.join("", typed.singulars);
+            String partial = String.join("", typed.words);
+            if (whole.isEmpty() || start >= words.size()) return false;
+            // A plural inside a longer word: "chops" in "Woodchopper". Short ones would match anything.
+            if (typed.words.size() == 1 && whole.length() > 3 && words.get(start).contains(whole)) return true;
+            StringBuilder ones = new StringBuilder();
+            StringBuilder typedSoFar = new StringBuilder();
+            for (int i = start; i < words.size(); i++) {
+                ones.append(singulars.get(i));
+                typedSoFar.append(words.get(i));
+                if (whole.contentEquals(ones) || typedSoFar.toString().startsWith(partial)) return true;
+                if (typedSoFar.length() > partial.length() + 2) return false;
+            }
+            return false;
+        }
+    }
+
+    /** What was typed, and each part of it between spaces. */
+    private record Typed(Text all, List<Text> tokens) {
+        static Typed of(String term) {
+            Text all = Text.of(term == null ? "" : EDGE_SPACES.matcher(term).replaceAll(""));
+            return new Typed(all, Arrays.stream(SPACES.split(all.full())).filter(t -> !t.isEmpty()).map(Text::of).toList());
+        }
+
+        boolean isBlank() {
+            return tokens.isEmpty();
+        }
+    }
 
     private ExerciseSearch() {
     }
 
     /** Whether a name matches what was typed (the History and PRs filter's rule). Blank matches all. */
     public static boolean matches(String name, String term) {
-        String raw = raw(term);
-        if (raw.isEmpty()) return true;
-        return name != null && rank(name, raw, tokens(raw)) != null;
+        Typed typed = Typed.of(term);
+        if (typed.isBlank()) return true;
+        return name != null && rank(Text.of(name), typed) != null;
     }
 
     /**
@@ -74,39 +137,39 @@ public final class ExerciseSearch {
      */
     public static <T> List<T> ranked(List<T> catalog, String term, Function<T, String> name,
                                      Function<T, List<String>> aliases) {
-        String raw = raw(term);
-        if (raw.isEmpty()) return List.of();
-        List<String> tokens = tokens(raw);
+        Typed typed = Typed.of(term);
+        if (typed.isBlank()) return List.of();
         // English, as the app's localeCompare is for its English names: case and accents tie first.
         Collator collator = Collator.getInstance(Locale.ENGLISH);
         record Ranked<T>(T item, String name, int tier) {
         }
         return catalog.stream()
                 .map(e -> {
-                    Integer tier = tier(name.apply(e), aliases.apply(e), raw, tokens);
+                    Integer tier = tier(name.apply(e), aliases.apply(e), typed);
                     return tier == null ? null : new Ranked<>(e, name.apply(e), tier);
                 })
                 .filter(r -> r != null)
                 .sorted(Comparator.<Ranked<T>>comparingInt(Ranked::tier)
-                        .thenComparingInt(r -> tokens(raw(r.name())).size())
+                        .thenComparingInt(r -> wordCount(r.name()))
                         .thenComparing(Ranked::name, collator))
                 .map(Ranked::item)
                 .toList();
     }
 
-    private static Integer tier(String name, List<String> aliases, String raw, List<String> tokens) {
-        if (fold(name).equals(raw)) return EXACT_NAME_TIER;
-        if (aliases != null && aliases.stream().anyMatch(a -> a != null && fold(a).equals(raw))) {
-            return EXACT_ALIAS_TIER;
-        }
-        Integer byName = rank(name, raw, tokens);
+    private static Integer tier(String name, List<String> aliases, Typed typed) {
+        Text own = Text.of(name);
+        List<Text> others = aliases == null ? List.of()
+                : aliases.stream().filter(Objects::nonNull).map(Text::of).toList();
+        if (own.isWhole(typed.all())) return EXACT_NAME_TIER;
+        if (others.stream().anyMatch(o -> o.isWhole(typed.all()))) return EXACT_ALIAS_TIER;
+        Integer byName = rank(own, typed);
         if (byName != null) return byName;
-        Integer byAlias = best(aliases, raw, tokens);
-        return byAlias == null ? null : ALIAS_TIER + byAlias;
-    }
-
-    private static String raw(String term) {
-        return term == null ? "" : fold(EDGE_SPACES.matcher(term).replaceAll(""));
+        Integer byAlias = others.stream().map(o -> rank(o, typed)).filter(Objects::nonNull)
+                .min(Comparator.naturalOrder()).orElse(null);
+        if (byAlias != null) return ALIAS_TIER + byAlias;
+        boolean together = typed.tokens().stream()
+                .allMatch(t -> own.says(t) || others.stream().anyMatch(o -> o.says(t)));
+        return together ? TOGETHER_TIER : null;
     }
 
     /**
@@ -118,26 +181,30 @@ public final class ExerciseSearch {
         return MARKS.matcher(Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)).replaceAll("");
     }
 
-    private static List<String> tokens(String raw) {
-        return Arrays.stream(SPACES.split(raw)).filter(t -> !t.isEmpty()).toList();
+    private static int wordCount(String name) {
+        return SPACES.split(EDGE_SPACES.matcher(name).replaceAll("")).length;
+    }
+
+    /**
+     * "crunches" to "crunch", "flyes" and "flies" to "fly", "squats" to "squat"; "press" stays. Only ever
+     * compared with another word put through the same steps, so a wrong guess is harmless.
+     */
+    private static String singular(String word) {
+        int length = word.length();
+        if (length < 3 || !word.endsWith("s") || word.endsWith("ss") || word.endsWith("us") || word.endsWith("is")) {
+            return word;
+        }
+        if (length > 4 && (word.endsWith("ies") || word.endsWith("yes"))) return word.substring(0, length - 3) + "y";
+        if (word.endsWith("ches") || word.endsWith("shes") || word.endsWith("sses") || word.endsWith("xes")) {
+            return word.substring(0, length - 2);
+        }
+        return word.substring(0, length - 1);
     }
 
     /** 0 starts with it, 1 contains it, 2 contains every word; null no match. */
-    private static Integer rank(String name, String raw, List<String> tokens) {
-        String lower = fold(name);
-        if (lower.startsWith(raw)) return 0;
-        if (lower.contains(raw)) return 1;
-        if (tokens.stream().allMatch(lower::contains)) return 2;
-        return null;
-    }
-
-    private static Integer best(List<String> names, String raw, List<String> tokens) {
-        if (names == null) return null;
-        Integer best = null;
-        for (String name : names) {
-            Integer tier = name == null ? null : rank(name, raw, tokens);
-            if (tier != null && (best == null || tier < best)) best = tier;
-        }
-        return best;
+    private static Integer rank(Text name, Typed typed) {
+        if (name.full().startsWith(typed.all().full()) || name.wordsMatch(typed.all(), 0)) return 0;
+        if (name.says(typed.all())) return 1;
+        return typed.tokens().stream().allMatch(name::says) ? 2 : null;
     }
 }
