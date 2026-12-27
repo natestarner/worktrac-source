@@ -12,6 +12,7 @@ import Button from '../shared/Button';
 import BackLink from '../shared/BackLink';
 import SearchInput from '../shared/SearchInput';
 import SiriSetupButton from '../routines/SiriSetupButton';
+import { ORDERS } from '../routines/CircuitSheet';
 import { IconChevronDown } from '../shared/icons';
 import { useGoBack } from '../../hooks/useGoBack';
 import { APP_BUILD } from '../../lib/appBuild';
@@ -692,8 +693,8 @@ export default function HelpTab() {
           The line above a routine&rsquo;s name says what kind of workout it is, such as <strong>Full
           body</strong>, <strong>Upper push</strong> or <strong>HIIT</strong>. Huddle suggests one from the
           exercises and the timing, and it keeps up as you change them. To choose for yourself, tap{' '}
-          <T>Tags</T> under the name in the builder: turn any workout type on or off, or add tags of your
-          own, such as Hotel or Travel. A routine can have several. They&rsquo;re the same tags you use on
+          <T>More options</T> under the exercises in the builder, then <T>Tags</T>: turn any workout type on or
+          off, or add tags of your own, such as Hotel or Travel. A routine can have several. They&rsquo;re the same tags you use on
           exercises, and search on the <T>Routines</T> tab finds a routine by any of them. A shared link
           shows the workout types, never your own tags. <ChipWait />
         </p>
@@ -730,21 +731,23 @@ export default function HelpTab() {
 
         <h3 className="help-h3">How to do a superset</h3>
         <p>
-          A superset is two exercises back to back, then a rest. Circuits work the same way, with more
-          exercises. Two ways to do one:
+          A superset is two exercises back to back, then a rest. A circuit is the same with more exercises. In the
+          builder, open the first exercise and tap <T>Superset with</T> the one after it, or tap{' '}
+          <T>More options</T> and <T>Superset or circuit</T>, then tick the exercises. The number at the top of the
+          group is how many times you go around it, so three rounds is three sets of each. Tap the group&rsquo;s
+          name to give it one of your own, or to <T>Ungroup</T> it.
         </p>
-        <ul>
-          <li>
-            <strong>Let Huddle run it.</strong> Turn on <T>Timed</T> and put just those exercises in the workout.
-            Set the rest after each to none, choose your <T>Rounds</T>, and rest between rounds. Three rounds is
-            three sets of each. See <strong>Timed routines</strong> below.
-          </li>
-          <li>
-            <strong>Go at your own pace.</strong> Put the two next to each other in any routine. Log a set, tap the other
-            exercise&rsquo;s picture, log a set there, and go back and forth. Each picture keeps its own count.
-          </li>
-        </ul>
-        <p>Either way every set counts as usual, for records, volume and Trends.</p>
+        <p>
+          When you do the routine, a line under the pictures joins those exercises and says how many rounds,
+          such as <strong>&times;3</strong>. Log a set, then tap <T>Next</T>: it goes to the next exercise in the
+          group, and from the last one back to the first, until every round is done. Huddle never moves you on by
+          itself, and you can tap any picture to go out of order. Your rest timer starts after the last exercise of
+          the round. To leave early, tap <T>Next</T> all the way around without logging.
+        </p>
+        <p>
+          To have Huddle time it for you, turn on <T>Timed</T> instead. See <strong>Timed routines</strong> below.
+          Either way every set counts as usual, for records, volume and Trends.
+        </p>
 
         <h3 className="help-h3">Alternatives</h3>
         <p>
@@ -922,17 +925,30 @@ export default function HelpTab() {
           </p>
           <p>
             Each step is one set: to do an exercise twice, open its step and tap <T>Duplicate</T>. Rest shows
-            as its own line under its step (tap it to change it), and the bar at the bottom adds it all up
+            under its step, and the bar at the bottom adds it all up
             (&ldquo;About 52 min, plus 2 untimed steps&rdquo;). <T>Remove</T> is in the step too, and the
             message it leaves has an <T>Undo</T>. Turning <T>Timed</T> off hides the settings and keeps them for when you turn
             it back on, and <T>Copy to&hellip;</T> keeps them too.
           </p>
           <p>
-            A routine can have a <strong>warm-up</strong> and a <strong>cool-down</strong> that play once, around
-            the workout. Choose where new exercises go at the top of <T>Add exercises</T>, or drag a step past a
-            heading to move it. <T>Rounds</T> repeats the workout steps (up to 10 times), with a rest between
-            rounds that you can set to a time or to <strong>Until ready</strong>. A step with no time is counted
-            each time it plays, so three in the workout over 4 rounds are &ldquo;plus 12 untimed steps&rdquo;.
+            To repeat the workout, tap <T>+</T> at the top of it, up to 20 rounds. The row under its exercises sets
+            their times together: one time for every exercise, the rest after each, and the rest between rounds, which
+            can be a time or <strong>Until ready</strong>. An exercise with a time of its own keeps it, and is named
+            there. Set them all from there and Huddle first says which ones that replaces. A step with no time is
+            counted each time it plays, so three in the workout over 4 rounds are &ldquo;plus 12 untimed
+            steps&rdquo;.
+          </p>
+          <p>
+            <T>More options</T>, under the exercises, adds a <strong>warm-up</strong> or a <strong>cool-down</strong>{' '}
+            that plays once, before or after the workout. Drag a step past a heading to move it.
+          </p>
+          <p>
+            A workout can also have several <strong>circuits</strong>, each with its own exercises, rounds and rests,
+            such as three rounds of strength and then two of core. Tap <T>More options</T>, then{' '}
+            <T>Another circuit</T>, or open an exercise and tap <T>Start a new circuit here</T> to split the list. Tap a
+            circuit&rsquo;s name to change it, move it, duplicate it or remove it, and the line between two circuits
+            to rest there. Each one also has an <T>Order</T>: <T>{ORDERS[0].label}</T> does every exercise once,
+            then goes around again, and <T>{ORDERS[1].label}</T> does all the sets of an exercise, then the next one.
           </p>
           <p>
             Each step also has your own targets: the weight and reps you&rsquo;re aiming for (just a weight, on
@@ -941,7 +957,7 @@ export default function HelpTab() {
             numbers.
           </p>
           <p>
-            Going heavier as you go? In a workout with two or more rounds, open a step and turn on{' '}
+            Going heavier as you go? In a circuit with two or more rounds, open a step and turn on{' '}
             <T>Different weight and reps each round</T>. Each round gets its own line, and the player shows the right
             one when you get there. Turn it off and every round uses round 1&rsquo;s numbers.
           </p>
@@ -961,10 +977,11 @@ export default function HelpTab() {
             pauses it. If a Countdown has no time, starting asks once first and runs that step as Until done.
           </p>
           <p>
-            The bar at the top shows the warm-up, each round and the cool-down, filling as you go, with your
-            time so far and what&rsquo;s left. Tap it to see the whole routine; it&rsquo;s there to read, so use{' '}
+            The bar at the top shows the warm-up, each round (or each circuit, when there are several) and the
+            cool-down, filling as you go, with your time so far and what&rsquo;s left. Above it is where you are, such as{' '}
+            &ldquo;Circuit 1 &middot; Round 2 of 3&rdquo;. Tap it to see the whole routine; it&rsquo;s there to read, so use{' '}
             <T>Skip</T> or <T>Back</T> to move. When the workout repeats, each picture there counts the rounds
-            you&rsquo;ve done, then gets a check. Between rounds you rest for the routine&rsquo;s time, or, set to Until
+            you&rsquo;ve done, then gets a check. Between rounds you rest for the time you set, or, set to Until
             ready, until you tap <T>Ready? Start</T>. When the last step ends you get a moment to celebrate, then{' '}
             <T>Review and save</T>.
           </p>
@@ -1030,7 +1047,7 @@ export default function HelpTab() {
               <T>Log an exercise</T>, where you can say an exercise&rsquo;s name or type it. The weight and reps
               are filled in from last time: tap one and turn the Digital Crown to change it, then tap{' '}
               <T>Log set</T>. Rest runs around the edge, and your wrist gets a tap when it&rsquo;s up.{' '}
-              <T>Next</T> or <T>Skip</T> takes you on. The button at the top left goes back to the whole
+              <T>Next</T> or <T>Skip</T> takes you on, and around a superset. The button at the top left goes back to the whole
               workout, where <T>Finish</T> is.
             </p>
           ) : null}
