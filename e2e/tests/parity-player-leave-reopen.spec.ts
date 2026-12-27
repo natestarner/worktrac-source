@@ -34,6 +34,9 @@ async function swipeUp(page: Page) {
 }
 
 forEachConnectivityMode<void>('the player minimizes to the playing bar and reopens where the run is, in every mode', {
+  // Lie-fi: by the end of `assert` the queued start is waiting up to 30s between tries (queryClient.js's
+  // retryDelay), and nothing tells the app that the signal is back.
+  drainTimeout: 45_000,
   async setup(page, request) {
     const email = await registerHousehold(page, request, 'Petra');
     await setEarlyAccess(request, email, 'timed_routines');

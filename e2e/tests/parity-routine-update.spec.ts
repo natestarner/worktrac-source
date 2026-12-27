@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { addExerciseToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
@@ -22,6 +22,9 @@ async function openRoutines(page: Page) {
 
 forEachConnectivityMode('what a creator changed reads the same in every mode, and Update takes it once', {
   async setup(page, request) {
+    // Two households, a shared routine and an update: 34s on an idle lower, and 59s to 70s of the 70s
+    // allowed in every nightly since 2026-12-25.
+    test.slow();
     await registerHousehold(page, request, 'Fran');
     const origin = new URL(page.url()).origin;
 
