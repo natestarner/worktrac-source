@@ -70,7 +70,7 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
      * @param others their targets here for other exercises
      * @param chosen the exercise they do instead, or null
      * @param family whether the routine is a Family one, where the step's shared reps count
-     * @param circuit the circuit it is in (V205), or null
+     * @param circuit the circuit it is in (V206), or null
      */
     public static RoutineExerciseDto from(RoutineExercise step, RoutineStepTarget own, List<RoutineStepTarget> others,
                                           Exercise chosen, boolean family, RoutineCircuit circuit) {

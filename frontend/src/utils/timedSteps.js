@@ -36,7 +36,7 @@ export function sectionRank(section) {
   return section === WARMUP ? 0 : section === COOLDOWN ? 2 : 1;
 }
 
-// ## Circuits (V205)
+// ## Circuits (V206)
 //
 // The Workout is one or more circuits, each a group of exercises with its own name, rounds and rest:
 //   { id, name, rounds, oneAtATime, roundRestSeconds, roundRestUntilReady, restAfterSeconds, restAfterUntilReady }
@@ -383,7 +383,10 @@ export function setCountOf(step) {
 // set, or the one that is for every set. Each holds only what the exercise asks for (targetFieldsFor), so a
 // target can be a number of sets and nothing more (a plank). Someone else's is never a target: a family
 // routine sends a person with none of their own its creator's reps, with `ownTarget: false`.
-export function stepTarget(step, exercise) {
+//
+// In a superset or circuit (`rounds`, routineLoops.js) its rounds are the number of sets, and a target that is
+// only a number of sets is none: the rounds say it.
+export function stepTarget(step, exercise, rounds = 1) {
   if (!step || step.ownTarget === false) return null;
   const fields = exercise ? targetFieldsFor(exercise) : { weight: true, reps: true };
   const asked = (t) => ({
@@ -391,10 +394,10 @@ export function stepTarget(step, exercise) {
     targetReps: fields.reps ? (t.targetReps ?? null) : null,
     targetUnit: fields.weight ? (t.targetUnit ?? null) : null,
   });
-  const count = setCountOf(step);
+  const count = rounds > 1 ? rounds : setCountOf(step);
   const each = ifDiffering(targetsFor(step, count)?.map(asked));
   const sets = each ?? [asked(step)];
-  if (count == null && formatTarget(sets[0]) == null) return null;
+  if ((count == null || rounds > 1) && sets.every((set) => formatTarget(set) == null)) return null;
   return { count, sets, differ: each != null };
 }
 
@@ -415,11 +418,11 @@ export function setsLabel(count) {
 }
 
 // "3 sets · 55 lb × 8", "45×12, 55×10, 65×8 lb", "3 sets · 12 reps", "3 sets"; null for no target.
-export function stepTargetText(step, exercise) {
-  const target = stepTarget(step, exercise);
+export function stepTargetText(step, exercise, rounds = 1) {
+  const target = stepTarget(step, exercise, rounds);
   if (!target) return null;
   if (target.differ) return targetSetsText(target.sets, exercise);
-  return [target.count != null ? setsLabel(target.count) : null, formatTarget(target.sets[0])].filter(Boolean).join(' · ');
+  return [target.count != null && rounds < 2 ? setsLabel(target.count) : null, formatTarget(target.sets[0])].filter(Boolean).join(' · ');
 }
 
 // What a routine's own page says a person aims for at a timed step, or null: only their own (stepTarget says why).

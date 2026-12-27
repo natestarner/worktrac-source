@@ -1,0 +1,207 @@
+import { useState } from 'react';
+import {
+  CIRCUIT_NAME_MAX,
+  COUNTDOWN,
+  UNTIL_DONE,
+  countsSets,
+  restText,
+  roundRestOf,
+} from '../../utils/timedSteps';
+import { timingOf } from '../../utils/circuitTiming';
+import Button from '../shared/Button';
+import DurationPickerSheet from '../shared/DurationPickerSheet';
+import Input from '../shared/Input';
+import Modal from '../shared/Modal';
+import SegmentedToggle from '../shared/SegmentedToggle';
+import SettingButton, { AddRow } from './SettingButton';
+
+// Everything about one box of the builder (BuilderBoxes.jsx) in one sheet: its name, its order, every time in
+// it, and what can be done with it. The timed builder's and the self-paced one's, whose boxes have no times.
+//
+// `simple`: the Workout of a routine with nothing but rounds, where a name comes last and is asked for. As it
+// was when the sheet opened, so the box typed in doesn't move from under the keyboard once there is a name.
+export default function CircuitSheet({ group, several, simple: isSimple, timed, nameOf, onChange, onPickTime, onMove, onDuplicate, onUngroup, onRemove, onClose }) {
+  const [simple] = useState(isSimple);
+  const [naming, setNaming] = useState(false);
+  const { circuit, index, name, rounds, steps } = group;
+  const repeats = rounds > 1;
+  const act = (action) => () => {
+    onClose();
+    action();
+  };
+  const nameField = (
+    <label className="routine-step-target circuit-sheet-name">
+      <span>Name</span>
+      <Input
+        autoFocus={simple}
+        value={circuit?.name ?? ''}
+        placeholder={(circuit?.name ? null : name) ?? 'e.g. Strength'}
+        maxLength={CIRCUIT_NAME_MAX}
+        autoComplete="off"
+        onChange={(e) => onChange(index, { name: e.target.value || null })}
+      />
+    </label>
+  );
+  return (
+    <Modal align="bottom" width={480} title={name ?? 'Workout'} initialFocus="dialog" onClose={onClose}>
+      {circuit && !simple && nameField}
+      {/* Self-paced, one at a time is what any exercises do, so it is offered only where it is set. */}
+      {circuit && repeats && steps.length > 1 && (timed || circuit.oneAtATime) && <Order circuit={circuit} onChange={(patch) => onChange(index, patch)} />}
+      {timed && <Times group={group} nameOf={nameOf} onPick={onPickTime} />}
+      {several && (
+        <div className="circuit-sheet-move">
+          <Button variant="secondary" disabled={index === 0} onClick={act(() => onMove(index, -1))}>
+            Move up
+          </Button>
+          <Button variant="secondary" disabled={group.last} onClick={act(() => onMove(index, 1))}>
+            Move down
+          </Button>
+        </div>
+      )}
+      {circuit && simple && repeats && (naming ? nameField : <AddRow label="Name" ariaLabel="Add a name" onClick={() => setNaming(true)} />)}
+      <div className="step-editor-buttons">
+        {circuit && !timed && (
+          <Button variant="secondary" onClick={act(() => onUngroup(index))}>
+            Ungroup
+          </Button>
+        )}
+        {circuit && timed && (!simple || repeats) && (
+          <Button variant="secondary" onClick={act(() => onDuplicate(index))}>
+            Duplicate
+          </Button>
+        )}
+        {several && (
+          <Button variant="secondary" className="step-editor-remove" onClick={act(() => onRemove(index, name))}>
+            Remove
+          </Button>
+        )}
+        <Button variant="primary" className="step-editor-done" onClick={onClose}>
+          Done
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+// The words for the two orders, here and in Help.
+export const ORDERS = [
+  { value: 'around', label: 'Rotate through', hint: (rounds) => `Every exercise once, then around again, ${rounds} times.` },
+  { value: 'each', label: 'One at a time', hint: (rounds) => `Straight sets: all ${rounds} sets of an exercise, then the next one.` },
+];
+
+function Order({ circuit, onChange }) {
+  const value = circuit.oneAtATime ? 'each' : 'around';
+  return (
+    <div className="circuit-sheet-order">
+      <span className="routine-builder-label">Order</span>
+      <SegmentedToggle fill ariaLabel="Order" value={value} onChange={(v) => onChange({ oneAtATime: v === 'each' })} options={ORDERS.map((o) => ({ label: o.label, value: o.value }))} />
+      <p className="routine-step-setting-hint">{ORDERS.find((o) => o.value === value).hint(circuit.rounds)}</p>
+    </div>
+  );
+}
+
+function Times({ group, nameOf, onPick }) {
+  const { circuit, rounds, steps } = group;
+  const list = steps.map(({ step }) => step);
+  const several = list.length > 1;
+  const time = timingOf(list, 'time');
+  const rest = timingOf(list, 'rest');
+  const between = `Rest between ${countsSets(circuit, list.length) ? 'sets' : 'rounds'}`;
+  return (
+    <div className="circuit-sheet-times">
+      <SettingButton
+        label={several ? 'Every exercise' : 'Time'}
+        ariaLabel={several ? 'Time for every exercise' : 'Time'}
+        value={time.value}
+        exceptions={exceptionsOf(time, nameOf)}
+        onClick={() => onPick('time')}
+      />
+      {several && (
+        <SettingButton
+          label={circuit?.oneAtATime ? 'Rest between exercises' : 'Rest after each'}
+          ariaLabel={circuit?.oneAtATime ? 'Rest between exercises' : 'Rest after each exercise'}
+          value={rest.value}
+          exceptions={exceptionsOf(rest, nameOf)}
+          onClick={() => onPick('rest')}
+        />
+      )}
+      {circuit && rounds > 1 && (
+        <SettingButton label={between} ariaLabel={between} value={restText(roundRestOf(circuit)) ?? 'None'} onClick={() => onPick('round')} />
+      )}
+    </div>
+  );
+}
+
+// Who has a time of their own: by name while there are one or two, then how many.
+function exceptionsOf({ mixed, hasUsual, others }, nameOf) {
+  if (!mixed) return [];
+  if (!hasUsual) return [{ name: 'Set on each exercise' }];
+  if (others.length > 2) return [{ name: `${others.length} exercises have their own` }];
+  return others.map(({ step, text }) => ({ name: nameOf(step), text }));
+}
+
+// One time or rest of a box, on the app's own wheel: 'time' and 'rest' go to every exercise in it, 'round' is
+// between its rounds and 'after' before the next circuit. Until done and Until ready are this sheet's own until
+// Done, like the wheel, and picking a time unticks them at once (Duet, Dec 11).
+export function CircuitTimeSheet({ field, group, nextName, nameOf, onEvery, onChange, onClose }) {
+  const { circuit, index, steps } = group;
+  const list = steps.map(({ step }) => step);
+  const round = countsSets(circuit, list.length) ? 'set' : 'round';
+  const timing = field === 'time' || field === 'rest' ? timingOf(list, field) : null;
+  const { title, seconds, waits } = {
+    time: { title: list.length > 1 ? 'Time for every exercise' : 'Time', seconds: timing?.seconds, waits: timing?.untilDone },
+    rest: { title: circuit?.oneAtATime ? 'Rest between exercises' : 'Rest after each exercise', seconds: timing?.seconds },
+    round: { title: `Rest between ${round}s`, seconds: circuit?.roundRestSeconds, waits: circuit?.roundRestUntilReady },
+    after: { title: `Rest before ${nextName}`, seconds: circuit?.restAfterSeconds, waits: circuit?.restAfterUntilReady },
+  }[field];
+  const [waiting, setWaiting] = useState(waits === true);
+  const [picked, setPicked] = useState(false);
+
+  function save(value) {
+    // Done with the wheel untouched keeps the time as it was, hidden under Until ready.
+    const time = !picked && !timing ? (seconds ?? null) : value > 0 ? value : null;
+    if (field === 'time') {
+      if (waiting) onEvery({ stepMode: UNTIL_DONE });
+      else if (time) onEvery({ stepMode: COUNTDOWN, durationSeconds: time });
+    } else if (field === 'rest') onEvery({ restAfterSeconds: time });
+    else if (field === 'round') onChange(index, { roundRestSeconds: time, roundRestUntilReady: waiting });
+    else onChange(index, { restAfterSeconds: time, restAfterUntilReady: waiting });
+  }
+
+  const asked = field === 'rest' ? list.length - 1 : list.length;
+  return (
+    <DurationPickerSheet
+      title={title}
+      valueSeconds={seconds ?? 0}
+      clearable={field !== 'time'}
+      doneLabel={timing?.mixed ? `Use for ${asked === 2 ? 'both' : `all ${asked}`}` : 'Done'}
+      onDraftChange={(value) => {
+        setPicked(true);
+        if (value > 0) setWaiting(false);
+      }}
+      onChange={save}
+      onClose={onClose}
+    >
+      {timing?.mixed && <p className="circuit-replaces">{replacesText(timing, nameOf, field)}</p>}
+      {field !== 'rest' && (
+        <label className="routine-builder-toggle routine-round-ready">
+          <input type="checkbox" checked={waiting} onChange={(e) => setWaiting(e.target.checked)} aria-label={field === 'time' ? 'Until done' : 'Until ready'} />
+          <span>
+            <strong>{field === 'time' ? 'Until done' : 'Until ready'}</strong>
+            <br />
+            <span>
+              {field === 'time' ? 'No countdown. Waits for a tap.' : `Waits for a tap before ${field === 'round' ? `the next ${round}` : nextName}.`}
+            </span>
+          </span>
+        </label>
+      )}
+    </DurationPickerSheet>
+  );
+}
+
+// Said before it happens: a time for every exercise takes the place of the ones set on their own.
+function replacesText({ hasUsual, others }, nameOf, kind) {
+  if (!hasUsual) return `This replaces the ${kind}s set on each exercise.`;
+  if (others.length > 2) return `This also changes the ${others.length} exercises with their own ${kind}.`;
+  return `This also changes ${others.map(({ step, text }) => `${nameOf(step)} (${text})`).join(' and ')}.`;
+}

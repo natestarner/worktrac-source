@@ -82,9 +82,12 @@ export function routinePicker(page: Page) {
 // search each name, tick it, then "Add N". Starts and ends on the builder.
 // `section` picks Warm-up or Cool-down first (a timed routine with early access offers the choice).
 export async function addExercisesToRoutine(page: Page, names: string[], section?: 'Warm-up' | 'Cool-down') {
-  await routineBuilder(page).getByRole('button', { name: 'Add exercises' }).click();
+  // Every box of a routine with sections has its own, "Add exercises to Warm-up".
+  await routineBuilder(page).getByRole('button', { name: /^Add exercises/ }).first().click();
   const picker = routinePicker(page);
-  if (section) await picker.getByRole('group', { name: 'Add to section' }).getByRole('button', { name: section }).click();
+  await expect(picker).toBeVisible();
+  const sections = picker.getByRole('group', { name: 'Add to section' });
+  if (section || (await sections.isVisible())) await sections.getByRole('button', { name: section ?? 'Workout' }).click();
   const field = picker.getByPlaceholder('Search all exercises');
   for (const name of names) {
     await field.fill(name);

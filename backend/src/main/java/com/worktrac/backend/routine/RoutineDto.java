@@ -53,7 +53,7 @@ import java.util.List;
  * copy: the card's "Pat S. updated this routine" (RoutineUpdateService). Only the list fills it, like
  * {@code timesDone}. Absent (an older cache) reads as false.
  *
- * <p>{@code circuits} (V205): the Workout's circuits in order, each step naming its own by id
+ * <p>{@code circuits} (V206): the Workout's circuits in order, each step naming its own by id
  * ({@code RoutineExerciseDto.circuitId}). Empty, or absent in an older cache, is one group repeated
  * {@code rounds} times. When it isn't empty the circuits say it all, and {@code rounds} and its rest are only
  * what an app from before circuits plays.

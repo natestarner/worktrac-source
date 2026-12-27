@@ -11,7 +11,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
- * One of a routine's circuits (V205): a group of Workout steps with its own name, rounds and rest. Only a
+ * One of a routine's circuits (V206): a group of Workout steps with its own name, rounds and rest. Only a
  * routine that needs them has any; {@link RoutineCircuits} is the one reader and writer.
  */
 @Entity

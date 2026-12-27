@@ -49,7 +49,7 @@ public record RoutineRequest(
         @Min(value = 0, message = "must be 0 or more")
         @Max(value = 3599, message = "must be 59:59 or less") Integer roundRestSeconds,
         Boolean roundRestUntilReady,
-        // The Workout's circuits in order (V205); each row says which one it is in. Null is a build from
+        // The Workout's circuits in order (V206); each row says which one it is in. Null is a build from
         // before them, and the server keeps the routine's (RoutineCircuits#complete). Empty is none: the
         // Workout is one group and `rounds` above repeats it. With any, `rounds` and its rest are ignored.
         @Size(max = CircuitDto.MAX, message = CircuitDto.MAX_MESSAGE) List<@NotNull @Valid CircuitDto> circuits) {

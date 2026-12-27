@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * A routine's circuits (V205): the one reader and writer of {@code routine_circuits} and of which circuit a
+ * A routine's circuits (V206): the one reader and writer of {@code routine_circuits} and of which circuit a
  * step is in. Pure, over the entities.
  *
  * <p>A Workout that is one plain group has no rows: {@code routines.rounds} already says it, and an app from
@@ -52,7 +52,7 @@ final class RoutineCircuits {
 
     /**
      * ⚠️ A Workout step with no circuit of its own is read as part of the one before it. A server from before
-     * circuits, running beside this one or put back after it, adds steps with none (V206).
+     * circuits, running beside this one or put back after it, adds steps with none (V207).
      */
     static Placed of(Routine routine) {
         if (routine.getCircuits().isEmpty()) {

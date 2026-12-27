@@ -71,7 +71,7 @@ public record RoutineExerciseRequest(
         // Their targets for exercises other than the step's own (V184). Null leaves them.
         @Size(max = 50, message = "cannot hold more than 50 targets")
         List<@NotNull @Valid ExerciseTarget> alternativeTargets,
-        // Which of the request's circuits it is in (V205), from 0. Read only when the request has any, and
+        // Which of the request's circuits it is in (V206), from 0. Read only when the request has any, and
         // only on a Workout step (RoutineRequest#inPlayOrder).
         @Min(value = 0, message = "must be 0 or more") Integer circuit) {
 

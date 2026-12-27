@@ -66,7 +66,7 @@ export function barDetail(view) {
 
 // --- Rounds, sections and the family lanes (the player hand-off) -----------------------------------
 
-// A round is once around a circuit; where one exercise is done again and again it is a set (V205).
+// A round is once around a circuit; where one exercise is done again and again it is a set (V206).
 export const roundWord = (circuit) => (circuit?.sets ? 'set' : 'round');
 export const RoundWord = (circuit) => (circuit?.sets ? 'Set' : 'Round');
 

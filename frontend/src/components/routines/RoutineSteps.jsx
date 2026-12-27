@@ -156,7 +156,7 @@ function AlternativesSheet({ step, exerciseById, shared, onChoose, onClose }) {
 }
 
 function Step({ step, exercise, timed, rounds, rest, onOpen }) {
-  const target = timed ? timedTargetText(step, exercise, rounds) : stepTargetText(step, exercise);
+  const target = timed ? timedTargetText(step, exercise, rounds) : stepTargetText(step, exercise, rounds);
   return (
     <li className="routine-step plan-item">
       <StepRow step={step} onOpen={onOpen}>

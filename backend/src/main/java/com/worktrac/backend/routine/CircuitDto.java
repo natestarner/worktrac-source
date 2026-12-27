@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 
 /**
- * One of a routine's circuits, on the way in and out (V205): a group of Workout exercises with its own
+ * One of a routine's circuits, on the way in and out (V206): a group of Workout exercises with its own
  * name, rounds and rest. In the order they play.
  *
  * <p>{@code id} is the circuit's own and lasting, like a step's. In a request null, or an id that isn't one

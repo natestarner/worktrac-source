@@ -10,7 +10,7 @@ import { IconRepeat } from '../shared/icons';
 // top; `footer` goes at its foot (the rest between rounds). `status` takes the exercise count's place
 // (the player's "Round 2 of 3").
 //
-// A Workout of several circuits (V205) is a container for each, `name` at its top, under the one `heading`: the
+// A Workout of several circuits (V206) is a container for each, `name` at its top, under the one `heading`: the
 // ones after the first have none.
 export function RoutineSection({ heading, headingAs, rounds = 1, repeats = false, count, status, footer, children, name = null }) {
   const title = name ?? (repeats ? `Repeats ${rounds} times` : null);

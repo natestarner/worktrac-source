@@ -57,7 +57,7 @@ public class RoutineExercise {
     @Column(name = "section", nullable = false, length = 10)
     private String section = MAIN;
 
-    // Its circuit (V206): only on a Workout step of a routine that has circuits. Ask RoutineCircuits#of,
+    // Its circuit (V207): only on a Workout step of a routine that has circuits. Ask RoutineCircuits#of,
     // never this: a step a server from before circuits added has none and belongs to the one before it.
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "circuit_id")

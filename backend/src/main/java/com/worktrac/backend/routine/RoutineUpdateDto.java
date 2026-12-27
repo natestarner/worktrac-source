@@ -33,7 +33,7 @@ public record RoutineUpdateDto(int version, String name, String sourceName, bool
     }
 
     /**
-     * One circuit of the copy ({@code circuitsNow}) or of its source ({@code circuitsThen}), in order (V205).
+     * One circuit of the copy ({@code circuitsNow}) or of its source ({@code circuitsThen}), in order (V206).
      * Both lists are empty unless one of the two routines has circuits; a routine without them is then its one
      * group. {@code was}: on the source's, which of the copy's it is, from 0, or null for a new one.
      * {@code exercises} and {@code firstExercise} are what the app needs to call an unnamed one something.

@@ -7,7 +7,7 @@ import { buildPlaySteps } from './playSteps';
 import { metaText, nextLine, nowTitle, placeShort, placeText } from './playText';
 import { planGroups } from './planGroups';
 
-// A Workout of several circuits (V205), from the routine to everything the player says and sends about it.
+// A Workout of several circuits (V206), from the routine to everything the player says and sends about it.
 
 const stepsOf = (routine, personIds = [7]) => buildPlaySteps(routine, personIds, () => []);
 const runOf = (routine = circuitRoutine()) =>

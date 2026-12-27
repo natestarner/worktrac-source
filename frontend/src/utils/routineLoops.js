@@ -1,4 +1,3 @@
-import { formatTarget } from './formatSet';
 import { groupsOf, isTimedRoutine, stepTarget } from './timedSteps';
 
 // Supersets and circuits in a SELF-PACED routine: a group of exercises to go around by hand. Nothing here
@@ -29,15 +28,8 @@ export function loopsOf(routine) {
   return all.filter((loop, i) => loop?.around && loop.steps[0] === i);
 }
 
-/**
- * What a person aims for at a step (timedSteps.js#stepTarget): in a group its rounds are the number of sets,
- * and with no weight or reps to aim for there is nothing the rounds don't already say.
- */
-export function targetAt(routine, index, step, exercise) {
-  const loop = loopAt(routine, index);
-  const target = stepTarget(loop && step ? { ...step, targetSetCount: loop.rounds } : step, exercise);
-  return loop && target && target.sets.every((set) => formatTarget(set) == null) ? null : target;
-}
+/** What a person aims for at a step of a self-paced routine (timedSteps.js#stepTarget). */
+export const targetAt = (routine, index, step, exercise) => stepTarget(step, exercise, loopAt(routine, index)?.rounds);
 
 /**
  * Where Next goes around a group: { index, ready }, the next exercise with rounds left, from the last back to

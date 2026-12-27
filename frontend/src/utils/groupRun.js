@@ -33,7 +33,7 @@ import { PLAYING, REVIEW, SEGMENT, catchUp, segmentsOf, viewOf } from './timedPl
 
 export const SNAPSHOT_VERSION = 1;
 
-// A run with circuits (V205) says so in its version. Its steps carry the rests between them, which a phone that
+// A run with circuits (V206) says so in its version. Its steps carry the rests between them, which a phone that
 // isn't updated would leave out, and so play a different second of the routine: better that it can't join. Every
 // other run is version 1, for phones of any age.
 export const CIRCUITS_SNAPSHOT_VERSION = 2;

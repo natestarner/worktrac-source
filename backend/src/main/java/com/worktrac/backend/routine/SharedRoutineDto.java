@@ -12,7 +12,7 @@ import java.util.List;
  * routine, in which case {@code creator} is set too. {@code imageKey} names the
  * exercise's picture: a library drawing, or the one chosen for somebody's own exercise. Null for none.
  *
- * <p>{@code circuits} (V205) are as on RoutineDto, except that a circuit's {@code id}, and so a step's
+ * <p>{@code circuits} (V206) are as on RoutineDto, except that a circuit's {@code id}, and so a step's
  * {@code circuitId}, is only its place from 1.
  */
 public record SharedRoutineDto(String code, String name, String routineType, int rounds,

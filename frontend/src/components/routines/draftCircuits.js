@@ -15,7 +15,7 @@ import {
   withStepDefaults,
 } from '../../utils/timedSteps';
 
-// The circuits of the routine builder's draft (V205; routineDraft.js is the rest of it). Pure, like that file.
+// The circuits of the routine builder's draft (V206; routineDraft.js is the rest of it). Pure, like that file.
 //
 // `draft.circuits` is null while the Workout is one plain group: its rounds and rest are then the draft's own,
 // as before circuits, and nothing is converted until something needs more than they can say. Otherwise it is
@@ -135,6 +135,25 @@ export function removeCircuit(draft, index) {
   const gone = rowsAt(draft, { section: MAIN, index });
   return { ...draft, circuits: draft.circuits.filter((_, i) => i !== index), rows: draft.rows.filter((row) => !gone.includes(row)) };
 }
+
+/**
+ * Undo for something removed since `was`, the draft before it: these rows and their circuits, back where they
+ * were. What else changed since stays.
+ */
+export function putBack(draft, was, rows) {
+  const next = { ...draft, rows: [...draft.rows] };
+  if (was.circuits && draft.circuits) {
+    next.circuits = [...draft.circuits];
+    was.circuits.forEach((circuit, index) => {
+      if (rows.some((row) => row.circuitId === circuit.id) && !next.circuits.some((c) => c.id === circuit.id)) next.circuits.splice(index, 0, circuit);
+    });
+  }
+  for (const row of rows) next.rows.splice(was.rows.indexOf(row), 0, row);
+  return { ...next, rows: inPlayOrder(next.rows, next) };
+}
+
+/** The rows of a circuit, for Undo. */
+export const rowsInCircuit = (draft, index) => rowsAt(draft, { section: MAIN, index });
 
 export function moveCircuit(draft, index, dir) {
   const next = { ...draft, circuits: arrayMove(draft.circuits, index, index + dir) };

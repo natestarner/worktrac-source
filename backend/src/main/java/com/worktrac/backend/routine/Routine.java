@@ -151,7 +151,7 @@ public class Routine {
     @OrderBy("sortOrder ASC")
     private List<RoutineExercise> exercises = new ArrayList<>();
 
-    // The Workout's circuits (V205), empty for a routine that is one plain group. Read and written only
+    // The Workout's circuits (V206), empty for a routine that is one plain group. Read and written only
     // through RoutineCircuits. SUBSELECT, like the steps' alternatives: one statement for a whole list.
     @OneToMany(mappedBy = "routine", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC, id ASC")

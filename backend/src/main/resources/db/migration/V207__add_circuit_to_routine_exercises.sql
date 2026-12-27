@@ -1,4 +1,4 @@
--- Which circuit a Workout step belongs to (V205). NULL on every step of a routine with no rows in
+-- Which circuit a Workout step belongs to (V206). NULL on every step of a routine with no rows in
 -- routine_circuits, and on warm-up and cool-down steps, which play once and are in no circuit.
 --
 -- A 2.4 server knows nothing of this column, so a step it adds to a routine with circuits has NULL here:

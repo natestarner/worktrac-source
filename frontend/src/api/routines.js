@@ -31,7 +31,7 @@ export function listRoutines(personId) {
 // rest between them, and each entry carries its `section`; a build that predates them sends none,
 // and the server keeps what the routine has.
 //
-// `circuits` (V205) are the Workout's circuits in order, [] for one plain group, and each entry says which by its
+// `circuits` (V206) are the Workout's circuits in order, [] for one plain group, and each entry says which by its
 // place from 0 (`circuit`). Left out, the server keeps the routine's.
 export function createRoutine(personId, request) {
   return apiClient.post(`/api/people/${personId}/routines`, routineBody(request));

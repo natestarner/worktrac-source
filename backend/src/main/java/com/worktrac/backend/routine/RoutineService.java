@@ -520,7 +520,7 @@ public class RoutineService {
      * Rounds, the rest between them and each step's section (V147), from a create or save. Each part a
      * request leaves out (a build from before rounds) keeps what the routine and its kept steps have.
      * Sections are by POSITION, like the settings: {@link RoutineRequest#inPlayOrder} has already put
-     * the rows, and so the steps, in that order. The circuits (V205) are written last.
+     * the rows, and so the steps, in that order. The circuits (V206) are written last.
      *
      * <p>Starting to use rounds or sections is gated on early access to timed routines (the hand-off:
      * no new flag), for standard and timed routines alike; a routine that already uses them keeps them

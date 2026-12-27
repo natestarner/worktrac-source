@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Several circuits in one routine (V205, V206): saved, kept through an older app's save and an older server's
+ * Several circuits in one routine (V206, V207): saved, kept through an older app's save and an older server's
  * rows, copied, shared, offered as an update, and recorded at each start.
  */
 @AutoConfigureMockMvc
