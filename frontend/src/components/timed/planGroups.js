@@ -29,7 +29,7 @@ function plainGroup(run, view, section, placed) {
     circuit: null,
     rounds,
     roundRest: section === MAIN ? run.roundRest : null,
-    status: view.section === MAIN ? `Round ${shown} of ${rounds}` : undefined,
+    status: section === MAIN && view.section === MAIN ? `Round ${shown} of ${rounds}` : undefined,
     rows: section === MAIN ? placed.filter(({ step }) => (step.round ?? 1) === shown) : placed,
   };
 }
