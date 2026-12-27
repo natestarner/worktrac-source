@@ -19,6 +19,7 @@
 		C0DE00000000000000000002 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000001 /* MainViewController.swift */; };
 		C0DE00000000000000000004 /* StorefrontPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000003 /* StorefrontPlugin.swift */; };
 		C0DE10000000000000000051 /* step.wav in Resources */ = {isa = PBXBuildFile; fileRef = C0DE10000000000000000050 /* step.wav */; };
+		C0DE2F0000000000000000A1 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C0DE2F0000000000000000A2 /* PrivacyInfo.xcprivacy */; };
 		C0DE00000000000000000006 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000005 /* PrivacyInfo.xcprivacy */; };
 		C0DE00000000000000000008 /* AppReviewPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000007 /* AppReviewPlugin.swift */; };
 		C0DE0000000000000000000A /* PurchasesPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000009 /* PurchasesPlugin.swift */; };
@@ -145,6 +146,7 @@
 		C0DE00000000000000000001 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		C0DE00000000000000000003 /* StorefrontPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorefrontPlugin.swift; sourceTree = "<group>"; };
 		C0DE10000000000000000050 /* step.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = step.wav; sourceTree = "<group>"; };
+		C0DE2F0000000000000000A2 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C0DE00000000000000000005 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C0DE00000000000000000007 /* AppReviewPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReviewPlugin.swift; sourceTree = "<group>"; };
 		C0DE00000000000000000009 /* PurchasesPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurchasesPlugin.swift; sourceTree = "<group>"; };
@@ -332,6 +334,7 @@
 				C0DE2F000000000000000046 /* Look.swift */,
 				C0DE2F000000000000000047 /* Screens.swift */,
 				C0DE2F000000000000000048 /* HuddleWatch.entitlements */,
+				C0DE2F0000000000000000A2 /* PrivacyInfo.xcprivacy */,
 				C0DE2F000000000000000003 /* Assets.xcassets */,
 				C0DE2F000000000000000004 /* Info.plist */,
 			);
@@ -499,6 +502,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C0DE2F000000000000000013 /* Assets.xcassets in Resources */,
+				C0DE2F0000000000000000A1 /* PrivacyInfo.xcprivacy in Resources */,
 				C0DE2F000000000000000087 /* exercise-images in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

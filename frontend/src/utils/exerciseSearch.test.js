@@ -185,8 +185,50 @@ describe('accents', () => {
   });
 });
 
-// The same cases the server's copy of this rule is checked against (ExerciseSearchCasesTest), so the
-// AI connector finds what typing here finds. Change a case only together with both copies.
+// Nate, 2026-12-27: "squats", "lunges" and "pushups" found nothing.
+describe('plurals, spacing and short forms', () => {
+  const pressed = {
+    id: 1,
+    name: 'Dumbbell Overhead Press',
+    aliases: ['DB Shoulder Press', 'Seated Dumbbell Press'],
+    primaryMuscles: ['shoulders'],
+  };
+
+  it('marks the whole word it matched when the letters are not there as typed', () => {
+    expect(highlightMatches('Neutral-Grip Pull-up', 'pullups')).toEqual([
+      { text: 'Neutral-Grip ', matched: false },
+      { text: 'Pull-up', matched: true },
+    ]);
+    expect(highlightMatches('Farmer’s Carry', 'farmers')).toEqual([
+      { text: 'Farmer’s', matched: true },
+      { text: ' Carry', matched: false },
+    ]);
+    expect(highlightMatches('Dumbbell Row', 'db')).toEqual([
+      { text: 'Dumbbell', matched: true },
+      { text: ' Row', matched: false },
+    ]);
+  });
+
+  it('finds an exercise when no one of its names has every word, and says which other name helped', () => {
+    expect(searchExercises([pressed], 'seated dumbbell overhead press')).toEqual([pressed]);
+    expect(matchReason(pressed, 'seated dumbbell overhead press')).toBe('Also called Seated Dumbbell Press');
+  });
+
+  it('still says a muscle is the reason when no name has the word', () => {
+    expect(matchReason(pressed, 'shoulders')).toBe('Also called DB Shoulder Press');
+    expect(matchReason({ ...pressed, aliases: [] }, 'shoulders')).toBe('Works Shoulders');
+  });
+
+  it('finds an exercise at every letter on the way to its plural', () => {
+    const catalog = [{ id: 1, name: 'Pull-up' }];
+    for (let i = 1; i <= 'pullups'.length; i++) {
+      expect(searchExercises(catalog, 'pullups'.slice(0, i))).toHaveLength(1);
+    }
+  });
+});
+
+// The same cases the server's and the Watch's copies of this rule are checked against, so asking an AI
+// app or the Watch finds what typing here finds. Change a case only together with every copy.
 describe('the cases shared with the server', () => {
   for (const c of shared.search) {
     it(`finds ${JSON.stringify(c.expect)} for ${JSON.stringify(c.term)}`, () => {

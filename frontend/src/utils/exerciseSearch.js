@@ -12,19 +12,96 @@ export { foldForSearch };
 // lists the exercises called that first, and "chest" lists "Cable Chest Fly" before every other
 // chest exercise. A catalog cached before either field existed simply has nothing to match there.
 //
-// ⚠️ The server has a copy of the name and other-name rules (backend ExerciseSearch.java), so an AI
-// app asking Huddle finds what typing here finds. Change both together:
-// shared/exercise-search/cases.json is checked by this file's tests and by ExerciseSearchCasesTest.
+// What is typed is read the way people write exercises: "squats", "pull ups", "pullups" and "farmers
+// carry" find Squat, Pull-up and Farmer's Carry, and "db row" finds Dumbbell Row (`readText`). The
+// letters as typed always still match, so a half-typed word narrows the list as it did before.
+//
+// ⚠️ There are two more copies of the name and other-name rules: the server's (backend
+// ExerciseSearch.java, so an AI app asking Huddle finds what typing here finds) and the Watch's
+// (ExerciseSearch.swift). Change all three together: shared/exercise-search/cases.json checks each.
 
-function tokensOf(term) {
-  return foldForSearch(term.trim()).split(/\s+/).filter(Boolean);
+// Short forms and the two commonest misspellings, a whole word at a time. "bb" has to be read as a
+// word before its letters are looked for, or it finds every dumBBell.
+const SHORT_FORMS = new Map([
+  ['db', 'dumbbell'],
+  ['kb', 'kettlebell'],
+  ['bb', 'barbell'],
+  ['bw', 'bodyweight'],
+  ['dumbell', 'dumbbell'],
+  ['dumbel', 'dumbbell'],
+  ['barbel', 'barbell'],
+]);
+
+const WORDS = /[\p{L}\p{N}]+/gu;
+
+// "crunches" -> "crunch", "flyes" and "flies" -> "fly", "squats" -> "squat"; "press" stays. Only ever
+// compared with another word put through the same steps, so a wrong guess ("abs" -> "ab") is harmless.
+function singular(word) {
+  if (word.length < 3 || !word.endsWith('s') || /(ss|us|is)$/.test(word)) return word;
+  if (word.length > 4 && /(ies|yes)$/.test(word)) return `${word.slice(0, -3)}y`;
+  if (/(ch|sh|ss|x)es$/.test(word)) return word.slice(0, -2);
+  return word.slice(0, -1);
 }
 
-function rank(name, rawTerm, tokens) {
-  const lowerName = foldForSearch(name);
-  if (lowerName.startsWith(rawTerm)) return 0;
-  if (lowerName.includes(rawTerm)) return 1;
-  if (tokens.every((t) => lowerName.includes(t))) return 2;
+// Text as the search compares it: `full` the folded letters with short forms written out, `words` its
+// words, `singulars` the same words without their plurals.
+function readText(text) {
+  const full = foldForSearch(text)
+    .replace(/['\u2019]/g, '')
+    .replace(WORDS, (word) => SHORT_FORMS.get(word) ?? word);
+  const words = full.match(WORDS) ?? [];
+  return { full, words, singulars: words.map(singular) };
+}
+
+// The catalog's names are read once, not on every letter typed.
+const readNames = new Map();
+function readName(name) {
+  let read = readNames.get(name);
+  if (!read) {
+    read = readText(name);
+    readNames.set(name, read);
+  }
+  return read;
+}
+
+function readTerm(term) {
+  const read = readText((term || '').trim());
+  return { ...read, tokens: read.full.split(/\s+/).filter(Boolean).map(readText) };
+}
+
+// How many of the name's words, from `start`, say what was typed, whatever the spacing: "pullups" and
+// "pull ups" are both words 1-2 of "Pull-up". The last word may be half typed ("pullu"). 0 for no match.
+function wordsMatched(name, typed, start) {
+  const whole = typed.singulars.join('');
+  const partial = typed.words.join('');
+  if (!whole) return 0;
+  // A plural inside a longer word: "chops" in "Woodchopper". Short ones would match anything.
+  if (typed.words.length === 1 && whole.length > 3 && name.words[start].includes(whole)) return 1;
+  let singulars = '';
+  let words = '';
+  for (let i = start; i < name.words.length; i++) {
+    singulars += name.singulars[i];
+    words += name.words[i];
+    if (singulars === whole || words.startsWith(partial)) return i - start + 1;
+    if (words.length > partial.length + 2) return 0;
+  }
+  return 0;
+}
+
+function says(name, typed) {
+  return name.full.includes(typed.full) || name.words.some((_, i) => wordsMatched(name, typed, i) > 0);
+}
+
+function isWhole(text, typed) {
+  const name = readName(text);
+  return name.full === typed.full || (name.words.length > 0 && name.singulars.join('') === typed.singulars.join(''));
+}
+
+function rank(text, typed) {
+  const name = readName(text);
+  if (name.full.startsWith(typed.full) || wordsMatched(name, typed, 0)) return 0;
+  if (says(name, typed)) return 1;
+  if (typed.tokens.every((token) => says(name, token))) return 2;
   return null;
 }
 
@@ -32,46 +109,53 @@ function rank(name, rawTerm, tokens) {
 // bar) that only need "does this name match", not a ranked/sorted list. A blank term matches
 // everything, so a caller can call this unconditionally without special-casing "no filter typed".
 export function matchesSearch(name, term) {
-  const rawTerm = foldForSearch((term || '').trim());
-  if (!rawTerm) return true;
-  return rank(name, rawTerm, tokensOf(term)) !== null;
+  const typed = readTerm(term);
+  return typed.tokens.length === 0 || rank(name, typed) !== null;
 }
 
-// Tiers 0-2 are the name (above), 3-5 the best-matching alias, 6-8 the main muscles' names. Above
+// Tiers 0-2 are the name (above), 3-5 the best-matching alias, 6 the name and aliases together ("seated
+// dumbbell overhead press" when no one name has every word), 7-9 the main muscles' names. Above
 // them all: the exercise whose whole name is what was typed, then the one whose whole other name is.
 // Another name like "Squat" or "Bench" sits on the common version (Barbell Back Squat), so typing the
 // plain word lists that one first and its variations below it.
 const EXACT_NAME_TIER = -2;
 const EXACT_ALIAS_TIER = -1;
 const ALIAS_TIER = 3;
-const MUSCLE_TIER = 6;
+const TOGETHER_TIER = 6;
+const MUSCLE_TIER = 7;
 
-function bestOf(names, rawTerm, tokens) {
+function bestOf(names, typed) {
   let best = null;
   for (const name of names) {
-    const tier = rank(name, rawTerm, tokens);
+    const tier = rank(name, typed);
     if (tier !== null && (best === null || tier < best)) best = tier;
   }
   return best;
 }
 
-function rankExercise(ex, rawTerm, tokens) {
-  const aliases = Array.isArray(ex.aliases) ? ex.aliases : [];
-  if (foldForSearch(ex.name) === rawTerm) return EXACT_NAME_TIER;
-  if (aliases.some((alias) => foldForSearch(alias) === rawTerm)) return EXACT_ALIAS_TIER;
-  const byName = rank(ex.name, rawTerm, tokens);
+function rankExercise(ex, typed) {
+  const aliases = aliasesOf(ex);
+  if (isWhole(ex.name, typed)) return EXACT_NAME_TIER;
+  if (aliases.some((alias) => isWhole(alias, typed))) return EXACT_ALIAS_TIER;
+  const byName = rank(ex.name, typed);
   if (byName !== null) return byName;
-  const byAlias = bestOf(aliases, rawTerm, tokens);
+  const byAlias = bestOf(aliases, typed);
   if (byAlias !== null) return ALIAS_TIER + byAlias;
+  const names = [ex.name, ...aliases].map(readName);
+  if (typed.tokens.every((token) => names.some((name) => says(name, token)))) return TOGETHER_TIER;
   const muscles = (Array.isArray(ex.primaryMuscles) ? ex.primaryMuscles : []).map(muscleName).filter(Boolean);
-  const byMuscle = bestOf(muscles, rawTerm, tokens);
+  const byMuscle = bestOf(muscles, typed);
   return byMuscle === null ? null : MUSCLE_TIER + byMuscle;
+}
+
+function aliasesOf(ex) {
+  return Array.isArray(ex.aliases) ? ex.aliases : [];
 }
 
 // How many words a name has. Within a tier the shorter name is the plainer exercise ("Leg Press"
 // before "Horizontal Leg Press"), so a variation never pushes down the one it varies.
 function wordCount(name) {
-  return tokensOf(name).length;
+  return name.trim().split(/\s+/).length;
 }
 
 // Returns exercises from `catalog` whose name matches every whitespace-separated token in
@@ -87,12 +171,11 @@ function wordCount(name) {
 // account first. Search only -- the library row is untouched and still reachable wherever it is
 // already in someone's list.
 export function searchExercises(catalog, term) {
-  const rawTerm = foldForSearch(term.trim());
-  if (!rawTerm) return [];
-  const tokens = tokensOf(term);
+  const typed = readTerm(term);
+  if (typed.tokens.length === 0) return [];
 
   return searchable(catalog)
-    .map((ex) => ({ ex, tier: rankExercise(ex, rawTerm, tokens), words: wordCount(ex.name) }))
+    .map((ex) => ({ ex, tier: rankExercise(ex, typed), words: wordCount(ex.name) }))
     .filter(({ tier }) => tier !== null)
     .sort((a, b) => a.tier - b.tier || a.words - b.words || a.ex.name.localeCompare(b.ex.name))
     .map(({ ex }) => ex);
@@ -117,20 +200,24 @@ export function searchable(catalog) {
 // result with nothing highlighted otherwise looks arbitrary. "Also called OHP" for an alias match,
 // "Works Chest" for a muscle match, null for a name match.
 export function matchReason(ex, term) {
-  const rawTerm = foldForSearch((term || '').trim());
-  if (!rawTerm) return null;
-  const tokens = tokensOf(term);
-  if (rank(ex.name, rawTerm, tokens) !== null) return null;
-  const aliases = Array.isArray(ex.aliases) ? ex.aliases : [];
+  const typed = readTerm(term);
+  if (typed.tokens.length === 0 || rank(ex.name, typed) !== null) return null;
+  const aliases = aliasesOf(ex);
   const alias = aliases
-    .map((a) => ({ a, tier: rank(a, rawTerm, tokens) }))
+    .map((a) => ({ a, tier: rank(a, typed) }))
     .filter(({ tier }) => tier !== null)
     .sort((x, y) => x.tier - y.tier)[0];
   if (alias) return `Also called ${alias.a}`;
+  // The name and other names together: the other name with the words the name lacks.
+  const missing = typed.tokens.filter((token) => !says(readName(ex.name), token));
+  const found = (a) => missing.filter((token) => says(readName(a), token)).length;
+  if (missing.every((token) => aliases.some((a) => says(readName(a), token)))) {
+    return `Also called ${aliases.reduce((best, a) => (found(a) > found(best) ? a : best))}`;
+  }
   const muscle = (Array.isArray(ex.primaryMuscles) ? ex.primaryMuscles : [])
     .map(muscleName)
     .filter(Boolean)
-    .find((m) => rank(m, rawTerm, tokens) !== null);
+    .find((m) => rank(m, typed) !== null);
   return muscle ? `Works ${muscle}` : null;
 }
 
@@ -178,7 +265,7 @@ function createdByLabel(ex) {
 // the original position it came from. Indexing the folded string straight into the original would
 // shift every highlight after the first accent.
 export function highlightMatches(name, term) {
-  const tokens = tokensOf(term);
+  const { tokens } = readTerm(term);
   if (tokens.length === 0) return [{ text: name, matched: false }];
 
   let folded = '';
@@ -197,14 +284,15 @@ export function highlightMatches(name, term) {
   for (const token of tokens) {
     let from = 0;
     let idx;
-    while ((idx = folded.indexOf(token, from)) !== -1) {
+    if (!folded.includes(token.full)) markWords(name, token, matchedMask);
+    while ((idx = folded.indexOf(token.full, from)) !== -1) {
       const start = origin[idx];
       // Through the end of the last matched character, so a combining accent after it stays with it.
-      const lastStart = origin[idx + token.length - 1];
-      let end = origin.findIndex((o, f) => f >= idx + token.length && o > lastStart);
+      const lastStart = origin[idx + token.full.length - 1];
+      let end = origin.findIndex((o, f) => f >= idx + token.full.length && o > lastStart);
       end = end === -1 ? name.length : origin[end];
       for (let i = start; i < end; i++) matchedMask[i] = true;
-      from = idx + token.length;
+      from = idx + token.full.length;
     }
   }
 
@@ -218,4 +306,17 @@ export function highlightMatches(name, term) {
     i = j;
   }
   return segments;
+}
+
+// A word that matched without its letters being there as typed ("pullups" in "Pull-up") is marked whole.
+function markWords(name, token, matchedMask) {
+  const places = [...name.matchAll(/[\p{L}\p{N}\p{M}'\u2019]+/gu)];
+  const read = readName(name);
+  if (places.length !== read.words.length) return; // a mark can't be placed: leave it plain
+  for (let i = 0; i < places.length; i++) {
+    const count = wordsMatched(read, token, i);
+    if (count === 0) continue;
+    const last = places[i + count - 1];
+    matchedMask.fill(true, places[i].index, last.index + last[0].length);
+  }
 }

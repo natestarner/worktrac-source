@@ -1,0 +1,36 @@
+name: App Store listing check
+
+# The words in frontend/fastlane/listing against Apple's limits, and the lane that uploads them against a
+# stand-in for App Store Connect (listing_test.rb). No secrets and nothing reaches Apple, so it is safe on
+# pull requests to this public repo. The job that does reach Apple is app-store-listing.yml.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'frontend/fastlane/**'
+      - 'frontend/Gemfile*'
+      - '.github/workflows/app-store-listing*.yml'
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      BUNDLE_FROZEN: 'true'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - run: bundle install
+      - run: bundle exec ruby fastlane/listing_test.rb

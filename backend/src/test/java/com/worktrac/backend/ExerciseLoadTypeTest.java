@@ -142,14 +142,14 @@ class ExerciseLoadTypeTest extends AbstractIntegrationTest {
     // V108's list, as reviewed, plus the 34 bodyweight exercises V115 added (2026-11-30) and the 133
     // V128 added (2026-12-04: every new time exercise but the 11 held or carried weights) and the
     // 2 captain's chair raises V159 added (2026-12-23), and the 45 V164 added the same day (every home
-    // exercise but the 4 with a kettlebell), and the 78 V169 added (band, TRX, balance dome and holds). The count
-    // is pinned so a later edit to the list is deliberate; the spot checks are the cases the review
-    // turned on (a weighted variant and a carry are 'external'). V189 made the two assisted machines 'assisted'.
+    // exercise but the 4 with a kettlebell), and the 78 V169 added (band, TRX, balance dome and holds),
+    // and 20 of the 34 V190 added (2026-12-27: bands, bodyweight and cardio). The count is pinned
+    // so a later edit to the list is deliberate; the spot checks are the cases the review turned on (a weighted variant and a carry are 'external'). V189 made the two assisted machines 'assisted'.
     @Test
     void theLibraryIsClassifiedAsReviewed() throws Exception {
         Integer bodyweight = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM exercises WHERE account_id IS NULL AND load_type = 'bodyweight'", Integer.class);
-        assertEquals(354, bodyweight);
+        assertEquals(374, bodyweight);
         assertEquals("bodyweight", catalogRow("Pull-up").get("loadType").asText());
         assertEquals("bodyweight", catalogRow("Plank").get("loadType").asText());
         assertEquals("external", catalogRow("Barbell Bench Press").get("loadType").asText());

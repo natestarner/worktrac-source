@@ -530,6 +530,8 @@ inside it are gitignored and come from `npx cap sync ios`, so **every build runs
 `PrivacyInfo.xcprivacy` is the app target's privacy manifest (Capacitor and each plugin ship their
 own). **It must agree with App Store Connect's App Privacy answers** (`docs/app-store-submission.md`):
 a new kind of data the app sends to the server means a new entry in both.
+The Watch app has its own (`HuddleWatch/PrivacyInfo.xcprivacy`): Apple wants one in every bundle whose code calls a
+required-reason API, and the Watch app uses `UserDefaults`.
 
 `Info.plist` declares `ITSAppUsesNonExemptEncryption = false`: Huddle uses only HTTPS, which is
 exempt, and declaring it skips App Store Connect's export-compliance question on every upload.

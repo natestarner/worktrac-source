@@ -78,7 +78,7 @@ vi.mock('./ExerciseDetail', () => ({
       exercise-detail
       {swap && <button onClick={swap.onOpen}>mock-swap</button>}
       {swap?.insteadOf && <p>{`instead of ${swap.insteadOf}`}</p>}
-      <button onClick={() => onSetLogged({ tempId: 'optimistic-1' })}>mock-log-set</button>
+      <button onClick={() => onSetLogged({ tempId: 'optimistic-1', exerciseId: exercise.id })}>mock-log-set</button>
       <button onClick={onBack}>mock-deleted</button>
     </div>
   ),
@@ -404,7 +404,7 @@ describe('LogTab routine nav button placement', () => {
       expect(appState.forgetRoutineStepsLogged.mock.calls[0][0]).toEqual([0]);
     });
 
-    it('does not credit the current step with a set logged off-script for another exercise', () => {
+    it('counts a set logged off-script at its own exercise’s step, never at the current one', () => {
       // On step 1 (Bench Press), but Overhead Press was opened from the picker.
       const appState = baseAppState({ selectedExerciseId: 2, routineIndex: 0 });
       useAppState.mockReturnValue(appState);
@@ -412,7 +412,18 @@ describe('LogTab routine nav button placement', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'mock-log-set' }));
 
-      expect(appState.recordRoutineStepLogged).not.toHaveBeenCalled();
+      expect(appState.recordRoutineStepLogged).toHaveBeenCalledTimes(1);
+      expect(appState.recordRoutineStepLogged.mock.calls[0][0]).toBe(1);
+    });
+
+    // Nate, 2026-12-26: "Yes, fresh". Done earlier in the same workout, by hand or in another routine.
+    it('starts fresh: an exercise already in the workout is not a step done', () => {
+      useAppState.mockReturnValue(baseAppState({ selectedExerciseId: null, routineRun: { key: 'r', startedAt: '2026-07-15T12:30:00Z' } }));
+      useLiveSession.mockReturnValue({ session: { id: 55, startedAt: '2026-07-15T12:00:00Z' }, refetch: vi.fn() });
+      useSessionEntries.mockReturnValue([benchSet]);
+      render(logRoutesFor());
+
+      expect(within(screen.getByTestId('routine-pills')).queryByRole('button', { name: /, done$/ })).toBeNull();
     });
   });
 

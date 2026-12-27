@@ -70,7 +70,7 @@ class SetDistanceFlowTest extends AbstractIntegrationTest {
         assertThat(style("Rowing Machine")).isEqualTo("split");
         assertThat(catalog.get("Stair Climber").get("distanceStyle").isNull()).isTrue();
         assertThat(catalog.get("Plank").get("distanceStyle").isNull()).isTrue();
-        assertThat(catalog.values().stream().filter(e -> !e.get("distanceStyle").isNull())).hasSize(10);
+        assertThat(catalog.values().stream().filter(e -> !e.get("distanceStyle").isNull())).hasSize(14);
         // What an installed app reads: still a timed exercise.
         assertThat(catalog.get("Run").get("trackingType").asText()).isEqualTo("duration");
     }

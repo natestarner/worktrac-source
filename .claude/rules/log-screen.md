@@ -83,12 +83,11 @@ duplicates "Next exercise" leaves the exercise unchanged, and both write to one 
 
 - **A green check means a set was logged AT that step**, never "it's behind you"
   (`utils/routineProgress.js`, the one derivation). Done = the index is in `routineLoggedSteps`,
-  recorded synchronously. An off-script set credits the first position only if none is
-  recorded, and only if logged since the routine began: a routine starts fresh.
+  recorded synchronously. An off-script set is recorded the same way, at `stepForOutsideSet`.
   **A step with a target number of sets is done at that many**, counted from `routineSets` (sets logged
   at that step in this run, nothing from outside it); its picture reads ×3, 1/3, then the check.
-- **⚠️ Don't also require the exercise to be in `useSessionEntries`**: a set leaves it between its
-  save and `history`'s refetch, so a step just logged would count as skipped.
+- **⚠️ Never derive it from the workout's sets** (`useSessionEntries`, History): a routine starts fresh,
+  a saved set doesn't say when it was logged, and a set leaves the list between its save and the refetch.
 - Un-greening is explicit: Remove on "This workout", or deleting the last set logged at that step.
 - Skipped = not done and before the furthest point reached. "Next exercise" only goes forward; with
   nothing ahead there is no Next (the phone bar says Finish). The pictures are the way back.

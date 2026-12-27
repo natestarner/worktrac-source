@@ -24,7 +24,7 @@ import { raiseTarget } from '../../lib/raiseTarget';
 import { keepStepChoice } from '../../lib/stepChoice';
 import { asInstead, doingAt, routineAsDone, stepAsDone, stepOptions } from '../../utils/stepAlternatives';
 import { formatTime } from '../../utils/datetime';
-import { progressOfRun, routineQuestion } from '../../utils/routineProgress';
+import { progressOfRun, routineQuestion, stepForOutsideSet } from '../../utils/routineProgress';
 import { isTimedRoutine, restAfter, stepTarget } from '../../utils/timedSteps';
 import ExercisePicker from './ExercisePicker';
 import ExerciseDetail from './ExerciseDetail';
@@ -360,9 +360,9 @@ export default function LogTab() {
   });
 
   // Which routine steps are done / skipped, and where "Next exercise" goes -- see
-  // utils/routineProgress.js. sessionEntries already includes still-queued sets, so a step logged
-  // with no signal turns green at once, by the same path as online.
-  const progress = activeRoutine ? progressOfRun(activeRoutine, { routineIndex, routineLoggedSteps, routineSets, routineRun }, sessionEntries) : null;
+  // utils/routineProgress.js. Recorded at the tap, so a step logged with no signal turns green at once,
+  // by the same path as online.
+  const progress = activeRoutine ? progressOfRun(activeRoutine, { routineIndex, routineLoggedSteps, routineSets }) : null;
 
   // The step the routine is on, when its own exercise is the one open and this screen (not the player)
   // is running it; and that exercise's catalog row, which knows more than the person's own.
@@ -563,9 +563,9 @@ export default function LogTab() {
     showRoutineStep(activeRoutine.exercises[progress.nextIndex]?.exerciseId);
   }
 
-  // Marks the current step as logged -- but only when the set is for the current step's exercise.
-  // A set logged off-script from the picker leaves routineIndex where it was, and must not be
-  // credited to a step it has nothing to do with.
+  // Marks the step the set was for as logged: the current one when its exercise is open. A set logged
+  // off-script from the picker leaves routineIndex where it was, and counts at its own exercise's step
+  // when the routine has one (stepForOutsideSet), never at a step it has nothing to do with.
   function handleSetLogged(logged) {
     if (inPlayer) {
       // A set logged here while the player runs this person's routine is that step's set: the review
@@ -584,13 +584,11 @@ export default function LogTab() {
       }
       return;
     }
-    if (openStep) {
-      if (standIn) swapRoutineStep(routineIndex, asInstead(standIn));
-      recordRoutineStepLogged(
-        routineIndex,
-        openStep.id == null ? null : { id: logged.tempId, stepId: openStep.id, exerciseId: openStep.exerciseId },
-      );
-    }
+    if (!activeRoutine) return;
+    if (standIn) swapRoutineStep(routineIndex, asInstead(standIn));
+    const index = openStep ? routineIndex : stepForOutsideSet(activeRoutine, progress, logged?.exerciseId);
+    const step = openStep ?? activeRoutine.exercises[index];
+    if (step) recordRoutineStepLogged(index, step.id == null ? null : { id: logged.tempId, stepId: step.id, exerciseId: step.exerciseId });
   }
 
   // Swap at the step on screen. The screen moves to the new exercise as a step does (Back still leaves the

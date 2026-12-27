@@ -35,6 +35,12 @@ forEachConnectivityMode<void>('the exercise search finds other names and muscles
     await expect(rdl).toBeVisible();
     await expect(rdl).toContainText('Works Hamstrings');
 
+    // Written the way people type them: a plural as one word, a gym abbreviation.
+    await searchFor(page, 'pullups');
+    await expect(page.getByRole('button', { name: 'Pull-up', exact: true })).toBeVisible();
+    await searchFor(page, 'db rows');
+    await expect(page.getByRole('button', { name: 'Dumbbell Row', exact: true })).toBeVisible();
+
     // Picking a result found by its other name opens the exercise itself.
     await searchFor(page, 'ohp');
     await result.click();
