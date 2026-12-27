@@ -17,6 +17,12 @@ Gating it on the known-email branch would let an attacker distinguish known from
 which emails eventually 429. Any new error message or "no account found" UI state must preserve
 this indistinguishability.
 
+Codes are limited **per address** as well as per IP: 5 an hour and 10 a day
+(`PasswordResetRateLimiter`), a new request and a resend drawing on the same allowance. It is spent
+for every submitted address, known or not, for the reason above, and after the per-IP check, so a
+caller that check refuses cannot use up somebody else's allowance. Lower keeps production's values;
+only the local profile raises them. `PasswordResetPerEmailLimitTest` pins all of it.
+
 ## The async email pipeline must never silently swallow a task
 
 This whole section exists because a real registration vanished with zero trace. See

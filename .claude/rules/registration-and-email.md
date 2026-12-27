@@ -20,7 +20,8 @@ protects.** Tokens, login shapes and invites: `auth-sessions.md`.
 ## Password reset is deliberately non-enumerating
 
 An email with no account gets the same 200, body and **rate-limit use** as a real one:
-`checkSendAllowed` runs before `existsByEmail`. No new message may tell them apart.
+`checkSendAllowed` runs before `existsByEmail`. No new message may tell them apart. Codes per
+address are limited too (`PasswordResetRateLimiter`), counted for unknown addresses as well.
 
 ## The email pipeline never silently swallows a task
 
