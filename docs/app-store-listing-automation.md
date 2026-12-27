@@ -47,7 +47,7 @@ app-store/2.4.0/reviewer-notes.txt
 sign-in stays in App Store Connect.
 
 `replace` swaps **every** picture on the page for that folder, so it must hold the whole set: iPhone 6.3"
-(1206 x 2622), iPad 13" (2064 x 2752), and Apple Watch once the app has one. The secret
+(1206 x 2622), iPad 13" (2064 x 2752), and Apple Watch (416 x 496). The secret
 `LISTING_ASSETS_TOKEN`, in the `mobile-production` environment, is a fine-grained token with read-only
 Contents access to that repository alone. With `keep` for both, neither is needed.
 

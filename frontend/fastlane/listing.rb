@@ -27,7 +27,7 @@ module Listing
                    "support_url" => 255, "marketing_url" => 255 }.freeze
   APP_TEXT = { "name" => 30, "subtitle" => 30, "privacy_policy_url" => 255 }.freeze
   NOTES_LIMIT = 4000
-  PICTURE_SETS = %w[APP_IPHONE_61 APP_IPAD_PRO_3GEN_129].freeze
+  PICTURE_SETS = %w[APP_IPHONE_61 APP_IPAD_PRO_3GEN_129 APP_WATCH_SERIES_10].freeze
 
   # Everything this step may change in App Store Connect. Submitting, releasing and cancelling a review
   # live under other addresses, so they are refused here whatever this code (or deliver) tries. It is put in
@@ -226,7 +226,7 @@ module Listing
     end
 
     # How many pictures the folder holds for each screen size. The folder replaces every picture on the page,
-    # so one without both required sizes stops here, before anything is changed.
+    # so one without every required size stops here, before anything is changed.
     def count_pictures(path)
       return unless path
 

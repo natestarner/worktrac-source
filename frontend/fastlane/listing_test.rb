@@ -35,7 +35,7 @@ class FakeAppStoreConnect
     @review[id] = (@review[old] || { "demoAccountRequired" => true, "demoAccountName" => "reviewer@example.test",
                                      "demoAccountPassword" => "SECRET-LOGIN", "notes" => "SECRET-NOTES" }).dup
     @text[id] = (@text[old] || { "locale" => "en-US", "description" => "Old" }).merge("whatsNew" => nil)
-    @sets[id] = { "APP_IPHONE_61" => pictures(2), "APP_IPAD_PRO_3GEN_129" => pictures(2) }
+    @sets[id] = { "APP_IPHONE_61" => pictures(2), "APP_IPAD_PRO_3GEN_129" => pictures(2), "APP_WATCH_SERIES_10" => pictures(1) }
     id
   end
 
@@ -238,15 +238,17 @@ class ListingTest < Minitest::Test
     folder = File.join(@folder, "pictures")
     [2, 1, 3].each { |n| write("pictures/en-US/iphone63-0#{n}.png", png(1206, 2622, n)) }
     [2, 1].each { |n| write("pictures/en-US/ipad-0#{n}.png", png(2064, 2752, n)) }
+    write("pictures/en-US/watch-01.png", png(416, 496, 1))
     lane("fill-in", pictures: folder)
     assert_equal %w[iphone63-01.png iphone63-02.png iphone63-03.png], @apple.sets["v2.4.0"]["APP_IPHONE_61"].map { |p| p["fileName"] }
     assert_equal %w[ipad-01.png ipad-02.png], @apple.sets["v2.4.0"]["APP_IPAD_PRO_3GEN_129"].map { |p| p["fileName"] }
+    assert_equal %w[watch-01.png], @apple.sets["v2.4.0"]["APP_WATCH_SERIES_10"].map { |p| p["fileName"] }
     assert_equal 2, @apple.sets["v2.3.0"]["APP_IPHONE_61"].size
   end
 
   def test_a_picture_folder_without_ipad_pictures_changes_nothing
     write("pictures/en-US/iphone63-01.png", png(1206, 2622, 1))
-    assert_match(/none for APP_IPAD/, stopped(pictures: File.join(@folder, "pictures")))
+    assert_match(/none for APP_IPAD_PRO_3GEN_129, APP_WATCH_SERIES_10/, stopped(pictures: File.join(@folder, "pictures")))
     assert_empty @apple.writes
   end
 
