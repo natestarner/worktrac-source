@@ -495,7 +495,7 @@ check(w.training.isEmpty, "a workout nobody finished is let go")
 
 print("Watch: a timed routine")
 w = fresh(plan(at: t0))
-w.start(w.person!.routines[1], for: 7, now: t0)
+w.start(w.person!.routines[1], for: 7, now: t0, timeZone: "America/New_York")
 func timed(_ now: Double) -> TimedRun { w.places[7]!.timed!.at(now) }
 check(w.training.count == 1 && w.step(7) == nil && timed(t0 + 4000).remaining(t0 + 4000) == 6000, "counts them in")
 check(w.places[7]!.timed!.changes(after: t0 + 1000) == [t0 + 10_000], "and taps the wrist when it starts, then waits")
@@ -520,6 +520,7 @@ let saved = w.outbox.compactMap(\.set)
 check(saved.map(\.reps) == [15, 0, 0] && saved.map(\.durationSeconds) == [nil, 30, nil] && saved.map(\.elapsedSeconds) == [30, nil, 12], "saved as the review saves it")
 check(saved[1].clockTimed == true && saved[2].repsNotRecorded == true && saved[2].weightNotRecorded == true && saved[0].weightNotRecorded == nil, "what nobody knows is marked")
 check(saved[0].key.hasPrefix("review-") && saved[0].key.hasSuffix("-0") && saved[0].loggedAt == t0 + 40_000 && saved[0].routineRun?.stepId == 21, "each under the review's key, when it ended")
+check(saved.allSatisfy { $0.timeZone == "America/New_York" }, "each where the routine was started")
 check(w.training.isEmpty && w.outbox.contains { $0.finish != nil } && w.outbox.contains { $0.routine?.ended != nil }, "and the workout is over")
 
 let state = #"{"play":\#(circuit),"state":{"seg":3,"segStartedAt":\#(Int(t0 + 60_000)),"pausedAt":null,"extra":0,"startedAt":\#(Int(t0)),"pausedMs":0,"lastActionAt":\#(Int(t0 + 40_000)),"over":false,"endedAt":null,"results":{"0":{"seconds":30,"skipped":false,"endedAt":\#(Int(t0 + 40_000)),"clockTimed":false,"saved":true}},"undone":{}}}"#
@@ -616,6 +617,17 @@ let spoken = ["Lat Pulldown", "Push-up", "Émile Press"].enumerated().map {
 func heard(_ term: String) -> String? { ExerciseSearch.find(term, in: spoken).first?.name }
 check(heard("Lat pull down.") == "Lat Pulldown" && heard("pushups") == "Push-up" && heard("push ups") == "Push-up", "as dictation writes them")
 check(heard("emile") == "Émile Press" && ExerciseSearch.find("chest", in: spoken).count == 3 && heard("zzz") == nil && heard(" ") == nil, "accents, muscles, and nothing")
+
+print("The time zone")
+w = fresh(plan(at: t0))
+w.start(w.person!.routines[0], for: 7, now: t0 + 1000, timeZone: "America/New_York")
+check(w.outbox.last?.routine?.timeZone == "America/New_York", "a workout says where it was started")
+w.log(w.draft(7), for: 7, now: t0 + 2000, timeZone: "America/Denver")
+check(w.sets.last?.timeZone == "America/Denver", "a set where the Watch was at the tap")
+w.log(w.draft(7), for: 7, now: t0 + 3000)
+check(w.sets.last?.timeZone == TimeZone.current.identifier, "which is asked for each time")
+let older = #"{"key":"k","personId":7,"exerciseId":1,"exerciseName":"Squat","unit":"lb","weight":95,"reps":5,"loggedAt":1,"undone":false}"#
+check((try? JSONDecoder().decode(WatchSet.self, from: Data(older.utf8))).map { $0.timeZone == nil } == true, "one stored before this still opens")
 
 print("iPhone: the queue")
 func item(_ key: String, _ at: Double = t0, undone: Bool = false, login: String = "1:2") -> WatchItem {

@@ -11,7 +11,8 @@ import { useLiveSession } from '../../hooks/useLiveSession';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useSessionRecap } from '../../hooks/useSessionRecap';
 import { useRoutines } from '../../hooks/useRoutines';
-import { LIVE_WORKOUT_ID, VIEWER_ZONE, useStatsFromHistory } from '../../hooks/useStatsFromHistory';
+import { LIVE_WORKOUT_ID, useStatsFromHistory } from '../../hooks/useStatsFromHistory';
+import { useViewerZone } from '../../hooks/useViewerZone';
 import { accountVocab } from '../../utils/accountVocab';
 import { localeFormat } from '../../utils/datetime';
 import { runElapsedMs, sessionElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
@@ -335,19 +336,20 @@ export default function EndWorkoutSheet({
   // the fold gave it.
   const workoutId = sessionId ?? LIVE_WORKOUT_ID;
   const hasSets = tiles != null;
+  const zone = useViewerZone();
   const headline = useMemo(
     () =>
       hasSets
         ? workoutHeadline(stats.digests, {
             workoutId,
             ready: stats.status === 'ready',
-            zone: VIEWER_ZONE,
+            zone,
             now: openedAt,
             windowStart: stats.historyWindow?.windowStart ?? null,
             hiddenSessions: stats.historyWindow?.hiddenSessions ?? 0,
           })
         : null,
-    [hasSets, stats.digests, stats.status, stats.historyWindow, workoutId, openedAt],
+    [hasSets, stats.digests, stats.status, stats.historyWindow, workoutId, zone, openedAt],
   );
 
   // The routine form's report, live while it asks. "Nth time" is only for a run with a set in it (a

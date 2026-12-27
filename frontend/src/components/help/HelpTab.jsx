@@ -2337,6 +2337,11 @@ export default function HelpTab() {
           other set.
         </p>
         <p>
+          <strong>Time Zone</strong> is where your device was when the workout started, such as
+          America/New_York. Workouts from before Huddle kept it are blank. It doesn&rsquo;t change how the
+          file&rsquo;s dates and times are read.
+        </p>
+        <p>
           Four columns carry what a timed routine saved: <strong>Time Taken (sec)</strong> for
           a step you counted in reps, <strong>Clock Timed</strong> for a hold a Countdown stopped, and{' '}
           <strong>Weight Not Recorded</strong> and <strong>Reps Not Recorded</strong> for a number left

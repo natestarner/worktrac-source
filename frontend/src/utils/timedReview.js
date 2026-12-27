@@ -270,6 +270,8 @@ export function reviewWrites(run, personId, rows) {
       tempId: `optimistic-${key}`,
       idempotencyKey: key,
       clientLoggedAt: isoOf(row.endedAt ?? run.endedAt ?? run.startedAt),
+      // Where it was done, not where it is saved: a review can wait days on the device.
+      ...(person.timeZone ? { timeZone: person.timeZone } : {}),
       routineRun: {
         key: person.runKey,
         routineId: run.routineId,

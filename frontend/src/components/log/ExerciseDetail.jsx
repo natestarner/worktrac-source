@@ -73,7 +73,7 @@ import {
   mergeLastSessionWithHistory,
   mergePriorWithHistory,
 } from '../../utils/exerciseSummaryFromHistory';
-import { formatDateLabel, formatRestTime, MIN_HOLD_SECONDS, toLocalDateStr } from '../../utils/datetime';
+import { deviceTimeZone, formatDateLabel, formatRestTime, MIN_HOLD_SECONDS, toLocalDateStr } from '../../utils/datetime';
 import {
   DISTANCE_MAX,
   METERS,
@@ -513,6 +513,7 @@ export default function ExerciseDetail({
       exerciseId: exercise.id,
       exerciseName: exercise.name,
       note,
+      timeZone: deviceTimeZone(),
     });
     showToast(trimmed ? 'Note saved' : 'Note cleared');
   }
@@ -1525,6 +1526,7 @@ export default function ExerciseDetail({
       tempId,
       idempotencyKey: newId(),
       clientLoggedAt: new Date().toISOString(),
+      timeZone: deviceTimeZone(),
       routineRun: editingSessionId ? null : routineRun,
     };
     if (userOwnsDraft) commitDraft({ source: 'logged' });

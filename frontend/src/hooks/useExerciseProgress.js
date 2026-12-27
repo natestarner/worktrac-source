@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { VIEWER_ZONE, useStatsFromHistory } from './useStatsFromHistory';
+import { useStatsFromHistory } from './useStatsFromHistory';
+import { useViewerZone } from './useViewerZone';
 import { useDistanceStyles } from './useDistanceStyles';
 import { exerciseProgress, exercisesInPeriod, bestAtEachRepCount } from '../utils/exerciseProgress';
 import { exerciseRecords, prBoard } from '../utils/statsFromHistory';
@@ -14,6 +15,7 @@ import { exerciseRecords, prBoard } from '../utils/statsFromHistory';
 export function useExerciseProgress(personId, exerciseId, weeks) {
   const stats = useStatsFromHistory(personId);
   const styles = useDistanceStyles();
+  const zone = useViewerZone();
   const { digests } = stats;
   const ready = stats.status === 'ready';
   const windowStart = stats.historyWindow?.windowStart ?? null;
@@ -24,17 +26,17 @@ export function useExerciseProgress(personId, exerciseId, weeks) {
   /* eslint-disable react-hooks/exhaustive-deps */
   const progress = useMemo(
     () =>
-      ready ? exerciseProgress(digests, exerciseId, { weeks, zone: VIEWER_ZONE, now: Date.now(), windowStart, style }) : null,
-    [ready, digests, exerciseId, weeks, windowStart, style, day],
+      ready ? exerciseProgress(digests, exerciseId, { weeks, zone, now: Date.now(), windowStart, style }) : null,
+    [ready, digests, exerciseId, weeks, windowStart, style, zone, day],
   );
   const inPeriod = useMemo(
-    () => (ready ? exercisesInPeriod(digests, { weeks, zone: VIEWER_ZONE, now: Date.now(), windowStart, styles }) : []),
-    [ready, digests, weeks, windowStart, styles, day],
+    () => (ready ? exercisesInPeriod(digests, { weeks, zone, now: Date.now(), windowStart, styles }) : []),
+    [ready, digests, weeks, windowStart, styles, zone, day],
   );
   /* eslint-enable react-hooks/exhaustive-deps */
   const records = useMemo(
-    () => (ready ? exerciseRecords(digests, exerciseId, { zone: VIEWER_ZONE }) : null),
-    [ready, digests, exerciseId],
+    () => (ready ? exerciseRecords(digests, exerciseId, { zone }) : null),
+    [ready, digests, exerciseId, zone],
   );
   const repBests = useMemo(() => (ready ? bestAtEachRepCount(digests, exerciseId) : null), [ready, digests, exerciseId]);
   const all = useMemo(() => (ready ? prBoard(digests) : []), [ready, digests]);

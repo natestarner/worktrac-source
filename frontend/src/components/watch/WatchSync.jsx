@@ -87,12 +87,12 @@ function useTakeFromWatch(login) {
     if (taken.length) setTimeout(() => forgetWatchSets(taken), FORGET_AFTER_MS);
 
     for (const routine of held.routines ?? []) {
-      const { personId, run, ended } = routine;
+      const { personId, run, ended, timeZone } = routine;
       if (!ended) {
         // A run this page has had before and no longer has was ended here: only a new one opens the player.
         const isNew = routine.startedOnWatch && !(app.watchRunsByPerson?.[personId] ?? []).includes(run.key);
         app.applyWatchRoutine(routine);
-        if (routine.timed) app.timedPlay.takeFromWatch({ personId, run, state: routine.timed, isNew });
+        if (routine.timed) app.timedPlay.takeFromWatch({ personId, run, state: routine.timed, timeZone, isNew });
         continue;
       }
       // With the time it ended on the Watch. AppStateContext's own watcher queues a second end when the

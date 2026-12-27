@@ -199,6 +199,8 @@ struct WatchWorkout: Codable {
         /// Done instead of the routine's own exercise today, by step.
         var swaps: [Int: Int]?
         var startedOnWatch = false
+        /// Where the Watch was when it was started here.
+        var timeZone: String?
         /// The iPhone's plan has had this workout in it, so its absence later means it ended there.
         var known = false
         var rev = 0
@@ -789,14 +791,15 @@ struct WatchWorkout: Codable {
     mutating func select(_ id: Int) { if person(id) != nil { personId = id } }
 
     /// For one person. A routine for several is started, and moved on, from a phone, an iPad or a computer.
-    mutating func start(_ routine: WatchPlan.Routine, for id: Int, now: Double) {
+    mutating func start(_ routine: WatchPlan.Routine, for id: Int, now: Double, timeZone: String = Self.timeZone) {
         guard person(id) != nil else { return }
         // The one they were in, if any, ends by being replaced, as on the iPhone.
         endRoutine(id, now: now)
         let run = RoutineRun(
             key: UUID().uuidString.lowercased(), routineId: routine.id, routineName: routine.name, startedAt: Self.iso(now), groupKey: nil)
         places[id] = Place(
-            run: run, startedAt: now, timed: routine.play.map { TimedRun($0, at: now) }, startedOnWatch: true, changedAt: now)
+            run: run, startedAt: now, timed: routine.play.map { TimedRun($0, at: now) }, startedOnWatch: true,
+            timeZone: timeZone, changedAt: now)
         tell(id)
     }
 
@@ -884,14 +887,15 @@ struct WatchWorkout: Codable {
         endRest(id, now: now)
     }
 
-    mutating func log(_ draft: Draft, for id: Int, now: Double) {
+    mutating func log(_ draft: Draft, for id: Int, now: Double, timeZone: String = Self.timeZone) {
         guard let plan = plan, let login = login, let step = step(id), var place = places[id] else { return }
         var run = place.run
         run?.stepId = step.stepId
         let set = WatchSet(
             key: UUID().uuidString.lowercased(), personId: id, exerciseId: step.exerciseId, exerciseName: step.name,
             unit: plan.unit, weight: draft.weight, reps: step.hold ? 0 : draft.reps,
-            durationSeconds: step.hold ? draft.seconds : nil, loggedAt: now, routineRun: run)
+            durationSeconds: step.hold ? draft.seconds : nil, loggedAt: now, routineRun: run,
+            timeZone: timeZone)
         sets.append(set)
         send(WatchItem(key: set.key, login: login, set: set))
         place.changedAt = now
@@ -936,7 +940,7 @@ struct WatchWorkout: Codable {
     mutating func finishTimed(_ id: Int, saving: Bool, now: Double) {
         guard let login = login, let place = places[id], place.follows != true, let run = place.run,
               let timed = place.timed?.at(now) else { return }
-        for set in saving ? timed.sets(for: id, run: run) : [] {
+        for set in saving ? timed.sets(for: id, run: run, timeZone: place.timeZone) : [] {
             sets.append(set)
             send(WatchItem(key: set.key, login: login, set: set))
         }
@@ -981,7 +985,8 @@ struct WatchWorkout: Codable {
         places[id] = place
         send(WatchItem(key: key, rev: place.rev, login: login, routine: WatchRoutine(
             personId: id, run: run, index: place.index, loggedSteps: place.logged,
-            startedOnWatch: place.startedOnWatch, ended: ended, timed: place.timed?.state)))
+            startedOnWatch: place.startedOnWatch, ended: ended, timed: place.timed?.state,
+            timeZone: place.timeZone)))
     }
 
     private mutating func send(_ item: WatchItem) {
@@ -990,6 +995,9 @@ struct WatchWorkout: Codable {
     }
 
     // MARK: Times
+
+    /// Where the Watch is right now, asked at each tap.
+    static var timeZone: String { TimeZone.current.identifier }
 
     private static func iso(_ ms: Double) -> String {
         let format = ISO8601DateFormatter()

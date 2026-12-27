@@ -77,7 +77,7 @@ struct TimedRun: Codable {
     }
 
     /// What it saves, one set for each step done, at the time it ended: the review's own rule, with its keys.
-    func sets(for personId: Int, run: RoutineRun) -> [WatchSet] {
+    func sets(for personId: Int, run: RoutineRun, timeZone: String? = nil) -> [WatchSet] {
         play.steps.indices.compactMap { i in
             guard let result = state.results[i], !result.skipped, !result.saved else { return nil }
             let step = play.steps[i]
@@ -89,7 +89,8 @@ struct TimedRun: Codable {
                 durationSeconds: step.hold ? result.seconds ?? step.seconds : nil,
                 loggedAt: result.endedAt ?? state.endedAt ?? state.startedAt, routineRun: joined,
                 elapsedSeconds: step.hold ? nil : result.seconds, clockTimed: step.hold && result.clockTimed ? true : nil,
-                weightNotRecorded: step.weightNotRecorded ? true : nil, repsNotRecorded: step.repsNotRecorded ? true : nil)
+                weightNotRecorded: step.weightNotRecorded ? true : nil, repsNotRecorded: step.repsNotRecorded ? true : nil,
+                timeZone: timeZone)
         }
     }
 

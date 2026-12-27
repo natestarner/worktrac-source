@@ -13,8 +13,8 @@ export function getSessionExerciseNote(sessionId, exerciseId) {
 
 // Materializes the live session if none exists yet, exactly like logging a live set does,
 // so a note can be saved before the first set of a workout.
-export function saveLiveExerciseNote(personId, { exerciseId, note }) {
-  return apiClient.put(`/api/people/${personId}/live-exercise-notes`, { exerciseId, note });
+export function saveLiveExerciseNote(personId, { exerciseId, note, timeZone }) {
+  return apiClient.put(`/api/people/${personId}/live-exercise-notes`, { exerciseId, note, ...(timeZone ? { timeZone } : {}) });
 }
 
 // Editing an explicit (typically past) session -- mirrors logSetIntoSession's endpoint shape.

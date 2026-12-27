@@ -122,18 +122,18 @@ class WarmupFlowTest extends AbstractIntegrationTest {
         log(BENCH, 185, 5);
         String csv = csv(personId);
         String[] lines = csv.split("\n");
-        assertThat(lines[0].trim()).endsWith(",Warm-up");
-        assertThat(lines[1].trim()).endsWith(",Yes");
+        assertThat(lines[0].trim()).endsWith(",Warm-up,Time Zone");
+        assertThat(lines[1].trim()).endsWith(",Yes,");
         assertThat(lines[2].trim()).endsWith(",");
 
         long other = objectMapper.readTree(send(post("/api/people"), Map.of("name", "Sam"))).get("id").asLong();
         assertThat(importInto(other, csv).get("setCount").asInt()).isEqualTo(2);
-        assertThat(csv(other).split("\n")[1].trim()).endsWith(",Yes");
+        assertThat(csv(other).split("\n")[1].trim()).endsWith(",Yes,");
 
-        // A file from before the column names the same sets, and doesn't unmark them.
-        String older = csv.lines().map(l -> l.trim().replaceAll(",[^,]*$", "")).reduce((a, b) -> a + "\n" + b).orElseThrow();
+        // A file from before the last two columns names the same sets, and doesn't unmark them.
+        String older = csv.lines().map(l -> l.trim().replaceAll(",[^,]*,[^,]*$", "")).reduce((a, b) -> a + "\n" + b).orElseThrow();
         assertThat(importInto(other, older).get("setCount").asInt()).isZero();
-        assertThat(csv(other).split("\n")[1].trim()).endsWith(",Yes");
+        assertThat(csv(other).split("\n")[1].trim()).endsWith(",Yes,");
     }
 
     // ── helpers ────────────────────────────────────────────────────────────────────────────────

@@ -5,6 +5,7 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
+import { deviceTimeZone } from '../../utils/datetime';
 import { newId } from '../../utils/id';
 import { buildPlaySteps } from './playSteps';
 
@@ -36,7 +37,7 @@ export function useJoinRun() {
       const theirs = (queryClient.getQueryData(queryKeys.routines(personId)) ?? []).find((r) => r.id === run.routineId);
       steps = theirs ? buildPlaySteps(theirs, [personId]) : null;
     }
-    play.addPerson({ personId, runKey, groupKey, freshWorkout }, steps);
+    play.addPerson({ personId, runKey, groupKey, freshWorkout, timeZone: deviceTimeZone() }, steps);
   };
 }
 

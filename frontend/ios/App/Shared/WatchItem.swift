@@ -57,6 +57,9 @@ struct WatchSet: Codable, Equatable {
     var repsNotRecorded: Bool?
     /// Changed or undone on the Watch since it was logged, this many times.
     var rev: Int?
+    /// Where the Watch was at the tap, or when the timed routine it is from began: an IANA name. Nil in a set
+    /// an older Huddle stored, whose workout then doesn't say.
+    var timeZone: String?
 }
 
 /// A set the Watch didn't log itself, corrected or deleted there. Known by the server's id.
@@ -91,6 +94,8 @@ struct WatchRoutine: Codable, Equatable {
     /// When it was ended on the Watch.
     var ended: Double?
     var timed: TimedState?
+    /// Where it was started, for the page to save its review with. Nil unless it was started on the Watch.
+    var timeZone: String?
 }
 
 /// Where a timed routine is, in the page's own terms (frontend/src/utils/watchTimed.js). Both run it by the

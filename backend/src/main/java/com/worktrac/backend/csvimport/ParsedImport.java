@@ -21,6 +21,8 @@ public record ParsedImport(
             Instant startedAt,
             Instant endedAt,
             boolean manual,
+            // As the file wrote it, or null. WorkoutSession keeps one it knows.
+            String timeZone,
             List<ParsedRow> rows) {
     }
 
