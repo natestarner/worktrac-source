@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { useMutationState } from '@tanstack/react-query';
 import { useHistory } from './useHistory';
-import { DELETE_SET_MUTATION_KEY, EDIT_SET_MUTATION_KEY, isDeadWrite } from '../lib/queryClient';
+import { DELETE_SET_MUTATION_KEY, EDIT_SET_MUTATION_KEY, LOG_SET_MUTATION_KEY, isDeadWrite } from '../lib/queryClient';
 import { setConfirmedAt } from '../lib/confirmedSets';
 import { resolveExerciseId } from '../lib/exerciseIdMap';
+import { isSetOfExercise } from '../lib/queuedSetOf';
 import { historyWithSavedSets } from '../utils/exerciseSummaryFromHistory';
 
 // The sets History holds for one exercise, each claimable once by a saved set of the same workout that
@@ -47,11 +48,9 @@ export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
 
   const saved = useMutationState({
     filters: {
-      mutationKey: ['logSet', personId],
+      mutationKey: LOG_SET_MUTATION_KEY,
       status: 'success',
-      // Resolved, like ExerciseDetail's own readers: a set queued on a just-created exercise is keyed
-      // under its temp id.
-      predicate: (m) => resolveExerciseId(m.options.mutationKey?.[2]) === resolveExerciseId(exerciseId),
+      predicate: isSetOfExercise(personId, exerciseId),
     },
     select: (m) => ({
       tempId: m.state.variables?.tempId,

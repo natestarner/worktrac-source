@@ -403,6 +403,12 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
   the page queues an `EDIT_SET` behind the create for the same reason. One logged on the iPhone goes by its server id
   (`WatchEdit`), which the plan has only for exercises whose sets this page has read (`watchSets.js#withSetIds`):
   without one the set can be read but not changed. What was corrected on the Watch wins there for the rest of the day.
+- **A set waiting to sync is marked**, wherever it was logged: still in the Watch's outbox, stored on the iPhone and
+  not yet saved (`PhoneContext.unsaved`), or in the page's queue (`waiting` in the plan). `WatchLink` tells the Watch
+  again when it saves one, or a set saved with the iPhone locked would keep its mark until Huddle is opened. The arrow
+  alone says a set can be corrected. Until 2.5 the word "Saving" stood for "can't be corrected here", so in Offline
+  mode the sets from the iPhone had it and the one from the Watch didn't (Nate, 2026-12-27). A correction made on the
+  Watch loses its mark once the page has queued it.
 - **Swapping an exercise** is the Watch's alone (`Place.swaps`): the step counts as done, the set is saved under what was
   done with no step id, and the routine is unchanged. The iPhone shows the routine's own exercise at that step. It keeps
   the number of sets to do, not the target's weight and reps.
@@ -415,6 +421,8 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
   iPhone then doesn't open the Watch or go into the wearer's Health; one logged for them on the Watch still taps for
   their rest, and is thrown away. With nobody chosen it isn't known, and every workout counts as the wearer's.
 - **Health refused** is said once (`HealthOffView`): without a workout session, a tap can come late with the wrist down.
+  Only after a definite no, looked at again for three seconds. A failed question or no answer yet says nothing and is
+  asked again at the next set: in 2.4 it counted as a no, and Nate was told Health was off just after allowing it.
 - **Screens are a `Page`, not a `List`**, whose gaps are too wide here, and a question is a screen (`AskView`), because
   the system's dialog hides the "no" behind an X. What loses something is never the bright button or a double tap.
   Last buttons keep `Fit.side` and `Fit.bottom` from the edge, clear of the ring.

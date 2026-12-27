@@ -43,7 +43,8 @@ const setFacts = (unit) => (set) => ({
 // Watch works in this one.
 const todayFacts = (unit) => (set) => {
   const id = resolveSetId(set.id);
-  return { ...setFacts(unit)(set), ...(id != null && !isTempSetId(id) && (set.unit || 'lb') === unit ? { id } : {}) };
+  if (isTempSetId(id)) return { ...setFacts(unit)(set), waiting: true }; // still in this phone's queue
+  return { ...setFacts(unit)(set), ...(id != null && (set.unit || 'lb') === unit ? { id } : {}) };
 };
 // With the server's id where there is one, so the Watch knows it when it deletes that set.
 const stepSet = ({ id, stepId }) => {

@@ -50,7 +50,8 @@ pin, after `probeReachability()`.
 
 - Nothing leaves **because it failed**. `isDeadWrite` excludes 401. One exception, which loses nothing: an
   edit or delete refused with the code `READ_ONLY_PERSON` (`useLostEditNotice`); never by a bare 403.
-- **A list that folds queued sets in asks `isQueuedSetOf`** which workout each is in.
+- **A list that folds queued sets in asks `isQueuedSetOf`** which workout each is in, and `isSetOfExercise` whose
+  and of what. Never the mutation key: sets from the Watch and from a timed review have only the bare one.
 - **A dependent write dies with its dependency** (`dependencyIsGone`, a local check): one that can never
   succeed blocks everyone's queue (`docs/incidents/2026-09-04-outbox-wedged-by-orphaned-edit.md`). Any
   new dependent write needs an answer to "what if its dependency never lands?"

@@ -83,6 +83,8 @@ it('carries each exercise’s drawing, their own note and the routine’s, and t
   expect(numbers[9]).toMatchObject({ last: [], today: [] });
   expect(numbers[9].note).toHaveLength(280);
   expect(numbers[1].today.map((s) => s.id)).toEqual([70, undefined, undefined]);
+  // Only the queued one waits: the one in kg has no id there because the Watch can't correct it.
+  expect(numbers[1].today.map((s) => s.waiting)).toEqual([undefined, undefined, true]);
 });
 
 it('sends how many sets a target is and what each starts from, in this household’s unit', () => {

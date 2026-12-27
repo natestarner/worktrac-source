@@ -147,6 +147,8 @@ enum PhoneContext {
     static let have = "have"
     /// Keys of the items the page has not taken yet, so the plan doesn't know about them.
     static let held = "held"
+    /// Those of them the server doesn't have yet. The iPhone saves some while the page is frozen.
+    static let unsaved = "unsaved"
 }
 
 func nowMs() -> Double { (Date().timeIntervalSince1970 * 1000).rounded() }

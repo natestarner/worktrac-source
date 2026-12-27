@@ -142,8 +142,17 @@ struct DetailView: View {
         if !sets.isEmpty {
             Heading(sets.contains(where: \.canChange) ? "Tap a set to change it" : "Today")
             ForEach(sets.indices, id: \.self) { i in row(i, sets[i]) }
+            if sets.contains(where: { $0.waiting == true }) {
+                Label("Waiting to sync", systemImage: Self.waiting).labelStyle(Tight())
+                    .font(.footnote)
+                    .foregroundStyle(Color.muted)
+                    .padding(.horizontal, 6)
+                    .accessibilityHidden(true) // each row says it
+            }
         }
     }
+
+    private static let waiting = "icloud.and.arrow.up"
 
     private func row(_ i: Int, _ set: WatchPlan.SetFacts) -> some View {
         Button { nav.edit(set) } label: {
@@ -151,17 +160,20 @@ struct DetailView: View {
                 Text("Set \(i + 1)").font(.callout.weight(.semibold))
                 Spacer(minLength: 0)
                 Text(Say.set(weight: set.weight, reps: set.reps, seconds: set.seconds)).font(.callout.monospacedDigit()).foregroundStyle(Color.muted)
+                if set.waiting == true {
+                    Image(systemName: Self.waiting).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.muted)
+                        .accessibilityLabel("Waiting to sync")
+                }
                 if set.canChange {
                     Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.muted)
-                } else {
-                    Text("Saving").font(.footnote).foregroundStyle(Color.muted)
+                        .accessibilityHidden(true)
                 }
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
         }
         .buttonStyle(Card())
-        // One the iPhone is still saving has no name yet to change it by.
+        // One logged on the iPhone has no name to change it by until the server has it.
         .allowsHitTesting(set.canChange)
     }
 }

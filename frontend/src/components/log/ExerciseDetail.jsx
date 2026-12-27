@@ -22,6 +22,7 @@ import { getSessionExerciseNote } from '../../api/notes';
 import {
   DELETE_SET_MUTATION_KEY,
   FAVORITE_MUTATION_KEY,
+  LOG_SET_MUTATION_KEY,
   isDeleteQueuedFor,
   isUnsyncedWrite,
 } from '../../lib/queryClient';
@@ -29,7 +30,7 @@ import { deleteQueuedSet, patchSessionSets, withQueuedChanges } from '../../lib/
 import { isSessionEnded } from '../../lib/endedSessions';
 import { hasUsedWarmups, noteWarmupUsed } from '../../lib/warmupHint';
 import { markWarmup } from '../../lib/warmupMark';
-import { isQueuedSetOf } from '../../lib/queuedSetOf';
+import { isQueuedSetOf, isSetOfExercise } from '../../lib/queuedSetOf';
 import {
   comparableValue,
   computePrefillDraft,
@@ -417,7 +418,7 @@ export default function ExerciseDetail({
   // advances between exercises), and useMutationState below can filter on the key alone instead
   // of re-checking personId/exerciseId by hand.
   const saveNoteMutationKey = ['saveNote', personId, exercise.id];
-  // The READERS of this exercise's queued writes (pendingLiveNote, unsyncedLogSets) match on the
+  // The READERS of this exercise's queued writes (pendingLiveNote, and unsyncedLogSets through isSetOfExercise) match on the
   // RESOLVED exercise id, not on the raw key. A write queued against a just-created exercise is
   // keyed under its TEMP id, and LogTab moves this screen to the real id the moment the create
   // lands -- while the sets and notes queued behind it are still waiting their turn. Matched on the
@@ -677,16 +678,16 @@ export default function ExerciseDetail({
 
   // Every log-set mutation for this exercise that hasn't synced yet -- in flight, retrying,
   // paused offline, or terminal-errored against an unreachable server -- read from the shared
-  // MutationCache via mutationKey rather than logSetMutation's own reactive state, since a single
+  // MutationCache via the write's own variables rather than logSetMutation's own reactive state, since a single
   // hook instance only reflects the most recently dispatched call and can't be trusted across an
   // exercise switch (ExerciseDetail isn't remounted when a routine advances -- LogTab keys it on
-  // personId only; mutationKey embeds exercise.id fresh each render, so a stale exercise's
+  // personId only; the predicate takes exercise.id fresh each render, so a stale exercise's
   // mutation naturally won't match). Deliberately not filtered to `status: 'pending'` -- a write
   // whose retries are exhausted (server down/unreachable) settles into 'error' but must stay
   // exactly as visible and durable as a paused one; only a definitive 4xx (the server's real
   // answer, rolled back by onError above) is excluded here.
   const unsyncedLogSets = useMutationState({
-    filters: { mutationKey: ['logSet', personId], predicate: isForThisExercise },
+    filters: { mutationKey: LOG_SET_MUTATION_KEY, predicate: isSetOfExercise(personId, exercise.id) },
     select: (mutation) => ({
       tempId: mutation.state.variables?.tempId,
       mode: mutation.state.variables?.mode,

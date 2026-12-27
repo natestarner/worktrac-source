@@ -6,6 +6,7 @@ import { renderWithQuery } from '../../test/queryWrapper';
 import { queryKeys } from '../../api/queryKeys';
 import { markSessionEnded } from '../../lib/endedSessions';
 import { newTempExerciseId, setExerciseIdMapping } from '../../lib/exerciseIdMap';
+import { takeWatchSets } from '../../lib/watchSets';
 import { registerOfflineMutationDefaults } from '../../lib/queryClient';
 import ExerciseDetail from './ExerciseDetail';
 import { useAuth } from '../../context/AuthContext';
@@ -2322,6 +2323,35 @@ describe('ExerciseDetail in-flight visual feedback', () => {
 
       const row = (await screen.findByText('60 lb × 10', { ignore: '.best-set' })).parentElement;
       expect(within(row).getByText('Set 1')).toBeInTheDocument();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  // The Watch's sets, and a timed routine's review, are queued with the bare key: only their variables say whose
+  // they are (Nate, 2026-12-27: in the waiting list, missing here until they synced).
+  it('draws a set queued from the Watch, and nobody else’s', async () => {
+    listSessionSets.mockResolvedValue([]);
+    const { queryClient } = renderExerciseDetail({ liveSession: null });
+    const watchSet = (over) => ({
+      personId: 7, exerciseId: exercise.id, exerciseName: exercise.name, unit: 'lb', weight: 70, reps: 7,
+      durationSeconds: null, loggedAt: Date.now(), routineRun: null, sent: false, savedId: null, undone: false, ...over,
+    });
+
+    onlineManager.setOnline(false);
+    try {
+      await act(async () => {
+        takeWatchSets(queryClient, [
+          watchSet({ key: 'w1' }),
+          watchSet({ key: 'w2', personId: 8, weight: 71 }),
+          watchSet({ key: 'w3', exerciseId: 999, weight: 72 }),
+        ]);
+      });
+
+      const row = (await screen.findByText('70 lb × 7', { ignore: '.best-set' })).parentElement;
+      expect(within(row).getByText('Set 1')).toBeInTheDocument();
+      expect(screen.queryByText('71 lb × 7')).not.toBeInTheDocument();
+      expect(screen.queryByText('72 lb × 7')).not.toBeInTheDocument();
     } finally {
       onlineManager.setOnline(true);
     }

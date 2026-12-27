@@ -321,6 +321,33 @@ check(w.today(7, 1).map(\.weight) == [97.5], "corrected, the old numbers aren’
 w.change(w.today(7, 1)[0], of: w.step(7)!, for: 7, to: nil, now: t0 + 602_000)
 check(w.today(7, 1).isEmpty, "deleted, nothing is left that looks like a second")
 
+print("Watch: every set still waiting to sync says so, wherever it was logged")
+func marks(_ w: WatchWorkout) -> [Bool] { w.today(7, 1).map { $0.waiting == true } }
+let queuedThere = #"{"weight":95,"reps":5,"seconds":null,"at":\#(Int(t0 - 60_000)),"waiting":true}"#
+w = fresh(plan(at: t0))
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.take(plan(at: t0 + 600, active: w.places[7]!.run!.key, today: "[\(queuedThere)]"), login: "1:2", held: [], now: t0 + 600)
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+let keyHere = w.today(7, 1)[1].key!
+check(marks(w) == [true, true], "one logged on the iPhone and one here")
+check(w.today(7, 1).map(\.canChange) == [false, true], "only the one logged here can be corrected yet")
+w.confirm(Set(w.outbox.map(\.receipt)))
+let planThen = w.plan
+w.take(planThen, login: "1:2", held: [keyHere], unsaved: [keyHere], now: t0 + 1100)
+check(marks(w) == [true, true], "stored on the iPhone is not saved")
+let heldBack = try! JSONDecoder().decode(WatchWorkout.self, from: JSONEncoder().encode(w))
+check(marks(heldBack) == [true, true], "and that lasts through a restart of the Watch app")
+w.take(planThen, login: "1:2", held: [keyHere], unsaved: [], now: t0 + 1200)
+check(marks(w) == [true, false], "saved with the iPhone locked, its mark goes, though the page hasn’t run")
+let takenOver = #"{"weight":95,"reps":5,"seconds":null,"at":\#(Int(t0 + 1000)),"waiting":true}"#
+w.take(plan(at: t0 + 2000, active: w.places[7]!.run!.key, today: "[\(queuedThere),\(takenOver)]"), login: "1:2", held: [], now: t0 + 2000)
+check(marks(w) == [true, true], "in the page’s own queue, it waits like the other")
+func saved(_ id: Int, _ at: Double) -> String { #"{"weight":95,"reps":5,"seconds":null,"at":\#(Int(at)),"id":\#(id)}"# }
+w.take(plan(at: t0 + 3000, active: w.places[7]!.run!.key, today: "[\(saved(70, t0 - 60_000)),\(saved(71, t0 + 1000))]"), login: "1:2", held: [], now: t0 + 3000)
+check(marks(w) == [false, false] && w.today(7, 1).allSatisfy(\.canChange), "synced, neither does")
+w.change(w.today(7, 1)[0], of: w.step(7)!, for: 7, to: .init(weight: 100, reps: 5, seconds: 30), now: t0 + 4000)
+check(marks(w) == [true, false], "a correction waits too")
+
 // The same routine again, the workout before it ended here and the iPhone's plan still from before that.
 w = fresh(plan(at: t0, today: "[\(noTime)]", workout: #"{"startedAt":\#(t0 - 600_000),"at":\#(t0 - 60_000),"exerciseId":1}"#))
 w.finish(7, now: t0 + 1000)
@@ -609,7 +636,9 @@ let a = item("a").set!
 check(q.answer("a", .save(a), status: nil, body: nil) == .tryLater && q.next(login: "1:2")?.key == "a", "no answer: again")
 check(q.answer("a", .save(a), status: 503, body: nil) == .tryLater, "server busy: again")
 check(q.answer("a", .save(a), status: 401, body: nil) == .signedOut, "signed out: stop")
+check(q.unsavedKeys(login: "1:2").contains("a") && q.unsavedKeys(login: "9:9").isEmpty, "still to be saved, for its own sign-in")
 _ = q.answer("a", .save(a), status: 200, body: ok)
+check(!q.unsavedKeys(login: "1:2").contains("a") && q.heldKeys(login: "1:2").contains("a"), "saved, and still held for the page")
 check(q.next(login: "1:2")?.key == "b", "saved: on to the next")
 check(shown(&q).contains { $0["savedId"] as? Int == 55 && $0["sessionId"] as? Int == 9 }, "the page hears its id")
 _ = q.receive(item("a", undone: true))
