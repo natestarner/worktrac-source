@@ -19,8 +19,9 @@ import java.util.Set;
  * for the routine's targets there: the one place that reads or writes them. A step with none keeps the
  * routine's ({@link RoutineTargets}).
  *
- * <p>They are a person's, as every target is. Somebody else doing a family program, with none of their own at a
- * workout, is shown its sets and reps as they were first planned, never the weight: the family routine's rule.
+ * <p>They are a person's, as every target is, and only their own are ever what they aim for: somebody else's
+ * numbers never stand in for the targets a person set in the routine. Doing a family program with none of their
+ * own at a workout, they are told its sets and reps as first planned, never the weight, to start theirs from.
  *
  * <p>Called inside {@code ProgramService}'s and {@link RoutineRunService}'s transactions, after the person
  * guard has run. Rows go to the database together, for {@link RoutineRunTargetWriter}'s reason.
@@ -70,7 +71,7 @@ public class ProgramTargets {
 
     /**
      * What a run started from this workout aims for, or nothing: an unknown workout, one now holding another
-     * routine, and a program this person isn't in are all simply no numbers.
+     * routine, a program this person isn't in and numbers that aren't theirs are all simply no numbers.
      */
     List<ProgramStepTarget> forRun(Long personId, Long workoutId, Long routineId) {
         if (workoutId == null) {
@@ -80,7 +81,7 @@ public class ProgramTargets {
                 WHERE t.program_workout_id = :workout AND w.routine_id = :routine
                   AND EXISTS (SELECT 1 FROM program_people p WHERE p.program_id = w.program_id AND p.person_id = :person)
                 """ + ORDER, Map.of("workout", workoutId, "routine", routineId, "person", personId))).get(workoutId);
-        return planned == null ? List.of() : planned.steps();
+        return planned == null || !planned.own() ? List.of() : planned.steps();
     }
 
     private Map<Long, Planned> shownTo(Long personId, List<Row> rows) {

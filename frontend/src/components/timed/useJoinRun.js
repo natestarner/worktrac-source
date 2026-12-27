@@ -7,7 +7,7 @@ import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { deviceTimeZone } from '../../utils/datetime';
 import { newId } from '../../utils/id';
-import { buildPlaySteps } from './playSteps';
+import { buildPlaySteps, routinesDoing } from './playSteps';
 
 // Brings somebody into the run on this phone, from the step on screen: back in after dropping out ("Tap to
 // rejoin"), or in for the first time ("Add someone").
@@ -22,6 +22,8 @@ export function useJoinRun() {
     // Whether a workout is already under way for them, as useRoutineStart asks it.
     const session = queryClient.getQueryData(queryKeys.liveSession(personId));
     const freshWorkout = existing?.freshWorkout ?? !(session && !isSessionEnded(personId, session.id));
+    // Doing it with somebody who is on it in a program counts there for them too, if they are in it.
+    const program = existing?.program ?? run.people.find((p) => p.program)?.program;
     let steps = null;
     if (!existing) {
       // Their own run in their own slice, in the same group, as if they had been ticked at Start.
@@ -34,11 +36,10 @@ export function useJoinRun() {
         groupKey,
       });
       // Their targets and the exercises they do, which the run was started without.
-      const theirs = (queryClient.getQueryData(queryKeys.routines(personId)) ?? []).find((r) => r.id === run.routineId);
-      steps = theirs ? buildPlaySteps(theirs, [personId]) : null;
+      const routinesOf = routinesDoing(program);
+      const theirs = (routinesOf(personId) ?? []).find((r) => r.id === run.routineId);
+      steps = theirs ? buildPlaySteps(theirs, [personId], routinesOf) : null;
     }
-    // Doing it with somebody who is on it in a program counts there for them too, if they are in it.
-    const program = existing?.program ?? run.people.find((p) => p.program)?.program;
     play.addPerson({ personId, runKey, groupKey, freshWorkout, timeZone: deviceTimeZone(), ...(program ? { program } : {}) }, steps);
   };
 }

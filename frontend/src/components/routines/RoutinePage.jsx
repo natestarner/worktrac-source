@@ -7,11 +7,14 @@ import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
+import { usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
+import { routineForSlot, workoutOfSlot } from '../../utils/programNumbers';
+import { planOf } from '../../utils/programPlan';
+import { weekTitle } from '../../utils/programWords';
 import { routineFacts, routineMeta, routineMetaExtra, routineWho } from '../../utils/routineCard';
-import { isTimedRoutine } from '../../utils/timedSteps';
 import { routineTags } from '../../utils/workoutType';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
@@ -28,8 +31,10 @@ import { keepStepChoice } from '../../lib/stepChoice';
 import RoutineDrawings from './RoutineDrawings';
 import RoutineSteps from './RoutineSteps';
 import RoutineUpdateLine from './RoutineUpdate';
+import SharedCover from './SharedCover';
 import ShareSheet from './ShareSheet';
 import TypeLine from './TypeLine';
+import { programPath } from '../programs/programRoutes';
 import { ROUTINES_PATH } from './routineRoutes';
 import { useOpenBuilder } from './useOpenBuilder';
 import { useRoutineStart } from './useRoutineStart';
@@ -52,13 +57,15 @@ import { useRoutineStart } from './useRoutineStart';
 // Opened from a card on the Routines tab or the Log page, or from the routine's progress; `location.state.from`
 // names which, for the back link. Back is the browser's (useGoBack), so the list comes back where it was left
 // (routinePageNav.js).
+//
+// Opened from a week of a program (`location.state.slot`, lib/programEntries.js#runSlot), it is the routine as it
+// is that week: its own targets, and Start is that workout.
 const BACK_TO = { log: '← Log', progress: '← Progress' };
 
 export default function RoutinePage() {
   const { routineId: idParam } = useParams();
   const location = useLocation();
   const from = location.state?.from;
-  const goBack = useGoBack(from === 'log' ? '/app/log' : ROUTINES_PATH);
   const { activePersonId } = useAppState();
   const { account, people } = useAuth();
   const { canWritePerson, isMember } = useAccountAccess();
@@ -71,7 +78,16 @@ export default function RoutinePage() {
   const { showToast } = useUI();
   const queryClient = useQueryClient();
   const [sharing, setSharing] = useState(false);
-  const routine = routines.find((r) => String(r.id) === String(idParam)) ?? null;
+  const { programs } = usePrograms(activePersonId);
+  const plain = routines.find((r) => String(r.id) === String(idParam)) ?? null;
+  // Not one kept in this page's history whose workout has been taken out since, or holds another routine.
+  const slot = workoutOfSlot(programs, location.state?.slot, plain?.id) && location.state.slot;
+  const program = slot && programs.find((p) => p.id === slot.programId);
+  const routine = routineForSlot(plain, slot, programs);
+  const week = routine !== plain && planOf(program).weeks.find((w) => w.lap === slot.lap && w.week === slot.week);
+  const doing = program?.mine != null && program.mine.endedAt == null;
+  const home = routine?.programId != null ? programPath(routine.programId) : ROUTINES_PATH;
+  const goBack = useGoBack(from === 'log' ? '/app/log' : home);
   const vocab = accountVocab(account?.vocab);
   // A routine marked for the group that asks nobody who is doing it: with privacy on Private it starts
   // for the person on screen alone, and nothing said why the tag was there (Duet, 2026-12-25). Only for
@@ -110,7 +126,7 @@ export default function RoutinePage() {
           )
         }
       >
-        {BACK_TO[from] ?? '← Routines'}
+        {BACK_TO[from] ?? (routine?.programId != null ? '← Program' : '← Routines')}
       </BackLink>
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
@@ -149,6 +165,7 @@ export default function RoutinePage() {
                     <Link to="/app/settings/privacy" className="help-inline-link">{capitalize(vocab.member)} privacy</Link> is Private.
                   </p>
                 )}
+                {week && <p className="routine-page-who">{`${weekTitle(week)}, with its own targets.`}</p>}
                 <RoutineUpdateLine routine={routine} personId={activePersonId} />
               </>
             }
@@ -164,7 +181,8 @@ export default function RoutinePage() {
             canWrite={canWritePerson(activePersonId)}
             ownerName={(people ?? []).find((p) => String(p.id) === String(activePersonId))?.name ?? null}
             familyAccess={hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES)}
-            onStart={() => startRoutine(routine)}
+            // A week's targets belong to somebody doing the program, so there is nothing to start before that.
+            onStart={week && !doing ? null : () => startRoutine(plain, doing ? { slot, people: program.people } : null)}
             onOpenPlayer={inPlayer ? timedPlay.openPlayer : null}
             onEdit={() => openBuilder(routine.id)}
           />
@@ -192,29 +210,17 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
   const who = sharedBy ? `Shared by ${sharedBy}` : routineWho(routine);
 
   if (cover) {
-    // A shared link's page (Duet loop 4), on the dark brand cover (Duet loop 5, N12, option 3): cream
-    // drawing tiles, what kind of workout it is and who it is by, the name, and one plain facts line with
-    // the length in amber, no pill shapes. The steps are the routine page's own.
-    const facts = routineFacts(routine, exerciseById, { full: true });
-    const byHuddle = (sharedBy ?? '').trim().toLowerCase() === 'huddle';
+    // A shared link's page. The steps are the routine page's own.
     return (
       <>
-        <div className="shared-cover">
-          {coverLogo}
-          {routine.exercises.length > 0 && (
-            <div className="shared-cover-drawings" aria-hidden="true">
-              <RoutineDrawings routine={routine} exerciseById={exerciseById} limit={4} />
-            </div>
-          )}
-          <div className="shared-cover-head">
-            <TypeLine className="type-line--cover" tags={tags} others={[byHuddle ? 'By Huddle' : who]} />
-            <h1 className="routine-page-title shared-cover-title">{routine.name}</h1>
-          </div>
-          <p className="shared-cover-facts">
-            <span className="shared-cover-lead">{facts.lead}</span>
-            {facts.rest.map((fact) => ` · ${fact}`).join('')}
-          </p>
-        </div>
+        <SharedCover
+          logo={coverLogo}
+          drawings={routine.exercises.length > 0 && <RoutineDrawings routine={routine} exerciseById={exerciseById} limit={4} />}
+          tags={tags}
+          sharedBy={sharedBy}
+          name={routine.name}
+          facts={routineFacts(routine, exerciseById, { full: true })}
+        />
         <RoutineSteps routine={routine} exerciseById={exerciseById} shared />
       </>
     );
@@ -266,7 +272,7 @@ function PageBar({ routine, personId, canWrite, ownerName, familyAccess, onStart
         <Button variant="primary" onClick={onOpenPlayer} style={{ flex: 1 }}>
           Open in the player
         </Button>
-      ) : (
+      ) : onStart && (
         <Button variant="primary" onClick={onStart} aria-label={`Start ${routine.name}`} style={{ flex: 1 }}>
           <IconPlay size={16} />
           Start

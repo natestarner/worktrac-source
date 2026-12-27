@@ -15,7 +15,7 @@ const TESTED = {
   },
   TargetField: {
     'components/checkins/CheckInsTab.jsx': 1,
-    'components/routines/RoutineBuilder.jsx': 2, // weight and reps, for every set, each set or each round
+    'components/routines/StepTargets.jsx': 3, // weight, reps and the top of a range, for every set, each set or each round
     'components/timed/TimedReview.jsx': 2,
   },
   DurationWheel: { 'components/shared/DurationPickerSheet.jsx': 1, 'components/shared/EditSetModal.jsx': 1 },
@@ -30,7 +30,7 @@ const TESTED = {
 const COUNTED = {
   'components/programs/ProgramBuilder.jsx': 1, // times around: parity-program-builder.spec.ts reads back what was saved
   'components/routines/BuilderBoxes.jsx': 1,
-  'components/routines/RoutineBuilder.jsx': 1,
+  'components/routines/StepTargets.jsx': 1,
   'components/settings/HouseholdPlates.jsx': 1,
 };
 // The two boxes themselves (`inputMode` on a plain input is the one way to ask for a number pad), and codes sent by email, which are text that happens to be digits.

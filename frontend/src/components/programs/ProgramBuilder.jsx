@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
@@ -6,6 +6,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities';
 import { createProgram, updateProgram } from '../../api/programs';
 import { useAppState } from '../../context/AppStateContext';
+import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
@@ -13,7 +14,7 @@ import { useGoBack } from '../../hooks/useGoBack';
 import { holdProgram, usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
-import { builtLengthText, pictureStep } from '../../utils/programWords';
+import { builtLengthText, pictureStep, weekTitle } from '../../utils/programWords';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
@@ -21,6 +22,7 @@ import IconButton from '../shared/IconButton';
 import Input from '../shared/Input';
 import Modal from '../shared/Modal';
 import SectionLabel from '../shared/SectionLabel';
+import SheetTitle from '../shared/SheetTitle';
 import Skeleton from '../shared/Skeleton';
 import TextArea from '../shared/TextArea';
 import { POINTER_SENSOR_OPTIONS, dragInstructions } from '../shared/dragRows';
@@ -30,6 +32,7 @@ import { useOpenBuilder } from '../routines/useOpenBuilder';
 import AddWorkouts from './AddWorkouts';
 import { MenuRow } from './ProgramSheets';
 import RoutinePickList from './RoutinePickList';
+import WorkoutNumbers from './WorkoutNumbers';
 import {
   MAX_PROGRAM_WEEKS,
   MAX_PROGRAM_WORKOUTS,
@@ -53,6 +56,8 @@ import {
   removeWorkout,
   rowOf,
   setTimesAround,
+  setWeekWords,
+  setWorkoutTargets,
   stepRow,
   swapRow,
   workoutCount,
@@ -73,7 +78,7 @@ export default function ProgramBuilder() {
   const { activePersonId, programDraft, setProgramDraft, updateProgramDraft, clearProgramDraft } = useAppState();
   const { programs, loading } = usePrograms(activePersonId);
   const { routines, everyRoutine } = useRoutines(activePersonId);
-  const { openBuilder } = useOpenBuilder(routines);
+  const { openBuilder } = useOpenBuilder(everyRoutine);
   const { showToast } = useUI();
   const { run } = useGatedMutation();
   const queryClient = useQueryClient();
@@ -213,9 +218,10 @@ export default function ProgramBuilder() {
 }
 
 function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, onName, onAdd, onEditRoutine, onRemove, onCancel, onSave }) {
+  const { account } = useAuth();
   const { exercises } = useExercises();
   const exerciseById = new Map((exercises ?? []).map((e) => [e.id, e]));
-  const [open, setOpen] = useState(null); // { week } | { row } | { swap } | { move }: whose sheet, by key
+  const [open, setOpen] = useState(null); // { week } | { row } | { swap } | { move } | { targets }: whose sheet, by key
   const [noteOpen, setNoteOpen] = useState(false);
   const [activeKey, setActiveKey] = useState(null);
   const [liveMessage, setLiveMessage] = useState('');
@@ -261,7 +267,9 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
 
   const activeRow = activeKey == null ? null : rowOf(draft, activeKey);
   const weekAt = open?.week == null ? -1 : draft.weeks.findIndex((w) => w.key === open.week);
-  const row = open == null ? null : rowOf(draft, open.row ?? open.swap ?? open.move);
+  const row = open == null ? null : rowOf(draft, open.row ?? open.swap ?? open.move ?? open.targets);
+  const rowWeek = row && placeOfRow(draft, row.key).week;
+  const rowRoutine = row && routineById.get(row.routineId);
   const showNote = noteOpen || draft.note !== '';
   const weeks = filledWeeks(draft);
 
@@ -307,11 +315,12 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
           {draft.weeks.map((week, i) => (
             <div key={week.key} className="program-builder-week" role="group" aria-label={`Week ${i + 1}`}>
               <div className="program-builder-week-head">
-                <SectionLabel>Week {i + 1}</SectionLabel>
+                <SectionLabel>{weekTitle({ number: i + 1, name: week.name?.trim() })}</SectionLabel>
                 {(several || week.rows.length > 0) && (
                   <IconButton icon={IconEllipsis} label={`Week ${i + 1} options`} onClick={() => setOpen({ week: week.key })} />
                 )}
               </div>
+              {week.note?.trim() && <p className="program-week-note">{week.note}</p>}
               <div className="routine-list">
                 {week.rows.length > 0 && (
                   <ol className="routine-steps">
@@ -407,7 +416,10 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
           <div className="routine-menu" role="group" aria-label={`Options for ${nameOf(row)}`}>
             <MenuRow label="Swap for another routine" onClick={() => setOpen({ swap: row.key })} />
             {several && <MenuRow label="Move to another week" onClick={() => setOpen({ move: row.key })} />}
-            {routines.some((r) => r.id === row.routineId && r.editable !== false) && (
+            {rowRoutine?.exercises.length > 0 && (several || row.targets?.length > 0) && (
+              <MenuRow label={`Targets for week ${rowWeek + 1}`} hint="Sets, reps and weight, only here." onClick={() => setOpen({ targets: row.key })} />
+            )}
+            {rowRoutine && rowRoutine.editable !== false && (
               <MenuRow label="Edit this routine" hint="It changes everywhere it comes up." onClick={() => onEditRoutine(row.routineId)} />
             )}
             <MenuRow
@@ -421,13 +433,25 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
           </div>
         </Modal>
       )}
+      {row && open.targets != null && rowRoutine && (
+        <WorkoutNumbers
+          title={nameOf(row)}
+          weekName={`week ${rowWeek + 1}`}
+          routine={rowRoutine}
+          targets={row.targets ?? row.planned}
+          exerciseOf={(id) => exerciseById.get(id)}
+          defaultUnit={account?.defaultUnit}
+          onChange={(targets) => onChange((d) => setWorkoutTargets(d, row.key, targets))}
+          onClose={close}
+        />
+      )}
       {row && open.move != null && (
         <Modal title="Move to another week" onClose={close} align="bottom" width={480}>
           <div className="routine-menu" role="group" aria-label="Move to another week">
             {draft.weeks.map((w, i) => (
               <MenuRow
                 key={w.key}
-                label={`Week ${i + 1}`}
+                label={weekTitle({ number: i + 1, name: w.name?.trim() })}
                 checked={w.rows.includes(row)}
                 onClick={() => {
                   close();
@@ -483,6 +507,7 @@ function WorkoutRow({ row, name, position, exercise, onOpen, onStep }) {
           <ExerciseThumb exercise={exercise} />
           <span className="routine-step-text">
             <span className="routine-step-name">{name}</span>
+            {row.targets?.length > 0 && <span className="routine-step-summary">Its own targets</span>}
           </span>
           <IconChevronRight size={18} className="routine-step-chevron" />
         </button>
@@ -492,14 +517,49 @@ function WorkoutRow({ row, name, position, exercise, onOpen, onStep }) {
 }
 
 function WeekOptions({ draft, at, onChange, onRemove, onClose }) {
-  const { key, rows } = draft.weeks[at];
+  const titleId = useId();
+  const { key, name = '', note = '', rows } = draft.weeks[at];
+  const [noteOpen, setNoteOpen] = useState(note !== '');
   const pick = (action) => () => {
     onClose();
     action();
   };
+  const title = weekTitle({ number: at + 1, name: name.trim() });
   return (
-    <Modal title={`Week ${at + 1}`} onClose={onClose} align="bottom" width={480}>
+    <Modal
+      title={
+        <SheetTitle
+          id={titleId}
+          title={title}
+          value={name}
+          placeholder={`Name week ${at + 1}, like Easy week`}
+          maxLength={FIELD_LIMITS.programWeekName}
+          onRename={(to) => onChange((d) => setWeekWords(d, key, { name: to ?? '' }))}
+        />
+      }
+      labelledBy={titleId}
+      initialFocus="dialog"
+      onClose={onClose}
+      align="bottom"
+      width={480}
+    >
+      {noteOpen ? (
+        <TextArea
+          id="program-week-note"
+          aria-label="Note for this week"
+          rows={2}
+          autoFocus={note === ''}
+          value={note}
+          onChange={(e) => {
+            const text = e.target.value;
+            onChange((d) => setWeekWords(d, key, { note: text }));
+          }}
+          placeholder="How it should feel, or what changes."
+          maxLength={FIELD_LIMITS.programWeekNote}
+        />
+      ) : null}
       <div className="routine-menu" role="group" aria-label={`Options for week ${at + 1}`}>
+        {!noteOpen && <MenuRow label="Add a note" hint="Shown under the week’s name." onClick={() => setNoteOpen(true)} />}
         {rows.length > 0 && (
           <MenuRow
             label="Duplicate"

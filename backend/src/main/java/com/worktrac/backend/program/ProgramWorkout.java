@@ -37,12 +37,17 @@ public class ProgramWorkout {
     @JoinColumn(name = "routine_id", nullable = false)
     private Routine routine;
 
+    // On a program added from a link, the workout this one was copied from: how an update finds it.
+    @Column(name = "source_workout_id", updatable = false)
+    private Long sourceWorkoutId;
+
     protected ProgramWorkout() {
     }
 
-    ProgramWorkout(Program program, Routine routine) {
+    ProgramWorkout(Program program, Routine routine, Long sourceWorkoutId) {
         this.program = program;
         this.routine = routine;
+        this.sourceWorkoutId = sourceWorkoutId;
     }
 
     public Long getId() {
@@ -64,6 +69,10 @@ public class ProgramWorkout {
 
     public Routine getRoutine() {
         return routine;
+    }
+
+    public Long getSourceWorkoutId() {
+        return sourceWorkoutId;
     }
 
     void setRoutine(Routine routine) {

@@ -725,7 +725,7 @@ function planTarget(run, step, personId, exercise) {
     .filter(({ s }) => step.round != null && s.round != null && s.baseIndex === step.baseIndex)
     .map(({ index }) => {
       const t = doingAt(run, index, personId).target;
-      return { targetWeight: t?.weight, targetReps: t?.reps, targetUnit: t?.unit };
+      return { targetWeight: t?.weight, targetReps: t?.reps, targetRepsMax: t?.repsMax, targetUnit: t?.unit };
     });
   if (rounds.length < 2 || rounds.every((t) => sameTarget(t, rounds[0]))) return targetText(step.targets?.[personId]);
   const { before, parts, after } = targetSetParts(rounds, exercise);

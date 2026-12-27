@@ -232,6 +232,8 @@ export default function ExerciseDetail({
   // The account-wide muscle highlighter switch: the strip's thumbnail and the About sheet's diagram.
   const muscleMap = useMuscleMap();
   const activePersonFirstName = people.length >= 2 ? shortPersonName(people.find((p) => p.id === personId), people) : null;
+  // What a self-paced routine says about this step ("2 reps in reserve. Pause on the chest."), under the target.
+  const stepNote = prescribedTimed ? null : prescribed?.note?.trim() || null;
   // The Target line, for a TIMED routine followed here rather than in the player:
   // "6:00 · 135 lb × 10 · rest 1:00 · Easy pace" (timedSteps.js#formatStepTarget).
   const targetLabel =
@@ -1941,10 +1943,10 @@ export default function ExerciseDetail({
           {/* A brand-new exercise goes straight to the entry card (Duet loop 5, P2): "No sets yet"
               and "No PR yet" say nothing yet. Both cards appear with the first set, which is also
               the first best. */}
-          {ready && (cardPages.length > 0 || effectiveBest) && (
+          {ready && (cardPages.length > 0 || effectiveBest || stepNote) && (
             <div className="summary-card-frame">
             {/* Only a target: the record waits for the first set, so this side has the card to itself. */}
-            <div className={`summary-cards-grid${effectiveBest || !target ? '' : ' summary-cards-grid--alone'}`}>
+            <div className={`summary-cards-grid${effectiveBest || !target ? '' : ' summary-cards-grid--alone'}`} hidden={cardPages.length === 0 && !effectiveBest}>
               <div className={cardPages.length > 1 ? 'summary-card summary-card--paged' : 'summary-card'}>
                 {cardPages.length > 1 ? (
                   <>
@@ -2070,12 +2072,27 @@ export default function ExerciseDetail({
               </div>
               )}
             </div>
-            {shownLast?.note && (
-              <LastWorkoutNote
-                key={exercise.id}
-                note={shownLast.note}
-                hidden={cardPages.length > 1 && cardPages[lastCardPage].view !== 'last'}
-              />
+            {/* The step's note, and the one left last time. With a target they share a line, each beside the page
+                it is about; with none, "Last time" is the page an exercise opens on, so both show. */}
+            {(stepNote || shownLast?.note) && (
+              <div className={target ? 'summary-notes summary-notes--turning' : 'summary-notes'}>
+                {stepNote && (
+                  <LastWorkoutNote
+                    key={`step-${cardPlace}`}
+                    note={stepNote}
+                    about="step note"
+                    step
+                    hidden={!!target && !!shownLast?.note && cardPages[lastCardPage].view === 'last'}
+                  />
+                )}
+                {shownLast?.note && (
+                  <LastWorkoutNote
+                    key={exercise.id}
+                    note={shownLast.note}
+                    hidden={cardPages.length > 1 && cardPages[lastCardPage].view !== 'last'}
+                  />
+                )}
+              </div>
             )}
             </div>
           )}
@@ -2642,8 +2659,8 @@ function captionVolume(sets, kind, unit) {
   return volume > 0 ? ` · ${formatVolume(volume, shownKind, unit)}` : '';
 }
 
-const isTargetNow = (target, { weight, reps, unit }) =>
-  target != null && !target.differ && sameTarget(target.sets[0], { targetWeight: weight, targetReps: reps, targetUnit: unit });
+const isTargetNow = (target, { weight, reps, repsMax, unit }) =>
+  target != null && !target.differ && sameTarget(target.sets[0], { targetWeight: weight, targetReps: reps, targetRepsMax: repsMax, targetUnit: unit });
 
 // The summary card's first page in a self-paced routine: what to aim for, and which set comes next. One
 // line where every set is the same, a pill each where they differ, with the next set's picked out.

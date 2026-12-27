@@ -43,6 +43,10 @@ export function withQueuedEntries(entries, queued) {
     .map(({ e }) => e);
 }
 
+// For the server, with a run's sets: which workout it was started from, whose own numbers it then aims for.
+// `run.program` is lib/programEntries.js#runSlot.
+export const programWorkoutOf = (run) => (run?.program ? { programWorkoutId: run.program.workoutId } : {});
+
 // How many weeks the program has written down (each is done `timesAround` times).
 export function weeksIn(program) {
   return program.workouts.reduce((most, w) => Math.max(most, w.week), 0);
@@ -52,13 +56,14 @@ export function weeksIn(program) {
  * @param program a program from the list (ProgramDto), `mine` included; a program nobody has started reads as at
  *                its beginning
  * @returns {{
- *   weeks: Array<{number, lap, week, slots, done, skipped, left}>, every week in order, each time around
+ *   weeks: Array<{number, lap, week, name, note, slots, done, skipped, left}>, every week in order, each time around
  *   next: slot|null, current: the week `next` is in|null, done, left, total, finished, lastAt
  * }} a slot is { lap, week, weekNumber, place, of, workout, state: null|'done'|'skipped', entry }
  */
 export function planOf(program) {
   const perLap = weeksIn(program);
   const byWeek = new Map();
+  const words = new Map((program.weeks ?? []).map((w) => [w.week, w]));
   for (const workout of program.workouts) byWeek.set(workout.week, [...(byWeek.get(workout.week) ?? []), workout]);
 
   // An entry names its workout, never its week, and a workout can have moved since. One since removed counts from
@@ -98,6 +103,8 @@ export function planOf(program) {
         number,
         lap,
         week,
+        name: words.get(week)?.name ?? null,
+        note: words.get(week)?.note ?? null,
         slots,
         done: slots.filter((s) => s.state === DONE).length,
         skipped: slots.filter((s) => s.state === SKIPPED).length,

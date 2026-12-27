@@ -78,6 +78,30 @@ public class Program {
     @Column(name = "version", nullable = false)
     private int version = 1;
 
+    // Sharing by link, and what a copy made from one remembers: a routine's own fields (Routine), with the
+    // same meanings. What isn't in the constructor is null until it happens.
+    @Column(name = "share_code", length = 10)
+    private String shareCode;
+
+    @JdbcTypeCode(SqlTypes.TIMESTAMP)
+    @Column(name = "shared_at")
+    private Instant sharedAt;
+
+    @Column(name = "source_program_id", updatable = false)
+    private Long sourceProgramId;
+
+    @Column(name = "source_name", updatable = false, length = 100)
+    private String sourceName;
+
+    @Column(name = "source_version")
+    private Integer sourceVersion;
+
+    @Column(name = "update_dismissed_version")
+    private Integer updateDismissedVersion;
+
+    @Column(name = "edited_since_copy", nullable = false)
+    private boolean editedSinceCopy;
+
     @OneToMany(mappedBy = "program", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("week ASC, position ASC, id ASC")
     private List<ProgramWorkout> workouts = new ArrayList<>();
@@ -156,6 +180,57 @@ public class Program {
 
     void markContentChanged() {
         this.version++;
+        if (sourceProgramId != null) {
+            this.editedSinceCopy = true;
+        }
+    }
+
+    public String getShareCode() {
+        return shareCode;
+    }
+
+    void stopSharing() {
+        this.shareCode = null;
+        this.sharedAt = null;
+    }
+
+    public Long getSourceProgramId() {
+        return sourceProgramId;
+    }
+
+    public String getSourceName() {
+        return sourceName;
+    }
+
+    public Integer getSourceVersion() {
+        return sourceVersion;
+    }
+
+    public boolean isEditedSinceCopy() {
+        return editedSinceCopy;
+    }
+
+    void markCopiedFrom(Program source, String label) {
+        this.sourceProgramId = source.id;
+        this.sourceName = label;
+        this.sourceVersion = source.version;
+    }
+
+    /** {@code stillEdited}: something of the person's own was kept, so the next update says so too. */
+    void markUpdatedFromSource(int version, boolean stillEdited) {
+        this.sourceVersion = version;
+        this.editedSinceCopy = stillEdited;
+    }
+
+    /** "Keep mine": no update line until the source moves past this version. */
+    void dismissUpdate(int version) {
+        this.updateDismissedVersion = version;
+    }
+
+    /** Whether the source's version is newer than the one copied and the last one dismissed. */
+    boolean isBehind(int version) {
+        return sourceVersion != null && version > sourceVersion
+                && (updateDismissedVersion == null || version > updateDismissedVersion);
     }
 
     public List<ProgramWorkout> getWorkouts() {

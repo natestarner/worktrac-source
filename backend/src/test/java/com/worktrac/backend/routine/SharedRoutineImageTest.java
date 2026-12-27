@@ -33,15 +33,15 @@ class SharedRoutineImageTest {
     @Test
     @DisplayName("up to four different drawings; icons, missing and malformed keys are left out")
     void picksDrawings() {
-        assertThat(SharedRoutineImage.drawingKeys(routine("push-up", "none", "push-up", "icon-barbell", "../secret",
-                "squat", "plank", "run", "walk"))).containsExactly("push-up", "squat", "plank", "run");
-        assertThat(SharedRoutineImage.drawingKeys(routine("none", "icon-initials"))).isEmpty();
+        assertThat(SharedRoutineImage.drawingKeys(List.of(routine("push-up", "none", "push-up", "icon-barbell", "../secret",
+                "squat", "plank", "run", "walk")))).containsExactly("push-up", "squat", "plank", "run");
+        assertThat(SharedRoutineImage.drawingKeys(List.of(routine("none", "icon-initials")))).isEmpty();
     }
 
     private static BufferedImage picture(int drawings, SharedRoutineImage.Facts facts) throws Exception {
         File[] files = DRAWINGS.listFiles((dir, name) -> name.endsWith(".webp"));
         BufferedImage drawing = SharedRoutineImage.decode(Files.readAllBytes(files[0].toPath()));
-        byte[] jpeg = SharedRoutineImage.jpeg(SharedRoutineImage.draw(Collections.nCopies(drawings, drawing), facts));
+        byte[] jpeg = SharedRoutineImage.jpeg(SharedRoutineImage.draw(Collections.nCopies(drawings, drawing), facts.words()));
         // Well under the few hundred KB messaging apps stop reading at.
         assertThat(jpeg.length).isLessThan(250_000);
         return ImageIO.read(new ByteArrayInputStream(jpeg));

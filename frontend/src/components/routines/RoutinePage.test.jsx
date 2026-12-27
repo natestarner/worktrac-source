@@ -195,7 +195,7 @@ describe('RoutinePage', () => {
   it('starts the routine and opens it in the builder', () => {
     renderPage(7);
     fireEvent.click(screen.getByRole('button', { name: 'Start Strongman Odds' }));
-    expect(startRoutine).toHaveBeenCalledWith(strongman);
+    expect(startRoutine).toHaveBeenCalledWith(strongman, null);
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(openBuilder).toHaveBeenCalledWith(7);
   });

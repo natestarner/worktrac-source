@@ -54,18 +54,17 @@ export function stepAsDone(step, today = null) {
 export function targetInstead(written, instead) {
   const theirs = written.alternativeTargets?.find((t) => same(t.exerciseId, instead.exerciseId));
   if (theirs) {
-    const { targetWeight = null, targetReps = null, targetUnit = null, targetSets = null, targetSetCount = null } = theirs;
-    return { targetWeight, targetReps, targetUnit, targetSets, targetSetCount, ownTarget: true };
+    const { targetWeight = null, targetReps = null, targetRepsMax, targetUnit = null, targetSets = null, targetSetCount = null } = theirs;
+    return { targetWeight, targetReps, targetRepsMax, targetUnit, targetSets, targetSetCount, ownTarget: true };
   }
   return carriedTarget(written, isHold(written) === isHold(instead));
 }
 
-export function carriedTarget({ targetReps, targetSets, targetSetCount }, repsCarry) {
+export function carriedTarget({ targetReps, targetRepsMax, targetSets, targetSetCount }, repsCarry) {
+  const repsOnly = (t) => ({ targetWeight: null, targetUnit: null, targetReps: t.targetReps ?? null, targetRepsMax: t.targetRepsMax });
   return {
-    targetWeight: null,
-    targetUnit: null,
-    targetReps: repsCarry ? (targetReps ?? null) : null,
-    targetSets: repsCarry ? (targetSets?.map((t) => ({ targetWeight: null, targetUnit: null, targetReps: t.targetReps ?? null })) ?? null) : null,
+    ...repsOnly(repsCarry ? { targetReps, targetRepsMax } : {}),
+    targetSets: repsCarry ? (targetSets?.map(repsOnly) ?? null) : null,
     targetSetCount: targetSetCount ?? null,
   };
 }
@@ -132,7 +131,7 @@ export function targetFor(step, personId, exercise) {
   const theirs = step.otherTargets?.[personId]?.[exercise.exerciseId];
   if (theirs) return theirs;
   if (own?.reps == null || isHold(step) !== isHold(exercise)) return null;
-  return { weight: null, unit: null, reps: own.reps };
+  return { weight: null, unit: null, reps: own.reps, ...(own.repsMax != null ? { repsMax: own.repsMax } : {}) };
 }
 
 /**

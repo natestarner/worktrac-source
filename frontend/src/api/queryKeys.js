@@ -65,9 +65,11 @@ export const queryKeys = {
   programsForEveryone: () => ['programs'],
   // What the creator changed since this person's copy was made (the "updated this routine" sheet).
   routineUpdate: (personId, routineId) => ['routine-update', personId, routineId],
+  programUpdate: (personId, programId) => ['program-update', personId, programId],
   // A shared routine by its link's code (Duet loop 2): the same for everyone who opens it, so no
   // person or household in the key. Cached like any read, so a link opened once opens offline.
   sharedRoutine: (code) => ['shared-routine', code],
+  sharedProgram: (code) => ['shared-program', code],
   // Explore: the same for every signed-in login on every plan. Warmed for offline (offlineCacheWarm).
   gallery: () => ['gallery'],
   // One routine's report (phase 1d): times done, who, average length, each step over time. The

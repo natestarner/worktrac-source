@@ -1,4 +1,6 @@
 import { formatRestTime } from '../../utils/datetime';
+import { FIELD_LIMITS } from '../../utils/fieldLimits';
+import { repRange } from '../../utils/formatSet';
 import { arrayMove } from '@dnd-kit/sortable';
 import {
   MAIN,
@@ -75,6 +77,9 @@ import { inPlayOrder, keepingRounds, sameBox, startingTimes, withoutEmpty } from
 // (V180; undefined goes back absent for the same reason). Turning Timed on or off changes neither, so each
 // kind's numbers are still there when it is turned back.
 //
+// A range of reps ("6 to 8", V221): `targetRepsMax` is its top, beside `targetReps`, on the row and in each entry of
+// `targetSets`. Null: one number. Undefined goes back absent, like `targetSets`.
+//
 // Alternatives (V182 to V184, utils/stepAlternatives.js). `alternatives` are the routine's own, in order:
 // [{ exerciseId, note }]. `chosenExerciseId` is the one THIS person does, null for the step's own, and it is
 // personal like the targets, so it is sent only when it was changed here (`loadedChoice`): a "Keep for next
@@ -148,8 +153,8 @@ function countOf(row, draft) {
   return (isTimedRoutine(draft) ? row.targetSetCount : setCountOf(row)) ?? null;
 }
 
-const TARGET_FIELDS = ['targetWeight', 'targetReps', 'targetUnit', 'targetSets', 'sameTargetSets', 'targetSetCount', 'inheritedReps', 'carriedTargets'];
-const NO_TARGET = { targetWeight: null, targetReps: null, targetUnit: null, targetSets: null, sameTargetSets: null, targetSetCount: null };
+const TARGET_FIELDS = ['targetWeight', 'targetReps', 'targetRepsMax', 'targetUnit', 'targetSets', 'sameTargetSets', 'targetSetCount', 'inheritedReps', 'carriedTargets'];
+const NO_TARGET = { targetWeight: null, targetReps: null, targetRepsMax: null, targetUnit: null, targetSets: null, sameTargetSets: null, targetSetCount: null };
 
 const targetFieldsOf = (row) => Object.fromEntries(TARGET_FIELDS.map((field) => [field, row[field]]));
 
@@ -173,6 +178,13 @@ function targetPart(r, draft) {
   return [differingList(r, draft).map((t) => [t.targetWeight ?? null, t.targetReps ?? null]), countOf(r, draft)];
 }
 
+// The tops of its ranges, apart from the numbers above so a base from before ranges still compares.
+function rangePart(r, draft) {
+  const top = (t) => repRange(t).high;
+  return [top(r), differingList(r, draft).map(top)];
+}
+const hasRange = (r) => [r, ...(r.targetSets ?? [])].some((t) => t.targetRepsMax > 0);
+
 function stepsOf(rows, draft) {
   return rows.map((row) => {
     const { own: r, others } = sortedTargets(row);
@@ -187,6 +199,7 @@ function stepsOf(rows, draft) {
       r.chosenExerciseId ?? null,
       others.map(([id, t]) => [id, t.targetWeight ?? null, t.targetReps ?? null, ...targetPart(t, draft)]),
       circuitPlaceOf(r, draft),
+      [rangePart(r, draft), others.filter(([, t]) => hasRange(t)).map(([id, t]) => [id, rangePart(t, draft)])],
     ];
   });
 }
@@ -201,6 +214,7 @@ export function draftFromRoutine(routine) {
       exerciseId: e.exerciseId,
       targetWeight: own ? (e.targetWeight ?? null) : null,
       targetReps: own ? (e.targetReps ?? null) : null,
+      targetRepsMax: own ? e.targetRepsMax : undefined,
       targetUnit: own ? (e.targetUnit ?? null) : null,
       targetSets: own ? e.targetSets : null,
       targetSetCount: own ? e.targetSetCount : null,
@@ -316,7 +330,7 @@ export function setRowAlternativeNote(draft, key, exerciseId, note) {
 }
 
 // A draft persisted by an older build is missing the last fields of its base's steps (a target for each
-// round, then a number of sets, then alternatives, then its circuit): it had none.
+// round, then a number of sets, then alternatives, then its circuit, then its ranges of reps): it had none.
 function baseSteps(draft) {
   return (draft.base?.steps ?? []).map((step) => [...step, ...NO_TARGETS.slice(step.length)]);
 }
@@ -412,7 +426,7 @@ export function duplicateRow(draft, key) {
 // One step's own target, for every round. A weight with no unit takes the one given (the account's
 // default); a cleared weight clears its unit, the server's pairing rule (RoutineStepTarget#set). Typing
 // it is choosing it for every round, so targets the switch had parked are gone.
-export function setRowTarget(draft, key, { targetWeight, targetReps }, defaultUnit) {
+export function setRowTarget(draft, key, { targetWeight, targetReps, targetRepsMax }, defaultUnit) {
   return {
     ...draft,
     rows: draft.rows.map((r) => {
@@ -423,6 +437,7 @@ export function setRowTarget(draft, key, { targetWeight, targetReps }, defaultUn
         ...r,
         targetWeight: weight,
         targetReps: reps,
+        targetRepsMax: targetRepsMax === undefined ? r.targetRepsMax : targetRepsMax,
         targetUnit: weight == null ? null : (r.targetUnit ?? defaultUnit ?? 'lb'),
         sameTargetSets: null,
         carriedTargets: false,
@@ -456,6 +471,26 @@ export function setRowSetCount(draft, key, value = SETS_DEFAULT) {
   };
 }
 
+/** Whether a step aims for a range of reps, in any round or set. */
+export const rowHasRange = hasRange;
+
+// "Rep range". On, every number there is becomes the bottom of one, two apart, which is a range to start from. Off,
+// the bottoms stay.
+const RANGE_STEP = 2;
+
+export function setRowRange(draft, key, on) {
+  const ranged = (t) => {
+    const { low } = repRange(t);
+    return { ...t, targetReps: low, targetRepsMax: on && low != null ? Math.min(low + RANGE_STEP, FIELD_LIMITS.maxReps) : null };
+  };
+  return {
+    ...draft,
+    rows: draft.rows.map((r) =>
+      r.key === key ? { ...ranged(r), targetSets: r.targetSets?.map(ranged) ?? r.targetSets, sameTargetSets: null, carriedTargets: false } : r,
+    ),
+  };
+}
+
 export function clearRowTarget(draft, key) {
   return { ...draft, rows: draft.rows.map((r) => (r.key === key ? { ...r, ...NO_TARGET, carriedTargets: false } : r)) };
 }
@@ -469,8 +504,8 @@ export function setRowSplit(draft, key, split) {
       if (r.key !== key) return r;
       // Off on a list with no number of sets keeps how many it was (setCountOf).
       if (!split) return { ...r, targetSets: null, sameTargetSets: r.targetSets ?? null, targetSetCount: countOf(r, draft) ?? r.targetSetCount };
-      const { targetWeight = null, targetReps = null, targetUnit = null } = r;
-      return { ...r, targetSets: padded(r.sameTargetSets ?? [{ targetWeight, targetReps, targetUnit }], listLength(r, draft)), sameTargetSets: null };
+      const { targetWeight = null, targetReps = null, targetRepsMax, targetUnit = null } = r;
+      return { ...r, targetSets: padded(r.sameTargetSets ?? [{ targetWeight, targetReps, targetRepsMax, targetUnit }], listLength(r, draft)), sameTargetSets: null };
     }),
   };
 }
@@ -499,7 +534,8 @@ export function setRowRoundTarget(draft, key, index, patch, defaultUnit) {
 function targetsOf(row, draft, defaultUnit) {
   const written = (t) => ({
     targetWeight: t.targetWeight ?? null,
-    targetReps: t.targetReps ?? null,
+    targetReps: repRange(t).low,
+    ...(t.targetRepsMax === undefined ? {} : { targetRepsMax: repRange(t).high ?? 0 }),
     targetUnit: t.targetWeight == null ? null : (t.targetUnit ?? defaultUnit ?? 'lb'),
   });
   return {
@@ -538,6 +574,7 @@ export function appendExercises(draft, exerciseIds, exerciseOf, section = MAIN, 
       exerciseId,
       targetWeight: null,
       targetReps: null,
+      targetRepsMax: null,
       targetUnit: null,
       targetSets: null,
       targetSetCount: null,
@@ -653,6 +690,11 @@ export function targetsRequest(draft, defaultUnit) {
       stepId: row.stepId,
       ...personPart(row, draft, defaultUnit),
     }));
+}
+
+// Each step's targets as `ProgramStepTarget` has them, for one workout of a program (WorkoutNumbers.jsx).
+export function stepTargetsOf(draft, defaultUnit) {
+  return draft.rows.filter((row) => row.stepId != null).map((row) => ({ stepId: row.stepId, ...targetsOf(row, draft, defaultUnit) }));
 }
 
 // A persisted draft from another build, or hand-edited storage: anything not shaped like a draft

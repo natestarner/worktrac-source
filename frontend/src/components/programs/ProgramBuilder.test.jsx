@@ -85,8 +85,64 @@ it('makes a program: ticks routines into a week, copies the week, and says how l
   expect(createProgram).toHaveBeenCalledWith(7, {
     name: 'Six weeks', note: null, timesAround: 2,
     workouts: [{ week: 1, routineId: 2 }, { week: 1, routineId: 1 }, { week: 2, routineId: 2 }, { week: 2, routineId: 1 }],
+    weeks: [],
   });
   expect(held).toBeNull();
+});
+
+it('names a week, and gives one workout targets of its own', async () => {
+  updateProgram.mockResolvedValue(PROGRAM);
+  listPrograms.mockResolvedValue([{ ...PROGRAM, weeks: [] }]);
+  listRoutines.mockResolvedValue([
+    { ...routine(1, 'Legs'), exercises: [{ id: 10, exerciseId: 1, exerciseName: 'Row', targetWeight: 95, targetReps: 8, targetUnit: 'lb', targetSetCount: 3 }] },
+    routine(2, 'Push'),
+  ]);
+  open('/app/routines/program/3/edit');
+  await screen.findByRole('button', { name: 'Details: Legs (week 1, 1 of 1)' });
+
+  fireEvent.click(button('Week 1 options'));
+  fireEvent.click(button('Rename Week 1'));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Easy week ' } });
+  fireEvent.click(button(/^Add a note/));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Note for this week' }), { target: { value: 'Leave two in the tank.' } });
+  fireEvent.click(button('Close'));
+  expect(screen.getByText('Week 1 · Easy week')).toBeInTheDocument();
+
+  fireEvent.click(button('Details: Legs (week 1, 1 of 1)'));
+  fireEvent.click(button(/^Targets for week 1/));
+  fireEvent.click(button(/^Exercise.*3 sets · 95 lb × 8/));
+  const reps = screen.getByRole('textbox', { name: /^Target reps: / });
+  fireEvent.change(reps, { target: { value: '5' } });
+  fireEvent.blur(reps);
+  fireEvent.click(button('Done'));
+  expect(button(/^Exercise.*3 sets · 95 lb × 5, only this week/)).toBeInTheDocument();
+  fireEvent.click(button('Done'));
+  expect(button('Details: Legs (week 1, 1 of 1)')).toHaveTextContent('Its own targets');
+
+  fireEvent.click(button('Save'));
+  await waitFor(() => expect(updateProgram).toHaveBeenCalled());
+  const [, , request] = updateProgram.mock.calls[0];
+  expect(request.weeks).toEqual([{ week: 1, name: 'Easy week', note: 'Leave two in the tank.' }]);
+  expect(request.workouts).toEqual([
+    { id: 11, week: 1, routineId: 1, targets: [expect.objectContaining({ stepId: 10, targetWeight: 95, targetReps: 5, targetUnit: 'lb', targetSetCount: 3 })] },
+    { id: 12, week: 2, routineId: 2 },
+  ]);
+});
+
+it("puts a workout's targets back to the routine's", async () => {
+  const theirs = [{ stepId: 10, targetWeight: null, targetReps: 5, targetRepsMax: null, targetUnit: null, targetSets: null, targetSetCount: 4 }];
+  updateProgram.mockResolvedValue(PROGRAM);
+  listPrograms.mockResolvedValue([{ ...PROGRAM, weeks: [], workouts: [{ ...PROGRAM.workouts[0], targets: theirs, ownTargets: true }, PROGRAM.workouts[1]] }]);
+  open('/app/routines/program/3/edit');
+  fireEvent.click(await screen.findByRole('button', { name: 'Details: Legs (week 1, 1 of 1)' }));
+  fireEvent.click(button(/^Targets for week 1/));
+  expect(button(/^Exercise.*4 sets · 5 reps, only this week/)).toBeInTheDocument();
+  fireEvent.click(button('Same as the routine'));
+  expect(button(/^Exercise.*No target$/)).toBeInTheDocument();
+  fireEvent.click(button('Done'));
+  fireEvent.click(button('Save'));
+  await waitFor(() => expect(updateProgram).toHaveBeenCalled());
+  expect(updateProgram.mock.calls[0][2].workouts[0].targets).toEqual([]);
 });
 
 it('keeps everything when a save is refused with no connection', async () => {

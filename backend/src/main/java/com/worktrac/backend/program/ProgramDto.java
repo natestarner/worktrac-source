@@ -5,6 +5,7 @@ import com.worktrac.backend.routine.ProgramTargets;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.TreeMap;
 
 /**
  * A program as one person sees it.
@@ -15,14 +16,27 @@ import java.util.List;
  * @param managedByName on a Family program, who made it, or null (name nobody)
  * @param editable      whether this login may change or delete it
  * @param mine          this person's own, or null when they have never started it
+ * @param canShare      whether this login may share it by link, and so sees {@code shareCode}, its live link's
+ *                      code or null
+ * @param sourceName    on a copy added from a link, whose it was ("Pat S.", "Huddle"); null on any other
+ * @param sourceShareCode that program's link while it is shared, so its page and Explore can say this person
+ *                      has it
+ * @param updateAvailable that program has changed since, and this login may change the copy
  * @param people        everyone who is doing it now, this person included; empty where people can't see each other
  */
 public record ProgramDto(Long id, String name, String note, int timesAround, boolean family,
                          String managedByName, boolean managedByYou, boolean editable, int version,
-                         List<Workout> workouts, Mine mine, List<Long> people, List<Week> weeks) {
+                         List<Workout> workouts, Mine mine, List<Long> people,
+                         boolean canShare, String shareCode, String sourceName, String sourceShareCode,
+                         boolean updateAvailable, List<Week> weeks) {
 
     /** A week with a name or a note of its own (V222); the others aren't listed. */
     public record Week(int week, String name, String note) {
+    }
+
+    static List<Week> weeksOf(Program program) {
+        return new TreeMap<>(program.getWeeks()).entrySet().stream()
+                .map(week -> new Week(week.getKey(), week.getValue().name(), week.getValue().note())).toList();
     }
 
     /**

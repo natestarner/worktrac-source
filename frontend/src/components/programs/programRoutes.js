@@ -10,6 +10,11 @@ export function programPath(programId) {
   return `${PROGRAMS_PATH}/${encodeURIComponent(programId)}`;
 }
 
+// A shared one inside the app: the /p/:code link once signed in, and where an Explore card opens.
+export function sharedProgramPath(code) {
+  return `/app/shared/program/${encodeURIComponent(code)}`;
+}
+
 // Making or editing one (ProgramBuilder.jsx), and its second screen, where workouts are added.
 export function programBuilderPath(programId) {
   return programId == null ? `${PROGRAMS_PATH}/new` : `${programPath(programId)}/edit`;

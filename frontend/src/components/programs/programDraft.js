@@ -1,11 +1,17 @@
 // The program being made or edited (ProgramBuilder.jsx), and every change to it. Pure: each takes the draft and
 // gives the next one, or the same object when nothing changes, so it can run inside the reducer.
 //
-//   { programId, name, note, timesAround, weeks: [{ key, rows: [{ key, id, routineId, name }] }], nextKey, base }
+//   { programId, name, note, timesAround, weeks: [{ key, name, note, rows: [{ key, id, routineId, name, targets,
+//     planned }] }], nextKey, base }
 //
 // It is the person's DRAFT in AppStateContext (`programDraft`), kept on the device as the routine builder's is:
 // saving is refused without a connection, and nothing built may be lost to that. A row keeps the `id` of the
 // workout it came from wherever it moves to, so what people did in it stays theirs; a new one has none.
+//
+// `targets` are this person's own for that workout alone (utils/programNumbers.js), as ProgramDto sends them; empty
+// for the routine's. Undefined goes back absent, which leaves what the server has: none of their own yet, or a list
+// this device held before it knew of them. `planned` is somebody else's sets and reps there, to start theirs from,
+// and is never sent. A week's `name` and `note` are '' for none, and undefined in the same way.
 
 export const MAX_PROGRAM_WORKOUTS = 100;
 export const MAX_PROGRAM_WEEKS = 52;
@@ -13,11 +19,23 @@ export const MAX_TIMES_AROUND = 10;
 
 // From a program in the list, or null for a new one: a week with nothing in it yet.
 export function draftFromProgram(program) {
-  const rows = (program?.workouts ?? []).map((w, i) => ({ week: w.week, key: i + 1, id: w.id, routineId: w.routineId, name: w.name }));
+  const rows = (program?.workouts ?? []).map((w, i) => ({
+    week: w.week,
+    key: i + 1,
+    id: w.id,
+    routineId: w.routineId,
+    name: w.name,
+    ...(w.targets ? { [w.ownTargets ? 'targets' : 'planned']: w.targets } : {}),
+  }));
+  const words = (n) => {
+    if (program && !program.weeks) return {};
+    const week = program?.weeks.find((w) => w.week === n);
+    return { name: week?.name ?? '', note: week?.note ?? '' };
+  };
   const weekCount = Math.max(1, ...rows.map((r) => r.week));
   const weeks = [];
   for (let n = 1; n <= weekCount; n += 1) {
-    weeks.push({ key: rows.length + n, rows: rows.filter((r) => r.week === n).map(({ week: _week, ...row }) => row) });
+    weeks.push({ key: rows.length + n, ...words(n), rows: rows.filter((r) => r.week === n).map(({ week: _week, ...row }) => row) });
   }
   const draft = {
     programId: program?.id ?? null,
@@ -46,7 +64,7 @@ export function isUsableProgramDraft(draft) {
 }
 
 function contentOf({ name, note, timesAround, weeks }) {
-  return JSON.stringify([name, note, timesAround, weeks.map((w) => w.rows.map((r) => [r.id, r.routineId]))]);
+  return JSON.stringify([name, note, timesAround, weeks.map((w) => [w.name?.trim() || null, w.note?.trim() || null, w.rows.map((r) => [r.id, r.routineId, r.targets ?? null])])]);
 }
 
 export function isProgramDraftDirty(draft) {
@@ -69,14 +87,35 @@ export function programRequest(draft) {
     note: draft.note.trim() || null,
     timesAround: draft.timesAround,
     workouts: draft.weeks.flatMap((w, i) =>
-      w.rows.map((r) => ({ ...(r.id == null ? {} : { id: r.id }), week: i + 1, routineId: r.routineId })),
+      w.rows.map((r) => ({
+        ...(r.id == null ? {} : { id: r.id }),
+        week: i + 1,
+        routineId: r.routineId,
+        ...(r.targets ? { targets: r.targets } : {}),
+      })),
     ),
+    ...(draft.weeks.some((w) => w.name !== undefined) ? { weeks: weekWords(draft) } : {}),
   };
 }
+
+const weekWords = (draft) =>
+  draft.weeks
+    .map((w, i) => ({ week: i + 1, name: w.name?.trim() || null, note: w.note?.trim() || null, empty: w.rows.length === 0 }))
+    .filter((w) => !w.empty && (w.name || w.note))
+    .map(({ week, name, note }) => ({ week, name, note }));
 
 export const setTimesAround = (draft, n) => ({ ...draft, timesAround: Math.min(MAX_TIMES_AROUND, Math.max(1, n)) });
 
 const withWeeks = (draft, weeks) => ({ ...draft, weeks });
+
+/** A week's name or note ({ name } or { note }). */
+export const setWeekWords = (draft, weekKey, patch) =>
+  withWeeks(draft, draft.weeks.map((w) => (w.key === weekKey ? { ...w, name: w.name ?? '', note: w.note ?? '', ...patch } : w)));
+
+/** This person's own targets for one workout; empty for the routine's. */
+export const setWorkoutTargets = (draft, key, targets) =>
+  withWeeks(draft, draft.weeks.map((w) => ({ ...w, rows: w.rows.map((r) => (r.key === key ? { ...r, targets } : r)) })));
+
 const inWeek = (draft, weekKey, change) => withWeeks(draft, draft.weeks.map((w) => (w.key === weekKey ? { ...w, rows: change(w.rows) } : w)));
 
 // `routines`: [{ id, name }], in the order they were ticked. Stops at the limit.
@@ -89,15 +128,15 @@ export function addWorkouts(draft, weekKey, routines) {
 
 export function addWeek(draft) {
   if (draft.weeks.length >= MAX_PROGRAM_WEEKS) return draft;
-  return { ...withWeeks(draft, [...draft.weeks, { key: draft.nextKey, rows: [] }]), nextKey: draft.nextKey + 1 };
+  return { ...withWeeks(draft, [...draft.weeks, { key: draft.nextKey, name: '', note: '', rows: [] }]), nextKey: draft.nextKey + 1 };
 }
 
-// A copy right after it: new workouts, with nothing done in them.
+// A copy right after it, name, targets and all: new workouts, with nothing done in them.
 export function duplicateWeek(draft, weekKey) {
   const at = draft.weeks.findIndex((w) => w.key === weekKey);
   if (at === -1 || !canDuplicate(draft, weekKey)) return draft;
-  const { rows } = draft.weeks[at];
-  const copy = { key: draft.nextKey, rows: rows.map((r, i) => ({ ...r, key: draft.nextKey + 1 + i, id: null })) };
+  const { rows, ...words } = draft.weeks[at];
+  const copy = { ...words, key: draft.nextKey, rows: rows.map((r, i) => ({ ...r, key: draft.nextKey + 1 + i, id: null })) };
   return { ...withWeeks(draft, insertAt(draft.weeks, at + 1, copy)), nextKey: draft.nextKey + 1 + rows.length };
 }
 
@@ -189,13 +228,13 @@ export function moveToWeek(draft, key, weekKey) {
   return placeRow(draft, key, to, draft.weeks[to].rows.length);
 }
 
-// The workout stays, with what people did in it; from here on it is another routine.
+// The workout stays, with what people did in it; from here on it is another routine, with that one's own targets.
 export function swapRow(draft, key, routine) {
-  return withWeeks(draft, draft.weeks.map((w) => ({ ...w, rows: w.rows.map((r) => (r.key === key ? { ...r, routineId: routine.id, name: routine.name } : r)) })));
+  return withWeeks(draft, draft.weeks.map((w) => ({ ...w, rows: w.rows.map((r) => (r.key === key ? { key, id: r.id, routineId: routine.id, name: routine.name } : r)) })));
 }
 
 // The program with one routine swapped for another everywhere it comes up (the program page's Swap).
 export function swapRequest(program, fromRoutineId, toRoutineId) {
   const request = programRequest(draftFromProgram(program));
-  return { ...request, workouts: request.workouts.map((w) => (w.routineId === fromRoutineId ? { ...w, routineId: toRoutineId } : w)) };
+  return { ...request, workouts: request.workouts.map((w) => (w.routineId === fromRoutineId ? { id: w.id, week: w.week, routineId: toRoutineId } : w)) };
 }

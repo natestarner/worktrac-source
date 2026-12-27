@@ -47,7 +47,7 @@ function playOf(run, { personId, unit, exerciseOf }) {
         exerciseId: resolveExerciseId(row.exerciseId),
         name: row.exerciseName,
         ...turnOf({ circuit: run.steps[i].circuit, round: row.round }),
-        target: target ? formatTarget({ targetWeight: target.weight, targetReps: target.reps, targetUnit: target.unit }) : null,
+        target: target ? formatTarget({ targetWeight: target.weight, targetReps: target.reps, targetRepsMax: target.repsMax, targetUnit: target.unit }) : null,
         hold: row.timed,
         weight: set.weight,
         unit: set.unit,

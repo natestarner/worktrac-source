@@ -1,10 +1,12 @@
 package com.worktrac.backend.program;
 
+import com.worktrac.backend.membership.AccountMembership;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -27,6 +29,36 @@ public interface ProgramRepository extends JpaRepository<Program, Long> {
     @Query("SELECT p FROM Program p LEFT JOIN FETCH p.workouts w LEFT JOIN FETCH w.routine WHERE p.id = :id AND " + SEEN_BY)
     Optional<Program> findVisibleTo(@Param("id") Long id, @Param("personId") Long personId,
                                     @Param("accountId") Long accountId, @Param("family") boolean family);
+
+    // ── Sharing by link ───────────────────────────────────────────────────────────────────────
+
+    @Query("SELECT p FROM Program p JOIN FETCH p.person JOIN FETCH p.workouts w JOIN FETCH w.routine WHERE p.shareCode = :code")
+    Optional<Program> findByShareCode(@Param("code") String code);
+
+    boolean existsByShareCode(String shareCode);
+
+    /** Gives a program a link only if it has none: RoutineRepository#claimShareCode, which says why. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Program p SET p.shareCode = :code, p.sharedAt = :at WHERE p.id = :id AND p.shareCode IS NULL")
+    int claimShareCode(@Param("id") Long id, @Param("code") String code, @Param("at") Instant at);
+
+    /** Those of these programs that are shared now, with their people (a copy's source: its link and version). */
+    @Query("SELECT p FROM Program p JOIN FETCH p.person o JOIN FETCH o.account WHERE p.id IN :ids AND p.shareCode IS NOT NULL")
+    List<Program> findSharedByIdIn(@Param("ids") Collection<Long> ids);
+
+    /** The copies of a shared program that this person already sees, oldest first. */
+    @Query("SELECT p FROM Program p WHERE p.sourceProgramId = :sourceId AND " + SEEN_BY + " ORDER BY p.id ASC")
+    List<Program> findCopiesSeenBy(@Param("personId") Long personId, @Param("accountId") Long accountId,
+                                   @Param("family") boolean family, @Param("sourceId") Long sourceId);
+
+    /** The programs in a login's own lists, newest first: the Huddle login's, on the admin Explore page. */
+    @Query("SELECT DISTINCT p FROM Program p JOIN FETCH p.person JOIN FETCH p.workouts, AccountMembership m "
+            + "WHERE m.user.id = :userId AND p.createdByUserId = :userId AND p.person.id = m.person.id ORDER BY p.id DESC")
+    List<Program> findInOwnListsOf(@Param("userId") Long userId);
+
+    /** Several programs by id with their workouts, for Explore's cards in one statement. */
+    @Query("SELECT DISTINCT p FROM Program p JOIN FETCH p.person JOIN FETCH p.workouts w JOIN FETCH w.routine WHERE p.id IN :ids")
+    List<Program> findWithWorkoutsByIdIn(@Param("ids") Collection<Long> ids);
 
     // Quota enforcement (QuotaService).
     long countByPerson_Id(Long personId);

@@ -1,5 +1,6 @@
 import { isBodyweightLoad, loadTypeOf } from './exerciseLoad';
 import { formatRestTime } from './datetime';
+import { programWorkoutOf } from './programPlan';
 import { asInstead, doingAt, swapSteps } from './stepAlternatives';
 import { MAIN, sectionOf } from './timedSteps';
 
@@ -280,6 +281,7 @@ export function reviewWrites(run, personId, rows) {
         routineName: run.routineName,
         startedAt: person.startedAt ?? isoOf(run.startedAt),
         groupKey: person.groupKey ?? null,
+        ...programWorkoutOf(person),
         stepId: row.stepId,
       },
     });

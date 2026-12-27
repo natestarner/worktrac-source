@@ -36,6 +36,7 @@ import {
   viewOf,
 } from '../utils/timedPlay';
 import { PLAY_PATH, isPlayPath } from '../components/timed/playRoutes';
+import { programWorkoutOf } from '../utils/programPlan';
 import { roundsOf } from '../utils/timedSteps';
 import { isTheirsAlone, watchSteps, withWatchState } from '../utils/watchTimed';
 import { deviceTimeZone } from '../utils/datetime';
@@ -457,7 +458,7 @@ export function TimedPlayProvider({ children }) {
           tempId: `start-${p.runKey}`,
           startedAt,
           timeZone,
-          routineRun: { key: p.runKey, routineId: routine.id, routineName: routine.name, startedAt, groupKey },
+          routineRun: { key: p.runKey, routineId: routine.id, routineName: routine.name, startedAt, groupKey, ...programWorkoutOf(p) },
         });
       }
       update(() => {

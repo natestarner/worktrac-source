@@ -11,6 +11,8 @@
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { countsSets, groupsOf, hasCircuits, needsTime, restAfterCircuit, restOf, roundRestOf, roundTargets, roundsAt, sectionOf } from '../../utils/timedSteps';
+import { repRange } from '../../utils/formatSet';
+import { routineForSlot } from '../../utils/programNumbers';
 import { isBodyweightLoad, loadTypeOf } from '../../utils/exerciseLoad';
 import { asInstead, writtenStep } from '../../utils/stepAlternatives';
 
@@ -27,9 +29,18 @@ function targetOf(step, exercise) {
   const weightless = exercise?.trackingType === 'duration' || isBodyweightLoad(loadTypeOf(exercise));
   const rawWeight = step.targetWeight ?? null;
   const weight = rawWeight != null && (Number(rawWeight) > 0 || weightless) ? rawWeight : null;
-  const reps = step.targetReps > 0 ? step.targetReps : null;
+  const { low, high } = repRange(step);
+  const reps = low > 0 ? low : null;
   if (weight == null && reps == null) return null;
-  return { weight, unit: weight == null ? null : (step.targetUnit ?? null), reps };
+  return { weight, unit: weight == null ? null : (step.targetUnit ?? null), reps, ...(high != null ? { repsMax: high } : {}) };
+}
+
+/** `routinesOf` below for a run started from a program's workout (`slot`): each person's own numbers for it, over their targets. */
+export function routinesDoing(slot) {
+  return (personId) => {
+    const programs = queryClient.getQueryData(queryKeys.programs(personId));
+    return queryClient.getQueryData(queryKeys.routines(personId))?.map((routine) => routineForSlot(routine, slot, programs));
+  };
 }
 
 // `routine` is the starter's copy (the active person's list); `personIds` everyone in the run.

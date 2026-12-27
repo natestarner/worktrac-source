@@ -18,6 +18,8 @@ import {
   removeWeek,
   removeWorkout,
   setTimesAround,
+  setWeekWords,
+  setWorkoutTargets,
   stepRow,
   swapRequest,
   swapRow,
@@ -154,4 +156,49 @@ it('never reads a draft another build kept in a shape it does not know', () => {
     expect(isUsableProgramDraft(bad)).toBe(false);
     expect(isProgramDraftDirty(bad)).toBe(false);
   }
+});
+
+describe('week names and targets of their own', () => {
+  const TARGETS = [{ stepId: 5, targetReps: 5, targetSetCount: 5 }];
+  const NAMED = {
+    ...PROGRAM,
+    weeks: [{ week: 2, name: 'Easy week', note: null }],
+    workouts: [{ ...PROGRAM.workouts[0], targets: TARGETS, ownTargets: true }, { ...PROGRAM.workouts[1], targets: TARGETS, ownTargets: false }, PROGRAM.workouts[2]],
+  };
+
+  it('saves back what it was opened with, and never somebody else’s targets', () => {
+    const draft = draftFromProgram(NAMED);
+    expect(isProgramDraftDirty(draft)).toBe(false);
+    expect(draft.weeks[0].rows[1].planned).toEqual(TARGETS);
+    expect(programRequest(draft)).toMatchObject({
+      weeks: [{ week: 2, name: 'Easy week', note: null }],
+      workouts: [{ id: 11, week: 1, routineId: 1, targets: TARGETS }, { id: 12, week: 1, routineId: 2 }, { id: 13, week: 2, routineId: 1 }],
+    });
+    expect(programRequest(draft).workouts[1]).not.toHaveProperty('targets');
+  });
+
+  it('says nothing of names a list from before them knew nothing of, until one is given', () => {
+    expect(programRequest(held())).not.toHaveProperty('weeks');
+    const named = setWeekWords(held(), held().weeks[1].key, { name: ' Build ' });
+    expect(isProgramDraftDirty(named)).toBe(true);
+    expect(programRequest(named).weeks).toEqual([{ week: 2, name: 'Build', note: null }]);
+  });
+
+  it('a week’s name moves, copies and goes with it', () => {
+    const draft = draftFromProgram(NAMED);
+    const [first, easy] = draft.weeks.map((w) => w.key);
+    expect(programRequest(moveWeek(draft, easy, -1)).weeks).toEqual([{ week: 1, name: 'Easy week', note: null }]);
+    expect(programRequest(duplicateWeek(draft, easy)).weeks.map((w) => w.week)).toEqual([2, 3]);
+    expect(programRequest(removeWeek(draft, easy)).weeks).toEqual([]);
+    expect(programRequest(duplicateWeek(draft, first)).workouts[2]).toEqual({ week: 2, routineId: 1, targets: TARGETS });
+  });
+
+  it('another routine starts with its own', () => {
+    const draft = draftFromProgram(NAMED);
+    const swapped = programRequest(swapRow(draft, keyOf(draft, 0, 0), { id: 4, name: 'Pull' }));
+    expect(swapped.workouts[0]).toEqual({ id: 11, week: 1, routineId: 4 });
+    expect(swapRequest(NAMED, 1, 4).workouts[0]).toEqual({ id: 11, week: 1, routineId: 4 });
+    const cleared = setWorkoutTargets(draft, keyOf(draft, 0, 0), []);
+    expect(programRequest(cleared).workouts[0].targets).toEqual([]);
+  });
 });

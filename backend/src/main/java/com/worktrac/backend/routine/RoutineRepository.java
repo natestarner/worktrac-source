@@ -149,6 +149,16 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
 
     List<Routine> findByProgramId(Long programId);
 
+    /**
+     * What a routine holds is part of what the programs it is in hold, so their version moves with its own
+     * (V153's rule for a copy's "updated"). A copy added from a link is then an edited one.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Program p SET p.version = p.version + 1, "
+            + "p.editedSinceCopy = CASE WHEN p.sourceProgramId IS NULL THEN p.editedSinceCopy ELSE true END "
+            + "WHERE p.id IN (SELECT w.program.id FROM ProgramWorkout w WHERE w.routine.id = :routineId)")
+    void markProgramsChanged(@Param("routineId") Long routineId);
+
     // Their steps, targets, circuits and tags cascade in the database, so this is one statement however long
     // the program is.
     @Modifying(flushAutomatically = true, clearAutomatically = true)

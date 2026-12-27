@@ -545,8 +545,7 @@ describe('RoutineBuilder: family routines', () => {
     useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: household });
     renderAt('/app/routines/9/edit');
     expect(screen.queryByRole('switch', { name: 'Family' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Timed' })).not.toBeInTheDocument();
   });
 
   it('the Family switch is saved with the routine', async () => {

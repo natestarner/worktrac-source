@@ -5,6 +5,10 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.exercise.ExerciseImageRepository;
 import com.worktrac.backend.exercise.ExerciseMuscles;
+import com.worktrac.backend.program.Program;
+import com.worktrac.backend.program.ProgramRepository;
+import com.worktrac.backend.program.ProgramShareService;
+import com.worktrac.backend.program.SharedProgramDto;
 import com.worktrac.backend.routine.Routine;
 import com.worktrac.backend.routine.RoutineRepository;
 import com.worktrac.backend.routine.RoutineShareService;
@@ -23,10 +27,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Explore (Duet loop 2, the hand-off's phase 4): the Huddle creator's routines that an admin switched
- * on, shown to every signed-in login on every plan.
+ * Explore (Duet loop 2, the hand-off's phase 4): the Huddle creator's routines and programs that an admin
+ * switched on, shown to every signed-in login on every plan.
  *
- * <p>A routine shows only while all three hold: its gallery row says shown, it still has a live share
+ * <p>A routine or program shows only while all three hold: its gallery row says shown, it still has a live share
  * code (Explore cards open its shared page, and Add is the shared link's Add), and it is still the
  * creator login's own. The creator's login is the per-environment "Huddle login" on the creators row
  * ({@link Creator#getLoginUserId()}): unset, Explore is empty and the app hides it.
@@ -45,6 +49,9 @@ public class ExploreService {
     private final RoutineRepository routineRepository;
     private final RoutineShareService shareService;
     private final ExerciseImageRepository imageRepository;
+    private final ProgramGalleryRepository programGalleryRepository;
+    private final ProgramRepository programRepository;
+    private final ProgramShareService programShareService;
     private final UserRepository userRepository;
     private final Clock clock;
     private final Cache<String, GalleryDto> cache = Caffeine.newBuilder()
@@ -52,12 +59,17 @@ public class ExploreService {
 
     public ExploreService(CreatorRepository creatorRepository, RoutineGalleryRepository galleryRepository,
                           RoutineRepository routineRepository, RoutineShareService shareService,
-                          ExerciseImageRepository imageRepository, UserRepository userRepository, Clock clock) {
+                          ExerciseImageRepository imageRepository, ProgramGalleryRepository programGalleryRepository,
+                          ProgramRepository programRepository, ProgramShareService programShareService,
+                          UserRepository userRepository, Clock clock) {
         this.creatorRepository = creatorRepository;
         this.galleryRepository = galleryRepository;
         this.routineRepository = routineRepository;
         this.shareService = shareService;
         this.imageRepository = imageRepository;
+        this.programGalleryRepository = programGalleryRepository;
+        this.programRepository = programRepository;
+        this.programShareService = programShareService;
         this.userRepository = userRepository;
         this.clock = clock;
     }
@@ -75,11 +87,21 @@ public class ExploreService {
             return GalleryDto.EMPTY;
         }
         Creator creator = found.get();
+        List<SharedRoutineDto> routines = routinesOf(creator);
+        List<SharedProgramDto> programs = programsOf(creator);
+        if (routines.isEmpty() && programs.isEmpty()) {
+            return GalleryDto.EMPTY;
+        }
+        return new GalleryDto(new SharedRoutineDto.Creator(creator.getKey(), creator.getDisplayName(),
+                creator.getPhotoFocus()), routines, programs);
+    }
+
+    private List<SharedRoutineDto> routinesOf(Creator creator) {
         List<RoutineGalleryEntry> shown = galleryRepository.findByCreatorId(creator.getId()).stream()
                 .filter(RoutineGalleryEntry::isShown)
                 .toList();
         if (shown.isEmpty()) {
-            return GalleryDto.EMPTY;
+            return List.of();
         }
         Map<Long, Routine> byId = routineRepository
                 .findWithStepsByIdIn(shown.stream().map(RoutineGalleryEntry::getRoutineId).toList()).stream()
@@ -87,18 +109,33 @@ public class ExploreService {
         Map<Long, String> imageKeys = imageRepository.forExercises(
                 RoutineShareService.exerciseIds(byId.values()));
         Map<Long, ExerciseMuscles> muscles = shareService.musclesOf(byId.values());
-        List<SharedRoutineDto> routines = shown.stream()
+        return shown.stream()
                 .sorted(Comparator.comparingInt(RoutineGalleryEntry::getSortOrder)
                         .thenComparing(RoutineGalleryEntry::getRoutineId))
                 .map(entry -> byId.get(entry.getRoutineId()))
                 .filter(routine -> routine != null && isCreators(routine, creator) && shareService.isLive(routine))
                 .map(routine -> shareService.toShared(routine, Optional.of(creator), imageKeys, muscles))
                 .toList();
-        if (routines.isEmpty()) {
-            return GalleryDto.EMPTY;
+    }
+
+    private List<SharedProgramDto> programsOf(Creator creator) {
+        List<ProgramGalleryEntry> shown = programGalleryRepository.findByCreatorId(creator.getId()).stream()
+                .filter(ProgramGalleryEntry::isShown)
+                .toList();
+        if (shown.isEmpty()) {
+            return List.of();
         }
-        return new GalleryDto(new SharedRoutineDto.Creator(creator.getKey(), creator.getDisplayName(),
-                creator.getPhotoFocus()), routines);
+        Map<Long, Program> byId = programRepository
+                .findWithWorkoutsByIdIn(shown.stream().map(ProgramGalleryEntry::getProgramId).toList()).stream()
+                .collect(Collectors.toMap(Program::getId, Function.identity()));
+        return shown.stream()
+                .sorted(Comparator.comparingInt(ProgramGalleryEntry::getSortOrder)
+                        .thenComparing(ProgramGalleryEntry::getProgramId))
+                .map(entry -> byId.get(entry.getProgramId()))
+                .filter(program -> program != null && creator.getLoginUserId().equals(program.getCreatedByUserId())
+                        && programShareService.isLive(program))
+                .map(program -> programShareService.toShared(program, Optional.of(creator)))
+                .toList();
     }
 
     private static boolean isCreators(Routine routine, Creator creator) {
@@ -111,7 +148,7 @@ public class ExploreService {
     public AdminExploreDto adminView() {
         Creator creator = huddle();
         if (creator.getLoginUserId() == null) {
-            return new AdminExploreDto(null, List.of());
+            return new AdminExploreDto(null, List.of(), List.of());
         }
         String email = userRepository.findById(creator.getLoginUserId()).map(User::getEmail).orElse(null);
         Map<Long, RoutineGalleryEntry> entries = galleryRepository.findByCreatorId(creator.getId()).stream()
@@ -123,7 +160,16 @@ public class ExploreService {
                         entries.containsKey(routine.getId()) && entries.get(routine.getId()).isShown(),
                         routine.getShareCode() != null))
                 .toList();
-        return new AdminExploreDto(email, rows);
+        Map<Long, ProgramGalleryEntry> programEntries = programGalleryRepository.findByCreatorId(creator.getId()).stream()
+                .collect(Collectors.toMap(ProgramGalleryEntry::getProgramId, Function.identity()));
+        List<AdminExploreDto.ProgramRow> programs = programRepository.findInOwnListsOf(creator.getLoginUserId()).stream()
+                .map(program -> new AdminExploreDto.ProgramRow(program.getId(), program.getName(),
+                        program.getWorkouts().getLast().getWeek() * program.getTimesAround(),
+                        program.getWorkouts().size() * program.getTimesAround(),
+                        programEntries.containsKey(program.getId()) && programEntries.get(program.getId()).isShown(),
+                        program.getShareCode() != null))
+                .toList();
+        return new AdminExploreDto(email, rows, programs);
     }
 
     /** Names the Huddle login by email, or (blank) clears it, which hides Explore. 404 for an unknown email. */
@@ -164,6 +210,28 @@ public class ExploreService {
                 .orElseGet(() -> new RoutineGalleryEntry(routineId, creator.getId(), clock.instant()));
         entry.show(shown, clock.instant());
         galleryRepository.saveAndFlush(entry);
+        cache.invalidateAll();
+        return adminView();
+    }
+
+    /** The same switch for one of the Huddle login's programs. */
+    @Transactional
+    public AdminExploreDto setProgramShown(Long programId, boolean shown) {
+        Creator creator = huddle();
+        if (creator.getLoginUserId() == null) {
+            throw new NotFoundException("Set the Huddle login first.");
+        }
+        Program program = programRepository.findInOwnListsOf(creator.getLoginUserId()).stream()
+                .filter(p -> p.getId().equals(programId))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("That program isn't one of the Huddle login's."));
+        if (shown) {
+            programShareService.shareForExplore(program);
+        }
+        ProgramGalleryEntry entry = programGalleryRepository.findById(programId)
+                .orElseGet(() -> new ProgramGalleryEntry(programId, creator.getId(), clock.instant()));
+        entry.show(shown, clock.instant());
+        programGalleryRepository.saveAndFlush(entry);
         cache.invalidateAll();
         return adminView();
     }

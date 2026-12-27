@@ -1,8 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { useQueries } from '@tanstack/react-query';
-import { listPrograms } from '../../api/programs';
-import { queryKeys } from '../../api/queryKeys';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
@@ -13,26 +10,27 @@ import { usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
 import { runSlot } from '../../lib/programEntries';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
-import { DONE, SKIPPED, activeProgram, nextDay, planOf } from '../../utils/programPlan';
-import { dayAhead, doneText, finishText, isWeekDone, lengthText, pictureStep, programWho, slotName, slotStateText, weekText } from '../../utils/programWords';
-import { routineFacts } from '../../utils/routineCard';
+import { nextDay, planOf } from '../../utils/programPlan';
+import { dayAhead, doneText, finishText, lengthText, programWho, slotName, slotStateText, weekText } from '../../utils/programWords';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
-import ExerciseThumb from '../shared/ExerciseThumb';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
-import SectionLabel from '../shared/SectionLabel';
 import Skeleton from '../shared/Skeleton';
-import { IconCheck, IconChevronRight, IconClipboardList, IconEllipsis, IconPlay } from '../shared/icons';
+import { IconClipboardList, IconEllipsis } from '../shared/icons';
 import { routinePagePath } from '../routines/routineRoutes';
 import TypeLine from '../routines/TypeLine';
 import { useRoutineStart } from '../routines/useRoutineStart';
 import { ROUTINES_PATH } from '../routines/routineRoutes';
 import ProgramBar from './ProgramBar';
-import { ProgramMenuSheet, StartProgramSheet, SwapSheet, TrainingDaysSheet, WeekSheet, WorkoutSheet } from './ProgramSheets';
+import ProgramWeeks, { SlotRow } from './ProgramWeeks';
+import ShareProgramSheet from './ShareProgramSheet';
+import ProgramUpdateLine from './ProgramUpdate';
+import StartFor from './StartFor';
+import { ProgramMenuSheet, SwapSheet, TrainingDaysSheet, WeekSheet, WorkoutSheet } from './ProgramSheets';
 import { useOpenProgramBuilder } from './useOpenProgramBuilder';
 import { useProgramActions } from './useProgramActions';
 
@@ -83,14 +81,14 @@ function Program({ program, programs, fromLog, goBack, notices }) {
   const { activePersonId, programDraft, clearProgramDraft } = useAppState();
   const { account, people } = useAuth();
   const { canWritePerson } = useAccountAccess();
-  const { openConfirm } = useUI();
+  const { openConfirm, showToast } = useUI();
   const { routines, everyRoutine } = useRoutines(activePersonId);
   const { openProgramBuilder } = useOpenProgramBuilder(programs);
   const { exercises } = useExercises();
   const exerciseById = useMemo(() => new Map((exercises ?? []).map((e) => [e.id, e])), [exercises]);
   const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const actions = useProgramActions(activePersonId, program);
-  const [open, setOpen] = useState(null); // the sheet: 'menu' | 'days' | 'week' | 'start' | a slot | { swap: slot }
+  const [open, setOpen] = useState(null); // the sheet: 'menu' | 'days' | 'week' | 'start' | 'share' | a slot | { swap: slot }
   const [shownWeek, setShownWeek] = useState(null); // a week tapped open; null follows the one they are on
 
   const canWrite = canWritePerson(activePersonId);
@@ -116,6 +114,9 @@ function Program({ program, programs, fromLog, goBack, notices }) {
     navigate(ROUTINES_PATH, { replace: true });
     actions.refresh();
   }
+
+  // As it is that week, with the week's own targets.
+  const see = (slot) => navigate(routinePagePath(slot.workout.routineId), { state: { slot: runSlot(program.id, slot) } });
 
   function showWeek(number) {
     setShownWeek(number);
@@ -155,12 +156,9 @@ function Program({ program, programs, fromLog, goBack, notices }) {
         <div className="routine-page-meta">{lengthText(program)}</div>
       )}
       {program.note && <p className="program-note">{program.note}</p>}
+      <ProgramUpdateLine program={program} personId={activePersonId} />
 
-      <div className="picker-section-head program-week-head">
-        <SectionLabel>Week {week.number}</SectionLabel>
-        {doing && <span className="program-row-sub">{week.left > 0 ? `${week.left} to go` : weekText(week)}</span>}
-      </div>
-      <Card className="program-list">
+      <ProgramWeeks plan={plan} week={week} onWeek={showWeek} aside={doing && (week.left > 0 ? `${week.left} to go` : weekText(week))}>
         {week.slots.map((slot) => (
           <SlotRow
             key={slot.workout.id}
@@ -169,29 +167,11 @@ function Program({ program, programs, fromLog, goBack, notices }) {
             exerciseById={exerciseById}
             isNext={doing && slot === plan.next}
             text={slot.state ? slotStateText(slot, week) : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
-            onOpen={() => (doing && canWrite ? setOpen(slot) : navigate(routinePagePath(slot.workout.routineId)))}
+            onOpen={() => (doing && canWrite ? setOpen(slot) : see(slot))}
             onStart={doing && canWrite && slot === plan.next && routineOf(slot) ? () => start(slot) : null}
           />
         ))}
-      </Card>
-
-      {plan.weeks.length > 1 && (
-        <>
-          <SectionLabel className="program-week-head">Other weeks</SectionLabel>
-          <Card className="program-list">
-            {plan.weeks.filter((w) => w !== week).map((w) => (
-              <button key={w.number} type="button" className="program-row pressable" onClick={() => showWeek(w.number)}>
-                {isWeekDone(w) && <StateMark state={DONE} />}
-                <span className="program-row-text">
-                  <span className="program-row-name">Week {w.number}</span>
-                  <span className="program-row-sub">{weekText(w)}</span>
-                </span>
-                <IconChevronRight size={18} />
-              </button>
-            ))}
-          </Card>
-        </>
-      )}
+      </ProgramWeeks>
 
       {!doing && canWrite && (
         <div className="routine-page-bar">
@@ -237,12 +217,23 @@ function Program({ program, programs, fromLog, goBack, notices }) {
             })
           }
           onStop={() => actions.stop(`${program.name} stopped. Your place is kept.`)}
+          onShare={program.canShare === true ? () => setOpen('share') : null}
           onEdit={canChange ? () => openProgramBuilder(program.id) : null}
           onDelete={
             canChange
               ? () => openConfirm(deleteText(program, accountVocab(account?.vocab)), remove, { title: `Delete "${program.name}"?` })
               : null
           }
+        />
+      )}
+      {open === 'share' && (
+        <ShareProgramSheet
+          program={program}
+          personId={activePersonId}
+          onClose={(how) => {
+            close();
+            if (how === 'stopped') showToast('Link turned off');
+          }}
         />
       )}
       {open === 'days' && (
@@ -273,8 +264,6 @@ function Program({ program, programs, fromLog, goBack, notices }) {
       {open === 'start' && (
         <StartFor
           program={program}
-          people={(people ?? []).filter((p) => canWritePerson(p.id))}
-          activePersonId={activePersonId}
           onClose={close}
           onStart={async (request) => {
             if (await actions.start(request)) close();
@@ -291,7 +280,7 @@ function Program({ program, programs, fromLog, goBack, notices }) {
           onSkip={actions.skip}
           onSwap={routines.some((r) => r.id !== open.workout.routineId) ? (slot) => setOpen({ swap: slot }) : null}
           onUndo={actions.undo}
-          onSee={(slot) => navigate(routinePagePath(slot.workout.routineId))}
+          onSee={see}
         />
       )}
       {open?.swap && (
@@ -316,49 +305,4 @@ function deleteText(program, vocab) {
   ]
     .filter(Boolean)
     .join(' ');
-}
-
-// The start sheet, with what each person is doing now: their lists are the ones kept for offline.
-function StartFor({ program, people, ...sheet }) {
-  const lists = useQueries({
-    queries: people.map((p) => ({ queryKey: queryKeys.programs(p.id), queryFn: () => listPrograms(p.id) })),
-  });
-  const doing = {};
-  people.forEach((p, i) => {
-    const active = activeProgram(lists[i].data);
-    if (active && active.id !== program.id) doing[p.id] = active.name;
-  });
-  return <StartProgramSheet program={program} people={people} doing={doing} {...sheet} />;
-}
-
-function StateMark({ state, isNext = false }) {
-  return (
-    <span className={`program-mark${state === DONE ? ' program-mark--done' : ''}${isNext ? ' program-mark--next' : ''}`} aria-hidden="true">
-      {state === DONE && <IconCheck size={14} />}
-      {state === SKIPPED && <span className="program-mark-skipped" />}
-    </span>
-  );
-}
-
-// The name is the row's button, stretched over it (RoutineCard's way), so Start keeps its own taps.
-function SlotRow({ slot, routine, exerciseById, isNext, text, onOpen, onStart }) {
-  const step = pictureStep(routine);
-  return (
-    <div className="program-row">
-      <StateMark state={slot.state} isNext={isNext} />
-      <ExerciseThumb exercise={step ? (exerciseById.get(step.exerciseId) ?? { name: step.exerciseName }) : null} />
-      <span className="program-row-text">
-        <button type="button" className="program-row-open" onClick={onOpen}>{slotName(slot)}</button>
-        <span className="program-row-sub">{text ?? (routine ? routineFacts(routine, exerciseById).lead : null)}</span>
-      </span>
-      {onStart ? (
-        <button type="button" className="routine-card-start pressable" onClick={onStart} aria-label={`Start ${slot.workout.name}`}>
-          <IconPlay size={14} />
-          Start
-        </button>
-      ) : (
-        <IconChevronRight size={18} />
-      )}
-    </div>
-  );
 }

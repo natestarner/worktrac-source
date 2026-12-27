@@ -15,6 +15,7 @@ import { recentExerciseIds } from './recentExercises';
 import { isTimedRoutine, stepTarget, stepTargetText } from './timedSteps';
 import { loopAt } from './routineLoops';
 import { formatTarget } from './formatSet';
+import { programWorkoutOf } from './programPlan';
 import { resolveRestTargetSeconds } from './restTarget';
 import { watchPlay } from './watchTimed';
 
@@ -221,7 +222,7 @@ export function watchPerson({
     rest: person.restTimerEnabled !== false,
     restTarget: resolveRestTargetSeconds({ person }),
     active: current && (!inPlayer || timed)
-      ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).filter(isWorkingSet).map(stepSet), timed: inPlayer ? timed : null }
+      ? { run: { ...active.run, routineId: current.id, ...programWorkoutOf(active.run) }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).filter(isWorkingSet).map(stepSet), timed: inPlayer ? timed : null }
       : null,
     workout: workoutNow(session, entries),
     // In the order the picker shows them.

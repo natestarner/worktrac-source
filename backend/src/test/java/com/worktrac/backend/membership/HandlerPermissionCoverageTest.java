@@ -77,6 +77,8 @@ class HandlerPermissionCoverageTest {
             // itself). Rate-limited per IP and globally. Add, POST /api/shared/{code}/add, lives in
             // RoutineShareController and carries an annotation.
             "SharedRoutineController",
+            // The same for a shared program, GET /api/shared-programs/{code}. Add is in ProgramShareController.
+            "SharedProgramController",
             // /api/admin/explore/**, gated to hasRole("ADMIN") at the filter chain like AdminController.
             "AdminExploreController");
 

@@ -138,7 +138,7 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
         assertThat(weeks(send(HttpMethod.PUT, program(nate, made), program(List.of(workout(1, null)), List.of())))).isEmpty();
 
         send(HttpMethod.DELETE, program(nate, made), null);
-        assertThat(count("program_weeks")).isZero();
+        assertThat(count("SELECT COUNT(*) FROM program_weeks WHERE program_id = ?", made)).isZero();
     }
 
     // ── Numbers for one week ────────────────────────────────────────────────────────────────
@@ -167,7 +167,7 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
         cleared.put("id", second);
         assertThat(send(HttpMethod.PUT, program(nate, made), program(List.of(cleared), null))
                 .get("workouts").get(0).get("targets").isNull()).isTrue();
-        assertThat(count("program_workout_targets")).isZero();
+        assertThat(plannedRows(made)).isEmpty();
     }
 
     @Test
@@ -177,12 +177,12 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
         ladder.put("targetSets", List.of(target("135", 8, null, null), target("155", 6, null, null)));
         JsonNode made = send(HttpMethod.POST, programs(nate), program(List.of(workout(1, List.of(at(bench, ladder)))), null));
         assertThat(texts(made.get("workouts").get(0).get("targets").get(0).get("targetSets"), "targetReps")).containsExactly("8", "6");
-        List<Long> ids = jdbc.queryForList("SELECT id FROM program_workout_targets ORDER BY id", Long.class);
+        List<Long> ids = plannedRows(made);
 
         Map<String, Object> same = workout(1, List.of(at(bench, target("140", 8, null, 3))));
         same.put("id", made.get("workouts").get(0).get("id").asLong());
         assertThat(numbers(send(HttpMethod.PUT, program(nate, made), program(List.of(same), null)), 0)).containsExactly("3 sets 140.0 x 8-null");
-        assertThat(jdbc.queryForList("SELECT id FROM program_workout_targets", Long.class)).containsExactly(ids.getFirst());
+        assertThat(plannedRows(made)).containsExactly(ids.getFirst());
     }
 
     @Test
@@ -194,6 +194,10 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
         JsonNode theirs = send(HttpMethod.GET, programs(sam), null).get(0);
         assertThat(numbers(theirs, 0)).containsExactly("5 sets null x 4-6");
         assertThat(theirs.get("workouts").get(0).get("ownTargets").asBoolean()).isFalse();
+        // Shown, never aimed for: Sam's own target in the routine stands.
+        long workout = made.get("workouts").get(0).get("id").asLong();
+        send(HttpMethod.PUT, "/api/people/" + sam + "/routines/" + upper + "/targets", Map.of("targets", List.of(at(bench, target("45", 12, null, 2)))));
+        assertThat(aimedFor(run(sam, workout), bench)).containsExactly("45.00 x 12-null");
 
         Map<String, Object> own = workout(1, List.of(at(bench, target("65", 8, null, 3))));
         own.put("id", theirs.get("workouts").get(0).get("id").asLong());
@@ -230,13 +234,18 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
         swapped.put("routineId", other.get("id").asLong());
         assertThat(send(HttpMethod.PUT, program(nate, made), program(List.of(swapped), null))
                 .get("workouts").get(0).get("targets").isNull()).isTrue();
-        assertThat(count("program_workout_targets")).isZero();
+        assertThat(plannedRows(made)).isEmpty();
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
 
-    private int count(String table) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
+    private int count(String sql, JsonNode program) {
+        return jdbc.queryForObject(sql, Integer.class, program.get("id").asLong());
+    }
+
+    private List<Long> plannedRows(JsonNode program) {
+        return jdbc.queryForList("SELECT t.id FROM program_workout_targets t JOIN program_workouts w "
+                + "ON w.id = t.program_workout_id WHERE w.program_id = ? ORDER BY t.id", Long.class, program.get("id").asLong());
     }
 
     private static String routines(long personId) {
@@ -309,10 +318,14 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
     }
 
     private String run(Long programWorkoutId) throws Exception {
+        return run(nate, programWorkoutId);
+    }
+
+    private String run(long person, Long programWorkoutId) throws Exception {
         String key = UUID.randomUUID().toString();
         Map<String, Object> run = new LinkedHashMap<>(Map.of("key", key, "routineId", upper, "routineName", "Upper"));
         run.put("programWorkoutId", programWorkoutId);
-        send(HttpMethod.POST, "/api/people/" + nate + "/sessions/live/start", Map.of("routineRun", run));
+        send(HttpMethod.POST, "/api/people/" + person + "/sessions/live/start", Map.of("routineRun", run));
         return key;
     }
 

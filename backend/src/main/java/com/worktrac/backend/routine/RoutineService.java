@@ -205,6 +205,8 @@ public class RoutineService {
         // not targets. A save that changed nothing is not an update for anyone who added it.
         if (!contentBefore.equals(contentOf(routine))) {
             routine.markContentChanged();
+            // The programs it is in have changed with it, for whoever added one of them.
+            routineRepository.markProgramsChanged(routine.getId());
         }
         routineRepository.saveAndFlush(routine);
         writeChoices(person, routine, request, others);
@@ -658,9 +660,10 @@ public class RoutineService {
                 view.access().membersSeeEveryone(),
                 mayShare(view.access(), routine,
                         routine.getCreatedByUserId() != null && view.nameByUserId().containsKey(routine.getCreatedByUserId())),
-                source == null ? null : source.getShareCode(),
+                source == null || routine.getProgramId() != null ? null : source.getShareCode(),
                 // The link's rule is read only for a copy that is behind, so an ordinary list costs nothing more.
-                editable && source != null && routine.isBehind(source.getVersion()) && links.isLive(source));
+                // One inside a program is updated with it (ProgramUpdateService), never on its own.
+                editable && source != null && routine.getProgramId() == null && routine.isBehind(source.getVersion()) && links.isLive(source));
     }
 
     // A routine just written, as the person it was written for sees it. Names and tallies are left out:

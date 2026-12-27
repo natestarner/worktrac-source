@@ -143,6 +143,10 @@ function restText(rest) {
   return rest == null ? 'none' : formatRestTime(Number(rest));
 }
 
-function change(from, to) {
+export function change(from, to) {
   return `${from} \u2192 ${to}`;
+}
+
+export function possessive(name) {
+  return `${name}\u2019s`;
 }
