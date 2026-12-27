@@ -37,6 +37,9 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **Rows are occurrences with their own keys**, never exercise ids; keys are never reused.
 - **Targets ride along on every save**, or a rename wipes them. On a self-paced routine they are one
   quiet "Your targets: Add" row until asked for (`splitTargets`, `listLength`).
+- **A range of reps** (V221, `target_reps_max`, "6 to 8") is the reps plus a top, null for one number. A save without
+  the field keeps it while the reps stay the same (`TargetValues#over`). `StepTargets.jsx` is the one set of boxes.
+- A step's note and hold time show on Log in a self-paced routine too, not only in the player.
 - **Look exercises up with the CATALOG row winning** over the person's list, which has no picture or
   muscles.
 - The add screen adds in the order ticked and doesn't take focus. Builder screens hide the chrome.

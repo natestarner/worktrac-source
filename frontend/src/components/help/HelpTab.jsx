@@ -704,6 +704,7 @@ export default function HelpTab() {
           Targets are optional. Without them, the Log page fills in the weight and reps from last time.
           To add some, open an exercise in the builder and tap <T>Add</T> beside <T>Your targets</T>.
           Choose how many sets, and a weight, reps or both; a hold takes just sets. Turn on{' '}
+          <T>Rep range</T> to aim for 6 to 8 instead of one number, or{' '}
           <T>Different weight and reps each set</T> to give each set its own line. <T>Clear targets</T>{' '}
           takes them off again.
         </p>
@@ -720,9 +721,13 @@ export default function HelpTab() {
           more, such as <T>Try 162.5 lb</T>. Tap it and that becomes your target, with <T>Undo</T> beside it
           until you log a set. Leave it and nothing changes. The step is the one you chose in{' '}
           <T>App settings</T> &rarr; <T>Steppers</T>; when that is a lot for a light weight, it offers one
-          more rep. It never suggests going down, and says nothing after four weeks away. To turn it off, go
-          to <T>App settings</T> &rarr; <T>Suggested weights</T>. A trainer decides it for their clients, and
+          more rep. With a range of reps, it waits until every set reaches the top of it. It never suggests
+          going down, and says nothing after four weeks away. To turn it off, go to <T>App settings</T> &rarr; <T>Suggested weights</T>. A trainer decides it for their clients, and
           it starts off for them.
+        </p>
+        <p>
+          A <T>Step note</T> on an exercise, such as &ldquo;Slow on the way down&rdquo;, shows on the Log page
+          when you get to it, and everyone doing the routine sees it.
         </p>
         <p>
           Targets belong to one person. Someone else in the same routine sets their own, from its{' '}

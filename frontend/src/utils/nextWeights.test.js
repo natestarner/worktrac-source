@@ -42,6 +42,20 @@ describe('the weights kept for next time', () => {
     expect(kept({ targetWeight: 20, targetUnit: 'lb', targetSets: each }, line(sets))).toBeNull();
   });
 
+  it('keep a range of reps, for one weight and for one each round', () => {
+    const range = { targetWeight: 20, targetReps: 6, targetRepsMax: 8, targetUnit: 'lb' };
+    expect(kept(range, line([[25, 8], [25, 7]])).to).toEqual({ ...LB(25, 6), repsMax: 8 });
+    expect(kept(range, line([[25, 8], [30, 7]])).to.sets.map((t) => t.targetRepsMax)).toEqual([8, 8]);
+    // Only the top of it in every round is easy.
+    expect(easy({ ...range, targetWeight: 50 }, line([[50, 8], [50, 7]]))).toBeNull();
+    expect(easy({ ...range, targetWeight: 50 }, line([[50, 8], [50, 8]]))).toEqual({ weight: 52.5, unit: 'lb' });
+  });
+
+  it('are not kept from a week of a program with its own targets', () => {
+    expect(kept({ targetWeight: 40, targetReps: 8, targetUnit: 'lb', weekTarget: true }, line([[25, 12]]))).toBeNull();
+    expect(easy({ targetWeight: 40, targetReps: 8, targetUnit: 'lb', weekTarget: true }, line([[40, 20]]))).toBeNull();
+  });
+
   it('fill in a round skipped or left blank when the others agree, and else leave it as planned', () => {
     expect(kept({}, line([[25, 12], null, [null, 9]])).to).toEqual(LB(25));
     expect(kept({}, line([[20, 12], [25, 12], null])).to.sets.map((t) => t.targetWeight)).toEqual([20, 25, null]);

@@ -101,6 +101,14 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
         // New reps typed there are the target.
         assertThat(range(save(old("140", 5, 4), old("95", 10, 3)), 0)).isEqualTo("5-null");
 
+        // A weight moved by itself (a suggestion taken, or a review's) keeps it, for one and for each round.
+        save(target("140", 6, 8, 4), target("95", 10, null, 3));
+        send(HttpMethod.PUT, routines(nate) + "/" + upper + "/steps/" + bench + "/target", Map.of("exerciseId", exercises.get(0),
+                "from", Map.of("weight", 140, "reps", 6, "unit", "lb"), "to", Map.of("weight", 145, "reps", 6, "unit", "lb")));
+        JsonNode raised = send(HttpMethod.GET, routines(nate), null).get(0);
+        assertThat(raised.get("exercises").get(0).get("targetWeight").asInt()).isEqualTo(145);
+        assertThat(range(raised, 0)).isEqualTo("6-8");
+
         // A range that isn't one is one number.
         assertThat(range(save(target("140", 8, 8, 4), target("95", 10, 0, 3)), 0)).isEqualTo("8-null");
     }

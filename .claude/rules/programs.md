@@ -31,6 +31,17 @@ Story, words and reasons: `docs/architecture/programs.md`. Behind `EarlyAccessFe
   a refused save loses nothing. A row keeps its workout's `id` wherever it moves, or what people did in it is lost.
 - A done workout is named by its entry (`slotName`): the program may hold another routine there by now.
 
+## Week names and a week's own targets (V222, V223)
+
+- **`utils/programNumbers.js#routineForSlot` is the one place a week's targets go over the routine's.** Log, the
+  player, its review, the Watch and the routine's page all read the routine through it.
+- **Someone else's numbers are never a person's target**: `ownTargets` false only shows them in the plan. The server
+  holds a run to the person's own too (`ProgramTargets.forRun`).
+- A step with `weekTarget` never offers "Try …" and keeps no weights from the review: a light week's numbers must not
+  become the routine's.
+- **Null `weeks` or `targets` in a save keeps them** (older apps); `[]` clears them. Only who may edit the program sets
+  them. Names and notes travel by link and update; targets never do, as with any routine.
+
 ## Sharing, Explore, updates
 
 - A shared program carries its routines whole and **none of the sharer's ids or routine codes** (`SharedProgramDto`):

@@ -723,6 +723,12 @@ timed and cardio steps in routines", Phase 2.
   save `targetSetCount` null keeps what is there (a build that doesn't know it) and 0 takes it off; the
   limit is 20. A target may be a number of sets alone. Sets that differ are V176's rows, one per set.
   Turning a routine Timed keeps the number unread, so turning it back loses nothing.
+- **A range of reps (V221, `target_reps_max`).** On the four tables that hold a target: `routine_step_targets`,
+  `routine_step_target_sets`, `routine_run_targets` and, for a family routine's shared reps, `routine_exercises`.
+  `program_workout_targets` (V223) was made with it. `target_reps` stays the bottom of
+  it, which is what an older app shows, opens a set at and sends back; it leaves the top as it was unless it changed the
+  reps. A top that isn't above the bottom is no range. "Try 162.5 lb" waits for the TOP in every set, then starts at the
+  bottom again: climbing the range is what it is for.
 - **The target as it was on the day (V181, `routine_run_targets`).** A plan is edited in place, so "did they
   hit it?" can't be asked later without this. `RoutineTargets` copies the person's own targets
   for every step, one row per set planned, once, when the run opens. Written from the start, read by nothing yet: the trainer's

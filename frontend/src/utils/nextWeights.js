@@ -24,14 +24,25 @@ const BIG_STEP = 0.1;
 const NONE = { weight: null, reps: null, unit: null };
 const sameId = (a, b) => a != null && b != null && String(a) === String(b);
 const isOn = (row) => row.ticked || row.saved;
-const asField = ({ weight, reps, unit }) => ({ targetWeight: weight, targetReps: reps, targetUnit: weight == null ? null : unit });
-const asValue = ({ targetWeight, targetReps, targetUnit }) => ({ weight: targetWeight ?? null, reps: targetReps ?? null, unit: targetWeight == null ? null : (targetUnit ?? 'lb') });
+const asField = ({ weight, reps, repsMax, unit }) => ({
+  targetWeight: weight,
+  targetReps: reps,
+  ...(repsMax > 0 ? { targetRepsMax: repsMax } : {}),
+  targetUnit: weight == null ? null : unit,
+});
+const asValue = ({ targetWeight, targetReps, targetRepsMax, targetUnit }) => ({
+  weight: targetWeight ?? null,
+  reps: targetReps ?? null,
+  ...(targetRepsMax > 0 ? { repsMax: targetRepsMax } : {}),
+  unit: targetWeight == null ? null : (targetUnit ?? 'lb'),
+});
 
-// The person's target at a line's step for the exercise they did, as the server has it: { weight, reps, unit, sets? }.
-// Null where there is nowhere to keep one: a step that has gone, or an exercise done only today.
+// The person's target at a line's step for the exercise they did, as the server has it: { weight, reps, repsMax?, unit, sets? }.
+// Null where there is nowhere to keep one: a step that has gone, an exercise done only today, or a week of a program
+// with its own targets (utils/programNumbers.js), whose lighter weights must not become the routine's.
 export function targetAtLine(routine, line, keeps = null) {
   const step = writtenStep(routine?.exercises?.find((s) => s.id != null && sameId(s.id, line.stepId)));
-  if (!step) return null;
+  if (!step || step.weekTarget) return null;
   if (sameId(step.exerciseId, line.exerciseId)) return step.ownTarget === false ? NONE : fieldsOf(step);
   const theirs = step.alternativeTargets?.find((t) => sameId(t.exerciseId, line.exerciseId));
   if (theirs) return fieldsOf(theirs);
@@ -52,7 +63,7 @@ function withWeights(target, line, weightAt) {
   const count = line.rounds.length;
   const from = target.carried ?? {};
   const planned = targetsFor({ targetSets: target.sets ?? from.targetSets }, count);
-  const before = line.rounds.map((_, i) => planned?.[i] ?? asField({ ...target, reps: target.reps ?? from.targetReps ?? null }));
+  const before = line.rounds.map((_, i) => planned?.[i] ?? asField({ ...target, reps: target.reps ?? from.targetReps ?? null, repsMax: target.repsMax ?? from.targetRepsMax }));
   const used = line.rounds.map((row, i) => (isOn(row) && Number(weightAt(row, i)) > 0 ? Number(weightAt(row, i)) : null));
   const known = [...new Set(used.filter((w) => w != null))];
   if (known.length === 0) return null;
@@ -90,7 +101,7 @@ export function easyEnough(target, line, { weightStep, loadType }) {
   if (target.sets) return null;
 
   if (planned != null) {
-    const aim = { targetWeight: weight, targetReps: planned, targetUnit: unit };
+    const aim = asField({ weight, reps: planned, repsMax: target.repsMax ?? target.carried?.targetRepsMax, unit });
     const offer = suggestTarget({
       target: { count: rounds.length, sets: [aim], differ: false },
       lastSession: { startedAt: new Date().toISOString(), sets: reps.map((n) => ({ weight, reps: n, unit })) },

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildPlaySteps } from './playSteps';
+import { queryKeys } from '../../api/queryKeys';
+import { queryClient } from '../../lib/queryClient';
+import { buildPlaySteps, routinesDoing } from './playSteps';
 
 const ROUTINE = { id: 5, exercises: [{ id: 61, exerciseId: 21, exerciseName: 'Bench', stepMode: 'until_done' }] };
 
@@ -12,6 +14,19 @@ describe('buildPlaySteps', () => {
     };
     const [step] = buildPlaySteps(ROUTINE, [7, 8], (id) => lists[id]);
     expect(step.targets).toEqual({ 7: { weight: 135, unit: 'lb', reps: 10 } });
+  });
+
+  it("started from a program, gives each person their own targets for that week, over the routine's", () => {
+    const mine = { ...ROUTINE, exercises: [{ ...ROUTINE.exercises[0], targetWeight: 135, targetUnit: 'lb', targetReps: 10, ownTarget: true }] };
+    const week = { stepId: 61, targetWeight: 95, targetUnit: 'lb', targetReps: 6, targetRepsMax: 8 };
+    for (const [person, ownTargets] of [[7, true], [8, false]]) {
+      queryClient.setQueryData(queryKeys.routines(person), [mine]);
+      queryClient.setQueryData(queryKeys.programs(person), [{ id: 3, workouts: [{ id: 31, routineId: 5, targets: [week], ownTargets }] }]);
+    }
+    const [step] = buildPlaySteps(mine, [7, 8], routinesDoing({ programId: 3, lap: 1, week: 1, workoutId: 31 }));
+    expect(step.targets).toEqual({ 7: { weight: 95, unit: 'lb', reps: 6, repsMax: 8 }, 8: { weight: 135, unit: 'lb', reps: 10 } });
+    expect(buildPlaySteps(mine, [7], routinesDoing(undefined))[0].targets[7].weight).toBe(135);
+    queryClient.clear();
   });
 
   // Read as the review reads it (Duet, Dec 13: "0 lb" showed for a 0 x 0 bench target the review asked for).
