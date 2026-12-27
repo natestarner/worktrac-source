@@ -65,6 +65,14 @@ describe('routineWho', () => {
     expect(routineWho({ family: true, managedByName: 'Nate' })).toBe('Managed by Nate');
   });
 
+  it('still says where a routine came from once it is a family one', () => {
+    const added = { sourceName: 'Huddle', managedByName: 'Nate' };
+    expect(routineWho(added)).toBe('From Huddle · your copy');
+    expect(routineWho({ ...added, family: true, managedByYou: true })).toBe('From Huddle');
+    expect(routineWho({ ...added, family: true, managedByYou: false })).toBe('From Huddle · Managed by Nate');
+    expect(routineWho({ ...added, family: true, managedByName: null })).toBe('From Huddle');
+  });
+
   it('names the trainer who assigned it, and nobody for a name the server could not resolve', () => {
     expect(routineWho({ assignedByName: 'Riley' })).toBe('From Riley');
     expect(routineWho({ assignedByName: null })).toBeNull();

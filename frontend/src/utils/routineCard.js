@@ -46,12 +46,15 @@ export function keepNumbersWithWords(text) {
 
 // Who the routine comes from, or null. "Managed by Nate" only on a family routine someone ELSE
 // manages (`managedByYou`; a cache from before the field reads as not yours, which shows the name it
-// always showed). "From Riley" on a routine a trainer assigned. A name the server could not resolve (a
-// removed login) names nobody: never "null".
+// always showed). One added from a link or Explore still says so once it is a family one, "From Huddle ·
+// Managed by Nate" (turning Family on lost it; Nate, 2026-12-27), without "your copy": it is everyone's.
+// "From Riley" on a routine a trainer assigned. A name the server could not resolve (a removed login)
+// names nobody: never "null".
 export function routineWho(routine) {
   if (routine?.family) {
-    if (routine.managedByYou === true || !routine.managedByName) return null;
-    return `Managed by ${routine.managedByName}`;
+    const from = routine.sourceName ? `From ${routine.sourceName}` : null;
+    const managed = routine.managedByYou === true || !routine.managedByName ? null : `Managed by ${routine.managedByName}`;
+    return [from, managed].filter(Boolean).join(' · ') || null;
   }
   if (routine?.assignedByName) return `From ${routine.assignedByName}`;
   // A routine added from someone's link or Explore (Duet loop 2): "From Nate S. · your copy".
