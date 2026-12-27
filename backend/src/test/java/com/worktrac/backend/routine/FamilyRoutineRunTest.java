@@ -353,6 +353,31 @@ class FamilyRoutineRunTest extends AbstractIntegrationTest {
         assertThat(who(nate)).containsExactly("Nate");
     }
 
+    // There, a family routine is not on anybody else's list, so a run naming it records only what the phone
+    // sent. The set is kept.
+    @Test
+    void whereMembersCantSeeEachOtherARunHoldsNothingOfSomebodyElsesRoutine() throws Exception {
+        long accountId = jdbc.queryForObject("SELECT account_id FROM people WHERE id = ?", Long.class, nate);
+        jdbc.update("UPDATE accounts SET members_see_everyone = 0 WHERE id = ?", accountId);
+        accountAccessService.invalidateAccount(accountId);
+
+        String samsKey = key();
+        Map<String, Object> ref = run(samsKey, null, routineId, null);
+        ref.remove("routineName");
+        logLive(sam, ref);
+        Map<String, Object> sams = jdbc.queryForMap(
+                "SELECT routine_id, plan_id, routine_name FROM routine_runs WHERE client_key = ?", samsKey);
+        assertThat(sams.get("routine_id")).isNull();
+        assertThat(sams.get("plan_id")).isNull();
+        assertThat(sams.get("routine_name")).isEqualTo("Routine");
+
+        // Its own person's runs are recorded as before.
+        String natesKey = key();
+        logLive(nate, run(natesKey, null, routineId, steps.get(0)));
+        assertThat(jdbc.queryForMap("SELECT routine_id, plan_id FROM routine_runs WHERE client_key = ?", natesKey)
+                .values()).doesNotContainNull();
+    }
+
     @Test
     void anotherPersonsRunKeyStillKeepsTheSetOutOfTheRun() throws Exception {
         String natesKey = key();
