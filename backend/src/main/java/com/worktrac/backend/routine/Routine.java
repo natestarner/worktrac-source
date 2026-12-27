@@ -156,6 +156,13 @@ public class Routine {
     @OrderBy("sortOrder ASC")
     private List<RoutineExercise> exercises = new ArrayList<>();
 
+    // The Workout's circuits (V206), empty for a routine that is one plain group. Read and written only
+    // through RoutineCircuits. SUBSELECT, like the steps' alternatives: one statement for a whole list.
+    @OneToMany(mappedBy = "routine", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sortOrder ASC, id ASC")
+    @Fetch(FetchMode.SUBSELECT)
+    private List<RoutineCircuit> circuits = new ArrayList<>();
+
     // ── Tags (V203, V204) ─────────────────────────────────────────────────────────────────────
     //
     // The household's tags on this routine, the same for everyone who sees it. RoutineTags is the one
@@ -274,6 +281,10 @@ public class Routine {
 
     public List<RoutineExercise> getExercises() {
         return exercises;
+    }
+
+    List<RoutineCircuit> getCircuits() {
+        return circuits;
     }
 
     public Set<Tag> getTags() {

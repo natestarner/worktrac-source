@@ -21,12 +21,17 @@ const TESTED = {
   DurationWheel: { 'components/shared/DurationPickerSheet.jsx': 1, 'components/shared/EditSetModal.jsx': 1 },
   DurationPickerSheet: {
     'components/log/ExerciseDetail.jsx': 1,
-    'components/routines/RoutineBuilder.jsx': 2, // a step's time or rest, and the rest between rounds
+    'components/routines/CircuitSheet.jsx': 1, // a circuit's: every time, every rest, between rounds, before the next
+    'components/routines/RoutineBuilder.jsx': 1, // a step's time or rest
     'components/timed/TimedReview.jsx': 1,
   },
 };
 // Counted up and down with no box to type in: rounds, sets, and pairs of each plate.
-const COUNTED = { 'components/routines/RoutineBuilder.jsx': 2, 'components/settings/HouseholdPlates.jsx': 1 };
+const COUNTED = {
+  'components/routines/BuilderBoxes.jsx': 1,
+  'components/routines/RoutineBuilder.jsx': 1,
+  'components/settings/HouseholdPlates.jsx': 1,
+};
 // The two boxes themselves (`inputMode` on a plain input is the one way to ask for a number pad), and codes sent by email, which are text that happens to be digits.
 const INPUTS = {
   'components/auth/CodeInput.jsx': 1,

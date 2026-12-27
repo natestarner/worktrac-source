@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
+import { addExercisesToRoutine, openRoutineTags, routineBuilder, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 import { chooseFromRoutineMenu, routineCard } from './support/routineCards';
 
@@ -13,8 +13,7 @@ const NAME = 'Zorp Day';
 const tagsRow = (page: Page) => routineBuilder(page).getByRole('button', { name: /^Tags / });
 
 async function addTag(page: Page, name: string) {
-  await tagsRow(page).click();
-  const sheet = page.getByRole('dialog', { name: 'Tags' });
+  const sheet = await openRoutineTags(page);
   await sheet.getByRole('textbox', { name: 'New tag' }).fill(name);
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(sheet.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -28,7 +27,6 @@ forEachConnectivityMode<Record<string, never>>("a routine's tags read, search an
     await startNewRoutine(page);
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
     await addExercisesToRoutine(page, ['Barbell Bench Press', 'Dumbbell Overhead Press']);
-    await expect(tagsRow(page)).toContainText('Upper push');
     await addTag(page, 'Hotel');
     await routineBuilder(page).getByRole('button', { name: 'Save routine' }).click();
     await expect(routineCard(page, NAME)).toBeVisible();

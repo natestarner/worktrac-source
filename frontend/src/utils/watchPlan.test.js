@@ -101,6 +101,20 @@ it('sends how many sets a target is and what each starts from, in this household
   expect(theirs.sets).toBeUndefined();
 });
 
+it('sends a superset’s rounds as each exercise’s sets, and which steps to go around', () => {
+  const steps = [
+    { id: 11, exerciseId: 1, circuitId: 1, targetWeight: 100, targetReps: 5, targetUnit: 'lb' },
+    { id: 12, exerciseId: 2, circuitId: 1 },
+    { id: 13, exerciseId: 1, circuitId: 2 },
+    { id: 14, exerciseId: 2, circuitId: 3 },
+  ];
+  const circuits = [{ id: 1, rounds: 3 }, { id: 2, rounds: 4 }, { id: 3, rounds: 1 }];
+  const sent = build({ routines: [{ ...routine, circuits, exercises: steps }] }).routines[0].steps;
+  expect(sent.map((s) => [s.sets, s.loop, s.target])).toEqual([
+    [3, 0, '100 lb × 5'], [3, 0, null], [4, undefined, null], [undefined, undefined, null],
+  ]);
+});
+
 // A timed routine saved without weights or reps stores 0 for "nobody knew". The Watch offered that as the next set.
 it('starts each set from what the Log screen would, where last time left a number out', () => {
   const at = (id, day, sets) => ({ id, startedAt: `2026-12-${day}T10:00:00Z`, entries: [{ exerciseId: 1, sets }] });

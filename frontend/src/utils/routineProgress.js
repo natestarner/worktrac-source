@@ -1,4 +1,5 @@
 import { isWorkingSet } from './formulas';
+import { loopAt, nextAround } from './routineLoops';
 import { isTimedRoutine, stepSetCount } from './timedSteps';
 
 // Which steps of a running routine are done, which were skipped, and where "Next exercise" goes.
@@ -62,16 +63,42 @@ export function routineProgress(routineExercises, currentIndex, loggedSteps, log
 }
 
 // A running routine's progress from what a screen holds: the routine, and AppState's routineIndex,
-// routineLoggedSteps and routineSets. The ONE way LogTab's routine card and the session bar's routine
-// question (useRunningRoutine) derive it, so the two can never count a step differently.
-export function progressOfRun(routine, { routineIndex, routineLoggedSteps, routineSets }) {
-  return routineProgress(
+// routineLoggedSteps, routineSets and routineLeftAt. The ONE way LogTab's routine card and the session bar's
+// routine question (useRunningRoutine) derive it, so the two can never count a step differently.
+//
+// ## In a superset or circuit (routineLoops.js)
+//
+// Every step's number of sets is the group's rounds, and Next goes around the group as long as it is being
+// done. Next on its last exercise with nothing logged in it since last time around leaves it instead, so
+// stepping through a routine always gets to its end. `ready`: a set was logged here and nobody is behind, so
+// Next is what's left to do.
+export function progressOfRun(routine, { routineIndex, routineLoggedSteps, routineSets, routineLeftAt }) {
+  const progress = routineProgress(
     routine.exercises,
     routineIndex,
     routineLoggedSteps,
     routineSets,
-    isTimedRoutine(routine) ? [] : routine.exercises.map(stepSetCount),
+    isTimedRoutine(routine) ? [] : routine.exercises.map((step, i) => loopAt(routine, i)?.rounds ?? stepSetCount(step)),
   );
+  const loop = loopAt(routine, routineIndex);
+  if (!loop?.around) return progress;
+  const since = setsSince(routineSets ?? [], routineLeftAt?.[routineIndex]);
+  const loggedHere = loop.steps.filter((i) => since.some((set) => set.stepId === routine.exercises[i].id));
+  const here = loggedHere.includes(routineIndex);
+  const around = loggedHere.length > 0 ? nextAround(loop, routineIndex, progress.sets.map((s) => s.logged)) : null;
+  // The round being done: still the last one's while its set has just gone in.
+  const round = Math.min(loop.rounds, Math.max(1, progress.sets[routineIndex].logged + (here ? 0 : 1)));
+  return {
+    ...progress,
+    round: { number: round, of: loop.rounds },
+    ready: here && (around?.ready ?? true),
+    ...(around ? { nextIndex: around.index } : {}),
+  };
+}
+
+// The sets logged after one, warm-ups aside. All of them when it was never recorded, or was deleted since.
+function setsSince(sets, id) {
+  return sets.slice(sets.findIndex((set) => set.id === id) + 1).filter(isWorkingSet);
 }
 
 // The step a set logged outside the routine counts at (its exercise opened from the picker, not at the

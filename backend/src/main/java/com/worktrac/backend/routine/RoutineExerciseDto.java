@@ -51,7 +51,7 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                                  String stepMode, Integer durationSeconds, Integer restAfterSeconds, String note,
                                  String section, List<TargetSet> targetSets, Integer targetSetCount,
                                  List<Alternative> alternatives, Chosen chosen,
-                                 List<ExerciseTarget> alternativeTargets, String trackingType) {
+                                 List<ExerciseTarget> alternativeTargets, String trackingType, Long circuitId) {
 
     public record Alternative(Long exerciseId, String exerciseName, String note, String trackingType) {
     }
@@ -70,9 +70,10 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
      * @param others their targets here for other exercises
      * @param chosen the exercise they do instead, or null
      * @param family whether the routine is a Family one, where the step's shared reps count
+     * @param circuit the circuit it is in (V206), or null
      */
     public static RoutineExerciseDto from(RoutineExercise step, RoutineStepTarget own, List<RoutineStepTarget> others,
-                                          Exercise chosen, boolean family) {
+                                          Exercise chosen, boolean family, RoutineCircuit circuit) {
         BigDecimal weight = null;
         Integer reps = null;
         String unit = null;
@@ -107,6 +108,7 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                         .toList(),
                 chosen == null ? null : new Chosen(chosen.getId(), chosen.getName(), chosen.getTrackingType()),
                 others.stream().filter(target -> !target.isEmpty()).map(ExerciseTarget::from).toList(),
-                step.getExercise().getTrackingType());
+                step.getExercise().getTrackingType(),
+                circuit == null ? null : circuit.getId());
     }
 }

@@ -63,7 +63,7 @@ struct WorkoutView: View {
         VStack(spacing: 5) {
             ForEach(run.play.steps.indices, id: \.self) { i in
                 let step = run.play.steps[i], isCurrent = i == run.current
-                let line = [step.seconds.map { "\($0) seconds" } ?? step.target, step.round.flatMap { run.rounds > 1 ? "Round \($0)" : nil }]
+                let line = [step.seconds.map { "\($0) seconds" } ?? step.target, step.turn ?? step.round.flatMap { run.rounds > 1 ? "Round \($0)" : nil }]
                 Button {
                     WKInterfaceDevice.current().play(.click)
                     phone.change { $0.play(person.id, now: $1) { if !isCurrent { $0.jump(to: i, $1) } } }

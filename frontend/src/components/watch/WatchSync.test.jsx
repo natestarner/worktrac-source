@@ -76,6 +76,15 @@ it('takes the sets, has native forget them once they are on disk, and carries on
   expect(ui.startRestTimer).toHaveBeenCalledWith(7, 90, now - 20000);
 });
 
+it('starts no rest for a set that goes on to the next of a superset', async () => {
+  const now = Date.now();
+  render(ui_());
+  await held({ sets: [{ key: 'j', personId: 7, loggedAt: now - 60_000 }, { key: 'k', personId: 7, loggedAt: now - 20_000, noRest: true }] });
+  expect(ui.startRestTimer).not.toHaveBeenCalled();
+  expect(ui.clearRestTimer).toHaveBeenCalledWith(7);
+  expect(app.setRestTimer).toHaveBeenCalledWith({ personId: 7 });
+});
+
 it('takes nothing until this page has its own queue back, and nothing at all once signed out', async () => {
   let back;
   queue.restored = new Promise((resolve) => { back = resolve; });

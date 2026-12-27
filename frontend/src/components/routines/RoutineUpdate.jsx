@@ -9,6 +9,7 @@ import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { refreshExerciseLists } from '../../hooks/useExercises';
 import { refreshRoutineLists } from '../../hooks/useRoutines';
 import { updateGroups } from '../../utils/routineUpdate';
+import { isTimedRoutine } from '../../utils/timedSteps';
 import Button from '../shared/Button';
 import Modal from '../shared/Modal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
@@ -106,7 +107,7 @@ export function RoutineUpdateSheet({ routine, personId, onClose }) {
     );
   };
 
-  const groups = updateGroups(update);
+  const groups = updateGroups(update, isTimedRoutine(routine));
   const same = update != null && groups.length === 0;
 
   return (

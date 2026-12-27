@@ -1,7 +1,22 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { formatRestTime } from '../../utils/datetime';
 import { exerciseCount } from '../../utils/routineCard';
-import { COUNTDOWN, MAIN, SECTIONS, SECTION_NAMES, hasSections, isTimedRoutine, restAfter, roundsOf, sectionOf, stepTargetText, timedTargetText } from '../../utils/timedSteps';
+import {
+  COUNTDOWN,
+  SECTION_NAMES,
+  countsSets,
+  groupsOf,
+  hasCircuits,
+  hasSections,
+  isTimedRoutine,
+  repeatsText,
+  restAfter,
+  restAfterCircuit,
+  restText,
+  roundRestOf,
+  stepTargetText,
+  timedTargetText,
+} from '../../utils/timedSteps';
 import { alternativesLine, hasAlternatives, stepOptions, writtenStep } from '../../utils/stepAlternatives';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import Modal from '../shared/Modal';
@@ -29,30 +44,21 @@ export default function RoutineSteps({ routine, exerciseById, onChoose = null, s
   const opened = openId == null ? null : routine.exercises.find((s) => s.id === openId);
   const hint = alternativesHint(routine, { shared, seen, canChoose: onChoose != null });
   const timed = isTimedRoutine(routine);
-  const rounds = roundsOf(routine);
-  const groups =
-    timed && hasSections(routine)
-      ? SECTIONS.map((section) => ({
-          heading: SECTION_NAMES[section],
-          steps: routine.exercises.filter((s) => sectionOf(s) === section),
-          repeats: section === MAIN && rounds > 1,
-        }))
-      : [{ heading: 'Exercises', steps: routine.exercises, repeats: false }];
-  const roundRest = routine.roundRestUntilReady === true ? 'Until ready' : routine.roundRestSeconds > 0 ? formatRestTime(routine.roundRestSeconds) : null;
+  const groups = groupsIn(routine);
   return (
     <section className="routine-page-steps" aria-label="Steps">
       {hint && <p className="routine-page-alternatives">{hint}</p>}
-      {groups
-        .filter(({ steps }) => steps.length > 0)
-        .map(({ heading, steps, repeats }) => (
+      {groups.map(({ key, heading, name, rounds, steps, status, roundRest, sets, next }) => (
+        <Fragment key={key}>
           <RoutineSection
-            key={heading}
             heading={heading}
             headingAs="h2"
+            name={name}
             rounds={rounds}
-            repeats={repeats}
+            repeats={rounds > 1}
             count={exerciseCount({ exercises: steps })}
-            footer={repeats && roundRest && <RoundRestLine value={roundRest} />}
+            status={status}
+            footer={roundRest && <RoundRestLine value={roundRest} sets={sets} />}
           >
             {steps.map((step, i) => (
               <Step
@@ -66,7 +72,9 @@ export default function RoutineSteps({ routine, exerciseById, onChoose = null, s
               />
             ))}
           </RoutineSection>
-        ))}
+          {next && <p className="circuit-between">{next}</p>}
+        </Fragment>
+      ))}
       {opened && (
         <AlternativesSheet
           step={opened}
@@ -81,6 +89,34 @@ export default function RoutineSteps({ routine, exerciseById, onChoose = null, s
       )}
     </section>
   );
+}
+
+// The routine's boxes (timedSteps.js#groupsOf), as this page draws them. A self-paced routine has no sections
+// and no rests, and with nothing to go around it is one list.
+function groupsIn(routine) {
+  const timed = isTimedRoutine(routine);
+  const several = hasCircuits(routine);
+  if (!several && !(timed && hasSections(routine))) {
+    return [{ key: 'all', heading: 'Exercises', rounds: 1, steps: routine.exercises }];
+  }
+  const groups = groupsOf(routine);
+  return groups.map((group, i) => {
+    const { circuit, rounds } = group;
+    const steps = group.steps.map(({ step }) => step);
+    const after = timed && !group.last && restText(restAfterCircuit(circuit));
+    const headingOf = (g) => (timed ? SECTION_NAMES[g.section] : 'Exercises');
+    return {
+      key: group.key,
+      heading: i > 0 && headingOf(groups[i - 1]) === headingOf(group) ? null : headingOf(group),
+      name: several && circuit ? group.name : null,
+      rounds,
+      steps,
+      status: several && circuit ? repeatsText(circuit, steps.length) : undefined,
+      roundRest: timed && rounds > 1 ? restText(roundRestOf(circuit)) : null,
+      sets: countsSets(circuit, steps.length),
+      next: after ? `Rest ${after.replace('Until', 'until')}` : null,
+    };
+  });
 }
 
 // How many exercises have alternatives. On your own routine until you have opened one, or chosen.
@@ -120,7 +156,7 @@ function AlternativesSheet({ step, exerciseById, shared, onChoose, onClose }) {
 }
 
 function Step({ step, exercise, timed, rounds, rest, onOpen }) {
-  const target = timed ? timedTargetText(step, exercise, rounds) : stepTargetText(step, exercise);
+  const target = timed ? timedTargetText(step, exercise, rounds) : stepTargetText(step, exercise, rounds);
   return (
     <li className="routine-step plan-item">
       <StepRow step={step} onOpen={onOpen}>

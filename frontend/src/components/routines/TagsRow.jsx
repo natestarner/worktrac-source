@@ -9,14 +9,39 @@ import SectionLabel from '../shared/SectionLabel';
 import { IconChevronRight } from '../shared/icons';
 import { toggleDraftTag } from './routineDraft';
 
-// The builder's Tags row, and the sheet it opens: Huddle's workout types with its suggestion on already, then
-// the household's own tags, the same list and the same rules as an exercise's (ConfigureExerciseModal). It
-// changes the person's draft like everything else on the page, so it is saved by the routine's Save.
+// A routine's tags in the builder: Huddle's workout types with its suggestion on already, then the household's
+// own tags, the same list and the same rules as an exercise's (ConfigureExerciseModal). It changes the person's
+// draft like everything else on the page, so it is saved by the routine's Save.
 //
-// `suggestion` is Huddle's type for the exercises on the page now (utils/workoutType.js), or null.
-export default function TagsRow({ draft, suggestion, onChange }) {
+// The row is on the page once the person has picked something; until then Tags is under More options, which
+// opens the same sheet (MoreOptions.jsx). `suggestion` is Huddle's type for the exercises on the page now
+// (utils/workoutType.js), or null.
+
+/** Whether the person chose anything: Huddle's suggestion alone is not it, and taking it off is. */
+export const hasOwnTags = (draft) => (draft.tags?.length ?? 0) > 0 || draft.suggestedTagOff === true;
+
+/** The tags it has, or what they are for. */
+export function tagsLine(draft, suggestion) {
+  return orderedTags(draft, suggestion).join(', ') || 'What kind of workout is it?';
+}
+
+export default function TagsRow({ draft, suggestion, onOpen }) {
+  return (
+    <button type="button" className="routine-builder-switch-row tags-row" aria-haspopup="dialog" onClick={onOpen}>
+      <span>
+        <strong>Tags</strong>{' '}
+        <span className="routine-builder-switch-hint tags-row-line">{tagsLine(draft, suggestion)}</span>
+      </span>{' '}
+      <span className="tags-row-action">
+        {orderedTags(draft, suggestion).length > 0 ? 'Edit' : 'Add'}
+        <IconChevronRight size={18} />
+      </span>
+    </button>
+  );
+}
+
+export function TagsSheet({ draft, suggestion, onChange, onClose }) {
   const { tags: household } = useTags();
-  const [open, setOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [limitHit, setLimitHit] = useState(false);
 
@@ -63,53 +88,36 @@ export default function TagsRow({ draft, suggestion, onChange }) {
     </button>
   );
 
-  let line = on.join(', ');
-  if (!line) line = draft.rows.length === 0 ? 'Huddle suggests one from your exercises.' : 'What kind of workout is it?';
-
   return (
-    <>
-      <button type="button" className="routine-builder-switch-row tags-row" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <span>
-          <strong>Tags</strong>{' '}
-          <span className="routine-builder-switch-hint tags-row-line">{line}</span>
-        </span>{' '}
-        <span className="tags-row-action">
-          {on.length > 0 ? 'Edit' : 'Add'}
-          <IconChevronRight size={18} />
-        </span>
-      </button>
-      {open && (
-        <Modal title="Tags" onClose={() => setOpen(false)} align="bottom" width={480} initialFocus="dialog">
-          <SectionLabel>Workout type tags</SectionLabel>
-          <div className="tag-chips">{types.map(chip)}</div>
-          <SectionLabel>Your tags</SectionLabel>
-          {own.length > 0 ? <div className="tag-chips">{own.map(chip)}</div> : <p className="tags-note">No tags yet.</p>}
-          <form className="tags-new" onSubmit={add}>
-            <Input
-              aria-label="New tag"
-              placeholder="New tag"
-              value={newName}
-              maxLength={FIELD_LIMITS.tagName}
-              autoComplete="off"
-              onChange={(e) => {
-                setNewName(e.target.value);
-                setLimitHit(false);
-              }}
-            />
-            <Button type="submit" variant="dark" size="sm" disabled={!newName.trim()}>
-              Add
-            </Button>
-          </form>
-          <p className="tags-note" role="status">
-            {limitHit
-              ? `Up to ${FIELD_LIMITS.maxTagsPerExercise} tags on one routine. Take one off to add another.`
-              : 'Your own tags stay in your household. A shared link shows only the workout type tags.'}
-          </p>
-          <Button variant="primary" fullWidth onClick={() => setOpen(false)}>
-            Done
-          </Button>
-        </Modal>
-      )}
-    </>
+    <Modal title="Tags" onClose={onClose} align="bottom" width={480} initialFocus="dialog">
+      <SectionLabel>Workout type tags</SectionLabel>
+      <div className="tag-chips">{types.map(chip)}</div>
+      <SectionLabel>Your tags</SectionLabel>
+      {own.length > 0 ? <div className="tag-chips">{own.map(chip)}</div> : <p className="tags-note">No tags yet.</p>}
+      <form className="tags-new" onSubmit={add}>
+        <Input
+          aria-label="New tag"
+          placeholder="New tag"
+          value={newName}
+          maxLength={FIELD_LIMITS.tagName}
+          autoComplete="off"
+          onChange={(e) => {
+            setNewName(e.target.value);
+            setLimitHit(false);
+          }}
+        />
+        <Button type="submit" variant="dark" size="sm" disabled={!newName.trim()}>
+          Add
+        </Button>
+      </form>
+      <p className="tags-note" role="status">
+        {limitHit
+          ? `Up to ${FIELD_LIMITS.maxTagsPerExercise} tags on one routine. Take one off to add another.`
+          : 'Your own tags stay in your household. A shared link shows only the workout type tags.'}
+      </p>
+      <Button variant="primary" fullWidth onClick={onClose}>
+        Done
+      </Button>
+    </Modal>
   );
 }

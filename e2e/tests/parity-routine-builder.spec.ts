@@ -108,7 +108,8 @@ forEachConnectivityMode<void>('building a timed routine works the same in every 
   async act(page) {
     const builder = routineBuilder(page);
     await builder.getByRole('button', { name: 'Details: Run (1 of 1)' }).click();
-    await page.getByLabel('Step note: Run (1 of 1)').fill('Easy pace');
+    await page.getByRole('button', { name: 'Add a step note: Run (1 of 1)' }).click();
+    await page.getByLabel('Step note: Run (1 of 1)', { exact: true }).fill('Easy pace');
     // Duplicate closes the step's sheet.
     await page.getByRole('button', { name: 'Duplicate: Run (1 of 1)' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);

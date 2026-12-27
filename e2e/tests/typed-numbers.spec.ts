@@ -119,6 +119,7 @@ test.describe('Numbers typed on Log', () => {
     await builder.getByRole('switch', { name: 'Timed' }).check();
     await builder.getByRole('button', { name: /^Details: Barbell Bench Press/ }).click();
     const details = page.getByRole('dialog', { name: 'Barbell Bench Press' });
+    await details.getByRole('button', { name: /^Add your targets/ }).click();
     await replaces(details.getByLabel(/^Target weight/));
     await replaces(details.getByLabel(/^Target reps/));
     await details.getByRole('button', { name: 'Done', exact: true }).click();

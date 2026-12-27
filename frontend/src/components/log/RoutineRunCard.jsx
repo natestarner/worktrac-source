@@ -7,7 +7,8 @@ import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import ProgressBadge from '../shared/ProgressBadge';
 import ScrollArrows from '../shared/ScrollArrows';
-import { IconCheck, IconChevronRight } from '../shared/icons';
+import { IconCheck, IconChevronRight, IconRepeat } from '../shared/icons';
+import { loopsOf } from '../../utils/routineLoops';
 
 // A self-paced routine while it runs, above the Log page and the exercise screen (LogTab): its
 // exercises as a row of pictures to jump between. The design, and what was turned down:
@@ -19,11 +20,18 @@ import { IconCheck, IconChevronRight } from '../shared/icons';
 // Next lives in the bottom bar (layout/RoutineBar.jsx), which is on every tab and at every width --
 // unless the bar's place is taken (`barHasNext` false), when the card shows it under the row.
 //
+// A superset or circuit (routineLoops.js) has the routine cards' thin line under its exercises, with how many
+// times around, and a little more room on each side (index.css, .routine-run-loop). `--off` counts those rooms.
+//
 // Its motion is only ever about a change made while it is on screen: opening Log on a routine that is
 // half done draws it still.
 export default function RoutineRunCard({ routine, index, progress, catalog, barHasNext, onJump, onNext, onEnd }) {
   const steps = routine.exercises;
   const rowRef = useRef(null);
+  const loops = loopsOf(routine);
+  const loopIndexOf = (i) => loops.findIndex((loop) => loop.steps.includes(i));
+  const startsPart = (i) => i > 0 && loopIndexOf(i) !== loopIndexOf(i - 1);
+  const partsBefore = steps.map((_, i) => steps.slice(0, i + 1).filter((__, n) => startsPart(n)).length);
   const scroll = useSideScroll(rowRef, steps.length);
   const justDone = useJustDone(progress.done);
   useCurrentStepInView(rowRef, index);
@@ -37,8 +45,10 @@ export default function RoutineRunCard({ routine, index, progress, catalog, barH
       <div className="routine-run-main">
         <div className="routine-run-head">
           <span className="routine-run-name">{routine.name}</span>
-          <span className="routine-run-place">
-            {Math.min(index + 1, steps.length)} of {steps.length}
+          <span className={progress.round ? 'routine-run-place routine-run-place--round' : 'routine-run-place'}>
+            {progress.round
+              ? `Round ${progress.round.number} of ${progress.round.of}`
+              : `${Math.min(index + 1, steps.length)} of ${steps.length}`}
           </span>
           <ScrollArrows scroll={scroll} noun="exercises" />
           {/* On screen for the routine's whole life, or leaving early would mean stepping to the end.
@@ -57,10 +67,22 @@ export default function RoutineRunCard({ routine, index, progress, catalog, barH
         <div
           ref={rowRef}
           data-testid="routine-pills"
-          className={`routine-run-row${scroll.left ? ' routine-run-row--left' : ''}${scroll.right ? ' routine-run-row--right' : ''}`}
+          className={`routine-run-row${loops.length > 0 ? ' routine-run-row--loops' : ''}${scroll.left ? ' routine-run-row--left' : ''}${scroll.right ? ' routine-run-row--right' : ''}`}
         >
           {/* One outline that glides, rather than one per picture, so a step reads as a move. */}
-          <span className="routine-run-outline" aria-hidden="true" style={{ '--step': index }} />
+          <span className="routine-run-outline" aria-hidden="true" style={{ '--step': index, '--off': partsBefore[index] }} />
+          {loops.map(({ steps: [first, ...others], rounds }) => (
+            <span
+              key={first}
+              className="routine-run-loop"
+              aria-hidden="true"
+              style={{ '--step': first, '--off': partsBefore[first], '--more': others.length }}
+            >
+              <span className="routine-run-loop-count">
+                <IconRepeat size={12} />×{rounds}
+              </span>
+            </span>
+          ))}
           {steps.map((step, idx) => {
             const isDone = progress.done[idx];
             const isSkipped = progress.skipped[idx];
@@ -76,7 +98,7 @@ export default function RoutineRunCard({ routine, index, progress, catalog, barH
               <button
                 key={`${step.exerciseId}-${idx}`}
                 type="button"
-                className={`routine-run-step${isSkipped ? ' routine-run-step--skipped' : ''}`}
+                className={`routine-run-step${startsPart(idx) ? ' routine-run-step--starts' : ''}${isSkipped ? ' routine-run-step--skipped' : ''}`}
                 onClick={(e) => {
                   if (!isRepeat(e)) onJump(idx);
                 }}
@@ -88,7 +110,8 @@ export default function RoutineRunCard({ routine, index, progress, catalog, barH
               >
                 <span className="routine-run-picture">
                   <ExerciseThumb exercise={stepExercise(step, catalog)} />
-                  <ProgressBadge count={logged} of={of} done={isDone} isNew={idx === justDone} />
+                  {/* A group's line says "×3" for all of them, until each has a set of its own to count. */}
+                  <ProgressBadge count={logged} of={logged === 0 && loopIndexOf(idx) !== -1 ? null : of} done={isDone} isNew={idx === justDone} />
                 </span>
                 <span className="routine-run-step-name">{step.exerciseName}</span>
               </button>
