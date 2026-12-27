@@ -45,6 +45,9 @@ async function addGroup(page: Page, option: 'Another circuit' | 'Superset/circui
 async function save(page: Page) {
   await routineBuilder(page).getByRole('button', { name: 'Save routine' }).click();
   await expect(page).toHaveURL(/\/app\/routines$/);
+  // The address changes just before the draft is put away, so a reload on the address alone can bring it back.
+  await expect(page.getByRole('button', { name: /^Start / })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Unsaved routine' })).toHaveCount(0);
   // Read back from the server, not the draft.
   await page.reload();
   await expect(page.getByRole('button', { name: /^Start / })).toBeVisible();
