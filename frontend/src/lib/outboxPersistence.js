@@ -132,6 +132,15 @@ function dehydrateOutbox(queryClient) {
 // merely evidence that we have not loaded it yet? See persistOutboxNow.
 let reconciledKey = null;
 
+// Resolves once this page has read back what an earlier one left queued (or found that it can't).
+let markRestored;
+let whenRestored = new Promise((resolve) => { markRestored = resolve; });
+
+// ⚠️ For a write nobody tapped, made while the page is still starting. Until the queue is read back, the
+// cache holds only the new write, and persistOutboxNow would save that OVER the queue on disk: every
+// set waiting there is gone, with no message. Such a write waits for this first (WatchSync.jsx).
+export const outboxRestored = () => whenRestored;
+
 // Write the current queued writes to disk immediately. Called eagerly on every mutation-cache
 // change AND on pagehide/visibilitychange (hardening #6) -- no throttle, so a set logged and the app
 // swipe-killed a fraction of a second later is already durable.
@@ -301,6 +310,14 @@ async function readOutboxKey(key, scope) {
 // resumes, permanently stranding the write. Setting status here keeps resume working regardless
 // of that internal detail.
 export async function restoreOutbox(queryClient, scope) {
+  try {
+    await readBackQueue(queryClient, scope);
+  } finally {
+    markRestored();
+  }
+}
+
+async function readBackQueue(queryClient, scope) {
   if (!idbAvailable) return;
   try {
     const key = outboxKeyFor(scope);
@@ -358,10 +375,11 @@ export function clearOutbox(scope) {
   return del(outboxKeyFor(scope)).catch(() => {});
 }
 
-// Test-only: undo the scope pointer, every migration tombstone, and the cache-vs-disk
-// reconciliation fact, without touching IndexedDB.
+// Test-only: undo the scope pointer, every migration tombstone, and what this page has read back,
+// without touching IndexedDB.
 export function __resetOutboxScopeForTests() {
   reconciledKey = null;
+  whenRestored = new Promise((resolve) => { markRestored = resolve; });
   try {
     localStorage.removeItem(OUTBOX_SCOPE_KEY);
     localStorage.removeItem(LEGACY_OUTBOX_ACCOUNT_KEY);
