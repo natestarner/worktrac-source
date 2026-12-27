@@ -93,8 +93,8 @@ const PERSON_DEFAULTS = {
   // exercise's numbers stay on screen until the new exercise's summary resolves, and a background
   // refetch can overwrite a weight the person typed.
   draftExerciseId: null, // which exercise these describe; a mismatch reads as "not known yet"
-  draftSetCount: 0, // displaySets.length when seeded; an INCREASE means a set was logged
-  draftSource: 'prefill', // 'prefill' = computed, free to replace | 'user' = typed, protected
+  draftSetCount: 0, // displaySets.length when seeded or logged
+  draftSource: 'prefill', // 'prefill' = computed, free to replace | 'user' = typed, protected | 'logged' = typed, protected until that set is in the list
   lastTab: '/app/log', // kept in sync by AppShell as the route changes.
   // The last Log screen this person was on -- the Log page or an open exercise -- kept by
   // SET_LAST_TAB. The Log tab goes back to it, and a relaunch (the App Store app always starts on

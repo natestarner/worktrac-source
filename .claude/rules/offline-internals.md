@@ -31,6 +31,11 @@ pin, after `probeReachability()`.
   a hand-over destroys the next login's queue. A suspend flag can't replace it.
 - **⚠️ A write nobody tapped waits for `outboxRestored()`** (`WatchSync.jsx`). Made before the page has read
   its queue back, it is saved over every set waiting on disk.
+- **⚠️ Nothing is saved to that key until its queue is read back** (`awaitOutboxRestore`,
+  `awaitNextLoginsOutbox`): until then the copy on disk is the only one. `restoreOutbox` is the only thing
+  that lets saving start again (`docs/incidents/2026-12-27-queue-saved-before-it-was-read.md`).
+- **A write taken out of the queue is never sent** (`takenOut`): TanStack's own retry goes on without it, and
+  would use the next login's token.
 - No token: hydrate as paused; never send without `Authorization`.
 - Unmapped temp ids throw a status-less error (`requireResolved…Id`). A 404 on an edit or delete replay
   is success.
@@ -53,6 +58,7 @@ pin, after `probeReachability()`.
   create may already have been sent
   (`docs/incidents/2026-09-23-remove-mid-save-deleted-nothing.md`).
 - Every reader of pending creates skips those with `isDeleteQueuedFor`.
+- **Every fetch of a workout's sets goes through `withQueuedChanges`**: it puts back what is still waiting here.
 - `App.jsx` awaits both id maps BEFORE `restoreOutbox`.
 - An edit is a separate `EDIT_SET` against the `tempId`, never a changed create.
 

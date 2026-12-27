@@ -45,6 +45,28 @@ test.describe('Numbers typed on Log', () => {
     await expect(page.getByText(/1,?250 lb × 5/).first()).toBeVisible();
   });
 
+  // Leaving the box brought in "This would be a PR" above Log set, which moved down before the click landed:
+  // a tap on its upper part did nothing (offline review, 2026-12-27).
+  test('a tap on Log set straight from the keys logs the set when it is a record', async ({ page, request }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await registerHousehold(page, request, 'Casey');
+    await pickExercise(page, 'Barbell Bench Press');
+    await logSetAt(page, 42.5, 7);
+    await dismissPrCelebration(page);
+    await waitForOutboxDrain(page);
+
+    await page.getByRole('textbox', { name: 'Weight (lb)' }).click();
+    await page.keyboard.type('37.5');
+    await page.getByRole('textbox', { name: 'Reps' }).click();
+    await page.keyboard.type('12');
+    await expect(page.getByText(/This would be an? .* PR/)).toHaveCount(0);
+    const button = (await logSetButton(page).boundingBox())!;
+    await page.mouse.move(button.x + button.width / 2, button.y + 8);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.locator('#main-content').getByText('37.5 lb × 12', { exact: true })).toBeVisible();
+  });
+
   // Typed before last time had loaded, the weight left Reps at a dash for good and Log set saved 8.
   test('a weight typed before last time has loaded never logs reps that are not on screen', async ({ page, request }) => {
     // Both places last time comes from: the exercise's summary, and History. Held from the start, so

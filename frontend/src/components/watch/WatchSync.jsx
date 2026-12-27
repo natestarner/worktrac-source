@@ -16,6 +16,7 @@ import { queryKeys } from '../../api/queryKeys';
 import { listSessionSets } from '../../api/sets';
 import { endWorkoutNow } from '../../lib/endWorkout';
 import { forgetWatchSets, listenForWatch, openOnWatch, publishToWatch } from '../../lib/native';
+import { withQueuedChanges } from '../../lib/offlineSetEdits';
 import { outboxRestored } from '../../lib/outboxPersistence';
 import { END_ROUTINE_RUN_MUTATION_KEY, dispatchDurableWrite } from '../../lib/queryClient';
 import { onHealthSavingChange, readHealthSaving } from '../../lib/healthSaving';
@@ -222,18 +223,18 @@ function WatchPersonPart({ person, unit, playsTimed, place, peopleCount, onPart 
     liveOnly: true,
     confirmedAfter: updatedAt ?? 0,
   });
+  const queryClient = useQueryClient();
   // The exercise screen's own query, for each exercise of the workout.
   const rows = useQueries({
     queries: entries.map(({ exerciseId }) => ({
       queryKey: queryKeys.sessionSets(session?.id, exerciseId),
-      queryFn: () => listSessionSets(session.id, exerciseId),
+      queryFn: async () => withQueuedChanges(queryClient, await listSessionSets(session.id, exerciseId)),
       enabled: !!session?.id && !isTempExerciseId(exerciseId),
     })),
   });
   const saved = new Map(entries.map((entry, i) => [entry.exerciseId, { rows: rows[i].data, at: rows[i].dataUpdatedAt }]));
   // Logged or changed on another device: read those again, once for each time History was.
   const behind = entries.filter((entry) => isBehind(entry, saved.get(entry.exerciseId), updatedAt)).map((e) => e.exerciseId).join();
-  const queryClient = useQueryClient();
   useEffect(() => {
     for (const id of behind ? behind.split(',') : []) queryClient.invalidateQueries({ queryKey: queryKeys.sessionSets(session?.id, Number(id)) });
   }, [queryClient, behind, session?.id, updatedAt]);

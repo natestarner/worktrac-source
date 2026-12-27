@@ -2,8 +2,9 @@ import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { onlineManager } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { queryClient, persistOptions, flushOutbox } from './lib/queryClient';
-import { attachOutboxPersistence, restoreOutbox } from './lib/outboxPersistence';
+import { queryClient, persistOptions, flushOutbox, saveScreensNow } from './lib/queryClient';
+import { attachOutboxPersistence, awaitOutboxRestore, restoreOutbox } from './lib/outboxPersistence';
+import { showQueuedChanges } from './lib/offlineSetEdits';
 // Side-effect import: applies a manually-pinned offline mode (see offlineMode.js) at module load,
 // before the persist provider or any query/mutation fires -- so a device that was pinned offline
 // stays pinned across a reload instead of racing the boot sequence back online for a moment.
@@ -74,11 +75,25 @@ import AdminContact from './routes/admin/AdminContact';
 import AdminVideos from './routes/admin/AdminVideos';
 import AdminExplore from './routes/admin/AdminExplore';
 
+// Until then there is nothing worth saving, and saving it would replace what is stored.
+let screensAreBack = false;
+
+async function bringBackOutbox() {
+  screensAreBack = true;
+  await Promise.all([loadExerciseIdMap(), loadSetIdMap()]);
+  await restoreOutbox(queryClient);
+  showQueuedChanges(queryClient);
+  // Read again, however recent: a set that saved as the app closed is on the server and not in these.
+  queryClient.invalidateQueries({ queryKey: ['session-sets'] });
+  flushOutbox();
+}
+
 export default function App() {
   useEffect(() => {
     // Start capturing queued writes to the durable outbox, and replay them the moment connectivity
     // returns. (Boot-time restore+flush happens in the persist provider's onSuccess below, after
     // the query cache -- and thus the optimistic rows -- has been rehydrated.)
+    awaitOutboxRestore();
     const detach = attachOutboxPersistence(queryClient);
     // No `if (online)` here -- flushOutbox self-gates on connectivity (and on the auth token).
     const unsubscribeOnline = onlineManager.subscribe(() => flushOutbox());
@@ -89,12 +104,18 @@ export default function App() {
     // so a write doesn't sit silently stuck until the next explicit reconnect or login.
     function onVisible() {
       if (document.visibilityState === 'visible') flushOutbox();
+      else onAway();
     }
+    function onAway() {
+      if (screensAreBack) saveScreensNow();
+    }
+    window.addEventListener('pagehide', onAway);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       detach();
       unsubscribeOnline();
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pagehide', onAway);
     };
   }, []);
 
@@ -148,10 +169,10 @@ export default function App() {
         // Losing that race would therefore fail a write that has a perfectly good mapping sitting
         // in IndexedDB. Awaiting the maps first removes the race rather than relying on retries to
         // paper over it.
-        await Promise.all([loadExerciseIdMap(), loadSetIdMap()]);
-        await restoreOutbox(queryClient);
-        flushOutbox();
+        await bringBackOutbox();
       }}
+      // The saved screens couldn't be read. The queued writes are stored apart and still come back.
+      onError={bringBackOutbox}
     >
       <AuthProvider>
         <AppStateProvider>

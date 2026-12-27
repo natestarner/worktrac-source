@@ -53,6 +53,8 @@ it. It feeds `prefill`, so a typed number still wins. The Watch has the same rul
 - **One `SET_DRAFT` writes both numbers and the whole stamp.** No partial writes.
 - **Only an exercise change or an added set may re-seed over `source: 'user'`**; never a refetch.
 - **A temp→real id swap is NOT an exercise change**: compare through `resolveExerciseId` both sides.
+- **Nothing above Log set may come or go during a tap on it** (`useHeldDuringTap`): leaving the box commits the
+  number, and a line that brought in moved the button before the click landed, so nothing was logged.
 - **Never log a number that isn't on screen.** Log set is disabled while weight, reps or time is blank
   (`missing`), saying which to enter once it is known that nothing can fill it in. `weightValue`,
   `repsValue` and `durationValue`'s defaults are only where stepping starts. A bodyweight move without
