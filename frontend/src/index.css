@@ -8409,6 +8409,26 @@ p.household-plates-note + .household-plates {
   color: #fff;
 }
 
+/* The space between two icons is around the drawing, not the name: "Dumbbell" and "Kettlebell" need a
+   whole quarter of a narrow phone, and dropped their last letter onto a second line. The 4px outside
+   edge matches the drawings above. */
+.picture-grid--icons {
+  column-gap: 0;
+  margin-inline: -3px;
+}
+
+.picture-grid--icons .picture-tile {
+  padding-inline: 0;
+}
+
+.picture-grid--icons .exercise-thumb {
+  width: calc(100% - 14px);
+}
+
+.picture-grid--icons .picture-tile-check {
+  right: 11px;
+}
+
 .picture-picker-note {
   margin: 0 0 var(--space-5);
   color: var(--color-muted);
