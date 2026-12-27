@@ -54,8 +54,6 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
   const reviewUrl = appReviewUrl(client?.appStoreUrl);
   const vocab = accountVocab(account?.vocab);
   const { selfPersonId, isMember, isOwner } = useAccountAccess();
-  const { activePersonId } = useAppState();
-  const bodyWeightOn = people.find((p) => String(p.id) === String(activePersonId))?.bodyWeightOn === true;
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
@@ -242,7 +240,7 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
             <MenuItem icon={IconClipboardList} label="Check-ins" onClick={() => go('/app/check-ins')} />
           )}
           {/* The person on screen's, like Check-ins, and only once it is on for them (App settings). */}
-          {bodyWeightOn && <MenuItem icon={IconScale} label="Body weight" onClick={() => go('/app/body-weight')} />}
+          {people.some((p) => p.bodyWeightOn) && <BodyWeightItem people={people} onClick={() => go('/app/body-weight')} />}
           {/* Icons and sentence case (Duet loop 5, N26): "App settings", "Contact us", and "Sign
               out" set apart at the bottom. */}
           <MenuItem icon={IconUser} label="Profile" onClick={() => go('/app/profile')} />
@@ -386,6 +384,12 @@ const cancelInlineStyle = {
   color: 'var(--color-muted)',
   cursor: 'pointer',
 };
+
+function BodyWeightItem({ people, onClick }) {
+  const { activePersonId } = useAppState();
+  if (!people.find((p) => String(p.id) === String(activePersonId))?.bodyWeightOn) return null;
+  return <MenuItem icon={IconScale} label="Body weight" onClick={onClick} />;
+}
 
 // An icon (decoration, aria-hidden) before the label, which stays the item's whole accessible name.
 // `muted`: Sign out, quieter than the places the menu goes. `mark`: the Huddle mark in the icon's place.
