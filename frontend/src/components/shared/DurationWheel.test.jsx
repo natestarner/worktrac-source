@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DurationWheel from './DurationWheel';
 
-// jsdom implements neither scroll-snap nor smooth scrolling, so none of this drives the wheel by
-// scrolling -- it drives the keyboard interface, which is the point. That interface is not a
+// jsdom implements neither scroll-snap nor smooth scrolling, so all but the last block leaves scrolling
+// alone -- it drives the keyboard interface, which is the point. That interface is not a
 // testability affordance bolted on: it is the answer to the objection that killed the old
 // NumericKeypad ("pops an unrequested keypad over a mouse-and-keyboard session"), and it is what
 // the e2e helper uses too, because scroll-driving a snap container from a test is inherently
@@ -140,5 +140,76 @@ describe('DurationWheel', () => {
     render(<Harness initial={135} />);
 
     expect(screen.getByRole('status')).toHaveTextContent('2:15');
+  });
+
+  // jsdom has no layout, so these give the column rows of 40px and move it by hand.
+  describe('scrolled', () => {
+    const ROW = 40;
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(ROW);
+      // Our own scrolling starts and gets no further, unless it is a jump.
+      Element.prototype.scrollTo = function scrollTo({ top, behavior }) {
+        if (behavior === 'auto') this.scrollTop = top;
+      };
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      delete Element.prototype.scrollTo;
+    });
+    const scrollTo = (listbox, row) => {
+      listbox.scrollTop = row * ROW;
+      fireEvent.scroll(listbox);
+    };
+    const settle = () => act(() => vi.advanceTimersByTime(200));
+
+    it('takes a flick after the row already in the middle was tapped', () => {
+      render(<Harness initial={30} />);
+      scrollTo(secondsCol(), 30);
+      settle();
+      fireEvent.click(within(secondsCol()).getByRole('option', { selected: true }));
+
+      scrollTo(secondsCol(), 20);
+      settle();
+
+      expect(selectedIn(secondsCol())).toBe('20');
+    });
+
+    it("never takes a row its own movement paused on for the person's choice", () => {
+      render(<Harness initial={0} />);
+      fireEvent.keyDown(secondsCol(), { key: '3' });
+      fireEvent.keyDown(secondsCol(), { key: '0' });
+
+      scrollTo(secondsCol(), 12);
+      settle();
+      fireEvent.scroll(secondsCol());
+      settle();
+
+      expect(selectedIn(secondsCol())).toBe('30');
+      expect(secondsCol().scrollTop).toBe(30 * ROW);
+    });
+
+    it('takes the row a finger stops it on, even while it is moving by itself', () => {
+      render(<Harness initial={0} />);
+      fireEvent.click(within(secondsCol()).getByRole('option', { name: '30' }));
+
+      fireEvent.touchStart(secondsCol());
+      scrollTo(secondsCol(), 12);
+      settle();
+
+      expect(selectedIn(secondsCol())).toBe('12');
+    });
+
+    it('keeps both columns when they are flicked one straight after the other', () => {
+      render(<Harness initial={0} />);
+      scrollTo(minutes(), 2);
+      act(() => vi.advanceTimersByTime(60));
+      scrollTo(secondsCol(), 45);
+      settle();
+
+      expect(selectedIn(minutes())).toBe('2');
+      expect(selectedIn(secondsCol())).toBe('45');
+    });
   });
 });

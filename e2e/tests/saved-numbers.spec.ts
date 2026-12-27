@@ -396,3 +396,25 @@ test('numbers saved in pounds stay in pounds when the household moves to kilos a
   await saveRoutine(page);
   expect((await server.routine()).exercises[0]).toMatchObject(target(102.5, 9, 'lb'));
 });
+
+// The wheel by hand, not by keys as everywhere else. After a tap on the row already in the middle it
+// ignored the next flick: it showed the new time and saved the old one (2026-12-27).
+test('the time showing on the wheel is the time saved', async ({ page, request }) => {
+  await registerHousehold(page, request, 'Casey');
+  const server = await household(page, 'lb');
+  await pickExercise(page, 'Plank');
+  await page.locator('.stepper-row:has(input[aria-label="Time"])').locator('.stepper-value').click();
+  const sheet = page.getByRole('dialog');
+  const flick = (column: 'Minutes' | 'Seconds', to: number) =>
+    sheet.getByRole('listbox', { name: column }).evaluate((el, row) => {
+      el.scrollTo({ top: row * (el.querySelector('[data-wheel-option]') as HTMLElement).offsetHeight });
+    }, to);
+  await sheet.getByRole('listbox', { name: 'Seconds' }).getByRole('option', { selected: true }).click();
+  await flick('Minutes', 2);
+  await flick('Seconds', 47);
+  await expect(sheet.getByRole('status')).toHaveText('2:47');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await logSetButton(page).click();
+  await dismissPrCelebration(page);
+  expect((await server.sets())[0]).toMatchObject({ durationSeconds: 167 });
+});
