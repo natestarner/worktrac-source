@@ -23,18 +23,9 @@
         <java.version>25</java.version>
         <testcontainers.version>1.21.4</testcontainers.version>
         <jjwt.version>0.13.0</jjwt.version>
-        <!-- CVE-2026-10532 (logback-core, fixed in 1.5.35): override Spring Boot's
-             managed version until the parent BOM picks up the patched release itself. -->
-        <logback.version>1.5.35</logback.version>
-        <!-- CVE-2026-59901/55831/55833/56745/56816 (netty-codec-compression/http/http3,
-             fixed in 4.2.16.Final): override Spring Boot's managed 4.2.15.Final until the
-             parent BOM picks up the patched release itself.
-             CVE-2026-75595 (netty-handler, CRITICAL, fixed in 4.2.17.Final): bumped again,
-             pulled in transitively via azure-core-http-netty, not a direct dependency, but this
-             property is what Maven's dependency mediation actually resolves it against. Landed
-             in Trivy's DB and failed `docker-build` on the first push after; nothing in this
-             repo changed to cause it (same shape as the tomcat override below). -->
-        <netty.version>4.2.17.Final</netty.version>
+        <!-- A version set here to get ahead of Spring Boot has to go again once Boot brings the same or newer
+             (Dependabot never touches one). Check them in every Boot bump: on 2026-12-27 the logback, netty and
+             Jackson 3 ones were holding this app BEHIND what Boot 4.2.0 brings. -->
         <!-- CVE-2026-68525/65905/65182 (tomcat-embed-core, all CRITICAL, fixed in 11.0.25):
              override Spring Boot 4.1.0's managed 11.0.22 until the parent BOM picks up the
              patched release itself. Patch-only bump inside the same 11.0.x line, so no
@@ -46,14 +37,6 @@
              Landed in Trivy's DB on 2026-12-22 and failed the PR image scan, which
              promote-to-lower waits on; nothing in this repo changed to cause it. -->
         <tomcat.version>11.0.29</tomcat.version>
-        <!-- CVE-2026-68497 (tools.jackson.core:jackson-databind, HIGH, fixed in 3.1.6): a JSON
-             string bound to an XML Duration/XMLGregorianCalendar is parsed with no length guard, so
-             one multi-megabyte request can burn minutes of CPU. Override Spring Boot 4.1.1's managed
-             3.1.5 (Jackson 3, the tools.jackson BOM; not the com.fasterxml 2.x override below)
-             with the latest 3.1.x patch until the parent BOM picks it up. Landed in Trivy's DB on
-             2026-09-30 and failed `docker-build` on a test-only merge (#379); nothing in this repo
-             changed to cause it. -->
-        <jackson-bom.version>3.1.7</jackson-bom.version>
         <!-- NOTE: verify these are still the latest stable versions on Maven Central
              before your first build. bucket4j_jdk17-core targets JDK 17+ (this project
              is on Java 25); do not use the bucket4j_jdk8-core artifact. -->
