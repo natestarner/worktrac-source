@@ -80,7 +80,7 @@ export default function TagsRow({ draft, suggestion, onChange }) {
       </button>
       {open && (
         <Modal title="Tags" onClose={() => setOpen(false)} align="bottom" width={480} initialFocus="dialog">
-          <SectionLabel>Workout type</SectionLabel>
+          <SectionLabel>Workout type tags</SectionLabel>
           <div className="tag-chips">{types.map(chip)}</div>
           <SectionLabel>Your tags</SectionLabel>
           {own.length > 0 ? <div className="tag-chips">{own.map(chip)}</div> : <p className="tags-note">No tags yet.</p>}
@@ -103,7 +103,7 @@ export default function TagsRow({ draft, suggestion, onChange }) {
           <p className="tags-note" role="status">
             {limitHit
               ? `Up to ${FIELD_LIMITS.maxTagsPerExercise} tags on one routine. Take one off to add another.`
-              : 'Your own tags stay in your household. A shared link shows only the workout types.'}
+              : 'Your own tags stay in your household. A shared link shows only the workout type tags.'}
           </p>
           <Button variant="primary" fullWidth onClick={() => setOpen(false)}>
             Done
