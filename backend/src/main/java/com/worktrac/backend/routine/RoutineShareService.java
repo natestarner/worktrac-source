@@ -67,13 +67,14 @@ public class RoutineShareService {
     private final ExerciseImageRepository imageRepository;
     private final CreatorRepository creatorRepository;
     private final RoutineLinks links;
+    private final RoutineTags tags;
     private final Clock clock;
 
     public RoutineShareService(RoutineRepository routineRepository, RoutineService routineService,
                                RoutineListOrder listOrder, PersonService personService, QuotaService quotaService,
                                ExerciseService exerciseService, ExerciseRepository exerciseRepository,
                                ExerciseMuscleResolver muscleResolver, ExerciseImageRepository imageRepository,
-                               CreatorRepository creatorRepository, RoutineLinks links, Clock clock) {
+                               CreatorRepository creatorRepository, RoutineLinks links, RoutineTags tags, Clock clock) {
         this.routineRepository = routineRepository;
         this.routineService = routineService;
         this.listOrder = listOrder;
@@ -85,6 +86,7 @@ public class RoutineShareService {
         this.imageRepository = imageRepository;
         this.creatorRepository = creatorRepository;
         this.links = links;
+        this.tags = tags;
         this.clock = clock;
     }
 
@@ -177,7 +179,8 @@ public class RoutineShareService {
     }
 
     SharedRoutineDto toShared(Routine routine) {
-        return toShared(routine, creatorOf(routine), imageRepository.forExercises(exerciseIds(List.of(routine))));
+        return toShared(routine, creatorOf(routine), imageRepository.forExercises(exerciseIds(List.of(routine))),
+                musclesOf(List.of(routine)));
     }
 
     /** Every exercise these routines use, for {@link ExerciseImageRepository#forExercises}. */
@@ -191,7 +194,17 @@ public class RoutineShareService {
                 .toList();
     }
 
-    public SharedRoutineDto toShared(Routine routine, Optional<Creator> creator, Map<Long, String> imageKeys) {
+    /** The muscles of the exercises these routines' steps ask for, for a shared step (SharedRoutineDto). */
+    public Map<Long, ExerciseMuscles> musclesOf(Collection<Routine> routines) {
+        return muscleResolver.forExercises(routines.stream()
+                .flatMap(routine -> routine.getExercises().stream())
+                .map(step -> step.getExercise().getId())
+                .distinct()
+                .toList());
+    }
+
+    public SharedRoutineDto toShared(Routine routine, Optional<Creator> creator, Map<Long, String> imageKeys,
+                                     Map<Long, ExerciseMuscles> muscles) {
         RoutineCircuits.Placed placed = RoutineCircuits.of(routine);
         List<SharedRoutineDto.Step> steps = routine.getExercises().stream()
                 .map(step -> {
@@ -205,6 +218,8 @@ public class RoutineShareService {
                                     .map(a -> new SharedRoutineDto.Alternative(a.getExercise().getName(), a.getNote(),
                                             imageKeys.get(a.getExercise().getId())))
                                     .toList(),
+                            muscles.getOrDefault(exercise.getId(), ExerciseMuscles.NONE).primary(),
+                            exercise.countsTowardMuscles(), exercise.getDistanceStyle(),
                             placed.of(step) == null ? null : placed.indexOf(step) + 1L);
                 })
                 .toList();
@@ -213,7 +228,7 @@ public class RoutineShareService {
                 creator.map(Creator::getDisplayName).orElseGet(() -> links.sharedBy(routine)),
                 creator.map(c -> new SharedRoutineDto.Creator(c.getKey(), c.getDisplayName(), c.getPhotoFocus()))
                         .orElse(null),
-                steps, sharedCircuits(placed.toDtos()));
+                steps, RoutineTags.workoutTypesOf(routine), routine.isSuggestedTagOff(), sharedCircuits(placed.toDtos()));
     }
 
     private static List<CircuitDto> sharedCircuits(List<CircuitDto> circuits) {
@@ -272,6 +287,7 @@ public class RoutineShareService {
         }
         RoutineCircuits.copyOnto(source, copy, true);
         routineRepository.saveAndFlush(copy);
+        tags.copyFromLink(access, source, copy);
         return new AddSharedRoutineResult(routineService.single(access, target, copy), false);
     }
 

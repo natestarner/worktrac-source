@@ -25,6 +25,7 @@ import {
   chooseRowExercise,
   removeRowAlternative,
   setRowAlternativeNote,
+  toggleDraftTag,
 } from './routineDraft';
 import { putBack, setCircuit } from './draftCircuits';
 
@@ -459,5 +460,41 @@ describe('alternatives', () => {
     draft = chooseRowExercise(draft, key, 5, exerciseOf);
     expect(draft.rows[0]).toMatchObject({ targetWeight: null, targetReps: 8, carriedTargets: true });
     expect(chooseRowExercise(draft, key, 1, exerciseOf).rows[0]).toMatchObject({ targetWeight: 40, targetReps: 8 });
+  });
+});
+
+describe('tags', () => {
+  const tagged = { ...routine, tags: ['Leg day', 'HIIT'], suggestedTagOff: false };
+
+  it('come from the routine and go back whole, whatever else changed', () => {
+    const draft = draftFromRoutine(tagged);
+    expect(isDraftDirty(draft)).toBe(false);
+    expect(routineRequest(setDraftName(draft, 'New name'), 'lb')).toMatchObject({ tags: ['HIIT', 'Leg day'], suggestedTagOff: false });
+  });
+
+  it('are left out of a save when this device never read them, so the server keeps what it has', () => {
+    const request = routineRequest(setDraftName(draftFromRoutine(routine), 'New name'), 'lb');
+    expect(request).not.toHaveProperty('tags');
+    expect(request).not.toHaveProperty('suggestedTagOff');
+  });
+
+  it('go on and off, in any case, and putting one back is no change', () => {
+    let draft = toggleDraftTag(draftFromRoutine(tagged), 'leg day', null);
+    expect(draft.tags).toEqual(['HIIT']);
+    expect(isDraftDirty(draft)).toBe(true);
+    draft = toggleDraftTag(draft, 'Leg day', null);
+    expect(isDraftDirty(draft)).toBe(false);
+  });
+
+  it("Huddle's suggestion is on without being saved: a tap takes it off, and another puts it back", () => {
+    const off = toggleDraftTag(draftFromRoutine(null), 'Core', 'Core');
+    expect(off).toMatchObject({ tags: [], suggestedTagOff: true });
+    expect(isDraftDirty(off)).toBe(true);
+    expect(toggleDraftTag(off, 'Core', 'Core')).toMatchObject({ tags: [], suggestedTagOff: false });
+  });
+
+  it('a type added by hand that Huddle now suggests too comes off with one tap', () => {
+    const draft = draftFromRoutine({ ...routine, tags: ['Core'], suggestedTagOff: false });
+    expect(toggleDraftTag(draft, 'Core', 'Core')).toMatchObject({ tags: [], suggestedTagOff: true });
   });
 });

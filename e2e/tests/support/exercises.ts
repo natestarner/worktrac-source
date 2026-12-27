@@ -73,6 +73,14 @@ export function routineBuilder(page: Page) {
   return page.getByRole('region', { name: 'Routine builder' });
 }
 
+// The builder's Tags sheet: under More options until the person has picked something, then a row on the page.
+export async function openRoutineTags(page: Page) {
+  const row = routineBuilder(page).getByRole('button', { name: /^Tags / });
+  if (!(await row.isVisible())) await routineBuilder(page).getByRole('button', { name: 'More options' }).click();
+  await row.or(page.getByRole('dialog', { name: 'More options' }).getByRole('button', { name: /^Tags/ })).click();
+  return page.getByRole('dialog', { name: 'Tags' });
+}
+
 // The builder's add screen: a region named "Add exercises".
 export function routinePicker(page: Page) {
   return page.getByRole('region', { name: 'Add exercises' });

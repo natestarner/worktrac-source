@@ -12,11 +12,11 @@ import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { routineFacts, routineMeta, routineMetaExtra, routineWho } from '../../utils/routineCard';
 import { isTimedRoutine } from '../../utils/timedSteps';
+import { routineTags } from '../../utils/workoutType';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
-import HuddleMark from '../shared/HuddleMark';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
@@ -29,12 +29,13 @@ import RoutineDrawings from './RoutineDrawings';
 import RoutineSteps from './RoutineSteps';
 import RoutineUpdateLine from './RoutineUpdate';
 import ShareSheet from './ShareSheet';
+import TypeLine from './TypeLine';
 import { ROUTINES_PATH } from './routineRoutes';
 import { useOpenBuilder } from './useOpenBuilder';
 import { useRoutineStart } from './useRoutineStart';
 
-// A routine's own page (the routines list hand-off, phase 1): up to four drawings, the name, the meta
-// line, who it comes from, then the steps as Warm-up, Workout (boxed, "Repeats 3 times") and Cool-down,
+// A routine's own page (the routines list hand-off, phase 1): up to four drawings, a line with every tag and
+// who it comes from, the name, the meta line, then the steps as Warm-up, Workout (boxed, "Repeats 3 times") and Cool-down,
 // in the builder's and the player's own containers.
 // A bar at the bottom holds Start and Edit (Your targets for someone following a family routine
 // somebody else manages, on a timed routine only). Someone who can only look gets no bar at all (Duet
@@ -187,13 +188,13 @@ export default function RoutinePage() {
 // Exported for the shared routine page (SharedRoutinePage), which draws the same body with "Shared by
 // Pat S." in the who line.
 export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null, onChoose = null }) {
-  const timed = isTimedRoutine(routine);
+  const tags = routineTags(routine, (id) => exerciseById?.get(id));
   const who = sharedBy ? `Shared by ${sharedBy}` : routineWho(routine);
 
   if (cover) {
     // A shared link's page (Duet loop 4), on the dark brand cover (Duet loop 5, N12, option 3): cream
-    // drawing tiles, the name, who it is by (Huddle's own mark for Huddle's routines), and one plain
-    // facts line with the length in amber, no pill shapes. The steps are the routine page's own.
+    // drawing tiles, what kind of workout it is and who it is by, the name, and one plain facts line with
+    // the length in amber, no pill shapes. The steps are the routine page's own.
     const facts = routineFacts(routine, exerciseById, { full: true });
     const byHuddle = (sharedBy ?? '').trim().toLowerCase() === 'huddle';
     return (
@@ -205,18 +206,10 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
               <RoutineDrawings routine={routine} exerciseById={exerciseById} limit={4} />
             </div>
           )}
-          <h1 className="routine-page-title shared-cover-title">{routine.name}</h1>
-          {who && (
-            <div className="shared-by">
-              {byHuddle ? (
-                <HuddleMark size={18} hairline="transparent" />
-              ) : (
-                <span className="shared-by-initial" aria-hidden="true">{(sharedBy ?? '?').charAt(0)}</span>
-              )}
-              {/* Its own element, so the words are one text ("Shared by Pat"), not "PShared by Pat". */}
-              <span>{byHuddle ? 'By Huddle' : who}</span>
-            </div>
-          )}
+          <div className="shared-cover-head">
+            <TypeLine className="type-line--cover" tags={tags} others={[byHuddle ? 'By Huddle' : who]} />
+            <h1 className="routine-page-title shared-cover-title">{routine.name}</h1>
+          </div>
           <p className="shared-cover-facts">
             <span className="shared-cover-lead">{facts.lead}</span>
             {facts.rest.map((fact) => ` · ${fact}`).join('')}
@@ -237,15 +230,15 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
           <RoutineDrawings routine={routine} exerciseById={exerciseById} limit={4} />
         </div>
       )}
+      <TypeLine
+        className="type-line--page"
+        tags={tags}
+        others={[routine.family === true && familyWord, ...(who?.split(' · ') ?? []), routine.shareCode && 'Shared']}
+      />
       <h1 className="routine-page-title">{routine.name}</h1>
-      <div className="routine-card-tags">
-        {routine.family === true && <span className="routine-tag">{familyWord}</span>}
-        <span className="routine-tag">{timed ? 'Timed' : 'Self-paced'}</span>
-      </div>
       <div className="routine-page-meta">{routineMeta(routine)}</div>
       {/* The untimed steps and rests until ready, on a smaller second line (N22). */}
       {extra && <div className="routine-page-meta-extra">{extra}</div>}
-      {who && <div className="routine-page-who">{who}</div>}
       {notice}
       <RoutineSteps routine={routine} exerciseById={exerciseById} onChoose={onChoose} />
     </>

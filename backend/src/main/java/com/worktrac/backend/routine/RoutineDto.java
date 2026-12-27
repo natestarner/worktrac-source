@@ -1,5 +1,7 @@
 package com.worktrac.backend.routine;
 
+import com.worktrac.backend.tag.Tag;
+
 import java.time.Instant;
 import java.util.List;
 
@@ -53,6 +55,10 @@ import java.util.List;
  * copy: the card's "Pat S. updated this routine" (RoutineUpdateService). Only the list fills it, like
  * {@code timesDone}. Absent (an older cache) reads as false.
  *
+ * <p>{@code tags} are the names of the household's tags on it; the app has the one order tags are listed
+ * in. {@code suggestedTagOff}: Huddle's suggested workout type was taken off. The suggestion itself is the
+ * app's to work out, so it is not here. Both absent (an older cache) read as none.
+ *
  * <p>{@code circuits} (V206): the Workout's circuits in order, each step naming its own by id
  * ({@code RoutineExerciseDto.circuitId}). Empty, or absent in an older cache, is one group repeated
  * {@code rounds} times. When it isn't empty the circuits say it all, and {@code rounds} and its rest are only
@@ -65,7 +71,8 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                          List<Long> lastTogether,
                          String routineType, int rounds, Integer roundRestSeconds, boolean roundRestUntilReady,
                          boolean canShare, String shareCode, String sourceName,
-                         String sourceShareCode, boolean updateAvailable, List<CircuitDto> circuits) {
+                         String sourceShareCode, boolean updateAvailable,
+                         List<String> tags, boolean suggestedTagOff, List<CircuitDto> circuits) {
 
     /**
      * @param steps          the steps, each carrying this person's targets ({@code RoutineExerciseDto.from})
@@ -106,6 +113,8 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                 routine.getSourceName(),
                 sourceShareCode,
                 updateAvailable,
+                routine.getTags().stream().map(Tag::getName).sorted().toList(),
+                routine.isSuggestedTagOff(),
                 RoutineCircuits.of(routine).toDtos());
     }
 }

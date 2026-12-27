@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import TagsRow, { TagsSheet, hasOwnTags, tagsLine } from './TagsRow';
 import TargetField from './TargetField';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
@@ -114,6 +115,7 @@ import {
   targetUnitOf,
   targetsRequest,
 } from './routineDraft';
+import { suggestedType } from '../../utils/workoutType';
 import { ROUTINES_PATH, addExercisesPath, builderPath, builderRouteFromPath } from './routineRoutes';
 
 // The routine builder: building or editing a routine is its own PAGE (Nate, Dec 3), and adding
@@ -258,6 +260,7 @@ export default function RoutineBuilder() {
       leavingRef.current = true;
       clearRoutineDraft();
       refetchRoutines();
+      queryClient.invalidateQueries({ queryKey: queryKeys.tags() }); // a tag made here joins the household's list
       showToast('Routine saved');
       if (onScreenRef.current) leaveForRoutines();
     },
@@ -446,6 +449,7 @@ export default function RoutineBuilder() {
       defaultUnit={account?.defaultUnit ?? 'lb'}
       onFamily={(on) => updateRoutineDraft((d) => setDraftFamily(d, on))}
       onTimed={(on) => updateRoutineDraft((d) => setDraftTimed(d, on, exerciseOf))}
+      onTags={updateRoutineDraft}
       onCircuit={(index, patch) => updateRoutineDraft((d) => setCircuit(d, index, patch))}
       onEvery={(at, patch) => updateRoutineDraft((d) => setEvery(d, at, patch))}
       onMoveCircuit={(index, dir) => updateRoutineDraft((d) => moveCircuit(d, index, dir))}
@@ -504,6 +508,7 @@ function BuilderPage({
   defaultUnit,
   onFamily,
   onTimed,
+  onTags,
   onCircuit,
   onEvery,
   onMoveCircuit,
@@ -550,6 +555,9 @@ function BuilderPage({
   // Local: a reload closing it loses nothing.
   const [timeSheet, setTimeSheet] = useState(null);
   const sheetRow = timeSheet?.key != null ? rows.find((r) => r.key === timeSheet.key) : null;
+  const suggestion = suggestedType(draft, (id) => exerciseById.get(id));
+  const ownTags = !locked && hasOwnTags(draft);
+  const [tagsOpen, setTagsOpen] = useState(false);
   // The box whose sheet is open (boxOf), and the step open in the editor sheet. Local, like the time sheet.
   const [openBox, setOpenBox] = useState(null);
   const [editingKey, setEditingKey] = useState(null);
@@ -709,10 +717,12 @@ function BuilderPage({
             error={nameError ? 'Give this routine a name.' : undefined}
             autoComplete="off"
           />
-          {/* One card of switch rows (N20): each with its hint, the Switch on the right; the privacy
+          {/* One card of rows (N20): its tags, once the person has some of their own (until then they are under
+              More options), then the switches, each with its hint and the Switch on the right; the privacy
               line sits in it as muted text with an info icon. */}
-          {(showFamilySwitch || showTimedSwitch || familyNeedsShared) && (
+          {(ownTags || showFamilySwitch || showTimedSwitch || familyNeedsShared) && (
             <div className="routine-builder-options">
+              {ownTags && <TagsRow draft={draft} suggestion={suggestion} onOpen={() => setTagsOpen(true)} />}
               {showFamilySwitch && (
                 <div className="routine-builder-switch-row">
                   <span>
@@ -840,8 +850,15 @@ function BuilderPage({
           Add a superset or circuit
         </Button>
       )}
-      {canAdd && rows.length > 0 && (
-        <MoreOptions timed={timed} unused={unusedExtras(groups, { timed, circuits: grouped })} onAddCircuit={addCircuitHere} onAddTo={addTo} />
+      {!locked && rows.length > 0 && (
+        <MoreOptions
+          timed={timed}
+          unused={{ ...(canAdd && unusedExtras(groups, { timed, circuits: grouped })), tags: !ownTags }}
+          tagsHint={tagsLine(draft, suggestion)}
+          onAddCircuit={addCircuitHere}
+          onAddTo={addTo}
+          onTags={() => setTagsOpen(true)}
+        />
       )}
 
       {/* The bottom bar: the total, always in reach. Save is in the top bar since N20. */}
@@ -929,6 +946,7 @@ function BuilderPage({
           onClose={() => setTimeSheet(null)}
         />
       )}
+      {tagsOpen && <TagsSheet draft={draft} suggestion={suggestion} onChange={onTags} onClose={() => setTagsOpen(false)} />}
       {sheetGroup && (
         <CircuitSheet
           group={sheetGroup}

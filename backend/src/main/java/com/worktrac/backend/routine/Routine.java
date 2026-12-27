@@ -1,6 +1,7 @@
 package com.worktrac.backend.routine;
 
 import com.worktrac.backend.person.Person;
+import com.worktrac.backend.tag.Tag;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -9,6 +10,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
@@ -21,7 +24,9 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(name = "routines")
@@ -158,6 +163,22 @@ public class Routine {
     @Fetch(FetchMode.SUBSELECT)
     private List<RoutineCircuit> circuits = new ArrayList<>();
 
+    // ── Tags (V203, V204) ─────────────────────────────────────────────────────────────────────
+    //
+    // The household's tags on this routine, the same for everyone who sees it. RoutineTags is the one
+    // writer. SUBSELECT, like a step's alternatives: a list of routines costs one more read, never one per
+    // routine (RoutineListQueryCostTest). Not part of `version`: a tag isn't something a copy would show.
+    @ManyToMany
+    @JoinTable(name = "routine_tags",
+            joinColumns = @JoinColumn(name = "routine_id"),
+            inverseJoinColumns = @JoinColumn(name = "tag_id"))
+    @Fetch(FetchMode.SUBSELECT)
+    private Set<Tag> tags = new HashSet<>();
+
+    // Huddle's suggested workout type was taken off. The suggestion is worked out in the app, never stored.
+    @Column(name = "suggested_tag_off", nullable = false)
+    private boolean suggestedTagOff;
+
     protected Routine() {
     }
 
@@ -264,6 +285,18 @@ public class Routine {
 
     List<RoutineCircuit> getCircuits() {
         return circuits;
+    }
+
+    public Set<Tag> getTags() {
+        return tags;
+    }
+
+    public boolean isSuggestedTagOff() {
+        return suggestedTagOff;
+    }
+
+    void setSuggestedTagOff(boolean suggestedTagOff) {
+        this.suggestedTagOff = suggestedTagOff;
     }
 
     public Long getAssignedByUserId() {

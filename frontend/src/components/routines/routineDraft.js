@@ -22,6 +22,7 @@ import {
   withStepDefaults,
 } from '../../utils/timedSteps';
 import { carriedTarget, writtenStep } from '../../utils/stepAlternatives';
+import { sameTag } from '../../utils/workoutType';
 import { inPlayOrder, keepingRounds, sameBox, startingTimes, withoutEmpty } from './draftCircuits';
 
 // The routine builder's draft: everything on the page, kept per person in AppStateContext
@@ -240,9 +241,20 @@ export function draftFromRoutine(routine) {
     roundRestSeconds,
     roundRestUntilReady,
     circuits,
+    ...tagsPartOf(routine),
     rows,
     nextKey: rows.length + 1,
-    base: { name, family, timed, rounds, roundRestSeconds, roundRestUntilReady, circuits, steps: stepsOf(rows, { timed, rounds, circuits }) },
+    base: {
+      name,
+      family,
+      timed,
+      rounds,
+      roundRestSeconds,
+      roundRestUntilReady,
+      circuits,
+      ...tagsPartOf(routine),
+      steps: stepsOf(rows, { timed, rounds, circuits }),
+    },
   };
 }
 
@@ -319,6 +331,7 @@ export function isDraftDirty(draft) {
   const roundsOnly = !draft.circuits && !draft.base?.circuits;
   if (roundsOnly && JSON.stringify(roundsPartOf(draft)) !== JSON.stringify(roundsPartOf(draft.base))) return true;
   if (JSON.stringify(circuitsPartOf(draft)) !== JSON.stringify(circuitsPartOf(draft.base))) return true;
+  if (JSON.stringify(tagsPartOf(draft)) !== JSON.stringify(tagsPartOf(draft.base))) return true;
   return JSON.stringify(stepsOf(draft.rows, draft)) !== JSON.stringify(baseSteps(draft));
 }
 
@@ -328,6 +341,26 @@ export function setDraftName(draft, name) {
 
 export function setDraftFamily(draft, family) {
   return { ...draft, family: !!family };
+}
+
+// The household's tags on the routine, by name, and whether Huddle's suggested type was taken off. Left out where
+// this device never read them (a list or a draft kept from before tags): a save then says nothing about them, and
+// the server leaves them as they are.
+function tagsPartOf(d) {
+  return {
+    ...(d?.tags ? { tags: [...d.tags].sort() } : {}),
+    ...(d?.suggestedTagOff !== undefined ? { suggestedTagOff: d.suggestedTagOff === true } : {}),
+  };
+}
+
+// A tag tapped on or off. Huddle's `suggestion` is on without being saved, so taking it off is a switch of its own;
+// it stays off when the exercises change and another type would be suggested.
+export function toggleDraftTag(draft, name, suggestion) {
+  const without = (draft.tags ?? []).filter((tag) => !sameTag(tag, name));
+  const isSuggestion = sameTag(name, suggestion);
+  const on = isSuggestion ? !draft.suggestedTagOff : without.length !== (draft.tags ?? []).length;
+  if (isSuggestion) return { ...draft, tags: without, suggestedTagOff: on };
+  return { ...draft, tags: on ? without : [...without, name] };
 }
 
 // The Timed switch. On, every step with no settings yet takes its defaults (`exerciseOf(exerciseId)`
@@ -589,6 +622,7 @@ export function routineRequest(draft, defaultUnit, exerciseOf) {
     roundRestSeconds: draft.roundRestSeconds > 0 ? draft.roundRestSeconds : 0,
     roundRestUntilReady: draft.roundRestUntilReady === true,
     circuits: circuitRequests(draft),
+    ...tagsPartOf(draft),
     exercises: inPlayOrder(draft.rows, draft).map((r) => {
       const row = draft.timed ? withStepDefaults(r, exerciseOf?.(r.exerciseId)) : r;
       return {

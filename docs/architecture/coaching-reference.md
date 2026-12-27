@@ -115,7 +115,7 @@ not to make.
 - **Any new account-scoped collection must answer this question before it ships.** Ask: *can a
   private client's own text reach a sibling through this?* Tags answer it like exercises:
   `TagService.list` uses `findVisibleToMember` (no creator, your own, staff's, or applied to one of
-  your own exercises) when `seesWholeCatalogue` is false. `getOrCreate`'s dedup stays account-wide
+  your own exercises or routines) when `seesWholeCatalogue` is false. `getOrCreate`'s dedup stays account-wide
   (names are unique per account); the last clause is what keeps a tag you typed visible to you.
 - Pinned by `pro-private-clients.spec.ts` and `MemberPermissionsTest`. Note the person-switcher test
   stays green with the catalogue wide open — **the catalogue needs its own coverage** and cannot be

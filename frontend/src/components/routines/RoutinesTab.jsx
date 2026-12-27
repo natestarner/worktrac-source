@@ -139,7 +139,7 @@ export default function RoutinesTab() {
   // shows it (per person, PERSON_DEFAULTS.routineSort).
   const reordering = draftOrder !== null;
   const rows = reordering ? draftOrder : routines;
-  const shown = filterRoutines(sortRoutines(routines, routineSort), { query, familyWord });
+  const shown = filterRoutines(sortRoutines(routines, routineSort), { query, familyWord, exerciseOf: (id) => exerciseById.get(id) });
   const filtering = query.trim() !== '';
   const hasExplore = galleryRoutines.length > 0;
   const noneOfTheirOwn = !loading && !unavailable && routines.length === 0;

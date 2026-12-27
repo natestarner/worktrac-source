@@ -49,6 +49,13 @@ public record RoutineRequest(
         @Min(value = 0, message = "must be 0 or more")
         @Max(value = 3599, message = "must be 59:59 or less") Integer roundRestSeconds,
         Boolean roundRestUntilReady,
+        // The household's tags on the routine (V203), by name, as an exercise's are sent
+        // (ExerciseTagsRequest, whose limits these are). The whole list: [] takes them all off. Null means
+        // "leave them as they are", which is what every build from before tags sends.
+        @Size(max = 50, message = "cannot have more than 50 tags")
+        List<@Size(max = 100, message = "must be 100 characters or fewer") String> tags,
+        // Huddle's suggested workout type taken off (V204). Null leaves it as it is.
+        Boolean suggestedTagOff,
         // The Workout's circuits in order (V206); each row says which one it is in. Null is a build from
         // before them, and the server keeps the routine's (RoutineCircuits#complete). Empty is none: the
         // Workout is one group and `rounds` above repeats it. With any, `rounds` and its rest are ignored.
@@ -106,7 +113,7 @@ public record RoutineRequest(
 
     RoutineRequest with(List<RoutineExerciseRequest> newExercises, List<CircuitDto> newCircuits) {
         return new RoutineRequest(name, newExercises, family, routineType, rounds, roundRestSeconds,
-                roundRestUntilReady, newCircuits);
+                roundRestUntilReady, tags, suggestedTagOff, newCircuits);
     }
 
     /** The ids alone, in order — what exercise resolution and favouriting need. */

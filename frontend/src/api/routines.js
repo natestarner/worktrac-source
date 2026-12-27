@@ -31,6 +31,9 @@ export function listRoutines(personId) {
 // rest between them, and each entry carries its `section`; a build that predates them sends none,
 // and the server keeps what the routine has.
 //
+// `tags` (V203) are the routine's tags by name, all of them, and `suggestedTagOff` (V204) says Huddle's
+// suggested type was taken off. Each left out is left as it is, as a build from before them does.
+//
 // `circuits` (V206) are the Workout's circuits in order, [] for one plain group, and each entry says which by its
 // place from 0 (`circuit`). Left out, the server keeps the routine's.
 export function createRoutine(personId, request) {
@@ -41,8 +44,8 @@ export function updateRoutine(personId, routineId, request) {
   return apiClient.put(`/api/people/${personId}/routines/${routineId}`, routineBody(request));
 }
 
-function routineBody({ name, exercises, family, routineType, rounds, roundRestSeconds, roundRestUntilReady, circuits }) {
-  return { name, exercises, family, routineType, rounds, roundRestSeconds, roundRestUntilReady, circuits };
+function routineBody({ name, exercises, family, routineType, rounds, roundRestSeconds, roundRestUntilReady, tags, suggestedTagOff, circuits }) {
+  return { name, exercises, family, routineType, rounds, roundRestSeconds, roundRestUntilReady, tags, suggestedTagOff, circuits };
 }
 
 // One person's own targets on a routine they may not change (a family routine somebody else

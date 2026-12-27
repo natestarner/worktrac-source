@@ -41,6 +41,7 @@ public class RoutineService {
     private final AccountMembershipRepository membershipRepository;
     private final RoutineRunService routineRunService;
     private final RoutineTargets targets;
+    private final RoutineTags tags;
     private final RoutineChoices choices;
     private final AccountRepository accountRepository;
     private final RoutineListOrder listOrder;
@@ -55,13 +56,14 @@ public class RoutineService {
                            RoutineRunService routineRunService, RoutineTargets targets,
                            AccountRepository accountRepository, RoutineListOrder listOrder, RoutineLinks links,
                            ClientReminderService clientReminders, FamilyRoutines familyRoutines, RoutineChoices choices,
-                           Clock clock) {
+                           RoutineTags tags, Clock clock) {
         this.choices = choices;
         this.familyRoutines = familyRoutines;
         this.clientReminders = clientReminders;
         this.links = links;
         this.listOrder = listOrder;
         this.targets = targets;
+        this.tags = tags;
         this.accountRepository = accountRepository;
         this.routineRepository = routineRepository;
         this.exerciseVisibility = exerciseVisibility;
@@ -139,6 +141,7 @@ public class RoutineService {
             familyRoutines.share(routine);
             targets.shareReps(person, routine, true, Set.of());
         }
+        tags.write(access, routine, request);
         return single(access, person, routine);
     }
 
@@ -195,13 +198,15 @@ public class RoutineService {
                     .filter(id -> !stepsBefore.contains(id)).collect(Collectors.toSet());
             targets.shareReps(person, routine, newlyShared || isMaker(person, routine), added);
         }
+        tags.write(access, routine, request);
         return single(access, person, routine);
     }
 
     /**
      * What a copy of this routine carries, as one comparable string: name, type, rounds and the rest
-     * between them, its circuits, and each step's circuit, exercise, section, settings and alternatives, in order. Never targets or
-     * which alternative somebody does (each person's own) and never the Family switch (a copy is never Family).
+     * between them, its circuits, and each step's circuit, exercise, section, settings and alternatives, in
+     * order. Never targets or which alternative somebody does (each person's own), and never the Family switch
+     * (a copy is never Family) or tags (a label, nothing anyone trains by: not an update to offer).
      */
     static String contentOf(Routine routine) {
         StringBuilder out = new StringBuilder()
@@ -363,6 +368,7 @@ public class RoutineService {
             routineRepository.saveAndFlush(copy);
             choices.copyOnto(source, target, copy);
             targets.copyOnto(source, sourceSteps, target, copy);
+            tags.copyWithin(access, source, copy);
 
             copies.add(single(access, target, copy));
             if (Boolean.TRUE.equals(request.letThemKnow())) {

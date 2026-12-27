@@ -28,12 +28,13 @@ boundary". Member logins: `member-access.md`.
 
 - **Creator stamps are set once, never transferred.** Null fails closed for a member, open for the owner.
 - **Four paths create shared resources and must stamp them**: `ExerciseService.add`,
-  `TagService.getOrCreate` (from tags and the importer), `CsvImportService.write`.
+  `TagService.getOrCreate` (from exercise tags, routine tags and the importer), `CsvImportService.write`.
 - **A create may never throw on a permission**: it is a durable write, and a 403 loses it with every set
   behind it.
 - **A member renames only what nobody ELSE uses.** 403 is "not yours"; 409 is "yours, but in use".
   Never merge them. The owner is exempt. `requireSelfPersonId()` throws rather than return null.
-- **Delete follows that for tags, NOT exercises**: exercises have no member delete.
+- **Delete follows that for tags, NOT exercises**: exercises have no member delete. A tag on another
+  person's routine counts as in use (`TagService.isUsedByAnotherPerson`), a family routine's always.
 - `renamable`, `deletable`, `createdByName` are precomputed by the server. `ExerciseAttributionResolver`
   is batched: call it outside the stream. It mirrors the service's gates and doesn't replace them.
 - `createdByName` is only a name and may be null. A member who can't see the whole catalog learns only

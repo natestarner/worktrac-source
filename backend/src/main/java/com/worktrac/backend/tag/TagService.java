@@ -10,6 +10,7 @@ import com.worktrac.backend.membership.SharedResourceMessages;
 import com.worktrac.backend.exercise.PersonExerciseRepository;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.quota.QuotaService;
+import com.worktrac.backend.routine.RoutineRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,15 +30,17 @@ public class TagService {
     private final QuotaService quotaService;
     private final PersonExerciseRepository personExerciseRepository;
     private final AccountMembershipRepository membershipRepository;
+    private final RoutineRepository routineRepository;
 
     public TagService(TagRepository tagRepository, AccountRepository accountRepository,
                        QuotaService quotaService, PersonExerciseRepository personExerciseRepository,
-                       AccountMembershipRepository membershipRepository) {
+                       AccountMembershipRepository membershipRepository, RoutineRepository routineRepository) {
         this.tagRepository = tagRepository;
         this.accountRepository = accountRepository;
         this.quotaService = quotaService;
         this.personExerciseRepository = personExerciseRepository;
         this.membershipRepository = membershipRepository;
+        this.routineRepository = routineRepository;
     }
 
     @Transactional(readOnly = true)
@@ -78,7 +81,7 @@ public class TagService {
         }
 
         // The tag counterpart of ExerciseService.update's in-use check -- read that comment for the
-        // full reasoning. A tag is applied to OTHER people's exercises, so renaming one relabels
+        // full reasoning. A tag is applied to OTHER people's exercises and routines, so renaming one relabels
         // whatever they filed under it. "Used" therefore means applied by somebody other than you,
         // and the owner stays exempt because they are the remedy the message points at.
         //
@@ -86,7 +89,7 @@ public class TagService {
         // this tag at all must not be able to learn which names the household already has from a
         // 409-about-collision arriving instead of a 409-about-usage.
         if (!access.has(Permission.EDIT_ANY_SHARED_RESOURCE)
-                && personExerciseRepository.isTagAppliedByAnotherPerson(tagId, access.requireSelfPersonId())) {
+                && isUsedByAnotherPerson(tagId, access)) {
             throw new ConflictException(SharedResourceMessages.inUse("tag",
                     membershipRepository.findOwnerPersonNames(accountId, AccountRole.OWNER)));
         }
@@ -122,7 +125,7 @@ public class TagService {
         // AccountAccess.mayDeleteSharedResource. "Used" means applied by somebody OTHER than you,
         // same polarity as rename: deleting your own tag off your own exercises is yours to do.
         if (!access.has(Permission.DELETE_SHARED_RESOURCE)
-                && personExerciseRepository.isTagAppliedByAnotherPerson(tagId, access.requireSelfPersonId())) {
+                && isUsedByAnotherPerson(tagId, access)) {
             throw new ConflictException(SharedResourceMessages.inUse("tag",
                     membershipRepository.findOwnerPersonNames(accountId, AccountRole.OWNER)));
         }
@@ -141,7 +144,14 @@ public class TagService {
         if (access.has(Permission.DELETE_SHARED_RESOURCE)) {
             return true;
         }
-        return !personExerciseRepository.isTagAppliedByAnotherPerson(tag.getId(), access.requireSelfPersonId());
+        return !isUsedByAnotherPerson(tag.getId(), access);
+    }
+
+    // On somebody else's exercise, or on a routine somebody else has.
+    private boolean isUsedByAnotherPerson(Long tagId, AccountAccess access) {
+        Long self = access.requireSelfPersonId();
+        return personExerciseRepository.isTagAppliedByAnotherPerson(tagId, self)
+                || routineRepository.isTagOnAnotherPersonsRoutine(tagId, self);
     }
 
     // Whether this account already has a tag by this name, matched exactly the way getOrCreate
@@ -159,7 +169,7 @@ public class TagService {
     // is what makes free-text tagging create-on-the-fly without spawning "chest"/"Chest" dupes.
     //
     // ⚠️ NOT just the create endpoint. PersonExerciseService reaches this from setTags (a member
-    // tagging their own exercise) and from the importer, so it is the single point where a tag can
+    // tagging their own exercise) and from the importer, and RoutineTags from saving a routine, so it is the single point where a tag can
     // enter the household vocabulary and therefore the only place worth stamping.
     //
     // createdByUserId is stamped ONLY on the create branch. Finding an existing tag must return it
@@ -181,6 +191,15 @@ public class TagService {
                     return tagRepository.save(
                             new Tag(accountRepository.getReferenceById(accountId), trimmed, createdByUserId));
                 });
+    }
+
+    // For a tag that comes along with something else (a routine added from a link): a household at its
+    // ceiling goes without the tag, rather than being refused the routine.
+    @Transactional
+    public java.util.Optional<Tag> getOrCreateIfRoom(Long accountId, String name, Long createdByUserId) {
+        return find(accountId, name).or(() -> quotaService.hasTagCapacity(tagRepository.countByAccount_Id(accountId))
+                ? java.util.Optional.of(getOrCreate(accountId, name, createdByUserId))
+                : java.util.Optional.empty());
     }
 
     private String requireName(String name) {
