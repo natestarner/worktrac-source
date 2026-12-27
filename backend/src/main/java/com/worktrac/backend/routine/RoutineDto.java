@@ -52,6 +52,11 @@ import java.util.List;
  * <p>{@code updateAvailable}: on such a copy, that routine has changed since and this login may change the
  * copy: the card's "Pat S. updated this routine" (RoutineUpdateService). Only the list fills it, like
  * {@code timesDone}. Absent (an older cache) reads as false.
+ *
+ * <p>{@code circuits} (V205): the Workout's circuits in order, each step naming its own by id
+ * ({@code RoutineExerciseDto.circuitId}). Empty, or absent in an older cache, is one group repeated
+ * {@code rounds} times. When it isn't empty the circuits say it all, and {@code rounds} and its rest are only
+ * what an app from before circuits plays.
  */
 public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercises,
                          String assignedByName, Instant assignedAt,
@@ -60,7 +65,7 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                          List<Long> lastTogether,
                          String routineType, int rounds, Integer roundRestSeconds, boolean roundRestUntilReady,
                          boolean canShare, String shareCode, String sourceName,
-                         String sourceShareCode, boolean updateAvailable) {
+                         String sourceShareCode, boolean updateAvailable, List<CircuitDto> circuits) {
 
     /**
      * @param steps          the steps, each carrying this person's targets ({@code RoutineExerciseDto.from})
@@ -100,6 +105,7 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                 canShare ? routine.getShareCode() : null,
                 routine.getSourceName(),
                 sourceShareCode,
-                updateAvailable);
+                updateAvailable,
+                RoutineCircuits.of(routine).toDtos());
     }
 }

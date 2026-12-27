@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -191,6 +192,7 @@ public class RoutineShareService {
     }
 
     public SharedRoutineDto toShared(Routine routine, Optional<Creator> creator, Map<Long, String> imageKeys) {
+        RoutineCircuits.Placed placed = RoutineCircuits.of(routine);
         List<SharedRoutineDto.Step> steps = routine.getExercises().stream()
                 .map(step -> {
                     Exercise exercise = step.getExercise();
@@ -202,7 +204,8 @@ public class RoutineShareService {
                             step.getAlternatives().stream()
                                     .map(a -> new SharedRoutineDto.Alternative(a.getExercise().getName(), a.getNote(),
                                             imageKeys.get(a.getExercise().getId())))
-                                    .toList());
+                                    .toList(),
+                            placed.of(step) == null ? null : placed.indexOf(step) + 1L);
                 })
                 .toList();
         return new SharedRoutineDto(routine.getShareCode(), routine.getName(), routine.getRoutineType(),
@@ -210,7 +213,11 @@ public class RoutineShareService {
                 creator.map(Creator::getDisplayName).orElseGet(() -> links.sharedBy(routine)),
                 creator.map(c -> new SharedRoutineDto.Creator(c.getKey(), c.getDisplayName(), c.getPhotoFocus()))
                         .orElse(null),
-                steps);
+                steps, sharedCircuits(placed.toDtos()));
+    }
+
+    private static List<CircuitDto> sharedCircuits(List<CircuitDto> circuits) {
+        return IntStream.range(0, circuits.size()).mapToObj(i -> circuits.get(i).withId(i + 1L)).toList();
     }
 
     // A creator's routine is "From Huddle", not the Huddle login's person name. Asked by the routine's
@@ -249,9 +256,6 @@ public class RoutineShareService {
         Routine copy = new Routine(target, source.getName(), access.userId());
         copy.setRoutineType(source.getRoutineType());
         copy.setSortOrder(listOrder.topOf(target));
-        copy.setRounds(source.getRounds());
-        copy.setRoundRestSeconds(source.getRoundRestSeconds());
-        copy.setRoundRestUntilReady(source.isRoundRestUntilReady());
         copy.markCopiedFrom(source.getId(), label, source.getVersion());
 
         Map<Long, Exercise> adderExercise = new HashMap<>();
@@ -266,6 +270,7 @@ public class RoutineShareService {
             step.setAlternatives(alternativesForAdder(access, sourceStep, adderExercise));
             copy.getExercises().add(step);
         }
+        RoutineCircuits.copyOnto(source, copy, true);
         routineRepository.saveAndFlush(copy);
         return new AddSharedRoutineResult(routineService.single(access, target, copy), false);
     }

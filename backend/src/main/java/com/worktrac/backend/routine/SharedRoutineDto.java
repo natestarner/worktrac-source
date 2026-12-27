@@ -11,17 +11,21 @@ import java.util.List;
  * <p>{@code sharedBy} is "Pat S." (SharedByName), or the creator's name ("Huddle") for a creator's
  * routine, in which case {@code creator} is set too. {@code imageKey} names the
  * exercise's picture: a library drawing, or the one chosen for somebody's own exercise. Null for none.
+ *
+ * <p>{@code circuits} (V205) are as on RoutineDto, except that a circuit's {@code id}, and so a step's
+ * {@code circuitId}, is only its place from 1.
  */
 public record SharedRoutineDto(String code, String name, String routineType, int rounds,
                                Integer roundRestSeconds, boolean roundRestUntilReady,
-                               String sharedBy, Creator creator, List<Step> exercises) {
+                               String sharedBy, Creator creator, List<Step> exercises,
+                               List<CircuitDto> circuits) {
 
     public record Creator(String key, String name, String photoFocus) {
     }
 
     public record Step(String exerciseName, String trackingType, String section, String stepMode,
                        Integer durationSeconds, Integer restAfterSeconds, String note, String imageKey,
-                       List<Alternative> alternatives) {
+                       List<Alternative> alternatives, Long circuitId) {
     }
 
     /** An exercise that can stand in for the step's (V182). Nobody's own choice is ever shown here. */

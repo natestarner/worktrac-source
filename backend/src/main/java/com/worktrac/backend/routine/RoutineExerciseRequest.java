@@ -70,7 +70,17 @@ public record RoutineExerciseRequest(
         Long chosenExerciseId,
         // Their targets for exercises other than the step's own (V184). Null leaves them.
         @Size(max = 50, message = "cannot hold more than 50 targets")
-        List<@NotNull @Valid ExerciseTarget> alternativeTargets) {
+        List<@NotNull @Valid ExerciseTarget> alternativeTargets,
+        // Which of the request's circuits it is in (V205), from 0. Read only when the request has any, and
+        // only on a Workout step (RoutineRequest#inPlayOrder).
+        @Min(value = 0, message = "must be 0 or more") Integer circuit) {
+
+    /** This row in another place in the routine. */
+    RoutineExerciseRequest at(String newSection, Integer newCircuit) {
+        return new RoutineExerciseRequest(exerciseId, targetWeight, targetReps, targetUnit, id, stepMode,
+                durationSeconds, restAfterSeconds, note, newSection, targetSets, targetSetCount, alternatives,
+                chosenExerciseId, alternativeTargets, newCircuit);
+    }
 
     /** The settings this row carries, normalized (a blank note is none, a rest of 0 is none). */
     public StepSettings settings() {

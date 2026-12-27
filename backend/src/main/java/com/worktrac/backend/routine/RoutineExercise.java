@@ -57,6 +57,12 @@ public class RoutineExercise {
     @Column(name = "section", nullable = false, length = 10)
     private String section = MAIN;
 
+    // Its circuit (V206): only on a Workout step of a routine that has circuits. Ask RoutineCircuits#of,
+    // never this: a step a server from before circuits added has none and belongs to the one before it.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "circuit_id")
+    private RoutineCircuit circuit;
+
     // ── Step settings (V143, phase 3) ──────────────────────────────────────────────────────────
     //
     // What a TIMED routine's step shares with everyone doing it; personal weight and reps live in
@@ -183,6 +189,14 @@ public class RoutineExercise {
     /** Warm-up, then main, then cool-down: the order the sections play in. */
     public static int sectionRank(String section) {
         return WARMUP.equals(section) ? 0 : COOLDOWN.equals(section) ? 2 : 1;
+    }
+
+    RoutineCircuit getCircuit() {
+        return circuit;
+    }
+
+    void setCircuit(RoutineCircuit circuit) {
+        this.circuit = circuit;
     }
 
     public Long getSourceStepId() {

@@ -21,11 +21,15 @@ final class RoutineChanges {
     private final Routine source;
     // By the source's position: the copy's step for it, or null for a new one.
     private final List<RoutineExercise> kept;
+    private final RoutineCircuits.Placed copyCircuits;
+    private final RoutineCircuits.Placed sourceCircuits;
 
     private RoutineChanges(Routine copy, Routine source, List<RoutineExercise> kept) {
         this.copy = copy;
         this.source = source;
         this.kept = kept;
+        this.copyCircuits = RoutineCircuits.of(copy);
+        this.sourceCircuits = RoutineCircuits.of(source);
     }
 
     /**
@@ -86,7 +90,8 @@ final class RoutineChanges {
         List<Detail> out = new ArrayList<>();
         add(out, "name", copy.getName(), nameAfter());
         add(out, "type", copy.getRoutineType(), source.getRoutineType());
-        if (source.isTimed()) {
+        // With circuits on either side the rounds are theirs to say (circuitsNow, circuitsThen).
+        if (source.isTimed() && !anyCircuits()) {
             int rounds = copy.isTimed() ? copy.getRounds() : 1;
             add(out, "rounds", String.valueOf(rounds), String.valueOf(source.getRounds()));
             if (source.getRounds() > 1) {
@@ -94,6 +99,54 @@ final class RoutineChanges {
             }
         }
         return out;
+    }
+
+    private boolean anyCircuits() {
+        return !copyCircuits.isEmpty() || !sourceCircuits.isEmpty();
+    }
+
+    List<RoutineUpdateDto.Circuit> circuitsNow() {
+        return anyCircuits() ? circuits(copy, copyCircuits, null) : List.of();
+    }
+
+    List<RoutineUpdateDto.Circuit> circuitsThen() {
+        return anyCircuits() ? circuits(source, sourceCircuits, copyCircuits) : List.of();
+    }
+
+    private static List<RoutineUpdateDto.Circuit> circuits(Routine routine, RoutineCircuits.Placed placed,
+                                                           RoutineCircuits.Placed before) {
+        List<RoutineExercise> workout = routine.getExercises().stream()
+                .filter(step -> RoutineExercise.MAIN.equals(step.getSection())).toList();
+        if (placed.isEmpty()) {
+            CircuitDto whole = new CircuitDto(null, null, routine.getRounds(), false, routine.getRoundRestSeconds(),
+                    routine.isRoundRestUntilReady(), null, false);
+            return workout.isEmpty() ? List.of() : List.of(circuit(before == null ? null : 0, whole, workout));
+        }
+        List<RoutineUpdateDto.Circuit> out = new ArrayList<>();
+        for (RoutineCircuit circuit : placed.circuits()) {
+            out.add(circuit(before == null ? null : wasAt(circuit, before, out.isEmpty()),
+                    CircuitDto.from(circuit).withId(null),
+                    workout.stream().filter(step -> placed.of(step) == circuit).toList()));
+        }
+        return out;
+    }
+
+    // Which of the copy's circuits one of the source's is. A copy with none is one group, which the source's
+    // first circuit grew out of.
+    private static Integer wasAt(RoutineCircuit circuit, RoutineCircuits.Placed before, boolean first) {
+        if (before.isEmpty()) {
+            return first ? 0 : null;
+        }
+        for (int i = 0; i < before.circuits().size(); i++) {
+            if (circuit.getId().equals(before.circuits().get(i).getSourceCircuitId())) {
+                return i;
+            }
+        }
+        return null;
+    }
+
+    private static RoutineUpdateDto.Circuit circuit(Integer was, CircuitDto circuit, List<RoutineExercise> steps) {
+        return new RoutineUpdateDto.Circuit(was, circuit, steps.size(), steps.get(0).getExercise().getName());
     }
 
     /**
@@ -138,6 +191,16 @@ final class RoutineChanges {
             add(out, "section", from == null ? RoutineExercise.MAIN : from.getSection(), to.getSection());
             add(out, "time", from == null ? null : time(now), time(then));
             add(out, "rest", number(now.restAfterSeconds()), number(then.restAfterSeconds()));
+        }
+        Integer circuit = sourceCircuits.indexOf(to);
+        if (from != null && circuit != null) {
+            Integer before = Objects.requireNonNullElse(copyCircuits.indexOf(from), 0);
+            Integer was = wasAt(sourceCircuits.of(to), copyCircuits, circuit == 0);
+            // A circuit new to the copy says so itself; the steps in it needn't each.
+            if (was != null && !was.equals(before)) {
+                // Not add(): circuit 0 of the copy and circuit 0 of the source can be two different circuits.
+                out.add(new Detail(RoutineUpdateDto.CIRCUIT, String.valueOf(before), String.valueOf(circuit)));
+            }
         }
         add(out, "note", now.note(), then.note());
         alternatives(out, from, to, theirs);
