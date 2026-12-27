@@ -60,6 +60,8 @@ describe('HouseholdPlates', () => {
     press('Full gym set');
     press('Save plates');
     await waitFor(() => expect(setHouseholdPlates).toHaveBeenLastCalledWith('kg', { 0.5: 1 }));
+    // Nothing can be pressed until the save has finished.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Full gym set' })).toBeEnabled());
     press('Full gym set');
     press(/^Change plates.*1 size/);
     press('One pair fewer of 0.5 kg');
