@@ -206,6 +206,7 @@ for (const unit of ['lb', 'kg'] as const) {
       const builder = await newRoutine(page, 'Zorp Rounds', [BENCH, 'Plank'], { timed: true });
       await builder.getByRole('button', { name: 'More rounds' }).click();
       const bench = await openStep(page, BENCH);
+      await bench.getByRole('button', { name: /^Add your targets/ }).click();
       await bench.getByRole('switch', { name: 'Different weight and reps each round' }).check();
       for (const [i, [weight, reps]] of [['42.25', '12'], ['47,75', '10']].entries()) {
         await type(bench.getByLabel(new RegExp(`^Target weight, round ${i + 1}:`)), weight);

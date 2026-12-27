@@ -48,7 +48,8 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
     // Run: the cardio default (5:00), 30 seconds' rest after it, and a step note.
     await builder.getByRole('button', { name: 'Details: Run (1 of 2)' }).click();
     await pickTime(page, 'Rest after: Run (1 of 2) None', 'Rest after', '30');
-    await page.getByLabel('Step note: Run (1 of 2)').fill('Easy pace');
+    await page.getByRole('button', { name: 'Add a step note: Run (1 of 2)' }).click();
+    await page.getByLabel('Step note: Run (1 of 2)', { exact: true }).fill('Easy pace');
     await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
     // The bench press as a Countdown with no time yet.
     await builder.getByRole('button', { name: 'Details: Barbell Bench Press (2 of 2)' }).click();
@@ -60,7 +61,7 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
 
     await builder.getByRole('button', { name: 'Save routine' }).click();
     await expect(page).toHaveURL(/\/app\/routines$/);
-    await expect(page.getByText('About 6 min · 2 exercises', { exact: true })).toBeVisible();
+    await expect(page.getByText('About 6 min · Timed', { exact: true })).toBeVisible();
   },
 
   async navigate(page) {

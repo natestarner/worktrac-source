@@ -210,6 +210,7 @@ test.describe('What a number box shows is what is saved', () => {
     await builder.getByRole('switch', { name: 'Timed' }).check();
     await builder.getByRole('button', { name: /^Details: Barbell Bench Press/ }).click();
     const details = page.getByRole('dialog', { name: 'Barbell Bench Press' });
+    await details.getByRole('button', { name: /^Add your targets/ }).click();
     const target = { weight: details.getByLabel(/^Target weight/), reps: details.getByLabel(/^Target reps/) };
     await type(target.weight, '72,5');
     await type(target.reps, '9.5');
