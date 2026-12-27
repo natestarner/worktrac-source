@@ -38,7 +38,11 @@ public record ExportRow(
         Integer elapsedSeconds,
         boolean clockTimed,
         boolean weightNotRecorded,
-        boolean repsNotRecorded) {
+        boolean repsNotRecorded,
+        // How far a timed set went, as entered (V178); null together. Not in Identity either: a file from
+        // before it, or from a set later given a distance, is still the same set.
+        BigDecimal distance,
+        String distanceUnit) {
 
     public record CustomField(String name, String value) {
     }

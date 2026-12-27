@@ -141,13 +141,17 @@ describe('TimedReview, on your own', () => {
     play.run = { ...play.run, steps: STEPS.map((s) => (s.stepId === 2 ? { ...s, targets: {} } : s)) };
     mount();
     const line = screen.getByRole('button', { name: 'Goblet Squat, missing lb × missing, no weight and reps yet. Add' });
-    expect(within(line).getByText('No weight and reps yet')).toBeInTheDocument();
-    expect(screen.getByRole('note')).toHaveTextContent('Add weight or reps where a number is highlighted. Anything left empty still saves.');
-    expect(screen.getByText('1 without all their numbers')).toBeInTheDocument();
+    // Said once: an empty box for the weight and one for the reps, and Add. No notice above the list.
+    expect(line.querySelectorAll('.review-blank')).toHaveLength(2);
+    expect(line).not.toHaveTextContent('?');
+    expect(within(line).getByText('Add')).toBeInTheDocument();
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.getByText('Check what you did. Fill in any blanks you know.')).toBeInTheDocument();
+    expect(screen.getByText('Blanks are fine to leave')).toBeInTheDocument();
 
     fireEvent.click(line);
-    expect(screen.getByText('Add your weight and reps if you know them.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Reps')).toHaveAttribute('placeholder', '?');
+    expect(screen.getByText('Fill in what you know. A blank saves as not recorded.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Reps')).toHaveValue('');
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -338,8 +342,23 @@ describe('TimedReview, rounds', () => {
     expect(screen.getByRole('button', { name: 'Round 2 done' })).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByRole('button', { name: 'Round 2 done' }));
     expect(play.replace.mock.calls.at(-1)[0](play.run).review).toEqual({ 7: { 1: { ticked: true } } });
-    fireEvent.click(screen.getByRole('button', { name: 'Different weight each round' }));
-    expect(play.replace.mock.calls.at(-1)[0](play.run).review).toEqual({ 7: { 'line-0': { split: true } } });
+    fireEvent.click(screen.getByRole('switch', { name: 'Different weight each round' }));
+    expect(play.replace.mock.calls.at(-1)[0](play.run).review).toEqual({ 7: { 'line-0': { split: true, weights: null } } });
+  });
+
+  it('opens on a line per round when the plan had a different weight each round', () => {
+    const squat = { ...STEPS[1], baseIndex: 0, section: 'main' };
+    const steps = [[50, 12], [60, 10]].map(([weight, reps], i) => ({
+      ...squat, round: i + 1, targets: { 7: { weight, unit: 'lb', reps } },
+    }));
+    setRun([person(7)], { 0: { 7: did(45, 120_000) }, 1: { 7: did(45, 240_000) } });
+    play.run = { ...play.run, steps, rounds: 2 };
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Goblet Squat, 50×12, 60×10 lb. Edit' }));
+    expect(screen.getByRole('switch', { name: 'Different weight each round' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByLabelText('Weight (lb), Round 1')).toHaveValue('50');
+    expect(screen.getByLabelText('Weight (lb), Round 2')).toHaveValue('60');
+    expect(screen.getByLabelText('Reps, Round 2')).toHaveValue('10');
   });
 });
 
@@ -405,7 +424,7 @@ describe('TimedReview, together', () => {
     fireEvent.click(max);
     const line = screen.getByRole('button', { name: 'Max, Goblet Squat, missing lb × missing, no weight and reps yet. Add' });
     fireEvent.click(line);
-    expect(screen.getByText('Add Max’s weight and reps if you know them.')).toBeInTheDocument();
+    expect(screen.getByText('Fill in what you know. A blank saves as not recorded.')).toBeInTheDocument();
   });
 
   it('nobody this login cannot log for gets a pill or a set', () => {

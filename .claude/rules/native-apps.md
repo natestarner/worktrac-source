@@ -66,6 +66,49 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
 - iOS reads the phrase from the build's metadata, not from running code; `ios-simulator-app` fails a build
   without it.
 
+## The Live Activity (Lock Screen, Dynamic Island, Watch)
+
+- **Content comes from one place**, `liveActivityContent.js`, in the mini player's words. It holds times,
+  never a ticking value: a card that differs is sent again.
+- **iOS freezes the page while the phone is locked**, so every card must stay right by itself: set
+  `staleAt`, and draw what is true then. The widget's only moving parts are iOS's timer text and bars.
+- Swift decides nothing about a workout, and there are no buttons.
+- `HuddleWidgets` is its own target and App ID (`<app>.widgets`). **Never pass
+  `PRODUCT_BUNDLE_IDENTIFIER` to xcodebuild**: it reaches every target. Use `APP_BUNDLE_ID`.
+- **The workout session is a bonus, never a dependency** (`workoutSession.js`, iOS 26+): leave a notification
+  with words and a sound for every coming step. Never play a sound ourselves on a locked phone. Save and read nothing in Health.
+- Never add `workout-processing` (Apple refuses the upload) or `audio` (App Review 2.5.4) to `UIBackgroundModes`.
+- The `certificates` lane touches only the chosen app.
+
+## Saving workouts to Apple Health
+
+- **Only `healthSaving.js` decides what is saved, from History**, never from an End tap or a live session, and only
+  for the one person chosen on this iPhone. Off until turned on. Never offer it on an iPad.
+- **Never twice.** The Watch wins: it reports each recording (`WatchRecording`), and the iPhone asks
+  `WatchQueue.onWatch` first. Every save carries the workout's sync identifier, so a repeat replaces it.
+- No workout back from `finishWorkout` means not saved, even without an error: leave it for the next try.
+- Read nothing from Health. Send nothing about it to the server.
+
+## The Apple Watch app
+
+- **The Watch talks only to the iPhone**: no sign-in, token or request of its own.
+- **Store, then answer.** `WatchLink` answers the Watch only once an item is on this iPhone's disk; the Watch
+  keeps it until then. An item always says how things are (never "undo"), and the highest `rev` wins.
+- **Every item names its sign-in** and is never saved to another. Every sign-out path calls `clearWatch`. The
+  token is in the Keychain only.
+- The page owns the queue (register: `resilience.md`). It may forget only the version it was shown.
+- `workout-processing` belongs in the **Watch's** Info.plist only. Heart rate is shown, never stored or sent.
+- The rules are Foundation only (`WatchWorkout`, `TimedRun`, `ExerciseSearch`, `WatchQueue`), tested by
+  `scripts/test-watch-rules.sh` with no simulator. Keep SwiftUI and WatchConnectivity out of them.
+- **Never make an `Int` from a time in milliseconds**: up to Series 8 it is 32 bits and crashes, and no
+  simulator shows it (build 81 crashed at every launch). Times stay `Double`; the rules tests check.
+- `TimedRun.swift` and `ExerciseSearch.swift` repeat `timedPlay.js` and `exerciseSearch.js`: change both, and the
+  cases in `shared/`.
+- **The Watch never moves on a timed routine that other people are in** (`follows`): it only shows it.
+- Everything stored on the Watch or in `WatchQueue` must still open after an update: a new field is optional, or the
+  sets waiting in it are lost.
+- `HuddleWatchFace` is its own target and App ID (`<app>.watchkitapp.face`).
+
 ## WebView and layout
 
 - `capacitorConfig.test.js` pins the settings: `allowsLinkPreview: false`, and only Apple and Google in

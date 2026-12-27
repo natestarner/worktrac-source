@@ -1,4 +1,11 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { getSubscription } from '../../api/billing';
+import { queryKeys } from '../../api/queryKeys';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { useBillingChannel } from '../../hooks/useBillingChannel';
+import { accountVocab } from '../../utils/accountVocab';
 import { addPerson } from '../../api/people';
 import { addAndInviteLogin } from '../../api/logins';
 import { useAuth } from '../../context/AuthContext';
@@ -24,7 +31,8 @@ import { FIELD_LIMITS } from '../../utils/fieldLimits';
  * invitation. The person bar never passes it: it is a quick switcher, not where logins are managed.
  */
 export default function AddPersonModal({ onClose, offerLogin = false, onAdded }) {
-  const { people, refreshPeople } = useAuth();
+  const { people, refreshPeople, account } = useAuth();
+  const { isOwner } = useAccountAccess();
   const { selectPerson } = useAppState();
   const { showToast } = useUI();
   const [name, setName] = useState('');
@@ -36,6 +44,21 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
   const [choosingColor, setChoosingColor] = useState(false);
   const color = pickedColor ?? nextPersonColor(people ?? []);
   const { run } = useGatedMutation();
+  // A trainer whose plan is full is told before filling the form in (Duet, 2026-12-25). Only the owner's
+  // subscription carries the number, and only it shows here; everybody else hears it from the server,
+  // whose refusal shows the same way (`refused`). One client place is everyone but the owner, as
+  // QuotaService counts them.
+  const { data: subscription } = useQuery(
+    { queryKey: queryKeys.subscription(), queryFn: getSubscription, enabled: isOwner && account?.plan === 'PRO' },
+    queryClient,
+  );
+  const seats = isOwner && account?.plan === 'PRO' ? (subscription?.clientSeats ?? null) : null;
+  const [refused, setRefused] = useState(null);
+  const planFull =
+    seats !== null && (people?.length ?? 0) > seats && name === ''
+      ? `Your plan covers ${seats} ${accountVocab(account?.vocab).member}${seats === 1 ? '' : 's'}, and all ${seats} places are taken. Move up a plan to add more.`
+      : null;
+  const full = refused ?? planFull;
   const inviting = offerLogin && email.trim() !== '';
 
   // ⚠️ THE ROSTER DERIVES FROM PEOPLE TOO, and it is account-shared rather than person-keyed --
@@ -47,7 +70,16 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
   async function afterAdd() {
     await refreshPeople();
     queryClient.invalidateQueries({ queryKey: ['roster'] });
+    // Plan's "12 of 15 clients", and the full-plan notice above, count people too.
+    queryClient.invalidateQueries({ queryKey: queryKeys.subscription() });
     await onAdded?.();
+  }
+
+  // A full plan replaces the form, which could never go through; anything else (that address is taken)
+  // is a toast over the form, still filled in.
+  function showRefusal(message, error) {
+    if (error?.status === 403) setRefused(message);
+    else showToast(message, { tone: 'error' });
   }
 
   // Tier-3: adding a person is not idempotent, so it is gated rather than queued -- a replay would
@@ -66,6 +98,7 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
       // Move up a plan to add more."), written for them by QuotaService. Without it a full plan
       // read as a fault (Duet, 2026-12-18, F15).
       showServerMessage: true,
+      onError: showRefusal,
     },
   );
 
@@ -85,6 +118,7 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
       // The refusals are written for a person: that address is already on this account, or the
       // plan does not include member logins.
       showServerMessage: true,
+      onError: showRefusal,
     },
   );
 
@@ -97,6 +131,8 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
     // Trimmed -- a trailing space pasted from a contacts app must not become part of the address.
     return inviting ? addWithLogin(trimmed, email.trim()) : addPlain(trimmed);
   }
+
+  if (full) return <PlanFull message={full} onClose={onClose} canSeePlans={isOwner && account?.plan === 'PRO'} />;
 
   return (
     <Modal width={offerLogin ? 380 : 360} onClose={onClose} title="Add a person">
@@ -189,6 +225,35 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
         </Button>
       </div>
       </form>
+    </Modal>
+  );
+}
+
+function PlanFull({ message, onClose, canSeePlans }) {
+  const navigate = useNavigate();
+  // Nowhere to send them where the App Store allows no route to a plan (useBillingChannel).
+  const channel = useBillingChannel();
+  const seePlans = canSeePlans && channel !== 'none';
+  return (
+    <Modal width={360} onClose={onClose} title="Add a person">
+      <p style={{ margin: '0 0 var(--space-5)', lineHeight: 1.5 }}>{message}</p>
+      <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
+        <button type="button" onClick={onClose} style={cancelButtonStyle}>
+          {seePlans ? 'Not now' : 'Close'}
+        </button>
+        {seePlans && (
+          <Button
+            variant="primary"
+            style={{ flex: 1 }}
+            onClick={() => {
+              onClose();
+              navigate('/app/billing');
+            }}
+          >
+            See plans
+          </Button>
+        )}
+      </div>
     </Modal>
   );
 }

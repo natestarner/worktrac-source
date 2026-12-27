@@ -15,8 +15,8 @@ import { forEachConnectivityMode } from './support/parity';
 // case-insensitive substring, so the Plus ones are matched with an anchored regex.
 
 async function openBilling(page: Page) {
-  // Scoped to .header-bar rather than the holder's name, as in billing.spec.ts.
-  await page.locator('.header-bar').getByRole('button').click();
+  // Scoped to .account-menu rather than the holder's name, as in billing.spec.ts.
+  await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Plan & billing' }).click();
   await expect(page.getByRole('button', { name: 'Subscribe to Pro' })).toBeVisible();
 }

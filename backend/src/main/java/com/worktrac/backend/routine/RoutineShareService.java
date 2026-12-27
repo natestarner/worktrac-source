@@ -200,7 +200,7 @@ public class RoutineShareService {
                 .toList();
         return new SharedRoutineDto(routine.getShareCode(), routine.getName(), routine.getRoutineType(),
                 routine.getRounds(), routine.getRoundRestSeconds(), routine.isRoundRestUntilReady(),
-                creator.map(Creator::getDisplayName).orElseGet(() -> SharedByName.of(routine.getPerson().getName())),
+                creator.map(Creator::getDisplayName).orElseGet(() -> links.sharedBy(routine)),
                 creator.map(c -> new SharedRoutineDto.Creator(c.getKey(), c.getDisplayName(), c.getPhotoFocus()))
                         .orElse(null),
                 steps);
@@ -222,11 +222,13 @@ public class RoutineShareService {
         Person target = personService.requireWritablePerson(personId, access);
 
         // Your own routine is already in your list; a second Add opens the copy you have (Duet, B).
-        if (source.getPerson().getId().equals(target.getId())) {
+        // A Family routine is on everyone's in its household.
+        if (routineRepository.findVisibleTo(source.getId(), target.getId(), access.accountId(),
+                access.membersSeeEveryone()).isPresent()) {
             return new AddSharedRoutineResult(routineService.single(access, target, source), true);
         }
-        Optional<Routine> existing =
-                routineRepository.findFirstByPerson_IdAndSourceRoutineIdOrderByIdAsc(target.getId(), source.getId());
+        Optional<Routine> existing = routineRepository.findCopiesOnListOf(target.getId(), access.accountId(),
+                access.membersSeeEveryone(), source.getId()).stream().findFirst();
         if (existing.isPresent()) {
             return new AddSharedRoutineResult(routineService.single(access, target, existing.get()), true);
         }
@@ -234,7 +236,7 @@ public class RoutineShareService {
         quotaService.requireRoutineCapacity(access.accountId(), target.getId(),
                 routineRepository.countByPerson_Id(target.getId()));
         String label = creatorOf(source).map(Creator::getDisplayName)
-                .orElseGet(() -> SharedByName.of(source.getPerson().getName()));
+                .orElseGet(() -> links.sharedBy(source));
 
         // The original name, kept (Duet, D): the card's "From Pat S. · your copy" tells it apart.
         Routine copy = new Routine(target, source.getName(), access.userId());

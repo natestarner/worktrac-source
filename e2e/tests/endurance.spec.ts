@@ -3,7 +3,7 @@ import { registerHousehold } from './support/auth';
 import { addedWeightField, addOwnTimedExercise, dismissPrCelebration, logHoldAt, logSetAt, pickExercise, prCelebration, setHoldSeconds, tapLogSet, searchFor } from './support/exercises';
 import { goHardOffline, goOnline, waitForOutboxDrain } from './support/offline';
 
-// The "This session" list. Scoping to it matters: the Best card above renders the SAME string
+// The "This workout" list. Scoping to it matters: the Best card above renders the SAME string
 // whenever the hold just logged is also the person's longest, so an unscoped getByText is a
 // strict-mode violation rather than a clean assertion.
 const setRows = (page: import('@playwright/test').Page) => page.locator('.log-sets-col');
@@ -87,7 +87,7 @@ test.describe('endurance exercises', () => {
   });
 
   // The trophy is the History key's estimated 1RM. A hold ranks on seconds through that same
-  // record, so the badge is a clock on the set, in Session exercises, and in the key itself.
+  // record, so the badge is a clock on the set, in This workout, and in the key itself.
   test('a longest-time record uses a clock everywhere the badge is drawn', async ({ page, request }) => {
     await registerHousehold(page, request, 'Clio');
     await pickExercise(page, 'Wall Sit');
@@ -97,7 +97,7 @@ test.describe('endurance exercises', () => {
     await expect(onTheSet.locator('[data-glyph="longestTime"]')).toBeVisible();
 
     // The section link stays on this exercise (its URL is the open one). "← Log" is the
-    // session list, which is where Session exercises is drawn.
+    // session list, which is where This workout is drawn.
     await page.getByRole('button', { name: '← Log' }).click();
     await expect(
       page.locator('.session-exercises').getByLabel(/personal record: longest time/i).locator('[data-glyph="longestTime"]'),
@@ -282,10 +282,12 @@ test.describe('endurance exercises', () => {
     await expect(sheet).toBeHidden();
     await expect(time).toHaveValue('');
 
-    // Blank is a display state, never a validation gate: Log set still works and logs the default.
+    // No time on the screen, so none is logged: the button asks for one, and the wheel still gives it.
+    await expect(page.getByRole('button', { name: 'Enter a time' })).toBeDisabled();
+    await setHoldSeconds(page, 25);
     await tapLogSet(page);
     await dismissPrCelebration(page);
-    await expect(setRows(page).getByText('0:30', { exact: true })).toBeVisible();
+    await expect(setRows(page).getByText('0:25', { exact: true })).toBeVisible();
   });
 
   // The - button empties the field on its last press rather than parking on 0:01, which would
@@ -307,15 +309,12 @@ test.describe('endurance exercises', () => {
     await page.getByTitle('Decrease Time').click();
     await expect(time).toHaveValue('');
 
-    // And blank is still not a validation gate.
-    await tapLogSet(page);
-    await dismissPrCelebration(page);
-    await expect(setRows(page).getByText('0:30', { exact: true })).toBeVisible();
+    // And no time on the screen is none to log.
+    await expect(page.getByRole('button', { name: 'Enter a time' })).toBeDisabled();
   });
 
   // Press-and-hold repeats the step. The floor sits one step ABOVE blank, deliberately: a held
-  // finger must never land on an empty field, because a blank duration logs durationValue's 30s
-  // default -- so holding - would silently arm a time nobody chose. Tapping still clears it.
+  // finger must never land on an empty field, which Log set then waits on. Tapping still clears it.
   test('holding the time down runs to the lowest real value and stops there, without clearing', async ({ page, request }) => {
     await registerHousehold(page, request, 'Hollis');
     await pickExercise(page, 'Wall Sit');

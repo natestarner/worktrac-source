@@ -86,7 +86,7 @@ const settle = async () => {
   await page.waitForFunction(() => !document.querySelector('[class*="skeleton" i]'), null, { timeout: 30_000 });
   await page.waitForTimeout(600);
 };
-const person = (n) => page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(n) });
+const person = (n) => page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(n) });
 const openExercise = async (n) => {
   await page.getByRole('link', { name: 'Log', exact: true }).click();
   await settle();

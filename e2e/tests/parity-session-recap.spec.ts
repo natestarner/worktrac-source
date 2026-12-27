@@ -19,7 +19,7 @@ import { forEachConnectivityMode } from './support/parity';
 // workout someone has just finished -- and it would do so in exactly the conditions this app is
 // built for, a basement gym with no signal.
 //
-// What makes it correct is `useSessionEntries`, the same merge LogTab's "Session exercises" list
+// What makes it correct is `useSessionEntries`, the same merge LogTab's "This workout" list
 // uses: server entries plus the pending log-set mutations, which are the ONLY record of those sets
 // while degraded. No branch on connectivity is involved, which is why this adds no row to
 // resilience.md's register -- and why the assertion below must never grow one either.
@@ -156,7 +156,7 @@ test.describe('The end-workout sheet asks who else trains with you', () => {
     await expect(addDialog).toBeHidden();
 
     // Added, and switched to -- the same as adding from the person bar.
-    await expect(page.locator('.person-pill-bar').getByRole('button', { name: /Partner/ })).toBeVisible();
+    await expect(page.locator('.person-pill-scroll').getByRole('button', { name: /Partner/ })).toBeVisible();
 
     // A second workout: the question has been answered, so the sheet no longer asks it.
     await pickExercise(page, 'Barbell Bench Press');

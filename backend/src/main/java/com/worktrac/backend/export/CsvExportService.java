@@ -105,10 +105,14 @@ public class CsvExportService {
         // Session End is the workout's own end, blank while it is still going. Last for the same
         // reason. Without it an import took the end from the last set's time, which is the time the
         // set was typed in for a past workout and ignores an end someone corrected.
+        //
+        // Distance and Distance Unit (V178) follow it, at the end for the same reason: blank unless a
+        // timed set was logged with one.
         rows.add(List.of("Date", "Time", "Session Start", "Session Type", "Exercise", "Tags", "Favorite",
                 "Custom Fields", "Exercise Note", "Session Note", "Set #", "Weight", "Unit", "Reps",
                 "Duration (sec)", "Rest (sec)", "Est. 1RM", "Primary Muscles", "Secondary Muscles",
-                "Time Taken (sec)", "Clock Timed", "Weight Not Recorded", "Reps Not Recorded", "Session End"));
+                "Time Taken (sec)", "Clock Timed", "Weight Not Recorded", "Reps Not Recorded", "Session End",
+                "Distance", "Distance Unit"));
 
         // The exercise's muscles, by name, on every row of it -- like Tags. Last, so a spreadsheet
         // someone built against the older columns by position keeps lining up. Every exercise's,
@@ -145,7 +149,9 @@ public class CsvExportService {
                     row.clockTimed() ? "Yes" : "",
                     row.weightNotRecorded() ? "Yes" : "",
                     row.repsNotRecorded() ? "Yes" : "",
-                    row.sessionEndedAt() != null ? SESSION_START_FMT.format(row.sessionEndedAt()) : ""));
+                    row.sessionEndedAt() != null ? SESSION_START_FMT.format(row.sessionEndedAt()) : "",
+                    row.distance() != null ? row.distance().toPlainString() : "",
+                    row.distanceUnit() != null ? row.distanceUnit() : ""));
         }
 
         String csv = join(rows);

@@ -333,6 +333,7 @@ public class CsvImportService {
                 ParsedImport.TimedFacts timed = row.timed();
                 set.recordTimedStep(timed.elapsedSeconds(), timed.clockTimed(), timed.weightNotRecorded(),
                         timed.repsNotRecorded());
+                set.recordDistance(row.distance());
                 set.setImportBatchId(batch.getId());
                 pending.add(set);
                 if (pending.size() >= BATCH_SIZE) {

@@ -172,6 +172,37 @@ class RosterTest extends AbstractIntegrationTest {
             assertThat(row.get("daysSinceLastWorkout").asInt()).isEqualTo(2);
         }
 
+        // "4 in 4 wks" for somebody who trains the same day every week, on that day too.
+        @Test
+        void fourWeeksAreTwentyEightDaysTodayIncluded() throws Exception {
+            long sam = addPerson("Sam");
+            Instant now = Instant.now();
+            for (int week = 0; week <= 4; week++) {
+                workoutFor(sam, now.minus(7L * week, ChronoUnit.DAYS));
+            }
+
+            assertThat(rowFor(ownerToken, "Sam").get("sessionsInWindow").asInt()).isEqualTo(4);
+        }
+
+        // The roster reads 26 weeks for everyone, and said 27 to somebody with two years of training
+        // while their own Trends said 105 (Duet, 2026-12-25).
+        @Test
+        void aStreakIsCountedPastTheRecentWeeks() throws Exception {
+            long sam = addPerson("Sam");
+            long pat = addPerson("Pat");
+            Instant now = Instant.now();
+            for (int week = 0; week < 40; week++) {
+                workoutFor(sam, now.minus(7L * week + 1, ChronoUnit.DAYS));
+                if (week != 30) {
+                    workoutFor(pat, now.minus(7L * week + 1, ChronoUnit.DAYS));
+                }
+            }
+
+            // From yesterday back, so a Monday's current week may still be empty: 40 weeks either way.
+            assertThat(rowFor(ownerToken, "Sam").get("currentStreakWeeks").asInt()).isEqualTo(40);
+            assertThat(rowFor(ownerToken, "Pat").get("currentStreakWeeks").asInt()).isEqualTo(30);
+        }
+
         // Null, never a sentinel. A 9999 would sort correctly and then render to a reader as a real
         // number of days -- the kind of value that reaches a screenshot before anybody notices.
         @Test

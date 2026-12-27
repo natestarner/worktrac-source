@@ -25,7 +25,7 @@ forEachConnectivityMode('the tour opens a real exercise for step 5', {
     return {};
   },
   navigate: async (page) => {
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Help' }).click();
     await expect(page).toHaveURL(/\/app\/help/);
   },

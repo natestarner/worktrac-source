@@ -44,7 +44,8 @@ export function hasExercisePicture(exercise) {
   return icon ? icon.key !== INITIALS_ICON : exerciseImageSrc(exercise) !== null;
 }
 
-function drawingKeyOf(exercise) {
+// The library drawing's key, or null when its picture is an icon (or nothing).
+export function drawingKeyOf(exercise) {
   const key = exercise?.imageKey;
   if (typeof key !== 'string' || key.length > 100 || !IMAGE_KEY.test(key) || exerciseIcon(key)) return null;
   return key;

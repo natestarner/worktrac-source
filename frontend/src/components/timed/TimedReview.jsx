@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { namesText, stepNumberAt } from '../../utils/groupRun';
 import { useQueryClient } from '@tanstack/react-query';
@@ -15,7 +15,6 @@ import { endWorkoutNow, liveWorkoutHasSets } from '../../lib/endWorkout';
 import { queryKeys } from '../../api/queryKeys';
 import {
   askText,
-  editLine,
   editRows,
   isStructured,
   lineNeeds,
@@ -27,10 +26,12 @@ import {
   reviewRows,
   reviewWrites,
   savedSummary,
+  setEveryWeight,
   setsToSave,
   shownReps,
   shownSeconds,
   shownWeight,
+  splitWeight,
   splitsWeight,
 } from '../../utils/timedReview';
 import { COOLDOWN, MAIN, SECTION_NAMES, WARMUP } from '../../utils/timedSteps';
@@ -44,10 +45,11 @@ import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import Modal from '../shared/Modal';
 import ExerciseThumb from '../shared/ExerciseThumb';
+import { RoundHeadings, RoundLine, RoundSwitch } from '../routines/RoundLines';
 import TargetField from '../routines/TargetField';
 import { PersonPillButton } from '../layout/PersonPillBar';
 import PersonCircle from '../shared/PersonCircle';
-import { IconAlert, IconChevronRight, IconMinimize } from '../shared/icons';
+import { IconChevronRight, IconMinimize } from '../shared/icons';
 import { RoutineSection, StepSheetHead } from '../routines/RoutineParts';
 
 // The review of a timed routine (phase 5, rebuilt from the review hand-off, Dec 11): each person's
@@ -60,9 +62,10 @@ import { RoutineSection, StepSheetHead } from '../routines/RoutineParts';
 // Sections, the repeat box, the line, the typed fields and the bottom bar are the routine builder's,
 // so the two screens match.
 //
-// A number nobody knows is MARKED, never required: an amber count on the person's pill, a note above
-// the pills, the line in amber with "?" and "Add", and the bottom bar's count. Save always saves; a
-// number left empty is saved as not recorded.
+// A number nobody knows is a BLANK, never required: an empty box where the number goes and "Add" on its
+// line, and a gray count on the person's pill. Said once, in the app's ordinary colors: nothing is wrong,
+// so never the warning ones (Nate, Dec 25: "those yellows are really harsh"). Save always saves; a
+// blank is saved as not recorded.
 //
 // Saving is the ordinary durable log path (LOG_SET, one write per round, each at the time it ended),
 // so it is the same in every connectivity mode: nothing here asks the network. The run stays on the
@@ -102,7 +105,7 @@ export default function TimedReview() {
   const queryClient = useQueryClient();
   const { account } = useAuth();
   const { canWritePerson } = useAccountAccess();
-  const { endRoutineFor, activePersonId, setRestTimer, selectPerson } = useAppState();
+  const { endRoutineFor, activePersonId, setRestTimer, selectPerson, setLastTab } = useAppState();
   const { openConfirm, setEndSheet, showToast, clearRestTimer } = useUI();
   const { exercises } = useExercises();
 
@@ -157,10 +160,6 @@ export default function TimedReview() {
 
   function change(personId, indexes, patch) {
     play.replace((current) => current && editRows(current, personId, indexes, patch));
-  }
-
-  function changeLine(personId, key, patch) {
-    play.replace((current) => current && editLine(current, personId, key, patch));
   }
 
   function discard() {
@@ -227,15 +226,18 @@ export default function TimedReview() {
         freshWorkout: !!person.freshWorkout,
         startedAt: run.startedAt,
         endedAt: run.endedAt ?? null,
-        doneCount: counted.done,
-        total: counted.total,
         hadSets: counted.done > 0,
       });
     }
     play.clear();
     // The sheet's routine choices act on the person on screen, so the phone moves to whoever it asks.
-    if (you && String(you.person.personId) !== String(activePersonId)) selectPerson?.(you.person.personId);
+    // Log is made their last tab, since the switch itself goes there (AppShell) after this navigate.
+    if (you && String(you.person.personId) !== String(activePersonId)) {
+      selectPerson?.(you.person.personId);
+      setLastTab?.(LOG_PATH);
+    }
     navigate(LOG_PATH);
+    const gaps = missing > 0 ? `${plural(missing, 'line was', 'lines were')} saved without all their numbers.` : '';
     if (you) {
       // Routine complete: the routine's end question (Phase 1's finish), counted on exercises.
       const { done, total, skipped } = savedSummary(you.lines);
@@ -256,9 +258,9 @@ export default function TimedReview() {
           ]
             .filter(Boolean)
             .join(' · '),
-          doneCount: done,
-          total,
           hadSets: done > 0,
+          finished: total > 0 && done === total,
+          gaps,
           // The run itself, which has already left this person's state (EndWorkoutSheet).
           run: {
             key: you.person.runKey,
@@ -271,7 +273,6 @@ export default function TimedReview() {
         },
       });
     } else {
-      const gaps = missing > 0 ? `${plural(missing, 'line was', 'lines were')} saved without all their numbers.` : '';
       showToast(['Routine saved to History.', gaps].filter(Boolean).join(' '));
     }
   }
@@ -310,9 +311,11 @@ export default function TimedReview() {
 
       <div className="review-body">
         <p className="review-intro">
-          {alone
-            ? 'Check what you did, then save it. Tap a line to change it.'
-            : 'Check everyone’s sets, then save. Tap a line to change it.'}
+          {missing > 0
+            ? `${alone ? 'Check what you did.' : 'Check everyone’s sets.'} Fill in any blanks you know.`
+            : alone
+              ? 'Check what you did, then save it. Tap a line to change it.'
+              : 'Check everyone’s sets, then save. Tap a line to change it.'}
         </p>
         {/* Said as what happens, not as what is happening now: this phone stops hearing the group
             once its review is published, so "is reviewing" stayed up after they had discarded
@@ -333,12 +336,6 @@ export default function TimedReview() {
               Back to the routine
             </Button>
           </div>
-        )}
-        {missing > 0 && (
-          <p className="review-gap" role="note">
-            <IconAlert size={20} />
-            <span>Add weight or reps where a number is highlighted. Anything left empty still saves.</span>
-          </p>
         )}
         {!alone && (
           <div className="review-pills" role="group" aria-label="People">
@@ -381,16 +378,15 @@ export default function TimedReview() {
       <footer className="routine-builder-bar review-bar">
         <div className="routine-builder-total">
           <strong>{setCount > 0 ? plural(setCount, 'set', 'sets') : 'No sets to save'}</strong>
-          {missing > 0 ? (
-            <span className="review-bar-missing">
-              <IconAlert size={14} />
-              {missing} without all their numbers
-            </span>
-          ) : (
-            <span>
-              {setCount === 0 ? 'Save still ends the routine' : alone ? 'to your workout' : `for ${reviewPeople.length} people`}
-            </span>
-          )}
+          <span>
+            {missing > 0
+              ? 'Blanks are fine to leave'
+              : setCount === 0
+                ? 'Save still ends the routine'
+                : alone
+                  ? 'to your workout'
+                  : `for ${reviewPeople.length} people`}
+          </span>
         </div>
         <Button variant="primary" onClick={save} className="routine-builder-save">
           {alone ? 'Save' : 'Save all'}
@@ -412,7 +408,8 @@ export default function TimedReview() {
           personId={openPerson.personId}
           split={splitsWeight(run, openPerson.personId, openLine)}
           onChange={(indexes, patch) => change(openPerson.personId, indexes, patch)}
-          onSplit={(split) => changeLine(openPerson.personId, openLine.key, { split })}
+          onEveryWeight={(weight) => play.replace((current) => current && setEveryWeight(current, openPerson.personId, openLine, weight))}
+          onSplit={(split) => play.replace((current) => current && splitWeight(current, openPerson.personId, openLine, split))}
           onClose={() => setOpen(null)}
         />
       )}
@@ -459,6 +456,20 @@ function ReviewList({ lines, rounds, byId, who, onOpen }) {
   );
 }
 
+// A line's numbers, with an empty box for each one nobody knows ("?" in lineText). Blanks side by side
+// drop the comma between them. The button's own label says "missing", so the boxes are only drawn.
+function LineNumbers({ text }) {
+  return text
+    .replace(/\?, (?=\?)/g, '? ')
+    .split('?')
+    .map((part, i) => (
+      <Fragment key={i}>
+        {i > 0 && <span className="review-blank" />}
+        {part}
+      </Fragment>
+    ));
+}
+
 function ReviewLine({ line, exercise, who, onOpen }) {
   const { text, state } = lineText(line);
   const need = state === 'need';
@@ -470,19 +481,15 @@ function ReviewLine({ line, exercise, who, onOpen }) {
     .filter(Boolean)
     .join(', ');
   return (
-    <li className={`routine-step review-line${need ? ' review-line--need' : ''}`}>
+    <li className="routine-step review-line">
       <button type="button" className="routine-step-open review-line-open pressable" aria-label={label} onClick={onOpen}>
         <ExerciseThumb exercise={exercise} />
         <span className="routine-step-text">
           <span className="routine-step-name">{line.exerciseName}</span>
-          <span className={`review-line-values${state ? ` review-line-values--${state}` : ''}`}>
-            {need && <IconAlert size={15} />}
-            <span>
-              {text}
-              {line.note ? ` · ${line.note}` : ''}
-            </span>
+          <span className={`review-line-values${state === 'off' ? ' review-line-values--off' : ''}`}>
+            <LineNumbers text={text} />
+            {line.note ? ` · ${line.note}` : ''}
           </span>
-          {need && <span className="review-line-chip">No {ask} yet</span>}
         </span>
         {need ? (
           <span className="review-line-add" aria-hidden="true">
@@ -498,7 +505,7 @@ function ReviewLine({ line, exercise, who, onOpen }) {
 
 // The sheet for one person's exercise: the builder's step sheet, holding the weight (once for every
 // round, or per round), each round's check and reps or time, and turning the whole exercise off.
-function ReviewSheet({ line, exercise, context, who, personId, split, onChange, onClose, onSplit }) {
+function ReviewSheet({ line, exercise, context, who, personId, split, onChange, onEveryWeight, onClose, onSplit }) {
   // Which round's time picker is open: nothing a reload must keep.
   const [timeFor, setTimeFor] = useState(null);
   const rounds = line.rounds;
@@ -506,7 +513,6 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
   const open = rounds.filter((r) => !r.saved);
   const openIndexes = open.map((r) => r.index);
   const allOff = !open.some((r) => r.ticked);
-  const ask = askText(rounds);
   const unit = rounds[0].unit;
   const weightLabel = `${line.bodyweight || line.timed ? 'Added' : 'Weight'} (${unit})`;
   const timeRow = rounds.find((r) => r.index === timeFor);
@@ -520,8 +526,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
           value={row ? row.weight : (open[0]?.weight ?? null)}
           decimal
           allowZero
-          placeholder={missing ? '?' : undefined}
-          onCommit={(weight) => onChange(row ? [row.index] : openIndexes, { weight })}
+          onCommit={(weight) => (row ? onChange([row.index], { weight }) : onEveryWeight(weight))}
         />
       </span>
     );
@@ -535,7 +540,6 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
           ariaLabel={ariaLabel}
           value={row.reps}
           allowZero
-          placeholder={missing ? '?' : undefined}
           onCommit={(reps) => onChange([row.index], { reps })}
         />
       </span>
@@ -556,7 +560,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
     );
   }
 
-  const offNote = (row) => (row.ticked ? null : <small>{row.skipped ? 'Skipped' : 'Turned off'}</small>);
+  const offNote = (row) => (row.ticked ? null : row.skipped ? 'Skipped' : 'Turned off');
 
   function savedValue(row) {
     if (line.timed) return formatRestTime(shownSeconds(row));
@@ -566,7 +570,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
 
   return (
     // initialFocus="dialog": its first control is the Weight field, and landing there scrolled the
-    // sheet down to reveal it while it rose, hiding the warning at its top (Duet, Dec 13), and would
+    // sheet down to reveal it while it rose, hiding the hint at its top (Duet, Dec 13), and would
     // raise the keyboard on an iPhone before anyone asked for it.
     <Modal align="bottom" width={480} title={line.exerciseName} onClose={onClose} initialFocus="dialog">
       <StepSheetHead
@@ -587,17 +591,12 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
       />
 
       {open.some(needsNumbers) && (
-        <div className="review-warn">
-          <strong>
-            Add {who ? `${who}’s` : 'your'} {ask} if you know {ask === 'weight' ? 'it' : 'them'}.
-          </strong>
-          <span>
-            There&rsquo;s no target to start from. Left empty,{' '}
-            {many ? 'the rounds still save' : 'it still saves'} as done, with the {ask} not recorded.
-          </span>
-        </div>
+        <p className="review-sheet-hint">Fill in what you know. A blank saves as not recorded.</p>
       )}
 
+      {line.showsWeight && !line.timed && open.length > 1 && (
+        <RoundSwitch label="Different weight each round" checked={split} onChange={onSplit} />
+      )}
       {line.showsWeight && !split && open.length > 0 && (
         <div className="review-field-row">
           <span className="review-field-label">
@@ -607,11 +606,6 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
           {weightField(null, many ? `${weightLabel}, every round` : weightLabel)}
         </div>
       )}
-      {line.showsWeight && !split && !line.timed && open.length > 1 && (
-        <button type="button" className="review-link pressable" onClick={() => onSplit(true)}>
-          Different weight each round
-        </button>
-      )}
 
       {/* Over the rounds' boxes, what they hold: a lone "?" box beside "Round 1" said nothing about
           being reps (Duet, Dec 11). Each box is named for a screen reader already ("Reps, Round 1"). */}
@@ -620,6 +614,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
           <span className="review-num">Reps</span>
         </div>
       )}
+      {split && <RoundHeadings weight={weightLabel} checks />}
       {rounds.map((row, i) => {
         const label = many ? `Round ${i + 1}` : line.timed ? 'Time' : 'Reps';
         if (row.saved) {
@@ -638,25 +633,17 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
             </div>
           );
         }
-        if (split && many) {
+        if (split) {
           return (
-            <div key={row.index} className={`review-round${row.ticked ? '' : ' review-round--off'}`}>
-              <div className="review-round-head">
-                {check(row, label)}
-                <span className="review-field-label">
-                  {label}
-                  {offNote(row)}
-                </span>
-              </div>
-              <div className="review-field-row review-field-row--sub">
-                <span className="review-field-label">{weightLabel}</span>
-                {weightField(row, `${weightLabel}, ${label}`)}
-              </div>
-              <div className="review-field-row review-field-row--sub">
-                <span className="review-field-label">Reps</span>
-                {repsField(row, `Reps, ${label}`)}
-              </div>
-            </div>
+            <RoundLine
+              key={row.index}
+              check={check(row, label)}
+              label={label}
+              note={offNote(row)}
+              off={!row.ticked}
+              weight={weightField(row, `${weightLabel}, ${label}`)}
+              reps={repsField(row, `Reps, ${label}`)}
+            />
           );
         }
         return (
@@ -664,7 +651,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
             {many && check(row, label)}
             <span className="review-field-label">
               {label}
-              {offNote(row)}
+              {offNote(row) && <small>{offNote(row)}</small>}
             </span>
             {line.timed ? (
               <Button
@@ -682,18 +669,6 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
         );
       })}
 
-      {split && open.length > 1 && (
-        <button
-          type="button"
-          className="review-link pressable"
-          onClick={() => {
-            onChange(openIndexes, { weight: open[0].weight });
-            onSplit(false);
-          }}
-        >
-          Same weight every round
-        </button>
-      )}
       {line.timed && (
         <p className="routine-step-hint">A countdown counts as held for its whole time. Stopped early? Lower it here.</p>
       )}

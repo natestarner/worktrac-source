@@ -12,14 +12,28 @@ import java.util.List;
  * oldest first, so a client can draw them left to right. A step's points are only the runs in which
  * that step was logged, matched by the step's stable id -- so reordering the routine keeps each
  * step's history with it, and a step added later simply starts with fewer points.
+ *
+ * <p>{@code others}: everyone else this login may see who has this routine -- a copy of it, or a Family
+ * routine they have done -- whether or not they have done it yet. A trainer never does the routines
+ * they hand out, so the person's own runs alone read "Not done yet" when a client had.
  */
 public record RoutineReportDto(Long routineId, String name, int timesDone, Instant lastDoneAt,
-                               List<String> people, Long averageSeconds, List<Run> runs, List<Step> steps) {
+                               List<String> people, Long averageSeconds, List<Run> runs, List<Step> steps,
+                               List<Other> others) {
 
     public static final int RECENT_RUNS = 12;
 
     /** One run: when it started, how long it took (null when there is nothing to measure), its set count. */
     public record Run(Instant startedAt, Long seconds, int sets) {
+    }
+
+    /**
+     * Somebody else with this routine. {@code lastDoneAt} is null until they do it;
+     * {@code exercisesDone} of {@code exercises} is how much of it their latest run covered, null when
+     * that run is outside the Free-tier window.
+     */
+    public record Other(Long personId, String name, int timesDone, Instant lastDoneAt, Integer exercisesDone,
+                        int exercises) {
     }
 
     public record Step(Long stepId, Long exerciseId, String exerciseName, boolean timed, List<Point> points) {

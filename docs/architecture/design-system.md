@@ -109,6 +109,10 @@ theme and sat at ~3.3:1 — under AA while carrying every success and every dest
 They're re-derived toward the muted/warm end rather than a saturated neon, which would fight the
 terracotta.
 
+**A filled danger button uses `--color-danger-fill`, never `--color-danger`**: dark's danger is a light
+salmon made for text, and white on it was 2.95:1 (Duet, 2026-12-25). The fill is the same red in both
+themes, 5.6:1.
+
 One non-obvious constraint: **dark `--color-danger` must stay visually separable from the
 celebratory warms.** The obvious brighter reds (`#e8836a`, `#f0907a`) land within 1.1:1 of
 `--color-highlight-text` — the same colour to the eye — which would make a failure and a
@@ -142,14 +146,18 @@ There were three tints, one per record type, and they failed in both directions 
   things.*
 
 So the replacement is derived against **both** alert families and measured on the fill as well as
-the text — light: 15.11 / 12.10 ΔE (text vs danger / warning), 10.52 / 11.48 (fill); dark: 18.92 /
-18.12 and 15.82 / 15.05. It stays in the mark's own warm family (`#E8734A` / `#F2A65A` /
+the text — light: 15.11 / 11.92 ΔE (text vs danger / warning), 10.52 / 12.05 (fill); dark: 18.11 /
+11.63 and 8.65 / 5.18. It stays in the mark's own warm family (`#E8734A` / `#F2A65A` /
 `#B5542D`), on the amber side.
 
 **A pure gold is not available here, and it is worth knowing why before "correcting" this toward
-one:** `--color-warning-text` `#7a5c05` *is* a dark gold. Every candidate at that hue landed
+one:** `--color-warning-text` `#6b5426` is itself a muted dark gold. Every candidate at that hue landed
 inside 12 ΔE of it. The amber/apricot band is the only one in this palette that clears red on one
 side and gold on the other.
+
+**The warning trio is soft sand, for real warnings only** (Nate, 2026-12-25, of the old yellows: "really
+harsh"): a weak connection, a failed payment, a locked login. A button on it is outlined. A number
+someone hasn't typed yet is not a warning, and never wears it (`TimedReview.jsx`).
 
 Green is not the answer either, and is now used for no record anywhere: it carried "PR" on the
 Log screen and on the exercise trend chart while History and the celebration used the warm palette

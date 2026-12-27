@@ -12,9 +12,10 @@ function pill(page: Page, name: string) {
 }
 
 // The pill row's own buttons, by name: a person mid-workout's pill reads "Resting Nate Workout in
-// progress", and the header's account menu is also named after the account holder.
+// progress", and the account menu is also named after the account holder -- on a phone it sits at
+// the end of the person bar, outside this row.
 function personPill(page: Page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(`\\b${name}\\b`) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(`\\b${name}\\b`) });
 }
 
 // Every person's routines list the app fetches that already has `routine` on it, by person id. A list asked
@@ -98,7 +99,7 @@ forEachConnectivityMode<Record<string, never>>('a family routine starts for ever
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // Nate holds the device and is on the first step.
-    await expect(page.getByText('1 of 2')).toBeVisible();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(pill(page, `${BENCH}, done`)).toBeVisible();
@@ -107,28 +108,28 @@ forEachConnectivityMode<Record<string, never>>('a family routine starts for ever
   assert: async (page) => {
     // Sam has their own run, at their own first step, with nothing logged.
     await personPill(page, 'Sam').click();
-    await expect(page.getByText('1 of 2')).toBeVisible();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
     await expect(pill(page, `${BENCH}, done`)).toHaveCount(0);
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(pill(page, `${BENCH}, done`)).toBeVisible();
     await page.getByRole('button', { name: 'Next exercise' }).click();
-    await expect(page.getByText('2 of 2')).toBeVisible();
+    await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
 
     // Nate is where Nate left off, not where Sam is.
     await personPill(page, 'Nate').click();
-    await expect(page.getByText('1 of 2')).toBeVisible();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
     await expect(pill(page, `${BENCH}, done`)).toBeVisible();
 
     // Each person's routine ends on its own sheet, and ending Nate's leaves Sam's running.
     await page.getByRole('button', { name: 'Next exercise' }).click();
-    await page.getByRole('button', { name: 'Finish routine' }).click();
+    await page.getByRole('button', { name: 'End routine' }).click();
     const end = page.getByRole('dialog', { name: 'End Family Night?' });
     await expect(end.getByText(/ · 1st time$/)).toBeVisible();
     await end.getByRole('button', { name: 'End routine only' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await personPill(page, 'Sam').click();
-    await expect(page.getByText('2 of 2')).toBeVisible();
+    await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
     await personPill(page, 'Nate').click();
   },
 

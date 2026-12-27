@@ -62,6 +62,10 @@ export function nthTimeOf(routine, runKey) {
 //              logged. Under the workout's routine name when they don't say (`routineName` missing:
 //              History cached by a build before it)
 //
+// An exercise done in two routines is listed under each, with that routine's sets (`session.parts`, sent only
+// for such a workout). Each listing is the entry with `sets` cut down, `setAt` (where those sets are
+// in the whole entry, which is how the record marks are filed) and `again` from its second listing on.
+//
 // `entries` may be fewer than the workout's (a search), so what kind of workout it is comes from
 // `session.entries`: a search that leaves only an added exercise must still say it was added.
 export function groupByRoutine(session, entries) {
@@ -72,7 +76,7 @@ export function groupByRoutine(session, entries) {
   }
   const routines = new Map();
   const added = [];
-  for (const entry of entries) {
+  for (const entry of session.parts ? splitByPart(session.parts, entries) : entries) {
     if (!entry.routineName) added.push(entry);
     else if (routines.has(entry.routineName)) routines.get(entry.routineName).push(entry);
     else routines.set(entry.routineName, [entry]);
@@ -80,4 +84,16 @@ export function groupByRoutine(session, entries) {
   const groups = [...routines].map(([name, list]) => ({ kind: 'routine', name, entries: list }));
   if (added.length) groups.push({ kind: 'added', name: null, entries: added });
   return groups;
+}
+
+function splitByPart(parts, entries) {
+  const byExercise = new Map(entries.map((entry) => [entry.exerciseId, entry]));
+  const listed = new Set();
+  return parts.flatMap(({ exerciseId, routineName, sets: setAt }) => {
+    const entry = byExercise.get(exerciseId);
+    if (!entry) return [];
+    const again = listed.has(exerciseId);
+    listed.add(exerciseId);
+    return [{ ...entry, routineName, sets: setAt.map((i) => entry.sets[i]), setAt, again }];
+  });
 }

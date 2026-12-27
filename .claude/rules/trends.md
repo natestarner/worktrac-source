@@ -27,7 +27,7 @@ Narrative: `docs/architecture/trends.md`.
 | est. 1RM / rank value | `formulas.js#epley`, `#comparableValue` | `EpleyCalculator`, `SetMeasures` | `set-measures-cases.json` |
 | pounds | `formulas.js#weightLb`, `#toLb` | `SetMeasures#weightLb`, `UnitConverter` | same |
 | session volume | `sessionVolume.js` | `SessionVolume` | `session-volume-cases.json` |
-| does it rank | `ranksOnValue`, `ranksOnWeight` | same names | `set-measures-cases.json` |
+| does it rank (never a lift of 0 reps: it failed) | `ranksOnValue`, `ranksOnWeight` | same names | `set-measures-cases.json` |
 | active time | `activeSeconds` | same name | same |
 
 - **Nothing else re-derives these.** Cases are in `shared/record-rules/`, run by both suites, with no
@@ -51,11 +51,16 @@ IS a new record (`beatsPrior`); top weight and trend dots stay strict `>`.
   change.
 - Digests hold only what doesn't depend on the viewer. Combine oldest first; replace only with a
   strictly better candidate. Local dates come from `Intl` and `VIEWER_ZONE`.
+- **`calculations.test.js` holds both to a second, plain calculation** (`test/plainMaths.js`) written from the
+  rules, over the oracle and made-up histories. It never imports the app's maths. A rule change changes it too.
+- Pounds become kilos on screen through `displayWeight` (one figure) or `fromLb` (a total). `convertWeight`'s
+  half kilo is only for a box about to be lifted from.
 - The server endpoints stay for installed apps.
 
 ## Weight 0 and holds
 
-- `comparableLb` is a **rep count** at weight 0: never label it a weight.
+- `comparableLb` is a **rep count** at weight 0: never label it a weight. Trends calls est. 1RM "Most
+  reps" there (`metricTitle`, `visibleMetricOptions`).
 - **Weight-based readouts disappear, never show zeros** (`bodyweightOnly`, `durationTracked`,
   `visibleMetricOptions`). A fallback metric never overwrites the stored preference.
 - **On the PRs board that decision is per ROW**; never filter its picker. `measureEntry` returns null,
@@ -72,6 +77,8 @@ IS a new record (`beatsPrior`); top weight and trend dots stay strict `>`.
 
 ## Ranges and empty states
 
+- **The streak ignores the range**: every week trained, one rule for Trends, the roster and the
+  end-of-workout line. On Free it may reach the window's edge: `streakMayBeLonger`, "13+ weeks".
 - The heatmap (182 days) and records ignore the range. **No `weeks` on the records endpoint or key.**
 - **`hasAnyHistory` is read BEFORE the Free clamp.** Three empty states: never trained, nothing in this
   range, nothing in range with more behind the window (`HistoryWindowNotice`).

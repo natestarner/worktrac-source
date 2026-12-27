@@ -111,6 +111,12 @@ concluded there was no bug.
    and passes. The parity spec for this initially did exactly that — it passed against the unfixed
    code — and had to be rewritten to sample the field every animation frame.
 
+## Since then
+
+A self-paced routine's target now fills the boxes, on purpose (2.4). It is part of `prefill`, so the stamp
+protects a typed number from it like from any other prefill (`log-screen.md`, "A self-paced routine's
+targets").
+
 ## Invariants recorded
 
 `.claude/rules/log-screen.md`, "Weight prefill" — the stamp, the `>` rule, and the single-action

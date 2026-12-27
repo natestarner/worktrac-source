@@ -25,6 +25,11 @@ const PERSON_DEFAULTS = {
   // The routine step indexes a set has been logged AT. By position, not exercise id, for the same
   // reason routineIndex is: a routine can repeat an exercise. Read through utils/routineProgress.js.
   routineLoggedSteps: [],
+  // The sets logged at each step of this run: [{ id, stepId }], for a target's "2 of 3" and which set's
+  // target comes next (utils/routineProgress.js). `id` is the set's own temp id, so a set the Watch and
+  // this page both report counts once and a deleted one can be taken out. Recorded at the tap, for the
+  // same reason routineLoggedSteps is. Absent on a slice saved before targets had sets.
+  routineSets: [],
   // The run of the active routine (phase 1d): { key, routineId, routineName, startedAt, freshWorkout,
   // groupKey }, or null. `groupKey` (phase 2b) is shared by everyone a family routine was started for
   // together ("Who's doing this?"): each person keeps their OWN run and key, and the group key is
@@ -39,12 +44,17 @@ const PERSON_DEFAULTS = {
   // own phone, which now owns their run and ends it itself. Dropping the run here must not queue an
   // END for it, so the run-ending watcher skips these. The last ten, like endedSessions.js.
   handedOffRuns: [],
+  // Run keys started on the Apple Watch and taken here (APPLY_WATCH_ROUTINE). The Watch goes on reporting
+  // its routine until it hears otherwise, so a run that is over here must not start again. The last ten.
+  watchRuns: [],
   editingSession: null, // { id, startedAt, endedAt } -- the caller already has the full session
-  // object in hand when entering edit mode (History's Edit button / the Past Session modal); kept
-  // per person so switching away mid-edit and back resumes it.
-  // null, not a number: "no history yet". Rendered as an em dash and logged as 0 -- see
-  // utils/formulas.js#computePrefillDraft for why the old 45 lb default was wrong for every
-  // exercise that isn't a barbell lift.
+  // object in hand when entering edit mode (History's Edit button / the Past Session modal). Only ever
+  // the person on screen's: switching person closes it, as leaving Log or reloading does (AppShell), so
+  // nobody comes back to an old day still open and logs today's sets into it (Duet, 2026-12-25).
+  // null, not a number: "no history yet". Rendered as an em dash, and Log set waits
+  // for a number -- see utils/formulas.js#computePrefillDraft for why the old 45 lb default was wrong
+  // for every exercise that isn't a barbell lift. Here and in repsDraft, '' is a box its person emptied
+  // (utils/typedNumber.js#EMPTIED).
   weightDraft: null,
   repsDraft: 8,
   // The second measure for a duration-tracked exercise (a plank's seconds), sitting beside
@@ -52,6 +62,10 @@ const PERSON_DEFAULTS = {
   // would have worked -- and would have left a field named `reps` holding seconds, which is how
   // the "(sec)" exercise-name hack this feature replaces went wrong in the first place.
   durationDraft: 30,
+  // Cardio's distance beside its time, and the unit it is in ("Distance in", in Customize). Null for
+  // every other exercise, and for a distance not entered yet.
+  distanceDraft: null,
+  distanceUnitDraft: null,
   // A running hold timer's start, as an epoch millisecond timestamp, or null. It lives here rather
   // than only in UIContext because this slice is persisted to localStorage SYNCHRONOUSLY -- so a
   // max hold survives swUpdate.js's silent post-deploy reload instead of being destroyed at 1:55.
@@ -206,6 +220,24 @@ function activeSlice(state) {
   return state.byPerson[state.activePersonId] ?? {};
 }
 
+// Where each person is in the routine they are doing, for the Apple Watch (utils/watchPlan.js), which can
+// log for anyone training. The third narrow projection, and only the routine: { run, index, loggedSteps, sets }.
+export function selectRoutinePlacesByPerson(byPerson) {
+  return Object.fromEntries(
+    Object.entries(byPerson)
+      .filter(([, slice]) => slice.activeRoutineId != null && slice.routineRun)
+      .map(([personId, slice]) => [
+        personId,
+        { run: slice.routineRun, index: slice.routineIndex, loggedSteps: slice.routineLoggedSteps, sets: slice.routineSets ?? [] },
+      ]),
+  );
+}
+
+// The runs taken from the Apple Watch, ended ones included (APPLY_WATCH_ROUTINE).
+export function selectWatchRunsByPerson(byPerson) {
+  return Object.fromEntries(Object.entries(byPerson).map(([personId, slice]) => [personId, slice.watchRuns ?? []]));
+}
+
 // The shape every check-in draft starts from, so a patch against a null draft still produces a
 // complete one rather than an object with holes in it.
 const EMPTY_CHECK_IN_DRAFT = { bodyWeight: '', note: '', visibleToPerson: true };
@@ -247,6 +279,13 @@ export function selectActiveRoutinesByPerson(byPerson) {
         { routineId: slice.activeRoutineId, routineName: slice.routineRun?.routineName ?? null },
       ]),
   );
+}
+
+// A past workout left open by this person, closed: their Log tab opens on the Log page next, not on an
+// exercise that was being added to that day.
+function closeEditor(state, personId) {
+  if (personId == null || !state.byPerson[personId]?.editingSession) return state;
+  return updatePerson(state, personId, { editingSession: null, lastLogPath: LOG_PATH });
 }
 
 // Exported (alongside initialState/PERSON_DEFAULTS) so the reducer's transitions can be unit
@@ -295,7 +334,9 @@ export function reducer(state, action) {
       const byPerson = state.byPerson[action.personId]
         ? state.byPerson
         : { ...state.byPerson, [action.personId]: { ...PERSON_DEFAULTS } };
-      return { ...state, activePersonId: action.personId, byPerson };
+      const next = { ...state, activePersonId: action.personId, byPerson };
+      // Both ends of the switch: a slice saved before the switch closed editors may still hold one.
+      return [state.activePersonId, action.personId].reduce(closeEditor, next);
     }
     case 'SET_LAST_TAB':
       return updateActive(state, {
@@ -355,6 +396,8 @@ export function reducer(state, action) {
         weightDraft: action.weight,
         repsDraft: action.reps,
         durationDraft: action.durationSeconds,
+        distanceDraft: action.distance ?? null,
+        distanceUnitDraft: action.distanceUnit ?? null,
         draftExerciseId: action.exerciseId,
         draftSetCount: action.setCount,
         draftSource: action.source,
@@ -381,7 +424,11 @@ export function reducer(state, action) {
         activeRoutineId: action.routineId,
         routineIndex: 0,
         routineLoggedSteps: [],
+        routineSets: [],
         routineRun: action.run ?? null,
+        // A routine is today's. Started with a past workout open, its sets went to neither place the
+        // person expected, so starting one closes the editor, whatever started it (Siri included).
+        editingSession: null,
       });
     // The timed routine player (phase 4) records WHEN a person's run ended -- the moment the routine
     // finished or End was tapped -- on the run itself, while it is still running here. The run-ending
@@ -401,6 +448,7 @@ export function reducer(state, action) {
         activeRoutineId: null,
         routineIndex: 0,
         routineLoggedSteps: [],
+        routineSets: [],
         routineRun: null,
       });
     }
@@ -414,6 +462,7 @@ export function reducer(state, action) {
         activeRoutineId: null,
         routineIndex: 0,
         routineLoggedSteps: [],
+        routineSets: [],
         routineRun: null,
         handedOffRuns: [...(slice.handedOffRuns ?? []).filter((k) => k !== action.key), action.key].slice(-10),
       });
@@ -428,7 +477,7 @@ export function reducer(state, action) {
     case 'START_ROUTINE_TOGETHER': {
       let next = state;
       for (const { personId, run } of action.starts) {
-        const patch = { activeRoutineId: action.routineId, routineIndex: 0, routineLoggedSteps: [], routineRun: run };
+        const patch = { activeRoutineId: action.routineId, routineIndex: 0, routineLoggedSteps: [], routineSets: [], routineRun: run, editingSession: null };
         // Holding the device = the person on screen when Start was tapped, who stays where they are. Not
         // the person the start switches TO: started only for Max, Max was taken for the holder, got no
         // first step, and the switch left the phone on Routines (Duet, Dec 17).
@@ -445,6 +494,31 @@ export function reducer(state, action) {
         next = { ...next, activePersonId: action.activePersonId };
       }
       return next;
+    }
+    // The Apple Watch moved a person through their routine while this page was frozen, or started one
+    // (lib/native/watch.js). A run already here takes the Watch's place in it, and keeps every step
+    // logged on either. A run not here was started on the Watch: it is taken only if it is the newer of
+    // the two, so an answer that arrives late can't bring back a routine since replaced. A run handed to
+    // another phone, or already ended here, stays gone.
+    case 'APPLY_WATCH_ROUTINE': {
+      const slice = state.byPerson[action.personId] ?? PERSON_DEFAULTS;
+      const { run, index, loggedSteps } = action;
+      if (!run?.key || (slice.handedOffRuns ?? []).includes(run.key)) return state;
+      if (slice.routineRun?.key === run.key) {
+        const logged = [...new Set([...slice.routineLoggedSteps, ...loggedSteps])];
+        if (slice.routineIndex === index && logged.length === slice.routineLoggedSteps.length) return state;
+        return updatePerson(state, action.personId, { routineIndex: index, routineLoggedSteps: logged });
+      }
+      if (!action.startedOnWatch || (slice.watchRuns ?? []).includes(run.key)) return state;
+      if (slice.routineRun && Date.parse(slice.routineRun.startedAt) >= Date.parse(run.startedAt)) return state;
+      return updatePerson(state, action.personId, {
+        activeRoutineId: run.routineId,
+        routineIndex: index,
+        routineLoggedSteps: [...loggedSteps],
+        routineSets: [],
+        routineRun: run,
+        watchRuns: [...(slice.watchRuns ?? []), run.key].slice(-10),
+      });
     }
     // A routine started by a build from before runs (phase 1d) and still active after the update:
     // give it a run now, so its remaining sets are counted. Only ever fills an empty one.
@@ -469,24 +543,60 @@ export function reducer(state, action) {
         activeRoutineId: null,
         routineIndex: 0,
         routineLoggedSteps: [],
+        routineSets: [],
         routineRun: null,
       });
     case 'END_ROUTINE':
-      return updateActive(state, { activeRoutineId: null, routineIndex: 0, routineLoggedSteps: [], routineRun: null });
+      return updateActive(state, { activeRoutineId: null, routineIndex: 0, routineLoggedSteps: [], routineSets: [], routineRun: null });
     case 'RECORD_ROUTINE_STEP_LOGGED': {
       const active = state.byPerson[state.activePersonId] || PERSON_DEFAULTS;
-      if (active.routineLoggedSteps.includes(action.index)) return state;
-      return updateActive(state, { routineLoggedSteps: [...active.routineLoggedSteps, action.index] });
+      const known = active.routineLoggedSteps.includes(action.index);
+      if (known && !action.set) return state;
+      return updateActive(state, {
+        routineLoggedSteps: known ? active.routineLoggedSteps : [...active.routineLoggedSteps, action.index],
+        routineSets: action.set ? [...(active.routineSets ?? []), action.set] : (active.routineSets ?? []),
+      });
     }
+    // `stepIds` are the same steps' ids, whose sets go with them.
     case 'FORGET_ROUTINE_STEPS_LOGGED': {
       const active = state.byPerson[state.activePersonId] || PERSON_DEFAULTS;
       const kept = active.routineLoggedSteps.filter((index) => !action.indexes.includes(index));
       if (kept.length === active.routineLoggedSteps.length) return state;
-      return updateActive(state, { routineLoggedSteps: kept });
+      const routineSets = (active.routineSets ?? []).filter((s) => !(action.stepIds ?? []).includes(s.stepId));
+      return updateActive(state, { routineLoggedSteps: kept, routineSets });
+    }
+    // One set deleted. With none left at its step (`index`), the step is not done either.
+    case 'FORGET_ROUTINE_SET': {
+      const personId = action.personId ?? state.activePersonId;
+      const active = state.byPerson[personId] || PERSON_DEFAULTS;
+      const sets = active.routineSets ?? [];
+      const gone = sets.find((s) => s.id === action.id);
+      if (!gone) return state;
+      const routineSets = sets.filter((s) => s !== gone);
+      const left = routineSets.some((s) => s.stepId === gone.stepId);
+      return updatePerson(state, personId, {
+        routineSets,
+        routineLoggedSteps: left ? active.routineLoggedSteps : active.routineLoggedSteps.filter((i) => i !== action.index),
+      });
+    }
+    // Sets the Apple Watch logged, or took back, in the run this person is in here. Offered more than
+    // once, so by id.
+    case 'APPLY_WATCH_ROUTINE_SETS': {
+      const slice = state.byPerson[action.personId];
+      const key = slice?.routineRun?.key;
+      if (!key) return state;
+      let sets = slice.routineSets ?? [];
+      for (const { id, runKey, stepId, undone } of action.sets) {
+        if (runKey !== key || stepId == null) continue;
+        const held = sets.some((s) => s.id === id);
+        if (undone && held) sets = sets.filter((s) => s.id !== id);
+        else if (!undone && !held) sets = [...sets, { id, stepId }];
+      }
+      return sets === (slice.routineSets ?? sets) ? state : updatePerson(state, action.personId, { routineSets: sets });
     }
     case 'START_EDITING_SESSION':
       return updateActive(state, { editingSession: action.session, lastLogPath: LOG_PATH });
-    // The server's answer to a time change on the past-session frame. It lands a round trip after
+    // The server's answer to a time change in the Date and time sheet. It lands a round trip after
     // the tap, by which time Done may have been tapped or another person switched to: so it goes to
     // the person it was asked for (never "whoever is active now"), and only while that person is
     // still editing that same workout. Applied unconditionally it reopened the frame after Done, or
@@ -683,8 +793,8 @@ export function AppStateProvider({ children }) {
         dispatch({ type: 'RECORD_VOLUME_PR_CELEBRATED', exerciseId, latch }),
       clearVolumePrCelebrated: (exerciseId) =>
         dispatch({ type: 'CLEAR_VOLUME_PR_CELEBRATED', exerciseId }),
-      setDraft: ({ exerciseId, weight, reps, durationSeconds, setCount, source }) =>
-        dispatch({ type: 'SET_DRAFT', exerciseId, weight, reps, durationSeconds, setCount, source }),
+      setDraft: ({ exerciseId, weight, reps, durationSeconds, distance, distanceUnit, setCount, source }) =>
+        dispatch({ type: 'SET_DRAFT', exerciseId, weight, reps, durationSeconds, distance, distanceUnit, setCount, source }),
       setHoldStartedAt: (startedAt) => dispatch({ type: 'SET_HOLD_STARTED_AT', startedAt }),
       setRestTimer: (options) =>
         dispatch({
@@ -743,6 +853,7 @@ export function AppStateProvider({ children }) {
           })),
         });
       },
+      applyWatchRoutine: (change) => dispatch({ type: 'APPLY_WATCH_ROUTINE', ...change }),
       stampRoutineRunEnded: (personId, key, endedAt) =>
         dispatch({ type: 'STAMP_ROUTINE_RUN_ENDED', personId, key, endedAt }),
       endRoutineFor: (personId, key) => dispatch({ type: 'END_ROUTINE_FOR', personId, key }),
@@ -750,8 +861,10 @@ export function AppStateProvider({ children }) {
       jumpToRoutineIndex: (index) => dispatch({ type: 'JUMP_TO_ROUTINE_INDEX', index }),
       nextExerciseInRoutine: (nextIndex) => dispatch({ type: 'NEXT_EXERCISE_IN_ROUTINE', nextIndex }),
       endRoutine: () => dispatch({ type: 'END_ROUTINE' }),
-      recordRoutineStepLogged: (index) => dispatch({ type: 'RECORD_ROUTINE_STEP_LOGGED', index }),
-      forgetRoutineStepsLogged: (indexes) => dispatch({ type: 'FORGET_ROUTINE_STEPS_LOGGED', indexes }),
+      recordRoutineStepLogged: (index, set = null) => dispatch({ type: 'RECORD_ROUTINE_STEP_LOGGED', index, set }),
+      forgetRoutineStepsLogged: (indexes, stepIds) => dispatch({ type: 'FORGET_ROUTINE_STEPS_LOGGED', indexes, stepIds }),
+      forgetRoutineSet: (id, index, personId) => dispatch({ type: 'FORGET_ROUTINE_SET', id, index, personId }),
+      applyWatchRoutineSets: (personId, sets) => dispatch({ type: 'APPLY_WATCH_ROUTINE_SETS', personId, sets }),
       startEditingSession: (session) => dispatch({ type: 'START_EDITING_SESSION', session }),
       updateEditingSession: (session, personId) => dispatch({ type: 'UPDATE_EDITING_SESSION', session, personId }),
       doneEditingSession: () => dispatch({ type: 'DONE_EDITING_SESSION' }),
@@ -776,6 +889,8 @@ export function AppStateProvider({ children }) {
   // See selectRestTimersByPerson above for why this one projection spans every person.
   const restTimersByPerson = useMemo(() => selectRestTimersByPerson(state.byPerson), [state.byPerson]);
   const activeRoutinesByPerson = useMemo(() => selectActiveRoutinesByPerson(state.byPerson), [state.byPerson]);
+  const routinePlacesByPerson = useMemo(() => selectRoutinePlacesByPerson(state.byPerson), [state.byPerson]);
+  const watchRunsByPerson = useMemo(() => selectWatchRunsByPerson(state.byPerson), [state.byPerson]);
 
   const value = useMemo(
     () => ({
@@ -783,10 +898,12 @@ export function AppStateProvider({ children }) {
       hydrated,
       restTimersByPerson,
       activeRoutinesByPerson,
+      routinePlacesByPerson,
+      watchRunsByPerson,
       ...active,
       ...actions,
     }),
-    [state.activePersonId, hydrated, restTimersByPerson, activeRoutinesByPerson, active, actions],
+    [state.activePersonId, hydrated, restTimersByPerson, activeRoutinesByPerson, routinePlacesByPerson, watchRunsByPerson, active, actions],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

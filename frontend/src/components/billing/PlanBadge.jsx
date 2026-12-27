@@ -6,7 +6,17 @@ import { planCopy } from './planCopy';
 import { useBillingChannel } from '../../hooks/useBillingChannel';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 
-// The household's plan, in the header, immediately left of the account menu.
+// Whether this household has a "Go Plus" to offer: the owner of a Free household, somewhere Plus can
+// be bought. Also asked by the phone's account menu, which carries the offer there (UserMenu.jsx).
+export function useGoPlus() {
+  const { account } = useAuth();
+  const channel = useBillingChannel();
+  const { isOwner } = useAccountAccess();
+  return isOwner && account?.plan === 'FREE' && channel !== 'none';
+}
+
+// The household's plan, in the header, immediately left of the account menu. Phones have no header row:
+// "Go Plus" is in the account menu there, and a paid plan's name is on Plan & billing.
 //
 // THREE states, and the third is the one that matters. An auth snapshot written before billing
 // shipped carries no `plan` key, so it hydrates as undefined -- and showing "Go Plus" to someone who
@@ -41,7 +51,7 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 export default function PlanBadge() {
   const { account } = useAuth();
   const plan = account?.plan;
-  const channel = useBillingChannel();
+  const goPlus = useGoPlus();
   const { isOwner } = useAccountAccess();
 
   // Both pills lead to Plan & billing, which is the owner's alone (RoleGate). A client or assistant
@@ -54,7 +64,7 @@ export default function PlanBadge() {
     // In an app with no store to sell through there is nowhere it may lead (billing channel
     // 'none'), so a Free household's header simply carries no badge -- the same render-nothing a
     // household with an unknown plan gets.
-    if (channel === 'none') return null;
+    if (!goPlus) return null;
 
     // No hairline override here, unlike the Plus pill below: .plan-badge--upgrade is
     // `background: transparent`, so it sits on the header's own theme-following ground and the

@@ -40,7 +40,7 @@ const tabPanel = (page: Page) => page.locator('.tab-panel');
 // into a full-screen layer (#626) and stopped lengthening the page; the Help handbook is long on
 // any screen.
 async function openLongTab(page: Page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Help' }).click();
   await expect(page).toHaveURL(/\/app\/help/);
   // Its sections fold (Duet loop 5, N18): open the longest one so the page is long on any screen.

@@ -14,6 +14,7 @@ import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { isTimedRoutine, needsTime } from '../../utils/timedSteps';
 import { useExerciseScreen } from '../log/useExerciseScreen';
 import { LOG_PATH, exercisePath } from '../log/searchRoute';
+import { asksWhoIsDoingIt } from './asksWho';
 import WhoIsDoingThisSheet from './WhoIsDoingThisSheet';
 import { buildPlaySteps } from '../timed/playSteps';
 
@@ -73,12 +74,7 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
   const pickable = (people ?? []).filter((p) => canWritePerson(p.id));
 
   function asksWho(routine) {
-    return (
-      routine.family === true &&
-      hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES) &&
-      account?.membersSeeEveryone !== false &&
-      pickable.length >= 2
-    );
+    return routine.family === true && asksWhoIsDoingIt(account) && pickable.length >= 2;
   }
 
   function openFirstStep(routine) {

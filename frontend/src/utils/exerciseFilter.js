@@ -1,5 +1,5 @@
 import { matchesSearch } from './exerciseSearch';
-import { rangesOverlap } from './dateRange';
+import { eachDay, rangesOverlap } from './dateRange';
 import { toLocalDateStr } from './datetime';
 import { compareTagNames } from './tagOrder';
 
@@ -105,4 +105,16 @@ export function filterHistorySessions(history, filter, tagsByExerciseId) {
 export function filterPrRows(prs, filter, tagsByExerciseId) {
   if (!hasEntryFilter(filter)) return prs || [];
   return (prs || []).filter((pr) => matchesFilter(pr, filter, tagsByExerciseId));
+}
+
+// The days something was logged, for a calendar's dots: day -> how many workouts. A workout counts on
+// EVERY day it ran across (sessionDaySpan), the same rule the search uses, so the dots and the results
+// can never disagree: one from 11:30 PM Friday to 12:40 AM Saturday dots both days.
+export function workoutDayCounts(history) {
+  const counts = new Map();
+  for (const session of history ?? []) {
+    const span = sessionDaySpan(session);
+    for (const day of eachDay(span.from, span.to)) counts.set(day, (counts.get(day) || 0) + 1);
+  }
+  return counts;
 }

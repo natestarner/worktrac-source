@@ -9,7 +9,7 @@ import { historyWithSavedSets } from '../utils/exerciseSummaryFromHistory';
 // The sets History holds for one exercise, each claimable once by a saved set of the same workout that
 // reads the same.
 function setsHeld(history, exerciseId) {
-  const reads = (set) => [Number(set.weight), set.reps, set.durationSeconds ?? null, set.unit].join('|');
+  const reads = (set) => [Number(set.weight), set.reps, set.durationSeconds ?? null, set.unit, Number(set.distance ?? 0)].join('|');
   const left = new Map();
   for (const session of history || []) {
     const entry = session.entries.find((e) => e.exerciseId === exerciseId);
@@ -65,6 +65,8 @@ export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
     weight: m.state.variables?.weight,
     reps: m.state.variables?.reps,
     durationSeconds: m.state.variables?.durationSeconds ?? null,
+    distance: m.state.variables?.distance,
+    distanceUnit: m.state.variables?.distanceUnit,
     dead: isDeadWrite({
       status: m.state.status,
       errorStatus: m.state.error?.status,
@@ -93,8 +95,10 @@ export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
         // The latest one. (Not findLast, which iOS has only since 15.4; the app supports 15.0.)
         const edit = edits.filter(isFor(s)).pop();
         if (!edit) return { session: s.session, set: s.set };
-        const { weight, reps, durationSeconds } = edit;
-        return { session: s.session, set: { ...s.set, weight, reps, durationSeconds } };
+        const { weight, reps, durationSeconds, distance, distanceUnit } = edit;
+        // No distance on the edit leaves the set's own, as the server does.
+        const went = distance != null ? { distance: distance || null, distanceUnit: distance ? distanceUnit : null } : {};
+        return { session: s.session, set: { ...s.set, weight, reps, durationSeconds, ...went } };
       });
     return historyWithSavedSets(history, exercise, missing);
   }, [history, updatedAt, saved, edits, deletes, exerciseId, exceptSessionId]);

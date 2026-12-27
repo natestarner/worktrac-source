@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
-import { openLogPastWorkout } from './support/history';
+import { openLogPastWorkout, pickWorkoutDay } from './support/history';
 
 // A Free household is told how much more its full history holds, instead of being shown a
 // truncated screen that looks complete.
@@ -30,7 +30,7 @@ async function logAnOutOfWindowWorkout(page: Page) {
   await openLogPastWorkout(page);
 
   const modal = page.getByRole('dialog');
-  await modal.locator('input[type="date"]').fill(outOfWindowDate());
+  await pickWorkoutDay(modal, outOfWindowDate());
   await modal.locator('input[type="time"]').fill('09:00');
   await modal.getByRole('button', { name: 'Start adding sets' }).click();
 
@@ -57,7 +57,7 @@ test.describe('The Free-tier window names the rest of your history', () => {
     // Today is inside the window, so there is nothing to say yet.
     await expect(modal.getByText(/outside the last 90 days/)).toHaveCount(0);
 
-    await modal.locator('input[type="date"]').fill(outOfWindowDate());
+    await pickWorkoutDay(modal, outOfWindowDate());
     await expect(modal.getByText(/outside the last 90 days, which is what History/)).toBeVisible();
 
     // ⚠️ WARN, NEVER BLOCK. The workout genuinely is saved and returns on upgrade, so the app must

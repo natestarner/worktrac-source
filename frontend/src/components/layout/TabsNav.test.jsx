@@ -35,6 +35,19 @@ describe('TabsNav Log tab', () => {
     expect(log).toHaveClass('is-active');
   });
 
+  // The block behind a phone's chosen tab: moved by CSS from this number, hidden where no tab is lit.
+  it.each([
+    ['/app/log/exercise/42', '0', false],
+    ['/app/prs', '2', false],
+    ['/app/routines/7', '3', false],
+    ['/app/settings', '0', true],
+  ])('puts the marker behind the lit tab on %s', (pathname, place, hidden) => {
+    renderAt(pathname);
+    const marker = document.querySelector('.tab-marker');
+    expect(marker.style.getPropertyValue('--active-tab')).toBe(place);
+    expect(marker.classList.contains('tab-marker--none')).toBe(hidden);
+  });
+
   // Back keeping its place is the browser's own scroll memory: keyboard-scroll.spec.ts.
   describe('opening a tab at its top', () => {
     afterEach(() => vi.restoreAllMocks());

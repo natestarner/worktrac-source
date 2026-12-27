@@ -1,6 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import SectionLabel from '../shared/SectionLabel';
 import { useUI } from '../../context/UIContext';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { listSessionSets } from '../../api/sets';
 import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
 import { dispatchDurableWrite, DELETE_SET_MUTATION_KEY } from '../../lib/queryClient';
@@ -46,7 +48,11 @@ function mayHaveServerRows(queryClient, entry, { personId, sessionId }) {
 
 export default function SessionSummary({ entries, prFlags, loading, sessionId, personId, onSelectExercise, onChanged }) {
   const { openConfirm } = useUI();
+  const distanceStyles = useDistanceStyles();
   const queryClient = useQueryClient();
+  // Someone else's workout, for a login that may only look: the server refuses both buttons, so neither
+  // is offered (the notice above the page says why). An exercise still opens from the picker below.
+  const canWrite = useAccountAccess().canWritePerson(personId);
 
   async function handleRemove(entry) {
     // Decided before anything below touches the mutation cache -- see mayHaveServerRows.
@@ -128,7 +134,7 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
     // search results, so a bare getByText for it is a strict-mode violation waiting to happen.
     <div className="session-exercises" style={{ marginBottom: 16 }}>
       <SectionLabel style={{ marginBottom: 'var(--space-2)' }}>
-        Session exercises
+        This workout
       </SectionLabel>
       <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 16, padding: '0 20px' }}>
         {entries.map((entry, i) => (
@@ -162,35 +168,37 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
                   {entry.exerciseName}
                 </div>
               </div>
-              <SetPillRow sets={entry.sets} prMarks={prFlags?.setMarks.get(liveSessionPrFlagKey(sessionId, entry.exerciseId))} />
+              <SetPillRow sets={entry.sets} prMarks={prFlags?.setMarks.get(liveSessionPrFlagKey(sessionId, entry.exerciseId))} distanceStyle={distanceStyles.get(entry.exerciseId)} />
             </div>
             {/* Icon buttons, not text links -- same swap ExerciseDetail's set rows already made for
                 the identical reason (see IconPencil/IconTrash there). Two text links cost the name
                 ~90-110px on every row, long name or not; the labels stay exactly "Edit" and
                 "Remove" as the accessible name, so every e2e assertion that selects these by name
                 (`getByRole('button', { name: 'Edit' })` etc.) is unaffected. */}
-            <div style={{ display: 'flex', gap: 'var(--space-1)', flexShrink: 0 }}>
-              <IconButton onClick={() => onSelectExercise(entry.exerciseId)} label="Edit" icon={IconPencil} tone="accent" />
-              {/* Removing an entry that may have server rows still needs a connection: the deletes
-                  themselves are durable now, but enumerating which rows to delete needs a live
-                  listSessionSets read (see mayHaveServerRows). An entry that is only offline-logged
-                  so far can still be removed offline -- deleteQueuedSet handles each pending create. */}
-              <OfflineDisabledWrap
-                message="Removing this needs a connection."
-                when={mayHaveServerRows(queryClient, entry, { personId, sessionId })}
-              >
-                <IconButton
-                  onClick={() => openConfirm(
-                      `The ${entry.sets.length} set${entry.sets.length === 1 ? '' : 's'} you logged for it in this workout will be deleted.`,
-                      () => handleRemove(entry),
-                      { title: `Remove ${entry.exerciseName}?` },
-                    )}
-                  label="Remove"
-                  icon={IconTrash}
-                  tone="danger"
-                />
-              </OfflineDisabledWrap>
-            </div>
+            {canWrite && (
+              <div style={{ display: 'flex', gap: 'var(--space-1)', flexShrink: 0 }}>
+                <IconButton onClick={() => onSelectExercise(entry.exerciseId)} label="Edit" icon={IconPencil} tone="accent" />
+                {/* Removing an entry that may have server rows still needs a connection: the deletes
+                    themselves are durable now, but enumerating which rows to delete needs a live
+                    listSessionSets read (see mayHaveServerRows). An entry that is only offline-logged
+                    so far can still be removed offline -- deleteQueuedSet handles each pending create. */}
+                <OfflineDisabledWrap
+                  message="Removing this needs a connection."
+                  when={mayHaveServerRows(queryClient, entry, { personId, sessionId })}
+                >
+                  <IconButton
+                    onClick={() => openConfirm(
+                        `The ${entry.sets.length} set${entry.sets.length === 1 ? '' : 's'} you logged for it in this workout will be deleted.`,
+                        () => handleRemove(entry),
+                        { title: `Remove ${entry.exerciseName}?` },
+                      )}
+                    label="Remove"
+                    icon={IconTrash}
+                    tone="danger"
+                  />
+                </OfflineDisabledWrap>
+              </div>
+            )}
           </div>
         ))}
       </div>

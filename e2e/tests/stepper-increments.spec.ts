@@ -90,15 +90,41 @@ test.describe('Stepper increments', () => {
     await leaveAppSettings(page);
 
     // Explicit rather than assumed: adding a person must not silently decide who is active.
-    await page.locator('.person-pill-bar').getByRole('button', { name: 'Odessa', exact: true }).click();
+    await page.locator('.person-pill-scroll').getByRole('button', { name: 'Odessa', exact: true }).click();
     await pickExercise(page, 'Barbell Bench Press');
     await page.getByTitle('Increase Weight (lb)').click();
     await expect(weightValue(page)).toHaveValue('10');
 
-    await page.locator('.person-pill-bar').getByRole('button', { name: 'Rune', exact: true }).click();
+    await page.locator('.person-pill-scroll').getByRole('button', { name: 'Rune', exact: true }).click();
     await pickExercise(page, 'Barbell Bench Press');
     await page.getByTitle('Increase Weight (lb)').click();
     await expect(weightValue(page)).toHaveValue('2.5');
+  });
+
+  // A 320px phone, or a bigger one with Android's larger display size: five Time pills beside their
+  // label ran through the card's right edge there, and by a few pixels at 360px.
+  test('the step pills stay inside their card on a narrow phone', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Jamie');
+    await openAppSettings(page);
+
+    for (const width of [280, 320, 360, 375, 390]) {
+      await page.setViewportSize({ width, height: 640 });
+      await expect(async () => {
+        const at = await page.evaluate(() => {
+          const card = document.querySelector('[role="group"][aria-label="Time"]')!.closest('.card')!;
+          const edge = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);
+          const boxes = [...card.querySelectorAll('.seg, .seg-item')];
+          return {
+            pills: card.querySelectorAll('.seg-item').length,
+            out: Math.max(...boxes.map((b) => b.getBoundingClientRect().right - edge)),
+            sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          };
+        });
+        expect(at.pills).toBe(9);
+        expect(at.out, `${width}px: a step control sticks out of the card`).toBeLessThanOrEqual(0);
+        expect(at.sideways, `${width}px: the page scrolls sideways`).toBeLessThanOrEqual(0);
+      }).toPass({ timeout: 5000 });
+    }
   });
 
   test('a weight is held to what the database can store, and the field says so', async ({ page, request }) => {

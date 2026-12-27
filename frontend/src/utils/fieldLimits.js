@@ -43,6 +43,10 @@ export const FIELD_LIMITS = {
   // durable write is terminal -- so the box must never produce one.
   maxWeight: 9999.99,
 
+  // Not a length: the most reps a box takes (typed, or stepped with +). No column needs it; three digits
+  // are what the targets always took, and a fourth is a slip.
+  maxReps: 999,
+
   // Not a length: the most tags one exercise may carry for a person, mirroring ExerciseTagsRequest's
   // @Size(max = 50). Past it the server answers 400 and Customize said only "That didn't save. Try
   // again." -- which never worked on retry -- and cleared what was typed (Duet, 2026-12-18, F13).

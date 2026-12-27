@@ -24,9 +24,12 @@ public class RoutineLinks {
     private final AccountMembershipRepository membershipRepository;
     private final SubscriptionService subscriptionService;
     private final EmailProperties emailProperties;
+    private final FamilyRoutines familyRoutines;
 
     public RoutineLinks(RoutineRepository routineRepository, AccountMembershipRepository membershipRepository,
-                        SubscriptionService subscriptionService, EmailProperties emailProperties) {
+                        SubscriptionService subscriptionService, EmailProperties emailProperties,
+                        FamilyRoutines familyRoutines) {
+        this.familyRoutines = familyRoutines;
         this.routineRepository = routineRepository;
         this.membershipRepository = membershipRepository;
         this.subscriptionService = subscriptionService;
@@ -44,10 +47,11 @@ public class RoutineLinks {
         return routine.getShareCode() != null && sharerCanUseHuddle(routine);
     }
 
-    // The sharer is the routine's person (only your own routines can be shared). Their login must still
-    // exist and not be paused. An owner never pauses, so the plan is read only for anyone else.
+    // The sharer is the routine's person, or a Family routine's maker (only your own routines can be
+    // shared). Their login must still exist and not be paused. An owner never pauses, so the plan is
+    // read only for anyone else.
     private boolean sharerCanUseHuddle(Routine routine) {
-        Person person = routine.getPerson();
+        Person person = familyRoutines.makerOf(routine);
         Optional<AccountMembership> membership =
                 membershipRepository.findByAccount_IdAndPerson_Id(person.getAccount().getId(), person.getId());
         if (membership.isEmpty()) {
@@ -57,6 +61,11 @@ public class RoutineLinks {
         return role == AccountRole.OWNER
                 || MembershipStatus.forRole(role, subscriptionService.entitledPlan(person.getAccount().getId()))
                         == MembershipStatus.ACTIVE;
+    }
+
+    /** The name a shared link carries ("Pat S."). */
+    String sharedBy(Routine routine) {
+        return SharedByName.of(familyRoutines.makerOf(routine).getName());
     }
 
     /** This environment's web app (app.huddle.fitness, app.dev..., or local's). */

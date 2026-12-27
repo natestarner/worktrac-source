@@ -96,6 +96,8 @@ test.describe('Accessibility baseline', () => {
       parked!.y + parked!.height,
       'no part of the skip link may be visible while unfocused',
     ).toBeLessThanOrEqual(0);
+    // Pulling the page down on an iPhone shows what is parked above it.
+    await expect(skip).toHaveCSS('opacity', '0');
 
     // Tab from the document start: the skip link is deliberately the first thing focus reaches.
     // A fresh load, because closing the welcome dialog sends focus to the main content when the
@@ -104,6 +106,7 @@ test.describe('Accessibility baseline', () => {
     await expect(page.locator('#main-content')).toBeVisible();
     await page.keyboard.press('Tab');
     await expect(skip).toBeFocused();
+    await expect(skip).toHaveCSS('opacity', '1');
 
     // Polled, not sampled once -- the reveal is a transform transition, so a single boundingBox
     // read straight after the keypress catches it mid-flight (it returned -11.95 on the first cut

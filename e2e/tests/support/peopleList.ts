@@ -13,7 +13,7 @@ export function peopleList(page: Page): Locator {
 
 /** Profile, from the account menu, once its People list is on screen (an owner's or a trusted login's). */
 export async function openProfile(page: Page): Promise<void> {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Profile' }).click();
   await expect(peopleList(page)).toBeVisible();
 }

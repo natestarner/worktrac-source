@@ -83,13 +83,13 @@
       "expected": { "kind": "load", "sessionVolumes": [1000, 1000], "records": [false, false] }
     },
     {
-      "name": "a session of failed sets never takes a record of zero",
+      "name": "a failed set adds nothing beside real ones",
       "durationTracked": false,
       "sessions": [
-        [{ "weight": 0, "reps": 0, "unit": "lb" }],
-        [{ "weight": 0, "reps": 0, "unit": "lb" }]
+        [{ "weight": 0, "reps": 8, "unit": "lb" }, { "weight": 0, "reps": 0, "unit": "lb" }],
+        [{ "weight": 0, "reps": 8, "unit": "lb" }]
       ],
-      "expected": { "kind": "reps", "sessionVolumes": [0, 0], "records": [false, false] }
+      "expected": { "kind": "reps", "sessionVolumes": [8, 8], "records": [false, false] }
     },
     {
       "name": "nothing logged has no measure",

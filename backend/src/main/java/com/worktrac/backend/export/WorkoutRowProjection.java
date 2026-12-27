@@ -121,7 +121,9 @@ public class WorkoutRowProjection {
                         set.getElapsedSeconds(),
                         set.isClockTimed(),
                         set.isWeightNotRecorded(),
-                        set.isRepsNotRecorded()));
+                        set.isRepsNotRecorded(),
+                        set.getDistance(),
+                        set.getDistanceUnit()));
             }
         }
         return rows;

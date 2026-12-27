@@ -78,39 +78,55 @@ pattern. For any new derived value ask: is it wrong for someone with sets that h
 ## Routine stepping is index-based
 
 A routine may repeat an exercise, so `routineIndex`, `JUMP_TO_ROUTINE_INDEX`,
-`NEXT_EXERCISE_IN_ROUTINE` and the pills key on **position, never exercise id**. With adjacent
+`NEXT_EXERCISE_IN_ROUTINE` and the card's pictures key on **position, never exercise id**. With adjacent
 duplicates "Next exercise" leaves the exercise unchanged, and both write to one set list. Correct.
 
-- **A green pill means a set was logged AT that step**, never "it's behind you"
+- **A green check means a set was logged AT that step**, never "it's behind you"
   (`utils/routineProgress.js`, the one derivation). Done = the index is in `routineLoggedSteps`,
   recorded synchronously. An off-script set credits the first position only if none is recorded.
+  **A step with a target number of sets is done at that many**, counted from `routineSets` (sets logged
+  at that step in this run, nothing from outside it); its picture reads ×3, 1/3, then the check.
 - **⚠️ Don't also require the exercise to be in `useSessionEntries`**: a set leaves it between its
   save and `history`'s refetch, so a step just logged would count as skipped.
-- Un-greening is explicit (Remove on "Session exercises"); deleting sets one by one leaves it done.
+- Un-greening is explicit: Remove on "This workout", or deleting the last set logged at that step.
 - Skipped = not done and before the furthest point reached. "Next exercise" only goes forward; with
-  nothing ahead it reads "Finish routine". The pills are the way back.
-- A pill's status is in its `aria-label` ("Bench Press, done"), not an `sr-only` span or colour alone.
-- **The Target line is text and NEVER prefills anything**, read by position. On a timed routine it
-  adds time, rest (`restAfter`) and note through `timedSteps.js#formatStepTarget`. No countdown here.
+  nothing ahead there is no Next (the phone bar says Finish). The pictures are the way back.
+- A picture's status is in its `aria-label` ("Bench Press, done"), not an `sr-only` span or colour alone.
+- **On a self-paced routine the target is the summary card's FIRST page** (`TargetPage`) and what each set
+  starts from (`log-entry.md`); there is no Target line. Only at the step's own exercise.
+- **The Target line is a TIMED routine's, is text and never prefills**, read by position. It adds time, rest (`restAfter`) and note through `timedSteps.js#formatStepTarget`. No countdown here.
 - **While the player runs someone's routine** (`inPlayer`): no routine card, no Target line, no rest
   timer, and a set logged carries the player's step (`playerStepIdFor`). See `timed-player.md`.
 
-### Routine controls live in the card, never gated on `selectedExercise`
+### The routine card (`RoutineRunCard.jsx`) and the routine's bar (`layout/RoutineBar.jsx`)
 
-The card renders above both the picker and the exercise, and both are normal mid-routine places.
-`Next exercise` / `Finish routine` is ungated, and `End routine` is reachable from step 1.
+The card renders above both the picker and the exercise, and both are normal mid-routine places, so
+nothing in it is gated on `selectedExercise`. `End routine` is reachable from step 1.
+
+- **Exactly one Next is on screen.** It is the bar's, on every tab and at every width. Where the bar
+  is taken (`barHasNext` false: a timed run) the card shows its own. No "Up next" panel in the card: Nate
+  had it removed (2026-12-26). Change one side and check the other.
+- **`End routine` becomes a tinted `Finish routine` only when every exercise has its check.** The
+  bar then shows `Finish` at every size, in place of `End workout`. No finish block in the card: Nate
+  turned one down.
+- **Next is named `Next exercise` (the bar's last is `Finish routine`), never the exercise's name**
+  (that is its description), or it collides with the picture of the same name.
+- **Next ignores the second half of a double tap** (`useMultiTapGuard`): it would skip an exercise.
+- Motion only for a change made while the card is on screen, and never one that delays a tap.
 
 - **`Finish routine`, `End routine` and the bar's `End workout` during a routine open ONE sheet**
   (`EndWorkoutSheet`'s `RoutineActions`, facts from `routineProgress.js#routineQuestion`): "End
   routine & workout", "End routine only", "Back to routine". No second confirm, no toast instead.
   "End routine only" leaves the open exercise alone.
-- With a set in the routine, the same sheet shows its card and records (`sessionRecap.js`,
-  `workoutHeadline.js#workoutRecords`), never a first-ever set alone. "Workout done" follows only
-  when the workout held more than the routine, the routine had no set, `freshWorkout` is missing, or
-  the household question is due; otherwise a toast, "Workout saved to History."
+- **Every exercise done (`finished`): it is the workout's own sheet instead** (Nate, 2026-12-26: the
+  routine's was "the wrong card"): "End this workout?", its card and headline, "Keep logging" (ends
+  the routine only) and "End workout". A timed review's save follows the same rule.
+- That sheet always shows the WHOLE workout's card, its records (`workoutHeadline.js#workoutRecords`)
+  and no steps card, so nothing follows it but a toast ("Workout done" only asks the household
+  question). Two ending sheets in a row is what Nate rejected, twice.
 - With no live session, or while editing a past one, only the routine can end (`canEndWorkout`), and
   SessionBar doesn't auto-close the sheet.
-- On Finish, "skipped" counts every step not done; on an early End, the pills' own count.
+- On Finish, "skipped" counts every step not done; on an early End, the card's own count.
 - Labels contain each other ("End routine" ⊂ "End routine only"): scope test selectors to the dialog.
 - "← Log" and "Exercise history →" sit ABOVE the card and belong to `LogTab`, not `ExerciseDetail`.
 
@@ -153,15 +169,25 @@ The card renders above both the picker and the exercise, and both are normal mid
   portrait page "landscape" and the form collapsed to 0px. Same for any height-based query
   (`docs/incidents/2026-11-27-brave-keyboard-collapses-log-form.md`).
 - The empty sets column (`.log-sets-empty`) shows only in that layout and not while loading. A test
-  for "the list is showing" looks for `.log-sets-list`, not the "This session" heading.
+  for "the list is showing" looks for `.log-sets-list`, not the "This workout" heading.
 
-## The past-session frame
+## Editing a past workout
 
 - **The wrapper `<section>` and body `<div>` always render; only classes toggle**, or the picker and
-  exercise remount and lose state. The outline means "past session" and nothing else.
-- The heading says "Adding/editing"; e2e selects by it.
-- `PastSessionTimes.jsx` is a gated write. Date and Start move the whole workout; End moves only the
-  end (`endIsoFor`). Fields keep a draft while focused, save on blur or Enter, and save nothing when
-  half-typed (`validity.badInput`), which would clear the length. No End while in progress.
+  exercise remount and lose state.
+- **The day says which workout this is**: `PastWorkoutHeader`'s date, never "Today", and
+  "Goes into {day}" under Log set. Keep both; the header scrolls away. With an exercise open the card is
+  one line (`slim`), so Log set is on a phone's screen.
+- `PastSessionTimes.jsx` (the Date and time sheet) is one gated write on Save. The day and Start
+  move the whole workout; End moves only the end (`endIsoFor`). It saves nothing when half-typed
+  (`validity.badInput`), which would clear the length. No End and no Delete while in progress.
+- **It closes on every way out**: another screen or a reload (`AppShell`, `keepsPastWorkoutOpen`), a
+  person switch and a routine start (the reducer). Left open, the next set meant for today went into the
+  old workout. So the app never reloads itself for an update while it is open.
+- **No routine mixes with it**: `LogTab` offers none to start, and puts a running one away until Done.
+- **Its sheet and "Log a past workout" ask with the same rows, `WorkoutWhen.jsx`**; the button stays in
+  view in `.when-foot`.
+- **Delete workout waits for the outbox** (`hasUnsyncedWrites`), then leaves only after the server
+  answers.
 - **`UPDATE_EDITING_SESSION` takes a `personId` and checks the session id**, so a late answer can't
   reopen the frame or land on another person.

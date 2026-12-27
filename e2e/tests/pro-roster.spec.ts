@@ -13,7 +13,7 @@ test.describe('Pro — the roster', () => {
 
   // The entry point is gated on PlanFeature.ROSTER, so a Free or Plus household has no door here.
   async function openRoster(page) {
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Clients' }).click();
   }
 
@@ -66,7 +66,7 @@ test.describe('Pro — the roster', () => {
     await setBillingPlan(request, ownerEmail, 'PLUS');
     await page.reload();
 
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
 
     await expect(page.getByRole('menuitem', { name: 'Clients' })).toHaveCount(0);
     // The rest of the menu is untouched -- this is one hidden item, not a broken menu.
@@ -130,7 +130,7 @@ test.describe('Pro — the roster', () => {
     await setMemberVisibility(request, ownerEmail, false);
     await loginAs(page, dana.email, dana.password);
 
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
 
     await expect(page.getByRole('menuitem', { name: 'Clients' })).toHaveCount(0);
     // Their own screens are untouched -- private is not read-only, and this is one hidden item.

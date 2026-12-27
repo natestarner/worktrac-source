@@ -33,6 +33,9 @@ Full narrative and the reasoning: `docs/architecture/ai-connector.md`.
   (`PersonService.mayWrite`), narrowed to yourself without `PlanFeature.AI_HOUSEHOLD_SHARING` (Pro,
   v1). Never cache it in the connection: the grant table is necessary, not sufficient.
   `aMemberLoginCanShareOnlyThemselves` fails if the rule goes (verified red).
+- **Whoever connects confirms "I'm 18 or older", and the SERVER refuses without it**
+  (`AiOAuthService.approve`), for every app and role. The Claude directory appeal, terms and privacy
+  policy say so. `connectingNeedsTheEighteenOrOlderConfirmationAndTheRequestSurvivesWithoutIt`.
 - **Registration refuses any callback that is not a named app's (Claude, ChatGPT, Grok) or
   loopback** (`AiClientRegistry`). That one rule IS "named apps only". Adding an app is a product
   decision made one app at a time with its exact published callback, a `Kind`, a mark and copy

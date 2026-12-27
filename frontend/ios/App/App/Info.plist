@@ -49,6 +49,15 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- The workout on the Lock Screen (LiveActivityPlugin.swift). -->
+	<!-- And the workout that keeps it current while locked (WorkoutSessionPlugin.swift). Apple wants
+	     both Health strings from any app that has the capability, though Huddle asks to read nothing. -->
+	<key>NSHealthShareUsageDescription</key>
+	<string>Huddle doesn't read your health data.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Huddle runs a workout while you play a routine, so your Lock Screen can show each exercise in turn. If you turn it on in App settings, it also saves your finished workouts.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

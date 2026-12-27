@@ -1,10 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { addDays, todayStr } from '../../utils/dateRange';
 import SummaryCards from './SummaryCards';
 
 function overview(overrides = {}) {
   return {
     currentStreakWeeks: 1,
+    streakMayBeLonger: false,
     workoutsThisWeek: 1,
     workoutsLastWeek: 0,
     volumeThisMonthLb: 2835,
@@ -40,5 +42,29 @@ describe('SummaryCards wording', () => {
     render(<SummaryCards overview={overview({ volumeLastMonthLb: 2000, volumeThisMonthLb: 2500 })} defaultUnit="lb" />);
     expect(screen.getByText('+25% vs last month')).toBeInTheDocument();
     expect(screen.queryByText('Nothing the 30 days before to compare')).toBeNull();
+  });
+});
+
+// Volume adds up weight, so a month of push-ups is 0 lb without being a month of nothing.
+describe('SummaryCards with no weighted sets', () => {
+  const none = { volumeThisMonthLb: 0, volumeLastMonthLb: 0 };
+
+  it('says so when there were sets', () => {
+    render(<SummaryCards overview={overview({ ...none, workoutDays: [{ date: todayStr(), setCount: 3 }] })} defaultUnit="lb" />);
+    expect(screen.getByText('No weighted sets in the last 30 days')).toBeInTheDocument();
+  });
+
+  it('says there were none when the last ones are older', () => {
+    render(<SummaryCards overview={overview({ ...none, workoutDays: [{ date: addDays(todayStr(), -30), setCount: 3 }] })} defaultUnit="lb" />);
+    expect(screen.getByText('No sets logged in the last 30 days')).toBeInTheDocument();
+  });
+});
+
+describe('SummaryCards streak', () => {
+  it('counts the weeks, and says there may be more where a Free window hides them', () => {
+    const { rerender } = render(<SummaryCards overview={overview({ currentStreakWeeks: 105 })} defaultUnit="lb" />);
+    expect(screen.getByText('105 weeks')).toBeInTheDocument();
+    rerender(<SummaryCards overview={overview({ currentStreakWeeks: 13, streakMayBeLonger: true })} defaultUnit="lb" />);
+    expect(screen.getByText('13+ weeks')).toBeInTheDocument();
   });
 });

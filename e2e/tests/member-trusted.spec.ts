@@ -55,7 +55,7 @@ test.describe('Trusted logins', () => {
     // The owner's toggle, through the real Profile screen. A reload first so the list reflects the
     // login the test route just made.
     await page.reload();
-    await page.locator('.header-bar').getByRole('button', { name: /^Nate/ }).click();
+    await page.locator('.account-menu').getByRole('button', { name: /^Nate/ }).click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
     // Nobody is trusted yet, and the list says so without opening anything.
     await expect(personTag(page, 'Trusted')).toHaveCount(0);
@@ -75,7 +75,7 @@ test.describe('Trusted logins', () => {
     await loginAs(page, jess.email, jess.password);
 
     // Profile names the role in the family's word.
-    await page.locator('.header-bar').getByRole('button', { name: /^Jess/ }).click();
+    await page.locator('.account-menu').getByRole('button', { name: /^Jess/ }).click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
     await expect(page.getByText('Trusted member', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /Back/ }).click();

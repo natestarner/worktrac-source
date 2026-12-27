@@ -83,8 +83,17 @@ jobs:
           SCREENSHOTS: mobile-ci-out/iPhone
         run: bash scripts/ios-maestro.sh build/Build/Products/Debug-iphonesimulator/App.app mobile-ci-out/maestro ../e2e/mobile/launch.yaml
 
+      # Pictures to look at, not a check: a runner with no Watch simulator must not hold the iPhone app back.
+      - name: Apple Watch -- a picture of every screen
+        continue-on-error: true
+        timeout-minutes: 12
+        run: bash ../scripts/watch-screens.sh build/Build/Products/Debug-iphonesimulator/App.app/Watch/HuddleWatch.app mobile-ci-out/Watch
+
+      # Pictures and a record, not checks: a release must not stop because GitHub couldn't store them
+      # (2026-12-25, after everything had passed).
       - uses: actions/upload-artifact@v7
         if: always()
+        continue-on-error: true
         with:
           name: ios-simulator
           path: frontend/mobile-ci-out/
@@ -95,6 +104,7 @@ jobs:
         working-directory: .
         run: echo "$GITHUB_SHA" > ios-tested.txt
       - uses: actions/upload-artifact@v7
+        continue-on-error: true
         with:
           name: ${{ needs.changed.outputs.name }}
           path: ios-tested.txt

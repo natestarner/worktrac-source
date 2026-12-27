@@ -37,7 +37,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
     await expect(page).toHaveURL(/\/app\/log/);
     await expect(offlineSavedLocallyBanner(page)).toBeVisible();
     // The person from the snapshot renders -- proof we booted an authenticated session offline.
-    await expect(page.locator('.person-pill-bar').getByRole('button', { name: /Jordan/ })).toBeVisible();
+    await expect(page.locator('.person-pill-scroll').getByRole('button', { name: /Jordan/ })).toBeVisible();
 
     await page.context().setOffline(false);
   });
@@ -226,7 +226,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
   // (1s default), so a reload landing inside that window boots from a snapshot taken BEFORE the
   // end. The restored session carries a REAL id -- unlike the `{ id: null }` offline placeholder
   // contextSessionId is built to ignore -- so the finished session gets treated as live and its
-  // still-cached sets render under "This session". See
+  // still-cached sets render under "This workout". See
   // docs/incidents/2026-08-08-ended-workout-resurrected-by-persisted-cache.md.
   //
   // NOTE this does NOT deterministically reproduce that race -- whether the reload beats the
@@ -235,7 +235,7 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
   // pin ("an ended workout stays ended across a reload, through the real service worker"). The
   // guard itself is covered deterministically in frontend/src/hooks/useLiveSession.test.jsx, which
   // forces the pre-end snapshot via a dehydrate/hydrate round trip and genuinely fails without it.
-  test('an ended workout stays ended across a reload, instead of resurfacing as "This session"', async ({ page, request }) => {
+  test('an ended workout stays ended across a reload, instead of resurfacing as "This workout"', async ({ page, request }) => {
     await registerHousehold(page, request, 'Quinn', INSTALLED);
     await pickExercise(page, 'Barbell Bench Press');
     await tapLogSet(page);
@@ -262,12 +262,12 @@ test.describe('Offline mode — durability across reload and cold boot (PWA/prev
     // screen: reaching it needs the exercise catalog, which an immediate reload hasn't re-warmed,
     // and that would make this spec fail for a reason unrelated to what it's testing. If
     // liveSession is suppressed here, contextSessionId is null and the ended session's cached
-    // sets cannot reach "This session" -- that leak is downstream of exactly this value.
+    // sets cannot reach "This workout" -- that leak is downstream of exactly this value.
     await expect(page.getByText(/Session in progress/)).toBeHidden();
     // The person pill's live-session dot is the other consumer of the same query -- same signal
     // offline-reads.spec.ts uses.
     await expect(
-      page.locator('.person-pill-bar').getByRole('button', { name: /Quinn/ }).getByTestId('live-session-dot'),
+      page.locator('.person-pill-scroll').getByRole('button', { name: /Quinn/ }).getByTestId('live-session-dot'),
     ).toHaveCount(0);
 
     await page.context().setOffline(false);

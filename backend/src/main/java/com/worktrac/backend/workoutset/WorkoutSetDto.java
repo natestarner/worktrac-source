@@ -11,15 +11,18 @@ import java.time.Instant;
 // elapsedSeconds, clockTimed and weightNotRecorded (phase 5) are new fields, so a build that predates
 // them ignores them: it never sees a rep set's time as a hold, and shows an unrecorded weight as 0.
 // clockTimed/weightNotRecorded are null (absent) unless true.
+//
+// distance and distanceUnit (V178) are null together: how far a timed set went, as entered.
 public record WorkoutSetDto(Long id, Long sessionId, Long exerciseId, BigDecimal weight, int reps,
                              Integer durationSeconds, String unit, Instant createdAt, Integer restSeconds,
                              Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded,
-                             Boolean repsNotRecorded) {
+                             Boolean repsNotRecorded, BigDecimal distance, String distanceUnit) {
 
     public static WorkoutSetDto from(WorkoutSet set) {
         return new WorkoutSetDto(set.getId(), set.getSession().getId(), set.getExercise().getId(),
                 set.getWeight(), set.getReps(), set.getDurationSeconds(), set.getUnit(), set.getCreatedAt(),
                 set.getRestSeconds(), set.getElapsedSeconds(), set.isClockTimed() ? Boolean.TRUE : null,
-                set.isWeightNotRecorded() ? Boolean.TRUE : null, set.isRepsNotRecorded() ? Boolean.TRUE : null);
+                set.isWeightNotRecorded() ? Boolean.TRUE : null, set.isRepsNotRecorded() ? Boolean.TRUE : null,
+                set.getDistance(), set.getDistanceUnit());
     }
 }

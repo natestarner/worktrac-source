@@ -60,8 +60,8 @@ const linkStyle = {
   minHeight: 44,
   padding: '0 var(--space-4)',
   borderRadius: 'var(--radius-full)',
-  background: 'var(--color-warning-text)',
-  color: 'var(--color-warning-bg)',
+  border: '1px solid currentColor',
+  color: 'var(--color-warning-text)',
   fontWeight: 'var(--weight-bold)',
   textDecoration: 'none',
 };

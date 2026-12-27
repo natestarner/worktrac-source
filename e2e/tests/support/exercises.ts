@@ -1,4 +1,4 @@
-import { Page, expect } from '@playwright/test';
+import { Locator, Page, expect } from '@playwright/test';
 
 // After the favorites redesign, a newly-registered person's Log picker is empty (it only shows
 // their favorites and previously-logged exercises). Selecting an exercise for the first time
@@ -106,7 +106,7 @@ export async function addExerciseToRoutine(page: Page, name: string) {
 // "Enter a weight" on the first set of an exercise that expects one. For "is the exercise screen
 // open?" checks; tap it with tapLogSet.
 export function logSetButton(page: Page) {
-  return page.getByRole('button', { name: /^(Log set|Enter a weight)/ });
+  return page.getByRole('button', { name: /^(Log set|Enter (a weight|reps|a time))/ });
 }
 
 // Taps Log set for whatever is on screen, the way every spec did before load types (2026-11-24).
@@ -200,6 +200,12 @@ export async function addedWeightField(page: Page, unit = 'lb') {
   return page.getByRole('textbox', { name: `Added (${unit})`, exact: true });
 }
 
+// A blank box is not a 0: its number hasn't been filled in yet.
+async function shownNumber(value: Locator) {
+  const text = await value.inputValue();
+  return text === '' ? NaN : Number(text);
+}
+
 export async function setStepper(page: Page, label: StepperLabel, target: number) {
   if (label === 'Weight') await revealWeight(page);
   const value = stepperRow(page, label).locator('.stepper-value');
@@ -207,10 +213,10 @@ export async function setStepper(page: Page, label: StepperLabel, target: number
   await expect
     .poll(
       async () => {
-        if (Number(await value.inputValue()) === target) return target;
+        if ((await shownNumber(value)) === target) return target;
         await value.fill(String(target));
         await value.press('Enter');
-        return Number(await value.inputValue());
+        return await shownNumber(value);
       },
       { timeout: 20000 },
     )
@@ -236,15 +242,15 @@ export async function setStepperPair(page: Page, weight: number, reps: number) {
     .poll(
       async () => {
         await revealWeight(page);
-        if (Number(await stepperValue(page, 'Weight').inputValue()) !== weight) {
+        if ((await shownNumber(stepperValue(page, 'Weight'))) !== weight) {
           await setStepper(page, 'Weight', weight);
         }
-        if (Number(await stepperValue(page, 'Reps').inputValue()) !== reps) {
+        if ((await shownNumber(stepperValue(page, 'Reps'))) !== reps) {
           await setStepper(page, 'Reps', reps);
         }
-        const w = await stepperValue(page, 'Weight').inputValue();
-        const r = await stepperValue(page, 'Reps').inputValue();
-        return `${Number(w)}x${Number(r)}`;
+        const w = await shownNumber(stepperValue(page, 'Weight'));
+        const r = await shownNumber(stepperValue(page, 'Reps'));
+        return `${w}x${r}`;
       },
       { timeout: 30000 },
     )

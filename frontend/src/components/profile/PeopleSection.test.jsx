@@ -3,6 +3,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PeopleSection from './PeopleSection';
 import { listLogins, inviteLogin, revokeLogin, unlockLogin, setLoginRole } from '../../api/logins';
+import { queryClient } from '../../lib/queryClient';
+import { queryKeys } from '../../api/queryKeys';
 import { removePerson, updatePerson } from '../../api/people';
 
 vi.mock('../../api/logins', () => ({
@@ -369,6 +371,23 @@ describe('PeopleSection', () => {
     await waitFor(() => expect(removePerson).toHaveBeenCalledWith(4));
     expect(refreshPeople).toHaveBeenCalled();
     expect(screen.queryByRole('dialog', { name: 'Robin' })).not.toBeInTheDocument();
+  });
+
+  // Removing whoever made one used to delete it for everyone (Duet, 2026-12-25).
+  it('says family routines stay, when there are any', async () => {
+    const said = async () => {
+      fireEvent.click(within(await openSheet('Robin')).getByRole('button', { name: 'Remove Robin' }));
+      return openConfirm.mock.calls.at(-1)[0];
+    };
+    renderSection();
+    expect(await said()).not.toMatch(/family/i);
+
+    queryClient.setQueryData(queryKeys.routines(4), [{ id: 1, family: true }]);
+    queryClient.setQueryData(queryKeys.subscription(), {});
+    expect(await said()).toMatch(/Family routines stay\./);
+    // Plan's "12 of 15 clients" counts them.
+    await waitFor(() => expect(queryClient.getQueryState(queryKeys.subscription()).isInvalidated).toBe(true));
+    queryClient.clear();
   });
 });
 

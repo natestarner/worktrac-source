@@ -68,8 +68,9 @@ name: Tapping the search opens the search screen
 - scrollUntilVisible:
     element: '\+ Add your own exercise'
     direction: DOWN
-    # Each swipe-and-look took 9-12s on the runner (2026-11-26).
-    timeout: 60000
+    # Each swipe-and-look took 9-12s on the runner (2026-11-26). The Intel Macs are slower: the last
+    # swipe reached the button just as 60s ran out (2026-12-24).
+    timeout: 120000
 - takeScreenshot: mobile-flows-out/09-results-end
 - tapOn: '\+ Add your own exercise'
 - extendedWaitUntil:

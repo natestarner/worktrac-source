@@ -16,15 +16,16 @@ import { muscleSets as countMuscleSets } from '../utils/muscleSets';
 export function useTrendsOverview(personId, weeks) {
   const stats = useStatsFromHistory(personId);
   const hiddenSessions = stats.historyWindow?.hiddenSessions ?? 0;
+  const windowStart = stats.historyWindow?.windowStart ?? null;
   const day = new Date().toDateString();
   const overview = useMemo(
     () =>
       stats.status === 'ready'
-        ? trendsOverview(stats.digests, { weeks, zone: VIEWER_ZONE, now: Date.now(), hiddenSessions })
+        ? trendsOverview(stats.digests, { weeks, zone: VIEWER_ZONE, now: Date.now(), hiddenSessions, windowStart })
         : null,
     // `day` stands in for Date.now(): the overview only changes with the calendar date.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stats.status, stats.digests, weeks, hiddenSessions, day],
+    [stats.status, stats.digests, weeks, hiddenSessions, windowStart, day],
   );
   const { exercises } = useExercises();
   const muscleSets = useMemo(

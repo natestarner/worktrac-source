@@ -4,7 +4,7 @@ import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercis
 import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
 
 function personPill(page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(name) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) });
 }
 
 test.describe('Connectivity transitions', () => {
@@ -74,7 +74,7 @@ test.describe('Connectivity transitions', () => {
     await dismissPrCelebration(page);
     await expect(outboxCountText(page, 1)).toBeVisible();
 
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
 
     await expect(page.getByRole('alertdialog', { name: 'Unsynced changes' })).toBeVisible();
@@ -90,7 +90,7 @@ test.describe('Connectivity transitions', () => {
     // Reconnect, let it drain, then logout goes through with no warning.
     await goOnline(page);
     await waitForOutboxDrain(page);
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);
   });

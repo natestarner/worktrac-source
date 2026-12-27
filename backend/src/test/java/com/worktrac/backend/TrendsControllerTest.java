@@ -209,18 +209,18 @@ class TrendsControllerTest extends AbstractIntegrationTest {
 
     @Test
     void exerciseTrendBucketsByTheRequestedZoneNotServerUtc() throws Exception {
-        // 2026-01-05T23:30 America/New_York (EST, UTC-5 in January) is 2026-01-06T04:30Z --
+        // 2026-01-04T23:30 America/New_York (EST, UTC-5 in January) is 2026-01-05T04:30Z --
         // a session logged late evening local time that has already rolled into the next
-        // UTC calendar day. Without the zone param this used to land on "2026-01-06"
+        // UTC calendar day. Without the zone param this used to land on "2026-01-05"
         // (wrong day, and liable to collide with a session actually logged the next day).
-        long sessionId = createPastSession("2026-01-06T04:30:00Z");
+        long sessionId = createPastSession("2026-01-05T04:30:00Z");
         logSet(sessionId, 100, 5);
 
         String utcResponse = mockMvc.perform(get("/api/people/" + personId + "/trends/exercises/" + exerciseId + "?weeks=6")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertEquals("2026-01-06", objectMapper.readTree(utcResponse).get(0).get("date").asText(),
+        assertEquals("2026-01-05", objectMapper.readTree(utcResponse).get(0).get("date").asText(),
                 "default (no zone param) buckets by UTC");
 
         String nyResponse = mockMvc.perform(get("/api/people/" + personId + "/trends/exercises/" + exerciseId
@@ -228,7 +228,7 @@ class TrendsControllerTest extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertEquals("2026-01-05", objectMapper.readTree(nyResponse).get(0).get("date").asText(),
+        assertEquals("2026-01-04", objectMapper.readTree(nyResponse).get(0).get("date").asText(),
                 "with zone=America/New_York the session buckets to the viewer's local calendar day");
     }
 
@@ -236,8 +236,9 @@ class TrendsControllerTest extends AbstractIntegrationTest {
     void overviewBucketsWorkoutCountByTheRequestedZoneNotServerUtc() throws Exception {
         // Same cross-midnight session as above, but checked against the weekly overview's
         // per-day workout counting via workoutsThisWeek/workoutsLastWeek so a session
-        // doesn't appear to happen on (or get double-counted against) the wrong day.
-        long sessionId = createPastSession("2026-01-06T04:30:00Z");
+        // doesn't appear to happen on (or get double-counted against) the wrong day. Monday in UTC,
+        // still Sunday in New York: last week's.
+        long sessionId = createPastSession("2026-01-05T04:30:00Z");
         logSet(sessionId, 100, 5);
 
         String nyResponse = mockMvc.perform(get("/api/people/" + personId
@@ -248,8 +249,9 @@ class TrendsControllerTest extends AbstractIntegrationTest {
         JsonNode overview = objectMapper.readTree(nyResponse);
         JsonNode weeks = overview.get("weeks");
         assertEquals("2026-01-05", weeks.get(weeks.size() - 1).get("weekStart").asText(),
-                "the week containing the session's local calendar day");
-        assertEquals(1, overview.get("workoutsThisWeek").asInt());
+                "the viewer's own week");
+        assertEquals(0, overview.get("workoutsThisWeek").asInt());
+        assertEquals(1, overview.get("workoutsLastWeek").asInt());
     }
 
     @Test
@@ -290,7 +292,7 @@ class TrendsControllerTest extends AbstractIntegrationTest {
 
     @Test
     void workoutDaysBucketByTheRequestedZoneNotServerUtc() throws Exception {
-        logSet(createPastSession("2026-01-06T04:30:00Z"), 100, 5); // 2026-01-05 23:30 in New York
+        logSet(createPastSession("2026-01-05T04:30:00Z"), 100, 5); // 2026-01-04 23:30 in New York
 
         String response = mockMvc.perform(get("/api/people/" + personId
                         + "/trends/overview?weeks=4&zone=America/New_York")
@@ -300,7 +302,7 @@ class TrendsControllerTest extends AbstractIntegrationTest {
         JsonNode days = objectMapper.readTree(response).get("workoutDays");
 
         assertEquals(1, days.size());
-        assertEquals("2026-01-05", days.get(0).get("date").asText());
+        assertEquals("2026-01-04", days.get(0).get("date").asText());
     }
 
     @Test
@@ -406,7 +408,7 @@ class TrendsControllerTest extends AbstractIntegrationTest {
         long earlier = createPastSession("2026-01-05T09:00:00Z");
         logSet(earlier, 0, 10);
         logSet(earlier, 0, 10);
-        long today = createPastSession("2026-01-12T09:00:00Z");
+        long today = createPastSession("2026-01-05T11:00:00Z");
         logSet(today, 0, 30);
 
         JsonNode summary = getSummary(today);
@@ -424,7 +426,7 @@ class TrendsControllerTest extends AbstractIntegrationTest {
     // No earlier session: null, never 0 -- the client's first-workout rule keys on exactly this.
     @Test
     void summaryHasNoPriorSessionVolumeOnTheFirstWorkout() throws Exception {
-        long today = createPastSession("2026-01-12T09:00:00Z");
+        long today = createPastSession("2026-01-05T11:00:00Z");
         logSet(today, 100, 5);
 
         JsonNode summary = getSummary(today);
@@ -444,7 +446,7 @@ class TrendsControllerTest extends AbstractIntegrationTest {
         logSet(best, 110, 8); // 1880 lb
         long last = createPastSession("2026-01-05T09:00:00Z");
         logSet(last, 90, 10); // 900 lb
-        long today = createPastSession("2026-01-12T09:00:00Z");
+        long today = createPastSession("2026-01-05T11:00:00Z");
         logSet(today, 200, 20); // 4000 lb -- would win if the session in view were not excluded
 
         JsonNode summary = getSummary(today);
@@ -465,7 +467,7 @@ class TrendsControllerTest extends AbstractIntegrationTest {
         logSet(first, 100, 10);
         long repeat = createPastSession("2026-01-05T09:00:00Z");
         logSet(repeat, 100, 10);
-        long today = createPastSession("2026-01-12T09:00:00Z");
+        long today = createPastSession("2026-01-05T11:00:00Z");
         logSet(today, 50, 5);
 
         assertEquals(first, getSummary(today).get("bestVolumeSession").get("sessionId").asLong());
@@ -477,7 +479,7 @@ class TrendsControllerTest extends AbstractIntegrationTest {
     void noBestVolumeSessionWithOnlyOneEarlierSession() throws Exception {
         long earlier = createPastSession("2026-01-05T09:00:00Z");
         logSet(earlier, 100, 10);
-        long today = createPastSession("2026-01-12T09:00:00Z");
+        long today = createPastSession("2026-01-05T11:00:00Z");
         logSet(today, 100, 5);
 
         JsonNode summary = getSummary(today);

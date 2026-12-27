@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { usePlayClock, useTimedPlay } from '../../context/TimedPlayContext';
+import { useBarSwipe } from '../../hooks/useBarSwipe';
 import { useExercises } from '../../hooks/useExercises';
 import { SEGMENT, viewOf } from '../../utils/timedPlay';
 import { formatTime } from '../../utils/datetime';
@@ -14,7 +15,7 @@ import PartsBar from './PartsBar';
 // The mini player (phase 4, reworked from the player hand-off, Dec 10, and slimmed in Duet loop 4,
 // Dec 21): what the session bar shows while a timed routine plays and the player is not on screen.
 // One 52px row in the session bar's place and at its height, in the surface color with a top border:
-// the parts as one unlabeled line along the top edge, the step's 36px picture (the next one, faded
+// the parts as one unlabeled line along the top edge (the bottom one on a phone), the step's 36px picture (the next one, faded
 // under "Next", while resting), its name and note, where the run is, the big time, and ONE button for
 // what the moment needs (Pause/Play, Done, "1 of 3", Next, Start, Review).
 //
@@ -34,9 +35,6 @@ import PartsBar from './PartsBar';
 // run stopped early; Duet, Dec 11), and Review. The state is on the second line because a long name
 // is cut off, and it took "ended" with it (320px, Dec 13).
 
-const SWIPE_PX = 24;
-const CAPTURE_PX = 8; // moved this far, the bar keeps the pointer (onPointerMove)
-
 export default function PlayingBar() {
   const play = useTimedPlay();
   const { run } = play;
@@ -44,34 +42,11 @@ export default function PlayingBar() {
   const { exercises } = useExercises();
   const personOf = usePlayPeople();
   const [checksOpen, setChecksOpen] = useState(false);
-  const swipeFrom = useRef(null);
   const view = viewOf(run, now);
   const inReview = play.inReview;
   const following = play.following;
 
-  const onPointerDown = (e) => {
-    swipeFrom.current = e.clientY;
-  };
-  // Once a finger or the mouse has moved, the bar keeps the pointer, so letting go above it still
-  // ends the swipe here (Duet loop 4 round 2: a mouse drag up released off the bar and did nothing).
-  // Not at pointerdown: a captured pointer's click goes to the bar, and a tap on its button would
-  // stop reaching the button.
-  const onPointerMove = (e) => {
-    const from = swipeFrom.current;
-    if (from == null || Math.abs(e.clientY - from) < CAPTURE_PX) return;
-    if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.setPointerCapture?.(e.pointerId);
-  };
-  const onPointerCancel = () => {
-    swipeFrom.current = null;
-  };
-  const onPointerUp = (e) => {
-    const from = swipeFrom.current;
-    swipeFrom.current = null;
-    if (from == null) return;
-    const dy = e.clientY - from;
-    if (dy <= -SWIPE_PX) play.openPlayer();
-    else if (dy >= SWIPE_PX) setChecksOpen(false);
-  };
+  const swipe = useBarSwipe({ onUp: play.openPlayer, onDown: () => setChecksOpen(false) });
 
   const onStep = view.kind === SEGMENT.STEP;
   const together = view.people.length > 1;
@@ -119,10 +94,7 @@ export default function PlayingBar() {
       className="session-bar playing-bar"
       role="region"
       aria-label="Routine playing"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerCancel}
+      {...swipe}
     >
       {showChecks && (
         <ul className="playing-bar-checks" id="playing-bar-checks" aria-label="Checks">

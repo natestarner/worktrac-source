@@ -75,7 +75,7 @@ test.describe('routines list', () => {
     // And Start on the page starts it.
     await page.getByRole('button', { name: 'Zorp Push', exact: true }).click();
     await page.getByRole('button', { name: 'Start Zorp Push', exact: true }).click();
-    await expect(page.getByText('1 of 2')).toBeVisible();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
   });
 
   test('sort is remembered per person, and search narrows the list', async ({ page, request }) => {

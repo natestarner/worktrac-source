@@ -4,7 +4,7 @@ import { tryForceUpdate } from '../../lib/swUpdate';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useLiveSession } from '../../hooks/useLiveSession';
-import { useRoutineQuestion } from '../../hooks/useRoutineQuestion';
+import { useRunningRoutine } from '../../hooks/useRunningRoutine';
 import { allowScreenSleep, keepScreenAwake } from '../../lib/native';
 import { useRestTimerPreference } from '../../hooks/useRestTimerPreference';
 import { DEFAULT_REST_TARGET_SECONDS } from '../../utils/restTarget';
@@ -17,6 +17,8 @@ import { IconTimer } from '../shared/icons';
 import { useExerciseScreen } from '../log/useExerciseScreen';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import PlayingBar from '../timed/PlayingBar';
+import { routineQuestion } from '../../utils/routineProgress';
+import RoutineBar from './RoutineBar';
 
 // The bottom chrome: one fixed bar carrying the active person's session state, their rest progress,
 // and the way out of the workout. It replaces TWO things -- LogTab's in-flow "Session in progress"
@@ -45,9 +47,9 @@ export default function SessionBar() {
   const [restEnabled] = useRestTimerPreference(activePersonId);
   // While a routine runs, End workout asks the routine's question, so ending a routine always looks
   // the same however it is reached (Nate, 2026-12-06). It used to end the routine silently.
-  const routineQuestion = useRoutineQuestion(activePersonId);
+  const running = useRunningRoutine(activePersonId);
 
-  // Editing a past session is an editor, not a live session -- and its own date/time card stays in
+  // Editing a past workout is an editor, not a live session -- and its own card stays in
   // flow in LogTab, because it is a form rather than a status. Mirrors the condition the banner
   // this replaces used (`!editingSession && liveSession`).
   const visible = !editingSession && !!session;
@@ -57,7 +59,10 @@ export default function SessionBar() {
   // session's, because the player is the one clock while it plays.
   const { run: timedRun } = useTimedPlay();
   const playing = !!timedRun;
-  const shown = visible || playing;
+  // A self-paced routine takes the bar's contents the same way (RoutineBar.jsx), from the moment it
+  // starts: on a phone Next is only here, and the first set (which opens the workout) comes later.
+  const inRoutine = !editingSession && !!running;
+  const shown = visible || playing || inRoutine;
 
   // Reserve the space this bar occupies, so it can never cover the end of a tab -- above all the
   // full-width "Log set" button, the most-clicked control in the e2e suite. A fixed overlay that
@@ -86,13 +91,16 @@ export default function SessionBar() {
   // reason as the reservation above: the component that decides the workout is on screen decides.
   // A timed routine keeps it on too, on the player as much as anywhere (the plan's keep-awake): the
   // bar is still mounted there, only hidden by the full page.
+  //
+  // Not for a routine with no workout yet: one started and forgotten would hold the screen on.
+  const keepAwake = visible || playing;
   useEffect(() => {
-    if (!shown) return undefined;
+    if (!keepAwake) return undefined;
     keepScreenAwake();
     return () => {
       allowScreenSleep();
     };
-  }, [shown]);
+  }, [keepAwake]);
 
   // A sheet still asking "End this workout?" when the workout ends some other way (another device's
   // End, seen on a refetch) has nothing left to ask about. It used to live inside the bar and went
@@ -175,13 +183,17 @@ export default function SessionBar() {
     );
   }
 
-  if (!visible) {
+  if (!visible && !inRoutine) {
     return (
       <>
         {null}
         {sheet}
       </>
     );
+  }
+
+  function askToEnd() {
+    setEndSheet({ personId: activePersonId, ended: false, routine: running ? routineQuestion(running.routine, running.progress) : null });
   }
 
   const restTimer = restEnabled ? restTimers[activePersonId] : null;
@@ -207,6 +219,15 @@ export default function SessionBar() {
     <>
       <div className="session-bar" role="region" aria-label="Workout session">
         <div className="session-bar-progress" style={{ width: `${progress * 100}%` }} aria-hidden="true" />
+        {running ? (
+          <RoutineBar
+            run={running}
+            personId={activePersonId}
+            rest={restTimer ? { elapsed, over: overSeconds, label: restLabel } : null}
+            onFinish={askToEnd}
+            onEndWorkout={visible ? askToEnd : null}
+          />
+        ) : (
         <div className="session-bar-row">
           {/* Three spans, ONE text: "Session in progress · started 10:27 PM" stays the element's
               text content everywhere (tests and screen readers read it whole). On a phone the CSS
@@ -244,14 +265,14 @@ export default function SessionBar() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setEndSheet({ personId: activePersonId, ended: false, routine: routineQuestion })}
+              onClick={askToEnd}
               style={{ color: 'var(--color-muted)', flexShrink: 0 }}
             >
               End workout
             </Button>
           </ReadOnlyWrap>
         </div>
-
+        )}
       </div>
       {sheet}
     </>

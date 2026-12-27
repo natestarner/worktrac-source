@@ -74,6 +74,36 @@ exercise catalog predates V50's conversion of `Plank (sec)` / `Side Plank (sec)`
 holds that cache for its whole outage), and those numbers already *were* seconds. Widening the
 rejections here is a data-loss bug, not a strictness improvement.
 
+## Distance (`exercises.distance_style`, `workout_sets.distance` + `distance_unit`, V177-V179)
+
+A run, a ride or a row records how far beside how long. Huddle works out the pace and stores none of it.
+The line, agreed with Nate (2026-12-25): what a person can type in seconds. No heart rate, elevation,
+routes or calories.
+
+- **It is an optional measure on a timed set, not a third `tracking_type`.** App Store builds and the
+  Watch read any other type as weight and reps, so a Run would lose its time there. For the same reason
+  a run with no distance is exactly what it was.
+- **`distance_style` says how the pace reads**: `pace` (time per mile or kilometer), `speed` (mph or
+  km/h, bikes and the elliptical) or `split` (time per 500 m, rowers and ski machines, always meters).
+  Null, or a value a build doesn't know, means the exercise takes no distance. Set by migration only.
+- **The unit is stored on the set, as weight's is**, and is never converted. There is no preference to
+  keep: the Log screen starts from the unit of the exercise's last set, and before that from the
+  household's lb or kg.
+- **A bad distance never refuses the set** (`SetDistance#of` answers null). A refused set that waited
+  in the outbox is lost for good, and the time is still worth having.
+- **On an edit, absent means "leave it"; 0 clears it.** Older App Store builds and the Watch edit a
+  set without knowing the field, and would otherwise wipe it.
+- **Records** (`SetMeasures#distance`, `#speed`, mirrored in `formulas.js`): Longest
+  distance and Best pace. Pace counts from 1 mi, 1 km or 500 m, so a sprint to the corner isn't the
+  record forever. Distances are compared in meters. A SET with a distance is not also celebrated
+  for time or volume, since a farther run would win all of them at once; a run logged as a time alone
+  still can be. The first set with a distance is a starting mark (`prDetection.js#isRecordMark`).
+- **What can be added later without changing this:** weekly charts, best pace by length, a distance
+  target on a routine step (a column there), and reading from Apple Health.
+
+Tests: `SetDistanceTest`, `SetDistanceFlowTest`, `utils/distance.test.js`,
+`ExerciseDetail.distance.test.jsx`, `parity-cardio-distance.spec.ts`.
+
 ## How weight applies to an exercise (`exercises.load_type`, V107/V108)
 
 A second axis BESIDE `tracking_type`, never folded into it: `tracking_type` is what you count (reps,
@@ -420,9 +450,8 @@ dialog that held the routine, the search and its results in one scrolling panel 
 - **Targets are the active person's OWN, and ride along on every save** (phase 2a,
   `routine_step_targets`). A row's `targetWeight` / `targetReps` / `targetUnit` go back on every
   save and are written as that person's targets alone; dropping them would wipe a trainer's numbers
-  on a rename. Target fields show on screen ("Your targets" in an opened step) only on a TIMED
-  routine (`routineDraft.js#showsTargets`) -- see "Family
-  routines" below.
+  on a rename. In an opened step of a self-paced routine they are one "Your targets: Add" row until asked
+  for -- see "Family routines" below.
 - **The add screen picks several, in the order ticked** (`ExerciseSearchResults`' `selected`:
   `aria-pressed` and a numbered mark, the accessible name untouched), and "Add N" appends them in
   that order. Ticks are that screen's own state: Cancel adds nothing. It does NOT focus its field on
@@ -484,6 +513,10 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   table it reads that the fingerprint does not cover: a run's name and person are `updatable = false`,
   and `HistoryFingerprintTest` fails if that changes. A workout where a routine was
   started but only other exercises were logged shows them under no heading.
+- **An exercise done in two routines of one workout is listed under each** (2026-12-26), with the sets done
+  in it: `HistorySessionDto.parts`, sent only for such a workout, and split by `groupByRoutine`. Its entry
+  stays whole, because records, volume and "Last time" read an exercise's workout as one. A set in no
+  routine stays with the routine the exercise was last done in. The note and the volume record show once.
 - **A run that ends with no sets gives its name back.** A timed start names the workout before anything is
   logged, so discarding it left a routine nobody did on the workout. `RoutineRunService.end` renames the
   workout to the first run that has sets in it, or to nothing. A set that arrives after the end (a queued
@@ -497,7 +530,7 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   first set, and by any training after "End routine only". Showing the run's own length in History
   would need the run's times in History's DTO, fingerprint and covering indexes.
 - **A finished workout's end can be corrected afterwards** (`PATCH /api/sessions/{id}` with
-  `endedAt`, the past-session frame's End field). Only the end moves; the start, the sets and
+  `endedAt`, the Date and time sheet's End field). Only the end moves; the start, the sets and
   `last_activity_at` stay. Refused (it is a gated write, so a 4xx is shown, never discarded): an end
   before the start, in the future, more than 24 hours after the start (`MAX_EDITED_LENGTH`), or on
   a workout still in progress (409). The end may equal the start: that is a past workout with no
@@ -529,6 +562,18 @@ timed and cardio steps in routines", Phase 2.
   the switch is refused (409). Runs, sets and targets stay person-scoped, so the person rule holds
   for workout data. The one cross-person read is the routine itself, the same shape as a
   household's own exercises.
+- **It belongs to the account's primary person** (`FamilyRoutines`, V175; Nate, 2026-12-25), whoever
+  made it and whosever list it was made in. It used to be the selected person's, and removing them
+  deleted it for everyone; Huddle never removes the primary person. `share` changes the owner and places
+  it on every list; `unshare` gives it to the person whose list it was turned off from; both keep
+  everyone's places (`RoutineListOrder#changeOwner`) and touch no target. Its quota counts against that
+  owner. Agreed downside: a member in whose list the owner made one can no longer change it.
+  - **Who made it is `created_by_user_id`, a separate fact** (`FamilyRoutines#makerOf`: that login's
+    person, else the owner). It decides whose name a shared link carries, who may share it, and whose
+    reps others are shown.
+  - V175 moved the existing ones, data only, in accounts where members see each other. Any left behind
+    are moved by `keepBeforeRemoving` when their person is removed. `FamilyRoutineTest`'s `Ownership`
+    block runs the migration over old-shape rows.
 - **Who changes it is the custom-exercise rule** (`RoutineService#mayChange`): its creator
   (`routines.created_by_user_id`, stamped at construction, never transferred), the owner and
   Trusted logins (`mayEditSharedResource`), or anyone who may write the routine's own person. A
@@ -545,13 +590,41 @@ timed and cardio steps in routines", Phase 2.
 - **`routine_step_targets` is the ONE home for targets, on every routine, and `RoutineTargets` the
   one class that writes them (`PersonService.remove`'s cleanup aside)** (creator's, trainer
   programs' and everyone else's). `routine_exercises`' old target columns were copied in once by
-  V139 and are no longer read or written; don't read them again. `person_id` is a soft reference
+  V139. Only `target_reps` is in use again, as `RoutineExercise.sharedReps`; don't read the others. `person_id` is a soft reference
   (no FK: the step cascades, and `people` already reaches routines another way), so
   `PersonService.remove` deletes a removed person's targets itself.
 - **The DTO's target is the requesting person's effective target**: their own (`ownTarget: true`),
-  else on a family routine the CREATOR'S REPS and never the creator's weight (the plan's "Targets
-  someone hasn't set"). The Log screen's Target line reads it unchanged, so every build shows each
+  else on a family routine the step's `sharedReps` and never a weight (the plan's "Targets
+  someone hasn't set"). `sharedReps` follows its maker's own saves (`RoutineTargets#shareReps`); on a
+  step somebody else adds, they start as that person's. On the step because the maker may be a login
+  with no targets of its own, or be gone. The Log screen's Target line reads it unchanged, so every build shows each
   person their own.
+- **A different target each round (V176, `routine_step_target_sets`).** One row per later round:
+  `step_target_id`, `position` (2 and up; "position", not "round", because a self-paced step's sets can
+  use the same rows), and a weight, reps, both or neither. Having any is what "different each round"
+  means; there is no flag. Cascades from the target.
+  - The DTO's `targetSets` lists every round from the first (null: one target for all), and its first
+    entry repeats the three target fields, which is all an older build reads.
+  - In a save, **null is a build that doesn't know them**: the rounds stay, unless that step's one target
+    changed, which is then the target for every round (what that phone shows). `[]` is one target; a list
+    is the rounds. The client sends `[]` when they all came out alike.
+  - Fetched with the target in one statement (`RoutineStepTargetRepository`), and changed in place by
+    position: Hibernate inserts before it deletes, against the unique index.
+  - Rounds belong to the routine and targets to each person, so the counts can disagree: a short plan
+    carries its last round on, a long one's extra rounds are ignored (`timedSteps.js#roundTargets`).
+  - In the draft, the switch going off parks the rounds (`sameTargetSets`) and lowering Rounds hides them;
+    both come back until the save. The review parks its weights the same way (`timedReview.js#splitWeight`).
+  - Only a Workout step with weight and reps, in a routine that repeats. The AI connector still reads and
+    writes round 1.
+- **A number of sets (V180, `routine_step_targets.set_count`), for a self-paced step.** Null: no number. In a
+  save `targetSetCount` null keeps what is there (a build that doesn't know it) and 0 takes it off; the
+  limit is 20. A target may be a number of sets alone. Sets that differ are V176's rows, one per set.
+  Turning a routine Timed keeps the number unread, so turning it back loses nothing.
+- **The target as it was on the day (V181, `routine_run_targets`).** A plan is edited in place, so "did they
+  hit it?" can't be asked later without this. `RoutineTargets` copies the person's own targets
+  for every step, one row per set planned, once, when the run opens. Written from the start, read by nothing yet: the trainer's
+  view of target against actual is paused. ⚠️ An offline workout gets the target the server has when it
+  syncs, not the one the phone showed.
 - **Two writers, one person each.** Create/update write the request rows' targets as `personId`'s
   own, by position; `PUT .../routines/{id}/targets` writes only that person's, for someone who may
   not change the routine. Neither ever touches another person's row. A step id that isn't the
@@ -614,6 +687,14 @@ Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
   reload it starts from the list restored off the device, which can predate the last run's other sets;
   the `refreshAfterRestore` answer then brings the whole group. Capturing either at the tap ticked only
   the starter (nightly, Dec 18; `family-routines.spec.ts` with a 750ms API delay, 1 in 3 red).
+- **The report's `others` is who else has the routine and when each last did it** (Duet, 2026-12-25:
+  a trainer's report said "Not done yet." about a routine the client had done, because a client does
+  their own COPY). `Routine.sourceRoutineId` now records what Copy to was made from (set only when
+  the copy is for somebody else); copies from before that are recognized by who made them, the name
+  and the date (`findCopiesHeldByOthers`). A family routine is on everybody's tab, so everybody is
+  listed. Empty without VIEW_OTHER_PEOPLE, so a private client learns nothing about the others. "1 of
+  3 exercises" counts steps with a set in the latest run, and is left out when Free's window hides
+  that run.
 - **The report's `people` is the person first, then the others by name; only the person where
   members can't see each other** (`RoutineRunService#who`). "Nth time" stays per person.
 - **History is unchanged on purpose**: naming the others there would put another person's data

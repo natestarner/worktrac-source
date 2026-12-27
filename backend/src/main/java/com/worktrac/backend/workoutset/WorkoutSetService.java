@@ -118,7 +118,7 @@ public class WorkoutSetService {
         // one, whatever the device was running at the time.
         return insertSetAndDetectPr(person, session, exercise, request.weight(), measure,
                 account.getDefaultUnit(), restSeconds, loggedAt, request.idempotencyKey(), request.routineRun(),
-                request);
+                request, SetDistance.of(request.distance(), request.distanceUnit()));
     }
 
     /**
@@ -173,7 +173,8 @@ public class WorkoutSetService {
         Instant loggedAt = request.clientLoggedAt() != null ? request.clientLoggedAt() : clock.instant();
         Measure measure = resolveMeasure(exercise, request.reps(), request.durationSeconds());
         return insertSetAndDetectPr(person, session, exercise, request.weight(), measure,
-                account.getDefaultUnit(), null, loggedAt, request.idempotencyKey(), null, null);
+                account.getDefaultUnit(), null, loggedAt, request.idempotencyKey(), null, null,
+                SetDistance.of(request.distance(), request.distanceUnit()));
     }
 
     // Runs one set write in its own transaction, and answers a copy that lost the race with the set
@@ -309,11 +310,12 @@ public class WorkoutSetService {
     private LogSetResultDto insertSetAndDetectPr(Person person, WorkoutSession session, Exercise exercise,
                                                   BigDecimal weight, Measure measure, String unit, Integer restSeconds,
                                                   Instant createdAt, String clientKey, LogSetRoutineRun routineRun,
-                                                  LogSetRequest timed) {
+                                                  LogSetRequest timed, SetDistance distance) {
         Optional<BigDecimal> prevBestComparable = statsService.getBestComparableValue(person.getId(), exercise.getId());
 
         WorkoutSet unsaved = new WorkoutSet(session, person, exercise, weight, measure.reps(), measure.durationSeconds(),
                 unit, restSeconds, createdAt, clientKey);
+        unsaved.recordDistance(distance);
         if (timed != null) {
             // What a timed routine's review says about the step (phase 5). Normalized, never refused.
             unsaved.recordTimedStep(timed.elapsedSeconds(), timed.clockTimed(), timed.weightNotRecorded(),
@@ -368,6 +370,11 @@ public class WorkoutSetService {
         set.setWeight(request.weight());
         set.setReps(measure.reps());
         set.setDurationSeconds(measure.durationSeconds());
+        // Absent, or not a distance: the stored one stays (EditSetRequest). 0 is an ask to clear it.
+        SetDistance distance = SetDistance.of(request.distance(), request.distanceUnit());
+        if (distance != null || (request.distance() != null && request.distance().signum() == 0)) {
+            set.recordDistance(distance);
+        }
         return WorkoutSetDto.from(set);
     }
 

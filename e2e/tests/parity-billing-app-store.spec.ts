@@ -12,7 +12,7 @@ import { forEachConnectivityMode } from './support/parity';
 // covered by billingChannels.test.jsx with the store mocked, and on a device in Phase 3.
 
 async function openAccountMenu(page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
 }
 
 async function openBilling(page) {

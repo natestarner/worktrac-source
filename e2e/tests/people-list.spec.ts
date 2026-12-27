@@ -231,7 +231,7 @@ forEachConnectivityMode<void>('the People list lists everyone', {
 // Everyone's own color (Duet loop 6): picked in their sheet, saved on the tap.
 test.describe('A person\u2019s color', () => {
   const pillAvatar = (page: Page, name: string) =>
-    page.locator('.person-pill-bar').getByRole('button', { name, exact: true }).locator('.person-pill-avatar');
+    page.locator('.person-pill-scroll').getByRole('button', { name, exact: true }).locator('.person-pill-avatar');
 
   test('is saved as it is tapped, shows on their pill, and survives a reload', async ({ page, request }) => {
     await registerHousehold(page, request, 'Nate');
@@ -254,7 +254,7 @@ test.describe('A person\u2019s color', () => {
     await addPerson(page, 'Sam');
     const sam = await addMemberLogin(page, request, ownerEmail, 'Sam');
     await loginAs(page, sam.email, sam.password);
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
 
     await page.getByRole('button', { name: 'Change color' }).click();

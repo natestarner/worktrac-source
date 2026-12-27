@@ -75,10 +75,34 @@ describe('workoutHeadline', () => {
     ).toBe('Bench Press is up 20% since Sep 1.');
   });
 
+  // Reps one day and pounds another: "Pull-up is up 133%" was 10 reps held against 23.3 lb.
+  it('holds a weighted day to weighted ones, and a bodyweight day to bodyweight ones', () => {
+    const PULLUP = (weight, reps) => [3, 'Pull-up', weight, reps];
+    const [bodyweight, heavy] = [workout('2026-09-01', [PULLUP(0, 10)]), workout('2026-09-21', [PULLUP(25, 8)])];
+    expect(headline([today([PULLUP(20, 5)]), heavy, bodyweight])).toBe('Your first workout this week.');
+    expect(headline([today([PULLUP(20, 8)]), heavy, workout('2026-09-10', [PULLUP(20, 5)]), bodyweight])).toBe('Pull-up is up 9% since Sep 10.');
+    expect(headline([today([PULLUP(0, 12)]), heavy, bodyweight])).toBe('Pull-up is up 20% since Sep 1.');
+  });
+
+  // The same 5 km in 30 minutes after one in 25 is slower, not "up 20%".
+  it('never calls a run with a distance up for taking longer', () => {
+    const run = (day, durationSeconds, id) => {
+      const w = workout(day, [[4, 'Run', 0, 0]], id);
+      Object.assign(w.entries[0].sets[0], { durationSeconds, distance: 5, distanceUnit: 'km' });
+      return w;
+    };
+    expect(headline([run('2026-10-14', 1800, 99), run('2026-09-01', 1500)])).toBe('Your first workout this week.');
+  });
+
   it('then the most workouts in a week yet, if an earlier week was trained', () => {
     expect(
       headline([today([BENCH(100)]), workout('2026-10-12', [BENCH(100)]), workout('2026-10-07', [BENCH(100)])]),
     ).toBe('2 workouts this week, your most yet.');
+  });
+
+  it('claims no most-ever week on Free with workouts out of sight', () => {
+    const sessions = [today([BENCH(100)]), workout('2026-10-12', [BENCH(100)]), workout('2026-10-07', [BENCH(100)])];
+    expect(headline(sessions, { hiddenSessions: 40, windowStart: '2026-07-16T00:00:00Z' })).toBe('2 weeks in a row with a workout.');
   });
 
   it('then a streak of weeks', () => {
@@ -199,16 +223,6 @@ describe('workoutRecords', () => {
     const live = { id: null, startedAt: '2026-10-14T12:00:00Z', entries: [entry(1, 'Bench Press', [[110, 3]])] };
     const digests = historyDigests([session(1, '2026-10-07', [entry(1, 'Bench Press', [[100, 10]])])], { live });
     expect(workoutRecords(digests, { ...OPTS, workoutId: null })).toEqual(['Bench Press']);
-  });
-
-  // The routine's end sheet when the workout began before the routine: only the routine's exercises.
-  it('narrows to the exercises asked about', () => {
-    const sessions = [
-      session(99, '2026-10-14', [entry(3, 'Plank', [{ seconds: 45 }]), entry(1, 'Bench Press', [[110, 3]])]),
-      session(1, '2026-10-07', [entry(3, 'Plank', [{ seconds: 30 }]), entry(1, 'Bench Press', [[100, 10]])]),
-    ];
-    expect(records(sessions, { onlyExerciseIds: new Set([1]) })).toEqual(['Bench Press']);
-    expect(records(sessions, { onlyExerciseIds: null })).toEqual(['Plank', 'Bench Press']);
   });
 
   it('says nothing when History is not on this device', () => {

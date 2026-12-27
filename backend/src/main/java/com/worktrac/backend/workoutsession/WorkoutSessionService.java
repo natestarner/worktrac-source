@@ -194,6 +194,9 @@ public class WorkoutSessionService {
     @Transactional
     public WorkoutSessionDto createPastSession(AccountAccess access, Long personId, Instant startedAt) {
         Person person = personService.requireWritablePerson(personId, access);
+        if (startedAt.isAfter(Instant.now(clock))) {
+            throw new IllegalArgumentException("A workout can't start in the future.");
+        }
         WorkoutSession session = new WorkoutSession(person, startedAt, true);
         session.setEndedAt(startedAt); // point-in-time marker until sets are logged into it
         return WorkoutSessionDto.from(workoutSessionRepository.save(session));
@@ -229,7 +232,8 @@ public class WorkoutSessionService {
             // an import never has to infer them from the sets.
             if (session.getEndedAt() != null) {
                 Instant movedEnd = session.getEndedAt().plus(delta);
-                if (movedEnd.isAfter(now)) {
+                // An end sent with the start replaces the carried one, and is checked below instead.
+                if (newEndedAt == null && movedEnd.isAfter(now)) {
                     throw new IllegalArgumentException("A workout can't end in the future.");
                 }
                 session.setEndedAt(movedEnd);
@@ -247,6 +251,24 @@ public class WorkoutSessionService {
             session.setEndedAt(checkedEnd(session, newEndedAt));
         }
         return WorkoutSessionDto.from(session);
+    }
+
+    /**
+     * Deletes a finished workout with everything in it: its sets and exercise notes go with the row
+     * (ON DELETE CASCADE), and records and Trends are derived from sets, so they follow. A routine run
+     * saved into it keeps its row, but a run with no sets counts as not done. A workout still going is
+     * refused: sets may be on their way to it, and the session bar is open on it.
+     */
+    @Transactional
+    public void deleteSession(AccountAccess access, Long sessionId) {
+        WorkoutSession session = workoutSessionRepository.findByIdAndPerson_Account_Id(sessionId, access.accountId())
+                .orElseThrow(() -> new NotFoundException("We couldn't find that workout."));
+        // Both checks, for the reason in editSession.
+        personService.requireWritablePerson(session.getPerson(), access, "We couldn't find that workout.");
+        if (session.getEndedAt() == null) {
+            throw new ConflictException("This workout is still going. End it first, then delete it.");
+        }
+        workoutSessionRepository.delete(session);
     }
 
     // The longest a workout's end may be set to after its start. Long enough for any real session

@@ -71,6 +71,14 @@ backend and frontend for that reason; don't drop either entry.
 - `ExerciseSummaryDto.bestSessionVolumeLb` is the pre-kinds field, kept only so a stale cached
   bundle mid-deploy doesn't read `undefined` as "no prior" and celebrate every first set.
 
+### A lift of 0 reps ranks for nothing
+
+It is how people record a missed attempt. 1,000 lb x 0 took "New PR!" for top weight and est. 1RM
+(Epley returns the weight itself at 0 reps; Duet, 2026-12-25). `ranksOnValue` and `ranksOnWeight` say no
+on both sides, so it is in no record, badge, hint, trend point or volume, and old ones dropped out with
+no migration. It stays in History as x 0 and in the week's set count. A hold also stores 0 reps, so the
+test is "has a time, or some reps", never the reps alone.
+
 ## Weight 0 is a bodyweight lift, and it breaks every weight-based metric
 
 `SetMeasures#comparableLb` returns the **rep count** instead of an Epley estimate when
@@ -84,6 +92,8 @@ backend and frontend for that reason; don't drop either entry.
   a column of `0 lb` is worse than no column. `bestEst1rm` is `null` for the same reason, and
   `sortPrRows` groups bodyweight rows last under the est.-1RM sort rather than letting them all
   tie at 0. The exercise chart's metric switcher applies the same rule one level up:
+  est. 1RM is labelled "Most reps" there, in the pill, the title and the chart's bubble (`metricTitle`):
+  the number is a rep count, and "Est. 1RM 9 lb" named a weight nobody lifted (Duet, 2026-12-25).
   `exerciseMetrics.js#visibleMetricOptions` drops "Top weight"/"Best set" (raw weight or
   weight × reps, so a flat zero line regardless of rep count) whenever `records.bodyweightOnly` is
   true, reusing that same already-fetched field rather than adding a new one. "Est. 1RM", "Volume"
@@ -103,7 +113,7 @@ parallel table.
 
 The `pr` block is `{ scope, celebrates, badgeLabel }`. `scope: 'set'` badges an individual
 set pill; `scope: 'session'` badges the exercise **entry header** instead, because no single set is
-the answer to a session total. Both apply on History *and* on the Log tab's "Session exercises"
+the answer to a session total. Both apply on History *and* on the Log tab's "This workout"
 list, which is the same entry shape.
 
 **There is deliberately no `tone` any more** (removed 2026-09-20). Every record renders in the one
@@ -211,6 +221,19 @@ TrendsOverviewDto, ExerciseTrendPointDto[], ExerciseRecordsDto), a month at a ti
 - **The one accepted Free divergence**: the device holds 90 days, so a trend dot's record flag is
   judged against the window, and a workout on the floor's date but before its instant is not plotted.
   Spelled out in `statsFromHistory.test.js`, not tolerated silently.
+- **A second calculation checks both (2026-12-26).** The oracle proves the server and the app agree, not
+  that they are right: `StatsService` and the fold are line-for-line twins, so a shared mistake passes.
+  `test/plainMaths.js` works every number out again from the rules, with no shared code, and
+  `calculations.test.js` holds the server's answers and the app's to it, the app's over made-up histories
+  (`test/madeUpHistory.js`: clock changes, New Year, kilos beside pounds, numbers nobody knew) with every badge
+  and every "New PR!". The core was right in 3,000 of them. What was wrong was around it:
+  - `displayWeight` went through `convertWeight`, which rounds to a half kilo: 41.25 kg read as 41.5 on the PRs
+    board and Trends, and an estimate of 116.7 as 116.5. Records reach the screen as pounds to one decimal, which
+    still tells every tenth and every quarter kilo apart.
+  - The hint under Log set used a strict `>`, so it asked for one more rep on a tie the celebration takes.
+  - Best pace's hint divided two doubles: level with your best it could say "0:00 faster".
+  - The end-of-workout line compared reps with pounds, called a slower run "up 20%" for its longer time, and
+    claimed "your most yet" on Free with workouts out of sight.
 - The server endpoints stay, for installed apps from before this; they must keep matching the cases.
 
 ## A tie goes to the heavier load, then the earlier workout — on both sides
@@ -284,6 +307,19 @@ so it cannot reach what it is hiding. `TrendsTab` renders `HistoryWindowNotice` 
 grid ignores the range toggle and is therefore clipped on all of them — but the range-specific lead
 ("this range shows…") appears only when the selected range really does reach past the window,
 since at 4wk and 12wk the charts for that range are complete and the lead would be false.
+
+### The streak never follows the range
+
+It is the person's whole run of weeks, wherever it is shown: Trends at any range, the Clients page and
+the end-of-workout line. All three read one rule (`WeeklyStreak.java`, `trendsOverview`: weeks start
+Monday, and a current week with nothing yet doesn't break it). Trends used to stop at the range on
+screen and the roster at 26 weeks, so two years of training read 12, 27 and 105 (Duet, 2026-12-25).
+
+- **The roster still reads 26 weeks for everyone**, then in one more query the older workouts of only
+  those whose streak runs off the end (`workoutTimesBefore`). Five queries at most, whatever its size.
+- **On Free the device holds only the History window**, so a streak that reaches its edge with older
+  workouts behind it is `streakMayBeLonger`: "13+ weeks", "At least 13 weeks in a row". Never the
+  bare number, which reads as a streak that began then.
 
 ## The muscle map: one set per main muscle, half per helper
 

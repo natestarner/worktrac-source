@@ -19,10 +19,9 @@ class WeeklyStreakTest {
     private static final LocalDate LAST_WEEK = THIS_WEEK.minusWeeks(1);
     private static final LocalDate TWO_WEEKS = THIS_WEEK.minusWeeks(2);
     private static final LocalDate THREE_WEEKS = THIS_WEEK.minusWeeks(3);
-    private static final LocalDate WINDOW_START = THIS_WEEK.minusWeeks(26);
 
     private int streak(Set<LocalDate> weeks) {
-        return WeeklyStreak.consecutiveWeeks(weeks, THIS_WEEK, WINDOW_START);
+        return WeeklyStreak.consecutiveWeeks(weeks, THIS_WEEK);
     }
 
     @Nested
@@ -66,18 +65,21 @@ class WeeklyStreakTest {
             assertThat(streak(Set.of())).isZero();
         }
 
-        // ⚠️ The window is a bound on the DATA, not a claim about the person. Someone who trained
-        // every week for a year has a streak of 26 here because that is as far back as the query
-        // reached -- it must stop at the edge rather than run off the end and report a number the
-        // rows behind it cannot support.
+        // Two years, which no window may cut short: Trends said 12 and the roster 27 (Duet, 2026-12-25).
         @Test
-        void stopsAtTheEdgeOfTheWindowRatherThanRunningPastIt() {
+        void countsEveryWeekHoweverFarBack() {
             Set<LocalDate> everyWeek = new java.util.HashSet<>();
-            for (int i = 0; i <= 40; i++) {
+            for (int i = 0; i < 105; i++) {
                 everyWeek.add(THIS_WEEK.minusWeeks(i));
             }
 
-            assertThat(WeeklyStreak.consecutiveWeeks(everyWeek, THIS_WEEK, WINDOW_START)).isEqualTo(27);
+            assertThat(streak(everyWeek)).isEqualTo(105);
+            assertThat(WeeklyStreak.weekBefore(everyWeek, THIS_WEEK)).isEqualTo(THIS_WEEK.minusWeeks(105));
+        }
+
+        @Test
+        void theWeekBeforeAStreakOfNoneIsLastWeek() {
+            assertThat(WeeklyStreak.weekBefore(Set.of(), THIS_WEEK)).isEqualTo(LAST_WEEK);
         }
 
         // A week AFTER the current one can legitimately appear: a session logged from a device

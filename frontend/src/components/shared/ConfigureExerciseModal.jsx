@@ -8,6 +8,8 @@ import PictureField from '../exercise/PictureField';
 import { usePicturePicking } from '../exercise/usePicturePicking';
 import { useExercises } from '../../hooks/useExercises';
 import SegmentedToggle from './SegmentedToggle';
+import Switch from './Switch';
+import { DISTANCE_UNIT_OPTIONS } from '../../utils/distance';
 import { setPersistentNote } from '../../api/notes';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -53,6 +55,11 @@ export default function ConfigureExerciseModal({
   // The catalog row's picture key, and the same kind of callback.
   imageKey = null,
   onPictureSaved,
+  // Cardio with a distance (utils/distance.js), or null for every other exercise:
+  // { unit, onUnitChange, addedWeight, onAddedWeightChange }. `unit` is null where there is no choice (a
+  // rower is always in meters). Both are how the next set is logged, not something saved about the
+  // exercise: they change this screen's own numbers, so unlike everything else here they work offline.
+  distance = null,
 }) {
   const { isMember, ownerName } = useAccountAccess();
   const isHousehold = !!exercise && !exercise.isGlobal;
@@ -82,6 +89,8 @@ export default function ConfigureExerciseModal({
     : `Only ${exercise?.createdByName || 'the person who added it'} or the account owner can rename this exercise.`;
   const [name, setName] = useState(exercise?.name || '');
   const [note, setNote] = useState(exercise?.note || '');
+  // Why the typed name can't be saved, said under it: a toast is behind this dialog (Duet, 2026-12-25).
+  const [nameProblem, setNameProblem] = useState(null);
   const [newFieldName, setNewFieldName] = useState('');
   const [newTagName, setNewTagName] = useState('');
   // "Up to 50 tags" after a tag was refused at FIELD_LIMITS.maxTagsPerExercise; cleared by the next
@@ -120,6 +129,7 @@ export default function ConfigureExerciseModal({
   async function saveName() {
     const trimmed = name.trim();
     if (!trimmed || trimmed === exercise.name) return true;
+    setNameProblem(null);
     setBusy(true);
     try {
       await updateExercise(exercise.id, { name: trimmed });
@@ -313,6 +323,7 @@ export default function ConfigureExerciseModal({
   const guardedSaveName = run(saveName, {
     offlineMessage: 'Editing needs a connection.',
     showServerMessage: true,
+    onError: setNameProblem,
   });
   const guardedSaveNote = run(saveNote, { offlineMessage: 'Editing needs a connection.' });
   // showServerMessage for the same reason as rename: a 403 here says whose exercise it is.
@@ -369,11 +380,16 @@ export default function ConfigureExerciseModal({
       {canRename && (
         <>
           <SectionLabel>Name</SectionLabel>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+          <div style={{ display: 'flex', gap: 8, marginBottom: nameProblem ? 0 : 20 }}>
             <input
               value={name}
               aria-label="Exercise name"
-              onChange={(e) => setName(e.target.value)}
+              aria-invalid={!!nameProblem || undefined}
+              aria-describedby={nameProblem ? 'exercise-name-problem' : undefined}
+              onChange={(e) => {
+                setName(e.target.value);
+                setNameProblem(null);
+              }}
               maxLength={FIELD_LIMITS.exerciseName}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -388,6 +404,11 @@ export default function ConfigureExerciseModal({
               Save
             </Button>
           </div>
+          {nameProblem && (
+            <div id="exercise-name-problem" role="alert" className="field-error" style={{ marginBottom: 20 }}>
+              {nameProblem}
+            </div>
+          )}
         </>
       )}
 
@@ -427,6 +448,22 @@ export default function ConfigureExerciseModal({
         placeholder="e.g. Keep elbows tucked, bad knee — go light"
         style={{ ...inputStyle, width: '100%', resize: 'vertical', fontFamily: 'inherit', marginBottom: 20, opacity: locked ? 0.6 : 1 }}
       />
+
+      {distance?.unit && (
+        <div style={{ marginBottom: 'var(--space-5)' }}>
+          <SectionLabel>Distance in</SectionLabel>
+          <SegmentedToggle ariaLabel="Distance in" fill value={distance.unit} onChange={distance.onUnitChange} options={DISTANCE_UNIT_OPTIONS} />
+        </div>
+      )}
+      {distance && (
+        <div style={{ marginBottom: 'var(--space-5)' }}>
+          <SectionLabel>Added weight</SectionLabel>
+          <div className="settings-switch-row">
+            <span className="settings-switch-label">Vest or backpack</span>
+            <Switch checked={distance.addedWeight} onChange={distance.onAddedWeightChange} label="Vest or backpack" />
+          </div>
+        </div>
+      )}
 
       {canEditLoadType && (
         <div style={{ marginBottom: 'var(--space-5)' }}>

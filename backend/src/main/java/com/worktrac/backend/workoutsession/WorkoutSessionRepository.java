@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.Modifying;
@@ -75,6 +76,12 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
             + "WHERE s.person.account.id = :accountId AND s.startedAt >= :since "
             + "AND EXISTS (SELECT 1 FROM WorkoutSet w WHERE w.session = s)")
     List<Object[]> workoutTimesSince(@Param("accountId") Long accountId, @Param("since") Instant since);
+
+    /** The rest of the history of the few people whose streak reaches past the window above. */
+    @Query("SELECT s.person.id, s.startedAt FROM WorkoutSession s "
+            + "WHERE s.person.id IN :personIds AND s.startedAt < :since "
+            + "AND EXISTS (SELECT 1 FROM WorkoutSet w WHERE w.session = s)")
+    List<Object[]> workoutTimesBefore(@Param("personIds") Collection<Long> personIds, @Param("since") Instant since);
 
     // Admin-only aggregates below, consumed only by AdminService.
 

@@ -38,7 +38,7 @@ async function addPerson(page: Page, name: string) {
 }
 
 async function openProfile(page: Page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Profile' }).click();
 }
 
@@ -55,7 +55,7 @@ async function logout(page: Page) {
   // `docs/incidents/2026-08-12-prefill-overwrites-typed-weight.md`, green locally and red only
   // against a deployed backend.
   await waitForOutboxDrain(page);
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
 }
@@ -247,7 +247,7 @@ test.describe('Enabling a member login', () => {
     await expect(page).toHaveURL(/\/app\/log/);
 
     // Both households are reachable from the account menu, which is where they were told to look.
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await expect(page.getByRole('menuitem', { name: /Switch to/ })).toBeVisible();
   });
 

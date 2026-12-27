@@ -16,7 +16,7 @@ appId: fitness.huddle.app
           visible: '(?i)search results'
           timeout: 10000
 # The result under "Search results" -- not "the second match", which is the search field itself on a
-# fresh Log screen and a Session exercises card once a workout is running.
+# fresh Log screen and a This workout card once a workout is running.
 - tapOn:
     text: 'Barbell Bench Press'
     below: '(?i)search results'

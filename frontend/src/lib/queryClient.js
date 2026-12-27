@@ -138,6 +138,10 @@ const RETRYABLE_4XX = new Set([408, 429]);
 // literal on both sides and each names the other.
 export const MEMBER_LOGIN_PAUSED = 'MEMBER_LOGIN_PAUSED';
 
+// The server's code for "this login may look at that person, never change them"
+// (PersonService.READ_ONLY_PERSON). Read by useLostEditNotice, which drops a refused edit or delete.
+export const READ_ONLY_PERSON = 'READ_ONLY_PERSON';
+
 // `error.terminal` is the one non-HTTP way retries end, and it is deliberately NOT a network
 // judgement: it is set only by the dependency check below, which asks a purely LOCAL question --
 // "is the create this write depends on still in the mutation cache?". Nothing a backend does can
@@ -326,6 +330,20 @@ export function pendingLiveSetCreates(client, personId) {
     .filter((m) => isUnsyncedWrite({ status: m.state.status, errorStatus: m.state.error?.status }))
     .map((m) => m.state.variables?.tempId)
     .filter(Boolean);
+}
+
+// Whether anything this person logged is still on its way to the server. Asked before deleting a whole
+// workout, whose queued sets would then have nowhere to land.
+export function hasUnsyncedWrites(client, personId) {
+  return client
+    .getMutationCache()
+    .getAll()
+    .some(
+      (m) =>
+        m.options.scope?.id === OUTBOX_SCOPE_ID &&
+        m.state.variables?.personId === personId &&
+        isUnsyncedWrite({ status: m.state.status, errorStatus: m.state.error?.status, errorTerminal: m.state.error?.terminal }),
+    );
 }
 
 // The session a set's create landed in, read off that create's own response -- for a write that
@@ -518,8 +536,9 @@ export function refreshHistoryForEveryone(client) {
 // The list is the same one reconcileSetChange answers for, plus the two account-shared catalogs an
 // import can add to. If you add a read derived from logged sets, it belongs in both places -- ask
 // "if someone imports a file and opens this view five seconds later, is it right?"
+// Also after a whole workout is deleted. Resolves when History has been read again.
 export function invalidateAfterImport(client, personId) {
-  refreshHistory(client, personId);
+  const refreshed = refreshHistory(client, personId);
   client.invalidateQueries({ queryKey: queryKeys.historyWindow(personId) });
   // ⚠️ THE ROSTER DERIVES FROM SETS TOO, and it is account-shared rather than person-keyed -- so a
   // set logged for ANY person changes it. Invalidated by PREFIX because the key carries a weeks
@@ -537,6 +556,7 @@ export function invalidateAfterImport(client, personId) {
   // they're invalidated by prefix rather than by exact key.
   client.invalidateQueries({ queryKey: ['session-sets'] });
   client.invalidateQueries({ queryKey: ['exercise-summary', personId] });
+  return refreshed;
 }
 
 export function registerOfflineMutationDefaults(client, { retry } = {}) {
@@ -570,6 +590,8 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
       // A timed routine's review (phase 5): absent on every other set, and on anything an older build
       // queued.
       if (vars.elapsedSeconds != null) payload.elapsedSeconds = vars.elapsedSeconds;
+      // How far a cardio set went (V178): absent on one logged without a distance.
+      if (vars.distance > 0) Object.assign(payload, { distance: vars.distance, distanceUnit: vars.distanceUnit });
       if (vars.clockTimed) payload.clockTimed = true;
       if (vars.weightNotRecorded) payload.weightNotRecorded = true;
       if (vars.repsNotRecorded) payload.repsNotRecorded = true;
@@ -887,6 +909,8 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
           weight: vars.weight,
           reps: vars.reps,
           durationSeconds: vars.durationSeconds,
+          // Only when the edit was about one (0 takes it off); absent, the server keeps the set's own.
+          ...(vars.distance != null ? { distance: vars.distance, distanceUnit: vars.distanceUnit } : {}),
         });
       } catch (error) {
         if (error?.status === 404) return null;

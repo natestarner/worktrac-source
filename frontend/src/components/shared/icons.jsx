@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 /* Icon set.
  *
  * Path data from Lucide (https://lucide.dev), ISC License, Copyright (c) for
@@ -394,6 +396,25 @@ export const IconLayers = (props) => (
   </Icon>
 );
 
+// Longest distance: Lucide's "route", two ends and the way between them.
+export const IconRoute = (props) => (
+  <Icon strokeWidth={1.5} {...props}>
+    <circle cx="5" cy="19" r="2.2" />
+    <circle cx="19" cy="5" r="2.2" />
+    <path d="M7.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h8.5" />
+  </Icon>
+);
+
+// Best pace, and Best speed: a gauge, after Lucide's. Not a clock or a stopwatch: those are Longest time
+// and the rest timer.
+export const IconGauge = (props) => (
+  <Icon strokeWidth={1.5} {...props}>
+    <path d="M3.6 18a9.5 9.5 0 1 1 16.8 0" />
+    <path d="m12 14 4-5" />
+    <circle cx="12" cy="14.5" r="1.2" />
+  </Icon>
+);
+
 // Trends tab: the line-and-arrow "trending up" mark, not a dumbbell -- this screen is about the
 // shape of the data over time, not the fact of a workout.
 export const IconTrendingUp = (props) => (
@@ -504,17 +525,6 @@ export const IconMinimize = (props) => (
   </Icon>
 );
 
-// Lucide "circle-alert". A number the routine review still wants (the review hand-off): beside the
-// amber values, the note above the person pills and the bottom bar's count. Never the only sign:
-// the "?" and the words say it too.
-export const IconAlert = (props) => (
-  <Icon {...props}>
-    <circle cx="12" cy="12" r="10" />
-    <line x1="12" x2="12" y1="8" y2="12" />
-    <line x1="12" x2="12.01" y1="16" y2="16" />
-  </Icon>
-);
-
 // Lucide's "ellipsis": a card's ⋯ menu (the routines list hand-off).
 export const IconEllipsis = (props) => (
   <Icon {...props}>
@@ -575,5 +585,77 @@ export const IconSearch = (props) => (
   <Icon {...props}>
     <path d="m21 21-4.34-4.34" />
     <circle cx="11" cy="11" r="8" />
+  </Icon>
+);
+
+// The filled halves of the phone tabs' five icons (TabsNav.jsx): the chosen tab wears its icon filled
+// in, as an iPhone's own tab bars do. Our own drawings, on the outline icons' geometry, so one can fade
+// into the other without moving. The lines inside a filled shape are cut out of it, so the bar shows
+// through them in either theme.
+function CutOut({ shape, lines }) {
+  const id = useId();
+  return (
+    <>
+      <mask id={id}>
+        <rect width="24" height="24" fill="#fff" stroke="none" />
+        <g stroke="#000">{lines}</g>
+      </mask>
+      <g mask={`url(#${id})`} fill="currentColor">
+        {shape}
+      </g>
+    </>
+  );
+}
+
+export const IconDumbbellFilled = (props) => (
+  <Icon strokeWidth={2.6} {...props}>
+    <path d="m7 7 10 10" />
+    <path strokeWidth={3.3} d="m3.6 9.4 5.8-5.8" />
+    <path strokeWidth={3.3} d="m14.6 20.4 5.8-5.8" />
+    <path d="m2.6 5.4 2.8-2.8" />
+    <path d="m18.6 21.4 2.8-2.8" />
+  </Icon>
+);
+
+export const IconClockFilled = (props) => (
+  <Icon strokeWidth={1.5} {...props}>
+    <CutOut
+      shape={<circle cx="12" cy="12" r="10" />}
+      lines={<path strokeWidth={2} d="M12 6.5V12l3.8 2" />}
+    />
+  </Icon>
+);
+
+export const IconTrophyFilled = (props) => (
+  <Icon strokeWidth={1.5} {...props}>
+    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+    <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+    <path d="M4 22h16" />
+    <path fill="currentColor" d="M18 2H6v7a6 6 0 0 0 12 0Z" />
+    <path fill="currentColor" d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22h10c0-1.76-.85-3.25-2.03-3.79-.5-.23-.97-.66-.97-1.21v-2.34Z" />
+  </Icon>
+);
+
+export const IconClipboardListFilled = (props) => (
+  <Icon strokeWidth={1.5} {...props}>
+    <CutOut
+      shape={<rect x="4" y="4" width="16" height="18" rx="2" />}
+      lines={
+        <>
+          <path strokeWidth={1.9} d="M12 11.5h4M12 16.5h4M8 11.5h.01M8 16.5h.01" />
+          <rect width="8" height="4" x="8" y="2" rx="1" />
+        </>
+      }
+    />
+    <rect fill="currentColor" strokeWidth={0.6} width="7" height="3" x="8.5" y="2.3" rx="1" />
+  </Icon>
+);
+
+// A line has no inside, so what is under it is shaded.
+export const IconTrendingUpFilled = (props) => (
+  <Icon strokeWidth={2.6} {...props}>
+    <path stroke="none" fill="currentColor" opacity={0.32} d="m2 17 6.5-6.5 5 5L22 7v11a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3Z" />
+    <path d="M16 7h6v6" />
+    <path d="m22 7-8.5 8.5-5-5L2 17" />
   </Icon>
 );

@@ -57,7 +57,7 @@ forEachConnectivityMode<void>('History groups the routine and what was added to 
 
   act: async (page) => {
     await page.getByRole('button', { name: /^Start / }).click();
-    await expect(page.getByText('1 of 2')).toBeVisible();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
@@ -82,6 +82,66 @@ forEachConnectivityMode<void>('History groups the routine and what was added to 
     await expect(groups.nth(0)).toContainText(PRESS);
     await expect(groups.nth(1)).toContainText('Also in this workout');
     await expect(groups.nth(1)).toContainText(SQUAT);
+  },
+});
+
+async function saveRoutine(page: Page, name: string, exercises: string[]) {
+  await openTab(page, 'Routines', /\/app\/routines$/);
+  await startNewRoutine(page);
+  await page.getByPlaceholder('Routine name (e.g. Push Day)').fill(name);
+  await addExercisesToRoutine(page, exercises);
+  await page.getByRole('button', { name: 'Save routine' }).click();
+  await expect(routineCard(page, name)).toBeVisible();
+}
+
+// Each set belongs to the routine it was logged in: a second routine's sets of an exercise used to be
+// drawn under the first routine that had it (regression report, 2026-12-26, bug 6).
+forEachConnectivityMode<void>('an exercise done in two routines is listed under both, in every mode', {
+  setup: async (page, request) => {
+    await registerHousehold(page, request, 'Ines');
+    await saveRoutine(page, 'Push Day', [BENCH, SQUAT]);
+    await saveRoutine(page, 'Heavy Day', [PRESS, BENCH]);
+  },
+
+  navigate: async (page) => {
+    await openTab(page, 'Routines', /\/app\/routines$/);
+    await expect(routineCard(page, 'Heavy Day')).toBeVisible();
+  },
+
+  act: async (page) => {
+    await page.getByRole('button', { name: 'Start Push Day' }).click();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
+    await tapLogSet(page);
+    await dismissPrCelebration(page);
+    await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'End routine' }).click();
+    await page.getByRole('dialog', { name: 'End Push Day?' }).getByRole('button', { name: 'End routine only' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  },
+
+  assert: async (page) => {
+    await openTab(page, 'Routines', /\/app\/routines$/);
+    await page.getByRole('button', { name: 'Start Heavy Day' }).click();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
+    await tapLogSet(page);
+    await dismissPrCelebration(page);
+    await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
+    const bench = page.getByRole('region', { name: 'Routine: Heavy Day' }).getByRole('button', { name: BENCH });
+    await bench.click();
+    await expect(bench).toHaveAttribute('aria-current', 'step');
+    await tapLogSet(page);
+    await dismissPrCelebration(page);
+    await expect(page.getByText('Set 2', { exact: true })).toBeVisible();
+  },
+
+  afterReconnect: async (page) => {
+    await openTab(page, 'History', /\/app\/history$/);
+    const groups = page.locator('.history-card').first().locator('.history-group');
+    await expect(groups).toHaveCount(2, { timeout: 15000 });
+    await expect(groups.nth(0).locator('.history-group-name')).toHaveText('Push Day');
+    await expect(groups.nth(0).locator('.history-entry-name')).toHaveText([BENCH]);
+    await expect(groups.nth(1).locator('.history-group-name')).toHaveText('Heavy Day');
+    await expect(groups.nth(1).locator('.history-entry-name')).toHaveText([PRESS, BENCH], { timeout: 15000 });
   },
 });
 

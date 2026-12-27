@@ -14,10 +14,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.DayOfWeek;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -40,7 +40,7 @@ import java.util.Set;
  * are the most urgent case, not the least, and a "never" that sorted to the bottom is exactly the
  * client who quietly never started.
  *
- * <p>⚠️ <b>FOUR QUERIES, WHATEVER THE SIZE OF THE PRACTICE.</b> This is the one screen whose cost
+ * <p>⚠️ <b>FIVE QUERIES AT MOST, WHATEVER THE SIZE OF THE PRACTICE.</b> This is the one screen whose cost
  * scales with the roster, so the naive per-person shape is an N+1 across every client on every
  * open. {@code ExerciseAttributionResolver} is the worked example of the same rule for the exercise
  * catalogue. If you add a field here, add it as another grouped query — never a lookup inside the
@@ -56,13 +56,14 @@ import java.util.Set;
 public class RosterService {
 
     /**
-     * How far back the streak may reach. Matches the consistency grid's 26 weeks, so the two agree
-     * about how long a streak can be, and bounds the one query whose row count is unbounded.
+     * How far back the first query reads. Not a limit on the streak: whoever trained every one of
+     * these weeks is read further back, in one more query (Duet, 2026-12-25: two years of training
+     * read "27 weeks running").
      */
-    private static final int STREAK_WINDOW_WEEKS = 26;
+    private static final int RECENT_WEEKS = 26;
 
     private static final int DEFAULT_WINDOW_WEEKS = 4;
-    private static final int MAX_WINDOW_WEEKS = STREAK_WINDOW_WEEKS;
+    private static final int MAX_WINDOW_WEEKS = RECENT_WEEKS;
 
     private final PersonService personService;
     private final AccountMembershipRepository membershipRepository;
@@ -104,11 +105,12 @@ public class RosterService {
             lastWorkoutByPerson.put((Long) row[0], (Instant) row[1]);
         }
 
-        // The streak window is the wider of the two, so one query feeds both derivations.
+        // The recent weeks are the wider of the two, so one query feeds both derivations.
         LocalDate currentWeekStart = weekStart(today);
-        LocalDate earliestWeek = currentWeekStart.minusWeeks(STREAK_WINDOW_WEEKS);
+        LocalDate earliestWeek = currentWeekStart.minusWeeks(RECENT_WEEKS);
         Instant since = earliestWeek.atStartOfDay(zoneId).toInstant();
-        LocalDate windowStart = today.minusWeeks(windowWeeks);
+        // Today is one of its days: from the same weekday four weeks back, a weekly client read "5 in 4 wks".
+        LocalDate windowStart = today.minusWeeks(windowWeeks).plusDays(1);
 
         Map<Long, Set<LocalDate>> weeksTrainedByPerson = new HashMap<>();
         Map<Long, Integer> sessionsInWindowByPerson = new HashMap<>();
@@ -119,6 +121,18 @@ public class RosterService {
             weeksTrainedByPerson.computeIfAbsent(personId, id -> new HashSet<>()).add(weekStart(date));
             if (!date.isBefore(windowStart)) {
                 sessionsInWindowByPerson.merge(personId, 1, Integer::sum);
+            }
+        }
+
+        // Only the few whose streak runs off the end of that, and all of them in ONE query.
+        List<Long> streakGoesBack = weeksTrainedByPerson.entrySet().stream()
+                .filter(e -> WeeklyStreak.weekBefore(e.getValue(), currentWeekStart).isBefore(earliestWeek))
+                .map(Map.Entry::getKey)
+                .toList();
+        if (!streakGoesBack.isEmpty()) {
+            for (Object[] row : sessionRepository.workoutTimesBefore(streakGoesBack, since)) {
+                weeksTrainedByPerson.get((Long) row[0])
+                        .add(weekStart(((Instant) row[1]).atZone(zoneId).toLocalDate()));
             }
         }
 
@@ -142,7 +156,7 @@ public class RosterService {
                     sessionsInWindowByPerson.getOrDefault(person.id(), 0),
                     WeeklyStreak.consecutiveWeeks(
                             weeksTrainedByPerson.getOrDefault(person.id(), Set.of()),
-                            currentWeekStart, earliestWeek),
+                            currentWeekStart),
                     login != null,
                     staff && login != null ? daysSince(login.getLastReminderAt(), today, zoneId) : null,
                     staff && login != null && login.isTrainerMessagesOff()));
@@ -164,12 +178,14 @@ public class RosterService {
             .thenComparing(e -> e.daysSinceLastWorkout() == null ? 0 : -e.daysSinceLastWorkout())
             .thenComparing(RosterEntryDto::personName, Comparator.nullsLast(String::compareToIgnoreCase));
 
-    /** Calendar days in the viewer's zone, or null for never. */
-    private static Integer daysSince(Instant then, LocalDate today, ZoneId zoneId) {
+    /**
+     * Calendar days in the viewer's zone, or null for never. Counted on the calendar, never as hours: the
+     * day the clocks go forward has 23, and every count that crossed it came out a day short.
+     */
+    static Integer daysSince(Instant then, LocalDate today, ZoneId zoneId) {
         return then == null
                 ? null
-                : (int) Duration.between(then.atZone(zoneId).toLocalDate().atStartOfDay(zoneId),
-                        today.atStartOfDay(zoneId)).toDays();
+                : (int) ChronoUnit.DAYS.between(then.atZone(zoneId).toLocalDate(), today);
     }
 
     /** Weeks start Monday, matching the consistency grid and StatsService's bucketing. */

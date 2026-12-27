@@ -1,5 +1,6 @@
 import { formatSetSpaced } from '../utils/formatSet';
 import { formatRestTime } from '../utils/datetime';
+import { hasDistance } from '../utils/distance';
 import { isTempExerciseId } from './exerciseIdMap';
 
 // Turns one queued (paused, durable-outbox) mutation into human-readable text for the "waiting to
@@ -33,7 +34,9 @@ export function describeOutboxMutation({ mutationKey, variables = {} } = {}, { p
         personName,
         exerciseName,
         detail:
-          variables.durationSeconds != null
+          hasDistance(variables)
+            ? `edited a set to ${formatSetSpaced({ ...variables, weight: 0 })}`
+            : variables.durationSeconds != null
             ? `edited a set to ${formatRestTime(variables.durationSeconds)}`
             : `edited a set to ${variables.weight} × ${variables.reps}`,
       };

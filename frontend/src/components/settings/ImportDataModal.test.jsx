@@ -6,7 +6,8 @@ import { commitImport, previewImport } from '../../api/dataImport';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
 vi.mock('../../api/dataImport', () => ({ previewImport: vi.fn(), commitImport: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
@@ -180,6 +181,24 @@ describe('ImportDataModal', () => {
 
     expect(await screen.findByText('Import complete')).toBeInTheDocument();
     expect(screen.getByText(/Undo this import from the Data section/)).toBeInTheDocument();
+  });
+
+  // Duet, 2026-12-25: it landed on Log, because switching person navigates to their last tab itself.
+  it('opens the History of whoever the file was imported for', async () => {
+    const selectPerson = vi.fn();
+    const setLastTab = vi.fn();
+    useAppState.mockReturnValue({ activePersonId: 1, selectPerson, setLastTab });
+    previewImport.mockResolvedValue(preview());
+    commitImport.mockResolvedValue(preview({ batchId: 7 }));
+    renderModal();
+    fireEvent.change(screen.getByLabelText('Import into'), { target: { value: '2' } });
+    chooseFile();
+    fireEvent.click(await screen.findByRole('button', { name: /^Import 3 sets/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Ethan.s history/ }));
+
+    expect(selectPerson).toHaveBeenCalledWith(2);
+    expect(setLastTab).toHaveBeenCalledWith('/app/history');
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   // After the import the notes say what happened, not what will (Duet, 2026-12-18).

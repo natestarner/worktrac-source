@@ -134,7 +134,7 @@ forEachConnectivityMode<void>("the weight carries forward from today's previous 
 
 // Regression coverage for docs/incidents/2026-08-12-provisional-live-session-restored-as-fresh.md.
 // See the block comment at the bottom of this file for what this caught and how.
-forEachConnectivityMode<void>('a set is still listed under This session after a reload', {
+forEachConnectivityMode<void>('a set is still listed under This workout after a reload', {
   critical: true,
   setup: async (page, request) => {
     await registerHousehold(page, request, 'Rafferty');
@@ -317,7 +317,7 @@ forEachConnectivityMode<void>('switching exercises never shows the previous one\
 // narrative: docs/incidents/2026-08-12-provisional-live-session-restored-as-fresh.md.
 //
 // The bug: log a set while degraded, reconnect, let the outbox drain, reload -- and the set is GONE
-// from "This session" even though it reached the server. `logSetMutation.onMutate` seeds a
+// from "This workout" even though it reached the server. `logSetMutation.onMutate` seeds a
 // provisional `{ id: null }` liveSession, that entry gets persisted like any other, and after a
 // reload its `dataUpdatedAt` (the moment the CLIENT invented it) satisfies every freshness check
 // there is. Nothing refetches, so `contextSessionId` stays null, `sessionSets` never runs, and the

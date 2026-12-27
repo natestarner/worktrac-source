@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import useHoldRepeat from '../../hooks/useHoldRepeat';
+import useSelectOnFocus from '../../hooks/useSelectOnFocus';
+import { refusedReason, textAfter, typedNumber } from '../../utils/typedNumber';
 
 // Reused by the live logging flow (large) and EditSetModal (slightly smaller).
 //
@@ -67,6 +69,9 @@ import useHoldRepeat from '../../hooks/useHoldRepeat';
 // touched again, so the number that is logged is the one on screen. Before it, 10000 (or "1e5")
 // looked logged and failed at the server forever (Duet, 2026-12-18). + dims at the bound like - does
 // at its own, and stops there.
+//
+// What can't be part of the number is refused as it is typed, with the reason in that same line
+// (utils/typedNumber.js; `whole` for reps), so nothing typed is ever changed on the way out of the box.
 export default function WeightRepsStepper({
   label,
   // The unit drawn under the number ("lb", "reps"; Duet loop 4). Decoration: the label carries it
@@ -74,6 +79,9 @@ export default function WeightRepsStepper({
   unit,
   value,
   displayValue,
+  // What the box holds while it is typed in, where that isn't displayValue: 2000 for a "2,000", so
+  // deleting a digit can't leave "2,00", which reads as 2.
+  typedValue,
   parse,
   onDec,
   onInc,
@@ -85,11 +93,13 @@ export default function WeightRepsStepper({
   repeatOnHold = true,
   // Draws the value as a gentle "fill me in" (a first set of an exercise that expects a weight).
   highlight = false,
-  // Told whether the field holds typed-but-uncommitted text. A value commits on blur, so without
-  // this a button that waits for a number (Log set's "Enter a weight") would still be disabled at
-  // the instant a thumb taps it straight after typing, and the tap would be lost.
+  // Told what the field holds while it is being typed in: 'typed', 'empty', or null once it is left. A
+  // value commits on blur, so without this a button that waits for a number (Log set's "Enter a
+  // weight") would still be disabled at the instant a thumb taps it straight after typing, and the tap
+  // would be lost.
   onTypingChange,
   max,
+  whole = false,
   // The log screen's entry card labels each value once, by the caption under its number (Duet loop 5,
   // N32): no row label, and the controls centre. `label` stays the field's accessible name.
   hideLabel = false,
@@ -107,8 +117,9 @@ export default function WeightRepsStepper({
   const dec = useHoldRepeat({ onRepeat: onDec, watch: value, floor: holdFloor, enabled: repeatOnHold });
   const atMax = max != null && value != null && value >= max;
   const inc = useHoldRepeat({ onRepeat: onInc, watch: value, floor: atMax, enabled: repeatOnHold });
-  // Whether the last commit or + was held to `max`; cleared the next time the field is touched.
-  const [capped, setCapped] = useState(false);
+  // Why the last keystroke, commit or + didn't go through as asked; cleared the next time the field
+  // is touched.
+  const [note, setNote] = useState(null);
   const isLarge = size === 'lg';
   // Base class always present -- the landscape rules and the e2e helpers both key off it.
   const btnClass = `stepper-circle-btn${isLarge ? '' : ' stepper-circle-btn-sm'} pressable`;
@@ -120,20 +131,41 @@ export default function WeightRepsStepper({
   // "12") and makes a decimal impossible to enter digit by digit. Committing only on
   // blur/Enter keeps typing free-form and mirrors the old keypad's explicit "Done".
   const [draft, setDraft] = useState(null);
+  // What the box held when it was tapped.
+  const before = useRef('');
+  const selectOnFocus = useSelectOnFocus((e) => {
+    // Seeds with displayValue so a formatted field (Time) stays formatted while you edit
+    // it -- swapping "1:00" for "60" the instant you tap is a value changing shape under
+    // your finger, and it silently teaches that only raw seconds are accepted.
+    const text = String(typedValue ?? displayValue ?? value ?? '');
+    // Written here as well, before selecting: "2,000" becoming "2000" in the render after
+    // this would drop the selection, and typing 5000 would then read "20005000".
+    if (e.target.value !== text) e.target.value = text;
+    before.current = text;
+    setDraft(text);
+    setNote(null);
+  });
   // A long number shrinks to fit, so "9999.99" shows whole rather than "9999." (Duet loop 5, L2).
   const shownLength = String(draft ?? displayValue ?? value ?? '').length;
-  const fitClass = shownLength >= 7 ? ' stepper-value--fit-2' : shownLength === 6 ? ' stepper-value--fit-1' : '';
+  const fitClass = shownLength >= 7 ? ' stepper-value--fit-2' : shownLength === 6 ? ' stepper-value--fit-1' : shownLength === 5 ? ' stepper-value--fit-0' : '';
 
   const valueClass = valueClassBase + fitClass;
 
   function commit(raw) {
     setDraft(null);
-    onTypingChange?.(false);
-    const next = parse ? parse(raw) : parseFloat(raw) || 0;
-    const over = max != null && next > max;
-    setCapped(over);
-    onChange(over ? max : next);
+    onTypingChange?.(null);
+    const typed = parse ? parse(raw) : typedNumber(raw);
+    // A lone "." is no number: the box goes back to the one it had, and one that was blank and still is
+    // hasn't changed. Emptied is null, for the caller to ask again: it was 0, which saved a number
+    // nobody entered (Nate, 2026-12-26).
+    if (typed == null && !parse && (raw.trim() !== '' || before.current === '')) return;
+    const over = max != null && typed > max;
+    setNote(over ? `Up to ${formatMax(max)}` : null);
+    onChange(over ? max : typed);
   }
+
+  // The Time field reads its own text (`parse`).
+  const refused = (text) => (parse ? null : refusedReason(text, { whole }));
 
   return (
     <div
@@ -143,7 +175,7 @@ export default function WeightRepsStepper({
         alignItems: 'center',
         justifyContent: hideLabel ? 'center' : 'space-between',
         gap: 'var(--space-3)',
-        marginBottom: isLarge ? 'var(--space-5)' : 'var(--space-4)',
+        marginBottom: isLarge ? 'var(--stepper-row-gap, var(--space-5))' : 'var(--space-4)',
         minWidth: 0,
         flexWrap: 'wrap',
         rowGap: 'var(--space-2)',
@@ -158,7 +190,7 @@ export default function WeightRepsStepper({
       )}
       <div
         className="stepper-controls"
-        style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexShrink: 0, marginLeft: hideLabel ? undefined : 'auto' }}
+        style={{ display: 'flex', alignItems: 'center', gap: 'var(--stepper-gap, var(--space-3))', flexShrink: 0, marginLeft: hideLabel ? undefined : 'auto' }}
       >
         <button
           type="button"
@@ -168,7 +200,7 @@ export default function WeightRepsStepper({
           // back off the floor the repeat just stopped at.
           onClick={(e) => {
             if (dec.wasRepeating()) return;
-            setCapped(false);
+            setNote(null);
             onDec(e);
           }}
           title={`Decrease ${label}`}
@@ -205,7 +237,7 @@ export default function WeightRepsStepper({
         ) : onChange ? (
           <input
             type="text"
-            inputMode="decimal"
+            inputMode={whole ? 'numeric' : 'decimal'}
             className={valueClass}
             value={draft ?? displayValue ?? value ?? ''}
             placeholder="—"
@@ -213,17 +245,20 @@ export default function WeightRepsStepper({
             // Select-all on focus is the whole trick -- see the header comment. The first
             // keystroke replaces the selection, which is exactly the "replace, don't
             // append" behaviour the keypad used to fake with a manual "fresh buffer" flag.
-            onFocus={(e) => {
-              // Seeds with displayValue so a formatted field (Time) stays formatted while you edit
-              // it -- swapping "1:00" for "60" the instant you tap is a value changing shape under
-              // your finger, and it silently teaches that only raw seconds are accepted.
-              setDraft(String(displayValue ?? value ?? ''));
-              setCapped(false);
-              e.target.select();
+            {...selectOnFocus}
+            // Refused before it lands, so the number that was selected stays selected.
+            onBeforeInput={(e) => {
+              const reason = refused(textAfter(e));
+              if (reason) e.preventDefault();
+              setNote(reason);
             }}
             onChange={(e) => {
+              // The same rule for what beforeinput doesn't see (a paste, some keyboards).
+              const reason = refused(e.target.value);
+              setNote(reason);
+              if (reason) return;
               setDraft(e.target.value);
-              onTypingChange?.(e.target.value.trim() !== '');
+              onTypingChange?.(e.target.value.trim() === '' ? 'empty' : 'typed');
             }}
             onBlur={(e) => commit(e.target.value)}
             onKeyDown={(e) => {
@@ -243,7 +278,7 @@ export default function WeightRepsStepper({
           onClick={(e) => {
             if (inc.wasRepeating()) return;
             if (atMax) {
-              setCapped(true);
+              setNote(`Up to ${formatMax(max)}`);
               return;
             }
             onInc(e);
@@ -255,9 +290,9 @@ export default function WeightRepsStepper({
           +
         </button>
       </div>
-      {capped && (
+      {note && (
         <p className="stepper-cap-note" role="status">
-          Up to {formatMax(max)}
+          {note}
         </p>
       )}
     </div>

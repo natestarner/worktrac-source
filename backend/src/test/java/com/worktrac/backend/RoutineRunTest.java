@@ -329,6 +329,41 @@ class RoutineRunTest extends AbstractIntegrationTest {
         }
 
         @Test
+        @DisplayName("History splits an exercise done in two routines, in the order each part was logged")
+        void historySplitsAnExerciseDoneInTwoRoutines() throws Exception {
+            JsonNode core = createRoutine("Core", bench, row);
+            JsonNode push = createRoutine("Push", plank, row, bench);
+            Map<String, Object> first = run("h-" + UUID.randomUUID(), core.get("id").asLong(), "Core",
+                    now.minus(Duration.ofMinutes(41)), null);
+            Map<String, Object> second = run("h-" + UUID.randomUUID(), push.get("id").asLong(), "Push",
+                    now.minus(Duration.ofMinutes(31)), null);
+            logLive(bench, 100, 5, now.minus(Duration.ofMinutes(40)), first);
+            logLive(row, 80, 8, now.minus(Duration.ofMinutes(38)), first);
+            assertFalse(history().get(0).has("parts"), "nothing to split yet");
+
+            logLive(plank, 0, 30, now.minus(Duration.ofMinutes(30)), second);
+            logLive(row, 85, 8, now.minus(Duration.ofMinutes(28)), second);
+            logLive(bench, 105, 5, now.minus(Duration.ofMinutes(26)), second);
+            // After the routine: stays with the one the exercise was last done in.
+            logLive(bench, 110, 5, now.minus(Duration.ofMinutes(10)), null);
+
+            JsonNode workout = history().get(0);
+            List<String> parts = new ArrayList<>();
+            workout.get("parts").forEach(p -> parts.add(p.get("exerciseId").asLong() + " " + p.get("routineName").asText()
+                    + " " + p.get("sets")));
+            assertEquals(List.of(bench + " Core [0]", row + " Core [0]", plank + " Push [0]", row + " Push [1]",
+                    bench + " Push [1,2]"), parts);
+            // Every reader but the card still finds an exercise's workout whole.
+            assertEquals(3, workout.get("entries").size());
+            assertEquals(3, workout.get("entries").get(0).get("sets").size());
+        }
+
+        private JsonNode history() throws Exception {
+            return objectMapper.readTree(mockMvc.perform(get("/api/people/" + personId + "/history")
+                    .header("Authorization", "Bearer " + token)).andReturn().getResponse().getContentAsString());
+        }
+
+        @Test
         @DisplayName("a set nobody recorded a step for stays with its routine in History")
         void anUnknownStepStaysWithTheRoutine() throws Exception {
             JsonNode push = createRoutine("Push", bench, row);

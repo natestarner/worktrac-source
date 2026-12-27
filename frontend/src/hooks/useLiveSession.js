@@ -32,7 +32,7 @@ export function useLiveSession(personId) {
     // becomes a lie that satisfies every freshness check there is: this 10s staleTime, the global
     // 60s default, and offlineCacheWarm's 30s. Nothing then asks the server for the real session, so
     // contextSessionId stays null, the sessionSets query never runs (it's enabled on that id), and
-    // the person's own set list is simply gone from "This session" even though the sets synced fine.
+    // the person's own set list is simply gone from "This workout" even though the sets synced fine.
     // See docs/incidents/2026-08-12-provisional-live-session-restored-as-fresh.md.
     //
     // Zero means "always revalidate": online it resolves to the real id on the next tick; offline
@@ -45,7 +45,7 @@ export function useLiveSession(personId) {
     // but the query persister is throttled at 1s -- so a reload inside that second (swUpdate's
     // silent post-deploy reload is the everyday case) restores the pre-log null with a recent
     // dataUpdatedAt. At 10s that counted as fresh: no refetch, contextSessionId null, and the
-    // workout just started showed up as "Last time" instead of "This session".
+    // workout just started showed up as "Last time" instead of "This workout".
     //
     // ⚠️ ONLY a restored null, never one written during this page. EndWorkoutSheet writes
     // null too, and revalidating THAT immediately fetches the session back while the end is still
@@ -73,7 +73,7 @@ export function useLiveSession(personId) {
   // persisted cache after a silent service-worker reload that beat the throttled persist of the
   // end (see endedSessions.js) -- and unlike the `{ id: null }` offline placeholder, a restored
   // one carries a REAL id, so contextSessionId would treat that finished session as live and
-  // render its still-cached sets under "This session". Online this self-corrects on the next
+  // render its still-cached sets under "This workout". Online this self-corrects on the next
   // refetch; offline nothing can, so the guard is what closes it.
   const session = query.data ?? null;
   const suppressed = isSessionEnded(personId, session?.id);

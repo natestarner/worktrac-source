@@ -36,6 +36,10 @@ import java.util.List;
 // countsTowardMuscles is false for stretches and cardio (V127): their sets count as conditioning on
 // Trends' muscle map rather than toward the muscles listed above. A catalog cached before it lacks
 // the field, which the client reads as true, what every exercise was (resilience.md, axis D).
+//
+// distanceStyle is 'pace', 'speed', 'split' or null (V177): whether a set can carry a distance, and how
+// its pace is said. A catalog cached before it lacks the field, which reads as null: a time only, what
+// every timed exercise was. A style this build doesn't know reads as null too (resilience.md, axis D).
 public record ExerciseDto(
         Long id,
         String name,
@@ -50,7 +54,8 @@ public record ExerciseDto(
         List<String> aliases,
         String loadType,
         String imageKey,
-        boolean countsTowardMuscles
+        boolean countsTowardMuscles,
+        String distanceStyle
 ) {
     public static ExerciseDto from(Exercise exercise, ExerciseAttribution attribution, ExerciseMuscles muscles,
                                    ExerciseVideoDto video, List<String> aliases, String imageKey) {
@@ -68,6 +73,7 @@ public record ExerciseDto(
                 aliases,
                 exercise.getLoadType(),
                 imageKey,
-                exercise.countsTowardMuscles());
+                exercise.countsTowardMuscles(),
+                exercise.getDistanceStyle());
     }
 }

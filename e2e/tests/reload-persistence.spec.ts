@@ -3,7 +3,7 @@ import { registerHousehold } from './support/auth';
 import { addExerciseToRoutine, endWorkout, pickExercise, prCelebration, tapLogSet, startNewRoutine } from './support/exercises';
 
 function personPill(page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(name) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) });
 }
 
 // The dot is selected by its own test id. This used to be a structural "the pill's second <span>"
@@ -31,19 +31,19 @@ test.describe('State survives reload and stays live without a full reload', () =
 
     await page.getByRole('button', { name: /^Start / }).click();
     await expect(page).toHaveURL(/\/app\/log/);
-    await expect(page.getByText('1 of 2')).toBeVisible();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
 
     // Advance one exercise in before reloading, so we're confirming the routine's ACTUAL
     // position survives, not just that a routine happens to be active.
     await page.getByRole('button', { name: 'Dumbbell Overhead Press' }).click();
-    await expect(page.getByText('2 of 2')).toBeVisible();
+    await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
 
     await page.reload();
 
     // Still in the routine, at the same position, on the Log tab -- not reset to the picker.
     await expect(page).toHaveURL(/\/app\/log/);
-    await expect(page.getByText('2 of 2')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Finish routine' })).toBeVisible();
+    await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'End routine' })).toBeVisible();
   });
 
   test("a person's live-session dot appears and clears without a full page reload", async ({ page, request }) => {

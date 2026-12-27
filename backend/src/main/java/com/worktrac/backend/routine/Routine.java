@@ -69,7 +69,8 @@ public class Routine {
     // ── Family routines (V138, phase 2a) ───────────────────────────────────────────────────────
     //
     // `family`: shared with the whole household, on everyone's Routines tab. Off for every routine
-    // until someone turns it on, and a routine with it off behaves exactly as before. A property of
+    // until someone turns it on. A family routine's `person` is the account's primary person, whoever
+    // made it (FamilyRoutines); a personal one's is whose list it is on. A property of
     // the routine, not a kind of routine, so later kinds (Timed) get it for nothing.
     //
     // `createdByUserId`: the LOGIN that made it, set once at construction and never transferred, like
@@ -116,7 +117,8 @@ public class Routine {
     // sharing clears it and sharing again makes a new one, so a stopped link never comes back.
     // version: goes up when the routine's own content changes (RoutineService#update), never for
     // targets or list order. The source* fields are set once, by Add, on the copy: where it came
-    // from, the label it was added under, and that routine's version then. None of them is a
+    // from, the label it was added under, and that routine's version then. Copy to sets only the
+    // routine (markCopyOf), so a source with no version is a trainer's or parent's copy. None is a
     // foreign key (V153 says why); a missing source only means no updates.
     @Column(name = "share_code", length = 10)
     private String shareCode;
@@ -169,6 +171,12 @@ public class Routine {
 
     public Person getPerson() {
         return person;
+    }
+
+    /** Whose routine it is, and its place in their list. Only {@link FamilyRoutines} moves one. */
+    void moveTo(Person owner, int sortOrder) {
+        this.person = owner;
+        this.sortOrder = sortOrder;
     }
 
     public String getName() {
@@ -329,6 +337,14 @@ public class Routine {
     public boolean isBehind(int version) {
         return sourceVersion != null && version > sourceVersion
                 && (updateDismissedVersion == null || version > updateDismissedVersion);
+    }
+
+    /**
+     * Set once, by Copy to, on a copy made for somebody else in the account, so the original's report
+     * can say who has done theirs. No label and no version: this copy is never offered updates.
+     */
+    public void markCopyOf(Long routineId) {
+        this.sourceRoutineId = routineId;
     }
 
     /** Set once, by Add, on a copy made from a shared link. */

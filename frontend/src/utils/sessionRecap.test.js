@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatWorkoutDuration, routineRecapTiles, runElapsedMs, sessionElapsedMs, sessionRecapTiles } from './sessionRecap';
+import { formatWorkoutDuration, runElapsedMs, sessionElapsedMs, sessionRecapTiles } from './sessionRecap';
+import { formatRunLength } from './routineRuns';
 
 // The end-workout card's tiles, including the singular and the dropped-duration cases.
 describe('sessionRecapTiles', () => {
@@ -18,6 +19,15 @@ describe('sessionRecapTiles', () => {
     expect(sessionRecapTiles({ ...summary, elapsedMs: 60 * 60 * 1000 })[2]).toEqual({ value: '1:00', label: 'hours' });
   });
 
+  it('says the minutes its History card will', () => {
+    const minutes = (seconds) => sessionRecapTiles({ exerciseCount: 1, setCount: 1, elapsedMs: seconds * 1000 })[2];
+    for (const seconds of [60, 89, 90, 47 * 60 + 40, 59 * 60 + 20]) {
+      expect(`${minutes(seconds).value} min`).toBe(formatRunLength(seconds));
+    }
+    expect(formatRunLength(59 * 60 + 40)).toBe('1 h');
+    expect(minutes(59 * 60 + 40)).toEqual({ value: '1:00', label: 'hours' });
+  });
+
   it('uses the singular for one, and drops the time under a minute', () => {
     expect(sessionRecapTiles({ exerciseCount: 1, setCount: 1, elapsedMs: 20 * 1000 })).toEqual([
       { value: '1', label: 'exercise' },
@@ -32,24 +42,6 @@ describe('sessionRecapTiles', () => {
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
-
-// A routine's card when its workout began before it: the steps done and the run's time.
-describe('routineRecapTiles', () => {
-  it("counts the steps done and the run's minutes", () => {
-    expect(routineRecapTiles({ doneCount: 2, total: 3, elapsedMs: 18 * 60000 })).toEqual([
-      { value: '2/3', label: 'steps' },
-      { value: '18', label: 'minutes' },
-    ]);
-  });
-
-  it('says step for a one-step routine and leaves off a time under a minute', () => {
-    expect(routineRecapTiles({ doneCount: 1, total: 1, elapsedMs: 20000 })).toEqual([{ value: '1/1', label: 'step' }]);
-  });
-
-  it('is nothing with no step done', () => {
-    expect(routineRecapTiles({ doneCount: 0, total: 3, elapsedMs: 600000 })).toBeNull();
-  });
-});
 
 describe('formatWorkoutDuration', () => {
   it.each([

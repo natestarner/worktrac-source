@@ -81,16 +81,30 @@ describe('AppStateContext reducer', () => {
     expect(active(state).lastTab).toBe('/app/routines');
   });
 
-  it('keeps each person an in-progress past-session edit', () => {
+  // Left open, the old day was still there on the way back and took the next set (Duet, 2026-12-25).
+  it('switching person closes the past workout being edited, at both ends', () => {
     let state = withPerson(1);
-    const session = { id: 5, startedAt: '2026-01-01T00:00:00Z' };
-    state = reducer(state, { type: 'START_EDITING_SESSION', session });
+    state = reducer(state, { type: 'START_EDITING_SESSION', session: { id: 5, startedAt: '2026-01-01T00:00:00Z' } });
+    state = reducer(state, { type: 'SET_LAST_TAB', path: '/app/log/exercise/3' });
 
     state = reducer(state, { type: 'SELECT_PERSON', personId: 2 });
-    expect(active(state).editingSession).toBeNull();
+    expect(state.byPerson[1]).toMatchObject({ editingSession: null, lastLogPath: '/app/log' });
 
+    // A slice saved by an older version may still hold one.
+    state = { ...state, byPerson: { ...state.byPerson, 1: { ...state.byPerson[1], editingSession: { id: 5 } } } };
     state = reducer(state, { type: 'SELECT_PERSON', personId: 1 });
-    expect(active(state).editingSession).toEqual(session);
+    expect(active(state).editingSession).toBeNull();
+  });
+
+  it('starting a routine closes the past workout being edited', () => {
+    const editing = reducer(withPerson(1), { type: 'START_EDITING_SESSION', session: { id: 5 } });
+    expect(active(reducer(editing, { type: 'START_ROUTINE', routineId: 7 })).editingSession).toBeNull();
+    const together = reducer(editing, {
+      type: 'START_ROUTINE_TOGETHER',
+      routineId: 7,
+      starts: [{ personId: 1, run: { key: 'a' } }],
+    });
+    expect(active(together).editingSession).toBeNull();
   });
 
   it('starting a routine selects its first exercise', () => {
@@ -186,7 +200,7 @@ describe('AppStateContext reducer', () => {
       state = reducer(state, { type: 'UPDATE_EDITING_SESSION', session: saved, personId: 1 });
 
       expect(active(state).editingSession.id).toBe(9);
-      expect(state.byPerson[1].editingSession).toEqual(saved);
+      expect(state.byPerson[1].editingSession).toBeNull();
     });
 
     it('is dropped when the person has moved on to another workout', () => {

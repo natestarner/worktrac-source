@@ -360,7 +360,9 @@ export default function Modal({
             // with no header it is the panel's own top inset, where space-6 is correct and must
             // stay -- shrinking it unconditionally would leave a headerless modal with 16px on top
             // against 24px on its other three sides.
-            padding: `${hasHeader ? 'var(--space-4)' : 'var(--space-6)'} var(--space-6) ${isSheet ? 'calc(var(--space-6) + env(safe-area-inset-bottom))' : 'var(--space-6)'}`,
+            // --modal-pad-bottom is named so a footer held at the panel's foot can cover it (.when-foot).
+            '--modal-pad-bottom': isSheet ? 'calc(var(--space-6) + env(safe-area-inset-bottom))' : 'var(--space-6)',
+            padding: `${hasHeader ? 'var(--space-4)' : 'var(--space-6)'} var(--space-6) var(--modal-pad-bottom)`,
           }}
         >
           {children}

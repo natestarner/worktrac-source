@@ -220,6 +220,9 @@ class MultiTenancyIsolationTest extends AbstractIntegrationTest {
                         .content(editSessionBody))
                 .andExpect(status().isNotFound());
 
+        mockMvc.perform(delete("/api/sessions/" + sessionId).header("Authorization", "Bearer " + tokenB))
+                .andExpect(status().isNotFound());
+
         String addSetBody = objectMapper.writeValueAsString(Map.of("exerciseId", exerciseId, "weight", 100, "reps", 5));
         mockMvc.perform(post("/api/sessions/" + sessionId + "/sets")
                         .header("Authorization", "Bearer " + tokenB)

@@ -9,6 +9,7 @@ export default function Skeleton({ width = '100%', height = 14, radius = 6, styl
       style={{
         display: 'block',
         width,
+        maxWidth: '100%',
         height,
         borderRadius: radius,
         background: 'linear-gradient(100deg, var(--skeleton-base) 30%, var(--skeleton-highlight) 50%, var(--skeleton-base) 70%)',

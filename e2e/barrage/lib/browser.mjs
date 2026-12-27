@@ -173,7 +173,7 @@ export async function openPastWorkout(page, index) {
   const edit = editButtons(page).nth(index);
   await edit.scrollIntoViewIfNeeded();
   await edit.click();
-  await page.getByText('Adding/editing past session').waitFor();
+  await page.getByRole('heading', { name: /^Editing / }).waitFor();
 }
 
 // ── The app's persisted state (IndexedDB, idb-keyval's store) ────────────────────────────────

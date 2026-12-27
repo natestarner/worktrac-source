@@ -5,7 +5,7 @@ import { goHardOffline, goOnline, offlineSavedLocallyBanner, outboxCountText, wa
 import { failNetwork } from './support/faults';
 
 function personPill(page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(name) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) });
 }
 
 // Steps the weight to an exact value. Deliberately convergent rather than "click + twice":
@@ -32,7 +32,7 @@ async function setWeight(page, target: number) {
     .toBe(target);
 }
 
-// Everything below is scoped to the "This session" column and addressed relatively, never by
+// Everything below is scoped to the "This workout" column and addressed relatively, never by
 // looking a row up from its weight text: the same "45 lb × 8" can legitimately appear on more
 // than one row, which is a strict-mode violation waiting to happen.
 function sessionList(page) {
@@ -332,7 +332,7 @@ test.describe('Offline mode — Exercise Detail summary derived from warmed hist
 
     const rows = setRowLabels(page);
     const badges = prBadges(page);
-    // Deliberately NOT asserted to be 0 here: "This session" can legitimately already carry the
+    // Deliberately NOT asserted to be 0 here: "This workout" can legitimately already carry the
     // pre-offline 45x8 row (the just-ended session's liveSession snapshot can still be the cached
     // one when the screen is opened offline). Every assertion below is relative to what's already
     // there, so the test doesn't care either way.

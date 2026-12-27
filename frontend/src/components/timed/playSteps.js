@@ -10,7 +10,7 @@
 
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
-import { MAIN, needsTime, roundsOf, sectionOf, sectionRank } from '../../utils/timedSteps';
+import { MAIN, needsTime, roundTargets, roundsOf, sectionOf, sectionRank } from '../../utils/timedSteps';
 import { isBodyweightLoad, loadTypeOf } from '../../utils/exerciseLoad';
 
 // The creator's reps a family routine hands someone with no targets of their own (`ownTarget: false`,
@@ -43,16 +43,22 @@ export function buildPlaySteps(
   for (const personId of personIds) {
     copies[personId] = (routinesOf(personId) ?? []).find((r) => r.id === routine.id) ?? null;
   }
+  const rounds = roundsOf(routine);
   const built = (routine.exercises ?? []).map((step, index) => {
     const targets = {};
+    // Someone with a different target each round (V176): one per round, null for a round left blank.
+    const byRound = {};
     for (const personId of personIds) {
       const copy = copies[personId];
       // Matched by the step's stable id; by position only for a list from before step ids.
       const own =
         copy?.exercises?.find((s) => s.id != null && s.id === step.id) ??
         (step.id == null ? copy?.exercises?.[index] : null);
-      const target = targetOf(own, exerciseOf(step.exerciseId));
+      const exercise = exerciseOf(step.exerciseId);
+      const target = targetOf(own, exercise);
       if (target) targets[personId] = target;
+      const sets = own?.ownTarget === false ? null : roundTargets(own, rounds);
+      if (sets) byRound[personId] = sets.map((set) => targetOf(set, exercise));
     }
     return {
       stepId: step.id ?? null,
@@ -67,20 +73,28 @@ export function buildPlaySteps(
       // The step's place in the routine, the same in every round.
       baseIndex: index,
       targets,
+      byRound,
     };
   });
   // Rounds and sections (the player hand-off): the warm-up once, the workout once per round, the
-  // cool-down once, each step played its own time with its own result. Every round uses the step's
-  // targets (a different target each round was left out, Nate, Dec 10).
+  // cool-down once, each step played its own time with its own result. A round has its own targets
+  // where the person planned them (V176), else the step's.
   const ordered = built
     .map((step, i) => [step, i])
     .sort((a, b) => sectionRank(a[0].section) - sectionRank(b[0].section) || a[1] - b[1])
     .map(([step]) => step);
-  const rounds = roundsOf(routine);
   const out = [];
-  for (const step of ordered.filter((s) => sectionRank(s.section) === 0)) out.push({ ...step, round: null });
+  const play = ({ byRound, ...step }, round) => {
+    const targets = { ...step.targets };
+    for (const [personId, sets] of round == null ? [] : Object.entries(byRound)) {
+      if (sets[round - 1]) targets[personId] = sets[round - 1];
+      else delete targets[personId];
+    }
+    out.push({ ...step, targets, round });
+  };
+  for (const step of ordered.filter((s) => sectionRank(s.section) === 0)) play(step, null);
   const main = ordered.filter((s) => s.section === MAIN);
-  for (let round = 1; round <= rounds; round += 1) for (const step of main) out.push({ ...step, round });
-  for (const step of ordered.filter((s) => sectionRank(s.section) === 2)) out.push({ ...step, round: null });
+  for (let round = 1; round <= rounds; round += 1) for (const step of main) play(step, round);
+  for (const step of ordered.filter((s) => sectionRank(s.section) === 2)) play(step, null);
   return out;
 }

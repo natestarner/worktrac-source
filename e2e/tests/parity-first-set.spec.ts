@@ -7,7 +7,7 @@ import { forEachConnectivityMode } from './support/parity';
 // vanish, and reappear. It left ExerciseDetail's `pendingBeforeSession` the instant the mutation
 // reported success, while `contextSessionId` was still null (waiting on a liveSession refetch) and
 // `sessionSets` had never been fetched under the just-created session's key. Two sequential round
-// trips with an empty list in between, and the "This session" card unmounting and remounting
+// trips with an empty list in between, and the "This workout" card unmounting and remounting
 // around it. LOG_SET's onSettled now reconciles straight from the response instead.
 //
 // Sets 2+ never had this: `onMutate` has a real session id to write an optimistic row against.

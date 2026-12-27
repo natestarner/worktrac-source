@@ -19,7 +19,15 @@ Full story, tests and rejected designs: `docs/architecture/log-screen.md`, from 
 
 ## Weight prefill: prior session's set at this index, else today's last set, else blank
 
+**A set with a target in a self-paced routine starts at its target, always** (Nate, 2026-12-25), laid over
+the rule below by `formulas.js#prefillWithTarget`: a blank half, and sets past the last, fall through to
+it. It feeds `prefill`, so a typed number still wins. The Watch has the same rule (`WatchWorkout.draft`).
+
 `utils/formulas.js#computePrefillDraft`. The carry-forward never overrides the set-index walk.
+
+- **A 0 marked `weightNotRecorded` / `repsNotRecorded` is unknown, never a number to offer.** Each number
+  falls back on its own, ending at `lastKnownNumbers`. "Last time" skips workouts with none
+  (`setHasNumbers` = `SetMeasures#hasNumbers`; change both sides).
 
 - **What blank means depends on `load_type`** (from the CATALOG row, passed in as `loadType`):
   - `bodyweight`: blank shows **0** under "Added"; Log set is one tap.
@@ -45,9 +53,26 @@ Full story, tests and rejected designs: `docs/architecture/log-screen.md`, from 
 - **One `SET_DRAFT` writes both numbers and the whole stamp.** No partial writes.
 - **Only an exercise change or an added set may re-seed over `source: 'user'`**; never a refetch.
 - **A temp→real id swap is NOT an exercise change**: compare through `resolveExerciseId` both sides.
-- Reps has a blank state too. `repsValue` (`?? 8`) and `weightValue` (`?? 0`) are what get logged.
+- **Never log a number that isn't on screen.** Log set is disabled while weight, reps or time is blank
+  (`missing`), saying which to enter once it is known that nothing can fill it in. `weightValue`,
+  `repsValue` and `durationValue`'s defaults are only where stepping starts. A bodyweight move without
+  added weight isn't missing one.
+- **An emptied box is not 0 and not unknown** (Nate, 2026-12-26): the draft keeps `EMPTIED` (`''`), nothing
+  fills it in, and Log set asks for the number. Added weight on a bodyweight move is the exception: 0.
+  Edit set works the same way, with Save asking.
+- A number still `null` in a `user` draft falls through to `prefill`: they set the other one first.
 - The value is a real `<input>` that **selects its text on focus** and commits on blur/Enter, not per
-  keystroke.
+  keystroke. **Every number box in the app uses `useSelectOnFocus`** (WebKit needs its `mouseup` guard).
+
+## What a number box takes (`utils/typedNumber.js`)
+
+`WeightRepsStepper` and `TargetField` refuse a keystroke they can't use and say why. **Nothing typed is
+ever changed on the way out**: no letter becomes 0, no 5.5 becomes 6. A comma is a decimal point, or a
+thousands mark before three digits (a weight has at most two decimals). Reps are `whole`, up to 999.
+
+**What is saved is what the box shows.** `e2e/tests/number-boxes.spec.ts` types into every box and reads the
+request; `numberBoxes.test.js` fails when a box is added that isn't in it. On the Watch, limits belong in
+`WatchWorkout.Draft`, never in `log` or `change` (`WatchTests/main.swift`).
 
 ## Reps or Time: `isDuration = exercise.trackingType === 'duration'`
 
@@ -69,6 +94,15 @@ Full story, tests and rejected designs: `docs/architecture/log-screen.md`, from 
   and a definitive 4xx discards the set for good.
 - Formatting (`formatRestTime`) and parsing (`parseDuration`) of `m:ss` stay in step.
 - Start/Stop timer is `variant="dark"`; `secondary` disappears on this card.
+
+## Distance beside time (`distanceStyle`, from the CATALOG row)
+
+- With no history both start blank and Log set reads "Enter a time": nothing is made up.
+- The distance is optional and has no "+ Add". Emptied or stepped to 0 it is null.
+- Units and the vest switch live in Customize and store nothing: the unit follows the last set, so
+  they work offline.
+- Both numbers are always one size (`.stepper-pair--distance`). The Time box opens no keyboard, so it is
+  left out of the rule that hides the bottom bars.
 
 ## Timers are wall-clock, never counted ticks
 

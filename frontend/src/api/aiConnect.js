@@ -11,8 +11,8 @@ export function lookupAiConnectRequest(request) {
   return apiClient.post('/api/ai-connect/requests/lookup', { request });
 }
 
-export function approveAiConnectRequest(request, people, timeZone) {
-  return apiClient.post('/api/ai-connect/requests/approve', { request, people, timeZone });
+export function approveAiConnectRequest(request, people, timeZone, adult) {
+  return apiClient.post('/api/ai-connect/requests/approve', { request, people, timeZone, adult });
 }
 
 export function denyAiConnectRequest(request) {

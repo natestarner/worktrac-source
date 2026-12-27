@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 import { logSetAt, pickExercise, prCelebration, tapLogSet, logSetButton } from './support/exercises';
-import { openLogPastWorkout } from './support/history';
+import { expectEditingPastWorkout, openLogPastWorkout, pickWorkoutDay } from './support/history';
 
 // Tags an exercise via its Customize modal, one tag at a time. Submits via the "New tag"
 // input's own Enter handler rather than its "Add" button -- ConfigureExerciseModal has a SECOND
@@ -230,10 +230,10 @@ test.describe('PRs board sorting', () => {
     await openLogPastWorkout(page);
 
     const modal = page.getByRole('dialog');
-    await modal.locator('input[type="date"]').fill(date);
+    await pickWorkoutDay(modal, date);
     await modal.locator('input[type="time"]').fill('09:00');
     await modal.getByRole('button', { name: 'Start adding sets' }).click();
-    await expect(page.getByText('Adding/editing past session')).toBeVisible();
+    await expectEditingPastWorkout(page);
 
     await pickExercise(page, exercise);
     // logSetAt rather than a bare setStepper pair: the draft is re-seeded when the summary queries

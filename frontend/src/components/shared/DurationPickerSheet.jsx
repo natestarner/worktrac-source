@@ -49,6 +49,8 @@ export default function DurationPickerSheet({
   title = 'Set duration',
   clearable = true,
   onDraftChange,
+  // The Hours column, for cardio with a distance (DurationWheel).
+  hours = false,
   children,
 }) {
   const [draft, setDraftValue] = useState(() => Math.max(0, Math.round(valueSeconds || 0)));
@@ -65,7 +67,7 @@ export default function DurationPickerSheet({
   return (
     <Modal align="bottom" width={SHEET_MAX_WIDTH} title={title} onClose={onClose}>
       {children}
-      <DurationWheel valueSeconds={draft} onChange={setDraft} />
+      <DurationWheel valueSeconds={draft} onChange={setDraft} hours={hours} />
       {/* THERE IS NO CANCEL, unlike the thirteen modals that carry a Cancel/submit pair. The
           header's X is already that button -- same callback, same meaning, a thumb-width away on
           a sheet this short -- and a second control that does exactly what the first one does

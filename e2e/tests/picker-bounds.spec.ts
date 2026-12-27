@@ -162,7 +162,7 @@ test.describe('Log picker bounds', () => {
     // The new person becomes active and starts on their own (empty) picker.
     await expect(searchTrigger(page)).toBeVisible();
 
-    await page.locator('.person-pill-bar').getByRole('button', { name: /Ash/ }).click();
+    await page.locator('.person-pill-scroll').getByRole('button', { name: /Ash/ }).click();
 
     // Back on Ash, the list is collapsed again -- the expansion did not survive the switch.
     await expect(clippedWrap(page)).toHaveCount(1);

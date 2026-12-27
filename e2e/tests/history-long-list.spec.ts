@@ -156,7 +156,7 @@ test('a long History skips off-screen workouts and still lands a long jump on ta
   expect(covered, 'the target workout is hidden behind the sticky chrome').toBe(false);
 });
 
-// The past-session Done brings History back AT the workout just edited (1.5 test pass: it opened at
+// A past workout's Done brings History back AT the workout just edited (1.5 test pass: it opened at
 // the top with only the newest page drawn, so editing an old workout lost your place). The target is
 // far past the first page, so this also proves the hand-over draws the list through it first.
 test('Done after editing an old workout returns to that workout', async ({ page, request }) => {

@@ -44,7 +44,7 @@ async function dismissWelcomeAndSearch(page: Page) {
 }
 
 async function openHelp(page: Page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Help' }).click();
   await expect(page).toHaveURL(/\/app\/help/);
 }

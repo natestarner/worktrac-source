@@ -46,9 +46,9 @@ const bannerStyle = {
 
 const buttonStyle = {
   padding: '5px 12px',
-  background: 'var(--color-warning-text)',
-  color: 'var(--color-warning-bg)',
-  border: 'none',
+  background: 'transparent',
+  color: 'var(--color-warning-text)',
+  border: '1px solid currentColor',
   borderRadius: 999,
   fontSize: 12,
   fontWeight: 700,

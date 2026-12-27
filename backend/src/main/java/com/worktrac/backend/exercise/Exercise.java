@@ -81,6 +81,12 @@ public class Exercise {
     @Column(name = "counts_toward_muscles", nullable = false)
     private boolean countsTowardMuscles = true;
 
+    // Whether a set of this exercise can carry a distance, and how its pace is said: 'pace', 'speed' or
+    // 'split' (V177), or null for none. Library cardio only, by migration; no setter until a household's
+    // own exercises can have one.
+    @Column(name = "distance_style", length = 20)
+    private String distanceStyle;
+
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted = false;
 
@@ -177,6 +183,10 @@ public class Exercise {
 
     public void setLoadType(String loadType) {
         this.loadType = normalizeLoadType(loadType);
+    }
+
+    public String getDistanceStyle() {
+        return distanceStyle;
     }
 
     public boolean countsTowardMuscles() {

@@ -67,7 +67,7 @@ export function UIProvider({ children }) {
   // which the old self-destruct-at-zero destroyed. The difference between going at 0:90 and sitting
   // for five minutes is a number workout_sets.rest_seconds already records on every set.
   // `capped` freezes an entry at REST_CEILING_SECONDS; see hasActiveTimers below for why.
-  const [restTimers, setRestTimers] = useState({}); // { [personId]: { startedAt, targetSeconds, elapsed, capped } }
+  const [restTimers, setRestTimers] = useState({}); // { [personId]: { startedAt, targetSeconds, elapsed, capped, next? } }
   const [holdTimers, setHoldTimers] = useState({}); // { [personId]: { startedAt, elapsed } }
 
   const toastTimerRef = useRef(null);
@@ -316,6 +316,16 @@ export function UIProvider({ children }) {
     },
     [],
   );
+  // What this person is about to do next ("Bench Press 135 lb × 8"), for the Lock Screen's rest card:
+  // the exercise on screen knows, and says so while they rest (ExerciseDetail). In memory only. After a
+  // reload the card goes without it until that exercise is open again.
+  const setRestNext = useCallback((personId, next) => {
+    setRestTimers((current) =>
+      !current[personId] || current[personId].next === next
+        ? current
+        : { ...current, [personId]: { ...current[personId], next } },
+    );
+  }, []);
   const clearRestTimer = useCallback((personId) => {
     setRestTimers((current) => {
       if (!current[personId]) return current;
@@ -385,6 +395,7 @@ export function UIProvider({ children }) {
       releaseOnboarding,
       restTimers,
       startRestTimer,
+      setRestNext,
       clearRestTimer,
       holdTimers,
       startHoldTimer,
@@ -414,6 +425,7 @@ export function UIProvider({ children }) {
       deferOnboarding,
       releaseOnboarding,
       startRestTimer,
+      setRestNext,
       clearRestTimer,
       startHoldTimer,
       stopHoldTimer,

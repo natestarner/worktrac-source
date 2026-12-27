@@ -11,7 +11,7 @@ import { addPerson } from './support/people';
 test.describe('Pro — check-ins', () => {
 
   async function openCheckIns(page) {
-    await page.locator('.header-bar').getByRole('button').click();
+    await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Check-ins' }).click();
   }
 

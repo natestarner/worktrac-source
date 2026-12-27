@@ -23,22 +23,24 @@ name: The in-app browser sheet opens and closes
       # relaunch (flow 02), and the console log appends, so the artifact keeps both attempts.
       - runFlow:
           when:
-            notVisible: '${MAESTRO_PERSON} ▾'
+            notVisible: '${MAESTRO_PERSON}, account menu'
           commands:
             - launchApp:
                 arguments:
                   huddleConsoleToFile: true
             - extendedWaitUntil:
-                visible: '${MAESTRO_PERSON} ▾'
+                visible: '${MAESTRO_PERSON}, account menu'
                 timeout: 60000
-      # The account menu's trigger: the signed-in person's name and a caret, which iOS reports as one
-      # label ("Alex ▾"). Maestro matches whole labels, so the bare name finds nothing.
-      - tapOn: '${MAESTRO_PERSON} ▾'
+      # The account menu's trigger on a phone: a round button with a spoken name, which iOS reports as its
+      # label ("Alex, account menu"). Maestro matches whole labels, so the bare name finds nothing.
+      - tapOn: '${MAESTRO_PERSON}, account menu'
       - tapOn: 'App Settings'
       - scrollUntilVisible:
           element: 'Terms'
           direction: DOWN
           timeout: 20000
+          # Clear of the tabs along the bottom, which would take the tap.
+          centerElement: true
       - tapOn: 'Terms'
       - extendedWaitUntil:
           visible: '(?i)^(done|close)$'

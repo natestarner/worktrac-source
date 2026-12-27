@@ -60,7 +60,7 @@ forEachConnectivityMode<{ personName: string }>('session bar appears with the re
     // And the ring on this person's own pill, which is the household-visible half of the same
     // timer. Both are role="img" badges folded into their container's accessible name.
     await expect(
-      page.locator('.person-pill-bar').getByRole('button', { name: /Bar/ }).getByRole('img', { name: /^Resting$/ }),
+      page.locator('.person-pill-scroll').getByRole('button', { name: /Bar/ }).getByRole('img', { name: /^Resting$/ }),
     ).toBeVisible();
   },
 

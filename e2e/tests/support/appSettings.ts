@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 // The rows are links named by the setting's title followed by its value ("Units lb", "Rest timer
 // On for 2 of 2"), hence the anchored match.
 export async function openAppSettingsList(page: Page) {
-  await page.locator('.header-bar').getByRole('button').click();
+  await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'App settings' }).click();
 }
 

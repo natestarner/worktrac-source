@@ -108,7 +108,7 @@ export function allSearchableExercises(catalog) {
 
 // The catalog minus a library row hidden by the household's own exercise of the same name (see
 // searchExercises).
-function searchable(catalog) {
+export function searchable(catalog) {
   const ownNames = new Set(catalog.filter((ex) => ex.isGlobal === false).map((ex) => ex.name.toLowerCase()));
   return catalog.filter((ex) => !(ex.isGlobal && ownNames.has(ex.name.toLowerCase())));
 }

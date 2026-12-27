@@ -156,12 +156,12 @@ export function patchSessionSets(queryClient, sessionId, exerciseId, change) {
 // (rather than going through TanStack's `#dispatch`, which isn't reachable from outside) so any
 // mounted `useMutationState` re-renders with the correction right away instead of waiting on some
 // unrelated cache event. Harmless no-op if the set already synced out from under the edit.
-export function patchPendingLogSetDisplay(queryClient, tempId, { weight, reps, durationSeconds }) {
+export function patchPendingLogSetDisplay(queryClient, tempId, changed) {
   const mutation = findPendingLogSet(queryClient, tempId);
   if (!mutation) return;
   mutation.state = {
     ...mutation.state,
-    variables: { ...mutation.state.variables, weight, reps, durationSeconds },
+    variables: { ...mutation.state.variables, ...changed },
   };
   queryClient.getMutationCache().notify({
     mutation,
