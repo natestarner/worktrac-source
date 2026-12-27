@@ -16,6 +16,8 @@ import { queryKeys } from '../../api/queryKeys';
 import { listImports, undoImport } from '../../api/dataImport';
 import { formatDateLabel, toLocalDateStr } from '../../utils/datetime';
 import { useOfflinePin } from '../../hooks/useOfflinePin';
+import { householdPairs } from '../../utils/plates';
+import HouseholdPlates from './HouseholdPlates';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { DEFAULT_DURATION_INCREMENT_SECONDS, DEFAULT_WEIGHT_INCREMENT } from '../../hooks/useStepperIncrements';
 import { pinOffline, unpinOffline } from '../../lib/offlineMode';
@@ -308,6 +310,7 @@ export default function AppSettingsTab() {
   const restOn = writablePeople.filter((person) => person.restTimerEnabled ?? true).length;
   const suggestOn = writablePeople.filter((person) => person.suggestWeights).length;
   const muscleMapOn = account?.muscleMapEnabled === true;
+  const platesValue = householdPairs(account, account?.defaultUnit ?? unit) ? 'What we own' : 'Full gym set';
   const setByOwner = `Set by the ${vocab.owner}`;
   const ownerValue = (body) => (
     <div style={{ fontSize: 15, fontWeight: 600 }}>
@@ -569,6 +572,22 @@ export default function AppSettingsTab() {
               </SwitchRow>
             ))}
           </div>
+        </Card>
+      ),
+    },
+    {
+      id: 'plates',
+      title: 'Your plates',
+      value: platesValue,
+      ownerOnly: !isOwner,
+      body: (
+        <Card size="dense">
+          <div style={{ ...explainStyle, marginBottom: 16 }}>
+            On an exercise with a bar, How-to shows which plates go on each side for the weight on screen. One
+            list for everyone on the {vocab.account}. Each person sets their own bar in the exercise&rsquo;s
+            Customize.
+          </div>
+          {isOwner ? <HouseholdPlates /> : ownerValue(platesValue)}
         </Card>
       ),
     },

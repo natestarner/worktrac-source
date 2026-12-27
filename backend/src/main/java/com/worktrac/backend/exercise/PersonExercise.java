@@ -20,6 +20,7 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -56,6 +57,17 @@ public class PersonExercise {
     // is scoped to a single workout -- see the sessionexercisenote package.
     @Column(length = 1000)
     private String note;
+
+    // The bar this person uses here, for the plate drawing in How-to (V194). A null showPlates leaves it to
+    // the exercise, and a null barWeight is the usual bar; on a machine it is what the empty machine weighs.
+    @Column(name = "show_plates")
+    private Boolean showPlates;
+
+    @Column(name = "bar_weight", precision = 6, scale = 2)
+    private BigDecimal barWeight;
+
+    @Column(name = "bar_unit", length = 2)
+    private String barUnit;
 
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "person_exercise_tags",
@@ -112,6 +124,24 @@ public class PersonExercise {
 
     public void setNote(String note) {
         this.note = note;
+    }
+
+    public Boolean getShowPlates() {
+        return showPlates;
+    }
+
+    public BigDecimal getBarWeight() {
+        return barWeight;
+    }
+
+    public String getBarUnit() {
+        return barUnit;
+    }
+
+    public void setPlates(Boolean showPlates, BigDecimal barWeight, String barUnit) {
+        this.showPlates = showPlates;
+        this.barWeight = barWeight;
+        this.barUnit = barWeight == null ? null : barUnit;
     }
 
     public Set<Tag> getTags() {

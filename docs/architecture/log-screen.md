@@ -1375,6 +1375,28 @@ this exercise"), and shows a short word.
   is disabled until its create syncs. Customize hands the server's row back through
   `onMusclesSaved`, which patches the cached catalog in place — never builds it.
 
+### Load the bar: the plates, in How-to
+
+Nate, 2026-12-26: "I feel like it could add noise putting additional numbers on the log screen", then "It should be under
+the 'how-to' and look more premium". So nothing on Log changes; How-to draws one side of the bar under the video, which
+is one line until it plays so both fit a phone. The look took eight rounds: plates of one height from 55 to 10 lb that
+get thinner, as bumpers do, only 5 and 2.5 small, soft charcoal with one peach stripe (Nate, 2026-12-27). The number is on
+the plate and nowhere else, and there is no clip, because it "looks like a small weight".
+
+- **`utils/plates.js` holds every rule**, all on the device: which exercises have a bar, what it weighs, which plates.
+  Heaviest first, the way people load, so 60 a side is 45 + 10 + 5. When the plates can't make the weight it shows
+  the closest they can, the lighter of two as near.
+- **Two things are remembered.** The household's plates (`accounts.plate_pairs`, `PlatePairs.java`), one list, the owner's to
+  change; none is a full gym set without 55s. And each person's bar on an exercise (`person_exercise`, V194), where null
+  follows the exercise, so a better default later reaches everybody who never chose. A row with either counts as
+  personalized, for the reason a note does (`PersonExerciseService#listForPerson`).
+- **A bar entered in the other unit is the bar it stands for** (45 lb is 20 kg), not its exact conversion, which no plates
+  could bring to a round number.
+- **Machines are off until somebody turns them on**, and weigh nothing until they say what the empty one weighs.
+  A landmine and a T-bar load at one end, so "each side" would be wrong and they have no switch.
+
+Pinned by `plates.test.js`, `PlatesTest`, and `parity-plates.spec.ts` in every mode.
+
 ### The same sheet away from the Log screen: "Preview exercise"
 
 `components/exercise/ExercisePreview.jsx` shows an exercise's muscles and video **before** it is

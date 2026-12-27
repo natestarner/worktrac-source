@@ -50,6 +50,11 @@ public class Account {
     @Column(name = "muscle_map_enabled", nullable = false)
     private boolean muscleMapEnabled = false;
 
+    // The plates the household owns, in PlatePairs' format, or null for a full gym set (V193). Nothing on
+    // the server reads it: the app works out the plates for a bar.
+    @Column(name = "plate_pairs", length = 200)
+    private String platePairs;
+
     // Early access (V137): the unreleased features switched on for this household alone, as
     // comma-separated EarlyAccessFeature keys, or null for none. Read through hasEarlyAccess, which
     // also counts released features; written only by the admin portal (setEarlyAccess).
@@ -108,6 +113,14 @@ public class Account {
 
     public void setMuscleMapEnabled(boolean muscleMapEnabled) {
         this.muscleMapEnabled = muscleMapEnabled;
+    }
+
+    public String getPlatePairs() {
+        return platePairs;
+    }
+
+    public void setPlatePairs(String platePairs) {
+        this.platePairs = platePairs;
     }
 
     public Instant getCreatedAt() {

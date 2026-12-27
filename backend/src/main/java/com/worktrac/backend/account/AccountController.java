@@ -5,6 +5,7 @@ import com.worktrac.backend.membership.Permission;
 import com.worktrac.backend.security.CurrentUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/account")
@@ -53,6 +55,21 @@ public class AccountController {
     }
 
     public record MuscleMapRequest(@NotNull Boolean enabled) {
+    }
+
+    /**
+     * The plates the household owns (V193), for the drawing in How-to. {@code MANAGE_HOUSEHOLD}, so OWNER
+     * only, like the default unit: one list for everyone.
+     */
+    @PutMapping("/plates")
+    @RequiresPermission(Permission.MANAGE_HOUSEHOLD)
+    public AccountDto setPlates(@Valid @RequestBody PlatesRequest request) {
+        return accountService.setPlates(currentUser.accountId(), request.unit(), request.pairs());
+    }
+
+    /** {@code pairs} by size ("45", "2.5"); null is a full gym set. */
+    public record PlatesRequest(@NotNull @Pattern(regexp = "lb|kg", message = "must be lb or kg") String unit,
+                                Map<String, @NotNull Integer> pairs) {
     }
 
     /**

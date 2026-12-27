@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 // proof is e2e/tests/number-boxes.spec.ts, which types into each of these and reads what was sent. This
 // makes a new number box fail until it is added there: list its file here once it is.
 const TESTED = {
-  WeightRepsStepper: ['components/log/ExerciseDetail.jsx', 'components/shared/EditSetModal.jsx'],
+  WeightRepsStepper: ['components/log/ExerciseDetail.jsx', 'components/shared/ConfigureExerciseModal.jsx', 'components/shared/EditSetModal.jsx'],
   TargetField: ['components/checkins/CheckInsTab.jsx', 'components/routines/RoutineBuilder.jsx', 'components/timed/TimedReview.jsx'],
   DurationWheel: ['components/shared/DurationPickerSheet.jsx', 'components/shared/EditSetModal.jsx'],
   DurationPickerSheet: ['components/log/ExerciseDetail.jsx', 'components/routines/RoutineBuilder.jsx', 'components/timed/TimedReview.jsx'],

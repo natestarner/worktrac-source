@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ConfigureExerciseModal from './ConfigureExerciseModal';
 import { setPersistentNote } from '../../api/notes';
-import { setExerciseTags, updateExercise, updateExerciseLoadType, updateExerciseMuscles, updateExercisePicture } from '../../api/exercises';
+import { setExercisePlates, setExerciseTags, updateExercise, updateExerciseLoadType, updateExerciseMuscles, updateExercisePicture } from '../../api/exercises';
 
 // "Measured in" in Customize: Weight & reps <-> Bodyweight for the household's own REP exercises,
 // saved on tap (an online-only edit), never offered for a library exercise or a timed one (an
@@ -305,6 +305,7 @@ vi.mock('../../api/exercises', () => ({
   addCustomField: vi.fn(),
   updateCustomField: vi.fn(),
   removeCustomField: vi.fn(),
+  setExercisePlates: vi.fn(),
   setExerciseTags: vi.fn(),
   updateExercise: vi.fn(),
   updateExerciseMuscles: vi.fn(),
@@ -326,6 +327,11 @@ vi.mock('../../api/notes', () => ({
 }));
 
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
+
+const auth = vi.hoisted(() => ({ current: { account: { defaultUnit: 'lb' } } }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.current }));
+
+vi.mock('../../api/account', () => ({ setHouseholdPlates: vi.fn() }));
 
 const access = vi.hoisted(() => ({ current: {} }));
 vi.mock('../../hooks/useAccountAccess', () => ({
@@ -700,5 +706,63 @@ describe('ConfigureExerciseModal name refusal', () => {
     expect(showToast).not.toHaveBeenCalled();
     fireEvent.change(field, { target: { value: 'Squat 2' } });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('ConfigureExerciseModal plates', () => {
+  const BENCH = { id: 3, name: 'Barbell Bench Press', trackingType: 'strength', isGlobal: true };
+  const plates = () => screen.queryByRole('switch', { name: 'Show plates in How-to' });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useUI.mockReturnValue({ showToast: vi.fn() });
+    setExercisePlates.mockResolvedValue({});
+  });
+
+  it('is on for a bar and off for a machine, and not there for a dumbbell', () => {
+    renderModal(BENCH, { ...asOwner, isOwner: true });
+    expect(plates()).toBeChecked();
+    expect(screen.getByRole('textbox', { name: 'Your bar (lb)' })).toHaveValue('45');
+    expect(screen.getByRole('button', { name: /Household.s plates/ })).toBeInTheDocument();
+    cleanup();
+    renderModal({ ...BENCH, name: 'Leg Press' }, asOwner);
+    expect(plates()).not.toBeChecked();
+    expect(screen.queryByRole('textbox', { name: /Empty machine/ })).toBeNull();
+    cleanup();
+    renderModal({ ...BENCH, name: 'Dumbbell Bench Press' }, asOwner);
+    expect(plates()).toBeNull();
+  });
+
+  it('saves the switch on tap, and an answer that is the usual one as none', async () => {
+    renderModal({ ...BENCH, name: 'Leg Press' }, asOwner);
+    fireEvent.click(plates());
+    await waitFor(() => expect(setExercisePlates).toHaveBeenLastCalledWith(1, 3, { showPlates: true, barWeight: null, barUnit: null }));
+    expect(screen.getByRole('textbox', { name: 'Empty machine (lb)' })).toHaveValue('0');
+    fireEvent.click(plates());
+    await waitFor(() => expect(setExercisePlates).toHaveBeenLastCalledWith(1, 3, { showPlates: null, barWeight: null, barUnit: null }));
+  });
+
+  it('puts the switch back when the save fails', async () => {
+    setExercisePlates.mockRejectedValue(new Error('nope'));
+    renderModal(BENCH, asOwner);
+    fireEvent.click(plates());
+    await waitFor(() => expect(plates()).toBeChecked());
+    expect(setExercisePlates).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves the bar on closing, and stays open if that fails', async () => {
+    setExercisePlates.mockRejectedValueOnce(new Error('nope'));
+    const onClose = vi.fn();
+    renderModal(BENCH, asOwner, { onClose });
+    const bar = screen.getByRole('textbox', { name: 'Your bar (lb)' });
+    fireEvent.focus(bar);
+    fireEvent.change(bar, { target: { value: '15' } });
+    fireEvent.blur(bar);
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText(/Your changes haven.t saved/)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(setExercisePlates).toHaveBeenLastCalledWith(1, 3, { showPlates: null, barWeight: 15, barUnit: 'lb' });
   });
 });

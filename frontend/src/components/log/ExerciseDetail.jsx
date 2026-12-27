@@ -56,6 +56,7 @@ import {
   volumeKindOf,
 } from '../../utils/sessionVolume';
 import { buildHistoryPrFlags, liveSessionPrFlagKey } from '../../utils/historyPrFlags';
+import { platesForWeight, showsPlates } from '../../utils/plates';
 import { resolveRestTargetSeconds } from '../../utils/restTarget';
 import { suggestTarget, suggestionGain, suggestionLabel } from '../../utils/suggestedTarget';
 import {
@@ -556,6 +557,8 @@ export default function ExerciseDetail({
   // (kg ? 2.5 : 5) is gone: a step size is not a weight, so one number is right in either unit --
   // and the lb default moved to 2.5 to match kg, which is what removed the branch.
   const { weightIncrement: weightStep, durationIncrement: DURATION_STEP } = useStepperIncrements(personId);
+  // Their bar is on their own row and what kind of load it is on the catalog's (utils/plates.js wants both).
+  const plateExercise = { ...exercise, loadType };
   const suggestsWeights = useSuggestedWeights(personId);
   // The suggested weight just taken here ({ personId, place, from, to }), for Undo.
   const [raised, setRaised] = useState(null);
@@ -1783,12 +1786,12 @@ export default function ExerciseDetail({
             {/* Labeled 40px buttons (Duet loop 4), replacing a row of icons. Each keeps its old
                 accessible name verbatim as its aria-label -- e2e selects them by "Show how-to
                 video", "Edit note for this workout" and "Customize this exercise" -- and shows a
-                short word. No How-to button without a video.
+                short word. No How-to button without a video or a bar to load.
                 Not wrapped: watching a video is not a write, so it is anyone's to do on any screen.
                 ⚠️ No label here may contain "Done" (or any other label on this screen): Playwright
                 matches names by substring, and "Watch how it's done" broke every spec that clicks
                 the past-workout frame's "Done" the day exercises got real videos. */}
-            {video && (
+            {(video || showsPlates(plateExercise)) && (
               <button type="button" className="exercise-action pressable" onClick={() => setShowAboutSheet('video')} aria-label="Show how-to video">
                 <IconPlay size={16} />
                 How-to
@@ -2483,6 +2486,8 @@ export default function ExerciseDetail({
           exerciseName={exercise.name}
           video={video}
           ownExercise={!exercise.isGlobal}
+          showsPlates={showsPlates(plateExercise)}
+          load={platesForWeight(weightValue, { exercise: plateExercise, unit: defaultUnit, account })}
           onClose={() => setShowAboutSheet(false)}
         />
       )}

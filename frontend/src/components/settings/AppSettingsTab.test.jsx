@@ -372,7 +372,7 @@ describe('AppSettingsTab as a member', () => {
   // On the list, two rows say so: Units and the muscle highlighter (Duet loop 5, N14).
   it('shows the household unit as a value, not a toggle', async () => {
     renderTab();
-    expect(await screen.findAllByText('Set by the household owner')).toHaveLength(2);
+    expect(await screen.findAllByText('Set by the household owner')).toHaveLength(3);
     cleanup();
     renderTab('units');
     expect(await screen.findByText('Set by the household owner.')).toBeInTheDocument();
@@ -780,7 +780,7 @@ describe('AppSettingsTab muscle highlighter', () => {
     // manager -- a family's trusted member -- does not hold either, so it shows the value).
     cleanup();
     renderTab();
-    expect(screen.getAllByText('Set by the household owner')).toHaveLength(2);
+    expect(screen.getAllByText('Set by the household owner')).toHaveLength(3);
   });
 
   it('needs a connection to change', () => {

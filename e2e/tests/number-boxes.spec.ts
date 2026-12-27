@@ -130,6 +130,25 @@ test.describe('What a number box shows is what is saved', () => {
     expect(await corrects(page, sheet)).toMatchObject({ weight: 95, reps: 8 });
   });
 
+  test('the bar in Customize, saved by Done straight from typing', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Casey');
+    await pickExercise(page, 'Barbell Bench Press');
+    // Each different from the one before: closing with the same bar saves nothing. None over the most a box
+    // takes: the line that says so moves Done from under the tap, which then takes a second one.
+    for (const text of ['62,5', '1,250', '0', '7x5', '10.129']) {
+      await page.getByRole('button', { name: 'Customize this exercise' }).click();
+      const bar = page.getByRole('textbox', { name: 'Your bar (lb)' });
+      await bar.click();
+      await bar.pressSequentially(text);
+      const body = await sent(page, 'PUT', /\/plates$/, () => page.getByRole('button', { name: 'Done', exact: true }).click());
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Customize this exercise' }).click();
+      expect(body).toMatchObject({ barWeight: await shown(bar), barUnit: 'lb' });
+      await page.getByRole('button', { name: 'Close' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+  });
+
   test('added weight on a bodyweight move, where empty is none', async ({ page, request }) => {
     await registerHousehold(page, request, 'Casey');
     await pickExercise(page, 'Pull-up');

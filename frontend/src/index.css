@@ -17,6 +17,21 @@
   --color-subtle-bg: #f1efea;
   --color-offer-bg: #f1efea; /* a quiet button on a card */
   --color-offer-text: #a8532c; /* 4.64 on offer-bg */
+  /* The plate drawing in How-to (PlateBar.jsx): Huddle's charcoal, lit from above, with a peach stripe. The
+     number is 8.4:1 on the plate, 5.9:1 in dark. */
+  --plate-bar-ground: linear-gradient(175deg, #f8f4ec, #ece5d8);
+  --plate-bar-text: #6a665d; /* 4.6 at the ground's darkest */
+  --plate-1: #413e3a;
+  --plate-2: #6e6b68;
+  --plate-3: #4a4642;
+  --plate-4: #3b3835;
+  --plate-edge: rgba(255, 255, 255, 0.28);
+  --plate-shadow: rgba(0, 0, 0, 0.1);
+  --plate-stripe: #e59a78;
+  --plate-number: #f7f2e8;
+  --plate-steel-1: #b9b1a5;
+  --plate-steel-2: #f4f0e9;
+  --plate-steel-3: #958d81;
   --color-text: #1c1b19; /* 16.4:1 on bg */
 
   /* Secondary ink. Raised from #78746c, which sat at 4.42:1 on --color-bg --
@@ -400,6 +415,17 @@
     --color-subtle-bg: #2a2723;
     --color-offer-bg: #3a3530; /* lighter than subtle, which disappears on a card */
     --color-offer-text: #f0a27f; /* 5.90 on offer-bg */
+    --plate-bar-ground: linear-gradient(175deg, #3b362f, #2f2b26);
+    --plate-bar-text: #aca69b; /* 4.9 at the ground's lightest */
+    --plate-1: #56514c;
+    --plate-2: #817d78;
+    --plate-3: #625c56;
+    --plate-4: #4e4a45;
+    --plate-edge: rgba(255, 255, 255, 0.16);
+    --plate-shadow: rgba(0, 0, 0, 0.3);
+    --plate-steel-1: #8f887d;
+    --plate-steel-2: #d9d3c9;
+    --plate-steel-3: #6a635a;
     --color-text: #f1efea;
     --color-muted: #a39d92; /* 6.71 bg / 6.09 surface */
     /* Non-text only, same as light mode. Raised from #6f6a61, which was 2.77:1
@@ -7698,6 +7724,191 @@ button.person-row {
   padding: var(--space-4);
   color: var(--color-muted);
   text-align: center;
+}
+
+/* One line until it plays, where the plates are under it. */
+.exercise-video-frame--line {
+  aspect-ratio: auto;
+  height: 64px;
+}
+
+.exercise-video-frame--line .exercise-video-play {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+}
+
+.exercise-video-frame--line .exercise-video-play-icon {
+  width: 40px;
+  height: 40px;
+}
+
+/* What goes on the bar (PlateBar.jsx), under the video in How-to. */
+.load-bar {
+  margin-top: var(--space-5);
+}
+
+.load-bar-card {
+  margin-top: var(--space-2);
+  padding: var(--space-3) 0 var(--space-2);
+  border-radius: var(--radius-lg);
+  background: var(--plate-bar-ground);
+  overflow: hidden;
+}
+
+.load-bar-text {
+  margin: 0;
+  padding: 0 var(--space-4);
+  color: var(--plate-bar-text);
+  font-size: var(--text-base);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.plate-bar {
+  display: block;
+  width: 100%;
+  max-height: 250px;
+  margin-top: var(--space-1);
+}
+
+.plate-bar-steel-1 {
+  stop-color: var(--plate-steel-1);
+}
+.plate-bar-steel-2 {
+  stop-color: var(--plate-steel-2);
+}
+.plate-bar-steel-3 {
+  stop-color: var(--plate-steel-3);
+}
+.plate-bar-plate-1 {
+  stop-color: var(--plate-1);
+}
+.plate-bar-plate-2 {
+  stop-color: var(--plate-2);
+}
+.plate-bar-plate-3 {
+  stop-color: var(--plate-3);
+}
+.plate-bar-plate-4 {
+  stop-color: var(--plate-4);
+}
+.plate-bar-shadow {
+  fill: var(--plate-shadow);
+}
+.plate-bar-edge {
+  fill: none;
+  stroke: var(--plate-edge);
+  stroke-width: 1.2;
+}
+.plate-bar-stripe {
+  fill: var(--plate-stripe);
+}
+.plate-bar-number {
+  fill: var(--plate-number);
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+/* The plates slide on one after another, all in place within about half a second. */
+.plate-bar-one {
+  animation: plate-on 260ms var(--ease-out, ease-out) both;
+  animation-delay: calc(min(var(--plate-order) * 60ms, 300ms));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plate-bar-one {
+    animation-delay: 0ms;
+  }
+}
+
+@keyframes plate-on {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+
+/* The household's plates: how many pairs of each (HouseholdPlates.jsx). */
+.household-plates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.household-plates-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+p.household-plates-note + .household-plates {
+  margin-top: var(--space-4);
+}
+
+.plate-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plate-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) 0;
+}
+
+.plate-row + .plate-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.plate-row-size {
+  flex: 1;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.plate-row-count {
+  min-width: 8ch;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.plate-row--none .plate-row-size,
+.plate-row--none .plate-row-count {
+  color: var(--color-muted);
+  font-weight: var(--weight-normal);
+}
+
+/* "Plates" in Customize. */
+.plates-field {
+  margin-bottom: var(--space-5);
+}
+
+.plates-field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.plates-field-row-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-accent-text);
 }
 
 /* ExerciseVideoSheet's line for an exercise with no video. */

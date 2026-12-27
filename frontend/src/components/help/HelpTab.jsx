@@ -1655,10 +1655,31 @@ export default function HelpTab() {
           Every exercise in Huddle&rsquo;s library also has a how-to video: the <T>How-to</T> button
           beside <T>Note</T>. Tap it and the video opens on its own. When an exercise has no video (one
           you added yourself, or one whose video was taken off YouTube), there&rsquo;s no{' '}
-          <T>How-to</T> button. Nothing downloads until you
+          <T>How-to</T> button, unless it has a bar to load. Nothing downloads until you
           press play, and it starts with the sound off. Use the player&rsquo;s own controls to turn it
           up or go full screen. The video needs a connection; the muscles beside it don&rsquo;t.
         </p>
+        <h3>Which plates go on the bar</h3>
+        <p>
+          On an exercise with a bar, <T>How-to</T> also draws the plates for one side of it, for the weight on
+          the screen: the heaviest first, in the order they go on. If your plates can&rsquo;t make that weight,
+          it shows the closest they can. It works offline.
+        </p>
+        <ul>
+          <li>
+            <strong>Your bar.</strong> A bar counts as 45 lb (20 kg), an EZ bar as 25 lb (10 kg) and a trap bar as
+            60 lb (25 kg) until you change it in <T>Customize</T>. It&rsquo;s per person and per exercise.
+          </li>
+          <li>
+            <strong>Your plates.</strong> It starts with a full gym set. If you lift at home, the account owner
+            can say how many pairs you own in <T>App settings</T> &rarr; <T>Your plates</T>. It&rsquo;s one list
+            for everyone, and it&rsquo;s where 55 lb plates are turned on.
+          </li>
+          <li>
+            <strong>Machines you load with plates.</strong> Turn on <T>Show them in How-to</T> in the
+            exercise&rsquo;s <T>Customize</T>, and enter what the empty machine weighs if you count it.
+          </li>
+        </ul>
         <p>
           You can look before you choose. When you search for an exercise, on Log or while building a
           routine, each result shows a drawing of the exercise and the muscles it mainly works, and
@@ -1728,6 +1749,7 @@ export default function HelpTab() {
             ['Rest timer', 'An on/off switch per person, all on one screen.'],
             ['Steppers', 'How far one tap of −/+ moves weight and time, per person.'],
             ['Suggested weights', 'Whether Log offers a little more after you hit a target, per person. A trainer decides it for each client.'],
+            ['Your plates', 'The plates you own, for the drawing in How-to. Only the account owner can change it.'],
             ['Trainer reminders', 'For a trainer’s client: turns off reminders and new-routine messages.'],
             ...(isNativeApp() ? [['Apple Health', 'On iPhone, saves the workouts you finish to Apple Health.']] : []),
             ['Tags', 'Create and delete the categories you tag exercises with.'],

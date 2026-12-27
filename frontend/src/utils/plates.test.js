@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { PLATE_SIZES, defaultBarWeight, defaultPairs, loadBar, usesBarByDefault } from './plates';
+import {
+  barWeightFor,
+  canLoadPlates,
+  defaultBarWeight,
+  defaultPairs,
+  loadBar,
+  PLATE_SIZES,
+  platesForWeight,
+  showsPlates,
+  usesBarByDefault,
+} from './plates';
 
 const lb = (weight, options) => loadBar(weight, { unit: 'lb', bar: 45, ...options });
 const kg = (weight, options) => loadBar(weight, { unit: 'kg', bar: 20, ...options });
@@ -86,5 +96,59 @@ describe('which exercises have a bar, and which bar', () => {
     expect(defaultBarWeight({ name: 'EZ-Bar Curl' }, 'lb')).toBe(25);
     expect(defaultBarWeight({ name: 'Trap Bar Deadlift' }, 'kg')).toBe(25);
     expect(defaultBarWeight({ name: 'Barbell Row' }, 'lb')).toBe(45);
+  });
+});
+
+describe('what How-to shows for a weight', () => {
+  const BENCH = { name: 'Barbell Bench Press', trackingType: 'strength', loadType: 'external' };
+  const PRESS = { name: 'Leg Press', trackingType: 'strength', loadType: 'external', showPlates: true };
+  const text = (weight, exercise = BENCH, unit = 'lb', account = null) => platesForWeight(weight, { exercise, unit, account })?.text;
+
+  it('says the total and the bar', () => {
+    expect(platesForWeight(185, { exercise: BENCH, unit: 'lb', account: null })).toEqual({
+      title: 'Load the bar',
+      text: 'Each side · 185 lb with your 45 lb bar',
+      plates: [45, 25],
+      unit: 'lb',
+    });
+    expect(text(102.5, BENCH, 'kg')).toBe('Each side · 102.5 kg with your 20 kg bar');
+  });
+
+  it('says the closest weight when the plates can’t make it, and just the bar at the bar’s weight', () => {
+    expect(text(187)).toBe('Each side · 185 lb, the closest to 187 your plates can make');
+    expect(text(47)).toBe('Just your 45 lb bar, the closest to 47 your plates can make');
+    expect(text(45)).toBe('Just your 45 lb bar');
+    expect(text(40)).toBeUndefined();
+    expect(text(0)).toBeUndefined();
+  });
+
+  it('uses the household’s own plates, for the unit they are in', () => {
+    const account = { plates: { lb: { 45: 1, 10: 2 } } };
+    expect(platesForWeight(225, { exercise: BENCH, unit: 'lb', account }).plates).toEqual([45, 10, 10]);
+    expect(text(225, BENCH, 'lb', account)).toBe('Each side · 175 lb, the closest to 225 your plates can make');
+    expect(platesForWeight(100, { exercise: BENCH, unit: 'kg', account }).plates).toEqual([25, 15]);
+  });
+
+  it('uses the person’s own bar, and a bar entered in the other unit is the one it stands for', () => {
+    expect(text(65, { ...BENCH, barWeight: '15.00', barUnit: 'lb' })).toBe('Each side · 65 lb with your 15 lb bar');
+    expect(barWeightFor({ ...BENCH, barWeight: 45, barUnit: 'lb' }, 'kg')).toBe(20);
+    expect(barWeightFor({ ...BENCH, barWeight: 15, barUnit: 'kg' }, 'lb')).toBe(35);
+  });
+
+  it('counts an empty machine only once somebody says what it weighs', () => {
+    expect(text(180, PRESS)).toBe('Each side · 180 lb');
+    expect(text(225, { ...PRESS, barWeight: 45, barUnit: 'lb' })).toBe('Each side · 225 lb, counting the machine’s 45 lb');
+    expect(text(45, { ...PRESS, barWeight: 45, barUnit: 'lb' })).toBe('Just the machine');
+    expect(text(0, PRESS)).toBeUndefined();
+  });
+
+  it('follows the switch over the exercise, and never where no plates can go', () => {
+    expect(showsPlates(BENCH)).toBe(true);
+    expect(showsPlates({ ...BENCH, showPlates: false })).toBe(false);
+    expect(showsPlates({ ...PRESS, showPlates: null })).toBe(false);
+    expect(showsPlates({ ...BENCH, name: 'Dumbbell Bench Press', showPlates: true })).toBe(false);
+    expect(canLoadPlates({ ...BENCH, name: 'Landmine Press' })).toBe(false);
+    expect(canLoadPlates({ ...BENCH, trackingType: 'duration' })).toBe(false);
+    expect(canLoadPlates({ ...BENCH, name: 'My Curl' })).toBe(true);
   });
 });

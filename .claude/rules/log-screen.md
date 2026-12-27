@@ -163,10 +163,13 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
   control would collide in tests.
 - How-to / Note / Customize keep their long `aria-label`s verbatim; tests select by them. Avoid new
   labels containing another's text ("Done", "Male" inside "Female").
-- No How-to button without a video. **One button, one sheet**: About shows muscles, How-to shows the
-  video alone. **Never scroll from inside a sheet**: iOS scrolls the page behind it.
+- No How-to button without a video or a bar to load. **One button, one sheet**: About shows muscles, How-to the
+  video, and under it the plates. **Never scroll from inside a sheet**: iOS scrolls the page behind it.
 - The video loads nothing until "Play the video", plays through `/embed/youtube.html`, and stops by
   unmounting. Its offline sentence is on `resilience.md`'s register.
+- **The plates are worked out on the device** (`utils/plates.js`, `PlateBar.jsx`) from the weight on screen, this
+  person's bar (Customize, V194) and the household's plates (owner only, V193). Never a number on Log itself, never on
+  the Watch (Nate, 2026-12-26). No number beside the drawing repeats a plate's, and no clip is drawn.
 - Body drawings show only when `hooks/useMuscleMap.js` says so (off by default). Names always show.
   Components default to OFF. `PERSON_DEFAULTS.bodyFigure` stays per device.
 - "Add muscles worked" opens Customize; not for library exercises or temp rows. `onMusclesSaved`

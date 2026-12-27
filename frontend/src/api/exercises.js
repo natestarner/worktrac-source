@@ -68,6 +68,11 @@ export function setExerciseTags(personId, exerciseId, tagNames) {
   return apiClient.put(`/api/people/${personId}/exercises/${exerciseId}/tags`, { tags: tagNames });
 }
 
+// This person's bar on this exercise, all three each time: null leaves it to the exercise (utils/plates.js).
+export function setExercisePlates(personId, exerciseId, { showPlates, barWeight, barUnit }) {
+  return apiClient.put(`/api/people/${personId}/exercises/${exerciseId}/plates`, { showPlates, barWeight, barUnit });
+}
+
 export function listCustomFields(personId, exerciseId) {
   return apiClient.get(`/api/people/${personId}/exercises/${exerciseId}/custom-fields`);
 }

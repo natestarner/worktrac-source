@@ -57,7 +57,7 @@ public class PersonExerciseService {
     }
 
     // The person's Log picker: every exercise they've favorited, logged a set for, left a
-    // standing note on, tagged, or added a custom setup field to -- carrying their
+    // standing note on, set a bar for, tagged, or added a custom setup field to -- carrying their
     // personalization. Anything else in the catalog is reachable only via search. Each of
     // note/tags/customFields has to count here the same way favoriting does -- otherwise that
     // personalization is set on an exercise the person hasn't favorited/logged yet, and it
@@ -77,6 +77,7 @@ public class PersonExerciseService {
             boolean personalized = pe.isFavorite()
                     || (pe.getNote() != null && !pe.getNote().isBlank())
                     || !pe.getTags().isEmpty()
+                    || pe.getShowPlates() != null || pe.getBarWeight() != null
                     || !pe.getCustomFields().isEmpty();
             if (personalized) {
                 pickerIds.add(exId);
@@ -152,6 +153,16 @@ public class PersonExerciseService {
         PersonExercise pe = getOrCreate(person, exercise);
         String trimmed = note == null ? "" : note.trim();
         pe.setNote(trimmed.isEmpty() ? null : trimmed);
+        return PersonExerciseDto.of(exercise, pe, attributionResolver.resolveOne(access, exercise));
+    }
+
+    @Transactional
+    public PersonExerciseDto setPlates(AccountAccess access, Long personId, Long exerciseId,
+                                       PersonExercisePlatesRequest request) {
+        Person person = personService.requireWritablePerson(personId, access);
+        Exercise exercise = visibility.requireUsable(access, person.getId(), exerciseId);
+        PersonExercise pe = getOrCreate(person, exercise);
+        pe.setPlates(request.showPlates(), request.barWeight(), request.barUnit());
         return PersonExerciseDto.of(exercise, pe, attributionResolver.resolveOne(access, exercise));
     }
 

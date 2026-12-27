@@ -1,5 +1,6 @@
 import { isAssistedLoad, isBodyweightLoad } from './exerciseLoad';
 import { exerciseEquipment } from './exerciseEquipment';
+import { convertWeight } from './formulas';
 
 // The plate calculator: which plates go on each side of the bar for a weight. Worked out here, on the
 // device, from numbers already on screen, so it is the same with no signal.
@@ -16,6 +17,19 @@ const OFF_AT_FIRST = { lb: [55], kg: [] };
 export function defaultPairs(unit) {
   return Object.fromEntries(PLATE_SIZES[unit].map((p) => [p, OFF_AT_FIRST[unit].includes(p) ? 0 : Infinity]));
 }
+
+// What that set is, in words, and where a household listing its own starts: one pair of each, two of 5 lb,
+// which with the bar is the 300 lb set most home gyms begin with.
+export const FULL_SET = {
+  lb: '45, 35, 25, 10, 5 and 2.5 lb plates',
+  kg: '25, 20, 15, 10, 5, 2.5 and 1.25 kg plates',
+};
+export const HOME_GYM_PAIRS = {
+  lb: { 55: 0, 45: 1, 35: 1, 25: 1, 10: 1, 5: 2, 2.5: 1 },
+  kg: { 25: 0, 20: 1, 15: 1, 10: 1, 5: 1, 2.5: 1, 1.25: 1 },
+};
+// PlatePairs.java's bound.
+export const MAX_PAIRS = 20;
 
 const STANDARD_BAR = { lb: 45, kg: 20 };
 const BARS_BY_NAME = [
@@ -36,6 +50,62 @@ const ONE_END = /\b(landmine|t[ -]bar)\b/i;
 export function usesBarByDefault(exercise) {
   if (!exercise || isBodyweightLoad(exercise.loadType) || isAssistedLoad(exercise.loadType)) return false;
   return exerciseEquipment(exercise) === 'barbell' && !ONE_END.test(exercise.name);
+}
+
+// Whether plates could go on it at all, so Customize offers the switch: a bar, a machine, or something of
+// one's own whose name doesn't say. Never a dumbbell, a cable or a run.
+export function canLoadPlates(exercise) {
+  if (!exercise || exercise.trackingType === 'duration' || ONE_END.test(exercise.name)) return false;
+  if (isBodyweightLoad(exercise.loadType) || isAssistedLoad(exercise.loadType)) return false;
+  return ['barbell', 'machine', 'other'].includes(exerciseEquipment(exercise));
+}
+
+export function isMachine(exercise) {
+  return exerciseEquipment(exercise) === 'machine';
+}
+
+// The bar this person uses here, in the household's unit. `exercise` is their row (PersonExerciseDto) with
+// the catalog's loadType. An empty machine weighs nothing until they say what it weighs.
+//
+// A bar entered in the other unit becomes the bar of this one it stands for: 45 lb is a 20 kg bar, not a
+// 20.4 kg one, which no plates could bring to a round number.
+export const BAR_STEP = { lb: 5, kg: 2.5 };
+
+export function usualBarWeight(exercise, unit) {
+  return isMachine(exercise) ? 0 : defaultBarWeight(exercise, unit);
+}
+
+export function barWeightFor(exercise, unit) {
+  if (exercise.barWeight == null) return usualBarWeight(exercise, unit);
+  const weight = Number(exercise.barWeight);
+  if ((exercise.barUnit || 'lb') === unit) return weight;
+  return Math.round(convertWeight(weight, exercise.barUnit || 'lb', unit) / BAR_STEP[unit]) * BAR_STEP[unit];
+}
+
+export function showsPlates(exercise) {
+  return canLoadPlates(exercise) && (exercise.showPlates ?? usesBarByDefault(exercise));
+}
+
+// The household's own pairs of each size, or a full gym set (AccountDto.plates; an older snapshot has none).
+export function householdPairs(account, unit) {
+  const own = account?.plates?.[unit];
+  return own ? Object.fromEntries(PLATE_SIZES[unit].map((p) => [p, Number(own[p] ?? 0)])) : null;
+}
+
+// What How-to shows for the weight on screen: { title, text, plates, unit }, or null where there is nothing to load.
+export function platesForWeight(weight, { exercise, unit, account }) {
+  if (!showsPlates(exercise)) return null;
+  const machine = isMachine(exercise);
+  const bar = barWeightFor(exercise, unit);
+  const { status, plates, total } = loadBar(weight, { unit, bar, pairs: householdPairs(account, unit) ?? undefined });
+  const asked = `${Number(weight)}`;
+  if (status === 'under' || total === 0) return null;
+
+  const closest = status === 'closest' ? `, the closest to ${asked} your plates can make` : '';
+  const load = { title: machine ? 'Load the machine' : 'Load the bar', plates, unit };
+  if (plates.length === 0) return { ...load, text: `Just ${machine ? 'the machine' : `your ${bar} ${unit} bar`}${closest}` };
+  const from = machine ? (bar > 0 ? `, counting the machine’s ${bar} ${unit}` : '') : ` with your ${bar} ${unit} bar`;
+  return { ...load, text: `Each side · ${total} ${unit}${closest || from}` };
 }
 
 // Every plate is a whole number of these, in pounds and in kilos alike, so the sums below are exact.

@@ -2,6 +2,7 @@ package com.worktrac.backend.exercise;
 
 import com.worktrac.backend.tag.TagDto;
 
+import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 
@@ -25,7 +26,11 @@ public record PersonExerciseDto(
         boolean renamable,
         // Not on the person's list at all: a private client's routine has it and their catalogue doesn't
         // (another client made it), so this row is how the app can open it. Never shown in the picker.
-        boolean onlyInRoutines
+        boolean onlyInRoutines,
+        // The bar they use here (V194), each null until they say: utils/plates.js has the defaults.
+        Boolean showPlates,
+        BigDecimal barWeight,
+        String barUnit
 ) {
     public static PersonExerciseDto of(Exercise exercise, PersonExercise personExercise,
                                        ExerciseAttribution attribution) {
@@ -52,6 +57,9 @@ public record PersonExerciseDto(
                 attribution.createdByName(),
                 attribution.createdByYou(),
                 attribution.renamable(),
-                onlyInRoutines);
+                onlyInRoutines,
+                personExercise == null ? null : personExercise.getShowPlates(),
+                personExercise == null ? null : personExercise.getBarWeight(),
+                personExercise == null ? null : personExercise.getBarUnit());
     }
 }

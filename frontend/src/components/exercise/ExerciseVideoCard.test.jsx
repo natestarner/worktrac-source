@@ -5,6 +5,7 @@ import ExerciseVideoCard from './ExerciseVideoCard';
 import ExerciseAboutSheet from './ExerciseAboutSheet';
 import ExerciseVideoSheet from './ExerciseVideoSheet';
 import ExerciseAboutStrip from './ExerciseAboutStrip';
+import PlateBar from './PlateBar';
 
 const VIDEO = { videoId: 'j7ULT6dznNc', startSeconds: 12, sourceLabel: 'Muscle & Strength' };
 const BENCH = { primary: ['chest'], secondary: ['shoulders', 'triceps'] };
@@ -87,6 +88,43 @@ describe('the video in the strip and the sheet', () => {
   it('the video sheet says your own exercise has no video because videos come with the library', () => {
     render(<ExerciseVideoSheet exerciseName="Qwerty Zorp" video={null} ownExercise onClose={vi.fn()} />);
     expect(screen.getByText(/How-to videos come with exercises from Huddle’s library/)).toBeTruthy();
+  });
+
+  describe('with a bar to load', () => {
+    const LOAD = { title: 'Load the bar', text: 'Each side · 185 lb with your 45 lb bar', plates: [45, 25], unit: 'lb' };
+
+    it('draws the plates under the video, which is one line until it plays', () => {
+      const { baseElement } = render(<ExerciseVideoSheet exerciseName="Barbell Bench Press" video={VIDEO} showsPlates load={LOAD} onClose={vi.fn()} />);
+      const load = screen.getByRole('region', { name: 'Load the bar' });
+      expect(within(load).getByText('Each side · 185 lb with your 45 lb bar')).toBeTruthy();
+      expect(within(load).getByRole('img', { name: 'On each side, from the inside out: 45, 25 pounds' })).toBeTruthy();
+      expect(baseElement.querySelector('.exercise-video-frame--line')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Play the video' }));
+      expect(baseElement.querySelector('.exercise-video-frame--line')).toBeNull();
+    });
+
+    it('needs no video, and no signal', () => {
+      act(() => onlineManager.setOnline(false));
+      render(<ExerciseVideoSheet exerciseName="Barbell Zorp" video={null} ownExercise showsPlates load={LOAD} onClose={vi.fn()} />);
+      expect(screen.getByRole('region', { name: 'Load the bar' })).toBeTruthy();
+      expect(screen.queryByText(/How-to videos come with/)).toBeNull();
+    });
+
+    it('says what is coming when there is no video and the weight is under the bar’s', () => {
+      render(<ExerciseVideoSheet exerciseName="Barbell Zorp" video={null} ownExercise showsPlates onClose={vi.fn()} />);
+      expect(screen.getByText('Set a heavier weight to see its plates for each side.')).toBeTruthy();
+    });
+
+    it('draws every size, and more plates than fit at full size', () => {
+      const { container, rerender } = render(<PlateBar plates={[25, 20, 15, 10, 5, 2.5, 1.25]} unit="kg" />);
+      expect([...container.querySelectorAll('text')].map((t) => t.textContent)).toEqual(['25', '20', '15', '10', '5', '2.5', '1.25']);
+      rerender(<PlateBar plates={Array(20).fill(45)} unit="lb" />);
+      const sizes = [...container.querySelectorAll('text')].map((t) => Number(t.getAttribute('font-size')));
+      expect(sizes).toHaveLength(20);
+      expect(Math.min(...sizes)).toBeGreaterThan(12);
+      rerender(<PlateBar plates={[]} unit="lb" />);
+      expect(screen.getByRole('img', { name: 'No plates' })).toBeTruthy();
+    });
   });
 
   it('the muscles sheet, given no video, holds the muscles and no video', () => {
