@@ -29,6 +29,8 @@ pin, after `probeReachability()`.
 - It has its own IndexedDB key, scoped by **(account, LOGIN)**. The old-key migration is tombstoned.
 - **⚠️ `persistOutboxNow` may delete only a key the live cache was reconciled with** (`reconciledKey`), or
   a hand-over destroys the next login's queue. A suspend flag can't replace it.
+- **⚠️ A write nobody tapped waits for `outboxRestored()`** (`WatchSync.jsx`). Made before the page has read
+  its queue back, it is saved over every set waiting on disk.
 - No token: hydrate as paused; never send without `Authorization`.
 - Unmapped temp ids throw a status-less error (`requireResolved…Id`). A 404 on an edit or delete replay
   is success.
