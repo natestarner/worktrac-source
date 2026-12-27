@@ -1,0 +1,31 @@
+name: Speech proof (temporary)
+on:
+  push:
+    branches: [claude/project-thread-46gck9]
+    paths: ['.github/workflows/speech-proof.yml', 'frontend/ios/App/App/SpokenSounds.swift', 'frontend/ios/App/SpeechTests/**']
+permissions:
+  contents: read
+jobs:
+  proof:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash scripts/select-xcode.sh 26
+      - name: On the Mac itself
+        if: always()
+        run: |
+          mkdir -p out/mac && cd frontend/ios/App
+          swiftc -o /tmp/speech App/SpokenSounds.swift SpeechTests/main.swift && /tmp/speech "$GITHUB_WORKSPACE/out/mac"
+      - name: In the iOS simulator
+        if: always()
+        run: bash scripts/test-speech-files.sh out/ios
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: speech-${{ matrix.os }}
+          path: out/
