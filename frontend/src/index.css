@@ -2248,7 +2248,38 @@ button.circuit-timing {
 }
 
 /* A box's sheet. */
-.circuit-sheet-name,
+/* A box's sheet: its title is the way to rename it, as big to tap as any button without taking more room. */
+.circuit-sheet-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  margin: -8px 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.circuit-sheet-title svg {
+  flex-shrink: 0;
+  color: var(--color-accent-text);
+}
+
+h2:has(> .circuit-sheet-title-field) {
+  flex: 1;
+}
+
+.circuit-sheet-title-field {
+  width: 100%;
+  margin: -8px 0;
+}
+
 .circuit-sheet-order,
 .circuit-sheet-times {
   margin-bottom: var(--space-4);

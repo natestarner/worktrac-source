@@ -847,7 +847,7 @@ function BuilderPage({
       )}
       {canAdd && !timed && grouped && (
         <Button variant="ghost" fullWidth onClick={addCircuitHere} className="routine-builder-add-circuit">
-          Add a superset or circuit
+          Add a superset/circuit
         </Button>
       )}
       {!locked && rows.length > 0 && (

@@ -733,9 +733,9 @@ export default function HelpTab() {
         <p>
           A superset is two exercises back to back, then a rest. A circuit is the same with more exercises. In the
           builder, open the first exercise and tap <T>Superset with</T> the one after it, or tap{' '}
-          <T>More options</T> and <T>Superset or circuit</T>, then tick the exercises. The number at the top of the
+          <T>More options</T> and <T>Superset/circuit</T>, then tick the exercises. The number at the top of the
           group is how many times you go around it, so three rounds is three sets of each. Tap the group&rsquo;s
-          name to give it one of your own, or to <T>Ungroup</T> it.
+          name to <T>Ungroup</T> it, or to give it a name of your own with the pencil beside its title.
         </p>
         <p>
           When you do the routine, a line under the pictures joins those exercises and says how many rounds,
@@ -946,7 +946,7 @@ export default function HelpTab() {
             A workout can also have several <strong>circuits</strong>, each with its own exercises, rounds and rests,
             such as three rounds of strength and then two of core. Tap <T>More options</T>, then{' '}
             <T>Another circuit</T>, or open an exercise and tap <T>Start a new circuit here</T> to split the list. Tap a
-            circuit&rsquo;s name to change it, move it, duplicate it or remove it, and the line between two circuits
+            circuit&rsquo;s name to rename it (the pencil beside its title), move it, duplicate it or remove it, and the line between two circuits
             to rest there. Each one also has an <T>Order</T>: <T>{ORDERS[0].label}</T> does every exercise once,
             then goes around again, and <T>{ORDERS[1].label}</T> does all the sets of an exercise, then the next one.
           </p>

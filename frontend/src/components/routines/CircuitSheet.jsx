@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   CIRCUIT_NAME_MAX,
   COUNTDOWN,
@@ -11,40 +11,32 @@ import { timingOf } from '../../utils/circuitTiming';
 import Button from '../shared/Button';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import Input from '../shared/Input';
+import { IconPencil } from '../shared/icons';
 import Modal from '../shared/Modal';
 import SegmentedToggle from '../shared/SegmentedToggle';
-import SettingButton, { AddRow } from './SettingButton';
+import SettingButton from './SettingButton';
 
 // Everything about one box of the builder (BuilderBoxes.jsx) in one sheet: its name, its order, every time in
 // it, and what can be done with it. The timed builder's and the self-paced one's, whose boxes have no times.
-//
-// `simple`: the Workout of a routine with nothing but rounds, where a name comes last and is asked for. As it
-// was when the sheet opened, so the box typed in doesn't move from under the keyboard once there is a name.
-export default function CircuitSheet({ group, several, simple: isSimple, timed, nameOf, onChange, onPickTime, onMove, onDuplicate, onUngroup, onRemove, onClose }) {
-  const [simple] = useState(isSimple);
-  const [naming, setNaming] = useState(false);
+// `simple`: the Workout of a routine with nothing but rounds.
+export default function CircuitSheet({ group, several, simple, timed, nameOf, onChange, onPickTime, onMove, onDuplicate, onUngroup, onRemove, onClose }) {
+  const titleId = useId();
   const { circuit, index, name, rounds, steps } = group;
   const repeats = rounds > 1;
   const act = (action) => () => {
     onClose();
     action();
   };
-  const nameField = (
-    <label className="routine-step-target circuit-sheet-name">
-      <span>Name</span>
-      <Input
-        autoFocus={simple}
-        value={circuit?.name ?? ''}
-        placeholder={(circuit?.name ? null : name) ?? 'e.g. Strength'}
-        maxLength={CIRCUIT_NAME_MAX}
-        autoComplete="off"
-        onChange={(e) => onChange(index, { name: e.target.value || null })}
-      />
-    </label>
-  );
+  const title = name ?? 'Workout';
   return (
-    <Modal align="bottom" width={480} title={name ?? 'Workout'} initialFocus="dialog" onClose={onClose}>
-      {circuit && !simple && nameField}
+    <Modal
+      align="bottom"
+      width={480}
+      title={circuit ? <CircuitTitle id={titleId} title={title} circuit={circuit} onRename={(to) => onChange(index, { name: to })} /> : title}
+      labelledBy={circuit ? titleId : undefined}
+      initialFocus="dialog"
+      onClose={onClose}
+    >
       {/* Self-paced, one at a time is what any exercises do, so it is offered only where it is set. */}
       {circuit && repeats && steps.length > 1 && (timed || circuit.oneAtATime) && <Order circuit={circuit} onChange={(patch) => onChange(index, patch)} />}
       {timed && <Times group={group} nameOf={nameOf} onPick={onPickTime} />}
@@ -58,7 +50,6 @@ export default function CircuitSheet({ group, several, simple: isSimple, timed, 
           </Button>
         </div>
       )}
-      {circuit && simple && repeats && (naming ? nameField : <AddRow label="Name" ariaLabel="Add a name" onClick={() => setNaming(true)} />)}
       <div className="step-editor-buttons">
         {circuit && !timed && (
           <Button variant="secondary" onClick={act(() => onUngroup(index))}>
@@ -80,6 +71,45 @@ export default function CircuitSheet({ group, several, simple: isSimple, timed, 
         </Button>
       </div>
     </Modal>
+  );
+}
+
+// The sheet's own title is what is renamed, in its place (Nate, Dec 27), with the pencil the box has beside its
+// name. Emptied, it goes back to the name Huddle gives it, which the empty field shows.
+function CircuitTitle({ id, title, circuit, onRename }) {
+  const [renaming, setRenaming] = useState(false);
+  if (!renaming) {
+    return (
+      <button type="button" className="circuit-sheet-title pressable" onClick={() => setRenaming(true)}>
+        <span id={id}>{title}</span>
+        <span className="sr-only">, rename</span>
+        <IconPencil size={16} />
+      </button>
+    );
+  }
+  return (
+    <>
+      <span id={id} className="sr-only">
+        {title}
+      </span>
+      <Input
+        autoFocus
+        aria-label="Name"
+        className="circuit-sheet-title-field"
+        value={circuit.name ?? ''}
+        placeholder={circuit.name ? undefined : title}
+        maxLength={CIRCUIT_NAME_MAX}
+        autoComplete="off"
+        enterKeyHint="done"
+        onChange={(e) => onRename(e.target.value || null)}
+        // To the sheet itself, as when it opened: no ring around the new name, and Tab goes on from here.
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.closest('[role="dialog"]').focus()}
+        onBlur={() => {
+          onRename(circuit.name?.trim() || null);
+          setRenaming(false);
+        }}
+      />
+    </>
   );
 }
 
