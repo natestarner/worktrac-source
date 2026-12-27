@@ -100,6 +100,8 @@ test.describe('Log a past workout', () => {
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(page.getByText('Set 1')).toBeVisible();
+    // Deleting is refused, with a message to try again, while a set is still saving.
+    await waitForOutboxDrain(page);
 
     await showWholePastWorkout(page);
     await page.getByRole('button', { name: 'Delete workout' }).click();
