@@ -11,7 +11,8 @@ import { PROGRAM_ENTRY_MUTATION_KEY, dispatchDurableWrite } from './queryClient'
 // finished right after "Start over" before the start-over, which would then forget it.
 function happenedAfter(client, { personId, programId }, at) {
   const program = (client.getQueryData(queryKeys.programs(personId)) ?? []).find((p) => p.id === programId);
-  const last = program?.mine?.entries.at(-1);
+  const entries = program?.mine?.entries ?? [];
+  const last = entries[entries.length - 1];
   return new Date(Math.max(Date.parse(at), last ? Date.parse(last.happenedAt) + 1 : 0)).toISOString();
 }
 
