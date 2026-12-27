@@ -2831,6 +2831,11 @@ function ProgramsHelp() {
         changing one changes it everywhere it comes up. <ChipWait />
       </p>
       <p>
+        A week can have a name and a short note, such as &ldquo;Easy week&rdquo;: tap <T>&#8943;</T> beside it. To go
+        lighter or heavier in one week only, tap a workout there and then <T>Targets for week 4</T>. Exercises you
+        leave alone keep the routine&rsquo;s usual targets, and other weeks don&rsquo;t change.
+      </p>
+      <p>
         <T>Start program</T> asks who&rsquo;s doing it and which week to start at. Everyone keeps their own place.{' '}
         <strong>Training days</strong> are optional: with them, Huddle says which day the next workout falls on and about when
         you&rsquo;ll finish. Nothing is ever late. Miss a day and the workout moves to your next one, so &ldquo;Week 2&rdquo;
