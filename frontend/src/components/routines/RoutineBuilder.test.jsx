@@ -904,7 +904,7 @@ describe('RoutineBuilder: rounds and sections', () => {
     const workout = screen.getByRole('group', { name: 'Workout' });
     expect(within(workout).getByText('Repeats 3 times')).toBeInTheDocument();
     expect(within(workout).getByText('2 exercises')).toBeInTheDocument();
-    expect(within(workout).getByRole('button', { name: /^Timing and order: 0:30\seach · rest\s0:20 · 1:00\sbetween\srounds$/ })).toBeInTheDocument();
+    expect(within(workout).getByRole('button', { name: /^Timing and repeats: 0:30\seach · rest\s0:20 · 1:00\sbetween\srounds$/ })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Cool-down' })).toBeInTheDocument();
     // The last step of a section has no rest line; nothing rests between sections.
     expect(screen.getByRole('button', { name: 'Rest 0:20 after Barbell Bench Press (2 of 4)' })).toBeInTheDocument();
@@ -915,7 +915,7 @@ describe('RoutineBuilder: rounds and sections', () => {
   });
 
   // The time sheet of the Workout's box.
-  const openTiming = () => fireEvent.click(screen.getByRole('button', { name: /^Timing and order/ }));
+  const openTiming = () => fireEvent.click(screen.getByRole('button', { name: /^Timing and repeats/ }));
 
   it('changes the rounds, and going back to one keeps the round rest', async () => {
     renderAt('/app/routines/30/edit');
@@ -1210,7 +1210,7 @@ describe('RoutineBuilder: circuits', () => {
     // No clock, so no times and no order to choose.
     press('Edit Superset, 3 rounds');
     const sheet = within(screen.getByRole('dialog', { name: 'Superset' }));
-    expect(sheet.queryByText('Order')).not.toBeInTheDocument();
+    expect(sheet.queryByText('How it repeats')).not.toBeInTheDocument();
     expect(sheet.queryByRole('button', { name: /^Rest/ })).not.toBeInTheDocument();
     press('Ungroup', sheet);
     expect(screen.queryByRole('group', { name: 'Superset' })).not.toBeInTheDocument();

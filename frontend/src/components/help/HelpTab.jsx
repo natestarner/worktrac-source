@@ -947,7 +947,7 @@ export default function HelpTab() {
             such as three rounds of strength and then two of core. Tap <T>More options</T>, then{' '}
             <T>Another circuit</T>, or open an exercise and tap <T>Start a new circuit here</T> to split the list. Tap a
             circuit&rsquo;s name to rename it (the pencil beside its title), move it, duplicate it or remove it, and the line between two circuits
-            to rest there. Each one also has an <T>Order</T>: <T>{ORDERS[0].label}</T> does every exercise once,
+            to rest there. Under <T>How it repeats</T>, <T>{ORDERS[0].label}</T> does every exercise once,
             then goes around again, and <T>{ORDERS[1].label}</T> does all the sets of an exercise, then the next one.
           </p>
           <p>

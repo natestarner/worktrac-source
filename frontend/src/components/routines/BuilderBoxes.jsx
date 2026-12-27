@@ -148,7 +148,7 @@ function headText({ circuit, name, rounds, steps }) {
 function Timing({ group, onOpen }) {
   const { circuit, name, rounds, steps } = group;
   if (steps.length < 2 && rounds < 2) return null;
-  const title = circuit && rounds > 1 && steps.length > 1 ? 'Timing and order' : 'Timing';
+  const title = circuit && rounds > 1 && steps.length > 1 ? 'Timing and repeats' : 'Timing';
   const text = timingText(group);
   const words = (
     <span>

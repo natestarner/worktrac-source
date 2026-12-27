@@ -122,8 +122,8 @@ function Order({ circuit, onChange }) {
   const value = circuit.oneAtATime ? 'each' : 'around';
   return (
     <div className="circuit-sheet-order">
-      <span className="routine-builder-label">Order</span>
-      <SegmentedToggle fill ariaLabel="Order" value={value} onChange={(v) => onChange({ oneAtATime: v === 'each' })} options={ORDERS.map((o) => ({ label: o.label, value: o.value }))} />
+      <span className="routine-builder-label">How it repeats</span>
+      <SegmentedToggle fill ariaLabel="How it repeats" value={value} onChange={(v) => onChange({ oneAtATime: v === 'each' })} options={ORDERS.map((o) => ({ label: o.label, value: o.value }))} />
       <p className="routine-step-setting-hint">{ORDERS.find((o) => o.value === value).hint(circuit.rounds)}</p>
     </div>
   );
