@@ -1,6 +1,7 @@
 package com.worktrac.backend.csvimport;
 
 import com.worktrac.backend.export.CsvExportService;
+import com.worktrac.backend.workoutset.SetDistance;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -70,6 +71,9 @@ public class CsvImportParser {
     static final String CLOCK_TIMED = "clock timed";
     static final String WEIGHT_NOT_RECORDED = "weight not recorded";
     static final String REPS_NOT_RECORDED = "reps not recorded";
+    // How far a timed set went (V178). Optional and never a reason to reject a row, like the four above.
+    static final String DISTANCE = "distance";
+    static final String DISTANCE_UNIT = "distance unit";
 
     // Noon rather than midnight, when a file carries no Time. History renders in local time, so a
     // set stamped 00:00 UTC shows up on the PREVIOUS day for anyone west of Greenwich -- the
@@ -145,7 +149,7 @@ public class CsvImportParser {
 
         applyTimeDefaults(raw);
         return new ParsedImport(groupIntoSessions(raw), errors,
-                describeDefaults(columns), describeIgnored(columns));
+                describeDefaults(columns, accountDefaultUnit), describeIgnored(columns));
     }
 
     // ── Header ─────────────────────────────────────────────────────────────────────────────────
@@ -217,12 +221,13 @@ public class CsvImportParser {
             List<String> primaryMuscles,
             List<String> secondaryMuscles,
             ParsedImport.TimedFacts timed,
+            SetDistance distance,
             Instant resolvedCreatedAt) {
 
         RawRow withCreatedAt(Instant createdAt) {
             return new RawRow(line, exerciseName, date, time, sessionStart, sessionEnd, live, setNumber, weight,
                     unit, reps, durationSeconds, restSeconds, exerciseNote, favorite, tags, sessionNote,
-                    primaryMuscles, secondaryMuscles, timed, createdAt);
+                    primaryMuscles, secondaryMuscles, timed, distance, createdAt);
         }
     }
 
@@ -388,7 +393,8 @@ public class CsvImportParser {
 
         return new RawRow(line, exerciseName, date, time, sessionStart, sessionEnd, live, setNumber, weight,
                 unit, reps == null ? 0 : reps, duration, rest, exerciseNote, favorite, tags, sessionNote,
-                primaryMuscles, secondaryMuscles, timed, null);
+                primaryMuscles, secondaryMuscles, timed,
+                duration == null ? null : distanceOf(row, columns, accountDefaultUnit), null);
     }
 
     // ── Defaults and grouping ──────────────────────────────────────────────────────────────────
@@ -458,7 +464,7 @@ public class CsvImportParser {
                 parsedRows.add(new ParsedImport.ParsedRow(r.line(), r.exerciseName(), r.resolvedCreatedAt(),
                         r.setNumber(), r.weight(), r.unit(), r.reps(), r.durationSeconds(), r.restSeconds(),
                         r.exerciseNote(), r.favorite(), r.tags(), r.sessionNote(), r.primaryMuscles(),
-                        r.secondaryMuscles(), r.timed()));
+                        r.secondaryMuscles(), r.timed(), r.distance()));
             }
             sessions.add(new ParsedImport.ParsedSession(startedAt, endedAt, manual, parsedRows));
         }
@@ -466,7 +472,7 @@ public class CsvImportParser {
         return sessions;
     }
 
-    private List<String> describeDefaults(Map<String, Integer> columns) {
+    private List<String> describeDefaults(Map<String, Integer> columns, String accountDefaultUnit) {
         List<String> defaults = new ArrayList<>();
         if (!columns.containsKey(TIME)) {
             defaults.add("No Time column: sets are timed from midday UTC, in the order they appear.");
@@ -482,6 +488,10 @@ public class CsvImportParser {
         }
         if (!columns.containsKey(SESSION_TYPE)) {
             defaults.add("No Session Type column: every workout is recorded as logged later.");
+        }
+        if (columns.containsKey(DISTANCE) && !columns.containsKey(DISTANCE_UNIT)) {
+            defaults.add("No Distance Unit column: distances are read in "
+                    + (SetDistance.KILOMETERS.equals(defaultDistanceUnit(accountDefaultUnit)) ? "kilometers." : "miles."));
         }
         return defaults;
     }
@@ -505,6 +515,28 @@ public class CsvImportParser {
             return null;
         }
         return row.get(index);
+    }
+
+    // A distance with no unit is read in the one that goes with the account's weights, the same first
+    // guess the Log screen makes; describeDefaults says so.
+    private SetDistance distanceOf(List<String> row, Map<String, Integer> columns, String accountDefaultUnit) {
+        String cell = cell(row, columns, DISTANCE);
+        if (cell == null || cell.isBlank()) {
+            return null;
+        }
+        String unitCell = cell(row, columns, DISTANCE_UNIT);
+        String unit = unitCell == null || unitCell.isBlank()
+                ? defaultDistanceUnit(accountDefaultUnit)
+                : unitCell.trim().toLowerCase(Locale.ROOT);
+        try {
+            return SetDistance.of(new BigDecimal(cell.trim()), unit);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static String defaultDistanceUnit(String accountDefaultUnit) {
+        return "kg".equals(accountDefaultUnit) ? SetDistance.KILOMETERS : SetDistance.MILES;
     }
 
     private static boolean yes(String cell) {

@@ -4,9 +4,10 @@ import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searc
 
 // The header's account-holder dropdown trigger shows the primary person's name too, so
 // an unscoped getByRole('button', { name: /Name/ }) can match both it and that person's
-// pill here -- scope to .person-pill-bar (the pill row's own container) to disambiguate.
+// pill here -- scope to .person-pill-scroll, the row of pills itself. Not .person-pill-bar: on a
+// phone that bar also ends in the account button, named "<viewer>, account menu".
 function personPill(page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(name) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) });
 }
 
 // The rest timer now has two surfaces, and they answer different questions. The session bar at the

@@ -1,6 +1,6 @@
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { dateAxisFormatter, formatRestTime } from '../../utils/datetime';
-import { convertWeight, displayWeight } from '../../utils/formulas';
+import { displayWeight } from '../../utils/formulas';
 import { metricSpec, metricTitle } from './exerciseMetrics';
 import { dtoVolumeKind, formatVolume, volumeIsWeight } from '../../utils/sessionVolume';
 
@@ -107,7 +107,10 @@ export default function ExerciseTrendChart({ points, metric, defaultUnit }) {
   const data = points.map((p) => ({
     ...p,
     weightDisplay: displayWeight(p.weightLb, defaultUnit),
-    metricValue: isWeight ? convertWeight(p[spec.dataKey], 'lb', defaultUnit) : p[spec.dataKey],
+    // On a day of only body weight the est. 1RM is a rep count, whatever the exercise's other days were.
+    metricValue: isWeight && !(metric === 'est1rm' && Number(p.weightLb) === 0)
+      ? displayWeight(p[spec.dataKey], defaultUnit)
+      : p[spec.dataKey],
   }));
 
   return (

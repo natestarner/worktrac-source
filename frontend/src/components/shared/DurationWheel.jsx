@@ -26,6 +26,7 @@ import { formatRestTime } from '../../utils/datetime';
 // seconds. Formatting stays in formatRestTime, which is the app's single seconds -> clock
 // formatter (the rest timer, the hold timer, the Time field and every set row all share it).
 
+const HOUR_MAX = 23;
 const MINUTE_MAX = 59;
 const SECOND_MAX = 59;
 
@@ -39,6 +40,7 @@ const TYPEAHEAD_MS = 1000;
 // immediately tapping Done still commits what you're looking at.
 const SETTLE_MS = 120;
 
+const HOUR_OPTIONS = Array.from({ length: HOUR_MAX + 1 }, (_, i) => i);
 const MINUTE_OPTIONS = Array.from({ length: MINUTE_MAX + 1 }, (_, i) => i);
 const SECOND_OPTIONS = Array.from({ length: SECOND_MAX + 1 }, (_, i) => i);
 
@@ -201,20 +203,25 @@ function WheelColumn({ label, caption, options, value, onSelect, idBase }) {
   );
 }
 
+// `hours` adds the column a long run or ride needs. Only for exercises that take a distance: on a
+// plank, or a rest, it would be one more wheel to get past.
+//
 // Deliberately a pure editor over 0:00-59:59 with NO minimum of its own. The floor that keeps a
 // 0-second hold off the wire (durationSeconds is @Min(1); a 400 is a definitive 4xx, which
 // discards the durable write for good) belongs on the COMMIT -- DurationPickerSheet's Done and
 // EditSetModal's Save -- not here. Clamping mid-scroll would mean the wheel snapping back from
 // 0:00 to 0:01 under a finger that is still moving, and it would make Clear a lie: the control
 // would refuse to show the empty state the button claims to produce.
-export default function DurationWheel({ valueSeconds, onChange, className = '' }) {
+export default function DurationWheel({ valueSeconds, onChange, hours: withHours = false, className = '' }) {
   const idBase = useId();
   const safeValue = Math.max(0, Math.round(valueSeconds || 0));
-  const minutes = Math.min(MINUTE_MAX, Math.floor(safeValue / 60));
+  const hours = withHours ? Math.min(HOUR_MAX, Math.floor(safeValue / 3600)) : 0;
+  const minutes = Math.min(MINUTE_MAX, Math.floor((safeValue - hours * 3600) / 60));
   const seconds = safeValue % 60;
 
-  function emit(nextMinutes, nextSeconds) {
-    onChange(nextMinutes * 60 + nextSeconds);
+  function emit(next) {
+    const chosen = { hours, minutes, seconds, ...next };
+    onChange(chosen.hours * 3600 + chosen.minutes * 60 + chosen.seconds);
   }
 
   return (
@@ -224,13 +231,28 @@ export default function DurationWheel({ valueSeconds, onChange, className = '' }
             it. Marks the committed row the way the native control's selection band does --
             without it a snap wheel gives you no fixed point to read against. */}
         <div className="duration-wheel-band" aria-hidden="true" />
+        {withHours && (
+          <>
+            <WheelColumn
+              label="Hours"
+              caption="hr"
+              idBase={`${idBase}-h`}
+              options={HOUR_OPTIONS}
+              value={hours}
+              onSelect={(next) => emit({ hours: next })}
+            />
+            <div className="duration-wheel-colon" aria-hidden="true">
+              :
+            </div>
+          </>
+        )}
         <WheelColumn
           label="Minutes"
           caption="min"
           idBase={`${idBase}-m`}
           options={MINUTE_OPTIONS}
           value={minutes}
-          onSelect={(next) => emit(next, seconds)}
+          onSelect={(next) => emit({ minutes: next })}
         />
         <div className="duration-wheel-colon" aria-hidden="true">
           :
@@ -241,7 +263,7 @@ export default function DurationWheel({ valueSeconds, onChange, className = '' }
           idBase={`${idBase}-s`}
           options={SECOND_OPTIONS}
           value={seconds}
-          onSelect={(next) => emit(minutes, next)}
+          onSelect={(next) => emit({ seconds: next })}
         />
       </div>
       {/* A screen reader moving the minutes column otherwise hears "1" with no sense of the

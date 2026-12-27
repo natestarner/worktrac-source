@@ -4,7 +4,7 @@ import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercis
 import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
 
 function personPill(page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(name) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) });
 }
 
 test.describe('Connectivity transitions', () => {

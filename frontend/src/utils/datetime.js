@@ -131,9 +131,14 @@ export function startedLabel(iso) {
   return day === 'Yesterday' ? `yesterday ${time}` : `${day}, ${time}`;
 }
 
+// "1:30", and "1:52:30" from an hour up, which a long run or ride reaches.
 export function formatRestTime(sec) {
-  const m = Math.floor(sec / 60);
   const s = sec % 60;
+  if (sec >= 3600) {
+    const minutes = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+    return `${Math.floor(sec / 3600)}:${minutes}:${String(s).padStart(2, '0')}`;
+  }
+  const m = Math.floor(sec / 60);
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 

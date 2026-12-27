@@ -1,5 +1,7 @@
 package com.worktrac.backend.csvimport;
 
+import com.worktrac.backend.workoutset.SetDistance;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -42,7 +44,9 @@ public record ParsedImport(
             List<String> primaryMuscles,
             List<String> secondaryMuscles,
             // A timed routine's set facts; NONE when the file has none of them.
-            TimedFacts timed) {
+            TimedFacts timed,
+            // How far a timed set went, or null: none in the file, or one that can't be stored.
+            SetDistance distance) {
 
         public boolean isHold() {
             return durationSeconds != null;

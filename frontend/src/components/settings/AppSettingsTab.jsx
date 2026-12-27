@@ -34,6 +34,7 @@ import { useHealthSaving } from '../../hooks/useHealthSaving';
 import { useTrainerMessages } from '../../hooks/useTrainerMessages';
 import PlusUpsell from '../shared/PlusUpsell';
 import LegalLinks, { FamilySafetyLink } from '../shared/LegalLinks';
+import RestAlertLog from './RestAlertLog';
 import { APP_BUILD } from '../../lib/appBuild';
 import { invalidateAfterImport } from '../../lib/queryClient';
 import Card from '../shared/Card';
@@ -719,6 +720,7 @@ export default function AppSettingsTab() {
             <div style={{ fontSize: 'var(--text-xs)', marginTop: 'var(--space-1)' }}>
               Huddle™ and the Huddle logo are trademarks of Starner Consulting Co.
             </div>
+            <RestAlertLog />
           </div>
         </>
       )}
@@ -747,11 +749,12 @@ function SwitchRow({ label, children }) {
 
 const explainStyle = { fontSize: 14, color: 'var(--color-muted)', marginBottom: 12 };
 
-// Two of these render per person: a row label beside a compact SegmentedToggle.
+// Two of these render per person: a row label beside a compact SegmentedToggle, or above it on a
+// narrow phone (.settings-pill-row).
 function IncrementPills({ rowLabel, options, selected, onSelect, disabled, online }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-      <div style={{ fontSize: 14, color: 'var(--color-muted)', flexShrink: 0 }}>{rowLabel}</div>
+    <div className="settings-pill-row">
+      <div className="settings-pill-label">{rowLabel}</div>
       <SegmentedToggle
         ariaLabel={rowLabel}
         className="seg-compact"

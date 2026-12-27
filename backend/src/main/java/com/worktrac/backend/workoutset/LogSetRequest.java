@@ -23,6 +23,9 @@ import java.time.Instant;
 // weight to use. Optional, with NO bean validation for the same reason as routineRun: WorkoutSet
 // #recordTimedStep drops whatever does not fit the set's measure instead of refusing the set.
 //
+// distance and distanceUnit (V178) are optional, beside a time only, and have NO bean validation either:
+// SetDistance drops one that can't be stored and the set keeps its time.
+//
 // durationSeconds is sent instead of a rep count for a duration-tracked exercise (a plank, a
 // loaded carry). It is NOT @NotNull-paired with reps here on purpose -- which measure a payload is
 // allowed to carry depends on the exercise, which bean validation cannot see. WorkoutSetService
@@ -41,8 +44,19 @@ public record LogSetRequest(
         Integer elapsedSeconds,
         Boolean clockTimed,
         Boolean weightNotRecorded,
-        Boolean repsNotRecorded
+        Boolean repsNotRecorded,
+        BigDecimal distance,
+        String distanceUnit
 ) {
+
+    // The shape before distance (V178), kept so existing callers and tests compile.
+    public LogSetRequest(Long exerciseId, BigDecimal weight, Integer reps, Integer durationSeconds,
+                          String idempotencyKey, Instant clientLoggedAt, LogSetRoutineRun routineRun,
+                          Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded,
+                          Boolean repsNotRecorded) {
+        this(exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt, routineRun,
+                elapsedSeconds, clockTimed, weightNotRecorded, repsNotRecorded, null, null);
+    }
 
     // The phase-5 shape before repsNotRecorded (V148), kept so existing callers and tests compile.
     public LogSetRequest(Long exerciseId, BigDecimal weight, Integer reps, Integer durationSeconds,

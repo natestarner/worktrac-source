@@ -547,6 +547,11 @@ reps kept on the step (`sharedReps`, its maker's) and never a weight, because a 
 child. An older build reads the same three fields it always did, so it already shows each person
 their own.
 
+**A different target each round (V176; Nate, Dec 25).** "95×12, 115×10, 135×8": rounds 2 and up are rows
+in `routine_step_target_sets` under the person's target, which is still round 1's, so an older app shows
+round 1's numbers for every round. The switch, the wording and how an older app's save is read are in
+`data-model-reference.md`, "A different target each round".
+
 **Two writers.** Saving the routine writes the saver's own targets (by position); someone who may
 not change the routine saves theirs through `PUT /routines/{id}/targets`. Neither touches anybody
 else's row. Removing a person deletes their targets (the column is a soft reference: the step
@@ -721,7 +726,7 @@ with Nate, Dec 11): one person at a time, picked with the app's person pills (no
 their own; only people this login may log for), each exercise ONE line with its rounds together in
 the builder's sections and repeat box ("35 lb × 12, 12, 10", "15, 15, 15 reps", "0:20, 0:20, 0:15",
 "25×10, 20×10, 20×8 lb"; "–" a round not done, "Skipped" none). Each line is a button that opens a
-bottom sheet: the weight once for every round (or per round, "Different weight each round"), each
+bottom sheet: the weight once for every round (or, with the "Different weight each round" switch, on a line per round, as the builder draws them), each
 round's check and reps or time, and "Don't save any rounds". Numbers start from the time that
 actually happened and the person's own targets (never their last set: Nate, Dec 11), else 0 weight
 for a bodyweight or timed exercise, else unknown. **An unknown number is marked, never required** (Nate,

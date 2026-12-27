@@ -32,6 +32,7 @@ import UpdateAppBanner from '../components/shared/UpdateAppBanner';
 import { useLostEditNotice } from '../hooks/useLostEditNotice';
 import { useLiveActivity } from '../hooks/useLiveActivity';
 import { useRestNotifications } from '../hooks/useRestNotifications';
+import { installBottomBarsWait } from '../lib/bottomBarsWait';
 import { useStoreTransactions } from '../hooks/useStoreTransactions';
 import ErrorBoundary from '../components/shared/ErrorBoundary';
 import ReadOnlyPersonNotice from '../components/shared/ReadOnlyPersonNotice';
@@ -67,6 +68,8 @@ export default function AppShell() {
   useStoreTransactions();
   const [showWelcome, setShowWelcome] = useState(false);
   const accountId = account?.id;
+
+  useEffect(installBottomBarsWait, []);
 
   // New-registrations-only, one-shot: the flag is armed at email confirmation
   // (AuthContext.confirmEmail / lib/onboardingPending.js), never by an ordinary login. Re-checked

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import useSelectOnFocus from '../../hooks/useSelectOnFocus';
 import Input from '../shared/Input';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { refusedReason, textAfter, typedNumber } from '../../utils/typedNumber';
@@ -6,7 +7,7 @@ import { refusedReason, textAfter, typedNumber } from '../../utils/typedNumber';
 // The typed number field of the routine builder's targets, shared with the routine review's sheet
 // (the review hand-off: "the sheet uses the builder's typed fields (TargetField), not - and + buttons").
 // It keeps its own text while typing and commits a number, or null for an empty field. A keystroke it
-// cannot use (a letter, a minus, a point in reps) is not taken, and says why under a labelled field
+// cannot use (a letter, a minus, a point in reps) is not taken, and says why under the field
 // (utils/typedNumber.js, as on Log). A target of -99 used to stay in the box and be dropped on Done.
 //
 // `allowZero`: the review's 0 reps is a real 0 (a failed set), where a target of 0 reps means nothing.
@@ -22,7 +23,6 @@ function parseTarget(text, allowZero) {
 }
 
 export default function TargetField({
-  label,
   ariaLabel,
   value,
   decimal = false,
@@ -34,6 +34,7 @@ export default function TargetField({
 }) {
   const [text, setText] = useState(value == null ? '' : String(value));
   const [note, setNote] = useState(null);
+  const selectOnFocus = useSelectOnFocus();
   // Follow the value when it changes from elsewhere (a discard, a reload of the routine, the review's
   // "every round" weight), adjusted during render rather than in an effect (React's "storing
   // information from previous renders").
@@ -57,6 +58,7 @@ export default function TargetField({
       placeholder={placeholder}
       autoComplete="off"
       invalid={invalid}
+      {...selectOnFocus}
       onBeforeInput={(e) => {
         const reason = refused(textAfter(e));
         if (reason) e.preventDefault();
@@ -78,16 +80,14 @@ export default function TargetField({
       }}
     />
   );
-  if (!label) return input;
   return (
-    <label className="routine-step-target">
-      <span>{label}</span>
+    <>
       {input}
       {note && (
         <span className="routine-step-target-note" role="status">
           {note}
         </span>
       )}
-    </label>
+    </>
   );
 }

@@ -63,4 +63,34 @@ describe('buildPlaySteps', () => {
     ]);
     expect(steps[3].baseIndex).toBe(0);
   });
+
+  // V176: "95×12, 115×10, 135×8 lb".
+  it('gives each round its own target, to each person their own', () => {
+    const routine = {
+      id: 5,
+      rounds: 3,
+      exercises: [
+        { id: 60, exerciseId: 20, exerciseName: 'Jacks', section: 'warmup' },
+        { id: 61, exerciseId: 21, exerciseName: 'Bench', stepMode: 'until_done', section: 'main' },
+      ],
+    };
+    const set = (targetWeight, targetReps) => ({ targetWeight, targetReps, targetUnit: targetWeight == null ? null : 'lb' });
+    const step = (own) => [{ id: 5, exercises: [{ id: 60 }, { id: 61, section: 'main', ownTarget: true, ...own }] }];
+    const lists = {
+      7: step({ ...set(95, 12), targetSets: [set(95, 12), set(115, 10), set(135, 8)] }),
+      // Two rounds planned, then a third added by whoever manages the routine: the last one carries on.
+      8: step({ ...set(30, 10), targetSets: [set(30, 10), set(35, 8)] }),
+      // A round left blank is a dash, never another round's number.
+      9: step({ ...set(50, 5), targetSets: [set(50, 5), set(null, null), set(60, 3)] }),
+      10: step(set(20, 20)),
+    };
+    const [jacks, ...rounds] = buildPlaySteps(routine, [7, 8, 9, 10], (id) => lists[id], () => null);
+    expect(jacks.targets).toEqual({});
+    const seen = (id) => rounds.map((r) => r.targets[id] && `${r.targets[id].weight}x${r.targets[id].reps}`);
+    expect(seen(7)).toEqual(['95x12', '115x10', '135x8']);
+    expect(seen(8)).toEqual(['30x10', '35x8', '35x8']);
+    expect(seen(9)).toEqual(['50x5', undefined, '60x3']);
+    expect(seen(10)).toEqual(['20x20', '20x20', '20x20']);
+    expect(rounds[0]).not.toHaveProperty('byRound');
+  });
 });

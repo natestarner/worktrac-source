@@ -2,6 +2,7 @@ package com.worktrac.backend.stats;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.worktrac.backend.workoutset.SetDistance;
 import com.worktrac.backend.workoutset.WorkoutSet;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DynamicTest;
@@ -89,6 +90,23 @@ class SetMeasuresTest {
         return tests.stream();
     }
 
+    @TestFactory
+    Stream<DynamicTest> distances() {
+        List<DynamicTest> tests = new ArrayList<>();
+        for (JsonNode c : cases.get("distances")) {
+            tests.add(DynamicTest.dynamicTest("distances: " + c.get("name").asText(), () -> {
+                WorkoutSet set = toSet(c.get("set"));
+                JsonNode expected = c.get("expected");
+                assertThat(SetMeasures.distance(set))
+                        .isEqualTo(expected.get("distance").isNull() ? null : Long.valueOf(expected.get("distance").asText()));
+                assertThat(SetMeasures.speed(set))
+                        .isEqualTo(expected.get("speed").isNull() ? null : Double.valueOf(expected.get("speed").asText()));
+            }));
+        }
+        assertThat(tests).isNotEmpty();
+        return tests.stream();
+    }
+
     private Stream<DynamicTest> each(String group, Function<JsonNode, BigDecimal> compute) {
         List<DynamicTest> tests = new ArrayList<>();
         for (JsonNode c : cases.get(group)) {
@@ -111,6 +129,9 @@ class SetMeasuresTest {
         built.recordTimedStep(set.hasNonNull("elapsedSeconds") ? set.get("elapsedSeconds").asInt() : null,
                 set.path("clockTimed").asBoolean(false), set.path("weightNotRecorded").asBoolean(false),
                 set.path("repsNotRecorded").asBoolean(false));
+        if (set.hasNonNull("distance")) {
+            built.recordDistance(SetDistance.of(decimal(set.get("distance")), set.get("distanceUnit").asText()));
+        }
         return built;
     }
 }

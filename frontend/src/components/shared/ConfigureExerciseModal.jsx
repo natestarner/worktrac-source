@@ -8,6 +8,8 @@ import PictureField from '../exercise/PictureField';
 import { usePicturePicking } from '../exercise/usePicturePicking';
 import { useExercises } from '../../hooks/useExercises';
 import SegmentedToggle from './SegmentedToggle';
+import Switch from './Switch';
+import { DISTANCE_UNIT_OPTIONS } from '../../utils/distance';
 import { setPersistentNote } from '../../api/notes';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -53,6 +55,11 @@ export default function ConfigureExerciseModal({
   // The catalog row's picture key, and the same kind of callback.
   imageKey = null,
   onPictureSaved,
+  // Cardio with a distance (utils/distance.js), or null for every other exercise:
+  // { unit, onUnitChange, addedWeight, onAddedWeightChange }. `unit` is null where there is no choice (a
+  // rower is always in meters). Both are how the next set is logged, not something saved about the
+  // exercise: they change this screen's own numbers, so unlike everything else here they work offline.
+  distance = null,
 }) {
   const { isMember, ownerName } = useAccountAccess();
   const isHousehold = !!exercise && !exercise.isGlobal;
@@ -441,6 +448,22 @@ export default function ConfigureExerciseModal({
         placeholder="e.g. Keep elbows tucked, bad knee — go light"
         style={{ ...inputStyle, width: '100%', resize: 'vertical', fontFamily: 'inherit', marginBottom: 20, opacity: locked ? 0.6 : 1 }}
       />
+
+      {distance?.unit && (
+        <div style={{ marginBottom: 'var(--space-5)' }}>
+          <SectionLabel>Distance in</SectionLabel>
+          <SegmentedToggle ariaLabel="Distance in" fill value={distance.unit} onChange={distance.onUnitChange} options={DISTANCE_UNIT_OPTIONS} />
+        </div>
+      )}
+      {distance && (
+        <div style={{ marginBottom: 'var(--space-5)' }}>
+          <SectionLabel>Added weight</SectionLabel>
+          <div className="settings-switch-row">
+            <span className="settings-switch-label">Vest or backpack</span>
+            <Switch checked={distance.addedWeight} onChange={distance.onAddedWeightChange} label="Vest or backpack" />
+          </div>
+        </div>
+      )}
 
       {canEditLoadType && (
         <div style={{ marginBottom: 'var(--space-5)' }}>

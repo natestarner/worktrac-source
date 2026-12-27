@@ -1,4 +1,6 @@
 import { formatRestTime } from './datetime';
+import { isBodyweightLoad, loadTypeOf } from './exerciseLoad';
+import { formatDistance, hasDistance } from './distance';
 
 // The single place a logged set becomes text. Every screen that renders a set goes through here --
 // the Log tab's rows, History, PRs, the records table, the outbox detail list -- so a new measure
@@ -17,6 +19,8 @@ import { formatRestTime } from './datetime';
 //                "0lb×10" read as a blank someone forgot to fill in
 //   0:45         a bodyweight hold
 //   25lb×0:45    a loaded hold
+//   4.1mi · 36:30         a run with its distance; "2,000m · 8:04" on a rower
+//   20lb · 4.1mi · 36:30  the same in a weight vest. Not "×": three measures side by side aren't a product
 
 // A whole number as text, grouped the reader's way ("1,080" in en-US) -- volumes and other totals.
 // Built once: an Intl formatter per call was ~2.2s of History's 7s reload (frontend-core.md).
@@ -68,8 +72,19 @@ function formatLift(set, spaced) {
   return main ?? time ?? '—';
 }
 
+// A hold's text with its distance, or null for one without.
+function formatDistanceSet(set, spaced) {
+  if (!hasDistance(set)) return null;
+  const load = Number(set.weight) > 0 ? [weightPart(set, spaced)] : [];
+  return [...load, formatDistance(set.distance, set.distanceUnit, { tight: !spaced }), formatRestTime(set.durationSeconds)]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 export function formatSet(set) {
   if (isHold(set)) {
+    const withDistance = formatDistanceSet(set, false);
+    if (withDistance) return withDistance;
     const time = formatRestTime(set.durationSeconds);
     return Number(set.weight) > 0 ? `${set.weight}${set.unit || 'lb'}×${time}` : time;
   }
@@ -78,6 +93,8 @@ export function formatSet(set) {
 
 export function formatSetSpaced(set) {
   if (isHold(set)) {
+    const withDistance = formatDistanceSet(set, true);
+    if (withDistance) return withDistance;
     const time = formatRestTime(set.durationSeconds);
     return Number(set.weight) > 0 ? `${set.weight} ${set.unit || 'lb'} × ${time}` : time;
   }
@@ -96,14 +113,59 @@ export function formatSetSpaced(set) {
 //   135 lb × 5    both halves
 //   135 lb        a weight, reps left open
 //   5 reps        reps, weight left open
+//   BW × 5        a weight of 0 is bodyweight, as on a logged set
 //   null          no target at all -- render nothing, not an empty row
 //
-// `tight` writes it as a set's pill does ("187.5lb×10"), for a narrow tile.
-export function formatTarget({ targetWeight, targetReps, targetUnit } = {}, { tight = false } = {}) {
+// `tight` writes it as a set's pill does ("187.5lb×10"), for a narrow tile; `unitless` leaves the unit to
+// the tile's own label ("187.5×10").
+export function formatTarget({ targetWeight, targetReps, targetUnit } = {}, { tight = false, unitless = false } = {}) {
   const space = tight ? '' : ' ';
-  const weight = targetWeight == null ? null : `${Number(targetWeight)}${space}${targetUnit || 'lb'}`;
+  const unit = unitless ? '' : `${space}${targetUnit || 'lb'}`;
+  const weight = targetWeight == null ? null : Number(targetWeight) === 0 ? 'BW' : `${Number(targetWeight)}${unit}`;
   if (weight && targetReps != null) return `${weight}${space}×${space}${targetReps}`;
   if (weight) return weight;
   if (targetReps != null) return `${targetReps} ${targetReps === 1 ? 'rep' : 'reps'}`;
   return null;
+}
+
+const DASH = '–';
+
+// Whether two targets are the same numbers (95 and 95.00 are).
+export function sameTarget(a, b) {
+  const same = (x, y) => (x == null || y == null ? (x ?? null) === (y ?? null) : Number(x) === Number(y));
+  return (
+    same(a.targetWeight, b.targetWeight) &&
+    same(a.targetReps, b.targetReps) &&
+    (a.targetWeight == null || (a.targetUnit ?? 'lb') === (b.targetUnit ?? 'lb'))
+  );
+}
+
+// Rounds that differ, as { before, parts, after } so a screen can pick one out (the player's list makes
+// the round under way bold). The same words as the review's lineText:
+//   "95×12, 115×10, 135×8 lb"   the weight changes      "135 lb × 12, 10, 8"   only the reps do
+//   "BW×15, BW×12, 5×10 lb"     bodyweight, then added  "15, 12, 10 reps"      no weight at all
+// A number nobody planned is "–".
+export function targetSetParts(sets, exercise) {
+  const bodyweight = isBodyweightLoad(loadTypeOf(exercise));
+  const weights = sets.map((s) => (s.targetWeight == null || (bodyweight && Number(s.targetWeight) === 0) ? null : Number(s.targetWeight)));
+  const reps = sets.map((s) => (s.targetReps == null ? DASH : String(s.targetReps)));
+  const unit = sets.find((s, i) => weights[i] != null)?.targetUnit ?? 'lb';
+  if (weights.every((w) => w === weights[0])) {
+    return weights[0] == null ? { before: '', parts: reps, after: ' reps' } : { before: `${weights[0]} ${unit} × `, parts: reps, after: '' };
+  }
+  if (sets.every((s) => s.targetReps == null)) {
+    return { before: '', parts: weights.map((w) => (w == null ? (bodyweight ? 'BW' : DASH) : String(w))), after: ` ${unit}` };
+  }
+  const parts = weights.map((w, i) => {
+    if (w == null && sets[i].targetReps == null) return DASH;
+    return `${w == null ? (bodyweight ? 'BW' : DASH) : w}×${reps[i]}`;
+  });
+  return { before: '', parts, after: ` ${unit}` };
+}
+
+// A step's targets as one line of text, or null: every round where they differ, else the one target.
+export function targetSetsText(sets, exercise) {
+  if (sets.every((s) => sameTarget(s, sets[0]))) return formatTarget(sets[0]);
+  const { before, parts, after } = targetSetParts(sets, exercise);
+  return `${before}${parts.join(', ')}${after}`;
 }

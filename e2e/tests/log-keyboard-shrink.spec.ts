@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { logSetButton, pickExercise } from './support/exercises';
+import { dismissPrCelebration, logSetButton, pickExercise } from './support/exercises';
 
 // The Log screen must keep its portrait layout on a portrait phone, even when the keyboard makes
 // the page short.
@@ -35,6 +35,30 @@ test.describe('Log screen with a keyboard that shrinks the page', () => {
       const box = await logSetButton(page).boundingBox();
       expect(box?.width ?? 0, `Log set width at 390x${height}`).toBeGreaterThan(250);
     }
+  });
+
+  // The bars at the bottom are hidden while typing. They used to come back as the finger went down on
+  // Log set, right over it, and the tap was lost (the Dec 25 nightly, on iPhone).
+  test('Log set takes the tap that ends typing, where the bars come back', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Tap');
+    await pickExercise(page, 'Barbell Bench Press');
+    const bars = page.locator('.tabs-nav-bar');
+    await expect(bars).toBeVisible();
+
+    await page.getByRole('textbox', { name: 'Weight (lb)' }).click();
+    await page.keyboard.type('135');
+    await expect(bars).toBeHidden();
+    // The page as short as puts Log set where the tabs will be, whatever the layout above it.
+    const at = (await logSetButton(page).boundingBox())!;
+    await page.setViewportSize({ width: 390, height: Math.round(at.y + at.height / 2) + 30 });
+    const box = (await logSetButton(page).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.up();
+
+    await dismissPrCelebration(page);
+    await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
+    await expect(bars).toBeVisible();
   });
 
   test('a phone on its side still gets the two-column landscape layout', async ({ page, request }) => {

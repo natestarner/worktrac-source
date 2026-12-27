@@ -1,3 +1,5 @@
+import { hasDistance } from './distance';
+import { betterDistanceBest, distanceBestOf } from './exerciseSummaryFromHistory';
 import { activeSeconds, comparableLb, comparableValue, epley, isBetterRecord, lbE7, ranksOnValue, ranksOnWeight } from './formulas';
 import { setVolumeScaled, volumeScale } from './sessionVolume';
 
@@ -108,6 +110,7 @@ export function digestSessions(sessions) {
         ex = {
           name: entry.exerciseName, anyHold: false, anyLoaded: false,
           best: null, heaviest: null, bestSetVolume: null, bestEst1rm: null, mostReps: null, longestHold: null, heaviestLoadHeld: null,
+          longestDistance: null, bestPace: null, distanceUnit: null,
           totalSets: 0, totalReps: 0, totalHold: 0, totalLoad: 0,
           bestSession: { load: null, reps: null, seconds: null },
           sessions: [],
@@ -150,6 +153,14 @@ export function digestSessions(sessions) {
           if (ranksOnValue(set)) ex.longestHold = better(ex.longestHold, it, ...BY_HOLD);
           ex.heaviestLoadHeld = better(ex.heaviestLoadHeld, it, ...BY_LOAD_HELD);
           ex.totalHold += set.durationSeconds;
+        }
+        if (hasDistance(set)) {
+          ex.distanceUnit = set.distanceUnit;
+          if (ranksOnValue(set)) {
+            const best = distanceBestOf(set, session.startedAt);
+            ex.longestDistance = betterDistanceBest('longestDistance', ex.longestDistance, best);
+            ex.bestPace = betterDistanceBest('bestPace', ex.bestPace, best);
+          }
         }
         ex.totalSets += 1;
         ex.totalReps += set.reps;
@@ -282,6 +293,9 @@ function combineExercise(digests, exerciseId) {
     ex.mostReps = better(ex.mostReps, part.mostReps, ...BY_REPS);
     ex.longestHold = better(ex.longestHold, part.longestHold, ...BY_HOLD);
     ex.heaviestLoadHeld = better(ex.heaviestLoadHeld, part.heaviestLoadHeld, ...BY_LOAD_HELD);
+    ex.longestDistance = betterDistanceBest('longestDistance', ex.longestDistance, part.longestDistance);
+    ex.bestPace = betterDistanceBest('bestPace', ex.bestPace, part.bestPace);
+    ex.distanceUnit = part.distanceUnit ?? ex.distanceUnit;
     ex.totalSets += part.totalSets;
     ex.totalReps += part.totalReps;
     ex.totalHold += part.totalHold;
@@ -404,10 +418,14 @@ export function prBoard(digests) {
         sessionVolume: sessionMeasure(volumeSession, tenths(pointVolume(volumeSession, ex.kind), volumeScale(ex.kind))),
         bestSetVolume: noVolumeMeasure ? null : setMeasure(ex.bestSetVolume.load, E7, ex.bestSetVolume),
         totalReps: ex.durationTracked ? null : sessionMeasure(ex.bestSession.reps, ex.bestSession.reps.reps),
+        longestDistance: ex.longestDistance,
+        bestPace: ex.bestPace,
       },
       bodyweightOnly: ex.bodyweightOnly,
       durationTracked: ex.durationTracked,
       volumeKind: ex.kind,
+      // The unit the board shows its distances in: that of the latest set with one.
+      distanceUnit: ex.distanceUnit,
     });
   }
   return rows.sort(byNameIgnoringCase);

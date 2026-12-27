@@ -1,3 +1,5 @@
+import { isTimedRoutine, stepSetCount } from './timedSteps';
+
 // Which steps of a running routine are done, which were skipped, and where "Next exercise" goes.
 // One derivation, so the picture strip, the Next/Finish panel, the bottom bar and the finish question cannot disagree.
 //
@@ -14,16 +16,29 @@
 //     of that exercise already has a logged step, in which case the routine knows where that
 //     exercise's work went.
 //
+// ## A step with a number of sets (a self-paced target, V180)
+//
+// It is DONE when that many sets have been logged AT it in this run: `loggedSets` ([{ id, stepId }],
+// AppStateContext's routineSets), and nothing from outside the routine counts toward it. `sets[idx]` says
+// how far along each step is: { logged, of }, `of` null where the first set does it. A step with some of
+// its sets is neither done nor skipped, wherever it is: stopping early is the person's call.
+//
 // ⚠️ Don't make a recorded step ALSO require its exercise to be in `loggedExerciseIds`. It reads
 // like the way to un-do a step whose sets were deleted, but useSessionEntries briefly LOSES a set
 // the moment it syncs: its LOG_SET leaves the pending list on success, and `history` only has it
 // once its refetch lands (the same window SessionSummary's mayHaveServerRows describes). Online,
 // finishing a routine in that window counted the step just logged as skipped. Removing an
-// exercise from "This workout" un-records its steps explicitly instead (LogTab); deleting its
-// sets one by one on the exercise screen leaves the step done.
-export function routineProgress(routineExercises, currentIndex, loggedSteps, loggedExerciseIds) {
+// exercise from "This workout" un-records its steps explicitly instead (LogTab), and deleting a
+// step's last set on the exercise screen un-records that step.
+export function routineProgress(routineExercises, currentIndex, loggedSteps, loggedExerciseIds, loggedSets = [], setCounts = []) {
   const recorded = new Set(loggedSteps);
+  const sets = routineExercises.map((step, idx) => {
+    const here = step.id == null ? 0 : loggedSets.filter((s) => s.stepId === step.id).length;
+    // Recorded by a build that kept no sets: at least the one.
+    return { logged: Math.max(here, recorded.has(idx) ? 1 : 0), of: setCounts[idx] ?? null };
+  });
   const done = routineExercises.map((step, idx) => {
+    if (sets[idx].of != null) return sets[idx].logged >= sets[idx].of;
     if (recorded.has(idx)) return true;
     if (!loggedExerciseIds.has(step.exerciseId)) return false;
     const positions = [];
@@ -37,7 +52,7 @@ export function routineProgress(routineExercises, currentIndex, loggedSteps, log
   // the current step and the last done one. Going back to fill in an earlier step therefore leaves
   // the steps between it and that furthest point reading as skipped, not as upcoming.
   const furthest = Math.max(currentIndex, done.lastIndexOf(true));
-  const skipped = done.map((isDone, idx) => !isDone && idx !== currentIndex && idx < furthest);
+  const skipped = done.map((isDone, idx) => !isDone && sets[idx].logged === 0 && idx !== currentIndex && idx < furthest);
 
   // Forward only. Wrapping back to earlier skipped steps would mean a routine with a deliberately
   // skipped step could never reach "Finish routine" -- the pills are how you go back.
@@ -49,34 +64,39 @@ export function routineProgress(routineExercises, currentIndex, loggedSteps, log
     }
   }
 
-  return { done, skipped, nextIndex };
+  return { done, skipped, nextIndex, sets };
 }
 
-// A running routine's progress from what a screen holds: the routine, AppState's routineIndex and
-// routineLoggedSteps, and the workout's session entries (useSessionEntries, still-queued sets
+// A running routine's progress from what a screen holds: the routine, AppState's routineIndex,
+// routineLoggedSteps and routineSets, and the workout's session entries (useSessionEntries, still-queued sets
 // included). The ONE way LogTab's routine card and the session bar's routine question
 // (useRunningRoutine) derive it, so the two can never count a step differently.
-export function progressOfRun(routine, routineIndex, routineLoggedSteps, sessionEntries) {
+export function progressOfRun(routine, { routineIndex, routineLoggedSteps, routineSets }, sessionEntries) {
   return routineProgress(
     routine.exercises,
     routineIndex,
     routineLoggedSteps,
     new Set(sessionEntries.filter((entry) => entry.sets.length > 0).map((entry) => entry.exerciseId)),
+    routineSets,
+    isTimedRoutine(routine) ? [] : routine.exercises.map(stepSetCount),
   );
 }
 
 // The routine question's facts (EndWorkoutSheet's routine form): "3 of 5 done · 1 skipped", and whether a step has a set in it (`hadSets`: a run the server counts, so the sheet
 // has something to report). With nothing left ahead (Finish), the step on screen is passed over too, so
-// every step not done counts. One function, so the routine card's Finish / End routine and the
+// every step with no set counts. One function, so the routine card's Finish / End routine and the
 // session bar's End workout during a routine ask exactly the same question.
 export function routineQuestion(routine, progress) {
   const total = routine.exercises.length;
   const doneCount = progress.done.filter(Boolean).length;
-  const skippedCount = progress.nextIndex == null ? total - doneCount : progress.skipped.filter(Boolean).length;
+  const untouched = progress.done.filter((isDone, idx) => !isDone && progress.sets[idx].logged === 0).length;
+  const skippedCount = progress.nextIndex == null ? untouched : progress.skipped.filter(Boolean).length;
   return {
     name: routine.name,
     status: `${doneCount} of ${total} done${skippedCount > 0 ? ` · ${skippedCount} skipped` : ''}`,
-    hadSets: doneCount > 0,
+    hadSets: doneCount > 0 || progress.sets.some((s) => s.logged > 0),
+    // Every step done: the sheet is then the workout's own (EndWorkoutSheet).
+    finished: total > 0 && doneCount === total,
   };
 }
 

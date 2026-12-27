@@ -1,10 +1,10 @@
 import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { queryKeys } from '../api/queryKeys';
-import { deleteSet, logLiveSet } from '../api/sets';
+import { deleteSet, editSet, logLiveSet } from '../api/sets';
 import { LOG_SET_MUTATION_KEY, registerOfflineMutationDefaults } from './queryClient';
 import { clearSetIdMap } from './setIdMap';
-import { takeWatchSets, watchTempId } from './watchSets';
+import { takeWatchEdits, takeWatchSets, watchTempId, withSavedSets } from './watchSets';
 
 vi.mock('../api/sets', () => ({ logLiveSet: vi.fn(), logSetIntoSession: vi.fn(), editSet: vi.fn(), deleteSet: vi.fn() }));
 
@@ -25,6 +25,7 @@ beforeEach(() => {
   let id = 200;
   logLiveSet.mockImplementation(async () => ({ session: { id: 101, endedAt: null }, set: { id: (id += 1) } }));
   deleteSet.mockResolvedValue(null);
+  editSet.mockResolvedValue(null);
   onlineManager.setOnline(true);
 });
 afterEach(() => onlineManager.setOnline(true));
@@ -86,4 +87,43 @@ it('Undo: a confirmed set is deleted by its id, unless native already did', asyn
   takeWatchSets(client, [set({ undone: true, savedId: 55, sessionId: 101 }), set({ key: 'k2', undone: true, savedId: 56, deleted: true })]);
   await vi.waitFor(() => expect(deleteSet).toHaveBeenCalledTimes(1));
   expect(deleteSet).toHaveBeenCalledWith(55);
+});
+
+it('a set corrected on the Watch before anything was sent is simply logged with the new numbers', async () => {
+  takeWatchSets(client, [set({ weight: 140, edited: true })]);
+  await vi.waitFor(() => expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining({ weight: 140 })));
+  expect(editSet).not.toHaveBeenCalled();
+});
+
+it('one already queued, sent or saved is corrected behind its create', async () => {
+  onlineManager.setOnline(false);
+  takeWatchSets(client, [set()]);
+  takeWatchSets(client, [set({ weight: 140, edited: true, sent: true })]);
+  expect(queued()[0].state.variables.weight).toBe(140); // what the screens show meanwhile
+  onlineManager.setOnline(true);
+  await vi.waitFor(() => expect(editSet).toHaveBeenCalledWith(201, { weight: 140, reps: 5, durationSeconds: null }));
+  takeWatchSets(client, [set({ key: 'k9', weight: 150, edited: true, sent: true, savedId: 90, sessionId: 101 })]);
+  await vi.waitFor(() => expect(editSet).toHaveBeenCalledWith(90, { weight: 150, reps: 5, durationSeconds: null }));
+  expect(logLiveSet).toHaveBeenCalledTimes(1);
+});
+
+it('a set logged on the iPhone is corrected or deleted by its id, unless native already did', async () => {
+  const change = (over) => ({ key: `edit:${over.setId}`, personId: 7, exerciseId: 1, exerciseName: 'Squat', weight: 85, reps: 9, deleted: false, done: false, at: T, ...over });
+  expect(takeWatchEdits(client, [change({ setId: 70 }), change({ setId: 71, deleted: true }), change({ setId: 72, done: true })])).toEqual(['edit:70', 'edit:71', 'edit:72']);
+  await vi.waitFor(() => expect(deleteSet).toHaveBeenCalledWith(71));
+  expect(editSet.mock.calls).toEqual([[70, { weight: 85, reps: 9, durationSeconds: null }]]);
+});
+
+it('gives the live workout’s saved sets their ids and times, which History doesn’t have', () => {
+  const row = { id: 70, weight: 95, createdAt: '2026-12-24T12:00:00Z' };
+  const queued = { id: 'optimistic-q', weight: 95, loggedAt: '2026-12-24T12:03:00.000Z', optimistic: true };
+  const again = { id: 'optimistic-k', weight: 95, loggedAt: '2026-12-24T12:00:00.000Z', optimistic: true };
+  const saved = new Map([[1, { rows: [row], at: 10 }]]);
+  const sets = (list, historyAt) => withSavedSets([{ exerciseId: 1, sets: list }], saved, historyAt)[0].sets;
+  expect(sets([{ weight: 95 }, queued], 20)).toEqual([row, queued]);
+  expect(sets([again])).toEqual([row]); // saved by native while this page still had it queued
+  expect(sets([{ weight: 95 }, { weight: 100 }], 5)).toEqual([row]); // deleted here since
+  expect(sets([{ weight: 95 }, { weight: 100 }], 20)).toHaveLength(2); // read before the second was saved
+  expect(sets([{ weight: 100 }], 20)).toEqual([{ weight: 100 }]); // corrected on another device since
+  expect(withSavedSets([{ exerciseId: 2, sets: [{ weight: 5 }] }], saved)[0].sets).toEqual([{ weight: 5 }]);
 });

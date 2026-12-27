@@ -15,7 +15,6 @@ import { endWorkoutNow, liveWorkoutHasSets } from '../../lib/endWorkout';
 import { queryKeys } from '../../api/queryKeys';
 import {
   askText,
-  editLine,
   editRows,
   isStructured,
   lineNeeds,
@@ -27,10 +26,12 @@ import {
   reviewRows,
   reviewWrites,
   savedSummary,
+  setEveryWeight,
   setsToSave,
   shownReps,
   shownSeconds,
   shownWeight,
+  splitWeight,
   splitsWeight,
 } from '../../utils/timedReview';
 import { COOLDOWN, MAIN, SECTION_NAMES, WARMUP } from '../../utils/timedSteps';
@@ -44,6 +45,7 @@ import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import Modal from '../shared/Modal';
 import ExerciseThumb from '../shared/ExerciseThumb';
+import { RoundHeadings, RoundLine, RoundSwitch } from '../routines/RoundLines';
 import TargetField from '../routines/TargetField';
 import { PersonPillButton } from '../layout/PersonPillBar';
 import PersonCircle from '../shared/PersonCircle';
@@ -160,10 +162,6 @@ export default function TimedReview() {
     play.replace((current) => current && editRows(current, personId, indexes, patch));
   }
 
-  function changeLine(personId, key, patch) {
-    play.replace((current) => current && editLine(current, personId, key, patch));
-  }
-
   function discard() {
     openConfirm(
       `Nothing from this routine will be saved.${anySaved ? ' Sets saved during the workout stay in History.' : ''}`,
@@ -239,6 +237,7 @@ export default function TimedReview() {
       setLastTab?.(LOG_PATH);
     }
     navigate(LOG_PATH);
+    const gaps = missing > 0 ? `${plural(missing, 'line was', 'lines were')} saved without all their numbers.` : '';
     if (you) {
       // Routine complete: the routine's end question (Phase 1's finish), counted on exercises.
       const { done, total, skipped } = savedSummary(you.lines);
@@ -260,6 +259,8 @@ export default function TimedReview() {
             .filter(Boolean)
             .join(' · '),
           hadSets: done > 0,
+          finished: total > 0 && done === total,
+          gaps,
           // The run itself, which has already left this person's state (EndWorkoutSheet).
           run: {
             key: you.person.runKey,
@@ -272,7 +273,6 @@ export default function TimedReview() {
         },
       });
     } else {
-      const gaps = missing > 0 ? `${plural(missing, 'line was', 'lines were')} saved without all their numbers.` : '';
       showToast(['Routine saved to History.', gaps].filter(Boolean).join(' '));
     }
   }
@@ -408,7 +408,8 @@ export default function TimedReview() {
           personId={openPerson.personId}
           split={splitsWeight(run, openPerson.personId, openLine)}
           onChange={(indexes, patch) => change(openPerson.personId, indexes, patch)}
-          onSplit={(split) => changeLine(openPerson.personId, openLine.key, { split })}
+          onEveryWeight={(weight) => play.replace((current) => current && setEveryWeight(current, openPerson.personId, openLine, weight))}
+          onSplit={(split) => play.replace((current) => current && splitWeight(current, openPerson.personId, openLine, split))}
           onClose={() => setOpen(null)}
         />
       )}
@@ -504,7 +505,7 @@ function ReviewLine({ line, exercise, who, onOpen }) {
 
 // The sheet for one person's exercise: the builder's step sheet, holding the weight (once for every
 // round, or per round), each round's check and reps or time, and turning the whole exercise off.
-function ReviewSheet({ line, exercise, context, who, personId, split, onChange, onClose, onSplit }) {
+function ReviewSheet({ line, exercise, context, who, personId, split, onChange, onEveryWeight, onClose, onSplit }) {
   // Which round's time picker is open: nothing a reload must keep.
   const [timeFor, setTimeFor] = useState(null);
   const rounds = line.rounds;
@@ -525,7 +526,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
           value={row ? row.weight : (open[0]?.weight ?? null)}
           decimal
           allowZero
-          onCommit={(weight) => onChange(row ? [row.index] : openIndexes, { weight })}
+          onCommit={(weight) => (row ? onChange([row.index], { weight }) : onEveryWeight(weight))}
         />
       </span>
     );
@@ -559,7 +560,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
     );
   }
 
-  const offNote = (row) => (row.ticked ? null : <small>{row.skipped ? 'Skipped' : 'Turned off'}</small>);
+  const offNote = (row) => (row.ticked ? null : row.skipped ? 'Skipped' : 'Turned off');
 
   function savedValue(row) {
     if (line.timed) return formatRestTime(shownSeconds(row));
@@ -593,6 +594,9 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
         <p className="review-sheet-hint">Fill in what you know. A blank saves as not recorded.</p>
       )}
 
+      {line.showsWeight && !line.timed && open.length > 1 && (
+        <RoundSwitch label="Different weight each round" checked={split} onChange={onSplit} />
+      )}
       {line.showsWeight && !split && open.length > 0 && (
         <div className="review-field-row">
           <span className="review-field-label">
@@ -602,11 +606,6 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
           {weightField(null, many ? `${weightLabel}, every round` : weightLabel)}
         </div>
       )}
-      {line.showsWeight && !split && !line.timed && open.length > 1 && (
-        <Button variant="secondary" size="sm" className="review-split" onClick={() => onSplit(true)}>
-          Different weight each round
-        </Button>
-      )}
 
       {/* Over the rounds' boxes, what they hold: a lone "?" box beside "Round 1" said nothing about
           being reps (Duet, Dec 11). Each box is named for a screen reader already ("Reps, Round 1"). */}
@@ -615,6 +614,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
           <span className="review-num">Reps</span>
         </div>
       )}
+      {split && <RoundHeadings weight={weightLabel} checks />}
       {rounds.map((row, i) => {
         const label = many ? `Round ${i + 1}` : line.timed ? 'Time' : 'Reps';
         if (row.saved) {
@@ -633,25 +633,17 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
             </div>
           );
         }
-        if (split && many) {
+        if (split) {
           return (
-            <div key={row.index} className={`review-round${row.ticked ? '' : ' review-round--off'}`}>
-              <div className="review-round-head">
-                {check(row, label)}
-                <span className="review-field-label">
-                  {label}
-                  {offNote(row)}
-                </span>
-              </div>
-              <div className="review-field-row review-field-row--sub">
-                <span className="review-field-label">{weightLabel}</span>
-                {weightField(row, `${weightLabel}, ${label}`)}
-              </div>
-              <div className="review-field-row review-field-row--sub">
-                <span className="review-field-label">Reps</span>
-                {repsField(row, `Reps, ${label}`)}
-              </div>
-            </div>
+            <RoundLine
+              key={row.index}
+              check={check(row, label)}
+              label={label}
+              note={offNote(row)}
+              off={!row.ticked}
+              weight={weightField(row, `${weightLabel}, ${label}`)}
+              reps={repsField(row, `Reps, ${label}`)}
+            />
           );
         }
         return (
@@ -659,7 +651,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
             {many && check(row, label)}
             <span className="review-field-label">
               {label}
-              {offNote(row)}
+              {offNote(row) && <small>{offNote(row)}</small>}
             </span>
             {line.timed ? (
               <Button
@@ -677,19 +669,6 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
         );
       })}
 
-      {split && open.length > 1 && (
-        <Button
-          variant="secondary"
-          size="sm"
-          className="review-split"
-          onClick={() => {
-            onChange(openIndexes, { weight: open[0].weight });
-            onSplit(false);
-          }}
-        >
-          Same weight every round
-        </Button>
-      )}
       {line.timed && (
         <p className="routine-step-hint">A countdown counts as held for its whole time. Stopped early? Lower it here.</p>
       )}

@@ -156,7 +156,7 @@ test.describe('The end-workout sheet asks who else trains with you', () => {
     await expect(addDialog).toBeHidden();
 
     // Added, and switched to -- the same as adding from the person bar.
-    await expect(page.locator('.person-pill-bar').getByRole('button', { name: /Partner/ })).toBeVisible();
+    await expect(page.locator('.person-pill-scroll').getByRole('button', { name: /Partner/ })).toBeVisible();
 
     // A second workout: the question has been answered, so the sheet no longer asks it.
     await pickExercise(page, 'Barbell Bench Press');

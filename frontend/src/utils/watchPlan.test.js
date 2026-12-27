@@ -19,7 +19,7 @@ const build = (over = {}) => watchPerson({
 
 it('gives each exercise last time’s numbers in this household’s unit, never the workout in progress', () => {
   const { numbers, routines: [{ steps: [squat, plank] }] } = build();
-  expect(squat).toMatchObject({ stepId: 11, exerciseId: 1, hold: false, bodyweight: false, target: '100 lb × 5' });
+  expect(squat).toMatchObject({ stepId: 11, exerciseId: 1, hold: false, bodyweight: false, target: '100 lb × 5', sets: null, aims: [{ weight: 100, reps: 5 }] });
   expect(plank).toMatchObject({ hold: true, bodyweight: true });
   expect(numbers[1]).toEqual({ last: [{ weight: expect.closeTo(88.2, 0), reps: 8, seconds: null, at: Date.parse('2026-12-20T10:00:00Z') }], today: [], then: 2 });
   expect(numbers[2]).toMatchObject({ last: [{ weight: 0, reps: 0, seconds: 45 }], then: null });
@@ -32,6 +32,12 @@ it('carries today’s sets, the ones still waiting to sync included, and where t
   expect(build({ entries }).workout).toEqual({ startedAt: Date.parse('2026-12-24T10:00:00Z'), at, exerciseId: 1 });
   expect(build({ entries, session: null }).workout).toBe(null);
   expect(build().workout).toBe(null);
+});
+
+it('knows a workout is under way from sets that carry no time, as History’s do', () => {
+  const entries = [{ exerciseId: 1, sets: [{ weight: 100, reps: 5, unit: 'lb' }] }];
+  const startedAt = Date.parse('2026-12-24T10:00:00Z');
+  expect(build({ entries }).workout).toEqual({ startedAt, at: startedAt, exerciseId: 1 });
 });
 
 it('lists recent exercises, then the other favorites, and starters only for someone new', () => {
@@ -53,7 +59,7 @@ it('has steppers and rest as the person set them, as numbers', () => {
 
 it('says where the person is in a routine, only when the Watch can run it', () => {
   const active = { run: { key: 'r', routineId: 3 }, index: 1, loggedSteps: [0] };
-  expect(build({ active }).active).toEqual({ run: active.run, index: 1, logged: [0], timed: null });
+  expect(build({ active }).active).toEqual({ run: active.run, index: 1, logged: [0], sets: [], timed: null });
   const timed = { active, playsTimed: true, routines: [{ ...routine, routineType: 'timed' }] };
   expect(build(timed).active).toBe(null); // everyone's, so the iPhone's
   expect(build({ ...timed, timed: { state: {} } }).active.timed).toEqual({ state: {} });
@@ -64,4 +70,45 @@ it('says where the person is in a routine, only when the Watch can run it', () =
 it('leaves out a routine with an exercise the server doesn’t know yet, and an empty one', () => {
   expect(runsOnWatch({ exercises: [{ exerciseId: 'temp-exercise-1' }] })).toBe(false);
   expect(runsOnWatch({ exercises: [] })).toBe(false);
+});
+
+it('carries each exercise’s drawing, their own note and the routine’s, and the ids of today’s sets', () => {
+  const drawn = [{ ...exercises[0], imageKey: 'barbell-back-squat' }, { ...exercises[1], imageKey: 'icon-dumbbell' }];
+  expect(watchExercises(drawn)[0].image).toBe('barbell-back-squat');
+  const noted = { ...routine, exercises: [{ ...routine.exercises[0], note: ' Slow down ' }, routine.exercises[1]] };
+  const entries = [{ exerciseId: 1, sets: [{ id: 70, weight: 100, reps: 5, unit: 'lb' }, { id: 71, weight: 45, reps: 5, unit: 'kg' }, { id: 'optimistic-1', weight: 1, reps: 1, unit: 'lb' }] }];
+  const { numbers, routines: [{ steps }] } = build({ routines: [noted], entries, notes: { 1: 'Elbows in', 9: 'x'.repeat(400) } });
+  expect(steps.map((s) => s.note)).toEqual(['Slow down', undefined]);
+  expect(numbers[1].note).toBe('Elbows in');
+  expect(numbers[9]).toMatchObject({ last: [], today: [] });
+  expect(numbers[9].note).toHaveLength(280);
+  expect(numbers[1].today.map((s) => s.id)).toEqual([70, undefined, undefined]);
+});
+
+it('sends how many sets a target is and what each starts from, in this household’s unit', () => {
+  const t = (targetWeight, targetReps) => ({ targetWeight, targetReps, targetUnit: targetWeight == null ? null : 'kg' });
+  const steps = [
+    { id: 11, exerciseId: 1, ...t(20, 12), targetSetCount: 2, targetSets: [t(20, 12), t(null, 10)] },
+    { id: 12, exerciseId: 2, targetSetCount: 3 },
+    { id: 13, exerciseId: 1, targetReps: 8, ownTarget: false },
+  ];
+  const [each, hold, theirs] = build({ routines: [{ ...routine, exercises: steps }] }).routines[0].steps;
+  expect(each).toMatchObject({ target: '20×12, –×10 kg', sets: 2, aims: [{ weight: expect.closeTo(44.1, 0), reps: 12 }, { weight: null, reps: 10 }] });
+  expect(hold).toMatchObject({ target: '3 sets', sets: 3, aims: [{ weight: null, reps: null }] });
+  expect(theirs.target).toBeNull();
+  expect(theirs.sets).toBeUndefined();
+});
+
+// A timed routine saved without weights or reps stores 0 for "nobody knew". The Watch offered that as the next set.
+it('starts each set from what the Log screen would, where last time left a number out', () => {
+  const at = (id, day, sets) => ({ id, startedAt: `2026-12-${day}T10:00:00Z`, entries: [{ exerciseId: 1, sets }] });
+  const unknown = { weight: 0, reps: 0, unit: 'lb', weightNotRecorded: true, repsNotRecorded: true };
+  const known = { weight: 100, reps: 5, unit: 'lb' };
+  const last = (...sessions) => build({ history: sessions, session: null }).numbers[1].last.map((s) => [s.weight, s.reps]);
+  // No numbers at all: the workout before it.
+  expect(last(at(3, 20, [unknown, unknown]), at(2, 10, [known, { ...known, reps: 4 }]))).toEqual([[100, 5], [100, 4]]);
+  // Reps only: its own reps, and the last weight there is.
+  expect(last(at(3, 20, [{ ...unknown, reps: 12, repsNotRecorded: false }]), at(2, 10, [known]))).toEqual([[100, 12]]);
+  // Never any: what a new exercise starts from.
+  expect(last(at(3, 20, [unknown]))).toEqual([[0, 8]]);
 });

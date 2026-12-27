@@ -10,14 +10,15 @@
 // be the gamification the design system deliberately avoids.
 
 const MINUTE_MS = 60 * 1000;
-const HOUR_MS = 60 * MINUTE_MS;
 
 // Whole minutes under an hour, then "1 hr 12 min". Never seconds: a workout measured in seconds is
-// noise, and `null` below suppresses the whole clause for one that short.
+// noise, and `null` below suppresses the whole clause for one that short. The nearest minute, as History's
+// card says it (routineRuns.js#formatRunLength): 47:40 read 47 here and 48 there.
 export function formatWorkoutDuration(elapsedMs) {
   if (!Number.isFinite(elapsedMs) || elapsedMs < MINUTE_MS) return null;
-  const hours = Math.floor(elapsedMs / HOUR_MS);
-  const minutes = Math.floor((elapsedMs % HOUR_MS) / MINUTE_MS);
+  const total = Math.round(elapsedMs / MINUTE_MS);
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
   if (hours === 0) return `${minutes} min`;
   if (minutes === 0) return `${hours} hr`;
   return `${hours} hr ${minutes} min`;
@@ -46,7 +47,7 @@ export function sessionRecapTiles({ exerciseCount = 0, setCount = 0, elapsedMs =
 // The time tile, in the card's bare-number form, appended when there is a minute to report.
 function withDuration(tiles, elapsedMs) {
   if (formatWorkoutDuration(elapsedMs)) {
-    const minutes = Math.floor(elapsedMs / MINUTE_MS);
+    const minutes = Math.round(elapsedMs / MINUTE_MS);
     if (minutes < 60) {
       tiles.push({ value: String(minutes), label: minutes === 1 ? 'minute' : 'minutes' });
     } else {

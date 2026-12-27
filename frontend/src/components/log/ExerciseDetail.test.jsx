@@ -80,6 +80,7 @@ function typedDraft({ weight = 135, reps = 8, exerciseId = exercise.id } = {}) {
   return {
     weightDraft: weight,
     repsDraft: reps,
+    durationDraft: 30,
     draftExerciseId: exerciseId,
     draftSetCount: TYPED_AFTER_EVERYTHING,
     draftSource: 'user',
@@ -217,9 +218,9 @@ describe('ExerciseDetail Target line', () => {
     return screen.getByText('Target').parentElement;
   }
 
-  it('on a standard routine shows the targets alone, as before', () => {
+  it('is a timed routine’s only', () => {
     renderExerciseDetail({ prescribed: step, prescribedRestSeconds: 60 });
-    expect(targetLine()).toHaveTextContent(/^Target135 lb × 10$/);
+    expect(screen.queryByText('Target')).toBeNull();
   });
 
   it('on a timed routine shows the time, the targets, the rest after and the step note', () => {
@@ -243,6 +244,90 @@ describe('ExerciseDetail Target line', () => {
   it('shows no Target line with nothing to show', () => {
     renderExerciseDetail({ prescribed: { exerciseId: exercise.id, stepMode: 'until_done' }, prescribedTimed: true });
     expect(screen.queryByText('Target')).toBeNull();
+  });
+});
+
+// A self-paced routine's target (V180): the first page of the summary card, and what the set starts at.
+describe('ExerciseDetail with a self-paced target', () => {
+  const t = (targetWeight, targetReps) => ({ targetWeight, targetReps, targetUnit: targetWeight == null ? null : 'lb' });
+  const same = { count: 3, sets: [t(55, 8)], differ: false };
+  const each = { count: 3, sets: [t(45, 12), t(55, 10), t(65, 8)], differ: true };
+  const lastSession = { sessionId: 5, startedAt: '2026-12-21T10:00:00Z', sets: [{ id: 1, weight: 50, reps: 10, unit: 'lb' }, { id: 2, weight: 50, reps: 9, unit: 'lb' }] };
+
+  let setDraft;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [] });
+    const state = { ...typedDraft(), draftSource: 'prefill', draftExerciseId: null };
+    setDraft = state.setDraft;
+    useAppState.mockReturnValue(state);
+    useUI.mockReturnValue({ showCelebration: vi.fn(), showToast: vi.fn(), startRestTimer: vi.fn(), openConfirm: vi.fn() });
+    getExerciseSummary.mockResolvedValue({ lastSession, best: null });
+    listSessionSets.mockResolvedValue([]);
+    getSessionExerciseNote.mockResolvedValue(null);
+  });
+  const seeded = (numbers) => waitFor(() => expect(setDraft).toHaveBeenLastCalledWith(expect.objectContaining({ ...numbers, source: 'prefill' })));
+
+  it('starts each set at its own target, and one past the last from last time', async () => {
+    const { unmount } = renderExerciseDetail({ target: each, targetSetsLogged: 1 });
+    await seeded({ weight: 55, reps: 10 });
+    unmount();
+    renderExerciseDetail({ target: each, targetSetsLogged: 3 });
+    await seeded({ weight: 50, reps: 10 });
+  });
+
+  it('takes a weight the target leaves blank from last time', async () => {
+    renderExerciseDetail({ target: { count: 3, sets: [t(null, 12)], differ: false } });
+    await seeded({ weight: 50, reps: 12 });
+  });
+
+  it('never replaces a number the person typed', async () => {
+    useAppState.mockReturnValue({ ...typedDraft({ weight: 60, reps: 6 }), setDraft });
+    renderExerciseDetail({ target: same });
+    await screen.findByText('55 lb × 8');
+    expect(setDraft).not.toHaveBeenCalled();
+  });
+
+  it('opens on the target, says which set is next, and pages on to last time and back', async () => {
+    renderExerciseDetail({ target: same, targetSetsLogged: 1 });
+    expect(await screen.findByText('55 lb × 8')).toBeInTheDocument();
+    expect(screen.getByText('Set 2 of 3')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show last time' }));
+    expect(screen.getByText('Last time').closest('.summary-card-page')).not.toHaveAttribute('aria-hidden');
+    fireEvent.click(screen.getByRole('button', { name: 'Show target' }));
+    expect(screen.getByText('Target').closest('.summary-card-page')).not.toHaveAttribute('aria-hidden');
+  });
+
+  it('gives a target the row to itself until there is a best', async () => {
+    getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+    renderExerciseDetail({ target: same });
+    expect(await screen.findByText('55 lb × 8')).toBeInTheDocument();
+    expect(screen.queryByText('No PR yet')).not.toBeInTheDocument();
+  });
+
+  it('picks out the next set’s pill where the sets differ, and none once they are done', async () => {
+    const { unmount } = renderExerciseDetail({ target: each, targetSetsLogged: 1 });
+    expect(await screen.findByText('55×10')).toHaveClass('set-pill--next');
+    expect(document.querySelectorAll('.set-pill--next')).toHaveLength(1);
+    unmount();
+    renderExerciseDetail({ target: each, targetSetsLogged: 3 });
+    expect(await screen.findByText('All 3 sets done')).toBeInTheDocument();
+    expect(document.querySelector('.set-pill--next')).toBeNull();
+  });
+
+  it('is the only page for someone who has never done the exercise', async () => {
+    getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+    renderExerciseDetail({ target: same });
+    expect(await screen.findByText('55 lb × 8')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Show / })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Last time/)).not.toBeInTheDocument();
+  });
+
+  it('says nothing about sets for a target kept from when the routine was Timed', async () => {
+    renderExerciseDetail({ target: { count: null, sets: [t(135, 5)], differ: false } });
+    expect(await screen.findByText('135 lb × 5')).toBeInTheDocument();
+    expect(screen.queryByText(/^Set \d of/)).not.toBeInTheDocument();
+    await seeded({ weight: 135, reps: 5 });
   });
 });
 
@@ -1294,6 +1379,21 @@ describe('ExerciseDetail close-to-a-PR hint', () => {
     renderExerciseDetail();
 
     expect(await screen.findByText('2 more reps for an Est. 1RM PR')).toBeInTheDocument();
+  });
+
+  // 100 x 8 ties 95 x 10 at 126.7 with more on the bar, which logging it celebrates.
+  it('counts a tie at a heavier load, as the celebration does', async () => {
+    getExerciseSummary.mockResolvedValue({
+      lastSession: null, best: { weight: 95, reps: 10, unit: 'lb', est1rm: 126.7 }, heaviestWeightLb: 95, bestSessionVolumeLb: 100000,
+    });
+    useAppState.mockReturnValue(typedDraft({ weight: 100, reps: 8 }));
+    const { unmount } = renderExerciseDetail();
+    expect(await screen.findByText('This would be an Est. 1RM PR')).toBeInTheDocument();
+    unmount();
+
+    useAppState.mockReturnValue(typedDraft({ weight: 100, reps: 7 }));
+    renderExerciseDetail();
+    expect(await screen.findByText('1 more rep for an Est. 1RM PR')).toBeInTheDocument();
   });
 
   it('singularizes at one rep', async () => {
@@ -2644,6 +2744,7 @@ describe('ExerciseDetail weight prefill', () => {
 
     expect(await screen.findByRole('button', { name: '+ Add weight' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Added (lb)')).toBeNull();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Log set' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
     await waitFor(() => expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining({ weight: 0, reps: 8 })));
   });
@@ -2683,13 +2784,80 @@ describe('ExerciseDetail weight prefill', () => {
 
   // Until the screen knows there is no history it must not claim there is none: no flash of
   // "Enter a weight" over an exercise whose last session is still loading.
-  it('does not ask for a weight while the summary is still loading', async () => {
+  // It waits, though: a set logged now would be saved with numbers that aren't on the screen.
+  it('does not ask for a weight while the summary is still loading, and does not log one', async () => {
     getExerciseSummary.mockReturnValue(new Promise(() => {}));
 
     renderWithQuery(<Harness loadType="external" />);
-    expect(await screen.findByRole('button', { name: 'Log set' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Log set' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Enter a weight' })).toBeNull();
     expect(screen.queryByText('Enter 0 for bodyweight')).toBeNull();
+  });
+
+  // On lower, 2026-12-26: a weight typed before last time had loaded left Reps at a dash for good, and
+  // Log set saved 8.
+  it('fills in the reps when last time arrives after a weight was typed, and never saves them unseen', async () => {
+    let answer;
+    getHistory.mockReturnValue(new Promise(() => {}));
+    getExerciseSummary.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+
+    renderWithQuery(<Harness loadType="external" />);
+    const weight = await screen.findByLabelText('Weight (lb)');
+    fireEvent.focus(weight);
+    fireEvent.change(weight, { target: { value: '100' } });
+    fireEvent.blur(weight);
+    expect(screen.getByLabelText('Reps')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Log set' })).toBeDisabled();
+
+    answer({ lastSession: { sets: [{ weight: 95, reps: 12, unit: 'lb' }] }, best: null });
+    await waitFor(() => expect(screen.getByLabelText('Reps')).toHaveValue('12'));
+    expect(screen.getByLabelText('Weight (lb)')).toHaveValue('100');
+    fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
+    await waitFor(() => expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining({ weight: 100, reps: 12 })));
+  });
+
+  // Nate, 2026-12-26: an emptied box saved 0. It asks instead, from the moment it is empty, and last time's
+  // number never creeps back into it.
+  it.each([
+    ['Weight (lb)', 'Enter a weight', '105', { weight: 105, reps: 12 }],
+    ['Reps', 'Enter reps', '6', { weight: 95, reps: 6 }],
+  ])('an emptied %s asks for its number, and logs the one typed next', async (label, ask, typed, saved) => {
+    getExerciseSummary.mockResolvedValue({ lastSession: { sets: [{ weight: 95, reps: 12, unit: 'lb' }] }, best: null });
+    renderWithQuery(<Harness loadType="external" />);
+    await waitFor(() => expect(screen.getByLabelText('Weight (lb)')).toHaveValue('95'));
+    const box = screen.getByLabelText(label);
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: '' } });
+    expect(screen.getByRole('button', { name: ask })).toBeDisabled();
+    fireEvent.blur(box);
+    expect(box).toHaveValue('');
+    expect(box).toHaveClass('stepper-value--needed');
+    fireEvent.click(screen.getByRole('button', { name: ask }));
+
+    // The other number can be changed without this one coming back.
+    fireEvent.click(screen.getByTitle(label === 'Reps' ? 'Increase Weight (lb)' : 'Increase Reps'));
+    fireEvent.click(screen.getByTitle(label === 'Reps' ? 'Decrease Weight (lb)' : 'Decrease Reps'));
+    expect(box).toHaveValue('');
+    expect(logLiveSet).not.toHaveBeenCalled();
+
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: typed } });
+    fireEvent.blur(box);
+    fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
+    await waitFor(() => expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining(saved)));
+  });
+
+  it('emptied added weight on a bodyweight move is none, and shows it', async () => {
+    getExerciseSummary.mockResolvedValue({ lastSession: { sets: [{ weight: 25, reps: 8, unit: 'lb' }] }, best: null });
+    renderWithQuery(<Harness loadType="bodyweight" />);
+    await waitFor(() => expect(screen.getByLabelText('Added (lb)')).toHaveValue('25'));
+    fireEvent.click(screen.getByTitle('Increase Added (lb)')); // keeps the box open at 0
+    const added = screen.getByLabelText('Added (lb)');
+    fireEvent.focus(added);
+    fireEvent.change(added, { target: { value: '' } });
+    fireEvent.blur(added);
+    fireEvent.click(screen.getByRole('button', { name: 'Log set' }));
+    await waitFor(() => expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining({ weight: 0, reps: 8 })));
   });
 
   // A catalog cached before load types existed (axis D) has no loadType: the safe reading.
@@ -2836,6 +3004,7 @@ describe('ExerciseDetail draft ownership', () => {
   });
 
   it('shows the em dash, not the previous exercise, while this exercise has no summary yet', async () => {
+    getHistory.mockReturnValue(new Promise(() => {}));
     // The long window: uncached summary, or lie-fi where retries must exhaust before the derived
     // fallback takes over. "Not known yet" is honest; another exercise's number is not.
     mockDraft({ weightDraft: 185, repsDraft: 5, draftExerciseId: 999, draftSource: 'user' });
@@ -3075,17 +3244,17 @@ describe('ExerciseDetail duration-tracked exercises', () => {
     expect(setDraft).toHaveBeenCalledWith(expect.objectContaining({ durationSeconds: null, source: 'user' }));
   });
 
-  it('renders a cleared time as an em dash, and still logs a set', async () => {
+  // It used to log 0:30, a time that was nowhere on the screen.
+  it('renders a cleared time as an em dash, and Log set asks for one', async () => {
     mockDraft({ durationDraft: null });
     renderExerciseDetail({ exercise: plank });
 
     expect(await screen.findByLabelText('Time')).toHaveValue('');
 
-    // Blank is a display state, never a validation gate -- the same rule weight and reps follow.
-    fireEvent.click(screen.getByRole('button', { name: /Log set/ }));
-    await waitFor(() =>
-      expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining({ reps: 0, durationSeconds: 30 })),
-    );
+    const button = await screen.findByRole('button', { name: 'Enter a time' });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(logLiveSet).not.toHaveBeenCalled();
   });
 
   // Turning the wheel is not a decision -- only Done is. Otherwise a stray Escape mid-set would
@@ -3432,6 +3601,18 @@ describe('ExerciseDetail stepper increments, bounds and hold', () => {
     fireEvent.click(await screen.findByTitle('Increase Weight (lb)'));
 
     expect(draft.setDraft).toHaveBeenCalledWith(expect.objectContaining({ weight: 145, source: 'user' }));
+  });
+
+  // 41.25 kg and one tap of 2.5 made 44: the Watch, with the same tap, said 43.75.
+  it('steps by exactly the increment from a weight in quarters', async () => {
+    const draft = typedDraft({ weight: 41.25 });
+    useAppState.mockReturnValue(draft);
+    renderExerciseDetail();
+
+    fireEvent.click(await screen.findByTitle('Increase Weight (lb)'));
+    expect(draft.setDraft).toHaveBeenLastCalledWith(expect.objectContaining({ weight: 43.75 }));
+    fireEvent.click(screen.getByTitle('Decrease Weight (lb)'));
+    expect(draft.setDraft).toHaveBeenLastCalledWith(expect.objectContaining({ weight: 38.75 }));
   });
 
   it('defaults the weight step to 2.5 when the person row predates the preference', async () => {

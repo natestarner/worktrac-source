@@ -238,6 +238,7 @@ describe('TimedPlayProvider', () => {
     expect(scheduleStepAlerts).toHaveBeenCalledTimes(1);
     const alerts = scheduleStepAlerts.mock.calls[0][0];
     expect(alerts.map((a) => a.title)).toEqual(['Row', 'Rest 0:30', 'Plank']);
+    expect(scheduleStepAlerts.mock.calls[0][1]).toBe(7); // so a pause on their Watch can take them back
 
     act(() => setVisibility('visible'));
     expect(cancelStepAlerts).toHaveBeenCalled();

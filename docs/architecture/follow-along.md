@@ -48,7 +48,7 @@ routine"), `log-screen.md` (the joined phone's player), `frontend-core.md` (the 
   so the starter's phone says "Finished on their own" rather than "Left at step 5".
 - **A joined phone drops out.** It keeps playing from its own copy and catches up on the next
   answer. On the starter's phone it reads "Not connected" after 10s.
-- **After the starter saves.** The routine's end question offers End routine & workout / End routine
+- **After the starter saves.** The routine's end question (with every exercise done, the workout's own: log-screen.md) offers End routine & workout / End routine
   only, no Back to routine (there is no routine left to go back to), and its X ends the routine only
   (`routine.saved`). The Log page's old routine card never shows behind it.
 

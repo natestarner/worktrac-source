@@ -4,6 +4,7 @@ import {
   copyRestSummary,
   copyRestToSection,
   draftFromRoutine,
+  duplicateRow,
   isDraftDirty,
   isUsableDraft,
   moveRow,
@@ -15,9 +16,14 @@ import {
   setDraftName,
   setDraftRoundRest,
   setDraftRounds,
+  setRowRoundTarget,
+  setRowSplit,
   setRowTarget,
-  showsTargets,
+  clearRowTarget,
+  setRowSetCount,
+  splitTargets,
   targetsRequest,
+  setDraftTimed,
 } from './routineDraft';
 
 const routine = {
@@ -156,7 +162,7 @@ describe('routineDraft', () => {
       expect(draft.rows[0]).toMatchObject({ targetReps: null, inheritedReps: 10 });
       expect(draft.rows[1]).toMatchObject({ targetWeight: 40, targetReps: 8, inheritedReps: null });
       expect(targetsRequest(draft, 'lb')).toEqual([
-        { stepId: 41, targetWeight: null, targetReps: null, targetUnit: null },
+        { stepId: 41, targetWeight: null, targetReps: null, targetUnit: null, targetSets: [], targetSetCount: 0 },
         { stepId: 42, targetWeight: 40, targetReps: 8, targetUnit: 'lb' },
       ]);
     });
@@ -192,26 +198,53 @@ describe('routineDraft', () => {
   });
 });
 
-// Everyone's own targets show only on a timed routine (Nate, Dec 6). The targets themselves keep
-// loading and saving on any routine.
-describe('showsTargets', () => {
-  it('only a timed routine shows targets', () => {
-    expect(showsTargets({ routineType: 'standard', exercises: [{ exerciseId: 1 }] })).toBe(false);
-    expect(showsTargets({ routineType: 'timed', exercises: [{ exerciseId: 1 }] })).toBe(true);
-    expect(showsTargets({ exercises: [] })).toBe(false);
-    expect(showsTargets(undefined)).toBe(false);
+// A self-paced routine's own numbers: how many sets, and one target or one each (V180).
+describe('routineDraft: targets with sets', () => {
+  const t = (targetWeight, targetReps) => ({ targetWeight, targetReps, targetUnit: targetWeight == null ? null : 'lb' });
+  const load = (step = {}, over = {}) =>
+    draftFromRoutine({ id: 4, name: 'Plain', exercises: [{ id: 1, exerciseId: 1, ...t(null, null), targetSets: null, targetSetCount: null, ...step }], ...over });
+  const sent = (draft) => routineRequest(draft, 'lb').exercises[0];
+
+  it('adds three sets, saves them, and clears them', () => {
+    const added = setRowSetCount(load(), 1);
+    expect(sent(added)).toMatchObject({ targetSetCount: 3, targetSets: [], targetWeight: null });
+    expect(isDraftDirty(added)).toBe(true);
+    const cleared = clearRowTarget(setRowTarget(added, 1, { targetWeight: 55 }, 'lb'), 1);
+    expect(sent(cleared)).toMatchObject({ targetSetCount: 0, targetSets: [], targetWeight: null, targetUnit: null });
+    expect(isDraftDirty(cleared)).toBe(false);
   });
 
-  it('reads a loaded routine and its draft the same way, and keeps the targets either way', () => {
-    const routine = { id: 4, name: 'Plain', exercises: [{ id: 1, exerciseId: 1, targetWeight: 50, targetReps: 8, targetUnit: 'lb' }] };
-    const draft = draftFromRoutine(routine);
-    expect(showsTargets(routine)).toBe(false);
-    expect(showsTargets(draft)).toBe(false);
-    expect(draft.rows[0]).toMatchObject({ targetWeight: 50, targetReps: 8, targetUnit: 'lb' });
+  it('gives each set its own, one more for an added set, and none for a set taken away', () => {
+    let draft = setRowSplit(load({ ...t(45, 12), targetSetCount: 2 }), 1, true);
+    draft = setRowRoundTarget(draft, 1, 1, { targetWeight: 55, targetReps: 10 }, 'lb');
+    draft = setRowSetCount(draft, 1, 3);
+    expect(splitTargets(draft.rows[0], draft)).toEqual([t(45, 12), t(55, 10), t(55, 10)]);
+    draft = setRowSetCount(draft, 1, 2);
+    expect(sent(draft)).toMatchObject({ targetSetCount: 2, targetSets: [t(45, 12), t(55, 10)] });
+    // Off and on again brings them back.
+    draft = setRowSplit(setRowSplit(draft, 1, false), 1, true);
+    expect(splitTargets(draft.rows[0], draft)).toEqual([t(45, 12), t(55, 10)]);
+  });
 
-    const timed = { ...routine, routineType: 'timed' };
-    expect(showsTargets(timed)).toBe(true);
-    expect(showsTargets(draftFromRoutine(timed))).toBe(true);
+  it('keeps the sets while the routine is Timed, and the rounds while it is not', () => {
+    const list = [t(45, 12), t(55, 10), t(65, 8)];
+    const timed = setDraftTimed(load({ ...t(45, 12), targetSetCount: 3, targetSets: list }), true, () => null);
+    expect(sent(timed)).toMatchObject({ targetSetCount: 3, targetSets: list });
+    const wasTimed = load({ ...t(45, 12), targetSets: list });
+    expect(sent(wasTimed)).toMatchObject({ targetSetCount: 3, targetSets: list });
+    expect(isDraftDirty(wasTimed)).toBe(false);
+  });
+
+  it('leaves out what a routine cached by an older build never said', () => {
+    const old = sent(load({ targetSets: undefined, targetSetCount: undefined }));
+    expect(old.targetSets).toBeUndefined();
+    expect(old.targetSetCount).toBeUndefined();
+  });
+
+  it('a draft an older build saved has not changed', () => {
+    const draft = load({ ...t(45, 12) });
+    draft.base.steps = draft.base.steps.map((step) => step.slice(0, -2));
+    expect(isDraftDirty(draft)).toBe(false);
   });
 });
 
@@ -323,5 +356,74 @@ describe('copyRestSummary', () => {
   it('has nothing to say for a one-step section or an unknown step', () => {
     expect(copyRestSummary(draft, 'w')).toBeNull();
     expect(copyRestSummary(draft, 'zzz')).toBeNull();
+  });
+});
+
+describe('a different target each round', () => {
+  const set = (targetWeight, targetReps) => ({ targetWeight, targetReps, targetUnit: targetWeight == null ? null : 'lb' });
+  const PYRAMID = [set(95, 12), set(115, 10), set(135, 8)];
+  const routineWith = (targetSets, single = set(95, 12)) => ({
+    id: 5, name: 'Push', routineType: 'timed', rounds: 3,
+    exercises: [{ id: 51, exerciseId: 1, stepMode: 'until_done', section: 'main', ...single, targetSets }],
+  });
+  const sent = (draft) => {
+    const { targetWeight, targetReps, targetSets } = routineRequest(draft, 'lb').exercises[0];
+    return { single: [targetWeight, targetReps], sets: targetSets?.map((t) => [t.targetWeight, t.targetReps]) };
+  };
+
+  it('loads, saves and edits a target per round, the first being the step’s own', () => {
+    let draft = draftFromRoutine(routineWith(PYRAMID));
+    expect(sent(draft)).toEqual({ single: [95, 12], sets: [[95, 12], [115, 10], [135, 8]] });
+    expect(isDraftDirty(draft)).toBe(false);
+    draft = setRowRoundTarget(draft, 1, 0, { targetWeight: 100 }, 'lb');
+    draft = setRowRoundTarget(draft, 1, 2, { targetReps: null }, 'lb');
+    expect(isDraftDirty(draft)).toBe(true);
+    expect(sent(draft)).toEqual({ single: [100, 12], sets: [[100, 12], [115, 10], [135, null]] });
+  });
+
+  it('the switch starts every round with the numbers there, and rounds alike are one target', () => {
+    const draft = setRowSplit(draftFromRoutine(routineWith(null)), 1, true);
+    expect(draft.rows[0].targetSets).toEqual([set(95, 12), set(95, 12), set(95, 12)]);
+    expect(isDraftDirty(draft)).toBe(false);
+    expect(sent(draft).sets).toEqual([]);
+    expect(sent(setRowRoundTarget(draft, 1, 1, { targetWeight: 105 }, 'lb')).sets).toEqual([[95, 12], [105, 12], [95, 12]]);
+  });
+
+  it('off keeps the first round’s, and back on restores the rest until the one target is typed over', () => {
+    const off = setRowSplit(draftFromRoutine(routineWith(PYRAMID)), 1, false);
+    expect(sent(off)).toEqual({ single: [95, 12], sets: [] });
+    expect(sent(setRowSplit(off, 1, true)).sets).toEqual([[95, 12], [115, 10], [135, 8]]);
+    const typed = setRowTarget(off, 1, { targetWeight: 80 }, 'lb');
+    expect(sent(setRowSplit(typed, 1, true))).toEqual({ single: [80, 12], sets: [] });
+  });
+
+  it('a new round copies the last; one taken away comes back before saving, and is not saved', () => {
+    const draft = draftFromRoutine(routineWith(PYRAMID));
+    expect(sent(setDraftRounds(draft, 4)).sets.at(-1)).toEqual([135, 8]);
+    const two = setDraftRounds(draft, 2);
+    expect(sent(two).sets).toEqual([[95, 12], [115, 10]]);
+    expect(sent(setDraftRounds(two, 3)).sets).toEqual([[95, 12], [115, 10], [135, 8]]);
+    expect(sent(setDraftRounds(draft, 1))).toEqual({ single: [95, 12], sets: [] });
+  });
+
+  it('a duplicate copies the rounds, and a warm-up step has one target', () => {
+    const draft = duplicateRow(draftFromRoutine(routineWith(PYRAMID)), 1);
+    expect(routineRequest(draft, 'lb').exercises[1].targetSets).toHaveLength(3);
+    const warm = { ...draft, rows: draft.rows.map((r) => ({ ...r, section: 'warmup' })) };
+    expect(sent(warm)).toEqual({ single: [95, 12], sets: [] });
+  });
+
+  // A list cached, or a draft kept, from before: saying nothing makes the server keep what it has.
+  it('says nothing about rounds it never knew', () => {
+    const draft = draftFromRoutine(routineWith(undefined));
+    expect(JSON.parse(JSON.stringify(routineRequest(draft, 'lb'))).exercises[0]).not.toHaveProperty('targetSets');
+    const kept = { ...draft, base: { ...draft.base, steps: draft.base.steps.map((s) => s.slice(0, -1)) } };
+    expect(isDraftDirty(kept)).toBe(false);
+  });
+
+  it('a weight typed after a blank first round takes the account’s unit', () => {
+    const draft = setRowSplit(draftFromRoutine(routineWith(null, set(null, null))), 1, true);
+    const typed = setRowRoundTarget(draft, 1, 1, { targetWeight: 40 }, 'kg');
+    expect(routineRequest(typed, 'lb').exercises[0].targetSets.map((t) => t.targetUnit)).toEqual([null, 'kg', null]);
   });
 });

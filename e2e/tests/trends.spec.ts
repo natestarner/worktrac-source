@@ -17,7 +17,7 @@ import { pickExercise, logSetAt as logSet } from './support/exercises';
 // The header's account-holder dropdown trigger shows the primary person's name too, so scope
 // person switching to the pill row (see multi-person.spec.ts's identical note).
 function personPill(page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(name) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) });
 }
 
 function recordRow(page, label: string) {

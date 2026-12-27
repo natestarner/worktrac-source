@@ -175,6 +175,12 @@ An edit that ends that way was lost, and the banner used to go on to "All caught
 is told once, in a toast (`useLostEditNotice`, mounted in `AppShell`; Duet, 2026-12-25). It reads the
 write's own outcome, never connectivity. A delete says nothing: gone is what was asked for.
 
+The same hook drops an edit or delete the server refused because this login may only look at that person
+(`PersonService.READ_ONLY_PERSON`), and says so. It is the one failure that leaves by itself: the set is on
+the server as it was, and left in the queue it could never land ("1 change waiting to sync" for good;
+regression, 2026-12-26). It goes by the code, never a bare 403, which a proxy can answer too. A refused
+create stays, being the only copy.
+
 `isDeadWrite` is the single predicate for "this can never land" (definitive 4xx, or `terminal`), and
 it deliberately excludes **401**: a forced sign-out preserves the outbox and replays it after the
 next login, so badging it would call a write dead that is one login away from landing.

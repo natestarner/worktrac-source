@@ -221,6 +221,19 @@ TrendsOverviewDto, ExerciseTrendPointDto[], ExerciseRecordsDto), a month at a ti
 - **The one accepted Free divergence**: the device holds 90 days, so a trend dot's record flag is
   judged against the window, and a workout on the floor's date but before its instant is not plotted.
   Spelled out in `statsFromHistory.test.js`, not tolerated silently.
+- **A second calculation checks both (2026-12-26).** The oracle proves the server and the app agree, not
+  that they are right: `StatsService` and the fold are line-for-line twins, so a shared mistake passes.
+  `test/plainMaths.js` works every number out again from the rules, with no shared code, and
+  `calculations.test.js` holds the server's answers and the app's to it, the app's over made-up histories
+  (`test/madeUpHistory.js`: clock changes, New Year, kilos beside pounds, numbers nobody knew) with every badge
+  and every "New PR!". The core was right in 3,000 of them. What was wrong was around it:
+  - `displayWeight` went through `convertWeight`, which rounds to a half kilo: 41.25 kg read as 41.5 on the PRs
+    board and Trends, and an estimate of 116.7 as 116.5. Records reach the screen as pounds to one decimal, which
+    still tells every tenth and every quarter kilo apart.
+  - The hint under Log set used a strict `>`, so it asked for one more rep on a tie the celebration takes.
+  - Best pace's hint divided two doubles: level with your best it could say "0:00 faster".
+  - The end-of-workout line compared reps with pounds, called a slower run "up 20%" for its longer time, and
+    claimed "your most yet" on Free with workouts out of sight.
 - The server endpoints stay, for installed apps from before this; they must keep matching the cases.
 
 ## A tie goes to the heavier load, then the earlier workout — on both sides

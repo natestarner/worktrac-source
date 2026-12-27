@@ -38,6 +38,9 @@
 	<array>
 		<string>workout-processing</string>
 	</array>
+	<!-- A tap on the iPhone's Live Activity opens Huddle here. Empty means every kind of ours. -->
+	<key>WKSupportsLiveActivityLaunchAttributeTypes</key>
+	<array/>
 	<key>WKCompanionAppBundleIdentifier</key>
 	<string>$(APP_BUNDLE_ID)</string>
 </dict>

@@ -342,8 +342,23 @@ describe('TimedReview, rounds', () => {
     expect(screen.getByRole('button', { name: 'Round 2 done' })).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByRole('button', { name: 'Round 2 done' }));
     expect(play.replace.mock.calls.at(-1)[0](play.run).review).toEqual({ 7: { 1: { ticked: true } } });
-    fireEvent.click(screen.getByRole('button', { name: 'Different weight each round' }));
-    expect(play.replace.mock.calls.at(-1)[0](play.run).review).toEqual({ 7: { 'line-0': { split: true } } });
+    fireEvent.click(screen.getByRole('switch', { name: 'Different weight each round' }));
+    expect(play.replace.mock.calls.at(-1)[0](play.run).review).toEqual({ 7: { 'line-0': { split: true, weights: null } } });
+  });
+
+  it('opens on a line per round when the plan had a different weight each round', () => {
+    const squat = { ...STEPS[1], baseIndex: 0, section: 'main' };
+    const steps = [[50, 12], [60, 10]].map(([weight, reps], i) => ({
+      ...squat, round: i + 1, targets: { 7: { weight, unit: 'lb', reps } },
+    }));
+    setRun([person(7)], { 0: { 7: did(45, 120_000) }, 1: { 7: did(45, 240_000) } });
+    play.run = { ...play.run, steps, rounds: 2 };
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Goblet Squat, 50×12, 60×10 lb. Edit' }));
+    expect(screen.getByRole('switch', { name: 'Different weight each round' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByLabelText('Weight (lb), Round 1')).toHaveValue('50');
+    expect(screen.getByLabelText('Weight (lb), Round 2')).toHaveValue('60');
+    expect(screen.getByLabelText('Reps, Round 2')).toHaveValue('10');
   });
 });
 

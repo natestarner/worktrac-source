@@ -82,7 +82,8 @@ public class HistoryMonths {
                    CAST(NULL AS DATETIME2) AS created_at, CAST(NULL AS NVARCHAR(1000)) AS note,
                    vs.routine_name, CAST(NULL AS INT) AS elapsed_seconds, CAST(NULL AS BIT) AS clock_timed,
                    CAST(NULL AS BIT) AS weight_not_recorded, CAST(NULL AS BIT) AS reps_not_recorded,
-                   CAST(NULL AS BIGINT) AS routine_run_id
+                   CAST(NULL AS BIGINT) AS routine_run_id,
+                   CAST(NULL AS DECIMAL(8,2)) AS distance, CAST(NULL AS NVARCHAR(2)) AS distance_unit
             FROM vs
             UNION ALL
             SELECT 'T', vs.month, s.session_id,
@@ -90,7 +91,8 @@ public class HistoryMonths {
                    s.id, s.exercise_id, e.name, CAST(e.row_version AS BIGINT),
                    s.weight, s.reps, s.duration_seconds, s.unit, s.created_at, NULL, NULL,
                    s.elapsed_seconds, s.clock_timed, s.weight_not_recorded, s.reps_not_recorded,
-                   CASE WHEN s.routine_step_id = 0 THEN NULL ELSE s.routine_run_id END
+                   CASE WHEN s.routine_step_id = 0 THEN NULL ELSE s.routine_run_id END,
+                   s.distance, s.distance_unit
             FROM %3$s
             INNER HASH JOIN person_exercises e ON e.id = s.exercise_id
             WHERE s.person_id = :personId
@@ -98,13 +100,13 @@ public class HistoryMonths {
             SELECT 'N', vs.month, sen.session_id,
                    NULL, NULL, NULL, CAST(sen.row_version AS BIGINT),
                    NULL, sen.exercise_id, NULL, NULL,
-                   NULL, NULL, NULL, NULL, NULL, sen.note, NULL, NULL, NULL, NULL, NULL, NULL
+                   NULL, NULL, NULL, NULL, NULL, sen.note, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
             FROM vs INNER LOOP JOIN session_exercise_notes sen ON sen.session_id = vs.id
             UNION ALL
             SELECT 'R', NULL, NULL,
                    NULL, NULL, NULL, NULL,
                    NULL, NULL, NULL, NULL,
-                   NULL, NULL, NULL, NULL, NULL, NULL, r.routine_name, NULL, NULL, NULL, NULL, r.id
+                   NULL, NULL, NULL, NULL, NULL, NULL, r.routine_name, NULL, NULL, NULL, NULL, r.id, NULL, NULL
             FROM routine_runs r
             WHERE r.person_id = :personId
             """;
@@ -236,7 +238,8 @@ public class HistoryMonths {
                         Boolean.TRUE.equals(rs.getObject("clock_timed", Boolean.class)) ? Boolean.TRUE : null,
                         Boolean.TRUE.equals(rs.getObject("weight_not_recorded", Boolean.class)) ? Boolean.TRUE : null,
                         Boolean.TRUE.equals(rs.getObject("reps_not_recorded", Boolean.class)) ? Boolean.TRUE : null,
-                        rs.getObject("routine_run_id", Long.class)));
+                        rs.getObject("routine_run_id", Long.class),
+                        rs.getBigDecimal("distance"), rs.getString("distance_unit")));
                 case "N" -> notes.add(new NoteRow(sessionId, month, rs.getLong("exercise_id"),
                         rs.getString("note"), rv));
                 default -> throw new IllegalStateException("Unknown History row kind");
@@ -302,13 +305,38 @@ public class HistoryMonths {
                         exerciseSets.get(0).exerciseName(),
                         exerciseSets.stream()
                                 .map(s -> new SetSummaryDto(s.weight(), s.reps(), s.durationSeconds(), s.unit(),
-                                        s.elapsedSeconds(), s.clockTimed(), s.weightNotRecorded(), s.repsNotRecorded()))
+                                        s.elapsedSeconds(), s.clockTimed(), s.weightNotRecorded(), s.repsNotRecorded(),
+                                        s.distance(), s.distanceUnit()))
                                 .toList(),
                         notes.get(exerciseSets.get(0).exerciseId()),
                         routineOf(exerciseSets, runNames)))
                 .toList();
         return new HistorySessionDto(session.id(), session.startedAt(), session.endedAt(), session.manual(),
-                session.routineName(), entries);
+                session.routineName(), entries,
+                partsOf(sessionSets, byExercise, runNames));
+    }
+
+    // The workout split by exercise AND routine, or null when no exercise was done in two routines. A set in
+    // no routine (one logged after the routine ended) stays with the exercise's last one, as it does when
+    // there is only one.
+    private static List<HistoryPartDto> partsOf(List<SetRow> sessionSets, Map<Long, List<SetRow>> byExercise,
+                                                Map<Long, String> runNames) {
+        record PartKey(long exerciseId, String routineName) {}
+        Map<PartKey, List<Integer>> parts = new LinkedHashMap<>();
+        Map<Long, String> current = new HashMap<>();
+        byExercise.forEach((exerciseId, exerciseSets) -> current.put(exerciseId, routineOf(exerciseSets, runNames)));
+        Map<Long, Integer> position = new HashMap<>();
+        for (SetRow set : sessionSets) {
+            String own = set.routineRunId() == null ? null : runNames.get(set.routineRunId());
+            if (own != null) current.put(set.exerciseId(), own);
+            int at = position.merge(set.exerciseId(), 1, Integer::sum) - 1;
+            parts.computeIfAbsent(new PartKey(set.exerciseId(), current.get(set.exerciseId())), k -> new ArrayList<>())
+                    .add(at);
+        }
+        if (parts.size() == byExercise.size()) return null;
+        return parts.entrySet().stream()
+                .map(p -> new HistoryPartDto(p.getKey().exerciseId(), p.getKey().routineName(), p.getValue()))
+                .toList();
     }
 
     // The routine an exercise was done in: its first set that belongs to a run says which.
@@ -369,7 +397,7 @@ public class HistoryMonths {
                           BigInteger exerciseRv, BigDecimal weight, int reps, Integer durationSeconds,
                           String unit, Instant createdAt, BigInteger rv, Integer elapsedSeconds,
                           Boolean clockTimed, Boolean weightNotRecorded, Boolean repsNotRecorded,
-                          Long routineRunId) {}
+                          Long routineRunId, BigDecimal distance, String distanceUnit) {}
 
     private record NoteRow(long sessionId, String month, long exerciseId, String note, BigInteger rv) {}
 }

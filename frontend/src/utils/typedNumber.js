@@ -8,6 +8,10 @@ import { FIELD_LIMITS } from './fieldLimits';
 // A comma is a decimal point on many phones and a thousands mark in "1,250". Which one is certain: a
 // weight has at most two decimals (DECIMAL(6,2)), so three digits after a comma are thousands.
 
+// A Log screen box its person emptied, in the stored draft: not null, which is "not known yet" and is
+// filled in from last time. '' survives a reload, as a missing value would not.
+export const EMPTIED = '';
+
 const WHOLE = /^\d*$/;
 const DECIMAL = /^\d*(?:[.,]\d{0,2})?$/;
 const THOUSANDS = /^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d{0,2})?$/;
@@ -32,6 +36,16 @@ export function typedNumber(text) {
   if (!/\d/.test(plain)) return null;
   const value = Number(plain);
   return Number.isFinite(value) ? value : null;
+}
+
+// For a button that saves what the boxes hold. Tapping it leaves the box first, which commits the number, but
+// a screen reader or voice control can press it without that. Then the box is left now, and true says to
+// save nothing yet: what was typed is on screen and isn't what would be sent.
+export function leaveNumberBox() {
+  const box = document.activeElement;
+  if (!box?.classList.contains('stepper-value') || box.readOnly) return false;
+  box.blur();
+  return true;
 }
 
 // For onBeforeInput: the text the box would hold after this keystroke.

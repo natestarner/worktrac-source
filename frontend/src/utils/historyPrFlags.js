@@ -1,5 +1,6 @@
 import { ranksOnWeight } from './formulas';
-import { SET_MEASURE_VALUE, beatsPrior } from './prDetection';
+import { hasDistance } from './distance';
+import { SET_MEASURE_VALUE, beatsPrior, isRecordMark } from './prDetection';
 import { weightLb } from './formulas';
 import { sessionVolume, takesSessionVolumeRecord, volumeKindOf } from './sessionVolume';
 import { SET_PR_TYPES, SESSION_PR_TYPES } from '../components/trends/exerciseMetrics';
@@ -78,6 +79,16 @@ function startedAtOrder(session) {
   return Number.isFinite(t) ? t : Number.POSITIVE_INFINITY;
 }
 
+// Oldest first. Two that began at the same moment go by id, as the PRs board and the server order them
+// (statsFromHistory.js#newestFirst); by start alone the later one could take the mark from the earlier.
+function byStart(a, b) {
+  return startedAtOrder(a) - startedAtOrder(b) || idOrder(a) - idOrder(b);
+}
+
+function idOrder({ id }) {
+  return typeof id === 'number' ? id : Number.POSITIVE_INFINITY;
+}
+
 export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
   const setMarks = new Map();
   const sessionMarks = new Map();
@@ -96,9 +107,9 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
   }
   // history arrives startedAt DESC (most-recent-first, for display); the running-best fold needs
   // ascending order regardless of how the caller's array happens to be sorted.
-  sessions.sort((a, b) => startedAtOrder(a) - startedAtOrder(b));
+  sessions.sort(byStart);
 
-  // { [exerciseId]: { est1rm, heaviest } } -- one running best per measure per exercise.
+  // { [exerciseId]: { est1rm, heaviest, longestDistance, bestPace } } -- one running best per measure per exercise.
   const runningBests = new Map();
   // { [exerciseId]: best session volume so far }, for the session-level marker.
   const runningSessionVolume = new Map();
@@ -135,9 +146,10 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
           // bodyweight set claiming a top-weight record, with no exercise-type flag involved.
           if (!Number.isFinite(value) || value <= 0) continue;
           if (beatsPrior(type, value, set, best[type], best.est1rmWeightLb)) {
+            const prior = best[type];
             best[type] = value;
             if (type === 'est1rm') best.est1rmWeightLb = weightLb(set);
-            taken.push(type);
+            if (isRecordMark(type, set, prior)) taken.push(type);
           }
         }
         return taken;
@@ -156,7 +168,8 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
       const volume = sessionVolume(entry.sets, volumeKinds.get(entry.exerciseId));
       const priorVolume = runningSessionVolume.get(entry.exerciseId);
       const sessionTaken = [];
-      if (takesSessionVolumeRecord(volume, priorVolume)) {
+      // A workout with a distance in it is judged on that, like its sets (prDetection.js#isRecordMark).
+      if (takesSessionVolumeRecord(volume, priorVolume) && !entry.sets.some(hasDistance)) {
         for (const type of SESSION_PR_TYPES) sessionTaken.push(type);
       }
       if (priorVolume == null || volume > priorVolume) {
@@ -185,7 +198,7 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
 // `sessionId` is the workout's id, or null for the live copy of one with no id yet (the key the
 // fold files it under). Free's window applies exactly as it does to the badges.
 export function workoutRecordExerciseIds(history, sessionId) {
-  const sessions = [...(history || [])].sort((a, b) => startedAtOrder(a) - startedAtOrder(b));
+  const sessions = [...(history || [])].sort(byStart);
   const target = sessions.find((s) => s.id === sessionId);
   if (!target) return [];
   const { setMarks, sessionMarks } = buildHistoryPrFlags(sessions);

@@ -1,5 +1,6 @@
 package com.worktrac.backend.stats;
 
+import com.worktrac.backend.workoutset.SetDistance;
 import com.worktrac.backend.workoutset.WorkoutSet;
 import org.springframework.stereotype.Component;
 
@@ -46,6 +47,47 @@ public class SetMeasures {
     // never lifted (0 reps), does not. Mirrored by formulas.js#ranksOnWeight.
     public static boolean ranksOnWeight(WorkoutSet set) {
         return !set.isWeightNotRecorded() && !set.isRepsNotRecorded() && didWork(set);
+    }
+
+    // How far a set went, in whole hundred-thousandths of a meter: every stored distance is hundredths of
+    // a unit, and this is the largest measure that holds a hundredth of a mile, a kilometer and a meter
+    // exactly. So miles and kilometers rank against each other with no rounding, and the client's figure
+    // is the same number. Null when the set has none. Mirrored by formulas.js#distanceMeasure.
+    public static Long distance(WorkoutSet set) {
+        return set.getDurationSeconds() == null ? null : distance(set.getDistance(), set.getDistanceUnit());
+    }
+
+    static Long distance(BigDecimal distance, String unit) {
+        if (distance == null || unit == null) {
+            return null;
+        }
+        long perHundredth = switch (unit) {
+            case SetDistance.MILES -> 1_609_344L;
+            case SetDistance.KILOMETERS -> 1_000_000L;
+            case SetDistance.METERS -> 1_000L;
+            default -> 0L;
+        };
+        return perHundredth == 0 ? null : distance.movePointRight(2).longValue() * perHundredth;
+    }
+
+    // What Best pace (Best speed on a bike) ranks by: distance over time, higher is better. Null for a
+    // set too short to count, which is under 1 mile, 1 kilometer or 500 meters by the unit it was entered
+    // in, so a 100 meter sprint doesn't hold the record over every run. Mirrored by formulas.js#speedMeasure.
+    public static Double speed(WorkoutSet set) {
+        return speed(set.getDistance(), set.getDistanceUnit(), set.getDurationSeconds());
+    }
+
+    static Double speed(BigDecimal distance, String unit, Integer durationSeconds) {
+        Long measured = distance(distance, unit);
+        if (measured == null || durationSeconds == null || durationSeconds < 1) {
+            return null;
+        }
+        long least = switch (unit) {
+            case SetDistance.MILES -> 160_934_400L;
+            case SetDistance.KILOMETERS -> 100_000_000L;
+            default -> 50_000_000L;
+        };
+        return measured < least ? null : measured.doubleValue() / durationSeconds;
     }
 
     // Whether a set has a number to show as "Last time": its time, its reps, or a load. One saved from a

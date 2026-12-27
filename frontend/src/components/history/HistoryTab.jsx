@@ -7,6 +7,7 @@ import { useHistory } from '../../hooks/useHistory';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { useExerciseTagMap } from '../../hooks/useExerciseTagMap';
+import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { useExerciseFilter } from '../../hooks/useExerciseFilter';
 import { downloadPersonCsv } from '../../api/export';
 import { refreshHistory } from '../../lib/queryClient';
@@ -135,6 +136,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   const unavailable = held === false && (isPaused || isError);
   const { historyWindow } = useHistoryWindow(activePersonId);
   const { tagsByExerciseId } = useExerciseTagMap(activePersonId);
+  const distanceStyles = useDistanceStyles();
   const filter = useExerciseFilter(initialExerciseFilter);
   const [showPastSessionModal, setShowPastSessionModal] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -575,6 +577,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
             entries={entries}
             activePersonId={activePersonId}
             tagsByExerciseId={tagsByExerciseId}
+            distanceStyles={distanceStyles}
             prSetMarks={prSetMarks}
             prSessionMarks={prSessionMarks}
             onEdit={handleEdit}
@@ -715,6 +718,7 @@ const SessionBlock = memo(function SessionBlock({
   entries,
   activePersonId,
   tagsByExerciseId,
+  distanceStyles,
   prSetMarks,
   prSessionMarks,
   onEdit,
@@ -729,7 +733,7 @@ const SessionBlock = memo(function SessionBlock({
       className="history-block"
       // The one per-block style left inline: it differs per workout. See .history-block.
       style={{
-        containIntrinsicSize: `auto ${estimatedSessionBlockHeight(entries, rowWidth, (entry) => tagsByExerciseId.get(entry.exerciseId)?.length > 0, groups.filter(hasLabel).length)}px`,
+        containIntrinsicSize: `auto ${estimatedSessionBlockHeight(groups.flatMap((group) => group.entries), rowWidth, (entry) => tagsByExerciseId.get(entry.exerciseId)?.length > 0, groups.filter(hasLabel).length)}px`,
       }}
     >
       {/* One card per workout, headed by its DATE: the page is read by day, and a routine's name as the
@@ -752,6 +756,7 @@ const SessionBlock = memo(function SessionBlock({
             {hasLabel(group) && <GroupLabel group={group} />}
             {group.entries.map((entry) => {
               const entryTags = tagsByExerciseId.get(entry.exerciseId);
+              const setMarks = prSetMarks.get(historyPrFlagKey(session.id, entry.exerciseId));
               return (
                 <div key={entry.exerciseId} className="history-entry">
                   {/* The header line is the tap target, not the whole entry -- mirroring PRsTab's
@@ -772,7 +777,9 @@ const SessionBlock = memo(function SessionBlock({
                         Leading it, matching where a set pill's own glyph sits, rather than
                         trailing the name as before. flexShrink: 0 so a long name wraps around it
                         instead of squeezing it. */}
-                    {(prSessionMarks.get(historyPrFlagKey(session.id, entry.exerciseId)) || []).map((type) => (
+                    {/* This and the note belong to the exercise's whole workout, so an exercise done in two
+                        routines carries them once. */}
+                    {((!entry.again && prSessionMarks.get(historyPrFlagKey(session.id, entry.exerciseId))) || []).map((type) => (
                       <span
                         key={type}
                         className="history-entry-badge"
@@ -816,7 +823,7 @@ const SessionBlock = memo(function SessionBlock({
 
                       Clamped to two lines rather than one: it wraps like prose now, and `title`
                       still carries the whole thing for a pointer device. */}
-                  {entry.note && (
+                  {entry.note && !entry.again && (
                     <div
                       title={entry.note}
                       style={{
@@ -858,7 +865,11 @@ const SessionBlock = memo(function SessionBlock({
                       ))}
                     </div>
                   )}
-                  <SetPillRow sets={entry.sets} prMarks={prSetMarks.get(historyPrFlagKey(session.id, entry.exerciseId))} />
+                  <SetPillRow
+                    sets={entry.sets}
+                    prMarks={entry.setAt ? entry.setAt.map((i) => setMarks?.[i] ?? []) : setMarks}
+                    distanceStyle={distanceStyles.get(entry.exerciseId)}
+                  />
                 </div>
               );
             })}

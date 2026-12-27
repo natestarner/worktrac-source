@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExercisesToRoutine, startNewRoutine } from './support/exercises';
+import { addExercisesToRoutine, startNewRoutine, tapLogSet } from './support/exercises';
 
 const EXERCISES = [
   'Barbell Bench Press',
@@ -36,7 +36,7 @@ test('the routine card fits every size, with one Next', async ({ page, request }
       await page.setViewportSize({ width, height });
       await expect(next(page)).toHaveCount(1);
       const inBar = page.getByRole('region', { name: 'Workout session' }).getByRole('button', { name: 'Next exercise' });
-      await expect(inBar).toHaveCount(width < 600 ? 1 : 0);
+      await expect(inBar).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
       // The weight and the reps never run into each other or out of their card.
@@ -55,10 +55,22 @@ test('the routine card fits every size, with one Next', async ({ page, request }
     });
   }
 
+  // A phone on its side, mid-workout: the rest clock, Next and End workout share the bar, and the
+  // exercise's name still has room.
+  await tapLogSet(page);
+  await page.getByRole('button', { name: 'Nice' }).click();
+  for (const [width, height] of [[667, 375], [874, 402]]) {
+    await page.setViewportSize({ width, height });
+    const bar = page.getByRole('region', { name: 'Workout session' });
+    await expect(bar.getByRole('button', { name: 'Next exercise' })).toBeInViewport({ ratio: 1 });
+    await expect(bar.getByRole('button', { name: 'End workout' })).toBeInViewport({ ratio: 1 });
+    expect((await bar.getByRole('button', { name: 'Open this exercise' }).boundingBox())!.width).toBeGreaterThan(150);
+  }
+
   await page.setViewportSize({ width: 402, height: 874 });
   for (let i = 1; i < EXERCISES.length; i += 1) {
     await next(page).click();
     await expect(page.getByText(`${i + 1} of ${EXERCISES.length}`, { exact: true })).toBeVisible();
   }
-  await expect(pictures(page).getByRole('button', { name: 'Plank', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(pictures(page).getByRole('button', { name: 'Plank', exact: true })).toBeInViewport({ ratio: 0.99 }); // iPhone Safari scrolls to within a fraction of a pixel
 });

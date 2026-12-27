@@ -15,7 +15,7 @@ vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
 vi.mock('../../hooks/useHistoryWindow', () => ({ useHistoryWindow: vi.fn() }));
-vi.mock('../../api/exercises', () => ({ listPersonExercises: vi.fn() }));
+vi.mock('../../api/exercises', () => ({ listPersonExercises: vi.fn(), listExercises: vi.fn(async () => []) }));
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async (importOriginal) => {
@@ -111,6 +111,44 @@ describe('HistoryTab session notes', () => {
     const order = ['Push Day', 'Bench Press', 'Overhead Press', 'Also in this workout', 'Bicep Curl'].map((t) => card.indexOf(t));
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order[0]).toBeGreaterThan(-1);
+  });
+
+  it('lists an exercise done in two routines under each, its records on the sets that took them', async () => {
+    const set = (weight) => ({ weight, reps: 8, unit: 'lb' });
+    const bench = { exerciseId: 1, exerciseName: 'Bench Press', note: 'Elbows in' };
+    useHistory.mockReturnValue({
+      loading: false,
+      history: [
+        {
+          id: 102, startedAt: '2026-07-02T12:00:00Z', endedAt: '2026-07-02T12:52:00Z', routineName: 'Circuit',
+          entries: [{ ...bench, routineName: 'Circuit', sets: [set(50), set(90)] }],
+          parts: [
+            { exerciseId: 1, routineName: 'Circuit', sets: [0] },
+            { exerciseId: 1, routineName: 'Push Day', sets: [1] },
+          ],
+        },
+        {
+          id: 101, startedAt: '2026-07-01T12:00:00Z', endedAt: '2026-07-01T12:52:00Z', routineName: null,
+          entries: [{ ...bench, note: null, routineName: null, sets: [set(60)] }],
+        },
+      ],
+    });
+
+    renderHistoryTab();
+
+    await screen.findByText('Push Day');
+    const [circuit, push] = document.querySelectorAll('.history-group');
+    expect(circuit).toHaveTextContent('Circuit');
+    expect(circuit).toHaveTextContent('Bench Press');
+    expect(circuit).toHaveTextContent('50');
+    expect(circuit).not.toHaveTextContent('90');
+    expect(push).toHaveTextContent('Push DayBench Press');
+    expect(push).toHaveTextContent('90');
+    // The record is the 90's, in the second routine; the note and the workout's volume record appear once.
+    expect(within(push).getAllByLabelText(/record/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Elbows in')).toHaveLength(1);
+    expect(circuit.querySelectorAll('.history-entry-badge')).toHaveLength(1);
+    expect(push.querySelectorAll('.history-entry-badge')).toHaveLength(0);
   });
 
   it('omits the note line for an entry with no note', async () => {

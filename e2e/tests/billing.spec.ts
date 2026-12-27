@@ -34,7 +34,9 @@ test.describe('billing', () => {
     await expect(page.getByRole('button', { name: /Start with Free/ })).toHaveCount(0);
   });
 
+  // The two header tests are wide: a phone has no header row. Its Go Plus is in the account menu, below.
   test('the header offers Go Plus on Free and says Plus once upgraded', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
     const email = await registerHousehold(page, request, 'Nate');
 
     // "Go Plus" in the header and "Upgrade to Plus" on the billing screen are deliberately
@@ -51,7 +53,24 @@ test.describe('billing', () => {
     await expect(page.getByText('Plus', { exact: true })).toBeVisible();
   });
 
+  test('on a phone the account menu offers Go Plus on Free, and not once upgraded', async ({ page, request }) => {
+    await page.setViewportSize({ width: 393, height: 659 });
+    const email = await registerHousehold(page, request, 'Nate');
+
+    await openAccountMenu(page);
+    await expect(page.getByRole('menuitem', { name: 'Go Plus' })).toBeVisible();
+
+    await setBillingPlan(request, email, 'PLUS');
+    await page.reload();
+
+    await openAccountMenu(page);
+    await expect(page.getByRole('menuitem', { name: 'Go Plus' })).toHaveCount(0);
+    await page.getByRole('menuitem', { name: 'Plan & billing' }).click();
+    await expect(page.getByText('Huddle Plus')).toBeVisible();
+  });
+
   test('clicking the header Plus badge opens the billing screen', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
     const email = await registerHousehold(page, request, 'Nate');
     await setBillingPlan(request, email, 'PLUS');
     await page.goto('/app/log');

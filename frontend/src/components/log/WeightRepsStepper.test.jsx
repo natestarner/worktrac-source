@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WeightRepsStepper from './WeightRepsStepper';
 
 // Replaces NumericKeypad.test.jsx -- the modal keypad these cases used to cover is gone; the
-// same "replace, don't append" and "0 on empty" guarantees now live on the stepper's own
+// same "replace, don't append" and "null on empty" guarantees now live on the stepper's own
 // input. See the component's header comment and docs/exercise-favorites-redesign.md's
 // 2026-08-10 entry for why.
 
@@ -44,6 +44,16 @@ describe('WeightRepsStepper value input', () => {
 
     expect(input().selectionStart).toBe(0);
     expect(input().selectionEnd).toBe('135'.length);
+  });
+
+  it('keeps a number shown with a comma selected while it turns into the one you edit', () => {
+    render(
+      <WeightRepsStepper label="Distance (m)" value={2000} displayValue="2,000" typedValue={2000} onDec={vi.fn()} onInc={vi.fn()} onChange={vi.fn()} />,
+    );
+    act(() => input('Distance (m)').focus());
+    expect(input('Distance (m)')).toHaveValue('2000');
+    expect(input('Distance (m)').selectionStart).toBe(0);
+    expect(input('Distance (m)').selectionEnd).toBe(4);
   });
 
   it('commits the parsed value on blur, not on every keystroke', () => {
@@ -125,7 +135,7 @@ describe('WeightRepsStepper value input', () => {
     expect(onChange).toHaveBeenCalledWith(95);
   });
 
-  it('reports 0 when the field is cleared and blurred, matching the old keypad Done-on-empty behaviour', () => {
+  it('reports an emptied field as null, for its screen to ask again, never as 0', () => {
     const onChange = vi.fn();
     render(<WeightRepsStepper label="Weight (lb)" value={135} onDec={vi.fn()} onInc={vi.fn()} onChange={onChange} />);
 
@@ -133,7 +143,17 @@ describe('WeightRepsStepper value input', () => {
     fireEvent.change(input(), { target: { value: '' } });
     fireEvent.blur(input());
 
-    expect(onChange).toHaveBeenCalledWith(0);
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it('reports nothing for a blank field that is tapped and left', () => {
+    const onChange = vi.fn();
+    render(<WeightRepsStepper label="Weight (lb)" value={null} onDec={vi.fn()} onInc={vi.fn()} onChange={onChange} />);
+
+    input().focus();
+    fireEvent.blur(input());
+
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   // The blank-weight case: computePrefillDraft returns null when there's no history, so the

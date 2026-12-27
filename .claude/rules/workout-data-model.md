@@ -43,6 +43,13 @@ outbox. Refuse only impossible payloads. A duration exercise sent `reps > 0` wit
 `durationSeconds` stores the reps as seconds (an old cached catalog). **CSV import is deliberately
 stricter**; don't align the two.
 
+## Distance (`distance_style`; `distance` + `distance_unit` on a set)
+
+- Optional on a timed set, never a new `tracking_type`. Null or unknown style: no distance.
+- **Can never refuse a set**: `SetDistance#of` drops a bad one. On an edit absent keeps it, 0 clears it.
+- Stored in the unit entered, never converted. Pace is worked out, never stored.
+- Not part of a set's import identity.
+
 ## Load type (`exercises.load_type`)
 
 A second axis beside `tracking_type`: `external` (default) or `bodyweight`.

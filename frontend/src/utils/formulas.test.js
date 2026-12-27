@@ -4,13 +4,17 @@ import {
   comparableLb,
   comparableValue,
   computePrefillDraft,
+  prefillWithTarget,
   convertWeight,
+  displayWeight,
+  distanceMeasure,
   epley,
   setHasNumbers,
   EST_1RM_REP_CAP,
   isBetterRecord,
   ranksOnValue,
   ranksOnWeight,
+  speedMeasure,
   activeSeconds,
   toLb,
   weightLb,
@@ -44,6 +48,13 @@ describe('the shared set-measure rules', () => {
       expect(ranksOnWeight(c.set)).toBe(c.expected.onWeight);
       expect(activeSeconds(c.set)).toBe(c.expected.activeSeconds);
       expect(setHasNumbers(c.set)).toBe(c.expected.hasNumbers);
+    });
+  }
+  const orNull = (text) => (text == null ? null : Number(text));
+  for (const c of shared.distances) {
+    it(`distances: ${c.name}`, () => {
+      expect(distanceMeasure(c.set)).toBe(orNull(c.expected.distance));
+      expect(speedMeasure(c.set)).toBe(orNull(c.expected.speed));
     });
   }
 });
@@ -113,6 +124,26 @@ describe('convertWeight', () => {
     expect(lb).toBeCloseTo(220.5, 1);
     const backToKg = convertWeight(lb, 'lb', 'kg');
     expect(backToKg).toBeCloseTo(100, 0);
+  });
+});
+
+// The PRs board and Trends get pounds to one decimal, and showed 41.25 kg as 41.5.
+describe('displayWeight', () => {
+  const asSent = (kg) => Math.round(toLb(kg, 'kg') * 10) / 10;
+
+  it('gives a kilo household back the weight it logged, to the quarter and the tenth', () => {
+    for (let tenths = 5; tenths <= 5000; tenths += 1) expect(displayWeight(asSent(tenths / 10), 'kg')).toBe(tenths / 10);
+    for (let quarters = 1; quarters <= 2000; quarters += 1) expect(displayWeight(asSent(quarters / 4), 'kg')).toBe(quarters / 4);
+  });
+
+  it("agrees with the Log screen's own estimate", () => {
+    expect(epley(100, 5)).toBe(116.7);
+    expect(displayWeight(asSent(epley(100, 5)), 'kg')).toBe(116.7);
+  });
+
+  it('reads a pound lift in kilos, and a kilo lift in pounds, to one decimal', () => {
+    expect(displayWeight(225, 'kg')).toBe(102.1);
+    expect(displayWeight(111.33331, 'lb')).toBe(111.3);
   });
 });
 
@@ -230,5 +261,33 @@ describe('isBetterRecord', () => {
     expect(isBetterRecord(126, 95, 126, 100)).toBe(false);
     expect(isBetterRecord(126, 100, 126, 100)).toBe(false);
     expect(isBetterRecord(125, 200, 126, 100)).toBe(false);
+  });
+});
+
+describe('prefillWithTarget', () => {
+  const usual = { weight: 50, reps: 10, durationSeconds: 30 };
+
+  it('starts at the target, and takes each half the target leaves blank from last time', () => {
+    expect(prefillWithTarget(usual, { targetWeight: 55, targetReps: 8, targetUnit: 'lb' }, 'lb')).toMatchObject({ weight: 55, reps: 8 });
+    expect(prefillWithTarget(usual, { targetWeight: null, targetReps: 12, targetUnit: null }, 'lb')).toMatchObject({ weight: 50, reps: 12 });
+    expect(prefillWithTarget(usual, { targetWeight: 0, targetReps: null, targetUnit: 'lb' }, 'lb')).toMatchObject({ weight: 0, reps: 10 });
+  });
+
+  it('keeps the distance of a run whose target is a number of sets', () => {
+    const run = { ...usual, distance: 3.1, distanceUnit: 'mi' };
+    expect(prefillWithTarget(run, { targetWeight: null, targetReps: null, targetUnit: null }, 'lb')).toEqual(run);
+  });
+
+  it('is what it always was with no target', () => {
+    expect(prefillWithTarget(usual, null, 'lb')).toBe(usual);
+    expect(prefillWithTarget(null, null, 'lb')).toBeNull();
+  });
+
+  it('shows the target before last time is known, and leaves blank what is not', () => {
+    expect(prefillWithTarget(null, { targetWeight: null, targetReps: 12, targetUnit: null }, 'lb')).toEqual({ weight: null, reps: 12, durationSeconds: null });
+  });
+
+  it('converts a target written in the other unit', () => {
+    expect(prefillWithTarget(usual, { targetWeight: 20, targetReps: 8, targetUnit: 'kg' }, 'lb').weight).toBe(44);
   });
 });

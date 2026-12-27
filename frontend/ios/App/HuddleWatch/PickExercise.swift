@@ -5,113 +5,114 @@ import WatchKit
 /// the plan, so it works with the iPhone out of reach. The list comes first and speaking is a shortcut:
 /// dictation can need a connection, and isn't offered in every language.
 struct PickExercise: View {
+    enum For: Hashable {
+        case log, add, next, swap
+
+        var title: String {
+            switch self {
+            case .log: return "Log an exercise"
+            case .add: return "Add exercise"
+            case .next: return "Next exercise"
+            case .swap: return "Swap for today"
+            }
+        }
+    }
+
     let person: WatchPlan.Person
-    /// Offered at the end of the list, for a workout with no routine to run out of.
-    var finish: (() -> Void)?
-    var done: () -> Void = {}
+    let reason: For
     @EnvironmentObject private var phone: PhoneLink
+    @EnvironmentObject private var nav: Nav
     @State private var term = ""
 
     private static let matchesShown = 25
 
     var body: some View {
         let workout = phone.workout
-        List {
-            if term.isEmpty, let next = workout.suggestion(person.id) {
-                Section {
-                    row(next, prominent: true)
-                } header: { heading("Next, last time") }
+        Page(title: reason.title) {
+            if term.isEmpty, reason != .swap, let next = workout.suggestion(person.id) {
+                Heading("Next, last time")
+                ExerciseChoice(person: person, reason: reason, exercise: next, prominent: true)
             }
             TextFieldLink(prompt: Text("Exercise")) {
-                HStack(spacing: 8) {
+                HStack(spacing: 7) {
                     Image(systemName: "magnifyingglass")
-                    Text(term.isEmpty ? "Search" : term).lineLimit(1)
+                    Text(term.isEmpty ? "Search exercises" : term).lineLimit(1).minimumScaleFactor(0.8)
                     Spacer(minLength: 0)
                 }
-                .font(.headline)
+                .font(.callout.weight(.semibold))
                 .foregroundStyle(term.isEmpty ? Color.muted : Color.ink)
             } onSubmit: { term = $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .listRowBackground(Capsule().fill(Color.raised))
-            if term.isEmpty {
-                lists(workout)
-            } else {
+                .buttonStyle(Card(color: .raised, isRound: true))
+            if !term.isEmpty {
                 matches(workout)
+            } else if reason == .swap {
+                let same = workout.alternatives(person.id)
+                if !same.isEmpty { Heading("Same muscles") }
+                ForEach(same) { ExerciseChoice(person: person, reason: reason, exercise: $0) }
+            } else {
+                ExerciseLists(person: person, reason: reason)
             }
         }
         #if DEBUG
-        .onAppear { if Demo.screen == "search" { term = "incline press" } }
+        .onAppear { term = Demo.term ?? term }
         #endif
     }
 
     @ViewBuilder
     private func matches(_ workout: WatchWorkout) -> some View {
         let found = ExerciseSearch.find(term, in: workout.plan?.exercises ?? [])
-        ForEach(found.prefix(Self.matchesShown)) { row($0) }
+        ForEach(found.prefix(Self.matchesShown)) { ExerciseChoice(person: person, reason: reason, exercise: $0) }
         if found.isEmpty {
             Text("Nothing found. Try another name, or add it in Huddle on your iPhone.")
                 .font(.footnote)
                 .foregroundStyle(Color.muted)
-                .listRowBackground(Color.clear)
+                .padding(.horizontal, 8)
         }
-        Button("Clear search") { term = "" }.font(.footnote).listRowBackground(Color.clear)
+        Button("Clear search") { term = "" }.buttonStyle(Pill(height: 38, size: .footnote))
     }
+}
 
-    @ViewBuilder
-    private func lists(_ workout: WatchWorkout) -> some View {
-        let today = workout.step(person.id) == nil ? [] : workout.doneToday(person.id)
-        if !today.isEmpty {
-            Section {
-                ForEach(today, id: \.exerciseId) { one in
-                    if let exercise = workout.exercise(one.exerciseId) { row(exercise, sets: one.sets) }
-                }
-            } header: { heading("Today") }
-        }
+/// What they do most, without the ones already in the workout: those are one step back, in its own list.
+struct ExerciseLists: View {
+    let person: WatchPlan.Person
+    let reason: PickExercise.For
+    @EnvironmentObject private var phone: PhoneLink
+
+    var body: some View {
+        let here = Set(phone.workout.rows(person.id).map(\.exerciseId))
         ForEach(person.lists, id: \.title) { list in
-            let left = list.ids.filter { id in !today.contains { $0.exerciseId == id } }.compactMap(workout.exercise)
-            if !left.isEmpty {
-                Section {
-                    ForEach(left) { row($0) }
-                } header: { heading(list.title) }
-            }
-        }
-        if let finish = finish {
-            Button(action: finish) { Label("Finish", systemImage: "flag.checkered") }
-                .buttonStyle(Pill())
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
+            let left = list.ids.filter { !here.contains($0) }.compactMap(phone.workout.exercise)
+            if !left.isEmpty { Heading(list.title) }
+            ForEach(left) { ExerciseChoice(person: person, reason: reason, exercise: $0) }
         }
     }
+}
 
-    private func heading(_ text: String) -> some View {
-        Text(text).font(.footnote.weight(.semibold)).foregroundStyle(Color.title).textCase(nil)
-    }
+struct ExerciseChoice: View {
+    let person: WatchPlan.Person
+    let reason: PickExercise.For
+    let exercise: WatchPlan.Exercise
+    var prominent = false
+    @EnvironmentObject private var phone: PhoneLink
+    @EnvironmentObject private var nav: Nav
 
-    private func row(_ exercise: WatchPlan.Exercise, sets: Int? = nil, prominent: Bool = false) -> some View {
+    var body: some View {
         Button {
             WKInterfaceDevice.current().play(.click)
-            phone.change { $0.pick(exercise.id, for: person.id, now: $1) }
-            HealthWorkout.shared.follow(phone.workout)
-            done()
-        } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(exercise.name).font(.headline).lineLimit(2)
-                    if let line = detail(exercise, sets) {
-                        Text(line).font(.footnote).foregroundStyle(prominent ? Color.white.opacity(0.85) : Color.muted).lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 0)
-                if sets != nil { Image(systemName: "checkmark").foregroundStyle(Color.good) }
+            phone.change { workout, now in
+                if reason == .swap { workout.swap(to: exercise.id, for: person.id, now: now) } else { workout.pick(exercise.id, for: person.id, now: now) }
             }
-            .padding(.vertical, 4)
+            HealthWorkout.shared.follow(phone.workout)
+            nav.open()
+        } label: {
+            ExerciseRow(image: exercise.image, name: exercise.name, detail: detail, isDone: false)
         }
-        .listRowBackground(RoundedRectangle(cornerRadius: 17).fill(prominent ? Color.accent : Color.surface))
+        .buttonStyle(Card(color: prominent ? .editing : .surface))
     }
 
-    private func detail(_ exercise: WatchPlan.Exercise, _ sets: Int?) -> String? {
-        if let sets = sets { return sets == 1 ? "1 set today" : "\(sets) sets today" }
+    private var detail: String? {
         if let last = phone.workout.last(person.id, exercise.id).first {
-            return "Last time \(Say.set(weight: last.weight, reps: last.reps, seconds: last.seconds))"
+            return "Last \(Say.set(weight: last.weight, reps: last.reps, seconds: last.seconds))"
         }
         return exercise.muscles.isEmpty ? nil : exercise.muscles.prefix(2).joined(separator: ", ")
     }

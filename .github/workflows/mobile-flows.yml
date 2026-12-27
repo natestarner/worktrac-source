@@ -82,7 +82,7 @@ jobs:
       matrix:
         include:
           - shard: sign-in-and-relaunch
-            flows: 01-sign-in-and-log-a-set 02-background-and-relaunch 07-rest-notification-permission
+            flows: 01-sign-in-and-log-a-set 02-background-and-relaunch 07-rest-notification-permission 11-rest-is-up-while-locked
           - shard: link-and-browser
             flows: 03-checkout-return-link 04-in-app-browser-sheet 09-search-focus-holds
           - shard: share-and-refresh
@@ -136,7 +136,7 @@ jobs:
           API_URL: ${{ env.NATIVE_API_URL }}
           E2E_TEST_SUPPORT_KEY: ${{ secrets.E2E_TEST_SUPPORT_KEY_LOWER }}
           # One per file in e2e/mobile/flows/ -- each signs in as MAESTRO_EMAIL_<its number>.
-          SEED_COUNT: '10'
+          SEED_COUNT: '11'
           # Flow 10 needs a routine to start.
           SEED_ROUTINE_FOR: '10'
         run: node seed-household.mjs

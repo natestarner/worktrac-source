@@ -3,7 +3,7 @@ import { registerHousehold } from './support/auth';
 import { addExerciseToRoutine, endWorkout, pickExercise, prCelebration, tapLogSet, startNewRoutine } from './support/exercises';
 
 function personPill(page, name: string) {
-  return page.locator('.person-pill-bar').getByRole('button', { name: new RegExp(name) });
+  return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) });
 }
 
 // The dot is selected by its own test id. This used to be a structural "the pill's second <span>"

@@ -54,6 +54,14 @@ describe('ExerciseTrendChart bubble', () => {
     { date: '2026-11-23', est1rmLb: est1rm, weightLb, reps, isPr: false },
   ];
 
+  // Ten reps were plotted at 4.5 beside the weighted days.
+  it('never turns a bodyweight day into kilos on an exercise that also has weighted ones', () => {
+    const points = [...at(24.8, 5, 28.9).slice(1), ...at(0, 10, 10).slice(1)];
+    render(<ExerciseTrendChart points={points} metric="est1rm" defaultUnit="kg" />);
+    expect(chart.data.map((p) => p.metricValue)).toEqual([13.1, 10]);
+    expect(chart.data[0].weightDisplay).toBe(11.25);
+  });
+
   it('speaks in reps for a bodyweight set', () => {
     const { container } = render(<ExerciseTrendChart points={at(0, 9, 9)} metric="est1rm" defaultUnit="lb" />);
     expect(container).toHaveTextContent('most reps 9');

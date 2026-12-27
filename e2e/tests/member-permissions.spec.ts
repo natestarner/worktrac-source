@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold, setMemberVisibility } from './support/auth';
-import { addOwnExercise, backToPicker, pickExercise } from './support/exercises';
+import { addOwnExercise, backToPicker, logSetAt, pickExercise } from './support/exercises';
 import { historyAction, closeHistoryMenu } from './support/history';
 import { appSettingRow, openAppSetting } from './support/appSettings';
 
@@ -84,6 +84,24 @@ test.describe('Member logins', () => {
     // greyed). The notice above is the reason in words.
     await expect(page.getByRole('button', { name: 'Log a workout', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Log a past workout', exact: true })).toHaveCount(0);
+  });
+
+  // The pencil and trash on a sibling's workout were live: the server refused the delete, and it stayed in
+  // the member's queue (regression, 2026-12-26).
+  test("a sibling's workout in progress has no Edit or Remove", async ({ page, request }) => {
+    const ownerEmail = await registerHousehold(page, request, 'Nate');
+    await pickExercise(page, 'Barbell Bench Press');
+    await logSetAt(page, 135, 5);
+    await backToPicker(page);
+    const list = page.locator('.session-exercises');
+    await expect(list.getByRole('button', { name: 'Remove' })).toBeVisible();
+    await addPerson(page, 'Sam');
+
+    const member = await addMemberLogin(page, request, ownerEmail, 'Sam');
+    await loginAs(page, member.email, member.password);
+    await page.locator('.app-chrome').getByRole('button', { name: /^Nate/ }).click();
+    await expect(list.getByText('135lb×5')).toBeVisible();
+    await expect(list.getByRole('button')).toHaveCount(0);
   });
 
   // ⚠️ THE ASSERTION THAT CANNOT BE MADE ANYWHERE ELSE.

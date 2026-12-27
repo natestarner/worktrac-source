@@ -15,9 +15,8 @@ async function openTab(page: Page, name: string, url: RegExp) {
 }
 
 // Ending a routine and the workout together, when the workout was the routine and nothing else
-// (Nate, 2026-12-06): ONE sheet. The routine's sheet shows its card (what was done) and which time
-// this is while it asks, and "End routine & workout" closes it with "Workout saved to History." --
-// no second screen. Whether the workout was only the routine is decided on the device at the Start
+// (Nate, 2026-12-06): ONE sheet. With every exercise done it is the workout's own (Nate, 2026-12-26),
+// and "End workout" closes it with "Workout saved to History." -- no second screen. Whether the workout was only the routine is decided on the device at the Start
 // tap (the run's freshWorkout), so it must read the same with no signal as online.
 //
 // A two-person household, so "who else trains with you?" is not asked.
@@ -55,12 +54,11 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
 
   assert: async (page, { personName }) => {
     await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
-    const ask = page.getByRole('dialog', { name: 'End Push Day?' });
-    await expect(ask.getByText('1 of 1 done · 1st time', { exact: true })).toBeVisible();
+    const ask = page.getByRole('dialog', { name: 'End this workout?' });
     const card = ask.locator('.brand-card');
     await expect(card.getByText(personName, { exact: true })).toBeVisible();
     await expect(card.locator('.brand-card__stat').first()).toHaveText(/^1\s*exercise$/);
-    await ask.getByRole('button', { name: 'End routine & workout' }).click();
+    await ask.getByRole('button', { name: 'End workout' }).click();
 
     // Nothing follows: the routine's card was the workout's.
     await expect(page.getByRole('dialog')).toHaveCount(0);

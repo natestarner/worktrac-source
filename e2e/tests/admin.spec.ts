@@ -46,12 +46,12 @@ test.describe('App Settings', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
     // Scope to the person pill bar: /Sam/ unscoped also matches the "Rest timer On/Off for Sam"
     // buttons on the Settings page, a strict-mode collision that flakes under parallel workers.
-    await expect(page.locator('.person-pill-bar').getByRole('button', { name: /Sam/ })).toBeVisible();
+    await expect(page.locator('.person-pill-scroll').getByRole('button', { name: /Sam/ })).toBeVisible();
 
     await openProfile(page);
     await (await openPersonSheet(page, 'Sam')).getByRole('button', { name: 'Remove Sam' }).click();
     await page.getByRole('dialog', { name: 'Remove Sam?' }).getByRole('button', { name: 'Remove' }).click();
-    await expect(page.locator('.person-pill-bar').getByRole('button', { name: /Sam/ })).toHaveCount(0);
+    await expect(page.locator('.person-pill-scroll').getByRole('button', { name: /Sam/ })).toHaveCount(0);
 
     // Switch default unit to kg.
     await openAppSettings(page, 'Units');
@@ -102,10 +102,11 @@ test.describe('App Settings', () => {
     const confirm = page.getByRole('dialog', { name: 'Remove Sam?' });
     await expect(confirm).toContainText('This permanently deletes all of their workouts, their own routines and their setup values.');
     await confirm.getByRole('button', { name: 'Remove' }).click();
-    // Scoped to .person-pill-bar for the same reason as the earlier /Sam/ checks in this
-    // file: an unscoped match can also catch the header's account-holder dropdown trigger
-    // or a per-person settings control showing the same name elsewhere on screen.
-    await expect(page.locator('.person-pill-bar').getByRole('button', { name: /Sam/ })).toHaveCount(0);
+    // Scoped to .person-pill-scroll (the pills, not the bar, which on a phone also holds the
+    // account button) for the same reason as the earlier /Sam/ checks in this file: an
+    // unscoped match can also catch the account-holder dropdown trigger or a per-person
+    // settings control showing the same name elsewhere on screen.
+    await expect(page.locator('.person-pill-scroll').getByRole('button', { name: /Sam/ })).toHaveCount(0);
   });
 
   test('a custom setup field lets each person set their own value for it', async ({ page, request }) => {

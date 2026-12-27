@@ -29,7 +29,7 @@ const loggedExercises = [
   { exerciseId: 2, exerciseName: 'Bench Press' },
 ];
 
-function setup({ bodyweightOnly, durationTracked, metric = 'est1rm', onMetricChange = vi.fn(), points = [] } = {}) {
+function setup({ bodyweightOnly, durationTracked, exerciseId = 1, onSelectExercise = vi.fn(), metric = 'est1rm', onMetricChange = vi.fn(), points = [] } = {}) {
   usePrs.mockReturnValue({ prs: loggedExercises });
   useExerciseTrend.mockReturnValue({ points, loading: false });
   useExerciseRecords.mockReturnValue({ records: { bodyweightOnly, durationTracked }, loading: false });
@@ -38,8 +38,8 @@ function setup({ bodyweightOnly, durationTracked, metric = 'est1rm', onMetricCha
     <MemoryRouter>
       <ExerciseTrendSection
         personId={7}
-        exerciseId={1}
-        onSelectExercise={vi.fn()}
+        exerciseId={exerciseId}
+        onSelectExercise={onSelectExercise}
         weeks={12}
         metric={metric}
         onMetricChange={onMetricChange}
@@ -48,6 +48,22 @@ function setup({ bodyweightOnly, durationTracked, metric = 'est1rm', onMetricCha
     </MemoryRouter>,
   );
 }
+
+describe('ExerciseTrendSection exercise', () => {
+  // Its last set deleted, the remembered exercise left the list, and the box named the first one over an
+  // empty chart (regression, 2026-12-26).
+  it.each([[99], [null]])('moves to the first exercise when the remembered one (%s) is not in the list', (exerciseId) => {
+    const onSelectExercise = vi.fn();
+    setup({ exerciseId, onSelectExercise });
+    expect(onSelectExercise).toHaveBeenCalledWith(1);
+  });
+
+  it('leaves one that is in the list alone', () => {
+    const onSelectExercise = vi.fn();
+    setup({ exerciseId: 2, onSelectExercise });
+    expect(onSelectExercise).not.toHaveBeenCalled();
+  });
+});
 
 describe('ExerciseTrendSection metric switcher', () => {
   it('offers all five metrics for a weighted exercise', () => {

@@ -86,9 +86,8 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
   // Mode-independent: this IS the parity claim.
   async assert(page) {
     await expect(page).toHaveURL(/\/app\/log$/);
-    const done = page.getByRole('dialog', { name: `End ${NAME}?` });
-    await expect(done.getByText(/^2 of 2 done/)).toBeVisible();
-    await done.getByRole('button', { name: 'End routine & workout' }).click();
+    const done = page.getByRole('dialog', { name: 'End this workout?' });
+    await done.getByRole('button', { name: 'End workout' }).click();
     // A household of one is asked who else trains (EndWorkoutSheet): the workout's card was shown.
     const workoutDone = page.getByRole('dialog', { name: 'Workout done' });
     await workoutDone.getByRole('button', { name: 'Just me' }).click();

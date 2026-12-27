@@ -104,6 +104,9 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
   simulator shows it (build 81 crashed at every launch). Times stay `Double`; the rules tests check.
 - `TimedRun.swift` and `ExerciseSearch.swift` repeat `timedPlay.js` and `exerciseSearch.js`: change both, and the
   cases in `shared/`.
+- **The Watch never moves on a timed routine that other people are in** (`follows`): it only shows it.
+- Everything stored on the Watch or in `WatchQueue` must still open after an update: a new field is optional, or the
+  sets waiting in it are lost.
 - `HuddleWatchFace` is its own target and App ID (`<app>.watchkitapp.face`).
 
 ## WebView and layout

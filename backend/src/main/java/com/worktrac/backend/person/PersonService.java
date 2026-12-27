@@ -31,6 +31,14 @@ public class PersonService {
 
     // The 403 a MANAGER gets on the owner's own person. Says who CAN, like PermissionInterceptor's
     // messages, and names nobody: the caller can already see the owner's name on screen.
+    /**
+     * On both refusals below, so a queued edit or delete of someone else's set can be dropped by the
+     * client instead of sitting in its outbox for good: nothing is lost, the server keeps the set as
+     * it is. A bare 403 can also come from a proxy in between, and must never drop anything. The
+     * client's copy is {@code READ_ONLY_PERSON} in {@code lib/queryClient.js}.
+     */
+    public static final String READ_ONLY_PERSON = "READ_ONLY_PERSON";
+
     static final String OWNER_ONLY = "Only the account owner can change their own workouts.";
 
     private final RoutineStepTargetRepository routineStepTargetRepository;
@@ -120,10 +128,10 @@ public class PersonService {
             return person;
         }
         if (!access.has(Permission.WRITE_OTHER_PEOPLE)) {
-            throw new ForbiddenException("You can only change your own workouts.");
+            throw new ForbiddenException("You can only change your own workouts.", READ_ONLY_PERSON);
         }
         if (isOwnersPersonClosedTo(person, access)) {
-            throw new ForbiddenException(OWNER_ONLY);
+            throw new ForbiddenException(OWNER_ONLY, READ_ONLY_PERSON);
         }
         return person;
     }

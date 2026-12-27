@@ -121,7 +121,6 @@ export default function OfflineBanner() {
             </>
           )}
         </span>
-        {pinned && reachableAgain && !checkFailed && <span>Your connection is back.</span>}
         {pinned && (
           <Button
             onClick={handleGoBackOnline}
@@ -139,8 +138,11 @@ export default function OfflineBanner() {
             Go back online
           </Button>
         )}
+        {/* A line of its own under the button. Beside it, either one moved the button sideways just as it
+            was being tapped (regression, 2026-12-26). */}
+        {pinned && reachableAgain && !checkFailed && <span style={{ flexBasis: '100%' }}>Your connection is back.</span>}
         {pinned && checkFailed && (
-          <span>Still can&rsquo;t reach the server: staying offline.</span>
+          <span style={{ flexBasis: '100%' }}>Still can&rsquo;t reach the server: staying offline.</span>
         )}
       </div>
       {showOutbox && <OutboxModalContainer online={online} onClose={() => setShowOutbox(false)} />}
