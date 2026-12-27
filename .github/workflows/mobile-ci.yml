@@ -83,6 +83,10 @@ jobs:
         timeout-minutes: 8
         run: bash ../scripts/widget-pictures.sh build/Build/Products/Debug-iphonesimulator/App.app mobile-ci-out/widgets
 
+      - name: Spoken exercises -- the phone can make an alert's sound from a name
+        timeout-minutes: 8
+        run: bash ../scripts/test-speech-files.sh mobile-ci-out/speech
+
       # The iPhone's screenshots are taken here too, in the same boot, rather than in one of their own.
       - name: iPhone -- screenshot, and the app starts (reaches the login screen)
         env:

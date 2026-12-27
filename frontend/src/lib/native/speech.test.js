@@ -26,12 +26,27 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('in a browser', () => {
   it("speaks with a voice that lives on the device, so it needs no signal", async () => {
-    const cloud = { default: false, localService: false, lang: 'en-US' };
-    const own = { default: true, localService: true, lang: 'en-US' };
+    const cloud = { name: 'Cloud (Premium)', default: false, localService: false, lang: 'en-US' };
+    const own = { name: 'Samantha', default: true, localService: true, lang: 'en-US' };
     voice.getVoices = () => [cloud, own];
     await speak('Next: Lunge');
     expect(voice.speak.mock.calls[0][0]).toMatchObject({ text: 'Next: Lunge', voice: own });
     expect(native.file).not.toHaveBeenCalled();
+  });
+
+  it('picks a better voice the person has downloaded, in their own accent if it can', async () => {
+    const make = (name, lang, isDefault = false) => ({ name, lang, default: isDefault, localService: true });
+    const [usual, enhanced, british, premium] = [
+      make('Samantha', 'en-US', true),
+      make('Evan (Enhanced)', 'en-US'),
+      make('Serena (Premium)', 'en-GB'),
+      make('Zoe (Premium)', 'en-US'),
+    ];
+    voice.getVoices = () => [usual, enhanced, british];
+    await speak('Lunge');
+    voice.getVoices = () => [usual, enhanced, british, premium];
+    await speak('Lunge');
+    expect(voice.speak.mock.calls.map(([words]) => words.voice)).toEqual([british, premium]);
   });
 
   it('is unlocked by a tap without a sound, and never talks over itself to do it', () => {

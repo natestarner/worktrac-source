@@ -22,14 +22,17 @@ final class SpokenSounds: NSObject {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 
-    /// The best English voice on this device, in the person's own English where it has one.
+    /// The most natural English voice on this device. People can download better ones than iOS comes with
+    /// (Settings, Accessibility), and between equals the person's own accent wins.
     static let voice: AVSpeechSynthesisVoice? = {
         let own = AVSpeechSynthesisVoice.currentLanguageCode()
         let language = own.hasPrefix("en") ? own : "en-US"
-        let best = AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language == language && $0.quality != .default }
-            .max { $0.quality.rawValue < $1.quality.rawValue }
-        return best ?? AVSpeechSynthesisVoice(language: language)
+        let better = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") && $0.quality != .default }
+        func rank(_ voice: AVSpeechSynthesisVoice) -> Int { voice.quality.rawValue * 2 + (voice.language == language ? 1 : 0) }
+        if let best = better.max(by: { rank($0) < rank($1) }) { return best }
+        guard let usual = AVSpeechSynthesisVoice(language: language) else { return nil }
+        // iOS can hand out the smallest copy of a voice while the fuller one is there too.
+        return AVSpeechSynthesisVoice(identifier: usual.identifier.replacingOccurrences(of: ".super-compact.", with: ".compact.")) ?? usual
     }()
 
     /// The file saying `text`, made now unless it already was. Main queue only; answers there, nil if it can't.

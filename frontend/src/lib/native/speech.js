@@ -69,6 +69,15 @@ export function primeSpeech() {
   voice.speak(silence);
 }
 
+// The most natural English voice that lives on the device, so it is the same with no signal: one the person
+// downloaded, which Apple marks in its name, in their own accent if there is one. Otherwise the usual voice.
+function bestVoice(voices, lang) {
+  const rank = (v) => (/premium/i.test(v.name) ? 4 : /enhanced/i.test(v.name) ? 2 : 0) + (v.lang === lang ? 1 : 0);
+  const own = voices.filter((v) => v.localService && v.lang.startsWith('en'));
+  const [best] = own.filter((v) => rank(v) > 1).sort((a, b) => rank(b) - rank(a));
+  return best ?? own.find((v) => v.default) ?? null;
+}
+
 /** Says it, in place of whatever was being said. `delayMs` leaves room for a beep first. */
 export async function speak(text, { delayMs = 0 } = {}) {
   stopSpeaking();
@@ -91,9 +100,8 @@ export async function speak(text, { delayMs = 0 } = {}) {
     if (mine !== turn) return;
     const words = new SpeechSynthesisUtterance(text);
     words.lang = navigator.language?.startsWith('en') ? navigator.language : 'en-US';
-    // A voice that lives on the device, so it is the same with no signal.
-    const own = voice.getVoices().find((v) => v.default && v.localService && v.lang.startsWith('en'));
-    if (own) words.voice = own;
+    const best = bestVoice(voice.getVoices(), words.lang);
+    if (best) words.voice = best;
     // Safari may have put the page's own sound to sleep for this, and the next beep needs it.
     words.onend = () => {
       quietAt = Date.now();
