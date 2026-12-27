@@ -49,7 +49,7 @@ class LateSetsTest {
     }
 
     private WorkoutSession set(Duration afterStart) {
-        return service.getOrCreateLiveSession(person, gym.plus(afterStart));
+        return service.getOrCreateLiveSession(person, gym.plus(afterStart), null);
     }
 
     private void end(Duration afterStart) {
@@ -101,7 +101,7 @@ class LateSetsTest {
     @Test
     void yesterdaysSetAndEndLeaveTodaysWorkoutOnAnotherDeviceAlone() {
         clock.advance(Duration.ofHours(24));
-        WorkoutSession today = service.getOrCreateLiveSession(person, clock.instant());
+        WorkoutSession today = service.getOrCreateLiveSession(person, clock.instant(), null);
         WorkoutSession yesterday = set(Duration.ZERO);
         assertThat(set(Duration.ofMinutes(5))).isSameAs(yesterday).isNotSameAs(today);
         end(Duration.ofMinutes(9));

@@ -696,7 +696,7 @@ export default function HelpTab() {
           <T>More options</T> under the exercises in the builder, then <T>Tags</T>: turn any workout type on or
           off, or add tags of your own, such as Hotel or Travel. A routine can have several. They&rsquo;re the same tags you use on
           exercises, and search on the <T>Routines</T> tab finds a routine by any of them. A shared link
-          shows the workout types, never your own tags. <ChipWait />
+          shows the workout type tags, never your own. <ChipWait />
         </p>
 
         <h3 className="help-h3">Targets</h3>
@@ -2352,6 +2352,11 @@ export default function HelpTab() {
         <p>
           <strong>Warm-up</strong> says <strong>Yes</strong> on a set you marked as one. Leave it empty for any
           other set.
+        </p>
+        <p>
+          <strong>Time Zone</strong> is where your device was when the workout started, such as
+          America/New_York. Workouts from before Huddle kept it are blank. It doesn&rsquo;t change how the
+          file&rsquo;s dates and times are read.
         </p>
         <p>
           Four columns carry what a timed routine saved: <strong>Time Taken (sec)</strong> for

@@ -134,7 +134,7 @@ class HistoryScaleTest extends AbstractIntegrationTest {
     }
 
     private WorkoutSession seedSession(Person person, Exercise exercise, Instant startedAt, BigDecimal weight) {
-        WorkoutSession session = new WorkoutSession(person, startedAt, true);
+        WorkoutSession session = new WorkoutSession(person, startedAt, true, null);
         session.setEndedAt(startedAt.plus(Duration.ofMinutes(20)));
         workoutSessionRepository.save(session);
         workoutSetRepository.save(new WorkoutSet(session, person, exercise, weight, 8, "lb",

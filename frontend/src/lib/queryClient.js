@@ -629,6 +629,9 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
       if (vars.clockTimed) payload.clockTimed = true;
       if (vars.weightNotRecorded) payload.weightNotRecorded = true;
       if (vars.repsNotRecorded) payload.repsNotRecorded = true;
+      // Where the device was at the tap, however late this is sent (V205). Never read here: by now it may be
+      // somewhere else. Absent on a set an older build queued, whose workout then doesn't say.
+      if (vars.mode !== 'session' && vars.timeZone) payload.timeZone = vars.timeZone;
       return vars.mode === 'session'
         ? logSetIntoSession(vars.sessionId, payload)
         : logLiveSet(vars.personId, payload);
@@ -1003,7 +1006,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
       const exerciseId = requireResolvedExerciseId(client, vars.exerciseId);
       return vars.mode === 'session'
         ? saveSessionExerciseNote(vars.sessionId, exerciseId, vars.note)
-        : saveLiveExerciseNote(vars.personId, { exerciseId, note: vars.note });
+        : saveLiveExerciseNote(vars.personId, { exerciseId, note: vars.note, timeZone: vars.timeZone });
     },
     onSettled: (data, _e, vars) => {
       // A live note may have just materialized the session -- use the returned session id.
@@ -1088,7 +1091,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
   // write, so starting a timed routine with no signal is the same as with one. `tempId` is how an End
   // tapped before this lands finds it (pendingLiveSetCreates / markCreatesEnded).
   define(START_WORKOUT_MUTATION_KEY, durable({
-    mutationFn: (vars) => startWorkout(vars.personId, { startedAt: vars.startedAt, routineRun: vars.routineRun }),
+    mutationFn: (vars) => startWorkout(vars.personId, { startedAt: vars.startedAt, routineRun: vars.routineRun, timeZone: vars.timeZone }),
     onSettled: (data, _e, vars) => {
       if (data?.id != null) {
         // The same three cases as LOG_SET's response: a workout ended before this landed is marked

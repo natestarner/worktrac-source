@@ -153,6 +153,16 @@ describe('reviewWrites', () => {
     expect(writes[1]).toMatchObject({ exerciseId: 2, elapsedSeconds: 52, idempotencyKey: 'review-rk7-1' });
   });
 
+  it('says where the routine was started, not where it is saved; one kept by an older build says nothing', () => {
+    const person = { personId: 7, runKey: 'rk7', groupKey: null, startedAt: '2026-12-07T18:00:00.000Z' };
+    const from = (p) => {
+      const run = reviewed({ 0: { 7: did(30, T0 + 40_000, { clockTimed: true }) } }, [p]);
+      return reviewWrites(run, 7, reviewRows(run, 7, { exerciseOf }))[0];
+    };
+    expect(from({ ...person, timeZone: 'Pacific/Auckland' }).timeZone).toBe('Pacific/Auckland');
+    expect(from(person)).not.toHaveProperty('timeZone');
+  });
+
   it("each person's writes are their own", () => {
     const people = [
       { personId: 7, runKey: 'rk7', groupKey: 'g', startedAt: '2026-12-07T18:00:00.000Z' },

@@ -133,6 +133,36 @@ and it must cost them nothing.
 Tests: `WarmupFlowTest`, `HistoryFingerprintTest`, `StatsFromHistoryCasesTest`, `ExerciseDetail.warmup.test.jsx`,
 `lib/warmup.test.js`, `parity-warmup.spec.ts`.
 
+## A workout's time zone (`workout_sessions.time_zone`, V205)
+
+`started_at` is an instant in UTC, which orders workouts and never repeats or skips an hour. It can't say what the
+clock on the wall read, or which day it was there. The IANA name of the device's zone beside it can, for good:
+the rules for that zone, daylight saving included, are looked up when they are needed. That pair is the usual
+advice for an event that has happened (an instant, plus the zone's name; Apple Health keeps the same).
+
+- **The name, never an offset.** `-05:00` is right only until the clocks change.
+- **Kept as the device gave it.** `Asia/Calcutta` and `Asia/Kolkata` are both valid; neither is rewritten.
+- **Read at the tap, on the device that logs**, and carried in the queued write (`deviceTimeZone()` in
+  `utils/datetime.js`; `TimeZone.current` on the Watch). A set replayed hours later in another city still
+  says where it was done. A timed routine's review uses the zone the routine started in.
+- **The workout's first write decides it, once.** No setter and `updatable = false`: later sets, edits, moving the start
+  and resuming all leave it alone, so a flight in the middle changes nothing.
+- **It can never refuse a workout.** `WorkoutTimeZone#known` turns a missing, unknown or overlong name into null
+  and logs it. An installed app from before 2.5 sends none.
+- **Null means "doesn't say".** Workouts from before V205 stay null. Never fill one in from the household, the
+  viewer or a neighboring workout: a guess can't be told from a fact later.
+- **A workout typed in afterwards** takes the zone of the device it is typed on, because its start was worked out
+  from that device's clock. One logged for somebody else takes the logger's.
+- **⚠️ Nothing is worked out from it yet.** Days, weeks, streaks and records still use the viewer's zone, the AI
+  connector the one chosen at approval, and History's months and the CSV UTC. Using it for any of those moves
+  existing workouts between days: that is a decision of its own, for every screen and both calculations at once.
+- **It is only in the CSV** (`import-export.md`), not in History or the live session, so `HistoryEpoch` was not
+  bumped and no device downloads its History again. V205 leaves existing rows as they were, `row_version` included.
+- Both covering indexes on `workout_sessions` include it, because their readers load the whole row.
+
+Tests: `WorkoutTimeZoneTest`, `lib/workoutZone.test.js`, `useViewerZone.test.jsx`, `WatchTests/main.swift`,
+`parity-workout-time-zone.spec.ts`.
+
 ## How weight applies to an exercise (`exercises.load_type`, V107/V108)
 
 A second axis BESIDE `tracking_type`, never folded into it: `tracking_type` is what you count (reps,
@@ -275,7 +305,7 @@ Full narrative: `docs/architecture/data-model.md`, "Exercise thumbnails".
   exercise a month names: every device would re-download its whole History once (`backend-core.md`).
 - **Every library exercise has one, and every key has its file.** `LibraryExerciseImagesTest` fails
   on an undrawn library exercise, a key with no file, and a file no key uses (each file ships in
-  every App Store build). Pins the count (750: 213 from V111, 103 from V118, 144 from V131, 34 from V162, 49 from V167, 173 from V172, 34 from V193).
+  every App Store build). Pins the count (786: 213 from V111, 103 from V118, 144 from V131, 34 from V162, 49 from V167, 173 from V172, 34 from V193, 36 from V213).
 - **The images are made outside this repo** (`../huddle-exercise-thumbnails`: `crosswalk.csv`,
   `final/168/`, `tools/finalize.py`). 428 are restyled RepDB drawings, so **the Help screen's
   "Exercise data by RepDB (repdb.co)" link must stay** (RepDB's licence; `HelpTab.test.jsx` pins it),

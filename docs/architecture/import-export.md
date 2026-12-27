@@ -192,11 +192,23 @@ After `Session End`, so no earlier column moves. Written only where a set has a 
   sets it came from, so a re-import skips the set rather than adding it twice (and doesn't fill in a
   distance on a set that is already there).
 
-### `Warm-up` (the last column)
+### `Warm-up`
 
 `Yes` on a set marked as a warm-up (V195), else blank, after `Distance Unit` so no earlier column moves.
 Not part of a set's identity, as with distance: a file from before the column matches the same sets, and
 neither adds them again nor takes a mark off. A file without it imports every set as an ordinary one.
+
+### `Time Zone` (the last column)
+
+The zone the device was in when the workout started (V205), as its IANA name (`America/New_York`); blank on a
+workout that doesn't say, which is every one from before 2.5. `data-model-reference.md`, "A workout's time zone".
+
+- **It describes the workout and converts nothing.** Every date and time in the file is still UTC, in both
+  directions: a file that names a zone reads exactly as it did without the column.
+- **One zone a workout.** An import takes the first one named among the workout's rows. A name we don't know is
+  read as blank and never rejects a row.
+- **Not part of a set's identity**: a file from before the column still matches the same sets. An import never
+  fills in a zone on a workout that is already there.
 
 ### `Set #` is advisory, never structural
 

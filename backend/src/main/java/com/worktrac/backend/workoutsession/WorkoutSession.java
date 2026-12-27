@@ -62,14 +62,22 @@ public class WorkoutSession {
     @Column(name = "routine_name", length = 200)
     private String routineName;
 
+    // The IANA time zone of the device that recorded it, when it started (V205). No setter: where a workout
+    // was done doesn't change when its times are corrected or somebody logs into it from elsewhere. Null
+    // means nobody said, never UTC.
+    @Column(name = "time_zone", length = 64, updatable = false)
+    private String timeZone;
+
     protected WorkoutSession() {
     }
 
-    public WorkoutSession(Person person, Instant startedAt, boolean manual) {
+    /** {@code timeZone} as the device sent it: one we don't know is left out ({@link WorkoutTimeZone}). */
+    public WorkoutSession(Person person, Instant startedAt, boolean manual, String timeZone) {
         this.person = person;
         this.startedAt = startedAt;
         this.lastActivityAt = startedAt;
         this.manual = manual;
+        this.timeZone = WorkoutTimeZone.known(timeZone);
     }
 
     @PrePersist
@@ -129,6 +137,10 @@ public class WorkoutSession {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getTimeZone() {
+        return timeZone;
     }
 
     public String getRoutineName() {

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { VIEWER_ZONE } from '../../hooks/useStatsFromHistory';
+import { useViewerZone } from '../../hooks/useViewerZone';
 import { filterRoutines } from '../../utils/routineCard';
 import { routineExercises } from '../../utils/routineTrends';
 import Card from '../shared/Card';
@@ -20,9 +20,10 @@ import { lastText, timesText, upCount, withWords } from './routineWords';
 const SEARCH_FROM = 8;
 
 function RoutineRow({ entry, weeks, windowStart, catalogById, styles, unit, end, onOpen }) {
+  const zone = useViewerZone();
   const up = useMemo(
-    () => upCount(withWords(routineExercises(entry, { weeks, zone: VIEWER_ZONE, now: Date.now(), windowStart, styles }), unit, styles)),
-    [entry, weeks, windowStart, styles, unit],
+    () => upCount(withWords(routineExercises(entry, { weeks, zone, now: Date.now(), windowStart, styles }), unit, styles)),
+    [entry, weeks, windowStart, styles, unit, zone],
   );
   return (
     <li>

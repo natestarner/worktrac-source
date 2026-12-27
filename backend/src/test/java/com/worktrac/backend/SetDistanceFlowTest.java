@@ -148,17 +148,17 @@ class SetDistanceFlowTest extends AbstractIntegrationTest {
         log(run(2190, 4.1, "mi"));
         log(run(480, null, null));
         String csv = csv(personId);
-        assertThat(csv.split("\n")[0].trim()).endsWith(",Session End,Distance,Distance Unit,Warm-up");
-        assertThat(csv.split("\n")[1].trim()).endsWith(",4.10,mi,");
-        assertThat(csv.split("\n")[2].trim()).endsWith(",,,");
+        assertThat(csv.split("\n")[0].trim()).endsWith(",Session End,Distance,Distance Unit,Warm-up,Time Zone");
+        assertThat(csv.split("\n")[1].trim()).endsWith(",4.10,mi,,");
+        assertThat(csv.split("\n")[2].trim()).endsWith(",,,,");
 
         long other = objectMapper.readTree(send(post("/api/people"), Map.of("name", "Sam"))).get("id").asLong();
         assertThat(importInto(other, csv).get("setCount").asInt()).isEqualTo(2);
         // The workout was still going, so its end is the one cell that differs.
-        assertThat(csv(other).split("\n")[1].trim()).endsWith(",4.10,mi,");
+        assertThat(csv(other).split("\n")[1].trim()).endsWith(",4.10,mi,,");
 
-        // A file from before the last three columns names the same sets.
-        String older = csv.lines().map(l -> l.trim().replaceAll(",[^,]*,[^,]*,[^,]*$", "")).reduce((a, b) -> a + "\n" + b).orElseThrow();
+        // A file from before the last four columns names the same sets.
+        String older = csv.lines().map(l -> l.trim().replaceAll(",[^,]*,[^,]*,[^,]*,[^,]*$", "")).reduce((a, b) -> a + "\n" + b).orElseThrow();
         assertThat(older.split("\n")[0]).endsWith(",Session End");
         assertThat(importInto(other, older).get("setCount").asInt()).isZero();
         assertDistance(read("/api/people/" + other + "/history").get(0).get("entries").get(0).get("sets").get(0), 4.1, "mi");

@@ -31,6 +31,16 @@ export function localeFormat(date, options) {
   return formatter.format(date);
 }
 
+// The IANA zone this device is in right now ("America/New_York"), or null when it won't say. Asked each time
+// and never kept: a phone changes zone with the app open.
+export function deviceTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null; // a device set to a zone its browser doesn't know: never a reason to stop anything
+  }
+}
+
 const MONTH_DAY = { month: 'short', day: 'numeric' };
 const MONTH_DAY_YEAR = { month: 'short', day: 'numeric', year: 'numeric' };
 const WEEKDAY_MONTH_DAY = { weekday: 'long', month: 'short', day: 'numeric' };

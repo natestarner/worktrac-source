@@ -26,6 +26,9 @@ import java.time.Instant;
 // distance and distanceUnit (V178) are optional, beside a time only, and have NO bean validation either:
 // SetDistance drops one that can't be stored and the set keeps its time.
 //
+// timeZone (V205) is the IANA zone the device was in at the tap, sent on every live set because any of them
+// may be the one that starts the workout. No validation: WorkoutTimeZone keeps a name it knows.
+//
 // durationSeconds is sent instead of a rep count for a duration-tracked exercise (a plank, a
 // loaded carry). It is NOT @NotNull-paired with reps here on purpose -- which measure a payload is
 // allowed to carry depends on the exercise, which bean validation cannot see. WorkoutSetService
@@ -46,8 +49,18 @@ public record LogSetRequest(
         Boolean weightNotRecorded,
         Boolean repsNotRecorded,
         BigDecimal distance,
-        String distanceUnit
+        String distanceUnit,
+        String timeZone
 ) {
+
+    // The shape before timeZone (V205), kept so existing callers and tests compile.
+    public LogSetRequest(Long exerciseId, BigDecimal weight, Integer reps, Integer durationSeconds,
+                          String idempotencyKey, Instant clientLoggedAt, LogSetRoutineRun routineRun,
+                          Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded,
+                          Boolean repsNotRecorded, BigDecimal distance, String distanceUnit) {
+        this(exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt, routineRun,
+                elapsedSeconds, clockTimed, weightNotRecorded, repsNotRecorded, distance, distanceUnit, null);
+    }
 
     // The shape before distance (V178), kept so existing callers and tests compile.
     public LogSetRequest(Long exerciseId, BigDecimal weight, Integer reps, Integer durationSeconds,
@@ -55,7 +68,7 @@ public record LogSetRequest(
                           Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded,
                           Boolean repsNotRecorded) {
         this(exerciseId, weight, reps, durationSeconds, idempotencyKey, clientLoggedAt, routineRun,
-                elapsedSeconds, clockTimed, weightNotRecorded, repsNotRecorded, null, null);
+                elapsedSeconds, clockTimed, weightNotRecorded, repsNotRecorded, null, null, null);
     }
 
     // The phase-5 shape before repsNotRecorded (V148), kept so existing callers and tests compile.

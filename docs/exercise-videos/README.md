@@ -163,3 +163,9 @@ has 10. Checked by the embed check and by stills through each video, not by ear.
 was the dumbbell version, so it moved to Dumbbell Bulgarian Split Squat and the bodyweight one has a new video.
 **Hike, Swim and Sprint have none on purpose** (Nate: only with a really good one), so the admin Videos tab lists
 them.
+
+## 2026-12-27: the home workout moves (`V214`)
+
+`library-videos-2026-12-27-batch-5.csv`, one for each of the 36 V210 exercises, checked the same way. The weaker
+ones, to replace if a better one turns up: Straight-Arm Sit-up (12 seconds) and Dumbbell Burpee (11 seconds),
+both short.
