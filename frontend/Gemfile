@@ -5,3 +5,6 @@
 source "https://rubygems.org"
 
 gem "fastlane", "2.240.1"
+
+# fastlane/listing_test.rb
+gem "minitest", "~> 5.25", group: :test

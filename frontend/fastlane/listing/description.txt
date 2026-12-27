@@ -1,0 +1,48 @@
+One screen, everyone's workout.
+
+Huddle is the workout log for people who lift in the same room: couples, lifting partners, parents and teens. Prop up an iPad or a phone where you can all see it. Tap a name, log the set, and trade places. Everyone keeps their own weights, history, records and rest timer.
+
+ONE CLOCK FOR EVERYONE
+Build a routine with a warm-up, rounds that repeat and a cool-down, then start it once for the whole group. One clock keeps time, each person sees their own weight and reps under their name, and everyone's sets land in their own history.
+
+LOG A SET IN TWO TAPS
+Weight and reps fill in from last time, so most sets are one tap and go. What you did last session is right there on the screen.
+
+SEE WHO'S READY
+A ring around a name means their rest timer is still running. When it fills, they're ready to go. No more asking whose turn it is.
+
+ON YOUR APPLE WATCH
+Leave your iPhone in your bag or in another room. Tap a routine or a single exercise on your Watch, set the weight with the Digital Crown and log the set, for you or for someone else. Rest runs around the edge of the screen. Allow Apple Health, and your wrist gets a tap when it's up. Timed routines play there too, and when you do one with other people, your Watch follows along.
+
+ON YOUR LOCK SCREEN
+See your rest timer, or the exercise you're on in a timed routine, without unlocking your iPhone. With iOS 26 and Apple Health allowed, it can move on to each exercise by itself.
+
+WORKS WITH APPLE HEALTH
+On iPhone, turn it on and the workouts you finish are saved to Apple Health. On Apple Watch, allow it and Huddle shows your heart rate and saves the workout. We never receive or store your heart rate.
+
+PLAN EVERY SET
+Give each round of a timed routine its own weight and reps. In a routine you do at your own pace, set targets for each exercise, or leave them out and pick up from last time.
+
+RUNS, RIDES AND ROWING TOO
+Add the distance to your time, and Huddle works out your pace or speed and keeps your longest and your best.
+
+WORKS WITH NO SIGNAL
+Basement gym? Every set, edit and note saves on your device first and syncs when you're back online, without double-logging. Your history, records and routines stay readable the whole time.
+
+KNOW WHEN YOU BEAT YOUR BEST
+Huddle tracks your best estimated 1RM, your heaviest weight and your biggest single workout for every exercise, and celebrates each record as it happens.
+
+SEE YOUR PROGRESS
+Charts for every lift, a consistency calendar, and the muscles you've trained lately, for each person.
+
+BUILT FOR IPHONE AND IPAD
+A "rest's up" notification when your phone is locked, a screen that stays awake during a workout, and your data exported whenever you want it.
+
+FREE FOR EVERYONE IN THE HOUSE
+Everybody gets their own log and routines at no cost, with no ads. Free shows your last 90 days of history. Huddle Plus adds your lifetime history, all-time records, importing past workouts, personal logins for anyone who wants one, Trusted logins so another adult can log for everyone, and questions about your training answered by Claude, ChatGPT or Grok. You choose whose workouts it can see.
+
+SUBSCRIPTIONS
+Huddle Plus and Huddle Pro are auto-renewing subscriptions, charged to your Apple Account. They renew automatically unless you cancel at least 24 hours before the end of the period; manage or cancel them in your Apple Account settings.
+
+Terms of Use: https://huddle.fitness/terms.html
+Privacy Policy: https://huddle.fitness/privacy.html
