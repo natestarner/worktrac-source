@@ -43,6 +43,30 @@ describe('HouseholdPlates', () => {
     await waitFor(() => expect(setHouseholdPlates).toHaveBeenCalledWith('kg', null));
   });
 
+  it('keeps change plates closed and off, and adds them to a full gym set', async () => {
+    render(<HouseholdPlates />);
+    expect(screen.queryByText('0.25 lb')).toBeNull();
+    press(/^Change plates.*None/);
+    press('One pair more of 0.5 lb');
+    press('One pair more of 1.25 lb');
+    press('Save plates');
+    await waitFor(() => expect(auth.current.refreshPeople).toHaveBeenCalled());
+    expect(setHouseholdPlates.mock.calls).toEqual([['lb', { 1.25: 1, 0.5: 1 }]]);
+  });
+
+  it('keeps their change plates when they go back to a full gym set, and can take the last one off', async () => {
+    auth.current.account = { defaultUnit: 'kg', plates: { kg: { 20: 3, 0.5: 1 } } };
+    render(<HouseholdPlates />);
+    press('Full gym set');
+    press('Save plates');
+    await waitFor(() => expect(setHouseholdPlates).toHaveBeenLastCalledWith('kg', { 0.5: 1 }));
+    press('Full gym set');
+    press(/^Change plates.*1 size/);
+    press('One pair fewer of 0.5 kg');
+    press('Save plates');
+    await waitFor(() => expect(setHouseholdPlates).toHaveBeenLastCalledWith('kg', null));
+  });
+
   it('keeps the change and says so when the save fails', async () => {
     setHouseholdPlates.mockRejectedValue(new Error('nope'));
     render(<HouseholdPlates />);

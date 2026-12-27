@@ -11,6 +11,12 @@ export const PLATE_SIZES = {
   lb: [55, 45, 35, 25, 10, 5, 2.5],
   kg: [25, 20, 15, 10, 5, 2.5, 1.25],
 };
+// Change plates, for steps smaller than 5 lb (2.5 kg). Few people own any, so a household has none until it
+// says so, whether it lists its other plates or not.
+export const CHANGE_SIZES = {
+  lb: [1.25, 1, 0.75, 0.5, 0.25],
+  kg: [1, 0.75, 0.5, 0.25],
+};
 const OFF_AT_FIRST = { lb: [55], kg: [] };
 
 // No list of plates yet means an ordinary gym: every size it usually has, as many as it takes.
@@ -69,7 +75,10 @@ export function isMachine(exercise) {
 //
 // A bar entered in the other unit becomes the bar of this one it stands for: 45 lb is a 20 kg bar, not a
 // 20.4 kg one, which no plates could bring to a round number.
-export const BAR_STEP = { lb: 5, kg: 2.5 };
+const CONVERTED_BAR_STEP = { lb: 5, kg: 2.5 };
+
+// What − and + change a bar by: they come in 44, 35, 33 and 15 lb too.
+export const BAR_STEP = { lb: 1, kg: 0.5 };
 
 export function usualBarWeight(exercise, unit) {
   return isMachine(exercise) ? 0 : defaultBarWeight(exercise, unit);
@@ -79,17 +88,27 @@ export function barWeightFor(exercise, unit) {
   if (exercise.barWeight == null) return usualBarWeight(exercise, unit);
   const weight = Number(exercise.barWeight);
   if ((exercise.barUnit || 'lb') === unit) return weight;
-  return Math.round(convertWeight(weight, exercise.barUnit || 'lb', unit) / BAR_STEP[unit]) * BAR_STEP[unit];
+  return Math.round(convertWeight(weight, exercise.barUnit || 'lb', unit) / CONVERTED_BAR_STEP[unit]) * CONVERTED_BAR_STEP[unit];
 }
 
 export function showsPlates(exercise) {
   return canLoadPlates(exercise) && (exercise.showPlates ?? usesBarByDefault(exercise));
 }
 
-// The household's own pairs of each size, or a full gym set (AccountDto.plates; an older snapshot has none).
+// The household's own pairs of each size, or null for a full gym set (AccountDto.plates; an older snapshot has
+// none). A list with only change plates in it is still a full gym set, with those beside it.
 export function householdPairs(account, unit) {
   const own = account?.plates?.[unit];
-  return own ? Object.fromEntries(PLATE_SIZES[unit].map((p) => [p, Number(own[p] ?? 0)])) : null;
+  if (!own || !PLATE_SIZES[unit].some((p) => own[p] != null)) return null;
+  return countsOf(PLATE_SIZES[unit], own);
+}
+
+export function householdChange(account, unit) {
+  return countsOf(CHANGE_SIZES[unit], account?.plates?.[unit]);
+}
+
+function countsOf(sizes, own) {
+  return Object.fromEntries(sizes.map((p) => [p, Number(own?.[p] ?? 0)]));
 }
 
 // What How-to shows for the weight on screen: { title, text, plates, unit }, or null where there is nothing to load.
@@ -97,7 +116,11 @@ export function platesForWeight(weight, { exercise, unit, account }) {
   if (!showsPlates(exercise)) return null;
   const machine = isMachine(exercise);
   const bar = barWeightFor(exercise, unit);
-  const { status, plates, total } = loadBar(weight, { unit, bar, pairs: householdPairs(account, unit) ?? undefined });
+  const { status, plates, total } = loadBar(weight, {
+    unit,
+    bar,
+    pairs: { ...(householdPairs(account, unit) ?? defaultPairs(unit)), ...householdChange(account, unit) },
+  });
   const asked = `${Number(weight)}`;
   if (status === 'under' || total === 0) return null;
 
@@ -109,7 +132,7 @@ export function platesForWeight(weight, { exercise, unit, account }) {
 }
 
 // Every plate is a whole number of these, in pounds and in kilos alike, so the sums below are exact.
-const STEP = 1.25;
+const STEP = 0.25;
 
 // The plates for one side, heaviest first, and the weight they really make:
 //   { status, plates, total }
@@ -123,7 +146,7 @@ export function loadBar(weight, { unit, bar, pairs = defaultPairs(unit) }) {
   const target = Number(weight);
   if (!Number.isFinite(target) || target < bar) return { status: 'under', plates: [], total: bar };
 
-  const sizes = PLATE_SIZES[unit].filter((p) => pairs[p] > 0);
+  const sizes = [...PLATE_SIZES[unit], ...CHANGE_SIZES[unit]].filter((p) => pairs[p] > 0);
   const wanted = (target - bar) / 2 / STEP;
   const top = Math.ceil(wanted) + (sizes[0] ?? 0) / STEP;
 

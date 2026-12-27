@@ -4,18 +4,24 @@ import { useId } from 'react';
 // charcoal plates, each with one thin peach stripe). Every plate carries its number, so nothing repeats
 // it, and no clip is drawn: it read as one more small plate.
 //
-// 55 to 10 lb (25 to 5 kg) are one height and get thinner, as bumper plates are; only the smallest two are
-// small. The widths are real ones in proportion, squeezed together when the bar is full and never so far
+// 55 to 10 lb (25 to 5 kg) are one height and get thinner, as bumper plates are; only the smallest two and
+// the change plates are small. The widths are real ones in proportion, squeezed together when the bar is full and never so far
 // that a number stops being readable. Drawing only: the colors are tokens in index.css (.plate-bar).
 const WIDTH = 342;
 const HEIGHT = 186;
 const MIDDLE = 92;
 const TALL = 168;
 
-// How thick each is beside a 45 lb plate or a 20 kg one, and how tall the two small ones are.
+// How thick each is beside a 45 lb plate or a 20 kg one, and how tall the small ones are.
 const SHAPES = {
-  lb: { 55: [1.15], 45: [1], 35: [0.85], 25: [0.62], 10: [0.36], 5: [0.3, 78], 2.5: [0.3, 60] },
-  kg: { 25: [1.1], 20: [1], 15: [0.81], 10: [0.55], 5: [0.36], 2.5: [0.3, 78], 1.25: [0.3, 60] },
+  lb: {
+    55: [1.15], 45: [1], 35: [0.85], 25: [0.62], 10: [0.36], 5: [0.3, 78], 2.5: [0.3, 60],
+    1.25: [0.3, 50], 1: [0.3, 46], 0.75: [0.3, 42], 0.5: [0.3, 38], 0.25: [0.3, 34],
+  },
+  kg: {
+    25: [1.1], 20: [1], 15: [0.81], 10: [0.55], 5: [0.36], 2.5: [0.3, 78], 1.25: [0.3, 60],
+    1: [0.3, 50], 0.75: [0.3, 44], 0.5: [0.3, 38], 0.25: [0.3, 34],
+  },
 };
 const COLLAR_X = 34;
 const FIRST_PLATE_X = 44;

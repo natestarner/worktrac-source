@@ -1687,12 +1687,18 @@ export default function HelpTab() {
         <ul>
           <li>
             <strong>Your bar.</strong> A bar counts as 45 lb (20 kg), an EZ bar as 25 lb (10 kg) and a trap bar as
-            60 lb (25 kg) until you change it in <T>Customize</T>. It&rsquo;s per person and per exercise.
+            60 lb (25 kg) until you change it in <T>Customize</T>, to any weight: 33, 35 or 44 lb, for
+            example. It&rsquo;s per person and per exercise.
           </li>
           <li>
             <strong>Your plates.</strong> It starts with a full gym set. If you lift at home, the account owner
             can say how many pairs you own in <T>App settings</T> &rarr; <T>Your plates</T>. It&rsquo;s one list
             for everyone, and it&rsquo;s where 55 lb plates are turned on.
+          </li>
+          <li>
+            <strong>Change plates.</strong> If you have the tiny ones, 1.25 lb down to 0.25 lb (1 kg down to
+            0.25 kg), add them under <T>Change plates</T> in the same place. They go on last, to make weights
+            the ordinary plates can&rsquo;t.
           </li>
           <li>
             <strong>Machines you load with plates.</strong> Turn on <T>Show them in How-to</T> in the

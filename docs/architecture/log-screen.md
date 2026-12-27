@@ -1392,6 +1392,10 @@ the plate and nowhere else, and there is no clip, because it "looks like a small
   personalized, for the reason a note does (`PersonExerciseService#listForPerson`).
 - **A bar entered in the other unit is the bar it stands for** (45 lb is 20 kg), not its exact conversion, which no plates
   could bring to a round number.
+- **Change plates** (1.25 to 0.25 lb, 1 to 0.25 kg; Nate, 2026-12-27: "What about small change weights, and different
+  weighted bars?") belong to the household like the rest, but sit closed under the list and start at none, because
+  few people own any and a gym's set doesn't include them. So a stored list with nothing but change plates still means a
+  full gym set. A bar can be any weight, and − and + move it by 1 lb (0.5 kg).
 - **Machines are off until somebody turns them on**, and weigh nothing until they say what the empty one weighs.
   A landmine and a T-bar load at one end, so "each side" would be wrong and they have no switch.
 

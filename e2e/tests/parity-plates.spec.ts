@@ -32,11 +32,13 @@ forEachConnectivityMode<void>('How-to shows the plates for the weight on screen,
     await expect(load(page).getByRole('img', { name: 'On each side, from the inside out: 45, 25 pounds' })).toBeVisible();
     await close(page);
 
-    // Their own: a 35 lb bar, one pair of each plate, two of 5 lb, and no 45s.
+    // Their own: a 35 lb bar, one pair of each plate, two of 5 lb, no 45s, and a pair of 0.5 lb change plates.
     await page.getByRole('button', { name: 'Customize this exercise' }).click();
     await page.getByRole('button', { name: /Household.s plates/ }).click();
     await page.getByRole('button', { name: 'What we own' }).click();
     await page.getByRole('button', { name: 'One pair fewer of 45 lb' }).click();
+    await page.getByRole('button', { name: /Change plates/ }).click();
+    await page.getByRole('button', { name: 'One pair more of 0.5 lb' }).click();
     await page.getByRole('button', { name: 'Save plates' }).click();
     await expect(page.getByRole('button', { name: /Household.s plates/ })).toContainText('What we own');
     const bar = page.getByRole('textbox', { name: 'Your bar (lb)' });
@@ -61,9 +63,13 @@ forEachConnectivityMode<void>('How-to shows the plates for the weight on screen,
     await expect(load(page).getByRole('img', { name: 'On each side, from the inside out: 35, 10, 5 pounds' })).toBeVisible();
     await close(page);
 
+    await howTo(page, 136);
+    await expect(load(page).getByRole('img', { name: 'On each side, from the inside out: 35, 10, 5, 0.5 pounds' })).toBeVisible();
+    await close(page);
+
     // More than these plates make.
     await howTo(page, 225);
-    await expect(load(page).getByText('Each side · 200 lb, the closest to 225 your plates can make')).toBeVisible();
+    await expect(load(page).getByText('Each side · 201 lb, the closest to 225 your plates can make')).toBeVisible();
     await close(page);
 
     await howTo(page, 35);

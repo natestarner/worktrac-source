@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   barWeightFor,
   canLoadPlates,
+  CHANGE_SIZES,
   defaultBarWeight,
   defaultPairs,
+  householdPairs,
   loadBar,
+  MAX_PAIRS,
   PLATE_SIZES,
   platesForWeight,
   showsPlates,
@@ -73,6 +76,21 @@ describe('loadBar', () => {
     expect(lb(90, { bar: 0 })).toEqual({ status: 'exact', plates: [45], total: 90 });
   });
 
+  it('makes the small steps with change plates, once there are some', () => {
+    const own = { ...defaultPairs('lb'), 1.25: 1, 1: 1, 0.75: 1, 0.5: 1, 0.25: 1 };
+    expect(lb(187.5)).toMatchObject({ status: 'closest' });
+    expect(lb(187.5, { pairs: own })).toEqual({ status: 'exact', plates: [45, 25, 1.25], total: 187.5 });
+    expect(lb(136, { pairs: own })).toEqual({ status: 'exact', plates: [45, 0.5], total: 136 });
+    expect(lb(138, { pairs: own })).toEqual({ status: 'exact', plates: [45, 1.25, 0.25], total: 138 });
+    for (let weight = 45; weight <= 1000; weight += 0.5) expect(lb(weight, { pairs: own }).total).toBe(weight);
+    expect(kg(61, { pairs: { ...defaultPairs('kg'), 0.5: 1 } })).toEqual({ status: 'exact', plates: [20, 0.5], total: 61 });
+  });
+
+  it('is quick with the longest list on the heaviest weight there can be', () => {
+    const all = Object.fromEntries([...PLATE_SIZES.lb, ...CHANGE_SIZES.lb].map((p) => [p, MAX_PAIRS]));
+    expect(lb(9999.99, { pairs: all })).toMatchObject({ status: 'closest' });
+  });
+
   it('always adds up to what it says, for every weight a gym bar can hold', () => {
     for (let weight = 45; weight <= 1000; weight += 0.5) {
       const { plates, total, status } = lb(weight);
@@ -127,6 +145,19 @@ describe('what How-to shows for a weight', () => {
     expect(platesForWeight(225, { exercise: BENCH, unit: 'lb', account }).plates).toEqual([45, 10, 10]);
     expect(text(225, BENCH, 'lb', account)).toBe('Each side · 175 lb, the closest to 225 your plates can make');
     expect(platesForWeight(100, { exercise: BENCH, unit: 'kg', account }).plates).toEqual([25, 15]);
+  });
+
+  it('adds the household’s change plates to a full gym set, or to its own', () => {
+    const gym = { plates: { lb: { 0.5: 1 } } };
+    expect(householdPairs(gym, 'lb')).toBeNull();
+    expect(platesForWeight(226, { exercise: BENCH, unit: 'lb', account: gym }).plates).toEqual([45, 45, 0.5]);
+    const home = { plates: { lb: { 45: 1, 0.5: 1 } } };
+    expect(platesForWeight(136, { exercise: BENCH, unit: 'lb', account: home }).plates).toEqual([45, 0.5]);
+  });
+
+  it('loads any bar', () => {
+    expect(text(133, { ...BENCH, barWeight: 33, barUnit: 'lb' })).toBe('Each side · 133 lb with your 33 lb bar');
+    expect(text(134, { ...BENCH, barWeight: 44, barUnit: 'lb' })).toBe('Each side · 134 lb with your 44 lb bar');
   });
 
   it('uses the person’s own bar, and a bar entered in the other unit is the one it stands for', () => {

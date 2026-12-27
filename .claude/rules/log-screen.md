@@ -170,6 +170,7 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
 - **The plates are worked out on the device** (`utils/plates.js`, `PlateBar.jsx`) from the weight on screen, this
   person's bar (Customize, V194) and the household's plates (owner only, V193). Never a number on Log itself, never on
   the Watch (Nate, 2026-12-26). No number beside the drawing repeats a plate's, and no clip is drawn.
+  Change plates are off, and closed in the list, until a household adds some; alone they keep the full gym set.
 - Body drawings show only when `hooks/useMuscleMap.js` says so (off by default). Names always show.
   Components default to OFF. `PERSON_DEFAULTS.bodyFigure` stays per device.
 - "Add muscles worked" opens Customize; not for library exercises or temp rows. `onMusclesSaved`

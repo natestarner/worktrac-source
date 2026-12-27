@@ -18,9 +18,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -88,10 +90,26 @@ class PlatesTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("change plates are listed only where there are some, and alone they leave the full gym set as it is")
+    void changePlates() throws Exception {
+        plates(owner, "lb", Map.of("0.5", 1, "1.25", 2, "1", 0)).andExpect(status().isOk());
+        assertThat(accountPlates(owner).toString()).isEqualTo("{\"lb\":{\"1.25\":2,\"0.5\":1}}");
+        plates(owner, "lb", Map.of("45", 1, "0.25", 1)).andExpect(status().isOk());
+        assertThat(accountPlates(owner).toString()).isEqualTo(
+                "{\"lb\":{\"55\":0,\"45\":1,\"35\":0,\"25\":0,\"10\":0,\"5\":0,\"2.5\":0,\"0.25\":1}}");
+        plates(owner, "lb", Map.of("0.5", 0)).andExpect(status().isOk());
+        assertThat(accountPlates(owner)).isEmpty();
+        plates(owner, "kg", Map.of("0.6", 1)).andExpect(status().isBadRequest());
+    }
+
+    @Test
     @DisplayName("the longest list there can be fits, and nonsense is refused")
     void householdPlatesLimits() throws Exception {
-        plates(owner, "lb", Map.of("55", 20, "45", 20, "35", 20, "25", 20, "10", 20, "5", 20, "2.5", 20)).andExpect(status().isOk());
-        plates(owner, "kg", Map.of("25", 20, "20", 20, "15", 20, "10", 20, "5", 20, "2.5", 20, "1.25", 20)).andExpect(status().isOk());
+        plates(owner, "lb", twentyOfEach("55", "45", "35", "25", "10", "5", "2.5", "1.25", "1", "0.75", "0.5", "0.25"))
+                .andExpect(status().isOk());
+        plates(owner, "kg", twentyOfEach("25", "20", "15", "10", "5", "2.5", "1.25", "1", "0.75", "0.5", "0.25"))
+                .andExpect(status().isOk());
+        assertThat(accountPlates(owner).get("kg")).hasSize(11);
         String kept = accountPlates(owner).toString();
         plates(owner, "lb", Map.of("44", 1)).andExpect(status().isBadRequest());
         plates(owner, "lb", Map.of("45", 21)).andExpect(status().isBadRequest());
@@ -147,6 +165,10 @@ class PlatesTest extends AbstractIntegrationTest {
         bar(owner, nate, true, 10000.0, "lb").andExpect(status().isBadRequest());
         bar(owner, nate, true, 45.0, "st").andExpect(status().isBadRequest());
         assertThat(row(nate)).isNull();
+    }
+
+    private static Map<String, Integer> twentyOfEach(String... sizes) {
+        return Arrays.stream(sizes).collect(Collectors.toMap(size -> size, size -> 20));
     }
 
     private ResultActions plates(String token, String unit, Map<String, Integer> pairs) throws Exception {

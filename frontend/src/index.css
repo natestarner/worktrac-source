@@ -7883,6 +7883,10 @@ p.household-plates-note + .household-plates {
   font-weight: var(--weight-normal);
 }
 
+.change-plates {
+  border-top: 1px solid var(--color-border);
+}
+
 /* "Plates" in Customize. */
 .plates-field .stepper-row {
   position: relative;
