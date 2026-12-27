@@ -168,6 +168,7 @@ public class ProgramShareService {
         for (ProgramWorkout workout : source.getWorkouts()) {
             workouts.add(new NewWorkout<>(workout.getWeek(), workout.getRoutine(), workout.getId()));
         }
+        programRoutines.loadWhole(source.getWorkouts().stream().map(workout -> workout.getRoutine().getId()).toList());
         ProgramRoutines.Copier copier = programRoutines.copier(access, label);
         Program made = programService.createWithRoutines(access, copy, workouts,
                 (program, routine) -> copier.copyInto(program.getId(), person, routine));
