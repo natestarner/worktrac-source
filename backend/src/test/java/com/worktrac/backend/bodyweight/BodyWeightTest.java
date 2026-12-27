@@ -148,7 +148,9 @@ class BodyWeightTest extends AbstractIntegrationTest {
         send(member, put(tracking(nate)), Map.of("enabled", false)).andExpect(status().isForbidden());
         assertThat(weights(owner, nate)).hasSize(1);
 
-        turnOn(member, sam);
+        // Whether somebody is an adult is not for their own sign-in to say.
+        send(member, put(tracking(sam)), Map.of("enabled", true, "adult", true)).andExpect(status().isForbidden());
+        turnOn(owner, sam);
         weigh(member, sam, "2026-12-27", 150, "lb").andExpect(status().isNoContent());
         assertThat(isOn(member, sam)).isTrue();
         assertThat(weights(member, sam)).hasSize(1);

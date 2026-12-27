@@ -55,7 +55,7 @@ export default function BodyWeightPage() {
 // Reached by switching person here, or by an old link.
 function NotOn({ person }) {
   const navigate = useNavigate();
-  const { canWritePerson } = useAccountAccess();
+  const { canWritePerson, isMember, ownerName } = useAccountAccess();
   if (!canWritePerson(person?.id)) {
     return <EmptyState icon={IconScale} title="This is private" body="Only they, and anyone who logs for them, can see a person’s body weight." />;
   }
@@ -63,11 +63,14 @@ function NotOn({ person }) {
     <EmptyState
       icon={IconScale}
       title={`Body weight is off for ${person?.name ?? 'this person'}`}
-      body="It’s for adults, and only shows once it’s turned on."
+      body={isMember ? `It’s for adults, and only shows once ${ownerName || 'the account holder'} turns it on.` : 'It’s for adults, and only shows once it’s turned on.'}
       action={
-        <Button variant="secondary" onClick={() => navigate('/app/settings/body-weight')}>
-          Open App settings
-        </Button>
+        // Never on a member's own word: that sign-in may be a child's (BodyWeightService#track).
+        !isMember && (
+          <Button variant="secondary" onClick={() => navigate('/app/settings/body-weight')}>
+            Open App settings
+          </Button>
+        )
       }
     />
   );

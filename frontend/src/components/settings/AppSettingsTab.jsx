@@ -334,7 +334,7 @@ export default function AppSettingsTab() {
   const writablePeople = people.filter((person) => canWritePerson(person.id));
   const restOn = writablePeople.filter((person) => person.restTimerEnabled ?? true).length;
   const trainersCall = isMember && planIncludes(account?.plan, 'ROSTER');
-  const bodyWeightPeople = writablePeople.filter((person) => person.bodyWeightOn || !trainersCall);
+  const bodyWeightPeople = writablePeople.filter((person) => person.bodyWeightOn || !isMember);
   const bodyWeightCount = bodyWeightPeople.filter((person) => person.bodyWeightOn).length;
   const suggestOn = writablePeople.filter((person) => person.suggestWeights).length;
   const muscleMapOn = account?.muscleMapEnabled === true;
@@ -603,7 +603,7 @@ export default function AppSettingsTab() {
         </Card>
       ),
     },
-    // The same for body weight, but a client who has it can always turn it off (BodyWeightService#track).
+    // A member can't say they are an adult, so theirs shows once it is on, to turn off (BodyWeightService#track).
     bodyWeightPeople.length > 0 && {
       id: 'body-weight',
       title: 'Body weight',

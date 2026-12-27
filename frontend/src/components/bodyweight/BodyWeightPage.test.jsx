@@ -13,11 +13,11 @@ vi.mock('../../api/bodyWeights', () => ({
   removeBodyWeight: vi.fn(),
   downloadBodyWeightCsv: vi.fn(),
 }));
-const state = vi.hoisted(() => ({ people: [], canWrite: true, openConfirm: null }));
+const state = vi.hoisted(() => ({ people: [], canWrite: true, isMember: false, openConfirm: null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ account: { defaultUnit: 'lb' }, people: state.people }) }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: () => ({ activePersonId: 1 }) }));
 vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: vi.fn(), openConfirm: state.openConfirm }) }));
-vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => state.canWrite }) }));
+vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => state.canWrite, isMember: state.isMember, ownerName: 'Nate' }) }));
 
 const today = todayStr();
 const ago = (days) => addDays(today, -days);
@@ -43,6 +43,7 @@ describe('BodyWeightPage', () => {
     vi.clearAllMocks();
     state.people = [{ id: 1, name: 'Alex', bodyWeightOn: true }];
     state.canWrite = true;
+    state.isMember = false;
     state.openConfirm = vi.fn();
     putBodyWeight.mockResolvedValue(null);
     removeBodyWeight.mockResolvedValue(null);
@@ -99,6 +100,12 @@ describe('BodyWeightPage', () => {
     state.people = [{ id: 1, name: 'Alex', bodyWeightOn: false }];
     renderPage();
     expect(screen.getByText('Body weight is off for Alex')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open App settings' })).toBeInTheDocument();
+    cleanup();
+    state.isMember = true;
+    renderPage();
+    expect(screen.getByText(/only shows once Nate turns it on/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open App settings' })).toBeNull();
     cleanup();
     state.canWrite = false;
     renderPage();

@@ -1760,7 +1760,8 @@ export default function HelpTab() {
         <ul>
           <li>
             <strong>Turn it on</strong> in <T>App settings</T> &rarr; <T>Body weight</T>, for each person 18 or
-            older. A trainer turns it on for a client. The page is then in the account menu, under your name.
+            older. Someone with their own login can&rsquo;t turn it on for themselves: the account holder, somebody
+            they trust or a trainer does. The page is then in the account menu, under your name.
           </li>
           <li>
             <strong>Add a weight</strong> with <T>Add weight</T>. It opens at your last one, so it&rsquo;s usually

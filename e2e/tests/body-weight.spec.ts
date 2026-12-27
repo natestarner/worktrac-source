@@ -31,6 +31,10 @@ test('body weight is seen by that person and whoever logs for them, and off mean
   await page.goto('/app/body-weight');
   await expect(page.getByText('This is private')).toBeVisible();
   await expect(page.getByText('150.5')).toHaveCount(0);
+  // And can't call themselves an adult.
+  await page.getByRole('button', { name: 'Sam', exact: true }).click();
+  await expect(page.getByText('It’s for adults, and only shows once Tamsin turns it on.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open App settings' })).toHaveCount(0);
 });
 
 test('turning body weight off deletes the weights', async ({ page, request }) => {

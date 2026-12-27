@@ -1,6 +1,8 @@
 package com.worktrac.backend.bodyweight;
 
+import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.membership.AccountAccess;
+import com.worktrac.backend.membership.Permission;
 import com.worktrac.backend.person.PersonService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,7 +43,10 @@ public class BodyWeightService {
             consentRepository.deleteById(personId);
             return;
         }
-        personService.requireNotTheTrainersCall(access);
+        // Never on a member's own word: that sign-in may be a child's.
+        if (!access.has(Permission.WRITE_OTHER_PEOPLE)) {
+            throw new ForbiddenException("Only the account holder can turn this on.");
+        }
         if (!adult) {
             throw new IllegalArgumentException("Body weight is for people who are 18 or older.");
         }

@@ -273,8 +273,7 @@ public class PersonService {
         return dto(access, person);
     }
 
-    /** Refuses a client what their trainer decides for them: suggested weights, and turning on body weight. */
-    public void requireNotTheTrainersCall(AccountAccess access) {
+    private void requireNotTheTrainersCall(AccountAccess access) {
         if (hasClients(access) && !access.has(Permission.WRITE_OTHER_PEOPLE)) {
             throw new ForbiddenException("Only your trainer can change this.");
         }
