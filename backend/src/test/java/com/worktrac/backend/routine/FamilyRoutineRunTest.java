@@ -259,6 +259,42 @@ class FamilyRoutineRunTest extends AbstractIntegrationTest {
         assertThat(routineAsSeenBy(sam).get("timesDone").asInt()).isEqualTo(1);
     }
 
+    // ── History carries the group key (the Family page matches it across people) ──────────────────────
+
+    private JsonNode historyRuns(String auth, long personId) throws Exception {
+        JsonNode history = json(mockMvc.perform(get("/api/people/" + personId + "/history")
+                        .header("Authorization", bearer(auth)))
+                .andExpect(status().isOk()));
+        List<JsonNode> runs = new ArrayList<>();
+        history.forEach(session -> {
+            if (session.has("runs")) session.get("runs").forEach(runs::add);
+        });
+        return objectMapper.valueToTree(runs);
+    }
+
+    @Test
+    void historyNamesTheSameGroupForEveryoneWhoStartedTogether() throws Exception {
+        String group = key();
+        logLive(nate, run(key(), group, routineId, steps.get(0)));
+        logLive(sam, run(key(), group, routineId, steps.get(0)));
+
+        assertThat(historyRuns(token, nate)).anyMatch(r -> group.equals(r.path("groupKey").asText()));
+        assertThat(historyRuns(token, sam)).anyMatch(r -> group.equals(r.path("groupKey").asText()));
+        // Lily was not in it: nothing in her History names it.
+        assertThat(historyRuns(token, lily)).noneMatch(r -> group.equals(r.path("groupKey").asText()));
+    }
+
+    @Test
+    void historyLeavesTheGroupOutOfARunStartedAlone() throws Exception {
+        long own = ownRoutine("Solo");
+        logLive(nate, run(key(), null, own, null));
+
+        JsonNode solo = null;
+        for (JsonNode r : historyRuns(token, nate)) if (r.get("routineId").asLong() == own) solo = r;
+        assertThat(solo).isNotNull();
+        assertThat(solo.has("groupKey")).isFalse();
+    }
+
     @Test
     void aRunStartedAloneTicksNobodyAndNamesOnlyThePerson() throws Exception {
         logLive(nate, run(key(), null, routineId, steps.get(0)));

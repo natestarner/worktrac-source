@@ -48,7 +48,9 @@ public class HistoryEpoch {
     // NOT bumped for SetSummaryDto.warmup (V195), for distance's reason: marking a set writes it.
     //
     // 4: HistorySessionDto.runs, for routineName's second reason: read from runs that already exist.
-    public static final int FORMAT_VERSION = 4;
+    //
+    // 5: HistoryRunDto.groupKey, for the same reason: runs started together have carried it since V141.
+    public static final int FORMAT_VERSION = 5;
 
     private static final Duration TTL = Duration.ofMinutes(5);
 
