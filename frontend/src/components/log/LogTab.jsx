@@ -20,6 +20,7 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { isTempExerciseId, resolveExerciseId } from '../../lib/exerciseIdMap';
 import { resolveSetId } from '../../lib/setIdMap';
+import { raiseTarget } from '../../lib/raiseTarget';
 import { keepStepChoice } from '../../lib/stepChoice';
 import { asInstead, doingAt, routineAsDone, stepAsDone, stepOptions } from '../../utils/stepAlternatives';
 import { formatTime } from '../../utils/datetime';
@@ -601,6 +602,18 @@ export default function LogTab() {
     if (keep) keepStepChoice(queryClient, { personId: activePersonId, routineId: activeRoutine.id, stepId: openStep.id, exercise });
   }
 
+  // A suggested weight taken at the step on screen, or its Undo: their own target there moves.
+  function handleRaiseTarget(from, to) {
+    raiseTarget(queryClient, {
+      personId: activePersonId,
+      routineId: activeRoutine.id,
+      stepId: openStep.id,
+      exercise: { exerciseId: openStep.exerciseId, exerciseName: openStep.exerciseName },
+      from,
+      to,
+    });
+  }
+
   // An exercise taken out of the workout: its sets stop counting at every step they were logged at, which
   // after a swap may be a step now on another exercise. A step left with none is not done.
   function forgetExerciseSets(removedExerciseId) {
@@ -928,6 +941,7 @@ export default function LogTab() {
               // the picker has no target.
               target={openStep && !isTimedRoutine(activeRoutine) ? stepTarget(openStep, selectedRow) : null}
               targetSetsLogged={progress?.sets[routineIndex]?.logged ?? 0}
+              onRaiseTarget={openStep?.id != null && canWriteActive ? handleRaiseTarget : null}
             />
             </div>
           )}

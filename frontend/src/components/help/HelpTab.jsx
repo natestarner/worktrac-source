@@ -681,6 +681,15 @@ export default function HelpTab() {
           done.
         </p>
         <p>
+          Hit every set of a target of a weight and reps, and next time the card says so and offers a little
+          more, such as <T>Try 162.5 lb</T>. Tap it and that becomes your target, with <T>Undo</T> beside it
+          until you log a set. Leave it and nothing changes. The step is the one you chose in{' '}
+          <T>App settings</T> &rarr; <T>Steppers</T>; when that is a lot for a light weight, it offers one
+          more rep. It never suggests going down, and says nothing after four weeks away. To turn it off, go
+          to <T>App settings</T> &rarr; <T>Suggested weights</T>. A trainer decides it for their clients, and
+          it starts off for them.
+        </p>
+        <p>
           Targets belong to one person. Someone else in the same routine sets their own, from its{' '}
           <T>&#8943;</T> menu, and never sees yours. <ChipWait />
         </p>
@@ -1718,6 +1727,7 @@ export default function HelpTab() {
             ['Offline mode', 'Pins the app offline on this device.'],
             ['Rest timer', 'An on/off switch per person, all on one screen.'],
             ['Steppers', 'How far one tap of −/+ moves weight and time, per person.'],
+            ['Suggested weights', 'Whether Log offers a little more after you hit a target, per person. A trainer decides it for each client.'],
             ['Trainer reminders', 'For a trainer’s client: turns off reminders and new-routine messages.'],
             ...(isNativeApp() ? [['Apple Health', 'On iPhone, saves the workouts you finish to Apple Health.']] : []),
             ['Tags', 'Create and delete the categories you tag exercises with.'],

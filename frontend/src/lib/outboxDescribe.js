@@ -51,6 +51,8 @@ export function describeOutboxMutation({ mutationKey, variables = {} } = {}, { p
       return { kind, personName, exerciseName: null, detail: `finished ${variables.routineName || 'a routine'}` };
     case 'keepStepChoice':
       return { kind, personName, exerciseName, detail: 'chose this exercise in a routine' };
+    case 'raiseTarget':
+      return { kind, personName, exerciseName, detail: `changed the target to ${variables.to.weight} ${variables.to.unit} × ${variables.to.reps}` };
     case 'endWorkout':
       return { kind, personName, exerciseName: null, detail: 'ended the workout' };
     case 'favorite':

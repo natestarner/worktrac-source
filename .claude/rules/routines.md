@@ -80,6 +80,10 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
   `targetSetCount` null keeps it (older apps) and 0 clears it. Sets 2 and up use the V176 rows. A set is a
   goal, never a step: Next works at any count. **`timedSteps.js#stepTarget` is the one reader**, own
   targets only.
+- **Two routine writes queue offline: `KEEP_STEP_CHOICE` and `RAISE_TARGET`** (a suggested weight taken, or its Undo). Both
+  answer 204 for a step that has gone. A raise moves a target only if it still reads `from`, and never makes one.
+- **`people.suggest_weights` (V192) null means nobody chose**: on, except for a trainer's client. `PersonService#suggestsWeights`
+  is the one rule; a client can't turn it on (403).
 - **`routine_run_targets` (V181) keeps each target as it was that day**, copied by the server
   for every step when the run opens, never rewritten. Nothing reads it yet. An offline workout keeps the
   targets the server has when it syncs. **All of a run's rows are written together** (`RoutineRunTargetWriter`),

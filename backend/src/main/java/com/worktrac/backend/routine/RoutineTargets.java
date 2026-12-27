@@ -254,6 +254,20 @@ public class RoutineTargets {
         }
     }
 
+    /**
+     * One target moves from {@code from} to {@code to} ({@link RaiseTargetRequest}), keeping its number of
+     * sets. Nothing happens unless it is still one target for every set and still reads {@code from}.
+     */
+    public void raise(Person person, Routine routine, RoutineExercise step, RaiseTargetRequest request) {
+        Long exerciseId = step.getExercise().getId().equals(request.exerciseId()) ? null : request.exerciseId();
+        RoutineStepTarget row = Own.of(targetRepository.findForRoutine(person.getId(), routine.getId()))
+                .forExercise(step.getId(), exerciseId);
+        if (row == null || !row.everySet().isEmpty() || !row.firstSet().sameAs(request.from().values())) {
+            return;
+        }
+        writeOne(row, step.getId(), person.getId(), exerciseId, new StepValues(request.to().values(), null, null));
+    }
+
     private void writeOne(RoutineStepTarget row, Long stepId, Long personId, Long exerciseId, StepValues value) {
         boolean sameFirst = row != null && row.firstSet().sameAs(value.first());
         if (sameFirst && value.sets() == null && value.count() == null) {

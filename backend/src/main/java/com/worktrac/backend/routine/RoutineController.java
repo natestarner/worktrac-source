@@ -55,14 +55,23 @@ public class RoutineController {
         return routineService.saveTargets(currentUser.access(), personId, routineId, request);
     }
 
-    // The exercise a person does at a step instead of the routine's own (V183). The one routine write that
-    // queues offline (KEEP_STEP_CHOICE): "Keep for next time" is tapped mid-workout.
+    // The exercise a person does at a step instead of the routine's own (V183). Queues
+    // offline (KEEP_STEP_CHOICE): "Keep for next time" is tapped mid-workout.
     @PutMapping("/api/people/{personId}/routines/{routineId}/steps/{stepId}/choice")
     @RequiresPermission(personScoped = true)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void choose(@PathVariable Long personId, @PathVariable Long routineId, @PathVariable Long stepId,
                        @Valid @RequestBody ChooseExerciseRequest request) {
         routineService.choose(currentUser.access(), personId, routineId, stepId, request.exerciseId());
+    }
+
+    // A suggested weight taken on the Log screen, or its Undo. Queues offline (RAISE_TARGET), like the choice above.
+    @PutMapping("/api/people/{personId}/routines/{routineId}/steps/{stepId}/target")
+    @RequiresPermission(personScoped = true)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void raiseTarget(@PathVariable Long personId, @PathVariable Long routineId, @PathVariable Long stepId,
+                            @Valid @RequestBody RaiseTargetRequest request) {
+        routineService.raiseTarget(currentUser.access(), personId, routineId, stepId, request);
     }
 
     // Its own endpoint rather than an overload of update: RoutineRequest carries name +

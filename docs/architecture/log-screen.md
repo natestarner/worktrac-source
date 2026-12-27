@@ -981,6 +981,25 @@ A person sees only their own target, never a family routine's `sharedReps`. A ho
 a short laptop window, the page loses a little air while a routine runs so Log set clears the bar
 (`index.css`, last block). Pinned by `parity-self-paced-targets.spec.ts` in every mode.
 
+### Suggested weights: an offer in the Target card
+
+Nate, 2026-12-26: "I like option A, and I want to make sure we don't lose the N number of reps until est 1rm", then
+"I think this makes sense. Make sure it look premium". So the record hint keeps its place under the numbers, and the
+offer sits in the Target card: "You hit 3 × 10 last time" and a soft gray "Try 162.5 lb". The peach on this screen
+belongs to the record, so the button has none.
+
+- **The rule is one pure function**, `utils/suggestedTarget.js#suggestTarget`, from numbers on the device: every planned
+  set at the target or better in the last workout, warm-ups aside. Up by the person's weight step, or one more rep where
+  that step is over a tenth of the weight. From what they really did when that was more than the target. Nothing after
+  28 days, on an assisted machine, where the sets differ, or once a set is logged at the step.
+- **Taking it moves the TARGET**, so the prefill, the Watch and the next workout follow with nothing new to read. A number
+  typed before the tap gives way to it. "+2.5" and Undo stand until the first set; they are this screen's own state,
+  so leaving it keeps the new target and drops the Undo.
+- **`RAISE_TARGET` carries `from` and `to`.** It may wait hours for a signal; a target somebody changed since is left
+  alone, and a replay does nothing. The run copies its targets when it opens, on the first set, which is queued behind it.
+- **Who sees it**: `suggestWeights` on each person in `/me`, decided by `PersonService#suggestsWeights`. Missing (a snapshot
+  from before V192) is off, because a trainer's client must not see one until the trainer says so.
+
 ### A timed routine's Target line: shown and NEVER prefilled
 
 `ExerciseDetail`'s Target line reads the routine step at `routineIndex` (`prescribed`, from

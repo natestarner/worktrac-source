@@ -11,17 +11,22 @@ import java.math.BigDecimal;
 // (RoutineGroupService#invite), so "Who's doing this?" can say so, offline too. Only the household list
 // (PersonService#list) knows; the single-person answers say false, and nothing reads it from them.
 //
+// suggestWeights: whether Log offers them a little more once they hit their target, as decided by
+// PersonService#suggestsWeights. A client that finds it missing (a snapshot from before V192) shows none.
+//
 // color: a PersonColor key, or null for a person with none saved (the app then goes by their place).
 public record PersonDto(Long id, String name, boolean isPrimary, boolean restTimerEnabled,
                         BigDecimal weightIncrement, int durationIncrementSeconds, boolean hasOwnLogin,
-                        String color) {
+                        String color, boolean suggestWeights) {
 
+    /** The account's own person, straight after signing up: never a client, so suggestions start on. */
     public static PersonDto from(Person person) {
-        return from(person, false);
+        return from(person, false, !Boolean.FALSE.equals(person.getSuggestWeights()));
     }
 
-    public static PersonDto from(Person person, boolean hasOwnLogin) {
+    public static PersonDto from(Person person, boolean hasOwnLogin, boolean suggestWeights) {
         return new PersonDto(person.getId(), person.getName(), person.isPrimary(), person.isRestTimerEnabled(),
-                person.getWeightIncrement(), person.getDurationIncrementSeconds(), hasOwnLogin, person.getColor());
+                person.getWeightIncrement(), person.getDurationIncrementSeconds(), hasOwnLogin, person.getColor(),
+                suggestWeights);
     }
 }

@@ -8,7 +8,7 @@ import { useTags } from '../../hooks/useTags';
 import { setMemberVisibility, setMuscleMap, updateDefaultUnit } from '../../api/account';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { getSubscription } from '../../api/billing';
-import { setRestTimerPreference, setStepperIncrements } from '../../api/people';
+import { setRestTimerPreference, setStepperIncrements, setSuggestWeights } from '../../api/people';
 import { createTag, deleteTag } from '../../api/tags';
 import { downloadAllPeopleZip } from '../../api/export';
 import { getHistory, getHistoryWindow } from '../../api/sessions';
@@ -95,6 +95,7 @@ export default function AppSettingsTab() {
   const [pendingVisibility, setPendingVisibility] = useState(null);
   const [pendingMuscleMap, setPendingMuscleMap] = useState(null);
   const [pendingRestPerson, setPendingRestPerson] = useState(null);
+  const [pendingSuggestPerson, setPendingSuggestPerson] = useState(null);
   const [pendingStepperPerson, setPendingStepperPerson] = useState(null);
   const [showImportModal, setShowImportModal] = useState(false);
   const [imports, setImports] = useState([]);
@@ -182,6 +183,16 @@ export default function AppSettingsTab() {
       await refreshPeople();
     } finally {
       setPendingRestPerson(null);
+    }
+  }
+
+  async function handleSuggestWeights(personId, value) {
+    setPendingSuggestPerson(personId);
+    try {
+      await setSuggestWeights(personId, value);
+      await refreshPeople();
+    } finally {
+      setPendingSuggestPerson(null);
     }
   }
 
@@ -283,6 +294,7 @@ export default function AppSettingsTab() {
     errorMessage: "Couldn't change that setting.",
   });
   const guardedRestTimerToggle = run(handleRestTimerToggle, { offlineMessage: 'Changing this needs a connection.' });
+  const guardedSuggestWeights = run(handleSuggestWeights, { offlineMessage: 'Changing this needs a connection.' });
   const guardedStepperIncrements = run(handleStepperIncrements, { offlineMessage: 'Changing this needs a connection.' });
   const guardedAddTag = run(handleAddTag, { offlineMessage: 'Adding a tag needs a connection.' });
   const guardedDeleteTag = run(handleDeleteTag, { offlineMessage: 'Deleting a tag needs a connection.' });
@@ -294,6 +306,7 @@ export default function AppSettingsTab() {
   // The ids are addresses (Help and other screens may link to one), so don't rename them.
   const writablePeople = people.filter((person) => canWritePerson(person.id));
   const restOn = writablePeople.filter((person) => person.restTimerEnabled ?? true).length;
+  const suggestOn = writablePeople.filter((person) => person.suggestWeights).length;
   const muscleMapOn = account?.muscleMapEnabled === true;
   const setByOwner = `Set by the ${vocab.owner}`;
   const ownerValue = (body) => (
@@ -526,6 +539,35 @@ export default function AppSettingsTab() {
                 </div>
               );
             })}
+          </div>
+        </Card>
+      ),
+    },
+    // A trainer decides this for their clients, so a client has no row (PersonService#setSuggestWeights).
+    !(isMember && planIncludes(account?.plan, 'ROSTER')) && {
+      id: 'suggestions',
+      title: 'Suggested weights',
+      value: writablePeople.length === 1 ? (suggestOn ? 'On' : 'Off') : `${suggestOn} of ${writablePeople.length} on`,
+      body: (
+        <Card size="dense">
+          <div style={{ ...explainStyle, marginBottom: 16 }}>
+            When you hit every set of a target in your last workout, Log offers one step more, using your
+            weight step from Steppers. For light weights it offers one more rep. It never changes a number
+            until you tap it, and never suggests going down.
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {writablePeople.map((person) => (
+              <SwitchRow key={person.id} label={person.name}>
+                <Switch
+                  label={`Suggested weights for ${person.name}`}
+                  checked={person.suggestWeights === true}
+                  onChange={(value) => guardedSuggestWeights(person.id, value)}
+                  disabled={pendingSuggestPerson === person.id || !online}
+                  pending={pendingSuggestPerson === person.id}
+                  title={online ? undefined : 'Changing this needs a connection.'}
+                />
+              </SwitchRow>
+            ))}
           </div>
         </Card>
       ),

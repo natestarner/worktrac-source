@@ -286,6 +286,83 @@ describe('ExerciseDetail with a self-paced target', () => {
     await seeded({ weight: 50, reps: 12 });
   });
 
+  // Suggested weights (utils/suggestedTarget.js has the rule; LogTab moves the target).
+  describe('after every planned set was hit last time', () => {
+    const onRaiseTarget = vi.fn();
+    const hit = { sessionId: 5, startedAt: new Date(Date.now() - 3 * 86400000).toISOString(), sets: [1, 2, 3].map((id) => ({ id, weight: 55, reps: 8, unit: 'lb' })) };
+    const FROM = { weight: 55, reps: 8, unit: 'lb' };
+    const TO = { weight: 57.5, reps: 8, unit: 'lb' };
+    const offer = () => screen.queryByRole('button', { name: 'Try 57.5 lb' });
+    const suggestTo = (suggestWeights) => useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [{ id: 7, name: 'Alex', suggestWeights }] });
+    beforeEach(() => {
+      suggestTo(true);
+      getExerciseSummary.mockResolvedValue({ lastSession: hit, best: null });
+    });
+
+    it('offers one step more, and changes nothing until it is tapped', async () => {
+      renderExerciseDetail({ target: same, onRaiseTarget });
+      expect(await screen.findByText('You hit 3 × 8 last time')).toBeInTheDocument();
+      await seeded({ weight: 55, reps: 8 });
+      expect(onRaiseTarget).not.toHaveBeenCalled();
+      fireEvent.click(offer());
+      expect(onRaiseTarget).toHaveBeenCalledWith(FROM, TO);
+    });
+
+    it('says how much it went up, with an Undo that puts it back', async () => {
+      const raised = { ...same, sets: [t(57.5, 8)] };
+      const props = { target: same, onRaiseTarget };
+      onRaiseTarget.mockImplementation((_from, to) => { props.target = { ...same, sets: [t(to.weight, to.reps)] }; });
+      const { rerender, queryClient } = renderExerciseDetail(props);
+      const draw = () =>
+        rerender(
+          <QueryClientProvider client={queryClient}>
+            <ExerciseDetail exercise={exercise} personId={7} editingSessionId={null} liveSession={null} refetchLiveSession={vi.fn()} onBack={vi.fn()} {...props} />
+          </QueryClientProvider>,
+        );
+      await screen.findByText('You hit 3 × 8 last time');
+      fireEvent.click(offer());
+      draw();
+      expect(props.target).toEqual(raised);
+      expect(screen.getByText('+2.5')).toBeInTheDocument();
+      expect(screen.getByText('Set 1 of 3')).toBeInTheDocument();
+      expect(offer()).toBeNull();
+      await seeded({ weight: 57.5, reps: 8 });
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(onRaiseTarget).toHaveBeenLastCalledWith(TO, FROM);
+      draw();
+      expect(offer()).toBeInTheDocument();
+      expect(screen.queryByText('+2.5')).toBeNull();
+    });
+
+    it('takes the place of numbers they had typed', async () => {
+      useAppState.mockReturnValue({ ...typedDraft({ weight: 60, reps: 6 }), setDraft });
+      renderExerciseDetail({ target: same, onRaiseTarget });
+      await screen.findByText('You hit 3 × 8 last time');
+      fireEvent.click(offer());
+      expect(setDraft).toHaveBeenLastCalledWith(expect.objectContaining({ weight: 57.5, reps: 8, source: 'user' }));
+    });
+
+    it.each([
+      ['once a set is logged', { targetSetsLogged: 1 }],
+      ['in a past workout', { editingSessionId: 55 }],
+      ['for somebody this login only looks at', { onRaiseTarget: null }],
+    ])('says nothing %s', async (_when, props) => {
+      renderExerciseDetail({ target: same, onRaiseTarget, ...props });
+      await screen.findByText('55 lb × 8', { ignore: '.best-set' });
+      expect(offer()).toBeNull();
+    });
+
+    it('says nothing to a person who has it off, or from before it existed', async () => {
+      for (const setting of [false, undefined]) {
+        suggestTo(setting);
+        const { unmount } = renderExerciseDetail({ target: same, onRaiseTarget });
+        await screen.findByText('55 lb × 8', { ignore: '.best-set' });
+        expect(offer()).toBeNull();
+        unmount();
+      }
+    });
+  });
+
   it('never replaces a number the person typed', async () => {
     useAppState.mockReturnValue({ ...typedDraft({ weight: 60, reps: 6 }), setDraft });
     renderExerciseDetail({ target: same });

@@ -278,6 +278,13 @@ export const IconDownload = (props) => (
 
 // Entering a reorder mode (Routines' "Reorder routines"). Lucide's arrow-up-down -- deliberately
 // NOT the grip below, which marks the handle you drag once the mode is open.
+export const IconArrowUp = (props) => (
+  <Icon {...props}>
+    <path d="m5 12 7-7 7 7" />
+    <path d="M12 19V5" />
+  </Icon>
+);
+
 export const IconArrowUpDown = (props) => (
   <Icon {...props}>
     <path d="m21 16-4 4-4-4" />

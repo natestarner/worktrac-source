@@ -55,6 +55,12 @@ export function chooseStepExercise(personId, routineId, stepId, exerciseId) {
   return apiClient.put(`/api/people/${personId}/routines/${routineId}/steps/${stepId}/choice`, { exerciseId });
 }
 
+// One target of theirs, from what they were looking at to what they took ({ weight, reps, unit }): a
+// suggested weight, or its Undo. Queued (RAISE_TARGET), and the server leaves a target changed since alone.
+export function raiseStepTarget(personId, routineId, stepId, { exerciseId, from, to }) {
+  return apiClient.put(`/api/people/${personId}/routines/${routineId}/steps/${stepId}/target`, { exerciseId, from, to });
+}
+
 export function removeRoutine(personId, routineId) {
   return apiClient.delete(`/api/people/${personId}/routines/${routineId}`);
 }

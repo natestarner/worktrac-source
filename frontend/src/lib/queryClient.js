@@ -6,7 +6,7 @@ import { logLiveSet, logSetIntoSession, editSet, deleteSet } from '../api/sets';
 import { addExercise, favoriteExercise, unfavoriteExercise } from '../api/exercises';
 import { saveLiveExerciseNote, saveSessionExerciseNote } from '../api/notes';
 import { endWorkout, getHistory, startWorkout } from '../api/sessions';
-import { chooseStepExercise, endRoutineRun } from '../api/routines';
+import { chooseStepExercise, endRoutineRun, raiseStepTarget } from '../api/routines';
 import { getAuthToken } from '../api/client';
 import { OUTBOX_SCOPE_ID } from './outboxPersistence';
 import { resolveExerciseId, setExerciseIdMapping, isTempExerciseId } from './exerciseIdMap';
@@ -112,6 +112,8 @@ export const FAVORITE_MUTATION_KEY = ['favorite'];
 export const END_ROUTINE_RUN_MUTATION_KEY = ['endRoutineRun'];
 // The exercise somebody does at a routine's step from now on (V183): lib/stepChoice.js sends it.
 export const KEEP_STEP_CHOICE_MUTATION_KEY = ['keepStepChoice'];
+// A suggested weight taken, or its Undo (V192): lib/raiseTarget.js sends it.
+export const RAISE_TARGET_MUTATION_KEY = ['raiseTarget'];
 // Phase 5: starts (or joins) the live workout when a timed routine starts, for each person in it.
 export const START_WORKOUT_MUTATION_KEY = ['startWorkout'];
 
@@ -1013,6 +1015,26 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     mutationFn: (vars) =>
       chooseStepExercise(vars.personId, vars.routineId, vars.stepId, requireResolvedExerciseId(client, vars.exerciseId)),
     onSettled: (_d, _e, vars) => {
+      client.invalidateQueries({ queryKey: queryKeys.routines(vars.personId) });
+    },
+  }));
+
+  // A suggested weight taken, or its Undo. It says what the target was as well as what it is now, so a
+  // replay, or one that waited while the target was changed elsewhere, does nothing. 204 for a step that has
+  // gone; a routine that has gone is a 404, which is as done as it can be (EDIT_SET above says why).
+  client.setMutationDefaults(RAISE_TARGET_MUTATION_KEY, durable({
+    mutationFn: async (vars) => {
+      const exerciseId = requireResolvedExerciseId(client, vars.exerciseId);
+      try {
+        return await raiseStepTarget(vars.personId, vars.routineId, vars.stepId, { exerciseId, from: vars.from, to: vars.to });
+      } catch (error) {
+        if (error?.status === 404) return null;
+        throw error;
+      }
+    },
+    onSettled: (_d, _e, vars) => {
+      // Not while an Undo is waiting behind it: the list would show the higher target again until it lands.
+      if (client.isMutating({ mutationKey: RAISE_TARGET_MUTATION_KEY }) > 1) return;
       client.invalidateQueries({ queryKey: queryKeys.routines(vars.personId) });
     },
   }));

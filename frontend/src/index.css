@@ -15,6 +15,8 @@
   --color-bg: #faf9f7;
   --color-surface: #ffffff;
   --color-subtle-bg: #f1efea;
+  --color-offer-bg: #f1efea; /* a quiet button on a card */
+  --color-offer-text: #a8532c; /* 4.64 on offer-bg */
   --color-text: #1c1b19; /* 16.4:1 on bg */
 
   /* Secondary ink. Raised from #78746c, which sat at 4.42:1 on --color-bg --
@@ -396,6 +398,8 @@
     --color-bg: #171614;
     --color-surface: #221f1c;
     --color-subtle-bg: #2a2723;
+    --color-offer-bg: #3a3530; /* lighter than subtle, which disappears on a card */
+    --color-offer-text: #f0a27f; /* 5.90 on offer-bg */
     --color-text: #f1efea;
     --color-muted: #a39d92; /* 6.71 bg / 6.09 surface */
     /* Non-text only, same as light mode. Raised from #6f6a61, which was 2.77:1
@@ -8999,6 +9003,59 @@ button.person-row {
 .summary-card-caption--sets svg {
   flex: none;
   color: var(--color-success);
+}
+
+/* A suggested weight on the Target page: soft gray, because the peach on this screen is the record's. The
+   ::before takes its touch target to 44px without making the card taller. */
+.target-offer {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  margin-top: 3px;
+  padding: 0 13px 0 10px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-offer-bg);
+  color: var(--color-offer-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.target-offer::before {
+  content: '';
+  position: absolute;
+  inset: -7px 0;
+}
+
+.target-offer--undo {
+  padding: 0;
+  background: transparent;
+  color: var(--color-accent-text);
+}
+
+.target-offer--undo::before {
+  inset: -7px -12px;
+}
+
+.target-gain {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 0 7px;
+  border-radius: var(--radius-full);
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 19px;
+  vertical-align: 1px;
+  white-space: nowrap;
 }
 
 /* Heading above this session's sets list -- only shown in landscape, where the sets

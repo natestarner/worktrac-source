@@ -14,8 +14,8 @@ const NO_ROUTINES = [];
 // FIRST load is swallowed"). It is how a routine saved straight after signing up, or after adding a
 // person, stayed off the list for a minute on lower (routines-first-load-unavailable and
 // parity-routine-end-both, Dec 2026: both timed out waiting for the card the save had just made).
-// Safe with the one optimistic writer of these lists (lib/stepChoice.js), which cancels a fetch in flight
-// before it writes: a cancel here goes back to what was held when the fetch began, its choice included.
+// Safe with the two optimistic writers of these lists (lib/stepChoice.js, lib/raiseTarget.js), which cancel a
+// fetch in flight before they write: a cancel here goes back to what was held when the fetch began, theirs included.
 export function refreshRoutineLists(queryClient) {
   const queryKey = queryKeys.routinesForEveryone();
   return queryClient.cancelQueries({ queryKey }).then(() => queryClient.invalidateQueries({ queryKey, refetchType: 'all' }));

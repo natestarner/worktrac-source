@@ -7,6 +7,7 @@ import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useHistoryWithSavedSets } from '../../hooks/useHistoryWithSavedSets';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useStepperIncrements } from '../../hooks/useStepperIncrements';
+import { useSuggestedWeights } from '../../hooks/useSuggestedWeights';
 import { useDurableMutation } from '../../hooks/useDurableMutation';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { patchExerciseRow } from '../../hooks/useExercises';
@@ -32,6 +33,7 @@ import { isQueuedSetOf } from '../../lib/queuedSetOf';
 import {
   comparableValue,
   computePrefillDraft,
+  convertWeight,
   distanceMeasure,
   epley,
   isBodyweightReps,
@@ -55,6 +57,7 @@ import {
 } from '../../utils/sessionVolume';
 import { buildHistoryPrFlags, liveSessionPrFlagKey } from '../../utils/historyPrFlags';
 import { resolveRestTargetSeconds } from '../../utils/restTarget';
+import { suggestTarget, suggestionGain, suggestionLabel } from '../../utils/suggestedTarget';
 import {
   deriveExerciseSummaryFromHistory,
   effectiveBodyweightReps,
@@ -86,7 +89,7 @@ import {
   stepDistance,
 } from '../../utils/distance';
 import { bestInUnit, distancePrHint } from '../../utils/distancePrHint';
-import { formatSetSpaced, formatTarget } from '../../utils/formatSet';
+import { formatSetSpaced, formatTarget, sameTarget } from '../../utils/formatSet';
 import { formatStepTarget, setsLabel, targetForNextSet } from '../../utils/timedSteps';
 import CappedSetPills from './CappedSetPills';
 import { shortPersonName } from '../../utils/shortPersonName';
@@ -105,6 +108,7 @@ import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import {
+  IconArrowUp,
   IconCheck,
   IconChevronLeft,
   IconChevronRight,
@@ -184,6 +188,9 @@ export default function ExerciseDetail({
   // the summary card's first page.
   target = null,
   targetSetsLogged = 0,
+  // Moves that target ({ weight, reps, unit } from, to): a suggested weight taken, or its Undo. Null when
+  // this login can't.
+  onRaiseTarget = null,
   // Optional: called with a set's row when it is deleted, so its routine step can count one fewer.
   onSetDeleted,
   // A logged set marked as a warm-up, or not one after all: (set, warmup).
@@ -549,6 +556,9 @@ export default function ExerciseDetail({
   // (kg ? 2.5 : 5) is gone: a step size is not a weight, so one number is right in either unit --
   // and the lb default moved to 2.5 to match kg, which is what removed the branch.
   const { weightIncrement: weightStep, durationIncrement: DURATION_STEP } = useStepperIncrements(personId);
+  const suggestsWeights = useSuggestedWeights(personId);
+  // The suggested weight just taken here ({ personId, place, from, to }), for Undo.
+  const [raised, setRaised] = useState(null);
 
   // Prefix-matches the registered defaults in queryClient.js (LOG_SET_MUTATION_KEY = ['logSet']),
   // so the mutationFn, retry policy, serial replay scope, and server-truth reconciliation (onSettled)
@@ -886,6 +896,29 @@ export default function ExerciseDetail({
   // is only its total time, a third number about the same run.
   const lastIsBestVolume = !hasDistanceRecord && !!lastSession && !!bestVolumeSession && bestVolumeSession.sessionId === lastSession.sessionId;
   const canShowBestVolume = !hasDistanceRecord && !!shownLast && !!bestVolumeSession && !lastIsBestVolume;
+  // A little more than last time, once every planned set was hit (utils/suggestedTarget.js): before this step's
+  // first set of the day, and never in a past workout. Taken, the target itself moves, so what is kept here is
+  // only what Undo needs, for as long as the target still reads what the tap made it.
+  const suggestion =
+    suggestsWeights && onRaiseTarget && targetSetsLogged === 0 && !editingSessionId
+      ? suggestTarget({ target, lastSession, weightStep, unit: defaultUnit, loadType })
+      : null;
+  const cardPlace = `${exercise.id}:${target ? (prescribed?.id ?? '') : ''}`;
+  const taken =
+    raised?.personId === personId && raised.place === cardPlace && targetSetsLogged === 0 && isTargetNow(target, raised.to) ? raised : null;
+  function moveTarget(from, to) {
+    onRaiseTarget(from, to);
+    // Numbers they had typed here give way to the ones they just asked for.
+    if (userOwnsDraft) commitDraft({ weight: convertWeight(to.weight, to.unit, defaultUnit), reps: to.reps });
+  }
+  const targetOffer = taken
+    ? { gain: suggestionGain(taken), onUndo: () => { setRaised(null); moveTarget(taken.to, taken.from); } }
+    : suggestion && {
+        hit: suggestion.hit,
+        label: suggestionLabel(suggestion),
+        onTake: () => { setRaised({ personId, place: cardPlace, ...suggestion }); moveTarget(suggestion.from, suggestion.to); },
+      };
+
   // The card's pages, first the one an exercise opens on: its target when it has one (Nate, 2026-12-25:
   // "shown first/default"), then the two above. One that isn't there is left out, and with one page there
   // is nothing to turn. Turned, it stays turned while sets are logged; another exercise, or the same one at
@@ -895,7 +928,6 @@ export default function ExerciseDetail({
     shownLast && { view: 'last', name: 'Last time', session: lastSession },
     canShowBestVolume && { view: 'bestVolume', name: 'Best volume', session: bestVolumeSession },
   ].filter(Boolean);
-  const cardPlace = `${exercise.id}:${target ? (prescribed?.id ?? '') : ''}`;
   const lastCardPage = lastCardView.place === cardPlace ? Math.max(0, cardPages.findIndex((page) => page.view === lastCardView.view)) : 0;
   const nextCardPage = (lastCardPage + 1) % Math.max(1, cardPages.length);
 
@@ -1922,7 +1954,7 @@ export default function ExerciseDetail({
                         if (view === 'target') {
                           return (
                             <div key={view} className="summary-card-page" aria-hidden={hidden || undefined} inert={hidden || undefined}>
-                              <TargetPage target={target} logged={targetSetsLogged} paged />
+                              <TargetPage target={target} logged={targetSetsLogged} offer={targetOffer} paged />
                             </div>
                           );
                         }
@@ -1956,7 +1988,7 @@ export default function ExerciseDetail({
                     </div>
                   </>
                 ) : target ? (
-                  <TargetPage target={target} logged={targetSetsLogged} />
+                  <TargetPage target={target} logged={targetSetsLogged} offer={targetOffer} />
                 ) : (
                   <>
                     {/* The separator belongs to the date, not to the label: with no previous session
@@ -2585,9 +2617,15 @@ function captionVolume(sets, kind, unit) {
   return volume > 0 ? ` · ${formatVolume(volume, shownKind, unit)}` : '';
 }
 
+const isTargetNow = (target, { weight, reps, unit }) =>
+  target != null && !target.differ && sameTarget(target.sets[0], { targetWeight: weight, targetReps: reps, targetUnit: unit });
+
 // The summary card's first page in a self-paced routine: what to aim for, and which set comes next. One
 // line where every set is the same, a pill each where they differ, with the next set's picked out.
-function TargetPage({ target, logged, paged = false }) {
+//
+// `offer` is a suggested weight not yet taken ({ hit, label, onTake }) or one just taken ({ gain, onUndo }).
+// Its button has one place for both, so taking it moves nothing.
+function TargetPage({ target, logged, offer = null, paged = false }) {
   const { count, sets, differ } = target;
   const done = count != null && logged >= count;
   // Pills that share a unit say it once, beside the label: with it in every pill, three sets stack one
@@ -2611,13 +2649,25 @@ function TargetPage({ target, logged, paged = false }) {
       ) : (
         <div className="summary-card-value" style={{ fontWeight: 'var(--weight-bold)' }}>
           {formatTarget(sets[0]) ?? setsLabel(count)}
+          {offer?.gain && <span className="target-gain">{offer.gain}</span>}
         </div>
       )}
-      {count != null && (
+      {(count != null || offer?.hit) && (
         <div className="summary-card-caption summary-card-caption--sets">
           {done && <IconCheck size={14} />}
-          {done ? allDone : `Set ${logged + 1} of ${count}`}
+          {offer?.hit ? `You hit ${offer.hit.sets} × ${offer.hit.reps} last time` : done ? allDone : `Set ${logged + 1} of ${count}`}
         </div>
+      )}
+      {offer?.onTake && (
+        <button type="button" className="target-offer pressable" onClick={offer.onTake}>
+          <IconArrowUp size={14} />
+          {offer.label}
+        </button>
+      )}
+      {offer?.onUndo && (
+        <button type="button" className="target-offer target-offer--undo pressable" onClick={offer.onUndo}>
+          Undo
+        </button>
       )}
     </>
   );

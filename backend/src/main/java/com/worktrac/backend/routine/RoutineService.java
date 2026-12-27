@@ -266,6 +266,26 @@ public class RoutineService {
         choices.write(person, routine, Map.of(step, exerciseVisibility.requireUsable(access, person.getId(), exerciseId)));
     }
 
+    /**
+     * A suggested weight taken on the Log screen (or its Undo): this person's target at one step moves up.
+     * Theirs alone, so anyone who can log for them may do it, on a routine they can't change too.
+     *
+     * <p>Queued offline like {@link #choose}, so what has gone or changed since is nothing to do, not an error.
+     */
+    @Transactional
+    public void raiseTarget(AccountAccess access, Long personId, Long routineId, Long stepId, RaiseTargetRequest request) {
+        Person person = personService.requireWritablePerson(personId, access);
+        Routine routine = requireVisibleRoutine(access, person, routineId);
+        RoutineExercise step = routine.getExercises().stream().filter(s -> s.getId().equals(stepId)).findFirst().orElse(null);
+        if (step == null) {
+            return;
+        }
+        targets.raise(person, routine, step, request);
+        if (routine.isFamily() && isMaker(person, routine)) {
+            targets.shareReps(person, routine, true, Set.of());
+        }
+    }
+
     private boolean isMaker(Person person, Routine routine) {
         return familyRoutines.makerOf(routine).getId().equals(person.getId());
     }

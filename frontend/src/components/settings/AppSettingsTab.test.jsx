@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppSettingsTab from './AppSettingsTab';
 import { createTag } from '../../api/tags';
 import { setMemberVisibility, setMuscleMap, updateDefaultUnit } from '../../api/account';
-import { setRestTimerPreference, setStepperIncrements } from '../../api/people';
+import { setRestTimerPreference, setStepperIncrements, setSuggestWeights } from '../../api/people';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useTags } from '../../hooks/useTags';
@@ -42,7 +42,7 @@ vi.mock('../../api/billing', () => ({ getSubscription: vi.fn() }));
 vi.mock('../../api/export', () => ({ downloadAllPeopleZip: vi.fn() }));
 vi.mock('../../api/dataImport', () => ({ listImports: vi.fn(), undoImport: vi.fn() }));
 vi.mock('../../api/sessions', () => ({ getHistory: vi.fn(), getHistoryWindow: vi.fn() }));
-vi.mock('../../api/people', () => ({ setRestTimerPreference: vi.fn(), setStepperIncrements: vi.fn() }));
+vi.mock('../../api/people', () => ({ setRestTimerPreference: vi.fn(), setStepperIncrements: vi.fn(), setSuggestWeights: vi.fn() }));
 vi.mock('../../api/reminders', () => ({ getTrainerMessages: vi.fn(), setTrainerMessages: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
@@ -191,6 +191,21 @@ describe('AppSettingsTab rest timer toggle', () => {
 
     await waitFor(() => expect(setRestTimerPreference).toHaveBeenCalledWith(7, false));
     expect(setRestTimerPreference).not.toHaveBeenCalledWith(8, expect.anything());
+    expect(refreshPeople).toHaveBeenCalled();
+  });
+
+  it('turns suggested weights on and off for each person', async () => {
+    useAuth.mockReturnValue({
+      ...useAuth(),
+      people: [{ id: 7, name: 'Nate', suggestWeights: true }, { id: 8, name: 'Sam', suggestWeights: false }],
+    });
+    renderTab();
+    expect(await screen.findByRole('link', { name: /Suggested weights\s*1 of 2 on/ })).toBeInTheDocument();
+    cleanup();
+    renderTab('suggestions');
+    expect(screen.getByRole('switch', { name: 'Suggested weights for Nate' })).toBeChecked();
+    fireEvent.click(screen.getByRole('switch', { name: 'Suggested weights for Sam' }));
+    await waitFor(() => expect(setSuggestWeights).toHaveBeenCalledWith(8, true));
     expect(refreshPeople).toHaveBeenCalled();
   });
 });
@@ -407,6 +422,17 @@ describe('AppSettingsTab as a member', () => {
     client.setQueryData(['trainer-messages'], { on: true });
     renderTab('reminders', client);
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Reminders' })).not.toBeChecked());
+  });
+
+  it('leaves suggested weights to a client’s trainer, and to a family member themselves', async () => {
+    renderTab();
+    expect(await screen.findByRole('link', { name: /^Suggested weights/ })).toBeInTheDocument();
+    cleanup();
+    useAuth.mockReturnValue({ ...useAuth(), account: { id: 1, defaultUnit: 'lb', plan: 'PRO' } });
+    getTrainerMessages.mockResolvedValue({ on: true });
+    renderTab();
+    expect(await screen.findByRole('link', { name: /^Units/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Suggested weights/ })).not.toBeInTheDocument();
   });
 
   it('shows only their own rest-timer row, still interactive', async () => {

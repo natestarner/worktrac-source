@@ -83,6 +83,13 @@ public class PersonController {
                 request.weightIncrement(), request.durationIncrementSeconds());
     }
 
+    // Person-scoped like the two above; the service refuses a trainer's client, whose trainer decides.
+    @PutMapping("/{personId}/suggested-weights")
+    @RequiresPermission(personScoped = true)
+    public PersonDto setSuggestWeights(@PathVariable Long personId, @Valid @RequestBody SuggestWeightsRequest request) {
+        return personService.setSuggestWeights(currentUser.access(), personId, request.enabled());
+    }
+
     // REMOVE_PEOPLE rather than person-scoped, deliberately: this deletes that person's entire
     // training history, so it must not be reachable by a member acting on themselves. And not
     // MANAGE_PEOPLE, which a MANAGER (a trusted member) holds so they can add and rename people:

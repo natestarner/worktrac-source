@@ -2,6 +2,7 @@ package com.worktrac.backend.person;
 
 import com.worktrac.backend.account.Account;
 import com.worktrac.backend.account.AccountRepository;
+import com.worktrac.backend.billing.PlanFeature;
 import com.worktrac.backend.common.ConflictException;
 import com.worktrac.backend.csvimport.ImportBatchCleanup;
 import com.worktrac.backend.common.ForbiddenException;
@@ -196,7 +197,7 @@ public class PersonService {
                 .collect(Collectors.toSet());
         return personRepository.findByAccount_IdOrderByCreatedAtAscIdAsc(access.accountId()).stream()
                 .filter(person -> access.has(Permission.VIEW_OTHER_PEOPLE) || access.isSelf(person.getId()))
-                .map(person -> PersonDto.from(person, withLogins.contains(person.getId())))
+                .map(person -> PersonDto.from(person, withLogins.contains(person.getId()), suggestsWeights(access, person)))
                 .toList();
     }
 
@@ -214,7 +215,7 @@ public class PersonService {
                 ? PersonColor.fromKey(color)
                 : PersonColor.nextFor(personRepository.findByAccount_IdOrderByCreatedAtAscIdAsc(accountId)));
         personRepository.save(person);
-        return PersonDto.from(person);
+        return dto(access, person);
     }
 
     // Writable, not MANAGE_PEOPLE: renaming yourself is something a member may do. Renaming
@@ -224,7 +225,7 @@ public class PersonService {
     public PersonDto rename(AccountAccess access, Long personId, String name) {
         Person person = requireWritablePerson(personId, access);
         person.setName(name.trim());
-        return PersonDto.from(person);
+        return dto(access, person);
     }
 
     // Rename's guard: the color is part of how the person shows up, like their name.
@@ -232,7 +233,7 @@ public class PersonService {
     public PersonDto setColor(AccountAccess access, Long personId, String color) {
         Person person = requireWritablePerson(personId, access);
         person.setColor(PersonColor.fromKey(color));
-        return PersonDto.from(person);
+        return dto(access, person);
     }
 
     // Same reasoning as rename: the rest timer is a per-person training preference, and a member
@@ -241,7 +242,7 @@ public class PersonService {
     public PersonDto setRestTimerEnabled(AccountAccess access, Long personId, boolean enabled) {
         Person person = requireWritablePerson(personId, access);
         person.setRestTimerEnabled(enabled);
-        return PersonDto.from(person);
+        return dto(access, person);
     }
 
     // Both increments are written together because the Settings screen configures them together,
@@ -253,7 +254,34 @@ public class PersonService {
         Person person = requireWritablePerson(personId, access);
         person.setWeightIncrement(weightIncrement);
         person.setDurationIncrementSeconds(durationIncrementSeconds);
-        return PersonDto.from(person);
+        return dto(access, person);
+    }
+
+    // Suggested weights (V192). A training preference like the two above, with one difference: a trainer
+    // decides it for their clients, so a client can't turn it on for themselves.
+    @Transactional
+    public PersonDto setSuggestWeights(AccountAccess access, Long personId, boolean enabled) {
+        Person person = requireWritablePerson(personId, access);
+        if (hasClients(access) && !access.has(Permission.WRITE_OTHER_PEOPLE)) {
+            throw new ForbiddenException("Only your trainer can change this.");
+        }
+        person.setSuggestWeights(enabled);
+        return dto(access, person);
+    }
+
+    /** On until someone turns it off, except for a trainer's client: off until the trainer turns it on. */
+    private static boolean suggestsWeights(AccountAccess access, Person person) {
+        return person.getSuggestWeights() != null
+                ? person.getSuggestWeights()
+                : person.isPrimary() || !hasClients(access);
+    }
+
+    private static boolean hasClients(AccountAccess access) {
+        return access.accountPlan() != null && access.accountPlan().has(PlanFeature.ROSTER);
+    }
+
+    private static PersonDto dto(AccountAccess access, Person person) {
+        return PersonDto.from(person, false, suggestsWeights(access, person));
     }
 
     // Visible rather than writable: removing a person deletes their entire training history, so it
