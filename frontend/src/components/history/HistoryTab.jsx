@@ -7,6 +7,7 @@ import { useHistory } from '../../hooks/useHistory';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { useExerciseTagMap } from '../../hooks/useExerciseTagMap';
+import { useCatalogById } from '../../hooks/useCatalogById';
 import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { useExerciseFilter } from '../../hooks/useExerciseFilter';
 import { downloadPersonCsv } from '../../api/export';
@@ -33,12 +34,12 @@ import OfflineDataNotice from '../shared/OfflineDataNotice';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import EmptyState from '../shared/EmptyState';
-import HistoryWindowNotice from '../shared/HistoryWindowNotice';
+import HistoryWindowNotice, { HistoryWindowEnding, HistoryWindowHeading } from '../shared/HistoryWindowNotice';
 import { windowLabel } from '../shared/historyWindowCopy';
+import ExerciseThumb from '../shared/ExerciseThumb';
 import SetPillRow from '../shared/SetPillRow';
-import PrBadge, { prBadgeLabel, prEntryBadgeTitle, recordLegendEntries, RECORD_LEGEND_LABEL } from '../shared/PrBadge';
+import PrBadge, { prBadgeLabel, prEntryBadgeTitle } from '../shared/PrBadge';
 import ExerciseFilterBar from '../shared/ExerciseFilterBar';
-import IconButton from '../shared/IconButton';
 import {
   IconCalendar,
   IconChevronRight,
@@ -50,8 +51,10 @@ import {
   IconPlus,
   IconScroll,
   IconTrendingUp,
+  IconTrophy,
 } from '../shared/icons';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
+import { trendsExercisePath } from '../trends/trendsRoutes';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -103,21 +106,37 @@ export default function HistoryTab() {
   // test pass: Edit the oldest workout, Done, and it was gone). The same one-shot seed, scrubbed the
   // same way, so a reload or Back does not jump again.
   const [revealSeed, setRevealSeed] = useState(() => location.state?.historyRevealSessionId ?? null);
+  // A day, week or month tapped on Trends: { from, to, backTo }, `backTo` naming what the back link goes to.
+  const [datesSeed, setDatesSeed] = useState(() => location.state?.historyDates ?? null);
   useEffect(() => {
-    if (!location.state?.historyExerciseFilter && !location.state?.historyRevealSessionId) return;
+    if (
+      !location.state?.historyExerciseFilter &&
+      !location.state?.historyRevealSessionId &&
+      !location.state?.historyDates
+    ) {
+      return;
+    }
     navigate(location.pathname, { replace: true, state: null }); // scrub the history entry
     setSeed(null); // scrub our own copies
     setRevealSeed(null);
+    setDatesSeed(null);
     // One-shot consume-on-mount, not a reactive sync against location.state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return <HistoryTabContent key={activePersonId} initialExerciseFilter={seed} initialRevealSessionId={revealSeed} />;
+  return (
+    <HistoryTabContent
+      key={activePersonId}
+      initialExerciseFilter={seed}
+      initialRevealSessionId={revealSeed}
+      initialDates={datesSeed}
+    />
+  );
 }
 
 const NO_ENTRIES = [];
 
-function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = null }) {
+function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = null, initialDates = null }) {
   const navigate = useNavigate();
   // Back to the exercise screen this came from: its own history entry (LogTab, "Back and the
   // exercise screen"), so Back is Back and the browser's Back afterwards leaves it as usual.
@@ -137,7 +156,10 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   const { historyWindow } = useHistoryWindow(activePersonId);
   const { tagsByExerciseId } = useExerciseTagMap(activePersonId);
   const distanceStyles = useDistanceStyles();
-  const filter = useExerciseFilter(initialExerciseFilter);
+  const catalogById = useCatalogById();
+  const filter = useExerciseFilter(initialExerciseFilter, initialDates && { from: initialDates.from, to: initialDates.to });
+  // The way back to the Trends screen this came from. Kept once the dates are cleared: it is where they came from.
+  const [backTo] = useState(initialDates?.backTo ?? null);
   const [showPastSessionModal, setShowPastSessionModal] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   // The row whose destination chooser is open, or null -- one modal for the whole list rather
@@ -363,10 +385,9 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
     setScrollToSessionId(sessionId);
   }
 
-  // The chooser's other destination -- same router-state seed PRsTab's "View progress" hands
-  // Trends, so the two entry points can't disagree about how that seed is shaped.
+  // The chooser's other destination: the exercise's page on Trends, as PRsTab's "View progress" opens it.
   function goProgress(exerciseId) {
-    navigate('/app/trends', { state: { trendsExerciseFocus: { exerciseId } } });
+    navigate(trendsExercisePath(exerciseId), { state: { from: 'history' } });
   }
 
   // Shared by the header line's own button AND the floating chevron hit-zone below -- two
@@ -379,13 +400,16 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   const nothingToExport = !unavailable && history.length === 0 && hiddenFromView === 0;
   // "History actions": named so it contains, and is contained by, no other control's name here.
   const historyMenuButton = (
-    <IconButton
-      icon={IconEllipsis}
-      label="History actions"
-      className="history-menu-button"
+    <button
+      type="button"
+      className="tool-button pressable"
+      aria-label="History actions"
+      title="History actions"
       aria-haspopup="dialog"
       onClick={() => setShowMenu(true)}
-    />
+    >
+      <IconEllipsis size={18} aria-hidden="true" />
+    </button>
   );
 
   return (
@@ -396,11 +420,12 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
       <button type="button" className="skip-link" onClick={refreshAllHistory}>
         Refresh History
       </button>
-      {/* The way back from the Log screen's "View exercise history" link. First on the page,
+      {/* The way back from the Log screen's "View exercise history" link, and from Trends. First on the page,
           where a back link is looked for, and outside the controls block below: that block renders
           only once History has loaded and holds something, and the way back should not wait on
           either. A BackLink, like every other back link in the app. */}
-      {filter.exerciseFilter?.fromLog && (
+      {backTo && <BackLink onClick={goBack}>&larr; Back to {backTo}</BackLink>}
+      {(filter.exerciseFilter?.fromLog || filter.exerciseFilter?.fromTrends) && (
         <BackLink onClick={goBack}>&larr; Back to {filter.exerciseFilter.exerciseName}</BackLink>
       )}
       {/* With no list to search yet, the ··· menu still has a row of its own when there is
@@ -413,13 +438,6 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
 
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
-
-      {/* Above the list, not below it: someone should know their history is clipped before they
-          read it and conclude it is complete. It renders nothing at all unless something really is
-          hidden, so a Free household inside the window sees no change here. */}
-      {!loading && history.length > 0 && (
-        <HistoryWindowNotice plan={account?.plan} historyWindow={historyWindow} />
-      )}
 
       {/* The controls block: search, tags, and the key to the badges below. Its rows sit
           --space-3 apart and the whole block sits --space-6 above the first session, so it reads
@@ -448,6 +466,12 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
           {/* Last, just above the first workout, whose badges it explains (Duet loop 6). */}
           {hasAnyRecordMark && <RecordLegend />}
         </div>
+      )}
+
+      {/* The list's own heading, so someone knows it is not everything before they read it. Nothing at all
+          unless there is more. A day before the window has its own notice, below. */}
+      {!loading && history.length > 0 && !(filteredSessions.length === 0 && beforeWindow(filter.dateRange, historyWindow)) && (
+        <HistoryWindowHeading plan={account?.plan} historyWindow={historyWindow} />
       )}
 
       {loading &&
@@ -578,6 +602,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
             activePersonId={activePersonId}
             tagsByExerciseId={tagsByExerciseId}
             distanceStyles={distanceStyles}
+            catalogById={catalogById}
             prSetMarks={prSetMarks}
             prSessionMarks={prSessionMarks}
             onEdit={handleEdit}
@@ -597,6 +622,10 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
           </div>
           <Skeleton height={96} radius={16} />
         </div>
+      )}
+
+      {!loading && !more && filteredSessions.length > 0 && !filter.isActive && (
+        <HistoryWindowEnding plan={account?.plan} historyWindow={historyWindow} />
       )}
 
       {showPastSessionModal && <PastSessionModal onClose={() => setShowPastSessionModal(false)} />}
@@ -719,6 +748,7 @@ const SessionBlock = memo(function SessionBlock({
   activePersonId,
   tagsByExerciseId,
   distanceStyles,
+  catalogById,
   prSetMarks,
   prSessionMarks,
   onEdit,
@@ -769,6 +799,7 @@ const SessionBlock = memo(function SessionBlock({
                     aria-label={`View options for ${entry.exerciseName}`}
                     className="pressable history-entry-header"
                   >
+                    <ExerciseThumb exercise={catalogById.get(entry.exerciseId) ?? { id: entry.exerciseId }} />
                     {/* The session-level record, leading the entry header rather than a set pill --
                         "the biggest session of this exercise you have ever done" belongs to the
                         whole entry. Glyph-only in its own pill (`PrBadge`'s `pill` prop): the
@@ -893,40 +924,21 @@ function GroupLabel({ group }) {
   );
 }
 
-// What the record glyphs mean. There is now exactly ONE record colour (see index.css's
-// --color-record-* block), so the glyph is the entire distinction -- which makes a key for them
-// worth its space in a way it would not have been when each type also had its own tint.
-// Longest time is the est.-1RM record drawn as a clock; the key lists it beside Est. 1RM.
-//
-// Shown only when something on screen is actually badged (hasAnyRecordMark). A legend for marks
-// that aren't there explains nothing and costs a row on every visit.
-//
-// ⚠️ These labels repeat the badges' own words, and Playwright matches an accessible name as a
-// SUBSTRING -- so the names are aria-hidden, with a single `aria-label` on the wrapper. Without
-// that, every `getByTitle(/Personal record/)` / `getByLabel` count on this tab would gain matches
-// that are not records, only a description of them. The information is not lost to a screen
-// reader: each badge in the list below carries its own full accessible name, and this note's
-// label says what each shape is.
-//
-// On a phone the same names share the width of the column instead of wrapping or collapsing
-// to a button (see .record-legend in index.css). The ? still opens the longer explanation.
+// The key to the badges below: one line of words, and the sheet it opens names and explains every shape.
+// The shapes themselves stood here as a row of six icons until 2026-12-26 (Nate: like the other lists,
+// plain words). Its accessible name is what it says.
 function RecordLegend() {
   return (
-    <div role="note" aria-label={RECORD_LEGEND_LABEL} className="record-legend">
-      {/* A quiet caption, one line at any width: the word Records, the four icons, then the ?, whose
-          sheet gives each icon its name (Duet loops 5 and 6). */}
-      <div className="record-legend__items" aria-hidden="true">
-        <span className="record-legend__word">Records</span>
-        {recordLegendEntries().map((entry) => (
-          <span key={entry.glyph} className="record-legend__item" title={entry.label}>
-            <PrBadge glyph={entry.glyph} size={13} />
-          </span>
-        ))}
-      </div>
-      {/* The app's one "?" (ChartHelp). It sits outside the aria-hidden names, so it stays
-          reachable. Its accessible name is "How records work" (RECORD_BADGES_HELP.label). */}
-      <ChartHelp help={RECORD_BADGES_HELP} />
-    </div>
+    <ChartHelp
+      help={RECORD_BADGES_HELP}
+      trigger={(open) => (
+        <button type="button" className="record-legend pressable" {...open}>
+          <IconTrophy size={14} aria-hidden="true" />
+          {RECORD_BADGES_HELP.label}
+          <IconChevronRight size={14} aria-hidden="true" />
+        </button>
+      )}
+    />
   );
 }
 

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { dismissPrCelebration, pickExercise, tapLogSet, showMyRoutines } from './support/exercises';
-import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
+import { anyChangesWaiting, goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
 import { historyAction, historyMenu } from './support/history';
 import { openAppSetting } from './support/appSettings';
 
@@ -21,7 +21,7 @@ test.describe('Offline mode — sync-count UX and Tier-3 gating', () => {
     await expect(outboxCountText(page, 1)).toBeVisible();
 
     await goOnline(page);
-    await expect(page.getByText(/waiting to sync/i)).toBeHidden();
+    await expect(anyChangesWaiting(page)).toBeHidden();
   });
 
   // In History's ··· sheet (Duet loop 4): disabled, and the reason is a visible line under each, since
@@ -76,12 +76,19 @@ test.describe('Offline mode — sync-count UX and Tier-3 gating', () => {
     const addPerson = page.getByRole('button', { name: '+ Add person' });
     await expect(addPerson).toBeDisabled();
     await expect(addPerson).toHaveAttribute('title', /needs a connection/i);
+    // A phone has no tooltip, so a tap says why too. force: Playwright waits out aria-disabled.
+    await addPerson.click({ force: true });
+    await expect(page.locator('.toast')).toHaveText('Adding a person needs a connection.');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await page.getByRole('link', { name: 'Routines' }).click();
     await showMyRoutines(page);
     const newRoutine = page.getByRole('button', { name: 'New routine' });
     await expect(newRoutine).toBeDisabled();
     await expect(newRoutine).toHaveAttribute('title', /needs a connection/i);
+    await newRoutine.click({ force: true });
+    await expect(page.locator('.toast')).toHaveText('Creating a routine needs a connection.');
+    await expect(page).toHaveURL(/\/app\/routines$/);
 
     await goOnline(page);
     await expect(addPerson).toBeEnabled();

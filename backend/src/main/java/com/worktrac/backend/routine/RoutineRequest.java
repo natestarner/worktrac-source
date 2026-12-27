@@ -5,9 +5,12 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -45,7 +48,18 @@ public record RoutineRequest(
         @Max(value = 10, message = "must be 10 or fewer") Integer rounds,
         @Min(value = 0, message = "must be 0 or more")
         @Max(value = 3599, message = "must be 59:59 or less") Integer roundRestSeconds,
-        Boolean roundRestUntilReady) {
+        Boolean roundRestUntilReady,
+        // The household's tags on the routine (V203), by name, as an exercise's are sent
+        // (ExerciseTagsRequest, whose limits these are). The whole list: [] takes them all off. Null means
+        // "leave them as they are", which is what every build from before tags sends.
+        @Size(max = 50, message = "cannot have more than 50 tags")
+        List<@Size(max = 100, message = "must be 100 characters or fewer") String> tags,
+        // Huddle's suggested workout type taken off (V204). Null leaves it as it is.
+        Boolean suggestedTagOff,
+        // The Workout's circuits in order (V206); each row says which one it is in. Null is a build from
+        // before them, and the server keeps the routine's (RoutineCircuits#complete). Empty is none: the
+        // Workout is one group and `rounds` above repeats it. With any, `rounds` and its rest are ignored.
+        @Size(max = CircuitDto.MAX, message = CircuitDto.MAX_MESSAGE) List<@NotNull @Valid CircuitDto> circuits) {
 
     /** Whether the rows' step settings are to be written: only a build that knows about them sends a type. */
     public boolean sendsStepSettings() {
@@ -58,18 +72,48 @@ public record RoutineRequest(
     }
 
     /**
-     * This request with its rows in section order (warm-up, main, cool-down), keeping their order within
-     * a section: the server keeps the sections in order whatever the client sends. Everything after
-     * reads the rows by position (steps, settings, targets), so they all read this copy.
+     * This request with its rows in the order they play: warm-up, Workout, cool-down, and inside the Workout
+     * circuit by circuit, keeping their order within each. The server keeps that order whatever the client
+     * sends. Everything after reads the rows by position (steps, settings, targets), so they all read this copy.
+     *
+     * <p>A Workout row that names no circuit, or one that isn't there, is in the circuit of the row before it.
      */
-    public RoutineRequest inSectionOrder() {
-        if (!sendsSections()) {
+    RoutineRequest inPlayOrder() {
+        boolean inCircuits = circuits != null && !circuits.isEmpty();
+        if (!sendsSections() && !inCircuits) {
             return this;
         }
         List<RoutineExerciseRequest> sorted = exercises.stream()
-                .sorted(java.util.Comparator.comparingInt(row -> RoutineExercise.sectionRank(row.section())))
+                .sorted(Comparator.comparingInt(row -> RoutineExercise.sectionRank(row.section())))
                 .toList();
-        return new RoutineRequest(name, sorted, family, routineType, rounds, roundRestSeconds, roundRestUntilReady);
+        if (inCircuits) {
+            Integer before = sorted.stream().filter(this::namesCircuit).map(RoutineExerciseRequest::circuit)
+                    .findFirst().orElse(0);
+            List<RoutineExerciseRequest> placed = new ArrayList<>();
+            for (RoutineExerciseRequest row : sorted) {
+                if (RoutineExercise.sectionRank(row.section()) != RoutineExercise.sectionRank(RoutineExercise.MAIN)) {
+                    placed.add(row.at(row.section(), null));
+                } else {
+                    before = namesCircuit(row) ? row.circuit() : before;
+                    placed.add(row.at(RoutineExercise.MAIN, before));
+                }
+            }
+            sorted = placed.stream()
+                    .sorted(Comparator.comparingInt((RoutineExerciseRequest row) -> RoutineExercise.sectionRank(row.section()))
+                            .thenComparingInt(row -> row.circuit() == null ? 0 : row.circuit()))
+                    .toList();
+        }
+        return with(sorted, circuits);
+    }
+
+    private boolean namesCircuit(RoutineExerciseRequest row) {
+        return RoutineExercise.sectionRank(row.section()) == RoutineExercise.sectionRank(RoutineExercise.MAIN)
+                && row.circuit() != null && row.circuit() < circuits.size();
+    }
+
+    RoutineRequest with(List<RoutineExerciseRequest> newExercises, List<CircuitDto> newCircuits) {
+        return new RoutineRequest(name, newExercises, family, routineType, rounds, roundRestSeconds,
+                roundRestUntilReady, tags, suggestedTagOff, newCircuits);
     }
 
     /** The ids alone, in order — what exercise resolution and favouriting need. */

@@ -252,6 +252,9 @@ What each scene does:
   as `app-store-shots.mjs` does. Before 2026-11-09 this wrote to the account App Review signs in
   to; pointed at the reviewer's login it still would, so never run it there while a submission is
   in review (`SCENES=trends,offline,og` writes nothing).
+- **`phone`** retakes `device-iphone.jpg` alone, with the same care for Alex's workout. This picture is also
+  the phone on the app's sign-in page, so this scene and `workout` save it to `frontend/src/assets/` as
+  well, and `check-marketing.sh` check 17 fails when the two files differ. Commit both.
 - **`trends`** captures Sam's squat chart and weekly workouts, card by card.
 - **`muscles`** (2026-11-10) captures Sam's "Muscles worked" card for the homepage's "Muscles &
   how-to" block: the whole card wide, and at phone width down to the fifth muscle. Bodies show only

@@ -122,6 +122,19 @@ describe('useSessionEntries', () => {
     expect(result.current[0].exerciseName).toBe('Squat');
   });
 
+  it('says which routine a queued set was logged in, until History does', async () => {
+    const client = newClient();
+    onlineManager.setOnline(false);
+    const routineRun = { key: 'run-a', routineId: 3, stepId: 31 };
+    dispatch(client, LOG_SET_MUTATION_KEY, {
+      mode: 'live', personId: 7, exerciseId: 1, weight: 100, reps: 5, unit: 'lb', idempotencyKey: 'r', clientLoggedAt: 't', tempId: 'temp-r', routineRun,
+    });
+
+    const { result } = renderWithClient(client, { personId: 7, serverEntries: [], exercises });
+    await vi.waitFor(() => expect(result.current).toHaveLength(1));
+    expect(result.current[0].sets[0].routineRun).toEqual(routineRun);
+  });
+
   it('ignores another person\'s pending sets', async () => {
     const client = newClient();
     onlineManager.setOnline(false);

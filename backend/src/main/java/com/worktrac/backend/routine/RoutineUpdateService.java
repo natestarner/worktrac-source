@@ -42,10 +42,12 @@ public class RoutineUpdateService {
     private final RoutineLinks links;
     private final PersonService personService;
     private final ExerciseImageRepository imageRepository;
+    private final RoutineChoices choices;
 
     public RoutineUpdateService(RoutineRepository routineRepository, RoutineService routineService,
                                 RoutineShareService shareService, RoutineLinks links, PersonService personService,
-                                ExerciseImageRepository imageRepository) {
+                                ExerciseImageRepository imageRepository, RoutineChoices choices) {
+        this.choices = choices;
         this.routineRepository = routineRepository;
         this.routineService = routineService;
         this.shareService = shareService;
@@ -62,7 +64,9 @@ public class RoutineUpdateService {
         RoutineChanges changes = RoutineChanges.between(copy, source);
         return new RoutineUpdateDto(source.getVersion(), copy.getName(), copy.getSourceName(),
                 copy.isEditedSinceCopy(), changes.routineDetails(),
-                changes.steps(imageRepository.forExercises(RoutineShareService.exerciseIds(List.of(copy, source)))));
+                changes.steps(imageRepository.forExercises(RoutineShareService.exerciseIds(List.of(copy, source))),
+                        choices.forRoutine(person.getId(), copy.getId())),
+                changes.circuitsNow(), changes.circuitsThen());
     }
 
     /** Update my copy. Taking a version the copy already has answers with the copy as it is (a double tap). */
@@ -83,22 +87,19 @@ public class RoutineUpdateService {
         RoutineChanges changes = RoutineChanges.between(copy, source);
         copy.setName(changes.nameAfter());
         copy.setRoutineType(source.getRoutineType());
-        copy.setRounds(source.getRounds());
-        copy.setRoundRestSeconds(source.getRoundRestSeconds());
-        copy.setRoundRestUntilReady(source.isRoundRestUntilReady());
-        List<Exercise> added = takeSteps(access, copy, source, changes);
+        takeSteps(access, copy, source, changes);
+        RoutineCircuits.copyOnto(source, copy, true);
         if (!before.equals(RoutineService.contentOf(copy))) {
             copy.markContentChanged();
         }
         copy.markUpdatedFromSource(version, !copy.getName().equals(source.getName()));
         routineRepository.saveAndFlush(copy);
-        routineService.favorite(person, added);
         return routineService.single(access, person, copy);
     }
 
     // As RoutineService#keepSteps does it: a kept step's row is changed in place, never taken out and
     // put back, or orphanRemoval would delete it.
-    private List<Exercise> takeSteps(AccountAccess access, Routine copy, Routine source, RoutineChanges changes) {
+    private void takeSteps(AccountAccess access, Routine copy, Routine source, RoutineChanges changes) {
         // The copy's own exercise for each of the source's, so a second step of an exercise already in
         // the copy uses the same one, whatever the person has since called it.
         Map<Long, Exercise> own = new HashMap<>();
@@ -107,7 +108,16 @@ public class RoutineUpdateService {
                 own.putIfAbsent(source.getExercises().get(i).getExercise().getId(), changes.keptAt(i).getExercise());
             }
         }
-        List<Exercise> added = new ArrayList<>();
+        // An alternative of a kept step likewise, by name: its row, note and everyone's targets for it stay.
+        for (int i = 0; i < source.getExercises().size(); i++) {
+            if (changes.keptAt(i) != null) {
+                for (RoutineStepAlternative theirs : source.getExercises().get(i).getAlternatives()) {
+                    changes.keptAt(i).getAlternatives().stream().map(RoutineStepAlternative::getExercise)
+                            .filter(mine -> RoutineChanges.sameExercise(mine, theirs.getExercise())).findFirst()
+                            .ifPresent(mine -> own.putIfAbsent(theirs.getExercise().getId(), mine));
+                }
+            }
+        }
         List<RoutineExercise> newSteps = new ArrayList<>();
         for (int i = 0; i < source.getExercises().size(); i++) {
             RoutineExercise from = source.getExercises().get(i);
@@ -117,17 +127,16 @@ public class RoutineUpdateService {
                         id -> shareService.exerciseForAdder(access, from.getExercise()));
                 step = new RoutineExercise(copy, exercise, i);
                 newSteps.add(step);
-                added.add(exercise);
             }
             step.setSortOrder(i);
             step.setSettings(from.getSettings());
             step.setSection(from.getSection());
             step.setSourceStepId(from.getId());
+            step.setAlternatives(shareService.alternativesForAdder(access, from, own));
         }
         copy.getExercises().removeAll(changes.removed());
         copy.getExercises().addAll(newSteps);
         copy.getExercises().sort(Comparator.comparingInt(RoutineExercise::getSortOrder));
-        return added;
     }
 
     /** Keep mine: nothing is offered again until the source changes past this version. */

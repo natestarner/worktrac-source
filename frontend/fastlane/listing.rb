@@ -1,0 +1,289 @@
+# Fills in Huddle's App Store version page: the text, the build and, when asked, the pictures and the
+# reviewer's notes. It NEVER submits for review. Runbook: docs/app-store-listing-automation.md.
+#
+# Why this writes the text itself instead of calling fastlane's `deliver` for everything. deliver 2.240.1:
+#   - renames a version that is WAITING FOR REVIEW to the new number instead of making a new one;
+#   - turns "sign-in required" off when it is given reviewer notes without the demo login;
+#   - deletes any file attached for the reviewer;
+#   - only attaches a build while submitting.
+# deliver still uploads the pictures (retries, checksums, order), called from the lane.
+
+require "spaceship"
+require "deliver"
+
+module Listing
+  class Problem < StandardError; end
+
+  LOCALE = "en-US"
+  FOLDER = File.join(__dir__, "listing")
+  State = Spaceship::ConnectAPI::AppStoreVersion::AppVersionState
+
+  # Not with Apple, so safe to change.
+  EDITABLE = [State::PREPARE_FOR_SUBMISSION, State::DEVELOPER_REJECTED, State::REJECTED,
+              State::METADATA_REJECTED, State::INVALID_BINARY].freeze
+  FINISHED = [State::READY_FOR_DISTRIBUTION, State::REPLACED_WITH_NEW_VERSION].freeze
+
+  VERSION_TEXT = { "description" => 4000, "keywords" => 100, "promotional_text" => 170, "whats_new" => 4000,
+                   "support_url" => 255, "marketing_url" => 255 }.freeze
+  APP_TEXT = { "name" => 30, "subtitle" => 30, "privacy_policy_url" => 255 }.freeze
+  NOTES_LIMIT = 4000
+  PICTURE_SETS = %w[APP_IPHONE_61 APP_IPAD_PRO_3GEN_129].freeze
+
+  # Everything this step may change in App Store Connect. Submitting, releasing and cancelling a review
+  # live under other addresses, so they are refused here whatever this code (or deliver) tries. It is put in
+  # place by `Listing.guard`, never on load: the signing and TestFlight lanes share this process's Fastfile.
+  module WriteGuard
+    ALLOWED = {
+      post: %w[appStoreVersions appScreenshotSets appScreenshots],
+      patch: %w[appStoreVersions appStoreVersionLocalizations appInfoLocalizations appStoreReviewDetails
+                appScreenshotSets appScreenshots],
+      delete: %w[appScreenshotSets appScreenshots],
+    }.freeze
+
+    class << self
+      attr_accessor :writing
+    end
+
+    def self.check!(verb, path)
+      resource = path.to_s.sub(%r{\A/?v\d+/}, "").split("/").first
+      return if writing && ALLOWED.fetch(verb).include?(resource)
+
+      raise Problem, "Refused to #{verb} #{resource}: #{writing ? 'the listing step may not change that' : 'this is only a check'}."
+    end
+
+    def post(path, *args, **options)
+      WriteGuard.check!(:post, path)
+      super
+    end
+
+    def patch(path, *args)
+      WriteGuard.check!(:patch, path)
+      super
+    end
+
+    def delete(path, *args)
+      WriteGuard.check!(:delete, path)
+      super
+    end
+  end
+
+  def self.guard(writing:)
+    WriteGuard.writing = writing
+    Spaceship::ConnectAPI::APIClient.prepend(WriteGuard)
+  end
+
+  # The listing's words, from the files beside this one. Needs no connection, so CI checks it on every PR.
+  def self.text(version, folder: FOLDER)
+    raise Problem, "The version must look like 2.4.0, got #{version.inspect}." unless version.to_s.match?(/\A\d+\.\d+(\.\d+)?\z/)
+
+    limits = VERSION_TEXT.merge(APP_TEXT)
+    words = limits.keys.to_h do |field|
+      path = File.join(folder, field == "whats_new" ? "whats-new/#{version}.txt" : "#{field}.txt")
+      raise Problem, "#{path.delete_prefix("#{folder}/")} is missing." unless File.exist?(path)
+
+      [field, File.read(path, encoding: "UTF-8").strip]
+    end
+    words.each { |field, value| check_length(field, value, limits[field]) }
+    words
+  end
+
+  def self.check_length(field, value, limit)
+    raise Problem, "#{field} is empty." if value.empty?
+    raise Problem, "#{field} is #{value.length} characters; Apple allows #{limit}." if value.length > limit
+  end
+
+  # One version of the app. `log` gets short lines that are safe on a public run log: never the reviewer's
+  # notes, contact details or login.
+  class Page
+    def initialize(app:, version:, build:, log:, notes_file: nil, pictures: nil, folder: FOLDER)
+      @app = app or raise Problem, "This key can't see Huddle in App Store Connect."
+      @number = version
+      @build_number = build.to_s
+      @log = log
+      @words = Listing.text(version, folder: folder)
+      @notes = read_notes(notes_file)
+      @pictures = count_pictures(pictures)
+    end
+
+    # Reads only. Says what filling in would do, and stops for anything that would stop it.
+    def check
+      open = open_version
+      build
+      @log.call(open ? "#{@number} already has a page (#{open.app_version_state}); it would be updated." : "#{@number} would be created.")
+      source = open || latest_version
+      changed = differences(VERSION_TEXT, localization(source)) + differences(APP_TEXT, app_localization)
+      @log.call(changed.empty? ? "The text matches App Store Connect." : "Text that would change: #{changed.join(', ')}.")
+      describe_review(source)
+      describe_pictures(source)
+    end
+
+    # The version page with its text, its build and, if given, the reviewer's notes. Safe to run again.
+    def fill_in
+      open_version # stops first if something is with Apple
+      chosen = build
+      page = open_version || create_version
+
+      localization(page).update(attributes: @words.slice(*VERSION_TEXT.keys))
+      app_localization(editable: true).update(attributes: @words.slice(*APP_TEXT.keys))
+      @log.call("Text filled in.")
+
+      page.select_build(build_id: chosen.id)
+      @log.call("Build #{@build_number} attached.")
+      write_notes(page) if @notes
+    end
+
+    # Reads the page back. Raises unless it is complete and still asks the reviewer to sign in.
+    def confirm
+      page = open_version or raise Problem, "#{@number} has no page to check."
+      wrong = differences(VERSION_TEXT, localization(page)) + differences(APP_TEXT, app_localization(editable: true))
+      wrong << "build" unless page.get_build&.version == @build_number
+      wrong << "copyright" if page.copyright.to_s.empty?
+      wrong.concat(describe_review(page))
+      wrong.concat(describe_pictures(page))
+      raise Problem, "Not right on the #{@number} page: #{wrong.join(', ')}. Nothing was submitted." unless wrong.empty?
+
+      @log.call("#{@number} is filled in and checked. It has NOT been submitted for review.")
+    end
+
+    private
+
+    def versions
+      @app.get_app_store_versions(filter: { platform: "IOS" })
+    end
+
+    # The page being prepared, or nil. Stops while ANY version is with Apple: App Store Connect allows one
+    # unreleased version at a time, and changing that one is never what this step is for.
+    def open_version
+      all = versions
+      busy = all.reject { |v| (EDITABLE + FINISHED).include?(v.app_version_state) }
+      unless busy.empty?
+        raise Problem, "#{busy.map { |v| "#{v.version_string} is #{v.app_version_state}" }.join(', ')}. Wait until it is live, then run this again."
+      end
+      raise Problem, "#{@number} has already been released." if all.any? { |v| v.version_string == @number && FINISHED.include?(v.app_version_state) }
+
+      open = all.select { |v| EDITABLE.include?(v.app_version_state) }
+      other = open.find { |v| v.version_string != @number }
+      raise Problem, "#{other.version_string} is still open in App Store Connect. Finish or delete it first." if other
+
+      open.first
+    end
+
+    def latest_version
+      versions.max_by { |v| Gem::Version.new(v.version_string) } or raise Problem, "Huddle has no version in App Store Connect."
+    end
+
+    def create_version
+      Spaceship::ConnectAPI.post_app_store_version(app_id: @app.id, attributes: {
+        versionString: @number, platform: "IOS", copyright: latest_version.copyright,
+        # Live as soon as Apple approves, as every release so far. Change it on the page if a release must wait.
+        releaseType: Spaceship::ConnectAPI::AppStoreVersion::ReleaseType::AFTER_APPROVAL
+      })
+      @log.call("Created #{@number}.")
+      Listing.patiently("the new page") { open_version }
+    end
+
+    def build
+      found = Spaceship::ConnectAPI::Build.all(app_id: @app.id, version: @number, build_number: @build_number, platform: "IOS").first
+      raise Problem, "There is no build #{@build_number} of #{@number} in TestFlight." unless found
+      raise Problem, "Build #{@build_number} is #{found.processing_state}, not ready to attach." unless found.processing_state == "VALID"
+      raise Problem, "Build #{@build_number} has expired." if found.expired
+
+      found
+    end
+
+    def localization(version)
+      only_english(version.get_app_store_version_localizations)
+    end
+
+    def app_localization(editable: false)
+      info = if editable
+               Listing.patiently("the app information") { @app.fetch_edit_app_info }
+             else
+               @app.fetch_edit_app_info || @app.fetch_live_app_info
+             end
+      raise Problem, "Can't read the app information." unless info
+
+      only_english(info.get_app_info_localizations)
+    end
+
+    def only_english(localizations)
+      return localizations.first if localizations.map(&:locale) == [LOCALE]
+
+      raise Problem, "Expected the listing in #{LOCALE} only, found #{localizations.map(&:locale).join(', ')}."
+    end
+
+    def differences(fields, current)
+      fields.keys.reject { |field| current.public_send(field).to_s.gsub("\r\n", "\n").strip == @words[field] }
+    end
+
+    def read_notes(path)
+      return unless path
+      raise Problem, "The reviewer notes file is missing." unless File.exist?(path)
+
+      notes = File.read(path, encoding: "UTF-8").strip
+      Listing.check_length("reviewer notes", notes, NOTES_LIMIT)
+      notes
+    end
+
+    # How many pictures the folder holds for each screen size. The folder replaces every picture on the page,
+    # so one without both required sizes stops here, before anything is changed.
+    def count_pictures(path)
+      return unless path
+
+      counts = Deliver::Loader.load_app_screenshots(path, false).map(&:display_type).tally
+      missing = PICTURE_SETS - counts.keys
+      raise Problem, "The pictures folder has none for #{missing.join(', ')}." unless missing.empty?
+
+      counts
+    end
+
+    # Only the notes are sent, so the login, the contact and "sign-in required" stay as they are.
+    def write_notes(version)
+      detail = review_detail(version) or raise Problem, "The page has no review information to add the notes to."
+      begin
+        detail.update(attributes: { "notes" => @notes })
+      rescue StandardError => e
+        raise Problem, "Apple refused the reviewer notes (#{e.class})." # its message could quote them
+      end
+      @log.call("Reviewer notes replaced (#{@notes.length} of #{NOTES_LIMIT} characters).")
+    end
+
+    def review_detail(version)
+      version.fetch_app_store_review_detail
+    end
+
+    def describe_review(version)
+      detail = review_detail(version)
+      return ["review information"] unless detail
+
+      signs_in = detail.demo_account_required && [detail.demo_account_name, detail.demo_account_password].none? { |v| v.to_s.empty? }
+      notes = detail.notes.to_s.gsub("\r\n", "\n").strip
+      @log.call("Reviewer sign-in: #{signs_in ? 'required and filled in' : 'NOT complete'}. Notes: #{notes.length} of #{NOTES_LIMIT} characters.")
+      wrong = []
+      wrong << "reviewer sign-in" unless signs_in
+      wrong << "reviewer notes" if notes.empty? || (@notes && notes != @notes)
+      wrong
+    end
+
+    def describe_pictures(version)
+      sets = localization(version).get_app_screenshot_sets.to_h do |set|
+        [set.screenshot_display_type, (set.app_screenshots || []).count(&:complete?)]
+      end
+      @log.call("Pictures: #{sets.map { |type, count| "#{type} #{count}" }.join(', ')}.")
+      return PICTURE_SETS.select { |type| sets.fetch(type, 0).zero? }.map { |type| "pictures for #{type}" } unless @pictures
+
+      sets.reject { |_, count| count.zero? } == @pictures ? [] : ["pictures (expected #{@pictures.values.sum})"]
+    end
+  end
+
+  # App Store Connect can take a moment to show what it was just asked to make.
+  def self.patiently(what, tries: 6, wait: 10)
+    tries.times do |attempt|
+      found = yield
+      return found if found
+
+      sleep(wait) unless attempt == tries - 1
+    end
+    raise Problem, "App Store Connect never showed #{what}."
+  end
+end

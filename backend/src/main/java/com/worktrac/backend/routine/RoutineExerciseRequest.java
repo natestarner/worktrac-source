@@ -60,7 +60,27 @@ public record RoutineExerciseRequest(
         // How many sets this person plans (V180), 0 for no number. Null is a build from before it: the
         // server keeps theirs.
         @Min(value = 0, message = "must be 0 or more")
-        @Max(value = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) Integer targetSetCount) {
+        @Max(value = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) Integer targetSetCount,
+        // The exercises that can stand in for this one, in order (V182). Null is a build from before them,
+        // and the server keeps the step's.
+        @Size(max = StepAlternativeRequest.MAX, message = StepAlternativeRequest.MAX_MESSAGE)
+        List<@NotNull @Valid StepAlternativeRequest> alternatives,
+        // The exercise this person does here from now on, the step's own for none (V183). Null leaves
+        // theirs: a build that doesn't know it, or a page where they didn't touch it.
+        Long chosenExerciseId,
+        // Their targets for exercises other than the step's own (V184). Null leaves them.
+        @Size(max = 50, message = "cannot hold more than 50 targets")
+        List<@NotNull @Valid ExerciseTarget> alternativeTargets,
+        // Which of the request's circuits it is in (V206), from 0. Read only when the request has any, and
+        // only on a Workout step (RoutineRequest#inPlayOrder).
+        @Min(value = 0, message = "must be 0 or more") Integer circuit) {
+
+    /** This row in another place in the routine. */
+    RoutineExerciseRequest at(String newSection, Integer newCircuit) {
+        return new RoutineExerciseRequest(exerciseId, targetWeight, targetReps, targetUnit, id, stepMode,
+                durationSeconds, restAfterSeconds, note, newSection, targetSets, targetSetCount, alternatives,
+                chosenExerciseId, alternativeTargets, newCircuit);
+    }
 
     /** The settings this row carries, normalized (a blank note is none, a rest of 0 is none). */
     public StepSettings settings() {

@@ -213,16 +213,14 @@ describe('PRsTab tags, filtering, and row navigation', () => {
     });
   });
 
-  it('"View progress" deep-links into Trends with that exercise seeded', async () => {
+  it('"View progress" opens that exercise’s page on Trends', async () => {
     renderPRsTab();
     await screen.findByRole('button', { name: 'Push' });
 
     fireEvent.click(screen.getByText('Bench Press'));
     fireEvent.click(screen.getByRole('button', { name: 'View progress' }));
 
-    expect(mockNavigate).toHaveBeenCalledWith('/app/trends', {
-      state: { trendsExerciseFocus: { exerciseId: 1 } },
-    });
+    expect(mockNavigate).toHaveBeenCalledWith('/app/trends/exercise/1', { state: { from: 'prs' } });
   });
 });
 
@@ -285,7 +283,11 @@ describe('PRsTab sorting', () => {
     renderPRsTab();
 
     await waitFor(() => expect(screen.getByText('Squat')).toBeInTheDocument());
-    fireEvent.change(screen.getByLabelText('Sort'), { target: { value: 'record' } });
+    // The button is an icon, so its name says the sort in use.
+    fireEvent.click(screen.getByRole('button', { name: 'Sort: Most recent' }));
+    expect(screen.getByRole('button', { name: 'Most recent', pressed: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Best est. 1RM' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(setPrsSort).toHaveBeenCalledWith('record');
   });
 
@@ -294,8 +296,9 @@ describe('PRsTab sorting', () => {
     renderPRsTab();
 
     await waitFor(() => expect(screen.getByText('Squat')).toBeInTheDocument());
-    expect(screen.getByRole('option', { name: 'Heaviest weight' })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'Best est. 1RM' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Sort: / }));
+    expect(screen.getByRole('button', { name: 'Heaviest weight' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Best est. 1RM' })).not.toBeInTheDocument();
   });
 
   it('hides the sort control when there is nothing to sort', async () => {
@@ -304,7 +307,7 @@ describe('PRsTab sorting', () => {
     renderPRsTab();
 
     await waitFor(() => expect(screen.getByText('No PRs yet for Nate.')).toBeInTheDocument());
-    expect(screen.queryByLabelText('Sort')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Sort: / })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Record')).not.toBeInTheDocument();
   });
 });
@@ -365,7 +368,7 @@ describe('PRsTab record picker', () => {
     renderPRsTab();
 
     await waitFor(() => expect(screen.getByText('4,625 lb')).toBeInTheDocument());
-    expect(screen.getByText('One session')).toBeInTheDocument();
+    expect(screen.getByText('One workout')).toBeInTheDocument();
   });
 
   it('labels Best set with the single set behind it', async () => {
@@ -375,7 +378,7 @@ describe('PRsTab record picker', () => {
 
     await waitFor(() => expect(screen.getByText('925 lb')).toBeInTheDocument());
     expect(screen.getByText('185 lb × 5')).toBeInTheDocument();
-    expect(screen.queryByText('One session')).not.toBeInTheDocument();
+    expect(screen.queryByText('One workout')).not.toBeInTheDocument();
   });
 
   // ⚠️ Never a zero -- a column of "0 lb" is worse than no column. But no longer a bare em dash
@@ -474,7 +477,7 @@ describe('PRsTab record picker', () => {
 
     await waitFor(() => expect(screen.getByText('Bench Press')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'What this board is measuring' }));
-    expect(screen.getByRole('dialog', { name: 'Volume' })).toHaveTextContent('It is a session total, not one set.');
+    expect(screen.getByRole('dialog', { name: 'Volume' })).toHaveTextContent('It adds up all your sets of this exercise, not just one.');
   });
 });
 
@@ -535,6 +538,8 @@ describe('PRsTab and the Free-tier window', () => {
 
     renderPRsTab();
 
-    expect(await screen.findByText(/Bests here cover the last 90 days/)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Last 90 days 8 earlier workouts' })).toBeInTheDocument();
+    // The offer itself is only at the end of History.
+    expect(screen.queryByRole('link', { name: 'See Plus' })).not.toBeInTheDocument();
   });
 });

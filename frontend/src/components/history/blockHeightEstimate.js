@@ -8,14 +8,14 @@
 // exercise has and whether it carries a note) moved the page 12-14 times in 3,600px of scrolling,
 // up to 120px at once.
 //
-// Fitted in WebKit at iPhone 15 width against blocks forced to draw (2026-12-21): 51.5px per exercise,
-// 31.5px per row of set pills, 18px per line of note (at most two; it is clamped) plus its 6px gap, and
-// 28.5px for a line of tags. The note's per-line step is the 2026-11-21 fit's: the seed holds only
+// Fitted in WebKit at iPhone 15 width against blocks forced to draw (2026-12-21): 65px per exercise (51.5
+// then; its 36px picture added 13.5, measured in Chromium 2026-12-26), 31.5px per row of set pills, 18px
+// per line of note (at most two; it is clamped) plus its 6px gap, and 28.5px for a line of tags. The note's per-line step is the 2026-11-21 fit's: the seed holds only
 // one-line notes. The head and the group labels were re-measured in Chromium 2026-12-23, when each card
 // took its date as its title; their line heights are fixed in px, so the two engines should agree.
 
 const BLOCK_PX = 72;
-const ENTRY_PX = 51.5;
+const ENTRY_PX = 65;
 const PILL_ROW_PX = 31.5;
 const LINE_PX = 18;
 const LINE_GAP_PX = 6;

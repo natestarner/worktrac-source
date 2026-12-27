@@ -28,6 +28,9 @@ import java.math.BigDecimal;
 // so it exists in every view, and volumeKind names which. Its `valueLb` carries that value
 // whatever the unit, the same way mostReps' and longestHold's already do. totalVolumeLb and
 // bestSetVolume stay weight x reps.
+//
+// leastHelp is an assisted machine's one record, null on every other exercise. There bodyweightOnly is true
+// (help lifted nothing), and heaviestWeight is null rather than the most help.
 public record ExerciseRecordsDto(
         RecordEntryDto bestEst1rm,
         RecordEntryDto heaviestWeight,
@@ -42,5 +45,6 @@ public record ExerciseRecordsDto(
         BigDecimal totalVolumeLb,
         boolean bodyweightOnly,
         boolean durationTracked,
-        String volumeKind) {
+        String volumeKind,
+        RecordEntryDto leastHelp) {
 }

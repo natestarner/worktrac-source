@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatWorkoutDuration, runElapsedMs, sessionElapsedMs, sessionRecapTiles } from './sessionRecap';
+import { formatRunLength } from './routineRuns';
 
 // The end-workout card's tiles, including the singular and the dropped-duration cases.
 describe('sessionRecapTiles', () => {
@@ -12,10 +13,24 @@ describe('sessionRecapTiles', () => {
     ]);
   });
 
+  it('leaves the sets out of a workout that was only warm-ups', () => {
+    expect(sessionRecapTiles({ exerciseCount: 1, setCount: 0, elapsedMs: 5 * 60 * 1000 }).map((t) => t.label)).toEqual(['exercise', 'minutes']);
+    expect(sessionRecapTiles({ exerciseCount: 0, setCount: 0, elapsedMs: 5 * 60 * 1000 })).toBeNull();
+  });
+
   it('gives the time from an hour on as h:mm over "hours"', () => {
     const summary = { exerciseCount: 5, setCount: 20, elapsedMs: 72 * 60 * 1000 };
     expect(sessionRecapTiles(summary)[2]).toEqual({ value: '1:12', label: 'hours' });
     expect(sessionRecapTiles({ ...summary, elapsedMs: 60 * 60 * 1000 })[2]).toEqual({ value: '1:00', label: 'hours' });
+  });
+
+  it('says the minutes its History card will', () => {
+    const minutes = (seconds) => sessionRecapTiles({ exerciseCount: 1, setCount: 1, elapsedMs: seconds * 1000 })[2];
+    for (const seconds of [60, 89, 90, 47 * 60 + 40, 59 * 60 + 20]) {
+      expect(`${minutes(seconds).value} min`).toBe(formatRunLength(seconds));
+    }
+    expect(formatRunLength(59 * 60 + 40)).toBe('1 h');
+    expect(minutes(59 * 60 + 40)).toEqual({ value: '1:00', label: 'hours' });
   });
 
   it('uses the singular for one, and drops the time under a minute', () => {

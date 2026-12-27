@@ -50,7 +50,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 // The equivalence oracle for deriving the PRs board and Trends on the device
 // (docs/architecture/prs-trends-from-history.md): History in, StatsService's answers out.
@@ -139,6 +141,10 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
         }
         addLongStreak(cases);
         addCardio(cases);
+        addNewYear(cases);
+        addPullUps(cases);
+        addAssistedPullUps(cases);
+        addWarmups(cases);
         assertCovered(cases);
 
         String generated = render(cases);
@@ -161,7 +167,11 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
     private record Household(String token, long personId, long accountId, StatsWorkload workload) {}
 
     private Household household(long seed) throws Exception {
-        clock.advance(Duration.between(clock.instant(), Instant.parse("2026-06-15T12:00:00Z")));
+        return household(seed, Instant.parse("2026-06-15T12:00:00Z"));
+    }
+
+    private Household household(long seed, Instant now) throws Exception {
+        clock.advance(Duration.between(clock.instant(), now));
         JsonNode registration = RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache,
                 "stats-cases-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com", "Nate");
         String token = registration.get("token").asText();
@@ -253,6 +263,122 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
         cases.add(snapshot("cardio with distances", h, "America/New_York"));
         setPlus(h.accountId(), false);
         cases.add(snapshot("cardio with distances", h, "America/New_York"));
+    }
+
+    // Read half an hour into the viewer's New Year's Day, so this week and both 30-day windows straddle the
+    // year: weights in quarter kilos, body weight then weight, and sets a timed routine saved with a number
+    // nobody knew, which count as sets, reps and time and are in no record.
+    private void addNewYear(ArrayNode cases) throws Exception {
+        Instant newYear = Instant.parse("2027-01-01T05:30:00Z");
+        Household h = household(13L, newYear.minus(Duration.ofDays(6)));
+        request(put("/api/account/default-unit"), h.token(), Map.of("defaultUnit", "kg"));
+        Map<String, Long> ids = new HashMap<>();
+        for (JsonNode e : read("/api/exercises", h.token(), Map.of())) ids.put(e.get("name").asText(), e.get("id").asLong());
+        Object[][] sets = {
+                // hours ago, exercise, weight, reps, seconds it took, the number nobody knew
+                {24 * 60, "Barbell Bench Press", 41.25, 8, null, null}, {24 * 31, "Barbell Bench Press", 43.75, 6, null, null},
+                {24 * 30, "Pull-up", 0, 12, null, null}, {24 * 29, "Pull-up", 11.25, 5, null, null},
+                {24 * 5, "Barbell Bench Press", 0, 10, 40, "weightNotRecorded"}, {24 * 4, "Barbell Bench Press", 45, 0, 35, "repsNotRecorded"},
+                {24 * 4, "Air Squat", 0, 0, 50, "repsNotRecorded"}, {2, "Pull-up", 0, 13, 30, null},
+                {2, "Barbell Bench Press", 43.75, 6, 45, null}, {0, "Barbell Bench Press", 43.75, 7, null, null},
+        };
+        for (Object[] s : sets) {
+            Instant start = newYear.minus(Duration.ofHours((int) s[0]));
+            // Only a live set carries what a timed routine knew.
+            String path = "/api/people/" + h.personId() + "/live-sets";
+            if (start.isBefore(clock.instant())) {
+                path = "/api/sessions/" + objectMapper.readTree(request(post("/api/people/" + h.personId() + "/sessions"), h.token(),
+                        Map.of("startedAt", start.toString()))).get("id").asLong() + "/sets";
+            } else {
+                clock.advance(Duration.between(clock.instant(), start));
+            }
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("exerciseId", ids.get((String) s[1]));
+            body.put("weight", s[2]);
+            body.put("reps", s[3]);
+            if (s[4] != null) body.put("elapsedSeconds", s[4]);
+            if (s[5] != null) body.put((String) s[5], true);
+            request(post(path), h.token(), body);
+        }
+        cases.add(snapshot("New Year, with numbers nobody knew", h, "America/New_York"));
+    }
+
+    // The same exercise with weight on some days and without on others, where 35 reps used to outrank 25 lb x 8.
+    private void addPullUps(ArrayNode cases) throws Exception {
+        Household h = household(17L);
+        long pullUp = 0;
+        for (JsonNode e : read("/api/exercises", h.token(), Map.of())) {
+            if (e.get("name").asText().equals("Pull-up")) pullUp = e.get("id").asLong();
+        }
+        // days ago, then weight and reps, set by set
+        int[][] workouts = {{60, 0, 20}, {50, 0, 35}, {40, 25, 8, 0, 36}, {30, 0, 36}, {20, 0, 37}, {10, 25, 9, 0, 5}, {3, 10, 12}};
+        for (int[] w : workouts) {
+            long session = objectMapper.readTree(request(post("/api/people/" + h.personId() + "/sessions"), h.token(),
+                    Map.of("startedAt", clock.instant().minus(Duration.ofDays(w[0])).toString()))).get("id").asLong();
+            for (int i = 1; i < w.length; i += 2) {
+                request(post("/api/sessions/" + session + "/sets"), h.token(),
+                        Map.of("exerciseId", pullUp, "weight", w[i], "reps", w[i + 1]));
+            }
+        }
+        cases.add(snapshot("pull-ups with and without weight", h, "America/New_York"));
+    }
+
+    // A machine whose number is help: less is better, however many reps the easier set had, and none at all is
+    // the best. Beside a lift that weighs something, so the total is seen to leave the help out.
+    private void addAssistedPullUps(ArrayNode cases) throws Exception {
+        Household h = household(19L);
+        Map<String, Long> ids = new HashMap<>();
+        for (JsonNode e : read("/api/exercises", h.token(), Map.of())) ids.put(e.get("name").asText(), e.get("id").asLong());
+        long machine = ids.get("Assisted Pull-up Machine");
+        // days ago, then help and reps, set by set
+        double[][] workouts = {{300, 100, 6}, {60, 80, 12, 60, 8}, {50, 60, 8}, {40, 60, 9, 100, 20}, {30, 40, 5}, {20, 0, 2, 40, 9}, {10, 0, 3},
+                {5, 22.5, 12}, {3, 60, 0}};
+        for (double[] w : workouts) {
+            long session = objectMapper.readTree(request(post("/api/people/" + h.personId() + "/sessions"), h.token(),
+                    Map.of("startedAt", clock.instant().minus(Duration.ofDays((long) w[0])).toString()))).get("id").asLong();
+            for (int i = 1; i < w.length; i += 2) {
+                request(post("/api/sessions/" + session + "/sets"), h.token(),
+                        Map.of("exerciseId", machine, "weight", w[i], "reps", (int) w[i + 1]));
+            }
+            request(post("/api/sessions/" + session + "/sets"), h.token(),
+                    Map.of("exerciseId", ids.get("Barbell Bench Press"), "weight", 100, "reps", 5));
+        }
+        cases.add(snapshot("assisted pull-ups", h, "America/New_York"));
+        setPlus(h.accountId(), false);
+        cases.add(snapshot("assisted pull-ups", h, "America/New_York"));
+    }
+
+    // Warm-ups, which count for nothing but the workout and its time. Each one here would change an answer if it
+    // did count: the heaviest, the longest and the most reps are all warm-ups, and one day has nothing else.
+    private void addWarmups(ArrayNode cases) throws Exception {
+        Household h = household(23L);
+        Map<String, Long> ids = new HashMap<>();
+        for (JsonNode e : read("/api/exercises", h.token(), Map.of())) ids.put(e.get("name").asText(), e.get("id").asLong());
+        long bench = ids.get("Barbell Bench Press");
+        long plank = ids.get("Plank");
+        // days ago, then weight, reps, seconds and whether it was a warm-up, set by set
+        int[][] workouts = {
+                {40, 45, 40, 0, 1, 95, 5, 0, 1, 135, 5, 0, 0, 135, 5, 0, 0},
+                {20, 315, 5, 0, 1, 140, 5, 0, 0, 0, 0, 300, 1, 0, 0, 60, 0},
+                {10, 45, 10, 0, 1, 0, 0, 30, 1},
+                {2, 45, 10, 0, 1, 145, 5, 0, 0, 145, 4, 0, 0}};
+        for (int[] w : workouts) {
+            long session = objectMapper.readTree(request(post("/api/people/" + h.personId() + "/sessions"), h.token(),
+                    Map.of("startedAt", clock.instant().minus(Duration.ofDays(w[0])).toString()))).get("id").asLong();
+            for (int i = 1; i < w.length; i += 4) {
+                Map<String, Object> numbers = new HashMap<>(Map.of("weight", w[i], "reps", w[i + 1]));
+                if (w[i + 2] > 0) numbers.put("durationSeconds", w[i + 2]);
+                Map<String, Object> logged = new HashMap<>(numbers);
+                logged.put("exerciseId", w[i + 2] > 0 ? plank : bench);
+                long set = objectMapper.readTree(request(post("/api/sessions/" + session + "/sets"), h.token(), logged))
+                        .at("/set/id").asLong();
+                if (w[i + 3] == 1) {
+                    numbers.put("warmup", true);
+                    request(patch("/api/sets/" + set), h.token(), numbers);
+                }
+            }
+        }
+        cases.add(snapshot("warm-ups", h, "America/New_York"));
     }
 
     // ── one snapshot: what the device holds, and what the server says about it ─────────────────
@@ -355,6 +481,9 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
                     for (JsonNode set : entry.get("sets")) {
                         if (set.get("reps").asInt() == 0 && set.path("durationSeconds").isNull()) seen.add("a failed lift");
                         if ("kg".equals(set.get("unit").asText())) seen.add("a kg set");
+                        if (set.path("weightNotRecorded").asBoolean()) seen.add("a weight nobody knew");
+                        if (set.path("repsNotRecorded").asBoolean()) seen.add("reps nobody knew");
+                        if (set.path("warmup").asBoolean()) seen.add("a warm-up");
                         if (repeats.merge(entry.get("exerciseId") + "|" + set.get("weight") + "|" + set.get("reps") + "|" + set.get("durationSeconds") + "|" + set.get("unit"), 1, Integer::sum) == 2) seen.add("the same set twice (a tie)");
                     }
                 }
@@ -390,7 +519,7 @@ class StatsFromHistoryCasesTest extends AbstractIntegrationTest {
                 "a server answer dated in the viewer's zone, not UTC", "a snapshot read just after the viewer's midnight",
                 "a workout within an hour of a daylight-saving change in the viewer's zone", "a kg set", "the same set twice (a tie)",
                 "a failed lift", "a streak longer than the range", "a streak that reaches the Free window's edge",
-                "a bodyweight-only exercise", "a hold", "a hold with added load", "a pace record", "a distance too short for a pace");
+                "a weight nobody knew", "reps nobody knew", "a bodyweight-only exercise", "a hold", "a hold with added load", "a pace record", "a distance too short for a pace", "a warm-up");
         List<String> missing = required.stream().filter(r -> !seen.contains(r)).toList();
         assertEquals(List.of(), missing, "the generated cases never contain these, so they would prove nothing about them");
     }

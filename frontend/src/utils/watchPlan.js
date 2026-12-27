@@ -3,7 +3,8 @@
 // page frozen, so it holds everything a whole workout needs and nothing that has to be asked for.
 //
 // Built from what this device already holds, so it is the same in every connectivity mode.
-import { convertWeight } from './formulas';
+import { computePrefillDraft, convertWeight, isWorkingSet, setHasNumbers } from './formulas';
+import { lastKnownNumbers } from './exerciseSummaryFromHistory';
 import { searchable } from './exerciseSearch';
 import { isTempExerciseId, resolveExerciseId } from '../lib/exerciseIdMap';
 import { isTempSetId, resolveSetId } from '../lib/setIdMap';
@@ -12,6 +13,7 @@ import { isBodyweightLoad } from './exerciseLoad';
 import { exerciseMuscles, muscleName } from './muscles';
 import { recentExerciseIds } from './recentExercises';
 import { isTimedRoutine, stepTarget, stepTargetText } from './timedSteps';
+import { loopAt } from './routineLoops';
 import { formatTarget } from './formatSet';
 import { resolveRestTargetSeconds } from './restTarget';
 import { watchPlay } from './watchTimed';
@@ -42,7 +44,8 @@ const setFacts = (unit) => (set) => ({
 // Watch works in this one.
 const todayFacts = (unit) => (set) => {
   const id = resolveSetId(set.id);
-  return { ...setFacts(unit)(set), ...(id != null && !isTempSetId(id) && (set.unit || 'lb') === unit ? { id } : {}) };
+  if (isTempSetId(id)) return { ...setFacts(unit)(set), waiting: true }; // still in this phone's queue
+  return { ...setFacts(unit)(set), ...(id != null && (set.unit || 'lb') === unit ? { id } : {}) };
 };
 // With the server's id where there is one, so the Watch knows it when it deletes that set.
 const stepSet = ({ id, stepId }) => {
@@ -74,29 +77,47 @@ export function watchExercises(exercises) {
 }
 
 // For each exercise, last time's sets and what came after it that day. One walk over a History that is
-// already newest first (exerciseSummaryFromHistory.js#deriveLastSession is the same rule for one).
+// already newest first (exerciseSummaryFromHistory.js#deriveLastSession is the same rule for one): a workout
+// saved without any numbers gives way to the one before it that has some.
 function lastTimes(history, liveSessionId) {
   const found = new Map();
   for (const session of history ?? []) {
     if (liveSessionId && session.id === liveSessionId) continue;
     (session.entries ?? []).forEach((entry, i) => {
       const id = resolveExerciseId(entry.exerciseId);
-      if (!found.has(id)) found.set(id, { sets: entry.sets ?? [], then: session.entries[i + 1]?.exerciseId ?? null });
+      const known = found.get(id);
+      const sets = (entry.sets ?? []).filter(isWorkingSet);
+      const hasNumbers = sets.some(setHasNumbers);
+      if (known && (known.hasNumbers || !hasNumbers)) return;
+      found.set(id, { exerciseId: entry.exerciseId, sets, hasNumbers, then: session.entries[i + 1]?.exerciseId ?? null });
     });
   }
   return found;
 }
 
+// Last time's sets as the Watch starts from them. One a timed routine saved with a number nobody knew has a 0
+// there, and is given what the Log screen would fill in instead (formulas.js#computePrefillDraft): "BW × 0" was
+// ready to log.
+function lastFacts({ exerciseId, sets }, { history, liveSessionId, unit }) {
+  if (!sets.some((s) => s.weightNotRecorded || s.repsNotRecorded)) return sets.map(setFacts(unit));
+  const earlier = lastKnownNumbers(history, exerciseId, liveSessionId);
+  return sets.map((set, i) => {
+    const { weight, reps } = computePrefillDraft({ sets }, sets.slice(0, i), unit, earlier);
+    return { ...setFacts(unit)(set), weight: inUnit(weight, unit, unit), reps };
+  });
+}
+
 function numbers({ history, liveSessionId, entries, unit, ids, notes, most }) {
   const last = lastTimes(history, liveSessionId);
-  const today = new Map(entries.map((e) => [resolveExerciseId(e.exerciseId), e.sets]));
+  const today = new Map(entries.map((e) => [resolveExerciseId(e.exerciseId), e.sets.filter(isWorkingSet)]));
   const wanted = [...new Set([...today.keys(), ...ids, ...last.keys(), ...notes.keys()])].filter(known).slice(0, most);
   const facts = {};
   for (const id of wanted) {
     if (!last.has(id) && !today.has(id) && !notes.has(id)) continue;
-    const { sets = [], then = null } = last.get(id) ?? {};
+    const before = last.get(id);
+    const then = before?.then ?? null;
     facts[id] = {
-      last: sets.map(setFacts(unit)),
+      last: before ? lastFacts(before, { history, liveSessionId, unit }) : [],
       today: (today.get(id) ?? []).map(todayFacts(unit)),
       then: then != null && known(then) ? resolveExerciseId(then) : null,
       ...noteOf(notes.get(id)),
@@ -119,7 +140,7 @@ function workoutNow(session, entries) {
   const startedAt = Date.parse(session.startedAt) || latest?.at;
   if (latest) return { startedAt, ...latest };
   // History's sets carry no time. It is still a workout, from when it started.
-  const last = entries.filter((e) => e.sets.length && known(e.exerciseId)).at(-1);
+  const [last] = entries.filter((e) => e.sets.length && known(e.exerciseId)).slice(-1);
   return last && startedAt ? { startedAt, at: startedAt, exerciseId: resolveExerciseId(last.exerciseId) } : null;
 }
 
@@ -129,22 +150,25 @@ export function runsOnWatch(routine) {
   return steps.length > 0 && steps.every((s) => known(s.exerciseId));
 }
 
-function aimsOf(step, exercise, unit) {
-  const target = stepTarget(step, exercise);
-  if (!target) return { target: null };
+// `loop` is a superset or circuit to go around (routineLoops.js), by where its first step is.
+function aimsOf(step, exercise, unit, loop) {
+  const target = stepTarget(step, exercise, loop?.rounds);
+  const group = loop ? { sets: loop.rounds, ...(loop.around ? { loop: loop.steps[0] } : {}) } : {};
+  if (!target) return { target: null, ...group };
   return {
-    target: stepTargetText(step, exercise),
+    target: stepTargetText(step, exercise, loop?.rounds) || null,
     sets: target.count,
     aims: target.sets.map((t) => ({
       weight: t.targetWeight == null ? null : inUnit(t.targetWeight, t.targetUnit, unit),
       reps: t.targetReps,
     })),
+    ...group,
   };
 }
 
 function watchRoutine(routine, { person, unit, exercisesById, playsTimed }) {
   const timed = playsTimed && isTimedRoutine(routine);
-  const steps = routine.exercises.map((step) => {
+  const steps = routine.exercises.map((step, i) => {
     const exerciseId = resolveExerciseId(step.exerciseId);
     const exercise = exercisesById[exerciseId] ?? exercisesById[step.exerciseId];
     return {
@@ -156,7 +180,7 @@ function watchRoutine(routine, { person, unit, exercisesById, playsTimed }) {
       // An untimed routine's target also says how many sets and what each starts from, which the Watch
       // fills in by the Log screen's rule (WatchWorkout.draft). `aims` has one entry per set, or the one
       // that is for every set.
-      ...(isTimedRoutine(routine) ? { target: formatTarget(step) } : aimsOf(step, exercise, unit)),
+      ...(isTimedRoutine(routine) ? { target: formatTarget(step) } : aimsOf(step, exercise, unit, loopAt(routine, i))),
       ...noteOf(step.note),
     };
   });
@@ -197,7 +221,7 @@ export function watchPerson({
     rest: person.restTimerEnabled !== false,
     restTarget: resolveRestTargetSeconds({ person }),
     active: current && (!inPlayer || timed)
-      ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).map(stepSet), timed: inPlayer ? timed : null }
+      ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).filter(isWorkingSet).map(stepSet), timed: inPlayer ? timed : null }
       : null,
     workout: workoutNow(session, entries),
     // In the order the picker shows them.

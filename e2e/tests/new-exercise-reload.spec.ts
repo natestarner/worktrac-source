@@ -60,6 +60,6 @@ test('a reload right after creating an exercise opens it, from lists saved befor
   await page.goto(exerciseUrl);
 
   await expect(logSetButton(page)).toBeVisible();
-  await expect(page.getByText('Zorp Squat').first()).toBeVisible();
+  await expect(page.locator('#main-content').getByText('Zorp Squat').first()).toBeVisible();
   await expect(page).toHaveURL(exerciseUrl);
 });

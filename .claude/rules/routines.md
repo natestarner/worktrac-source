@@ -10,7 +10,7 @@ paths:
   - "frontend/src/components/timed/TimedReview*"
 ---
 
-# Routines: order, builder, runs, family, timed, sharing
+# Routines: order, builder, circuits, runs, family, timed, sharing
 
 Each rule's full story, decisions and tests are under the same heading in
 `docs/architecture/data-model-reference.md`: **read that section before changing what a rule
@@ -42,7 +42,35 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - The add screen adds in the order ticked and doesn't take focus. Builder screens hide the chrome.
 - `api/routines.js#routineBody` names every field sent: add new ones there.
 - Equipment is read from the name (`utils/exerciseEquipment.js`).
-- The bar keeps room above it for the Undo toast. Feedback inside a sheet is a line, never a toast.
+- Toasts drop in at the top (`.toast`), clear of the bar. Feedback inside a sheet is a line, never a toast.
+
+- **The builder starts simple** (Nate, 2026-12-27): what a routine doesn't use sits behind one "More options" line
+  (`MoreOptions.jsx`) and shows on the page once used; on an exercise, unused things are "Add" rows. Never
+  drop a control to make it calmer. Boxes are `BuilderBoxes.jsx`, a box's settings `CircuitSheet.jsx`.
+
+## Circuits and supersets (V206, V207)
+
+- **One plain circuit has no row**: `routines.rounds` says it, as before V206. Rows in `routine_circuits` exist only
+  for several, or one that is named, one at a time, over 10 rounds, or self-paced and repeating. With several,
+  `routines.rounds` is 1. `RoutineCircuits` is the one writer and reader on the server.
+- **Null `circuits` in a save keeps them** (older apps); `[]` is none. A step names its circuit by place in the
+  list. A step without one, where there are circuits, belongs to the one before it.
+- **`timedSteps.js#groupsOf` is the one reader in the app**: sections, circuits, names and rounds. Never read
+  `routine.rounds` or `circuitId` on a screen. `ORDERS` holds the words for the two orders, for the builder and Help.
+- **Self-paced: `routineLoops.js`.** Nothing moves anybody (Nate). Next goes around, and leaves once nothing was
+  logged in the group since last time around; the rest starts after its last exercise. The Watch repeats
+  these rules (`WatchWorkout.around`, `rests`): change both.
+- At most 20 rounds, a 30-character name, and 500 played steps (400 over that).
+- "Superset with …" on a step is one line, meant to be easy to remove: nothing is saved for it.
+
+## Tags and the workout type
+
+- **Tags are the household's exercise tags** (`routine_tags`, V203; `RoutineTags` the one writer); the nine workout
+  types are ordinary tags with reserved names. Null `tags` or `suggestedTagOff` in a save keeps them.
+- **Huddle's suggestion is worked out, never stored** (`utils/workoutType.js`, the one home); `suggested_tag_off`
+  (V204) says it was taken off. The two lists of names (JS and `RoutineTags`) change together.
+- **A link, Explore and any copy from one carry workout types only, never a household's own words.** Tags are
+  not in `contentOf`: changing one is no update for copies.
 
 ## Runs and stable step ids
 
@@ -55,8 +83,9 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
   this workout"; null means unknown, and stays with the routine.
 - **A run that ends with no sets gives the workout's name back** (`end`, under the live-session lock); a late set names it again.
 - Routine and step ids on a run are soft references; the run keeps the routine's NAME.
-- The report's `others` (who else has it, by copy or as a family routine) needs VIEW_OTHER_PEOPLE.
-- A run counts once it has a set. On Free the report's RUNS are clamped; the COUNT never is.
+- The report endpoint's `others` (who else has it, by copy or as a family routine) needs VIEW_OTHER_PEOPLE. It is all
+  this app reads there now; a routine's page is in `trends.md`. The rest stays for installed apps.
+- A run counts once it has a set. On Free the RUNS shown are clamped; the COUNT never is.
 
 ## Family routines and targets
 
@@ -79,9 +108,25 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
   `targetSetCount` null keeps it (older apps) and 0 clears it. Sets 2 and up use the V176 rows. A set is a
   goal, never a step: Next works at any count. **`timedSteps.js#stepTarget` is the one reader**, own
   targets only.
+- **Two routine writes queue offline: `KEEP_STEP_CHOICE` and `RAISE_TARGET`** (a suggested weight taken, or its Undo). Both
+  answer 204 for a step that has gone. A raise moves a target only if it still reads `from`, and never makes one.
+- **`people.suggest_weights` (V197) null means nobody chose**: on, except for a trainer's client. `PersonService#suggestsWeights`
+  is the one rule; a client can't turn it on (403).
 - **`routine_run_targets` (V181) keeps each target as it was that day**, copied by the server
   for every step when the run opens, never rewritten. Nothing reads it yet. An offline workout keeps the
-  targets the server has when it syncs.
+  targets the server has when it syncs. **All of a run's rows are written together** (`RoutineRunTargetWriter`),
+  never with `saveAll`, which is one trip a set (`RoutineRunTargetsTest`).
+- **`routine_run_plans` (V185, V186) keeps what the routine HELD at the start**: steps, exercises, rounds, times and
+  the person's own choice, one per person and VERSION, shared by every run until it changes
+  (`routine_runs.plan_id`). `RoutineRunPlans` is the one writer; never rewrite a plan or fill in a null one.
+  Nothing reads it yet. A new thing a step is judged by goes in `RoutineRunPlan.Step`.
+- **Alternatives belong to the ROUTINE** (`routine_step_alternatives`, V182, a note each); **which one a person
+  does is theirs** (`routine_step_choices`, V183, `RoutineChoices` the one writer; no row: the step's own).
+  A choice never enters `contentOf`, a copy, a link or a client's routine. Null `alternatives` in a save keeps them.
+- **A target is per exercise** (`routine_step_targets.exercise_id`, V184; null: the step's own). With none for a
+  chosen exercise, sets and reps carry, **weight never**, reps never between a hold and reps.
+- **`utils/stepAlternatives.js` is the only place that puts a choice on a step.** Screens that run a routine read
+  `stepAsDone` / `routineAsDone`; the builder reads `writtenStep`. The DTO's old fields stay the step's own.
 - The DTO shows a person's own target, else on a family routine `sharedReps` (its maker's), never a weight.
 - Sharing places a row on every other list; unsharing deletes them. `person_id` is a soft reference, so
   `PersonService.remove` cleans up targets and positions. `created_by_user_id` is cleared before a
@@ -106,7 +151,7 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
   rest after a section's last step.
 - A Countdown with no time warns at Start and runs as Until done; nothing is saved.
 - Say "Step note", never just "Note" (`coaching.md`).
-- Rounds repeat the Workout; warm-up and cool-down play once. Steps are read in section order on both
+- Each circuit of the Workout repeats its own rounds; warm-up and cool-down play once. Steps are read in section order on both
   sides. The player expands each round into its own steps.
 - Known: the step sheet jitters when Safari's keyboard opens; undiagnosed.
 

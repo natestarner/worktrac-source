@@ -33,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -358,6 +359,41 @@ class RoutineRunTest extends AbstractIntegrationTest {
             assertEquals(3, workout.get("entries").get(0).get("sets").size());
         }
 
+        @Test
+        @DisplayName("History names each time a routine was done, with only its own sets")
+        void historyNamesEachRun() throws Exception {
+            JsonNode core = createRoutine("Core", bench, row);
+            long coreId = core.get("id").asLong();
+            Map<String, Object> first = run("h-" + UUID.randomUUID(), coreId, "Core", now.minus(Duration.ofMinutes(41)), null);
+            logLive(bench, 100, 5, now.minus(Duration.ofMinutes(40)), first);
+            logLive(row, 80, 8, now.minus(Duration.ofMinutes(38)), first);
+
+            JsonNode only = history().get(0).get("runs");
+            assertEquals(1, only.size());
+            assertEquals(coreId, only.get(0).get("routineId").asLong());
+            assertEquals("Core", only.get(0).get("routineName").asText());
+            assertEquals(180, only.get(0).get("seconds").asLong());
+            assertFalse(only.get(0).has("parts"), "the whole workout was the routine");
+
+            // Outside it, then the same routine a second time in the same workout.
+            logLive(plank, 0, 30, now.minus(Duration.ofMinutes(30)), null);
+            Map<String, Object> second = run("h-" + UUID.randomUUID(), coreId, "Core", now.minus(Duration.ofMinutes(21)), null);
+            logLive(bench, 105, 5, now.minus(Duration.ofMinutes(20)), second);
+
+            List<String> runs = new ArrayList<>();
+            history().get(0).get("runs").forEach(r -> runs.add(r.get("routineId").asLong() + " " + r.get("parts")));
+            assertEquals(List.of(
+                    coreId + " [{\"exerciseId\":" + bench + ",\"sets\":[0]},{\"exerciseId\":" + row + ",\"sets\":[0]}]",
+                    coreId + " [{\"exerciseId\":" + bench + ",\"sets\":[1]}]"), runs);
+        }
+
+        @Test
+        @DisplayName("a workout with no routine in it says nothing about runs")
+        void historyWithoutARoutineHasNoRuns() throws Exception {
+            logLive(bench, 100, 5, now.minus(Duration.ofMinutes(30)), null);
+            assertFalse(history().get(0).has("runs"));
+        }
+
         private JsonNode history() throws Exception {
             return objectMapper.readTree(mockMvc.perform(get("/api/people/" + personId + "/history")
                     .header("Authorization", "Bearer " + token)).andReturn().getResponse().getContentAsString());
@@ -554,6 +590,31 @@ class RoutineRunTest extends AbstractIntegrationTest {
         assertEquals(2, benchPoints.get(0).get("sets").asInt());
         assertEquals(115, benchPoints.get(1).get("weight").asInt());
         assertEquals(85, reportSteps.get(0).get("points").get(1).get("weight").asInt());
+    }
+
+    @Test
+    void aWarmUpIsNoneOfTheReportsNumbersAndTheRunStillCounts() throws Exception {
+        JsonNode routine = createRoutine("Push", bench);
+        long routineId = routine.get("id").asLong();
+        long step = stepIds(routine).get(0);
+        String key = UUID.randomUUID().toString();
+        Instant start = now.minus(Duration.ofMinutes(60));
+        // Heavier than the set that counts, so a report that read it would say so.
+        JsonNode warmup = logLive(bench, 200, 1, start.plus(Duration.ofMinutes(2)), run(key, routineId, "Push", start, step));
+        logLive(bench, 110, 5, start.plus(Duration.ofMinutes(5)), run(key, routineId, "Push", start, step));
+        endRun(key, start.plus(Duration.ofMinutes(20)));
+        mockMvc.perform(patch("/api/sets/" + warmup.get("set").get("id").asLong())
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"weight\":200,\"reps\":1,\"warmup\":true}"))
+                .andExpect(status().isOk());
+
+        JsonNode report = report(routineId);
+        assertEquals(1, report.get("timesDone").asInt());
+        assertEquals(1, report.get("runs").get(0).get("sets").asInt());
+        JsonNode point = report.get("steps").get(0).get("points").get(0);
+        assertEquals(110, point.get("weight").asInt());
+        assertEquals(1, point.get("sets").asInt());
     }
 
     @Test

@@ -15,10 +15,10 @@ const setLastLogPath = vi.fn();
 const run = {
   routine: { id: 9, name: 'Push Day', exercises: ['Bench Press', 'Overhead Press', 'Dips'].map((exerciseName, i) => ({ exerciseId: i + 1, exerciseName })) },
   index: 0,
-  progress: { done: [true, false, false], skipped: [false, false, false], nextIndex: 1 },
+  progress: { done: [true, false, false], skipped: [false, false, false], nextIndex: 1, sets: [{ logged: 1, of: null }, { logged: 0, of: null }, { logged: 0, of: null }] },
   catalog: [],
 };
-const lastStep = { ...run, index: 2, progress: { done: [true, true, true], skipped: [false, false, false], nextIndex: null } };
+const lastStep = { ...run, index: 2, progress: { ...run.progress, done: [true, true, true], nextIndex: null } };
 
 function Where() {
   return <output>{useLocation().pathname}</output>;
@@ -87,6 +87,20 @@ describe('RoutineBar', () => {
     // One button, not two that ask the same thing.
     expect(screen.queryByRole('button', { name: 'End workout' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Finish routine' })).toHaveClass('routine-bar-next--done');
+  });
+
+  // Nate, 2.4 regression: "Light up Next when you're done". Only a planned number of sets says so.
+  it('lights Next once every set planned for the step is in', () => {
+    const at = (logged, of) => ({ ...run, progress: { ...run.progress, done: [of == null || logged >= of, false, false], sets: [{ logged, of }, ...run.progress.sets.slice(1)] } });
+    const next = () => screen.getByRole('button', { name: 'Next exercise' });
+    const { unmount } = renderBar({ run: at(2, 3) });
+    expect(next()).not.toHaveClass('routine-bar-next--ready');
+    unmount();
+    const full = renderBar({ run: at(3, 3) });
+    expect(next()).toHaveClass('routine-bar-next--ready');
+    full.unmount();
+    renderBar({ run: at(1, null) });
+    expect(next()).not.toHaveClass('routine-bar-next--ready');
   });
 
   it('Finish asks, and moves nothing', () => {

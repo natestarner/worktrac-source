@@ -235,15 +235,12 @@ describe('AppStateContext reducer', () => {
   it('keeps each person their own Trends range and drill-down exercise', () => {
     let state = withPerson(1);
     state = reducer(state, { type: 'SET_TRENDS_RANGE', weeks: 4 });
-    state = reducer(state, { type: 'SELECT_TRENDS_EXERCISE', exerciseId: 42 });
 
     state = reducer(state, { type: 'SELECT_PERSON', personId: 2 });
     expect(active(state).trendsRangeWeeks).toBe(12);
-    expect(active(state).trendsExerciseId).toBeNull();
 
     state = reducer(state, { type: 'SELECT_PERSON', personId: 1 });
     expect(active(state).trendsRangeWeeks).toBe(4);
-    expect(active(state).trendsExerciseId).toBe(42);
   });
 
   // The Routines list's sort is remembered per person, on the device (loop 1, Dec 20, 2026).

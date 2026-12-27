@@ -39,6 +39,10 @@ public class RoutineStepTarget {
     @Column(name = "person_id", nullable = false, updatable = false)
     private Long personId;
 
+    // Which exercise this is a target for (V184): null for the step's own, which is all an older build knows.
+    @Column(name = "exercise_id", updatable = false)
+    private Long exerciseId;
+
     // The unit is stamped beside the weight, never recomputed from the account's default
     // (CK_routine_step_targets_unit), exactly as on workout_sets.
     @Column(name = "target_weight", precision = 6, scale = 2)
@@ -63,9 +67,10 @@ public class RoutineStepTarget {
     protected RoutineStepTarget() {
     }
 
-    public RoutineStepTarget(Long stepId, Long personId) {
+    public RoutineStepTarget(Long stepId, Long personId, Long exerciseId) {
         this.stepId = stepId;
         this.personId = personId;
+        this.exerciseId = exerciseId;
     }
 
     public Long getId() {
@@ -78,6 +83,10 @@ public class RoutineStepTarget {
 
     public Long getPersonId() {
         return personId;
+    }
+
+    public Long getExerciseId() {
+        return exerciseId;
     }
 
     public BigDecimal getTargetWeight() {

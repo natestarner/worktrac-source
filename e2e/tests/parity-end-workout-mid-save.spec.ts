@@ -41,7 +41,7 @@ forEachConnectivityMode<State>('ending a workout mid-save ends it, and the next 
   // opposite mistake -- hiding the ended session but leaving no placeholder for the new one.
   assert: async (page, { heldEnd }) => {
     await expect(page.getByText(/^Set \d+$/)).toHaveCount(1);
-    await expect(page.getByRole('region', { name: 'Workout session' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Workout in progress' })).toBeVisible();
     heldEnd.release();
   },
 

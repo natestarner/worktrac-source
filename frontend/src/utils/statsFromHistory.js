@@ -1,6 +1,6 @@
 import { hasDistance } from './distance';
 import { betterDistanceBest, distanceBestOf } from './exerciseSummaryFromHistory';
-import { activeSeconds, comparableLb, comparableValue, epley, isBetterRecord, lbE7, ranksOnValue, ranksOnWeight } from './formulas';
+import { activeSeconds, comparableLb, comparableValue, epley, isAssisted, isBetterRecord, isBodyweightReps, isWorkingSet, lbE7, ranksOnValue, ranksOnWeight } from './formulas';
 import { setVolumeScaled, volumeScale } from './sessionVolume';
 
 // The PRs board and Trends, derived from the History the device already holds instead of asking
@@ -69,6 +69,12 @@ function better(incumbent, candidate, key, tiebreak) {
   return isBetter(key(candidate), tiebreak(candidate), key(incumbent), tiebreak(incumbent)) ? candidate : incumbent;
 }
 
+// The better set of the two: formulas.js#outranks, over numbers the item already holds.
+function betterSet(incumbent, candidate) {
+  if (incumbent && candidate && incumbent.repsOnly !== candidate.repsOnly) return incumbent.repsOnly ? candidate : incumbent;
+  return better(incumbent, candidate, (i) => i.value, (i) => (i.assisted ? i.set.reps : i.lb));
+}
+
 // A session total: only a strictly larger one replaces the earlier.
 const larger = (incumbent, candidate, total) =>
   candidate == null ? incumbent : incumbent == null || total(candidate) > total(incumbent) ? candidate : incumbent;
@@ -77,21 +83,25 @@ const larger = (incumbent, candidate, total) =>
 
 // One set, with the numbers every record reads precomputed once.
 function item(set, session) {
+  const lb = lbE7(Number(set.weight) || 0, set.unit || 'lb');
   return {
     set,
     session,
     value: comparableValue(set),
-    lb: lbE7(Number(set.weight) || 0, set.unit || 'lb'),
+    lb,
     load: setVolumeScaled(set, 'load'),
-    loaded: Number(set.weight) !== 0,
+    // Weight lifted: neither bodyweight's 0 nor an assisted machine's help.
+    loaded: Number(set.weight) !== 0 && !isAssisted(set),
+    assisted: isAssisted(set),
+    lifted: isAssisted(set) ? 0 : lb,
+    repsOnly: isBodyweightReps(set),
   };
 }
 
-const BY_VALUE = [(i) => i.value, (i) => i.lb];
-const BY_WEIGHT = [(i) => i.lb, (i) => i.set.reps];
+const BY_WEIGHT = [(i) => i.lifted, (i) => i.set.reps];
 const BY_SET_VOLUME = [(i) => i.load, (i) => i.lb];
 const BY_EST1RM = [(i) => i.est, (i) => i.lb];
-const BY_REPS = [(i) => i.set.reps, (i) => i.lb];
+const BY_REPS = [(i) => i.set.reps, (i) => (i.assisted ? -i.lb : i.lb)];
 const BY_HOLD = [(i) => i.set.durationSeconds, (i) => i.lb];
 const BY_LOAD_HELD = [(i) => i.lb, (i) => i.set.durationSeconds];
 
@@ -103,12 +113,13 @@ export function digestSessions(sessions) {
   for (let s = (sessions?.length ?? 0) - 1; s >= 0; s -= 1) {
     const session = sessions[s];
     const workout = { id: session.id, startedAt: session.startedAt, load: 0, sets: 0, reps: 0, hold: 0 };
+    let any = false;
     for (const entry of session.entries || []) {
       if (!entry.sets?.length) continue;
       let ex = exercises.get(entry.exerciseId);
       if (!ex) {
         ex = {
-          name: entry.exerciseName, anyHold: false, anyLoaded: false,
+          name: entry.exerciseName, anyHold: false, anyLoaded: false, assisted: false,
           best: null, heaviest: null, bestSetVolume: null, bestEst1rm: null, mostReps: null, longestHold: null, heaviestLoadHeld: null,
           longestDistance: null, bestPace: null, distanceUnit: null,
           totalSets: 0, totalReps: 0, totalHold: 0, totalLoad: 0,
@@ -119,13 +130,16 @@ export function digestSessions(sessions) {
       }
       ex.name = entry.exerciseName;
       // This exercise in this workout: one trend point's worth.
-      const point = { session, items: [], allSets: 0, load: 0, reps: 0, hold: 0, best: null, heaviest: null, bestSetVolume: 0, bestHold: null };
+      const point = { session, items: [], allSets: 0, load: 0, reps: 0, hold: 0, best: null, bodyweightReps: 0, heaviest: null, bestSetVolume: 0, bestHold: null };
       for (const set of entry.sets) {
-        // Every set is a set, reps and time of the workout (getOverview reads them all, phase 5)...
+        // Every set is part of the workout and its time, and every one but a warm-up a set and reps of it
+        // (getOverview reads them all, phase 5)...
+        any = true;
+        workout.hold += activeSeconds(set);
+        if (!isWorkingSet(set)) continue;
         point.allSets += 1;
         workout.sets += 1;
         workout.reps += set.reps;
-        workout.hold += activeSeconds(set);
         // ...but one saved with no weight to use is in no record and no volume (StatsService#weighed).
         if (!ranksOnWeight(set)) continue;
         const it = item(set, session);
@@ -137,13 +151,17 @@ export function digestSessions(sessions) {
           if (point.bestHold == null || set.durationSeconds > point.bestHold) point.bestHold = set.durationSeconds;
         }
         // A Countdown's time was the clock's: it never ranks on value (bestSet), only on its load.
-        if (ranksOnValue(set)) point.best = better(point.best, it, ...BY_VALUE);
+        if (ranksOnValue(set)) {
+          point.best = betterSet(point.best, it);
+          if (it.repsOnly) point.bodyweightReps = Math.max(point.bodyweightReps, set.reps);
+        }
         point.heaviest = better(point.heaviest, it, ...BY_WEIGHT);
         if (it.load > point.bestSetVolume) point.bestSetVolume = it.load;
 
         ex.anyHold ||= isHold(set);
         ex.anyLoaded ||= it.loaded;
-        if (ranksOnValue(set)) ex.best = better(ex.best, it, ...BY_VALUE);
+        ex.assisted ||= it.assisted;
+        if (ranksOnValue(set)) ex.best = betterSet(ex.best, it);
         ex.heaviest = better(ex.heaviest, it, ...BY_WEIGHT);
         ex.bestSetVolume = better(ex.bestSetVolume, it, ...BY_SET_VOLUME);
         // Bodyweight sets never take the est.-1RM record: a rep count would outrank pounds.
@@ -174,7 +192,7 @@ export function digestSessions(sessions) {
       }
       ex.sessions.push(point);
     }
-    if (workout.sets > 0) workouts.push(workout);
+    if (any) workouts.push(workout);
   }
   return { workouts, exercises };
 }
@@ -263,18 +281,30 @@ function formatterFor(zone) {
   return formatters.get(zone);
 }
 
+// A workout's start is asked for once per exercise in it, by every fold Trends runs, and Intl is slow. Only
+// ISO strings are remembered: there are as many as there are workouts, where `now` is new every time.
+const rememberedDays = new Map();
+
 // Days since the epoch of the calendar date `instant` falls on in `zone`.
 export function localDay(instant, zone) {
+  if (typeof instant !== 'string') return calendarDay(instant, zone);
+  if (!rememberedDays.has(zone)) rememberedDays.set(zone, new Map());
+  const days = rememberedDays.get(zone);
+  if (!days.has(instant)) days.set(instant, calendarDay(instant, zone));
+  return days.get(instant);
+}
+
+function calendarDay(instant, zone) {
   const parts = Object.fromEntries(formatterFor(zone).formatToParts(new Date(instant)).map((p) => [p.type, p.value]));
   return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / DAY_MS;
 }
 
-const isoDay = (day) => new Date(day * DAY_MS).toISOString().slice(0, 10);
-const mondayOf = (day) => day - ((new Date(day * DAY_MS).getUTCDay() + 6) % 7);
+export const isoDay = (day) => new Date(day * DAY_MS).toISOString().slice(0, 10);
+export const mondayOf = (day) => day - ((new Date(day * DAY_MS).getUTCDay() + 6) % 7);
 
 // ── one exercise, combined across the digests ─────────────────────────────────────────────────
 
-function combineExercise(digests, exerciseId) {
+export function combineExercise(digests, exerciseId) {
   let ex = null;
   for (const digest of digests) {
     const part = digest.exercises.get(exerciseId);
@@ -286,7 +316,8 @@ function combineExercise(digests, exerciseId) {
     ex.name = part.name;
     ex.anyHold ||= part.anyHold;
     ex.anyLoaded ||= part.anyLoaded;
-    ex.best = better(ex.best, part.best, ...BY_VALUE);
+    ex.assisted ||= part.assisted;
+    ex.best = betterSet(ex.best, part.best);
     ex.heaviest = better(ex.heaviest, part.heaviest, ...BY_WEIGHT);
     ex.bestSetVolume = better(ex.bestSetVolume, part.bestSetVolume, ...BY_SET_VOLUME);
     ex.bestEst1rm = better(ex.bestEst1rm, part.bestEst1rm, ...BY_EST1RM);
@@ -355,6 +386,7 @@ function bestDto({ set, session }) {
     unit: set.unit,
     est1rm: isHold(set) ? null : epley(set.weight, set.reps),
     sessionStartedAt: session.startedAt,
+    assisted: isAssisted(set) || null,
   };
 }
 
@@ -448,13 +480,13 @@ export function exerciseRecords(digests, exerciseId, { zone }) {
     return {
       bestEst1rm: null, heaviestWeight: null, bestSetVolume: null, bestSessionVolume: null, mostReps: null,
       longestHold: null, heaviestLoadHeld: null, totalSets: 0, totalReps: 0, totalHoldSeconds: 0,
-      totalVolumeLb: 0, bodyweightOnly: false, durationTracked: false, volumeKind: null,
+      totalVolumeLb: 0, bodyweightOnly: false, durationTracked: false, volumeKind: null, leastHelp: null,
     };
   }
   const volumeSession = ex.bestSession[ex.kind];
   return {
     bestEst1rm: ex.bestEst1rm == null || ex.durationTracked ? null : recordEntry(ex.bestEst1rm.est, E7, ex.bestEst1rm, zone),
-    heaviestWeight: recordEntry(ex.heaviest.lb, E7, ex.heaviest, zone),
+    heaviestWeight: ex.assisted ? null : recordEntry(ex.heaviest.lb, E7, ex.heaviest, zone),
     bestSetVolume: recordEntry(ex.bestSetVolume.load, E7, ex.bestSetVolume, zone),
     bestSessionVolume: {
       valueLb: tenths(pointVolume(volumeSession, ex.kind), volumeScale(ex.kind)),
@@ -473,6 +505,7 @@ export function exerciseRecords(digests, exerciseId, { zone }) {
     bodyweightOnly: ex.bodyweightOnly,
     durationTracked: ex.durationTracked,
     volumeKind: ex.kind,
+    leastHelp: ex.assisted && ex.best ? recordEntry(ex.best.lb, E7, ex.best, zone) : null,
   };
 }
 
@@ -489,7 +522,18 @@ export function exerciseTrend(digests, exerciseId, { weeks, zone, now, windowSta
   let rangeStart = mondayOf(localDay(now, zone)) - 7 * (effectiveWeeks - 1);
   if (windowStart) rangeStart = Math.max(rangeStart, localDay(windowStart, zone));
 
+  // A bodyweight day is held to the most reps at bodyweight, and any other to the best before it. The first
+  // bodyweight day after weighted ones is a starting mark, as its set is (prDetection.js#beatsPrior).
   let runningBest = 0;
+  let runningReps = 0;
+  let leastHelp = null;
+  const takesRecord = ({ best }) =>
+    best.repsOnly ? best.value > runningReps && (runningReps > 0 || runningBest === 0) : best.value > runningBest;
+  const remember = ({ best, bodyweightReps }) => {
+    if (best.assisted) leastHelp = betterSet(leastHelp, best);
+    else if (!best.repsOnly) runningBest = Math.max(runningBest, best.value);
+    runningReps = Math.max(runningReps, bodyweightReps);
+  };
   const points = [];
   for (const list of ex.sessionLists) {
     for (const point of list) {
@@ -497,19 +541,20 @@ export function exerciseTrend(digests, exerciseId, { weeks, zone, now, windowSta
       if (point.best == null) continue;
       const day = localDay(point.session.startedAt, zone);
       if (day < rangeStart) {
-        runningBest = Math.max(runningBest, point.best.value);
+        remember(point);
         continue;
       }
-      const isPr = point.best.value > runningBest;
-      if (isPr) runningBest = point.best.value;
+      const isPr = point.best.assisted ? betterSet(leastHelp, point.best) === point.best : takesRecord(point);
+      remember(point);
       points.push({
         date: isoDay(day),
         sessionId: point.session.id,
         weightLb: tenths(point.best.lb, E7),
         reps: point.best.set.reps,
-        est1rmLb: tenths(toE7(point.best.value), E7),
+        // An assisted machine has no estimate, and no weight lifted.
+        est1rmLb: point.best.assisted ? null : tenths(toE7(point.best.value), E7),
         isPr,
-        heaviestWeightLb: tenths(point.heaviest.lb, E7),
+        heaviestWeightLb: tenths(point.heaviest.lifted, E7),
         heaviestWeightReps: point.heaviest.set.reps,
         bestSetVolumeLb: tenths(point.bestSetVolume, E7),
         sessionVolume: tenths(pointVolume(point, ex.kind), volumeScale(ex.kind)),

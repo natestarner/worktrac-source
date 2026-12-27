@@ -47,12 +47,13 @@ public class SessionExerciseNoteService {
     // any set that same workout) and not plumbed for now -- see the offline-active-loop
     // work that fixed the set-logging case for the full reasoning.
     @Transactional
-    public SessionExerciseNoteDto upsertLiveNote(AccountAccess access, Long personId, Long exerciseId, String note) {
+    public SessionExerciseNoteDto upsertLiveNote(AccountAccess access, Long personId, Long exerciseId, String note,
+                                                 String timeZone) {
         Person person = personService.requireWritablePerson(personId, access);
         // The id routes' one rule (ExerciseVisibility, Duet loop 3 P1). A durable write: the rule
         // admits whatever the person's picker could have offered, so a queued note still lands.
         Exercise exercise = exerciseVisibility.requireUsable(access, person.getId(), exerciseId);
-        WorkoutSession session = workoutSessionService.getOrCreateLiveSession(person);
+        WorkoutSession session = workoutSessionService.getOrCreateLiveSession(person, timeZone);
         return upsert(session, exercise, note);
     }
 

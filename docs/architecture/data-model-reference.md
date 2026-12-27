@@ -104,15 +104,74 @@ routes or calories.
 Tests: `SetDistanceTest`, `SetDistanceFlowTest`, `utils/distance.test.js`,
 `ExerciseDetail.distance.test.jsx`, `parity-cardio-distance.spec.ts`.
 
+## Warm-ups (`workout_sets.warmup`, V195/V196)
+
+A person logs a warm-up like any set, then taps its number on the Log screen and it becomes a W (Nate,
+2026-12-26). There is no "log a warm-up" button and no question before logging: most people never use this,
+and it must cost them nothing.
+
+- **What it counts for.** The workout, the day, streaks, rest and active time are about being there, so a
+  warm-up counts. Sets, reps, volume, the muscle map, records, Trends' lifting numbers, a routine's targets
+  and its report, "Last time"'s starting numbers and the next set's are about what somebody can lift, so it
+  doesn't. A workout of nothing but warm-ups is still a workout: History lists it, the heatmap shades it and
+  the recap names its exercise with no sets.
+- **It is still shown** wherever sets are listed (the Log rows, "Last time", History), with a W.
+- **One predicate on each side**, `SetMeasures#isWorkingSet` and `formulas.js#isWorkingSet`, held together by
+  `shared/record-rules/*.json`.
+- **Marking is an ordinary edit** (`lib/warmupMark.js` queues an `EDIT_SET` with the set's own numbers), so it
+  works on a queued set and with no signal. **On an edit absent means "leave it"**, for distance's reason: an
+  installed app or a Watch corrects a set without knowing it is a warm-up. `false` takes the mark off.
+- **A record already celebrated is taken back by the mark**, since records are worked out from the sets.
+- **Nullable with no backfill, and `HistoryEpoch.FORMAT_VERSION` was not bumped**: every set from before the
+  column answers exactly as it did, and marking one writes its row, which moves its month's fingerprint.
+- **V196** adds the column to the two covering indexes the stats reads lean on, so they stay covering.
+- **Known gap, the same one every edit has:** a mark made with no signal on a set that had ALREADY synced
+  shows at once on the exercise, and in "This workout", the recap and Trends once it syncs.
+- **Left out for now** (Nate, 2026-12-26): planned warm-up sets in a routine. Someone who wants them adds the
+  exercise to the Warm-up section. A timed routine's Warm-up section is not this: its steps count as they did.
+
+Tests: `WarmupFlowTest`, `HistoryFingerprintTest`, `StatsFromHistoryCasesTest`, `ExerciseDetail.warmup.test.jsx`,
+`lib/warmup.test.js`, `parity-warmup.spec.ts`.
+
+## A workout's time zone (`workout_sessions.time_zone`, V205)
+
+`started_at` is an instant in UTC, which orders workouts and never repeats or skips an hour. It can't say what the
+clock on the wall read, or which day it was there. The IANA name of the device's zone beside it can, for good:
+the rules for that zone, daylight saving included, are looked up when they are needed. That pair is the usual
+advice for an event that has happened (an instant, plus the zone's name; Apple Health keeps the same).
+
+- **The name, never an offset.** `-05:00` is right only until the clocks change.
+- **Kept as the device gave it.** `Asia/Calcutta` and `Asia/Kolkata` are both valid; neither is rewritten.
+- **Read at the tap, on the device that logs**, and carried in the queued write (`deviceTimeZone()` in
+  `utils/datetime.js`; `TimeZone.current` on the Watch). A set replayed hours later in another city still
+  says where it was done. A timed routine's review uses the zone the routine started in.
+- **The workout's first write decides it, once.** No setter and `updatable = false`: later sets, edits, moving the start
+  and resuming all leave it alone, so a flight in the middle changes nothing.
+- **It can never refuse a workout.** `WorkoutTimeZone#known` turns a missing, unknown or overlong name into null
+  and logs it. An installed app from before 2.5 sends none.
+- **Null means "doesn't say".** Workouts from before V205 stay null. Never fill one in from the household, the
+  viewer or a neighboring workout: a guess can't be told from a fact later.
+- **A workout typed in afterwards** takes the zone of the device it is typed on, because its start was worked out
+  from that device's clock. One logged for somebody else takes the logger's.
+- **⚠️ Nothing is worked out from it yet.** Days, weeks, streaks and records still use the viewer's zone, the AI
+  connector the one chosen at approval, and History's months and the CSV UTC. Using it for any of those moves
+  existing workouts between days: that is a decision of its own, for every screen and both calculations at once.
+- **It is only in the CSV** (`import-export.md`), not in History or the live session, so `HistoryEpoch` was not
+  bumped and no device downloads its History again. V205 leaves existing rows as they were, `row_version` included.
+- Both covering indexes on `workout_sessions` include it, because their readers load the whole row.
+
+Tests: `WorkoutTimeZoneTest`, `lib/workoutZone.test.js`, `useViewerZone.test.jsx`, `WatchTests/main.swift`,
+`parity-workout-time-zone.spec.ts`.
+
 ## How weight applies to an exercise (`exercises.load_type`, V107/V108)
 
 A second axis BESIDE `tracking_type`, never folded into it: `tracking_type` is what you count (reps,
-seconds, one day distance); `load_type` is whether a weight is expected. `'external'` (default) or
-`'bodyweight'` (the number is weight added on top). A future value (`'none'` for a run,
-`'assisted'` for a counterweight machine) is one constant, one CHECK and `utils/exerciseLoad.js`.
+seconds, one day distance); `load_type` is what the weight means. `'external'` (default),
+`'bodyweight'` (the number is weight added on top) or `'assisted'` (the number is help, below). A future
+value (`'none'` for a run) is one constant, one CHECK and `utils/exerciseLoad.js`.
 
-- **It decides only the Log screen's first set and the weight box's label** (`log-screen.md`).
-  Records, volume and stats read each set's own weight, never this column.
+- **Between `external` and `bodyweight` it decides only the Log screen's first set and the weight box's
+  label** (`log-screen.md`). Records, volume and stats read each set's own weight.
 - **Unlike `tracking_type` it HAS a setter** (`PUT /api/exercises/{id}/load-type`, gated, the
   muscles endpoint's "who may"; library rows refuse), because it reinterprets nothing logged.
 - **Lenient everywhere it is written:** a create is durable, so absent or unknown reads as
@@ -127,6 +186,26 @@ seconds, one day distance); `load_type` is whether a weight is expected. `'exter
   2026-11-26: as one segmented row the three wrapped and ran together on an iPhone), defaulting to Weight & reps with no guessing from
   the name. That list is deliberately separate from `MEASURE_OPTIONS`, which also writes the
   `(Reps)`/`(Time)` duplicate suffix: Weight & reps and Bodyweight are one movement family.
+
+### Assisted machines (V188/V189)
+
+A counterweight machine lifts part of the person, so 40 lb on it is 40 lb of HELP. Records used to read it as
+weight lifted, which made more help a better lift. Nate approved these rules on 2026-12-26:
+
+- **Least help wins, then more reps** (40 × 5 beats 60 × 12). 0 is a set with no help and beats any with some.
+  No estimated 1RM: body weight isn't known. `comparableValue` is the help as a negative number, and
+  `outranks` breaks a tie on reps.
+- **Help is no weight lifted:** no top weight, 0 in every pounds total, and volume counted in reps. There is no
+  volume RECORD, because more help makes more reps easy (`canTakeVolumeRecord`).
+- The weight box says "Help" and the record "Least help", or "No help" at 0.
+- Only the library's Assisted Pull-up Machine and Assisted Dip Machine are marked. A band has no number, so
+  Band-Assisted Pull-up stays `'bodyweight'`; a household's own exercises are unchanged, and nothing lets a
+  person mark one (`normalizeLoadType` doesn't accept it).
+- **Every set says so itself** (`assisted: true` on `SetSummaryDto` and `WorkoutSetDto`), so nothing that ranks
+  sets needs the catalog. The device marks the ones the server hasn't seen (`useSessionEntries`, `ExerciseDetail`).
+- An app from before this reads the unknown type as `'external'` and the sets as weight, as it always did, so
+  it can still celebrate more help until it updates. Nothing wrong is stored: records are worked out, not kept.
+- `BestDto.est1rm` still carries a number for those apps, which would print "null lb". Never show it here.
 
 ## Log-set idempotency (`workout_sets.client_key`, V40/V41)
 
@@ -195,12 +274,24 @@ Full narrative: `docs/architecture/data-model.md`, "How-to videos".
   nothing. `LibraryExerciseAliasesTest` refuses an alias that is another library exercise's name or
   sits on two exercises, and pins how many exercises the seed describes.
 - **Resolved once per list call** (`ExerciseAliasRepository.byExercise`), like muscles and videos.
-- **Client ranking** (`utils/exerciseSearch.js`): name tiers 0-2, alias 3-5, main muscle 6-8, so a
-  name match always outranks the rest. History's filter (`matchesSearch`) stays name-only.
-- **The server has a copy of the name and alias tiers** (`exercise/ExerciseSearch.java`, for the AI
-  connector, which answers where the app's search can't run). Change the two together:
-  `shared/exercise-search/cases.json` is checked by `exerciseSearch.test.js` and
-  `ExerciseSearchCasesTest`, so a change to one copy alone fails that side (both red-checked).
+- **Client ranking** (`utils/exerciseSearch.js`): name tiers 0-2, alias 3-5, every word across the
+  name and aliases together 6 ("seated dumbbell overhead press"), main muscle 7-9, so a name match always
+  outranks the rest. History's filter (`matchesSearch`) stays name-only.
+- **Plurals, hyphens, spacing and apostrophes don't matter** ("squats", "pullups", "farmers carry"), and
+  `db`, `kb`, `bb`, `bw` and the misspelling "dumbell" are read as their words. Until 2.5 "squats" and
+  "pushups" found nothing: 583 gym searches put the right exercise in the top five 241 times before, 395
+  after. So don't seed an alias only to add a plural or a hyphen. Two traps:
+  - A short word without its plural is never looked for inside a longer one, or "abs" finds "Cable".
+  - `bb` is replaced as a word first, or it finds every "dumBBell".
+- **Words that say how a move is done** ("alternating", "left", "tempo", "weighted") are left out, and `sa`,
+  `sl`, `oh` and "flye" are read as words, **only when what was typed finds nothing** (`LOOSE_WORDS`), so a
+  search that already works never changes, and "Standing Calf Raise" is still found by its own words. Until
+  2.5 every one of 64 YouTube names starting with "alternating" or "alt" found nothing.
+- **Three copies of the name and alias tiers**: the app's, the server's (`exercise/ExerciseSearch.java`, for
+  the AI connector, which answers where the app's search can't run) and the Watch's
+  (`HuddleWatch/ExerciseSearch.swift`). Change them together: `shared/exercise-search/cases.json` is checked
+  by `exerciseSearch.test.js`, `ExerciseSearchCasesTest` and `scripts/test-watch-rules.sh`, so a change to
+  one copy alone fails that side.
 
 ## Exercise thumbnails (`exercise_images`, V110/V111)
 
@@ -214,7 +305,7 @@ Full narrative: `docs/architecture/data-model.md`, "Exercise thumbnails".
   exercise a month names: every device would re-download its whole History once (`backend-core.md`).
 - **Every library exercise has one, and every key has its file.** `LibraryExerciseImagesTest` fails
   on an undrawn library exercise, a key with no file, and a file no key uses (each file ships in
-  every App Store build). Pins the count (716: 213 from V111, 103 from V118, 144 from V131, 34 from V162, 49 from V167, 173 from V172).
+  every App Store build). Pins the count (786: 213 from V111, 103 from V118, 144 from V131, 34 from V162, 49 from V167, 173 from V172, 34 from V193, 36 from V213).
 - **The images are made outside this repo** (`../huddle-exercise-thumbnails`: `crosswalk.csv`,
   `final/168/`, `tools/finalize.py`). 428 are restyled RepDB drawings, so **the Help screen's
   "Exercise data by RepDB (repdb.co)" link must stay** (RepDB's licence; `HelpTab.test.jsx` pins it),
@@ -245,13 +336,15 @@ Nate asked for it: his "strict form barbell squat" should be able to wear the ba
   The server IGNORES a key it doesn't know: a 400 would discard the create and every set behind its temp
   id. `ExercisePictures` checks the format before the database does, because SQL Server's `=` ignores
   trailing spaces and the column's CHECK does not, which would be a 500 retried forever.
-- **Later**, `PUT /{id}/picture` from Customize: gated, `updateMuscles`' "who may", and it refuses an
+- **Later**, `PUT /{id}/picture` from the About sheet on the Log screen (`OwnExerciseAboutSheet`): tap the
+  picture, then the larger one, with a pencil on its corner. It was a row in Customize until Nate moved it (2026-12-27):
+  one place, on the picture itself. Gated, `updateMuscles`' "who may", and it refuses an
   unknown key. It never touches `exercises`, so no `row_version` moves and History is not re-downloaded.
 - **The suggestion** is `closestExercises` (`utils/exerciseMatch.js`), shared with `suggestMuscles`,
   which used to ignore equipment and answered "Air Squat" for a barbell squat. Movement words decide
   whether two exercises are related; equipment and variations only choose between related ones.
 - **The picker replaces the dialog's contents** rather than stacking a second dialog. The form stays
-  mounted and hidden, X and Escape go back to it, and focus returns to the Picture row.
+  mounted and hidden, X and Escape go back to it, and focus returns to what opened the picker.
 - **Shared routines carry it**: the shared page sends the key, and Add copies it with the exercise.
 - Not in the CSV export, so an import creates the exercise with no picture.
 
@@ -352,6 +445,14 @@ custom fields). **Any new per-person personalization field needs the same treatm
 someone does only this, with nothing else, will they ever see it again?" Without it the frontend
 falls back to the account-wide catalog DTO, which carries none of these fields, and the change is
 invisible forever. See `docs/incidents/2026-08-05-exercise-personalization-picker-gap.md`.
+
+**Saving a routine stars nothing** (Nate, 2026-12-26). From V24 until then every exercise a routine was
+saved with became a favorite, so Favorites filled up with twenty tiles nobody had chosen. The stars
+already there stay: nothing records which were automatic. What that star also did, unnoticed, was carry
+another client's exercise to a private client whose routine has it: the catalogue they are sent leaves it
+out, and a step whose exercise is on neither list can't open. So for a login that doesn't see the whole
+catalogue, `listForPerson` still sends what only their routines have, marked `onlyInRoutines`, and the
+picker doesn't draw those. An exercise someone creates is still starred for them.
 
 ## `routines.sort_order` (V61/V62) — the person's own arrangement
 
@@ -527,8 +628,9 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
   range and length by however long the device was offline (2a's test pass: "2 min" in
   History, "1 min" on the routine's end sheet). The length on a History card is still the WORKOUT's and
   the routine's end sheet / the report the RUN's: they differ by the gap between Start routine and the
-  first set, and by any training after "End routine only". Showing the run's own length in History
-  would need the run's times in History's DTO, fingerprint and covering indexes.
+  first set, and by any training after "End routine only". History carries each run's length for a routine's
+  page (`HistoryRunDto.seconds`), start to LAST SET: its end is stamped later without a set changing, which
+  the fingerprint would miss.
 - **A finished workout's end can be corrected afterwards** (`PATCH /api/sessions/{id}` with
   `endedAt`, the Date and time sheet's End field). Only the end moves; the start, the sets and
   `last_activity_at` stay. Refused (it is a gated write, so a 4xx is shown, never discarded): an end
@@ -540,7 +642,8 @@ Full narrative: `docs/architecture/data-model.md`, "Routine runs".
 - **A run counts as done once it has a set** (`findDoneRuns`, `tallyByRoutine`). The list's
   `timesDone` + `lastRunKey` tell the routine's end sheet whether this run is already counted
   (`utils/routineRuns.js#nthTimeOf`).
-- **On Free the report's RUNS are clamped to the history window; the COUNT never is.**
+- **On Free a routine's RUNS are clamped to the history window; the COUNT never is.** Its page reads them off
+  History, already clamped.
   `RoutineRunService#report` filters the runs it shows (lengths, average, step points) by
   `historyFloor`; `timesDone` / `lastDoneAt` (report and `tallyByRoutine`) stay whole-history, or
   the routine's end sheet's "Nth time" would call a 20th run the first (PR detection's rule, `billing.md`).
@@ -625,6 +728,25 @@ timed and cardio steps in routines", Phase 2.
   for every step, one row per set planned, once, when the run opens. Written from the start, read by nothing yet: the trainer's
   view of target against actual is paused. ⚠️ An offline workout gets the target the server has when it
   syncs, not the one the phone showed.
+  The rows go to the database together (`RoutineRunTargetWriter`), because an 8-exercise, 4-set routine is 32 of them,
+  written while the start holds the person's lock and a connection. Saved one at a time, with 16 people starting
+  together on a database slowed to lower's speed, a typical start took 5.5 s. Together, 2.3 s (2026-12-26).
+- **What the routine held on the day (V185 to V187, `routine_run_plans`).** Approved by Nate, 2026-12-26, for programs
+  of several weeks: "did 5 of 6" can't be asked of a routine that has been edited since. When the server opens a
+  run, `RoutineRunPlans` compares the routine with the person's latest plan for it and either points the run at
+  that one (`routine_runs.plan_id`) or saves a new one. The table grows with edits, not with workouts.
+  - A step holds its id, position, exercise, the exercise the person does there instead, how many times it
+    plays (rounds, or 1 in a warm-up or cool-down) and a countdown's seconds. Not the name, start, end or group
+    (`routine_runs`) and not the targets (V181), which change far more often: the two are read together by step id.
+    The exercise a V181 target was for is `chosen_exercise_id`, else `exercise_id`.
+  - Compared by content, not by `routines.version`: that moves for a rename and doesn't for a person's choice.
+  - One per person even on a family routine, so removing somebody takes theirs and nobody else's.
+  - Not unique, on purpose: a unique index could refuse the set that opened the run. A duplicate only costs rows.
+  - ⚠️ As with the targets, an offline workout gets the routine as the server has it when it syncs.
+  - Null means unknown (before V187, or the routine was gone by then). Never fill it from today's routine.
+  - A swap for today is not in it: the set says what was done, at that step.
+  - Done steps are the plan's step ids that have a set in the run. A set at a step the plan doesn't have was
+    added to the routine during that workout: extra, never a missing one.
 - **Two writers, one person each.** Create/update write the request rows' targets as `personId`'s
   own, by position; `PUT .../routines/{id}/targets` writes only that person's, for someone who may
   not change the routine. Neither ever touches another person's row. A step id that isn't the
@@ -660,6 +782,42 @@ timed and cardio steps in routines", Phase 2.
   family routine somebody else manages therefore offers no way into the builder on a plain routine
   (its card lists the steps; Start, Copy to... and the report remain).
 
+## Alternatives and each person's own exercise (V182 to V184)
+
+Approved by Nate, 2026-12-26, for 2.5: one routine with alternatives in it, not a second "mod" routine that has to
+be kept in step by hand. Three things, each with one owner:
+
+- **The list is the routine's** (`routine_step_alternatives`, V182): exercises in order, each with a short note
+  ("No bar needed"). It is content, so it is in `contentOf`, goes with copies and links, and a creator's change to
+  it is offered to copies like any other. Null in a save is a build that doesn't know them, and keeps them.
+- **The choice is the person's** (`routine_step_choices`, V183), used every time until they change it; no row is the
+  step's own exercise. `PUT /api/people/{id}/routines/{id}/steps/{id}/choice` is its only way in and `RoutineChoices` its only
+  writer. It may be ANY exercise they can use, not only a listed one. Taking an alternative off the routine leaves whoever does it
+  doing it. A choice never travels: not in a copy, a link or a client's routine, and it never marks a copy as edited.
+  `person_id` is a soft reference, so `PersonService.remove` deletes them.
+- **The target is per person AND exercise** (`routine_step_targets.exercise_id`, V184; null is the step's own, so
+  nothing already stored changed). With none for the exercise somebody does, the sets and reps planned for the step's
+  own carry over and the weight never does: 12 knee push-ups is a fair start, a barbell's weight on dumbbells is not.
+  Reps never carry between a hold and an exercise counted in reps.
+
+**Older apps** read the fields they always had, which stay the step's own exercise and target, and play the routine
+as written. What a person chose is in new fields beside them (`alternatives`, `chosen`, `alternativeTargets`), and
+`utils/stepAlternatives.js` is the one place that lays the choice over the step.
+
+**A private client's exercise** counts as theirs to use when it is an alternative in a routine they have
+(`ExerciseRepository#findUsableByMember`), or their set would be refused and lost.
+
+**Swap is for today.** In a self-paced routine it is `routineSwaps` in the app's state, by step position; in the timed player
+`run.swaps`, for the rounds still to come. Neither is a request. "Keep for next time" (the Log page and the review,
+not the player, where the clock is running) also queues the choice, through the ordinary outbox, so it works with
+no signal. It is queued in the same tap: the page may be gone a moment later.
+
+Not built: swaps from the Watch into a step's record of the day (`routine_run_targets` still holds the step's own
+target), alternatives over the AI connector, one choice for a whole multi-week program.
+
+Pinned by `parity-step-alternatives.spec.ts` (every mode), `family-step-alternatives.spec.ts`,
+`stepAlternatives.test.js` and `stepChoice.test.js`.
+
 ## Runs done together (phase 2b, V141)
 
 Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
@@ -687,7 +845,7 @@ Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".
   reload it starts from the list restored off the device, which can predate the last run's other sets;
   the `refreshAfterRestore` answer then brings the whole group. Capturing either at the tap ticked only
   the starter (nightly, Dec 18; `family-routines.spec.ts` with a 750ms API delay, 1 in 3 red).
-- **The report's `others` is who else has the routine and when each last did it** (Duet, 2026-12-25:
+- **The report's `others` ("Who has it" on the routine's page) is who else has the routine and when each last did it** (Duet, 2026-12-25:
   a trainer's report said "Not done yet." about a routine the client had done, because a client does
   their own COPY). `Routine.sourceRoutineId` now records what Copy to was made from (set only when
   the copy is for somebody else); copies from before that are recognized by who made them, the name
@@ -897,6 +1055,39 @@ Full narrative: `docs/architecture/follow-along.md`.
   FOLLOWING), so a finished person would show as in step; the additive field degrades to a plain
   "Left". `RoutineGroupTest` pins both halves.
 
+## Tags on routines and the workout type (V203, V204)
+
+Nate, Dec 27, 2026: "make sure it is obvious to the user what type of workout it is - full body, upper, upper
+push, HIIT, that type of thing". Exercises had already gone from one "type" to several tags of a household's
+own, so routines use those same tags rather than a second idea.
+
+- **`routine_tags` (V203) links a routine to rows of `tags`**, the household's one list, with exercise tags' limits
+  (50 a routine, 100 characters) and rename, delete and quota rules. It cascades from both sides, so deleting
+  a tag, a routine, a person or a household takes the links with it.
+- **The nine workout types are ordinary tags with reserved names** (`RoutineTags.WORKOUT_TYPES`,
+  `workoutType.js#WORKOUT_TYPES`). Nothing else marks them, so an exercise tag already called "Core" is that type.
+- **The suggestion is never stored.** `workoutType.js#suggestedType` works it out on the device from the steps'
+  primary muscles, their measure and the timing, so it follows every edit and works offline. It says
+  nothing when it can't tell. `routines.suggested_tag_off` (V204) is the one thing kept: somebody took
+  it off. Tested against 43 real workouts it agreed with 33; HIIT, cardio and mobility are its weak ones.
+- **Order on screen**: workout types first (the suggestion leading unless it is off), then the household's own
+  by name. A card shows the first, one more and "+2"; the page shows them all (`TypeLine.jsx`).
+- **Null `tags` or `suggestedTagOff` in a request leaves them** (`family`'s rule): apps from before 2.5 save
+  routines without either. `[]` clears them.
+- **What leaves the household is only the nine types.** `SharedRoutineDto` filters them, so a link, Explore and a
+  copy added from one never carry a household's own words. Copy to keeps
+  every tag, except to or from somebody who can't see the others' training (a trainer's private client): types only.
+- **Tags are not content** (`contentOf`): changing one doesn't move `version`, so no copy is told of an update.
+- For a member, a tag on another person's routine is in use, so they can't rename or delete it; a family
+  routine's always counts. A private client sees a tag only by its own exercises and routines
+  (`TagRepository.findVisibleToMember`).
+- A household at its tag limit still gets a routine added from a link, without the tags it has no room for
+  (`getOrCreateIfRoom`). In the builder a new tag over the limit is refused like any other.
+- Routine saves are online-only, so tags never sit in the outbox. The builder's draft holds them in every mode
+  (`parity-routine-tags.spec.ts`).
+
+Pinned by `RoutineTagsTest`, `workoutType.test.js`, `routine-tags.spec.ts`.
+
 ## Sharing by link and Explore (Duet loop 2, V153-V156)
 
 Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
@@ -920,6 +1111,8 @@ Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
   routine exists (deleting it deletes the code with the row), and the sharer's login can use Huddle
   (owner, or an ACTIVE membership: a paused member's links are off). Everything else is a 404 that
   says "This link isn't active", never a 403 that tells a stranger something exists.
+  That page still leads somewhere (Nate, 2026-12-26): signed out, what Huddle is, Start free and Sign in, which
+  don't come back to a dead link; signed in, "Go to your routines".
 - **Add makes the person's own copy and never a second one.** Your own routine, or a copy you already
   have (`findFirstByPerson_IdAndSourceRoutineIdOrderByIdAsc`), is answered with that routine and
   `alreadyHad: true` (Duet, B; Copy to... still makes another). The copy keeps the original name, the

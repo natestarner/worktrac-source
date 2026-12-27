@@ -34,6 +34,9 @@ async function swipeUp(page: Page) {
 }
 
 forEachConnectivityMode<void>('the player minimizes to the playing bar and reopens where the run is, in every mode', {
+  // Lie-fi: by the end of `assert` the queued start is waiting up to 30s between tries (queryClient.js's
+  // retryDelay), and nothing tells the app that the signal is back.
+  drainTimeout: 45_000,
   async setup(page, request) {
     const email = await registerHousehold(page, request, 'Petra');
     await setEarlyAccess(request, email, 'timed_routines');
@@ -97,6 +100,12 @@ forEachConnectivityMode<void>('the player minimizes to the playing bar and reope
     await plan.getByRole('button', { name: 'Close' }).click();
     // The bar is not drawn over the player.
     await expect(playingBar(page)).toBeHidden();
+
+    // Past the run's first five seconds: a step left sooner counts as skipped, and a routine with nothing
+    // done ends with no review.
+    await player.getByRole('button', { name: 'Resume' }).click();
+    await expect(player.getByRole('heading', { name: 'Run' })).toBeVisible({ timeout: 15_000 });
+    await expect(player.getByRole('timer')).toHaveText(/^4:([0-4]\d|5[0-4])$/, { timeout: 15_000 });
 
     // End asks once, and the run waits for its review; the bar says so.
     await player.getByRole('button', { name: 'End', exact: true }).click();

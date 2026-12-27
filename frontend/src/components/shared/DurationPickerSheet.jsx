@@ -51,6 +51,8 @@ export default function DurationPickerSheet({
   onDraftChange,
   // The Hours column, for cardio with a distance (DurationWheel).
   hours = false,
+  // What Done says, where it does more than set one value ("Use for all 4", the builder's circuit sheet).
+  doneLabel = 'Done',
   children,
 }) {
   const [draft, setDraftValue] = useState(() => Math.max(0, Math.round(valueSeconds || 0)));
@@ -104,7 +106,7 @@ export default function DurationPickerSheet({
           </Button>
         )}
         <Button variant="primary" onClick={handleDone} style={{ flex: 1 }}>
-          Done
+          {doneLabel}
         </Button>
       </div>
     </Modal>

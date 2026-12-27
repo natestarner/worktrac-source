@@ -53,6 +53,14 @@ describe('ExploreSection', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/app/shared/CoRe123456');
   });
 
+  it('says what kind of workout each is, from its muscles', () => {
+    const plank = { ...CORE.exercises[0], primaryMuscles: ['abs'] };
+    useGallery.mockReturnValue({ creator: { key: 'huddle', name: 'Huddle' }, routines: [{ ...CORE, exercises: [plank], tags: ['HIIT'] }] });
+    renderExplore([]);
+    expect(screen.getByText('Core')).toHaveClass('type-line-type');
+    expect(screen.getByText('HIIT')).toBeInTheDocument();
+  });
+
   it('marks a routine the person already added', () => {
     renderExplore([{ id: 4, name: 'Huddle 10-Minute Core', sourceName: 'Huddle' }, { id: 5, name: 'Huddle Quick Start' }]);
     const cards = screen.getAllByTestId('explore-card');

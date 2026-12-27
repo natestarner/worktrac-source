@@ -51,7 +51,7 @@ describe('LoginPage: the "Signing you in" overlay', () => {
     );
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } });
-    fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await act(async () => {});
   }
 
@@ -88,7 +88,7 @@ describe('LoginPage: the "Signing you in" overlay', () => {
     await act(async () => { vi.advanceTimersByTime(SIGNING_IN_MIN_MS); });
     expect(screen.queryByTestId('signing-in-overlay')).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Invalid email or password');
-    expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
@@ -143,7 +143,7 @@ describe('LoginPage: the "Signing you in" overlay', () => {
 
       expect(screen.queryByTestId('signing-in-overlay')).not.toBeInTheDocument();
       expect(screen.getByRole('alert')).toHaveTextContent('taking longer than it should');
-      expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
     });
 
     it('a new attempt works normally, and the old one finishing late cannot touch it', async () => {
@@ -152,7 +152,7 @@ describe('LoginPage: the "Signing you in" overlay', () => {
 
       const fresh = deferred();
       login.mockReturnValueOnce(fresh.promise);
-      fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
       await act(async () => {});
       expect(screen.getByTestId('signing-in-overlay')).toBeInTheDocument();
 
@@ -182,7 +182,7 @@ describe('LoginPage: the "Signing you in" overlay', () => {
       await act(async () => stale.resolve({ accounts: [{ accountId: 1, accountName: 'Home' }], selectionToken: 'sel' }));
       expect(screen.queryByText('Home')).not.toBeInTheDocument();
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
     });
   });
 });

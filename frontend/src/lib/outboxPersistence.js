@@ -132,11 +132,37 @@ function dehydrateOutbox(queryClient) {
 // merely evidence that we have not loaded it yet? See persistOutboxNow.
 let reconciledKey = null;
 
+// Resolves once this page has read back what an earlier one left queued (or found that it can't).
+let markRestored;
+let whenRestored = new Promise((resolve) => { markRestored = resolve; });
+
+// ⚠️ For a write nobody tapped, made while the page is still starting. Until the queue is read back, the
+// cache holds only the new write, and persistOutboxNow would save that OVER the queue on disk: every
+// set waiting there is gone, with no message. Such a write waits for this first (WatchSync.jsx).
+export const outboxRestored = () => whenRestored;
+
+// ⚠️ From the app opening, or another login taking over, until that login's own queue is read back, the
+// list on disk is the only copy of it: nothing is saved over it (offline review, 2026-12-27: a Watch set
+// at opening, saved screens that couldn't be read, and two members with two sets waiting each all lost
+// one). A write made meanwhile is held in memory, and restoreOutbox saves it with the older ones.
+let restoring = false;
+let opened = false;
+
+/** The app is opening: restoreOutbox follows. Only the first time, so a second mount can't stop saving. */
+export function awaitOutboxRestore() {
+  if (!opened) restoring = true;
+}
+
+/** Another login takes over: call before the last one's writes leave the cache. restoreOutbox follows. */
+export function awaitNextLoginsOutbox() {
+  restoring = true;
+}
+
 // Write the current queued writes to disk immediately. Called eagerly on every mutation-cache
 // change AND on pagehide/visibilitychange (hardening #6) -- no throttle, so a set logged and the app
 // swipe-killed a fraction of a second later is already durable.
 export function persistOutboxNow(queryClient, scope) {
-  if (!idbAvailable) return;
+  if (!idbAvailable || restoring) return;
   const dehydrated = dehydrateOutbox(queryClient);
   const key = outboxKeyFor(scope);
   if (dehydrated.mutations.length > 0) {
@@ -179,7 +205,15 @@ export function persistOutboxNow(queryClient, scope) {
 // every single event instead, unless a fixed accountId override is passed (tests only).
 export function attachOutboxPersistence(queryClient, scope) {
   if (!idbAvailable) return () => {};
-  const unsubscribe = queryClient.getMutationCache().subscribe(() => persistOutboxNow(queryClient, scope));
+  const unsubscribe = queryClient.getMutationCache().subscribe(({ mutation, action }) => {
+    // ⚠️ A refused write (a 401, a 4xx) stays queued until it lands or somebody discards it. Left alone,
+    // TanStack throws it away after its gcTime (5 minutes, or a day for a set), here and so on disk.
+    if (action?.type === 'error' && mutation.options.scope?.id === OUTBOX_SCOPE_ID) {
+      mutation.updateGcTime(Infinity);
+      mutation.clearGcTimeout();
+    }
+    persistOutboxNow(queryClient, scope);
+  });
   const flush = () => persistOutboxNow(queryClient, scope);
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', flush);
@@ -301,14 +335,46 @@ async function readOutboxKey(key, scope) {
 // resumes, permanently stranding the write. Setting status here keeps resume working regardless
 // of that internal detail.
 export async function restoreOutbox(queryClient, scope) {
+  // They go into the cache one by one, and each was saved as if it were the whole queue: Huddle closed
+  // again within that moment kept only the first few.
+  restoring = true;
+  try {
+    await readBackQueue(queryClient, scope);
+  } finally {
+    opened = true;
+    restoring = false;
+    persistOutboxNow(queryClient, scope); // with anything made while the list was being read
+    markRestored();
+  }
+}
+
+// Once more after a storage error: with the list unread, the next write is saved over it.
+const readOutboxKeyTwice = (key, scope) => readOutboxKey(key, scope).catch(async () => {
+  await new Promise((resolve) => { setTimeout(resolve, 250); });
+  return readOutboxKey(key, scope);
+});
+
+// ⚠️ The whole write, never its enqueueSeq alone. The counter is in localStorage, which can be cleared while the
+// queue survives: a new set then has an old one's number, and the old one was dropped as already here. A write
+// read as different when it isn't is only sent twice, which every one of them allows.
+const sameWriteKey = (m) => JSON.stringify([m.mutationKey ?? m.options?.mutationKey, { ...m.state.variables, mayHaveBeenSent: undefined }]);
+
+async function readBackQueue(queryClient, scope) {
   if (!idbAvailable) return;
   try {
-    const key = outboxKeyFor(scope);
-    const dehydrated = await readOutboxKey(key, scope);
+    let key;
+    let dehydrated;
+    do { // again when another login took over meanwhile: these are not that login's
+      key = outboxKeyFor(scope);
+      dehydrated = await readOutboxKeyTwice(key, scope);
+    } while (key !== outboxKeyFor(scope));
     // Read or not, the cache now speaks for this key -- an empty result means the queue really is
     // empty, which is exactly what persistOutboxNow needs to know before it may delete anything.
     // Set BEFORE the early return so the empty case counts too.
     reconciledKey = key;
+    // Never one that is here already: opening and a sign-in can both ask for the same queue.
+    const here = new Set(queryClient.getMutationCache().getAll().map(sameWriteKey));
+    if (dehydrated?.mutations) dehydrated.mutations = dehydrated.mutations.filter((m) => !here.has(sameWriteKey(m)));
     if (!dehydrated?.mutations?.length) return;
 
     const maxSeq = dehydrated.mutations.reduce((max, m) => Math.max(max, m.state.variables?.enqueueSeq ?? 0), 0);
@@ -358,10 +424,13 @@ export function clearOutbox(scope) {
   return del(outboxKeyFor(scope)).catch(() => {});
 }
 
-// Test-only: undo the scope pointer, every migration tombstone, and the cache-vs-disk
-// reconciliation fact, without touching IndexedDB.
+// Test-only: undo the scope pointer, every migration tombstone, and what this page has read back,
+// without touching IndexedDB.
 export function __resetOutboxScopeForTests() {
   reconciledKey = null;
+  restoring = false;
+  opened = false;
+  whenRestored = new Promise((resolve) => { markRestored = resolve; });
   try {
     localStorage.removeItem(OUTBOX_SCOPE_KEY);
     localStorage.removeItem(LEGACY_OUTBOX_ACCOUNT_KEY);

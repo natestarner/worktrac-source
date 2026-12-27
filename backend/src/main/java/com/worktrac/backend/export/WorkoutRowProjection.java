@@ -123,7 +123,9 @@ public class WorkoutRowProjection {
                         set.isWeightNotRecorded(),
                         set.isRepsNotRecorded(),
                         set.getDistance(),
-                        set.getDistanceUnit()));
+                        set.getDistanceUnit(),
+                        set.isWarmup(),
+                        session.getTimeZone()));
             }
         }
         return rows;

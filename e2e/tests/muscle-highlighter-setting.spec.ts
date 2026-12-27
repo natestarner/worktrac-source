@@ -10,7 +10,7 @@ import { forEachConnectivityMode } from './support/parity';
 
 const EXERCISE = 'Barbell Bench Press';
 const ABOUT = 'About this exercise: works Chest, helped by Shoulders and Triceps';
-const NOTE = 'Want to see these muscles on a body diagram? Turn on the muscle highlighter on the Settings page.';
+const NOTE = 'Want to see these muscles on a body diagram? Turn on the muscle highlighter in App settings.';
 
 async function warmCatalog(page: Page) {
   await searchFor(page, EXERCISE);
@@ -25,7 +25,7 @@ async function openAbout(page: Page) {
 async function expectAboutSheetOff(page: Page) {
   const sheet = page.getByRole('dialog', { name: EXERCISE });
   await expect(sheet.getByTestId('muscle-map-off')).toHaveText(NOTE);
-  await expect(sheet.getByRole('link', { name: 'Settings page' })).toBeVisible();
+  await expect(sheet.getByRole('link', { name: 'App settings' })).toBeVisible();
   await expect(sheet.getByRole('img', { name: 'Front of the body' })).toHaveCount(0);
   await expect(sheet.getByRole('group', { name: 'Body diagram' })).toHaveCount(0);
   await expect(sheet.getByText('Chest', { exact: true })).toBeVisible();
@@ -70,7 +70,7 @@ test('the owner turns the muscle highlighter on from the note, and the bodies ap
   await expect(card.getByRole('list', { name: 'Sets per muscle' })).toBeVisible();
 
   // The note's link goes to Settings, where the switch is Off.
-  await card.getByRole('link', { name: 'Settings page' }).click();
+  await card.getByRole('link', { name: 'App settings' }).click();
   await expect(page).toHaveURL(/\/app\/settings\/muscles$/);
   await expect(page.getByText(/off by default so each household can decide/)).toBeVisible();
   const highlighter = page.getByRole('switch', { name: 'Muscle highlighter', exact: true });

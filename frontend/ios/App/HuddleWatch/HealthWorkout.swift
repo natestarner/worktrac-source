@@ -30,6 +30,9 @@ final class HealthWorkout: NSObject, ObservableObject {
     private var openedForWorkout = false
     private var startedAt = 0.0
     private var nudges: [Timer] = []
+    /// When this Watch taps next, for each of `nudges`, and when it last did.
+    private var nudgeTimes: [Double] = []
+    private var nudgedAt = 0.0
 
     /// Kept through a crash, like the workout.
     private static var wasWearers: Bool {
@@ -72,16 +75,29 @@ final class HealthWorkout: NSObject, ObservableObject {
         starting = true
         openedForWorkout = false
         defer { starting = false }
-        try? await store.requestAuthorization(toShare: [HKQuantityType.workoutType()], read: [HKQuantityType(.heartRate)])
-        let allowed = store.authorizationStatus(for: HKQuantityType.workoutType()) == .sharingAuthorized
-        shouldSayItIsOff = !allowed && !UserDefaults.standard.bool(forKey: Self.saidItIsOff)
-        guard allowed, !PhoneLink.shared.workout.training.isEmpty else { return }
+        let allowed = await isAllowed()
+        shouldSayItIsOff = allowed == false && !UserDefaults.standard.bool(forKey: Self.saidItIsOff)
+        guard allowed == true, !PhoneLink.shared.workout.training.isEmpty else { return }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
         configuration.locationType = .indoor
         guard let session = try? HKWorkoutSession(healthStore: store, configuration: configuration) else { return }
         let source = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: configuration)
         await run(session, source: source)
+    }
+
+    /// Nil when it isn't known: the question failed, or has no answer yet. Then nothing is said, and the next set or
+    /// the next opening asks again. Someone who had just allowed everything was told it was off (Nate, 2026-12-27), so
+    /// anything but a yes is looked at again before it counts.
+    private func isAllowed() async -> Bool? {
+        let asked: Void? = try? await store.requestAuthorization(
+            toShare: [HKQuantityType.workoutType()], read: [HKQuantityType(.heartRate)])
+        for wait in [0, 1, 2] {
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            if store.authorizationStatus(for: HKQuantityType.workoutType()) == .sharingAuthorized { return true }
+        }
+        let isNo = store.authorizationStatus(for: HKQuantityType.workoutType()) == .sharingDenied
+        return asked != nil && isNo ? false : nil
     }
 
     /// One left running by a crash: carried on, not started twice.
@@ -113,10 +129,7 @@ final class HealthWorkout: NSObject, ObservableObject {
         // A recovered one was told when it started, and may have started long ago.
         startedAt = ((builder.startDate ?? Date()).timeIntervalSince1970 * 1000).rounded()
         let from = startedAt
-        PhoneLink.shared.change {
-            $0.setRunning(true, now: $1)
-            $0.setRecording(from: from)
-        }
+        PhoneLink.shared.change { workout, _ in workout.setRecording(from: from) }
     }
 
     func end() async {
@@ -129,7 +142,6 @@ final class HealthWorkout: NSObject, ObservableObject {
         let from = startedAt
         let ran = min(builder.elapsedTime, now.timeIntervalSince(builder.startDate ?? now))
         session.end()
-        PhoneLink.shared.change { $0.setRunning(false, now: $1) }
         guard ran >= Self.shortest, Self.wasWearers else {
             builder.discardWorkout()
             tell(from, now, .tooShort) // or not theirs: either way nothing is in Health
@@ -158,6 +170,7 @@ final class HealthWorkout: NSObject, ObservableObject {
     private func scheduleNudges(_ workout: WatchWorkout) {
         nudges.forEach { $0.invalidate() }
         nudges = []
+        nudgeTimes = []
         let now = nowMs()
         for person in workout.training {
             if let place = workout.places[person.id], let run = place.timed {
@@ -174,7 +187,16 @@ final class HealthWorkout: NSObject, ObservableObject {
         }
     }
 
-    private func nudge(at time: Double) { at(time) { WKInterfaceDevice.current().play(.notification) } }
+    private func nudge(at time: Double) {
+        nudgeTimes.append(time)
+        at(time) {
+            HealthWorkout.shared.nudgedAt = nowMs()
+            WKInterfaceDevice.current().play(.notification)
+        }
+    }
+
+    /// The iPhone's own alert for a moment this Watch taps for anyway. Any doubt counts as no.
+    var tapsNow: Bool { (nudgeTimes + [nudgedAt]).contains { abs($0 - nowMs()) < 3000 } }
 
     private func at(_ time: Double, _ act: @escaping @MainActor () -> Void) {
         let timer = Timer(fire: Date(timeIntervalSince1970: time / 1000), interval: 0, repeats: false) { _ in

@@ -85,7 +85,7 @@ test.describe('Offline mode — reads over the warmed cache', () => {
     await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);
 
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
 
     await goHardOffline(page);
     // Navigate away and back (client-side, no full reload -- reload-while-offline needs the
@@ -94,7 +94,7 @@ test.describe('Offline mode — reads over the warmed cache', () => {
     await page.getByRole('link', { name: 'PRs' }).click();
     await page.getByRole('link', { name: 'History' }).click();
 
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
     await expect(page.getByText('45lb×8')).toBeVisible();
   });
 
@@ -174,11 +174,11 @@ test.describe('Offline mode — reads over the warmed cache', () => {
     // Jules's set.
     await page.getByRole('link', { name: 'History' }).click();
     await expect(page.getByText('No workouts logged yet for Kit.')).toBeVisible();
-    await expect(page.getByText('Barbell Bench Press')).toBeHidden();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeHidden();
 
     // Switching back to Jules offline still shows Jules's own real history.
     await personPill(page, 'Jules').click();
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
     await expect(page.getByText('No workouts logged yet for Jules.')).toBeHidden();
   });
 });
@@ -198,7 +198,7 @@ test.describe('Offline mode — PRs reads over the warmed cache', () => {
     // toHaveURL as well as the name: "Barbell Bench Press" is ALSO the Log screen's own title, so
     // the name alone passes while this click is still in flight.
     await expect(page).toHaveURL(/\/app\/prs/);
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
     // ...and then wait for the network to go quiet before cutting it, so the set is in History
     // (the board's source) rather than only in the queue when the connection drops.
     await page.waitForLoadState('networkidle');
@@ -211,7 +211,7 @@ test.describe('Offline mode — PRs reads over the warmed cache', () => {
     await page.getByRole('link', { name: 'PRs' }).click();
     await expect(page).toHaveURL(/\/app\/prs/);
 
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
     await goOnline(page);
   });
 
@@ -225,7 +225,7 @@ test.describe('Offline mode — PRs reads over the warmed cache', () => {
     await page.getByRole('link', { name: 'PRs' }).click();
     // toHaveURL + networkidle for the same two reasons as the hard-offline test above.
     await expect(page).toHaveURL(/\/app\/prs/);
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
     await page.waitForLoadState('networkidle');
 
     // Stays online per navigator.onLine, but the request itself fails -- TanStack keeps the
@@ -237,7 +237,7 @@ test.describe('Offline mode — PRs reads over the warmed cache', () => {
     await page.getByRole('link', { name: 'PRs' }).click();
     await expect(page).toHaveURL(/\/app\/prs/);
 
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
   });
 });
 
@@ -292,7 +292,7 @@ test.describe('Offline mode — Exercise Detail summary derived from warmed hist
     // cache entry) -- opening it again now (no live session) queries a genuinely new cache key.
     await pickExercise(page, 'Barbell Bench Press');
 
-    // exact: true -- a pill's "45lb×8" sits beside the Best card's "57 lb (45 lb × 8)".
+    // exact: true -- a pill's "45lb×8" sits beside the record's "57 lb from 45 lb × 8".
     await expect(page.getByText('45lb×8', { exact: true })).toBeVisible(); // "Last time"
     await expect(page.getByText(/57 lb/)).toBeVisible(); // "Est. 1RM"
     await goOnline(page);
@@ -309,7 +309,7 @@ test.describe('Offline mode — Exercise Detail summary derived from warmed hist
 
     // The real query client retries twice with backoff (~3s) before settling into isError --
     // give this room past the default 5s timeout rather than racing that backoff window.
-    // exact: true -- a pill's "45lb×8" sits beside the Best card's "57 lb (45 lb × 8)".
+    // exact: true -- a pill's "45lb×8" sits beside the record's "57 lb from 45 lb × 8".
     await expect(page.getByText('45lb×8', { exact: true })).toBeVisible({ timeout: 15000 });
     await expect(page.getByText(/57 lb/)).toBeVisible();
   });

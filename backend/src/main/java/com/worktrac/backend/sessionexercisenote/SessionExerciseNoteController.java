@@ -24,7 +24,8 @@ public class SessionExerciseNoteController {
     @PutMapping("/api/people/{personId}/live-exercise-notes")
     @RequiresPermission(personScoped = true)
     public SessionExerciseNoteDto saveLiveNote(@PathVariable Long personId, @Valid @RequestBody LiveExerciseNoteRequest request) {
-        return sessionExerciseNoteService.upsertLiveNote(currentUser.access(), personId, request.exerciseId(), request.note());
+        return sessionExerciseNoteService.upsertLiveNote(currentUser.access(), personId, request.exerciseId(), request.note(),
+                request.timeZone());
     }
 
     @PutMapping("/api/sessions/{sessionId}/exercises/{exerciseId}/note")

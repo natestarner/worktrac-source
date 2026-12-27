@@ -50,10 +50,19 @@ enum Demo {
         return workout
     }
 
+    /// Opens every exercise drawing the way Thumb does, names the ones watchOS can't, and quits.
+    private static func tryDrawings() {
+        let paths = Bundle.main.paths(forResourcesOfType: "webp", inDirectory: "exercise-images")
+        let broken = paths.filter { UIImage(contentsOfFile: $0)?.cgImage?.dataProvider?.data == nil }
+        print("DRAWINGS \(paths.count) in the app, \(broken.count) don't open: \(broken.map { ($0 as NSString).lastPathComponent }.sorted().joined(separator: " "))")
+        exit(0)
+    }
+
     /// The way to the screen, as somebody would have tapped it.
     @MainActor
     static func show(_ nav: Nav, finish: () -> Void) async {
         guard let screen = screen else { return }
+        if screen == "drawings" { tryDrawings() }
         try? await Task.sleep(for: .milliseconds(600))
         let workout = PhoneLink.shared.workout
         let second = workout.step(1).map { workout.today(1, $0.exerciseId) }?.dropFirst().first ?? WatchPlan.SetFacts(weight: 0, reps: 0, seconds: nil)
@@ -98,6 +107,8 @@ enum Demo {
         func before(_ last: [WatchPlan.SetFacts], today: [WatchPlan.SetFacts] = [], then: Int? = nil, note: String? = nil) -> WatchPlan.Numbers {
             WatchPlan.Numbers(last: last, today: today, then: then, note: note)
         }
+        var waiting = facts(140, 5)
+        waiting.waiting = true
         let exercises = [
             ("Barbell Bench Press", "Chest", false, "barbell-bench-press"), ("Plank", "Abs", true, "plank"),
             ("Lateral Raise", "Shoulders", false, "dumbbell-lateral-raise"), ("Lat Pulldown", "Back", false, "lat-pulldown"),
@@ -132,7 +143,7 @@ enum Demo {
                 id: $0.offset + 1, name: $0.element.0, color: $0.element.1, weightStep: 2.5, secondsStep: 5, rest: true,
                 restTarget: 90, resting: nil, active: nil, workout: nil,
                 lists: [WatchPlan.Choice(title: "Recent", ids: [1, 4, 3]), WatchPlan.Choice(title: "Favorites", ids: [2])],
-                numbers: [1: before([facts(130, 8), facts(135, 8), facts(135, 8), facts(137.5, 6)], today: screen == "saving" ? [facts(140, 5)] : [], then: 4, note: "Elbows in. Grip one thumb from the smooth part."), 2: before([facts(0, 0, 45)]),
+                numbers: [1: before([facts(130, 8), facts(135, 8), facts(135, 8), facts(137.5, 6)], today: screen == "saving" ? [waiting] : [], then: 4, note: "Elbows in. Grip one thumb from the smooth part."), 2: before([facts(0, 0, 45)]),
                           4: before([facts(110, 10)]), 5: before([facts(115, 8)]), 10: before([facts(1002.5, 12)])],
                 routines: noRoutine ? [] : routines)
         }

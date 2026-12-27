@@ -2,6 +2,7 @@ package com.worktrac.backend.exercise;
 
 import com.worktrac.backend.tag.TagDto;
 
+import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 
@@ -22,10 +23,22 @@ public record PersonExerciseDto(
         String note,
         String createdByName,
         boolean createdByYou,
-        boolean renamable
+        boolean renamable,
+        // Not on the person's list at all: a private client's routine has it and their catalogue doesn't
+        // (another client made it), so this row is how the app can open it. Never shown in the picker.
+        boolean onlyInRoutines,
+        // The bar they use here (V199), each null until they say: utils/plates.js has the defaults.
+        Boolean showPlates,
+        BigDecimal barWeight,
+        String barUnit
 ) {
     public static PersonExerciseDto of(Exercise exercise, PersonExercise personExercise,
                                        ExerciseAttribution attribution) {
+        return of(exercise, personExercise, attribution, false);
+    }
+
+    static PersonExerciseDto of(Exercise exercise, PersonExercise personExercise,
+                                ExerciseAttribution attribution, boolean onlyInRoutines) {
         boolean favorite = personExercise != null && personExercise.isFavorite();
         List<TagDto> tags = personExercise == null ? List.of()
                 : personExercise.getTags().stream()
@@ -43,6 +56,10 @@ public record PersonExerciseDto(
                 note,
                 attribution.createdByName(),
                 attribution.createdByYou(),
-                attribution.renamable());
+                attribution.renamable(),
+                onlyInRoutines,
+                personExercise == null ? null : personExercise.getShowPlates(),
+                personExercise == null ? null : personExercise.getBarWeight(),
+                personExercise == null ? null : personExercise.getBarUnit());
     }
 }

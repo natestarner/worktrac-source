@@ -58,6 +58,13 @@ export function lbE7(weight, unit) {
   return unit === 'kg' ? hundredths * LB_PER_KG_E5 : hundredths * 100000;
 }
 
+// An assisted machine's number is HELP: the counterweight lifts that much of the person (`assisted` on the set,
+// from its exercise's load type). So less of it is the better set, however many reps the easier one had, then
+// more reps at the same help, and a set with no help is the best of them. Nothing says how strong that makes
+// anyone (it needs their body weight), so there is no estimate and no top weight, and help is in no volume
+// (sessionVolume.js). Mirrors SetMeasures.java, pinned by the shared cases.
+export const isAssisted = (set) => set?.assisted === true;
+
 // THE top-weight measure: the load on the bar in pounds, so kg and lb sets rank together. Weight 0
 // (bodyweight) is 0, which is why top weight never fires for one. Also the load half of every
 // weight x reps figure (sessionVolume.js). Mirrors SetMeasures.java#weightLb, pinned by the shared
@@ -73,13 +80,28 @@ export function convertWeight(weight, fromUnit, toUnit) {
   return weight;
 }
 
+// A pound figure in the household's unit, not rounded: what a total or a chart reads.
+export function fromLb(lb, unit) {
+  return unit === 'kg' ? Number(lb) / LB_PER_KG : Number(lb);
+}
+
 // A pound figure as TEXT, in the household's unit, to one decimal. The measures above are exact on
 // purpose (ranking compares them with no tolerance), so a kg set read in pounds is 50.5 kg =
 // 111.33331 lb, and convertWeight leaves a same-unit value alone. Printing that raw put
 // "137.347826 lb" on the PRs board (1.5 test pass, 2026-11-28). Display only -- never rank,
 // compare or store what this returns.
+//
+// ⚠️ Not through convertWeight, whose half kilo is for a box someone is about to lift from: it showed
+// 41.25 kg as 41.5, and an estimate of 116.7 as 116.5 beside Log's 116.7. Records arrive as pounds to
+// one decimal, so a kilo figure comes back up to 0.023 off, near enough to know a quarter kilo (the
+// smallest plates) from the tenths either side of it.
+const LOST_IN_POUNDS = 0.024;
+
 export function displayWeight(lb, unit) {
-  return Math.round(convertWeight(Number(lb), 'lb', unit) * 10) / 10;
+  const value = fromLb(lb, unit);
+  const quarter = Math.round(value * 4) / 4;
+  if (unit === 'kg' && Math.abs(value - quarter) < LOST_IN_POUNDS) return quarter;
+  return Math.round(value * 10) / 10;
 }
 
 // How far a set went, in whole hundred-thousandths of a meter, or null without a distance: what Longest
@@ -138,15 +160,20 @@ export function speedMeasure(set) {
 // set alone, never from an older one: a run logged without a distance opens without one again. The unit
 // is the one this exercise was last logged in, today's sets first, which is how "Distance in" in
 // Customize is remembered with nothing stored for it.
+//
+// Warm-ups are passed over on both sides: the set after two of them is the first one that counts, so it
+// opens at last time's first.
 export function computePrefillDraft(lastSession, todaysSets, defaultUnit, earlier = null, distanceStyle = null) {
-  const todays = todaysSets || [];
-  const last = lastSession?.sets ?? [];
+  const todays = (todaysSets || []).filter(isWorkingSet);
+  const last = (lastSession?.sets ?? []).filter(isWorkingSet);
   const idx = last.length > 0 ? Math.min(todays.length, last.length - 1) : -1;
-  const candidates = [
-    ...last.slice(0, idx + 1).reverse(),
-    ...last.slice(idx + 1),
-    ...[...todays].reverse(),
-  ];
+  const fromLast = [...last.slice(0, idx + 1).reverse(), ...last.slice(idx + 1)];
+  const latestToday = [...todays].reverse();
+  // Cardio with a distance, once today has gone past last time's sets: today's latest, not last time's
+  // last one. A second run is a run like the one just finished; its old time and distance were a
+  // different run's. A lift keeps the clamp above, where the last set's weight is the plan.
+  const pastLastTime = distanceStyle != null && todays.length >= last.length;
+  const candidates = pastLastTime ? [...latestToday, ...fromLast] : [...fromLast, ...latestToday];
   const picked = candidates[0];
   const weighed = candidates.find((s) => !s.weightNotRecorded) ?? earlier?.weighed;
   const counted = candidates.find((s) => !s.repsNotRecorded) ?? earlier?.counted;
@@ -185,12 +212,20 @@ export function prefillWithTarget(usual, target, defaultUnit) {
   };
 }
 
+// Whether a set counts: toward set and rep totals, targets, and as somewhere to start the next one. All but a
+// warm-up (V195), which is done to get ready and says nothing about what somebody can lift. The workout it is
+// in still counts as a workout, and its time as time. Mirrors SetMeasures.java#isWorkingSet.
+export function isWorkingSet(set) {
+  return set != null && set.warmup !== true;
+}
+
 // Whether a set has a number to show or start from: its time, its reps, or a load. One saved with none of
 // them has none, and a load of 0 is only "bodyweight", so without reps it says nothing either: it stood
-// as "Last time" over the workout before it that had reps (Duet, 2026-12-25). Mirrors
+// as "Last time" over the workout before it that had reps (Duet, 2026-12-25). Nor does a warm-up have one:
+// "Last time" is there to be beaten. Mirrors
 // SetMeasures.java#hasNumbers (shared cases).
 export function setHasNumbers(set) {
-  if (set == null) return false;
+  if (!isWorkingSet(set)) return false;
   return set.durationSeconds != null || !set.repsNotRecorded || (!set.weightNotRecorded && Number(set.weight) !== 0);
 }
 
@@ -209,12 +244,16 @@ export function comparableLb(weight, reps, unit) {
 // THE number a set is ranked by for the est.-1RM record, whichever measure it uses. Mirrors
 // SetMeasures.java#comparableValue, pinned by the shared set-measure cases.
 //
+// ⚠️ Not enough on its own to rank two sets: 35 reps at bodyweight is 35 here and 25 lb x 8 is 31.7. Compare
+// whole sets with outranks() below.
+//
 // Every comparison this feeds is within ONE exercise, and an exercise has exactly one measure, so
 // seconds are never weighed against pounds. For a hold the value is the duration and added load
 // deliberately does not enter it: a load-adjusted hold would need the person's bodyweight, which
 // the app doesn't store. Load is surfaced as its own "Heaviest load held" record instead.
 export function comparableValue(set) {
   if (set == null) return null;
+  if (isAssisted(set)) return 0 - weightLb(set);
   if (set.durationSeconds != null) return set.durationSeconds;
   return comparableLb(set.weight, set.reps, set.unit);
 }
@@ -224,10 +263,10 @@ export function comparableValue(set) {
 // no weight to use, phase 5) knows only its reps. A Countdown's hold DOES rank on its time (Nate,
 // Dec 8: the review lets the time be lowered, so one left as it is was held for the whole
 // countdown). A lift with 0 reps never does: it is a failed attempt, and 1,000 lb x 0 took "New PR!" for
-// top weight and est. 1RM (Duet, 2026-12-25). Mirrors SetMeasures.java#ranksOnValue, pinned by the
+// top weight and est. 1RM (Duet, 2026-12-25). Nor does a warm-up. Mirrors SetMeasures.java#ranksOnValue, pinned by the
 // shared "ranks" cases.
 export function ranksOnValue(set) {
-  return set != null && !set.weightNotRecorded && !set.repsNotRecorded && didWork(set);
+  return isWorkingSet(set) && !set.weightNotRecorded && !set.repsNotRecorded && didWork(set);
 }
 
 // A hold carries reps 0, so its time is what says it was done.
@@ -239,7 +278,7 @@ function didWork(set) {
 // counts toward volume. A Countdown's load is real; an unrecorded weight, or one never lifted (0 reps),
 // is not. Mirrors SetMeasures.java#ranksOnWeight.
 export function ranksOnWeight(set) {
-  return set != null && !set.weightNotRecorded && !set.repsNotRecorded && didWork(set);
+  return isWorkingSet(set) && !set.weightNotRecorded && !set.repsNotRecorded && didWork(set);
 }
 
 // Seconds of work a set records: a hold's duration, or the time a timed routine's rep step took
@@ -266,4 +305,31 @@ export function activeSeconds(set) {
 // load"). A full tie (an exact repeat) is never better, so repeating your best is never a record.
 export function isBetterRecord(value, tiebreak, bestValue, bestTiebreak) {
   return value > bestValue || (value === bestValue && Number(tiebreak) > Number(bestTiebreak));
+}
+
+// What decides between two sets of equal comparableValue: the heavier load, or on an assisted machine more reps.
+export function rankTiebreak(set) {
+  return isAssisted(set) ? Number(set.reps) : weightLb(set);
+}
+
+// Whether a value can be a record at all: more than nothing, which help from a machine never is.
+export function canBeRecord(value, set) {
+  return Number.isFinite(value) && (value > 0 || isAssisted(set));
+}
+
+// Reps with nothing added: ranked by a rep count, where a loaded lift is ranked by pounds. Not on an assisted
+// machine, where 0 is the least help of all.
+export function isBodyweightReps(set) {
+  return set != null && !isAssisted(set) && set.durationSeconds == null && Number(set.weight) === 0;
+}
+
+// Whether `set` is a better set of an exercise than `best`: the one ranking of whole sets, behind the PRs
+// board, the Best card and a chart's dots. A set with weight on it is above any set of reps without, however
+// many (Nate, Dec 26, 2026: 35 pull-ups held the board over 25 lb x 8, a rep count beating pounds). Most reps
+// at bodyweight is a record of its own (prDetection.js#beatsPrior). Mirrors SetMeasures.java#outranks, pinned
+// by the shared "outranks" cases.
+export function outranks(set, best) {
+  const repsOnly = isBodyweightReps(set);
+  if (repsOnly !== isBodyweightReps(best)) return !repsOnly;
+  return isBetterRecord(comparableValue(set), rankTiebreak(set), comparableValue(best), rankTiebreak(best));
 }

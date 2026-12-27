@@ -9,15 +9,16 @@ const NOTE = 'Felt strong, pause reps next week';
 // the block is first drawn. `tags` marks an exercise showing a line of tags, `labels` the number of
 // labelled groups. Re-measured in Chromium 2026-12-23 for the date-headed card, except the two
 // unlabelled blocks: those are the 2026-12-21 WebKit heights plus the 17.5px the new head adds.
+// Each exercise's picture (2026-12-26) adds 13.5px, measured in Chromium on 25 blocks, to every height.
 // Only blocks whose pills wrapped as a typical pill would (3 to a row) are listed: the seed's
 // "137.5lb×8" pills are wider, which a count of sets can't express.
 const MEASURED = [
   // A routine, then "Also in this workout". Its first exercise's wide pills wrapped, as four usual ones do.
-  { labels: 2, entries: [{ sets: sets(4), tags: true }, { sets: sets(1), tags: true }, { sets: sets(2) }, { sets: sets(1) }], height: 558.5 },
-  { labels: 1, entries: [{ sets: sets(1), tags: true }], height: 215.5 },
-  { labels: 1, entries: [{ sets: sets(1), tags: true }, { sets: sets(1) }, { sets: sets(1) }], height: 381.5 },
-  { labels: 1, entries: [{ sets: sets(1), tags: true }, { sets: sets(1) }, { sets: sets(1), tags: true }], height: 410 },
-  { labels: 1, entries: [{ sets: sets(1) }, { sets: sets(1) }, { sets: sets(1) }, { sets: sets(1) }, { sets: sets(1) }], height: 519 },
+  { labels: 2, entries: [{ sets: sets(4), tags: true }, { sets: sets(1), tags: true }, { sets: sets(2) }, { sets: sets(1) }], height: 612.5 },
+  { labels: 1, entries: [{ sets: sets(1), tags: true }], height: 229 },
+  { labels: 1, entries: [{ sets: sets(1), tags: true }, { sets: sets(1) }, { sets: sets(1) }], height: 422 },
+  { labels: 1, entries: [{ sets: sets(1), tags: true }, { sets: sets(1) }, { sets: sets(1), tags: true }], height: 450.5 },
+  { labels: 1, entries: [{ sets: sets(1) }, { sets: sets(1) }, { sets: sets(1) }, { sets: sets(1) }, { sets: sets(1) }], height: 586.5 },
   {
     labels: 0,
     entries: [
@@ -28,7 +29,7 @@ const MEASURED = [
       { sets: sets(3), tags: true },
       { sets: sets(2), tags: true },
     ],
-    height: 765.25,
+    height: 846.25,
   },
   {
     labels: 0,
@@ -40,7 +41,7 @@ const MEASURED = [
       { sets: sets(5), tags: true },
       { sets: sets(4), tags: true },
     ],
-    height: 804.5,
+    height: 885.5,
   },
 ];
 

@@ -92,6 +92,25 @@
       "expected": { "kind": "reps", "sessionVolumes": [8, 8], "records": [false, false] }
     },
     {
+      "name": "help from an assisted machine is not weight lifted: its volume is reps, and never a record",
+      "durationTracked": false,
+      "sessions": [
+        [{ "weight": 80, "reps": 8, "unit": "lb", "assisted": true }, { "weight": 0, "reps": 2, "unit": "lb", "assisted": true }],
+        [{ "weight": 100, "reps": 20, "unit": "lb", "assisted": true }]
+      ],
+      "expected": { "kind": "reps", "sessionVolumes": [10, 20], "records": [false, false] }
+    },
+    {
+      "name": "warm-ups are in no volume: the day that lifted more with them takes no record",
+      "durationTracked": false,
+      "sessions": [
+        [{ "weight": 135, "reps": 5, "unit": "lb" }],
+        [{ "weight": 95, "reps": 20, "unit": "lb", "warmup": true }, { "weight": 130, "reps": 5, "unit": "lb" }],
+        [{ "weight": 45, "reps": 10, "unit": "lb", "warmup": true }, { "weight": 140, "reps": 5, "unit": "lb" }]
+      ],
+      "expected": { "kind": "load", "sessionVolumes": [675, 650, 700], "records": [false, false, true] }
+    },
+    {
       "name": "nothing logged has no measure",
       "durationTracked": false,
       "sessions": [],

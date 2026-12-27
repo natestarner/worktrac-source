@@ -17,7 +17,7 @@ import { formatRestTime } from '../../utils/datetime';
 import { REVIEW, SEGMENT, catchUp, idleSince, IDLE_END_MS, partsOf, viewOf } from '../../utils/timedPlay';
 import { formatTime } from '../../utils/datetime';
 import { PLAY_PATH } from './playRoutes';
-import { clockText, nowTitle, placeText, stepLengthText, stepLine, targetText } from './playText';
+import { clockText, nowTitle, placeShort, stepLengthText, stepLine, targetText } from './playText';
 
 // The page moves the run on up to a quarter second after a step ends, and the card hears of it a moment
 // later. Going stale at the exact end would flash "Open Huddle" on every step change on an awake phone.
@@ -98,7 +98,7 @@ export function routineContent(run, { nameOf = () => null, following = false } =
     kind: 'routine',
     path: PLAY_PATH,
     title: cut(title),
-    detail: line(lead, who || placeText(view), next),
+    detail: line(lead, who || placeShort(view), next),
     parts: partsBar(run),
     startAt,
     ...(endAt == null ? {} : { endAt }),

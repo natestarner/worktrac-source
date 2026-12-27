@@ -28,6 +28,8 @@ import {
   endIfIdle,
   pause as pauseIn,
   removePerson as removePersonFrom,
+  swap as swapIn,
+  withPersonSteps,
   resume as resumeIn,
   skip as skipIn,
   stepAlertsFrom,
@@ -36,7 +38,7 @@ import {
 import { PLAY_PATH, isPlayPath } from '../components/timed/playRoutes';
 import { roundsOf } from '../utils/timedSteps';
 import { isTheirsAlone, watchSteps, withWatchState } from '../utils/watchTimed';
-import { watchRunsWorkout } from '../lib/watchRunning';
+import { deviceTimeZone } from '../utils/datetime';
 import { closeRun, publishRun, watchRun } from '../lib/groupRunSync';
 import {
   applySnapshot,
@@ -177,10 +179,11 @@ export function TimedPlayProvider({ children }) {
       const current = runRef.current;
       if (document.visibilityState === 'hidden') {
         if (current?.status !== PLAYING) return;
-        // The Watch carrying this run on taps the wrist at each change itself.
-        if (watchRunsWorkout() && currentPeople(current).length === 1) return;
         const names = Object.fromEntries(current.steps.map((s) => [s.exerciseId, s.exerciseName]));
-        scheduleStepAlerts(stepAlertsFrom(current, Date.now(), (id) => names[id] ?? null));
+        // Whatever the Watch is doing, for the reason in useRestNotifications. Pausing or skipping there takes
+        // these back (WatchLink.swift#removeAlerts), which only someone training alone can do.
+        const playing = currentPeople(current);
+        scheduleStepAlerts(stepAlertsFrom(current, Date.now(), (id) => names[id] ?? null), playing.length === 1 ? playing[0] : null);
       } else {
         cancelStepAlerts();
         lastTickRef.current = { at: 0, view: null };
@@ -410,6 +413,7 @@ export function TimedPlayProvider({ children }) {
       ensureRestNotificationPermission();
       const now = Date.now();
       const startedAt = new Date(now).toISOString();
+      const timeZone = deviceTimeZone();
       const together = people.length > 1;
       // A family routine always has a group (phase 6), so someone can join it on their own phone even
       // when it was started for one person.
@@ -417,7 +421,7 @@ export function TimedPlayProvider({ children }) {
       // The next invitation to follow along reaches this login as a push once iOS says yes; this is
       // the first moment the question is about something (lib/native/push.js). A no-op on the web.
       if (groupKey) syncPushRegistration({ ask: true });
-      const withKeys = people.map((p) => ({ ...p, runKey: newId(), groupKey, startedAt }));
+      const withKeys = people.map((p) => ({ ...p, runKey: newId(), groupKey, startedAt, timeZone }));
       if (together) {
         startRoutineTogether(routine.id, {
           routineName: routine.name,
@@ -452,6 +456,7 @@ export function TimedPlayProvider({ children }) {
           personId: p.personId,
           tempId: `start-${p.runKey}`,
           startedAt,
+          timeZone,
           routineRun: { key: p.runKey, routineId: routine.id, routineName: routine.name, startedAt, groupKey },
         });
       }
@@ -480,7 +485,7 @@ export function TimedPlayProvider({ children }) {
   // WatchSync.jsx). Taken as it is there: both run on the same wall clock. Never over another run on this
   // device, and `isNew` only for one this device hasn't seen, so a late answer can't bring back a saved one.
   const takeFromWatch = useCallback(
-    ({ personId, run: { key, routineId, routineName, startedAt, groupKey }, state, isNew }) =>
+    ({ personId, run: { key, routineId, routineName, startedAt, groupKey }, state, timeZone, isNew }) =>
       update((current) => {
         if (current) return isTheirsAlone(current, personId, key) && !isFollowing(current) ? withWatchState(current, personId, state) : current;
         const routine = isNew && (queryClient.getQueryData(queryKeys.routines(personId)) ?? []).find((r) => String(r.id) === String(routineId));
@@ -490,7 +495,7 @@ export function TimedPlayProvider({ children }) {
           routineId,
           routineName: routineName ?? routine.name,
           steps: watchSteps(routine, personId),
-          people: [{ personId, runKey: key, groupKey: groupKey ?? null, startedAt, freshWorkout: false }],
+          people: [{ personId, runKey: key, groupKey: groupKey ?? null, startedAt, timeZone, freshWorkout: false }],
           now: state.startedAt,
           rounds: roundsOf(routine),
           roundRest: { seconds: routine.roundRestSeconds ?? null, untilReady: routine.roundRestUntilReady === true },
@@ -528,6 +533,7 @@ export function TimedPlayProvider({ children }) {
       const runKey = picked?.runKey ?? newId();
       const started = snapshot.startedAt != null ? snapshot.startedAt - offset : now;
       const startedAt = new Date(started).toISOString();
+      const timeZone = deviceTimeZone();
       const live = queryClient.getQueryData(queryKeys.liveSession(personId));
       const freshWorkout = picked ? !!picked.freshWorkout : !(live && !isSessionEnded(personId, live.id));
       startRoutine(snapshot.routineId, {
@@ -546,6 +552,7 @@ export function TimedPlayProvider({ children }) {
         personId,
         tempId: `start-${runKey}`,
         startedAt,
+        timeZone,
         routineRun: { key: runKey, routineId: snapshot.routineId, routineName: snapshot.routineName, startedAt, groupKey: key },
       });
       update(() =>
@@ -556,6 +563,7 @@ export function TimedPlayProvider({ children }) {
           personId,
           runKey,
           freshWorkout,
+          timeZone,
           starterName: view.starterName,
           now,
         }),
@@ -581,7 +589,11 @@ export function TimedPlayProvider({ children }) {
       back: () => act(backIn),
       addTime: () => act((r, now) => addTimeTo(r, now)),
       end: () => act(endIn),
-      addPerson: (person) => act((r, now) => addPersonTo(r, person, now)),
+      // `steps`: buildPlaySteps for someone new alone, with their targets and the exercises they do.
+      addPerson: (person, steps = null) =>
+        act((r, now) => addPersonTo(steps ? withPersonSteps(r, person.personId, steps) : r, person, now)),
+      // Not `act`: on a phone following somebody else's run, what its own person does is still theirs.
+      swap: (personId, index, instead) => update((r) => (r?.status === PLAYING ? swapIn(r, personId, index, instead, Date.now()) : r)),
       removePerson: (personId) => act((r, now) => removePersonFrom(r, personId, now)),
       // Replaces the run wholesale: the review's edits and saves (phase 5).
       replace: (fn) => update(fn),
@@ -653,6 +665,7 @@ const NOTHING = {
   end: () => {},
   addPerson: () => {},
   removePerson: () => {},
+  swap: () => {},
   replace: () => {},
   clear: () => {},
 };

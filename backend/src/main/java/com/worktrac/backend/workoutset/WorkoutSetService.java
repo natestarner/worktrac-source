@@ -11,7 +11,6 @@ import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.routine.RoutineRunService;
 import com.worktrac.backend.stats.BestDto;
-import com.worktrac.backend.stats.SetMeasures;
 import com.worktrac.backend.stats.StatsService;
 import com.worktrac.backend.workoutsession.WorkoutSession;
 import com.worktrac.backend.workoutsession.WorkoutSessionDto;
@@ -30,7 +29,6 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Optional;
 import java.util.function.Supplier;
 
 @Service
@@ -49,7 +47,6 @@ public class WorkoutSetService {
     private final AccountRepository accountRepository;
     private final PersonService personService;
     private final StatsService statsService;
-    private final SetMeasures setMeasures;
     private final RoutineRunService routineRunService;
     private final Clock clock;
     private final TransactionTemplate writeTransaction;
@@ -58,7 +55,7 @@ public class WorkoutSetService {
     public WorkoutSetService(WorkoutSetRepository workoutSetRepository, WorkoutSessionRepository workoutSessionRepository,
                               WorkoutSessionService workoutSessionService, ExerciseVisibility exerciseVisibility,
                               AccountRepository accountRepository, PersonService personService, StatsService statsService,
-                              SetMeasures setMeasures, RoutineRunService routineRunService, Clock clock,
+                              RoutineRunService routineRunService, Clock clock,
                               PlatformTransactionManager transactionManager) {
         this.workoutSetRepository = workoutSetRepository;
         this.workoutSessionRepository = workoutSessionRepository;
@@ -67,7 +64,6 @@ public class WorkoutSetService {
         this.accountRepository = accountRepository;
         this.personService = personService;
         this.statsService = statsService;
-        this.setMeasures = setMeasures;
         this.routineRunService = routineRunService;
         this.clock = clock;
         this.writeTransaction = new TransactionTemplate(transactionManager);
@@ -107,9 +103,9 @@ public class WorkoutSetService {
         // A set saved into a routine run follows the run's workout (phase 5): a timed routine's review
         // can be saved days later, and must never land in that day's workout.
         WorkoutSession session = request.routineRun() == null
-                ? workoutSessionService.getOrCreateLiveSession(person, loggedAt)
+                ? workoutSessionService.getOrCreateLiveSession(person, loggedAt, request.timeZone())
                 : workoutSessionService.sessionForRoutineSet(person,
-                        routineRunService.workoutOf(person, request.routineRun()), loggedAt);
+                        routineRunService.workoutOf(person, request.routineRun()), loggedAt, request.timeZone());
         // rest_seconds is the gap from the prior set to THIS time, so it stays honest either way
         // (no separate "null on replay" special-case needed).
         Integer restSeconds = computeRestSeconds(session, exercise, loggedAt);
@@ -134,7 +130,7 @@ public class WorkoutSetService {
             LogSetRoutineRun ref = request == null ? null : request.routineRun();
             Instant at = request == null || request.startedAt() == null ? clock.instant() : request.startedAt();
             WorkoutSession session = workoutSessionService.sessionForRoutineSet(person,
-                    routineRunService.workoutOf(person, ref), at);
+                    routineRunService.workoutOf(person, ref), at, request == null ? null : request.timeZone());
             routineRunService.openAtStart(person, session, ref, at);
             return WorkoutSessionDto.from(session);
         });
@@ -311,7 +307,7 @@ public class WorkoutSetService {
                                                   BigDecimal weight, Measure measure, String unit, Integer restSeconds,
                                                   Instant createdAt, String clientKey, LogSetRoutineRun routineRun,
                                                   LogSetRequest timed, SetDistance distance) {
-        Optional<BigDecimal> prevBestComparable = statsService.getBestComparableValue(person.getId(), exercise.getId());
+        StatsService.PriorBests before = statsService.getPriorBests(person.getId(), exercise.getId());
 
         WorkoutSet unsaved = new WorkoutSet(session, person, exercise, weight, measure.reps(), measure.durationSeconds(),
                 unit, restSeconds, createdAt, clientKey);
@@ -328,8 +324,7 @@ public class WorkoutSetService {
 
         // A set that ranks for nothing (a Countdown's time, a weight not recorded) is never a PR, and may
         // leave the exercise with no best at all -- null, never a throw (a 500 would retry for ever).
-        boolean isPR = SetMeasures.ranksOnValue(set) && (prevBestComparable.isEmpty()
-                || setMeasures.comparableValue(set).compareTo(prevBestComparable.get()) > 0);
+        boolean isPR = statsService.isRecord(set, before);
         var best = statsService.getBest(person.getId(), exercise.getId()).orElse(null);
 
         return new LogSetResultDto(WorkoutSetDto.from(set), WorkoutSessionDto.from(session), isPR, best);
@@ -374,6 +369,10 @@ public class WorkoutSetService {
         SetDistance distance = SetDistance.of(request.distance(), request.distanceUnit());
         if (distance != null || (request.distance() != null && request.distance().signum() == 0)) {
             set.recordDistance(distance);
+        }
+        // Absent leaves the mark alone, as with distance (EditSetRequest).
+        if (request.warmup() != null) {
+            set.setWarmup(request.warmup());
         }
         return WorkoutSetDto.from(set);
     }

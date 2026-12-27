@@ -24,6 +24,11 @@ export function markSetConfirmed(tempId, now = Date.now()) {
   for (const [id, at] of confirmedAt) if (now - at > KEEP_SAVED_WRITES_MS) confirmedAt.delete(id);
 }
 
+// The same hand-off for a delete: History still holds the set until the refresh its delete triggers lands
+// (hooks/useLastExercise.js).
+export const markSetDeleted = (setId, now) => markSetConfirmed(`deleted:${setId}`, now);
+export const setDeletedAt = (setId) => setConfirmedAt(`deleted:${setId}`);
+
 export function setConfirmedAt(tempId) {
   return tempId ? confirmedAt.get(String(tempId)) ?? null : null;
 }

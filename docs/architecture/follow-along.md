@@ -33,8 +33,8 @@ routine"), `log-screen.md` (the joined phone's player), `frontend-core.md` (the 
 - **The starter's phone.** Under the names, a line per person with their own sign-in, from Start
   (Duet, Dec 17). No sentence above them: "You're running this for Max" left out everyone else in the
   run, and Nate asked what it meant (Dec 22):
-  "Invited, not here yet", "On Sam's phone · Step 3", "On their own · Step 5", "Left at step 4",
-  "Finished on their own", or "Not connected", each with a dot for where they are (green in step,
+  "Invited, not here yet", "On Sam's phone · Round 2 of 3 · Step 3 of 5", "On their own · Step 5 of 5",
+  "Left · Step 4 of 5" (where they are in the player's own words, `playText.js#metaText`), "Finished on their own", or "Not connected", each with a dot for where they are (green in step,
   accent on their own, grey not here). Only the phone that started the run shows it; a phone that
   went its own way never lists itself. Someone on their own phone leaves this phone's run (off the
   lanes, not saved by this phone's review), but stays in view. The review says "Sam reviews and
@@ -76,6 +76,9 @@ and the time, `viewOf` says where it is. So following is "get the starter's run,
 - **How fast a tap travels** (Duet, Dec 17, measured 1.8-5s against a 1-2s target): it used to wait
   for the starter's next 2s publish AND the follower's next 2s check-in. Now it is one check-in
   interval plus two round trips: about 1.3-1.6s at worst on warm lower.
+- **The snapshot has a FORMAT of its own, and only a routine with circuits sends format 2.** A follower works the
+  segments out from the steps, and an app from before circuits would rest in the wrong places. It refuses a
+  format it doesn't know, so that phone can't join until it is updated.
 - The server stores the newest snapshot by `version` (an older one is ignored, so a late request
   can't move a group backwards) and each member's last check-in, and never interprets the run
   beyond its status. All timing stays on the phones, which is why a phone that loses the connection

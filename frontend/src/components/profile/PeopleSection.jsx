@@ -116,7 +116,7 @@ export default function PeopleSection({
     async (personId, email) => {
       await inviteLogin(personId, email);
       setInvitingPerson(null);
-      showToast('Invite sent.');
+      showToast('Invite sent');
       await load();
     },
     {
@@ -131,7 +131,7 @@ export default function PeopleSection({
   const removeLogin = run(
     async (login) => {
       await revokeLogin(login.personId);
-      showToast(login.status === 'ACTIVE' ? 'Login removed.' : 'Invite withdrawn.');
+      showToast(login.status === 'ACTIVE' ? 'Login removed' : 'Invite withdrawn');
       await load();
     },
     {
@@ -176,7 +176,7 @@ export default function PeopleSection({
       await refreshPeople?.();
       // The login rows carry the name too.
       await load();
-      showToast('Name saved.');
+      showToast('Name saved');
     },
     {
       offlineMessage: 'Renaming a person needs a connection.',
@@ -236,7 +236,7 @@ export default function PeopleSection({
   function confirmRemoveLogin(login) {
     const active = login.status === 'ACTIVE';
     const message = active
-      ? `${login.personName} and all of their workouts stay in this ${accountNoun} — only their ability `
+      ? `${login.personName} and all of their workouts stay in this ${accountNoun}. Only their ability `
         + `to sign in goes away. If they're offline right now, anything they haven't synced yet `
         + `may not make it. If no other ${otherPlaces} has their login, we delete it: its email `
         + `address, password and Apple or Google sign-in.`
@@ -252,10 +252,13 @@ export default function PeopleSection({
     // A family routine belongs to the account holder, so it outlives whoever made it. Read from the list
     // this device holds for them, and left unsaid when it holds none.
     const familyStays = (queryClient.getQueryData(queryKeys.routines(person.id)) ?? []).some((r) => r.family);
+    // Their login goes with them (PersonRemovalService).
+    const status = loginFor(person.id)?.status;
+    const login = { ACTIVE: ' Their login goes too.', INVITED: ' Their invite is withdrawn too.' }[status] ?? '';
     openConfirm(
       `This permanently deletes all of their workouts, their own routines and their setup values.${
         familyStays ? ' Family routines stay.' : ''
-      } This can't be undone.`,
+      }${login} This can't be undone.`,
       () => deletePerson(person),
       { title: `Remove ${person.name}?`, confirmLabel: 'Remove' },
     );
@@ -273,7 +276,7 @@ export default function PeopleSection({
         <div style={introStyle}>
           <p style={{ margin: 0 }}>
             Everyone here keeps their own workouts. Give someone a login so they can sign in on their
-            own device &mdash;{' '}
+            own device:{' '}
             {membersSeeEveryone === false
               ? 'they’ll see and change only their own workouts.'
               : 'they’ll see everyone’s workouts but change only their own.'}
@@ -299,7 +302,7 @@ export default function PeopleSection({
             <p style={introNoteStyle}>Login details need a connection. Everyone is still listed.</p>
           )}
           <div style={{ marginTop: 'var(--space-3)' }}>
-            <OfflineDisabledWrap message="Adding a person needs a connection.">
+            <OfflineDisabledWrap explain message="Adding a person needs a connection.">
               {/* ⚠️ "Add a person", not "+ Add person": the person bar keeps that label and is on
                   this same screen for a household of two or more, and ~20 specs click it by name.
                   Playwright matches names by substring, so sharing it makes every one ambiguous. */}
@@ -605,7 +608,7 @@ function LoginBlock({
     <>
       <p className="person-sheet__text">
         Signs in as <strong style={{ color: 'var(--color-text)' }}>{login.email}</strong>
-        {login.isSelf && ' — this is you'}.
+        {login.isSelf && ', and this is you'}.
       </p>
       {login.lockedUntil && (
         <div className="person-sheet__notice" role="status">
@@ -641,7 +644,7 @@ function LoginBlock({
       {/* Everyone but the owner (who has the toggle) is told who is trusted in words. */}
       {!can.trust && login.role === 'MANAGER' && (
         <p className="person-sheet__text">
-          <strong style={{ color: 'var(--color-text)' }}>{roleWord}</strong> &mdash; can log workouts
+          <strong style={{ color: 'var(--color-text)' }}>{roleWord}</strong>: can log workouts
           for everyone in the {accountNoun}.
         </p>
       )}
@@ -677,7 +680,7 @@ function InviteModal({ person, plan, vocab, onCancel, onSend }) {
           before you type somebody's address, not after. The plan calls for all three. */}
       <ul style={disclosureStyle}>
         <li>Member logins are part of {planName}. If this {account} goes back to Free the login
-          stops working until you upgrade again — {person.personName}&rsquo;s workouts are
+          stops working until you upgrade again. {person.personName}&rsquo;s workouts are
           never deleted either way.</li>
         <li>You can see their workouts and can remove their login at any time. You will never be
           able to see or set their password.</li>
@@ -711,7 +714,7 @@ function InviteModal({ person, plan, vocab, onCancel, onSend }) {
         >
           Send invite
         </button>
-        <button onClick={onCancel} style={cancelStyle}>Cancel</button>
+        <Button variant="quiet" onClick={onCancel}>Cancel</Button>
       </div>
     </Modal>
   );
@@ -756,15 +759,4 @@ const disclosureStyle = {
   color: 'var(--color-muted)',
   display: 'grid',
   gap: 8,
-};
-
-const cancelStyle = {
-  padding: '12px 18px',
-  background: 'none',
-  border: '1px solid var(--color-border)',
-  borderRadius: 10,
-  fontSize: 14,
-  fontWeight: 600,
-  color: 'var(--color-text)',
-  cursor: 'pointer',
 };

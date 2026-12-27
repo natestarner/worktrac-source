@@ -18,14 +18,24 @@ struct WatchItem: Codable, Equatable {
     var edit: WatchEdit?
     var routine: WatchRoutine?
     var finish: WatchFinish?
-    /// Whether a workout is running on the Watch, so the iPhone leaves the "rest's up" to it.
-    var running: WatchRunning?
     var recording: WatchRecording?
 
     /// Names this version of it: how the iPhone says what it has stored.
     var receipt: String { "\(key)#\(rev)" }
 
     static let messageKey = "item"
+
+    /// Whether this makes an alert waiting on the iPhone old news: they have logged, moved the routine on or
+    /// finished on the Watch since, so the Watch says what comes next. `kind` and `personId` are what the page
+    /// put in the notification (lib/native/notifications.js), `since` when the thing it is about began.
+    func replacesAlert(_ kind: String, personId: Int, since: Double) -> Bool {
+        if let finish = finish { return finish.personId == personId && finish.endedAt > since }
+        if kind == "rest", let set = set { return !set.undone && set.personId == personId && set.loggedAt > since }
+        if kind == "step", let routine = routine {
+            return routine.personId == personId && max(routine.ended ?? 0, routine.timed?.lastActionAt ?? 0) > since
+        }
+        return false
+    }
 }
 
 struct WatchSet: Codable, Equatable {
@@ -45,8 +55,13 @@ struct WatchSet: Codable, Equatable {
     var clockTimed: Bool?
     var weightNotRecorded: Bool?
     var repsNotRecorded: Bool?
+    /// No rest starts after it: a superset goes on to its next exercise.
+    var noRest: Bool?
     /// Changed or undone on the Watch since it was logged, this many times.
     var rev: Int?
+    /// Where the Watch was at the tap, or when the timed routine it is from began: an IANA name. Nil in a set
+    /// an older Huddle stored, whose workout then doesn't say.
+    var timeZone: String?
 }
 
 /// A set the Watch didn't log itself, corrected or deleted there. Known by the server's id.
@@ -81,6 +96,8 @@ struct WatchRoutine: Codable, Equatable {
     /// When it was ended on the Watch.
     var ended: Double?
     var timed: TimedState?
+    /// Where it was started, for the page to save its review with. Nil unless it was started on the Watch.
+    var timeZone: String?
 }
 
 /// Where a timed routine is, in the page's own terms (frontend/src/utils/watchTimed.js). Both run it by the
@@ -114,11 +131,6 @@ struct WatchFinish: Codable, Equatable {
     let endedAt: Double
 }
 
-struct WatchRunning: Codable, Equatable {
-    let on: Bool
-    let at: Double
-}
-
 /// A workout the Watch put in Apple Health, or is still running. The iPhone saves finished workouts there too
 /// (App/HealthSavePlugin.swift), and never one the Watch has.
 struct WatchRecording: Codable, Equatable {
@@ -142,6 +154,8 @@ enum PhoneContext {
     static let have = "have"
     /// Keys of the items the page has not taken yet, so the plan doesn't know about them.
     static let held = "held"
+    /// Those of them the server doesn't have yet. The iPhone saves some while the page is frozen.
+    static let unsaved = "unsaved"
 }
 
 func nowMs() -> Double { (Date().timeIntervalSince1970 * 1000).rounded() }

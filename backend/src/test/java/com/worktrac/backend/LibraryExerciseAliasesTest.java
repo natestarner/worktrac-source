@@ -80,14 +80,15 @@ class LibraryExerciseAliasesTest extends AbstractIntegrationTest {
 
     @Test
     void aLibraryExerciseCarriesItsOtherNamesAlphabetically() throws Exception {
-        assertEquals(List.of("Military Press", "OHP", "Overhead Press", "Standing Press", "Strict Press"),
+        assertEquals(List.of("Barbell Shoulder Press", "Military Press", "OHP", "Overhead Press", "Standing Press",
+                        "Strict Press"),
                 texts(catalogRow("Barbell Overhead Press").get("aliases")));
-        assertEquals(List.of("RDL"), texts(catalogRow("Romanian Deadlift").get("aliases")));
+        assertEquals(List.of("Hip Hinge", "RDL"), texts(catalogRow("Romanian Deadlift").get("aliases")));
     }
 
     @Test
     void anExerciseWithNoAliasesCarriesAnEmptyList() throws Exception {
-        assertEquals(0, catalogRow("Arnold Press").get("aliases").size());
+        assertEquals(0, catalogRow("Barbell Pullover").get("aliases").size());
     }
 
     @Test
@@ -134,6 +135,9 @@ class LibraryExerciseAliasesTest extends AbstractIntegrationTest {
         // lift ("Row", "Lunge") to five common ones, 1 of which had none.
         // V166 (2026-12-23) gave 43 of the 49 new home exercises other names, and V-Up its first.
         // V171 (2026-12-23) gave 93 of the 173 V169 added other names.
-        assertEquals(317, described);
+        // V192 (2026-12-27) gave most of the 34 V190 added other names, and more to 113 earlier ones.
+        // V202 (2026-12-27) gave everyday names to 51, 16 of them for the first time.
+        // V212 (2026-12-27) gave 34 of the 36 V210 added other names, 2 of them moved from Jumping Jack.
+        assertEquals(457, described);
     }
 }

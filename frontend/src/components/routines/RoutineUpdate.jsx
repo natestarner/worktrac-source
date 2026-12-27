@@ -9,6 +9,7 @@ import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { refreshExerciseLists } from '../../hooks/useExercises';
 import { refreshRoutineLists } from '../../hooks/useRoutines';
 import { updateGroups } from '../../utils/routineUpdate';
+import { isTimedRoutine } from '../../utils/timedSteps';
 import Button from '../shared/Button';
 import Modal from '../shared/Modal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
@@ -106,7 +107,7 @@ export function RoutineUpdateSheet({ routine, personId, onClose }) {
     );
   };
 
-  const groups = updateGroups(update);
+  const groups = updateGroups(update, isTimedRoutine(routine));
   const same = update != null && groups.length === 0;
 
   return (
@@ -158,7 +159,7 @@ export function RoutineUpdateSheet({ routine, personId, onClose }) {
         ))}
         {groups.length > 0 && (
           <p className="routine-update-kept">
-            Your weights and reps stay on the exercises you keep, and your past workouts don&rsquo;t change.
+            Your exercises, weights and reps stay on the steps you keep, and your past workouts don&rsquo;t change.
           </p>
         )}
         {inUse && groups.length > 0 && <p>Update waits until the workout is finished.</p>}

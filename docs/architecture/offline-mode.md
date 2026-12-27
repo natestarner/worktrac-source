@@ -15,9 +15,14 @@
     `OfflineBanner`'s "Go back online", gated on `probeReachability()` actually succeeding
     first, or the Settings toggle). Never auto-unpins on its own, even if the connection flickers
     back — a pin the user set on purpose stays until they lift it. While pinned, the recovery
-    heartbeat (`useOfflineRecoveryHeartbeat`) adds "Your connection is back." to that same banner
+    heartbeat (`useOfflineRecoveryHeartbeat`) changes that same banner to "Signal's back"
     once the server answers; it was a second banner with its own "Resume syncing" until Duet
     loop 5, and the two showed at once.
+  - **Both banners are one 44px line, `.status-bar`, in every state and at every width** (Nate,
+    2026-12-26). The old one took up to three lines on a phone and changed height with its message, so
+    the screen moved and so did "Go back online", under the thumb. A new state gets a word or two, not a
+    line; the full sentence is in the list the count opens. The count never gives way to the words, and
+    its button keeps its whole name, "1 change waiting to sync", for screen readers and the tests.
   - **Lie-fi detection** (`frontend/src/lib/reachabilityMonitor.js`): every request's outcome in
     `api/client.js` feeds a consecutive-failure counter; a real completed response (even a
     4xx/5xx — the server answered) resets it to zero, only a genuine network-level failure
@@ -82,7 +87,8 @@
   would duplicate on replay, and others are management actions where "queue it silently" would
   be surprising. Gating is `useRequireOnline` (wraps a handler; shows a calm "needs a
   connection" toast and disables the control) or `OfflineDisabledWrap` (greys out/disables an
-  entry-point button with a `title` tooltip) — both read `useOnlineStatus` only, so they do
+  entry-point button with a `title` tooltip; with `explain`, a tap shows the reason as a toast,
+  because a phone has no tooltip) — both read `useOnlineStatus` only, so they do
   **not** react to lie-fi (mode 2); a Tier-3 write attempted during lie-fi is simply attempted
   and fails/succeeds for real, same as fully online.
 - **Per-row UI state:** "Saving…" is reserved for a write's very first in-flight attempt.

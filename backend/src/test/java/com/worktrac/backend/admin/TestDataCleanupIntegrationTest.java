@@ -1,6 +1,7 @@
 package com.worktrac.backend.admin;
 
 import com.worktrac.backend.support.AbstractIntegrationTest;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.worktrac.backend.email.EmailService;
 import com.worktrac.backend.registrationaudit.RegistrationEventRepository;
@@ -19,6 +20,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -173,6 +175,19 @@ class TestDataCleanupIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.pendingRegistrationCount").value(0));
     }
 
+    // A routine and a tag, linked: the bulk deletes must clear routine_tags from both sides (V203).
+    private void saveATaggedRoutine(JsonNode registered) throws Exception {
+        String bearer = "Bearer " + registered.get("token").asText();
+        long exerciseId = objectMapper.readTree(mockMvc.perform(get("/api/exercises").header("Authorization", bearer))
+                .andReturn().getResponse().getContentAsString()).get(0).get("id").asLong();
+        mockMvc.perform(post("/api/people/" + registered.get("person").get("id").asLong() + "/routines")
+                        .header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("name", "Tagged",
+                                "exercises", List.of(Map.of("exerciseId", exerciseId)), "tags", List.of("HIIT", "Hotel")))))
+                .andExpect(status().isOk());
+    }
+
     // Regression coverage for the bulk-delete rewrite: the previous implementation looped
     // AccountDeletionService.deleteAccount(Long) once per matching account, which was slow
     // enough at real lower-environment scale (hundreds of accumulated e2e accounts) to exceed
@@ -185,8 +200,9 @@ class TestDataCleanupIntegrationTest extends AbstractIntegrationTest {
 
         String[] testEmails = {e2eStyleEmail(), e2eStyleEmail(), e2eStyleEmail()};
         for (int i = 0; i < testEmails.length; i++) {
-            RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, testEmails[i],
-                    "Bulk" + i);
+            JsonNode registered = RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache,
+                    testEmails[i], "Bulk" + i);
+            saveATaggedRoutine(registered);
         }
 
         mockMvc.perform(get("/api/admin/test-data/preview")

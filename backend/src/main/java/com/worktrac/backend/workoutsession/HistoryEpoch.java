@@ -41,7 +41,14 @@ public class HistoryEpoch {
     //
     // NOT bumped for SetSummaryDto.distance (V178), for routineName's first reason above: no backfill, so
     // every set that existed has none, and one that gains a distance is written, which moves its row_version.
-    public static final int FORMAT_VERSION = 3;
+    //
+    // NOT bumped for SetSummaryDto.assisted: V189 writes the two exercises it is about, and an exercise's
+    // row_version is in the fingerprint of every month that logged it.
+    //
+    // NOT bumped for SetSummaryDto.warmup (V195), for distance's reason: marking a set writes it.
+    //
+    // 4: HistorySessionDto.runs, for routineName's second reason: read from runs that already exist.
+    public static final int FORMAT_VERSION = 4;
 
     private static final Duration TTL = Duration.ofMinutes(5);
 

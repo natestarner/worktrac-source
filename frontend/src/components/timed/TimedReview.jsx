@@ -11,17 +11,18 @@ import { useGoBack } from '../../hooks/useGoBack';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { dispatchDurableWrite, LOG_SET_MUTATION_KEY } from '../../lib/queryClient';
 import { isSessionEnded } from '../../lib/endedSessions';
-import { endWorkoutNow, liveWorkoutHasSets } from '../../lib/endWorkout';
 import { queryKeys } from '../../api/queryKeys';
 import {
   askText,
   editRows,
   isStructured,
+  keepInstead,
   lineNeeds,
   lineText,
   needsNumbers,
   needsReps,
   needsWeight,
+  exercisesIn,
   reviewLines,
   reviewRows,
   reviewWrites,
@@ -33,12 +34,18 @@ import {
   shownWeight,
   splitWeight,
   splitsWeight,
+  swapRounds,
 } from '../../utils/timedReview';
-import { COOLDOWN, MAIN, SECTION_NAMES, WARMUP } from '../../utils/timedSteps';
+import { stepOptions, targetFor } from '../../utils/stepAlternatives';
+import { keepStepChoice } from '../../lib/stepChoice';
+import SwapSheet from '../swap/SwapSheet';
+import { LOAD_BODYWEIGHT, loadTypeOf, weightLabel as nameOfWeight } from '../../utils/exerciseLoad';
+import { MAIN, SECTIONS, SECTION_NAMES } from '../../utils/timedSteps';
 import { formatRestTime } from '../../utils/datetime';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import { LOG_PATH } from '../log/searchRoute';
-import { reviewState } from './playText';
+import { RoundWord, reviewState, roundWord, targetText } from './playText';
+import { usePutAwayRun } from './usePutAwayRun';
 import { followPath } from './playRoutes';
 import { capitalize } from '../../utils/accountVocab';
 import Button from '../shared/Button';
@@ -49,7 +56,7 @@ import { RoundHeadings, RoundLine, RoundSwitch } from '../routines/RoundLines';
 import TargetField from '../routines/TargetField';
 import { PersonPillButton } from '../layout/PersonPillBar';
 import PersonCircle from '../shared/PersonCircle';
-import { IconChevronRight, IconMinimize } from '../shared/icons';
+import { IconChevronRight, IconMinimize, IconSwap } from '../shared/icons';
 import { RoutineSection, StepSheetHead } from '../routines/RoutineParts';
 
 // The review of a timed routine (phase 5, rebuilt from the review hand-off, Dec 11): each person's
@@ -105,9 +112,10 @@ export default function TimedReview() {
   const queryClient = useQueryClient();
   const { account } = useAuth();
   const { canWritePerson } = useAccountAccess();
-  const { endRoutineFor, activePersonId, setRestTimer, selectPerson, setLastTab } = useAppState();
-  const { openConfirm, setEndSheet, showToast, clearRestTimer } = useUI();
+  const { endRoutineFor, activePersonId, selectPerson, setLastTab } = useAppState();
+  const { openConfirm, setEndSheet, showToast } = useUI();
   const { exercises } = useExercises();
+  const putAwayRun = usePutAwayRun(queryClient);
 
   const defaultUnit = account?.defaultUnit || 'lb';
   const byId = useMemo(() => {
@@ -155,6 +163,8 @@ export default function TimedReview() {
   const missingFor = (personId) => linesOf(personId).filter(lineNeeds).length;
   const missing = reviewPeople.reduce((n, p) => n + missingFor(p.personId), 0);
   const setCount = reviewPeople.reduce((n, p) => n + setsToSave(linesOf(p.personId)), 0);
+  // Whose sets those are: someone who logged nothing isn't one of them ("9 sets for 6 people", Duet).
+  const savingFor = reviewPeople.filter((p) => setsToSave(linesOf(p.personId)) > 0);
   const anySaved = here.some((p) => (rowsByPerson[p.personId] ?? []).some((r) => r.saved));
   const awayNames = run.people.filter((p) => p.away && p.to == null).map((p) => nameOf(p.personId));
 
@@ -165,22 +175,7 @@ export default function TimedReview() {
   function discard() {
     openConfirm(
       `Nothing from this routine will be saved.${anySaved ? ' Sets saved during the workout stay in History.' : ''}`,
-      () => {
-        for (const p of here) {
-          endRoutineFor(p.personId, p.runKey);
-          // The workout this routine opened goes with it while nothing is in it (Duet run, Dec 8:
-          // everyone was left with "Session in progress · Nothing logged"). One that was already
-          // under way, or holds a set logged by hand, is left running.
-          if (p.freshWorkout && !liveWorkoutHasSets(p.personId, queryClient)) {
-            endWorkoutNow(
-              p.personId,
-              { clearRestTimer, clearAppRestTimer: () => setRestTimer({ personId: p.personId }) },
-              queryClient,
-            );
-          }
-        }
-        play.clear();
-      },
+      putAwayRun,
       { title: 'Discard this routine?', confirmLabel: 'Discard', destructive: true },
     );
   }
@@ -202,6 +197,10 @@ export default function TimedReview() {
       if (writable) {
         for (const vars of reviewWrites(run, person.personId, rows)) {
           dispatchDurableWrite(queryClient, LOG_SET_MUTATION_KEY, vars);
+        }
+        // "Keep for next time", which only a saved review keeps.
+        for (const [stepId, exercise] of Object.entries(run.keep?.[person.personId] ?? {})) {
+          keepStepChoice(queryClient, { personId: person.personId, routineId: run.routineId, stepId: Number(stepId), exercise });
         }
       }
       if (writable && runInLiveWorkout(queryClient, person)) live.push({ person, rows });
@@ -275,6 +274,20 @@ export default function TimedReview() {
     } else {
       showToast(['Routine saved to History.', gaps].filter(Boolean).join(' '));
     }
+  }
+
+  const [swapping, setSwapping] = useState(false);
+  // "What did Sam do?": these rounds become the exercise picked. The line's sheet stays open on them, under
+  // the key the change gives them.
+  function swapLine(personId, line, indexes, exercise, kept) {
+    const own = run.steps[indexes[0]];
+    play.replace((current) => {
+      if (!current) return current;
+      const swapped = swapRounds(current, personId, indexes, exercise);
+      return line.stepId == null ? swapped : keepInstead(swapped, personId, line.stepId, kept);
+    });
+    setOpen({ personId, key: String(own.exerciseId) === String(exercise.exerciseId) ? line.base : `${line.base}:${exercise.exerciseId}` });
+    setSwapping(false);
   }
 
   const openPerson = open ? reviewPeople.find((p) => String(p.personId) === String(open.personId)) : null;
@@ -385,7 +398,9 @@ export default function TimedReview() {
                 ? 'Save still ends the routine'
                 : alone
                   ? 'to your workout'
-                  : `for ${reviewPeople.length} people`}
+                  : savingFor.length === 1
+                    ? `for ${nameOf(savingFor[0].personId)}`
+                    : `for ${savingFor.length} people`}
           </span>
         </div>
         <Button variant="primary" onClick={save} className="routine-builder-save">
@@ -393,13 +408,25 @@ export default function TimedReview() {
         </Button>
       </footer>
 
-      {openLine && (
+      {openLine && swapping && (
+        <ReviewSwap
+          run={run}
+          line={openLine}
+          personId={openPerson.personId}
+          who={alone ? 'you' : nameOf(openPerson.personId)}
+          byId={byId}
+          catalog={exercises}
+          onDone={(indexes, exercise, kept) => swapLine(openPerson.personId, openLine, indexes, exercise, kept)}
+          onClose={() => setSwapping(false)}
+        />
+      )}
+      {openLine && !swapping && (
         <ReviewSheet
           line={openLine}
           exercise={byId.get(String(openLine.exerciseId)) ?? { id: openLine.exerciseId }}
           context={[
-            isStructured(linesOf(openPerson.personId)) || rounds > 1 ? SECTION_NAMES[openLine.section] : null,
-            openLine.rounds.length > 1 ? `${openLine.rounds.length} rounds` : null,
+            isStructured(linesOf(openPerson.personId)) || rounds > 1 ? (openLine.circuit?.name ?? SECTION_NAMES[openLine.section]) : null,
+            openLine.rounds.length > 1 ? `${openLine.rounds.length} ${roundWord(openLine.circuit)}s` : null,
             openLine.note,
           ]
             .filter(Boolean)
@@ -409,6 +436,7 @@ export default function TimedReview() {
           split={splitsWeight(run, openPerson.personId, openLine)}
           onChange={(indexes, patch) => change(openPerson.personId, indexes, patch)}
           onEveryWeight={(weight) => play.replace((current) => current && setEveryWeight(current, openPerson.personId, openLine, weight))}
+          onSwap={() => setSwapping(true)}
           onSplit={(split) => play.replace((current) => current && splitWeight(current, openPerson.personId, openLine, split))}
           onClose={() => setOpen(null)}
         />
@@ -419,28 +447,24 @@ export default function TimedReview() {
 
 // The lines under the builder's headings and containers: one list under "Exercises" for a routine
 // with no sections, else Warm-up / Workout / Cool-down, with the repeat box around a Workout that
-// plays two or more rounds.
+// plays two or more rounds, and a box for each circuit of one that has them.
 function ReviewList({ lines, rounds, byId, who, onOpen }) {
   const structured = isStructured(lines) || rounds > 1;
-  const groups = structured
-    ? [WARMUP, MAIN, COOLDOWN]
-        .map((section) => ({ section, lines: lines.filter((l) => l.section === section) }))
-        .filter((g) => g.lines.length > 0)
-    : [{ section: null, lines }];
   return (
     <div className="review-sections">
-      {groups.map(({ section, lines: sectionLines }) => {
-        const repeats = section === MAIN && rounds > 1;
-        const heading = section ? SECTION_NAMES[section] : 'Exercises';
+      {groupsIn(lines).map(({ section, circuit, lines: inGroup }) => {
+        const plays = circuit?.rounds ?? (section === MAIN ? rounds : 1);
         return (
           <RoutineSection
-            key={heading}
-            heading={heading}
-            repeats={repeats}
-            rounds={rounds}
-            count={sectionLines.length}
+            key={circuit ? `circuit-${circuit.index}` : section}
+            heading={circuit?.index > 0 ? null : structured ? SECTION_NAMES[section] : 'Exercises'}
+            name={circuit?.name}
+            repeats={plays > 1}
+            rounds={plays}
+            count={exercisesIn(inGroup)}
+            status={circuit ? (plays > 1 ? `${plays} ${roundWord(circuit)}s` : 'Plays once') : undefined}
           >
-            {sectionLines.map((line) => (
+            {inGroup.map((line) => (
               <ReviewLine
                 key={line.key}
                 line={line}
@@ -454,6 +478,15 @@ function ReviewList({ lines, rounds, byId, who, onOpen }) {
       })}
     </div>
   );
+}
+
+// The lines in the order they played, together by section, and by circuit where the workout has them.
+function groupsIn(lines) {
+  return SECTIONS.flatMap((section) => {
+    const inSection = lines.filter((l) => l.section === section);
+    const circuits = new Map(inSection.map((l) => [l.circuit?.index, l.circuit ?? null]));
+    return [...circuits].map(([index, circuit]) => ({ section, circuit, lines: inSection.filter((l) => l.circuit?.index === index) }));
+  });
 }
 
 // A line's numbers, with an empty box for each one nobody knows ("?" in lineText). Blanks side by side
@@ -477,7 +510,7 @@ function ReviewLine({ line, exercise, who, onOpen }) {
   // One button, read as one sentence: "Lily, Dumbbell Goblet Squat, missing lb × 8, 8, 8, no weight
   // yet. Add" ("?" reads as missing, "–" as not done).
   const spoken = text.replace(/\?/g, 'missing').replace(/–/g, 'not done');
-  const label = [who, line.exerciseName, line.note, `${spoken}${need ? `, no ${ask} yet. Add` : '. Edit'}`]
+  const label = [who, line.exerciseName, line.insteadOf && `instead of ${line.insteadOf}`, line.note, `${spoken}${need ? `, no ${ask} yet. Add` : '. Edit'}`]
     .filter(Boolean)
     .join(', ');
   return (
@@ -490,6 +523,7 @@ function ReviewLine({ line, exercise, who, onOpen }) {
             <LineNumbers text={text} />
             {line.note ? ` · ${line.note}` : ''}
           </span>
+          {line.insteadOf && <span className="review-line-instead">Instead of {line.insteadOf}</span>}
         </span>
         {need ? (
           <span className="review-line-add" aria-hidden="true">
@@ -503,9 +537,58 @@ function ReviewLine({ line, exercise, who, onOpen }) {
   );
 }
 
+// "What did Sam do?": the same choices as everywhere, for the rounds left on. Held here until Done. A round
+// already saved from the Log page keeps the exercise it was saved with, so it isn't offered.
+function ReviewSwap({ run, line, personId, who, byId, catalog, onDone, onClose }) {
+  const rounds = line.rounds.map((row, i) => ({ row, n: row.round ?? i + 1 })).filter(({ row }) => !row.saved);
+  const step = run.steps[rounds[0].row.index];
+  const now = byId.get(String(line.exerciseId));
+  const [picked, setPicked] = useState({ exerciseId: line.exerciseId, exerciseName: line.exerciseName, trackingType: now?.trackingType ?? null });
+  const [on, setOn] = useState(() => rounds.map(({ row }) => row.index));
+  const usual = step.chosen?.[personId] ?? step;
+  const isUsual = String(usual.exerciseId) === String(picked.exerciseId);
+  const [keep, setKeep] = useState(() => String(run.keep?.[personId]?.[line.stepId]?.exerciseId) === String(line.exerciseId));
+  return (
+    <SwapSheet
+      title={`What did ${who} do?`}
+      options={stepOptions({ ...step, chosen: step.chosen?.[personId] }, picked)}
+      value={picked.exerciseId}
+      onPick={setPicked}
+      exerciseOf={(id) => byId.get(String(id))}
+      catalog={catalog}
+      detailOf={(option) => targetText(targetFor(step, personId, option))}
+      keep={line.stepId == null || isUsual ? null : { on: keep, onChange: setKeep, usual: usual.exerciseName }}
+      onClose={onClose}
+      onDone={() => onDone(on, picked, keep && !isUsual ? picked : null)}
+    >
+      {rounds.length > 1 && (
+        <div className="swap-rounds" role="group" aria-label={`Which ${roundWord(line.circuit)}s`}>
+          <span className="review-field-label">{RoundWord(line.circuit)}s</span>
+          <span className="swap-rounds-list">
+            {rounds.map(({ row, n }) => (
+              <button
+                key={row.index}
+                type="button"
+                className="swap-round pressable"
+                aria-pressed={on.includes(row.index)}
+                // The last one on stays on: with none there is nothing to swap.
+                onClick={() =>
+                  setOn((list) => (!list.includes(row.index) ? [...list, row.index].sort((a, b) => a - b) : list.length > 1 ? list.filter((i) => i !== row.index) : list))
+                }
+              >
+                {RoundWord(line.circuit)} {n}
+              </button>
+            ))}
+          </span>
+        </div>
+      )}
+    </SwapSheet>
+  );
+}
+
 // The sheet for one person's exercise: the builder's step sheet, holding the weight (once for every
 // round, or per round), each round's check and reps or time, and turning the whole exercise off.
-function ReviewSheet({ line, exercise, context, who, personId, split, onChange, onEveryWeight, onClose, onSplit }) {
+function ReviewSheet({ line, exercise, context, who, personId, split, onChange, onEveryWeight, onClose, onSplit, onSwap }) {
   // Which round's time picker is open: nothing a reload must keep.
   const [timeFor, setTimeFor] = useState(null);
   const rounds = line.rounds;
@@ -514,7 +597,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
   const openIndexes = open.map((r) => r.index);
   const allOff = !open.some((r) => r.ticked);
   const unit = rounds[0].unit;
-  const weightLabel = `${line.bodyweight || line.timed ? 'Added' : 'Weight'} (${unit})`;
+  const weightLabel = nameOfWeight(line.timed ? LOAD_BODYWEIGHT : loadTypeOf(exercise), unit);
   const timeRow = rounds.find((r) => r.index === timeFor);
 
   function weightField(row, ariaLabel) {
@@ -588,22 +671,32 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
             {context}
           </>
         }
-      />
+        end={
+          open.length > 0 && (
+            <Button variant="ghost" size="sm" className="review-swap" onClick={onSwap}>
+              <IconSwap size={16} />
+              Swap
+            </Button>
+          )
+        }
+      >
+        {line.insteadOf && <span className="routine-step-muscles">Instead of {line.insteadOf}</span>}
+      </StepSheetHead>
 
       {open.some(needsNumbers) && (
         <p className="review-sheet-hint">Fill in what you know. A blank saves as not recorded.</p>
       )}
 
       {line.showsWeight && !line.timed && open.length > 1 && (
-        <RoundSwitch label="Different weight each round" checked={split} onChange={onSplit} />
+        <RoundSwitch label={`Different weight each ${roundWord(line.circuit)}`} checked={split} onChange={onSplit} />
       )}
       {line.showsWeight && !split && open.length > 0 && (
         <div className="review-field-row">
           <span className="review-field-label">
             {weightLabel}
-            {many && <small>Every round</small>}
+            {many && <small>Every {roundWord(line.circuit)}</small>}
           </span>
-          {weightField(null, many ? `${weightLabel}, every round` : weightLabel)}
+          {weightField(null, many ? `${weightLabel}, every ${roundWord(line.circuit)}` : weightLabel)}
         </div>
       )}
 
@@ -616,7 +709,8 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
       )}
       {split && <RoundHeadings weight={weightLabel} checks />}
       {rounds.map((row, i) => {
-        const label = many ? `Round ${i + 1}` : line.timed ? 'Time' : 'Reps';
+        // Its own number: a swap can leave a line with rounds 2 and 3.
+        const label = many ? `${RoundWord(line.circuit)} ${row.round ?? i + 1}` : line.timed ? 'Time' : 'Reps';
         if (row.saved) {
           return (
             <div key={row.index} className="review-field-row">
@@ -681,7 +775,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
             </Button>
           ) : (
             <Button variant="secondary" onClick={() => onChange(openIndexes, { ticked: false })}>
-              {many ? 'Don’t save any rounds' : 'Don’t save this'}
+              {many ? `Don’t save any ${roundWord(line.circuit)}s` : 'Don’t save this'}
             </Button>
           ))}
         <Button variant="primary" onClick={onClose} className="step-editor-done">

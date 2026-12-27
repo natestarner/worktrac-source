@@ -47,6 +47,14 @@ imply otherwise.
 
 The same holds for the Plus pause, one step weaker: it does not even remove the membership.
 
+**Removing the person is the other way round: their login goes with them** (`PersonRemovalService`, 2026-12-27). V63 meant a
+membership to survive its person, but nothing ever cleared its `person_id`, so removing anybody who could sign in failed with
+a 503 on every try. Clearing it would leave a way into the household that no screen lists, since People has a row per person.
+So the removal revokes first, the way Remove login does. The confirm says the login goes, and the email says the workouts
+went too (`MembershipRevokedEvent.personRemoved`) instead of "your workouts stay". The accepted invitation and messages sent
+to Huddle also pointed at the person; the first is deleted, the second kept without the name. `MembershipInviteTest` lists
+every table whose key doesn't cascade.
+
 **A login left with nowhere to go IS deleted (Duet loop 3, V157).** When revoke removes a login's
 last membership and no unexpired invitation is waiting for its email, `LoginDeletionService` deletes
 the `users` row itself: its email, password, Apple / Google links, AI connections and sign-up

@@ -1,5 +1,5 @@
 import { formatRestTime } from './datetime';
-import { SECTION_NAMES } from './timedSteps';
+import { SECTION_NAMES, circuitName, countsSets, repeatsText, restAfterCircuit, restText as restWords, roundRestOf } from './timedSteps';
 
 // The words for "Pat S. updated this routine": what changed on the routine a copy was made from
 // (RoutineUpdateDto, GET .../update). The server sends facts (a field, its value before and after); the
@@ -13,10 +13,13 @@ export const UPDATE_GROUPS = [
 ];
 
 // The sheet's list: the groups that have something in them, in the order above. What changed about the
-// routine itself comes first under Changed, as rows with no exercise.
-export function updateGroups(update) {
+// routine itself comes first under Changed, as rows with no exercise, then its circuits. `timed`: how the copy
+// plays now, which decides what a circuit is called.
+export function updateGroups(update, timed = true) {
+  const circuits = circuitsIn(update, timed);
   const rows = [
     ...(update?.routine ?? []).map((detail) => ({ kind: 'changed', name: ROUTINE_FIELDS[detail.field], details: [routineDetail(detail)] })),
+    ...circuitRows(circuits),
     ...(update?.steps ?? []).map((step) => ({
       kind: step.kind,
       name: step.exerciseName,
@@ -25,10 +28,10 @@ export function updateGroups(update) {
       details:
         step.kind === 'moved'
           ? [`Now step ${step.position}`]
-          : stepLines(step.details ?? []),
+          : stepLines(step.details ?? [], circuits),
     })),
     // A field this build doesn't know (a newer server) has no words here, so it is left out.
-  ].filter((row) => row.name && (row.exercise || row.details[0]));
+  ].filter((row) => row.name && (row.exercise || row.circuit || row.details[0]));
   return UPDATE_GROUPS.map((group) => ({ ...group, rows: rows.filter((row) => row.kind === group.kind) })).filter(
     (group) => group.rows.length > 0,
   );
@@ -46,10 +49,12 @@ function typeText(type) {
   return type === 'timed' ? 'Timed' : 'Self-paced';
 }
 
-// Its settings on one line ("0:45 · Rest 0:15"), and a note, which can be long, on its own.
-function stepLines(details) {
-  const settings = details.filter((d) => d.field !== 'note').map(stepDetail).filter(Boolean).join(' · ');
-  return [settings, ...details.filter((d) => d.field === 'note').map(stepDetail)].filter(Boolean);
+// Its settings on one line ("0:45 · Rest 0:15"), and a note, which can be long, and each alternative on
+// lines of their own.
+function stepLines(details, circuits) {
+  const alone = (d) => d.field === 'note' || d.field.startsWith('alternative');
+  const settings = details.filter((d) => !alone(d)).map((d) => (d.field === 'circuit' ? circuitDetail(d, circuits) : stepDetail(d))).filter(Boolean).join(' · ');
+  return [settings, ...details.filter(alone).map(stepDetail)].filter(Boolean);
 }
 
 function stepDetail({ field, from, to }) {
@@ -58,7 +63,75 @@ function stepDetail({ field, from, to }) {
   if (field === 'section') return `In the ${(SECTION_NAMES[to] ?? SECTION_NAMES.main).toLowerCase()}`;
   if (field === 'position') return `Now step ${to}`;
   if (field === 'note') return to == null ? 'Note removed' : `Note: ${to}`;
+  if (field === 'alternative') return to == null ? `Not an alternative now: ${from}` : `New alternative: ${to}`;
+  if (field === 'alternativeKept') return `Not an alternative now: ${from}. You do this one, so it stays yours.`;
+  if (field === 'alternativeNote') return to == null ? `${from}: note removed` : `${from}: ${to}`;
   return null;
+}
+
+// ## Circuits: { now, then }, the copy's and its original's, each { was, circuit, exercises, name, timed }
+
+function circuitsIn(update, timedNow) {
+  const type = update?.routine?.find((d) => d.field === 'type')?.to;
+  const named = (list, timed) =>
+    (list ?? []).map((c, i) => ({
+      ...c,
+      timed,
+      name: circuitName(
+        list.map((other) => other.circuit),
+        i,
+        list.map((other) => other.exercises),
+        c.firstExercise,
+        timed,
+      ),
+    }));
+  return { now: named(update?.circuitsNow, timedNow), then: named(update?.circuitsThen, type ? type === 'timed' : timedNow) };
+}
+
+// Self-paced, exercises that go around nothing are no circuit to anybody.
+const isLoose = (c) => !c.timed && c.circuit.rounds < 2;
+
+function circuitRows({ now, then }) {
+  const rows = then.map((after, i) => {
+    const before = after.was == null ? null : now[after.was];
+    const last = i === then.length - 1;
+    if (isLoose(after)) {
+      return before && !isLoose(before) ? { kind: 'removed', name: before.name, details: ['Its exercises stay, on their own.'] } : null;
+    }
+    const details = circuitLines(before && !isLoose(before) ? before : null, after, last);
+    if (before && details.length === 0) return null;
+    return { kind: before ? 'changed' : 'added', name: after.name ?? SECTION_NAMES.main, details };
+  });
+  const gone = now.filter((c, i) => !isLoose(c) && !then.some((after) => after.was === i));
+  return [...rows.filter(Boolean), ...gone.map((c) => ({ kind: 'removed', name: c.name ?? SECTION_NAMES.main, details: [] }))].map((row) => ({ ...row, circuit: true }));
+}
+
+// What one circuit is, or with `before` only what is different about it.
+function circuitLines(before, after, last) {
+  const said = (text) => {
+    const [from, to] = [before && text(before), text(after)];
+    return from === to ? null : !before ? to : { from, to };
+  };
+  const repeats = said((c) => repeatsText(c.circuit, c.exercises));
+  const round = countsSets(after.circuit, after.exercises) ? 'sets' : 'rounds';
+  const rest = (of) => said((c) => (c.timed ? (restWords(of(c.circuit)) ?? '').toLowerCase() : ''));
+  const between = after.circuit.rounds > 1 ? rest(roundRestOf) : null;
+  const onwards = last ? null : rest(restAfterCircuit);
+  const line = (what, value) => value && (value.to === undefined ? `${what} ${value}` : `${what} ${change(value.from || 'none', value.to || 'none')}`);
+  const own = (c) => c.circuit.name?.trim() || null;
+  return [
+    before && own(before) !== own(after) ? change(before.name ?? SECTION_NAMES.main, after.name ?? SECTION_NAMES.main) : null,
+    [repeats && (repeats.to === undefined ? repeats : change(repeats.from, repeats.to)), line(`Rest between ${round}`, between), line('Rest after it', onwards)].filter(Boolean).join(' · '),
+  ].filter(Boolean);
+}
+
+// An exercise in another circuit than before.
+function circuitDetail({ from, to }, { now, then }) {
+  const after = then[Number(to)];
+  if (!after) return null;
+  if (isLoose(after)) return now[Number(from)]?.name ? `Not in ${now[Number(from)].name} now` : null;
+  if (after.exercises === 1 && !after.circuit.name?.trim()) return 'On its own now';
+  return after.name ? `In ${after.name}` : null;
 }
 
 function timeText(time) {

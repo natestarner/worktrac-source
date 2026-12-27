@@ -59,7 +59,7 @@ describe('ConfirmEmailPage', () => {
   });
 
   // The sixth digit submits by itself, once, however the code arrived (typed, iOS's suggestion,
-  // Paste code); five do not. 1.5 test pass: nothing happened until Confirm was tapped.
+  // pasted); five do not. 1.5 test pass: nothing happened until Confirm was tapped.
   it('submits on the sixth digit, once, with no tap on Confirm', async () => {
     renderWithEmail('alex@example.com');
     const field = screen.getByLabelText('Verification code');

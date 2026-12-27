@@ -84,7 +84,7 @@ test.describe('Pro — check-ins', () => {
     await expect(page.getByRole('checkbox')).toHaveCount(0);
   });
 
-  // ⚠️ This is the THIRD note concept in the app -- "standing note" and "note for this session"
+  // ⚠️ This is the THIRD note concept in the app -- "standing note" and "note for this workout"
   // already exist -- and Playwright matches accessible names as a case-insensitive substring. A
   // control called "note" here would collide with them and read as a fourth concept.
   test('never calls anything a note', async ({ page, request }) => {

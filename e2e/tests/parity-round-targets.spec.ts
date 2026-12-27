@@ -27,6 +27,10 @@ const player = (page: Page) => page.getByRole('region', { name: 'Routine player'
 const review = (page: Page) => page.getByRole('region', { name: 'Routine review' });
 
 forEachConnectivityMode<void>('each round shows and reviews its own planned numbers, in every mode', {
+  // Six serial writes (the start, three sets, the run's end, the workout's end), each followed by a
+  // History sync: 12 s of writes alone on lower's nightly of 2026-12-26, past the 15 s default with the
+  // last sync on top. Same budget, for the same reason, as parity-family-start.
+  drainTimeout: 45000,
   async setup(page, request) {
     const email = await registerHousehold(page, request, 'Petra');
     await setEarlyAccess(request, email, 'timed_routines');
@@ -37,14 +41,15 @@ forEachConnectivityMode<void>('each round shows and reviews its own planned numb
     await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
     await addExercisesToRoutine(page, [BENCH]);
     await builder.getByRole('switch', { name: 'Timed' }).check();
-    await builder.getByRole('button', { name: 'More rounds' }).click();
-    await builder.getByRole('button', { name: 'More rounds' }).click();
+    await builder.getByRole('button', { name: 'More sets' }).click();
+    await builder.getByRole('button', { name: 'More sets' }).click();
     await builder.getByRole('button', { name: /^Details: / }).click();
     const sheet = page.getByRole('dialog', { name: BENCH });
-    await sheet.getByRole('switch', { name: 'Different weight and reps each round' }).check();
+    await sheet.getByRole('button', { name: /^Add your targets/ }).click();
+    await sheet.getByRole('switch', { name: 'Different weight and reps each set' }).check();
     for (const [i, [weight, reps]] of PLAN.entries()) {
-      await sheet.getByLabel(new RegExp(`^Target weight, round ${i + 1}:`)).fill(weight);
-      await sheet.getByLabel(new RegExp(`^Target reps, round ${i + 1}:`)).fill(reps);
+      await sheet.getByLabel(new RegExp(`^Target weight, set ${i + 1}:`)).fill(weight);
+      await sheet.getByLabel(new RegExp(`^Target reps, set ${i + 1}:`)).fill(reps);
     }
     await sheet.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(builder.getByText('95×12, 115×10, 135×8 lb', { exact: false })).toBeVisible();

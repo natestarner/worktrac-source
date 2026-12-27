@@ -1,3 +1,5 @@
+import { isWorkingSet } from './formulas';
+import { loopAt, nextAround } from './routineLoops';
 import { isTimedRoutine, stepSetCount } from './timedSteps';
 
 // Which steps of a running routine are done, which were skipped, and where "Next exercise" goes.
@@ -7,14 +9,20 @@ import { isTimedRoutine, stepSetCount } from './timedSteps';
 // current position:
 //
 //   - `loggedSteps`: the step indexes a set was logged AT (AppStateContext's routineLoggedSteps),
-//     recorded synchronously at the tap. A recorded step is done, full stop. By position, because
-//     that is what tells the two bench positions of "bench, row, bench" apart -- sets are stored per
-//     exercise per session, so the session alone cannot say which position a set belongs to.
-//   - `loggedExerciseIds`: the exercises with at least one set in this session (useSessionEntries).
-//     Used ONLY to credit a set logged outside the routine (from the picker, or before it was
-//     started): it has no step, so it credits the exercise's FIRST position -- unless some position
-//     of that exercise already has a logged step, in which case the routine knows where that
-//     exercise's work went.
+//     recorded synchronously at the tap. By position, because that is what tells the two bench
+//     positions of "bench, row, bench" apart -- sets are stored per exercise per session, so the
+//     session alone cannot say which position a set belongs to.
+//   - A set logged outside the routine while it runs (its exercise opened from the picker) is recorded
+//     the same way, at the step `stepForOutsideSet` names.
+//
+// ## A routine starts fresh (Nate, 2026-12-26)
+//
+// ⚠️ Never derive "done" from the workout's sets. An exercise done earlier in the same workout, by hand or
+// in another routine, came up checked before anything was done in this one, and a set from History doesn't
+// say when it was logged. The workout's list also LOSES a set for a moment as it syncs (its LOG_SET
+// leaves the queue before `history`'s refetch lands), which counted the step just logged as skipped.
+// Taking sets away is explicit instead: Remove on "This workout" un-records the exercise's steps
+// (LogTab), and deleting a step's last set on the exercise screen un-records that step.
 //
 // ## A step with a number of sets (a self-paced target, V180)
 //
@@ -23,30 +31,17 @@ import { isTimedRoutine, stepSetCount } from './timedSteps';
 // how far along each step is: { logged, of }, `of` null where the first set does it. A step with some of
 // its sets is neither done nor skipped, wherever it is: stopping early is the person's call.
 //
-// ⚠️ Don't make a recorded step ALSO require its exercise to be in `loggedExerciseIds`. It reads
-// like the way to un-do a step whose sets were deleted, but useSessionEntries briefly LOSES a set
-// the moment it syncs: its LOG_SET leaves the pending list on success, and `history` only has it
-// once its refetch lands (the same window SessionSummary's mayHaveServerRows describes). Online,
-// finishing a routine in that window counted the step just logged as skipped. Removing an
-// exercise from "This workout" un-records its steps explicitly instead (LogTab), and deleting a
-// step's last set on the exercise screen un-records that step.
-export function routineProgress(routineExercises, currentIndex, loggedSteps, loggedExerciseIds, loggedSets = [], setCounts = []) {
-  const recorded = new Set(loggedSteps);
-  const sets = routineExercises.map((step, idx) => {
-    const here = step.id == null ? 0 : loggedSets.filter((s) => s.stepId === step.id).length;
+// A set marked as a warm-up (`warmup` in `loggedSets`) counts for nothing here: a step whose only sets are
+// warm-ups is not done.
+export function routineProgress(routineExercises, currentIndex, loggedSteps, loggedSets = [], setCounts = []) {
+  const setsAt = routineExercises.map((step) => (step.id == null ? [] : loggedSets.filter((s) => s.stepId === step.id)));
+  const recorded = new Set(loggedSteps.filter((idx) => !setsAt[idx]?.length || setsAt[idx].some(isWorkingSet)));
+  const sets = routineExercises.map((_, idx) => {
+    const here = setsAt[idx].filter(isWorkingSet).length;
     // Recorded by a build that kept no sets: at least the one.
     return { logged: Math.max(here, recorded.has(idx) ? 1 : 0), of: setCounts[idx] ?? null };
   });
-  const done = routineExercises.map((step, idx) => {
-    if (sets[idx].of != null) return sets[idx].logged >= sets[idx].of;
-    if (recorded.has(idx)) return true;
-    if (!loggedExerciseIds.has(step.exerciseId)) return false;
-    const positions = [];
-    routineExercises.forEach((other, i) => {
-      if (other.exerciseId === step.exerciseId) positions.push(i);
-    });
-    return positions[0] === idx && !positions.some((i) => recorded.has(i));
-  });
+  const done = sets.map(({ logged, of }) => (of == null ? logged > 0 : logged >= of));
 
   // "Skipped" means passed over: not done, and before the furthest point reached -- the later of
   // the current step and the last done one. Going back to fill in an earlier step therefore leaves
@@ -67,19 +62,52 @@ export function routineProgress(routineExercises, currentIndex, loggedSteps, log
   return { done, skipped, nextIndex, sets };
 }
 
-// A running routine's progress from what a screen holds: the routine, AppState's routineIndex,
-// routineLoggedSteps and routineSets, and the workout's session entries (useSessionEntries, still-queued sets
-// included). The ONE way LogTab's routine card and the session bar's routine question
-// (useRunningRoutine) derive it, so the two can never count a step differently.
-export function progressOfRun(routine, { routineIndex, routineLoggedSteps, routineSets }, sessionEntries) {
-  return routineProgress(
+// A running routine's progress from what a screen holds: the routine, and AppState's routineIndex,
+// routineLoggedSteps, routineSets and routineLeftAt. The ONE way LogTab's routine card and the session bar's
+// routine question (useRunningRoutine) derive it, so the two can never count a step differently.
+//
+// ## In a superset or circuit (routineLoops.js)
+//
+// Every step's number of sets is the group's rounds, and Next goes around the group as long as it is being
+// done. Next on its last exercise with nothing logged in it since last time around leaves it instead, so
+// stepping through a routine always gets to its end. `ready`: a set was logged here and nobody is behind, so
+// Next is what's left to do.
+export function progressOfRun(routine, { routineIndex, routineLoggedSteps, routineSets, routineLeftAt }) {
+  const progress = routineProgress(
     routine.exercises,
     routineIndex,
     routineLoggedSteps,
-    new Set(sessionEntries.filter((entry) => entry.sets.length > 0).map((entry) => entry.exerciseId)),
     routineSets,
-    isTimedRoutine(routine) ? [] : routine.exercises.map(stepSetCount),
+    isTimedRoutine(routine) ? [] : routine.exercises.map((step, i) => loopAt(routine, i)?.rounds ?? stepSetCount(step)),
   );
+  const loop = loopAt(routine, routineIndex);
+  if (!loop?.around) return progress;
+  const since = setsSince(routineSets ?? [], routineLeftAt?.[routineIndex]);
+  const loggedHere = loop.steps.filter((i) => since.some((set) => set.stepId === routine.exercises[i].id));
+  const here = loggedHere.includes(routineIndex);
+  const around = loggedHere.length > 0 ? nextAround(loop, routineIndex, progress.sets.map((s) => s.logged)) : null;
+  // The round being done: still the last one's while its set has just gone in.
+  const round = Math.min(loop.rounds, Math.max(1, progress.sets[routineIndex].logged + (here ? 0 : 1)));
+  return {
+    ...progress,
+    round: { number: round, of: loop.rounds },
+    ready: here && (around?.ready ?? true),
+    ...(around ? { nextIndex: around.index } : {}),
+  };
+}
+
+// The sets logged after one, warm-ups aside. All of them when it was never recorded, or was deleted since.
+function setsSince(sets, id) {
+  return sets.slice(sets.findIndex((set) => set.id === id) + 1).filter(isWorkingSet);
+}
+
+// The step a set logged outside the routine counts at (its exercise opened from the picker, not at the
+// current step), or null: where that exercise's work already went, else its first position. Null too for a
+// step with a number of sets, which counts only the sets logged at it.
+export function stepForOutsideSet(routine, progress, exerciseId) {
+  const positions = routine.exercises.flatMap((step, idx) => (step.exerciseId === exerciseId ? [idx] : []));
+  const index = positions.find((idx) => progress.sets[idx].logged > 0) ?? positions[0];
+  return index == null || progress.sets[index].of != null ? null : index;
 }
 
 // The routine question's facts (EndWorkoutSheet's routine form): "3 of 5 done · 1 skipped", and whether a step has a set in it (`hadSets`: a run the server counts, so the sheet

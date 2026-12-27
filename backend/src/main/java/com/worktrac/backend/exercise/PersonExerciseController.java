@@ -57,6 +57,13 @@ public class PersonExerciseController {
         return personExerciseService.setNote(currentUser.access(), personId, exerciseId, request.note());
     }
 
+    @PutMapping("/{exerciseId}/plates")
+    @RequiresPermission(personScoped = true)
+    public PersonExerciseDto setPlates(@PathVariable Long personId, @PathVariable Long exerciseId,
+                                       @Valid @RequestBody PersonExercisePlatesRequest request) {
+        return personExerciseService.setPlates(currentUser.access(), personId, exerciseId, request);
+    }
+
     @PutMapping("/{exerciseId}/tags")
     @RequiresPermission(personScoped = true)
     public PersonExerciseDto setTags(@PathVariable Long personId, @PathVariable Long exerciseId,

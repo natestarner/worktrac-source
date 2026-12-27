@@ -24,6 +24,9 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
   family run passes `firstPath: PLAY_PATH`.
 - Rounds and sections are expanded at Start (`playSteps.js`), so each round has its own result.
   `segmentsOf` puts the between-rounds rest in place of the last step's rest; none between sections.
+- **With several circuits, a run's step carries its own `circuit` and `rest`** (`playSteps.js`), and the run's `roundRest`
+  is ignored for it. With one plain circuit neither is there, so older followers and saved runs are untouched.
+  A snapshot is version 2 only with circuits (`docs/architecture/follow-along.md`).
 - **While a person is in the run the Log page shows no routine card or Target line and starts no rest
   timer.** A set logged there marks the player's step saved (`markStepSaved`, only while `playing`),
   which stops the review logging it twice. Don't use `recordRoutineStepLogged` for it.
@@ -41,7 +44,8 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 - Back keeps a done step's earlier result aside (`undone`): a redo left as a skip gets it back; a redo
   done again wins.
 - Ending stamps each person's run once (`stampRoutineRunEnded`) and waits for review. Discard ends
-  everyone's routine and forgets the run.
+  everyone's routine and forgets the run; so does End when nobody has done anything yet
+  (`timedPlay.js#nothingDone`), with no review.
 
 ## What it shows
 
@@ -53,7 +57,14 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
   the exception**: one "Target" lane, only when there is a target.
 - A check-in marks a person done; it saves and moves nothing. The Next bar's Done moves everyone on.
 - **A phone on its side puts a family beside the clock** (`index.css`, landscape block), so every name is
-  clear of the dock. `timed-player-layout.spec.ts`.
+  clear of the dock. `timed-player-layout.spec.ts`. One person gets a big picture beside a big clock there
+  (phones only, `phone-sideways.spec.ts`), and what comes next is right of the controls.
+- **The big picture is what MOST people in the run do** (`shownStep`; a tie is the routine's own). Only whoever
+  does another has it named on their tile. A phone with one person shows that person's.
+- **A name opens that person's sheet** (`PersonSheet`: their exercise with the alternatives behind Swap, Mark done, Drop out, Add someone); the check beside
+  it is its own button. Dropped out, the tile stays in place, dimmed, and one tap rejoins, so it never needs a menu.
+- **Swap in the player is today only, and covers the rounds still to come** (`swapFrom`, `run.swaps`). A round done
+  keeps the exercise it was done with. Swaps live on the run, not the steps: a follower's steps are replaced each second.
 - The routine list is to read, never to jump: rows are not buttons. Its boxes are `RoutineSection`, shared with the
   builder and the review; the workout shows once. A picture's corner counts the rounds really done, over the
   whole routine (`roundsDone`); the current round is told by the highlight and muted names, never a second mark.
@@ -65,6 +76,7 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 
 - One line per exercise, grouped by the builder's sections, each opening a sheet. No edit mode.
 - Its lines per round are the builder's (`RoundLines.jsx`): change both sheets together.
+- Swap there can cover some rounds and offers "Keep for next time", sent only on Save (`lib/stepChoice.js`).
 - A missing number is an empty box with "Add", never required and never in the warning colors. Edits go into the persisted run, so a reload keeps them.
 - Person pills only for two or more people this login may log for.
 - Save dispatches one durable `LOG_SET` per ticked round, then the routine's end question if the run is

@@ -18,6 +18,9 @@ import java.util.Map;
 @Component
 public class ExerciseMuscleResolver {
 
+    // SQL Server takes at most 2100 parameters in one statement.
+    private static final int MAX_IDS = 1000;
+
     private final ExerciseRepository exerciseRepository;
 
     public ExerciseMuscleResolver(ExerciseRepository exerciseRepository) {
@@ -31,8 +34,22 @@ public class ExerciseMuscleResolver {
      * ids of rows the caller already chose (a private member's filtered catalogue included).
      */
     public Map<Long, ExerciseMuscles> forAccount(Long accountId) {
+        return byExercise(exerciseRepository.findMuscleRowsVisibleToAccount(accountId));
+    }
+
+    /** The muscles of these exercises, whoever's they are: a shared routine's steps. */
+    public Map<Long, ExerciseMuscles> forExercises(List<Long> exerciseIds) {
+        Map<Long, ExerciseMuscles> result = new HashMap<>();
+        for (int from = 0; from < exerciseIds.size(); from += MAX_IDS) {
+            result.putAll(byExercise(exerciseRepository.findMuscleRowsByExerciseIdIn(
+                    exerciseIds.subList(from, Math.min(from + MAX_IDS, exerciseIds.size())))));
+        }
+        return result;
+    }
+
+    private static Map<Long, ExerciseMuscles> byExercise(List<ExerciseMuscleRow> all) {
         Map<Long, List<ExerciseMuscleRow>> byExercise = new HashMap<>();
-        for (ExerciseMuscleRow row : exerciseRepository.findMuscleRowsVisibleToAccount(accountId)) {
+        for (ExerciseMuscleRow row : all) {
             byExercise.computeIfAbsent(row.getExerciseId(), id -> new ArrayList<>()).add(row);
         }
         Map<Long, ExerciseMuscles> result = new HashMap<>();

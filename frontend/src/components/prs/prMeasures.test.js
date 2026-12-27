@@ -7,6 +7,7 @@ import {
   measureUnavailableCaption,
   prMeasureSpec,
 } from './prMeasures';
+import { sortPrRows } from '../../utils/prSort';
 
 const loaded = {
   exerciseId: 1,
@@ -44,6 +45,31 @@ const plank = {
   bodyweightOnly: true,
   durationTracked: true,
 };
+
+describe('an assisted machine', () => {
+  const machine = (weight, reps) => ({
+    ...pullUp,
+    best: { ...pullUp.best, weight, reps, assisted: true },
+    measures: { ...pullUp.measures, sessionVolume: { value: 40, sessionStartedAt: '2026-07-02T00:00:00Z' } },
+  });
+
+  it('shows its least help, and the reps when there was none', () => {
+    expect(measureFallback(machine(40, 8), 'lb')).toEqual({ value: '40 lb', caption: 'of help × 8' });
+    expect(measureFallback(machine(0, 3), 'lb')).toEqual({ value: '3 reps', caption: 'No help' });
+  });
+
+  it('has no top weight and no volume record, and says why', () => {
+    expect(measureEntry(machine(40, 8), 'heaviest')).toBeNull();
+    expect(measureEntry(machine(40, 8), 'sessionVolume')).toBeNull();
+    expect(measureUnavailableCaption(machine(40, 8))).toBe('Assisted');
+  });
+
+  it('ranks among its own, the least help first, and never against pounds or reps', () => {
+    const row = (exerciseName, from) => ({ ...from, exerciseName });
+    const rows = [row('More help', machine(60, 12)), row('No help', machine(0, 1)), row('Pull-Up', pullUp), row('Less help', machine(40, 5)), loaded];
+    expect(sortPrRows(rows, 'record', 'est1rm').map((r) => r.exerciseName)).toEqual(['Bench Press', 'Pull-Up', 'No help', 'Less help', 'More help']);
+  });
+});
 
 describe('PR measure options', () => {
   // The board's picker and the Trends chart's switcher are the same five words, read off the same
@@ -147,18 +173,18 @@ describe('formatPrMeasure', () => {
   // The distinction the ? copy exists to make: nothing else on the row says whether a number is one
   // set or a whole session.
   //
-  // "One session" is now the FALLBACK for a row with no breakdown -- a cache entry written before
+  // "One workout" is now the FALLBACK for a row with no breakdown -- a cache entry written before
   // that shipped (resilience.md axis D). The fixtures in this block carry no `sets`, so they
   // exercise exactly that path.
-  it('says "One session" for the two session totals, and only those', () => {
+  it('says "One workout" for the two session totals, and only those', () => {
     expect(formatPrMeasure(measureEntry(loaded, 'sessionVolume'), 'sessionVolume', loaded, 'lb').caption).toBe(
-      'One session',
+      'One workout',
     );
     expect(formatPrMeasure(measureEntry(loaded, 'totalReps'), 'totalReps', loaded, 'lb').caption).toBe(
-      'One session',
+      'One workout',
     );
     expect(formatPrMeasure(measureEntry(loaded, 'heaviest'), 'heaviest', loaded, 'lb').caption).not.toBe(
-      'One session',
+      'One workout',
     );
   });
 
@@ -194,7 +220,7 @@ describe('formatPrMeasure', () => {
 
   it('converts to the household unit, so the number agrees with the ranking', () => {
     const shown = formatPrMeasure(measureEntry(loaded, 'heaviest'), 'heaviest', loaded, 'kg');
-    expect(shown.value).toBe('102 kg');
+    expect(shown.value).toBe('102.1 kg');
   });
 
   // 1.5 test pass on lower: a 50.5 kg x 7 set on an lb household read "137.347826 lb" over
@@ -238,7 +264,7 @@ describe('measureUnavailableCaption', () => {
       };
     }
 
-    it('lists the runs instead of saying "One session"', () => {
+    it('lists the runs instead of saying "One workout"', () => {
       const row = withBreakdown(
         [
           { weightLb: 135, reps: 10, durationSeconds: null, count: 1 },
@@ -295,10 +321,10 @@ describe('measureUnavailableCaption', () => {
       );
     });
 
-    it('falls back to "One session" when the row predates the breakdown', () => {
+    it('falls back to "One workout" when the row predates the breakdown', () => {
       const row = withBreakdown(undefined, 0);
       expect(formatPrMeasure(measureEntry(row, 'sessionVolume'), 'sessionVolume', row, 'lb').caption).toBe(
-        'One session',
+        'One workout',
       );
     });
 

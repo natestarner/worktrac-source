@@ -51,6 +51,11 @@ public class Person {
     @Column(name = "duration_increment_seconds", nullable = false)
     private int durationIncrementSeconds = 5;
 
+    // Whether Log suggests a little more after they hit their target (V197). Null: nobody has chosen, and
+    // PersonService#suggestsWeights says what that means.
+    @Column(name = "suggest_weights")
+    private Boolean suggestWeights;
+
     // Their color, as a PersonColor key (V158). Null only on a person the version before colors added
     // during a deploy; the app then shows the color of their place in the household.
     @Column(length = 20)
@@ -118,6 +123,14 @@ public class Person {
 
     public void setDurationIncrementSeconds(int durationIncrementSeconds) {
         this.durationIncrementSeconds = durationIncrementSeconds;
+    }
+
+    public Boolean getSuggestWeights() {
+        return suggestWeights;
+    }
+
+    public void setSuggestWeights(Boolean suggestWeights) {
+        this.suggestWeights = suggestWeights;
     }
 
     public String getColor() {

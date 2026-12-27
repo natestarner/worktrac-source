@@ -35,7 +35,7 @@ function holdRequests(page: Page, pattern: string) {
 }
 
 test.describe('the "Signing you in" overlay on a password sign-in', () => {
-  test('covers the wait from Log in until the app appears', async ({ page, request }) => {
+  test('covers the wait from Sign in until the app appears', async ({ page, request }) => {
     const email = await registerHousehold(page, request, 'Parker');
     await logout(page);
     const login = holdRequests(page, '**/api/auth/login');
@@ -43,7 +43,7 @@ test.describe('the "Signing you in" overlay on a password sign-in', () => {
     const overlay = page.getByTestId('signing-in-overlay');
 
     await fillLogin(page, email, PASSWORD);
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(overlay).toContainText('Signing you in…');
     await expect.poll(() => login.held.length).toBe(1);
     // Still on the sign-in screen, covered, while the server has not answered.
@@ -61,14 +61,14 @@ test.describe('the "Signing you in" overlay on a password sign-in', () => {
     const overlay = page.getByTestId('signing-in-overlay');
 
     await fillLogin(page, email, 'not-the-password');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(overlay).toBeHidden();
     await expect(page).toHaveURL(/\/login/);
-    await expect(page.getByRole('button', { name: 'Log in' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
 
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(/\/app\/log/);
   });
 
@@ -96,7 +96,7 @@ test.describe('the "Signing you in" overlay on a password sign-in', () => {
 
     await page.goto('/login');
     await fillLogin(page, email, PASSWORD);
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(overlay).toBeVisible();
 
     // Step the clock until "Start over" shows (not one 60s jump: the overlay's timers start in an
@@ -112,7 +112,7 @@ test.describe('the "Signing you in" overlay on a password sign-in', () => {
     await expect(page.getByRole('alert')).toContainText('taking longer than it should');
 
     await page.evaluate(() => { (window as unknown as { __stuckLogin: boolean }).__stuckLogin = false; });
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(/\/app\/log/);
   });
 });

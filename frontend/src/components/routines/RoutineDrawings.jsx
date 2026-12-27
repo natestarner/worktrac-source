@@ -68,7 +68,7 @@ export default function RoutineDrawings({ routine, exerciseById, onOpen, limit =
       <div ref={scrollRef} className={`routine-drawings-scroll${repeats ? ' routine-drawings-scroll--repeats' : ''}`}>
         {groups.map((group) => (
           <span
-            key={group.section}
+            key={group.key}
             ref={group.repeats ? repeatsRef : undefined}
             className={`routine-drawings-group${group.repeats ? ' routine-drawings-group--repeats' : ''}`}
             aria-hidden="true"

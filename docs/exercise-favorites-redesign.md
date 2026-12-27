@@ -67,7 +67,8 @@ Goal: make the catalog **searched, not dumped**; let each **person** curate what
   Built behind the hook/API layer so a `GET /api/exercises/search` can drop in later.
 - **Auto-favorite on create and on routine-add.** → An exercise you just made or put in a
   routine should appear in your picker without a separate step. This is also what makes the
-  three "show in Log" cases collapse to just favorites ∪ logged.
+  three "show in Log" cases collapse to just favorites ∪ logged. (**Routine-add superseded 2026-12-26:** it
+  filled Favorites with exercises nobody had starred, so a routine stars nothing now.)
 - **Rename/delete only on user-created exercises, on the Customize screen.** → Object-centric:
   everything about an exercise lives on its own screen. Deletes/renames are rare and always
   reachable via search, so a slightly deeper path is fine — and it lets App Settings drop the

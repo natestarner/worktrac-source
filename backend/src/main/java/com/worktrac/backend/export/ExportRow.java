@@ -42,7 +42,11 @@ public record ExportRow(
         // How far a timed set went, as entered (V178); null together. Not in Identity either: a file from
         // before it, or from a set later given a distance, is still the same set.
         BigDecimal distance,
-        String distanceUnit) {
+        String distanceUnit,
+        // Marked as a warm-up (V195). Nor in Identity: a set marked since the file was made is the same set.
+        boolean warmup,
+        // The workout's time zone (V205), null when nobody said. Not in Identity.
+        String sessionTimeZone) {
 
     public record CustomField(String name, String value) {
     }
