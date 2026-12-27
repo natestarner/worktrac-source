@@ -20,7 +20,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 
 - Listed by `sort_order`, then `id`. **A new routine or copy goes on TOP** (the TARGET person's
   `min - 1`). `RoutineListOrder` is the only class that reads or writes a position.
-- `findListedFor` fetches steps and exercises in one statement (`RoutineListQueryCostTest`).
+- `findListedFor` fetches steps and exercises in one statement; a list's alternatives, circuits and tags are
+  read by routine id (`RoutineListOrder#listed`), never by their SUBSELECT (`RoutineListQueryCostTest`).
 - **Reorder takes the person's WHOLE list**, family routines included, else 400. It has its own
   endpoint. `RoutineDto` doesn't expose `sortOrder`.
 - Test ordering by creating AFTER a reorder; anything else passes against a column stuck at 0.

@@ -51,6 +51,14 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     List<Routine> findListedFor(@Param("personId") Long personId, @Param("accountId") Long accountId,
                                 @Param("family") boolean family);
 
+    /** Fills in the circuits of routines already read, for a list of them (RoutineListOrder). */
+    @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.circuits WHERE r.id IN :ids")
+    List<Routine> fetchCircuitsOf(@Param("ids") Collection<Long> ids);
+
+    /** The same for their tags. */
+    @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.tags WHERE r.id IN :ids")
+    List<Routine> fetchTagsOf(@Param("ids") Collection<Long> ids);
+
     @Query("SELECT r FROM Routine r WHERE r.id = :id AND (r.person.id = :personId "
             + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId) "
             + MADE_BY_THEM + ")")

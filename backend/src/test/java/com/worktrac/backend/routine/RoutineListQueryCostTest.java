@@ -8,6 +8,7 @@ import com.worktrac.backend.support.RegistrationTestSupport;
 import com.worktrac.backend.user.TestCodeCache;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
+import org.hibernate.resource.jdbc.spi.StatementInspector;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -51,6 +53,7 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
         registerDatasource(registry, RoutineListQueryCostTest.class);
         // Off by default: without it every count below is 0 and the test passes against anything.
         registry.add("spring.jpa.properties.hibernate.generate_statistics", () -> "true");
+        registry.add("spring.jpa.properties.hibernate.session_factory.statement_inspector", Statements.class::getName);
     }
 
     @Autowired private MockMvc mockMvc;
@@ -121,6 +124,16 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
                 + " statements, " + MANY + " prepared " + several);
     }
 
+    // The count above can't see this: a collection left to its own SUBSELECT is still one statement, but
+    // it repeats the search for the person's routines inside it. Alternatives, circuits and tags each did.
+    @Test
+    void theSearchForThePersonsRoutinesRunsOnce() throws Exception {
+        Statements.SEEN.clear();
+        json(mockMvc.perform(get(listUrl(manyPersonId)).header("Authorization", bearer())));
+        List<String> searches = Statements.SEEN.stream().filter(sql -> sql.contains("is_family=1")).toList();
+        assertEquals(1, searches.size(), "statements that search for the person's routines: " + searches);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
 
     private long addPerson(String name) throws Exception {
@@ -133,15 +146,22 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
         List<Map<String, Object>> steps = new ArrayList<>();
         for (int k = 0; k < 3; k++) {
             // An alternative on each, which every routine's steps bring in one statement (V182).
-            steps.add(Map.of("exerciseId", exerciseIds.get(3 * index + k),
+            steps.add(Map.of("exerciseId", exerciseIds.get(3 * index + k), "circuit", k / 2,
                     "alternatives", List.of(Map.of("exerciseId", exerciseIds.get(3 * index + (k + 1) % 3)))));
         }
         mockMvc.perform(post("/api/people/" + personId + "/routines").header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("name", name, "exercises", steps, "family", family,
+                                // Two circuits (V206): the routines' own read, and a step's circuit is one of those.
+                                "circuits", List.of(circuit("First"), circuit("Second")),
                                 // Its own tag and one they share: every routine's tags come in one statement too (V203).
                                 "tags", List.of("HIIT", "Tag " + index)))))
                 .andExpect(status().isOk());
+    }
+
+    private static Map<String, Object> circuit(String name) {
+        return Map.of("name", name, "rounds", 3, "oneAtATime", false,
+                "roundRestUntilReady", false, "restAfterUntilReady", false);
     }
 
     private static String listUrl(long personId) {
@@ -162,5 +182,16 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
 
     private JsonNode json(org.springframework.test.web.servlet.ResultActions actions) throws Exception {
         return objectMapper.readTree(actions.andReturn().getResponse().getContentAsString());
+    }
+
+    /** Every statement Hibernate sends, in order. */
+    public static class Statements implements StatementInspector {
+        static final List<String> SEEN = new CopyOnWriteArrayList<>();
+
+        @Override
+        public String inspect(String sql) {
+            SEEN.add(sql);
+            return sql;
+        }
     }
 }
