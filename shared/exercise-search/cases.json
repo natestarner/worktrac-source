@@ -1,5 +1,5 @@
 {
-  "description": "How an exercise is found by name. The app's search (frontend/src/utils/exerciseSearch.js) and the AI connector's (backend ExerciseSearch.java) are two copies of one rule; exerciseSearch.test.js and ExerciseSearchCasesTest both check these cases, so a change to one copy alone fails that side's tests. 'search' cases give the expected names in order. 'filter' cases are the History/PRs filter (name only).",
+  "description": "How an exercise is found by name. The app's search (frontend/src/utils/exerciseSearch.js) and the AI connector's (backend ExerciseSearch.java) are copies of one rule, and the Watch's (ExerciseSearch.swift) is a third. exerciseSearch.test.js, ExerciseSearchCasesTest and scripts/test-watch-rules.sh each check these cases, so a change to one copy alone fails that side's tests. 'search' cases give the expected names in order. 'filter' cases are the History/PRs filter (name only).",
   "catalog": [
     { "name": "Barbell Back Squat", "aliases": ["Back Squat", "Squat"], "isGlobal": true },
     { "name": "Front Squat", "aliases": [], "isGlobal": true },
@@ -14,9 +14,28 @@
     { "name": "Horizontal Leg Press", "aliases": [], "isGlobal": true },
     { "name": "Leg Press", "aliases": [], "isGlobal": true },
     { "name": "Assisted Leg Press", "aliases": [], "isGlobal": true },
+    { "name": "Pull-up", "aliases": ["Chin Over Bar"], "isGlobal": true },
+    { "name": "Neutral-Grip Pull-up", "aliases": [], "isGlobal": true },
+    { "name": "Farmer\u2019s Carry", "aliases": ["Farmer's Walk"], "isGlobal": true },
+    { "name": "Cable Fly", "aliases": [], "isGlobal": true },
+    { "name": "Woodchopper", "aliases": [], "isGlobal": true },
     { "name": "Zorp Curl", "aliases": [], "isGlobal": false }
   ],
   "search": [
+    { "term": "squats", "expect": ["Barbell Back Squat", "front squat", "Goblet Squat"], "why": "a plural finds the same as the word" },
+    { "term": "pull ups", "expect": ["Pull-up", "Neutral-Grip Pull-up"], "why": "plurals and hyphens ignored" },
+    { "term": "pullups", "expect": ["Pull-up", "Neutral-Grip Pull-up"], "why": "and as one word" },
+    { "term": "pullu", "expect": ["Pull-up", "Neutral-Grip Pull-up"], "why": "and half typed" },
+    { "term": "farmers walks", "expect": ["Farmer\u2019s Carry"], "why": "apostrophes ignored, in an other name" },
+    { "term": "farmer's carry", "expect": ["Farmer\u2019s Carry"], "why": "either apostrophe" },
+    { "term": "flyes", "expect": ["Cable Fly"] },
+    { "term": "benches", "expect": ["Barbell Bench Press", "Bench Dip", "Dumbbell Bench Press"], "why": "es as well as s" },
+    { "term": "abs", "expect": [], "why": "not the ab in Cable" },
+    { "term": "chops", "expect": ["Woodchopper"], "why": "a plural inside a longer word" },
+    { "term": "db dip", "expect": [], "why": "db is dumbbell, not two letters" },
+    { "term": "bb press", "expect": ["Barbell Bench Press"], "why": "bb is barbell, not the bb in dumbbell" },
+    { "term": "dumbell bench", "expect": ["Dumbbell Bench Press"], "why": "the common misspelling" },
+    { "term": "military ohp", "expect": ["Overhead Press"], "why": "words spread over the name and the other names" },
     { "term": "barbell squat", "expect": ["Barbell Back Squat"], "why": "every word, in any order, not one phrase" },
     { "term": "squat", "expect": ["Barbell Back Squat", "front squat", "Goblet Squat"], "why": "'Squat' is another name of the common version; the household's own 'front squat' hides the library's 'Front Squat'; ties alphabetical, case ignored" },
     { "term": "bench", "expect": ["Barbell Bench Press", "Bench Dip", "Dumbbell Bench Press"], "why": "'Bench' is another name of Barbell Bench Press, so the common version leads; then starts-with outranks contains" },
@@ -38,6 +57,9 @@
     { "term": "b\u00e9nch", "expect": ["Barbell Bench Press", "Bench Dip", "Dumbbell Bench Press"], "why": "accents ignored in what is typed" }
   ],
   "filter": [
+    { "name": "Barbell Back Squat", "term": "squats", "matches": true, "why": "the filter reads plurals too" },
+    { "name": "Pull-up", "term": "pullups", "matches": true },
+    { "name": "Dumbbell Row", "term": "bb row", "matches": false },
     { "name": "Barbell Back Squat", "term": "barbell squat", "matches": true },
     { "name": "Barbell Back Squat", "term": "back squat", "matches": true },
     { "name": "Barbell Back Squat", "term": "front squat", "matches": false },

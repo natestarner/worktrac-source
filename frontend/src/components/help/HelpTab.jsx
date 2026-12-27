@@ -382,7 +382,9 @@ export default function HelpTab() {
         <p>
           It knows other names too: &ldquo;OHP&rdquo; or &ldquo;military press&rdquo; finds{' '}
           <strong>Barbell Overhead Press</strong>, and &ldquo;RDL&rdquo; finds{' '}
-          <strong>Romanian Deadlift</strong>. Type a muscle, such as &ldquo;hamstrings&rdquo;, and you
+          <strong>Romanian Deadlift</strong>. Plurals, hyphens and gym shorthand are fine:
+          &ldquo;pullups&rdquo; finds <strong>Pull-up</strong>, and &ldquo;db row&rdquo; finds{' '}
+          <strong>Dumbbell Row</strong>. Type a muscle, such as &ldquo;hamstrings&rdquo;, and you
           get the exercises that mainly work it, after any whose name matches. A result found that way
           says so underneath.
         </p>

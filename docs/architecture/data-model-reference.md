@@ -215,12 +215,20 @@ Full narrative: `docs/architecture/data-model.md`, "How-to videos".
   nothing. `LibraryExerciseAliasesTest` refuses an alias that is another library exercise's name or
   sits on two exercises, and pins how many exercises the seed describes.
 - **Resolved once per list call** (`ExerciseAliasRepository.byExercise`), like muscles and videos.
-- **Client ranking** (`utils/exerciseSearch.js`): name tiers 0-2, alias 3-5, main muscle 6-8, so a
-  name match always outranks the rest. History's filter (`matchesSearch`) stays name-only.
-- **The server has a copy of the name and alias tiers** (`exercise/ExerciseSearch.java`, for the AI
-  connector, which answers where the app's search can't run). Change the two together:
-  `shared/exercise-search/cases.json` is checked by `exerciseSearch.test.js` and
-  `ExerciseSearchCasesTest`, so a change to one copy alone fails that side (both red-checked).
+- **Client ranking** (`utils/exerciseSearch.js`): name tiers 0-2, alias 3-5, every word across the
+  name and aliases together 6 ("seated dumbbell overhead press"), main muscle 7-9, so a name match always
+  outranks the rest. History's filter (`matchesSearch`) stays name-only.
+- **Plurals, hyphens, spacing and apostrophes don't matter** ("squats", "pullups", "farmers carry"), and
+  `db`, `kb`, `bb`, `bw` and the misspelling "dumbell" are read as their words. Until 2.5 "squats" and
+  "pushups" found nothing: 583 gym searches put the right exercise in the top five 241 times before, 393
+  after. So don't seed an alias only to add a plural or a hyphen. Two traps:
+  - A short word without its plural is never looked for inside a longer one, or "abs" finds "Cable".
+  - `bb` is replaced as a word first, or it finds every "dumBBell".
+- **Three copies of the name and alias tiers**: the app's, the server's (`exercise/ExerciseSearch.java`, for
+  the AI connector, which answers where the app's search can't run) and the Watch's
+  (`HuddleWatch/ExerciseSearch.swift`). Change them together: `shared/exercise-search/cases.json` is checked
+  by `exerciseSearch.test.js`, `ExerciseSearchCasesTest` and `scripts/test-watch-rules.sh`, so a change to
+  one copy alone fails that side.
 
 ## Exercise thumbnails (`exercise_images`, V110/V111)
 
