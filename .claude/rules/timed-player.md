@@ -81,6 +81,7 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 - A missing number is an empty box with "Add", never required and never in the warning colors. Edits go into the persisted run, so a reload keeps them.
 - **It keeps weights for next time, never reps** (`utils/nextWeights.js`): as the person's own target, on Save, by
   `RAISE_TARGET`. Never fill a review from the last set. On a trainer's account only blanks are filled.
+- **Lifting outside the routine never changes its weight**; it can offer one step up, once (`lib/outsideOffers.js`).
 - Person pills only for two or more people this login may log for.
 - Save dispatches one durable `LOG_SET` per ticked round, then the routine's end question if the run is
   in the active person's OPEN workout, else `endRoutineFor` and "Routine saved to History."

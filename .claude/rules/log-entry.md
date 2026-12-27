@@ -19,6 +19,9 @@ Full story, tests and rejected designs: `docs/architecture/log-screen.md`, from 
 
 ## Weight prefill: prior session's set at this index, else today's last set, else blank
 
+**Never a timed routine's sets while there are others** (`exerciseSummaryFromHistory.js#startingSession`): those weights are
+lighter and the routine keeps them itself. "Last time" still shows them.
+
 **A set with a target in a self-paced routine starts at its target, always** (Nate, 2026-12-25), laid over
 the rule below by `formulas.js#prefillWithTarget`: a blank half, and sets past the last, fall through to
 it. It feeds `prefill`, so a typed number still wins. The Watch has the same rule (`WatchWorkout.draft`).

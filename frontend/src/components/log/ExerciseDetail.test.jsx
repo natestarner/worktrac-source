@@ -1275,6 +1275,21 @@ describe('ExerciseDetail Last time and prefill: an out-of-date summary and histo
     expect(screen.getByLabelText('Reps')).toHaveValue('3');
   });
 
+  // A timed routine keeps its own, lighter weights (utils/nextWeights.js).
+  it('pre-fills from the last sets outside a timed routine, and still shows the routine as Last time', async () => {
+    const timed = { ...set(25, 12), elapsedSeconds: 40 };
+    getExerciseSummary.mockResolvedValue(summaryWith(summaryLast(2, '2026-09-22T12:00:00Z', [timed])));
+    getHistory.mockResolvedValue([workout(2, '2026-09-22T12:00:00Z', [timed]), workout(1, '2026-09-20T12:00:00Z', [set(45, 8)])]);
+    useAppState.mockReturnValue(prefillDraft());
+    const { queryClient } = renderExerciseDetail();
+
+    await bothLanded(queryClient);
+
+    await waitFor(() => expect(screen.getByLabelText('Weight (lb)')).toHaveValue('45'));
+    expect(screen.getByLabelText('Reps')).toHaveValue('8');
+    expect(screen.getByText(/25lb×12/)).toBeInTheDocument();
+  });
+
   // Same workout, two copies fetched at different moments: neither can be shown to be fresher, so
   // the screen shows exactly what it showed before this change -- the summary's.
   it('keeps the summary\'s copy when both name the same workout', async () => {

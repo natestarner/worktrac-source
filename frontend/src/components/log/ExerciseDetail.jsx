@@ -66,6 +66,8 @@ import {
   effectiveDistanceBests,
   isBeforePast,
   lastKnownNumbers,
+  startingSession,
+  startingSets,
   mergeBestWithHistory,
   mergeBestVolumeSessionWithHistory,
   mergeBestWithLocalSets,
@@ -888,7 +890,16 @@ export default function ExerciseDetail({
   // This device's own History already says there is no earlier workout, so today's sets are all there is
   // to go by, without waiting for the summary to agree: under lie-fi it retries for seconds.
   const noneEarlier = derivedSummary != null && !derivedSummary.lastSession;
-  const usual = summary || noneEarlier ? computePrefillDraft(lastSession, displaySets, defaultUnit, earlierNumbers, distanceStyle) : null;
+  // What the fields and the suggestion start from: "Last time" too, but never a timed routine's sets while there
+  // are any others. The card above them still shows the last workout, whichever it was.
+  const startSession = useMemo(
+    () => startingSession(history, exercise.id, lastSession, contextSessionId, editingStartedAt),
+    [history, exercise.id, lastSession, contextSessionId, editingStartedAt],
+  );
+  const usual =
+    summary || noneEarlier
+      ? computePrefillDraft(startSession, startingSets(displaySets, startSession), defaultUnit, earlierNumbers, distanceStyle)
+      : null;
   // A set with a target starts at its target, every time; only its blanks come from the above.
   const prefill = prefillWithTarget(usual, targetForNextSet(target, targetSetsLogged), defaultUnit);
 
@@ -917,7 +928,7 @@ export default function ExerciseDetail({
   // only what Undo needs, for as long as the target still reads what the tap made it.
   const suggestion =
     suggestsWeights && onRaiseTarget && targetSetsLogged === 0 && !editingSessionId
-      ? suggestTarget({ target, lastSession, weightStep, unit: defaultUnit, loadType })
+      ? suggestTarget({ target, lastSession: startSession, weightStep, unit: defaultUnit, loadType })
       : null;
   const cardPlace = `${exercise.id}:${target ? (prescribed?.id ?? '') : ''}`;
   const taken =
@@ -1238,11 +1249,11 @@ export default function ExerciseDetail({
     });
     // `prefill` is deliberately not a dep -- it's a fresh object every render, which would loop. Its
     // numbers are: an edit, or History arriving, can change them with everything else unchanged.
-    // `lastSession` IS one (#326): history can now change the prefill without `summary` changing, and
-    // the recorded seed must follow it. It is always one of two stable cached objects, never a fresh
-    // one, so it cannot loop -- and `userOwnsDraft` above still keeps it off a typed value.
+    // `startSession` IS one (#326): history can now change the prefill without `summary` changing, and
+    // the recorded seed must follow it. It is memoized on cached objects, never a fresh one each render,
+    // so it cannot loop -- and `userOwnsDraft` above still keeps it off a typed value.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exercise.id, summary, lastSession, displaySets.length, userOwnsDraft, prefill?.weight, prefill?.reps, prefill?.durationSeconds, prefill?.distance, prefill?.distanceUnit]);
+  }, [exercise.id, summary, startSession, displaySets.length, userOwnsDraft, prefill?.weight, prefill?.reps, prefill?.durationSeconds, prefill?.distance, prefill?.distanceUnit]);
 
   function showLogged(setNumber) {
     clearTimeout(loggedTimer.current);

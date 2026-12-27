@@ -379,6 +379,12 @@ then the last one recorded in any workout (`lastKnownNumbers`), then blank. "Las
 workout with no numbers at all while an earlier one has some (`deriveLastSession` and
 `StatsService#buildLastSession`, one rule on both sides), and with none anywhere the card isn't drawn.
 
+**A timed routine's sets are passed over while there are any others** (2026-12-27, `startingSession`, `startingSets`). The
+clock sets the rests, so its weights are lighter, and Log opened at a circuit's 25 lb for somebody who squats 45. "Last
+time" still shows the last workout whichever it was, and records and Trends count every set. A timed routine's set is
+known by what is on it (`elapsedSeconds`, or `clockTimed` for a Countdown); a hold timed until done carries neither. The
+suggested weight and the Watch's starting numbers (`watchPlan.js#lastTimes`) go by the same workout.
+
 `utils/formulas.js#computePrefillDraft` resolves in one fixed order — the prior session's set at
 the same index, else **the last set logged today**, else `weight: null`. Three things must hold:
 
@@ -1019,6 +1025,13 @@ in from targets and never from the last set (Nate, Dec 11). So the review can wr
 - **"Remember these weights"** shows only when saving would change a target, and starts on. **"Try 32.5 lb next time"** sits
   under a line that was easy: 12 or more reps in every round where no reps are planned (15 where the step up is over a
   tenth of the weight), else `suggestTarget`'s own rule. It needs `suggestWeights`; the switch doesn't.
+- **The same step up, once, for lifting heavier outside the routine** (`liftedElsewhere`), with the reason under it: "You did
+  45 lb × 12 on Dec 23". Nate, 2026-12-27, agreed to three points: every set counts wherever it is logged; each routine
+  keeps its own weight; lifting elsewhere can only prompt an offer. So it is one step, never the weight lifted there, and
+  only a tap moves it. It takes 12 reps or more, in the last four weeks, at the weight it offers, and 8 or more in every
+  round here; not where reps are planned, since those already say whether it was easy.
+- **Once for a weight, on this device** (`lib/outsideOffers.js`). Somebody who lifts heavy and also does a circuit has the
+  same reason in every workout. Another weight in the routine makes another offer.
 - **On a trainer's account only blanks are filled**: a weight the trainer planned is never moved by a review.
 - Both live on the run (`run.review[personId]`), so a reload keeps them, and are sent only on Save, behind the sets, as
   `RAISE_TARGET` with `from` and `to`. A target that was empty starts from `{}`. Rounds at different weights travel as `sets`.

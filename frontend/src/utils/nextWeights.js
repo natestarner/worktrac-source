@@ -1,8 +1,11 @@
 import { isAssistedLoad } from './exerciseLoad';
+import { isFromTimedRoutine } from './exerciseSummaryFromHistory';
 import { FIELD_LIMITS } from './fieldLimits';
-import { sameTarget } from './formatSet';
+import { formatSetSpaced, sameTarget } from './formatSet';
+import { formatDateLabel, toLocalDateStr } from './datetime';
+import { isWorkingSet, lbE7 } from './formulas';
 import { carriedTarget, writtenStep } from './stepAlternatives';
-import { suggestTarget } from './suggestedTarget';
+import { DAY_MS, LONG_BREAK_DAYS, suggestTarget } from './suggestedTarget';
 import { editLine, shownReps, shownWeight } from './timedReview';
 import { targetsFor } from './timedSteps';
 
@@ -20,6 +23,8 @@ import { targetsFor } from './timedSteps';
 const EASY_REPS = 12;
 const EASY_REPS_FOR_A_BIG_STEP = 15;
 const BIG_STEP = 0.1;
+// Fewer than this in a round and the weight is heavy enough already, whatever they lift on their own.
+const HOLDING_UP_REPS = 8;
 
 const NONE = { weight: null, reps: null, unit: null };
 const sameId = (a, b) => a != null && b != null && String(a) === String(b);
@@ -79,20 +84,15 @@ export function rememberedWeights(target, line, { keepPlanned = false } = {}) {
 // suggestedTarget.js) or, with none planned, for EASY_REPS. { weight, reps?, unit }: `reps` only where they go up
 // in its place.
 export function easyEnough(target, line, { weightStep, loadType }) {
-  const { rounds } = line;
-  if (!target || line.timed || isAssistedLoad(loadType) || !(weightStep > 0) || !rounds.every(isOn)) return null;
-  const weights = new Set(rounds.map((row) => Number(shownWeight(row))));
-  const [weight] = weights;
-  const reps = rounds.map(shownReps);
-  if (weights.size > 1 || !(weight > 0) || reps.some((n) => !(n > 0))) return null;
-  const unit = rounds[0].unit ?? 'lb';
-  const planned = target.reps ?? target.carried?.targetReps ?? null;
-  if (target.sets) return null;
+  const did = atOneWeight(target, line, { weightStep, loadType });
+  if (!did) return null;
+  const { weight, unit, reps, heavier } = did;
+  const planned = plannedReps(target);
 
   if (planned != null) {
     const aim = { targetWeight: weight, targetReps: planned, targetUnit: unit };
     const offer = suggestTarget({
-      target: { count: rounds.length, sets: [aim], differ: false },
+      target: { count: reps.length, sets: [aim], differ: false },
       lastSession: { startedAt: new Date().toISOString(), sets: reps.map((n) => ({ weight, reps: n, unit })) },
       weightStep,
       unit,
@@ -102,8 +102,40 @@ export function easyEnough(target, line, { weightStep, loadType }) {
     return offer.to.weight > weight ? { weight: offer.to.weight, unit } : { weight, reps: offer.to.reps, unit };
   }
   const enough = weightStep / weight > BIG_STEP ? EASY_REPS_FOR_A_BIG_STEP : EASY_REPS;
-  const heavier = Math.round((weight + weightStep) * 100) / 100;
   return reps.every((n) => n >= enough) && heavier <= FIELD_LIMITS.maxWeight ? { weight: heavier, unit } : null;
+}
+
+const plannedReps = (target) => target.reps ?? target.carried?.targetReps ?? null;
+
+// Every round done, at one weight, with its reps in: what either offer goes by. `heavier` is one step up.
+function atOneWeight(target, { rounds, timed }, { weightStep, loadType }) {
+  if (!target || target.sets || timed || isAssistedLoad(loadType) || !(weightStep > 0) || !rounds.every(isOn)) return null;
+  const weights = new Set(rounds.map((row) => Number(shownWeight(row))));
+  const [weight] = weights;
+  const reps = rounds.map(shownReps);
+  if (weights.size > 1 || !(weight > 0) || reps.some((n) => !(n > 0))) return null;
+  return { weight, unit: rounds[0].unit ?? 'lb', reps, heavier: Math.round((weight + weightStep) * 100) / 100 };
+}
+
+// The same step up for somebody who has lately done EASY_REPS at that weight or more OUTSIDE a timed routine
+// (Nate, 2026-12-27: one history, each routine keeps its own weight, and lifting elsewhere can only prompt an offer).
+// Never the weight they lifted there: a circuit's rests are short, so theirs is lighter for a reason. `saw` is the
+// set it goes by, to say why. Only where no reps are planned, since planned ones say by themselves whether it was
+// easy. Made once for a weight on a device (lib/outsideOffers.js). `sessions` is History, newest first.
+export function liftedElsewhere(target, line, { sessions, weightStep, loadType, keepPlanned = false, now = Date.now() }) {
+  const did = atOneWeight(target, line, { weightStep, loadType });
+  if (!did || plannedReps(target) != null || (keepPlanned && target.weight != null)) return null;
+  const { heavier: weight, unit, reps } = did;
+  if (reps.some((n) => n < HOLDING_UP_REPS) || weight > FIELD_LIMITS.maxWeight) return null;
+  const load = (set) => lbE7(set.weight, set.unit || 'lb');
+  const shows = (set) =>
+    isWorkingSet(set) && !isFromTimedRoutine(set) && !set.weightNotRecorded && !set.repsNotRecorded && set.reps >= EASY_REPS && load(set) >= lbE7(weight, unit);
+  for (const { startedAt, entries } of sessions ?? []) {
+    if (now - Date.parse(startedAt) >= LONG_BREAK_DAYS * DAY_MS) return null;
+    const sets = (entries.find((e) => sameId(e.exerciseId, line.exerciseId))?.sets ?? []).filter(shows);
+    if (sets.length > 0) return { weight, unit, saw: { ...sets.reduce((a, b) => (load(b) > load(a) ? b : a)), startedAt } };
+  }
+  return null;
 }
 
 // The target once an offer is taken, as { from, to }.
@@ -141,6 +173,13 @@ export function takeOffer(run, personId, line, offer) {
 // "Try 32.5 lb next time" and, taken, "32.5 lb next time".
 export function offerText({ weight, reps, unit }) {
   return `${reps == null ? `${weight} ${unit}` : `${reps} reps`} next time`;
+}
+
+// "You did 45 lb × 12 yesterday", or null for an offer that needs no reason: it goes by the sets above it.
+export function offerReason({ saw }) {
+  if (!saw) return null;
+  const day = formatDateLabel(toLocalDateStr(saw.startedAt));
+  return `You did ${formatSetSpaced(saw)} ${day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : `on ${day}`}`;
 }
 
 function lineNumbers(line) {

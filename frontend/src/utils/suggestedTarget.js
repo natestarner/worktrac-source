@@ -18,8 +18,8 @@ import { stepTarget } from './timedSteps';
 //
 // Not for an assisted machine, whose number is help: more of it is easier.
 const TOO_BIG_A_STEP = 0.1;
-const LONG_BREAK_DAYS = 28;
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const LONG_BREAK_DAYS = 28;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 const round2 = (n) => Math.round(n * 100) / 100;
 

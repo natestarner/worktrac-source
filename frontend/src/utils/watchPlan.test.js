@@ -25,6 +25,18 @@ it('gives each exercise last time’s numbers in this household’s unit, never 
   expect(numbers[2]).toMatchObject({ last: [{ weight: 0, reps: 0, seconds: 45 }], then: null });
 });
 
+it('starts from the last sets outside a timed routine, and still knows what came next last time', () => {
+  const lift = (weight, over) => ({ weight, reps: 8, unit: 'lb', ...over });
+  const numbers = (...workouts) => build({ history: workouts.map(([sets, ...after], i) => ({
+    id: 80 - i, startedAt: `2026-12-${20 - i}T10:00:00Z`, entries: [{ exerciseId: 1, sets }, ...after],
+  })) }).numbers[1];
+  const timed = [lift(25, { elapsedSeconds: 40 })];
+  const after = { exerciseId: 2, sets: [lift(0)] };
+  expect(numbers([timed, after], [[lift(45), ...timed]])).toMatchObject({ last: [{ weight: 45 }], then: 2 });
+  expect(numbers([timed, after], [[lift(45), ...timed]]).last).toHaveLength(1);
+  expect(numbers([timed])).toMatchObject({ last: [{ weight: 25 }] });
+});
+
 it('carries today’s sets, the ones still waiting to sync included, and where the workout is', () => {
   const at = Date.parse('2026-12-24T10:05:00Z');
   const entries = [{ exerciseId: 1, sets: [{ weight: 100, reps: 5, unit: 'lb', loggedAt: '2026-12-24T10:05:00Z', optimistic: true }] }];
