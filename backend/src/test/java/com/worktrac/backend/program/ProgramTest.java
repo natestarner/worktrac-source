@@ -102,7 +102,7 @@ class ProgramTest extends AbstractIntegrationTest {
     // ── Making one ──────────────────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("a saved program comes back week by week, with its routines' steps, and the list leaves the steps out")
+    @DisplayName("a saved program comes back week by week, and its routines are still the person's own")
     void savesAndReads() throws Exception {
         JsonNode made = ok(send(HttpMethod.POST, nate, programs(natePersonId),
                 program(" Strong at Home ", 3, row(1, legs), row(1, push), row(2, legs))));
@@ -112,12 +112,8 @@ class ProgramTest extends AbstractIntegrationTest {
         assertThat(texts(made.get("workouts"), "name")).containsExactly("Legs", "Push", "Legs");
         assertThat(texts(made.get("workouts"), "week")).containsExactly("1", "1", "2");
         assertThat(made.get("mine").isNull()).isTrue();
-        assertThat(texts(made.get("routines"), "name")).containsExactly("Legs", "Push");
-        assertThat(made.get("routines").get(0).get("exercises")).hasSize(1);
 
-        JsonNode listed = list(nate, natePersonId);
-        assertThat(texts(listed, "name")).containsExactly("Strong at Home");
-        assertThat(listed.get(0).get("routines").isNull()).isTrue();
+        assertThat(texts(list(nate, natePersonId), "name")).containsExactly("Strong at Home");
         // Its routines are still the person's own.
         assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "Legs");
     }
@@ -150,9 +146,9 @@ class ProgramTest extends AbstractIntegrationTest {
         send(HttpMethod.POST, nate, programs(natePersonId), program("Plan", 1, row(1, frans))).andExpect(status().isNotFound());
         JsonNode made = make("Plan");
         assertThat(list(nate, samPersonId)).isEmpty();
-        send(HttpMethod.GET, nate, program(samPersonId, made), null).andExpect(status().isNotFound());
-        send(HttpMethod.GET, fran, program(franPersonId, made), null).andExpect(status().isNotFound());
-        send(HttpMethod.GET, fran, program(natePersonId, made), null).andExpect(status().isNotFound());
+        send(HttpMethod.POST, nate, program(samPersonId, made) + "/start", Map.of()).andExpect(status().isNotFound());
+        send(HttpMethod.POST, fran, program(franPersonId, made) + "/start", Map.of()).andExpect(status().isNotFound());
+        send(HttpMethod.GET, fran, programs(natePersonId), null).andExpect(status().isNotFound());
         send(HttpMethod.POST, sam, program(natePersonId, made) + "/start", Map.of()).andExpect(status().isForbidden());
     }
 
@@ -185,7 +181,7 @@ class ProgramTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("a routine that lives inside a program is on no list, opens from it, and goes when the program lets go of it")
+    @DisplayName("a routine that lives inside a program is on no list, comes only when asked for, and goes when the program lets go of it")
     void ownRoutines() throws Exception {
         JsonNode made = make("Plan");
         jdbc.update("UPDATE routines SET program_id = ? WHERE id = ?", made.get("id").asLong(), push);
@@ -193,8 +189,10 @@ class ProgramTest extends AbstractIntegrationTest {
         assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Legs");
         // The whole list still reorders without it.
         ok(send(HttpMethod.PUT, nate, "/api/people/" + natePersonId + "/routines/order", Map.of("routineIds", List.of(legs))));
-        JsonNode open = ok(send(HttpMethod.GET, nate, program(natePersonId, made), null));
-        assertThat(texts(open.get("routines"), "name")).containsExactly("Legs", "Push");
+        JsonNode all = ok(send(HttpMethod.GET, nate, "/api/people/" + natePersonId + "/routines?programs=true", null));
+        assertThat(texts(all, "name")).containsExactly("Legs", "Push");
+        assertThat(all.get(1).get("programId").asLong()).isEqualTo(made.get("id").asLong());
+        JsonNode open = open(nate, natePersonId, made);
         assertThat(open.get("workouts").get(1).get("own").asBoolean()).isTrue();
         // Another program can't use it.
         send(HttpMethod.POST, nate, programs(natePersonId), program("Other", 1, row(1, push))).andExpect(status().isNotFound());
@@ -356,7 +354,8 @@ class ProgramTest extends AbstractIntegrationTest {
     }
 
     private JsonNode open(String token, long personId, JsonNode made) throws Exception {
-        return ok(send(HttpMethod.GET, token, program(personId, made), null));
+        return StreamSupport.stream(list(token, personId).spliterator(), false)
+                .filter(p -> p.get("id").equals(made.get("id"))).findFirst().orElseThrow();
     }
 
     private JsonNode list(String token, long personId) throws Exception {

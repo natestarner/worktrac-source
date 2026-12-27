@@ -133,6 +133,15 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     List<Routine> findAllVisibleTo(@Param("ids") Collection<Long> ids, @Param("personId") Long personId,
                                    @Param("accountId") Long accountId, @Param("family") boolean family);
 
+    /** The routines that live inside the programs this person can see, by the list's own rule and in one statement. */
+    @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.exercises re LEFT JOIN FETCH re.exercise "
+            + "WHERE r.programId IS NOT NULL AND (r.person.id = :personId "
+            + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId) "
+            + MADE_BY_THEM
+            + ") ORDER BY r.id ASC")
+    List<Routine> findInProgramsOf(@Param("personId") Long personId, @Param("accountId") Long accountId,
+                                   @Param("family") boolean family);
+
     /** The programs a routine is in, by name: why it can't be deleted, or stop being Family. */
     @Query("SELECT DISTINCT p.name FROM Program p JOIN p.workouts w WHERE w.routine.id = :routineId "
             + "AND (:familyOnly = false OR p.family = true) ORDER BY p.name")

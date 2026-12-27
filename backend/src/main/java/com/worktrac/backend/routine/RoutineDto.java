@@ -63,6 +63,8 @@ import java.util.List;
  * ({@code RoutineExerciseDto.circuitId}). Empty, or absent in an older cache, is one group repeated
  * {@code rounds} times. When it isn't empty the circuits say it all, and {@code rounds} and its rest are only
  * what an app from before circuits plays.
+ *
+ * <p>{@code programId} (V217): the program this routine lives inside, or null for one on the Routines list.
  */
 public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercises,
                          String assignedByName, Instant assignedAt,
@@ -72,7 +74,7 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                          String routineType, int rounds, Integer roundRestSeconds, boolean roundRestUntilReady,
                          boolean canShare, String shareCode, String sourceName,
                          String sourceShareCode, boolean updateAvailable,
-                         List<String> tags, boolean suggestedTagOff, List<CircuitDto> circuits) {
+                         List<String> tags, boolean suggestedTagOff, List<CircuitDto> circuits, Long programId) {
 
     /**
      * @param steps          the steps, each carrying this person's targets ({@code RoutineExerciseDto.from})
@@ -115,6 +117,7 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                 updateAvailable,
                 routine.getTags().stream().map(Tag::getName).sorted().toList(),
                 routine.isSuggestedTagOff(),
-                RoutineCircuits.of(routine).toDtos());
+                RoutineCircuits.of(routine).toDtos(),
+                routine.getProgramId());
     }
 }

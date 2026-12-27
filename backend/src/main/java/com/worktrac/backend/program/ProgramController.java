@@ -38,12 +38,6 @@ public class ProgramController {
         return programService.list(currentUser.access(), personId);
     }
 
-    @GetMapping("/{programId}")
-    @RequiresPermission(personScoped = true)
-    public ProgramDto get(@PathVariable Long personId, @PathVariable Long programId) {
-        return programService.get(currentUser.access(), personId, programId);
-    }
-
     @PostMapping
     @RequiresPermission(personScoped = true)
     public ProgramDto create(@PathVariable Long personId, @Valid @RequestBody ProgramRequest request) {

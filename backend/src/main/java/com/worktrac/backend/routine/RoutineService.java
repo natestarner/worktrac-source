@@ -78,15 +78,27 @@ public class RoutineService {
      * The person's Routines list, in the person's own order, family routines mixed in wherever they
      * put them (phase 2a, Nate, Dec 6: one list, no Family group). Every step carries THIS person's
      * targets.
+     *
+     * @param withPrograms also the routines that live inside the person's programs (V217), after the list.
+     *                     They are on no list, so an app from before programs doesn't ask and never shows one
      */
     @Transactional(readOnly = true)
-    public List<RoutineDto> list(AccountAccess access, Long personId) {
+    public List<RoutineDto> list(AccountAccess access, Long personId, boolean withPrograms) {
         Person person = personService.requireVisiblePerson(personId, access);
-        return view(access, person, listOrder.listFor(access, person));
+        List<Routine> routines = new ArrayList<>(listOrder.listFor(access, person));
+        if (withPrograms) {
+            routines.addAll(routineRepository.findInProgramsOf(person.getId(), access.accountId(), access.membersSeeEveryone()));
+        }
+        return view(access, person, routines);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RoutineDto> list(AccountAccess access, Long personId) {
+        return list(access, personId, false);
     }
 
     /** These routines as this person sees them, with everything the list shows about each. */
-    List<RoutineDto> view(AccountAccess access, Person person, List<Routine> routines) {
+    private List<RoutineDto> view(AccountAccess access, Person person, List<Routine> routines) {
         // How often each has been done (phase 1d): one statement for the whole list, like the names.
         Map<Long, RoutineRunService.Tally> tallies = routines.isEmpty()
                 ? Map.of()

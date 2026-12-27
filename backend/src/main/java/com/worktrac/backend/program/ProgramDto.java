@@ -1,7 +1,5 @@
 package com.worktrac.backend.program;
 
-import com.worktrac.backend.routine.RoutineDto;
-
 import java.time.Instant;
 import java.util.List;
 
@@ -15,12 +13,10 @@ import java.util.List;
  * @param editable      whether this login may change or delete it
  * @param mine          this person's own, or null when they have never started it
  * @param people        everyone who is doing it now, this person included; empty where people can't see each other
- * @param routines      the routines in it, each once, with this person's targets. Null in the list, which
- *                      would otherwise carry every step of every program
  */
 public record ProgramDto(Long id, String name, String note, int timesAround, boolean family,
                          String managedByName, boolean managedByYou, boolean editable, int version,
-                         List<Workout> workouts, Mine mine, List<Long> people, List<RoutineDto> routines) {
+                         List<Workout> workouts, Mine mine, List<Long> people) {
 
     /** @param own whether its routine lives only in this program, and so isn't on the Routines list */
     public record Workout(Long id, int week, Long routineId, String name, String routineType, boolean own) {

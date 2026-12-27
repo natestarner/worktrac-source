@@ -6,9 +6,7 @@ import com.worktrac.backend.person.Person;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
-import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -50,16 +48,6 @@ public class ProgramRoutines {
             throw new NotFoundException("We couldn't find that routine.");
         }
         return found;
-    }
-
-    /** These routines as this person sees them, in the order given. */
-    public List<RoutineDto> view(AccountAccess access, Person person, List<Long> ids) {
-        if (ids.isEmpty()) {
-            return List.of();
-        }
-        Map<Long, Routine> byId = routineRepository.findWithStepsByIdIn(ids).stream()
-                .collect(Collectors.toMap(Routine::getId, routine -> routine));
-        return routineService.view(access, person, ids.stream().map(byId::get).filter(Objects::nonNull).toList());
     }
 
     /** Everyone doing the program needs its routines, so each that isn't Family yet becomes so. */

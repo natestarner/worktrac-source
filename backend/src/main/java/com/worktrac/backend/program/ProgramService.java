@@ -14,7 +14,6 @@ import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.quota.QuotaService;
 import com.worktrac.backend.routine.ProgramRoutines;
 import com.worktrac.backend.routine.Routine;
-import com.worktrac.backend.routine.RoutineDto;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -80,29 +79,22 @@ public class ProgramService {
 
     // ── Reading ────────────────────────────────────────────────────────────────────────────────
 
-    /** This person's programs, newest first, without their routines' steps. */
+    /**
+     * This person's programs, newest first. Their routines come with the person's routines
+     * ({@code RoutineService#list}), so an app that has read both lists can do a program offline.
+     */
     @Transactional(readOnly = true)
     public List<ProgramDto> list(AccountAccess access, Long personId) {
         Person person = personService.requireVisiblePerson(personId, access);
         return toDtos(access, person, programRepository.findListedFor(person.getId(), access.accountId(),
-                access.membersSeeEveryone()), Map.of());
+                access.membersSeeEveryone()));
     }
 
-    /** One program with everything needed to do it, so an app that has read it can go offline. */
-    @Transactional(readOnly = true)
-    public ProgramDto get(AccountAccess access, Long personId, Long programId) {
-        Person person = personService.requireVisiblePerson(personId, access);
-        return full(access, person, requireVisible(access, person, programId));
+    private ProgramDto single(AccountAccess access, Person person, Program program) {
+        return toDtos(access, person, List.of(program)).getFirst();
     }
 
-    private ProgramDto full(AccountAccess access, Person person, Program program) {
-        List<RoutineDto> routines = programRoutines.view(access, person, program.getWorkouts().stream()
-                .map(w -> w.getRoutine().getId()).distinct().toList());
-        return toDtos(access, person, List.of(program), Map.of(program.getId(), routines)).getFirst();
-    }
-
-    private List<ProgramDto> toDtos(AccountAccess access, Person person, List<Program> programs,
-                                    Map<Long, List<RoutineDto>> routines) {
+    private List<ProgramDto> toDtos(AccountAccess access, Person person, List<Program> programs) {
         if (programs.isEmpty()) {
             return List.of();
         }
@@ -134,8 +126,7 @@ public class ProgramService {
                     program.getWorkouts().stream().map(ProgramDto.Workout::from).toList(),
                     row == null ? null : new ProgramDto.Mine(row.getStartedAt(), row.getEndedAt(),
                             row.getTrainingDays(), entries.getOrDefault(row.getId(), List.of())),
-                    access.membersSeeEveryone() ? doing.getOrDefault(program.getId(), List.of()) : List.of(),
-                    routines.get(program.getId()));
+                    access.membersSeeEveryone() ? doing.getOrDefault(program.getId(), List.of()) : List.of());
         }).toList();
     }
 
@@ -150,7 +141,7 @@ public class ProgramService {
         Program program = new Program(person, request.name().trim(), access.userId(), clock.instant());
         write(access, person, program, request);
         programRepository.saveAndFlush(program);
-        return full(access, person, program);
+        return single(access, person, program);
     }
 
     @Transactional
@@ -168,7 +159,7 @@ public class ProgramService {
             programRoutines.shareWithFamily(access, routinesOf(program));
         }
         programRoutines.deleteUnused(program.getId(), routinesOf(program));
-        return full(access, person, program);
+        return single(access, person, program);
     }
 
     /** With its own routines and what everyone did in it. Their workouts, sets and records stay. */
@@ -265,7 +256,7 @@ public class ProgramService {
                         at.week(), null, null, now, now);
             }
         }
-        return full(access, person, program);
+        return single(access, person, program);
     }
 
     private void shareWithFamily(AccountAccess access, Program program) {
@@ -285,7 +276,7 @@ public class ProgramService {
         programPersonRepository.findByProgramIdAndPersonId(program.getId(), person.getId())
                 .orElseThrow(() -> new NotFoundException("Start this program first."))
                 .setTrainingDays(days);
-        return full(access, person, program);
+        return single(access, person, program);
     }
 
     /** Stopping twice, or a program never started, changes nothing. */
@@ -295,7 +286,7 @@ public class ProgramService {
         Program program = requireVisible(access, person, programId);
         programPersonRepository.findByProgramIdAndPersonId(program.getId(), person.getId())
                 .ifPresent(row -> row.stop(clock.instant()));
-        return full(access, person, program);
+        return single(access, person, program);
     }
 
     /**
