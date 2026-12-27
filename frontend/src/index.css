@@ -2378,7 +2378,7 @@ p.routine-round-rest .routine-round-rest-value {
   pointer-events: auto;
 }
 
-/* The Family tag: People's person-tag shape, in the highlight tone People uses for Trusted. */
+/* The Family and Timed tags on a reorder row: People's person-tag shape, in the highlight tone People uses for Trusted. */
 .routine-tag {
   display: inline-flex;
   align-items: center;
@@ -2394,8 +2394,180 @@ p.routine-round-rest .routine-round-rest-value {
   color: var(--color-highlight-text);
 }
 
-/* A routine card (RoutineCard.jsx; the routines list hand-off, phase 1): name, tags, one meta line,
-   who, the drawings, the Join / in-player row, and a last line with when it was done and Start.
+/* The line above a routine's name (TypeLine.jsx): what kind of workout it is, then whose. The "·" between two
+   things is drawn here, so it is never read out and never starts a line. */
+.type-line {
+  margin: 0 0 2px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+.type-line-type {
+  color: var(--color-accent-text);
+  font-weight: var(--weight-bold);
+}
+
+.type-line-more {
+  margin-left: 5px;
+  font-weight: var(--weight-semibold);
+}
+
+/* One line, on a card: whose it is keeps its place, a long tag ends in "…", the first one last of all. */
+.type-line--one {
+  display: flex;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.type-line--one > * {
+  flex: none;
+}
+
+.type-line--one > .type-line-type,
+.type-line--one > .type-line-tag {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.type-line--one > .type-line-tag {
+  flex-shrink: 1000;
+}
+
+.type-line--one > .type-line-tag::before,
+.type-line--one > * + .type-line-other::before {
+  content: '·';
+  margin: 0 5px;
+  color: var(--color-faint);
+}
+
+/* More than one line where it has to: each thing stays whole, with the "·" at its end. */
+.type-line--wrap > * {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.type-line--wrap > :not(:last-child)::after {
+  content: '\a0·';
+  margin-right: 5px;
+  color: var(--color-faint);
+  font-weight: var(--weight-normal);
+}
+
+.type-line--wrap > .type-line-lead {
+  display: inline-flex;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.type-line-lead > .type-line-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.type-line-lead > .type-line-more {
+  flex: none;
+}
+
+.routine-card .type-line {
+  padding-right: 44px; /* clear of the ⋯ */
+}
+
+.type-line--page {
+  font-size: var(--text-base);
+}
+
+/* On the dark brand cover: a shared link's page, and Explore's cards. */
+.type-line--cover {
+  color: var(--brand-card-muted);
+  font-size: var(--text-base);
+}
+
+.type-line--cover .type-line-type {
+  color: var(--brand-card-highlight);
+}
+
+.type-line--explore {
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.type-line--explore + .explore-card-name {
+  margin-top: 2px;
+}
+
+/* The builder's Tags row and its sheet (TagsRow.jsx): a row like the switches under it, and the app's own chips. */
+.tags-row {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tags-row-line {
+  overflow-wrap: anywhere;
+}
+
+.tags-row-action {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  color: var(--color-accent-text);
+  font-weight: var(--weight-semibold);
+}
+
+.tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-5);
+}
+
+/* A tag of one long word wraps inside its chip rather than pushing the sheet wide, as in Customize. */
+.filter-chip.tag-chip {
+  max-width: 100%;
+  padding: var(--space-2) 14px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+}
+
+.tag-chip-hint {
+  margin-left: 2px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+.tag-chip:not(.filter-chip--on) .tag-chip-hint {
+  color: var(--color-muted);
+}
+
+.tags-new {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.tags-new > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.tags-note {
+  margin: var(--space-2) 0 var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* A routine card (RoutineCard.jsx; the routines list hand-off, phase 1): the type line, the name, the
+   drawings, the Join / in-player row, and a last line with its size, when it was done and Start.
    The name's button is stretched over the whole card (::after), so a tap anywhere opens the
    routine's page; everything else that takes a tap sits above the stretch (position + z-index). */
 .routine-card {
@@ -2404,11 +2576,8 @@ p.routine-round-rest .routine-round-rest-value {
   flex-direction: column;
 }
 
-/* The hand-off's rhythm: the meta lines hug the name, the drawings sit a little apart, the last line
+/* The hand-off's rhythm: a note hugs the name, the drawings sit a little apart, the last line
    a little below them (Duet, round 1: the card was ~207px tall at 390px, the target ~150). */
-.routine-card-tags,
-.routine-card-meta,
-.routine-card-who,
 .routine-card-note {
   margin-top: 2px;
 }
@@ -2467,33 +2636,9 @@ p.routine-round-rest .routine-round-rest-value {
   outline-offset: 2px;
 }
 
-.routine-card-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-}
-
-/* In the Log page's row the card is narrow: the tags stay on one line (Duet loop 5, round 1: Family,
-   Timed and Shared wrapped at 375). Shared is the routine's owner's detail, still on the Routines tab
-   and the routine page, so it gives way here. */
-.picker-routines .routine-card-tags {
-  flex-wrap: nowrap;
-  overflow: hidden;
-}
-
-.picker-routines .routine-tag--shared {
-  display: none;
-}
-
-.routine-card-meta,
-.routine-card-who,
 .routine-card-note {
   font-size: var(--text-base);
   color: var(--color-muted);
-}
-
-.routine-card-meta {
-  color: var(--color-text);
 }
 
 /* "Pat S. updated this routine · See what changed ›" on a copy (RoutineUpdate.jsx): quiet, one line on a
@@ -2671,12 +2816,21 @@ p.routine-round-rest .routine-round-rest-value {
   gap: var(--space-2);
   min-height: 36px;
   margin-top: auto; /* two cards side by side are one height: the last lines line up */
-  padding-top: 6px;
+  padding-top: 10px;
+}
+
+.routine-card-foot-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.routine-card-facts {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .routine-card-last {
-  flex: 1;
-  min-width: 0;
   font-size: var(--text-sm);
   color: var(--color-muted);
 }
@@ -3168,10 +3322,6 @@ p.routine-round-rest .routine-round-rest-value {
   overflow-wrap: anywhere;
 }
 
-.routine-page .routine-card-tags {
-  margin-bottom: var(--space-2);
-}
-
 .routine-page-meta {
   font-size: var(--text-base);
 }
@@ -3330,11 +3480,6 @@ p.routine-round-rest .routine-round-rest-value {
   line-height: var(--leading-tight);
 }
 
-.shared-cover .shared-by {
-  color: var(--brand-card-muted);
-  font-size: var(--text-sm);
-}
-
 .shared-cover-facts {
   margin: 0;
   color: var(--brand-card-muted);
@@ -3343,26 +3488,6 @@ p.routine-round-rest .routine-round-rest-value {
 
 .shared-cover-lead {
   color: var(--brand-card-highlight);
-  font-weight: var(--weight-bold);
-}
-
-.shared-by {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.shared-by-initial {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-full);
-  background: var(--color-subtle-bg);
-  color: var(--color-text);
-  font-size: var(--text-sm);
   font-weight: var(--weight-bold);
 }
 

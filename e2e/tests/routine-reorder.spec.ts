@@ -2,7 +2,7 @@ import { test, expect, Page, APIRequestContext } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { goHardOffline, goOnline } from './support/offline';
 import { addExerciseToRoutine, startNewRoutine } from './support/exercises';
-import { enterReorder, reorderRoutinesButton } from './support/routineCards';
+import { enterReorder, reorderRoutinesButton, routineNames } from './support/routineCards';
 
 // Routines are listed in the person's own order (routines.sort_order, V61/V62) rather than
 // created_at ASC, which used to put the routine someone built first at the top of both this tab
@@ -42,8 +42,7 @@ async function seedRoutines(page: Page, request: APIRequestContext, names: strin
 }
 
 // Reads the on-screen order straight from the routine cards, which render in DOM order -- so
-// this is the rendered order, not an inference from measured coordinates. Each card's text
-// begins with its routine name.
+// this is the rendered order, not an inference from measured coordinates.
 //
 // toHaveCount auto-waits, which the earlier locator.count() version did not: measuring a tab that
 // had not finished rendering silently reported an empty (or short) order rather than failing.
@@ -53,10 +52,8 @@ async function seedRoutines(page: Page, request: APIRequestContext, names: strin
 async function visibleRoutineOrder(page: Page, names: string[]) {
   // The person's own cards only: Explore's cards are cards too, and sit on this tab wherever a
   // Huddle login is set (local's seed, lower).
-  const cards = page.getByTestId('routine-card');
-  await expect(cards).toHaveCount(names.length);
-  const texts = await cards.allTextContents();
-  return texts.map((text) => names.find((name) => text.trim().startsWith(name))).filter(Boolean);
+  await expect(page.getByTestId('routine-card')).toHaveCount(names.length);
+  return routineNames(page);
 }
 
 test.describe('Routine reordering', () => {

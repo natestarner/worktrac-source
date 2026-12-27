@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,6 +45,15 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
             + "WHERE em.exercise_id = :exerciseId "
             + "ORDER BY m.sort_order", nativeQuery = true)
     List<ExerciseMuscleRow> findMuscleRowsByExerciseId(@Param("exerciseId") Long exerciseId);
+
+    // The same for a shared routine's exercises, whoever's they are (ExerciseMuscleResolver#forExercises,
+    // which keeps the list inside SQL Server's parameter limit).
+    @Query(value = "SELECT em.exercise_id AS exerciseId, em.muscle_code AS muscleCode, em.role AS role "
+            + "FROM exercise_muscles em "
+            + "JOIN muscles m ON m.code = em.muscle_code "
+            + "WHERE em.exercise_id IN (:exerciseIds) "
+            + "ORDER BY em.exercise_id, m.sort_order", nativeQuery = true)
+    List<ExerciseMuscleRow> findMuscleRowsByExerciseIdIn(@Param("exerciseIds") Collection<Long> exerciseIds);
 
     // Account-scoped idempotency lookup for exercise creation, so a replayed offline create returns
     // the already-committed exercise instead of inserting a duplicate.

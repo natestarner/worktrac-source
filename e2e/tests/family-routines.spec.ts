@@ -31,9 +31,9 @@ function routinesTab(page: Page) {
   return page.getByLabel('Sections').getByRole('link', { name: 'Routines' });
 }
 
-// The Family tag on one routine's card.
+// The word Family on one routine's card.
 function familyTagOn(page: Page, name: string) {
-  return routineCard(page, name).locator('.routine-tag', { hasText: 'Family' });
+  return routineCard(page, name).locator('.type-line-other', { hasText: 'Family' });
 }
 
 // The routine cards' names, in the order drawn. Polled by callers: a saved order refetches, so the

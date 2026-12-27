@@ -105,6 +105,11 @@ public class QuotaService {
                 "This household has reached its limit of %d tags.");
     }
 
+    /** Whether there is room for one more tag, for a caller that goes without rather than failing. */
+    public boolean hasTagCapacity(long currentCount) {
+        return currentCount < properties.getTagsPerAccount();
+    }
+
     public void requireRoutineCapacity(Long accountId, Long personId, long currentCount) {
         check("routines-per-person", accountId, personId, currentCount, properties.getRoutinesPerPerson(),
                 "This person has reached their limit of %d routines.");

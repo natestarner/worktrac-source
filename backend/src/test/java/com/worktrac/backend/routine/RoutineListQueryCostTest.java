@@ -138,7 +138,9 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
         }
         mockMvc.perform(post("/api/people/" + personId + "/routines").header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("name", name, "exercises", steps, "family", family))))
+                        .content(objectMapper.writeValueAsString(Map.of("name", name, "exercises", steps, "family", family,
+                                // Its own tag and one they share: every routine's tags come in one statement too (V203).
+                                "tags", List.of("HIIT", "Tag " + index)))))
                 .andExpect(status().isOk());
     }
 

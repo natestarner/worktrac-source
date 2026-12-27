@@ -75,8 +75,9 @@ export default function RoutinesCard({ routines, period, count, ...row }) {
 // All of them, from the card, and from a routine's page to change to another.
 export function RoutinesSheet({ title, routines, onClose, ...row }) {
   const [term, setTerm] = useState('');
-  // The words the Routines tab finds one by: its name, "timed", who it is from.
-  const found = routines.filter((entry) => filterRoutines([entry.routine ?? { name: entry.name }], { query: term }).length);
+  // The words the Routines tab finds one by: its name, its tags, "timed", who it is from.
+  const exerciseOf = (id) => row.catalogById?.get(id);
+  const found = routines.filter((entry) => filterRoutines([entry.routine ?? { name: entry.name }], { query: term, exerciseOf }).length);
   return (
     <Modal title={title} onClose={onClose} align="bottom" width={560} initialFocus="dialog">
       <div className="exercise-select-sheet">

@@ -1021,6 +1021,39 @@ Full narrative: `docs/architecture/follow-along.md`.
   FOLLOWING), so a finished person would show as in step; the additive field degrades to a plain
   "Left". `RoutineGroupTest` pins both halves.
 
+## Tags on routines and the workout type (V203, V204)
+
+Nate, Dec 27, 2026: "make sure it is obvious to the user what type of workout it is - full body, upper, upper
+push, HIIT, that type of thing". Exercises had already gone from one "type" to several tags of a household's
+own, so routines use those same tags rather than a second idea.
+
+- **`routine_tags` (V203) links a routine to rows of `tags`**, the household's one list, with exercise tags' limits
+  (50 a routine, 100 characters) and rename, delete and quota rules. It cascades from both sides, so deleting
+  a tag, a routine, a person or a household takes the links with it.
+- **The nine workout types are ordinary tags with reserved names** (`RoutineTags.WORKOUT_TYPES`,
+  `workoutType.js#WORKOUT_TYPES`). Nothing else marks them, so an exercise tag already called "Core" is that type.
+- **The suggestion is never stored.** `workoutType.js#suggestedType` works it out on the device from the steps'
+  primary muscles, their measure and the timing, so it follows every edit and works offline. It says
+  nothing when it can't tell. `routines.suggested_tag_off` (V204) is the one thing kept: somebody took
+  it off. Tested against 43 real workouts it agreed with 33; HIIT, cardio and mobility are its weak ones.
+- **Order on screen**: workout types first (the suggestion leading unless it is off), then the household's own
+  by name. A card shows the first, one more and "+2"; the page shows them all (`TypeLine.jsx`).
+- **Null `tags` or `suggestedTagOff` in a request leaves them** (`family`'s rule): apps from before 2.5 save
+  routines without either. `[]` clears them.
+- **What leaves the household is only the nine types.** `SharedRoutineDto` filters them, so a link, Explore and a
+  copy added from one never carry a household's own words. Copy to keeps
+  every tag, except to or from somebody who can't see the others' training (a trainer's private client): types only.
+- **Tags are not content** (`contentOf`): changing one doesn't move `version`, so no copy is told of an update.
+- For a member, a tag on another person's routine is in use, so they can't rename or delete it; a family
+  routine's always counts. A private client sees a tag only by its own exercises and routines
+  (`TagRepository.findVisibleToMember`).
+- A household at its tag limit still gets a routine added from a link, without the tags it has no room for
+  (`getOrCreateIfRoom`). In the builder a new tag over the limit is refused like any other.
+- Routine saves are online-only, so tags never sit in the outbox. The builder's draft holds them in every mode
+  (`parity-routine-tags.spec.ts`).
+
+Pinned by `RoutineTagsTest`, `workoutType.test.js`, `routine-tags.spec.ts`.
+
 ## Sharing by link and Explore (Duet loop 2, V153-V156)
 
 Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
