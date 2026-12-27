@@ -14,7 +14,8 @@ cp -R "$app/PlugIns/HuddleWidgets.appex/." "$work"
 cd "$(dirname "$0")/../frontend/ios/App"
 sdk="$(xcrun --sdk iphonesimulator --show-sdk-path)"
 xcrun --sdk iphonesimulator swiftc -sdk "$sdk" -target "$(uname -m)-apple-ios18.0-simulator" -o "$work/pictures" \
-  Shared/{HuddleActivity,HuddleMark,OpenHuddle}.swift HuddleWidgets/{HuddleLiveActivity,OpenWidgets}.swift WidgetPictures/main.swift
+  Shared/{HuddleActivity,HuddleMark,OpenHuddle,WeekRules,WeekStore}.swift \
+  HuddleWidgets/{HuddleLiveActivity,OpenWidgets,ThisWeekWidget}.swift WidgetPictures/main.swift
 udid="$(pick iPhone)"
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl spawn "$udid" "$work/pictures" "$out"

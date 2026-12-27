@@ -63,6 +63,7 @@ The adapters, each one a function whose web branch is the code it replaced:
 | `syncPushRegistration({ ask })` / `listenForPushTaps(onPath)` / `forgetPushRegistration()` (`push.js`) | no-op: the invitation to follow a family routine comes by email | `@capacitor/push-notifications`: registers only once iOS has said yes, and asks (`ask: true`) only when starting or joining a family routine, never at launch; the address goes to `PUT /api/push-devices`; a tap opens its `data.url` only if it is a follow page (`/app/follow/<group>?person=<id>`, the server's key alphabet, full string); sign-out forgets the address. Needs `aps-environment` (`$(APS_ENVIRONMENT)`: development for Debug, production for Release) and the two `AppDelegate` forwards | `hooks/usePushRegistration.js` (launch, sign-in, return to the app), `TimedPlayContext#start` and `FollowPage` (the ask), `AppLinkRouter` (taps), `AuthContext.logout` |
 | `setVoiceRoutines(list)` / `clearVoiceRoutines()` / `listenForVoiceStarts(onStart)` / `voiceStartAppName()` / `showSiriSetup()` (`shortcuts.js`) | no-op; `voiceStartAppName()` is null, so the Siri tip never shows | `ShortcutsPlugin.swift` and the App Intent in `RoutineShortcuts.swift` (iOS 16+): Siri's list of routine names, and the start it asked for. See "Siri starts a routine" | `VoiceStarts.jsx` (mounted in `AppShell`), `SiriTip.jsx`, `AuthContext` (every sign-out) |
 | `showLiveActivity(content, ahead)` / `endLiveActivity()` (`liveActivity.js`) | no-op | `LiveActivityPlugin.swift` (iOS 16.2+): the one Live Activity, drawn by the `HuddleWidgets` extension. See "The Live Activity" | `hooks/useLiveActivity.js` (mounted in `AppShell`) |
+| `setWidgetWeeks(people)` / `clearWidgets()` (`widgets.js`) | no-op | `WidgetsPlugin.swift`: the file the "This week" widget reads. See "Home Screen widgets and Control Center buttons" | `components/widgets/WidgetSync.jsx` (mounted in `AppShell`); every sign-out path |
 | `keepWorkoutSession(key, until)` / `askForWorkoutAccess()` / `endWorkoutSession()` (`workoutSession.js`) | no-op; the state is always `'off'`, so nothing asks | `WorkoutSessionPlugin.swift` (iOS 26+): the workout that keeps the app running on a locked phone. See "The Live Activity" | `LockedRoutine.jsx` (mounted in `AppShell`) |
 | `appReviewUrl(storeUrl)` | `null` (so the web menu is unchanged) | The listing (`/me`'s `client.appStoreUrl`) with `?action=write-review`, or `null` while that is unset | `UserMenu`'s "Rate Huddle", opened with `openInBrowser` (the App Store app, not the sheet) |
 
@@ -264,8 +265,7 @@ the workout bar.
 
 ## Home Screen widgets and Control Center buttons
 
-`HuddleWidgets/OpenWidgets.swift`, in the same extension as the Live Activity. Two of them, and both only open the app
-(Nate, 2026-12-26):
+In the same extension as the Live Activity. Two only open the app (`OpenWidgets.swift`; Nate, 2026-12-26):
 
 | | Home Screen (small) | Lock Screen (round) | Control Center (iOS 18+) |
 |---|---|---|---|
@@ -274,8 +274,7 @@ the workout bar.
 
 - **Neither starts a routine.** The widget is a link to `/app/routines`, and a link must never start one ("Siri starts a
   routine"). A widget that starts one would need a button with `StartRoutineIntent`; it waits for programs.
-- **They need nothing from the app**, so there is no App Group and nothing to refresh. "This week" will need one: a step
-  in Nate's Apple developer account.
+- **They need nothing from the app**, so there is nothing to refresh.
 - **The buttons' intents (`Shared/OpenHuddle.swift`) are in the app AND the extension.** iOS runs them in the app; with
   the extension alone the button shows and does nothing. `ios-simulator-app` fails a build without both.
 - `OpenURLIntent` takes universal links only, never the app's own scheme, so the app's Info.plist carries
@@ -284,7 +283,26 @@ the workout bar.
   color they would run together.
 - **Tinted and clear Home Screens** (iOS 18 and 26) keep only how see-through a thing is, so a solid tile hides the
   drawing on it. `StartRoutineCard` uses see-through fills there.
-- **Seeing them without a Mac:** `scripts/widget-pictures.sh`, run by `mobile-ci.yml` (`ios-simulator` artifact,
+
+**This week** (`ThisWeekWidget.swift`, iOS 17 for picking the person; small, medium and the Lock Screen's wide one) shows
+days trained, weeks in a row, and in the medium one PRs, sets and the last 12 weeks. A large one waits.
+
+- **The page works out every number, the widget only dates them.** `WidgetSync.jsx` hands over each person's week from
+  the History on the device (`utils/widgetWeek.js`: Trends' run and sets, History's record badges), and
+  `Shared/WeekRules.swift` decides what of it is still true on the day it is drawn. Days pass with Huddle closed, so the
+  file holds dates and never "this week". Another device's workout shows once Huddle is opened here.
+- **Never a zero, and no scolding.** A rest week shows the last workout, a day off looks like a day to come, no PRs means
+  no PR count, and a run that ended just isn't there.
+- **Everyone this login logs for, up to six**, the login's own person first. All of them are sent at once, so nobody
+  vanishes from their own widget while another's History loads. Signing out deletes the file.
+- **No weights, and only counts on the Lock Screen.** A name is marked private, so iOS hides it on a locked phone.
+- **⚠️ The App Group (`group.<app id>`)** is how the app and the widget share the file. Apple's API can't make one: in
+  the developer account, register the group, give it to the app's and the widgets' App IDs (Huddle and Huddle Lower each
+  have their own), then run the `certificates` lane for that app. **Until then no build can be signed.** Without a group
+  the app works and the widget says to open Huddle.
+- Its rules run with no phone: `scripts/test-widget-rules.sh`.
+
+**Seeing them without a Mac:** `scripts/widget-pictures.sh`, run by `mobile-ci.yml` (`ios-simulator` artifact,
   `widgets/`). It draws the views, not iOS's recoloring or glass: those, and the taps, need a phone.
 
 ## Saving workouts to Apple Health

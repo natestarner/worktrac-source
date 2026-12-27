@@ -5,6 +5,7 @@ import Foundation
 enum HuddlePage {
     /// The routine list. It never starts anything: a link must not (shortcuts.js).
     static let routines = "/app/routines"
+    static let trends = "/app/trends"
 
     /// The same kind of link an email has, so the app routes it the way it routes those (appLinks.js).
     static func link(_ path: String) -> URL? {

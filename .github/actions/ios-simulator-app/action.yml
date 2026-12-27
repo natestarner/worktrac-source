@@ -102,6 +102,10 @@ runs:
       shell: bash
       run: bash scripts/test-watch-rules.sh
 
+    - name: The "This week" widget's rules
+      shell: bash
+      run: bash scripts/test-widget-rules.sh
+
     - name: The Watch app is in the built app
       shell: bash
       working-directory: frontend

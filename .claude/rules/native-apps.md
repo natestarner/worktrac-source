@@ -86,6 +86,10 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
 - **A Control Center button's intent belongs to the app AND `HuddleWidgets`** (`Shared/OpenHuddle.swift`), or the
   button does nothing. It opens a universal link, never the app's scheme.
 - Tinted and clear Home Screens keep only transparency: no solid fill behind a drawing there.
+- **"This week" is given dates, never "today" or "this week"**: days pass with Huddle closed, and `WeekRules.swift`
+  decides what still holds. No weights on any widget, no names on the Lock Screen, never a zero.
+- Every sign-out path calls `clearWidgets`. **The App Group is made by hand in Nate's Apple account**: until it is, no
+  build can be signed.
 
 ## Saving workouts to Apple Health
 
