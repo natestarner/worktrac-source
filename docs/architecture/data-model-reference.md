@@ -220,7 +220,7 @@ Full narrative: `docs/architecture/data-model.md`, "How-to videos".
   outranks the rest. History's filter (`matchesSearch`) stays name-only.
 - **Plurals, hyphens, spacing and apostrophes don't matter** ("squats", "pullups", "farmers carry"), and
   `db`, `kb`, `bb`, `bw` and the misspelling "dumbell" are read as their words. Until 2.5 "squats" and
-  "pushups" found nothing: 583 gym searches put the right exercise in the top five 241 times before, 393
+  "pushups" found nothing: 583 gym searches put the right exercise in the top five 241 times before, 395
   after. So don't seed an alias only to add a plural or a hyphen. Two traps:
   - A short word without its plural is never looked for inside a longer one, or "abs" finds "Cable".
   - `bb` is replaced as a word first, or it finds every "dumBBell".
