@@ -16,8 +16,8 @@ import ExerciseAboutSheet from './ExerciseAboutSheet';
 // name it was given and no muscles, which the sheet already says honestly. The video card has its
 // own offline sentence (resilience.md's register).
 //
-// Read-only on purpose: no "Add muscles worked" here. Muscles are edited in Customize, on the Log
-// screen, and a preview is not the place to start an edit. The body-figure choice is the one thing
+// Read-only on purpose: no "Add muscles worked" and no "Change" on the picture. Both are edited on the
+// Log screen, and a preview is not the place to start an edit. The body-figure choice is the one thing
 // it can change, and it is the same per-person preference the Log screen's sheet sets.
 function usePreview(exerciseId, fallbackName) {
   const { exercises } = useExercises();

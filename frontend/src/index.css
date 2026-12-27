@@ -7596,6 +7596,45 @@ button.person-row {
   height: 36px;
 }
 
+/* The picture as a button, on an exercise whose picture can be changed (OwnExerciseAboutSheet). The word
+   is under it, never over the drawing. */
+.exercise-about-picture {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  cursor: pointer;
+}
+
+.exercise-about-picture-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-accent-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+
+.exercise-about-picture[aria-disabled='true'] .exercise-about-picture-cue {
+  color: var(--color-muted);
+}
+
+.exercise-about-picture[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.exercise-about-problem {
+  margin-bottom: var(--space-3);
+}
+
 /* Beside the picture the two lists stack into one column until there is room for two: a grid column
    cannot shrink below its longest word, so at 320px "Secondary muscles" pushed the sheet 10px wider
    than the screen. Measured on the head's own width, never the device. */
@@ -7631,7 +7670,15 @@ button.person-row {
   flex: 1;
   align-self: center;
   justify-items: start;
+  min-width: 0;
   text-align: left;
+}
+
+/* "Add muscles worked" ran past the sheet's edge on a 320px phone. */
+@container (max-width: 319px) {
+  .exercise-about-head .exercise-about-empty .btn {
+    padding-inline: var(--space-2);
+  }
 }
 
 .exercise-about-map {
@@ -7640,6 +7687,8 @@ button.person-row {
 
 .exercise-about-list ul {
   display: grid;
+  /* The shorter list's names stay together at the top instead of spreading to the longer one's height. */
+  align-content: start;
   gap: var(--space-1);
   margin: var(--space-2) 0 0;
   padding: 0;
@@ -8279,15 +8328,10 @@ p.household-plates-note + .household-plates {
   border-top: 1px solid var(--color-border);
 }
 
-/* The "Picture" row in Add exercise and Customize: the muscles row's card, with the picture itself
+/* The "Picture" row in Add exercise: the muscles row's card, with the picture itself
    at its start. */
 .picture-field-toggle {
   align-items: center;
-}
-
-.picture-field-toggle[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 
 /* Choosing a picture (ExercisePicturePicker): three across at any phone width, four from 480px. */

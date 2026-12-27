@@ -639,9 +639,10 @@ export default function HelpTab() {
           on the account.
         </p>
         <p>
-          You can add or change the picture any time: open the exercise, tap <T>Customize</T>, then{' '}
-          <T>Picture</T>. That needs a connection, and only whoever added the exercise or the account
-          owner can do it. Everyone in the household sees the new picture.
+          You can add or change the picture any time: open the exercise, tap its picture, then tap{' '}
+          <T>Change</T> under the larger one (<T>Add picture</T> if it has none). That needs a connection,
+          and only whoever added the exercise or the account owner can do it. Everyone in the household
+          sees the new picture. Built-in exercises keep their own drawing.
         </p>
 
         <Note title="You can't accidentally end up with two of the same thing">

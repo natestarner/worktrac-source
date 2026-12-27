@@ -133,6 +133,8 @@ import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import { exerciseMuscles } from '../../utils/muscles';
 import ExerciseAboutStrip from '../exercise/ExerciseAboutStrip';
 import ExerciseAboutSheet from '../exercise/ExerciseAboutSheet';
+import OwnExerciseAboutSheet from '../exercise/OwnExerciseAboutSheet';
+import { mayDescribeExercise } from '../../utils/exerciseOwnership';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { useMuscleMap } from '../../hooks/useMuscleMap';
 import { useHeldDuringTap } from '../../hooks/useHeldDuringTap';
@@ -221,7 +223,8 @@ export default function ExerciseDetail({
   distanceStyle = null,
 }) {
   const { account, people } = useAuth();
-  const canWrite = useAccountAccess().canWritePerson(personId);
+  const { canWritePerson, isMember } = useAccountAccess();
+  const canWrite = canWritePerson(personId);
   const [warmupsUsed, setWarmupsUsed] = useState(() => hasUsedWarmups(account?.id));
   // The account-wide muscle highlighter switch: the strip's thumbnail and the About sheet's diagram.
   const muscleMap = useMuscleMap();
@@ -475,10 +478,13 @@ export default function ExerciseDetail({
 
   const saveNoteMutation = useDurableMutation({ mutationKey: saveNoteMutationKey });
 
-  // Customize hands back the server's catalog row after a muscles or load-type change; written into
+  // Customize (muscles, load type) and the About sheet (picture) hand back the server's row; written into
   // the cached catalog in place (never building it), so the strip, the About sheet and the weight
   // box update without a round trip.
   const patchCatalogRow = (updated) => patchExerciseRow(queryClient, updated);
+  // The About sheet's picture is tappable only for whoever may change it.
+  const canChangePicture = mayDescribeExercise(exercise, { isMember });
+  const AboutSheet = canChangePicture ? OwnExerciseAboutSheet : ExerciseAboutSheet;
   const favoriteMutation = useDurableMutation({ mutationKey: FAVORITE_MUTATION_KEY });
 
   // Save/clear a session note. Durable + optimistic: the note is written into cache immediately (so
@@ -2497,8 +2503,10 @@ export default function ExerciseDetail({
         />
       )}
       {showAboutSheet === 'about' && (
-        <ExerciseAboutSheet
-          exerciseName={exercise.name}
+        <AboutSheet
+          {...(canChangePicture
+            ? { exercise, synced: !isTempExerciseId(exercise.id), onPictureSaved: patchCatalogRow }
+            : { exerciseName: exercise.name })}
           picture={exercisePicture}
           muscles={muscles}
           bodyFigure={bodyFigure}
@@ -2539,8 +2547,6 @@ export default function ExerciseDetail({
           onMusclesSaved={patchCatalogRow}
           loadType={loadType}
           onLoadTypeSaved={patchCatalogRow}
-          imageKey={exercisePicture.imageKey}
-          onPictureSaved={patchCatalogRow}
           distance={
             distanceStyle && {
               unit: distanceUnit === METERS ? null : distanceUnit,

@@ -65,6 +65,8 @@ All of these resolve **once per list call**, never per row, and go on `ExerciseD
 - **A household's own exercise borrows one**: a library drawing's key, or a simple icon's (`icon-…`, no
   file, drawn by `ExerciseIconArt`). The icon list lives in `ExercisePictures.java`, `exerciseIcons.js`
   and `shared/exercise-pictures/icons.json`, and changes in all three.
+- **An existing exercise's picture is changed in ONE place**, its About sheet on Log (`OwnExerciseAboutSheet`),
+  not Customize. Anyone who may not change it sees no cue.
 - **A create ignores an unknown key, never refuses it** (durable write). `PUT /{id}/picture` may refuse.
 - The suggested picture and muscles come from one ranker, `closestExercises`: movement words decide,
   equipment only breaks ties.

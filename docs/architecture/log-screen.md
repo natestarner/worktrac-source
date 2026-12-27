@@ -1339,7 +1339,9 @@ this exercise"), and shows a short word.
   the picture's height: the name is `--text-xl` on a phone and `--text-2xl` from a 520px head
   (`@container`), so every library name fits beside it in two lines at 375px. The About sheet and
   every preview open with the same picture beside the muscle names (`.exercise-about-head`; the
-  lists stack in one column below a 320px head, where two columns overflowed).
+  lists stack in one column below a 320px head, where two columns overflowed). In the About sheet that
+  picture is a button, "Change" under it, for whoever may change it (`mayDescribeExercise`); everyone
+  else, and every built-in exercise, gets the plain picture. Previews never do: they are for looking.
   `parity-log-exercise-pictures.spec.ts` covers chips, head and sheet in all four modes.
 - **No How-to button without a video** (Duet loop 4, approved by Nate; it was a struck-through
   "No how-to video" icon from 2026-11-08). How-to comes first in the row, so Note and Customize

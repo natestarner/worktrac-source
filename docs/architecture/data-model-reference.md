@@ -302,13 +302,15 @@ Nate asked for it: his "strict form barbell squat" should be able to wear the ba
   The server IGNORES a key it doesn't know: a 400 would discard the create and every set behind its temp
   id. `ExercisePictures` checks the format before the database does, because SQL Server's `=` ignores
   trailing spaces and the column's CHECK does not, which would be a 500 retried forever.
-- **Later**, `PUT /{id}/picture` from Customize: gated, `updateMuscles`' "who may", and it refuses an
+- **Later**, `PUT /{id}/picture` from the About sheet on the Log screen (`OwnExerciseAboutSheet`): tap the
+  picture, then "Change" under the larger one. It was a row in Customize until Nate moved it (2026-12-27):
+  one place, on the picture itself. Gated, `updateMuscles`' "who may", and it refuses an
   unknown key. It never touches `exercises`, so no `row_version` moves and History is not re-downloaded.
 - **The suggestion** is `closestExercises` (`utils/exerciseMatch.js`), shared with `suggestMuscles`,
   which used to ignore equipment and answered "Air Squat" for a barbell squat. Movement words decide
   whether two exercises are related; equipment and variations only choose between related ones.
 - **The picker replaces the dialog's contents** rather than stacking a second dialog. The form stays
-  mounted and hidden, X and Escape go back to it, and focus returns to the Picture row.
+  mounted and hidden, X and Escape go back to it, and focus returns to what opened the picker.
 - **Shared routines carry it**: the shared page sends the key, and Add copies it with the exercise.
 - Not in the CSV export, so an import creates the exercise with no picture.
 

@@ -3,8 +3,8 @@ import { registerHousehold } from './support/auth';
 import { logSetButton } from './support/exercises';
 
 // Pictures on your own exercise, end to end: the suggested drawing is saved by just pressing Add, and
-// Customize changes it later, on the screen at once and on the server.
-test('a suggested picture is saved, then changed in Customize', async ({ page, request }) => {
+// tapping it later changes it, on the screen at once and on the server.
+test('a suggested picture is saved, then changed from the About sheet', async ({ page, request }) => {
   await registerHousehold(page, request, 'Pim');
   await page.getByRole('button', { name: '+ Add your own exercise' }).click();
   const dialog = page.getByRole('dialog');
@@ -18,18 +18,16 @@ test('a suggested picture is saved, then changed in Customize', async ({ page, r
   const picture = page.locator('.exercise-detail-picture .exercise-thumb img');
   await expect(picture).toHaveAttribute('src', '/exercise-images/barbell-back-squat.webp');
 
-  // Customize needs the synced exercise.
-  const customize = page.getByRole('button', { name: 'Customize this exercise' });
-  await expect(customize).toBeEnabled();
-  await customize.click();
-  const row = dialog.getByRole('button', { name: 'Picture', exact: true });
-  await row.click();
+  await page.locator('.exercise-detail-picture').click();
+  // Changing it needs the synced exercise; until then the button is aria-disabled, which click waits out.
+  const change = dialog.getByRole('button', { name: 'Change picture' });
+  await change.click();
   await dialog.getByPlaceholder('Search pictures').fill('goblet');
   const saved = page.waitForResponse((r) => r.url().endsWith('/picture') && r.request().method() === 'PUT');
   await dialog.getByRole('button', { name: 'Dumbbell Goblet Squat', exact: true }).click();
   expect((await saved).status()).toBe(200);
-  await expect(row).toHaveAccessibleDescription('Dumbbell Goblet Squat');
-  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(change.locator('img')).toHaveAttribute('src', '/exercise-images/dumbbell-goblet-squat.webp');
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(picture).toHaveAttribute('src', '/exercise-images/dumbbell-goblet-squat.webp');
 
   // Kept on the SERVER, which every other device reads. Asked directly rather than by reloading: the
