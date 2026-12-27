@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { formatRestTime } from '../../utils/datetime';
 
 // Two scroll-snap columns, minutes and seconds -- the countdown-timer wheel that every
@@ -53,10 +53,18 @@ function clampIndex(value, max) {
 function WheelColumn({ label, caption, options, value, onSelect, idBase }) {
   const scrollerRef = useRef(null);
   const settleTimerRef = useRef(null);
-  // Set while WE are the ones moving the scroller (an external value change, or a keypress that
-  // already emitted its own onSelect). Without it the scroll handler reads back the position we
-  // just wrote and re-emits it, which fights the parent for control of the value.
-  const selfScrollingRef = useRef(false);
+  // The row WE are moving the scroller to (an external value change, or a pick that already emitted
+  // its own onSelect), or null when any movement is the person's. Without it the scroll handler reads
+  // back a position we wrote and re-emits it, which fights the parent for control of the value.
+  // ⚠️ Set only when something will really move, and cleared the moment a finger takes over: it was a
+  // flag set by every pick, so tapping the row already in the middle left it on, the next flick was
+  // ignored, and Done saved the old time under a wheel showing the new one (2026-12-27).
+  const headingToRef = useRef(null);
+  // The newest props, for the settle timer, which outlives the render that started it.
+  const latestRef = useRef({ value, onSelect });
+  useLayoutEffect(() => {
+    latestRef.current = { value, onSelect };
+  });
   const typeaheadRef = useRef({ buffer: '', at: 0 });
 
   // Measured rather than hardcoded: the row height is a token in index.css and the landscape
@@ -72,9 +80,10 @@ function WheelColumn({ label, caption, options, value, onSelect, idBase }) {
       const scroller = scrollerRef.current;
       const height = rowHeight();
       if (!scroller || !height) return;
+      if (behavior === 'smooth' && headingToRef.current === index) return;
       const top = index * height;
-      if (Math.abs(scroller.scrollTop - top) < 1) return;
-      selfScrollingRef.current = true;
+      if (headingToRef.current === null && Math.abs(scroller.scrollTop - top) < 1) return;
+      headingToRef.current = index;
       scroller.scrollTo({ top, behavior });
     },
     [rowHeight],
@@ -104,20 +113,28 @@ function WheelColumn({ label, caption, options, value, onSelect, idBase }) {
       const scroller = scrollerRef.current;
       const height = rowHeight();
       if (!scroller || !height) return;
-      if (selfScrollingRef.current) {
-        selfScrollingRef.current = false;
+      const index = clampIndex(Math.round(scroller.scrollTop / height), options.length - 1);
+      const headingTo = headingToRef.current;
+      if (headingTo !== null) {
+        headingToRef.current = null;
+        // A slow phone can pause our own animation for longer than SETTLE_MS. The row it paused on is
+        // nobody's choice: go straight to the one that is.
+        if (index !== headingTo) scroller.scrollTo({ top: headingTo * height, behavior: 'auto' });
         return;
       }
-      const index = clampIndex(Math.round(scroller.scrollTop / height), options.length - 1);
-      if (index !== value) onSelect(index);
+      const latest = latestRef.current;
+      if (index !== latest.value) latest.onSelect(index);
     }, SETTLE_MS);
+  }
+
+  function takeOver() {
+    headingToRef.current = null;
   }
 
   function commit(next) {
     const index = clampIndex(next, options.length - 1);
     // Scroll ourselves rather than waiting for the value effect: if the clamp means the number
     // didn't change (already at 0, pressing Down), no re-render is coming to move us back.
-    selfScrollingRef.current = true;
     scrollToIndex(index, 'smooth');
     if (index !== value) onSelect(index);
   }
@@ -170,6 +187,8 @@ function WheelColumn({ label, caption, options, value, onSelect, idBase }) {
         aria-label={label}
         aria-activedescendant={activeId}
         onScroll={handleScroll}
+        onTouchStart={takeOver}
+        onWheel={takeOver}
         onKeyDown={handleKeyDown}
         // Leaving the column ends the number you were typing. Conventional for a listbox
         // typeahead, and it means "4" "5" can never join across a gap where you went and did
@@ -219,8 +238,16 @@ export default function DurationWheel({ valueSeconds, onChange, hours: withHours
   const minutes = Math.min(MINUTE_MAX, Math.floor((safeValue - hours * 3600) / 60));
   const seconds = safeValue % 60;
 
+  // What is chosen now, ahead of the next render: two columns can come to rest before React draws the
+  // first one's answer, and the second then put the first back.
+  const chosenRef = useRef(null);
+  useLayoutEffect(() => {
+    chosenRef.current = { hours, minutes, seconds };
+  });
+
   function emit(next) {
-    const chosen = { hours, minutes, seconds, ...next };
+    const chosen = { ...chosenRef.current, ...next };
+    chosenRef.current = chosen;
     onChange(chosen.hours * 3600 + chosen.minutes * 60 + chosen.seconds);
   }
 
