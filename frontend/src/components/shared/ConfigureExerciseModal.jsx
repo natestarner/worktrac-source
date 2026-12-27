@@ -506,7 +506,7 @@ export default function ConfigureExerciseModal({
         <div className="plates-field">
           <SectionLabel>Plates</SectionLabel>
           <div className="settings-switch-row">
-            <span className="settings-switch-label">Show them in How-to</span>
+            <span className="settings-switch-label">Show them in <span style={{ whiteSpace: 'nowrap' }}>How-to</span></span>
             <Switch checked={platesOn} onChange={guardedTogglePlates} label="Show plates in How-to" disabled={locked} />
           </div>
           {platesOn && (

@@ -133,9 +133,9 @@ test.describe('What a number box shows is what is saved', () => {
   test('the bar in Customize, saved by Done straight from typing', async ({ page, request }) => {
     await registerHousehold(page, request, 'Casey');
     await pickExercise(page, 'Barbell Bench Press');
-    // Each different from the one before: closing with the same bar saves nothing. None over the most a box
-    // takes: the line that says so moves Done from under the tap, which then takes a second one.
-    for (const text of ['62,5', '1,250', '0', '7x5', '10.129']) {
+    // Each different from the one before: closing with the same bar saves nothing. The last is
+    // over the most a box takes: the line that says so must not move Done from under the tap.
+    for (const text of ['62,5', '1,250', '0', '7x5', '10.129', '99999']) {
       await page.getByRole('button', { name: 'Customize this exercise' }).click();
       const bar = page.getByRole('textbox', { name: 'Your bar (lb)' });
       await bar.click();

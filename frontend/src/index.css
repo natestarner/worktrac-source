@@ -7884,6 +7884,18 @@ p.household-plates-note + .household-plates {
 }
 
 /* "Plates" in Customize. */
+.plates-field .stepper-row {
+  position: relative;
+}
+
+/* In the space already under the row. On its own line it pushed Done down as the box was left, from under
+   the tap that left it, and that tap was lost. */
+.plates-field .stepper-cap-note {
+  position: absolute;
+  top: 100%;
+  right: 0;
+}
+
 .plates-field {
   margin-bottom: var(--space-5);
 }
@@ -7902,6 +7914,7 @@ p.household-plates-note + .household-plates {
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   cursor: pointer;
+  text-align: left;
 }
 
 .plates-field-row-value {
@@ -7909,6 +7922,7 @@ p.household-plates-note + .household-plates {
   align-items: center;
   gap: var(--space-1);
   color: var(--color-accent-text);
+  white-space: nowrap;
 }
 
 /* ExerciseVideoSheet's line for an exercise with no video. */
