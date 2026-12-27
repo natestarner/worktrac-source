@@ -1,4 +1,4 @@
-import { formatSetSpaced } from '../utils/formatSet';
+import { formatSetSpaced, targetSetsText } from '../utils/formatSet';
 import { formatRestTime } from '../utils/datetime';
 import { hasDistance } from '../utils/distance';
 import { ENTRY } from '../utils/programPlan';
@@ -53,7 +53,7 @@ export function describeOutboxMutation({ mutationKey, variables = {} } = {}, { p
     case 'keepStepChoice':
       return { kind, personName, exerciseName, detail: 'chose this exercise in a routine' };
     case 'raiseTarget':
-      return { kind, personName, exerciseName, detail: `changed the target to ${variables.to.weight} ${variables.to.unit} × ${variables.to.reps}` };
+      return { kind, personName, exerciseName, detail: targetDetail(variables.to) };
     case 'saveBodyWeight':
       // No number: this list is read by whoever holds the phone.
       return { kind, personName, exerciseName: null, detail: variables.weight == null ? 'removed a body weight' : 'saved a body weight' };
@@ -66,6 +66,12 @@ export function describeOutboxMutation({ mutationKey, variables = {} } = {}, { p
     default:
       return { kind, personName, exerciseName, detail: 'a change' };
   }
+}
+
+// The weight a review kept for next time may come with no reps, or be a different one each round.
+function targetDetail(to) {
+  const sets = to.sets ?? [{ targetWeight: to.weight, targetReps: to.reps, targetUnit: to.unit }];
+  return `changed the target to ${targetSetsText(sets)}`;
 }
 
 function programDetail({ kind, routineName }) {

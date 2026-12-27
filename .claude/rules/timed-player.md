@@ -4,6 +4,7 @@ paths:
   - "frontend/src/context/TimedPlayContext*"
   - "frontend/src/utils/timedPlay*"
   - "frontend/src/utils/timedReview*"
+  - "frontend/src/utils/nextWeights*"
   - "frontend/src/utils/groupRun*"
   - "frontend/src/lib/timedPlayPersistence*"
 ---
@@ -78,6 +79,8 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
 - Its lines per round are the builder's (`RoundLines.jsx`): change both sheets together.
 - Swap there can cover some rounds and offers "Keep for next time", sent only on Save (`lib/stepChoice.js`).
 - A missing number is an empty box with "Add", never required and never in the warning colors. Edits go into the persisted run, so a reload keeps them.
+- **It keeps weights for next time, never reps** (`utils/nextWeights.js`): as the person's own target, on Save, by
+  `RAISE_TARGET`. Never fill a review from the last set. On a trainer's account only blanks are filled.
 - Person pills only for two or more people this login may log for.
 - Save dispatches one durable `LOG_SET` per ticked round, then the routine's end question if the run is
   in the active person's OPEN workout, else `endRoutineFor` and "Routine saved to History."

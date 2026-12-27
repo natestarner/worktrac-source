@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 /**
  * Everyone's own targets on routines ("Your targets", phase 2a, V139): the one place that reads or
@@ -277,16 +278,35 @@ public class RoutineTargets {
 
     /**
      * One target moves from {@code from} to {@code to} ({@link RaiseTargetRequest}), keeping its number of
-     * sets. Nothing happens unless it is still one target for every set and still reads {@code from}.
+     * sets. Nothing happens unless it still reads {@code from}. A first target is made only for an exercise the
+     * person could be doing there again: the step's own, an alternative, or the one they chose.
      */
     public void raise(Person person, Routine routine, RoutineExercise step, RaiseTargetRequest request) {
         Long exerciseId = step.getExercise().getId().equals(request.exerciseId()) ? null : request.exerciseId();
         RoutineStepTarget row = Own.of(targetRepository.findForRoutine(person.getId(), routine.getId()))
                 .forExercise(step.getId(), exerciseId);
-        if (row == null || !row.everySet().isEmpty() || !row.firstSet().sameAs(request.from().values())) {
+        TargetValues first = row == null ? TargetValues.NONE : row.firstSet();
+        List<TargetValues> every = row == null ? List.of() : row.everySet();
+        if (!first.sameAs(request.from().values()) || !sameSets(every, request.from().everySet())) {
             return;
         }
-        writeOne(row, step.getId(), person.getId(), exerciseId, new StepValues(request.to().values(), null, null));
+        if (row == null && exerciseId != null && !couldDo(person, routine, step, exerciseId)) {
+            return;
+        }
+        List<TargetValues> to = request.to().everySet();
+        writeOne(row, step.getId(), person.getId(), exerciseId,
+                new StepValues(to.isEmpty() ? request.to().values() : to.getFirst(), to, null));
+    }
+
+    private static boolean sameSets(List<TargetValues> one, List<TargetValues> other) {
+        return one.size() == other.size()
+                && IntStream.range(0, one.size()).allMatch(i -> one.get(i).sameAs(other.get(i)));
+    }
+
+    private boolean couldDo(Person person, Routine routine, RoutineExercise step, Long exerciseId) {
+        Exercise chosen = choices.forRoutine(person.getId(), routine.getId()).get(step.getId());
+        return chosen != null && chosen.getId().equals(exerciseId)
+                || step.getAlternatives().stream().anyMatch(a -> a.getExercise().getId().equals(exerciseId));
     }
 
     private void writeOne(RoutineStepTarget row, Long stepId, Long personId, Long exerciseId, StepValues value) {

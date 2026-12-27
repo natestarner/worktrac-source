@@ -117,7 +117,7 @@ export const FAVORITE_MUTATION_KEY = ['favorite'];
 export const END_ROUTINE_RUN_MUTATION_KEY = ['endRoutineRun'];
 // The exercise somebody does at a routine's step from now on (V183): lib/stepChoice.js sends it.
 export const KEEP_STEP_CHOICE_MUTATION_KEY = ['keepStepChoice'];
-// A suggested weight taken, or its Undo (V197): lib/raiseTarget.js sends it.
+// A target moved: a suggested weight, its Undo, or a review's weights kept (V197): lib/raiseTarget.js sends it.
 export const RAISE_TARGET_MUTATION_KEY = ['raiseTarget'];
 // A day's body weight, saved or removed (V200): lib/bodyWeights.js sends it.
 export const SAVE_BODY_WEIGHT_MUTATION_KEY = ['saveBodyWeight'];
@@ -765,6 +765,12 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
       }
       client.invalidateQueries({ queryKey: queryKeys.sessionSets(sessionId, exerciseId) });
       client.invalidateQueries({ queryKey: queryKeys.exerciseSummary(vars.personId, exerciseId, sessionId) });
+      // A set of a workout already ended counts for the screen between workouts too. A summary fetched there
+      // just before it landed has that workout without it, and "Last time" kept that copy until the
+      // exercise was opened again (2026-12-27).
+      if (vars.mode !== 'session' && isCreateInEndedWorkout(vars.personId, vars.tempId)) {
+        client.invalidateQueries({ queryKey: queryKeys.exerciseSummary(vars.personId, exerciseId, null) });
+      }
       if (vars.mode !== 'session') {
         client.invalidateQueries({ queryKey: queryKeys.liveSession(vars.personId) });
       }
@@ -1057,7 +1063,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     },
   }));
 
-  // A suggested weight taken, or its Undo. It says what the target was as well as what it is now, so a
+  // A target moved (lib/raiseTarget.js). It says what the target was as well as what it is now, so a
   // replay, or one that waited while the target was changed elsewhere, does nothing. 204 for a step that has
   // gone; a routine that has gone is a 404, which is as done as it can be (EDIT_SET above says why).
   define(RAISE_TARGET_MUTATION_KEY, durable({
