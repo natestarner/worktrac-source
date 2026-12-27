@@ -86,7 +86,8 @@ export default function RoutinePage() {
   const routine = routineForSlot(plain, slot, programs);
   const week = routine !== plain && planOf(program).weeks.find((w) => w.lap === slot.lap && w.week === slot.week);
   const doing = program?.mine != null && program.mine.endedAt == null;
-  const home = routine?.programId != null ? programPath(routine.programId) : ROUTINES_PATH;
+  const programId = slot?.programId ?? routine?.programId;
+  const home = programId != null ? programPath(programId) : ROUTINES_PATH;
   const goBack = useGoBack(from === 'log' ? '/app/log' : home);
   const vocab = accountVocab(account?.vocab);
   // A routine marked for the group that asks nobody who is doing it: with privacy on Private it starts
@@ -126,7 +127,7 @@ export default function RoutinePage() {
           )
         }
       >
-        {BACK_TO[from] ?? (routine?.programId != null ? '← Program' : '← Routines')}
+        {BACK_TO[from] ?? (programId != null ? '← Program' : '← Routines')}
       </BackLink>
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
