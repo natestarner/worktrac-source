@@ -67,9 +67,11 @@ forEachConnectivityMode<void>('a workout in History can be saved as a routine', 
   setup: async (page, request) => {
     await registerHousehold(page, request, 'Odile');
     await pickExercise(page, 'Barbell Bench Press');
+    await page.getByLabel('Weight', { exact: false }).first().fill('95');
     await logSets(page, 2);
     await backToPicker(page);
     await pickExercise(page, 'Barbell Overhead Press');
+    await page.getByLabel('Weight', { exact: false }).first().fill('65');
     await logSets(page, 1);
     await endWorkout(page);
     await waitForOutboxDrain(page);
@@ -85,6 +87,12 @@ forEachConnectivityMode<void>('a workout in History can be saved as a routine', 
   assert: async (page) => {
     // Named after the kind of workout it was.
     await expect(routineBuilder(page).getByPlaceholder('Routine name (e.g. Push Day)')).toHaveValue('Upper push');
+    await expectSteps(page, [['Barbell Bench Press', '2 sets'], ['Barbell Overhead Press', '1 set']]);
+    // Timed, the player has no last time to fill in, so the weights lifted come along.
+    const timed = routineBuilder(page).getByRole('switch', { name: /^Timed/ });
+    await timed.click();
+    await expectSteps(page, [['Barbell Bench Press', '95 lb'], ['Barbell Overhead Press', '65 lb']]);
+    await timed.click();
     await expectSteps(page, [['Barbell Bench Press', '2 sets'], ['Barbell Overhead Press', '1 set']]);
   },
   afterReconnect: async (page) => {

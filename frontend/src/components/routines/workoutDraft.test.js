@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { clearExerciseIdMap, setExerciseIdMapping } from '../../lib/exerciseIdMap';
-import { hasUnsavedExercise, isDraftDirty, routineRequest, withSavedExercises } from './routineDraft';
+import { hasUnsavedExercise, isDraftDirty, routineRequest, setDraftTimed, setRowTarget, withSavedExercises } from './routineDraft';
 import { draftFromWorkout, usedRoutine } from './workoutDraft';
 
 const TEMP = 'temp-exercise-1';
@@ -54,6 +54,38 @@ describe('draftFromWorkout', () => {
 
     expect(steps(draft)).toEqual([[1, 1]]);
     expect(leftOut).toEqual(['Lift 99']);
+  });
+});
+
+// Self-paced, Log fills in last time's numbers; the timed player has nothing else to show, so there the workout's
+// weights are the person's targets, as its review would have kept them. Never the reps.
+describe('its weights, when Timed goes on', () => {
+  const targets = (draft) => draft.rows.map(({ targetWeight, targetReps, targetUnit }) => [targetWeight, targetReps, targetUnit]);
+  const timedFrom = (...entries) => setDraftTimed(draftFromWorkout(entries, { exerciseOf }).draft, true, exerciseOf);
+
+  it('are the targets, with no reps', () => {
+    const draft = timedFrom(entry(1, [set(), set()]), entry(2, [set({ weight: 20, unit: 'kg' })]), entry(3, [set({ weight: 0 })]));
+
+    expect(targets(draft)).toEqual([[100, null, 'lb'], [20, null, 'kg'], [null, null, null]]);
+    expect(draft.rows.every((r) => r.targetSets === null)).toBe(true);
+    expect(routineRequest(draft, 'lb', exerciseOf).exercises[0]).toMatchObject({ targetWeight: 100, targetReps: null, targetUnit: 'lb' });
+  });
+
+  it('are one for each round where the sets differed, warm-ups and another unit left out', () => {
+    const [row] = timedFrom(entry(1, [set({ weight: 45, warmup: true }), set(), set({ weight: 50, unit: 'kg' }), set({ weight: 110 })])).rows;
+
+    expect(row.targetSets.map((t) => [t.targetWeight, t.targetReps])).toEqual([[100, null], [110, null]]);
+    expect(row.targetWeight).toBe(100);
+  });
+
+  it('go again when Timed goes off, and a target somebody typed stays', () => {
+    const timed = timedFrom(entry(1, [set(), set({ weight: 110 })]), entry(2, [set()]));
+    const typed = setRowTarget(timed, timed.rows[1].key, { targetWeight: 80 }, 'lb');
+    const off = setDraftTimed(typed, false);
+
+    expect(targets(off)).toEqual([[null, null, null], [80, null, 'lb']]);
+    expect(off.rows[0].targetSets).toBeNull();
+    expect(targets(setDraftTimed(off, true, exerciseOf))).toEqual([[100, null, 'lb'], [80, null, 'lb']]);
   });
 });
 

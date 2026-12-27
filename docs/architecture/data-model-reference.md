@@ -568,8 +568,12 @@ dialog that held the routine, the search and its results in one scrolling panel 
 - **"Save as a routine"** (Nate, 2026-12-27: "I like this ... In the end workout card?") opens the builder with a
   workout already in it. `workoutDraft.js#draftFromWorkout` makes the draft: each exercise once, in the order it
   was first logged, with how many sets were done, named after `suggestedType` ("Lower body", then "Lower body 2").
-  - Not the weights and reps. A target stays put, so Log would keep opening at that day's numbers after the person
-    had passed them; a step without one fills in last time's.
+  - Self-paced, not the weights and reps. A target stays put, so Log would keep opening at that day's numbers after
+    the person had passed them; a step without one fills in last time's.
+  - Timed, the weights come along as the person's own targets, one a round where the sets differed: the timed player
+    fills in nothing, so the first time through would show no weight that Huddle knows. Never the reps. They sit
+    beside the draft's rows (`workoutWeights`), so the Timed switch puts them on and takes them off again, and a
+    target somebody typed stands (`routineDraft.js#setDraftTimed`). Nobody else in the household gets them.
   - From the end-workout card ("End and save as a routine") only where no set was logged in a routine, and only
     when the device can list the whole workout (its History loaded). It ends the workout like any End, then
     `SessionBar` opens the builder in place of the household question, the rating ask and the forced update.

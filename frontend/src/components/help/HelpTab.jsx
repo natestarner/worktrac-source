@@ -686,7 +686,9 @@ export default function HelpTab() {
           Or start from a workout you&rsquo;ve done. When you end one that didn&rsquo;t use a routine, tap{' '}
           <T>End and save as a routine</T>. For an older one, open <T>History</T>, tap its <T>&#8943;</T>, then{' '}
           <T>Save as a routine</T>. A new routine opens with the exercises in the order you did them and how
-          many sets of each, warm-ups not counted. Change anything you like, then tap <T>Save</T>.
+          many sets of each, warm-ups not counted. As you do it, Log fills in what you lifted last time. Turn
+          on <T>Timed</T> and the weights from that workout come along as your targets. Change anything you
+          like, then tap <T>Save</T>.
         </p>
         <p>
           Saving needs a connection, but nothing is lost without one. What you&rsquo;ve built stays

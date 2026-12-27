@@ -27,6 +27,7 @@ import HuddleMark from './HuddleMark';
 import Modal from './Modal';
 import OfflineDisabledWrap from './OfflineDisabledWrap';
 import ReadOnlyWrap from './ReadOnlyWrap';
+import { IconClipboardList } from './icons';
 
 // What "End workout" on the session bar opens: ONE sheet that asks the question and shows the
 // workout as a Huddle card while it asks. It replaced two dialogs in a row -- an "End this
@@ -567,7 +568,8 @@ export default function EndWorkoutSheet({
             </Button>
           </div>
           {canSaveAsRoutine && (
-            <Button variant="ghost" fullWidth onClick={() => handleEnd({ saveAs: entries })} style={{ marginTop: 'var(--space-2)' }}>
+            <Button variant="secondary" fullWidth onClick={() => handleEnd({ saveAs: entries })} style={{ marginTop: 'var(--space-2)' }}>
+              <IconClipboardList size={18} color="var(--color-accent-text)" />
               End and save as a routine
             </Button>
           )}

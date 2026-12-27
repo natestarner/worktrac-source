@@ -1,5 +1,6 @@
 import { isTempExerciseId, resolveExerciseId } from '../../lib/exerciseIdMap';
 import { formatRestTime } from '../../utils/datetime';
+import { sameTarget } from '../../utils/formatSet';
 import { arrayMove } from '@dnd-kit/sortable';
 import {
   MAIN,
@@ -367,9 +368,30 @@ export function toggleDraftTag(draft, name, suggestion) {
 // The Timed switch. On, every step with no settings yet takes its defaults (`exerciseOf(exerciseId)`
 // is the catalog lookup); off, nothing is lost, only hidden (keepingRounds).
 export function setDraftTimed(draft, timed, exerciseOf) {
-  if (!timed) return { ...keepingRounds(draft), timed: false };
-  return { ...draft, timed: true, rows: draft.rows.map((r) => withStepDefaults(r, exerciseOf?.(r.exerciseId))) };
+  if (!timed) return { ...keepingRounds({ ...draft, rows: draft.rows.map(withoutWorkoutWeights) }), timed: false };
+  return { ...draft, timed: true, rows: draft.rows.map((r) => withWorkoutWeights(withStepDefaults(r, exerciseOf?.(r.exerciseId)))) };
 }
+
+// A workout being saved as a routine has the weights lifted in it (workoutDraft.js, `workoutWeights`). They are
+// targets only while it is Timed, where the player has no other weight to show; self-paced, Log fills in last time's,
+// and a target would hold it back. A target somebody set stands, both ways.
+function withWorkoutWeights(row) {
+  if (!row.workoutWeights?.length || row.chosenExerciseId != null || !hasNoNumbers(row)) return row;
+  return { ...row, ...workoutTargets(row) };
+}
+
+function withoutWorkoutWeights(row) {
+  if (!row.workoutWeights?.length || row.chosenExerciseId != null) return row;
+  const filled = workoutTargets(row);
+  const untouched =
+    sameTarget(row, filled) &&
+    row.targetSets?.length === filled.targetSets?.length &&
+    (row.targetSets ?? []).every((t, i) => sameTarget(t, filled.targetSets[i]));
+  return untouched ? { ...row, targetWeight: null, targetUnit: null, targetSets: null } : row;
+}
+
+const workoutTargets = ({ workoutWeights }) => ({ ...workoutWeights[0], targetSets: ifDiffering(workoutWeights) });
+const hasNoNumbers = (row) => row.targetWeight == null && row.targetReps == null && !row.targetSets?.length;
 
 function padded(sets, rounds) {
   return [...sets, ...Array.from({ length: Math.max(0, rounds - sets.length) }, () => ({ ...sets[sets.length - 1] }))];

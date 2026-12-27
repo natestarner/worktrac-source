@@ -43,7 +43,7 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - `api/routines.js#routineBody` names every field sent: add new ones there.
 - Equipment is read from the name (`utils/exerciseEquipment.js`).
 - **"Save as a routine" only fills the draft** (`workoutDraft.js`, `useSaveAsRoutine`; the end-workout card and a
-  workout's ⋯ in History). Sets are kept, weights and reps are not. It opens in every mode: Save is the gated part.
+  workout's ⋯ in History). Sets are kept; the weights only while the draft is Timed; reps never. It opens in every mode: Save is the gated part.
 - Toasts drop in at the top (`.toast`), clear of the bar. Feedback inside a sheet is a line, never a toast.
 
 - **The builder starts simple** (Nate, 2026-12-27): what a routine doesn't use sits behind one "More options" line

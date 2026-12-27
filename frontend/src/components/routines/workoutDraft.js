@@ -5,26 +5,39 @@ import { appendExercises, draftFromRoutine, setRowSetCount } from './routineDraf
 
 // "Save as a routine" (Nate, 2026-12-27): a workout already done, as the draft of a new routine. Pure.
 //
-// Each exercise once, in the order it was first logged, with how many sets were done. NOT the weights and reps:
-// a target stays put, so Log would go on opening at today's numbers after the person had passed them, where a
-// step without one fills in last time's. Warm-ups aren't counted; an exercise with only warm-ups still comes.
+// Each exercise once, in the order it was first logged, with how many sets were done. NOT the weights and reps as
+// targets: a target stays put, so Log would go on opening at today's numbers after the person had passed them, where
+// a step without one fills in last time's. The timed player fills in nothing, so the weights come along beside the
+// rows (`workoutWeights`) and become the person's targets if Timed goes on (routineDraft.js#setDraftTimed). Never the
+// reps: those are what somebody manages, asked after each time through. Warm-ups aren't counted; an exercise with
+// only warm-ups still comes.
 //
 // `entries` are a workout's own ([{ exerciseId, exerciseName, sets }]), History's or the live one's. One that is no
 // longer in the library (`exerciseOf` has no row for it) can't be in a routine: `leftOut` has its name.
 export function draftFromWorkout(entries, { exerciseOf, routines = [] }) {
-  const sets = new Map();
+  const sets = new Map(); // exercise id -> its working sets
   const leftOut = [];
   for (const entry of entries) {
     const id = resolveExerciseId(entry.exerciseId);
-    if (exerciseOf(id)) sets.set(id, (sets.get(id) ?? 0) + entry.sets.filter(isWorkingSet).length);
+    if (exerciseOf(id)) sets.set(id, [...(sets.get(id) ?? []), ...entry.sets.filter(isWorkingSet)]);
     else leftOut.push(entry.exerciseName);
   }
   let draft = appendExercises(draftFromRoutine(null), [...sets.keys()], exerciseOf);
   for (const row of draft.rows) {
-    const count = sets.get(row.exerciseId);
-    if (count > 0) draft = setRowSetCount(draft, row.key, count);
+    const done = sets.get(row.exerciseId);
+    if (done.length > 0) draft = setRowSetCount(draft, row.key, done.length);
   }
+  draft = { ...draft, rows: draft.rows.map((row) => ({ ...row, workoutWeights: weightsOf(sets.get(row.exerciseId)) })) };
   return { draft: { ...draft, name: freeName(suggestedType(draft, exerciseOf), routines) }, leftOut };
+}
+
+// The weight of each set, as the builder's targets have them. A step's targets share one unit, so a set logged in
+// another one is passed over, like a set with no weight.
+function weightsOf(sets) {
+  const weighed = sets.filter((s) => Number(s.weight) > 0);
+  return weighed
+    .filter((s) => s.unit === weighed[0].unit)
+    .map((s) => ({ targetWeight: Number(s.weight), targetReps: null, targetUnit: s.unit ?? 'lb' }));
 }
 
 // The kind of workout it was ("Upper push"), or "Upper push 2" where there is one already. Nothing when the
