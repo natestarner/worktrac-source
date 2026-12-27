@@ -55,6 +55,8 @@ struct WatchSet: Codable, Equatable {
     var clockTimed: Bool?
     var weightNotRecorded: Bool?
     var repsNotRecorded: Bool?
+    /// No rest starts after it: a superset goes on to its next exercise.
+    var noRest: Bool?
     /// Changed or undone on the Watch since it was logged, this many times.
     var rev: Int?
 }

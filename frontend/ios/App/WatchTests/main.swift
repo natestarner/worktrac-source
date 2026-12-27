@@ -151,6 +151,66 @@ check(w.setNumber(7) == 2, "a set logged on the iPhone counts")
 w.change(.init(weight: 1, reps: 1, seconds: nil, at: t0, id: 70), of: w.step(7)!, for: 7, to: nil, now: t0 + 1000)
 check(w.setNumber(7) == 1, "until it is deleted here")
 
+print("Watch: a superset")
+/// Squat and plank around three times, then Lat Pulldown. `sets`: logged on the iPhone.
+func superset(sets: String = "[]", active: String = "null", index: Int = 0) -> WatchPlan {
+    var tree = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(aimed(sets: sets, active: active, index: index))) as! [String: Any]
+    var people = tree["people"] as! [[String: Any]], routines = people[0]["routines"] as! [[String: Any]]
+    var steps = routines[0]["steps"] as! [[String: Any]]
+    for i in 0...1 { (steps[i]["sets"], steps[i]["loop"]) = (3, 0) }
+    steps.append(["stepId": 13, "exerciseId": 5, "name": "Lat Pulldown", "hold": false, "bodyweight": false])
+    routines[0]["steps"] = steps
+    people[0]["routines"] = routines
+    tree["people"] = people
+    return try! JSONDecoder().decode(WatchPlan.self, from: JSONSerialization.data(withJSONObject: tree))
+}
+w = fresh(superset())
+w.start(w.person!.routines[0], for: 7, now: t0)
+check(w.goal(7) == 3 && !w.isDone(7) && w.nextIndex(7) == 1, "its rounds are the sets to do")
+for round in 1...3 {
+    let at = t0 + Double(round) * 100_000
+    w.log(w.draft(7), for: 7, now: at)
+    check(w.isDone(7) && w.nextIndex(7) == 1 && w.rest(7, now: at + 1000) == nil, "round \(round): one set, on to the next, and no rest yet")
+    check(w.sets.last!.noRest == true && w.outbox.last { $0.set != nil }!.set!.noRest == true, "which the iPhone hears")
+    w.go(to: 1, for: 7, now: at + 2000)
+    check(!w.isDone(7), "round \(round): nothing done here yet")
+    w.log(w.draft(7), for: 7, now: at + 3000)
+    check(w.isDone(7) && w.rest(7, now: at + 4000) != nil && w.sets.last!.noRest == nil, "round \(round): the last one starts the rest")
+    check(w.nextIndex(7) == (round < 3 ? 0 : 2), round < 3 ? "and Next goes back to the first" : "and after the last round Next leaves it")
+    if round < 3 {
+        w.go(to: 0, for: 7, now: at + 5000)
+        check(w.rest(7, now: at + 6000) != nil && !w.isDone(7), "where the rest goes on")
+    }
+}
+w.go(to: 2, for: 7, now: t0 + 310_000)
+check(w.rest(7, now: t0 + 311_000) == nil && w.nextIndex(7) == nil, "leaving it ends the rest")
+
+w = fresh(superset())
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.go(to: 1, for: 7, now: t0 + 1000)
+check(w.nextIndex(7) == 2 && !w.isDone(7), "with nothing logged, Next steps on through it")
+w.go(to: 0, for: 7, now: t0 + 2000)
+w.log(w.draft(7), for: 7, now: t0 + 3000)
+w.log(w.draft(7), for: 7, now: t0 + 4000)
+check(w.rest(7, now: t0 + 5000) != nil && w.nextIndex(7) == 1, "the same exercise again is a rest too")
+w.go(to: 1, for: 7, now: t0 + 6000)
+w.log(w.draft(7), for: 7, now: t0 + 7000)
+check(!w.isDone(7) && w.nextIndex(7) == 0, "one behind has a set to catch up")
+w.go(to: 0, for: 7, now: t0 + 8000)
+w.go(to: 1, for: 7, now: t0 + 9000)
+check(w.nextIndex(7) == 2, "once around with nothing logged, Next leaves it")
+w.go(to: 0, for: 7, now: t0 + 10_000)
+w.swap(to: 5, for: 7, now: t0 + 11_000)
+w.log(w.draft(7), for: 7, now: t0 + 12_000)
+check(w.nextIndex(7) == 1, "an exercise done instead is still in it")
+
+w = fresh(superset(sets: #"[{"id":"1","stepId":11}]"#, active: "a"))
+check(w.isDone(7) && w.nextIndex(7) == 1, "a set logged on the iPhone counts")
+w.take(superset(sets: #"[{"id":"1","stepId":11},{"id":"2","stepId":12}]"#, active: "a", index: 1), login: "1:2", held: [], now: t0 + 1000)
+check(w.isDone(7) && w.nextIndex(7) == 0, "moved on there too")
+w.take(superset(sets: #"[{"id":"1","stepId":11},{"id":"2","stepId":12}]"#, active: "a", index: 0), login: "1:2", held: [], now: t0 + 2000)
+check(!w.isDone(7) && w.nextIndex(7) == 1, "and round two starts with nothing done")
+
 print("Watch: an exercise twice in a routine")
 func twice() -> WatchPlan {
     var tree = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(plan(at: t0))) as! [String: Any]

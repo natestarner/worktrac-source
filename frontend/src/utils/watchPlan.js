@@ -13,6 +13,7 @@ import { isBodyweightLoad } from './exerciseLoad';
 import { exerciseMuscles, muscleName } from './muscles';
 import { recentExerciseIds } from './recentExercises';
 import { isTimedRoutine, stepTarget, stepTargetText } from './timedSteps';
+import { loopAt } from './routineLoops';
 import { formatTarget } from './formatSet';
 import { resolveRestTargetSeconds } from './restTarget';
 import { watchPlay } from './watchTimed';
@@ -149,22 +150,25 @@ export function runsOnWatch(routine) {
   return steps.length > 0 && steps.every((s) => known(s.exerciseId));
 }
 
-function aimsOf(step, exercise, unit) {
-  const target = stepTarget(step, exercise);
-  if (!target) return { target: null };
+// `loop` is a superset or circuit to go around (routineLoops.js), by where its first step is.
+function aimsOf(step, exercise, unit, loop) {
+  const target = stepTarget(step, exercise, loop?.rounds);
+  const group = loop ? { sets: loop.rounds, ...(loop.around ? { loop: loop.steps[0] } : {}) } : {};
+  if (!target) return { target: null, ...group };
   return {
-    target: stepTargetText(step, exercise),
+    target: stepTargetText(step, exercise, loop?.rounds) || null,
     sets: target.count,
     aims: target.sets.map((t) => ({
       weight: t.targetWeight == null ? null : inUnit(t.targetWeight, t.targetUnit, unit),
       reps: t.targetReps,
     })),
+    ...group,
   };
 }
 
 function watchRoutine(routine, { person, unit, exercisesById, playsTimed }) {
   const timed = playsTimed && isTimedRoutine(routine);
-  const steps = routine.exercises.map((step) => {
+  const steps = routine.exercises.map((step, i) => {
     const exerciseId = resolveExerciseId(step.exerciseId);
     const exercise = exercisesById[exerciseId] ?? exercisesById[step.exerciseId];
     return {
@@ -176,7 +180,7 @@ function watchRoutine(routine, { person, unit, exercisesById, playsTimed }) {
       // An untimed routine's target also says how many sets and what each starts from, which the Watch
       // fills in by the Log screen's rule (WatchWorkout.draft). `aims` has one entry per set, or the one
       // that is for every set.
-      ...(isTimedRoutine(routine) ? { target: formatTarget(step) } : aimsOf(step, exercise, unit)),
+      ...(isTimedRoutine(routine) ? { target: formatTarget(step) } : aimsOf(step, exercise, unit, loopAt(routine, i))),
       ...noteOf(step.note),
     };
   });

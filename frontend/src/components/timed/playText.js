@@ -97,7 +97,7 @@ export function placeShort(view) {
 }
 
 // A circuit that goes by its one exercise's name isn't said: the exercise is already the title.
-const circuitTitle = (circuit) => (circuit && !circuit.single ? (circuit.name ?? '') : '');
+export const circuitTitle = (circuit) => (circuit && !circuit.single ? (circuit.name ?? '') : '');
 
 function roundText(view) {
   return view.rounds > 1 && view.round ? `${RoundWord(view.circuit)} ${view.round} of ${view.rounds}` : '';

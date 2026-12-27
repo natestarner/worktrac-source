@@ -30,6 +30,22 @@ it('gives the Watch the player’s own segments, and what each step saves', () =
   expect(play.steps[4]).toMatchObject({ name: 'Bench', target: null, weightNotRecorded: true, repsNotRecorded: true });
 });
 
+it('says where a step is in its own circuit, and which one is coming', () => {
+  const several = {
+    ...routine,
+    circuits: [{ id: 1, name: null, rounds: 2, restAfterSeconds: 90 }, { id: 2, name: 'Core', rounds: 3, oneAtATime: true, roundRestSeconds: 15 }],
+    exercises: routine.exercises.slice(0, 2).map((step, i) => ({ ...step, circuitId: i + 1 })).concat(
+      { ...routine.exercises[1], id: 24, circuitId: 2 }, routine.exercises[2]),
+  };
+  const play = watchPlay(several, options);
+  expect(play.steps.map((s) => s.turn)).toEqual([
+    'Set 1 of 2', 'Set 2 of 2', 'Set 1 of 3', 'Set 2 of 3', 'Set 3 of 3', 'Set 1 of 3', 'Set 2 of 3', 'Set 3 of 3', undefined,
+  ]);
+  // The Watch's own "Round 2 of 3" counts one circuit's rounds, so it is given none to count.
+  expect(play.steps.every((s) => s.round == null)).toBe(true);
+  expect(play.segments.filter((s) => s.circuit)).toEqual([{ kind: 'rest', step: 1, seconds: 90, circuit: 'Core' }]);
+});
+
 it('hands a run to the Watch and takes it back exactly where it was', () => {
   const run = done(start(), T + 40_000);
   expect(withWatchState(run, 7, watchTimed(run, options).state)).toEqual({ ...run, undone: {} });
