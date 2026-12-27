@@ -225,7 +225,7 @@ public class RoutineShareService {
                                             imageKeys.get(a.getExercise().getId())))
                                     .toList(),
                             muscles.getOrDefault(exercise.getId(), ExerciseMuscles.NONE).primary(),
-                            exercise.countsTowardMuscles(), exercise.getDistanceStyle(),
+                            exercise.countsTowardMuscles(), exercise.getDistanceStyle(), exercise.getLoadType(),
                             placed.of(step) == null ? null : placed.indexOf(step) + 1L);
                 })
                 .toList();

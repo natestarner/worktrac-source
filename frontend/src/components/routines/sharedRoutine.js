@@ -15,13 +15,14 @@ export function isCopyOf(routine, { code, sharedBy, name }) {
 // the routine page counts it ("an exercise used twice counts once"). Pure.
 export function routineFromShared(shared) {
   const exerciseById = new Map();
-  const keyOf = ({ exerciseName, imageKey, trackingType, primaryMuscles, countsTowardMuscles, distanceStyle }) => {
+  const keyOf = ({ exerciseName, imageKey, trackingType, primaryMuscles, countsTowardMuscles, distanceStyle, loadType }) => {
     const key = `shared:${trackingType ?? ''}:${exerciseName}`;
-    // The muscles and measure are what a workout type is suggested from (utils/workoutType.js); an alternative
+    // The muscles and measure are what a workout type is suggested from (utils/workoutType.js), and the load type
+    // what says "No equipment"; an alternative
     // has none, and is replaced by the step that has them.
     const held = exerciseById.get(key);
     if (!held || (!held.primaryMuscles && primaryMuscles)) {
-      exerciseById.set(key, { id: key, name: exerciseName, imageKey: imageKey ?? null, trackingType, primaryMuscles, countsTowardMuscles, distanceStyle });
+      exerciseById.set(key, { id: key, name: exerciseName, imageKey: imageKey ?? null, trackingType, primaryMuscles, countsTowardMuscles, distanceStyle, loadType });
     }
     return key;
   };

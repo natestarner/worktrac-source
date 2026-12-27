@@ -19,7 +19,7 @@ export default function SharedCover({ logo = null, drawings, tags, sharedBy, nam
       </div>
       <p className="shared-cover-facts">
         <span className="shared-cover-lead">{facts.lead}</span>
-        {facts.rest.map((fact) => ` · ${fact}`).join('')}
+        {facts.rest.map((fact) => `\u00a0· ${fact}`).join('')}{/* so a wrapped line never starts with the dot */}
       </p>
     </div>
   );
