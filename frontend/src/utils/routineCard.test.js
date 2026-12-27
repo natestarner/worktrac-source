@@ -109,7 +109,7 @@ describe('drawingGroups and drawingsLabel', () => {
   it('shows each exercise once, in play order, in one group on a standard routine', () => {
     const routine = { rounds: 3, exercises: [step(1, 'Run'), step(2, 'Plank'), step(1, 'Run')] };
     expect(drawingGroups(routine)).toEqual([
-      { section: 'main', items: [{ exerciseId: 1, name: 'Run' }, { exerciseId: 2, name: 'Plank' }], repeats: null },
+      { key: 'main', items: [{ exerciseId: 1, name: 'Run' }, { exerciseId: 2, name: 'Plank' }], repeats: null },
     ]);
     expect(drawingsLabel(routine)).toBe('2 exercises: Run, Plank');
   });
@@ -126,9 +126,9 @@ describe('drawingGroups and drawingsLabel', () => {
       ],
     };
     const groups = drawingGroups(routine);
-    expect(groups.map((g) => [g.section, g.items.length, g.repeats])).toEqual([
+    expect(groups.map((g) => [g.key, g.items.length, g.repeats])).toEqual([
       ['warmup', 1, null],
-      ['main', 2, 3],
+      ['circuit-only', 2, 3],
       ['cooldown', 1, null],
     ]);
   });

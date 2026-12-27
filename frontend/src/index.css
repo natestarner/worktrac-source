@@ -15434,6 +15434,7 @@ p.household-plates-note + .household-plates {
   --run-col: 78px;
   --run-pic: 60px;
   --run-gap: var(--space-2);
+  --run-part: 0px;
   /* The first picture lines up with the routine's name, not its wider column. */
   /* Never below 0: a negative padding is dropped, and the outline then stood 6px left of its picture. */
   --run-inset: max(0px, calc(var(--run-pad) - (var(--run-col) - var(--run-pic)) / 2));
@@ -15500,6 +15501,14 @@ p.household-plates-note + .household-plates {
   }
 }
 
+/* "Round 1 of 3" is longer than "3 of 8": on the narrowest phones it left the routine's name three letters. The
+   checks and counts on the pictures say it too. */
+@media (max-width: 359px) {
+  .routine-run-place--round {
+    display: none;
+  }
+}
+
 .routine-run-row {
   position: relative;
   display: flex;
@@ -15534,8 +15543,60 @@ p.household-plates-note + .household-plates {
   border: 2.5px solid var(--color-accent);
   border-radius: 19px;
   pointer-events: none;
-  transform: translateX(calc(var(--step) * (var(--run-col) + var(--run-gap))));
+  transform: translateX(calc(var(--step) * (var(--run-col) + var(--run-gap)) + var(--off, 0) * var(--run-part)));
   transition: transform var(--dur-slow) var(--ease-out);
+}
+
+/* A superset or circuit: the routine cards' line (.routine-drawing-repeats) under its names, from the first
+   picture's edge to the last one's. */
+.routine-run-row--loops {
+  --run-part: 10px;
+  padding-bottom: 17px;
+  margin-bottom: -2px;
+}
+
+.routine-run-step--starts {
+  margin-left: var(--run-part);
+}
+
+.routine-run-loop {
+  --run-picture-edge: calc((var(--run-col) - var(--run-pic)) / 2);
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--run-inset) + var(--step) * (var(--run-col) + var(--run-gap)) + var(--off) * var(--run-part) + var(--run-picture-edge));
+  width: calc(var(--more) * (var(--run-col) + var(--run-gap)) + var(--run-pic));
+  height: 14px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.routine-run-loop::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-accent);
+}
+
+/* Stays in view while a group wider than the row scrolls by. */
+.routine-run-loop-count {
+  position: sticky;
+  left: var(--space-6);
+  right: var(--space-6);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  background: var(--color-surface);
+  color: var(--color-accent-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
 }
 
 .routine-run-step {
@@ -15718,6 +15779,10 @@ p.household-plates-note + .household-plates {
 
   .routine-run-main {
     padding: var(--space-3) 0 14px;
+  }
+
+  .routine-run-row--loops {
+    margin-bottom: -6px;
   }
 
   .routine-run-step-name {

@@ -82,6 +82,12 @@ export function segmentsOf(steps, roundRest = null) {
     const timed = step.stepMode === COUNTDOWN && !needsTime(step) && step.durationSeconds > 0;
     segments.push({ kind: STEP, step: index, seconds: timed ? step.durationSeconds : null });
     const next = list[index + 1];
+    // In a circuit each step carries the rest that follows it (playSteps.js#turnsOf).
+    if (step.circuit) {
+      const { seconds, before } = step.rest ?? {};
+      if (next && step.rest) segments.push({ kind: REST, step: index, seconds, ...(before === 'step' ? {} : { roundRest: true, before }) });
+      return;
+    }
     if (next && sectionOf(step) === MAIN && sectionOf(next) === MAIN && (next.round ?? 1) !== (step.round ?? 1)) {
       if (roundRest?.untilReady) segments.push({ kind: REST, step: index, seconds: null, roundRest: true });
       else if (roundRest?.seconds > 0) segments.push({ kind: REST, step: index, seconds: roundRest.seconds, roundRest: true });
@@ -93,9 +99,11 @@ export function segmentsOf(steps, roundRest = null) {
   return segments;
 }
 
-// The part of the routine a step belongs to: the warm-up, a round of the workout, or the cool-down.
+// The part of the routine a step belongs to: the warm-up, a round of the workout, or the cool-down. Of several
+// circuits each is one part: a bar per round of them all would be too thin to read.
 export function partKeyOf(step) {
   const section = sectionOf(step);
+  if (step?.circuit && (step.circuit.count > 1 || step.circuit.sets)) return `circuit-${step.circuit.index}`;
   return section === MAIN ? `round-${step?.round ?? 1}` : section;
 }
 
@@ -117,7 +125,7 @@ export function partsOf(run) {
     if (!part || part.key !== key) {
       const step = run.steps[segment.kind === READY ? 0 : segment.roundRest ? segment.step + 1 : segment.step];
       const section = sectionOf(step);
-      part = { key, section, round: section === MAIN ? (step?.round ?? 1) : null, segments: [], steps: 0 };
+      part = { key, section, circuit: step?.circuit ?? null, round: section === MAIN ? (step?.round ?? 1) : null, segments: [], steps: 0 };
       parts.push(part);
     }
     part.segments.push(i);
@@ -568,11 +576,13 @@ export function viewOf(run, now) {
       (sum, i) => sum + (over || i < run.seg ? 1 : i === run.seg ? (progress ?? 0) : 0),
       0,
     );
-    return { key: part.key, section: part.section, round: part.round, steps: part.steps, segmentCount: part.segments.length, fill: done / part.segments.length, has: part.segments.includes(run.seg) };
+    return { key: part.key, section: part.section, circuit: part.circuit, round: part.round, steps: part.steps, segmentCount: part.segments.length, fill: done / part.segments.length, has: part.segments.includes(run.seg) };
   });
   const partIndex = Math.max(0, parts.findIndex((p) => p.has));
   const part = parts[partIndex];
   const focusIndex = segment.kind === STEP ? segment.step : segment.kind === READY ? 0 : segment.step + 1;
+  const focus = run.steps[Math.min(focusIndex, run.steps.length - 1)];
+  const circuit = focus?.circuit ?? null;
   const partKey = part?.key;
   let stepInPart = 0;
   for (let i = 0; i <= Math.min(focusIndex, run.steps.length - 1); i += 1) {
@@ -603,10 +613,13 @@ export function viewOf(run, now) {
     paused: run.pausedAt != null,
     people,
     // Rounds and sections (the player hand-off).
-    rounds: run.rounds ?? 1,
+    rounds: circuit?.rounds ?? run.rounds ?? 1,
     roundRest: !!segment.roundRest,
     section: part?.section ?? MAIN,
-    round: part?.round ?? null,
+    round: circuit ? focus.round : (part?.round ?? null),
+    // The circuit of a routine that has them, and what a rest in it leads to: 'round' or 'circuit'.
+    circuit,
+    before: segment.before ?? null,
     parts,
     partIndex,
     stepInPart: Math.max(1, stepInPart),
@@ -661,7 +674,7 @@ export function stepAlertsFrom(run, now, nameOf = () => null) {
       break;
     }
     if (next.kind === REST) {
-      const title = next.seconds == null ? 'Ready for the next round?' : `Rest ${formatClock(next.seconds)}`;
+      const title = next.seconds == null ? `Ready for the next ${nextUp(caught, next)}?` : `Rest ${formatClock(next.seconds)}`;
       alerts.push({ at, title, body: upNextBody(caught, next.step + 1, nameOf) });
     } else {
       const step = shownStep(caught, next.step, currentPeople(caught));
@@ -670,6 +683,11 @@ export function stepAlertsFrom(run, now, nameOf = () => null) {
     }
   }
   return alerts.filter((alert) => alert.at > now);
+}
+
+function nextUp(run, segment) {
+  if (segment.before === 'circuit') return 'circuit';
+  return run.steps[segment.step].circuit?.sets ? 'set' : 'round';
 }
 
 function upNextBody(run, stepIndex, nameOf) {

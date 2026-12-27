@@ -40,11 +40,11 @@ import { stepOptions, targetFor } from '../../utils/stepAlternatives';
 import { keepStepChoice } from '../../lib/stepChoice';
 import SwapSheet from '../swap/SwapSheet';
 import { LOAD_BODYWEIGHT, loadTypeOf, weightLabel as nameOfWeight } from '../../utils/exerciseLoad';
-import { COOLDOWN, MAIN, SECTION_NAMES, WARMUP } from '../../utils/timedSteps';
+import { MAIN, SECTIONS, SECTION_NAMES } from '../../utils/timedSteps';
 import { formatRestTime } from '../../utils/datetime';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import { LOG_PATH } from '../log/searchRoute';
-import { reviewState, targetText } from './playText';
+import { RoundWord, reviewState, roundWord, targetText } from './playText';
 import { usePutAwayRun } from './usePutAwayRun';
 import { followPath } from './playRoutes';
 import { capitalize } from '../../utils/accountVocab';
@@ -425,8 +425,8 @@ export default function TimedReview() {
           line={openLine}
           exercise={byId.get(String(openLine.exerciseId)) ?? { id: openLine.exerciseId }}
           context={[
-            isStructured(linesOf(openPerson.personId)) || rounds > 1 ? SECTION_NAMES[openLine.section] : null,
-            openLine.rounds.length > 1 ? `${openLine.rounds.length} rounds` : null,
+            isStructured(linesOf(openPerson.personId)) || rounds > 1 ? (openLine.circuit?.name ?? SECTION_NAMES[openLine.section]) : null,
+            openLine.rounds.length > 1 ? `${openLine.rounds.length} ${roundWord(openLine.circuit)}s` : null,
             openLine.note,
           ]
             .filter(Boolean)
@@ -447,28 +447,24 @@ export default function TimedReview() {
 
 // The lines under the builder's headings and containers: one list under "Exercises" for a routine
 // with no sections, else Warm-up / Workout / Cool-down, with the repeat box around a Workout that
-// plays two or more rounds.
+// plays two or more rounds, and a box for each circuit of one that has them.
 function ReviewList({ lines, rounds, byId, who, onOpen }) {
   const structured = isStructured(lines) || rounds > 1;
-  const groups = structured
-    ? [WARMUP, MAIN, COOLDOWN]
-        .map((section) => ({ section, lines: lines.filter((l) => l.section === section) }))
-        .filter((g) => g.lines.length > 0)
-    : [{ section: null, lines }];
   return (
     <div className="review-sections">
-      {groups.map(({ section, lines: sectionLines }) => {
-        const repeats = section === MAIN && rounds > 1;
-        const heading = section ? SECTION_NAMES[section] : 'Exercises';
+      {groupsIn(lines).map(({ section, circuit, lines: inGroup }) => {
+        const plays = circuit?.rounds ?? (section === MAIN ? rounds : 1);
         return (
           <RoutineSection
-            key={heading}
-            heading={heading}
-            repeats={repeats}
-            rounds={rounds}
-            count={exercisesIn(sectionLines)}
+            key={circuit ? `circuit-${circuit.index}` : section}
+            heading={circuit?.index > 0 ? null : structured ? SECTION_NAMES[section] : 'Exercises'}
+            name={circuit?.name}
+            repeats={plays > 1}
+            rounds={plays}
+            count={exercisesIn(inGroup)}
+            status={circuit ? (plays > 1 ? `${plays} ${roundWord(circuit)}s` : 'Plays once') : undefined}
           >
-            {sectionLines.map((line) => (
+            {inGroup.map((line) => (
               <ReviewLine
                 key={line.key}
                 line={line}
@@ -482,6 +478,15 @@ function ReviewList({ lines, rounds, byId, who, onOpen }) {
       })}
     </div>
   );
+}
+
+// The lines in the order they played, together by section, and by circuit where the workout has them.
+function groupsIn(lines) {
+  return SECTIONS.flatMap((section) => {
+    const inSection = lines.filter((l) => l.section === section);
+    const circuits = new Map(inSection.map((l) => [l.circuit?.index, l.circuit ?? null]));
+    return [...circuits].map(([index, circuit]) => ({ section, circuit, lines: inSection.filter((l) => l.circuit?.index === index) }));
+  });
 }
 
 // A line's numbers, with an empty box for each one nobody knows ("?" in lineText). Blanks side by side
@@ -557,8 +562,8 @@ function ReviewSwap({ run, line, personId, who, byId, catalog, onDone, onClose }
       onDone={() => onDone(on, picked, keep && !isUsual ? picked : null)}
     >
       {rounds.length > 1 && (
-        <div className="swap-rounds" role="group" aria-label="Which rounds">
-          <span className="review-field-label">Rounds</span>
+        <div className="swap-rounds" role="group" aria-label={`Which ${roundWord(line.circuit)}s`}>
+          <span className="review-field-label">{RoundWord(line.circuit)}s</span>
           <span className="swap-rounds-list">
             {rounds.map(({ row, n }) => (
               <button
@@ -571,7 +576,7 @@ function ReviewSwap({ run, line, personId, who, byId, catalog, onDone, onClose }
                   setOn((list) => (!list.includes(row.index) ? [...list, row.index].sort((a, b) => a - b) : list.length > 1 ? list.filter((i) => i !== row.index) : list))
                 }
               >
-                Round {n}
+                {RoundWord(line.circuit)} {n}
               </button>
             ))}
           </span>
@@ -683,15 +688,15 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
       )}
 
       {line.showsWeight && !line.timed && open.length > 1 && (
-        <RoundSwitch label="Different weight each round" checked={split} onChange={onSplit} />
+        <RoundSwitch label={`Different weight each ${roundWord(line.circuit)}`} checked={split} onChange={onSplit} />
       )}
       {line.showsWeight && !split && open.length > 0 && (
         <div className="review-field-row">
           <span className="review-field-label">
             {weightLabel}
-            {many && <small>Every round</small>}
+            {many && <small>Every {roundWord(line.circuit)}</small>}
           </span>
-          {weightField(null, many ? `${weightLabel}, every round` : weightLabel)}
+          {weightField(null, many ? `${weightLabel}, every ${roundWord(line.circuit)}` : weightLabel)}
         </div>
       )}
 
@@ -705,7 +710,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
       {split && <RoundHeadings weight={weightLabel} checks />}
       {rounds.map((row, i) => {
         // Its own number: a swap can leave a line with rounds 2 and 3.
-        const label = many ? `Round ${row.round ?? i + 1}` : line.timed ? 'Time' : 'Reps';
+        const label = many ? `${RoundWord(line.circuit)} ${row.round ?? i + 1}` : line.timed ? 'Time' : 'Reps';
         if (row.saved) {
           return (
             <div key={row.index} className="review-field-row">
@@ -770,7 +775,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
             </Button>
           ) : (
             <Button variant="secondary" onClick={() => onChange(openIndexes, { ticked: false })}>
-              {many ? 'Don’t save any rounds' : 'Don’t save this'}
+              {many ? `Don’t save any ${roundWord(line.circuit)}s` : 'Don’t save this'}
             </Button>
           ))}
         <Button variant="primary" onClick={onClose} className="step-editor-done">

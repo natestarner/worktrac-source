@@ -33,6 +33,11 @@ import { PLAYING, REVIEW, SEGMENT, catchUp, segmentsOf, viewOf } from './timedPl
 
 export const SNAPSHOT_VERSION = 1;
 
+// A run with circuits (V205) says so in its version. Its steps carry the rests between them, which a phone that
+// isn't updated would leave out, and so play a different second of the routine: better that it can't join. Every
+// other run is version 1, for phones of any age.
+export const CIRCUITS_SNAPSHOT_VERSION = 2;
+
 // The run's group key: the follower's own, else the key every person's run shares.
 export function groupKeyOf(run) {
   if (!run) return null;
@@ -75,7 +80,7 @@ export function snapshotOf(run, offsetMs = 0) {
   const undone = stepLogOf(run, run.undone);
   for (const entry of Object.values(undone)) entry.endedAt = toServer(entry.endedAt, offsetMs);
   return {
-    v: SNAPSHOT_VERSION,
+    v: run.steps.some((s) => s.circuit) ? CIRCUITS_SNAPSHOT_VERSION : SNAPSHOT_VERSION,
     key: groupKeyOf(run),
     routineId: run.routineId,
     routineName: run.routineName ?? null,
@@ -114,7 +119,8 @@ export function snapshotOf(run, offsetMs = 0) {
 export function parseSnapshot(state) {
   try {
     const snapshot = typeof state === 'string' ? JSON.parse(state) : state;
-    if (!snapshot || snapshot.v !== SNAPSHOT_VERSION || !Array.isArray(snapshot.steps) || typeof snapshot.seg !== 'number') {
+    const known = snapshot?.v === SNAPSHOT_VERSION || snapshot?.v === CIRCUITS_SNAPSHOT_VERSION;
+    if (!known || !Array.isArray(snapshot.steps) || typeof snapshot.seg !== 'number') {
       return null;
     }
     return snapshot;

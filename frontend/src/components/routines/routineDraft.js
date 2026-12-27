@@ -7,8 +7,12 @@ import {
   ROUTINE_STANDARD,
   ROUTINE_TIMED,
   ifDiffering,
+  circuitIndexOf,
+  circuitsOf,
   isTimedRoutine,
+  restOf,
   roundTargets,
+  roundsAt,
   roundsOf,
   sectionOf,
   sectionRank,
@@ -19,6 +23,7 @@ import {
   withStepDefaults,
 } from '../../utils/timedSteps';
 import { carriedTarget, writtenStep } from '../../utils/stepAlternatives';
+import { inPlayOrder, keepingRounds, sameBox, startingTimes, withoutEmpty } from './draftCircuits';
 
 // The routine builder's draft: everything on the page, kept per person in AppStateContext
 // (PERSON_DEFAULTS.routineDraft), which is written to localStorage synchronously. That is what keeps
@@ -97,6 +102,10 @@ import { carriedTarget, writtenStep } from '../../utils/stepAlternatives';
 // Rows are kept in section order (warm-up, main, cool-down) after every change, so the page draws
 // each section as one run of rows and the request is already in the order the server keeps. A draft
 // persisted before sections has none of these: one round, every row main.
+//
+// Circuits (V205, draftCircuits.js). `circuits` is null while the Workout is one plain group, whose rounds and
+// rest are the three fields above; otherwise it is the list, and each Workout row names its own (`circuitId`).
+// Undefined is an older draft, like `targetSets` above.
 
 function settingsOf(r) {
   return [r.stepMode ?? null, r.durationSeconds ?? null, r.restAfterSeconds ?? null, r.note ?? null, sectionOf(r)];
@@ -106,19 +115,29 @@ function roundsPartOf(d) {
   return [roundsOf(d), d?.roundRestSeconds > 0 ? d.roundRestSeconds : null, d?.roundRestUntilReady === true];
 }
 
-// Stable: each section keeps its own order.
-function inSectionOrder(rows) {
-  return rows
-    .map((r, i) => [r, i])
-    .sort((a, b) => sectionRank(sectionOf(a[0])) - sectionRank(sectionOf(b[0])) || a[1] - b[1])
-    .map(([r]) => r);
+// Each circuit as it is saved. A plain Workout's only one says its rounds, so turning Timed off and on again,
+// which makes a list of it, changes nothing.
+function circuitsPartOf(d) {
+  const restPart = (seconds, untilReady) => {
+    const rest = restOf(seconds, untilReady);
+    return rest && [rest.seconds, rest.untilReady];
+  };
+  return circuitsOf(d).map((c, i, all) => [
+    c.name?.trim() || null,
+    c.rounds,
+    c.oneAtATime === true,
+    restPart(c.roundRestSeconds, c.roundRestUntilReady),
+    i < all.length - 1 ? restPart(c.restAfterSeconds, c.restAfterUntilReady) : null,
+  ]);
 }
+
+const circuitPlaceOf = (row, draft) => (sectionOf(row) === MAIN ? circuitIndexOf(row, circuitsOf(draft)) : 0);
 
 // How many targets a row's list is kept to: its rounds in a timed routine's Workout, else its sets. A
 // timed routine never cuts the list below the sets it had, which are waiting for Timed to go off.
 function listLength(row, draft) {
   const sets = setCountOf({ targetSetCount: row.targetSetCount, targetSets: isTimedRoutine(draft) ? null : row.targetSets }) ?? 1;
-  return isTimedRoutine(draft) && sectionOf(row) === MAIN ? Math.max(roundsOf(draft), sets) : sets;
+  return isTimedRoutine(draft) && sectionOf(row) === MAIN ? Math.max(roundsAt(draft, row), sets) : sets;
 }
 
 function differingList(row, draft) {
@@ -167,6 +186,7 @@ function stepsOf(rows, draft) {
       (r.alternatives ?? []).map((a) => [a.exerciseId, a.note?.trim() || null]),
       r.chosenExerciseId ?? null,
       others.map(([id, t]) => [id, t.targetWeight ?? null, t.targetReps ?? null, ...targetPart(t, draft)]),
+      circuitPlaceOf(r, draft),
     ];
   });
 }
@@ -190,6 +210,7 @@ export function draftFromRoutine(routine) {
       restAfterSeconds: e.restAfterSeconds ?? null,
       note: e.note ?? null,
       section: sectionOf(e),
+      circuitId: e.circuitId ?? null,
       alternatives: e.alternatives?.map(({ exerciseId, note }) => ({ exerciseId, note: note ?? null })),
       chosenExerciseId: null,
       loadedChoice: chosenExerciseId,
@@ -200,7 +221,8 @@ export function draftFromRoutine(routine) {
     const kinds = { [e.exerciseId]: e.trackingType, [chosenExerciseId]: e.chosen?.trackingType };
     return checked(row, chosenExerciseId, (id) => ({ trackingType: kinds[id] }));
   });
-  const rows = inSectionOrder(loaded);
+  const circuits = routine?.circuits?.length > 0 ? routine.circuits : routine && routine.circuits === undefined ? undefined : null;
+  const rows = inPlayOrder(loaded, { circuits });
   const name = routine?.name ?? '';
   const rounds = roundsOf(routine);
   const roundRestSeconds = routine?.roundRestSeconds > 0 ? routine.roundRestSeconds : null;
@@ -218,9 +240,10 @@ export function draftFromRoutine(routine) {
     rounds,
     roundRestSeconds,
     roundRestUntilReady,
+    circuits,
     rows,
     nextKey: rows.length + 1,
-    base: { name, family, timed, rounds, roundRestSeconds, roundRestUntilReady, steps: stepsOf(rows, { timed, rounds }) },
+    base: { name, family, timed, rounds, roundRestSeconds, roundRestUntilReady, circuits, steps: stepsOf(rows, { timed, rounds, circuits }) },
   };
 }
 
@@ -282,7 +305,7 @@ export function setRowAlternativeNote(draft, key, exerciseId, note) {
 }
 
 // A draft persisted by an older build is missing the last fields of its base's steps (a target for each
-// round, then a number of sets, then alternatives): it had none.
+// round, then a number of sets, then alternatives, then its circuit): it had none.
 function baseSteps(draft) {
   return (draft.base?.steps ?? []).map((step) => [...step, ...NO_TARGETS.slice(step.length)]);
 }
@@ -294,7 +317,9 @@ export function isDraftDirty(draft) {
   if (draft.name !== draft.base?.name) return true;
   if (!!draft.family !== !!draft.base?.family) return true;
   if (!!draft.timed !== !!draft.base?.timed) return true;
-  if (JSON.stringify(roundsPartOf(draft)) !== JSON.stringify(roundsPartOf(draft.base))) return true;
+  const roundsOnly = !draft.circuits && !draft.base?.circuits;
+  if (roundsOnly && JSON.stringify(roundsPartOf(draft)) !== JSON.stringify(roundsPartOf(draft.base))) return true;
+  if (JSON.stringify(circuitsPartOf(draft)) !== JSON.stringify(circuitsPartOf(draft.base))) return true;
   return JSON.stringify(stepsOf(draft.rows, draft)) !== JSON.stringify(baseSteps(draft));
 }
 
@@ -307,9 +332,9 @@ export function setDraftFamily(draft, family) {
 }
 
 // The Timed switch. On, every step with no settings yet takes its defaults (`exerciseOf(exerciseId)`
-// is the catalog lookup); off, nothing is touched, only hidden.
+// is the catalog lookup); off, nothing is lost, only hidden (keepingRounds).
 export function setDraftTimed(draft, timed, exerciseOf) {
-  if (!timed) return { ...draft, timed: false };
+  if (!timed) return { ...keepingRounds(draft), timed: false };
   return { ...draft, timed: true, rows: draft.rows.map((r) => withStepDefaults(r, exerciseOf?.(r.exerciseId))) };
 }
 
@@ -337,13 +362,12 @@ export function setDraftRoundRest(draft, { seconds, untilReady }) {
   };
 }
 
-// "Use for all steps": this step's rest after, copied to every step in its section.
+// "Use for all steps": this step's rest after, copied to every step in its section, or its circuit.
 export function copyRestToSection(draft, key) {
   const source = draft.rows.find((r) => r.key === key);
   if (!source) return draft;
-  const section = sectionOf(source);
   const rest = source.restAfterSeconds > 0 ? source.restAfterSeconds : null;
-  return { ...draft, rows: draft.rows.map((r) => (sectionOf(r) === section ? { ...r, restAfterSeconds: rest } : r)) };
+  return { ...draft, rows: draft.rows.map((r) => (sameBox(draft, r, source) ? { ...r, restAfterSeconds: rest } : r)) };
 }
 
 // What "Use for all steps" did, said under it in the step's sheet (Duet, Dec 11: nothing on the page
@@ -352,7 +376,7 @@ export function copyRestToSection(draft, key) {
 export function copyRestSummary(draft, key) {
   const source = draft.rows.find((r) => r.key === key);
   if (!source) return null;
-  const resting = draft.rows.filter((r) => sectionOf(r) === sectionOf(source)).length - 1;
+  const resting = draft.rows.filter((r) => sameBox(draft, r, source)).length - 1;
   if (resting < 1) return null;
   const steps = resting === 1 ? '1 step' : `${resting} steps`;
   return source.restAfterSeconds > 0 ? `Rest ${formatRestTime(source.restAfterSeconds)} set on ${steps}.` : `Rest removed from ${steps}.`;
@@ -402,7 +426,7 @@ export function targetUnitOf(row, defaultUnit) {
 
 // The targets a step's sheet draws a line each for, or null where one is for all of them.
 export function splitTargets(row, draft) {
-  return isTimedRoutine(draft) ? roundTargets(row, roundsOf(draft)) : targetsFor(row, setCountOf(row));
+  return isTimedRoutine(draft) ? roundTargets(row, roundsAt(draft, row)) : targetsFor(row, setCountOf(row));
 }
 
 // The Sets stepper, and "Add" (which starts at SETS_DEFAULT). A step with a target per set gets one for
@@ -487,11 +511,14 @@ function personPart(row, draft, defaultUnit) {
 }
 
 // Appended in the order given -- the order they were ticked ("Add 4", Nate, Dec 3) -- at the end of
-// their section (the add screen's Warm-up / Workout / Cool-down; Workout when none is given). On a
-// timed routine each takes its defaults.
-export function appendExercises(draft, exerciseIds, exerciseOf, section = MAIN) {
+// their section (the add screen's Warm-up / Workout / Cool-down; Workout when none is given), or of a circuit in
+// it. On a timed routine each takes the times its box shares, else its defaults.
+export function appendExercises(draft, exerciseIds, exerciseOf, section = MAIN, circuitId = null) {
   let nextKey = draft.nextKey;
-  const added = exerciseIds.map((exerciseId) => {
+  const place = { section: sectionOf({ section }), circuitId };
+  const at = { section: place.section, index: circuitPlaceOf(place, draft) };
+  const times = isTimedRoutine(draft) ? startingTimes(draft, at, exerciseIds.length, exerciseOf) : null;
+  const added = exerciseIds.map((exerciseId, i) => {
     const row = {
       key: nextKey++,
       stepId: null,
@@ -506,38 +533,41 @@ export function appendExercises(draft, exerciseIds, exerciseOf, section = MAIN) 
       durationSeconds: null,
       restAfterSeconds: null,
       note: null,
-      section: sectionOf({ section }),
+      ...place,
+      ...times?.[i],
     };
     return draft.timed ? withStepDefaults(row, exerciseOf?.(exerciseId)) : row;
   });
-  return { ...draft, rows: inSectionOrder([...draft.rows, ...added]), nextKey };
+  return { ...draft, rows: inPlayOrder([...draft.rows, ...added], draft), nextKey };
 }
 
 export function removeRow(draft, key) {
-  return { ...draft, rows: draft.rows.filter((r) => r.key !== key) };
+  return withoutEmpty({ ...draft, rows: draft.rows.filter((r) => r.key !== key) });
 }
 
-// Undo after a remove: the row back where it was.
+// Undo after a remove: the row back where it was. One that was the last in its circuit took the circuit with it,
+// so the page puts the whole draft back instead while there are any.
 export function restoreRow(draft, row, index) {
   if (draft.rows.some((r) => r.key === row.key)) return draft;
   const rows = [...draft.rows];
   rows.splice(Math.max(0, Math.min(index, rows.length)), 0, row);
-  return { ...draft, rows: inSectionOrder(rows) };
+  return { ...draft, rows: inPlayOrder(rows, draft) };
 }
 
-// A drag's drop, from one index to another. The step joins the section of the step it was dropped
-// on, so dragging a step past a heading moves it into that section (the hand-off: no section control
+// A drag's drop, from one index to another. The step joins the section, and the circuit, of the step it was
+// dropped on, so dragging a step past a heading moves it into that section (the hand-off: no section control
 // in the step editor).
 export function moveRow(draft, fromIndex, toIndex) {
   if (toIndex < 0 || toIndex >= draft.rows.length || fromIndex === toIndex) return draft;
+  const { circuitId = null } = draft.rows[toIndex];
   const section = sectionOf(draft.rows[toIndex]);
-  const moved = arrayMove(draft.rows, fromIndex, toIndex).map((r, i) => (i === toIndex ? { ...r, section } : r));
-  return { ...draft, rows: inSectionOrder(moved) };
+  const moved = arrayMove(draft.rows, fromIndex, toIndex).map((r, i) => (i === toIndex ? { ...r, section, circuitId } : r));
+  return withoutEmpty({ ...draft, rows: inPlayOrder(moved, draft) });
 }
 
 // The grip's arrow keys: one position up or down. At a section's edge the step first crosses the
 // heading into the next section (it becomes that section's first or last step), the keyboard's way
-// of moving between sections.
+// of moving between sections. The edge of a circuit is the same.
 //
 // With `sections` (the builder shows its headings), a step at the edge of its section goes to the NEXT
 // section in that direction, empty or not: an empty section has no heading on screen, so there is no
@@ -547,12 +577,33 @@ export function moveRowByOne(draft, index, dir, { sections = false } = {}) {
   const row = draft.rows[index];
   if (!row) return draft;
   const neighbour = draft.rows[index + dir];
+  const placed = (place) => withoutEmpty({ ...draft, rows: draft.rows.map((r, i) => (i === index ? { ...r, ...place } : r)) });
   if (neighbour && sectionOf(neighbour) === sectionOf(row)) {
+    if (!sameBox(draft, neighbour, row)) return placed({ circuitId: neighbour.circuitId });
     return { ...draft, rows: arrayMove(draft.rows, index, index + dir) };
   }
   const section = sections ? SECTIONS[sectionRank(sectionOf(row)) + dir] : neighbour && sectionOf(neighbour);
   if (!section) return draft;
-  return { ...draft, rows: draft.rows.map((r, i) => (i === index ? { ...r, section } : r)) };
+  // Into the Workout from above is its first circuit, from below its last.
+  const circuit = section === MAIN ? draft.circuits?.[dir > 0 ? 0 : draft.circuits.length - 1] : null;
+  return placed({ section, circuitId: circuit?.id ?? null });
+}
+
+// The draft's circuits for a save, [] for none. The server gives a new one (still "c12" here) its id. An older
+// draft, or one from a routine cached by an older build, doesn't know whether there are any: it says nothing, and
+// the server keeps the routine's (RoutineCircuits#complete).
+function circuitRequests(draft) {
+  if (draft.circuits === undefined) return undefined;
+  return (draft.circuits ?? []).map((c) => ({
+    id: typeof c.id === 'number' ? c.id : null,
+    name: c.name?.trim() || null,
+    rounds: c.rounds,
+    oneAtATime: c.oneAtATime === true,
+    roundRestSeconds: c.roundRestSeconds > 0 ? c.roundRestSeconds : 0,
+    roundRestUntilReady: c.roundRestUntilReady === true,
+    restAfterSeconds: c.restAfterSeconds > 0 ? c.restAfterSeconds : 0,
+    restAfterUntilReady: c.restAfterUntilReady === true,
+  }));
 }
 
 // The create/update request. Duplicates are kept in order: the server stores one row per position.
@@ -566,7 +617,8 @@ export function routineRequest(draft, defaultUnit, exerciseOf) {
     rounds: roundsOf(draft),
     roundRestSeconds: draft.roundRestSeconds > 0 ? draft.roundRestSeconds : 0,
     roundRestUntilReady: draft.roundRestUntilReady === true,
-    exercises: inSectionOrder(draft.rows).map((r) => {
+    circuits: circuitRequests(draft),
+    exercises: inPlayOrder(draft.rows, draft).map((r) => {
       const row = draft.timed ? withStepDefaults(r, exerciseOf?.(r.exerciseId)) : r;
       return {
         ...(row.stepId != null ? { id: row.stepId } : {}),
@@ -580,6 +632,7 @@ export function routineRequest(draft, defaultUnit, exerciseOf) {
         restAfterSeconds: row.restAfterSeconds ?? null,
         note: row.note?.trim() ? row.note.trim() : null,
         section: sectionOf(row),
+        ...(draft.circuits && sectionOf(row) === MAIN ? { circuit: circuitPlaceOf(row, draft) } : {}),
       };
     }),
   };

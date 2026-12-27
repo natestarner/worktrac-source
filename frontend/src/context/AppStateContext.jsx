@@ -30,6 +30,9 @@ const PERSON_DEFAULTS = {
   // this page both report counts once and a deleted one can be taken out. Recorded at the tap, for the
   // same reason routineLoggedSteps is. Absent on a slice saved before targets had sets.
   routineSets: [],
+  // { [step index]: the last of routineSets when that step was last left, or null }: whether anything was logged
+  // in its superset or circuit since, which is when Next goes around again (routineProgress.js).
+  routineLeftAt: {},
   // Swap, for today: { [step index]: { exerciseId, exerciseName, trackingType } }, over what the person usually
   // does at that step (utils/stepAlternatives.js#routineAsDone). Ends with the run. Absent on an older slice.
   routineSwaps: {},
@@ -220,6 +223,13 @@ function updateActive(state, patch) {
 /** The active person's slice, or an empty object before one exists. */
 function activeSlice(state) {
   return state.byPerson[state.activePersonId] ?? {};
+}
+
+/** The patch that moves a slice's routine to another step, noting where the one it leaves stood. */
+function toRoutineStep(slice, index) {
+  if (index === slice.routineIndex) return {};
+  const sets = slice.routineSets ?? [];
+  return { routineIndex: index, routineLeftAt: { ...slice.routineLeftAt, [slice.routineIndex]: sets[sets.length - 1]?.id ?? null } };
 }
 
 // Where each person is in the routine they are doing, for the Apple Watch (utils/watchPlan.js), which can
@@ -425,6 +435,7 @@ export function reducer(state, action) {
         routineIndex: 0,
         routineLoggedSteps: [],
         routineSets: [],
+        routineLeftAt: {},
         routineSwaps: {},
         routineRun: action.run ?? null,
         // A routine is today's. Started with a past workout open, its sets went to neither place the
@@ -450,6 +461,7 @@ export function reducer(state, action) {
         routineIndex: 0,
         routineLoggedSteps: [],
         routineSets: [],
+        routineLeftAt: {},
         routineSwaps: {},
         routineRun: null,
       });
@@ -465,6 +477,7 @@ export function reducer(state, action) {
         routineIndex: 0,
         routineLoggedSteps: [],
         routineSets: [],
+        routineLeftAt: {},
         routineSwaps: {},
         routineRun: null,
         handedOffRuns: [...(slice.handedOffRuns ?? []).filter((k) => k !== action.key), action.key].slice(-10),
@@ -480,7 +493,7 @@ export function reducer(state, action) {
     case 'START_ROUTINE_TOGETHER': {
       let next = state;
       for (const { personId, run, firstPath = action.firstPath } of action.starts) {
-        const patch = { activeRoutineId: action.routineId, routineIndex: 0, routineLoggedSteps: [], routineSets: [], routineSwaps: {}, routineRun: run, editingSession: null };
+        const patch = { activeRoutineId: action.routineId, routineIndex: 0, routineLoggedSteps: [], routineSets: [], routineLeftAt: {}, routineSwaps: {}, routineRun: run, editingSession: null };
         // Holding the device = the person on screen when Start was tapped, who stays where they are. Not
         // the person the start switches TO: started only for Max, Max was taken for the holder, got no
         // first step, and the switch left the phone on Routines (Duet, Dec 17).
@@ -510,7 +523,7 @@ export function reducer(state, action) {
       if (slice.routineRun?.key === run.key) {
         const logged = [...new Set([...slice.routineLoggedSteps, ...loggedSteps])];
         if (slice.routineIndex === index && logged.length === slice.routineLoggedSteps.length) return state;
-        return updatePerson(state, action.personId, { routineIndex: index, routineLoggedSteps: logged });
+        return updatePerson(state, action.personId, { ...toRoutineStep(slice, index), routineLoggedSteps: logged });
       }
       if (!action.startedOnWatch || (slice.watchRuns ?? []).includes(run.key)) return state;
       if (slice.routineRun && Date.parse(slice.routineRun.startedAt) >= Date.parse(run.startedAt)) return state;
@@ -519,6 +532,7 @@ export function reducer(state, action) {
         routineIndex: index,
         routineLoggedSteps: [...loggedSteps],
         routineSets: [],
+        routineLeftAt: {},
         routineSwaps: {},
         routineRun: run,
         watchRuns: [...(slice.watchRuns ?? []), run.key].slice(-10),
@@ -536,23 +550,24 @@ export function reducer(state, action) {
     // Routine position only. The exercise for the step is opened by the caller's navigation
     // (useExerciseScreen), since which exercise is open is the URL.
     case 'JUMP_TO_ROUTINE_INDEX':
-      return updateActive(state, { routineIndex: action.index });
+      return updateActive(state, toRoutineStep(activeSlice(state), action.index));
     // The caller decides where "next" is (utils/routineProgress.js skips steps already done); a
     // null nextIndex finishes the routine.
     case 'NEXT_EXERCISE_IN_ROUTINE':
       if (action.nextIndex != null) {
-        return updateActive(state, { routineIndex: action.nextIndex });
+        return updateActive(state, toRoutineStep(activeSlice(state), action.nextIndex));
       }
       return updateActive(state, {
         activeRoutineId: null,
         routineIndex: 0,
         routineLoggedSteps: [],
         routineSets: [],
+        routineLeftAt: {},
         routineSwaps: {},
         routineRun: null,
       });
     case 'END_ROUTINE':
-      return updateActive(state, { activeRoutineId: null, routineIndex: 0, routineLoggedSteps: [], routineSets: [], routineSwaps: {}, routineRun: null });
+      return updateActive(state, { activeRoutineId: null, routineIndex: 0, routineLoggedSteps: [], routineSets: [], routineLeftAt: {}, routineSwaps: {}, routineRun: null });
     // Another exercise at one step, for this run. Sets already logged there still count for the step.
     case 'SWAP_ROUTINE_STEP': {
       const active = state.byPerson[state.activePersonId] || PERSON_DEFAULTS;

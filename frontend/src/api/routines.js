@@ -30,6 +30,9 @@ export function listRoutines(personId) {
 // `rounds`, `roundRestSeconds` and `roundRestUntilReady` (V147) are the Workout's repeats and the
 // rest between them, and each entry carries its `section`; a build that predates them sends none,
 // and the server keeps what the routine has.
+//
+// `circuits` (V205) are the Workout's circuits in order, [] for one plain group, and each entry says which by its
+// place from 0 (`circuit`). Left out, the server keeps the routine's.
 export function createRoutine(personId, request) {
   return apiClient.post(`/api/people/${personId}/routines`, routineBody(request));
 }
@@ -38,8 +41,8 @@ export function updateRoutine(personId, routineId, request) {
   return apiClient.put(`/api/people/${personId}/routines/${routineId}`, routineBody(request));
 }
 
-function routineBody({ name, exercises, family, routineType, rounds, roundRestSeconds, roundRestUntilReady }) {
-  return { name, exercises, family, routineType, rounds, roundRestSeconds, roundRestUntilReady };
+function routineBody({ name, exercises, family, routineType, rounds, roundRestSeconds, roundRestUntilReady, circuits }) {
+  return { name, exercises, family, routineType, rounds, roundRestSeconds, roundRestUntilReady, circuits };
 }
 
 // One person's own targets on a routine they may not change (a family routine somebody else

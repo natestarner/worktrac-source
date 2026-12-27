@@ -203,6 +203,9 @@ export default function ExerciseDetail({
   // Optional: called once per set logged here, after the write is dispatched. LogTab uses it to
   // mark the routine step the set was logged at.
   onSetLogged,
+  // False between the exercises of a superset or circuit: a set there starts no rest, and ends one still
+  // running, since the next round is on.
+  restsAfterSet = true,
   // { primary, secondary } muscle codes from the exercise's catalog row (see `muscles` below).
   muscles: musclesProp,
   // { insteadOf, onOpen } at a step of the running routine, else null: Swap beside the muscles, and the
@@ -268,6 +271,7 @@ export default function ExerciseDetail({
     showCelebration,
     showToast,
     startRestTimer,
+    clearRestTimer,
     restTimers = {},
     setRestNext,
     openConfirm,
@@ -1281,7 +1285,10 @@ export default function ExerciseDetail({
     // timer's start does; AppShell resumes from them on mount.
     // Not while this person is in a timed routine that is playing: the player owns the timing, and
     // there is one clock on screen (the plan, Phase 4).
-    if (!editingSessionId && !(timedPlay.isPlaying && timedPlay.includes(personId))) {
+    if (!restsAfterSet && !editingSessionId) {
+      clearRestTimer(personId);
+      setRestTimer(null);
+    } else if (!editingSessionId && !(timedPlay.isPlaying && timedPlay.includes(personId))) {
       const restStartedAt = Date.now();
       const restTargetSeconds = resolveRestTargetSeconds({
         personExercise: exercise,

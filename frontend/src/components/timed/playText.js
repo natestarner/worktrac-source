@@ -9,7 +9,10 @@ import { SEGMENT } from '../../utils/timedPlay';
 export function nowTitle(view) {
   if (!view) return '';
   if (view.kind === SEGMENT.READY) return 'Get ready';
-  if (view.kind === SEGMENT.REST) return view.roundRest && view.round ? `Rest before round ${view.round}` : 'Rest';
+  if (view.kind === SEGMENT.REST) {
+    if (view.before === 'circuit') return `Rest before ${view.circuit.name}`;
+    return view.roundRest && view.round ? `Rest before ${roundWord(view.circuit)} ${view.round}` : 'Rest';
+  }
   return view.step?.exerciseName ?? 'Step';
 }
 
@@ -63,29 +66,52 @@ export function barDetail(view) {
 
 // --- Rounds, sections and the family lanes (the player hand-off) -----------------------------------
 
+// A round is once around a circuit; where one exercise is done again and again it is a set (V205).
+export const roundWord = (circuit) => (circuit?.sets ? 'set' : 'round');
+export const RoundWord = (circuit) => (circuit?.sets ? 'Set' : 'Round');
+
 // A part's label in the named-parts progress bar: "Warm-up", "Round 2", "Cool-down"; "Workout" for
 // the one round beside a warm-up or cool-down; past 3 rounds just the number; none for a lone part.
 export function partLabel(part, view) {
   if (!part || view.parts.length < 2) return '';
   if (part.section === 'warmup') return 'Warm-up';
   if (part.section === 'cooldown') return 'Cool-down';
+  if (part.circuit?.count > 1) return part.circuit.name ?? 'Workout';
   if (view.rounds < 2) return 'Workout';
   return view.rounds > 3 ? String(part.round) : `Round ${part.round}`;
 }
 
-// Where the run is, for the top bar: "Round 2 of 3", "Warm-up", "Cool-down", or nothing.
+// Where the run is, for the top bar: "Round 2 of 3", "Circuit 1 · Round 2 of 3", "Warm-up", "Cool-down", or
+// nothing.
 export function placeText(view) {
   if (!view) return '';
   if (view.section === 'warmup') return 'Warm-up';
   if (view.section === 'cooldown') return 'Cool-down';
-  return view.rounds > 1 && view.round ? `Round ${view.round} of ${view.rounds}` : '';
+  return [circuitTitle(view.circuit), roundText(view)].filter(Boolean).join(' · ');
 }
 
-// "Round 2 of 3 · Step 3 of 5" (the step counted within its part).
+// The same in one short line, for the Lock Screen and the bottom bar: a circuit's name only when it plays once.
+export function placeShort(view) {
+  if (!view?.circuit || view.section !== 'main') return placeText(view);
+  return roundText(view) || circuitTitle(view.circuit);
+}
+
+// A circuit that goes by its one exercise's name isn't said: the exercise is already the title.
+const circuitTitle = (circuit) => (circuit && !circuit.single ? (circuit.name ?? '') : '');
+
+function roundText(view) {
+  return view.rounds > 1 && view.round ? `${RoundWord(view.circuit)} ${view.round} of ${view.rounds}` : '';
+}
+
+// "Round 2 of 3 · Step 3 of 5" (the step counted within its part, and within the round of a circuit). Where the
+// round is a set of one exercise, a step says nothing more.
 export function metaText(view) {
   if (!view) return '';
   const place = placeText(view);
-  return `${place ? `${place} · ` : ''}Step ${view.stepInPart} of ${view.stepsInPart}`;
+  if (view.circuit?.sets) return place;
+  // Several circuits are each one part of the bar, all their rounds together (timedPlay.js#partKeyOf).
+  const each = view.circuit?.count > 1 ? view.stepsInPart / view.rounds : view.stepsInPart;
+  return `${place ? `${place} · ` : ''}Step ${((view.stepInPart - 1) % each) + 1} of ${each}`;
 }
 
 // "About 12 min left": what is left, under the progress bar and in its spoken name. A person's words,
@@ -123,6 +149,15 @@ export function stepLengthText(step) {
 export function nextLine(view) {
   const next = view?.nextStep;
   if (!next) return 'Finish routine';
+  if (next.circuit) {
+    const enters = view.kind === SEGMENT.READY ? view.parts.length > 1 : view.step.circuit?.index !== next.circuit.index;
+    if (enters) {
+      const title = circuitTitle(next.circuit);
+      return title ? `${title}: ${stepLine(next)}` : stepLine(next);
+    }
+    const again = view.kind !== SEGMENT.READY && view.step.round !== next.round;
+    return again && !next.circuit.sets ? `Round ${next.round}: ${stepLine(next)}` : stepLine(next);
+  }
   const here = view.parts[view.partIndex]?.key;
   const nextKey = next.section === 'warmup' || next.section === 'cooldown' ? next.section : `round-${next.round ?? 1}`;
   const crosses =

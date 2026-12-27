@@ -12,8 +12,8 @@ import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { SEGMENT, end, nothingDone, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
-import { doingAt, hasAlternatives, shownStep } from '../../utils/stepAlternatives';
-import { COOLDOWN, MAIN, SECTION_NAMES, WARMUP, hasSections, restAfter, sectionOf } from '../../utils/timedSteps';
+import { doingAt, hasAlternatives } from '../../utils/stepAlternatives';
+import { SECTION_NAMES, hasSections, restAfter, restText } from '../../utils/timedSteps';
 import { sameTarget, targetSetParts } from '../../utils/formatSet';
 import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
@@ -48,12 +48,14 @@ import {
   metaText,
   nextLine,
   nowTitle,
+  roundWord,
   stepLengthText,
   targetText,
 } from './playText';
 import PersonCircle from '../shared/PersonCircle';
 import { animate, usePlayPeople } from './playPeople';
 import PartsBar from './PartsBar';
+import { planGroups } from './planGroups';
 import PersonSheet from './PersonSheet';
 import { useJoinRun } from './useJoinRun';
 import { FollowerControls, StarterPresence } from './FollowAlong';
@@ -744,44 +746,30 @@ function planTarget(run, step, personId, exercise) {
 
 // The whole routine, to read (taps on it do nothing: the transport moves the run), in the builder's and
 // the review's own containers (RoutineParts; Nate, 2026-12-26). The workout is there once, whatever its
-// rounds: its box says "Repeats 3 times" and which round is under way. The picture's corner counts the
+// rounds: its box says "Repeats 3 times" and which round is under way; each circuit has a box of its own. The picture's corner counts the
 // rounds really done ("×3", "1/3", the check: Nate, 2026-12-26), and the round under way
 // has no second mark: the step on screen is highlighted with its live time, the ones behind it are muted, and a
 // skipped one says so. Rests are slim lines; each person's target is a tag.
 function PlanSheet({ view, run, personOf, rowOf, onClose }) {
   const together = view.people.length > 1;
-  // The round whose steps stand for the workout: the one under way, the last once past it, else the first.
-  const shownRound = view.section === MAIN ? (view.round ?? 1) : view.section === COOLDOWN ? (run.rounds ?? 1) : 1;
   const focus = view.kind === SEGMENT.STEP ? view.stepIndex : view.nextStepIndex;
-  const groups = [WARMUP, MAIN, COOLDOWN]
-    .map((section) => ({
-      section,
-      rows: run.steps
-        .map((_, index) => ({ step: shownStep(run, index, view.people), index }))
-        .filter(({ step }) => sectionOf(step) === section && (section !== MAIN || (step.round ?? 1) === shownRound)),
-    }))
-    .filter((g) => g.rows.length > 0);
-  const rounds = run.rounds ?? 1;
-  const structured = hasSections({ rounds }, run.steps);
+  const structured = run.steps.some((s) => s.circuit) || hasSections(run, run.steps);
 
   return (
     <Modal title={run.routineName ?? 'Routine'} onClose={onClose} align="bottom" width={480}>
-      {groups.map((group) => {
-        const repeats = group.section === MAIN && rounds > 1;
+      {planGroups(run, view).map((group) => {
+        const { circuit, rounds } = group;
+        const repeats = rounds > 1;
         return (
           <RoutineSection
-            key={group.section}
-            heading={structured ? SECTION_NAMES[group.section] : 'Exercises'}
+            key={group.key}
+            name={circuit?.name}
+            heading={circuit?.index > 0 ? null : structured ? SECTION_NAMES[group.section] : 'Exercises'}
             repeats={repeats}
             rounds={rounds}
             count={exerciseCount({ exercises: group.rows.map(({ index }) => run.steps[index]) })}
-            status={view.section === MAIN ? `Round ${shownRound} of ${rounds}` : undefined}
-            footer={
-              repeats &&
-              run.roundRest && (
-                <RoundRestLine value={run.roundRest.untilReady ? 'Until ready' : formatRestTime(run.roundRest.seconds)} />
-              )
-            }
+            status={group.status}
+            footer={repeats && group.roundRest && <RoundRestLine value={restText(group.roundRest)} sets={circuit?.sets} />}
           >
             {group.rows.map(({ step, index }, i) => {
               const current = index === focus && view.kind === SEGMENT.STEP;
@@ -807,7 +795,7 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
                     <span className="plan-text">
                       <span className="plan-name">{step.exerciseName}</span>
                       {(done || of > 1) && (
-                        <span className="sr-only">{done ? 'Done' : `${count} of ${of} rounds done`}</span>
+                        <span className="sr-only">{done ? 'Done' : `${count} of ${of} ${roundWord(circuit)}s done`}</span>
                       )}
                       {step.note && <span className="plan-note">{step.note}</span>}
                       <span className="plan-tags">
@@ -839,6 +827,13 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
   );
 }
 
+// Of several circuits their number says it: each has rounds of its own.
+function finishedRounds(run) {
+  const circuit = run.steps.find((s) => s.circuit)?.circuit;
+  if (circuit?.count > 1) return { circuits: circuit.count, rounds: 1 };
+  return { circuits: 1, rounds: circuit && !circuit.sets ? circuit.rounds : (run.rounds ?? 1) };
+}
+
 // The finish (~2s of motion, then it waits): the ring closes green, a check draws, dots burst in the
 // people's colours; who did it, the time, the exercises, the rounds; then the review.
 function Finish() {
@@ -858,7 +853,7 @@ function Finish() {
     () => exercisesIn(run.people.flatMap((p) => doneLines(reviewLines(reviewRows(run, p.personId))))),
     [run],
   );
-  const rounds = run.rounds ?? 1;
+  const { circuits, rounds } = finishedRounds(run);
   const name = run.routineName ?? 'Routine';
   // Every step skipped: nothing to praise, so no check and no ticks either (Duet loop 6).
   const nothingDone = exercises === 0;
@@ -904,6 +899,12 @@ function Finish() {
           <dt>Exercises</dt>
           <dd>{exercises}</dd>
         </div>
+        {circuits > 1 && (
+          <div>
+            <dt>Circuits</dt>
+            <dd>{circuits}</dd>
+          </div>
+        )}
         {rounds > 1 && (
           <div>
             <dt>Rounds</dt>
