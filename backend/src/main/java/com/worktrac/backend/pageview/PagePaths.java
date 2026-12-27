@@ -21,7 +21,7 @@ final class PagePaths {
             "/checkout-complete", "/billing-done",
             "/app/log", "/app/log/search", "/app/log/exercise", "/app/history", "/app/prs", "/app/routines",
             "/app/trends", "/app/settings", "/app/profile", "/app/roster", "/app/check-ins", "/app/body-weight", "/app/billing",
-            "/app/help", "/app/contact");
+            "/app/help", "/app/contact", "/app/family");
 
     private PagePaths() {
     }

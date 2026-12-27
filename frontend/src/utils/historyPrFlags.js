@@ -202,20 +202,44 @@ export function workoutRecordExerciseIds(history, sessionId) {
   const sessions = [...(history || [])].sort(byStart);
   const target = sessions.find((s) => s.id === sessionId);
   if (!target) return [];
-  const { setMarks, sessionMarks } = buildHistoryPrFlags(sessions);
+  const marks = buildHistoryPrFlags(sessions);
   const doneBefore = new Set();
   for (const session of sessions) {
     if (session === target) break;
     for (const entry of session.entries || []) if (entry.sets?.length) doneBefore.add(entry.exerciseId);
   }
-  const ids = [];
-  for (const entry of target.entries || []) {
-    const key = historyPrFlagKey(sessionId, entry.exerciseId);
+  return recordsIn(target, marks, doneBefore).map(({ exerciseId }) => exerciseId);
+}
+
+// The rule above for one workout: each exercise that took a record in it, with the last of its sets that did
+// (null when only the workout's total did).
+function recordsIn(session, { setMarks, sessionMarks }, doneBefore) {
+  const records = [];
+  for (const entry of session.entries || []) {
+    const key = historyPrFlagKey(session.id, entry.exerciseId);
     const firstEver = !doneBefore.has(entry.exerciseId);
-    const setRecord = (setMarks.get(key) || []).some((taken, i) => taken.length > 0 && !(firstEver && i === 0));
-    if (setRecord || sessionMarks.has(key)) ids.push(entry.exerciseId);
+    let set = null;
+    (setMarks.get(key) || []).forEach((taken, i) => {
+      if (taken.length > 0 && !(firstEver && i === 0)) set = entry.sets[i];
+    });
+    if (set || sessionMarks.has(key)) records.push({ exerciseId: entry.exerciseId, exerciseName: entry.exerciseName, set });
   }
-  return ids;
+  return records;
+}
+
+// The same answer for EVERY workout in one pass, by workout id, for a screen that lists many of them (the Family
+// page). A workout with no record has no entry.
+export function recordsByWorkout(history) {
+  const sessions = [...(history || [])].sort(byStart);
+  const marks = buildHistoryPrFlags(sessions);
+  const doneBefore = new Set();
+  const byWorkout = new Map();
+  for (const session of sessions) {
+    const records = recordsIn(session, marks, doneBefore);
+    if (records.length) byWorkout.set(session.id, records);
+    for (const entry of session.entries || []) if (entry.sets?.length) doneBefore.add(entry.exerciseId);
+  }
+  return byWorkout;
 }
 
 export function historyPrFlagKey(sessionId, exerciseId) {
