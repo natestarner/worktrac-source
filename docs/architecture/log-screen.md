@@ -933,16 +933,21 @@ earlier exercise as complete.
 
 - **Done = the step index is in `PERSON_DEFAULTS.routineLoggedSteps`**, recorded synchronously when
   a set is logged for the current step's exercise (`ExerciseDetail`'s `onSetLogged` →
-  `LogTab.handleSetLogged`). By index, for the duplicate-exercise reason above. A set logged
-  off-script credits the exercise's first position only when no position of it is recorded, and only when
-  it was logged since the routine began (`progressOfRun`, `routineRun.startedAt`): a second routine in the
-  same workout starts fresh, not with the first one's exercises already checked (Nate, 2026-12-26).
-- **⚠️ A recorded step must NOT also require its exercise to appear in `useSessionEntries`.** That
-  looks like the way to un-green a step whose sets were deleted, and it was the first cut — but a
-  set leaves `useSessionEntries` the moment its LOG_SET succeeds and returns only when `history`'s
-  refetch lands (the window `SessionSummary#mayHaveServerRows` describes). Online, finishing inside
-  it counted the step just logged as skipped. `parity-routine-progress.spec.ts` caught it
-  intermittently; delaying `/history` reproduces it every time.
+  `LogTab.handleSetLogged`). By index, for the duplicate-exercise reason above. A set logged off-script
+  (its exercise opened from the picker while the routine runs) is recorded the same way, at the step
+  `stepForOutsideSet` names: where that exercise's work already went, else its first position, and
+  never a step with a number of sets.
+- **⚠️ Never derive "done" from the workout's sets** (`useSessionEntries`, History). Two reasons, each a bug
+  we shipped or nearly did:
+  - **A routine starts fresh** (Nate, 2026-12-26). Off-script sets used to be read from the workout, so a
+    routine started partway through one came up with earlier exercises already checked. Leaving out sets
+    timed before the routine began worked only until they had saved: a set from History carries no time.
+    So the credit is recorded at the tap, like any other step's. What that gives up: an off-script set
+    logged on ANOTHER device while the routine runs here no longer ticks a step.
+  - A set leaves `useSessionEntries` the moment its LOG_SET succeeds and returns only when `history`'s
+    refetch lands (the window `SessionSummary#mayHaveServerRows` describes). Online, finishing inside
+    it counted the step just logged as skipped. `parity-routine-progress.spec.ts` caught it
+    intermittently; delaying `/history` reproduces it every time.
 - **Un-greening is explicit:** Remove on "This workout" forgets that exercise's steps
   (`FORGET_ROUTINE_STEPS_LOGGED`), and so does deleting the last set logged at a step
   (`FORGET_ROUTINE_SET`). Until 2.4 that one was left done; counting sets made it easy to get right.

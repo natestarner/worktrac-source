@@ -155,3 +155,10 @@ Decline EZ-Bar Bench Press and EZ-Bar Wrist Curl (straight bar), Barbell Overhea
 (standing), Banded Figure 4 Stretch (no band), Bench Chest Stretch (no bench), Kettlebell Concentration
 Curl (kneeling), Dumbbell Step-Up to Balance (one weight), and Close-Stance and Wide-Stance Leg Press
 (seated machine). A better one replaces them by an UPDATE migration.
+
+## 2026-12-27: the 34 review exercises (`V194`)
+
+`library-videos-2026-12-27-batch-4.csv`, one for each V190 exercise, to the same standard; Live Lean TV has 10.
+Checked by the embed check and by stills through each video, not by ear. Bulgarian Split Squat's video was the
+dumbbell version, so it moved to Dumbbell Bulgarian Split Squat and the bodyweight one has a new video. Three
+are the best found rather than a perfect match: Hike (the rest step, on snow), Swim and Sprint (over 5 minutes).
