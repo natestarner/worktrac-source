@@ -82,8 +82,11 @@ public class RoutineService {
     @Transactional(readOnly = true)
     public List<RoutineDto> list(AccountAccess access, Long personId) {
         Person person = personService.requireVisiblePerson(personId, access);
-        List<Routine> routines = listOrder.listFor(access, person);
+        return view(access, person, listOrder.listFor(access, person));
+    }
 
+    /** These routines as this person sees them, with everything the list shows about each. */
+    List<RoutineDto> view(AccountAccess access, Person person, List<Routine> routines) {
         // How often each has been done (phase 1d): one statement for the whole list, like the names.
         Map<Long, RoutineRunService.Tally> tallies = routines.isEmpty()
                 ? Map.of()
@@ -116,7 +119,7 @@ public class RoutineService {
         // Counted against whoever it will belong to.
         Person owner = Boolean.TRUE.equals(request.family()) ? familyRoutines.primaryPersonOf(person) : person;
         quotaService.requireRoutineCapacity(access.accountId(), owner.getId(),
-                routineRepository.countByPerson_Id(owner.getId()));
+                routineRepository.countByPerson_IdAndProgramIdIsNull(owner.getId()));
         Routine routine = new Routine(person, request.name().trim(), access.userId());
         routine.setSortOrder(listOrder.topOf(person));
         boolean family = Boolean.TRUE.equals(request.family());
@@ -165,6 +168,7 @@ public class RoutineService {
                 familyRoutines.share(routine);
                 newlyShared = true;
             } else {
+                requireNotInProgram(routine, true, "Everyone doing \"%s\" needs this routine, so it stays a Family routine.");
                 familyRoutines.unshare(routine, person);
             }
         }
@@ -302,7 +306,15 @@ public class RoutineService {
         Person person = personService.requireWritablePerson(personId, access);
         Routine routine = requireVisibleRoutine(access, person, routineId);
         requireMayChange(access, routine, false);
+        requireNotInProgram(routine, false, "This routine is in the program \"%s\". Take it out of the program first.");
         routineRepository.delete(routine);
+    }
+
+    // The program would lose its workouts. Names one: taking the routine out of it shows the next.
+    private void requireNotInProgram(Routine routine, boolean familyOnly, String refusal) {
+        routineRepository.findProgramsWith(routine.getId(), familyOnly).stream().findFirst().ifPresent(name -> {
+            throw new ConflictException(String.format(refusal, name));
+        });
     }
 
     @Transactional
@@ -326,8 +338,10 @@ public class RoutineService {
             // A copy into a list that already shows the original -- its own person's, or anyone's when it
             // is a Family routine -- is a second copy to change, so it is named apart from the original.
             // Into anyone else's the name is kept: it is their first.
-            boolean alreadyListed = target.getId().equals(source.getPerson().getId())
-                    || (source.isFamily() && access.membersSeeEveryone());
+            // One that lives inside a program is on no list, so its copy is always their first.
+            boolean alreadyListed = source.getProgramId() == null
+                    && (target.getId().equals(source.getPerson().getId())
+                    || (source.isFamily() && access.membersSeeEveryone()));
             String name = alreadyListed
                     ? copyName(source.getName(), routineRepository.findListedFor(target.getId(), access.accountId(),
                             access.membersSeeEveryone()).stream().map(Routine::getName).toList())
@@ -722,6 +736,15 @@ public class RoutineService {
         if (!account.hasEarlyAccess(EarlyAccessFeature.TIMED_ROUTINES)) {
             throw new ConflictException("Timed routines aren't switched on for this household yet.");
         }
+    }
+
+    /** A routine in a program somebody else in the household has started ({@link ProgramRoutines}): Family from now on. */
+    void shareForProgram(AccountAccess access, Routine routine) {
+        requireFamilyAllowed(access);
+        requireMayChange(access, routine, true);
+        Person person = routine.getPerson();
+        familyRoutines.share(routine);
+        targets.shareReps(person, routine, true, Set.of());
     }
 
     private void requireFamilyAllowed(AccountAccess access) {

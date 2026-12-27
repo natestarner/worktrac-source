@@ -6,6 +6,7 @@ import com.worktrac.backend.csvimport.ImportBatchCleanup;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.MembershipInviteRepository;
 import com.worktrac.backend.membership.MembershipInviteService;
+import com.worktrac.backend.program.ProgramPersonRepository;
 import com.worktrac.backend.routine.FamilyRoutines;
 import com.worktrac.backend.routine.RoutineListPositionRepository;
 import com.worktrac.backend.routine.RoutineStepChoiceRepository;
@@ -33,6 +34,7 @@ public class PersonRemovalService {
     private final RoutineStepTargetRepository routineStepTargetRepository;
     private final RoutineStepChoiceRepository routineStepChoiceRepository;
     private final RoutineListPositionRepository routineListPositionRepository;
+    private final ProgramPersonRepository programPersonRepository;
     private final ImportBatchCleanup importBatchCleanup;
     private final FamilyRoutines familyRoutines;
 
@@ -43,6 +45,7 @@ public class PersonRemovalService {
                                 RoutineStepTargetRepository routineStepTargetRepository,
                                 RoutineStepChoiceRepository routineStepChoiceRepository,
                                 RoutineListPositionRepository routineListPositionRepository,
+                                ProgramPersonRepository programPersonRepository,
                                 ImportBatchCleanup importBatchCleanup, FamilyRoutines familyRoutines) {
         this.personService = personService;
         this.personRepository = personRepository;
@@ -52,6 +55,7 @@ public class PersonRemovalService {
         this.routineStepTargetRepository = routineStepTargetRepository;
         this.routineStepChoiceRepository = routineStepChoiceRepository;
         this.routineListPositionRepository = routineListPositionRepository;
+        this.programPersonRepository = programPersonRepository;
         this.importBatchCleanup = importBatchCleanup;
         this.familyRoutines = familyRoutines;
     }
@@ -82,6 +86,8 @@ public class PersonRemovalService {
         // And where they had placed other people's family routines in their list (V140), for the
         // same reason.
         routineListPositionRepository.deleteByPersonId(personId);
+        // And the programs they were doing, and what they did in them (V218), for the same reason.
+        programPersonRepository.deleteByPersonId(personId);
         // Their imports' records (import_batches), even undone ones, which undo keeps: that table's
         // FK to people does not cascade, and can't (ImportBatchCleanup).
         importBatchCleanup.deleteForPerson(personId);

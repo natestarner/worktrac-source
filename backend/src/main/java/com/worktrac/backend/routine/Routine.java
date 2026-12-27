@@ -152,6 +152,12 @@ public class Routine {
     @Column(name = "edited_since_copy", nullable = false)
     private boolean editedSinceCopy;
 
+    // The program this routine lives inside (V217), or null for one on a Routines list. Set once, by
+    // ProgramRoutines. Such a routine is on nobody's list and has no place in one; otherwise it is a
+    // routine like any other.
+    @Column(name = "program_id", updatable = false)
+    private Long programId;
+
     @OneToMany(mappedBy = "routine", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC")
     private List<RoutineExercise> exercises = new ArrayList<>();
@@ -317,6 +323,15 @@ public class Routine {
     public void markAssignedBy(Long userId, Instant at) {
         this.assignedByUserId = userId;
         this.assignedAt = at;
+    }
+
+    public Long getProgramId() {
+        return programId;
+    }
+
+    /** Set before it is first saved: a routine is made inside a program, never moved into one. */
+    void livesIn(Long programId) {
+        this.programId = programId;
     }
 
     public String getShareCode() {

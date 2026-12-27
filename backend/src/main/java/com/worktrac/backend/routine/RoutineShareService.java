@@ -263,7 +263,7 @@ public class RoutineShareService {
         }
 
         quotaService.requireRoutineCapacity(access.accountId(), target.getId(),
-                routineRepository.countByPerson_Id(target.getId()));
+                routineRepository.countByPerson_IdAndProgramIdIsNull(target.getId()));
         String label = creatorOf(source).map(Creator::getDisplayName)
                 .orElseGet(() -> links.sharedBy(source));
 

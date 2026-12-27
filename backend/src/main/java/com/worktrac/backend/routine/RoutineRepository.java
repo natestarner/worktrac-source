@@ -11,13 +11,12 @@ import java.util.Optional;
 
 public interface RoutineRepository extends JpaRepository<Routine, Long> {
 
-    // Quota enforcement (QuotaService).
-    long countByPerson_Id(Long personId);
-
+    // Quota enforcement (QuotaService). A program's own routines are counted by the program instead.
+    long countByPerson_IdAndProgramIdIsNull(Long personId);
 
     // The head of a person's list, for placing a new routine at the top on create/copy. One row
     // rather than loading every routine just to read the first one's position.
-    Optional<Routine> findFirstByPerson_IdOrderBySortOrderAsc(Long personId);
+    Optional<Routine> findFirstByPerson_IdAndProgramIdIsNullOrderBySortOrderAsc(Long personId);
 
     Optional<Routine> findByIdAndPerson_Id(Long id, Long personId);
 
@@ -38,16 +37,17 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     // routine's steps (the Routines list, reorder's reply, copy's names): left lazy, that was one
     // SELECT per routine and one per exercise, on a list a client opens constantly (backend-core.md,
     // "A list that reads a lazy collection ... loads it in the list's own queries").
+    // A routine that lives inside a program is on nobody's list (V217).
     // RoutineListQueryCostTest pins it. The steps come in Routine.exercises' @OrderBy, which Hibernate
     // appends to the fetch; naming re.sortOrder here as well is a duplicate SQL Server refuses.
     String MADE_BY_THEM = "OR (:family = false AND r.family = true AND r.person.account.id = :accountId "
             + "AND r.createdByUserId IN (SELECT m.user.id FROM AccountMembership m WHERE m.person.id = :personId)) ";
 
     @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.exercises re LEFT JOIN FETCH re.exercise "
-            + "WHERE r.person.id = :personId "
+            + "WHERE r.programId IS NULL AND (r.person.id = :personId "
             + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId) "
             + MADE_BY_THEM
-            + "ORDER BY r.sortOrder ASC, r.id ASC")
+            + ") ORDER BY r.sortOrder ASC, r.id ASC")
     List<Routine> findListedFor(@Param("personId") Long personId, @Param("accountId") Long accountId,
                                 @Param("family") boolean family);
 
@@ -108,7 +108,7 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
      * The copies of a shared routine already on a person's list, oldest first: their own, or one that has
      * since been made a Family routine and so belongs to the account's primary person.
      */
-    @Query("SELECT r FROM Routine r WHERE r.sourceRoutineId = :sourceId AND (r.person.id = :personId "
+    @Query("SELECT r FROM Routine r WHERE r.sourceRoutineId = :sourceId AND r.programId IS NULL AND (r.person.id = :personId "
             + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId)) ORDER BY r.id ASC")
     List<Routine> findCopiesOnListOf(@Param("personId") Long personId, @Param("accountId") Long accountId,
                                      @Param("family") boolean family, @Param("sourceId") Long sourceId);
@@ -121,8 +121,30 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
      * list's order: the Huddle login's routines on the admin Explore page.
      */
     @Query("SELECT r FROM Routine r, com.worktrac.backend.membership.AccountMembership m "
-            + "WHERE m.user.id = :userId AND r.person.id = m.person.id ORDER BY r.sortOrder ASC, r.id ASC")
+            + "WHERE m.user.id = :userId AND r.person.id = m.person.id AND r.programId IS NULL ORDER BY r.sortOrder ASC, r.id ASC")
     List<Routine> findInOwnListsOf(@Param("userId") Long userId);
+
+    // ── Programs (V215) ────────────────────────────────────────────────────────────────────────
+
+    /** Those of these routines this person can see, by {@link #findVisibleTo}'s rule, in one statement. */
+    @Query("SELECT r FROM Routine r WHERE r.id IN :ids AND (r.person.id = :personId "
+            + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId) "
+            + MADE_BY_THEM + ")")
+    List<Routine> findAllVisibleTo(@Param("ids") Collection<Long> ids, @Param("personId") Long personId,
+                                   @Param("accountId") Long accountId, @Param("family") boolean family);
+
+    /** The programs a routine is in, by name: why it can't be deleted, or stop being Family. */
+    @Query("SELECT DISTINCT p.name FROM Program p JOIN p.workouts w WHERE w.routine.id = :routineId "
+            + "AND (:familyOnly = false OR p.family = true) ORDER BY p.name")
+    List<String> findProgramsWith(@Param("routineId") Long routineId, @Param("familyOnly") boolean familyOnly);
+
+    List<Routine> findByProgramId(Long programId);
+
+    // Their steps, targets, circuits and tags cascade in the database, so this is one statement however long
+    // the program is.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "DELETE FROM routines WHERE program_id = :programId", nativeQuery = true)
+    void deleteAllOfProgram(@Param("programId") Long programId);
 
     /** Several routines by id with their steps and exercises, for Explore's cards in one statement. */
     @Query("SELECT DISTINCT r FROM Routine r LEFT JOIN FETCH r.exercises s LEFT JOIN FETCH s.exercise "

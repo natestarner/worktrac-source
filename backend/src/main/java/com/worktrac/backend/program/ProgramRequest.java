@@ -1,0 +1,36 @@
+package com.worktrac.backend.program;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.util.List;
+
+/**
+ * A whole program: its name, note, times around and every workout, each week's in the order they are listed.
+ * What isn't here is taken out.
+ */
+public record ProgramRequest(
+        @NotBlank @Size(max = Program.NAME_MAX, message = "must be 200 characters or fewer") String name,
+        @Size(max = Program.NOTE_MAX, message = "must be 500 characters or fewer") String note,
+        @NotNull @Min(value = 1, message = "must be 1 or more")
+        @Max(value = Program.TIMES_AROUND_MAX, message = "must be 10 or fewer") Integer timesAround,
+        @NotEmpty(message = "needs at least one workout")
+        @Size(max = Program.WORKOUTS_MAX, message = "cannot hold more than 100 workouts")
+        List<@NotNull @Valid Workout> workouts) {
+
+    /**
+     * @param id the workout this row is, so what people did in it stays with it; null for a new one. One
+     *           that isn't in this program is a new one too, never an error, as for a routine's steps
+     */
+    public record Workout(
+            Long id,
+            @NotNull @Min(value = 1, message = "must be 1 or more")
+            @Max(value = Program.WEEKS_MAX, message = "must be 52 or fewer") Integer week,
+            @NotNull Long routineId) {
+    }
+}

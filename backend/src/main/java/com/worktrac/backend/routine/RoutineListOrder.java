@@ -125,7 +125,7 @@ public class RoutineListOrder {
      * {@link #arrange} renumbers from 0. Gaps after a delete are equally harmless.
      */
     public int topOf(Person person) {
-        Integer ownHead = routineRepository.findFirstByPerson_IdOrderBySortOrderAsc(person.getId())
+        Integer ownHead = routineRepository.findFirstByPerson_IdAndProgramIdIsNullOrderBySortOrderAsc(person.getId())
                 .map(Routine::getSortOrder)
                 .orElse(null);
         Integer placedHead = positionRepository.findTopSortOrder(person.getId()).orElse(null);
@@ -141,8 +141,13 @@ public class RoutineListOrder {
      * routine they had just made themselves. Its own person's place is its sort_order, unchanged.
      * Anyone who already has a row keeps it (a repeat save). One statement for the rows already
      * there; then two small reads per person for their head, bounded by the household's size.
+     *
+     * <p>A routine that lives inside a program is on nobody's list, so it has no place in one.
      */
     public void placeForHousehold(Routine routine) {
+        if (routine.getProgramId() != null) {
+            return;
+        }
         Long ownerId = routine.getPerson().getId();
         Set<Long> alreadyPlaced = positionRepository.findByRoutineId(routine.getId()).stream()
                 .map(RoutineListPosition::getPersonId)
@@ -169,6 +174,10 @@ public class RoutineListOrder {
     void changeOwner(Routine routine, Person owner) {
         Person before = routine.getPerson();
         if (before.getId().equals(owner.getId())) {
+            return;
+        }
+        if (routine.getProgramId() != null) {
+            routine.moveTo(owner, routine.getSortOrder());
             return;
         }
         int placeBefore = routine.getSortOrder();
