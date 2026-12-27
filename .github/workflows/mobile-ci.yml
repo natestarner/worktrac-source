@@ -89,6 +89,11 @@ jobs:
         timeout-minutes: 12
         run: bash ../scripts/watch-screens.sh build/Build/Products/Debug-iphonesimulator/App.app/Watch/HuddleWatch.app mobile-ci-out/Watch
 
+      - name: Widgets -- a picture of each
+        continue-on-error: true
+        timeout-minutes: 8
+        run: bash ../scripts/widget-pictures.sh build/Build/Products/Debug-iphonesimulator/App.app mobile-ci-out/widgets
+
       # Pictures and a record, not checks: a release must not stop because GitHub couldn't store them
       # (2026-12-25, after everything had passed).
       - uses: actions/upload-artifact@v7

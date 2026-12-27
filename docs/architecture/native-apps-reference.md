@@ -262,6 +262,31 @@ the workout bar.
 - **Signing.** Two App IDs per app. The `certificates` lane registers the extension's if it is missing. It
   needs no capability; the app's needs HealthKit (above).
 
+## Home Screen widgets and Control Center buttons
+
+`HuddleWidgets/OpenWidgets.swift`, in the same extension as the Live Activity. Two of them, and both only open the app
+(Nate, 2026-12-26):
+
+| | Home Screen (small) | Lock Screen (round) | Control Center (iOS 18+) |
+|---|---|---|---|
+| **Start a routine**: opens the routine list | yes | yes | yes |
+| **Open Huddle**: opens the app where it was | no, the app icon does that | yes | yes |
+
+- **Neither starts a routine.** The widget is a link to `/app/routines`, and a link must never start one ("Siri starts a
+  routine"). A widget that starts one would need a button with `StartRoutineIntent`; it waits for programs.
+- **They need nothing from the app**, so there is no App Group and nothing to refresh. "This week" will need one: a step
+  in Nate's Apple developer account.
+- **The buttons' intents (`Shared/OpenHuddle.swift`) are in the app AND the extension.** iOS runs them in the app; with
+  the extension alone the button shows and does nothing. `ios-simulator-app` fails a build without both.
+- `OpenURLIntent` takes universal links only, never the app's own scheme, so the app's Info.plist carries
+  `HuddleLinkDomain` too.
+- **A control draws only a symbol**, so the four circles are one (`HuddleMark.symbolset`), set slightly apart: in one
+  color they would run together.
+- **Tinted and clear Home Screens** (iOS 18 and 26) keep only how see-through a thing is, so a solid tile hides the
+  drawing on it. `StartRoutineCard` uses see-through fills there.
+- **Seeing them without a Mac:** `scripts/widget-pictures.sh`, run by `mobile-ci.yml` (`ios-simulator` artifact,
+  `widgets/`). It draws the views, not iOS's recoloring or glass: those, and the taps, need a phone.
+
 ## Saving workouts to Apple Health
 
 Finished workouts from the iPhone, no Watch needed (2026-12-25). App settings → Apple Health, off by default.

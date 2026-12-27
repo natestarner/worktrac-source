@@ -78,6 +78,24 @@ runs:
         test "$(read_plist "$widgets" CFBundleVersion)" = "$(read_plist "$app" CFBundleVersion)"
         test "$(read_plist "$widgets" CFBundleShortVersionString)" = "$(read_plist "$app" CFBundleShortVersionString)"
 
+    # A Control Center button does nothing unless iOS finds its intent in the app AND in the extension, and a
+    # widget without its drawings shows empty tiles. Neither fails a build.
+    - name: The widgets' buttons and drawings are in the built app
+      shell: bash
+      working-directory: frontend
+      run: |
+        app=build/Build/Products/Debug-iphonesimulator/App.app
+        widgets="$app/PlugIns/HuddleWidgets.appex"
+        for intent in OpenHuddleIntent OpenRoutinesIntent; do
+          for bundle in "$app" "$widgets"; do
+            grep -rqF -- "$intent" "$bundle/Metadata.appintents" || { echo "::error::$bundle has no $intent."; exit 1; }
+          done
+        done
+        for name in barbell-overhead-press barbell-back-squat pull-up; do
+          test -f "$widgets/$name.webp" || { echo "::error::The widget has no $name drawing."; exit 1; }
+        done
+        xcrun assetutil --info "$widgets/Assets.car" | grep -q '"Name" : "HuddleMark"' || { echo "::error::The widget has no HuddleMark symbol."; exit 1; }
+
     # The Watch app's rules, with no simulator, then the Watch app itself: installed with the iPhone's, so it
     # must be inside it, name it as its companion and carry the same version.
     - name: The Watch app's rules

@@ -80,6 +80,13 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
 - Never add `workout-processing` (Apple refuses the upload) or `audio` (App Review 2.5.4) to `UIBackgroundModes`.
 - The `certificates` lane touches only the chosen app.
 
+## Home Screen widgets and Control Center buttons
+
+- **A widget opens a page and never starts a routine**: it is a link (see Siri, above).
+- **A Control Center button's intent belongs to the app AND `HuddleWidgets`** (`Shared/OpenHuddle.swift`), or the
+  button does nothing. It opens a universal link, never the app's scheme.
+- Tinted and clear Home Screens keep only transparency: no solid fill behind a drawing there.
+
 ## Saving workouts to Apple Health
 
 - **Only `healthSaving.js` decides what is saved, from History**, never from an End tap or a live session, and only
