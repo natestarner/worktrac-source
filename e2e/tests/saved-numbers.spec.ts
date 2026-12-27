@@ -407,6 +407,7 @@ test('the time showing on the wheel is the time saved', async ({ page, request }
   const sheet = page.getByRole('dialog');
   const flick = (column: 'Minutes' | 'Seconds', to: number) =>
     sheet.getByRole('listbox', { name: column }).evaluate((el, row) => {
+      el.dispatchEvent(new Event('touchstart', { bubbles: true })); // a finger, so not the sheet still opening
       el.scrollTo({ top: row * (el.querySelector('[data-wheel-option]') as HTMLElement).offsetHeight });
     }, to);
   await sheet.getByRole('listbox', { name: 'Seconds' }).getByRole('option', { selected: true }).click();

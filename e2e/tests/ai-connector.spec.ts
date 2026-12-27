@@ -54,6 +54,8 @@ async function allowAndCatchCode(page: Page): Promise<string> {
   await adult.check();
   await page.getByRole('button', { name: 'Allow' }).click();
   await expect.poll(() => callback).toContain('code=');
+  // The AI app's page has opened: leaving sooner is cut off by it.
+  await page.waitForURL(/\/callback\?/);
   const url = new URL(callback);
   expect(url.searchParams.get('state')).toBe('zorp-state');
   return url.searchParams.get('code') as string;
