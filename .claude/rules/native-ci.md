@@ -1,6 +1,7 @@
 ---
 paths:
   - ".github/workflows/mobile-*.yml"
+  - ".github/workflows/app-store-listing*.yml"
   - ".github/actions/ios-simulator-app/**"
   - "frontend/scripts/ios-*"
   - "scripts/select-xcode.sh"
@@ -53,3 +54,10 @@ red run.**
   (`arm64_32` is every Watch before Series 9). Don't drop it.
 - Phone jobs use the Mac's own Java, never `setup-java`: it downloads from Adoptium.
 - Commit `Gemfile.lock`; keep decisions out of the Fastfile.
+
+## `app-store-listing.yml`
+
+- **Never submits, and never touches a version that is with Apple.** `Listing::WriteGuard` is the allowlist;
+  don't widen it to reach either.
+- Its log is public: never print reviewer notes, contact or login. Don't hand text or notes to `deliver`
+  (`docs/app-store-listing-automation.md` says what it breaks).
