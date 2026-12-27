@@ -105,10 +105,12 @@ jobs:
       MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
       MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
     steps:
-      - name: Production builds come from main only
-        if: inputs.environment == 'production' && github.ref != 'refs/heads/main'
+      # On this branch only: a 2.4 fix. The mobile-production environment must allow the branch too, which
+      # only Nate can set (docs/release-2.4-fixes.md).
+      - name: Production builds come from the 2.4 fix branch only
+        if: inputs.environment == 'production' && github.ref != 'refs/heads/claude/release-2.4'
         run: |
-          echo "Production builds must be dispatched from main (got ${GITHUB_REF})." >&2
+          echo "A 2.4 fix must be dispatched from claude/release-2.4 (got ${GITHUB_REF})." >&2
           exit 1
 
       # Every copy lists the others and gives way to one that started earlier and is running or done. A
