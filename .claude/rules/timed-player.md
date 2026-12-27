@@ -72,6 +72,16 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
   is exercises done.
 - Minimized, the SessionBar is the mini player (`frontend-core.md`).
 
+## Said aloud ("Say the next exercise")
+
+Full story: `docs/architecture/log-screen.md`, "Saying the next exercise".
+
+- **Off until turned on, and per device** (`lib/spokenSteps.js`), never per person. One switch, `SpokenSwitch`.
+- The words come from `playText.js#spokenLine` for the page and the locked phone's alerts alike. Said once: a rest
+  or the get-ready names what's coming, and the step then starts on its beep.
+- **Huddle never speaks on a locked phone.** The words are the step alert's own sound (`native-apps.md`).
+- Safari may report the page's own voice as an interruption: `isSpeaking` keeps that from pausing the run.
+
 ## The review (`TimedReview.jsx`)
 
 - One line per exercise, grouped by the builder's sections, each opening a sheet. No edit mode.

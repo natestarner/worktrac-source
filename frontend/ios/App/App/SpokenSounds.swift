@@ -45,6 +45,12 @@ final class SpokenSounds: NSObject {
         return "say-" + SHA256.hash(data: Data(id.utf8)).prefix(10).map { String(format: "%02x", $0) }.joined() + ".wav"
     }
 
+    /// A finished file's bytes, by the name `file` gave.
+    func data(named name: String) -> Data? {
+        guard name.hasPrefix("say-"), !name.contains("/") else { return nil }
+        return try? Data(contentsOf: folder.appendingPathComponent(name))
+    }
+
     /// Forgets every file but these, so old routines don't pile up.
     func keepOnly(_ texts: [String]) {
         let keep = Set(texts.map(Self.name))

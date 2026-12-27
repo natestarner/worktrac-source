@@ -116,6 +116,26 @@ export function playCue(kind) {
   }
 }
 
+const LATE_MS = 1000;
+
+// Plays a sound file's bytes through the same context as the beeps, so it follows silent mode and mixes with
+// music as they do. Answers how to stop it, or null when nothing plays.
+export async function playSoundFile(bytes, delaySeconds = 0) {
+  if (context?.state !== 'running') {
+    primeCues();
+    if (!context) return null;
+    const asked = Date.now();
+    await context.resume();
+    if (Date.now() - asked > LATE_MS) return null; // It woke much later: those words are old news.
+  }
+  const buffer = await context.decodeAudioData(bytes);
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.connect(context.destination);
+  source.start(context.currentTime + delaySeconds);
+  return () => source.stop();
+}
+
 // Test seam: forget the context between tests.
 export function resetCuesForTests() {
   context = null;

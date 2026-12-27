@@ -6,7 +6,8 @@ import { TimedPlayProvider, useTimedPlay } from './TimedPlayContext';
 import { useAuth } from './AuthContext';
 import { useAppState } from './AppStateContext';
 import { loadTimedRun, saveTimedRun } from '../lib/timedPlayPersistence';
-import { cancelStepAlerts, scheduleStepAlerts } from '../lib/native';
+import { cancelStepAlerts, isSpeaking, prepareSpeech, scheduleStepAlerts, speak, stopSpeaking } from '../lib/native';
+import { resetSpokenStepsForTests, setSpeaksSteps } from '../lib/spokenSteps';
 import { playCue } from '../lib/cues';
 import { dispatchDurableWrite } from '../lib/queryClient';
 import { queryKeys } from '../api/queryKeys';
@@ -19,6 +20,11 @@ import { GET_READY_SECONDS, IDLE_END_MS, REVIEW } from '../utils/timedPlay';
 vi.mock('./AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('./AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../lib/native', () => ({
+  isSpeaking: vi.fn(() => false),
+  prepareSpeech: vi.fn(),
+  primeSpeech: vi.fn(),
+  speak: vi.fn(),
+  stopSpeaking: vi.fn(),
   scheduleStepAlerts: vi.fn(),
   cancelStepAlerts: vi.fn(),
   ensureRestNotificationPermission: vi.fn(),
@@ -110,6 +116,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] });
   vi.setSystemTime(new Date('2026-12-07T18:00:00Z'));
   localStorage.clear();
+  resetSpokenStepsForTests();
   vi.clearAllMocks();
   appState = { startRoutine: vi.fn(), startRoutineTogether: vi.fn(), stampRoutineRunEnded: vi.fn(), handOffRoutineRun: vi.fn() };
   sync.publish = null;
@@ -228,6 +235,46 @@ describe('TimedPlayProvider', () => {
     expect(play.run.seg).toBe(2);
     expect(play.run.results[0][7]).toMatchObject({ seconds: 60, skipped: false, clockTimed: true });
     view.unmount();
+  });
+
+  it('says nothing aloud until that is turned on', () => {
+    mount();
+    startOne();
+    act(() => vi.advanceTimersByTime((GET_READY_SECONDS + 62) * 1000));
+    expect(speak).not.toHaveBeenCalled();
+    expect(prepareSpeech).not.toHaveBeenCalled();
+    act(() => setVisibility('hidden'));
+    expect(scheduleStepAlerts.mock.calls[0][0].some((a) => 'say' in a)).toBe(false);
+  });
+
+  it('turned on, says what is next, hushes on pause, and leaves a hidden phone to the alerts', () => {
+    setSpeaksSteps(true);
+    mount();
+    startOne();
+    act(() => vi.advanceTimersByTime(300));
+    expect(prepareSpeech.mock.calls[0][0]).toContain('Rest. Next: Plank');
+    act(() => vi.advanceTimersByTime((GET_READY_SECONDS + 62) * 1000));
+    expect(speak.mock.calls.map(([words]) => words)).toEqual(['Get ready. Next: Row', 'Rest. Next: Plank']);
+
+    stopSpeaking.mockClear();
+    act(() => play.pause());
+    expect(stopSpeaking).toHaveBeenCalled();
+    act(() => play.resume());
+
+    act(() => setVisibility('hidden'));
+    expect(scheduleStepAlerts).toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(speak).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not take its own voice for a phone call', () => {
+    mount();
+    startOne();
+    isSpeaking.mockReturnValueOnce(true);
+    act(() => interrupted());
+    expect(play.run.pausedAt).toBe(null);
+    act(() => interrupted());
+    expect(play.run.pausedAt).not.toBe(null);
   });
 
   it('tells the device each step change while in the background, and takes it back on return', () => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { playCue, primeCues, resetCuesForTests } from './cues';
+import { playCue, playSoundFile, primeCues, resetCuesForTests } from './cues';
 
 let context;
 class FakeContext {
@@ -38,4 +38,16 @@ it('beeps again after a locked phone put the sound to sleep', () => {
 it('starts by itself for a routine picked up after a relaunch', () => {
   playCue('tick');
   expect(playCue('go')).toBe(true);
+});
+
+it('plays a sound file through the beeps\u2019 own context, and can stop it', async () => {
+  primeCues();
+  const source = { connect: vi.fn(), start: vi.fn(), stop: vi.fn() };
+  context.decodeAudioData = vi.fn(async () => 'sound');
+  context.createBufferSource = () => source;
+  const stop = await playSoundFile(new ArrayBuffer(4), 0.4);
+  expect(source).toMatchObject({ buffer: 'sound' });
+  expect(source.start).toHaveBeenCalledWith(0.4);
+  stop();
+  expect(source.stop).toHaveBeenCalled();
 });

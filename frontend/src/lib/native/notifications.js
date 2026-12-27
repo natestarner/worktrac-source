@@ -11,6 +11,7 @@
 // could not be scheduled is a missing nudge, the same order of loss as a missing haptic.
 import { isNativeApp } from './platform';
 import { logRestAlert } from './restAlertLog';
+import { speechFile } from './speech';
 
 // Marks our notifications so cancelling never touches anything else the app might schedule later.
 const REST_KIND = 'rest';
@@ -136,7 +137,7 @@ export async function noteRestAlerts(when) {
 }
 
 // The timed routine player's step alerts: one at each step change still to come while Huddle is in
-// the background (phase 4), the way "Rest's up" is. items: [{ at: epoch ms, title, body }].
+// the background (phase 4), the way "Rest's up" is. items: [{ at: epoch ms, title, body, say? }].
 // `personId` is whose routine it is when they do it alone. Replaces whatever step alerts were pending, so pause, skip and +30s simply schedule again.
 // Failures lose nothing: the player is wall-clock and right the moment it is looked at.
 export async function scheduleStepAlerts(items, personId = null) {
@@ -152,7 +153,8 @@ export async function scheduleStepAlerts(items, personId = null) {
         id: stepAlertId(index),
         title: item.title,
         body: item.body,
-        sound: BEEP,
+        // The words themselves, when it has any and they were made in time (speech.js).
+        sound: (item.say && speechFile(item.say)) || BEEP,
         schedule: { at: new Date(item.at), allowWhileIdle: true },
         // `at` lets the native side clear each one as the next arrives (LiveActivityPlugin.swift).
         extra: { kind: STEP_KIND, at: item.at, ...(personId == null ? {} : { personId: Number(personId), since }) },

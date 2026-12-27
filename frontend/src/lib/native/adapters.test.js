@@ -82,6 +82,7 @@ import {
   ensureRestNotificationPermission,
   currentStoreSubscription,
 } from './index';
+import * as speech from './speech';
 
 beforeEach(() => {
   native.on = false;
@@ -418,6 +419,14 @@ describe('step alerts (the timed routine player)', () => {
     expect(notifications).toEqual([
       expect.objectContaining({ title: 'Plank', body: '0:30', sound: 'step.wav', schedule: { at: new Date(at), allowWhileIdle: true }, extra: { kind: 'step', at, personId: 7, since: expect.any(Number) } }),
     ]);
+  });
+
+  it('carry their words as the sound once those are made, and the beep until then', async () => {
+    native.on = true;
+    const words = vi.spyOn(speech, 'speechFile').mockImplementation((text) => (text === 'Plank' ? 'say-1.wav' : null));
+    await scheduleStepAlerts([{ at, title: 'Plank', body: '', say: 'Plank' }, { at, title: 'Row', body: '', say: 'Row' }]);
+    expect(plugins.schedule.mock.calls[0][0].notifications.map((n) => n.sound)).toEqual(['say-1.wav', 'step.wav']);
+    words.mockRestore();
   });
 
   it('cancel only step alerts when the app comes back, and clear the one left on the Lock Screen', async () => {

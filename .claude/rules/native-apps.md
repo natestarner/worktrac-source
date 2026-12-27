@@ -77,6 +77,8 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
   `PRODUCT_BUNDLE_IDENTIFIER` to xcodebuild**: it reaches every target. Use `APP_BUNDLE_ID`.
 - **The workout session is a bonus, never a dependency** (`workoutSession.js`, iOS 26+): leave a notification
   with words and a sound for every coming step. Never play a sound ourselves on a locked phone. Save and read nothing in Health.
+- **Spoken words are files** (`SpokenSounds.swift`), made before the phone is locked: an alert's sound there, and played
+  through `cues.js` on screen. Don't call `speak` on `AVSpeechSynthesizer`: it can ignore silent mode.
 - Never add `workout-processing` (Apple refuses the upload) or `audio` (App Review 2.5.4) to `UIBackgroundModes`.
 - The `certificates` lane touches only the chosen app.
 

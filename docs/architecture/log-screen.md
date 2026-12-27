@@ -1166,6 +1166,32 @@ save (phase 5), so in-player logging can later go through the same save path. It
   offline modes broken) and `timed-player-resume.spec.ts` (online only: a reload offline needs the
   service worker).
 
+### Saying the next exercise
+
+Off until turned on (Nate liked the idea on 2026-12-27; it came from reviews of other timer apps). For someone whose
+phone is across the room, so the words are about what to do next and nothing else: no targets, no time left.
+
+| The run gets to | It says |
+|---|---|
+| the get-ready | "Get ready. Next: Squat", or "Get ready. Warm-up: Jumping Jack" |
+| a rest | "Rest. Next: Push-up", or "Rest. Round 2: Squat" |
+| the step after either | nothing: it was just named, and the beep starts it |
+| 10 seconds before a step that no rest leads into, on a Countdown of 30 seconds or longer | "Next: Lunge" |
+| that step | "Lunge" |
+| the end | "Routine complete" |
+
+- A note is read with the name up to 40 characters ("left side"). A longer one stays on the screen.
+- `spokenLine` compares the view before with the view after, as `cueBetween` does, so Skip and Back need nothing of
+  their own. It shares `nextParts` with the Next bar, so both name a round or circuit alike.
+- **Per device, not per person**: on a family routine only one phone in the room should talk. The switch is in App
+  settings and on top of the player's routine list. It isn't a mute button on the player: Nate doesn't want one, people
+  use the phone's own controls (2026-12-25).
+- Turning it on says a sample at once. That tap is also what unlocks speech in an iPhone's browser.
+- In a browser it is `speechSynthesis`, on screen only. Safari lowers other audio while it speaks (WebKit bug 278598)
+  and may interrupt the page's own audio session, which is how the player recognises a phone call: `isSpeaking` tells
+  the two apart. In the App Store app it is a sound file, on screen and locked: `native-apps-reference.md`, "The Live
+  Activity".
+
 ### The routine card: pictures, with Next in the bar
 
 A self-paced routine felt "less premium" than the timed player (Nate, 2026-12-24). `RoutineRunCard.jsx`
