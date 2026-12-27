@@ -300,6 +300,8 @@ days trained, weeks in a row, and in the medium one PRs, sets and the last 12 we
   the developer account, register the group, give it to the app's and the widgets' App IDs (Huddle and Huddle Lower each
   have their own), then run the `certificates` lane for that app. **Until then no build can be signed.** Without a group
   the app works and the widget says to open Huddle.
+- **No empty middle** (Nate, 2026-12-27). A widget's height differs by a fifth between iPhones, so `Room` grows the
+  numbers, days and bars with it. Look at all three sizes in the pictures after a change.
 - Its rules run with no phone: `scripts/test-widget-rules.sh`.
 
 **Seeing them without a Mac:** `scripts/widget-pictures.sh`, run by `mobile-ci.yml` (`ios-simulator` artifact,

@@ -3,7 +3,7 @@ import UIKit
 import WidgetKit
 
 // Draws the widgets to picture files, for scripts/widget-pictures.sh. Not part of any app.
-// The sizes are iOS's own: the smallest and the largest iPhone's, and the margin iOS 17 adds around a card.
+// The sizes are iOS's own: the smallest, a usual and the largest iPhone's, and the margin iOS 17 adds around a card.
 
 let out = CommandLine.arguments[1]
 
@@ -50,7 +50,7 @@ let saturday = Day.parse("2026-12-26")!
 
 @MainActor func weeks(_ name: String, _ person: WeekPerson, _ scheme: ColorScheme = .light, phone: CGFloat = 170) {
     let week = Week(person, on: saturday)
-    let wide: CGFloat = phone < 150 ? 292 : 364
+    let wide: CGFloat = phone < 150 ? 292 : phone < 165 ? 338 : 364
     save("week-small-\(name)", phone, phone, on(phone, phone, scheme, WeekSmall(person: person, week: week)))
     save("week-medium-\(name)", wide, phone, on(wide, phone, scheme, WeekMedium(person: person, week: week)))
 }
@@ -61,12 +61,16 @@ MainActor.assumeIsolated {
     weeks("no-prs", alex("2026-12-25", prs: 0))
     weeks("rest", alex("2026-12-18", streak: 12, this: []))
     weeks("new", alex(nil, streak: 0, sets: 0, prs: 0, name: "Sam"))
+    weeks("smallest-phone-new", alex(nil, streak: 0, sets: 0, prs: 0, name: "Sam"), phone: 141)
     weeks("smallest-phone", alex("2026-12-25", streak: 113, sets: 148, prs: 12, name: "Bartholomew"), phone: 141)
+    weeks("usual-phone", alex("2026-12-25"), phone: 158)
+    weeks("smallest-phone-rest", alex("2026-12-18", streak: 12, this: []), phone: 141)
     let tinted = alex("2026-12-25")
     save("week-medium-tinted", 364, 170, onWallpaper(WeekMedium(person: tinted, week: Week(tinted, on: saturday)).padding(16).environment(\.widgetRenderingMode, .accented)))
     save("lock-week", 172, 76, onWallpaper(WeekOnLockScreen(week: Week(tinted, on: saturday)).foregroundStyle(.white).padding(4)))
     save("small-light", 170, 170, card(170, .light))
     save("small-dark", 170, 170, card(170, .dark))
+    save("small-usual-phone", 158, 158, card(158, .light))
     save("small-smallest-phone", 141, 141, card(141, .light))
     save("small-smallest-phone-large-text", 141, 141, card(141, .light, .accessibility3))
     save("small-tinted", 170, 170, onWallpaper(StartRoutineCard().padding(16).environment(\.widgetRenderingMode, .accented)))

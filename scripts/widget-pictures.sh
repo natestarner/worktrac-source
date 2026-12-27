@@ -16,7 +16,8 @@ sdk="$(xcrun --sdk iphonesimulator --show-sdk-path)"
 xcrun --sdk iphonesimulator swiftc -sdk "$sdk" -target "$(uname -m)-apple-ios18.0-simulator" -o "$work/pictures" \
   Shared/{HuddleActivity,HuddleMark,OpenHuddle,WeekRules,WeekStore}.swift \
   HuddleWidgets/{HuddleLiveActivity,OpenWidgets,ThisWeekWidget}.swift WidgetPictures/main.swift
-udid="$(pick iPhone)"
+# Any device draws the same pictures. The iPad, because mobile-ci.yml has just used it, so it starts quickly.
+udid="$(pick iPad)"
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl spawn "$udid" "$work/pictures" "$out"
 ls -l "$out"
