@@ -4,6 +4,7 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.exercise.ExerciseImageRepository;
+import com.worktrac.backend.exercise.ExerciseMuscles;
 import com.worktrac.backend.routine.Routine;
 import com.worktrac.backend.routine.RoutineRepository;
 import com.worktrac.backend.routine.RoutineShareService;
@@ -85,12 +86,13 @@ public class ExploreService {
                 .collect(Collectors.toMap(Routine::getId, Function.identity()));
         Map<Long, String> imageKeys = imageRepository.forExercises(
                 RoutineShareService.exerciseIds(byId.values()));
+        Map<Long, ExerciseMuscles> muscles = shareService.musclesOf(byId.values());
         List<SharedRoutineDto> routines = shown.stream()
                 .sorted(Comparator.comparingInt(RoutineGalleryEntry::getSortOrder)
                         .thenComparing(RoutineGalleryEntry::getRoutineId))
                 .map(entry -> byId.get(entry.getRoutineId()))
                 .filter(routine -> routine != null && isCreators(routine, creator) && shareService.isLive(routine))
-                .map(routine -> shareService.toShared(routine, Optional.of(creator), imageKeys))
+                .map(routine -> shareService.toShared(routine, Optional.of(creator), imageKeys, muscles))
                 .toList();
         if (routines.isEmpty()) {
             return GalleryDto.EMPTY;

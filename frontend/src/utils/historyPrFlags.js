@@ -1,8 +1,6 @@
-import { ranksOnWeight } from './formulas';
-import { hasDistance } from './distance';
 import { SET_MEASURE_VALUE, beatsPrior, isRecordMark } from './prDetection';
-import { weightLb } from './formulas';
-import { sessionVolume, takesSessionVolumeRecord, volumeKindOf } from './sessionVolume';
+import { canBeRecord, isBodyweightReps, rankTiebreak, ranksOnWeight } from './formulas';
+import { canTakeVolumeRecord, sessionVolume, takesSessionVolumeRecord, volumeKindOf } from './sessionVolume';
 import { SET_PR_TYPES, SESSION_PR_TYPES } from '../components/trends/exerciseMetrics';
 
 // Per-set "which records was this when it was recorded" markers, computed entirely client-side
@@ -109,7 +107,7 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
   // ascending order regardless of how the caller's array happens to be sorted.
   sessions.sort(byStart);
 
-  // { [exerciseId]: { est1rm, heaviest, longestDistance, bestPace } } -- one running best per measure per exercise.
+  // { [exerciseId]: { est1rm, est1rmTiebreak, bodyweightReps, heaviest, longestDistance, bestPace } } -- one running best per measure per exercise.
   const runningBests = new Map();
   // { [exerciseId]: best session volume so far }, for the session-level marker.
   const runningSessionVolume = new Map();
@@ -144,13 +142,17 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
           const value = SET_MEASURE_VALUE[type](set);
           // `value > 0` is the same self-guarding rule prDetection uses: it is what stops every
           // bodyweight set claiming a top-weight record, with no exercise-type flag involved.
-          if (!Number.isFinite(value) || value <= 0) continue;
-          if (beatsPrior(type, value, set, best[type], best.est1rmWeightLb)) {
-            const prior = best[type];
+          if (value == null || !canBeRecord(value, set)) continue;
+          const prior = best[type];
+          const beats = beatsPrior(type, value, set, best);
+          if (type === 'est1rm' && isBodyweightReps(set)) {
+            // Kept whether or not it is a record: the first one after weighted sets is what the next must beat.
+            best.bodyweightReps = Math.max(best.bodyweightReps ?? 0, value);
+          } else if (beats) {
             best[type] = value;
-            if (type === 'est1rm') best.est1rmWeightLb = weightLb(set);
-            if (isRecordMark(type, set, prior)) taken.push(type);
+            if (type === 'est1rm') best.est1rmTiebreak = rankTiebreak(set);
           }
+          if (beats && isRecordMark(type, set, prior)) taken.push(type);
         }
         return taken;
       });
@@ -168,8 +170,7 @@ export function buildHistoryPrFlags(history, { liveSession, exerciseId } = {}) {
       const volume = sessionVolume(entry.sets, volumeKinds.get(entry.exerciseId));
       const priorVolume = runningSessionVolume.get(entry.exerciseId);
       const sessionTaken = [];
-      // A workout with a distance in it is judged on that, like its sets (prDetection.js#isRecordMark).
-      if (takesSessionVolumeRecord(volume, priorVolume) && !entry.sets.some(hasDistance)) {
+      if (takesSessionVolumeRecord(volume, priorVolume) && canTakeVolumeRecord(entry.sets)) {
         for (const type of SESSION_PR_TYPES) sessionTaken.push(type);
       }
       if (priorVolume == null || volume > priorVolume) {

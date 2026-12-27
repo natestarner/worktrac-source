@@ -132,6 +132,9 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
             Map.entry("workout_sets.person_id", "goes with its workout, which cascades from people"),
             // Cascading or SET NULL foreign keys: the database does it.
             Map.entry("ai_connection_people.person_id", "cascade"),
+            Map.entry("body_weights.person_id", "cascade"),
+            Map.entry("body_weight_consents.person_id", "cascade"),
+            Map.entry("body_weight_consents.confirmed_by_user_id", "set null"),
             Map.entry("check_ins.person_id", "cascade"),
             Map.entry("check_ins.author_user_id", "set null"),
             // The Huddle login behind Explore (V155, Duet loop 2): deleting it empties the setting.
@@ -140,6 +143,7 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
             Map.entry("person_exercise.person_id", "cascade"),
             Map.entry("push_devices.user_id", "cascade"),
             Map.entry("routine_groups.account_id", "cascade"),
+            Map.entry("routine_run_plans.person_id", "cascade"),
             Map.entry("routine_runs.person_id", "cascade"),
             Map.entry("routines.person_id", "cascade"),
             Map.entry("routines.assigned_by_user_id", "set null"),
@@ -157,6 +161,7 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
             Map.entry("routine_groups.starter_user_id", "goes with its household (account_id cascades)"),
             Map.entry("routine_group_members.person_id", "cascades from its group (group_id)"),
             Map.entry("routine_group_members.user_id", "cascades from its group (group_id)"),
+            Map.entry("routine_step_choices.person_id", "cascades from its routine step (routine_exercise_id)"),
             Map.entry("routine_step_targets.person_id", "cascades from its routine step (routine_exercise_id)"),
             Map.entry("server_errors.user_id", "kept: UsageDataRetention prunes it at 30 days"),
             Map.entry("contact_messages.submitter_email", "deleted per household"),
@@ -263,6 +268,14 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
                         .content(objectMapper.writeValueAsString(Map.of("name", "Sweep routine",
                                 "exercises", List.of(Map.of("exerciseId", exerciseId))))))
                 .andExpect(status().isOk());
+        mockMvc.perform(put("/api/people/" + personId + "/body-weight-tracking")
+                        .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("enabled", true, "adult", true))))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(put("/api/people/" + personId + "/body-weights/2026-12-27")
+                        .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("weight", 180, "unit", "lb"))))
+                .andExpect(status().isNoContent());
         mockMvc.perform(post("/api/people/" + personId + "/check-ins")
                         .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("bodyWeight", 180, "bodyWeightUnit", "lb"))))

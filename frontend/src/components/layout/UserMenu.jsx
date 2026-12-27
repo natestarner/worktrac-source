@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { queryClient } from '../../lib/queryClient';
 import { getUnsyncedWriteCount } from '../../hooks/useOutboxCount';
@@ -20,6 +21,7 @@ import {
   IconLogOut,
   IconMail,
   IconRepeat,
+  IconScale,
   IconSliders,
   IconStar,
   IconUser,
@@ -214,7 +216,7 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
               The label is the account's own noun -- "Clients" on Pro, "Athletes" when Team lands.
               Checked against every other label in this menu for the substring rule: it shares none
               with Profile / App Settings / Plan & billing / Help / Contact Us / Admin Portal /
-              Logout / Log out anyway / Cancel, and none of them contains it. */}
+              Sign out / Sign out anyway / Cancel, and none of them contains it. */}
           {!isMember && planIncludes(account?.plan, 'ROSTER') && (
             <MenuItem icon={IconUsers} label={`${capitalize(vocab.member)}s`} onClick={() => go('/app/roster')} />
           )}
@@ -237,12 +239,14 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
           {planIncludes(account?.plan, 'CHECK_INS') && (
             <MenuItem icon={IconClipboardList} label="Check-ins" onClick={() => go('/app/check-ins')} />
           )}
+          {/* The person on screen's, like Check-ins, and only once it is on for them (App settings). */}
+          {people.some((p) => p.bodyWeightOn) && <BodyWeightItem people={people} onClick={() => go('/app/body-weight')} />}
           {/* Icons and sentence case (Duet loop 5, N26): "App settings", "Contact us", and "Sign
               out" set apart at the bottom. */}
           <MenuItem icon={IconUser} label="Profile" onClick={() => go('/app/profile')} />
           {/* "Add a person", as on Profile, never "Add person": that is the pill's own name. */}
           {onAddPerson && !isMember && (
-            <OfflineDisabledWrap message="Adding a person needs a connection.">
+            <OfflineDisabledWrap explain message="Adding a person needs a connection.">
               <MenuItem
                 icon={IconUsers}
                 label="Add a person"
@@ -264,7 +268,7 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
           {isOwner && <MenuItem icon={IconCreditCard} label="Plan & billing" onClick={() => go('/app/billing')} />}
           {/* Help sits directly above Contact Us so the menu reads as an escalation ladder:
               answer it yourself, then ask a human. Both labels deliberately share no substring
-              with Profile / App Settings / Admin Portal / Logout / Log out anyway / Cancel --
+              with Profile / App Settings / Admin Portal / Sign out / Sign out anyway / Cancel --
               Playwright matches accessible names as a case-insensitive substring, so an
               overlapping label here breaks specs elsewhere on this screen. "Help" is also
               checked against the Trends "?" buttons, whose names are full sentences
@@ -338,11 +342,11 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
             <div role="alertdialog" aria-label="Unsynced changes" style={{ padding: '12px 16px' }}>
               <div style={{ fontSize: 13, color: 'var(--color-text)', marginBottom: 10 }}>
                 {pendingLogoutCount === 1 ? '1 change hasn’t' : `${pendingLogoutCount} changes haven’t`} synced yet
-                and will be lost if you log out.
+                and will be lost if you sign out.
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button role="menuitem" onClick={confirmLogout} style={dangerButtonStyle}>
-                  Log out anyway
+                  Sign out anyway
                 </button>
                 <button onClick={() => setPendingLogoutCount(0)} style={cancelInlineStyle}>
                   Cancel
@@ -381,14 +385,22 @@ const cancelInlineStyle = {
   cursor: 'pointer',
 };
 
+function BodyWeightItem({ people, onClick }) {
+  const { activePersonId } = useAppState();
+  if (!people.find((p) => String(p.id) === String(activePersonId))?.bodyWeightOn) return null;
+  return <MenuItem icon={IconScale} label="Body weight" onClick={onClick} />;
+}
+
 // An icon (decoration, aria-hidden) before the label, which stays the item's whole accessible name.
 // `muted`: Sign out, quieter than the places the menu goes. `mark`: the Huddle mark in the icon's place.
-function MenuItem({ label, onClick, disabled = false, icon: ItemIcon = null, muted = false, mark = false }) {
+function MenuItem({ label, onClick, disabled = false, 'aria-disabled': unavailable, title, icon: ItemIcon = null, muted = false, mark = false }) {
   return (
     <button
       role="menuitem"
       onClick={onClick}
       disabled={disabled}
+      aria-disabled={unavailable}
+      title={title}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -402,8 +414,8 @@ function MenuItem({ label, onClick, disabled = false, icon: ItemIcon = null, mut
         fontSize: 14,
         fontWeight: 600,
         color: muted ? 'var(--color-muted)' : mark ? 'var(--color-accent-text)' : 'var(--color-text)',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.5 : 1,
+        cursor: disabled || unavailable ? 'not-allowed' : 'pointer',
+        opacity: disabled || unavailable ? 0.5 : 1,
       }}
     >
       {mark && <HuddleMark size={18} />}

@@ -1,5 +1,7 @@
 package com.worktrac.backend.routine;
 
+import com.worktrac.backend.tag.Tag;
+
 import java.time.Instant;
 import java.util.List;
 
@@ -52,6 +54,10 @@ import java.util.List;
  * <p>{@code updateAvailable}: on such a copy, that routine has changed since and this login may change the
  * copy: the card's "Pat S. updated this routine" (RoutineUpdateService). Only the list fills it, like
  * {@code timesDone}. Absent (an older cache) reads as false.
+ *
+ * <p>{@code tags} are the names of the household's tags on it; the app has the one order tags are listed
+ * in. {@code suggestedTagOff}: Huddle's suggested workout type was taken off. The suggestion itself is the
+ * app's to work out, so it is not here. Both absent (an older cache) read as none.
  */
 public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercises,
                          String assignedByName, Instant assignedAt,
@@ -60,7 +66,8 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                          List<Long> lastTogether,
                          String routineType, int rounds, Integer roundRestSeconds, boolean roundRestUntilReady,
                          boolean canShare, String shareCode, String sourceName,
-                         String sourceShareCode, boolean updateAvailable) {
+                         String sourceShareCode, boolean updateAvailable,
+                         List<String> tags, boolean suggestedTagOff) {
 
     /**
      * @param steps          the steps, each carrying this person's targets ({@code RoutineExerciseDto.from})
@@ -100,6 +107,8 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                 canShare ? routine.getShareCode() : null,
                 routine.getSourceName(),
                 sourceShareCode,
-                updateAvailable);
+                updateAvailable,
+                routine.getTags().stream().map(Tag::getName).sorted().toList(),
+                routine.isSuggestedTagOff());
     }
 }

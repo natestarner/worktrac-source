@@ -63,28 +63,31 @@ export function useStatsFromHistory(personId) {
   const pending = entries.flatMap((e) => e.sets.filter((s) => s.optimistic).map((s) => [e.exerciseId, s.id]));
   const pendingKey = pending.length ? JSON.stringify([live?.id ?? null, live?.startedAt ?? null, pending]) : '';
 
-  const digests = useMemo(
+  const unsynced = useMemo(
     () =>
-      historyDigests(history.history, {
-        live: pendingKey
-          ? {
-              id: live?.id ?? LIVE_WORKOUT_ID,
-              // A workout whose session does not exist yet has no start; it is happening now, so it
-              // is dated now. Once it syncs, the server's own start replaces this.
-              startedAt: live?.startedAt ?? new Date().toISOString(),
-              entries,
-            }
-          : null,
-      }),
-    // `entries` is read only when pendingKey changes, which is when its content does.
+      pendingKey
+        ? {
+            id: live?.id ?? LIVE_WORKOUT_ID,
+            // A workout whose session does not exist yet has no start; it is happening now, so it
+            // is dated now. Once it syncs, the server's own start replaces this.
+            startedAt: live?.startedAt ?? new Date().toISOString(),
+            entries,
+          }
+        : null,
+    // `entries` is read only when pendingKey changes, which is when its content does, and when History
+    // does, because it holds the workout's synced sets too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [history.history, pendingKey],
   );
+  const digests = useMemo(() => historyDigests(history.history, { live: unsynced }), [history.history, unsynced]);
 
   const status = history.held ? 'ready' : history.isPaused || history.isError ? 'unavailable' : 'loading';
 
   return {
     digests,
+    // What the digests are made of, for a fold that needs only some of the sets (utils/routineTrends.js).
+    history: history.history,
+    live: unsynced,
     status,
     historyWindow,
     isFetching: history.isFetching,

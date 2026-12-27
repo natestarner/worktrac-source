@@ -3,10 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ConsistencyHeatmap from './ConsistencyHeatmap';
 import { DAYS_PER_WEEK, HEATMAP_WEEKS } from './consistencyGrid';
 
-// Unlike the recharts-based Trends charts (mocked out in TrendsTab.test.jsx because jsdom gives
-// ResponsiveContainer zero width), this one is plain DOM and can be asserted on for real -- which
-// is exactly why it wasn't built with recharts.
-
 describe('ConsistencyHeatmap', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -136,6 +132,32 @@ describe('ConsistencyHeatmap', () => {
     expect(screen.getByText('Wed, Jul 15: 8 sets across 1 workout')).toBeInTheDocument();
   });
 
+  it('keeps the day tapped, so its workout can be opened, while another is only passed over', () => {
+    const onOpenDay = vi.fn();
+    render(
+      <ConsistencyHeatmap
+        workoutDays={[
+          { date: '2026-07-15', sessionCount: 1, setCount: 8 },
+          { date: '2026-07-14', sessionCount: 2, setCount: 3 },
+        ]}
+        onOpenDay={onOpenDay}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('heat-2026-07-15'));
+    fireEvent.mouseEnter(screen.getByTestId('heat-2026-07-14'));
+    expect(screen.getByRole('button', { name: 'See workouts' })).toBeInTheDocument();
+    fireEvent.mouseLeave(screen.getByTestId('heat-2026-07-14'));
+    fireEvent.click(screen.getByRole('button', { name: 'See workout' }));
+    expect(onOpenDay).toHaveBeenCalledWith('2026-07-15');
+  });
+
+  it('offers nothing to open on a rest day', () => {
+    render(<ConsistencyHeatmap workoutDays={[]} />);
+    fireEvent.click(screen.getByTestId('heat-2026-07-14'));
+    expect(screen.getByText('Tue, Jul 14, rest day')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /See/ })).not.toBeInTheDocument();
+  });
+
   // jsdom computes no layout, so the pixel-scrolling claim itself can only be proven in e2e
   // (trends.spec.ts) -- this pins the thing that IS visible from here: the day labels stay
   // pinned to the scroll container rather than the page.
@@ -157,5 +179,11 @@ describe('ConsistencyHeatmap', () => {
     } finally {
       Object.defineProperty(Element.prototype, 'scrollWidth', original);
     }
+  });
+
+  it('shows a workout of only warm-ups as a workout, not a rest day', () => {
+    render(<ConsistencyHeatmap workoutDays={[{ date: '2026-07-14', setCount: 0, sessionCount: 1, activeSeconds: 0 }]} />);
+    const day = screen.getByTestId('heat-2026-07-14');
+    expect(day.getAttribute('aria-label')).toMatch(/: 1 workout$/);
   });
 });

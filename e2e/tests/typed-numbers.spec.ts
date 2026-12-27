@@ -45,6 +45,28 @@ test.describe('Numbers typed on Log', () => {
     await expect(page.getByText(/1,?250 lb × 5/).first()).toBeVisible();
   });
 
+  // Leaving the box brought in "This would be a PR" above Log set, which moved down before the click landed:
+  // a tap on its upper part did nothing (offline review, 2026-12-27).
+  test('a tap on Log set straight from the keys logs the set when it is a record', async ({ page, request }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await registerHousehold(page, request, 'Casey');
+    await pickExercise(page, 'Barbell Bench Press');
+    await logSetAt(page, 42.5, 7);
+    await dismissPrCelebration(page);
+    await waitForOutboxDrain(page);
+
+    await page.getByRole('textbox', { name: 'Weight (lb)' }).click();
+    await page.keyboard.type('37.5');
+    await page.getByRole('textbox', { name: 'Reps' }).click();
+    await page.keyboard.type('12');
+    await expect(page.getByText(/This would be an? .* PR/)).toHaveCount(0);
+    const button = (await logSetButton(page).boundingBox())!;
+    await page.mouse.move(button.x + button.width / 2, button.y + 8);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.locator('#main-content').getByText('37.5 lb × 12', { exact: true })).toBeVisible();
+  });
+
   // Typed before last time had loaded, the weight left Reps at a dash for good and Log set saved 8.
   test('a weight typed before last time has loaded never logs reps that are not on screen', async ({ page, request }) => {
     // Both places last time comes from: the exercise's summary, and History. Held from the start, so
@@ -93,7 +115,7 @@ test.describe('Numbers typed on Log', () => {
     await startNewRoutine(page);
     const builder = routineBuilder(page);
     await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill('Zorp Typing');
-    await addExercisesToRoutine(page, ['Barbell Bench Press']);
+    await addExercisesToRoutine(page, ['Plank', 'Barbell Bench Press']);
     await builder.getByRole('switch', { name: 'Timed' }).check();
     await builder.getByRole('button', { name: /^Details: Barbell Bench Press/ }).click();
     const details = page.getByRole('dialog', { name: 'Barbell Bench Press' });
@@ -104,7 +126,11 @@ test.describe('Numbers typed on Log', () => {
     await expect(page).toHaveURL(/\/app\/routines$/);
 
     await page.getByRole('button', { name: /^Start / }).click();
-    await page.getByRole('region', { name: 'Routine player' }).getByRole('button', { name: 'End', exact: true }).click();
+    // Past the hold's first five seconds, so there is something to review, with the bench not reached.
+    const player = page.getByRole('region', { name: 'Routine player' });
+    await expect(player.getByRole('heading', { name: 'Plank' })).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(6_000);
+    await player.getByRole('button', { name: 'End', exact: true }).click();
     await page.getByRole('dialog', { name: 'End Zorp Typing?' }).getByRole('button', { name: 'End' }).click();
     await page.getByRole('region', { name: 'Routine review' }).getByRole('button', { name: /^Barbell Bench Press, Skipped/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Barbell Bench Press' });

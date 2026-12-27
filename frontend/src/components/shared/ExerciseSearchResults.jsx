@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { detailLine, highlightMatches } from '../../utils/exerciseSearch';
 import IconButton from './IconButton';
 import ExerciseThumb from './ExerciseThumb';
-import { IconInfo } from './icons';
+import { IconCheck, IconInfo } from './icons';
 
 // Ranked exercise search results, rendered as a traditional single-column list (one result per
 // row) rather than the wrapped chip layout used for Favorites/Previously Logged -- that
@@ -32,6 +32,10 @@ import { IconInfo } from './icons';
 // (the routine builder's Add exercises). Each row then says whether it is picked (aria-pressed) and
 // shows its place in that order, which is the order the exercises join the routine. The accessible
 // name is untouched, for the reason above. Without `selected` a row is a plain button, as before.
+//
+// `current` (optional): the one already chosen, for a screen that changes it (ExerciseSelect). It gets a check.
+// `plain`: no card around the rows and, until something is typed, no second line, for a list of a person's own
+// exercises inside a sheet.
 export default function ExerciseSearchResults({
   results,
   term,
@@ -39,6 +43,8 @@ export default function ExerciseSearchResults({
   onPreview = null,
   emptyMessage,
   selected = null,
+  current,
+  plain = false,
 }) {
   const idPrefix = useId();
   if (results.length === 0) {
@@ -46,7 +52,7 @@ export default function ExerciseSearchResults({
   }
 
   return (
-    <div style={cardStyle}>
+    <div style={plain ? undefined : cardStyle}>
       {results.map((ex) => {
         const place = selected ? selected.indexOf(ex.id) + 1 : 0;
         return (
@@ -55,6 +61,7 @@ export default function ExerciseSearchResults({
             id={`${idPrefix}-${ex.id}`}
             onClick={() => onSelect(ex.id)}
             aria-pressed={selected ? place > 0 : undefined}
+            aria-current={current !== undefined && ex.id === current ? 'true' : undefined}
             // Splitting the name across sibling <span>s for highlighting makes browsers insert a
             // space at each element boundary when computing the accessible name (e.g. "Cable Fly"
             // -> "Ca ble Fly" for a "ca" query) -- pin it back to the real name explicitly.
@@ -70,8 +77,13 @@ export default function ExerciseSearchResults({
                   </span>
                 ))}
               </span>
-              <DetailLine ex={ex} term={term} />
+              {(!plain || term.trim()) && <DetailLine ex={ex} term={term} />}
             </span>
+            {current !== undefined && ex.id === current && (
+              <span className="exercise-result-current">
+                <IconCheck size={20} />
+              </span>
+            )}
             {selected && (
               <span className={`exercise-result-pick${place ? ' exercise-result-pick--on' : ''}`} aria-hidden="true">
                 {place || ''}

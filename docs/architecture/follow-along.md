@@ -33,8 +33,8 @@ routine"), `log-screen.md` (the joined phone's player), `frontend-core.md` (the 
 - **The starter's phone.** Under the names, a line per person with their own sign-in, from Start
   (Duet, Dec 17). No sentence above them: "You're running this for Max" left out everyone else in the
   run, and Nate asked what it meant (Dec 22):
-  "Invited, not here yet", "On Sam's phone · Step 3", "On their own · Step 5", "Left at step 4",
-  "Finished on their own", or "Not connected", each with a dot for where they are (green in step,
+  "Invited, not here yet", "On Sam's phone · Round 2 of 3 · Step 3 of 5", "On their own · Step 5 of 5",
+  "Left · Step 4 of 5" (where they are in the player's own words, `playText.js#metaText`), "Finished on their own", or "Not connected", each with a dot for where they are (green in step,
   accent on their own, grey not here). Only the phone that started the run shows it; a phone that
   went its own way never lists itself. Someone on their own phone leaves this phone's run (off the
   lanes, not saved by this phone's review), but stays in view. The review says "Sam reviews and

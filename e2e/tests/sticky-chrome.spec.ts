@@ -207,12 +207,12 @@ test.describe('Phone chrome', () => {
     await expect(page.getByRole('dialog').getByPlaceholder('Name', { exact: true })).toBeVisible();
   });
 
-  // Turning the phone, or dragging an iPad's split view, changes the layout under an open page.
+  // Dragging an iPad's split view changes the layout under an open page.
   test('widening the window past 600px brings the wide chrome back', async ({ page, request }) => {
     await registerHousehold(page, request, 'Alex');
     await expect(logo(page)).toHaveCount(0);
 
-    await page.setViewportSize({ width: 844, height: 390 });
+    await page.setViewportSize({ width: 1024, height: 768 });
     await expect(logo(page)).toBeVisible();
     expect(await topOf(tabs(page))).toBeLessThan(200);
     await expect(page.locator('.account-menu')).toHaveCount(1);

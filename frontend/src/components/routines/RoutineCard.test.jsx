@@ -32,6 +32,11 @@ function renderCard(props = {}) {
   return { ...handlers, container };
 }
 
+// What the line above the name says, in order.
+const typeLine = (container) => [...container.querySelectorAll('.type-line > span, .type-line-lead > span')]
+  .filter((el) => !el.classList.contains('type-line-lead'))
+  .map((el) => el.textContent);
+
 describe('RoutineCard', () => {
   beforeEach(() => {
     useAuth.mockReturnValue({ account: {}, people: [{ id: 7, name: 'Sam' }, { id: 8, name: 'Nate' }] });
@@ -48,9 +53,9 @@ describe('RoutineCard', () => {
     expect(onMenu).toHaveBeenCalled();
   });
 
-  it('says the meta line and the last line', () => {
+  it('says its size, how it plays and when it was last done', () => {
     renderCard();
-    expect(screen.getByText('2 exercises')).toBeInTheDocument();
+    expect(screen.getByText('2 exercises · Self-paced')).toBeInTheDocument();
     expect(screen.getByText('Not done yet')).toBeInTheDocument();
   });
 
@@ -96,7 +101,7 @@ describe('RoutineCard', () => {
     expect(container.querySelector('.routine-drawings-times')).toHaveTextContent(/^3$/);
     expect(container.querySelector('.routine-drawings-times svg')).not.toBeNull();
     expect(container.querySelectorAll('.routine-drawings-group')).toHaveLength(2);
-    expect(screen.getByText('Timed')).toBeInTheDocument();
+    expect(container.querySelector('.routine-card-facts')).toHaveTextContent('· Timed');
   });
 
   it('never shows rounds on a standard routine', () => {
@@ -117,12 +122,6 @@ describe('RoutineCard', () => {
     useAccountAccess.mockReturnValue({ canWritePerson: () => false });
     const { container } = renderCard({ personId: 99 });
     expect(container.querySelector('.routine-card-viewonly')).toHaveTextContent('View only');
-  });
-
-  it('tags every routine with how it plays: Self-paced unless Timed (N5)', () => {
-    renderCard();
-    expect(screen.getByText('Self-paced')).toBeInTheDocument();
-    expect(screen.queryByText('Timed')).toBeNull();
   });
 
   // The routine already in this phone's player: its row opens it, and Start would start it over.
@@ -152,6 +151,34 @@ describe('RoutineCard', () => {
     expect(screen.getByText('Managed by Nate')).toBeInTheDocument();
     expect(container.querySelector('.routine-card-faces')).toBeNull();
     expect(container.querySelector('.routine-card-last')).toHaveTextContent(/^Done today$/);
+  });
+
+  describe('the line above the name', () => {
+    const muscled = new Map([
+      [1, { id: 1, name: 'Push-up', primaryMuscles: ['chest'] }],
+      [2, { id: 2, name: 'Sled Push', primaryMuscles: ['quads'] }],
+    ]);
+
+    it('says what kind of workout it is, then one more tag, and counts the rest', () => {
+      const { container } = renderCard({ exerciseById: muscled, routine: { ...pushDay, tags: ['Hotel', 'HIIT', 'Travel'] } });
+      expect(typeLine(container)).toEqual(['Full body', 'HIIT', '+2and 2 more tags']);
+    });
+
+    it('gives a family routine from Huddle its place, and leaves Shared and Managed by to its page', () => {
+      const routine = { ...pushDay, family: true, sourceName: 'Huddle', managedByName: 'Nate', shareCode: 'abc', tags: ['Hotel'] };
+      const { container } = renderCard({ exerciseById: muscled, routine });
+      expect(typeLine(container)).toEqual(['Full body', '+1and 1 more tag', 'Family', 'From Huddle']);
+    });
+
+    it('says a link is on, except on the Log page', () => {
+      const routine = { ...pushDay, shareCode: 'abc' };
+      expect(typeLine(renderCard({ exerciseById: muscled, routine }).container)).toEqual(['Full body', 'Shared']);
+      expect(typeLine(renderCard({ exerciseById: muscled, routine, onMenu: undefined }).container)).toEqual(['Full body']);
+    });
+
+    it('is not there when there is nothing to say (exercises nobody has given muscles, no tags)', () => {
+      expect(renderCard().container.querySelector('.type-line')).toBeNull();
+    });
   });
 
   it('shows the Join or in-player row the caller passes, above the last line', () => {

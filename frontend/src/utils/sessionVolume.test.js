@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import shared from '../../../shared/record-rules/session-volume-cases.json';
 import {
+  canTakeVolumeRecord,
   captionVolumeKind,
   crossesSessionVolume,
   formatVolume,
@@ -27,7 +28,7 @@ describe('the shared session-volume rule', () => {
 
       let best = null;
       const records = volumes.map((v) => {
-        const took = takesSessionVolumeRecord(v, best);
+        const took = canTakeVolumeRecord(all) && takesSessionVolumeRecord(v, best);
         best = best == null ? v : Math.max(best, v);
         return took;
       });

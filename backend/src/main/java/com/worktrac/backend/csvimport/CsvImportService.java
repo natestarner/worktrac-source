@@ -334,6 +334,7 @@ public class CsvImportService {
                 set.recordTimedStep(timed.elapsedSeconds(), timed.clockTimed(), timed.weightNotRecorded(),
                         timed.repsNotRecorded());
                 set.recordDistance(row.distance());
+                set.setWarmup(row.warmup());
                 set.setImportBatchId(batch.getId());
                 pending.add(set);
                 if (pending.size() >= BATCH_SIZE) {

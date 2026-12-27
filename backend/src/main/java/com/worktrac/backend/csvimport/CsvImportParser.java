@@ -74,6 +74,8 @@ public class CsvImportParser {
     // How far a timed set went (V178). Optional and never a reason to reject a row, like the four above.
     static final String DISTANCE = "distance";
     static final String DISTANCE_UNIT = "distance unit";
+    // The person marked it as a warm-up (V195): "Yes", or blank like the flags above.
+    static final String WARMUP = "warm-up";
 
     // Noon rather than midnight, when a file carries no Time. History renders in local time, so a
     // set stamped 00:00 UTC shows up on the PREVIOUS day for anyone west of Greenwich -- the
@@ -222,12 +224,13 @@ public class CsvImportParser {
             List<String> secondaryMuscles,
             ParsedImport.TimedFacts timed,
             SetDistance distance,
+            boolean warmup,
             Instant resolvedCreatedAt) {
 
         RawRow withCreatedAt(Instant createdAt) {
             return new RawRow(line, exerciseName, date, time, sessionStart, sessionEnd, live, setNumber, weight,
                     unit, reps, durationSeconds, restSeconds, exerciseNote, favorite, tags, sessionNote,
-                    primaryMuscles, secondaryMuscles, timed, distance, createdAt);
+                    primaryMuscles, secondaryMuscles, timed, distance, warmup, createdAt);
         }
     }
 
@@ -394,7 +397,7 @@ public class CsvImportParser {
         return new RawRow(line, exerciseName, date, time, sessionStart, sessionEnd, live, setNumber, weight,
                 unit, reps == null ? 0 : reps, duration, rest, exerciseNote, favorite, tags, sessionNote,
                 primaryMuscles, secondaryMuscles, timed,
-                duration == null ? null : distanceOf(row, columns, accountDefaultUnit), null);
+                duration == null ? null : distanceOf(row, columns, accountDefaultUnit), yes(cell(row, columns, WARMUP)), null);
     }
 
     // ── Defaults and grouping ──────────────────────────────────────────────────────────────────
@@ -464,7 +467,7 @@ public class CsvImportParser {
                 parsedRows.add(new ParsedImport.ParsedRow(r.line(), r.exerciseName(), r.resolvedCreatedAt(),
                         r.setNumber(), r.weight(), r.unit(), r.reps(), r.durationSeconds(), r.restSeconds(),
                         r.exerciseNote(), r.favorite(), r.tags(), r.sessionNote(), r.primaryMuscles(),
-                        r.secondaryMuscles(), r.timed(), r.distance()));
+                        r.secondaryMuscles(), r.timed(), r.distance(), r.warmup()));
             }
             sessions.add(new ParsedImport.ParsedSession(startedAt, endedAt, manual, parsedRows));
         }
@@ -475,22 +478,22 @@ public class CsvImportParser {
     private List<String> describeDefaults(Map<String, Integer> columns, String accountDefaultUnit) {
         List<String> defaults = new ArrayList<>();
         if (!columns.containsKey(TIME)) {
-            defaults.add("No Time column: sets are timed from midday UTC, in the order they appear.");
+            defaults.add("No times in this file, so sets are put at midday UTC, in the order they appear.");
         }
         if (!columns.containsKey(WEIGHT)) {
-            defaults.add("No Weight column: every set is imported as bodyweight (0).");
+            defaults.add("No weights, so every set is imported as bodyweight.");
         }
         if (!columns.containsKey(UNIT)) {
-            defaults.add("No Unit column: using this account's default unit.");
+            defaults.add("No units, so weights are read in " + accountDefaultUnit + ".");
         }
         if (!columns.containsKey(SESSION_START)) {
-            defaults.add("No Session Start column: sets are grouped into one workout per day.");
+            defaults.add("No workout start times, so sets are grouped into one workout per day.");
         }
         if (!columns.containsKey(SESSION_TYPE)) {
-            defaults.add("No Session Type column: every workout is recorded as logged later.");
+            defaults.add("Every workout is marked as logged later.");
         }
         if (columns.containsKey(DISTANCE) && !columns.containsKey(DISTANCE_UNIT)) {
-            defaults.add("No Distance Unit column: distances are read in "
+            defaults.add("No distance units, so distances are read in "
                     + (SetDistance.KILOMETERS.equals(defaultDistanceUnit(accountDefaultUnit)) ? "kilometers." : "miles."));
         }
         return defaults;

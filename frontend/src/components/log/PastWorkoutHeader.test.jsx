@@ -103,14 +103,14 @@ describe('PastWorkoutHeader', () => {
     expect(clearVolumePrCelebrated).toHaveBeenCalledWith(42);
     expect(doneEditingSession).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/app/history');
-    expect(showToast).toHaveBeenCalledWith('Workout deleted.');
+    expect(showToast).toHaveBeenCalledWith('Workout deleted');
   });
 
   it('treats one already gone as deleted', async () => {
     deleteSession.mockRejectedValue(Object.assign(new Error('Session not found'), { status: 404 }));
     renderHeader();
     await confirmDelete();
-    expect(showToast).toHaveBeenCalledWith('Workout deleted.');
+    expect(showToast).toHaveBeenCalledWith('Workout deleted');
   });
 
   it('stays in the editor when the delete fails', async () => {

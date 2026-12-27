@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { registerHousehold, setBillingPlan, setEarlyAccess } from './support/auth';
+import { openBodyWeight, turnOnBodyWeight } from './support/bodyWeight';
 import {
   addedWeightField,
   addExercisesToRoutine,
@@ -130,6 +131,25 @@ test.describe('What a number box shows is what is saved', () => {
     expect(await corrects(page, sheet)).toMatchObject({ weight: 95, reps: 8 });
   });
 
+  test('the bar in Customize, saved by Done straight from typing', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Casey');
+    await pickExercise(page, 'Barbell Bench Press');
+    // Each different from the one before: closing with the same bar saves nothing. The last is
+    // over the most a box takes: the line that says so must not move Done from under the tap.
+    for (const text of ['62,5', '1,250', '0', '7x5', '10.129', '99999']) {
+      await page.getByRole('button', { name: 'Customize this exercise' }).click();
+      const bar = page.getByRole('textbox', { name: 'Your bar (lb)' });
+      await bar.click();
+      await bar.pressSequentially(text);
+      const body = await sent(page, 'PUT', /\/plates$/, () => page.getByRole('button', { name: 'Done', exact: true }).click());
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Customize this exercise' }).click();
+      expect(body).toMatchObject({ barWeight: await shown(bar), barUnit: 'lb' });
+      await page.getByRole('button', { name: 'Close' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+  });
+
   test('added weight on a bodyweight move, where empty is none', async ({ page, request }) => {
     await registerHousehold(page, request, 'Casey');
     await pickExercise(page, 'Pull-up');
@@ -159,7 +179,7 @@ test.describe('What a number box shows is what is saved', () => {
     await pickExercise(page, 'Run');
     const distance = page.getByLabel(/^Distance \(/);
     const time = page.getByLabel('Time', { exact: true });
-    for (const [text, long] of [['3.1', 27 * 60 + 5], ['2,25', 45], ['1.239', 600]] as const) {
+    for (const [text, long] of [['3.1', 27 * 60 + 5], ['2,25', 20 * 60 + 45], ['1.239', 600]] as const) {
       await type(distance, text);
       await setHoldSeconds(page, long);
       const screen = { distance: await shown(distance), durationSeconds: await seconds(time) };
@@ -186,7 +206,7 @@ test.describe('What a number box shows is what is saved', () => {
     await startNewRoutine(page);
     const builder = routineBuilder(page);
     await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill('Zorp Boxes');
-    await addExercisesToRoutine(page, ['Barbell Bench Press']);
+    await addExercisesToRoutine(page, ['Push-up', 'Barbell Bench Press']);
     await builder.getByRole('switch', { name: 'Timed' }).check();
     await builder.getByRole('button', { name: /^Details: Barbell Bench Press/ }).click();
     const details = page.getByRole('dialog', { name: 'Barbell Bench Press' });
@@ -201,7 +221,10 @@ test.describe('What a number box shows is what is saved', () => {
     expect(JSON.stringify(routine)).toMatch(/"targetReps":95\b/);
 
     await page.getByRole('button', { name: /^Start / }).click();
-    await page.getByRole('region', { name: 'Routine player' }).getByRole('button', { name: 'End', exact: true }).click();
+    // One thing done, so ending it has something to review (a run with nothing in it shows none).
+    const player = page.getByRole('region', { name: 'Routine player' });
+    await player.getByRole('button', { name: 'Done, continue to Barbell Bench Press' }).click();
+    await player.getByRole('button', { name: 'End', exact: true }).click();
     await page.getByRole('dialog', { name: 'End Zorp Boxes?' }).getByRole('button', { name: 'End' }).click();
     const review = page.getByRole('region', { name: 'Routine review' });
     await review.getByRole('button', { name: /^Barbell Bench Press, Skipped/ }).click();
@@ -212,7 +235,26 @@ test.describe('What a number box shows is what is saved', () => {
     await type(boxes.reps, '6');
     const screen = { weight: await shown(boxes.weight), reps: await shown(boxes.reps) };
     await sheet.getByRole('button', { name: 'Done', exact: true }).click();
-    expect(await sent(page, 'POST', /\/live-sets$/, () => review.getByRole('button', { name: 'Save', exact: true }).click())).toMatchObject(screen);
+    // The push-ups are saved too: the request that counts is the bench's.
+    const saved = page.waitForRequest((r) => /\/live-sets$/.test(r.url()) && r.postDataJSON()?.weight === screen.weight);
+    await review.getByRole('button', { name: 'Save', exact: true }).click();
+    expect((await saved).postDataJSON()).toMatchObject(screen);
+  });
+
+  test('body weight, on its own page', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Casey');
+    await turnOnBodyWeight(page, 'Casey');
+    await openBodyWeight(page);
+    for (const text of ['181.5', '62,5', '10.129']) {
+      await page.getByRole('button', { name: 'Add weight' }).click();
+      const sheet = page.getByRole('dialog');
+      const box = sheet.getByRole('textbox', { name: /^Body weight/ });
+      await type(box, text);
+      const weight = await shown(box);
+      const save = () => sheet.getByRole('button', { name: 'Save' }).click();
+      expect(await sent(page, 'PUT', /\/body-weights\//, save)).toMatchObject({ weight });
+      await expect(sheet).toHaveCount(0);
+    }
   });
 
   test('body weight on a check-in', async ({ page, request }) => {

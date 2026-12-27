@@ -12,14 +12,15 @@ import { useState } from 'react';
 // history" link, a PR row tap). Consumed ONLY as a useState initializer, never re-applied on a
 // later prop change, so the one-shot router-state seed in HistoryTab's wrapper can scrub itself
 // (setSeed(null)) without this hook reacting to that scrub as if the filter should clear too.
-export function useExerciseFilter(initialExerciseFilter = null) {
+// initialDateRange is the same for a day or a week tapped on Trends.
+export function useExerciseFilter(initialExerciseFilter = null, initialDateRange = null) {
   const [text, setText] = useState('');
   const [selectedTagIds, setSelectedTagIds] = useState(() => new Set());
   const [exerciseFilter, setExerciseFilter] = useState(initialExerciseFilter);
   // `{ from, to }` or null -- always a RANGE, even for one day (see utils/dateRange.js). Only
   // History offers a date control; on PRs this simply stays null. Same lifetime as everything else
   // here: gone on navigate-away, isolated per person by the caller's key remount.
-  const [dateRange, setDateRange] = useState(null);
+  const [dateRange, setDateRange] = useState(initialDateRange);
 
   function toggleTag(tagId) {
     setSelectedTagIds((prev) => {

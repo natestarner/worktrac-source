@@ -14,7 +14,7 @@ describe('CriticalErrorFallback', () => {
   it('a real link to /login, not a client-side navigation', () => {
     render(<CriticalErrorFallback title="Huddle ran into a problem" retry={vi.fn()} />);
 
-    const login = screen.getByRole('link', { name: 'Go to login' });
+    const login = screen.getByRole('link', { name: 'Go to sign in' });
     expect(login.tagName).toBe('A');
     expect(login).toHaveAttribute('href', '/login');
   });

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 import { logSetAt, pickExercise, prCelebration, tapLogSet, logSetButton } from './support/exercises';
 import { expectEditingPastWorkout, openLogPastWorkout, pickWorkoutDay } from './support/history';
+import { openExerciseTrends } from './support/trends';
 
 // Tags an exercise via its Customize modal, one tag at a time. Submits via the "New tag"
 // input's own Enter handler rather than its "Add" button -- ConfigureExerciseModal has a SECOND
@@ -19,6 +20,13 @@ async function logSetAndDismissCelebration(page) {
   await tapLogSet(page);
   await expect(prCelebration(page)).toBeVisible();
   await prCelebration(page).click({ force: true }); // dismiss (scrim click)
+}
+
+// The PRs board's sort: a round button beside the search, and the sheet it opens.
+async function sortBoard(page, choice: string) {
+  await page.getByRole('button', { name: /^Sort: / }).click();
+  await page.getByRole('dialog', { name: 'Sort PRs' }).getByRole('button', { name: choice, exact: true }).click();
+  await expect(page.getByRole('button', { name: `Sort: ${choice}`, exact: true })).toBeVisible();
 }
 
 // Covers requirements 2-5 from the History/PRs search-and-tag redesign: tags show and filter both
@@ -53,15 +61,15 @@ test.describe('History and PRs: tags, PR markers, and click-to-filter', () => {
 
     // Search narrows to the matching exercise only.
     await page.getByLabel('Search exercises').fill('squat');
-    await expect(page.getByText('Barbell Back Squat')).toBeVisible();
-    await expect(page.getByText('Barbell Bench Press')).toHaveCount(0);
+    await expect(page.locator('#main-content').getByText('Barbell Back Squat')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toHaveCount(0);
     await page.getByRole('button', { name: 'Clear all' }).click();
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
 
     // Tag filter narrows the same way.
     await legsFilterChip.click();
-    await expect(page.getByText('Barbell Back Squat')).toBeVisible();
-    await expect(page.getByText('Barbell Bench Press')).toHaveCount(0);
+    await expect(page.locator('#main-content').getByText('Barbell Back Squat')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toHaveCount(0);
     await page.getByRole('button', { name: 'Clear all' }).click();
 
     // Clicking an exercise name offers both destinations rather than jumping straight to one
@@ -72,7 +80,7 @@ test.describe('History and PRs: tags, PR markers, and click-to-filter', () => {
     // "Barbell Bench Press" now also matches the active-filter pill itself, not just the row --
     // assert via the unambiguous row link instead of plain text.
     await expect(page.getByRole('button', { name: 'View options for Barbell Bench Press' })).toBeVisible();
-    await expect(page.getByText('Barbell Back Squat')).toHaveCount(0);
+    await expect(page.locator('#main-content').getByText('Barbell Back Squat')).toHaveCount(0);
 
     // --- Requirement 5: navigating away and back clears the filter ---
     // The currently-selected exercise (Squat) is still selected in AppStateContext, so the "Log"
@@ -88,80 +96,53 @@ test.describe('History and PRs: tags, PR markers, and click-to-filter', () => {
 
     // --- PRs tab: tag chip + tapping a row jumps to History pre-filtered ---
     await page.getByRole('link', { name: 'PRs' }).click();
-    await expect(page.getByText('Barbell Back Squat')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Back Squat')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Legs', exact: true })).toBeVisible();
 
     // A row now offers both destinations rather than jumping straight to History -- a record leads
     // two useful places and neither is obviously the default.
-    await page.getByText('Barbell Back Squat').click();
+    await page.locator('#main-content').getByText('Barbell Back Squat').click();
     await page.getByRole('button', { name: 'View this exercise’s history' }).click();
     await expect(page).toHaveURL(/\/app\/history/);
     await expect(page.getByRole('button', { name: 'Stop filtering to Barbell Back Squat' })).toBeVisible();
-    await expect(page.getByText('Barbell Bench Press')).toHaveCount(0);
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toHaveCount(0);
   });
 
-  // History's row chooser offers the identical second destination PRsTab's does. The scroll-into-
-  // view assertion itself is covered by the PR-row version of this test just below; this one only
-  // needs to prove History's own chevron-marked row reaches Trends with the right exercise seeded.
-  test('a History row can jump to that exercise\'s progress chart too', async ({ page, request }) => {
+  // Both choosers open the exercise's own page on Trends, at its top, and its back link names the screen it came from.
+  for (const from of ['History', 'PRs'] as const) {
+    test(`a row on ${from} opens that exercise's page on Trends, and its back link returns`, async ({ page, request }) => {
+      await registerHousehold(page, request, 'Nate');
+      await pickExercise(page, 'Barbell Back Squat');
+      await logSetAt(page, 225, 5);
+      await page.getByRole('link', { name: from }).click();
+      if (from === 'History') await page.getByRole('button', { name: 'View options for Barbell Back Squat' }).click();
+      else await page.locator('#main-content').getByText('Barbell Back Squat').click();
+      await page.getByRole('button', { name: 'View progress' }).click();
+
+      await expect(page).toHaveURL(/\/app\/trends\/exercise\//);
+      await expect(page.locator('.exercise-select', { hasText: 'Barbell Back Squat' })).toBeVisible();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+      // The page is its own address, so a reload is still it.
+      await page.reload();
+      await expect(page.locator('.exercise-select', { hasText: 'Barbell Back Squat' })).toBeVisible();
+      await page.locator('#main-content').getByRole('button', { name: `← ${from}` }).click();
+      await expect(page).toHaveURL(new RegExp(`/app/${from.toLowerCase()}`));
+    });
+  }
+
+  test('an exercise\'s page on Trends links into a filtered History, and back', async ({ page, request }) => {
     await registerHousehold(page, request, 'Nate');
 
     await pickExercise(page, 'Barbell Back Squat');
     await logSetAt(page, 225, 5);
-    await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Barbell Back Squat')).toBeVisible();
+    await openExerciseTrends(page, 'Barbell Back Squat');
 
-    await page.getByRole('button', { name: 'View options for Barbell Back Squat' }).click();
-    await page.getByRole('button', { name: 'View progress' }).click();
-
-    await expect(page).toHaveURL(/\/app\/trends/);
-    await expect(page.getByRole('combobox').filter({ hasText: 'Barbell Back Squat' })).toBeVisible();
-  });
-
-  // The other half of that chooser. Landing on Trends is not enough: the exercise has to be
-  // SELECTED and the section has to be scrolled to, or it reads as a dead link -- the card sits
-  // far below the fold on a page that is entirely in the DOM, so visibility alone proves nothing.
-  test('a PR row can jump to that exercise\'s progress chart, scrolled into view', async ({ page, request }) => {
-    await registerHousehold(page, request, 'Nate');
-
-    await pickExercise(page, 'Barbell Back Squat');
-    await logSetAt(page, 225, 5);
-    await page.getByRole('link', { name: 'PRs' }).click();
-    await expect(page.getByText('Barbell Back Squat')).toBeVisible();
-
-    await page.getByText('Barbell Back Squat').click();
-    await page.getByRole('button', { name: 'View progress' }).click();
-
-    await expect(page).toHaveURL(/\/app\/trends/);
-    const heading = page.getByText(/^Exercise progress/);
-    await expect(heading).toBeVisible();
-    // The picker really is on the exercise we came from.
-    await expect(page.getByRole('combobox').filter({ hasText: 'Barbell Back Squat' })).toBeVisible();
-
-    // It actually scrolled, and the card cleared the sticky chrome rather than landing under it.
-    await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    const box = await heading.boundingBox();
-    expect(box!.y).toBeGreaterThan(0);
-
-    // The seed is consumed once: a reload must not re-apply it (React Router persists
-    // location.state into window.history.state).
-    await page.reload();
-    await expect(page.getByText(/^Exercise progress/)).toBeVisible();
-    await expect.poll(async () => page.evaluate(() => window.scrollY)).toBe(0);
-  });
-
-  // The per-session list of best sets under the chart is gone; it repeated what the chart plots.
-  // What replaced it has to actually work.
-  test('the Trends progress card links into a filtered History', async ({ page, request }) => {
-    await registerHousehold(page, request, 'Nate');
-
-    await pickExercise(page, 'Barbell Back Squat');
-    await logSetAt(page, 225, 5);
-    await page.getByRole('link', { name: 'Trends' }).click();
-
-    await page.getByRole('button', { name: 'View history for Barbell Back Squat' }).click();
+    await page.getByRole('button', { name: 'Exercise history' }).click();
     await expect(page).toHaveURL(/\/app\/history/);
     await expect(page.getByRole('button', { name: 'Stop filtering to Barbell Back Squat' })).toBeVisible();
+    await page.getByRole('button', { name: /Back to Barbell Back Squat/ }).click();
+    await expect(page).toHaveURL(/\/app\/trends\/exercise\//);
   });
 
   test('the exercise screen\'s "View exercise history" link deep-links into a filtered History with a way back, and the seed does not survive a reload', async ({ page, request }) => {
@@ -190,7 +171,7 @@ test.describe('History and PRs: tags, PR markers, and click-to-filter', () => {
     await expect(page.getByText('Today')).toBeVisible(); // History has rendered post-reload
     await expect(page.getByText(/Back to Barbell Bench Press/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Stop filtering to Barbell Bench Press' })).toHaveCount(0);
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible(); // still there, just unfiltered
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible(); // still there, just unfiltered
   });
 
   // Regression test for a real bug (found 2026-08-05): PersonExerciseService#listForPerson's
@@ -265,7 +246,7 @@ test.describe('PRs board sorting', () => {
     await logPastPr(page, '2026-02-01', 'Barbell Bench Press', 185, 8); // 185 * (1 + 8/30) = 234.3
 
     await page.getByRole('link', { name: 'PRs' }).click();
-    await expect(page.getByText('Barbell Deadlift')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Deadlift')).toBeVisible();
 
     // Default: newest PR first, which is what the removed Trends card was for.
     await expect.poll(async () => await boardOrder(page)).toEqual([
@@ -274,7 +255,7 @@ test.describe('PRs board sorting', () => {
       expect.stringContaining('Barbell Back Squat'),
     ]);
 
-    await page.getByLabel('Sort').selectOption('name');
+    await sortBoard(page, 'Name A–Z');
     await expect.poll(async () => await boardOrder(page)).toEqual([
       expect.stringContaining('Barbell Back Squat'),
       expect.stringContaining('Barbell Bench Press'),
@@ -283,7 +264,7 @@ test.describe('PRs board sorting', () => {
 
     // Epley, not raw weight: the 315x2 deadlift leads, and the 185x8 bench places last despite
     // the squat being the lighter bar.
-    await page.getByLabel('Sort').selectOption('record');
+    await sortBoard(page, 'Best est. 1RM');
     await expect.poll(async () => await boardOrder(page)).toEqual([
       expect.stringContaining('Barbell Deadlift'),
       expect.stringContaining('Barbell Back Squat'),
@@ -295,7 +276,7 @@ test.describe('PRs board sorting', () => {
     await page.getByRole('link', { name: 'Log' }).click();
     await expect(page).toHaveURL(/\/app\/log/);
     await page.getByRole('link', { name: 'PRs' }).click();
-    await expect(page.getByLabel('Sort')).toHaveValue('record');
+    await expect(page.getByRole('button', { name: 'Sort: Best est. 1RM' })).toBeVisible();
   });
 
   // The record picker re-measures the whole board. Est. 1RM and Top weight deliberately DISAGREE
@@ -311,9 +292,9 @@ test.describe('PRs board sorting', () => {
     await logPastPr(page, '2026-02-01', 'Barbell Bench Press', 185, 8); // est 1RM 234.3, top weight 185
 
     await page.getByRole('link', { name: 'PRs' }).click();
-    await expect(page.getByText('Barbell Back Squat')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Back Squat')).toBeVisible();
 
-    await page.getByLabel('Sort').selectOption('record');
+    await sortBoard(page, 'Best est. 1RM');
     await expect.poll(async () => await boardOrder(page)).toEqual([
       expect.stringContaining('Barbell Back Squat'), // 247.5
       expect.stringContaining('Barbell Bench Press'), // 234.3
@@ -321,7 +302,7 @@ test.describe('PRs board sorting', () => {
 
     // Switching the record switches the numbers AND the sort's label, since they are one choice.
     await page.getByLabel('Record', { exact: true }).selectOption('heaviest');
-    await expect(page.getByRole('option', { name: 'Heaviest weight' })).toBeAttached();
+    await expect(page.getByRole('button', { name: 'Sort: Heaviest weight' })).toBeVisible();
     await expect.poll(async () => await boardOrder(page)).toEqual([
       expect.stringContaining('225'),
       expect.stringContaining('185'),
@@ -355,10 +336,10 @@ test.describe('PRs board sorting', () => {
     await logPastPr(page, '2026-02-01', 'Pull-up', 0, 12);
 
     await page.getByRole('link', { name: 'PRs' }).click();
-    await expect(page.getByText('Pull-up')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Pull-up')).toBeVisible();
 
     await page.getByLabel('Record', { exact: true }).selectOption('heaviest');
-    await page.getByLabel('Sort').selectOption('record');
+    await sortBoard(page, 'Heaviest weight');
 
     const rows = page.getByTestId('pr-row');
     await expect.poll(async () => (await rows.allTextContents()).map((t) => t.split('\n')[0])).toEqual([

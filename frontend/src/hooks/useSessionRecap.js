@@ -1,7 +1,8 @@
 import { useMutationState } from '@tanstack/react-query';
 import { useHistory } from './useHistory';
 import { useLiveSession } from './useLiveSession';
-import { LOG_SET_MUTATION_KEY, DELETE_SET_MUTATION_KEY } from '../lib/queryClient';
+import { LOG_SET_MUTATION_KEY, DELETE_SET_MUTATION_KEY, EDIT_SET_MUTATION_KEY } from '../lib/queryClient';
+import { isWorkingSet } from '../utils/formulas';
 
 // What the active person has actually done in the live workout: how many exercises, how many sets,
 // and when it started.
@@ -85,6 +86,11 @@ export function useSessionRecap(personId) {
     select: (mutation) => mutation.state.variables,
   });
 
+  const warmupMarks = useMutationState({
+    filters: { mutationKey: EDIT_SET_MUTATION_KEY },
+    select: (mutation) => mutation.state.variables,
+  });
+
   const sessionId = session?.id ?? null;
   const startedAt = session?.startedAt ?? null;
   const serverEntries = sessionId ? (history.find((s) => s.id === sessionId)?.entries ?? []) : [];
@@ -93,9 +99,17 @@ export function useSessionRecap(personId) {
     deleteSetVars.filter((vars) => vars?.personId === personId && vars?.setId != null).map((vars) => vars.setId),
   );
 
+  // Whether each set was last marked a warm-up (true) or not one after all (false), by the id the tap knew it
+  // by. A LOG_SET's own variables only say so while it is queued.
+  const marks = new Map(warmupMarks.filter((m) => m?.personId === personId && m.warmup != null).map((m) => [m.setId, m.warmup]));
+
+  // Warm-ups are not sets here, but an exercise with only warm-ups was still done.
+  const done = new Set();
   const countsByExercise = new Map();
   for (const entry of serverEntries) {
-    const n = entry.sets.filter((s) => !deletedSetIds.has(s.id)).length;
+    const sets = entry.sets.filter((s) => !deletedSetIds.has(s.id));
+    if (sets.length > 0) done.add(entry.exerciseId);
+    const n = sets.filter(isWorkingSet).length;
     if (n > 0) countsByExercise.set(entry.exerciseId, n);
   }
 
@@ -111,6 +125,8 @@ export function useSessionRecap(personId) {
     }
     // A set logged and then deleted within the same workout must not count -- see above.
     if (deletedSetIds.has(vars.tempId) || (data?.set?.id != null && deletedSetIds.has(data.set.id))) continue;
+    done.add(vars.exerciseId);
+    if (marks.get(data?.set?.id) ?? marks.get(vars.tempId) ?? vars.warmup) continue;
     pendingCounts.set(vars.exerciseId, (pendingCounts.get(vars.exerciseId) ?? 0) + 1);
   }
 
@@ -122,7 +138,7 @@ export function useSessionRecap(personId) {
   for (const n of countsByExercise.values()) setCount += n;
 
   return {
-    exerciseCount: countsByExercise.size,
+    exerciseCount: done.size,
     setCount,
     startedAt,
   };

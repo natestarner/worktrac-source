@@ -20,7 +20,7 @@ struct HuddleLiveActivity: Widget {
                 CardView(state: context.state, stale: context.isStale)
                     .activityBackgroundTint(Palette.surface.opacity(0.92))
                     .activitySystemActionForegroundColor(Palette.ink)
-                    .widgetURL(link(context.state))
+                    .widgetURL(HuddlePage.link(context.state.path))
             } dynamicIsland: { context in
                 DynamicIsland {
                     DynamicIslandExpandedRegion(.bottom) {
@@ -34,16 +34,10 @@ struct HuddleLiveActivity: Widget {
                 } minimal: {
                     Glyph(state: context.state, stale: context.isStale)
                 }
-                .widgetURL(link(context.state))
+                .widgetURL(HuddlePage.link(context.state.path))
                 .keylineTint(Palette.accent)
             }
         )
-    }
-
-    /// The same kind of link an email has, so the app routes it the way it routes those (appLinks.js).
-    private func link(_ state: State) -> URL? {
-        guard let domain = Bundle.main.object(forInfoDictionaryKey: "HuddleLinkDomain") as? String else { return nil }
-        return URL(string: "https://\(domain)\(state.path)")
     }
 
     /// iOS 18 and watchOS 11: the small view in a paired Watch's Smart Stack.
@@ -69,7 +63,7 @@ private enum Palette {
     static let danger = Color(hex: "#e07a5f")
 }
 
-private extension Color {
+extension Color {
     init(hex: String) {
         let value = UInt64(hex.dropFirst(), radix: 16) ?? 0x808080
         self.init(

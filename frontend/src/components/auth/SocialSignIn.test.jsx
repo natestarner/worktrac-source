@@ -35,7 +35,7 @@ describe('SocialSignIn', () => {
     localStorage.removeItem(ALL_USED_KEY);
   });
 
-  // An Apple / Google sign-up happens on the name step, and it can be reached from the Log in page,
+  // An Apple / Google sign-up happens on the name step, and it can be reached from the Sign in page,
   // which (unlike Register) shows no Terms of its own. The agreement sits under the button that
   // creates the account.
   it('shows the Terms and Privacy Policy under the button that creates the account', async () => {
@@ -206,9 +206,9 @@ describe('SocialSignIn', () => {
   });
 
   // Apple's guidelines (and App Review) want Sign in with Apple no smaller than the screen's other
-  // ways to sign in: here "Log in" / "Create household", the large primary button. It takes that
+  // ways to sign in: here "Sign in" / "Create household", the large primary button. It takes that
   // button's own classes rather than copying a size, because a copied min-height of 52 measured
-  // 6px short on lower ("Log in" is 58: its padding carries it past its own minimum). jsdom has no
+  // 6px short on lower ("Sign in" is 58: its padding carries it past its own minimum). jsdom has no
   // layout, so the class is what can be pinned here; no inline size may override it.
   it("draws the Apple button with the primary button's own size classes", () => {
     render(<SocialSignIn onSignedIn={vi.fn()} onNeedsChoice={vi.fn()} />);

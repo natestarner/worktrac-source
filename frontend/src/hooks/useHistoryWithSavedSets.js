@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { useMutationState } from '@tanstack/react-query';
 import { useHistory } from './useHistory';
-import { DELETE_SET_MUTATION_KEY, EDIT_SET_MUTATION_KEY, isDeadWrite } from '../lib/queryClient';
+import { DELETE_SET_MUTATION_KEY, EDIT_SET_MUTATION_KEY, LOG_SET_MUTATION_KEY, isDeadWrite } from '../lib/queryClient';
 import { setConfirmedAt } from '../lib/confirmedSets';
 import { resolveExerciseId } from '../lib/exerciseIdMap';
+import { isSetOfExercise } from '../lib/queuedSetOf';
 import { historyWithSavedSets } from '../utils/exerciseSummaryFromHistory';
 
 // The sets History holds for one exercise, each claimable once by a saved set of the same workout that
@@ -47,11 +48,9 @@ export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
 
   const saved = useMutationState({
     filters: {
-      mutationKey: ['logSet', personId],
+      mutationKey: LOG_SET_MUTATION_KEY,
       status: 'success',
-      // Resolved, like ExerciseDetail's own readers: a set queued on a just-created exercise is keyed
-      // under its temp id.
-      predicate: (m) => resolveExerciseId(m.options.mutationKey?.[2]) === resolveExerciseId(exerciseId),
+      predicate: isSetOfExercise(personId, exerciseId),
     },
     select: (m) => ({
       tempId: m.state.variables?.tempId,
@@ -67,6 +66,7 @@ export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
     durationSeconds: m.state.variables?.durationSeconds ?? null,
     distance: m.state.variables?.distance,
     distanceUnit: m.state.variables?.distanceUnit,
+    warmup: m.state.variables?.warmup,
     dead: isDeadWrite({
       status: m.state.status,
       errorStatus: m.state.error?.status,
@@ -93,12 +93,15 @@ export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
       .filter((s) => !deletes.some(isFor(s)))
       .map((s) => {
         // The latest one. (Not findLast, which iOS has only since 15.4; the app supports 15.0.)
-        const edit = edits.filter(isFor(s)).pop();
+        const its = edits.filter(isFor(s));
+        const edit = its[its.length - 1];
         if (!edit) return { session: s.session, set: s.set };
         const { weight, reps, durationSeconds, distance, distanceUnit } = edit;
         // No distance on the edit leaves the set's own, as the server does.
         const went = distance != null ? { distance: distance || null, distanceUnit: distance ? distanceUnit : null } : {};
-        return { session: s.session, set: { ...s.set, weight, reps, durationSeconds, ...went } };
+        // Nor does one that says nothing of a warm-up take the mark off.
+        const warmup = its.filter((e) => e.warmup != null).pop()?.warmup ?? s.set.warmup;
+        return { session: s.session, set: { ...s.set, weight, reps, durationSeconds, ...went, warmup } };
       });
     return historyWithSavedSets(history, exercise, missing);
   }, [history, updatedAt, saved, edits, deletes, exerciseId, exceptSessionId]);

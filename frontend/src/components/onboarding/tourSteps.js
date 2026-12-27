@@ -74,7 +74,7 @@ export const TOUR_STEPS = [
     // The tour opens Barbell Back Squat, which expects a weight. On a first visit the box would be
     // empty and the button would read "Enter a weight", so steps 5-6 put a sample in
     // (TOUR_SAMPLE_DRAFT) and the exit handler puts the person's own draft back.
-    body: 'These fill in from your last session, so a repeat set is one tap. The first time, enter the weight you lifted.',
+    body: 'These fill in from your last workout, so a repeat set is one tap. The first time, enter the weight you lifted.',
     screen: { route: '/app/log', exercise: 'open', sampleDraft: true },
   },
   {
@@ -83,7 +83,7 @@ export const TOUR_STEPS = [
     title: 'One button per set',
     // With the sample weight in (step 5's sampleDraft), the spotlit button reads "Log set" rather
     // than a disabled "Enter a weight" (TestFlight 1.4, 2026-11-25; supersedes #613's copy-only fix).
-    body: 'This button starts the session, kicks off the rest timer, and saves your set.',
+    body: 'This button starts the workout, kicks off the rest timer, and saves your set.',
     screen: { route: '/app/log', exercise: 'open', sampleDraft: true },
   },
   {

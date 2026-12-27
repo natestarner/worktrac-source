@@ -203,7 +203,7 @@ function SignUpDetails({ provider, askWhenNothingKnown, givenName, accountNoun, 
         {busy ? `Creating your ${accountNoun.toLowerCase()}…` : `Create my ${accountNoun.toLowerCase()}`}
       </button>
       {/* The agreement sits under the button that creates the account, because this is where an
-          Apple / Google sign-up actually happens -- and it can be reached from the Log in page, which
+          Apple / Google sign-up actually happens -- and it can be reached from the Sign in page, which
           (unlike Register) shows no Terms of its own. */}
       <p className="signup-consent">
         By creating your {accountNoun.toLowerCase()}, you agree to our <LegalLinks />.

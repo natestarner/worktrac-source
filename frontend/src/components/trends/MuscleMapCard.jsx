@@ -2,8 +2,8 @@ import BodyMap from '../exercise/BodyMap';
 import ChartHelp from '../shared/ChartHelp';
 import Card from '../shared/Card';
 import SectionLabel from '../shared/SectionLabel';
+import { IconChevronRight } from '../shared/icons';
 import { MUSCLE_MAP_HELP } from './chartHelp';
-import { rangeEmptyLabel } from './RangeToggle';
 import { setsLabel, shadeFor } from '../../utils/muscleSets';
 import MuscleMapOffNote from '../exercise/MuscleMapOffNote';
 import { MUSCLE_MAP_OFF } from '../../hooks/useMuscleMap';
@@ -17,7 +17,9 @@ import { MUSCLE_MAP_OFF } from '../../hooks/useMuscleMap';
 // hooks/useMuscleMap.js), off by default. Off, MuscleMapOffNote takes their place and the
 // sets-per-muscle list stays: it is numbers and names, and the setting is about the drawings.
 //
-// Follows the range toggle, like the weekly chart: "what have I been training lately" is a range
+// A row opens the exercises behind it (`onOpenMuscle`, MuscleSheet). `period` is the range in words.
+//
+// Follows the range toggle, like the chart at the top: "what have I been training lately" is a range
 // question, unlike the consistency grid's fixed six months.
 
 function bodyLabel(view, worked) {
@@ -26,7 +28,7 @@ function bodyLabel(view, worked) {
   return `${side} of the body, shaded by sets per muscle`;
 }
 
-export default function MuscleMapCard({ muscleSets, weeks, gender = 'male', muscleMap = MUSCLE_MAP_OFF }) {
+export default function MuscleMapCard({ muscleSets, period, onOpenMuscle, gender = 'male', muscleMap = MUSCLE_MAP_OFF }) {
   if (!muscleSets) return null;
   const { worked, notWorked, conditioning, unlisted } = muscleSets;
   const maxSets = worked[0]?.sets ?? 0;
@@ -35,7 +37,7 @@ export default function MuscleMapCard({ muscleSets, weeks, gender = 'male', musc
   return (
     <Card size="dense" data-testid="muscle-map">
       <div className="muscle-map-head">
-        <div className="muscle-map-title">Muscles worked &middot; {rangeEmptyLabel(weeks)}</div>
+        <div className="muscle-map-title">Muscles worked &middot; {period}</div>
         <ChartHelp help={MUSCLE_MAP_HELP} />
       </div>
 
@@ -57,8 +59,12 @@ export default function MuscleMapCard({ muscleSets, weeks, gender = 'male', musc
               <SectionLabel as="h3">Sets per muscle</SectionLabel>
               <ol className="muscle-map-list" aria-label="Sets per muscle">
                 {worked.map((m) => (
-                  <li key={m.code} className="muscle-map-row">
-                    <span className="muscle-map-name">{m.name}</span>
+                  <li key={m.code} className="muscle-map-row pressable pressable-subtle">
+                    {/* The button is the name, stretched over its whole row (index.css), so the row stays one
+                        list item that reads "Chest, 3 sets". */}
+                    <button type="button" className="muscle-map-name" aria-haspopup="dialog" onClick={() => onOpenMuscle(m)}>
+                      {m.name}
+                    </button>
                     <span className="muscle-map-track" aria-hidden="true">
                       <span
                         className="muscle-map-bar"
@@ -68,9 +74,10 @@ export default function MuscleMapCard({ muscleSets, weeks, gender = 'male', musc
                     {/* The number alone keeps the bar wide on a 320px phone; the heading says what
                         it counts, and a screen reader still hears "3 sets". */}
                     <span className="muscle-map-sets">
-                      {m.sets}
-                      <span className="sr-only">{setsLabel(m.sets).slice(String(m.sets).length)}</span>
+                      {m.sets.toLocaleString('en-US')}
+                      <span className="sr-only"> {m.sets === 1 ? 'set' : 'sets'}</span>
                     </span>
+                    <IconChevronRight size={14} />
                   </li>
                 ))}
               </ol>

@@ -28,7 +28,8 @@
 // Someone following on their own phone is marked `away` on the starter's run (`markAway`): still
 // present (so the log stays whole), off its lanes and review (timedPlay.js#currentPeople).
 
-import { PLAYING, REVIEW, SEGMENT, catchUp, segmentsOf } from './timedPlay';
+import { metaText } from '../components/timed/playText';
+import { PLAYING, REVIEW, SEGMENT, catchUp, segmentsOf, viewOf } from './timedPlay';
 
 export const SNAPSHOT_VERSION = 1;
 
@@ -92,6 +93,9 @@ export function snapshotOf(run, offsetMs = 0) {
     endedAt: toServer(run.endedAt, offsetMs),
     finished: !!run.finished,
     lastActionAt: toServer(run.lastActionAt, offsetMs),
+    // Who swapped what here, for someone who goes on to follow on their own phone. An older follower
+    // ignores it, and plays the routine as written.
+    ...(run.swaps ? { swaps: run.swaps } : {}),
     people: run.people.map((p) => ({
       personId: p.personId,
       runKey: p.runKey,
@@ -157,6 +161,8 @@ export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey
     pausedAt: null,
     extra: 0,
     results: {},
+    // This person's swaps are this phone's from here on (applySnapshot leaves them alone).
+    ...(snapshot.swaps?.[personId] ? { swaps: { [personId]: snapshot.swaps[personId] } } : {}),
     status: PLAYING,
     endedAt: null,
     lastActionAt: now,
@@ -289,17 +295,17 @@ export function namesText(names) {
 }
 
 // The starter's phone: one line per person this group knows about, from the group as last heard
-// (`heardAt`, device time) and the starter's run (for step numbers). Times age from the moment the
+// (`heardAt`, device time) and the starter's run (for where they are, in the words this phone's own player uses: "Round 2 of 3 · Step 3 of 5"). Times age from the moment the
 // view was heard, so a starter that hears nothing still turns everyone "Not connected".
 //   - invited, not joined yet: "Invited, not here yet" (Duet, Dec 16: the starter had no sign the
 //     invitation went out or whether it was opened);
-//   - following: "On Sam's phone · Step 3", at THIS phone's step: a following phone plays the
+//   - following: "On Sam's phone · Round 2 of 3 · Step 3 of 5", at THIS phone's step: a following phone plays the
 //     starter's step, so its own last report (sent every second, heard here every 2s) only ever lags
 //     it, and read "Step 1" for seconds after both phones were on step 2 (Duet, 2026-12-18, F3). A
 //     phone that stops hearing turns "Not connected" below, so the step is never claimed for one;
-//   - on their own ("Continue on your own"): "On their own · Step 3", never "On Sam's phone", which
+//   - on their own ("Continue on your own"): "On their own · Step 3 of 5", never "On Sam's phone", which
 //     reads as following (Duet, Dec 16);
-//   - left: "Left at step 4", or "Finished on their own" when they ran it to the end alone (V151's
+//   - left: "Left · Step 4 of 5", or "Finished on their own" when they ran it to the end alone (V151's
 //     `finishedAt`, said beside 'left');
 //   - quiet for NOT_CONNECTED_MS while following or on their own: "Not connected".
 // `state` is the member's followState, or 'invited'.
@@ -311,9 +317,9 @@ export function followerLines(view, run, { heardAt, now, nameOf }) {
       if (!m.joinedAt) return { personId: m.personId, name, state: 'invited', text: 'Invited, not here yet' };
       const seg = m.followState === 'following' ? (run?.seg ?? m.seg) : m.seg;
       const step = seg == null || !run ? null : stepNumberAt(run, seg);
-      const at = step ? ` · Step ${step}` : '';
+      const at = step ? ` · ${metaText(viewOf({ ...run, seg }, now))}` : '';
       let text;
-      if (m.followState === 'left') text = m.finishedAt ? 'Finished on their own' : step ? `Left at step ${step}` : 'Left';
+      if (m.followState === 'left') text = m.finishedAt ? 'Finished on their own' : `Left${at}`;
       else if (ageOf(view, m.lastSeenAt, heardAt, now) > NOT_CONNECTED_MS) text = 'Not connected';
       else if (m.followState === 'own') text = `On their own${at}`;
       else text = `On ${name}'s phone${at}`;

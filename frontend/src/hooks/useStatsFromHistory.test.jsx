@@ -2,7 +2,7 @@ import { MutationObserver, QueryClient, QueryClientProvider, onlineManager } fro
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePrs } from './usePrs';
-import { useExerciseRecords } from './useExerciseRecords';
+import { useExerciseProgress } from './useExerciseProgress';
 import { LOG_SET_MUTATION_KEY, registerOfflineMutationDefaults } from '../lib/queryClient';
 import { markCreatesEnded } from '../lib/endedSessions';
 import { queryKeys } from '../api/queryKeys';
@@ -110,7 +110,7 @@ describe('the PRs board from History', () => {
     seed(client, { live: { id: 30, startedAt: '2026-09-28T17:00:00Z' } });
     queueSet(client, { mode: 'live', weight: 140, reps: 5, tempId: 'temp-2' });
 
-    const { result } = render(client, () => useExerciseRecords(PERSON, 1));
+    const { result } = render(client, () => useExerciseProgress(PERSON, 1, 260));
     // Two synced sets (185, 135) plus the queued one: three, never four.
     await vi.waitFor(() => expect(result.current.records.totalSets).toBe(3));
     expect(result.current.records.totalReps).toBe(15);
@@ -153,7 +153,7 @@ describe('the PRs board from History', () => {
     let catchUp;
     getHistory.mockReturnValue(new Promise((resolve) => { catchUp = resolve; }));
 
-    const { result } = render(client, () => useExerciseRecords(PERSON, 1));
+    const { result } = render(client, () => useExerciseProgress(PERSON, 1, 260));
     expect(result.current.records.totalSets).toBe(2);
     queueSet(client, { mode: 'live', weight: 140, reps: 5, tempId: 'temp-handoff' });
 

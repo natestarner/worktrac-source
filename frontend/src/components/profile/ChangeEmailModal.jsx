@@ -6,7 +6,7 @@ import Button from '../shared/Button';
 import Input from '../shared/Input';
 import PasswordInput from '../shared/PasswordInput';
 import ProviderButtons from '../auth/ProviderButtons';
-import PasteCodeButton from '../auth/PasteCodeButton';
+import CodeInput from '../auth/CodeInput';
 import { useAuth } from '../../context/AuthContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useSignInMethods } from '../../hooks/useSignInMethods';
@@ -17,7 +17,6 @@ import {
   resendEmailChangeCode,
   startEmailChange,
 } from '../../api/emailChange';
-import { codeFromInput } from '../../utils/verificationCode';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 
 const OFFLINE = 'Changing your email needs a connection.';
@@ -217,13 +216,13 @@ function AddressStep({ currentEmail, noPassword, providers, isAdmin, isNotOwner,
               ? err.message
               : "Couldn't reach the sign-in service. Try again.")}
           />
-          <Button type="button" onClick={onClose} fullWidth style={{ marginTop: 'var(--space-3)' }}>
+          <Button type="button" variant="quiet" onClick={onClose} fullWidth style={{ marginTop: 'var(--space-3)' }}>
             Cancel
           </Button>
         </div>
       ) : (
         <div style={buttonRowStyle}>
-          <Button type="button" onClick={onClose} style={{ flex: 1 }}>Cancel</Button>
+          <Button type="button" variant="quiet" onClick={onClose} style={{ flex: 1 }}>Cancel</Button>
           <Button type="submit" variant="primary" disabled={!online} aria-busy={pending || undefined} style={{ flex: 1 }}>
             {pending ? 'Sending…' : 'Send code'}
           </Button>
@@ -281,26 +280,14 @@ function CodeStep({ pending, onResent, onDifferentEmail, onConfirmed, onCancelle
       </p>
 
       <label htmlFor="email-change-code" style={fieldLabelStyle}>Code</label>
-      <Input
+      <CodeInput
         id="email-change-code"
-        name="one-time-code"
-        autoComplete="one-time-code"
-        inputMode="numeric"
-        // No maxLength: it would cut a paste before the digits are pulled out (utils/verificationCode.js).
         value={code}
-        onChange={(e) => {
-          setCode(codeFromInput(e.target.value));
+        onChange={(next) => {
+          setCode(next);
           if (codeError) setCodeError(false);
         }}
         error={codeError ? 'Enter the 6-digit code.' : undefined}
-        style={{ textAlign: 'center', fontSize: 24, letterSpacing: '0.3em' }}
-      />
-      <PasteCodeButton
-        disabled={busy}
-        onCode={(pasted) => {
-          setCode(pasted);
-          setCodeError(false);
-        }}
       />
 
       <div style={buttonRowStyle}>

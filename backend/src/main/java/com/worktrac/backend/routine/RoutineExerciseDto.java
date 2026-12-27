@@ -1,5 +1,7 @@
 package com.worktrac.backend.routine;
 
+import com.worktrac.backend.exercise.Exercise;
+
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -32,6 +34,14 @@ import java.util.List;
  * <p>{@code targetSetCount} (V180) is how many sets the person plans on a self-paced routine, or null for no
  * number. Only ever their own: on a family routine nobody is shown another person's.
  *
+ * <p>{@code alternatives} (V182) are the exercises that can stand in for this one, each with its own note.
+ * {@code chosen} (V183) is the one the requesting person does instead, or null when they do the step's own;
+ * it may be none of the alternatives (one taken off the routine stays with whoever does it).
+ * {@code alternativeTargets} (V184) are their targets for exercises other than the step's own. The
+ * exercise and target fields above stay about the step's OWN exercise, so a build from before these
+ * plays the routine as it was written; {@code frontend/src/utils/stepAlternatives.js} puts them together.
+ * Each exercise's {@code trackingType} says whether one's reps can carry over to another.
+ *
  * <p><b>A prescription, not a limit.</b> Nothing validates a logged set against these numbers, and
  * nothing should: a client who lifts more than prescribed has had a good day, not made a mistake.
  */
@@ -39,7 +49,15 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                                  BigDecimal targetWeight, Integer targetReps, String targetUnit, Long id,
                                  boolean ownTarget,
                                  String stepMode, Integer durationSeconds, Integer restAfterSeconds, String note,
-                                 String section, List<TargetSet> targetSets, Integer targetSetCount) {
+                                 String section, List<TargetSet> targetSets, Integer targetSetCount,
+                                 List<Alternative> alternatives, Chosen chosen,
+                                 List<ExerciseTarget> alternativeTargets, String trackingType) {
+
+    public record Alternative(Long exerciseId, String exerciseName, String note, String trackingType) {
+    }
+
+    public record Chosen(Long exerciseId, String exerciseName, String trackingType) {
+    }
 
     /**
      * The step with the targets of the person whose list it is in (phase 2a): their own when they have
@@ -48,10 +66,13 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
      * before phase 2 reads these three fields as it always did, so its Log screen shows each person
      * their own target.
      *
-     * @param own    the person's own targets for this step, or null
+     * @param own    the person's own targets for this step's own exercise, or null
+     * @param others their targets here for other exercises
+     * @param chosen the exercise they do instead, or null
      * @param family whether the routine is a Family one, where the step's shared reps count
      */
-    public static RoutineExerciseDto from(RoutineExercise step, RoutineStepTarget own, boolean family) {
+    public static RoutineExerciseDto from(RoutineExercise step, RoutineStepTarget own, List<RoutineStepTarget> others,
+                                          Exercise chosen, boolean family) {
         BigDecimal weight = null;
         Integer reps = null;
         String unit = null;
@@ -79,6 +100,13 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                 step.getSettings().note(),
                 step.getSection(),
                 sets,
-                own == null ? null : own.getSetCount());
+                own == null ? null : own.getSetCount(),
+                step.getAlternatives().stream()
+                        .map(a -> new Alternative(a.getExercise().getId(), a.getExercise().getName(), a.getNote(),
+                                a.getExercise().getTrackingType()))
+                        .toList(),
+                chosen == null ? null : new Chosen(chosen.getId(), chosen.getName(), chosen.getTrackingType()),
+                others.stream().filter(target -> !target.isEmpty()).map(ExerciseTarget::from).toList(),
+                step.getExercise().getTrackingType());
     }
 }

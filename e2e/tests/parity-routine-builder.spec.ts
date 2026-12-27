@@ -129,9 +129,7 @@ forEachConnectivityMode<void>('building a timed routine works the same in every 
     await routineBuilder(page).getByRole('button', { name: 'Save routine' }).click();
     await expect(page).toHaveURL(/\/app\/routines$/);
     await expect(page.getByText(TIMED_NAME, { exact: true })).toBeVisible();
-    // On the routine's own card: Explore's timed cards carry the same tag wherever it shows.
-    await expect(routineCard(page, TIMED_NAME).getByText('Timed', { exact: true })).toBeVisible();
-    await expect(page.getByText('About 11 min · 2 exercises', { exact: true })).toBeVisible();
+    await expect(routineCard(page, TIMED_NAME).getByText('About 11 min · Timed', { exact: true })).toBeVisible();
     await expect(page.getByRole('img', { name: '2 exercises: Run, Plank' })).toBeVisible();
     // The copy carries the step note too: open the saved routine and read it back.
     await chooseFromRoutineMenu(page, TIMED_NAME, 'Edit');

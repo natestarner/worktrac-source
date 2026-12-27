@@ -44,7 +44,7 @@ describe('a shared link', () => {
     // Azure adds the site's security headers to files only, so they have to be here.
     expect(headers).toMatchObject({ 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-cache' });
     expect(meta(body, 'og:title')).toBe('Morning Burn');
-    expect(meta(body, 'og:description')).toBe('About 6 min · 2 exercises · 3 rounds · Shared by Pat S.');
+    expect(meta(body, 'og:description')).toBe('About 6 min · Timed · 2 exercises · 3 rounds · Shared by Pat S.');
     expect(meta(body, 'og:url')).toBe(LINK);
     expect(meta(body, 'og:image')).toMatch(/^https:\/\/api\.dev\.huddle\.fitness\/api\/shared\/AbCdE12345\/preview\.jpg\?exercises=2&min=6&rounds=3&v=\w+$/);
     expect(meta(body, 'twitter:card')).toBe('summary_large_image');
@@ -57,7 +57,7 @@ describe('a shared link', () => {
   it("says a creator's routine is by them", async () => {
     const shared = timed({ sharedBy: 'Huddle', creator: { key: 'huddle', name: 'Huddle' }, routineType: 'standard' });
     const { body } = await createHandler(site, { fetch: answering(shared) })(LINK);
-    expect(meta(body, 'og:description')).toBe('2 exercises · By Huddle');
+    expect(meta(body, 'og:description')).toBe('2 exercises · Self-paced · By Huddle');
     // A standard routine has no length to print, and its rounds aren't played.
     expect(meta(body, 'og:image')).toMatch(/preview\.jpg\?exercises=2&v=\w+$/);
   });

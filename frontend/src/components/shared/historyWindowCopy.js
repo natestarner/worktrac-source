@@ -26,7 +26,18 @@ export function windowLabel(windowStart, now = Date.now()) {
   return days ? `the last ${days} days` : 'a limited window';
 }
 
-// The count sentence every notice ends with.
+// The same window as a list's heading: "Last 90 days".
+export function windowHeading(windowStart, now = Date.now()) {
+  const days = windowDays(windowStart, now);
+  return days ? `Last ${days} days` : 'Recent workouts';
+}
+
+// How much there is before it: "22 earlier workouts".
+export function earlierWorkouts(hiddenSessions) {
+  return `${hiddenSessions} earlier ${hiddenSessions === 1 ? 'workout' : 'workouts'}`;
+}
+
+// The count sentence every boxed notice ends with.
 //
 // FRAMED AS WHAT THEY HAVE, NEVER AS WHAT THE APP IS WITHHOLDING. An earlier draft read "47 earlier
 // workouts are saved but hidden on Free", which casts the app as the thing keeping someone from

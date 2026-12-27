@@ -33,6 +33,20 @@ describe('routineFromShared', () => {
     expect(exerciseById.get(routine.exercises[0].exerciseId)).toMatchObject({ name: 'Plank', imageKey: 'plank' });
   });
 
+  it('carries what a workout type is suggested from, even when an exercise is an alternative first', () => {
+    const { routine, exerciseById } = routineFromShared({
+      ...shared,
+      tags: ['HIIT'],
+      suggestedTagOff: true,
+      exercises: [
+        { exerciseName: 'Side Plank', trackingType: 'duration', primaryMuscles: ['obliques'], alternatives: [{ exerciseName: 'Plank', trackingType: 'duration' }] },
+        { exerciseName: 'Plank', trackingType: 'duration', imageKey: 'plank', primaryMuscles: ['abs'], countsTowardMuscles: true, distanceStyle: null },
+      ],
+    });
+    expect(routine).toMatchObject({ tags: ['HIIT'], suggestedTagOff: true });
+    expect(exerciseById.get(routine.exercises[1].exerciseId)).toMatchObject({ primaryMuscles: ['abs'], countsTowardMuscles: true });
+  });
+
   it('copes with nothing', () => {
     const { routine, exerciseById } = routineFromShared(null);
     expect(routine.exercises).toEqual([]);

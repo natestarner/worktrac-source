@@ -5,6 +5,7 @@
 import { buildPlaySteps } from '../components/timed/playSteps';
 import { currentPeople, PLAYING, REVIEW, segmentsOf } from './timedPlay';
 import { reviewRows, rowSet } from './timedReview';
+import { doingAt } from './stepAlternatives';
 import { formatTarget } from './formatSet';
 import { resolveExerciseId } from '../lib/exerciseIdMap';
 
@@ -20,12 +21,12 @@ export function watchPlay(routine, { personId, unit, exerciseOf }) {
 
 function playOf(run, { personId, unit, exerciseOf }) {
   // Each step as the review would save it had it been done: the person's own targets, else not recorded.
-  const rows = reviewRows({ steps: run.steps, results: {} }, personId, { exerciseOf, defaultUnit: unit });
+  const rows = reviewRows({ steps: run.steps, swaps: run.swaps, results: {} }, personId, { exerciseOf, defaultUnit: unit });
   return {
     segments: segmentsOf(run.steps, run.roundRest).map(({ kind, step, seconds }) => ({ kind, step, seconds })),
     steps: rows.map((row, i) => {
       const set = rowSet({ ...row, ticked: true, saved: false });
-      const target = run.steps[i].targets?.[personId];
+      const { target } = doingAt(run, i, personId);
       return {
         stepId: row.stepId,
         exerciseId: resolveExerciseId(row.exerciseId),

@@ -1,7 +1,8 @@
 import { test, expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, addExercisesToRoutine, dismissPrCelebration, logSetAt, pickExercise, tapLogSet, startNewRoutine } from './support/exercises';
+import { addExerciseToRoutine, addExercisesToRoutine, dismissPrCelebration, logSetAt, pickExercise, tapLogSet, startNewRoutine, workoutBar } from './support/exercises';
 import { chooseFromRoutineMenu } from './support/routineCards';
+import { routineCount, routineExercises } from './support/trends';
 
 const BENCH = 'Barbell Bench Press';
 const PRESS = 'Dumbbell Overhead Press';
@@ -16,9 +17,9 @@ function historyTab(page: Page) {
 
 // Routine runs end to end (phase 1d): the routine's one end sheet shows what was done (the routine's
 // card, which time this is), History names the routine on the workout with its length, the Routines list
-// counts it, and the routine's report shows the runs and each step over time. The offline half of
-// the same flow is parity-routine-start.spec.ts.
-test('a finished routine is counted, named in History and reported', async ({ page, request }) => {
+// counts it, and the routine's own page shows how often and how each exercise went. The offline half of
+// the same flow is parity-routine-start.spec.ts, and of the page parity-trends-routine.spec.ts.
+test('a finished routine is counted, named in History and on its own page', async ({ page, request }) => {
   await registerHousehold(page, request, 'Tamsin');
 
   await routinesTab(page).click();
@@ -28,12 +29,12 @@ test('a finished routine is counted, named in History and reported', async ({ pa
   await addExerciseToRoutine(page, PRESS);
   await page.getByRole('button', { name: 'Save routine' }).click();
 
-  // Never done: the row says so, and the report has nothing to show yet.
+  // Never done: the row says so, and so does its page.
   await expect(page.getByText('Not done yet', { exact: true })).toBeVisible();
-  await chooseFromRoutineMenu(page, 'Push Day', 'See report');
+  await chooseFromRoutineMenu(page, 'Push Day', 'View progress');
   await expect(page).toHaveURL(/\/app\/routines\/\d+\/report$/);
-  await expect(page.getByRole('heading', { name: 'Push Day', level: 1 })).toBeVisible();
-  await expect(page.getByText('Not done yet.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Push Day', level: 2 })).toBeVisible();
+  await expect(page.getByText('Not done yet', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '← Routines' }).click();
 
   // First run: a set at each step, then end the routine and the workout together.
@@ -44,7 +45,7 @@ test('a finished routine is counted, named in History and reported', async ({ pa
   await expect(page.getByText('2 of 2', { exact: true })).toBeVisible();
   await logSetAt(page, 40, 8);
   // All done: the card's button and the bar's say so together, and End workout makes way.
-  const bar = page.getByRole('region', { name: 'Workout session' });
+  const bar = page.getByRole('region', { name: 'Workout in progress' });
   await expect(bar.getByRole('button', { name: 'Finish routine' })).toBeVisible();
   await expect(bar.getByRole('button', { name: 'End workout' })).toHaveCount(0);
   await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
@@ -59,24 +60,20 @@ test('a finished routine is counted, named in History and reported', async ({ pa
   await expect(done.getByText('Who else trains with you?')).toBeVisible();
   await done.getByRole('button', { name: 'Just me' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('Session in progress')).toHaveCount(0);
+  await expect(workoutBar(page)).toHaveCount(0);
 
   // History names the routine on the workout, with how long the workout took.
   await historyTab(page).click();
   await expect(page.locator('.history-block-routine').first()).toHaveText('Push Day');
   await expect(page.locator('.history-block-time').first()).toHaveText(/ · (\d+ min|\d+ s|under a minute)$/i);
 
-  // The Routines list counts it, and the report has the run.
+  // The Routines list counts it, and its page has the time.
   await routinesTab(page).click();
   await expect(page.getByText(/^Done today/)).toBeVisible();
-  await chooseFromRoutineMenu(page, 'Push Day', 'See report');
-  const summary = page.getByRole('region', { name: 'Summary' });
-  await expect(summary.getByText('Times done', { exact: true })).toBeVisible();
-  await expect(summary.getByRole('definition').first()).toHaveText('1');
-  await expect(summary.getByText('Tamsin', { exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: BENCH }).getByText(/135\s?lb\s?×\s?5/)).toBeVisible();
-  await expect(page.getByRole('region', { name: PRESS }).getByText(/40\s?lb\s?×\s?8/)).toBeVisible();
-  await expect(page.getByText(/^\d+ min · 2 sets$/)).toBeVisible();
+  await chooseFromRoutineMenu(page, 'Push Day', 'View progress');
+  await expect(routineCount(page)).toHaveText('1 time');
+  await expect(page.getByRole('button', { name: /^Last time/ })).toContainText('2 sets');
+  await expect(routineExercises(page).getByRole('listitem')).toHaveText([new RegExp(BENCH), new RegExp(PRESS)]);
   await page.getByRole('button', { name: '← Routines' }).click();
 
   // Second run, ending the routine only: the workout carries on, and this is the 2nd time.
@@ -92,13 +89,13 @@ test('a finished routine is counted, named in History and reported', async ({ pa
   await second.getByRole('button', { name: 'End routine only' }).click();
   // Nothing follows: the sheet showed what was done.
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('Session in progress')).toBeVisible();
+  await expect(workoutBar(page)).toBeVisible();
 
   await routinesTab(page).click();
   await expect(page.getByText(/^Done today/)).toBeVisible();
-  // A card says "Done today" however many times; the report has the count.
-  await chooseFromRoutineMenu(page, 'Push Day', 'See report');
-  await expect(page.getByRole('region', { name: 'Summary' }).getByRole('definition').first()).toHaveText('2');
+  // A card says "Done today" however many times; its page has the count.
+  await chooseFromRoutineMenu(page, 'Push Day', 'View progress');
+  await expect(routineCount(page)).toHaveText('2 times');
 });
 
 // The routine's end sheet names every exercise the "New PR!" celebration fired for -- read off the
@@ -141,7 +138,7 @@ test('ending a routine shows the whole workout, even one that began before it', 
   await page.getByLabel('Sections').getByRole('link', { name: 'Log' }).click();
   await pickExercise(page, PRESS);
   await logSetAt(page, 40, 8);
-  await expect(page.getByText('Session in progress')).toBeVisible();
+  await expect(workoutBar(page)).toBeVisible();
 
   await routinesTab(page).click();
   await page.getByRole('button', { name: /^Start / }).click();
@@ -157,7 +154,7 @@ test('ending a routine shows the whole workout, even one that began before it', 
   await expect(done.getByText('Who else trains with you?')).toBeVisible();
   await done.getByRole('button', { name: 'Just me' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('Session in progress')).toHaveCount(0);
+  await expect(workoutBar(page)).toHaveCount(0);
 });
 
 // End workout on the session bar while a routine runs asks the routine's question (Nate,
@@ -190,5 +187,5 @@ test('End workout during a routine asks the routine question', async ({ page, re
   const done = page.getByRole('dialog', { name: 'Workout done' });
   await done.getByRole('button', { name: 'Just me' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('Session in progress')).toHaveCount(0);
+  await expect(workoutBar(page)).toHaveCount(0);
 });

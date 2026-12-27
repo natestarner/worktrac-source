@@ -63,6 +63,7 @@ The adapters, each one a function whose web branch is the code it replaced:
 | `syncPushRegistration({ ask })` / `listenForPushTaps(onPath)` / `forgetPushRegistration()` (`push.js`) | no-op: the invitation to follow a family routine comes by email | `@capacitor/push-notifications`: registers only once iOS has said yes, and asks (`ask: true`) only when starting or joining a family routine, never at launch; the address goes to `PUT /api/push-devices`; a tap opens its `data.url` only if it is a follow page (`/app/follow/<group>?person=<id>`, the server's key alphabet, full string); sign-out forgets the address. Needs `aps-environment` (`$(APS_ENVIRONMENT)`: development for Debug, production for Release) and the two `AppDelegate` forwards | `hooks/usePushRegistration.js` (launch, sign-in, return to the app), `TimedPlayContext#start` and `FollowPage` (the ask), `AppLinkRouter` (taps), `AuthContext.logout` |
 | `setVoiceRoutines(list)` / `clearVoiceRoutines()` / `listenForVoiceStarts(onStart)` / `voiceStartAppName()` / `showSiriSetup()` (`shortcuts.js`) | no-op; `voiceStartAppName()` is null, so the Siri tip never shows | `ShortcutsPlugin.swift` and the App Intent in `RoutineShortcuts.swift` (iOS 16+): Siri's list of routine names, and the start it asked for. See "Siri starts a routine" | `VoiceStarts.jsx` (mounted in `AppShell`), `SiriTip.jsx`, `AuthContext` (every sign-out) |
 | `showLiveActivity(content, ahead)` / `endLiveActivity()` (`liveActivity.js`) | no-op | `LiveActivityPlugin.swift` (iOS 16.2+): the one Live Activity, drawn by the `HuddleWidgets` extension. See "The Live Activity" | `hooks/useLiveActivity.js` (mounted in `AppShell`) |
+| `setWidgetWeeks(people)` / `clearWidgets()` (`widgets.js`) | no-op | `WidgetsPlugin.swift`: the file the "This week" widget reads. See "Home Screen widgets and Control Center buttons" | `components/widgets/WidgetSync.jsx` (mounted in `AppShell`); every sign-out path |
 | `keepWorkoutSession(key, until)` / `askForWorkoutAccess()` / `endWorkoutSession()` (`workoutSession.js`) | no-op; the state is always `'off'`, so nothing asks | `WorkoutSessionPlugin.swift` (iOS 26+): the workout that keeps the app running on a locked phone. See "The Live Activity" | `LockedRoutine.jsx` (mounted in `AppShell`) |
 | `appReviewUrl(storeUrl)` | `null` (so the web menu is unchanged) | The listing (`/me`'s `client.appStoreUrl`) with `?action=write-review`, or `null` while that is unset | `UserMenu`'s "Rate Huddle", opened with `openInBrowser` (the App Store app, not the sheet) |
 
@@ -160,8 +161,8 @@ prompt still rarely appears inside a web view, so fill is the part this guarante
 
 ## Siri starts a routine
 
-"Hey Siri, start Upper Push in Huddle" (phase 1 of the Siri hand-off, built 2026-12-23). One phrase, and
-it always opens the app: both Nate's decisions of Dec 19.
+"Hey Siri, start Upper Push in Huddle" (phase 1 of the Siri hand-off, built 2026-12-23). "Open
+Upper Push in Huddle" does the same (Nate, 2026-12-26). It always opens the app (Nate, Dec 19).
 
 1. `VoiceStarts.jsx` hands iOS the routines of the person on screen (names, and Timed or Self-paced)
    whenever that list changes. Native keeps them in a file in Application Support, not UserDefaults, which
@@ -195,6 +196,9 @@ it always opens the app: both Nate's decisions of Dec 19.
   Tapping the shortcut in the Shortcuts app works either way, so that proves nothing about the voice.
 - **The app can't read or flip that switch**, so the tip and Help say to have Huddle open the first time, and
   `showSiriSetup` opens a native sheet with Apple's `ShortcutsLink`, the only supported way to Huddle's page.
+- **The way to the switch never goes away.** App settings, Siri (`SiriSection.jsx`) has the phrase and that
+  button for good. The tip had the only "Not working?" outside Help and went for good after the first start by
+  voice, so Nate looked for it and it wasn't there (2026-12-26); now only closing it puts it away.
 - **Names are taught twice per launch.** Right after an install or update iOS is still indexing the app, and
   the first `updateAppShortcutParameters()` fails with nothing but a log line ("No app shortcuts provider
   mangled type name in bundle", seen on a simulator 2026-12-23). `ShortcutsPlugin` repeats it once, 10 seconds
@@ -258,6 +262,50 @@ the workout bar.
 - **iOS 15 to 16.1** has none of it. The app's minimum stays 15; the extension's is 16.2.
 - **Signing.** Two App IDs per app. The `certificates` lane registers the extension's if it is missing. It
   needs no capability; the app's needs HealthKit (above).
+
+## Home Screen widgets and Control Center buttons
+
+In the same extension as the Live Activity. Two only open the app (`OpenWidgets.swift`; Nate, 2026-12-26):
+
+| | Home Screen (small) | Lock Screen (round) | Control Center (iOS 18+) |
+|---|---|---|---|
+| **Start a routine**: opens the routine list | yes | yes | yes |
+| **Open Huddle**: opens the app where it was | no, the app icon does that | yes | yes |
+
+- **Neither starts a routine.** The widget is a link to `/app/routines`, and a link must never start one ("Siri starts a
+  routine"). A widget that starts one would need a button with `StartRoutineIntent`; it waits for programs.
+- **They need nothing from the app**, so there is nothing to refresh.
+- **The buttons' intents (`Shared/OpenHuddle.swift`) are in the app AND the extension.** iOS runs them in the app; with
+  the extension alone the button shows and does nothing. `ios-simulator-app` fails a build without both.
+- `OpenURLIntent` takes universal links only, never the app's own scheme, so the app's Info.plist carries
+  `HuddleLinkDomain` too.
+- **A control draws only a symbol**, so the four circles are one (`HuddleMark.symbolset`), set slightly apart: in one
+  color they would run together.
+- **Tinted and clear Home Screens** (iOS 18 and 26) keep only how see-through a thing is, so a solid tile hides the
+  drawing on it. `StartRoutineCard` uses see-through fills there.
+
+**This week** (`ThisWeekWidget.swift`, iOS 17 for picking the person; small, medium and the Lock Screen's wide one) shows
+days trained, weeks in a row, and in the medium one PRs, sets and the last 12 weeks. A large one waits.
+
+- **The page works out every number, the widget only dates them.** `WidgetSync.jsx` hands over each person's week from
+  the History on the device (`utils/widgetWeek.js`: Trends' run and sets, History's record badges), and
+  `Shared/WeekRules.swift` decides what of it is still true on the day it is drawn. Days pass with Huddle closed, so the
+  file holds dates and never "this week". Another device's workout shows once Huddle is opened here.
+- **Never a zero, and no scolding.** A rest week shows the last workout, a day off looks like a day to come, no PRs means
+  no PR count, and a run that ended just isn't there.
+- **Everyone this login logs for, up to six**, the login's own person first. All of them are sent at once, so nobody
+  vanishes from their own widget while another's History loads. Signing out deletes the file.
+- **No weights, and only counts on the Lock Screen.** A name is marked private, so iOS hides it on a locked phone.
+- **⚠️ The App Group (`group.<app id>`)** is how the app and the widget share the file. Apple's API can't make one: in
+  the developer account, register the group, give it to the app's and the widgets' App IDs (Huddle and Huddle Lower each
+  have their own), then run the `certificates` lane for that app. **Until then no build can be signed.** Without a group
+  the app works and the widget says to open Huddle.
+- **No empty middle** (Nate, 2026-12-27). A widget's height differs by a fifth between iPhones, so `Room` grows the
+  numbers, days and bars with it. Look at all three sizes in the pictures after a change.
+- Its rules run with no phone: `scripts/test-widget-rules.sh`.
+
+**Seeing them without a Mac:** `scripts/widget-pictures.sh`, run by `mobile-ci.yml` (`ios-simulator` artifact,
+  `widgets/`). It draws the views, not iOS's recoloring or glass: those, and the taps, need a phone.
 
 ## Saving workouts to Apple Health
 
@@ -355,6 +403,12 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
   the page queues an `EDIT_SET` behind the create for the same reason. One logged on the iPhone goes by its server id
   (`WatchEdit`), which the plan has only for exercises whose sets this page has read (`watchSets.js#withSetIds`):
   without one the set can be read but not changed. What was corrected on the Watch wins there for the rest of the day.
+- **A set waiting to sync is marked**, wherever it was logged: still in the Watch's outbox, stored on the iPhone and
+  not yet saved (`PhoneContext.unsaved`), or in the page's queue (`waiting` in the plan). `WatchLink` tells the Watch
+  again when it saves one, or a set saved with the iPhone locked would keep its mark until Huddle is opened. The arrow
+  alone says a set can be corrected. Until 2.5 the word "Saving" stood for "can't be corrected here", so in Offline
+  mode the sets from the iPhone had it and the one from the Watch didn't (Nate, 2026-12-27). A correction made on the
+  Watch loses its mark once the page has queued it.
 - **Swapping an exercise** is the Watch's alone (`Place.swaps`): the step counts as done, the set is saved under what was
   done with no step id, and the routine is unchanged. The iPhone shows the routine's own exercise at that step. It keeps
   the number of sets to do, not the target's weight and reps.
@@ -367,6 +421,8 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
   iPhone then doesn't open the Watch or go into the wearer's Health; one logged for them on the Watch still taps for
   their rest, and is thrown away. With nobody chosen it isn't known, and every workout counts as the wearer's.
 - **Health refused** is said once (`HealthOffView`): without a workout session, a tap can come late with the wrist down.
+  Only after a definite no, looked at again for three seconds. A failed question or no answer yet says nothing and is
+  asked again at the next set: in 2.4 it counted as a no, and Nate was told Health was off just after allowing it.
 - **Screens are a `Page`, not a `List`**, whose gaps are too wide here, and a question is a screen (`AskView`), because
   the system's dialog hides the "no" behind an X. What loses something is never the bright button or a double tap.
   Last buttons keep `Fit.side` and `Fit.bottom` from the edge, clear of the ring.
@@ -527,7 +583,7 @@ contains it.
 - **"It starts" is read off the screen, not the console.** A healthy boot logs nothing, so the
   console cannot tell a working app from a blank one. `scripts/ios-maestro.sh` runs
   `e2e/mobile/launch.yaml` with Maestro, which reads the WebView through iOS accessibility: a
-  fresh install must reach "Log in" and must not show `boot-watchdog.js`'s "Huddle couldn't load".
+  fresh install must reach "Sign in" and must not show `boot-watchdog.js`'s "Huddle couldn't load".
   Keep that flow account-free and secret-free; it runs on every push.
 - **It gates TestFlight.** `mobile-release.yml` calls it (`workflow_call`) and its `ios` job
   `needs:` it, so a beta that can't start is never uploaded. On push it is still not a required
@@ -543,12 +599,31 @@ contains it.
   server died", Xcode 26.3 / iOS 26.2), failing good and broken builds alike before any step ran.
   `ios-maestro.sh` retries at once on "iOS driver not ready". In `mobile-ci.yml`'s launch gate a
   flow that ran and failed is never retried; `mobile-flows.yml` sets `RETRY_FAILED_FLOWS` (below). Its `--debug-output` (XCTest runner logs) is in the artifact.
-- **Proven both ways before it gated anything:** a deliberately broken boot failed on `"Log in" is
+- **Proven both ways before it gated anything:** a deliberately broken boot failed on `"Sign in" is
   visible`, and a good build passed in about a minute. A gate that can't fail guards nothing.
 - **`launch.yaml` relaunches the app ONCE if the login form hasn't appeared.** A fresh CI simulator
   has drawn a blank WebView (background colour, no watchdog fallback, so no JS ran) for over a
   minute while the same build booted fine in the screenshot step. A real boot failure fails the
   relaunch too, so it still gates; re-prove that with a broken-boot branch after changing the flow.
+
+## Pasting an emailed code
+
+The three places a code is typed (Confirm email, Reset password, Change your email) share `CodeInput`, and
+an ordinary paste is the only way in besides typing and the phone's own suggestion.
+
+- TestFlight 1.4 (2026-11-25): tapping the box brought up no Paste menu, and a pasted code arrived cut
+  short. Two causes. The box had `maxLength={6}`, which a browser applies to a paste before the app sees it
+  ("123 456" became "12345"). And the card was centered, so it jumped as the window shrank above the
+  keyboard, and iOS drops its menu when the box moves under it.
+- Both were fixed (`codeFromInput`; `.code-screen` holds the card at the top on a phone), but a "Paste code"
+  link added for it stayed. It read the clipboard itself, so iOS asked permission every time. Nate
+  called it clunky, and it went on 2026-12-26.
+- Seen on the simulator that day, iOS 26.5: with the keyboard up, which is how these screens open and how
+  they come back from Mail, one tap or a press anywhere in the box shows Paste. With the keyboard put away,
+  the first press opens the keyboard and the second shows Paste.
+- The flow that was meant to watch this never could: it tapped the LABEL, and Maestro's `setClipboard` left
+  the phone's clipboard empty, so "no Paste menu on two taps" proved nothing for a month.
+- Only a real phone can show iOS offering the code from Mail above the keyboard.
 
 ## `mobile-flows.yml`: the app, signed in, on the simulator
 
@@ -563,7 +638,7 @@ contains it.
 | `05-export-share-sheet` | Export opens the share sheet (it covers the app); flicking it away is not an error |
 | `06-history-pull-to-refresh` | History survives the pull (on only in installed apps, so no Playwright spec drives it) |
 | `10-siri-starts-a-routine` | Apple's Shortcuts app offers "Upper Push" and running it starts that routine in Huddle, running and from a cold start. Speech itself is only checked on a phone |
-| `08-paste-the-emailed-code` | Goes through Forgot password (sign-up's lower fields sit under the keyboard, where Maestro's taps hit keys). EVIDENCE more than gate: `08-after-two-taps.png` (no Paste menu on two taps, as on TestFlight 1.4) and `08-paste-bubble.png` (Paste code raises iOS's paste prompt). Maestro cannot read the screen while that prompt is up, so the pasted value is pinned by Playwright and the unit tests instead |
+| `08-paste-the-emailed-code` | Touch and hold the code box, tap iOS's own Paste, and the code is in it with the words around it gone; then the same with one tap after leaving the app and coming back. Goes through Forgot password (sign-up's lower fields sit under the keyboard, where Maestro's taps hit keys). The copied text is the flow's `# clipboard:` line, which `ios-maestro.sh` puts on the phone: Maestro's `setClipboard` only feeds its own `pasteText` |
 | `09-search-focus-holds` | Tapping the Log search opens the search SCREEN with its field focused: typing goes straight in with no tap on the field (build 40's layer failed exactly there), results draw under the field, one swipe with the keyboard up moves them, then with the keyboard put away (`pressKey: Enter` = the Search key, which blurs the field; never `hideKeyboard`, whose gesture opened a result) "+ Add your own exercise" is scrolled to and TAPPED and its dialog must open (60s scroll: 9-12s per swipe on the runner), Cancel closes it. ⚠️ Maestro counts an element behind the keyboard as visible -- a bare `scrollUntilVisible` passed with the button still under it -- so a reach check must end in a tap. App evidence: `[search] screen open, field focused true`. History: `docs/architecture/exercise-search-history.md` |
 | `07-rest-notification-permission` | The first rest that starts with no celebration asks iOS for permission (so the flow logs TWO sets: the first raises its "First …" card, which is never asked over): afterwards Settings > Apps > Huddle offers **Notifications** (iOS 27 has no top-level Notifications list; the row exists only once the app has asked -- the TestFlight symptom). The only flow launched with notifications **unset** (`NOTIFICATIONS: unset` into `subflows/sign-in.yaml`). Maestro accepts the system alert itself, so the alert is not the check |
 
@@ -641,7 +716,7 @@ contains it.
   Pick flows whose next field stays above the keyboard, or set values without it (the weight's
   `\+` in `log-a-set.yaml`). Typing a weight and then tapping Reps with the number pad up was
   unreliable on the runner for the same reason.
-- **Two traps that cost a round each:** `LoginPage` has a visually hidden `<h1>Log in</h1>` that iOS
+- **Two traps that cost a round each:** `LoginPage` has a visually hidden `<h1>Sign in</h1>` that iOS
   reports over the email field, so target the button `below: 'Forgot password\?'`; and on iOS
   Maestro's `hideKeyboard` presses the keyboard's Go key (submitting the login form) and cannot
   dismiss a numeric keypad at all. Don't use it here.

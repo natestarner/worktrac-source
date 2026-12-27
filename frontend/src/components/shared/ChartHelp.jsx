@@ -39,16 +39,23 @@ const COMPACT = '(max-width: 599px)';
 // says the rest, for an explanation too long to live in a sheet. The copy is data rather than
 // children so it can sit beside the definition it describes and be unit tested without a render.
 //
+// `trigger`, optional, draws something other than the "?" to open the same sheet, from the props it is
+// given: History's "What the record badges mean" line, which has room for the words.
+//
 // The dialog is mounted only while open: its copy repeats phrases other specs on these screens
 // select by, and an always-mounted (hidden) copy would collide with them.
-export default function ChartHelp({ help }) {
+export default function ChartHelp({ help, trigger }) {
   const [open, setOpen] = useState(false);
   const compact = useMediaQuery(COMPACT);
   const close = () => setOpen(false);
 
   return (
     <>
-      <HelpButton label={help.label} expanded={open} onClick={() => setOpen(true)} />
+      {trigger ? (
+        trigger({ onClick: () => setOpen(true), 'aria-haspopup': 'dialog', 'aria-expanded': open })
+      ) : (
+        <HelpButton label={help.label} expanded={open} onClick={() => setOpen(true)} />
+      )}
 
       {open && (
         <Modal

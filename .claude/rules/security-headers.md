@@ -38,7 +38,7 @@ break the app rather than merely loosening it.
 |---|---|
 | `frame-ancestors 'none'` | The modern clickjacking control. `X-Frame-Options: DENY` stays alongside it for older browsers. |
 | `script-src 'self' https://js.stripe.com` | Stripe's embedded checkout loads its script from there. **No `'unsafe-inline'`** — that would give away most of what the policy buys. |
-| ⚠️ `style-src 'self' 'unsafe-inline'` | Recharts and React inject inline `style` attributes. Without `'unsafe-inline'` every chart and most of the layout loses its styling. |
+| ⚠️ `style-src 'self' 'unsafe-inline'` | React injects inline `style` attributes. Without `'unsafe-inline'` every chart and most of the layout loses its styling. |
 | ⚠️ `worker-src 'self'` | `vite-plugin-pwa` registers `/sw.js`. Without it the app loses offline mode entirely — the exact failure `resilience.md` exists to prevent. |
 | ⚠️ `connect-src` incl. `https://api.huddle.fitness`, `https://api.dev.huddle.fitness` and `https://*.azurecontainerapps.io` | The API origin is read at runtime from `/config.json` and **differs per environment**. The two `api.*` names are what every environment points at (prod, lower). The ACA wildcard stays as well, because a tab or App Store build from before the switch still calls the raw ACA hostname; don't remove it until those builds have aged out (`api-compatibility.md`). **Any new API hostname has to be added here, or every request fails.** |
 | `frame-src https://js.stripe.com https://hooks.stripe.com` | Embedded checkout runs in an iframe from those origins. |

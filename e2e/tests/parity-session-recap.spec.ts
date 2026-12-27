@@ -1,6 +1,6 @@
 import { APIRequestContext, Locator, Page, expect, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, endWorkout, logSetAt, pickExercise, tapLogSet, searchTrigger } from './support/exercises';
+import { dismissPrCelebration, endWorkout, logSetAt, pickExercise, tapLogSet, searchTrigger, workoutBar } from './support/exercises';
 import { delayNetwork, holdNetwork } from './support/faults';
 import { expectHistoryMatchesServer } from './support/historyConvergence';
 import { pinOfflineViaSettings, unpinOfflineViaSettings, waitForOutboxDrain } from './support/offline';
@@ -226,8 +226,8 @@ test.describe('Session recap after deleting everything logged', () => {
     await expect(page.locator('.session-exercises').getByText('Barbell Bench Press', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Remove' }).click();
-    await page.getByRole('button', { name: 'Delete' }).click();
-    await expect(page.getByText('Nothing logged in this workout yet — pick an exercise below to start.')).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+    await expect(page.getByText('Nothing logged in this workout yet. Pick an exercise below to start.')).toBeVisible();
 
     await page.getByRole('button', { name: 'End workout' }).click();
     const dialog = page.getByRole('dialog', { name: 'End this workout?' });
@@ -288,7 +288,7 @@ test.describe('Session recap after deleting everything logged', () => {
     // Second row: server entries come first and a pending-only exercise is appended after them
     // (useSessionEntries), and the icon buttons are all named just "Remove".
     await sessionList.getByRole('button', { name: 'Remove' }).nth(1).click();
-    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
     await expect(sessionList.getByText('Barbell Bench Press', { exact: true })).toHaveCount(0);
 
     heldCreate.stop();
@@ -328,7 +328,7 @@ async function liveWorkoutOnServer(request: APIRequestContext, email: string) {
 // workout. Offline mode is where it bites: the network still works, so a live-session fetch already
 // on the wire when the person switched offline mode on (the boot or warm-up fetch, typically) lands
 // AFTER their first set -- and its "none" answer used to replace the workout the set had just
-// started. The "Session in progress" bar vanished, the next set started a second placeholder from
+// started. The "Workout in progress" bar vanished, the next set started a second placeholder from
 // its own time, and this recap -- which counts sets logged since the workout started -- dropped
 // every set before it ("2 exercises · 2 sets" for three). Seen on lower once, in this file's
 // pinned-offline parity test; held deterministically here. Nothing was lost on the server -- the
@@ -350,7 +350,7 @@ test.describe('Session recap around a late live-session answer', () => {
     const answered = page.waitForResponse(/\/api\/people\/\d+\/sessions\/live$/);
     liveFetch.release();
     await answered;
-    await expect(page.getByText(/^Session in progress/)).toBeVisible();
+    await expect(workoutBar(page)).toBeVisible();
 
     await tapLogSet(page);
     await dismissPrCelebration(page);

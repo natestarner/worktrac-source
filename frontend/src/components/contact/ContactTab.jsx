@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
 import Input from '../shared/Input';
-import SectionLabel from '../shared/SectionLabel';
+import PageTitle from '../shared/PageTitle';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import TextArea from '../shared/TextArea';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
@@ -124,7 +124,7 @@ export default function ContactTab() {
     return (
       <div>
         <BackLink onClick={goBack}>&larr; Back</BackLink>
-        <SectionLabel style={sectionLabelSpacing}>Contact us</SectionLabel>
+        <PageTitle>Contact us</PageTitle>
         <Card>
           <div role="status" style={sentPanelStyle}>
             <div style={{ fontSize: 'var(--text-xl)', fontWeight: 'var(--weight-bold)' }}>Message sent</div>
@@ -143,7 +143,7 @@ export default function ContactTab() {
   return (
     <div>
       <BackLink onClick={goBack}>&larr; Back</BackLink>
-      <SectionLabel style={sectionLabelSpacing}>Contact us</SectionLabel>
+      <PageTitle>Contact us</PageTitle>
 
       <Card style={{ marginBottom: 'var(--space-6)' }}>
         <p style={introStyle}>
@@ -288,18 +288,14 @@ const introStyle = {
 };
 
 // .section-label carries no margin of its own -- see index.css.
-const sectionLabelSpacing = { marginBottom: 'var(--space-3)' };
-
 const fieldStyle = { marginBottom: 'var(--space-5)' };
 
 const labelStyle = {
   display: 'block',
-  marginBottom: 'var(--space-2)',
-  fontSize: 'var(--text-xs)',
-  fontWeight: 'var(--weight-semibold)',
+  marginBottom: 'var(--space-1)',
+  // As Check-ins labels its fields: a label in capitals is a section's.
+  fontSize: 'var(--text-sm)',
   color: 'var(--color-muted)',
-  textTransform: 'uppercase',
-  letterSpacing: 'var(--tracking-label)',
 };
 
 const countStyle = {

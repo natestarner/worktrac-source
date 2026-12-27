@@ -113,13 +113,13 @@ class RegistrationEmailEventListenerTest {
         RegistrationEmailEventListener listener = new RegistrationEmailEventListener(emailService, auditService,
                 mock(Outbox.class));
         when(emailService.sendLoginRevoked("gone@example.com", "Riley's Practice", "Riley", false, true,
-                "practice")).thenReturn("msg-gone");
+                "practice", false)).thenReturn("msg-gone");
 
         OutboxTestSupport.deliver(listener, new MembershipRevokedEvent("gone@example.com", "Riley's Practice",
-                "Riley", false, true, "practice"));
+                "Riley", false, true, "practice", false));
 
         verify(emailService).sendLoginRevoked("gone@example.com", "Riley's Practice", "Riley", false, true,
-                "practice");
+                "practice", false);
         verify(auditService).record("", RegistrationEventType.MEMBER_REVOKED_EMAIL_SENT, null, null, "msg-gone");
         verify(auditService, never()).record(eq("gone@example.com"), any(), any(), any(), any());
     }
@@ -130,10 +130,10 @@ class RegistrationEmailEventListenerTest {
         RegistrationAuditService auditService = mock(RegistrationAuditService.class);
         RegistrationEmailEventListener listener = new RegistrationEmailEventListener(emailService, auditService,
                 mock(Outbox.class));
-        when(emailService.sendLoginRevoked(any(), any(), any(), eq(false), eq(false), any())).thenReturn("msg-kept");
+        when(emailService.sendLoginRevoked(any(), any(), any(), eq(false), eq(false), any(), eq(false))).thenReturn("msg-kept");
 
         OutboxTestSupport.deliver(listener, new MembershipRevokedEvent("kept@example.com", "Pat's Household",
-                "Pat", false, false, "household"));
+                "Pat", false, false, "household", false));
 
         verify(auditService).record("kept@example.com", RegistrationEventType.MEMBER_REVOKED_EMAIL_SENT, null, null,
                 "msg-kept");
@@ -146,10 +146,10 @@ class RegistrationEmailEventListenerTest {
         RegistrationEmailEventListener listener = new RegistrationEmailEventListener(emailService, auditService,
                 mock(Outbox.class));
         doThrow(new RuntimeException("ACS down")).when(emailService)
-                .sendLoginRevoked(any(), any(), any(), eq(false), eq(true), any());
+                .sendLoginRevoked(any(), any(), any(), eq(false), eq(true), any(), eq(false));
 
         OutboxTestSupport.deliver(listener, new MembershipRevokedEvent("gone2@example.com", "Riley's Practice",
-                "Riley", false, true, "practice"));
+                "Riley", false, true, "practice", false));
 
         verify(auditService).record(eq(""), eq(RegistrationEventType.MEMBER_REVOKED_EMAIL_FAILED), any(), isNull(),
                 isNull());

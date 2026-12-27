@@ -55,6 +55,20 @@
 		C0DE2F000000000000000069 /* Demo.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE2F000000000000000049 /* Demo.swift */; };
 		C0DE3F000000000000000011 /* HuddleWatchFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE3F000000000000000001 /* HuddleWatchFace.swift */; };
 		C0DE3F000000000000000012 /* HuddleWatchFace.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0DE3F000000000000000003 /* HuddleWatchFace.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C0DE5F000000000000000011 /* HuddleMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000001 /* HuddleMark.swift */; };
+		C0DE5F000000000000000012 /* HuddleMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000001 /* HuddleMark.swift */; };
+		C0DE5F000000000000000013 /* OpenHuddle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000002 /* OpenHuddle.swift */; };
+		C0DE5F000000000000000014 /* OpenHuddle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000002 /* OpenHuddle.swift */; };
+		C0DE5F000000000000000015 /* OpenWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000003 /* OpenWidgets.swift */; };
+		C0DE5F000000000000000016 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000004 /* Assets.xcassets */; };
+		C0DE5F000000000000000017 /* barbell-overhead-press.webp in Resources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000005 /* barbell-overhead-press.webp */; };
+		C0DE5F000000000000000018 /* barbell-back-squat.webp in Resources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000006 /* barbell-back-squat.webp */; };
+		C0DE5F000000000000000041 /* WeekRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000031 /* WeekRules.swift */; };
+		C0DE5F000000000000000042 /* WeekRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000031 /* WeekRules.swift */; };
+		C0DE5F000000000000000043 /* WeekStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000032 /* WeekStore.swift */; };
+		C0DE5F000000000000000044 /* WeekStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000032 /* WeekStore.swift */; };
+		C0DE5F000000000000000045 /* WidgetsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000033 /* WidgetsPlugin.swift */; };
+		C0DE5F000000000000000046 /* ThisWeekWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000034 /* ThisWeekWidget.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -170,6 +184,17 @@
 		C0DE3F000000000000000001 /* HuddleWatchFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuddleWatchFace.swift; sourceTree = "<group>"; };
 		C0DE3F000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C0DE3F000000000000000003 /* HuddleWatchFace.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HuddleWatchFace.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0DE5F000000000000000001 /* HuddleMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuddleMark.swift; sourceTree = "<group>"; };
+		C0DE5F000000000000000002 /* OpenHuddle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenHuddle.swift; sourceTree = "<group>"; };
+		C0DE5F000000000000000003 /* OpenWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenWidgets.swift; sourceTree = "<group>"; };
+		C0DE5F000000000000000004 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		C0DE5F000000000000000005 /* barbell-overhead-press.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "barbell-overhead-press.webp"; path = "../../public/exercise-images/barbell-overhead-press.webp"; sourceTree = SOURCE_ROOT; };
+		C0DE5F000000000000000006 /* barbell-back-squat.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "barbell-back-squat.webp"; path = "../../public/exercise-images/barbell-back-squat.webp"; sourceTree = SOURCE_ROOT; };
+		C0DE5F000000000000000031 /* WeekRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekRules.swift; sourceTree = "<group>"; };
+		C0DE5F000000000000000032 /* WeekStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekStore.swift; sourceTree = "<group>"; };
+		C0DE5F000000000000000033 /* WidgetsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetsPlugin.swift; sourceTree = "<group>"; };
+		C0DE5F000000000000000034 /* ThisWeekWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThisWeekWidget.swift; sourceTree = "<group>"; };
+		C0DE5F000000000000000035 /* HuddleWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HuddleWidgets.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -238,6 +263,7 @@
 				C0DE00000000000000000007 /* AppReviewPlugin.swift */,
 				C0DE00000000000000000009 /* PurchasesPlugin.swift */,
 				C0DE0000000000000000000B /* RoutineShortcuts.swift */,
+				C0DE5F000000000000000033 /* WidgetsPlugin.swift */,
 				C0DE0000000000000000000D /* ShortcutsPlugin.swift */,
 				C0DE10000000000000000001 /* LiveActivityPlugin.swift */,
 				C0DE2F000000000000000001 /* WatchLink.swift */,
@@ -263,6 +289,10 @@
 			isa = PBXGroup;
 			children = (
 				C0DE10000000000000000002 /* HuddleActivity.swift */,
+				C0DE5F000000000000000001 /* HuddleMark.swift */,
+				C0DE5F000000000000000002 /* OpenHuddle.swift */,
+				C0DE5F000000000000000031 /* WeekRules.swift */,
+				C0DE5F000000000000000032 /* WeekStore.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -272,6 +302,12 @@
 			children = (
 				C0DE10000000000000000003 /* HuddleWidgetsBundle.swift */,
 				C0DE10000000000000000004 /* HuddleLiveActivity.swift */,
+				C0DE5F000000000000000003 /* OpenWidgets.swift */,
+				C0DE5F000000000000000034 /* ThisWeekWidget.swift */,
+				C0DE5F000000000000000035 /* HuddleWidgets.entitlements */,
+				C0DE5F000000000000000004 /* Assets.xcassets */,
+				C0DE5F000000000000000005 /* barbell-overhead-press.webp */,
+				C0DE5F000000000000000006 /* barbell-back-squat.webp */,
 				C0DE10000000000000000007 /* Info.plist */,
 			);
 			path = HuddleWidgets;
@@ -344,6 +380,7 @@
 			buildPhases = (
 				C0DE10000000000000000027 /* Sources */,
 				C0DE10000000000000000028 /* Frameworks */,
+				C0DE5F000000000000000020 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -467,6 +504,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C0DE5F000000000000000020 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0DE5F000000000000000016 /* Assets.xcassets in Resources */,
+				C0DE5F000000000000000017 /* barbell-overhead-press.webp in Resources */,
+				C0DE5F000000000000000018 /* barbell-back-squat.webp in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -489,6 +536,10 @@
 				C0DE4F000000000000000002 /* HealthSavePlugin.swift in Sources */,
 				C0DE10000000000000000012 /* HuddleActivity.swift in Sources */,
 				C0DE0000000000000000000C /* RoutineShortcuts.swift in Sources */,
+				C0DE5F000000000000000013 /* OpenHuddle.swift in Sources */,
+				C0DE5F000000000000000041 /* WeekRules.swift in Sources */,
+				C0DE5F000000000000000043 /* WeekStore.swift in Sources */,
+				C0DE5F000000000000000045 /* WidgetsPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -499,6 +550,12 @@
 				C0DE10000000000000000013 /* HuddleActivity.swift in Sources */,
 				C0DE10000000000000000014 /* HuddleWidgetsBundle.swift in Sources */,
 				C0DE10000000000000000015 /* HuddleLiveActivity.swift in Sources */,
+				C0DE5F000000000000000011 /* HuddleMark.swift in Sources */,
+				C0DE5F000000000000000014 /* OpenHuddle.swift in Sources */,
+				C0DE5F000000000000000015 /* OpenWidgets.swift in Sources */,
+				C0DE5F000000000000000042 /* WeekRules.swift in Sources */,
+				C0DE5F000000000000000044 /* WeekStore.swift in Sources */,
+				C0DE5F000000000000000046 /* ThisWeekWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -528,6 +585,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C0DE3F000000000000000011 /* HuddleWatchFace.swift in Sources */,
+				C0DE5F000000000000000012 /* HuddleMark.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -743,6 +801,7 @@
 				APP_BUNDLE_ID = fitness.huddle.app;
 				APP_DISPLAY_NAME = Huddle;
 				APP_LINK_DOMAIN = app.huddle.fitness;
+				CODE_SIGN_ENTITLEMENTS = HuddleWidgets/HuddleWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -769,6 +828,7 @@
 				APP_BUNDLE_ID = fitness.huddle.app;
 				APP_DISPLAY_NAME = Huddle;
 				APP_LINK_DOMAIN = app.huddle.fitness;
+				CODE_SIGN_ENTITLEMENTS = HuddleWidgets/HuddleWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;

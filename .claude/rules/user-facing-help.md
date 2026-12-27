@@ -6,9 +6,8 @@ paths:
   - "backend/src/main/java/com/worktrac/backend/export/**"
   - "frontend/src/components/trends/**"
   - "frontend/src/components/help/**"
-  # Routine runs: what the handbook says about times done, the report and the Free window.
+  # Routine runs: what the handbook says about times done, a routine's page and the Free window.
   - "backend/src/main/java/com/worktrac/backend/routine/RoutineRunService.java"
-  - "frontend/src/components/routines/RoutineReport.jsx"
   # What the handbook says about updates to a copy.
   - "backend/src/main/java/com/worktrac/backend/routine/RoutineUpdateService.java"
   - "frontend/src/components/routines/RoutineUpdate.jsx"
@@ -61,8 +60,9 @@ matching row there when you change one of these files.**
 |---|---|
 | est. 1RM: Epley, a single rep as itself, only the first 12 reps count | `EpleyCalculator`, `formulas.js#epley` |
 | what ranks a PR (est. 1RM, reps, seconds), ties, and that a record marks the set that BEAT your best | `SetMeasures`, `formulas.js`, `prDetection.js`, `historyPrFlags.js`, `StatsService` |
-| which records celebrate, "First <exercise>", and that detection works with no signal | `exerciseMetrics.js`, `prDetection.js`, `PRCelebration.jsx` |
+| which records celebrate, "First <exercise>", "Your climb", and that detection works with no signal | `exerciseMetrics.js`, `prDetection.js`, `prCard.js`, `PRCelebration.jsx`, `NewPrCard.jsx` |
 | runs, rides and rowing: which take a distance, the units, how pace reads and when it counts | `distance.js`, `formulas.js#speedMeasure`, `V177` |
+| warm-up sets: tapping the number, what a W counts for and what it doesn't | `isWorkingSet` (`SetMeasures`, `formulas.js`), `SetNumber.jsx`, `lib/warmupMark.js` |
 | what volume counts, and that a first workout is a baseline | `sessionVolume.js`, `SessionVolume.java` |
 | badges: one color, the glyph names the record, a clock for a hold | `PrBadge.jsx`, `SetPillRow.jsx`, `historyHelp.js` |
 | which exercises each PRs board measure skips | `statsFromHistory.js`, `prMeasures.js`, `chartHelp.js` |
@@ -71,7 +71,10 @@ matching row there when you change one of these files.**
 | what a chart dot is, the 26-week grid, the muscle map's counting | `exerciseMetrics.js`, `weeklyMetrics.js`, `consistencyGrid.js`, `muscleSets.js` |
 | Free, Plus and Pro contents, the 90-day window, free export, who takes a client place ⚠️ also on `for-trainers.html`, `pricing.html` and `terms.html` | `SubscriptionService`, `BillingPlan.features()`, `QuotaService` |
 | the muscle highlighter is off by default and the owner turns it on | `AccountController#setMuscleMap`, `useMuscleMap.js` |
-| routines: when one counts as done, the end question, the report, the Free window on runs | `RoutineRunService`, `EndWorkoutSheet.jsx`, `RoutineReport.jsx`, `routineRuns.js` |
+| routines: when one counts as done, the end question, a routine's own page, the Free window on it | `RoutineRunService`, `EndWorkoutSheet.jsx`, `TrendsRoutinePage.jsx`, `routineRuns.js` |
+| suggested weights: when one is offered, by how much, who has them on | `suggestedTarget.js`, `PersonService#suggestsWeights` |
+| plates in How-to: which exercises, what a bar weighs, the household's list, the closest weight | `utils/plates.js`, `HouseholdPlates.jsx`, `AccountController#setPlates` |
+| body weight: adults only, who sees it, one a day, turning it off deletes it | `bodyweight/**`, `BodyWeightPage.jsx`, `AppSettingsTab.jsx` |
 | targets in a self-paced routine: optional, where each set starts, how sets are counted | `timedSteps.js`, `formulas.js`, `routineProgress.js` |
 | family routines: who changes, starts and copies; "Who's doing this?" | `RoutineService`, `RoutinesTab.jsx`, `useRoutineStart.jsx` |
 | a routine you added from a link: updates from its creator, and what they keep | `RoutineUpdateService`, `RoutineUpdate.jsx` |

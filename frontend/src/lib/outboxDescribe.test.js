@@ -116,4 +116,14 @@ describe('describeOutboxMutation', () => {
     );
     expect(result.exerciseName).toBe('Bench Press');
   });
+
+  it('describes marking a warm-up, and taking the mark off', () => {
+    const describe = (warmup) =>
+      describeOutboxMutation(
+        { mutationKey: ['editSet'], variables: { personId: 7, exerciseId: 42, weight: 45, reps: 10, warmup } },
+        { peopleById, exercisesById },
+      ).detail;
+    expect(describe(true)).toBe('marked a set as a warm-up');
+    expect(describe(false)).toBe('took a set’s warm-up mark off');
+  });
 });

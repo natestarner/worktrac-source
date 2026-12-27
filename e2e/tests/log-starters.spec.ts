@@ -4,10 +4,12 @@ import { backToPicker, dismissPrCelebration, logSetButton, tapLogSet } from './s
 import { forEachConnectivityMode } from './support/parity';
 
 // A brand-new person's Log page offers five pictured exercises under "Start with one of these"
-// (components/log/starterExercises.js). Opening one is just looking: the list stays until a set is
-// actually logged, which moves that exercise onto Previously Logged and retires the list.
+// (components/log/starterExercises.js). Opening one is just looking. Logging a set moves that exercise
+// onto Previously Logged, and the other ideas stay below it ("Try one of these") until the person has
+// five of their own.
 
 const HEADING = 'Start with one of these';
+const MORE_HEADING = 'Try one of these';
 
 // In order, by name. These are LIBRARY names, matched against the real seeded library here and
 // nowhere else, so a migration that renames one fails this spec rather than quietly showing four.
@@ -52,7 +54,7 @@ test.describe('Start with one of these', () => {
     await expectAllStarters(page);
     await expect(page.locator('.picker-chip')).toHaveCount(0);
 
-    // Logging a set is what puts it on the list, and the starters go.
+    // Logging a set is what puts it on the list, with the other four still offered below it.
     await starterRow(page, 'Push-up').click();
     await tapLogSet(page);
     await dismissPrCelebration(page);
@@ -60,6 +62,20 @@ test.describe('Start with one of these', () => {
     await expect(page.getByText(HEADING, { exact: true })).toHaveCount(0);
     await expect(page.getByText('Previously Logged', { exact: true })).toBeVisible();
     await expect(page.locator('.picker-chip', { hasText: 'Push-up' })).toBeVisible();
+    await expect(page.getByText(MORE_HEADING, { exact: true })).toBeVisible();
+    await expect(starterRow(page, 'Push-up')).toHaveCount(1); // the chip, not offered a second time
+    for (const name of STARTERS.slice(1)) await expect(starterRow(page, name)).toBeVisible();
+
+    // The ideas go with the fifth exercise, not before.
+    for (const name of STARTERS.slice(1)) {
+      await expect(page.getByText(MORE_HEADING, { exact: true })).toBeVisible();
+      await starterRow(page, name).click();
+      await tapLogSet(page);
+      await dismissPrCelebration(page);
+      await backToPicker(page);
+      await expect(page.locator('.picker-chip', { hasText: name })).toBeVisible();
+    }
+    await expect(page.getByText(MORE_HEADING, { exact: true })).toHaveCount(0);
   });
 
   // Lower's burn-in caught this (2026-12-14): the set was still on its way when Sam went back, so

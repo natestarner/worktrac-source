@@ -15,6 +15,8 @@ export async function downloadAllPeopleZip() {
   await downloadBlob('/api/export/all.zip', 'workout-data-all-people.zip');
 }
 
+export const downloadCsv = downloadBlob;
+
 async function downloadBlob(path, fallbackFilename) {
   const response = await apiClient.getRaw(path);
   const blob = await response.blob();

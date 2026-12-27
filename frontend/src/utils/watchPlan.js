@@ -3,7 +3,7 @@
 // page frozen, so it holds everything a whole workout needs and nothing that has to be asked for.
 //
 // Built from what this device already holds, so it is the same in every connectivity mode.
-import { computePrefillDraft, convertWeight, setHasNumbers } from './formulas';
+import { computePrefillDraft, convertWeight, isWorkingSet, setHasNumbers } from './formulas';
 import { lastKnownNumbers } from './exerciseSummaryFromHistory';
 import { searchable } from './exerciseSearch';
 import { isTempExerciseId, resolveExerciseId } from '../lib/exerciseIdMap';
@@ -43,7 +43,8 @@ const setFacts = (unit) => (set) => ({
 // Watch works in this one.
 const todayFacts = (unit) => (set) => {
   const id = resolveSetId(set.id);
-  return { ...setFacts(unit)(set), ...(id != null && !isTempSetId(id) && (set.unit || 'lb') === unit ? { id } : {}) };
+  if (isTempSetId(id)) return { ...setFacts(unit)(set), waiting: true }; // still in this phone's queue
+  return { ...setFacts(unit)(set), ...(id != null && (set.unit || 'lb') === unit ? { id } : {}) };
 };
 // With the server's id where there is one, so the Watch knows it when it deletes that set.
 const stepSet = ({ id, stepId }) => {
@@ -84,7 +85,7 @@ function lastTimes(history, liveSessionId) {
     (session.entries ?? []).forEach((entry, i) => {
       const id = resolveExerciseId(entry.exerciseId);
       const known = found.get(id);
-      const sets = entry.sets ?? [];
+      const sets = (entry.sets ?? []).filter(isWorkingSet);
       const hasNumbers = sets.some(setHasNumbers);
       if (known && (known.hasNumbers || !hasNumbers)) return;
       found.set(id, { exerciseId: entry.exerciseId, sets, hasNumbers, then: session.entries[i + 1]?.exerciseId ?? null });
@@ -107,7 +108,7 @@ function lastFacts({ exerciseId, sets }, { history, liveSessionId, unit }) {
 
 function numbers({ history, liveSessionId, entries, unit, ids, notes, most }) {
   const last = lastTimes(history, liveSessionId);
-  const today = new Map(entries.map((e) => [resolveExerciseId(e.exerciseId), e.sets]));
+  const today = new Map(entries.map((e) => [resolveExerciseId(e.exerciseId), e.sets.filter(isWorkingSet)]));
   const wanted = [...new Set([...today.keys(), ...ids, ...last.keys(), ...notes.keys()])].filter(known).slice(0, most);
   const facts = {};
   for (const id of wanted) {
@@ -138,7 +139,7 @@ function workoutNow(session, entries) {
   const startedAt = Date.parse(session.startedAt) || latest?.at;
   if (latest) return { startedAt, ...latest };
   // History's sets carry no time. It is still a workout, from when it started.
-  const last = entries.filter((e) => e.sets.length && known(e.exerciseId)).at(-1);
+  const [last] = entries.filter((e) => e.sets.length && known(e.exerciseId)).slice(-1);
   return last && startedAt ? { startedAt, at: startedAt, exerciseId: resolveExerciseId(last.exerciseId) } : null;
 }
 
@@ -216,7 +217,7 @@ export function watchPerson({
     rest: person.restTimerEnabled !== false,
     restTarget: resolveRestTargetSeconds({ person }),
     active: current && (!inPlayer || timed)
-      ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).map(stepSet), timed: inPlayer ? timed : null }
+      ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).filter(isWorkingSet).map(stepSet), timed: inPlayer ? timed : null }
       : null,
     workout: workoutNow(session, entries),
     // In the order the picker shows them.

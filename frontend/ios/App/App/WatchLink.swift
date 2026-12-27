@@ -128,6 +128,7 @@ final class WatchLink: NSObject {
             context[PhoneContext.login] = settings.login
             context[PhoneContext.plan] = plan
             context[PhoneContext.held] = queue.heldKeys(login: settings.login)
+            context[PhoneContext.unsaved] = queue.unsavedKeys(login: settings.login)
         }
         do {
             try WCSession.default.updateApplicationContext(context)
@@ -217,6 +218,7 @@ final class WatchLink: NSObject {
                 switch self.queue.answer(key, send, status: (response as? HTTPURLResponse)?.statusCode, body: data) {
                 case .settled:
                     self.store()
+                    self.tellWatch()
                     self.onChange?()
                     self.sendNext()
                 case .tryLater:
@@ -389,6 +391,7 @@ extension WatchLink: URLSessionDataDelegate {
         switch queue.answer(key, .save(set), status: status, body: body) {
         case .settled:
             store()
+            tellWatch()
             onChange?()
             sendNext()
         case .signedOut:

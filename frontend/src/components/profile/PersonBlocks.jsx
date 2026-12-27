@@ -133,7 +133,7 @@ export function OwnPersonSheet({ person, onClose }) {
     async (name) => {
       await updatePerson(person.id, name);
       await refreshPeople();
-      showToast('Name saved.');
+      showToast('Name saved');
     },
     {
       offlineMessage: 'Renaming a person needs a connection.',

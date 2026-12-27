@@ -37,6 +37,10 @@ public record RoutineTargetsRequest(
             @Size(max = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) List<@NotNull @Valid TargetSet> targetSets,
             // How many sets (RoutineExerciseRequest): null leaves what is there, 0 is no number.
             @Min(value = 0, message = "must be 0 or more")
-            @Max(value = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) Integer targetSetCount) {
+            @Max(value = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) Integer targetSetCount,
+            // The exercise they do and their targets for it (RoutineExerciseRequest): null leaves each.
+            Long chosenExerciseId,
+            @Size(max = 50, message = "cannot hold more than 50 targets")
+            List<@NotNull @Valid ExerciseTarget> alternativeTargets) {
     }
 }

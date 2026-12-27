@@ -349,6 +349,15 @@ describe('EditSetModal, cardio with a distance', () => {
     await waitFor(() => expect(saved()).toMatchObject({ durationSeconds: 1668, distance: 3.1, distanceUnit: 'mi' }));
   });
 
+  it('asks in place before saving a pace nobody goes', async () => {
+    open({ ...run, durationSeconds: 60 });
+    type('3.1');
+    expect(screen.getByText('0:19 /mi looks too fast. Check the distance and the time.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save anyway' }));
+    await waitFor(() => expect(saved()).toMatchObject({ durationSeconds: 60, distance: 3.1 }));
+  });
+
   it('takes one off by sending 0, in the unit it was logged in', async () => {
     open({ ...run, distance: 5, distanceUnit: 'km' });
     expect(screen.getByLabelText('Distance (km)')).toHaveValue('5');

@@ -82,10 +82,10 @@ final class PhoneLink: NSObject, ObservableObject {
         store()
     }
 
-    fileprivate func take(have: [String], login: String?, plan: WatchPlan?, data: Data?, held: [String]) {
+    fileprivate func take(have: [String], login: String?, plan: WatchPlan?, data: Data?, held: [String], unsaved: [String]) {
         var next = workout
         next.confirm(Set(have))
-        next.take(plan, login: login, held: Set(held), now: nowMs())
+        next.take(plan, login: login, held: Set(held), unsaved: Set(unsaved), now: nowMs())
         next.expire(now: nowMs())
         workout = next
         store()
@@ -111,9 +111,10 @@ extension PhoneLink: WCSessionDelegate {
         guard !context.isEmpty else { return } // never heard from: keep what is here
         let have = context[PhoneContext.have] as? [String] ?? []
         let held = context[PhoneContext.held] as? [String] ?? []
+        let unsaved = context[PhoneContext.unsaved] as? [String] ?? []
         let login = context[PhoneContext.login] as? String
         let data = context[PhoneContext.plan] as? Data
         let plan = Self.plan(data) // here, off the main thread: a Watch takes long enough over it to miss a tap
-        Task { @MainActor in self.take(have: have, login: login, plan: plan, data: data, held: held) }
+        Task { @MainActor in self.take(have: have, login: login, plan: plan, data: data, held: held, unsaved: unsaved) }
     }
 }

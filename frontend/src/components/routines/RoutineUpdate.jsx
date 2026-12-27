@@ -158,7 +158,7 @@ export function RoutineUpdateSheet({ routine, personId, onClose }) {
         ))}
         {groups.length > 0 && (
           <p className="routine-update-kept">
-            Your weights and reps stay on the exercises you keep, and your past workouts don&rsquo;t change.
+            Your exercises, weights and reps stay on the steps you keep, and your past workouts don&rsquo;t change.
           </p>
         )}
         {inUse && groups.length > 0 && <p>Update waits until the workout is finished.</p>}

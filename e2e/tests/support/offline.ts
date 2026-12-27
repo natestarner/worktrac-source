@@ -52,13 +52,19 @@ export async function keepHardOfflineAcrossReload(page: Page) {
 // OfflineBanner's no-queued-writes offline message (see OfflineBanner.jsx). Present whenever
 // `!online && queued === 0`.
 export function offlineSavedLocallyBanner(page: Page) {
-  return page.getByText(/your changes are saved on this device/i);
+  return page.getByText('Saved on this device', { exact: true });
+}
+
+// The bar's "N waiting" button, whatever N is: hidden once nothing is queued. By role, because the words
+// "waiting to sync" are its accessible name and not text on the screen.
+export function anyChangesWaiting(page: Page) {
+  return page.getByRole('button', { name: /^\d+ changes? waiting to sync$/i });
 }
 
 // ConnectionTroubleBanner -- the "lie-fi" signal: navigator.onLine still true, but
 // reachabilityMonitor has seen enough consecutive request failures to suspect a dead connection.
 export function troubleBanner(page: Page) {
-  return page.getByText('Having trouble connecting.');
+  return page.getByText('Having trouble connecting', { exact: true });
 }
 
 export function goOfflineButton(page: Page) {
@@ -152,14 +158,15 @@ export async function unpinOfflineViaBanner(page: Page) {
   }).toPass({ timeout: 40_000 });
 }
 
-// The offline banner's "Your connection is back." -- shown only while pinned, once the recovery
+// The offline banner's "Signal's back" -- shown only while pinned, once the recovery
 // heartbeat confirms the server is reachable again. Never auto-resumes; the user taps Go back online.
 export function recoveryPrompt(page: Page) {
-  return page.getByText('Your connection is back.', { exact: true });
+  return page.getByText('Signal’s back', { exact: true });
 }
 
 export function outboxCountText(page: Page, n: number) {
-  return page.getByText(n === 1 ? '1 change waiting to sync' : `${n} changes waiting to sync`);
+  // By its name: the bar shows only "1 waiting".
+  return page.getByRole('button', { name: n === 1 ? '1 change waiting to sync' : `${n} changes waiting to sync`, exact: true });
 }
 
 // "Every queued write has actually reached the server" -- and the banner count alone is NOT that
@@ -205,7 +212,7 @@ export async function waitForOutboxDrain(page: Page, timeout = 15000) {
     // changes waiting to sync" as an example and Contact Us lists "Changes waiting to sync" in its
     // diagnostics, so a page-wide match on a spec that ends on either screen waited on prose that
     // never hides (the onboarding tour's hard-offline mode, ~1 run in 6).
-    await expect(page.getByRole('button', { name: /^\d+ changes? waiting to sync$/i })).toBeHidden({ timeout });
+    await expect(anyChangesWaiting(page)).toBeHidden({ timeout });
     await expect(savingRow(page)).toBeHidden({ timeout });
     await expect
       .poll(() => api.quietForMs(), {

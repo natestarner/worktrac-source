@@ -1,5 +1,19 @@
 import { isCreateInEndedWorkout } from './endedSessions';
+import { resolveExerciseId } from './exerciseIdMap';
 import { queryKeys } from '../api/queryKeys';
+
+// Whether a LOG_SET write is a set of this person's, of this exercise. Pass it as a `predicate` beside
+// LOG_SET_MUTATION_KEY.
+//
+// Asked of the write's own variables, never of its mutation key: only the Log set button puts the person and the
+// exercise in the key. A set from the Watch or from a timed routine's review has the bare key, and was missing from
+// the exercise's own list until it synced (Nate, 2026-12-27).
+//
+// The exercise ids are RESOLVED: a set queued against a just-created exercise names its temp id.
+export const isSetOfExercise = (personId, exerciseId) => (mutation) => {
+  const vars = mutation.state.variables;
+  return same(vars?.personId, personId) && same(resolveExerciseId(vars?.exerciseId), resolveExerciseId(exerciseId));
+};
 
 const same = (a, b) => a != null && b != null && String(a) === String(b);
 

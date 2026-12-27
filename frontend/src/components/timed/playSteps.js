@@ -12,6 +12,7 @@ import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { MAIN, needsTime, roundTargets, roundsOf, sectionOf, sectionRank } from '../../utils/timedSteps';
 import { isBodyweightLoad, loadTypeOf } from '../../utils/exerciseLoad';
+import { asInstead, writtenStep } from '../../utils/stepAlternatives';
 
 // The creator's reps a family routine hands someone with no targets of their own (`ownTarget: false`,
 // shown in the builder as a hint: routineDraft.js) are not that person's target: the player shows
@@ -44,16 +45,28 @@ export function buildPlaySteps(
     copies[personId] = (routinesOf(personId) ?? []).find((r) => r.id === routine.id) ?? null;
   }
   const rounds = roundsOf(routine);
-  const built = (routine.exercises ?? []).map((step, index) => {
+  const built = (routine.exercises ?? []).map(writtenStep).map((step, index) => {
     const targets = {};
     // Someone with a different target each round (V176): one per round, null for a round left blank.
     const byRound = {};
+    // What each person does here instead, and their targets for exercises other than this one
+    // (utils/stepAlternatives.js). Absent on a step nobody has either for.
+    const chosen = {};
+    const otherTargets = {};
     for (const personId of personIds) {
       const copy = copies[personId];
       // Matched by the step's stable id; by position only for a list from before step ids.
-      const own =
+      const theirs =
         copy?.exercises?.find((s) => s.id != null && s.id === step.id) ??
         (step.id == null ? copy?.exercises?.[index] : null);
+      const own = writtenStep(theirs);
+      if (own?.chosen) chosen[personId] = asInstead(own.chosen);
+      for (const other of own?.alternativeTargets ?? []) {
+        const exercise = exerciseOf(other.exerciseId);
+        const target = targetOf(other, exercise);
+        const sets = roundTargets({ ...other, section: step.section }, rounds)?.map((set) => targetOf(set, exercise)) ?? null;
+        if (target || sets) (otherTargets[personId] ??= {})[other.exerciseId] = { target, sets };
+      }
       const exercise = exerciseOf(step.exerciseId);
       const target = targetOf(own, exercise);
       if (target) targets[personId] = target;
@@ -64,6 +77,9 @@ export function buildPlaySteps(
       stepId: step.id ?? null,
       exerciseId: step.exerciseId,
       exerciseName: step.exerciseName ?? null,
+      trackingType: step.trackingType ?? exerciseOf(step.exerciseId)?.trackingType ?? null,
+      ...(step.alternatives?.length > 0 ? { alternatives: step.alternatives } : {}),
+      ...(Object.keys(chosen).length > 0 ? { chosen } : {}),
       stepMode: step.stepMode ?? null,
       // A Countdown with no time runs as Until done; the start warned about it.
       durationSeconds: needsTime(step) ? null : (step.durationSeconds ?? null),
@@ -74,6 +90,7 @@ export function buildPlaySteps(
       baseIndex: index,
       targets,
       byRound,
+      otherTargets,
     };
   });
   // Rounds and sections (the player hand-off): the warm-up once, the workout once per round, the
@@ -84,13 +101,21 @@ export function buildPlaySteps(
     .sort((a, b) => sectionRank(a[0].section) - sectionRank(b[0].section) || a[1] - b[1])
     .map(([step]) => step);
   const out = [];
-  const play = ({ byRound, ...step }, round) => {
+  const play = ({ byRound, otherTargets, ...step }, round) => {
     const targets = { ...step.targets };
     for (const [personId, sets] of round == null ? [] : Object.entries(byRound)) {
       if (sets[round - 1]) targets[personId] = sets[round - 1];
       else delete targets[personId];
     }
-    out.push({ ...step, targets, round });
+    const others = Object.entries(otherTargets).map(([personId, byExercise]) => [
+      personId,
+      Object.fromEntries(
+        Object.entries(byExercise)
+          .map(([id, { target, sets }]) => [id, sets && round != null ? sets[round - 1] : target])
+          .filter(([, target]) => target),
+      ),
+    ]);
+    out.push({ ...step, targets, ...(others.length > 0 ? { otherTargets: Object.fromEntries(others) } : {}), round });
   };
   for (const step of ordered.filter((s) => sectionRank(s.section) === 0)) play(step, null);
   const main = ordered.filter((s) => s.section === MAIN);

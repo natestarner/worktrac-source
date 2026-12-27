@@ -83,6 +83,8 @@ it('carries each exercise’s drawing, their own note and the routine’s, and t
   expect(numbers[9]).toMatchObject({ last: [], today: [] });
   expect(numbers[9].note).toHaveLength(280);
   expect(numbers[1].today.map((s) => s.id)).toEqual([70, undefined, undefined]);
+  // Only the queued one waits: the one in kg has no id there because the Watch can't correct it.
+  expect(numbers[1].today.map((s) => s.waiting)).toEqual([undefined, undefined, true]);
 });
 
 it('sends how many sets a target is and what each starts from, in this household’s unit', () => {
@@ -111,4 +113,13 @@ it('starts each set from what the Log screen would, where last time left a numbe
   expect(last(at(3, 20, [{ ...unknown, reps: 12, repsNotRecorded: false }]), at(2, 10, [known]))).toEqual([[100, 12]]);
   // Never any: what a new exercise starts from.
   expect(last(at(3, 20, [unknown]))).toEqual([[0, 8]]);
+});
+
+it('leaves warm-ups out of last time, today and a target’s count', () => {
+  const warmup = { weight: 45, reps: 10, unit: 'lb', warmup: true };
+  const working = { weight: 100, reps: 5, unit: 'lb' };
+  const past = { id: 80, startedAt: '2026-12-20T10:00:00Z', entries: [{ exerciseId: 1, sets: [warmup, working] }] };
+  const { numbers } = build({ history: [past], entries: [{ exerciseId: 1, sets: [warmup, { ...working, weight: 105 }] }] });
+  expect(numbers[1].last.map((s) => s.weight)).toEqual([100]);
+  expect(numbers[1].today.map((s) => s.weight)).toEqual([105]);
 });

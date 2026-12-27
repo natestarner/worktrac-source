@@ -53,6 +53,29 @@ describe('WhoIsDoingThisSheet', () => {
     expect(onStart).toHaveBeenCalledWith([8, 9]);
   });
 
+  it('Everyone ticks them all, then clears them, and shows a dash for some', () => {
+    const { onStart } = renderSheet({ initial: [7] });
+    const everyone = screen.getByRole('checkbox', { name: 'Everyone' });
+    expect(everyone.checked).toBe(false);
+    expect(everyone.indeterminate).toBe(true);
+
+    fireEvent.click(everyone);
+    expect(everyone.checked).toBe(true);
+    expect(everyone.indeterminate).toBe(false);
+    expect(screen.getByRole('checkbox', { name: 'Lily' }).checked).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Start for 3' }));
+    expect(onStart).toHaveBeenCalledWith([7, 8, 9]);
+
+    fireEvent.click(everyone);
+    expect(everyone.indeterminate).toBe(false);
+    expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
+  });
+
+  it('has no Everyone for two people, where the other one is a tap away', () => {
+    renderSheet({ people: PEOPLE.slice(0, 2) });
+    expect(screen.queryByRole('checkbox', { name: 'Everyone' })).toBeNull();
+  });
+
   it('cannot start with nobody ticked', () => {
     const { onStart } = renderSheet();
 

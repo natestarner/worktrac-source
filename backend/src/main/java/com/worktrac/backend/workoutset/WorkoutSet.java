@@ -133,6 +133,12 @@ public class WorkoutSet {
     @Column(name = "distance_unit", length = 2)
     private String distanceUnit;
 
+    // The person marked this set as a warm-up, after logging it (V195). It is still part of the workout and
+    // of History, and counts toward nothing else: no set count, reps, volume or record. Null unless marked,
+    // and only an edit that says so changes it (EditSetRequest).
+    @Column
+    private Boolean warmup;
+
     protected WorkoutSet() {
     }
 
@@ -186,6 +192,11 @@ public class WorkoutSet {
 
     public Exercise getExercise() {
         return exercise;
+    }
+
+    // Its weight is help from the machine, not weight lifted (Exercise.LOAD_TYPE_ASSISTED).
+    public boolean isAssisted() {
+        return exercise != null && exercise.isAssisted();
     }
 
     public BigDecimal getWeight() {
@@ -285,6 +296,14 @@ public class WorkoutSet {
         SetDistance kept = durationSeconds == null ? null : distance;
         this.distance = kept == null ? null : kept.value();
         this.distanceUnit = kept == null ? null : kept.unit();
+    }
+
+    public boolean isWarmup() {
+        return Boolean.TRUE.equals(warmup);
+    }
+
+    public void setWarmup(boolean warmup) {
+        this.warmup = warmup ? Boolean.TRUE : null;
     }
 
     /** An edit gave the set a weight, so it is no longer "not recorded". */

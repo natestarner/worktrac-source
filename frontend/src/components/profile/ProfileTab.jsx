@@ -11,6 +11,7 @@ import SignInMethodsSection from './SignInMethodsSection';
 import PeopleSection from './PeopleSection';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import BackLink from '../shared/BackLink';
+import PageTitle from '../shared/PageTitle';
 import { useGoBack } from '../../hooks/useGoBack';
 import PersonCircle from '../shared/PersonCircle';
 import { OwnPersonSheet } from './PersonBlocks';
@@ -43,6 +44,7 @@ export default function ProfileTab() {
   return (
     <div>
       <BackLink onClick={goBack}>&larr; Back</BackLink>
+      <PageTitle>Profile</PageTitle>
 
       {/* "Account holder" is the owner's framing and is actively wrong for a member: user.email
           is the MEMBER's own address, so that heading would sit above their email describing
@@ -261,7 +263,7 @@ const cardStyle = {
 };
 
 
-const deleteLinkStyle = { background: 'none', border: 'none', color: 'var(--color-danger)', fontSize: 13, fontWeight: 600, cursor: 'pointer' };
+const deleteLinkStyle = { background: 'none', border: 'none', minHeight: 44, color: 'var(--color-danger)', fontSize: 13, fontWeight: 600, cursor: 'pointer' };
 
 const transparencyStyle = {
   fontSize: 13,

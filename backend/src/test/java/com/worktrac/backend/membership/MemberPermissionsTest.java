@@ -342,6 +342,40 @@ class MemberPermissionsTest extends AbstractIntegrationTest {
             assertThat(catalogueNames(memberToken)).contains("Rehab -- post-op shoulder");
         }
 
+        // A trainer gives Marcus a routine holding another client's exercise. His catalogue leaves it out,
+        // so the person's own list is the only thing that can tell the app what the step is: without the
+        // row, tapping the step opens nothing. It is marked, not starred, so the Log page doesn't show it.
+        @Test
+        void aRoutinesExerciseFromAnotherClientStillReachesThem() throws Exception {
+            setVisibility(false);
+            long theirs = json(mockMvc.perform(post("/api/exercises")
+                    .header("Authorization", bearer(memberToken))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("name", "Band Walk")))))
+                    .get("id").asLong();
+            String marcusToken = memberTokenForNewPerson("Marcus");
+            long marcus = json(mockMvc.perform(get("/api/auth/me").header("Authorization", bearer(marcusToken))))
+                    .get("people").get(0).get("id").asLong();
+            mockMvc.perform(post("/api/people/" + marcus + "/routines")
+                            .header("Authorization", bearer(ownerToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(
+                                    Map.of("name", "Hips", "exercises", List.of(Map.of("exerciseId", theirs))))))
+                    .andExpect(status().isOk());
+
+            assertThat(catalogueNames(marcusToken)).doesNotContain("Band Walk");
+            JsonNode his = json(mockMvc.perform(get("/api/people/" + marcus + "/exercises")
+                    .header("Authorization", bearer(marcusToken))));
+            assertThat(his).hasSize(1);
+            assertThat(his.get(0).get("id").asLong()).isEqualTo(theirs);
+            assertThat(his.get(0).get("onlyInRoutines").asBoolean()).isTrue();
+            assertThat(his.get(0).get("isFavorite").asBoolean()).isFalse();
+
+            // The trainer has the whole catalogue, so their view of him needs no such row.
+            assertThat(json(mockMvc.perform(get("/api/people/" + marcus + "/exercises")
+                    .header("Authorization", bearer(ownerToken))))).isEmpty();
+        }
+
         // With visibility ON -- every family account, by construction -- nothing changes. The
         // shared catalogue is the whole point of a household, and this is what stops the Pro filter
         // leaking into the tier it was never meant to touch.

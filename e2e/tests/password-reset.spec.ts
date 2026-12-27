@@ -23,17 +23,17 @@ test.describe('Password reset', () => {
 
     // No auto-login after a reset -- lands back on /login with a success banner instead.
     await expect(page).toHaveURL(/\/login/);
-    await expect(page.getByText('Password reset — sign in with your new password.')).toBeVisible();
+    await expect(page.getByText('Password reset. Sign in with your new password.')).toBeVisible();
 
     // The old password no longer works.
     await page.getByLabel('Email', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill('password123');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(/\/login/);
 
     // The new password does.
     await page.getByLabel('Password', { exact: true }).fill('newpassword456');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL(/\/app\/log/);
   });
 

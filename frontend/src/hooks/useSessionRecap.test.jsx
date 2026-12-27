@@ -2,9 +2,9 @@ import { MutationObserver, QueryClient, QueryClientProvider } from '@tanstack/re
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSessionRecap } from './useSessionRecap';
-import { LOG_SET_MUTATION_KEY, DELETE_SET_MUTATION_KEY, registerOfflineMutationDefaults } from '../lib/queryClient';
+import { LOG_SET_MUTATION_KEY, DELETE_SET_MUTATION_KEY, EDIT_SET_MUTATION_KEY, registerOfflineMutationDefaults } from '../lib/queryClient';
 import { queryKeys } from '../api/queryKeys';
-import { logLiveSet } from '../api/sets';
+import { editSet, logLiveSet } from '../api/sets';
 
 vi.mock('../api/sets', () => ({
   logLiveSet: vi.fn(),
@@ -232,5 +232,25 @@ describe('useSessionRecap', () => {
 
     const { result } = renderRecap(client);
     expect(result.current).toMatchObject({ exerciseCount: 0, setCount: 0 });
+  });
+
+  // The set's own write still says nothing of the mark, and it is what the count comes from until History catches up.
+  it('leaves a warm-up out of the sets, before and after History knows, and counts the exercise', async () => {
+    editSet.mockResolvedValue({});
+    const client = newClient();
+    seed(client, { entries: [] });
+    await logSet(client, { exerciseId: 1 });
+    const mark = (warmup) =>
+      new MutationObserver(client, { ...client.getMutationDefaults(EDIT_SET_MUTATION_KEY), mutationKey: EDIT_SET_MUTATION_KEY })
+        .mutate({ setId: 1, weight: 135, reps: 5, warmup, personId: PERSON, exerciseId: 1, sessionId: SESSION_ID })
+        .catch(() => {});
+
+    await mark(true);
+    expect(renderRecap(client).result.current).toMatchObject({ exerciseCount: 1, setCount: 0 });
+    seed(client, { entries: [{ exerciseId: 1, exerciseName: 'Bench', sets: [{ id: 1, warmup: true }] }] });
+    expect(renderRecap(client).result.current).toMatchObject({ exerciseCount: 1, setCount: 0 });
+    // The last tap is the one that stands.
+    await mark(false);
+    expect(renderRecap(client).result.current).toMatchObject({ exerciseCount: 1, setCount: 1 });
   });
 });

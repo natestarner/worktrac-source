@@ -3,6 +3,9 @@ paths:
   - "frontend/src/components/log/ExerciseDetail*"
   - "frontend/src/components/log/SessionSummary*"
   - "frontend/src/components/shared/PRCelebration*"
+  - "frontend/src/components/shared/NewPrCard*"
+  - "frontend/src/components/shared/PrClimbChart*"
+  - "frontend/src/utils/prCard*"
   - "frontend/src/utils/prDetection*"
   - "frontend/src/utils/historyPrFlags*"
   - "frontend/src/utils/sessionVolume*"
@@ -26,6 +29,8 @@ predicates" on. What "volume" means and the shared fixture: `trends.md`.
 - They share maths through `prDetection.js#SET_MEASURE_VALUE` (imported, never copied) but stay two
   functions: the celebration must not depend on a cache that freezes offline.
 
+- **Reps at bodyweight and pounds are never compared**: a bodyweight set is held to `bodyweightReps`, any other
+  to the best set with weight on it (`trends.md`).
 - **A SET with a distance is judged on Longest distance and Best pace alone**, never also time or volume
   (`prDetection.js#isRecordMark`). One without still ranks on time. The first distance is quiet.
 
@@ -59,6 +64,9 @@ it works in all four connectivity modes.
   effect's `userOwnsDraft` early return keeps a late history off a typed value.
 - **Read History here through `useHistoryWithSavedSets`**, not `useHistory`: it folds in sets the server
   confirmed that a failed or paused refresh hasn't brought yet, or "Last time" is a workout behind.
+- **What the card adds ("Beat your best by", "Your climb") is decoration** (`prCard.js#withGains`): it says
+  nothing when it can't be sure, and never throws, so the "New PR!" always shows. The climb is drawn from
+  History, folded with today's sets, so it works offline and covers 90 days on Free.
 - Accepted cost: after the best is deleted or lowered, `history` can stay high until it refetches, so
   a real record between the two goes uncelebrated.
 
@@ -72,6 +80,10 @@ it works in all four connectivity modes.
   button's own smooth scroll, and a no-deps `useLayoutEffect` re-aligns the strip.
 - The off-page one is `aria-hidden` + `inert` but in the DOM, so Playwright calls it visible: assert
   inside the strip's box (`shownOnCard`), not a bare `getByText`.
+- **One white card** (`.summary-card-frame`): sets left, record right, the last workout's note along the bottom.
+  Its columns go by the card's own width (container queries). Three rows of sets, then "+5 more"
+  (`CappedSetPills`); two lines of note, then More (`LastWorkoutNote`). On another page the note is hidden
+  but keeps its space, so turning never moves the steppers.
 - The best page collapses runs; the Last-time page stays per set. The view is stamped with
   `exercise.id`. Keep `overscroll-behavior-x: contain` (else a swipe becomes browser Back).
 - Unfilled dots + accent chevron + swipe is the settled design; a segmented control was rejected.

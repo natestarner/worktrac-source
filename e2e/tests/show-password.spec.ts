@@ -28,7 +28,7 @@ test.describe('show password', () => {
     // Pressing the eye must not take focus out of the field (on a phone, that closes the keyboard).
     await expect(password).toBeFocused();
 
-    await login.getByRole('button', { name: 'Log in' }).click();
+    await login.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(login).toHaveURL(/\/app\/log/);
     await context.close();
   });
