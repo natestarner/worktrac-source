@@ -118,9 +118,9 @@ export default function RegisterPage() {
       // Pro-intent arrival supplies its own -- otherwise the field promises "…'s Account" while the
       // backend silently writes "…'s Household" the moment nobody typed anything.
       const submittedAccountName = accountName.trim() || (isProIntent ? defaultAccountName : accountName);
-      await register({ accountName: submittedAccountName, email: trimmedEmail, password, personName: trimmedPersonName });
+      const started = await register({ accountName: submittedAccountName, email: trimmedEmail, password, personName: trimmedPersonName });
       navigate('/confirm-email', {
-        state: { email: trimmedEmail, wantsPlan, personName: trimmedPersonName, accountName: accountName.trim() },
+        state: { email: trimmedEmail, signUpKey: started?.signUpKey, wantsPlan, personName: trimmedPersonName, accountName: accountName.trim() },
       });
     } catch (err) {
       setError(err.message || 'Could not register');

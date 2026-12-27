@@ -7,15 +7,16 @@ import { apiClient, AUTH_TIMEOUT_MS } from './client';
 // repeat, and none of them leaves state behind on the device.
 
 // Starts the pending registration and sends a verification code -- no account exists yet,
-// so this resolves to { email } rather than a token. See confirmEmail below.
+// so this resolves to { email, signUpKey } rather than a token. The key goes back with the code: it
+// tells the server which submission of the form is being confirmed. See confirmEmail below.
 export function register({ accountName, email, password, personName }) {
   return apiClient.post('/api/auth/register', { accountName, email, password, personName });
 }
 
 // Only this call actually creates the account and returns the login token/user/account/person
 // shape that register() used to return directly.
-export function confirmEmail({ email, code }) {
-  return apiClient.post('/api/auth/confirm-email', { email, code }, { timeoutMs: AUTH_TIMEOUT_MS });
+export function confirmEmail({ email, code, signUpKey }) {
+  return apiClient.post('/api/auth/confirm-email', { email, code, signUpKey }, { timeoutMs: AUTH_TIMEOUT_MS });
 }
 
 export function resendCode({ email }) {
