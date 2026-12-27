@@ -150,7 +150,8 @@ class AccountDeletionTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk());
 
         String routineBody = objectMapper.writeValueAsString(Map.of(
-                "name", "Custom Routine " + personId, "exercises", List.of(Map.of("exerciseId", exerciseId))));
+                "name", "Custom Routine " + personId, "exercises", List.of(Map.of("exerciseId", exerciseId)),
+                "tags", List.of("My Tag " + personId, "HIIT")));
         mockMvc.perform(post("/api/people/" + personId + "/routines")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)

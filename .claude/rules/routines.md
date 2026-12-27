@@ -44,6 +44,15 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - Equipment is read from the name (`utils/exerciseEquipment.js`).
 - Toasts drop in at the top (`.toast`), clear of the bar. Feedback inside a sheet is a line, never a toast.
 
+## Tags and the workout type
+
+- **Tags are the household's exercise tags** (`routine_tags`, V203; `RoutineTags` the one writer); the nine workout
+  types are ordinary tags with reserved names. Null `tags` or `suggestedTagOff` in a save keeps them.
+- **Huddle's suggestion is worked out, never stored** (`utils/workoutType.js`, the one home); `suggested_tag_off`
+  (V204) says it was taken off. The two lists of names (JS and `RoutineTags`) change together.
+- **A link, Explore and any copy from one carry workout types only, never a household's own words.** Tags are
+  not in `contentOf`: changing one is no update for copies.
+
 ## Runs and stable step ids
 
 - **Steps keep their ids across an edit** (`RoutineService#keepSteps`). Never go back to

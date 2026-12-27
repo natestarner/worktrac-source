@@ -45,7 +45,14 @@ public record RoutineRequest(
         @Max(value = 10, message = "must be 10 or fewer") Integer rounds,
         @Min(value = 0, message = "must be 0 or more")
         @Max(value = 3599, message = "must be 59:59 or less") Integer roundRestSeconds,
-        Boolean roundRestUntilReady) {
+        Boolean roundRestUntilReady,
+        // The household's tags on the routine (V203), by name, as an exercise's are sent
+        // (ExerciseTagsRequest, whose limits these are). The whole list: [] takes them all off. Null means
+        // "leave them as they are", which is what every build from before tags sends.
+        @Size(max = 50, message = "cannot have more than 50 tags")
+        List<@Size(max = 100, message = "must be 100 characters or fewer") String> tags,
+        // Huddle's suggested workout type taken off (V204). Null leaves it as it is.
+        Boolean suggestedTagOff) {
 
     /** Whether the rows' step settings are to be written: only a build that knows about them sends a type. */
     public boolean sendsStepSettings() {
@@ -69,7 +76,8 @@ public record RoutineRequest(
         List<RoutineExerciseRequest> sorted = exercises.stream()
                 .sorted(java.util.Comparator.comparingInt(row -> RoutineExercise.sectionRank(row.section())))
                 .toList();
-        return new RoutineRequest(name, sorted, family, routineType, rounds, roundRestSeconds, roundRestUntilReady);
+        return new RoutineRequest(name, sorted, family, routineType, rounds, roundRestSeconds, roundRestUntilReady,
+                tags, suggestedTagOff);
     }
 
     /** The ids alone, in order — what exercise resolution and favouriting need. */

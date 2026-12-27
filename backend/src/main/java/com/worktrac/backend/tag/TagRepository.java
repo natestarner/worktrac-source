@@ -14,16 +14,18 @@ public interface TagRepository extends JpaRepository<Tag, Long> {
 
     Optional<Tag> findByIdAndAccount_Id(Long id, Long accountId);
 
-    // The tags a PRIVATE member may see -- ExerciseRepository.findVisibleToMember's rule, plus one
-    // clause exercises do not need: tags applied to the viewer's own exercises. Names are unique per
-    // account, so getOrCreate can hand a member a row another client created; without that clause
+    // The tags a PRIVATE member may see -- ExerciseRepository.findVisibleToMember's rule, plus the
+    // clauses exercises do not need: tags on the viewer's own exercises and routines. Names are unique per
+    // account, so getOrCreate can hand a member a row another client created; without those
     // the tag they just typed would vanish from their own list.
     @Query("SELECT t FROM Tag t WHERE t.account.id = :accountId AND ("
             + "t.createdByUserId IS NULL OR t.createdByUserId = :viewerUserId "
             + "OR t.createdByUserId IN (SELECT m.user.id FROM AccountMembership m "
             + "WHERE m.account.id = :accountId AND m.accountRole <> com.worktrac.backend.membership.AccountRole.MEMBER) "
             + "OR EXISTS (SELECT 1 FROM PersonExercise pe JOIN pe.tags pt "
-            + "WHERE pt.id = t.id AND pe.person.id = :viewerPersonId)"
+            + "WHERE pt.id = t.id AND pe.person.id = :viewerPersonId) "
+            + "OR EXISTS (SELECT 1 FROM Routine r JOIN r.tags rt "
+            + "WHERE rt.id = t.id AND r.person.id = :viewerPersonId)"
             + ") ORDER BY t.name ASC")
     List<Tag> findVisibleToMember(@Param("accountId") Long accountId,
                                   @Param("viewerUserId") Long viewerUserId,

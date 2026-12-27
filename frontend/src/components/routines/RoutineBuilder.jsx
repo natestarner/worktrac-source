@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import TagsRow from './TagsRow';
 import TargetField from './TargetField';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
@@ -96,6 +97,7 @@ import {
   targetUnitOf,
   targetsRequest,
 } from './routineDraft';
+import { suggestedType } from '../../utils/workoutType';
 import { ROUTINES_PATH, addExercisesPath, builderPath, builderRouteFromPath } from './routineRoutes';
 
 // The routine builder: building or editing a routine is its own PAGE (Nate, Dec 3), and adding
@@ -235,6 +237,7 @@ export default function RoutineBuilder() {
       leavingRef.current = true;
       clearRoutineDraft();
       refetchRoutines();
+      queryClient.invalidateQueries({ queryKey: queryKeys.tags() }); // a tag made here joins the household's list
       showToast('Routine saved');
       if (onScreenRef.current) leaveForRoutines();
     },
@@ -407,6 +410,7 @@ export default function RoutineBuilder() {
       defaultUnit={account?.defaultUnit ?? 'lb'}
       onFamily={(on) => updateRoutineDraft((d) => setDraftFamily(d, on))}
       onTimed={(on) => updateRoutineDraft((d) => setDraftTimed(d, on, exerciseOf))}
+      onTags={updateRoutineDraft}
       onRounds={(n) => updateRoutineDraft((d) => setDraftRounds(d, n))}
       onRoundRest={(patch) => updateRoutineDraft((d) => setDraftRoundRest(d, patch))}
       onSettings={(key, patch) => updateRoutineDraft((d) => setRowSettings(d, key, patch))}
@@ -461,6 +465,7 @@ function BuilderPage({
   defaultUnit,
   onFamily,
   onTimed,
+  onTags,
   onRounds,
   onRoundRest,
   onSettings,
@@ -650,44 +655,43 @@ function BuilderPage({
             error={nameError ? 'Give this routine a name.' : undefined}
             autoComplete="off"
           />
-          {/* One card of switch rows (N20): each with its hint, the Switch on the right; the privacy
-              line sits in it as muted text with an info icon. */}
-          {(showFamilySwitch || showTimedSwitch || familyNeedsShared) && (
-            <div className="routine-builder-options">
-              {showFamilySwitch && (
-                <div className="routine-builder-switch-row">
-                  <span>
-                    {/* "Family", or "Group" on Pro: a trainer's clients are not a family (Nate, Dec 13). */}
-                    <strong>{capitalize(vocab.group)}</strong>
-                    <span id="routine-family-help" className="routine-builder-switch-hint">
-                      Everyone in the {vocab.account} sees this routine and sets their own targets. Only you,
-                      the {vocab.owner} and {vocab.manager}s change its steps.
-                    </span>
+          {/* One card of rows (N20): its tags, then the switches, each with its hint and the Switch on the
+              right; the privacy line sits in it as muted text with an info icon. */}
+          <div className="routine-builder-options">
+            <TagsRow draft={draft} suggestion={suggestedType(draft, (id) => exerciseById.get(id))} onChange={onTags} />
+            {showFamilySwitch && (
+              <div className="routine-builder-switch-row">
+                <span>
+                  {/* "Family", or "Group" on Pro: a trainer's clients are not a family (Nate, Dec 13). */}
+                  <strong>{capitalize(vocab.group)}</strong>
+                  <span id="routine-family-help" className="routine-builder-switch-hint">
+                    Everyone in the {vocab.account} sees this routine and sets their own targets. Only you,
+                    the {vocab.owner} and {vocab.manager}s change its steps.
                   </span>
-                  <Switch checked={!!draft.family} onChange={onFamily} label={capitalize(vocab.group)} />
-                </div>
-              )}
-              {showTimedSwitch && (
-                <div className="routine-builder-switch-row">
-                  <span>
-                    <strong>Timed</strong>
-                    <span id="routine-timed-help" className="routine-builder-switch-hint">
-                      Countdowns and rest between steps.
-                    </span>
+                </span>
+                <Switch checked={!!draft.family} onChange={onFamily} label={capitalize(vocab.group)} />
+              </div>
+            )}
+            {showTimedSwitch && (
+              <div className="routine-builder-switch-row">
+                <span>
+                  <strong>Timed</strong>
+                  <span id="routine-timed-help" className="routine-builder-switch-hint">
+                    Countdowns and rest between steps.
                   </span>
-                  <Switch checked={timed} onChange={onTimed} label="Timed" />
-                </div>
-              )}
-              {familyNeedsShared && (
-                <p className="routine-builder-privacy">
-                  <IconInfo size={16} />
-                  <span>
-                    {capitalize(vocab.group)} routines need {capitalize(vocab.member)} privacy set to Shared.
-                  </span>
-                </p>
-              )}
-            </div>
-          )}
+                </span>
+                <Switch checked={timed} onChange={onTimed} label="Timed" />
+              </div>
+            )}
+            {familyNeedsShared && (
+              <p className="routine-builder-privacy">
+                <IconInfo size={16} />
+                <span>
+                  {capitalize(vocab.group)} routines need {capitalize(vocab.member)} privacy set to Shared.
+                </span>
+              </p>
+            )}
+          </div>
           {showRounds && (
             <div className="routine-rounds">
               <span>

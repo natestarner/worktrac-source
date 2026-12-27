@@ -71,6 +71,15 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
                                          @Param("routineId") Long routineId, @Param("userId") Long userId,
                                          @Param("name") String name, @Param("since") java.time.Instant since);
 
+    /**
+     * "Is this tag on a routine that somebody other than this person has?", for who may rename or delete it
+     * (TagService), beside PersonExerciseRepository#isTagAppliedByAnotherPerson. A Family routine always
+     * counts: everyone in the household has it, whoever made it.
+     */
+    @Query("SELECT CASE WHEN COUNT(r) > 0 THEN true ELSE false END FROM Routine r JOIN r.tags t "
+            + "WHERE t.id = :tagId AND (r.person.id <> :personId OR r.family = true)")
+    boolean isTagOnAnotherPersonsRoutine(@Param("tagId") Long tagId, @Param("personId") Long personId);
+
     // Before a login is deleted (its last household gone), the routines it made elsewhere stop naming
     // it: FK_routines_created_by is NO ACTION (V138). Like clearing membership_invites.invited_by.
     @Modifying

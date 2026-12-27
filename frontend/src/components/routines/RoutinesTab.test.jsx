@@ -108,7 +108,7 @@ describe('RoutinesTab offline', () => {
   });
 
   // Duet, Dec 11: the card said how long but not how many rounds.
-  it("a timed routine's card names its length and rounds; one round says none", () => {
+  it("a timed routine's card names its length, a self-paced one its size", () => {
     const circuit = {
       id: 3,
       name: 'Circuit',
@@ -118,13 +118,11 @@ describe('RoutinesTab offline', () => {
     };
     useRoutines.mockReturnValue({ routines: [circuit, routine], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 });
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
-    const line = screen.getByText('About 3 min · 1 exercise · 3 rounds');
-    // It wraps between the phrases, never inside one ("3" at a line's end, "rounds" on the next).
-    expect(line.textContent).toBe('About\u00a03\u00a0min · 1\u00a0exercise · 3\u00a0rounds');
-    // A standard routine: the count alone, no length and no rounds.
-    expect(cardNamed('Push day').querySelector('.routine-card-meta').textContent).toBe('1\u00a0exercise');
-    // The drawings row is one item for a screen reader, naming the exercises.
-    expect(screen.getByRole('img', { name: '1 exercise: Run' })).toBeInTheDocument();
+    // Its length never splits inside a phrase ("3" at a line's end, "min" on the next). The rounds are the ×3 on
+    // the drawings, and the routine's page.
+    expect(cardNamed('Circuit').querySelector('.routine-card-facts').textContent).toBe('About\u00a03\u00a0min · Timed');
+    // A standard routine: the count, no length.
+    expect(cardNamed('Push day').querySelector('.routine-card-facts').textContent).toBe('1\u00a0exercise · Self-paced');
   });
 
   it('leaves New/Edit/Copy/Delete enabled and hides the offline notice while online', () => {

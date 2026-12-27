@@ -135,10 +135,19 @@ describe('RoutinePage', () => {
   it('lists every step, names only, on a standard routine', () => {
     renderPage(7);
     expect(screen.getByRole('heading', { name: 'Strongman Odds' })).toBeInTheDocument();
-    expect(screen.getByText('5 exercises')).toBeInTheDocument();
+    expect(screen.getByText('5 exercises · Self-paced')).toBeInTheDocument();
     const steps = screen.getByRole('region', { name: 'Steps' });
     expect(steps.querySelectorAll('li')).toHaveLength(5);
     expect(screen.queryByText('Until done')).toBeNull();
+  });
+
+  it('says every tag, then whose it is, above the name', () => {
+    const routine = { ...strongman, tags: ['Hotel', 'Grip', 'HIIT'], family: true, sourceName: 'Huddle', managedByName: 'Nate', shareCode: 'abc' };
+    useRoutines.mockReturnValue({ routines: [routine], loading: false, isFetching: false, updatedAt: 1 });
+    const { container } = renderPage(7);
+    expect([...container.querySelectorAll('.type-line > span')].map((el) => el.textContent)).toEqual([
+      'HIIT', 'Grip', 'Hotel', 'Family', 'From Huddle', 'Managed by Nate', 'Shared',
+    ]);
   });
 
   it('lays a timed routine out in its sections, with the rounds and each step\'s time', () => {

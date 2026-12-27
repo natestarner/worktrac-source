@@ -5,6 +5,7 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useTags } from '../../hooks/useTags';
+import { refreshRoutineLists } from '../../hooks/useRoutines';
 import { setMemberVisibility, setMuscleMap, updateDefaultUnit } from '../../api/account';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { getSubscription } from '../../api/billing';
@@ -235,6 +236,7 @@ export default function AppSettingsTab() {
 
   async function handleDeleteTag(tag) {
     await deleteTag(tag.id);
+    refreshRoutineLists(queryClient); // it came off every routine that had it
     await refetchTags();
   }
 
@@ -659,7 +661,8 @@ export default function AppSettingsTab() {
       body: (
         <Card size="dense">
           <div style={explainStyle}>
-            Shared tags anyone on this account can apply to exercises from an exercise&rsquo;s Customize screen.
+            Shared tags anyone on this account can apply to exercises, from an exercise&rsquo;s Customize screen, and to
+            routines, from a routine&rsquo;s Edit screen.
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', marginBottom: 'var(--space-4)' }}>
             {tagsLoading && [88, 64, 104, 72].map((w, i) => <Skeleton key={i} width={w} height={34} radius={999} />)}
@@ -674,7 +677,7 @@ export default function AppSettingsTab() {
                   {(!isMember || t.deletable) && (
                     <OfflineDisabledWrap message="Deleting a tag needs a connection.">
                       <button
-                        onClick={() => openConfirm("It will be removed from every exercise it's applied to.", () => guardedDeleteTag(t), { title: `Delete tag "${t.name}"?` })}
+                        onClick={() => openConfirm("It will be removed from every exercise and routine it's applied to.", () => guardedDeleteTag(t), { title: `Delete tag "${t.name}"?` })}
                         aria-label={`Delete tag ${t.name}`}
                         className="tag-chip-delete"
                       >

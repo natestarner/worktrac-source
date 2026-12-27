@@ -687,6 +687,17 @@ export default function HelpTab() {
           <T>Discard</T>. Leaving the page with changes asks before throwing them away. <ChipWait />
         </p>
 
+        <h3 className="help-h3">What kind of workout it is</h3>
+        <p>
+          The line above a routine&rsquo;s name says what kind of workout it is, such as <strong>Full
+          body</strong>, <strong>Upper push</strong> or <strong>HIIT</strong>. Huddle suggests one from the
+          exercises and the timing, and it keeps up as you change them. To choose for yourself, tap{' '}
+          <T>Tags</T> under the name in the builder: turn any workout type on or off, or add tags of your
+          own, such as Hotel or Travel. A routine can have several. They&rsquo;re the same tags you use on
+          exercises, and search on the <T>Routines</T> tab finds a routine by any of them. A shared link
+          shows the workout types, never your own tags. <ChipWait />
+        </p>
+
         <h3 className="help-h3">Targets</h3>
         <p>
           Targets are optional. Without them, the Log page fills in the weight and reps from last time.
@@ -759,9 +770,9 @@ export default function HelpTab() {
 
         <h3 className="help-h3">A routine&rsquo;s own page</h3>
         <p>
-          Each routine is a card: its name, what&rsquo;s in it (&ldquo;About 24 min &middot; 6
-          exercises &middot; 3 rounds&rdquo; on a timed one), a picture of each exercise in the order
-          you&rsquo;ll do them, and when you last did it. <T>Start</T> starts it right there. Tap
+          Each routine is a card: what kind of workout it is, its name, a picture of each exercise in the
+          order you&rsquo;ll do them, its size (&ldquo;6 exercises &middot; Self-paced&rdquo;, or
+          &ldquo;About 24 min &middot; Timed&rdquo;), and when you last did it. <T>Start</T> starts it right there. Tap
           anywhere else on the card to open its page, which lists every step (on a timed routine, by
           warm-up, workout and cool-down, with each step&rsquo;s time and rests), with your targets, and has <T>Start</T> and{' '}
           <T>Edit</T> at the bottom, and <T>Share</T> at the top of your own routines. The card&rsquo;s <T>&#8943;</T> holds <T>Copy to&hellip;</T>,{' '}
@@ -811,7 +822,7 @@ export default function HelpTab() {
           The same sheet can show them another way on this device: <T>Recently done</T> or{' '}
           <T>Name A–Z</T>. That only changes how this phone lists them for this person, and{' '}
           <T>Your order</T> goes back. With more than a few routines, search finds one by name, or by{' '}
-          a word on its card such as <T>{groupWord}</T> or <T>Timed</T>. Every card says whether a
+          a word on its card such as <T>Full body</T>, one of your tags, <T>{groupWord}</T> or <T>Timed</T>. Every card says whether a
           routine is <strong>Timed</strong> or <strong>Self-paced</strong>.
         </p>
         <p>
@@ -828,9 +839,9 @@ export default function HelpTab() {
           and its card is marked <strong>Shared</strong> while the link is on. The share sheet shows
           exactly what the link shows, step notes included, before you send it.{' '}
           <T>Copy link</T> copies it, and <T>Share</T> (on a phone) opens your phone&rsquo;s share sheet.
-          Anyone with the link sees the routine&rsquo;s name, its exercises, their times and step notes,
+          Anyone with the link sees the routine&rsquo;s name, what kind of workout it is, its exercises, their times and step notes,
           and &ldquo;Shared by&rdquo; with your first name and last initial. Nothing else of yours: not
-          your history, your targets or anyone else in your household. <ChipWait />
+          your history, your targets, your own tags or anyone else in your household. <ChipWait />
         </p>
         <p>
           Someone without Huddle taps <T>Add this routine</T>, which signs them up and brings them back
@@ -1745,7 +1756,7 @@ export default function HelpTab() {
             ],
             [
               'Tags',
-              'Your own categories: Push, Pull, Legs, Rehab. Filter History and PRs by them.',
+              'Your own categories: Push, Pull, Legs, Rehab. Filter History and PRs by them. Routines can use the same tags.',
               <ChipWait key="t" short />,
             ],
             [
@@ -1816,7 +1827,7 @@ export default function HelpTab() {
             ['Body weight', 'An optional, private page for what you weigh, per person. Adults only, and off to start.'],
             ['Trainer reminders', 'For a trainer’s client: turns off reminders and new-routine messages.'],
             ...(isNativeApp() ? [['Apple Health', 'On iPhone, saves the workouts you finish to Apple Health.']] : []),
-            ['Tags', 'Create and delete the categories you tag exercises with.'],
+            ['Tags', 'Create and delete the tags you put on exercises and routines.'],
             ['Data', 'Export everything, import a file, and undo a past import.'],
           ]}
         />
