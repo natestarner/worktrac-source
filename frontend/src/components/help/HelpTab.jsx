@@ -685,6 +685,24 @@ export default function HelpTab() {
           <T>&#8943;</T> menu, and never sees yours. <ChipWait />
         </p>
 
+        <h3 className="help-h3">How to do a superset</h3>
+        <p>
+          A superset is two exercises back to back, then a rest. Circuits work the same way, with more
+          exercises. Two ways to do one:
+        </p>
+        <ul>
+          <li>
+            <strong>Let Huddle run it.</strong> Turn on <T>Timed</T> and put just those exercises in the workout.
+            Set the rest after each to none, choose your <T>Rounds</T>, and rest between rounds. Three rounds is
+            three sets of each. See <strong>Timed routines</strong> below.
+          </li>
+          <li>
+            <strong>Go at your own pace.</strong> Put the two next to each other in any routine. Log a set, tap the other
+            exercise&rsquo;s picture, log a set there, and go back and forth. Each picture keeps its own count.
+          </li>
+        </ul>
+        <p>Either way every set counts as usual, for records, volume and Trends.</p>
+
         <h3 className="help-h3">Alternatives</h3>
         <p>
           An exercise in a routine can have alternatives, for anyone who can&rsquo;t or would rather not do

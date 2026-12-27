@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.Collection;
+import java.util.List;
 
 // THE definition of "volume" for the session-volume record, on the server. getSummary (the
 // celebration's prior best), getPrList (the PRs board's "Volume"), getExerciseRecords ("Best
@@ -47,13 +48,17 @@ public class SessionVolume {
         this.setMeasures = setMeasures;
     }
 
+    // Only sets that rank on weight decide the kind or add volume, as in sessionVolume.js: a warm-up and
+    // an unknown weight are in neither. StatsService already hands over lists without them.
+    //
     // Null for an empty non-duration list: nothing logged has no measure yet. A duration exercise
     // is SECONDS from its tracking type alone, which is the server's marker for a hold (the client's
     // is durationSeconds != null on the set; the V46-V50 check constraint makes them the same).
     public Kind kindOf(boolean durationTracked, Collection<WorkoutSet> sets) {
         if (durationTracked) return Kind.SECONDS;
-        if (sets.isEmpty()) return null;
-        boolean unloaded = sets.stream().allMatch(s -> s.isAssisted() || s.getWeight().signum() == 0);
+        List<WorkoutSet> counted = sets.stream().filter(SetMeasures::ranksOnWeight).toList();
+        if (counted.isEmpty()) return null;
+        boolean unloaded = counted.stream().allMatch(s -> s.isAssisted() || s.getWeight().signum() == 0);
         return unloaded ? Kind.REPS : Kind.LOAD;
     }
 
@@ -67,7 +72,7 @@ public class SessionVolume {
 
     public BigDecimal sessionVolume(Collection<WorkoutSet> sessionSets, Kind kind) {
         BigDecimal total = BigDecimal.ZERO;
-        for (WorkoutSet s : sessionSets) total = total.add(setVolume(s, kind));
+        for (WorkoutSet s : sessionSets) if (SetMeasures.ranksOnWeight(s)) total = total.add(setVolume(s, kind));
         return total;
     }
 
