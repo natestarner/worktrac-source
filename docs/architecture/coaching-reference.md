@@ -113,10 +113,17 @@ not to make.
   who made it, by guessing ids (Duet loop 3, P1). Outside the rule is a 404, never a 403. "Added by"
   names only staff and yourself to a private client.
 - **Any new account-scoped collection must answer this question before it ships.** Ask: *can a
-  private client's own text reach a sibling through this?* Tags answer it like exercises:
-  `TagService.list` uses `findVisibleToMember` (no creator, your own, staff's, or applied to one of
-  your own exercises or routines) when `seesWholeCatalogue` is false. `getOrCreate`'s dedup stays account-wide
-  (names are unique per account); the last clause is what keeps a tag you typed visible to you.
+  private client's own text reach a sibling through this?*
+- **Whoever can see a routine or an exercise sees its tags, and a private client is offered no others**
+  (Nate, 2026-12-27). `TagService.list` uses `findVisibleToMember` when the login doesn't see everyone: the
+  tags they made, the ones on their own exercises and on the routines in their list, and Huddle's workout
+  types. A trainer's tag shows once it is on something of theirs, and goes when it comes off.
+  - `getOrCreate` stays account-wide (names are unique per account) and never refuses, so typing a name
+    that is in use works like any other.
+  - A client's App settings > Tags has no box for a new one: a tag is made on the exercise or routine.
+  - Copy to still carries only the workout types to a private client (`RoutineTags.copyWithin`). A trainer
+    adds others on the client's own copy. The screens where a trainer adds tags say who sees them
+    (`utils/tagWords.js`).
 - Pinned by `pro-private-clients.spec.ts` and `MemberPermissionsTest`. Note the person-switcher test
   stays green with the catalogue wide open — **the catalogue needs its own coverage** and cannot be
   assumed covered by person-level privacy.

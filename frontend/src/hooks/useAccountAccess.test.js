@@ -51,6 +51,27 @@ describe('useAccountAccess.canWritePerson', () => {
   });
 });
 
+describe('useAccountAccess on a private practice', () => {
+  const as = (accountRole, membersSeeEveryone) => {
+    auth.current = { membership: { accountRole }, people: [], account: { membersSeeEveryone } };
+    const { isPrivateClient, hasPrivateClients } = useAccountAccess();
+    return { isPrivateClient, hasPrivateClients };
+  };
+
+  it('tells the client from the people who train them', () => {
+    expect(as('MEMBER', false)).toEqual({ isPrivateClient: true, hasPrivateClients: false });
+    expect(as('MANAGER', false)).toEqual({ isPrivateClient: false, hasPrivateClients: true });
+    expect(as('OWNER', false)).toEqual({ isPrivateClient: false, hasPrivateClients: true });
+  });
+
+  it('is neither where everyone sees everyone, or on a snapshot without the field', () => {
+    for (const role of ['MEMBER', 'OWNER']) {
+      expect(as(role, true)).toEqual({ isPrivateClient: false, hasPrivateClients: false });
+      expect(as(role, undefined)).toEqual({ isPrivateClient: false, hasPrivateClients: false });
+    }
+  });
+});
+
 describe('useAccountAccess.readOnlyMessage', () => {
   it('names the owner when a trusted member looks at the owner', () => {
     const access = useAccessAs({ accountRole: 'MANAGER', personId: SELF, ownerPersonId: OWNER_PERSON, ownerName: 'Nate' });
