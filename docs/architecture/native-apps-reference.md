@@ -386,6 +386,7 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
 - **An iPad has none of it**: a Watch pairs only with an iPhone.
 - **Seeing it without a Mac:** `mobile-ci.yml` photographs the main screens on every run (`scripts/watch-screens.sh`). For
   every screen and size, pass `all`, about 35 minutes on `macos-26-intel`.
+  The App Store's Watch pictures are its `store` folder: `HUDDLE_DEMO_STORE` shows the household the iPhone pictures use.
 
 **32-bit Ints.** Series 4 to 8 run apps with a 32-bit `Int`; every simulator and newer Watch has 64. Build 81
 (2026-12-24) used `Int(now)`, a time in milliseconds, as an item's `rev` when a workout started. It passed

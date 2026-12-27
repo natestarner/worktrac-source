@@ -46,6 +46,8 @@ boot 46mm
 SIMCTL_CHILD_HUDDLE_DEMO=drawings xcrun simctl launch --console-pty --terminate-running-process "$watch" "$id" || true
 if [ "${3:-}" != all ]; then
   shoot 46mm start find ready goal resting chosen pad padstart padtime detail saving edit workout timed summary
+  # The App Store's Watch pictures: 416 by 496, with the household its iPhone pictures show.
+  SIMCTL_CHILD_HUDDLE_DEMO_STORE=1 shoot store start set resting workout timed everyone summary
   if boot 40mm; then shoot 40mm resting pad padlong padtime detail workout; fi
   exit 0
 fi
