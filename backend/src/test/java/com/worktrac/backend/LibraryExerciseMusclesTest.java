@@ -101,13 +101,13 @@ class LibraryExerciseMusclesTest extends AbstractIntegrationTest {
     @Test
     void theLibraryIsDescribedInFull() {
         // Every one of the 163 library exercises V93 lists, the 50 V98 added (V99) the 103 V115
-        // added (V116), the 144 V128 added (V129) and so on to the 34 V190 added (V191) and the 38 V210 added (V211) matched a row: a lower count means a name in a seed no longer matches the library (a rename since),
+        // added (V116), the 144 V128 added (V129) and so on to the 34 V190 added (V191) and the 36 V210 added (V211) matched a row: a lower count means a name in a seed no longer matches the library (a rename since),
         // and that row did nothing. Adding library exercises raises this number in the same change.
         Integer described = jdbcTemplate.queryForObject(
                 "SELECT COUNT(DISTINCT em.exercise_id) FROM exercise_muscles em "
                         + "JOIN exercises e ON e.id = em.exercise_id WHERE e.account_id IS NULL",
                 Integer.class);
-        assertEquals(788, described);
+        assertEquals(786, described);
     }
 
     // V127/V128: stretches and cardio keep their muscles but do not count toward them on Trends'

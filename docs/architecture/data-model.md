@@ -307,7 +307,7 @@ nothing (`data-model-reference.md`).
 
 ## The 2026-12-27 home workout moves (V210-V214)
 
-Batch 5: 38 exercises (750 to 788), the moves Nourish Move Love and other workout creators use most that the
+Batch 5: 36 exercises (750 to 786), the moves Nourish Move Love and other workout creators use most that the
 library lacked:
 
 - **Footwork is timed cardio that counts toward no muscle**, like High Knees: Lateral Shuffle, Fast Feet,
@@ -315,9 +315,12 @@ library lacked:
   Squat, Pogo Jump, Single-Leg Hop) count, like Squat Jump.
 - **Step Jack and Lying Hip Raise are named apart from near neighbors**: "Side Step" alone reads as a step-up
   or the banded walk, and "Hip Raise" is another name of Glute Bridge.
-- V202's three step-out names ("Half Jack") moved from Jumping Jack to Step Jack.
-- Left out: Inner Thigh Lift (already there) and High Row, which is Wide Dumbbell Row.
-- All 38 drawings were pieced together by code from Huddle's own.
+- V202's "Step-Out Jack" moved from Jumping Jack to Step Jack. "Low-Impact Jack" went: search finds Step Jack without it.
+- Left out: Inner Thigh Lift (already there), High Row (it is Wide Dumbbell Row), and B-Stance Squat and
+  Reverse-Grip Chest Press, whose drawings didn't show what makes them different (the stance, the palms).
+- Every move was checked against a written guide, its own video and a blind reading of the drawing. Other names
+  that mean a different move were left off ("Side Step", "Running in Place", "Suitcase March").
+- All 36 drawings were pieced together by code from Huddle's own.
 
 ## The 2026-11-30 library expansion and video backfill (V115-V120)
 

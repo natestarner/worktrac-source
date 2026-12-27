@@ -166,6 +166,6 @@ them.
 
 ## 2026-12-27: the home workout moves (`V214`)
 
-`library-videos-2026-12-27-batch-5.csv`, one for each of the 38 V210 exercises, checked the same way. The weaker
+`library-videos-2026-12-27-batch-5.csv`, one for each of the 36 V210 exercises, checked the same way. The weaker
 ones, to replace if a better one turns up: Straight-Arm Sit-up (12 seconds) and Dumbbell Burpee (11 seconds),
-both short; Plank Drag (uses a kettlebell); Glute Bridge Chest Press (hips stay low).
+both short.

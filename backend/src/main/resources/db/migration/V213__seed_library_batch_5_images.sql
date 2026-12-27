@@ -34,9 +34,7 @@ INSERT INTO @map (name, image_key) VALUES
     (N'Dumbbell Burpee',            N'dumbbell-burpee'),
     (N'Dumbbell Woodchop',          N'dumbbell-woodchop'),
     (N'Around the World',           N'around-the-world'),
-    (N'B-Stance Squat',             N'b-stance-squat'),
     (N'Glute Bridge Chest Press',   N'glute-bridge-chest-press'),
-    (N'Reverse-Grip Chest Press',   N'reverse-grip-chest-press'),
     (N'Reverse-Grip Dumbbell Row',  N'reverse-grip-dumbbell-row'),
     (N'Wide Dumbbell Row',          N'wide-dumbbell-row'),
     (N'Seesaw Row',                 N'seesaw-row');

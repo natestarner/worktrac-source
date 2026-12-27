@@ -13,7 +13,7 @@ INSERT INTO @map (name, prim, sec) VALUES
     (N'Marching in Place',          N'cardio', N'hip_flexors,quads'),
     (N'Front Kick',                 N'hip_flexors,quads', N'abs,glutes,cardio'),
     (N'Standing Punches',           N'cardio', N'shoulders,abs'),
-    (N'Standing Crunch',            N'abs', N'obliques,hip_flexors'),
+    (N'Standing Crunch',            N'abs,obliques', N'hip_flexors'),
     (N'Plank Up-Down',              N'abs', N'shoulders,triceps,chest'),
     (N'Plank Hip Dip',              N'obliques', N'abs,shoulders'),
     (N'Plank to Pike',              N'abs', N'shoulders,hamstrings'),
@@ -33,9 +33,7 @@ INSERT INTO @map (name, prim, sec) VALUES
     (N'Dumbbell Burpee',            N'full_body', N'chest,quads,glutes,cardio'),
     (N'Dumbbell Woodchop',          N'obliques', N'abs,shoulders'),
     (N'Around the World',           N'shoulders', N'chest,traps'),
-    (N'B-Stance Squat',             N'quads,glutes', N'hamstrings,adductors'),
     (N'Glute Bridge Chest Press',   N'chest,glutes', N'triceps,shoulders,hamstrings'),
-    (N'Reverse-Grip Chest Press',   N'chest', N'triceps,shoulders'),
     (N'Reverse-Grip Dumbbell Row',  N'lats,upper_back', N'biceps,rear_delts'),
     (N'Wide Dumbbell Row',          N'rear_delts,upper_back', N'biceps,traps'),
     (N'Seesaw Row',                 N'lats,upper_back', N'biceps,rear_delts,abs');

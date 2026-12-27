@@ -1,4 +1,4 @@
--- 38 more library exercises: the moves Nourish Move Love and other workout creators use most that the
+-- 36 more library exercises: the moves Nourish Move Love and other workout creators use most that the
 -- library lacked (Nate, 2026-12-27).
 --
 -- Naming, load_type and idempotence as V115: footwork cardio counts toward no
@@ -38,9 +38,7 @@ FROM (VALUES
     (N'Dumbbell Burpee',            'strength', 'external', 1, NULL),
     (N'Dumbbell Woodchop',          'strength', 'external', 1, NULL),
     (N'Around the World',           'strength', 'external', 1, NULL),
-    (N'B-Stance Squat',             'strength', 'external', 1, NULL),
     (N'Glute Bridge Chest Press',   'strength', 'external', 1, NULL),
-    (N'Reverse-Grip Chest Press',   'strength', 'external', 1, NULL),
     (N'Reverse-Grip Dumbbell Row',  'strength', 'external', 1, NULL),
     (N'Wide Dumbbell Row',          'strength', 'external', 1, NULL),
     (N'Seesaw Row',                 'strength', 'external', 1, NULL)
