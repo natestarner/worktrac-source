@@ -2,5 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- The file the app writes and the "This week" widget reads (Shared/WeekStore.swift). ⚠️ Signing needs the App
+	     Group made in Nate's Apple developer account, given to both the app's and the widgets' App IDs, and then
+	     the certificates lane. Apple's API can't make one. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.$(APP_BUNDLE_ID)</string>
+	</array>
 </dict>
 </plist>

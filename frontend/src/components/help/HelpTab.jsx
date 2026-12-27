@@ -304,8 +304,16 @@ export default function HelpTab() {
             <h3 className="help-h3">Widgets</h3>
             <p>
               Touch and hold your Home Screen, tap <T>Edit</T>, then <T>Add Widget</T>, and search for Huddle.{' '}
-              <T>Start a routine</T> opens your routines. It fits on your Lock Screen too, beside <T>Open Huddle</T>, and with iOS 18 or later you can add <T>Start a routine</T>{' '}
+              <T>This week</T> shows the days you trained and your weeks in a row, and the wider one adds your PRs,
+              your sets and the last 12 weeks. <T>Start a routine</T> opens your routines. Both fit on your Lock
+              Screen too, beside <T>Open Huddle</T>, and with iOS 18 or later you can add <T>Start a routine</T>{' '}
               and <T>Open Huddle</T> to Control Center.
+            </p>
+            <p>
+              On a phone you share, touch and hold <T>This week</T> and tap <T>Edit Widget</T> to pick whose week it
+              shows. That one needs iOS 17 or later. It catches up whenever Huddle is open, so a workout from
+              another device appears after you open Huddle here. It never shows a weight, and on the Lock Screen it
+              shows only counts.
             </p>
           </>
         ) : null}

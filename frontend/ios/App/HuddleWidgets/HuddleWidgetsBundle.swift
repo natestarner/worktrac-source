@@ -6,6 +6,9 @@ import WidgetKit
 @main
 struct HuddleWidgetsBundle: WidgetBundle {
     var body: some Widget {
+        if #available(iOS 17.0, *) {
+            ThisWeekWidget()
+        }
         StartRoutineWidget()
         OpenHuddleWidget()
         HuddleLiveActivity()
