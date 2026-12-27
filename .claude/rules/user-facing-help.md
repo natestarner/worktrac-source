@@ -74,6 +74,7 @@ matching row there when you change one of these files.**
 | routines: when one counts as done, the end question, a routine's own page, the Free window on it | `RoutineRunService`, `EndWorkoutSheet.jsx`, `TrendsRoutinePage.jsx`, `routineRuns.js` |
 | suggested weights: when one is offered, by how much, who has them on | `suggestedTarget.js`, `PersonService#suggestsWeights` |
 | plates in How-to: which exercises, what a bar weighs, the household's list, the closest weight | `utils/plates.js`, `HouseholdPlates.jsx`, `AccountController#setPlates` |
+| body weight: adults only, who sees it, one a day, turning it off deletes it | `bodyweight/**`, `BodyWeightPage.jsx`, `AppSettingsTab.jsx` |
 | targets in a self-paced routine: optional, where each set starts, how sets are counted | `timedSteps.js`, `formulas.js`, `routineProgress.js` |
 | family routines: who changes, starts and copies; "Who's doing this?" | `RoutineService`, `RoutinesTab.jsx`, `useRoutineStart.jsx` |
 | a routine you added from a link: updates from its creator, and what they keep | `RoutineUpdateService`, `RoutineUpdate.jsx` |

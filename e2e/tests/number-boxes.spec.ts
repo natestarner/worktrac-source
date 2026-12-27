@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { registerHousehold, setBillingPlan, setEarlyAccess } from './support/auth';
+import { openBodyWeight, turnOnBodyWeight } from './support/bodyWeight';
 import {
   addedWeightField,
   addExercisesToRoutine,
@@ -238,6 +239,22 @@ test.describe('What a number box shows is what is saved', () => {
     const saved = page.waitForRequest((r) => /\/live-sets$/.test(r.url()) && r.postDataJSON()?.weight === screen.weight);
     await review.getByRole('button', { name: 'Save', exact: true }).click();
     expect((await saved).postDataJSON()).toMatchObject(screen);
+  });
+
+  test('body weight, on its own page', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Casey');
+    await turnOnBodyWeight(page, 'Casey');
+    await openBodyWeight(page);
+    for (const text of ['181.5', '62,5', '10.129']) {
+      await page.getByRole('button', { name: 'Add weight' }).click();
+      const sheet = page.getByRole('dialog');
+      const box = sheet.getByRole('textbox', { name: /^Body weight/ });
+      await type(box, text);
+      const weight = await shown(box);
+      const save = () => sheet.getByRole('button', { name: 'Save' }).click();
+      expect(await sent(page, 'PUT', /\/body-weights\//, save)).toMatchObject({ weight });
+      await expect(sheet).toHaveCount(0);
+    }
   });
 
   test('body weight on a check-in', async ({ page, request }) => {

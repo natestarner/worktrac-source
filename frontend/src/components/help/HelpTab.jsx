@@ -46,6 +46,7 @@ const SECTIONS = [
   { id: 'prs', title: 'PRs', group: 'Looking back' },
   { id: 'trends', title: 'Trends', group: 'Looking back' },
   { id: 'personal', title: 'Notes, tags and favorites', group: 'Making it yours' },
+  { id: 'body-weight', title: 'Body weight', group: 'Making it yours' },
   { id: 'settings', title: 'Settings', group: 'Making it yours' },
   { id: 'logins', title: 'Giving someone their own login', group: 'Making it yours' },
   { id: 'visibility', title: 'What the account holder can see', group: 'Making it yours' },
@@ -1759,6 +1760,39 @@ export default function HelpTab() {
         </p>
       </Section>
 
+      <Section id="body-weight" title="Body weight">
+        <p className="help-lede">
+          A page of your own for what you weigh: the latest, a line of how it has moved, and every day you
+          added. It&rsquo;s for adults, and it&rsquo;s free.
+        </p>
+        <ul>
+          <li>
+            <strong>Turn it on</strong> in <T>App settings</T> &rarr; <T>Body weight</T>, for each person 18 or
+            older. A trainer turns it on for a client. The page is then in the account menu, under your name.
+          </li>
+          <li>
+            <strong>Add a weight</strong> with <T>Add weight</T>. It opens at your last one, so it&rsquo;s usually
+            a tap or two. There&rsquo;s one weight a day: tap a day in the list to change or remove it.{' '}
+            <ChipGo short />
+          </li>
+          <li>
+            <strong>Who can see it:</strong> you, and anyone who logs for you, such as the account holder or
+            your trainer. The rest of the household can&rsquo;t, and connected AI apps can&rsquo;t read it.
+          </li>
+          <li>
+            <strong>It changes nothing else.</strong> Records, volume and est. 1RM never use it, so a new weight
+            can&rsquo;t change an old pull-up.
+          </li>
+          <li>
+            <strong>Turning it off deletes the weights.</strong> Download them first with{' '}
+            <T>Download as a spreadsheet</T> at the bottom of the page.
+          </li>
+        </ul>
+        <p>
+          Weights in a trainer&rsquo;s <a href="#coaching">check-ins</a> are separate and don&rsquo;t show here.
+        </p>
+      </Section>
+
       <Section id="settings" title="Settings">
         <p className="help-lede">
           Account menu &rarr; <T>App settings</T>. There isn&rsquo;t much here, on purpose: a short
@@ -1777,6 +1811,7 @@ export default function HelpTab() {
             ['Steppers', 'How far one tap of −/+ moves weight and time, per person.'],
             ['Suggested weights', 'Whether Log offers a little more after you hit a target, per person. A trainer decides it for each client.'],
             ['Your plates', 'The plates you own, for the drawing in How-to. Only the account owner can change it.'],
+            ['Body weight', 'A private page for what you weigh, per person. Adults only, and off to start.'],
             ['Trainer reminders', 'For a trainer’s client: turns off reminders and new-routine messages.'],
             ...(isNativeApp() ? [['Apple Health', 'On iPhone, saves the workouts you finish to Apple Health.']] : []),
             ['Tags', 'Create and delete the categories you tag exercises with.'],
@@ -2228,7 +2263,7 @@ export default function HelpTab() {
           <li><T>History</T> &rarr; <T>&middot;&middot;&middot;</T> &rarr; <T>Export data</T>: a CSV for the person you&rsquo;re viewing.</li>
           <li>
             <T>App settings</T> &rarr; <T>Export all data</T>: every person on the account, one
-            file each, zipped together.
+            file each, zipped together, with body weights in a file of their own.
           </li>
         </ul>
         <p>
@@ -2395,6 +2430,7 @@ export default function HelpTab() {
               <li>Starting and ending a workout</li>
               <li>Notes on a workout</li>
               <li>Favoriting</li>
+              <li>Adding, changing or removing a body weight</li>
               <li>Creating your own exercise</li>
               <li>Running and finishing a routine</li>
               <li>Reading History, PRs, Trends and routines</li>

@@ -243,20 +243,29 @@ struct WeekMedium: View {
 
     @ViewBuilder private func summary(_ colors: WeekColors) -> some View {
         if let sets = week.sets {
-            HStack(alignment: .firstTextBaseline, spacing: 14) {
-                if let prs = week.prs {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Image(systemName: "trophy").font(.system(size: 13, weight: .semibold)).foregroundStyle(colors.accent)
-                        Count(prs, prs == 1 ? "PR" : "PRs", size: 20, colors: colors)
-                    }
-                }
-                Count(sets, sets == 1 ? "set" : "sets", size: 20, colors: colors)
+            // Both smaller together where a big week is too wide: one alone shrank to "12…".
+            ViewThatFits(in: .horizontal) {
+                counts(sets, size: 20, spacing: 14, colors)
+                counts(sets, size: 16, spacing: 8, colors)
             }
+            .frame(height: 24)
         } else {
             VStack(alignment: .leading, spacing: 5) {
                 Text("Last 12 weeks").font(.system(size: 12, weight: .medium)).foregroundStyle(colors.muted).frame(height: 20)
                 Count(week.inBars, week.inBars == 1 ? "workout" : "workouts", colors: colors)
             }
+        }
+    }
+
+    private func counts(_ sets: Int, size: CGFloat, spacing: CGFloat, _ colors: WeekColors) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: spacing) {
+            if let prs = week.prs {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Image(systemName: "trophy").font(.system(size: size * 0.65, weight: .semibold)).foregroundStyle(colors.accent)
+                    Count(prs, prs == 1 ? "PR" : "PRs", size: size, colors: colors)
+                }
+            }
+            Count(sets, sets == 1 ? "set" : "sets", size: size, colors: colors)
         }
     }
 
@@ -307,7 +316,7 @@ private struct Count: View {
 
     var body: some View {
         (Text("\(number)").font(.system(size: size, weight: .bold)).foregroundColor(colors.ink)
-            + Text(" \(word)").font(.system(size: size > 20 ? 14.5 : 13, weight: .semibold)).foregroundColor(colors.muted))
+            + Text(" \(word)").font(.system(size: size > 20 ? 14.5 : size * 0.65, weight: .semibold)).foregroundColor(colors.muted))
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.7)

@@ -7847,11 +7847,18 @@ button.person-row {
   margin: 0;
 }
 
+/* On the narrowest phones the button takes a line of its own, rather than breaking the number's. */
 .body-weight-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
+  white-space: nowrap;
+}
+
+.body-weight-head > .btn {
+  flex: 0 1 auto;
 }
 
 .body-weight-change,
@@ -7890,7 +7897,7 @@ button.person-row {
   gap: var(--space-2);
   width: 100%;
   min-height: 52px;
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-5);
   border: 0;
   background: transparent;
   color: var(--color-text);

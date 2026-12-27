@@ -112,7 +112,9 @@ struct StartRoutineCard: View {
                 Text("Start a\nroutine")
                     .font(.system(.title3, weight: .bold))
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                    .minimumScaleFactor(0.7)
+                    // Smaller words, never "rou-tine" over three lines, on the smallest phone.
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
                     .foregroundStyle(plain ? StartColors.ink(scheme) : .white)
                 Spacer(minLength: 0)
                 Image(systemName: "play.fill")
@@ -144,7 +146,7 @@ struct StartRoutineCard: View {
 
 struct StartRoutineRound: View {
     var body: some View {
-        RoundButton { Image(systemName: "play.fill").font(.system(size: 26)).widgetAccentable() }
+        RoundButton { Image(systemName: "play.fill").font(.system(size: 26)).foregroundStyle(.white).widgetAccentable() }
             .accessibilityElement()
             .accessibilityLabel("Start a routine")
     }

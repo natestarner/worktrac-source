@@ -47,14 +47,16 @@ export default function WeighInSheet({ entries, date: openedOn, unit, onSave, on
         />
       </div>
       <WorkoutWhen date={date} onDateChange={changeDay} />
-      <Button variant="primary" fullWidth disabled={missing} onClick={save}>
-        {missing ? 'Enter a weight' : 'Save'}
-      </Button>
-      {existing && (
-        <Button variant="ghost" fullWidth onClick={() => onRemove(date)}>
-          Remove this weight
+      <div className="when-foot">
+        <Button variant="primary" fullWidth disabled={missing} onClick={save}>
+          {missing ? 'Enter a weight' : 'Save'}
         </Button>
-      )}
+        {existing && (
+          <Button variant="ghost" fullWidth onClick={() => onRemove(date)}>
+            Remove this weight
+          </Button>
+        )}
+      </div>
     </Modal>
   );
 }
