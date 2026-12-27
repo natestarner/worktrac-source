@@ -18,4 +18,10 @@ describe("Google's own button", () => {
     const host = screen.getByLabelText('Continue with Google');
     expect(host.style.getPropertyValue('color-scheme')).toBe('light');
   });
+
+  // The label is read on an empty div until Google fills it, and a div can't carry a name without a role.
+  it('has a role to go with its name', () => {
+    render(<ProviderButtons onToken={vi.fn()} />);
+    expect(screen.getByRole('group', { name: 'Continue with Google' })).toBeInTheDocument();
+  });
 });

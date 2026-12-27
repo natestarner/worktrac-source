@@ -10,7 +10,6 @@ vi.mock('../../hooks/useAccountAccess', () => ({
   useAccountAccess: () => ({ canWritePerson: (id) => id !== ctx.closed, selfPersonId: ctx.self }),
 }));
 vi.mock('../../hooks/useStatsFromHistory', () => ({
-  VIEWER_ZONE: Intl.DateTimeFormat().resolvedOptions().timeZone,
   useStatsFromHistory: ctx.useStats,
 }));
 vi.mock('../../lib/native', async (original) => ({ ...(await original()), hasWidgets: () => ctx.native, setWidgetWeeks: vi.fn() }));

@@ -65,7 +65,7 @@ IS a new record (`beatsPrior`); top weight and trend dots stay strict `>`.
   `stats-from-history-cases.json` (`-Dstats.cases.write=true`) and match `statsFromHistory.js` in one
   change.
 - Digests hold only what doesn't depend on the viewer. Combine oldest first; replace only with a
-  strictly better candidate. Local dates come from `Intl` and `VIEWER_ZONE`.
+  strictly better candidate. Local dates come from `Intl` and `useViewerZone`.
 - **`calculations.test.js` holds both to a second, plain calculation** (`test/plainMaths.js`) written from the
   rules, over the oracle and made-up histories. It never imports the app's maths. A rule change changes it too.
 - Pounds become kilos on screen through `displayWeight` (one figure) or `fromLb` (a total). `convertWeight`'s

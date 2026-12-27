@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
-import { VIEWER_ZONE, useStatsFromHistory } from '../../hooks/useStatsFromHistory';
+import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
+import { useViewerZone } from '../../hooks/useViewerZone';
 import { hasWidgets, setWidgetWeeks } from '../../lib/native';
 import { peopleToWarm } from '../../lib/offlineCacheWarm';
 import { personColor } from '../../utils/personColors';
@@ -45,15 +46,16 @@ function PersonWeek({ personId, report }) {
   const { digests, status, historyWindow } = useStatsFromHistory(personId);
   const windowStart = historyWindow?.windowStart ?? null;
   const hiddenSessions = historyWindow?.hiddenSessions ?? 0;
+  const zone = useViewerZone();
 
   useEffect(() => {
     if (status === 'loading') return undefined;
     const timer = setTimeout(() => {
-      const range = { zone: VIEWER_ZONE, now: Date.now(), windowStart, hiddenSessions };
+      const range = { zone, now: Date.now(), windowStart, hiddenSessions };
       report(personId, status === 'ready' ? widgetWeek(digests, range) : null);
     }, AFTER_MS);
     return () => clearTimeout(timer);
-  }, [personId, digests, status, windowStart, hiddenSessions, report]);
+  }, [personId, digests, status, windowStart, hiddenSessions, zone, report]);
 
   return null;
 }

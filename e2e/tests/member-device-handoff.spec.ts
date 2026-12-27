@@ -149,6 +149,9 @@ test.describe('Two members sharing a device', () => {
   // comment justifies it on the grounds that the incoming key is "legitimately empty". This is the
   // case where it is not.
   test('neither member loses queued work when both have some', async ({ page, request }) => {
+    // Four sign-ins and three page loads for a household of three: about 160 requests, which took 43 to
+    // 70s on lower against a 70s limit. Every wait inside keeps its own.
+    test.slow();
     const { sam, alex } = await household(page, request);
     const blocked = await failNetwork(page, LIVE_SETS);
 

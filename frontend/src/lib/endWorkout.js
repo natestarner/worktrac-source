@@ -23,11 +23,11 @@ export function endWorkoutNow(personId, { clearRestTimer, clearAppRestTimer, end
   // See endedSessions.js; useLiveSession consults this marker.
   const endedId = client.getQueryData(queryKeys.liveSession(personId))?.id;
   markSessionEnded(personId, endedId);
-  // No id yet -- the workout's sets have not synced, so its session does not exist on this device
-  // under any id. Record the sets instead, so the session they create is marked ended the moment
-  // it lands rather than written back as live (see endedSessions.js#markCreatesEnded). A known id
-  // is already covered above, so this runs only for the placeholder.
-  if (endedId == null) markCreatesEnded(personId, pendingLiveSetCreates(client, personId));
+  // Its sets still queued are marked too, whether or not it has an id. With none, the session they
+  // create is marked ended the moment it lands rather than written back as live (endedSessions.js
+  // #markCreatesEnded). With one (the signal went halfway), it is what keeps them out of the next
+  // workout's list (queuedSetOf.js): until 2026-12-27 they stood there as its "Set 1".
+  markCreatesEnded(personId, pendingLiveSetCreates(client, personId));
   // Optimistically clear the live session so the green dot and the session bar clear instantly --
   // offline included, where the durable end-workout write only settles on reconnect.
   client.setQueryData(queryKeys.liveSession(personId), null);

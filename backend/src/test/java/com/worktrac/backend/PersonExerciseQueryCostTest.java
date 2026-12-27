@@ -113,7 +113,7 @@ class PersonExerciseQueryCostTest extends AbstractIntegrationTest {
 
     private void seed(Person person, int count) {
         Instant startedAt = Instant.now().minus(1, ChronoUnit.HOURS).truncatedTo(ChronoUnit.SECONDS);
-        WorkoutSession session = new WorkoutSession(person, startedAt, true);
+        WorkoutSession session = new WorkoutSession(person, startedAt, true, null);
         session.setEndedAt(startedAt.plus(Duration.ofMinutes(30)));
         workoutSessionRepository.save(session);
         for (int i = 0; i < count; i++) {

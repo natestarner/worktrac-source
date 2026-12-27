@@ -89,7 +89,9 @@ duplicates "Next exercise" leaves the exercise unchanged, and both write to one 
 - **⚠️ Never derive it from the workout's sets** (`useSessionEntries`, History): a routine starts fresh,
   a saved set doesn't say when it was logged, and a set leaves the list between its save and the refetch.
 - Un-greening is explicit: Remove on "This workout", or deleting the last set logged at that step.
-- Skipped = not done and before the furthest point reached. "Next exercise" only goes forward; with
+- **In a superset the group's rounds are each step's number of sets, and Next goes around it**
+  (`routineLoops.js`, `progressOfRun`): the one way Next goes back. It only stands out softly; it never moves by itself.
+- Skipped = not done and before the furthest point reached. Otherwise "Next exercise" only goes forward; with
   nothing ahead there is no Next (the phone bar says Finish). The pictures are the way back.
 - A picture's status is in its `aria-label` ("Bench Press, done"), not an `sr-only` span or colour alone.
 - **On a self-paced routine the target is the summary card's FIRST page** (`TargetPage`) and what each set

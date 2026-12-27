@@ -1281,6 +1281,19 @@ describe('logSet onSettled reconciles from the response (first-set flash)', () =
     await vi.waitFor(() => expect(client.getQueryData(queryKeys.history(PERSON))).toHaveLength(1));
   });
 
+  // The exercise's page between workouts reads the summary under no session, which may have been fetched
+  // just before this set landed.
+  it('refreshes the summary with no session when a create of an ended workout lands', async () => {
+    const key = queryKeys.exerciseSummary(PERSON, EXERCISE, null);
+    client.setQueryData(key, { lastSession: null });
+    markCreatesEnded(PERSON, ['optimistic-abc']);
+    logLiveSet.mockResolvedValue({ isPR: false, best: null, session: SESSION, set: SET });
+
+    await dispatch();
+
+    expect(client.getQueryState(key).isInvalidated).toBe(true);
+  });
+
   // The other half: a set logged AFTER that End starts the next workout, which must go live.
   it('still promotes the session of a create logged after the End', async () => {
     markCreatesEnded(PERSON, ['optimistic-earlier']);

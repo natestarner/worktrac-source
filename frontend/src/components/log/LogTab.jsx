@@ -26,7 +26,8 @@ import { asInstead, doingAt, routineAsDone, stepAsDone, stepOptions } from '../.
 import { formatTime } from '../../utils/datetime';
 import { isHeaviestStep } from '../../utils/suggestedTarget';
 import { progressOfRun, routineQuestion, stepForOutsideSet } from '../../utils/routineProgress';
-import { isTimedRoutine, restAfter, stepTarget } from '../../utils/timedSteps';
+import { restsAfter, targetAt } from '../../utils/routineLoops';
+import { isTimedRoutine, restAfter } from '../../utils/timedSteps';
 import ExercisePicker from './ExercisePicker';
 import ExerciseDetail from './ExerciseDetail';
 import LogSwapSheet from './LogSwapSheet';
@@ -71,6 +72,7 @@ export default function LogTab() {
     routineIndex,
     routineLoggedSteps,
     routineSets,
+    routineLeftAt,
     routineSwaps,
     routineRun,
     editingSession,
@@ -363,7 +365,7 @@ export default function LogTab() {
   // Which routine steps are done / skipped, and where "Next exercise" goes -- see
   // utils/routineProgress.js. Recorded at the tap, so a step logged with no signal turns green at once,
   // by the same path as online.
-  const progress = activeRoutine ? progressOfRun(activeRoutine, { routineIndex, routineLoggedSteps, routineSets }) : null;
+  const progress = activeRoutine ? progressOfRun(activeRoutine, { routineIndex, routineLoggedSteps, routineSets, routineLeftAt }) : null;
 
   // The step the routine is on, when its own exercise is the one open and this screen (not the player)
   // is running it; and that exercise's catalog row, which knows more than the person's own.
@@ -932,13 +934,15 @@ export default function LogTab() {
                   : null
               }
               onSetLogged={handleSetLogged}
+              // Not between the exercises of a superset or circuit: the rest comes once around.
+              restsAfterSet={!openStep || restsAfter(activeRoutine, routineIndex, setsWithOneMore(progress, routineIndex))}
               swap={openStep?.id != null && canWriteActive ? { insteadOf: openStep.insteadOf?.exerciseName ?? null, onOpen: () => setSwapping(true) } : null}
               onSetDeleted={handleSetDeleted}
               onSetMarked={handleSetMarked}
               // What this person aims for at this step of a self-paced routine, and the sets they have
               // logged at it in this run. Only while the step's own exercise is open: one opened from
               // the picker has no target.
-              target={openStep && !isTimedRoutine(activeRoutine) ? stepTarget(openStep, selectedRow) : null}
+              target={openStep && !isTimedRoutine(activeRoutine) ? targetAt(activeRoutine, routineIndex, openStep, selectedRow) : null}
               targetSetsLogged={progress?.sets[routineIndex]?.logged ?? 0}
               onRaiseTarget={openStep?.id != null && canWriteActive && isHeaviestStep(activeRoutine, routineIndex, openStep) ? handleRaiseTarget : null}
             />
@@ -1032,4 +1036,9 @@ function playerStepIndexFor(run, personId, exerciseId) {
 function playerStepIdFor(run, personId, exerciseId) {
   const index = playerStepIndexFor(run, personId, exerciseId);
   return index == null ? null : (run.steps[index].stepId ?? null);
+}
+
+// How many sets are logged at each step, once the next one here is.
+function setsWithOneMore(progress, index) {
+  return progress.sets.map((s, i) => s.logged + (i === index ? 1 : 0));
 }

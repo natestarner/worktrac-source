@@ -10,7 +10,7 @@
 
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
-import { MAIN, needsTime, roundTargets, roundsOf, sectionOf, sectionRank } from '../../utils/timedSteps';
+import { countsSets, groupsOf, hasCircuits, needsTime, restAfterCircuit, restOf, roundRestOf, roundTargets, roundsAt, sectionOf } from '../../utils/timedSteps';
 import { isBodyweightLoad, loadTypeOf } from '../../utils/exerciseLoad';
 import { asInstead, writtenStep } from '../../utils/stepAlternatives';
 
@@ -44,8 +44,8 @@ export function buildPlaySteps(
   for (const personId of personIds) {
     copies[personId] = (routinesOf(personId) ?? []).find((r) => r.id === routine.id) ?? null;
   }
-  const rounds = roundsOf(routine);
   const built = (routine.exercises ?? []).map(writtenStep).map((step, index) => {
+    const rounds = roundsAt(routine, step);
     const targets = {};
     // Someone with a different target each round (V176): one per round, null for a round left blank.
     const byRound = {};
@@ -86,6 +86,7 @@ export function buildPlaySteps(
       restAfterSeconds: step.restAfterSeconds ?? null,
       note: step.note ?? null,
       section: sectionOf(step),
+      circuitId: step.circuitId ?? null,
       // The step's place in the routine, the same in every round.
       baseIndex: index,
       targets,
@@ -93,15 +94,11 @@ export function buildPlaySteps(
       otherTargets,
     };
   });
-  // Rounds and sections (the player hand-off): the warm-up once, the workout once per round, the
-  // cool-down once, each step played its own time with its own result. A round has its own targets
+  // Rounds and sections (the player hand-off): the warm-up once, each circuit of the workout its own number of
+  // rounds, the cool-down once, each step played its own time with its own result. A round has its own targets
   // where the person planned them (V176), else the step's.
-  const ordered = built
-    .map((step, i) => [step, i])
-    .sort((a, b) => sectionRank(a[0].section) - sectionRank(b[0].section) || a[1] - b[1])
-    .map(([step]) => step);
   const out = [];
-  const play = ({ byRound, otherTargets, ...step }, round) => {
+  const play = ({ byRound, otherTargets, circuitId: _placed, ...step }, round, inCircuit) => {
     const targets = { ...step.targets };
     for (const [personId, sets] of round == null ? [] : Object.entries(byRound)) {
       if (sets[round - 1]) targets[personId] = sets[round - 1];
@@ -115,11 +112,41 @@ export function buildPlaySteps(
           .filter(([, target]) => target),
       ),
     ]);
-    out.push({ ...step, targets, ...(others.length > 0 ? { otherTargets: Object.fromEntries(others) } : {}), round });
+    out.push({ ...step, targets, ...(others.length > 0 ? { otherTargets: Object.fromEntries(others) } : {}), round, ...inCircuit });
   };
-  for (const step of ordered.filter((s) => sectionRank(s.section) === 0)) play(step, null);
-  const main = ordered.filter((s) => s.section === MAIN);
-  for (let round = 1; round <= rounds; round += 1) for (const step of main) play(step, round);
-  for (const step of ordered.filter((s) => sectionRank(s.section) === 2)) play(step, null);
+  // A Workout that is one plain group says nothing about circuits, and its run is what it was before them.
+  const several = hasCircuits(routine);
+  for (const group of groupsOf(routine, built)) {
+    const circuit = several && group.circuit ? circuitOf(group) : null;
+    for (const { step, round, rest } of turnsOf(group)) play(step, round, circuit ? { circuit, rest } : null);
+  }
   return out;
+}
+
+// What the player needs to say where it is: which circuit, called what, and how many rounds (or sets).
+function circuitOf({ circuit, index, name, single, rounds, count, steps }) {
+  return { index, count, name, single, rounds, sets: countsSets(circuit, steps.length) };
+}
+
+// The steps of one group in the order they play: [{ step, round, rest }], a round at a time, or every set of an
+// exercise before the next one. `rest` is the one that follows, or null: { seconds, untilReady, before }, with
+// `before` what it leads to ('step', 'round' or 'circuit').
+function turnsOf({ circuit, steps, rounds, last }) {
+  if (!circuit) return steps.map(({ step }) => ({ step, round: null, rest: null }));
+  const each = Array.from({ length: rounds }, (_, r) => r + 1);
+  const turns = circuit.oneAtATime
+    ? steps.flatMap(({ step }) => each.map((round) => ({ step, round })))
+    : each.flatMap((round) => steps.map(({ step }) => ({ step, round })));
+  const restBefore = {
+    step: (step) => restOf(step.restAfterSeconds),
+    round: () => roundRestOf(circuit),
+    circuit: () => (last ? null : restAfterCircuit(circuit)),
+  };
+  return turns.map((turn, i) => {
+    const next = turns[i + 1];
+    const again = next?.step === turn.step || (!circuit.oneAtATime && next?.round !== turn.round);
+    const before = !next ? 'circuit' : again ? 'round' : 'step';
+    const rest = restBefore[before](turn.step);
+    return { ...turn, rest: rest && { ...rest, before } };
+  });
 }

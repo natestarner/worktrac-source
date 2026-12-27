@@ -36,6 +36,7 @@ export function routineFromShared(shared) {
       durationSeconds: step.durationSeconds,
       restAfterSeconds: step.restAfterSeconds,
       note: step.note,
+      circuitId: step.circuitId ?? null,
       alternatives: (step.alternatives ?? []).map((other) => ({ exerciseId: keyOf(other), exerciseName: other.exerciseName, note: other.note })),
     };
   });
@@ -46,6 +47,7 @@ export function routineFromShared(shared) {
     rounds: shared?.rounds,
     roundRestSeconds: shared?.roundRestSeconds,
     roundRestUntilReady: shared?.roundRestUntilReady,
+    circuits: shared?.circuits,
     family: false,
     tags: shared?.tags,
     suggestedTagOff: shared?.suggestedTagOff,

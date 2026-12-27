@@ -7,7 +7,7 @@ import { formatTime } from '../../utils/datetime';
 import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { IconCheck, IconPause, IconPlay } from '../shared/icons';
-import { allChecked, clockText, nowTitle, placeText, stepLine, targetText } from './playText';
+import { allChecked, clockText, nowTitle, placeShort, stepLine, targetText } from './playText';
 import PersonCircle from '../shared/PersonCircle';
 import { usePlayPeople } from './playPeople';
 import PartsBar from './PartsBar';
@@ -56,7 +56,7 @@ export default function PlayingBar() {
   const checked = new Set(view.checks.map(String));
   const showChecks = checksOpen && checking;
   const title = inReview ? (run.routineName ?? 'Routine') : onStep ? stepLine(view.step) : nowTitle(view);
-  const place = placeText(view);
+  const place = placeShort(view);
   const nextName = view.nextStep?.exerciseName;
   const detail = inReview
     ? `${run.finished ? 'Finished' : 'Ended'} ${formatTime(new Date(run.endedAt).toISOString())} · not saved yet`

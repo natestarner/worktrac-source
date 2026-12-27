@@ -16,6 +16,7 @@ import { getExerciseSummary } from '../../api/stats';
 import { editSet, listSessionSets, logLiveSet, logSetIntoSession } from '../../api/sets';
 import { getSessionExerciseNote, saveLiveExerciseNote, saveSessionExerciseNote } from '../../api/notes';
 import { getHistory } from '../../api/sessions';
+import { deviceTimeZone } from '../../utils/datetime';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 
 // ExerciseDetail's handleLogSet only starts the 90s rest timer for a LIVE set --
@@ -1750,7 +1751,7 @@ describe('ExerciseDetail exercise notes', () => {
     fireEvent.change(screen.getByPlaceholderText('Write a note...'), { target: { value: 'Cut it short' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(saveLiveExerciseNote).toHaveBeenCalledWith(7, { exerciseId: 1, note: 'Cut it short' }));
+    await waitFor(() => expect(saveLiveExerciseNote).toHaveBeenCalledWith(7, { exerciseId: 1, note: 'Cut it short', timeZone: deviceTimeZone() }));
     expect(showToast).toHaveBeenCalledWith('Note saved');
     expect(saveSessionExerciseNote).not.toHaveBeenCalled();
   });
@@ -1798,7 +1799,7 @@ describe('ExerciseDetail exercise notes', () => {
       expect(screen.getByText('Cut it short')).toBeInTheDocument();
 
       onlineManager.setOnline(true);
-      await waitFor(() => expect(saveLiveExerciseNote).toHaveBeenCalledWith(7, { exerciseId: 1, note: 'Cut it short' }));
+      await waitFor(() => expect(saveLiveExerciseNote).toHaveBeenCalledWith(7, { exerciseId: 1, note: 'Cut it short', timeZone: deviceTimeZone() }));
       resolveSave({ sessionId: 101, exerciseId: 1, note: 'Cut it short' });
       // Still visible once the write actually settles too.
       expect(await screen.findByText('Cut it short')).toBeInTheDocument();

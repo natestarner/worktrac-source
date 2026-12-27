@@ -7,13 +7,12 @@ import { useGoBack } from '../../hooks/useGoBack';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useKeepPlace, useOpensAtTop } from '../../hooks/useListScroll';
 import { useRoutineTrends } from '../../hooks/useRoutineTrends';
-import { VIEWER_ZONE } from '../../hooks/useStatsFromHistory';
 import { useWhoHasIt } from '../../hooks/useWhoHasIt';
 import { formatDay } from '../../utils/dateRange';
+import { toLocalDateStr } from '../../utils/datetime';
 import { exerciseCount } from '../../utils/routineCard';
 import { formatRunLength } from '../../utils/routineRuns';
 import { averageSeconds, setCount } from '../../utils/routineTrends';
-import { isoDay, localDay } from '../../utils/statsFromHistory';
 import { isTimedRoutine } from '../../utils/timedSteps';
 import { ALL_WEEKS } from '../../utils/trendsPeriod';
 import { routinePagePath, routineReportPath, ROUTINES_PATH } from '../routines/routineRoutes';
@@ -56,7 +55,7 @@ export default function TrendsRoutinePage() {
 }
 
 const SHOWN_TIMES = 3;
-const dayOf = (time) => isoDay(localDay(time.startedAt, VIEWER_ZONE));
+const dayOf = (time) => toLocalDateStr(time.startedAt);
 const weekdayOf = (time) => formatDay(dayOf(time), { weekday: 'short', month: 'short', day: 'numeric' });
 
 function RoutineOverTime({ personId, routineId }) {

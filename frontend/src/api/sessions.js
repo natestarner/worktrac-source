@@ -16,13 +16,14 @@ export function endWorkout(personId, endedAt) {
 // already open, and ties the routine run to it so its sets are saved there even if the review is
 // saved days later (WorkoutSessionService#sessionForRoutineSet). Idempotent: a replay finds the run
 // and returns the same workout. `startedAt` is the tap, so a start queued with no signal opens the
-// workout at the time it began.
-export function startWorkout(personId, { startedAt, routineRun }) {
-  return apiClient.post(`/api/people/${personId}/sessions/live/start`, { startedAt, routineRun });
+// workout at the time it began, and `timeZone` is where the device was then (V205).
+export function startWorkout(personId, { startedAt, routineRun, timeZone }) {
+  return apiClient.post(`/api/people/${personId}/sessions/live/start`, { startedAt, routineRun, ...(timeZone ? { timeZone } : {}) });
 }
 
-export function createPastSession(personId, startedAt) {
-  return apiClient.post(`/api/people/${personId}/sessions`, { startedAt });
+// `timeZone` is the zone the date and time were typed in.
+export function createPastSession(personId, startedAt, timeZone) {
+  return apiClient.post(`/api/people/${personId}/sessions`, { startedAt, ...(timeZone ? { timeZone } : {}) });
 }
 
 // A past workout's times, from its Date and time sheet: `{ startedAt }` moves the whole workout (its

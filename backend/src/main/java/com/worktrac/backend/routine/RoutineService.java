@@ -111,7 +111,7 @@ public class RoutineService {
 
     @Transactional
     public RoutineDto create(AccountAccess access, Long personId, RoutineRequest sent) {
-        RoutineRequest request = sent.inSectionOrder();
+        RoutineRequest request = sent.inPlayOrder();
         Person person = personService.requireWritablePerson(personId, access);
         // Counted against whoever it will belong to.
         Person owner = Boolean.TRUE.equals(request.family()) ? familyRoutines.primaryPersonOf(person) : person;
@@ -152,10 +152,10 @@ public class RoutineService {
      */
     @Transactional
     public RoutineDto update(AccountAccess access, Long personId, Long routineId, RoutineRequest sent) {
-        RoutineRequest request = sent.inSectionOrder();
         Person person = personService.requireWritablePerson(personId, access);
         Routine routine = requireVisibleRoutine(access, person, routineId);
         requireMayChange(access, routine, true);
+        RoutineRequest request = RoutineCircuits.complete(routine, sent);
         String contentBefore = contentOf(routine);
         boolean newlyShared = false;
         if (request.family() != null && request.family() != routine.isFamily()) {
@@ -204,18 +204,20 @@ public class RoutineService {
 
     /**
      * What a copy of this routine carries, as one comparable string: name, type, rounds and the rest
-     * between them, and each step's exercise, section, settings and alternatives, in order. Never targets or
-     * which alternative somebody does (each person's own), and never the Family switch (a copy is never Family)
-     * or tags (a label, nothing anyone trains by: not an update to offer).
+     * between them, its circuits, and each step's circuit, exercise, section, settings and alternatives, in
+     * order. Never targets or which alternative somebody does (each person's own), and never the Family switch
+     * (a copy is never Family) or tags (a label, nothing anyone trains by: not an update to offer).
      */
     static String contentOf(Routine routine) {
         StringBuilder out = new StringBuilder()
                 .append(routine.getName()).append('|').append(routine.getRoutineType()).append('|')
                 .append(routine.getRounds()).append('|').append(routine.getRoundRestSeconds()).append('|')
                 .append(routine.isRoundRestUntilReady());
+        RoutineCircuits.Placed placed = RoutineCircuits.of(routine);
+        placed.toDtos().forEach(circuit -> out.append('|').append(circuit));
         for (RoutineExercise step : routine.getExercises()) {
             StepSettings settings = step.getSettings();
-            out.append("|").append(step.getId()).append(':').append(step.getExercise().getId())
+            out.append("|").append(placed.indexOf(step)).append(':').append(step.getId()).append(':').append(step.getExercise().getId())
                     .append(':').append(step.getSection()).append(':').append(settings.stepMode())
                     .append(':').append(settings.durationSeconds()).append(':').append(settings.restAfterSeconds())
                     .append(':').append(settings.note());
@@ -348,9 +350,7 @@ public class RoutineService {
                 copy.getExercises().get(i).setAlternatives(source.getExercises().get(i).getAlternatives().stream()
                         .map(RoutineStepAlternative::values).toList());
             }
-            copy.setRounds(source.getRounds());
-            copy.setRoundRestSeconds(source.getRoundRestSeconds());
-            copy.setRoundRestUntilReady(source.isRoundRestUntilReady());
+            RoutineCircuits.copyOnto(source, copy, false);
 
             // ⚠️ PROVENANCE, RATHER THAN A SECOND "assign" OPERATION. Copying a routine onto
             // somebody else and assigning a program to a client are the same act; only the
@@ -440,43 +440,17 @@ public class RoutineService {
      * onto the steps it leaves ({@link RoutineTargets#writeFromRows}).
      */
     private void keepSteps(Routine routine, List<RoutineExerciseRequest> requested, List<Exercise> exercises) {
-        List<RoutineExercise> existing = new ArrayList<>(routine.getExercises());
-        Map<Long, RoutineExercise> unclaimedById = new HashMap<>();
-        for (RoutineExercise step : existing) {
-            unclaimedById.put(step.getId(), step);
-        }
-
+        RoutineExercise[] kept = RoutineCircuits.match(routine.getExercises(), requested);
         List<RoutineExercise> ordered = new ArrayList<>();
-        // Ids first, so a row that names its step is never beaten to it by an id-less row of the same
-        // exercise earlier in the list.
-        RoutineExercise[] chosen = new RoutineExercise[requested.size()];
         for (int i = 0; i < requested.size(); i++) {
-            Long id = requested.get(i).id();
-            RoutineExercise step = id == null ? null : unclaimedById.get(id);
-            if (step != null && step.getExercise().getId().equals(exercises.get(i).getId())) {
-                chosen[i] = step;
-                unclaimedById.remove(id);
-            }
-        }
-        for (int i = 0; i < requested.size(); i++) {
-            if (chosen[i] == null && requested.get(i).id() == null) {
-                Long exerciseId = exercises.get(i).getId();
-                for (RoutineExercise step : existing) {
-                    if (unclaimedById.containsKey(step.getId()) && step.getExercise().getId().equals(exerciseId)) {
-                        chosen[i] = step;
-                        unclaimedById.remove(step.getId());
-                        break;
-                    }
-                }
-            }
-            RoutineExercise step = chosen[i] != null ? chosen[i] : new RoutineExercise(routine, exercises.get(i), i);
+            RoutineExercise step = kept[i] != null ? kept[i] : new RoutineExercise(routine, exercises.get(i), i);
             step.setSortOrder(i);
             ordered.add(step);
         }
 
         // Remove only what nobody claimed, and add only what is new: taking a kept step out of the
         // collection and putting it back would let orphanRemoval delete it.
-        routine.getExercises().removeIf(step -> unclaimedById.containsKey(step.getId()));
+        routine.getExercises().removeIf(step -> !ordered.contains(step));
         for (RoutineExercise step : ordered) {
             if (step.getId() == null) {
                 routine.getExercises().add(step);
@@ -551,8 +525,8 @@ public class RoutineService {
     /**
      * Rounds, the rest between them and each step's section (V147), from a create or save. Each part a
      * request leaves out (a build from before rounds) keeps what the routine and its kept steps have.
-     * Sections are by POSITION, like the settings: {@link RoutineRequest#inSectionOrder} has already put
-     * the rows, and so the steps, in section order.
+     * Sections are by POSITION, like the settings: {@link RoutineRequest#inPlayOrder} has already put
+     * the rows, and so the steps, in that order. The circuits (V206) are written last.
      *
      * <p>Starting to use rounds or sections is gated on early access to timed routines (the hand-off:
      * no new flag), for standard and timed routines alike; a routine that already uses them keeps them
@@ -579,13 +553,14 @@ public class RoutineService {
                 steps.get(i).setSection(request.exercises().get(i).section());
             }
         }
+        RoutineCircuits.write(routine, request);
         if (!hadRoundsOrSections && usesRoundsOrSections(routine)) {
             requireRoundsAllowed(access);
         }
     }
 
     private static boolean usesRoundsOrSections(Routine routine) {
-        return routine.getRounds() > 1
+        return routine.getRounds() > 1 || !routine.getCircuits().isEmpty()
                 || routine.getExercises().stream().anyMatch(step -> !RoutineExercise.MAIN.equals(step.getSection()));
     }
 
@@ -634,9 +609,11 @@ public class RoutineService {
     }
 
     private List<RoutineExerciseDto> steps(Routine routine, View view) {
+        RoutineCircuits.Placed placed = RoutineCircuits.of(routine);
         return routine.getExercises().stream()
                 .map(step -> RoutineExerciseDto.from(step, view.own().byStep().get(step.getId()),
-                        view.own().othersAt(step.getId()), view.chosen().get(step.getId()), routine.isFamily()))
+                        view.own().othersAt(step.getId()), view.chosen().get(step.getId()), routine.isFamily(),
+                        placed.of(step)))
                 .toList();
     }
 

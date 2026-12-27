@@ -293,8 +293,8 @@ names and small corrections:
 - **High Knees and Butt Kicks stop counting toward muscles**, like Jump Rope.
 - **Tibialis Raise says calves**, as the kettlebell one does: there is no shin muscle to name.
 - Sixteen drawings and four corrected ones were pieced together by code from Huddle's own.
-- Waiting for RepDB to release their drawings: Marching in Place, Figure 4 Stretch, and the quad, hamstring,
-  glute and IT band foam rolls.
+- Waiting for RepDB to release their drawings: Figure 4 Stretch, and the quad, hamstring, glute and IT band
+  foam rolls. (Marching in Place came with V210, drawn by code.)
 
 ## The 2026-12-27 everyday names (V202)
 
@@ -304,6 +304,23 @@ exercise names in 621 YouTube workouts in the app's search. Names that mean diff
 
 "Alternating", "left", "tempo" and the like are not other names: search leaves them out when what was typed finds
 nothing (`data-model-reference.md`).
+
+## The 2026-12-27 home workout moves (V210-V214)
+
+Batch 5: 36 exercises (750 to 786), the moves Nourish Move Love and other workout creators use most that the
+library lacked:
+
+- **Footwork is timed cardio that counts toward no muscle**, like High Knees: Lateral Shuffle, Fast Feet,
+  Heisman, Line Hops, Step Jack, Marching in Place, Standing Punches. Jumps done for reps (Squat Jack, Pop
+  Squat, Pogo Jump, Single-Leg Hop) count, like Squat Jump.
+- **Step Jack and Lying Hip Raise are named apart from near neighbors**: "Side Step" alone reads as a step-up
+  or the banded walk, and "Hip Raise" is another name of Glute Bridge.
+- V202's "Step-Out Jack" moved from Jumping Jack to Step Jack. "Low-Impact Jack" went: search finds Step Jack without it.
+- Left out: Inner Thigh Lift (already there), High Row (it is Wide Dumbbell Row), and B-Stance Squat and
+  Reverse-Grip Chest Press, whose drawings didn't show what makes them different (the stance, the palms).
+- Every move was checked against a written guide, its own video and a blind reading of the drawing. Other names
+  that mean a different move were left off ("Side Step", "Running in Place", "Suitcase March").
+- All 36 drawings were pieced together by code from Huddle's own.
 
 ## The 2026-11-30 library expansion and video backfill (V115-V120)
 
@@ -823,6 +840,33 @@ over 4 rounds are "plus 12 untimed steps"), and an until-ready
 round rest adds nothing, so the bar says "plus N untimed steps and rests until ready" rather than
 pretending to know.
 
-**Not yet:** the player plays a routine's steps once (its own hand-off adds rounds), and the AI
-connector's routine listing does not describe sections.
+**Not yet:** the AI connector's routine listing does not describe sections, rounds or circuits.
+
+## Several circuits, and supersets (V206, V207)
+
+Nate, Dec 27 2026: three rounds of strength and then two of core is one workout, and it took two routines.
+Rounds were a fact about the routine, so there could be only one group to repeat.
+
+**Now a table, for the reason there wasn't one.** V147 kept rounds on the routine because one group needed no
+order and no ids. Several do: `routine_circuits` has a name, rounds, order, the rest between rounds and the
+rest before the next one, and `routine_exercises.circuit_id` says which one a step is in. A warm-up and a
+cool-down stay sections: they play once.
+
+**Nothing was converted.** A Workout that is one plain group has no row, and `routines.rounds` still says how
+often it plays. So every routine from before reads and saves as it did, and a phone that isn't updated is right
+about nearly all of them. One that has several plays each once and says nothing, which is why the "Update
+Huddle" line (`NATIVE_MIN_SUPPORTED_BUILD`) goes on when this ships.
+
+**An older app's save keeps the circuits.** It sends no `circuits`, so the server puts them back: a step it kept
+stays where it was, and a new one joins the step before it (`RoutineCircuits.complete`).
+
+**One at a time** is straight sets: all rounds of an exercise, then the next. The words say "sets" there and
+"rounds" everywhere else. A circuit of one exercise goes by that exercise's name.
+
+**A superset is a circuit in a self-paced routine**, with no times or rests of its own: the person's rest
+timer starts after its last exercise. Huddle never moves them on ("Are you sure you want to automatically move
+someone to the next exercise?"), so Next is what goes around.
+
+**As many reps as possible** in a set time was left out for now, and fits later as another way for a circuit to
+end. There is no unused column waiting for it.
 

@@ -215,8 +215,8 @@ TrendsOverviewDto, ExerciseTrendPointDto[], ExerciseRecordsDto), a month at a ti
   they are combined. Memoized per month object (`historyDigests`), so a sync that leaves a month alone
   never refolds it. **Combine oldest first, and replace a candidate only with a strictly better one** —
   that ordering is what makes a full tie go to the earlier workout.
-- **The viewer's zone is `VIEWER_ZONE`** — what the endpoints were sent as `zone`. Local dates come
-  from `Intl`, never a fixed offset (the cases include DST edges and 00:01 local).
+- **The viewer's zone is `useViewerZone()`** — what the endpoints were sent as `zone`, read again when the
+  app comes back to the front, so it is right after a flight without a restart. Local dates come from `Intl`, never a fixed offset (the cases include DST edges and 00:01 local).
 - **The one accepted Free divergence**: the device holds 90 days, so a trend dot's record flag is
   judged against the window, and a workout on the floor's date but before its instant is not plotted.
   Spelled out in `statsFromHistory.test.js`, not tolerated silently.

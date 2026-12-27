@@ -1,7 +1,7 @@
 // The words and order of a routine card (the routines list hand-off, phase 1; Duet's loop 1, Dec 20,
 // 2026). Pure, so the Routines list, the Log page's "Start a routine" and the routine page all say
 // the same thing about a routine.
-import { COOLDOWN, MAIN, WARMUP, isTimedRoutine, roundsLabel, roundsOf, routineTotalLines, sectionOf } from './timedSteps';
+import { MAIN, groupsOf, isTimedRoutine, roundsLabel, routineTotalLines } from './timedSteps';
 import { localeFormat } from './datetime';
 import { EQUIPMENT, exerciseEquipment } from './exerciseEquipment';
 import { routineTags } from './workoutType';
@@ -95,28 +95,22 @@ function timesText(n) {
   return n === 1 ? 'Done once' : `Done ${n} times`;
 }
 
-// The drawings row: every exercise in play order, once each, in up to three groups (warm-up, workout,
-// cool-down) so the card can leave a gap between them. The workout group carries `repeats` (its
-// rounds) when it plays more than once on a timed routine, for the orange "×3" line. A standard
-// routine is one group: its sections and rounds are not played.
+// The drawings row: every exercise in play order, once each, in groups (warm-up, workout, cool-down, and
+// each circuit) so the card can leave a gap between them. A group carries `repeats` (its rounds) when it
+// plays more than once on a timed routine, for the orange "×3" line. A standard routine is one group: its
+// sections and rounds are not played, and what goes around in it is on its page.
 export function drawingGroups(routine) {
-  const steps = routine?.exercises ?? [];
-  const timed = isTimedRoutine(routine);
   const seen = new Set();
-  const groups = [];
-  for (const section of timed ? [WARMUP, MAIN, COOLDOWN] : [MAIN]) {
-    const items = [];
-    for (const step of steps) {
-      if (timed && sectionOf(step) !== section) continue;
-      if (seen.has(step.exerciseId)) continue;
-      seen.add(step.exerciseId);
-      items.push({ exerciseId: step.exerciseId, name: step.exerciseName });
-    }
-    if (items.length === 0) continue;
-    const rounds = timed && section === MAIN ? roundsOf(routine) : 1;
-    groups.push({ section, items, repeats: rounds > 1 ? rounds : null });
-  }
-  return groups;
+  const groups = isTimedRoutine(routine) ? groupsOf(routine) : [{ key: MAIN, steps: (routine?.exercises ?? []).map((step) => ({ step })), rounds: 1 }];
+  return groups
+    .map(({ key, steps, rounds }) => ({
+      key,
+      items: steps
+        .filter(({ step }) => !seen.has(step.exerciseId) && seen.add(step.exerciseId))
+        .map(({ step }) => ({ exerciseId: step.exerciseId, name: step.exerciseName })),
+      repeats: rounds > 1 ? rounds : null,
+    }))
+    .filter(({ items }) => items.length > 0);
 }
 
 // What a screen reader hears for the drawings row, as one item: "6 exercises: Push-up, Squat, …".

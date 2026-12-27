@@ -103,9 +103,9 @@ public class WorkoutSetService {
         // A set saved into a routine run follows the run's workout (phase 5): a timed routine's review
         // can be saved days later, and must never land in that day's workout.
         WorkoutSession session = request.routineRun() == null
-                ? workoutSessionService.getOrCreateLiveSession(person, loggedAt)
+                ? workoutSessionService.getOrCreateLiveSession(person, loggedAt, request.timeZone())
                 : workoutSessionService.sessionForRoutineSet(person,
-                        routineRunService.workoutOf(person, request.routineRun()), loggedAt);
+                        routineRunService.workoutOf(person, request.routineRun()), loggedAt, request.timeZone());
         // rest_seconds is the gap from the prior set to THIS time, so it stays honest either way
         // (no separate "null on replay" special-case needed).
         Integer restSeconds = computeRestSeconds(session, exercise, loggedAt);
@@ -130,7 +130,7 @@ public class WorkoutSetService {
             LogSetRoutineRun ref = request == null ? null : request.routineRun();
             Instant at = request == null || request.startedAt() == null ? clock.instant() : request.startedAt();
             WorkoutSession session = workoutSessionService.sessionForRoutineSet(person,
-                    routineRunService.workoutOf(person, ref), at);
+                    routineRunService.workoutOf(person, ref), at, request == null ? null : request.timeZone());
             routineRunService.openAtStart(person, session, ref, at);
             return WorkoutSessionDto.from(session);
         });

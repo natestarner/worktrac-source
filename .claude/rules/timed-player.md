@@ -24,6 +24,9 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
   family run passes `firstPath: PLAY_PATH`.
 - Rounds and sections are expanded at Start (`playSteps.js`), so each round has its own result.
   `segmentsOf` puts the between-rounds rest in place of the last step's rest; none between sections.
+- **With several circuits, a run's step carries its own `circuit` and `rest`** (`playSteps.js`), and the run's `roundRest`
+  is ignored for it. With one plain circuit neither is there, so older followers and saved runs are untouched.
+  A snapshot is version 2 only with circuits (`docs/architecture/follow-along.md`).
 - **While a person is in the run the Log page shows no routine card or Target line and starts no rest
   timer.** A set logged there marks the player's step saved (`markStepSaved`, only while `playing`),
   which stops the review logging it twice. Don't use `recordRoutineStepLogged` for it.

@@ -47,7 +47,7 @@ vi.mock('../../hooks/useRestTimerPreference', () => ({ useRestTimerPreference: v
 // The fold behind the sheet's headline, mocked like useSessionRecap: its assembly is
 // useStatsFromHistory's own concern, its choice of words utils/workoutHeadline.test.js's. What
 // matters here is that it is read at the End tap and reaches the sheet.
-vi.mock('../../hooks/useStatsFromHistory', () => ({ useStatsFromHistory: vi.fn(), LIVE_WORKOUT_ID: null, VIEWER_ZONE: 'UTC' }));
+vi.mock('../../hooks/useStatsFromHistory', () => ({ useStatsFromHistory: vi.fn(), LIVE_WORKOUT_ID: null }));
 vi.mock('../../api/sessions', () => ({ endWorkout: vi.fn().mockResolvedValue(), editSession: vi.fn() }));
 vi.mock('../../lib/swUpdate', () => ({ tryForceUpdate: vi.fn() }));
 vi.mock('../../lib/reviewPrompt', () => ({ noteWorkoutEnded: vi.fn(() => false), askForReviewAfterWorkout: vi.fn() }));

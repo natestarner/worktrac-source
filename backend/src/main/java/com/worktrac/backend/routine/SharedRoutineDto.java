@@ -15,11 +15,14 @@ import java.util.List;
  * <p>{@code tags} holds only Huddle's own workout types ({@link RoutineTags#WORKOUT_TYPES}): a household's
  * own words never leave it. A step's muscles, whether it counts toward them and its distance style are what
  * the app suggests a workout type from, and are public facts of a library exercise.
+ *
+ * <p>{@code circuits} (V206) are as on RoutineDto, except that a circuit's {@code id}, and so a step's
+ * {@code circuitId}, is only its place from 1.
  */
 public record SharedRoutineDto(String code, String name, String routineType, int rounds,
                                Integer roundRestSeconds, boolean roundRestUntilReady,
                                String sharedBy, Creator creator, List<Step> exercises,
-                               List<String> tags, boolean suggestedTagOff) {
+                               List<String> tags, boolean suggestedTagOff, List<CircuitDto> circuits) {
 
     public record Creator(String key, String name, String photoFocus) {
     }
@@ -27,7 +30,7 @@ public record SharedRoutineDto(String code, String name, String routineType, int
     public record Step(String exerciseName, String trackingType, String section, String stepMode,
                        Integer durationSeconds, Integer restAfterSeconds, String note, String imageKey,
                        List<Alternative> alternatives, List<String> primaryMuscles,
-                       boolean countsTowardMuscles, String distanceStyle) {
+                       boolean countsTowardMuscles, String distanceStyle, Long circuitId) {
     }
 
     /** An exercise that can stand in for the step's (V182). Nobody's own choice is ever shown here. */
