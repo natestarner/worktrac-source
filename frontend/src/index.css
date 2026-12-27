@@ -7596,6 +7596,54 @@ button.person-row {
   height: 36px;
 }
 
+/* The picture as a button, on an exercise whose picture can be changed (OwnExerciseAboutSheet): a pencil
+   on its corner, mostly outside the drawing. */
+.exercise-about-picture {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  cursor: pointer;
+}
+
+.exercise-about-picture-cue {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-dialog-border);
+  border-radius: var(--radius-full);
+  background: var(--color-dialog-surface);
+  box-shadow: var(--shadow-2);
+  color: var(--color-accent-text);
+}
+
+.exercise-about-head .exercise-about-picture-cue svg {
+  width: 14px;
+  height: 14px;
+}
+
+.exercise-about-picture[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.exercise-about-picture[aria-disabled='true'] .exercise-about-picture-cue {
+  box-shadow: none;
+  color: var(--color-faint);
+}
+
+.exercise-about-problem {
+  margin-bottom: var(--space-3);
+}
+
 /* Beside the picture the two lists stack into one column until there is room for two: a grid column
    cannot shrink below its longest word, so at 320px "Secondary muscles" pushed the sheet 10px wider
    than the screen. Measured on the head's own width, never the device. */
@@ -7631,7 +7679,15 @@ button.person-row {
   flex: 1;
   align-self: center;
   justify-items: start;
+  min-width: 0;
   text-align: left;
+}
+
+/* "Add muscles worked" ran past the sheet's edge on a 320px phone. */
+@container (max-width: 319px) {
+  .exercise-about-head .exercise-about-empty .btn {
+    padding-inline: var(--space-2);
+  }
 }
 
 .exercise-about-map {
@@ -7640,6 +7696,8 @@ button.person-row {
 
 .exercise-about-list ul {
   display: grid;
+  /* The shorter list's names stay together at the top instead of spreading to the longer one's height. */
+  align-content: start;
   gap: var(--space-1);
   margin: var(--space-2) 0 0;
   padding: 0;
@@ -8279,15 +8337,10 @@ p.household-plates-note + .household-plates {
   border-top: 1px solid var(--color-border);
 }
 
-/* The "Picture" row in Add exercise and Customize: the muscles row's card, with the picture itself
+/* The "Picture" row in Add exercise: the muscles row's card, with the picture itself
    at its start. */
 .picture-field-toggle {
   align-items: center;
-}
-
-.picture-field-toggle[aria-disabled='true'] {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 
 /* Choosing a picture (ExercisePicturePicker): three across at any phone width, four from 480px. */
@@ -8354,6 +8407,26 @@ p.household-plates-note + .household-plates {
   border-radius: 50%;
   background: var(--color-accent-strong);
   color: #fff;
+}
+
+/* The space between two icons is around the drawing, not the name: "Dumbbell" and "Kettlebell" need a
+   whole quarter of a narrow phone, and dropped their last letter onto a second line. The 4px outside
+   edge matches the drawings above. */
+.picture-grid--icons {
+  column-gap: 0;
+  margin-inline: -3px;
+}
+
+.picture-grid--icons .picture-tile {
+  padding-inline: 0;
+}
+
+.picture-grid--icons .exercise-thumb {
+  width: calc(100% - 14px);
+}
+
+.picture-grid--icons .picture-tile-check {
+  right: 11px;
 }
 
 .picture-picker-note {

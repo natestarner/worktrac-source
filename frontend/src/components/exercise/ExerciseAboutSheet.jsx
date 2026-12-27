@@ -6,6 +6,7 @@ import ExerciseVideoCard from './ExerciseVideoCard';
 import { muscleName } from '../../utils/muscles';
 import MuscleMapOffNote from './MuscleMapOffNote';
 import ExerciseThumb from '../shared/ExerciseThumb';
+import { IconPencil } from '../shared/icons';
 import { MUSCLE_MAP_OFF } from '../../hooks/useMuscleMap';
 
 // "About this exercise": what it works, drawn on a body, front and back. Opened from the strip
@@ -74,6 +75,30 @@ function MuscleList({ title, codes, tone }) {
   );
 }
 
+// The picture, with a pencil on its corner to say it can be changed (Nate, 2026-12-27, over a word under it).
+// aria-disabled rather than disabled: choosing a
+// picture hands focus back here while it saves, and a natively disabled button would drop the focus out
+// of the sheet, where Escape no longer reaches it.
+function PictureButton({ picture, ref, disabled, onOpen }) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className="exercise-about-picture pressable"
+      aria-label={picture?.imageKey ? 'Change picture' : 'Add picture'}
+      aria-disabled={disabled || undefined}
+      onClick={() => {
+        if (!disabled) onOpen();
+      }}
+    >
+      <ExerciseThumb key={picture?.imageKey ?? 'none'} exercise={picture} />
+      <span className="exercise-about-picture-cue">
+        <IconPencil size={14} />
+      </span>
+    </button>
+  );
+}
+
 // `video` (utils/exerciseVideo.js) adds the how-to video below the muscles. The previews pass it;
 // the Log screen does not, because its play button opens the video in a sheet of its own.
 //
@@ -88,14 +113,15 @@ function MuscleList({ title, codes, tone }) {
 // so the sheet answers "which exercise is this?" before "what does it work?". With the muscle
 // highlighter off (the default) the sheet was two lists of words. No row, or a row with no
 // picture, draws ExerciseThumb's dumbbell, so the head is the same shape for every exercise.
-export function ExerciseAboutContent({ exerciseName, picture = null, muscles, bodyFigure, onChooseFigure, muscleMap = MUSCLE_MAP_OFF, settingsLink = true, onAddMuscles = null, video = null, children }) {
+// `changePicture` ({ ref, disabled, onOpen }) makes that picture a button (OwnExerciseAboutSheet).
+export function ExerciseAboutContent({ exerciseName, picture = null, muscles, bodyFigure, onChooseFigure, muscleMap = MUSCLE_MAP_OFF, settingsLink = true, onAddMuscles = null, changePicture = null, video = null, children }) {
   const hasMuscles = muscles.primary.length > 0;
   // Male until chosen, the same fallback as the Trends muscle map (TrendsTab).
   const figure = bodyFigure ?? 'male';
   return (
     <>
       <div className="exercise-about-head">
-        <ExerciseThumb exercise={picture} />
+        {changePicture ? <PictureButton picture={picture} {...changePicture} /> : <ExerciseThumb exercise={picture} />}
         {!hasMuscles ? (
           <div className="exercise-about-empty">
             <p>No muscles are listed for this exercise yet.</p>

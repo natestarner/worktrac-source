@@ -36,6 +36,7 @@ vi.mock('../../api/sets', () => ({
   editSet: vi.fn(),
 }));
 vi.mock('../../api/exercises', () => ({
+  listExercises: vi.fn().mockResolvedValue([]),
   listCustomFields: vi.fn().mockResolvedValue([]),
   addCustomField: vi.fn(),
   updateCustomField: vi.fn(),
@@ -3977,6 +3978,20 @@ describe('ExerciseDetail picture beside the name', () => {
     fireEvent.click(container.querySelector('.exercise-detail-picture'));
     const dialog = screen.getByRole('dialog', { name: 'Bench Press' });
     expect(dialog.querySelector('.exercise-about-head img').getAttribute('src')).toMatch(/barbell-bench-press\.webp$/);
+  });
+
+  // The sheet's picture is a way to change it only for whoever may: nobody else gets a cue that leads
+  // to a refusal, and a built-in exercise's drawing is the app's.
+  it.each([
+    ['your own exercise', { isGlobal: false, createdByYou: true }, 'MEMBER', true],
+    ["the account owner on somebody else's", { isGlobal: false, createdByYou: false }, 'OWNER', true],
+    ["a member on somebody else's", { isGlobal: false, createdByYou: false }, 'MEMBER', false],
+    ['a built-in exercise', { isGlobal: true, createdByYou: false }, 'OWNER', false],
+  ])('offers to change the picture in the About sheet: %s', (_, ownership, accountRole, offered) => {
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [], membership: { accountRole, personId: 7 } });
+    const { container } = renderExerciseDetail({ exercise: { ...exercise, ...ownership }, imageKey: 'barbell-bench-press' });
+    fireEvent.click(container.querySelector('.exercise-detail-picture'));
+    expect(screen.queryByRole('button', { name: 'Change picture' }) !== null).toBe(offered);
   });
 
   it('is a pointer shortcut only: out of the tab order, hidden from screen readers, one About button', () => {

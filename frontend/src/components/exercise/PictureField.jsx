@@ -2,14 +2,11 @@ import { useId } from 'react';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { exerciseIcon } from '../../utils/exerciseIcons';
 
-// The "Picture" row in Add exercise and Customize: what the exercise will look like, and the way to
+// The "Picture" row in Add exercise: what the exercise will look like, and the way to
 // the picker (ExercisePicturePicker). Its accessible NAME is just "Picture"; what is set is its
 // description, like the "Muscles worked" row.
-//
-// aria-disabled rather than disabled: choosing a picture in Customize saves at once and hands focus
-// back here while that save runs, and a natively disabled button would drop the focus out of the
-// dialog, where Escape no longer reaches it.
-export default function PictureField({ imageKey, exerciseName, catalog, suggested = false, disabled = false, onChoose, buttonRef, style }) {
+// An exercise that exists changes its picture in its About sheet instead (OwnExerciseAboutSheet).
+export default function PictureField({ imageKey, exerciseName, catalog, suggested = false, onChoose, buttonRef, style }) {
   const idBase = useId();
   const label = pictureName(imageKey, catalog);
   return (
@@ -20,10 +17,7 @@ export default function PictureField({ imageKey, exerciseName, catalog, suggeste
         className="muscles-field-toggle picture-field-toggle pressable"
         aria-labelledby={`${idBase}-title`}
         aria-describedby={`${idBase}-summary${suggested ? ` ${idBase}-source` : ''}`}
-        aria-disabled={disabled || undefined}
-        onClick={() => {
-          if (!disabled) onChoose();
-        }}
+        onClick={onChoose}
       >
         <ExerciseThumb key={imageKey ?? 'none'} exercise={{ name: exerciseName, imageKey }} />
         <span className="muscles-field-text">
