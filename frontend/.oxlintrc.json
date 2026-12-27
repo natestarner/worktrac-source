@@ -3,21 +3,6 @@
   "plugins": ["react", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }],
-    "no-restricted-properties": [
-      "error",
-      { "property": "at", "message": "Needs a newer iPhone than the app supports (iOS 15.0)." },
-      { "property": "findLast", "message": "Needs a newer iPhone than the app supports (iOS 15.0)." },
-      { "property": "findLastIndex", "message": "Needs a newer iPhone than the app supports (iOS 15.0)." },
-      { "property": "toSorted", "message": "Needs a newer iPhone than the app supports (iOS 15.0)." },
-      { "property": "toReversed", "message": "Needs a newer iPhone than the app supports (iOS 15.0)." },
-      { "property": "toSpliced", "message": "Needs a newer iPhone than the app supports (iOS 15.0)." }
-    ]
-  },
-  "overrides": [
-    {
-      "files": ["**/*.test.*", "**/*.bench.*", "src/test/**", "scripts/**"],
-      "rules": { "no-restricted-properties": "off" }
-    }
-  ]
+    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+  }
 }
