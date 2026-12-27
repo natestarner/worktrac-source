@@ -11,6 +11,7 @@ import { availableSignInProviders, externalLinkProps, isNativeApp } from '../../
 import Button from '../shared/Button';
 import BackLink from '../shared/BackLink';
 import SearchInput from '../shared/SearchInput';
+import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import SiriSetupButton from '../routines/SiriSetupButton';
 import { ORDERS } from '../routines/CircuitSheet';
 import { IconChevronDown } from '../shared/icons';
@@ -1158,6 +1159,8 @@ export default function HelpTab() {
           your workout too, it&rsquo;s saved to History. This works the same with no signal: the routine
           is counted once its sets sync.
         </p>
+
+        {hasEarlyAccess(auth?.account, EARLY_ACCESS.PROGRAMS) ? <ProgramsHelp /> : null}
 
         <h3 className="help-h3">How often, and how it&rsquo;s going</h3>
         <p>
@@ -2816,6 +2819,52 @@ function Jump({ to, children }) {
 
 // `short` is for table cells, where the column header already says "Offline?" and the full
 // sentence would wrap every row.
+// Programs, for the households that have them (EARLY_ACCESS.PROGRAMS).
+function ProgramsHelp() {
+  return (
+    <>
+      <h3 className="help-h3">Programs</h3>
+      <p>
+        A program is routines over several weeks, in order. On the <T>Routines</T> tab tap <T>New routine</T>, then{' '}
+        <T>Program</T>. Name it, tap <T>Add workouts</T> to choose each week&rsquo;s routines, and <T>Add a week</T> for the
+        next. <T>Do it all</T> repeats the whole thing: two weeks, three times, is six weeks. The routines stay your own, so
+        changing one changes it everywhere it comes up. <ChipWait />
+      </p>
+      <p>
+        <T>Start program</T> asks who&rsquo;s doing it and which week to start at. Everyone keeps their own place.{' '}
+        <strong>Training days</strong> are optional: with them, Huddle says which day the next workout falls on and about when
+        you&rsquo;ll finish. Nothing is ever late. Miss a day and the workout moves to your next one, so &ldquo;Week 2&rdquo;
+        can take longer than a week.
+      </p>
+      <p>
+        Your next workout is the first card on the <T>Log</T> tab, and <T>Start</T> works on any day. It counts once
+        you&rsquo;ve logged something in it. On the program&rsquo;s page, tap a workout to do it early, <T>Mark as done</T>,{' '}
+        <T>Skip it</T>, or <T>Swap for another routine</T>, just this time or every time. <T>&#8943;</T> holds{' '}
+        <T>Repeat week</T>, <T>Go to another week</T> and <T>Start over</T>. What you logged stays in History whatever you
+        do there. <ChipGo />
+      </p>
+      <p>
+        You do one program at a time. Starting another, or <T>Stop this program</T>, keeps your place in case you come back.
+        Doing one of its routines from the <T>Routines</T> tab is an ordinary workout, and the program doesn&rsquo;t count it.
+      </p>
+      {/* App-only copy: the device holds the reminders itself, and a browser can't (ProgramReminders.jsx). */}
+      {isNativeApp() ? (
+        <p>
+          <strong>Reminders:</strong> on the program&rsquo;s page tap <T>&#8943;</T> &rarr; <T>Training days</T>, turn on{' '}
+          <T>Remind me</T> and pick a time. They&rsquo;re off until you do, and only for the device you turn them on. Each
+          names your next workout as this device last knew it. After two weeks without opening Huddle, they stop.
+        </p>
+      ) : null}
+      <p>
+        <T>Share</T> on the <T>&#8943;</T> makes a link, as for a routine. Whoever opens it sees every week and every workout, and{' '}
+        <T>Start this program</T> makes their own copy with its routines inside it. Your weights, dates and photos are never
+        in it. If the original changes, the copy&rsquo;s page says so and nothing changes until they tap{' '}
+        <T>See what changed</T> and update: what they&rsquo;ve done stays done. <ChipWait />
+      </p>
+    </>
+  );
+}
+
 function ChipGo({ short = false }) {
   return <span className="help-chip help-chip-go">{short ? 'Yes' : 'Works offline'}</span>;
 }

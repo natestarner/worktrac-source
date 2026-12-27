@@ -246,6 +246,19 @@ describe('HelpTab timed routines', () => {
 // Duet loop 5 (N18, round 2): the sections fold, so a deep link has to OPEN its section, not just
 // scroll -- including a router link followed while Help is already on screen (a chart's "?" sheet
 // linking to /app/help#trends), which mounts nothing new.
+describe('HelpTab programs', () => {
+  it('explains them only to a household that has them, and reminders only in the app', () => {
+    authState.value = { client: null, account: {} };
+    const { unmount } = renderHelp();
+    expect(screen.queryByRole('heading', { name: 'Programs' })).toBeNull();
+    unmount();
+    authState.value = { client: null, account: { earlyAccess: ['programs'] } };
+    renderHelp();
+    expect(screen.getByRole('heading', { name: 'Programs', hidden: true })).toBeInTheDocument();
+    expect(screen.queryByText('Reminders:')).toBeNull();
+  });
+});
+
 describe('HelpTab deep links open their section', () => {
   beforeEach(() => {
     useUI.mockReturnValue({ startTour: vi.fn() });
