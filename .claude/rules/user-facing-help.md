@@ -14,6 +14,8 @@ paths:
   - "frontend/src/utils/timedSteps.js"
   - "frontend/src/utils/timedPlay.js"
   - "frontend/src/components/timed/**"
+  - "frontend/src/components/programs/**"
+  - "frontend/src/utils/programPlan.js"
   - "frontend/src/utils/formulas.js"
   - "frontend/src/utils/prSort.js"
   - "frontend/src/utils/statsFromHistory.js"
@@ -79,6 +81,7 @@ matching row there when you change one of these files.**
 | family routines: who changes, starts and copies; "Who's doing this?" | `RoutineService`, `RoutinesTab.jsx`, `useRoutineStart.jsx` |
 | a routine you added from a link: updates from its creator, and what they keep | `RoutineUpdateService`, `RoutineUpdate.jsx` |
 | timed routines and the player: defaults, rounds, cues, skip, idle end | `timedSteps.js`, `timedPlay.js`, `TimedPlayContext.jsx`, `components/timed/**` |
+| programs: making one, what counts, training days, reminders, sharing and updates | `programPlan.js`, `components/programs/**`, `utils/reminders.js`, `ProgramUpdateService` |
 | following on your own phone: invites, Join, rejoin, connection lost | `routinegroup/**`, `push/**`, `groupRun.js`, `FollowPage.jsx`, `JoinRow.jsx` |
 | what works offline and what needs a connection | `useRequireOnline.js`, `useGatedMutation.js`, `useStatsFromHistory.js` |
 | import's required columns and defaults | `csvimport/**`, `export/**` |
