@@ -6,6 +6,8 @@ paths:
   - "backend/src/main/java/com/worktrac/backend/export/**"
   - "frontend/src/components/trends/**"
   - "frontend/src/components/help/**"
+  - "frontend/src/components/family/**"
+  - "frontend/src/utils/familyPage.js"
   # Routine runs: what the handbook says about times done, a routine's page and the Free window.
   - "backend/src/main/java/com/worktrac/backend/routine/RoutineRunService.java"
   # What the handbook says about updates to a copy.
@@ -75,6 +77,7 @@ matching row there when you change one of these files.**
 | suggested weights: when one is offered, by how much, who has them on | `suggestedTarget.js`, `PersonService#suggestsWeights` |
 | plates in How-to: which exercises, what a bar weighs, the household's list, the closest weight | `utils/plates.js`, `HouseholdPlates.jsx`, `AccountController#setPlates` |
 | body weight: adults only, who sees it, one a day, turning it off deletes it | `bodyweight/**`, `BodyWeightPage.jsx`, `AppSettingsTab.jsx` |
+| the Family page: what counts as together, each part, who has it, what never shows, Free | `utils/familyPage.js`, `familyAccess.js`, `FamilyPage.jsx` |
 | targets in a self-paced routine: optional, where each set starts, how sets are counted | `timedSteps.js`, `formulas.js`, `routineProgress.js` |
 | family routines: who changes, starts and copies; "Who's doing this?" | `RoutineService`, `RoutinesTab.jsx`, `useRoutineStart.jsx` |
 | a routine you added from a link: updates from its creator, and what they keep | `RoutineUpdateService`, `RoutineUpdate.jsx` |

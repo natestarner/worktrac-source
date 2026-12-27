@@ -178,6 +178,7 @@ a rule section you can't find in the rule means that file too.
 | Offline mode & the durable outbox | `offline-internals.md` | `offline-mode.md`, `offline-reference.md` |
 | Log screen, records, picker, timed player | `log-screen.md`, `log-entry.md`, `log-records.md`, `exercise-picker.md`, `timed-player.md` | `log-screen.md` |
 | Trends & stats (bodyweight lifts, ranges, chart rules) | `trends.md` | `trends.md`, `trends-reference.md` |
+| The Family page (what counts as together, nobody ranked, who gets it) | `family-page.md` | `family-page.md` |
 | Billing, plans & entitlement (Stripe, App Store, the four tiers) | `billing.md` | `billing.md`, `billing-reference.md` |
 | AI connector (Claude/ChatGPT over MCP, its OAuth, the sharing rule) | `ai-connector.md` | `ai-connector.md` |
 | Coaching tiers (Pro now, Team next): roles, client privacy, vocabulary | `coaching.md` | `coaching-reference.md` |
