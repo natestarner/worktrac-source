@@ -61,6 +61,7 @@ MainActor.assumeIsolated {
     weeks("no-prs", alex("2026-12-25", prs: 0))
     weeks("rest", alex("2026-12-18", streak: 12, this: []))
     weeks("new", alex(nil, streak: 0, sets: 0, prs: 0, name: "Sam"))
+    weeks("smallest-phone-new", alex(nil, streak: 0, sets: 0, prs: 0, name: "Sam"), phone: 141)
     weeks("smallest-phone", alex("2026-12-25", streak: 113, sets: 148, prs: 12, name: "Bartholomew"), phone: 141)
     weeks("usual-phone", alex("2026-12-25"), phone: 158)
     weeks("smallest-phone-rest", alex("2026-12-18", streak: 12, this: []), phone: 141)

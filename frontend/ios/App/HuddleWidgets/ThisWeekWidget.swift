@@ -166,7 +166,9 @@ struct WeekSmall: View {
     }
 
     private func card(_ colors: WeekColors, _ room: Room, width: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // The wide widget with no bars beside it: larger words and days, or its middle is empty.
+        let alone = width > 200
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Text(person.name.prefix(1).uppercased())
                     .font(.system(size: room.from(10.5, to: 11.5), weight: .bold))
@@ -176,10 +178,10 @@ struct WeekSmall: View {
                 Text(who).font(.system(size: 12, weight: .medium)).foregroundStyle(colors.muted).lineLimit(1)
             }
             .privacySensitive()
-            headline(colors, room).padding(.top, room.from(5, to: 7))
+            headline(colors, room, alone: alone).padding(.top, room.from(5, to: 7))
             Spacer(minLength: 4)
             // Never wider than the card: seven full-size days are, on the smallest phone.
-            DayRow(week: week, colors: colors, size: min(room.from(16, to: 18), (width - 6) / 7), letters: room.from(9.5, to: 10.5))
+            DayRow(week: week, colors: colors, size: alone ? room.from(19, to: 26) : min(room.from(16, to: 18), (width - 6) / 7), letters: room.from(9.5, to: 10.5))
             if let streak = week.streak {
                 Label(streak, systemImage: "flame")
                     .labelStyle(Tight())
@@ -197,7 +199,7 @@ struct WeekSmall: View {
         return person.name
     }
 
-    @ViewBuilder private func headline(_ colors: WeekColors, _ room: Room) -> some View {
+    @ViewBuilder private func headline(_ colors: WeekColors, _ room: Room, alone: Bool) -> some View {
         switch week.headline {
         case .workouts(let count):
             Count(count, count == 1 ? "workout" : "workouts", size: room.from(27, to: 32), colors: colors).widgetAccentable()
@@ -209,7 +211,7 @@ struct WeekSmall: View {
             }
         case .first:
             Text("Your first week starts with one workout")
-                .font(.system(size: 16, weight: .bold)).foregroundStyle(colors.ink)
+                .font(.system(size: alone ? room.from(17, to: 22) : 16, weight: .bold)).foregroundStyle(colors.ink)
                 .lineLimit(3).minimumScaleFactor(0.75)
         }
     }
