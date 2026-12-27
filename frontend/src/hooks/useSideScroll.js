@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 
 // Where a sideways row of cards (`ref`, a native horizontal scroller) can still go, and a way to move
 // it a screenful at a time. Scrolling itself stays the browser's: a swipe or a trackpad moves the row
@@ -6,8 +6,21 @@ import { useCallback, useEffect, useState } from 'react';
 //
 // `itemCount` re-measures when cards come or go, which resizes nothing a ResizeObserver sees. jsdom
 // lays nothing out, so there both directions read false: no fade and no arrows.
-export function useSideScroll(ref, itemCount) {
+//
+// `placeKey` names the row so that leaving the page and coming back finds it where it was left, for as
+// long as the app is open. Put the person's id in it, or one person's place opens another's row.
+export function useSideScroll(ref, itemCount, placeKey = null) {
   const [room, setRoom] = useState(NO_ROOM);
+
+  // Before the first paint, so the row never shows its start and then jumps.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !placeKey) return undefined;
+    if (places.has(placeKey)) el.scrollLeft = places.get(placeKey);
+    const remember = () => places.set(placeKey, el.scrollLeft);
+    el.addEventListener('scroll', remember, { passive: true });
+    return () => el.removeEventListener('scroll', remember);
+  }, [ref, itemCount, placeKey]);
 
   useEffect(() => {
     const el = ref.current;
@@ -43,4 +56,5 @@ export function useSideScroll(ref, itemCount) {
 
 // Positions are fractional on a scaled screen, so an end is "within a couple of pixels of it".
 const EDGE_PX = 2;
+const places = new Map();
 const NO_ROOM = Object.freeze({ left: false, right: false });

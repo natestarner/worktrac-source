@@ -146,4 +146,14 @@ describe('SetPillRow', () => {
       expect(container.querySelectorAll('svg')).toHaveLength(2);
     });
   });
+
+  it('says which sets were warm-ups, and never folds one into the same numbers lifted as a set', () => {
+    const set = { weight: 105, reps: 10, unit: 'lb' };
+    const { container } = render(<SetPillRow collapseRuns sets={[{ ...set, warmup: true }, set, set]} />);
+    const pills = container.querySelectorAll('.set-pill');
+    expect(pills).toHaveLength(2);
+    expect(pills[0]).toHaveClass('set-pill--warmup');
+    expect(pills[0]).toHaveTextContent(/warm-up/i);
+    expect(pills[1]).not.toHaveClass('set-pill--warmup');
+  });
 });

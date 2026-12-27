@@ -41,6 +41,7 @@ const SECTION_IDS = [
   'prs',
   'trends',
   'personal',
+  'body-weight',
   'settings',
   'logins',
   'visibility',

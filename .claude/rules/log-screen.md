@@ -83,17 +83,23 @@ duplicates "Next exercise" leaves the exercise unchanged, and both write to one 
 
 - **A green check means a set was logged AT that step**, never "it's behind you"
   (`utils/routineProgress.js`, the one derivation). Done = the index is in `routineLoggedSteps`,
-  recorded synchronously. An off-script set credits the first position only if none is recorded.
+  recorded synchronously. An off-script set is recorded the same way, at `stepForOutsideSet`.
   **A step with a target number of sets is done at that many**, counted from `routineSets` (sets logged
   at that step in this run, nothing from outside it); its picture reads ×3, 1/3, then the check.
-- **⚠️ Don't also require the exercise to be in `useSessionEntries`**: a set leaves it between its
-  save and `history`'s refetch, so a step just logged would count as skipped.
+- **⚠️ Never derive it from the workout's sets** (`useSessionEntries`, History): a routine starts fresh,
+  a saved set doesn't say when it was logged, and a set leaves the list between its save and the refetch.
 - Un-greening is explicit: Remove on "This workout", or deleting the last set logged at that step.
 - Skipped = not done and before the furthest point reached. "Next exercise" only goes forward; with
   nothing ahead there is no Next (the phone bar says Finish). The pictures are the way back.
 - A picture's status is in its `aria-label` ("Bench Press, done"), not an `sr-only` span or colour alone.
 - **On a self-paced routine the target is the summary card's FIRST page** (`TargetPage`) and what each set
   starts from (`log-entry.md`); there is no Target line. Only at the step's own exercise.
+- **A suggested weight is an offer on that page, never a prefill** (`utils/suggestedTarget.js`; Nate, 2026-12-26): the set
+  opens at the target, and only a tap moves the target itself (`lib/raiseTarget.js`, queued). Never down, never in place
+  of the record hint. The write says what the target WAS, so a stale one does nothing. A lift at two steps: only the
+  heavier one's (`isHeaviestStep`).
+- **Swap changes the exercise at a step, never the step**: `routineSwaps` by position, gone when the routine ends;
+  "Keep for next time" also queues the choice (`lib/stepChoice.js`). Sets already logged there still count.
 - **The Target line is a TIMED routine's, is text and never prefills**, read by position. It adds time, rest (`restAfter`) and note through `timedSteps.js#formatStepTarget`. No countdown here.
 - **While the player runs someone's routine** (`inPlayer`): no routine card, no Target line, no rest
   timer, and a set logged carries the player's step (`playerStepIdFor`). See `timed-player.md`.
@@ -145,17 +151,26 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
 
 ## The strip under the name (`ExerciseAboutStrip`) and previews
 
-- **Fixed height; nothing in it waits on data.** The steppers sit below it.
+- **Nothing in it waits on data**, so its height is settled at first paint. The steppers sit below it.
+- **Under 640px everything above Log set is compact** (Nate, 2026-12-26: Log set was behind the bottom bar
+  in Safari): 48px picture, tags beside the muscles or on ONE line under them, the record's set on a line of
+  its own. A hairline parts the tags from the muscles (Nate: "clearly delineate"); it goes when they wrap.
+  From the start, not after the first set: shrinking on the tap would move Log set under the thumb.
+- Only the muscles are the About button; the tags after them are plain text. Long names show whole, smaller.
 - Muscles, picture (`imageKey`) and video come from the CATALOG row, looked up by id and passed in.
   Absent fields are empty, never an error. The picker row carries none of them.
 - The picture is a pointer shortcut only (`aria-hidden`, `tabIndex={-1}`): a second named "About"
   control would collide in tests.
 - How-to / Note / Customize keep their long `aria-label`s verbatim; tests select by them. Avoid new
   labels containing another's text ("Done", "Male" inside "Female").
-- No How-to button without a video. **One button, one sheet**: About shows muscles, How-to shows the
-  video alone. **Never scroll from inside a sheet**: iOS scrolls the page behind it.
+- No How-to button without a video or a bar to load. **One button, one sheet**: About shows muscles, How-to the
+  video, and under it the plates. **Never scroll from inside a sheet**: iOS scrolls the page behind it.
 - The video loads nothing until "Play the video", plays through `/embed/youtube.html`, and stops by
   unmounting. Its offline sentence is on `resilience.md`'s register.
+- **The plates are worked out on the device** (`utils/plates.js`, `PlateBar.jsx`) from the weight on screen, this
+  person's bar (Customize, V199) and the household's plates (owner only, V198). Never a number on Log itself, never on
+  the Watch (Nate, 2026-12-26). No number beside the drawing repeats a plate's, and no clip is drawn.
+  Change plates are off, and closed in the list, until a household adds some; alone they keep the full gym set.
 - Body drawings show only when `hooks/useMuscleMap.js` says so (off by default). Names always show.
   Components default to OFF. `PERSON_DEFAULTS.bodyFigure` stays per device.
 - "Add muscles worked" opens Customize; not for library exercises or temp rows. `onMusclesSaved`

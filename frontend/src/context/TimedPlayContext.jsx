@@ -28,6 +28,8 @@ import {
   endIfIdle,
   pause as pauseIn,
   removePerson as removePersonFrom,
+  swap as swapIn,
+  withPersonSteps,
   resume as resumeIn,
   skip as skipIn,
   stepAlertsFrom,
@@ -581,7 +583,11 @@ export function TimedPlayProvider({ children }) {
       back: () => act(backIn),
       addTime: () => act((r, now) => addTimeTo(r, now)),
       end: () => act(endIn),
-      addPerson: (person) => act((r, now) => addPersonTo(r, person, now)),
+      // `steps`: buildPlaySteps for someone new alone, with their targets and the exercises they do.
+      addPerson: (person, steps = null) =>
+        act((r, now) => addPersonTo(steps ? withPersonSteps(r, person.personId, steps) : r, person, now)),
+      // Not `act`: on a phone following somebody else's run, what its own person does is still theirs.
+      swap: (personId, index, instead) => update((r) => (r?.status === PLAYING ? swapIn(r, personId, index, instead, Date.now()) : r)),
       removePerson: (personId) => act((r, now) => removePersonFrom(r, personId, now)),
       // Replaces the run wholesale: the review's edits and saves (phase 5).
       replace: (fn) => update(fn),
@@ -653,6 +659,7 @@ const NOTHING = {
   end: () => {},
   addPerson: () => {},
   removePerson: () => {},
+  swap: () => {},
   replace: () => {},
   clear: () => {},
 };

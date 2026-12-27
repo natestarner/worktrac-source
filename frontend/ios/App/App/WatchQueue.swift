@@ -222,6 +222,11 @@ struct WatchQueue: Codable {
 
     func heldKeys(login: String) -> [String] { entries.filter { $0.item.login == login }.map(\.item.key) }
 
+    /// Those the server hasn't heard, or hasn't heard all of.
+    func unsavedKeys(login: String) -> [String] {
+        entries.filter { $0.item.login == login && Self.send($0) != nil }.map(\.item.key)
+    }
+
     /// Someone signed out and never came back.
     mutating func prune(now: Double) {
         let oldest = now - Self.daysKept * 86_400_000

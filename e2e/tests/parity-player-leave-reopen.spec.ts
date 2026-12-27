@@ -98,6 +98,12 @@ forEachConnectivityMode<void>('the player minimizes to the playing bar and reope
     // The bar is not drawn over the player.
     await expect(playingBar(page)).toBeHidden();
 
+    // Past the run's first five seconds: a step left sooner counts as skipped, and a routine with nothing
+    // done ends with no review.
+    await player.getByRole('button', { name: 'Resume' }).click();
+    await expect(player.getByRole('heading', { name: 'Run' })).toBeVisible({ timeout: 15_000 });
+    await expect(player.getByRole('timer')).toHaveText(/^4:([0-4]\d|5[0-4])$/, { timeout: 15_000 });
+
     // End asks once, and the run waits for its review; the bar says so.
     await player.getByRole('button', { name: 'End', exact: true }).click();
     await page.getByRole('dialog', { name: `End ${NAME}?` }).getByRole('button', { name: 'End' }).click();

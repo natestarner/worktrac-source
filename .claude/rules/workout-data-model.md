@@ -50,11 +50,22 @@ stricter**; don't align the two.
 - Stored in the unit entered, never converted. Pace is worked out, never stored.
 - Not part of a set's import identity.
 
+## Warm-ups (`workout_sets.warmup`)
+
+- **Counts as a workout, a day and active time, and as nothing else**: not a set, reps, volume, a record, a
+  target, a suggestion or a prefill. One predicate: `SetMeasures#isWorkingSet` / `formulas.js#isWorkingSet`.
+  Anything new that counts or ranks sets asks it.
+- Set only by an edit. **Absent on an edit keeps the mark**, `false` takes it off: older apps and the Watch
+  don't know of it.
+- Not part of a set's import identity. Huddle never marks a set, or moves a step, by itself.
+
 ## Load type (`exercises.load_type`)
 
-A second axis beside `tracking_type`: `external` (default) or `bodyweight`.
+A second axis beside `tracking_type`: `external` (default), `bodyweight` or `assisted`.
 
-- It decides only the Log screen's first set and weight label (`log-entry.md`); records never read it.
+- `external` / `bodyweight` decide only the Log screen's first set and weight label (`log-entry.md`).
+- **`assisted`: the number is HELP, and less is better.** Never weight lifted, never an est. 1RM or a volume record.
+  Read it off the set (`isAssisted(set)`), never the exercise's name. Library machines only.
 - It HAS a setter (`PUT /api/exercises/{id}/load-type`, gated; library rows refuse).
 - Lenient on write: absent or unknown is `external`, never a 400. A create resolving to an existing
   row leaves its load type alone.
@@ -77,6 +88,12 @@ insert.** Mirrored by `utils/exerciseDuplicates.js`.
 - The lookup returns a `List` (duplicates exist): own account first, then lowest id. Case-insensitive.
   Global rows count; other accounts never do.
 - Same name with a different measure is a different exercise. Never rename the existing one.
+
+## Which workout a set or an End belongs to
+
+- **By the time it was DONE, never by when it arrived** (`WorkoutSessionService#getOrCreateLiveSession`,
+  `#endWorkout`): a phone that was offline sends both late, and an End twice when its answer was lost. Judged
+  by arrival, one late workout became five, and an End closed the next workout. `LateSetsTest`.
 
 ## Sets and workouts from a timed routine
 

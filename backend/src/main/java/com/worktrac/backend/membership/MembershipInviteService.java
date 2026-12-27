@@ -661,6 +661,12 @@ public class MembershipInviteService {
      */
     @Transactional
     public Optional<String> revoke(AccountAccess access, Long personId) {
+        return revoke(access, personId, false);
+    }
+
+    /** The same for a person about to be removed ({@code PersonRemovalService}), which only changes what the email says. */
+    @Transactional
+    public Optional<String> revoke(AccountAccess access, Long personId, boolean personRemoved) {
         Long accountId = access.accountId();
         // Through the guard so a person outside this household 404s rather than confirming they
         // exist somewhere.
@@ -721,7 +727,8 @@ public class MembershipInviteService {
         boolean wasOnlyAnInvitation = !hadMembership;
         revokedEmail.ifPresent(email -> events.publishEvent(new MembershipRevokedEvent(
                 email, accountNameFor(accountId), ownerNameFor(accountId), wasOnlyAnInvitation,
-                loginDeleted, AccountVocab.forPlan(subscriptionService.entitledPlan(accountId)).account())));
+                loginDeleted, AccountVocab.forPlan(subscriptionService.entitledPlan(accountId)).account(),
+                personRemoved)));
 
         return revokedEmail;
     }

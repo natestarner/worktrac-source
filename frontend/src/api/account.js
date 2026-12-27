@@ -19,6 +19,11 @@ export function setMuscleMap(enabled) {
   return apiClient.put('/api/account/muscle-map', { enabled });
 }
 
+// The plates the household owns, for one unit: { '45': 2, … } pairs, or null for a full gym set. Owner only.
+export function setHouseholdPlates(unit, pairs) {
+  return apiClient.put('/api/account/plates', { unit, pairs });
+}
+
 // `reconfirmation` is the Apple / Google proof ({ provider, idToken, nonce, appleAuthorizationCode?,
 // appleRedirectUri? }) a login with no password sends instead of `password` -- and that a login with
 // Apple connected must send (with Apple's code) so Huddle's Apple sign-in can be revoked first.

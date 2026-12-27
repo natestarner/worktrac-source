@@ -47,9 +47,11 @@ test.describe('routines list', () => {
     await addExerciseToRoutine(page, PRESS);
     await page.getByRole('button', { name: 'Save routine' }).click();
 
-    // The card: its name, one meta line, the drawings as one item, the last line and a round Start.
+    // The card: what kind of workout it is, its name, the drawings as one item, its size, when it was done
+    // and a round Start.
     const card = routineCard(page, 'Zorp Push');
-    await expect(card.getByText('2 exercises', { exact: true })).toBeVisible();
+    await expect(card.getByText('Upper push', { exact: true })).toBeVisible();
+    await expect(card.getByText('2 exercises · Self-paced', { exact: true })).toBeVisible();
     await expect(card.getByRole('img', { name: `2 exercises: ${BENCH}, ${PRESS}` })).toBeVisible();
     await expect(card.getByText('Not done yet', { exact: true })).toBeVisible();
     await expect(card.getByRole('button', { name: 'Start Zorp Push', exact: true })).toBeVisible();

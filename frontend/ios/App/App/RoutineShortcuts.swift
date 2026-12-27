@@ -132,12 +132,17 @@ struct StartRoutineIntent: AppIntent {
 struct HuddleShortcuts: AppShortcutsProvider {
     static var shortcutTileColor: ShortcutTileColor = .orange
 
-    /// One phrase (Nate, Dec 19). `.applicationName` is the display name, so Huddle Lower answers to
+    /// "Start" and "Open" do the same (Nate, 2026-12-26, having said "open" without thinking and landed on
+    /// Log with nothing started). "Open Huddle" names no routine, so Siri just opens the app. Every phrase
+    /// counts once per routine toward Apple's limit of 1,000. `.applicationName` is the display name, so Huddle Lower answers to
     /// "Huddle Lower" and neither app starts the other's routines.
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: StartRoutineIntent(),
-            phrases: ["Start \(\.$routine) in \(.applicationName)"],
+            phrases: [
+                "Start \(\.$routine) in \(.applicationName)",
+                "Open \(\.$routine) in \(.applicationName)",
+            ],
             shortTitle: "Start Routine",
             systemImageName: "figure.strengthtraining.traditional"
         )

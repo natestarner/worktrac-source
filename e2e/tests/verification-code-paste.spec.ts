@@ -38,19 +38,20 @@ test.describe('pasting the emailed code', () => {
     await expect(field).toHaveValue('482913');
   });
 
-  // "Paste code" reads the clipboard itself, so pasting never depends on iOS's edit menu, which the
-  // App Store app's confirm screen did not show (TestFlight 1.4). Chromium only: it is the engine
-  // Playwright can grant clipboard access to.
-  test('"Paste code" fills the box from the clipboard', async ({ page, context, browserName }) => {
+  // A real copy and paste, over a code already in the box: the new one replaces it. Chromium only: it
+  // is the engine Playwright can grant clipboard access to.
+  test('an ordinary paste replaces the code that was there', async ({ page, context, browserName }) => {
     test.skip(browserName !== 'chromium', 'clipboard permissions are Chromium-only in Playwright');
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/forgot-password');
     await page.getByPlaceholder('you@example.com').fill(`huddle+e2e-nobody-${Date.now()}@starner.co`);
     await page.getByRole('button', { name: 'Send reset code' }).click();
-    await page.evaluate(() => navigator.clipboard.writeText('Your code is 482 913'));
+    const field = page.getByLabel('Reset code', { exact: true });
+    await field.fill('111111');
 
-    await page.getByRole('button', { name: 'Paste code' }).click();
-    await expect(page.getByLabel('Reset code', { exact: true })).toHaveValue('482913');
+    await page.evaluate(() => navigator.clipboard.writeText('Your code is 482 913. It expires in 15 minutes.'));
+    await field.press('ControlOrMeta+v');
+    await expect(field).toHaveValue('482913');
   });
 
   // TestFlight 1.4 build 34: "something happens in the background whenever I click into the box".

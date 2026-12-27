@@ -13,8 +13,8 @@ class MainViewController: CAPBridgeViewController {
     /// prescribe for local plugins. Today: the App Store storefront lookup, Apple's rating request
     /// (lib/native/review.js), In-App Purchase (lib/native/purchases.js), Siri's routine starts
     /// (lib/native/shortcuts.js), the Lock Screen card (lib/native/liveActivity.js), the workout that
-    /// keeps it current (lib/native/workoutSession.js), the Apple Watch (lib/native/watch.js) and saving
-    /// workouts to Apple Health (lib/native/health.js).
+    /// keeps it current (lib/native/workoutSession.js), the Apple Watch (lib/native/watch.js), saving
+    /// workouts to Apple Health (lib/native/health.js) and the "This week" widget (lib/native/widgets.js).
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(StorefrontPlugin())
         bridge?.registerPluginInstance(AppReviewPlugin())
@@ -24,6 +24,7 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(WatchPlugin())
         bridge?.registerPluginInstance(WorkoutSessionPlugin())
         bridge?.registerPluginInstance(HealthSavePlugin())
+        bridge?.registerPluginInstance(WidgetsPlugin())
     }
 
     override func viewDidLoad() {

@@ -172,7 +172,7 @@ controls.
 - **On the web Apple takes the exact box of Google's own button** (44px pill, at most 400px wide,
   `matchGoogle`), because Google's iframe cannot be resized and Apple's rule is "no smaller than
   the other sign-in buttons". `renderGoogleButton` asks Google for `shape: 'pill'` to match.
-- **In the app both buttons are ours and stay `btn-lg`**, the size of "Log in", which is what App
+- **In the app both buttons are ours and stay `btn-lg`**, the size of "Sign in", which is what App
   Review checks (`SocialSignIn.test.jsx` pins the classes).
 - **With no Google button on the web, Apple keeps the full size.** Pinned in
   `ProviderButtons.matchedPair.test.jsx`.
@@ -180,7 +180,7 @@ controls.
 ## The sign-in screens: agreement, failures, the last-used caption
 
 - **⚠️ The Terms line sits under the name step's Create button** (`SocialSignIn`'s `SignUpDetails`).
-  That step is where an Apple / Google account is created, and it is reachable from **Log in**,
+  That step is where an Apple / Google account is created, and it is reachable from **Sign in**,
   which shows no Terms of its own. Register hides its own line while the step is up, so exactly one
   agreement is on screen. `social-sign-in.spec.ts` pins both; its Register test waits on the step's
   "Welcome to Huddle" heading, NOT "Your name" (Register's own form has that field, which made the

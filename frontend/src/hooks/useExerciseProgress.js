@@ -1,0 +1,56 @@
+import { useMemo } from 'react';
+import { VIEWER_ZONE, useStatsFromHistory } from './useStatsFromHistory';
+import { useDistanceStyles } from './useDistanceStyles';
+import { exerciseProgress, exercisesInPeriod, bestAtEachRepCount } from '../utils/exerciseProgress';
+import { exerciseRecords, prBoard } from '../utils/statsFromHistory';
+
+// One exercise's page on Trends, derived from the History this device holds, as useTrendsOverview derives the tab:
+//
+//   progress  its workouts in the range, its kind and its totals; null when it has no sets here
+//   records   its bests, whatever the range (on Free, all this device holds: the last 90 days)
+//   repBests  the heaviest set at each rep count, or null
+//   all       every exercise this person has logged, by name, for the picker: { exerciseId, exerciseName }
+//   next      the one after it in Trends' list for this range, wrapping round; null when it is alone
+export function useExerciseProgress(personId, exerciseId, weeks) {
+  const stats = useStatsFromHistory(personId);
+  const styles = useDistanceStyles();
+  const { digests } = stats;
+  const ready = stats.status === 'ready';
+  const windowStart = stats.historyWindow?.windowStart ?? null;
+  const style = styles.get(exerciseId) ?? null;
+  // Stands in for Date.now(): the range only moves with the calendar date.
+  const day = new Date().toDateString();
+
+  /* eslint-disable react-hooks/exhaustive-deps */
+  const progress = useMemo(
+    () =>
+      ready ? exerciseProgress(digests, exerciseId, { weeks, zone: VIEWER_ZONE, now: Date.now(), windowStart, style }) : null,
+    [ready, digests, exerciseId, weeks, windowStart, style, day],
+  );
+  const inPeriod = useMemo(
+    () => (ready ? exercisesInPeriod(digests, { weeks, zone: VIEWER_ZONE, now: Date.now(), windowStart, styles }) : []),
+    [ready, digests, weeks, windowStart, styles, day],
+  );
+  /* eslint-enable react-hooks/exhaustive-deps */
+  const records = useMemo(
+    () => (ready ? exerciseRecords(digests, exerciseId, { zone: VIEWER_ZONE }) : null),
+    [ready, digests, exerciseId],
+  );
+  const repBests = useMemo(() => (ready ? bestAtEachRepCount(digests, exerciseId) : null), [ready, digests, exerciseId]);
+  const all = useMemo(() => (ready ? prBoard(digests) : []), [ready, digests]);
+
+  const at = inPeriod.findIndex((e) => e.exerciseId === exerciseId);
+  const following = inPeriod[(at + 1) % inPeriod.length];
+  return {
+    progress,
+    records,
+    repBests,
+    all,
+    next: following && following.exerciseId !== exerciseId ? following : null,
+    style,
+    loading: stats.status === 'loading',
+    unavailable: stats.status === 'unavailable',
+    isFetching: stats.isFetching,
+    updatedAt: stats.updatedAt,
+  };
+}

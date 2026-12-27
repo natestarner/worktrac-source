@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchTrigger } from './support/exercises';
+import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchTrigger, workoutBar } from './support/exercises';
 
 // The header's account-holder dropdown trigger shows the primary person's name too, so
 // an unscoped getByRole('button', { name: /Name/ }) can match both it and that person's
@@ -107,7 +107,7 @@ test.describe('Multi-person switching', () => {
 
     await page.getByLabel('Email', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill('password123');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     // Alex (still the active person from before logout) lands on Log, not Trends.
     await expect(page).toHaveURL(/\/app\/log/);
@@ -173,7 +173,7 @@ test.describe('Multi-person switching', () => {
 
     await page.getByLabel('Email', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill('password123');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     await expect(page).toHaveURL(/\/app\/log/);
 
@@ -259,6 +259,6 @@ test.describe('Multi-person switching', () => {
     // Both surfaces clear, and so does the bar that hosted them.
     await expect(restReadout(page)).toHaveCount(0);
     await expect(restRing(page, 'Alex')).toHaveCount(0);
-    await expect(page.getByText(/Session in progress/)).toHaveCount(0);
+    await expect(workoutBar(page)).toHaveCount(0);
   });
 });

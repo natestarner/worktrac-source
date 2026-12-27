@@ -10,6 +10,7 @@ import {
   markStepSaved,
   needsReps,
   needsWeight,
+  exercisesIn,
   reviewLines,
   reviewRows,
   reviewWrites,
@@ -234,8 +235,9 @@ describe('markStepSaved', () => {
 });
 
 describe('savedSummary', () => {
-  it('counts exercises: done when any round is ticked or already saved', () => {
-    const line = (...rounds) => ({ rounds });
+  it('counts steps: done when any round is ticked or already saved', () => {
+    let base = 0;
+    const line = (...rounds) => ({ rounds, base: base++ });
     expect(
       savedSummary([
         line({ ticked: true }, { ticked: false }),
@@ -243,6 +245,20 @@ describe('savedSummary', () => {
         line({ ticked: false }, { ticked: false }),
       ]),
     ).toEqual({ done: 2, total: 3, skipped: 1 });
+  });
+});
+
+describe('exercisesIn', () => {
+  it('counts an exercise once however many steps it has, and one done instead as the one it replaced', () => {
+    const at = (exerciseId, chosen) => ({ exerciseId, exerciseName: `E${exerciseId}`, stepMode: 'until_done', durationSeconds: null, targets: {}, chosen });
+    const run = createRun({
+      key: 'run', routineId: 5, routineName: 'Pyramid', now: T0,
+      steps: [at(1), at(2), at(1), at(2, { 7: { exerciseId: 9, exerciseName: 'E9', trackingType: 'strength' } })],
+      people: [{ personId: 7, runKey: 'rk7', groupKey: null, startedAt: '2026-12-07T18:00:00.000Z' }],
+    });
+    const lines = reviewLines(reviewRows(run, 7));
+    expect(lines.map((l) => l.exerciseId)).toEqual([1, 2, 1, 9]);
+    expect(exercisesIn(lines)).toBe(2);
   });
 });
 

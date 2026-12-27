@@ -152,8 +152,7 @@ class RoutineControllerTest extends AbstractIntegrationTest {
         assertEquals(exerciseIds.get(1), reloaded.get(1).get("exerciseId").asLong());
         assertEquals(exerciseIds.get(0), reloaded.get(2).get("exerciseId").asLong());
 
-        // update() clears and re-applies, so dropping one copy must leave the other -- and the
-        // repeated auto-favorite (RoutineService#favorite runs per occurrence) must stay a no-op.
+        // update() clears and re-applies, so dropping one copy must leave the other.
         String updateBody = objectMapper.writeValueAsString(
                 Map.of("name", "Cycle", "exercises", asRequest(List.of(exerciseIds.get(0), exerciseIds.get(1)))));
         String updateResponse = mockMvc.perform(put("/api/people/" + personId + "/routines/" + routineId)

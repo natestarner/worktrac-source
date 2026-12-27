@@ -92,7 +92,7 @@ describe('useLiveSession suppresses a session this device already ended', () => 
 // vanish from "This workout" despite having synced fine.
 // See docs/incidents/2026-08-12-provisional-live-session-restored-as-fresh.md.
 //
-// Suppression would be wrong here (that would kill the offline "Session in progress" banner) --
+// Suppression would be wrong here (that would kill the offline "Workout in progress" banner) --
 // what it needs is to never count as fresh.
 describe('useLiveSession revalidates a provisional session restored from the persisted cache', () => {
   const PROVISIONAL = { id: null, startedAt: '2026-08-12T09:00:00Z' };
@@ -152,7 +152,7 @@ describe('useLiveSession revalidates a provisional session restored from the per
   });
 
   // Offline the revalidation simply pauses, so the placeholder keeps rendering. If this ever
-  // blanked, a reload mid-outage would lose the "Session in progress" banner and the pill dot for
+  // blanked, a reload mid-outage would lose the "Workout in progress" banner and the pill dot for
   // the rest of the outage -- trading one bug for a worse one.
   it('keeps rendering the placeholder while offline instead of blanking it', async () => {
     onlineManager.setOnline(false);

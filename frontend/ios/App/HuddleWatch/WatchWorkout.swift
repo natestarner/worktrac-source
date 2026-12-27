@@ -15,6 +15,9 @@ struct WatchPlan: Codable {
         /// The one it was logged under, when that was here.
         var key: String?
 
+        /// Not on Huddle's server yet, as far as this Watch has heard: here, or in the iPhone's queue.
+        var waiting: Bool?
+
         var canChange: Bool { id != nil || key != nil }
     }
 
@@ -351,6 +354,8 @@ struct WatchWorkout: Codable {
     /// Sets logged here that the iPhone's plan has had, and since when it no longer does.
     private var seen: Set<String>?
     private var gone: [String: Double]?
+    /// Keys of what the iPhone has stored and the server doesn't have.
+    private var unsaved: Set<String>?
 
     /// As the page counts it (utils/restTarget.js): past this they have wandered off.
     static let restCeiling = 600_000.0
@@ -463,19 +468,25 @@ struct WatchWorkout: Codable {
         let since = finishedAt[id] ?? 0
         let mine = sets.filter { $0.personId == id && $0.exerciseId == exerciseId && $0.loggedAt > since }
         let theirs = person(id)?.numbers[exerciseId]?.today ?? []
-        let ours = Set(found(in: theirs, id, exerciseId).values)
+        let pairs = found(in: theirs, id, exerciseId), ours = Set(pairs.values)
         // One without a time is as old as its workout, which may be the one that ended here.
         let started = person(id)?.workout?.startedAt ?? plan?.at ?? 0
         let planned = theirs.indices.filter { (theirs[$0].at ?? started) > since && !ours.contains($0) }.map { theirs[$0] }
             .compactMap { fact -> WatchPlan.SetFacts? in
                 guard let edit = fact.id.flatMap({ edits?[$0] }) else { return fact }
                 return edit.deleted ? nil : WatchPlan.SetFacts(
-                    weight: edit.weight, reps: edit.reps, seconds: edit.durationSeconds, at: fact.at, id: fact.id)
+                    weight: edit.weight, reps: edit.reps, seconds: edit.durationSeconds, at: fact.at, id: fact.id,
+                    waiting: isWaiting(Self.editKey(edit.setId)) ? true : fact.waiting)
             }
         return (planned + mine.filter { !$0.undone }.map {
-            WatchPlan.SetFacts(weight: $0.weight, reps: $0.reps, seconds: $0.durationSeconds, at: $0.loggedAt, key: $0.key)
+            WatchPlan.SetFacts(
+                weight: $0.weight, reps: $0.reps, seconds: $0.durationSeconds, at: $0.loggedAt, key: $0.key,
+                waiting: isWaiting($0.key) ? true : pairs[$0.key].flatMap { theirs[$0].waiting })
         }).sorted { ($0.at ?? 0) < ($1.at ?? 0) }
     }
+
+    /// Still here, or on the iPhone and not yet saved.
+    private func isWaiting(_ key: String) -> Bool { outbox.contains { $0.key == key } || unsaved?.contains(key) == true }
 
     /// The exercises of this workout with their sets, the latest first.
     func doneToday(_ id: Int) -> [(exerciseId: Int, sets: Int)] {
@@ -674,13 +685,14 @@ struct WatchWorkout: Codable {
     mutating func restore(_ stored: WatchPlan) { if stored.v == WatchPlan.version { plan = stored } }
 
     /// A new plan. `held`: what the page has yet to take, so the plan can't know about it.
-    mutating func take(_ new: WatchPlan?, login newLogin: String?, held: Set<String>, now: Double) {
+    mutating func take(_ new: WatchPlan?, login newLogin: String?, held: Set<String>, unsaved: Set<String> = [], now: Double) {
         if login != newLogin {
             // Another sign-in. The outbox stays: each item names its own.
             let outbox = self.outbox
             self = WatchWorkout()
             (self.outbox, login) = (outbox, newLogin)
         }
+        self.unsaved = unsaved
         guard let new = new, new.v == WatchPlan.version else {
             plan = nil
             return

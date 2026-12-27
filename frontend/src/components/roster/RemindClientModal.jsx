@@ -48,7 +48,7 @@ export default function RemindClientModal({ client, onClose, onSent }) {
         It goes to their iPhone if they allow notifications from Huddle, or to their email. You can send one a day.
       </p>
       <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-        <Button onClick={onClose} style={{ flex: 1 }}>Cancel</Button>
+        <Button variant="quiet" onClick={onClose} style={{ flex: 1 }}>Cancel</Button>
         <Button variant="primary" onClick={handleSend} style={{ flex: 1 }}>Send reminder</Button>
       </div>
     </Modal>

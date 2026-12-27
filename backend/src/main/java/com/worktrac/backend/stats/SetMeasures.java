@@ -27,14 +27,21 @@ public class SetMeasures {
         this.unitConverter = unitConverter;
     }
 
+    // Whether a set counts: toward set and rep totals, targets, and as somewhere to start the next one. All
+    // but a warm-up (V195), which is done to get ready and says nothing about what somebody can lift. The
+    // workout it is in still counts as a workout, and its time as time. Mirrored by formulas.js#isWorkingSet.
+    public static boolean isWorkingSet(WorkoutSet set) {
+        return !set.isWarmup();
+    }
+
     // Whether a set competes for the records ranked by comparableValue (est. 1RM, Longest time). A
-    // weight or reps not recorded ranks for nothing (its 0 means "unknown", not bodyweight or a failed set). A Countdown's hold
+    // warm-up ranks for nothing, and neither does a weight or reps not recorded (its 0 means "unknown", not bodyweight or a failed set). A Countdown's hold
     // DOES rank on its time (Nate, Dec 8: the review lets the time be lowered, so one left as it is
     // was held for the whole countdown). A lift with 0 reps never does: it is a failed attempt, and
     // 1,000 lb x 0 took the PR for top weight and est. 1RM (Duet, 2026-12-25). Mirrored by
     // formulas.js#ranksOnValue and pinned by the shared set-measure cases.
     public static boolean ranksOnValue(WorkoutSet set) {
-        return !set.isWeightNotRecorded() && !set.isRepsNotRecorded() && didWork(set);
+        return isWorkingSet(set) && !set.isWeightNotRecorded() && !set.isRepsNotRecorded() && didWork(set);
     }
 
     // A hold carries reps 0, so its time is what says it was done.
@@ -46,7 +53,7 @@ public class SetMeasures {
     // best set volume) and adds to volume. A Countdown's load still counts; an unknown weight, or one
     // never lifted (0 reps), does not. Mirrored by formulas.js#ranksOnWeight.
     public static boolean ranksOnWeight(WorkoutSet set) {
-        return !set.isWeightNotRecorded() && !set.isRepsNotRecorded() && didWork(set);
+        return isWorkingSet(set) && !set.isWeightNotRecorded() && !set.isRepsNotRecorded() && didWork(set);
     }
 
     // How far a set went, in whole hundred-thousandths of a meter: every stored distance is hundredths of
@@ -92,11 +99,11 @@ public class SetMeasures {
 
     // Whether a set has a number to show as "Last time": its time, its reps, or a load. One saved from a
     // timed routine with none of them has none, and a load of 0 is only "bodyweight", so without reps it
-    // says nothing either. Mirrored by formulas.js#setHasNumbers and pinned by the shared set-measure
+    // says nothing either. Nor does a warm-up: "Last time" is there to be beaten. Mirrored by formulas.js#setHasNumbers and pinned by the shared set-measure
     // cases.
     public static boolean hasNumbers(WorkoutSet set) {
-        return set.getDurationSeconds() != null || !set.isRepsNotRecorded()
-                || (!set.isWeightNotRecorded() && set.getWeight().signum() != 0);
+        return isWorkingSet(set) && (set.getDurationSeconds() != null || !set.isRepsNotRecorded()
+                || (!set.isWeightNotRecorded() && set.getWeight().signum() != 0));
     }
 
     // A set's active time (Trends' Time, the consistency grid's minutes): a hold's seconds, or the time
@@ -108,6 +115,11 @@ public class SetMeasures {
         }
         return set.getElapsedSeconds() == null ? 0 : set.getElapsedSeconds();
     }
+
+    // An assisted machine's number is HELP: the counterweight lifts that much of the person. So less of it
+    // is the better set, however many reps the easier one had, then more reps at the same help. A set with
+    // no help is the best of them. Nothing says how strong that makes anyone (it needs their body weight),
+    // so there is no estimate and no top weight, and help is in no volume (SessionVolume).
 
     // Top weight: the load on the bar, in pounds so a kg set and an lb set rank together. Weight 0
     // is a bodyweight set, which is why the top-weight record never fires for one (0 is not a
@@ -137,7 +149,34 @@ public class SetMeasures {
     }
 
     public BigDecimal comparableValue(WorkoutSet set) {
+        if (set.isAssisted()) {
+            return weightLb(set).negate();
+        }
         return comparableValue(set.getWeight(), set.getReps(), set.getDurationSeconds(), set.getUnit());
+    }
+
+    // What decides between two sets of equal value: the heavier load, or on an assisted machine more reps.
+    private BigDecimal tiebreak(WorkoutSet set) {
+        return set.isAssisted() ? BigDecimal.valueOf(set.getReps()) : weightLb(set);
+    }
+
+    // Reps with nothing added: ranked by a rep count, where a loaded lift is ranked by pounds. Not on an
+    // assisted machine, where 0 is the least help of all.
+    public static boolean isBodyweightReps(WorkoutSet set) {
+        return !set.isAssisted() && set.getDurationSeconds() == null && set.getWeight().signum() == 0;
+    }
+
+    // Whether `set` is a better set of an exercise than `best`: the one ranking of whole sets. A set with
+    // weight on it is above any set of reps without, however many (Nate, Dec 26, 2026: 35 pull-ups held the
+    // PRs board over 25 lb x 8, a rep count beating pounds). Then the higher value, then the tiebreak; a
+    // full tie is not better. Mirrored by formulas.js#outranks and pinned by the shared "outranks" cases.
+    public boolean outranks(WorkoutSet set, WorkoutSet best) {
+        boolean repsOnly = isBodyweightReps(set);
+        if (repsOnly != isBodyweightReps(best)) {
+            return !repsOnly;
+        }
+        int byValue = comparableValue(set).compareTo(comparableValue(best));
+        return byValue > 0 || (byValue == 0 && tiebreak(set).compareTo(tiebreak(best)) > 0);
     }
 
     // Epley's formula multiplies weight by a reps-based factor, so at weight == 0 (a bodyweight set

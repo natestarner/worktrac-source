@@ -82,6 +82,13 @@ export function formatDateLabel(localDateStr) {
   return localeFormat(d, MONTH_DAY);
 }
 
+// A day in a sentence or under a chart, "Oct 1", with the year once it isn't this one. Never "Today" or
+// "Yesterday", which read wrongly after "since".
+export function formatShortDay(iso) {
+  const date = new Date(iso);
+  return localeFormat(date, date.getFullYear() === new Date().getFullYear() ? MONTH_DAY : MONTH_DAY_YEAR);
+}
+
 // A day as a heading: "Today", "Yesterday", "Sunday, Dec 20", and with the year once it isn't this one.
 // `relative: false` never says Today or Yesterday, for a heading that names which day is being changed.
 export function formatDayHeading(localDateStr, { relative = true } = {}) {

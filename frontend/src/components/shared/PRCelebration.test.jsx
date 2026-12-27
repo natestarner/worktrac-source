@@ -1,16 +1,20 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import PRCelebration from './PRCelebration';
 import { useUI } from '../../context/UIContext';
 
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 
-// The celebration payload is { exerciseName, prs: [{ type, valueText, caption }], firstTime }.
+// The celebration payload is { exerciseName, picture, prs: [{ type, valueText, caption, gain }], climb, firstTime }.
 // ExerciseDetail decides every string; this component only lays them out. That split is the fix
 // for the weighted-hold regression pinned below -- see PRCelebration.jsx's header.
 function celebrate(exerciseName, prs, firstTime = false) {
   return { exerciseName, prs, firstTime };
 }
+
+// The large number is drawn as "208" beside a small "lb", so it is asked for by its whole text.
+const bigNumber = () => document.querySelector('.pr-card-number').textContent;
+const caption = () => document.querySelector('.pr-card-caption').textContent;
 
 describe('PRCelebration', () => {
   it('renders nothing when there is no active celebration', () => {
@@ -28,10 +32,8 @@ describe('PRCelebration', () => {
     });
     render(<PRCelebration />);
 
-    expect(screen.getByText('208 lb')).toBeInTheDocument();
-    // The measure is named by the badge now, not by the caption -- see PrBadge's `label`.
-    expect(screen.getByText('Est. 1RM')).toBeInTheDocument();
-    expect(screen.getByText('185 lb × 5')).toBeInTheDocument();
+    expect(bigNumber()).toBe('208 lb');
+    expect(caption()).toBe('Est. 1RM · 185 lb × 5');
   });
 
   it('shows reps instead of the weight/1RM calc for a bodyweight PR', () => {
@@ -43,13 +45,12 @@ describe('PRCelebration', () => {
     });
     render(<PRCelebration />);
 
-    expect(screen.getByText('12 reps')).toBeInTheDocument();
-    expect(screen.getByText('Bodyweight')).toBeInTheDocument();
+    expect(bigNumber()).toBe('12 reps');
     // ⚠️ THE BADGE MUST NOT SAY "Est. 1RM" HERE. A bodyweight record is a rep count, and calling
     // it an estimated 1RM is the "rep count wearing a costume" mistake trends.md forbids -- the
     // rule is name all three cases or name none.
     expect(screen.queryByText(/Est\. 1RM/)).not.toBeInTheDocument();
-    expect(screen.getByText('Most reps')).toBeInTheDocument();
+    expect(caption()).toBe('Most reps · Bodyweight');
   });
 
   // THE REGRESSION. The caption used to be a boolean this component turned into the literal word
@@ -58,15 +59,14 @@ describe('PRCelebration', () => {
   it('names the load on a weighted hold instead of calling it bodyweight', () => {
     useUI.mockReturnValue({
       celebration: celebrate('Weighted Plank', [
-        { type: 'est1rm', label: 'Longest time', valueText: '1:00 hold', caption: 'Weighted · 25 lb' },
+        { type: 'est1rm', label: 'Longest time', valueText: '1:00', caption: 'Weighted · 25 lb' },
       ]),
       dismissCelebration: vi.fn(),
     });
     render(<PRCelebration />);
 
-    expect(screen.getByText('1:00 hold')).toBeInTheDocument();
-    expect(screen.getByText('Weighted · 25 lb')).toBeInTheDocument();
-    expect(screen.queryByText('Bodyweight')).not.toBeInTheDocument();
+    expect(bigNumber()).toBe('1:00');
+    expect(caption()).toBe('Longest time · Weighted · 25 lb');
   });
 
   it('draws a clock beside Longest time, and a trophy for a loaded estimate', () => {
@@ -102,14 +102,14 @@ describe('PRCelebration', () => {
   it('still says bodyweight for a hold with no weight on it', () => {
     useUI.mockReturnValue({
       celebration: celebrate('Plank', [
-        { type: 'est1rm', label: 'Longest time', valueText: '1:00 hold', caption: 'Bodyweight' },
+        { type: 'est1rm', label: 'Longest time', valueText: '1:00', caption: 'Bodyweight' },
       ]),
       dismissCelebration: vi.fn(),
     });
     render(<PRCelebration />);
 
-    expect(screen.getByText('1:00 hold')).toBeInTheDocument();
-    expect(screen.getByText('Bodyweight')).toBeInTheDocument();
+    expect(bigNumber()).toBe('1:00');
+    expect(caption()).toBe('Longest time · Bodyweight');
   });
 
   describe('more than one record at once', () => {
@@ -126,8 +126,9 @@ describe('PRCelebration', () => {
       render(<PRCelebration />);
 
       expect(screen.getAllByText('New PR!')).toHaveLength(1);
-      expect(screen.getByText('315 lb')).toBeInTheDocument();
-      expect(screen.getByText('346.5 lb')).toBeInTheDocument();
+      // The estimate is the large one, since its caption names the whole set. The rest are rows.
+      expect(bigNumber()).toBe('346.5 lb');
+      expect(within(screen.getByRole('list')).getByText('315 lb')).toBeInTheDocument();
     });
 
     // The headline is pinned copy: ~18 e2e specs assert getByText('New PR!'), and Playwright's
@@ -145,8 +146,8 @@ describe('PRCelebration', () => {
       render(<PRCelebration />);
 
       expect(screen.getByText('New PR!')).toBeInTheDocument();
-      expect(screen.getByText('5400 lb')).toBeInTheDocument();
-      expect(screen.getByText('5 sets this workout')).toBeInTheDocument();
+      const rows = screen.getAllByRole('listitem').map((row) => row.textContent);
+      expect(rows).toEqual(['Top weight225 lb', 'Volume5400 lb']);
     });
   });
 
@@ -156,7 +157,7 @@ describe('PRCelebration', () => {
     // "New PR!" on 5 of 6 sets. Same card, quieter: see PRCelebration.jsx's header.
     const STARTING_MARK = [{ type: 'startingMark', valueText: '135 lb × 8', caption: 'Your starting mark' }];
     const confettiIn = (container) =>
-      Array.from(container.querySelectorAll('span')).filter((el) => (el.getAttribute('style') || '').includes('confettiFall'));
+      container.querySelectorAll('.confetti-piece');
 
     it('says "First <exercise>", shows the set as the starting mark, and says what beating it means', () => {
       useUI.mockReturnValue({ celebration: celebrate('Barbell Bench Press', STARTING_MARK, true), dismissCelebration: vi.fn() });
@@ -203,9 +204,90 @@ describe('PRCelebration', () => {
       const { container } = render(<PRCelebration />);
 
       expect(screen.getByRole('dialog', { name: 'New PR!' })).toBeInTheDocument();
-      expect(screen.getByText('Est. 1RM')).toBeInTheDocument();
+      expect(caption()).toBe('Est. 1RM · 105 lb × 3');
       expect(screen.queryByText('Beat it and it’s a new PR.')).not.toBeInTheDocument();
       expect(confettiIn(container).length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('what it beat, and the climb', () => {
+    const POINTS = [
+      { value: 191.2, startedAt: '2026-01-05T10:00:00Z', label: '191.2 lb', bare: '191.2' },
+      { value: 215, startedAt: '2026-02-05T10:00:00Z', label: '215 lb', bare: '215' },
+      { value: 228, startedAt: '2026-03-05T10:00:00Z', label: '228 lb', bare: '228' },
+    ];
+    const RECORD = {
+      ...celebrate('Bench Press', [
+        { type: 'heaviest', valueText: '180 lb', caption: 'for 8 reps', gain: { words: '5 lb', short: '+5 lb' } },
+        { type: 'est1rm', label: 'Est. 1RM', valueText: '228 lb', caption: '180 lb × 8', gain: { words: '13 lb', short: '+13 lb' } },
+      ]),
+      climb: { points: POINTS, gain: { words: '36.8 lb', short: '+36.8 lb' }, prs: 4, past: false },
+    };
+    function open(celebration = RECORD) {
+      const dismissCelebration = vi.fn();
+      useUI.mockReturnValue({ celebration, dismissCelebration });
+      return { ...render(<PRCelebration />), dismissCelebration };
+    }
+
+    it('says how much the lead record beat, and each other one beside its row', () => {
+      open();
+      expect(screen.getByText('Beat your best by 13 lb')).toBeInTheDocument();
+      expect(within(screen.getByRole('listitem')).getByText('+5 lb')).toBeInTheDocument();
+    });
+
+    it('leaves that line out when the old best is unknown', () => {
+      open({ ...RECORD, prs: [{ ...RECORD.prs[1], gain: null }] });
+      expect(screen.queryByText(/Beat your best/)).not.toBeInTheDocument();
+    });
+
+    it('draws the climb with its gain, its start and how many PRs it took', () => {
+      open();
+      expect(document.querySelector('.pr-climb')).toHaveAccessibleName(/^From 191\.2 lb on Jan 5.* to 228 lb today$/);
+      expect(document.querySelector('.pr-card-climb-gain')).toHaveTextContent('+36.8 lb');
+      expect(document.querySelector('.pr-card-climb-since')).toHaveTextContent(/^since Jan 5.*, over 4 PRs$/);
+    });
+
+    it('turns by button and by arrow key, and never closes for it', () => {
+      const { dismissCelebration } = open();
+      fireEvent.click(screen.getByRole('button', { name: 'See your climb' }));
+      expect(screen.getByRole('button', { name: 'Back to the record' })).toBeInTheDocument();
+      fireEvent.keyDown(document, { key: 'ArrowLeft' });
+      expect(screen.getByRole('button', { name: 'See your climb' })).toBeInTheDocument();
+      fireEvent.keyDown(document, { key: 'ArrowRight' });
+      expect(screen.getByRole('button', { name: 'Back to the record' })).toBeInTheDocument();
+      expect(dismissCelebration).not.toHaveBeenCalled();
+    });
+
+    it('keeps the card for a tap on the graph, and still closes on Nice, Escape and the scrim', () => {
+      const { container, dismissCelebration } = open();
+      fireEvent.click(document.querySelector('.pr-climb'));
+      expect(dismissCelebration).not.toHaveBeenCalled();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(dismissCelebration).toHaveBeenCalledTimes(1);
+      fireEvent.click(container.firstChild);
+      expect(dismissCelebration).toHaveBeenCalledTimes(2);
+      fireEvent.click(screen.getByRole('button', { name: 'Nice' }));
+      expect(dismissCelebration.mock.calls.length).toBeGreaterThan(2);
+    });
+
+    it('has one page and no way to turn it without a climb', () => {
+      open({ ...RECORD, climb: null });
+      expect(screen.queryByRole('button', { name: 'See your climb' })).not.toBeInTheDocument();
+      expect(screen.getAllByRole('button')).toHaveLength(1);
+      fireEvent.keyDown(document, { key: 'ArrowRight' });
+      expect(screen.getByText('New PR!')).toBeInTheDocument();
+    });
+
+    it('shows the exercise’s drawing, its icon, or the dumbbell', () => {
+      const shows = (picture, kind) => {
+        const { container, unmount } = open({ ...RECORD, picture });
+        expect(container.querySelector('.pr-card-picture [data-thumb]')).toHaveAttribute('data-thumb', kind);
+        unmount();
+      };
+      shows({ name: 'Bench Press', imageKey: 'barbell-bench-press' }, 'image');
+      shows({ name: 'Dad’s Row', imageKey: 'icon-initials' }, 'icon');
+      shows({ name: 'Bench Press', imageKey: null }, 'placeholder');
+      shows(undefined, 'placeholder');
     });
   });
 

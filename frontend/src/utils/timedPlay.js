@@ -31,6 +31,7 @@
 // step on screen included); someone removed is gone from the segment they left at (the step on screen
 // included), so their review covers only the steps they were there for.
 
+import { shownStep, swapFrom } from './stepAlternatives';
 import { COUNTDOWN, MAIN, needsTime, restAfter, sectionOf } from './timedSteps';
 
 export const PLAY_VERSION = 1;
@@ -457,12 +458,37 @@ export function endIfIdle(run, now) {
 export function addPerson(run, person, now) {
   const existing = run.people.find((p) => String(p.personId) === String(person.personId));
   if (existing && existing.to == null) return run;
-  const others = run.people.filter((p) => String(p.personId) !== String(person.personId));
   const gap = existing && existing.to < run.seg ? [[existing.to, run.seg]] : [];
   const entry = existing
     ? { ...existing, to: null, gaps: [...(existing.gaps ?? []), ...gap] }
     : { ...person, from: run.seg, to: null };
-  return touched({ ...run, people: [...others, entry] }, now);
+  // Back in their own place, so nobody's tile moves.
+  const people = existing ? run.people.map((p) => (p === existing ? entry : p)) : [...run.people, entry];
+  return touched({ ...run, people }, now);
+}
+
+// One person does another exercise from this step on (utils/stepAlternatives.js). `index` is the step the
+// sheet was opened for, which the clock may have moved on from since: it is still the one they meant.
+export function swap(run, personId, index, instead, now) {
+  const caught = catchUp(run, now);
+  if (!caught?.steps[index]) return caught;
+  return touched(swapFrom(caught, personId, index, instead), now);
+}
+
+// The steps of a run with one more person's targets and choices on them, for someone who joins after it
+// started: `theirs` is buildPlaySteps for them alone.
+export function withPersonSteps(run, personId, theirs) {
+  const own = new Map((theirs ?? []).map((step) => [`${step.stepId}-${step.round}`, step]));
+  const steps = run.steps.map((step) => {
+    const mine = step.stepId == null ? null : own.get(`${step.stepId}-${step.round}`);
+    if (!mine) return step;
+    const next = { ...step };
+    for (const field of ['targets', 'chosen', 'otherTargets']) {
+      if (mine[field]?.[personId] != null) next[field] = { ...step[field], [personId]: mine[field][personId] };
+    }
+    return next;
+  });
+  return { ...run, steps };
 }
 
 // Someone drops out: gone from the segment on screen. The last person can't be removed -- End ends a
@@ -500,6 +526,14 @@ export function roundsDone(run, baseIndex) {
   return { done: rounds.filter(did).length, of: rounds.length };
 }
 
+// Whether a run that is over has nothing in it to save or show: no step anyone did, and none logged
+// from the Log page along the way (`set`).
+export function nothingDone(run) {
+  return Object.values(run.results ?? {}).every((byPerson) =>
+    Object.values(byPerson ?? {}).every((r) => !r || (r.skipped !== false && !r.set)),
+  );
+}
+
 // Whether a step was left with nobody having done it.
 export function wasSkipped(run, index) {
   const results = Object.values(run.results?.[index] ?? {});
@@ -508,7 +542,7 @@ export function wasSkipped(run, index) {
 
 // Everything the screen shows, at `now`. `remainingMs` and `progress` are null on a step that waits
 // for a tap; `routineLeftMs` is every Countdown and rest still to come plus what is left of this one,
-// and `untimedLeft` how many steps from here (this one included) have no time to add.
+// and `untimedLeft` and `timedLeft` how many steps from here (this one included) have no time, or some.
 export function viewOf(run, now) {
   if (!run) return null;
   const segments = segmentList(run);
@@ -518,9 +552,12 @@ export function viewOf(run, now) {
   const remaining = total == null ? null : Math.max(0, total - elapsed);
   let routineLeftMs = remaining ?? 0;
   let untimedLeft = segment.kind === STEP && segment.seconds == null ? 1 : 0;
+  let timedLeft = segment.kind === STEP && segment.seconds != null ? 1 : 0;
   for (let i = run.seg + 1; i < segments.length; i += 1) {
     if (segments[i].seconds != null) routineLeftMs += segments[i].seconds * 1000;
-    else if (segments[i].kind === STEP) untimedLeft += 1;
+    if (segments[i].kind !== STEP) continue;
+    if (segments[i].seconds == null) untimedLeft += 1;
+    else timedLeft += 1;
   }
   // The part on screen, its step count, and how full each part is: steps done plus the share of the
   // one under way (a step that waits fills when it is finished).
@@ -544,16 +581,17 @@ export function viewOf(run, now) {
   // What comes after this one, as a STEP: the get-ready's is the first step; a step's or a rest's is
   // the next step.
   const nextStepIndex = segment.kind === READY ? 0 : segment.step + 1;
+  const people = currentPeople(run);
   return {
     status: run.status,
     kind: segment.kind,
     segIndex: run.seg,
     segmentCount: segments.length,
     stepIndex: segment.step,
-    step: run.steps[segment.step] ?? null,
+    step: shownStep(run, segment.step, people),
     stepCount: run.steps.length,
-    nextStep: segment.kind === READY ? (run.steps[0] ?? null) : (run.steps[nextStepIndex] ?? null),
-    nextStepIndex: segment.kind === READY ? 0 : nextStepIndex,
+    nextStep: shownStep(run, nextStepIndex, people),
+    nextStepIndex,
     waits: total == null,
     elapsedMs: elapsed,
     totalMs: total,
@@ -561,8 +599,9 @@ export function viewOf(run, now) {
     progress,
     routineLeftMs,
     untimedLeft,
+    timedLeft,
     paused: run.pausedAt != null,
-    people: currentPeople(run),
+    people,
     // Rounds and sections (the player hand-off).
     rounds: run.rounds ?? 1,
     roundRest: !!segment.roundRest,
@@ -625,7 +664,8 @@ export function stepAlertsFrom(run, now, nameOf = () => null) {
       const title = next.seconds == null ? 'Ready for the next round?' : `Rest ${formatClock(next.seconds)}`;
       alerts.push({ at, title, body: upNextBody(caught, next.step + 1, nameOf) });
     } else {
-      const name = nameOf(caught.steps[next.step]?.exerciseId) ?? 'Next step';
+      const step = shownStep(caught, next.step, currentPeople(caught));
+      const name = nameOf(step?.exerciseId) ?? step?.exerciseName ?? 'Next step';
       alerts.push({ at, title: name, body: next.seconds == null ? 'Tap Done when you finish.' : formatClock(next.seconds) });
     }
   }
@@ -633,9 +673,9 @@ export function stepAlertsFrom(run, now, nameOf = () => null) {
 }
 
 function upNextBody(run, stepIndex, nameOf) {
-  const step = run.steps[stepIndex];
+  const step = shownStep(run, stepIndex, currentPeople(run));
   if (!step) return 'Last rest.';
-  const name = nameOf(step.exerciseId);
+  const name = nameOf(step.exerciseId) ?? step.exerciseName;
   return name ? `Up next: ${name}` : 'Up next.';
 }
 

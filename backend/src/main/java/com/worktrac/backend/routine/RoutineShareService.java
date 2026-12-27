@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -65,13 +66,14 @@ public class RoutineShareService {
     private final ExerciseImageRepository imageRepository;
     private final CreatorRepository creatorRepository;
     private final RoutineLinks links;
+    private final RoutineTags tags;
     private final Clock clock;
 
     public RoutineShareService(RoutineRepository routineRepository, RoutineService routineService,
                                RoutineListOrder listOrder, PersonService personService, QuotaService quotaService,
                                ExerciseService exerciseService, ExerciseRepository exerciseRepository,
                                ExerciseMuscleResolver muscleResolver, ExerciseImageRepository imageRepository,
-                               CreatorRepository creatorRepository, RoutineLinks links, Clock clock) {
+                               CreatorRepository creatorRepository, RoutineLinks links, RoutineTags tags, Clock clock) {
         this.routineRepository = routineRepository;
         this.routineService = routineService;
         this.listOrder = listOrder;
@@ -83,6 +85,7 @@ public class RoutineShareService {
         this.imageRepository = imageRepository;
         this.creatorRepository = creatorRepository;
         this.links = links;
+        this.tags = tags;
         this.clock = clock;
     }
 
@@ -175,19 +178,32 @@ public class RoutineShareService {
     }
 
     SharedRoutineDto toShared(Routine routine) {
-        return toShared(routine, creatorOf(routine), imageRepository.forExercises(exerciseIds(List.of(routine))));
+        return toShared(routine, creatorOf(routine), imageRepository.forExercises(exerciseIds(List.of(routine))),
+                musclesOf(List.of(routine)));
     }
 
     /** Every exercise these routines use, for {@link ExerciseImageRepository#forExercises}. */
     public static List<Long> exerciseIds(Collection<Routine> routines) {
         return routines.stream()
                 .flatMap(routine -> routine.getExercises().stream())
-                .map(step -> step.getExercise().getId())
+                .flatMap(step -> Stream.concat(Stream.of(step.getExercise()),
+                        step.getAlternatives().stream().map(RoutineStepAlternative::getExercise)))
+                .map(Exercise::getId)
                 .distinct()
                 .toList();
     }
 
-    public SharedRoutineDto toShared(Routine routine, Optional<Creator> creator, Map<Long, String> imageKeys) {
+    /** The muscles of the exercises these routines' steps ask for, for a shared step (SharedRoutineDto). */
+    public Map<Long, ExerciseMuscles> musclesOf(Collection<Routine> routines) {
+        return muscleResolver.forExercises(routines.stream()
+                .flatMap(routine -> routine.getExercises().stream())
+                .map(step -> step.getExercise().getId())
+                .distinct()
+                .toList());
+    }
+
+    public SharedRoutineDto toShared(Routine routine, Optional<Creator> creator, Map<Long, String> imageKeys,
+                                     Map<Long, ExerciseMuscles> muscles) {
         List<SharedRoutineDto.Step> steps = routine.getExercises().stream()
                 .map(step -> {
                     Exercise exercise = step.getExercise();
@@ -195,7 +211,13 @@ public class RoutineShareService {
                     return new SharedRoutineDto.Step(exercise.getName(), exercise.getTrackingType(),
                             step.getSection(), settings.stepMode(), settings.durationSeconds(),
                             settings.restAfterSeconds(), settings.note(),
-                            imageKeys.get(exercise.getId()));
+                            imageKeys.get(exercise.getId()),
+                            step.getAlternatives().stream()
+                                    .map(a -> new SharedRoutineDto.Alternative(a.getExercise().getName(), a.getNote(),
+                                            imageKeys.get(a.getExercise().getId())))
+                                    .toList(),
+                            muscles.getOrDefault(exercise.getId(), ExerciseMuscles.NONE).primary(),
+                            exercise.countsTowardMuscles(), exercise.getDistanceStyle());
                 })
                 .toList();
         return new SharedRoutineDto(routine.getShareCode(), routine.getName(), routine.getRoutineType(),
@@ -203,7 +225,7 @@ public class RoutineShareService {
                 creator.map(Creator::getDisplayName).orElseGet(() -> links.sharedBy(routine)),
                 creator.map(c -> new SharedRoutineDto.Creator(c.getKey(), c.getDisplayName(), c.getPhotoFocus()))
                         .orElse(null),
-                steps);
+                steps, RoutineTags.workoutTypesOf(routine), routine.isSuggestedTagOff());
     }
 
     // A creator's routine is "From Huddle", not the Huddle login's person name. Asked by the routine's
@@ -248,7 +270,6 @@ public class RoutineShareService {
         copy.markCopiedFrom(source.getId(), label, source.getVersion());
 
         Map<Long, Exercise> adderExercise = new HashMap<>();
-        List<Exercise> used = new ArrayList<>();
         int order = 0;
         for (RoutineExercise sourceStep : source.getExercises()) {
             Exercise exercise = adderExercise.computeIfAbsent(sourceStep.getExercise().getId(),
@@ -257,12 +278,25 @@ public class RoutineShareService {
             step.setSettings(sourceStep.getSettings());
             step.setSection(sourceStep.getSection());
             step.setSourceStepId(sourceStep.getId());
+            step.setAlternatives(alternativesForAdder(access, sourceStep, adderExercise));
             copy.getExercises().add(step);
-            used.add(exercise);
         }
         routineRepository.saveAndFlush(copy);
-        routineService.favorite(target, used);
+        tags.copyFromLink(access, source, copy);
         return new AddSharedRoutineResult(routineService.single(access, target, copy), false);
+    }
+
+    /**
+     * A shared step's alternatives as this login's own exercises, each made once whatever steps it is on.
+     */
+    List<RoutineStepAlternative.Values> alternativesForAdder(AccountAccess access, RoutineExercise source,
+                                                             Map<Long, Exercise> adderExercise) {
+        List<RoutineStepAlternative.Values> out = new ArrayList<>();
+        for (RoutineStepAlternative other : source.getAlternatives()) {
+            out.add(new RoutineStepAlternative.Values(adderExercise.computeIfAbsent(other.getExercise().getId(),
+                    id -> exerciseForAdder(access, other.getExercise())), other.getNote()));
+        }
+        return out;
     }
 
     /** The exercise this login uses for a shared step: Add's, and an update's new steps (RoutineUpdateService). */

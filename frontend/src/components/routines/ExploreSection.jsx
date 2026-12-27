@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { useGallery } from '../../hooks/useGallery';
 import { useSideScroll } from '../../hooks/useSideScroll';
 import { routineFacts } from '../../utils/routineCard';
+import { routineTags } from '../../utils/workoutType';
 import { hasExercisePicture } from '../../utils/exerciseImage';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import HuddleMark from '../shared/HuddleMark';
 import ScrollArrows from '../shared/ScrollArrows';
+import TypeLine from './TypeLine';
 import { isCopyOf, routineFromShared } from './sharedRoutine';
 import { sharedRoutinePath } from './routineRoutes';
 
@@ -68,7 +70,8 @@ function CreatorLine({ creator }) {
   );
 }
 
-// A card on the dark brand cover (Duet loop 5, N12, option 3): three cream drawing tiles, the name and
+// A card on the dark brand cover (Duet loop 5, N12, option 3): three cream drawing tiles, what kind of workout
+// it is, the name and
 // a plain facts line with the length (or size) in amber, Timed or Self-paced, and the equipment. No
 // Start or ⋯: it isn't the person's routine until they add it.
 //
@@ -87,6 +90,7 @@ function ExploreCard({ shared, added, onOpen }) {
           <ExerciseThumb key={exercise.id} exercise={exercise} />
         ))}
       </div>
+      <TypeLine fit className="type-line--cover type-line--explore" tags={routineTags(routine, (id) => exerciseById.get(id))} />
       <h3 className="explore-card-name">
         <button type="button" className="explore-card-open">
           {routine.name}

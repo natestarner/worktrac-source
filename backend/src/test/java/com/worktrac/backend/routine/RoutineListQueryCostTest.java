@@ -132,11 +132,15 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
     private void createRoutine(long personId, String name, int index, boolean family) throws Exception {
         List<Map<String, Object>> steps = new ArrayList<>();
         for (int k = 0; k < 3; k++) {
-            steps.add(Map.of("exerciseId", exerciseIds.get(3 * index + k)));
+            // An alternative on each, which every routine's steps bring in one statement (V182).
+            steps.add(Map.of("exerciseId", exerciseIds.get(3 * index + k),
+                    "alternatives", List.of(Map.of("exerciseId", exerciseIds.get(3 * index + (k + 1) % 3)))));
         }
         mockMvc.perform(post("/api/people/" + personId + "/routines").header("Authorization", bearer())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("name", name, "exercises", steps, "family", family))))
+                        .content(objectMapper.writeValueAsString(Map.of("name", name, "exercises", steps, "family", family,
+                                // Its own tag and one they share: every routine's tags come in one statement too (V203).
+                                "tags", List.of("HIIT", "Tag " + index)))))
                 .andExpect(status().isOk());
     }
 

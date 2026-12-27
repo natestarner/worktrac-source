@@ -103,15 +103,15 @@ describe('ForgotPasswordPage', () => {
       availableSignInProviders.mockReturnValue(['apple', 'google']);
     });
 
-    it('names the provider a device without a password has signed in with, and links to Log in', () => {
+    it('names the provider a device without a password has signed in with, and links to Sign in', () => {
       localStorage.setItem(ALL_USED_KEY, JSON.stringify(['apple']));
       renderPage();
       const hint = screen.getByTestId('forgot-password-provider-hint');
       expect(hint).toHaveTextContent(
-        'Signed up with Apple? This device has signed in with Apple before. An account made that way has no password to reset: tap Continue with Apple on the Log in screen instead.',
+        'Signed up with Apple? This device has signed in with Apple before. An account made that way has no password to reset: tap Continue with Apple on the Sign in screen instead.',
       );
-      // The link goes to Log in; it does not start Apple itself, so it doesn't claim to.
-      expect(screen.getByRole('link', { name: 'Log in screen' })).toHaveAttribute('href', '/login');
+      // The link goes to Sign in; it does not start Apple itself, so it doesn't claim to.
+      expect(screen.getByRole('link', { name: 'Sign in screen' })).toHaveAttribute('href', '/login');
       // The form is still there: it is a hint, not a gate.
       expect(screen.getByRole('button', { name: 'Send reset code' })).toBeEnabled();
     });

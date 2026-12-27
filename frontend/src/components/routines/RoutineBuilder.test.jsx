@@ -15,6 +15,9 @@ import { appendExercises, draftFromRoutine, setDraftName } from './routineDraft'
 // The REAL reducer behind a tiny store, so every change goes through the same code the app runs
 // (UPDATE_ROUTINE_DRAFT applying a function to the current draft), with none of the provider's
 // auth and persistence around it.
+vi.mock('@tanstack/react-query', async (importOriginal) => ({ ...(await importOriginal()), useQueryClient: () => ({ getQueryData: (key) => cachedLists.get(key[1]), invalidateQueries }) }));
+const cachedLists = new Map();
+const invalidateQueries = vi.fn();
 vi.mock('../../context/AppStateContext', async (importOriginal) => {
   const actual = await importOriginal();
   const { useSyncExternalStore } = await import('react');
@@ -52,6 +55,8 @@ vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 vi.mock('../../hooks/usePersonExercises', () => ({ usePersonExercises: vi.fn() }));
+vi.mock('../../hooks/useTags', () => ({ useTags: () => ({ tags: householdTags }) }));
+let householdTags = [];
 vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
 vi.mock('../../api/routines', () => ({ createRoutine: vi.fn(), updateRoutine: vi.fn(), saveRoutineTargets: vi.fn() }));
 // The gate itself is useGatedMutation's own test; here a save just runs, and a failure is swallowed
@@ -130,6 +135,7 @@ beforeEach(() => {
   useExercises.mockReturnValue({ exercises: catalog, loading: false, unavailable: false, refetch: vi.fn() });
   usePersonExercises.mockReturnValue({ exercises: [{ id: 4, name: 'Cable Row', isFavorite: true }], refetch: vi.fn() });
   useHistory.mockReturnValue({ history: [] });
+  householdTags = [];
   createRoutine.mockResolvedValue({ id: 10 });
   updateRoutine.mockResolvedValue({ id: 9 });
 });
@@ -401,6 +407,32 @@ describe('RoutineBuilder: adding exercises', () => {
     expect(squat).toHaveAttribute('aria-pressed', 'false');
     expect(bench).toHaveTextContent('1');
     expect(screen.getByRole('button', { name: 'Add 1 to the routine' })).toBeInTheDocument();
+  });
+
+  // Duet, 2026-12-25: past 100 it was refused only at Save, in the server's words.
+  it('stops at 100 exercises while picking, and says so', async () => {
+    __routineStore.reset(appendExercises(setDraftName(draftFromRoutine(null), 'Legs'), Array(99).fill(1)));
+    renderAt('/app/routines/new/add');
+    const field = within(picker()).getByRole('textbox', { name: 'Search all exercises' });
+    fireEvent.change(field, { target: { value: 'barbell' } });
+    fireEvent.click(await within(picker()).findByRole('button', { name: 'Barbell Back Squat' }));
+    expect(showToast).not.toHaveBeenCalled();
+
+    const bench = within(picker()).getByRole('button', { name: 'Barbell Bench Press' });
+    fireEvent.click(bench);
+    expect(showToast).toHaveBeenCalledWith('A routine can have up to 100 exercises.');
+    expect(bench).toHaveAttribute('aria-pressed', 'false');
+    // Unticking is always allowed.
+    fireEvent.click(within(picker()).getByRole('button', { name: 'Barbell Back Squat' }));
+    expect(screen.queryByRole('button', { name: /^Add 1/ })).toBeNull();
+  });
+
+  it('says how many to remove when Duplicate took it past 100, and saves nothing', () => {
+    __routineStore.reset(appendExercises(setDraftName(draftFromRoutine(null), 'Legs'), Array(102).fill(1)));
+    renderAt('/app/routines/new');
+    fireEvent.click(screen.getByRole('button', { name: 'Save routine' }));
+    expect(showToast).toHaveBeenCalledWith('A routine can have up to 100 exercises. Remove 2 to save it.');
+    expect(createRoutine).not.toHaveBeenCalled();
   });
 
   it('the X clears the search and keeps the ticks', async () => {
@@ -997,5 +1029,74 @@ describe('RoutineBuilder: rounds and sections', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     const request = await savedRequest();
     expect(request.exercises.map((e) => e.restAfterSeconds)).toEqual([null, 20, 20, null]);
+  });
+});
+
+describe('RoutineBuilder: tags', () => {
+  const openTags = () => fireEvent.click(screen.getByRole('button', { name: /^Tags / }));
+  const sheet = () => screen.getByRole('dialog', { name: 'Tags' });
+  const chip = (name) => within(sheet()).getByRole('button', { name });
+  const save = async () => {
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+    return updateRoutine.mock.calls[0][2];
+  };
+
+  beforeEach(() => {
+    householdTags = [{ id: 1, name: 'Hotel' }, { id: 2, name: 'HIIT' }];
+  });
+
+  it("has Huddle's suggestion on already, and saves the ones picked with the routine", async () => {
+    renderAt('/app/routines/9/edit');
+    expect(screen.getByRole('button', { name: 'Tags Upper body Edit' })).toBeInTheDocument();
+    openTags();
+    expect(chip('Upper body Suggested')).toHaveAttribute('aria-pressed', 'true');
+    // The household's own are under Huddle's nine, which never show twice.
+    expect(within(sheet()).getAllByRole('button', { name: 'HIIT' })).toHaveLength(1);
+    fireEvent.click(chip('Hotel'));
+    fireEvent.change(within(sheet()).getByLabelText('New tag'), { target: { value: ' Travel ' } });
+    fireEvent.click(chip('Add'));
+    expect(chip('Travel')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(chip('Done'));
+    expect(screen.getByRole('button', { name: 'Tags Upper body, Hotel, Travel Edit' })).toBeInTheDocument();
+    expect(await save()).toMatchObject({ tags: ['Hotel', 'Travel'] });
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['tags'] });
+  });
+
+  it('takes the suggestion off', async () => {
+    renderAt('/app/routines/9/edit');
+    openTags();
+    fireEvent.click(chip('Upper body Suggested'));
+    fireEvent.click(chip('Done'));
+    expect(screen.getByRole('button', { name: 'Tags What kind of workout is it? Add' })).toBeInTheDocument();
+    expect(await save()).toMatchObject({ tags: [], suggestedTagOff: true });
+  });
+
+  it('uses a tag that is there already, in any case, instead of making another', () => {
+    renderAt('/app/routines/9/edit');
+    openTags();
+    for (const typed of ['hotel', 'hiit']) {
+      fireEvent.change(within(sheet()).getByLabelText('New tag'), { target: { value: typed } });
+      fireEvent.click(chip('Add'));
+    }
+    expect(__routineStore.draft().tags).toEqual(['Hotel', 'HIIT']);
+    expect(within(sheet()).getByLabelText('New tag')).toHaveValue('');
+  });
+
+  it('says so at 50 and keeps the name typed', () => {
+    const tags = Array.from({ length: 49 }, (_, i) => `Tag ${i}`);
+    useRoutines.mockReturnValue({ routines: [{ ...push, tags }], loading: false, refetch: vi.fn() });
+    renderAt('/app/routines/9/edit');
+    openTags();
+    fireEvent.change(within(sheet()).getByLabelText('New tag'), { target: { value: 'One more' } });
+    fireEvent.click(chip('Add'));
+    expect(within(sheet()).getByRole('status')).toHaveTextContent('Up to 50 tags on one routine. Take one off to add another.');
+    expect(within(sheet()).getByLabelText('New tag')).toHaveValue('One more');
+    expect(__routineStore.draft().tags).toHaveLength(49);
+  });
+
+  it('is not there on a routine somebody else manages', () => {
+    useRoutines.mockReturnValue({ routines: [{ ...push, family: true, editable: false }], loading: false, refetch: vi.fn() });
+    renderAt('/app/routines/9/edit');
+    expect(screen.queryByRole('button', { name: /^Tags/ })).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -91,12 +91,15 @@ describe('RoutinePage', () => {
     onlineManager.setOnline(true);
   });
 
-  it('says "← Routines" from the Routines tab and "← Log" from the Log page', () => {
+  it('names where it was opened from: the Routines tab, the Log page or its progress', () => {
     const { unmount } = renderPage(7, { from: 'routines' });
     expect(screen.getByRole('button', { name: '← Routines' })).toBeInTheDocument();
     unmount();
     renderPage(7, { from: 'log' });
     expect(screen.getByRole('button', { name: '← Log' })).toBeInTheDocument();
+    cleanup();
+    renderPage(7, { from: 'progress' });
+    expect(screen.getByRole('button', { name: '← Progress' })).toBeInTheDocument();
   });
 
   // The same rule as the card's ⋯ menu: the server's canShare, whoever is looking.
@@ -132,10 +135,19 @@ describe('RoutinePage', () => {
   it('lists every step, names only, on a standard routine', () => {
     renderPage(7);
     expect(screen.getByRole('heading', { name: 'Strongman Odds' })).toBeInTheDocument();
-    expect(screen.getByText('5 exercises')).toBeInTheDocument();
+    expect(screen.getByText('5 exercises · Self-paced')).toBeInTheDocument();
     const steps = screen.getByRole('region', { name: 'Steps' });
     expect(steps.querySelectorAll('li')).toHaveLength(5);
     expect(screen.queryByText('Until done')).toBeNull();
+  });
+
+  it('says every tag, then whose it is, above the name', () => {
+    const routine = { ...strongman, tags: ['Hotel', 'Grip', 'HIIT'], family: true, sourceName: 'Huddle', managedByName: 'Nate', shareCode: 'abc' };
+    useRoutines.mockReturnValue({ routines: [routine], loading: false, isFetching: false, updatedAt: 1 });
+    const { container } = renderPage(7);
+    expect([...container.querySelectorAll('.type-line > span')].map((el) => el.textContent)).toEqual([
+      'HIIT', 'Grip', 'Hotel', 'Family', 'From Huddle', 'Managed by Nate', 'Shared',
+    ]);
   });
 
   it('lays a timed routine out in its sections, with the rounds and each step\'s time', () => {
@@ -225,6 +237,29 @@ describe('RoutinePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open in the player' }));
     expect(openPlayer).toHaveBeenCalled();
     expect(startRoutine).not.toHaveBeenCalled();
+  });
+
+  // Duet, 2026-12-25: a Group routine started for one client, with nothing saying why.
+  it('says a routine for the group starts for one person while privacy is Private, to the account holder only', () => {
+    const account = { earlyAccess: ['family_routines'], membersSeeEveryone: false, vocab: { member: 'client', group: 'group' } };
+    const people = [{ id: 7, name: 'Nate' }, { id: 8, name: 'Sam' }];
+    const family = { ...strongman, family: true };
+    useRoutines.mockReturnValue({ routines: [family], loading: false, isFetching: false, updatedAt: 1 });
+    useAuth.mockReturnValue({ account, people });
+    const first = renderPage(family.id);
+    expect(screen.getByText(/Starts for one person at a time while/)).toHaveTextContent('Client privacy is Private.');
+    expect(screen.getByRole('link', { name: 'Client privacy' })).toHaveAttribute('href', '/app/settings/privacy');
+    first.unmount();
+
+    useAuth.mockReturnValue({ account: { ...account, membersSeeEveryone: true }, people });
+    const shared = renderPage(family.id);
+    expect(screen.queryByText(/Starts for one person at a time/)).toBeNull();
+    shared.unmount();
+
+    useAuth.mockReturnValue({ account, people });
+    useAccountAccess.mockReturnValue({ canWritePerson: () => true, isMember: true });
+    renderPage(family.id);
+    expect(screen.queryByText(/Starts for one person at a time/)).toBeNull();
   });
 
   it('says so when the routine is not in the list', () => {

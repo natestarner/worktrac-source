@@ -62,7 +62,7 @@ describe('TOUR_STEPS', () => {
     expect(steps['log-set'].screen.sampleDraft).toBe(true);
     expect(steps['customize-exercise'].screen.sampleDraft).toBeUndefined();
     expect(steps['set-entry'].body).toMatch(/enter the weight/i);
-    expect(steps['log-set'].body).toMatch(/^This button starts the session/);
+    expect(steps['log-set'].body).toMatch(/^This button starts the workout/);
   });
 
   // Mirrors chartHelp.test.js's mutual-non-containment check: "Step N of 9" is rendered beside the

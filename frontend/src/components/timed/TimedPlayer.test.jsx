@@ -198,20 +198,37 @@ describe('TimedPlayer', () => {
     expect(play.done).toHaveBeenCalled();
   });
 
-  it('checks a person in from anywhere on their tile, once, with one control each (Duet loop 4)', () => {
-    const people = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
-    setRun(runAt(3, 5_000, { people }));
+  const TWO = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
+
+  // Nate, 2026-12-26: the name is that person's sheet, the whole right end their check.
+  it('checks a person in from their check, and opens their sheet from their name', () => {
+    setRun(runAt(3, 5_000, { people: TWO }));
     mount();
-    // The name is not a control of its own: still one button per person.
+    fireEvent.click(screen.getByRole('button', { name: 'Nate done' }));
+    expect(play.toggleCheck).toHaveBeenCalledTimes(1);
+    expect(play.toggleCheck).toHaveBeenCalledWith(7);
+    expect(screen.getAllByRole('button', { name: /^(Nate|Max) done$/ })).toHaveLength(2);
+
     fireEvent.click(screen.getByText('Max'));
     expect(play.toggleCheck).toHaveBeenCalledTimes(1);
-    expect(play.toggleCheck).toHaveBeenCalledWith(8);
-    // The circle inside the tile counts once, not once for itself and once for the tile.
-    fireEvent.click(screen.getByRole('button', { name: 'Nate done' }));
-    expect(play.toggleCheck).toHaveBeenCalledTimes(2);
-    expect(play.toggleCheck).toHaveBeenLastCalledWith(7);
-    // One check per person (the header's "All done" is the run's, not anyone's).
-    expect(screen.getAllByRole('button', { name: /^(Nate|Max) done$/ })).toHaveLength(2);
+    expect(screen.getByRole('dialog', { name: /^Max/ })).toBeInTheDocument();
+  });
+
+  it('keeps somebody who dropped out in place, to rejoin in one tap', () => {
+    setRun(runAt(3, 5_000, { people: [{ ...TWO[0], to: 1 }, TWO[1]] }));
+    mount();
+    expect(screen.queryByRole('button', { name: 'Nate done' })).toBeNull();
+    fireEvent.click(screen.getByText('Tap to rejoin'));
+    expect(play.addPerson.mock.calls[0][0]).toMatchObject({ personId: 7 });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('names the exercise of whoever does another one, on their own tile', () => {
+    const chosen = { 8: { exerciseId: 23, exerciseName: 'Side Plank', trackingType: 'duration' } };
+    setRun(runAt(3, 5_000, { people: TWO, steps: [STEPS[0], { ...STEPS[1], chosen }] }));
+    mount();
+    expect(screen.getByRole('heading', { name: 'Plank' })).toBeInTheDocument();
+    expect(screen.getByText('Side Plank')).toBeInTheDocument();
   });
 
   it('a tile checks nobody off on a timed step', () => {
@@ -383,12 +400,13 @@ describe('TimedPlayer', () => {
     expect(exercises).toHaveTextContent('Exercises1');
   });
 
-  it("asks who's working out from the people button in a family run", () => {
-    setRun(runAt(1, 1_000, { people: [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }] }));
+  it('counts an exercise once however many steps it has, as its card does', () => {
+    const at = Date.now();
+    const steps = [STEPS[0], STEPS[1], { ...STEPS[0], stepId: 3 }, { ...STEPS[1], stepId: 4 }];
+    const results = Object.fromEntries(steps.map((_, i) => [i, { 7: { seconds: 20, skipped: false, endedAt: at } }]));
+    setRun(runAt(8, 0, { status: 'review', endedAt: at, finished: true, steps, results }));
     mount();
-
-    fireEvent.click(screen.getByRole('button', { name: "Who's working out" }));
-    expect(screen.getByRole('dialog', { name: "Who's working out?" })).toBeInTheDocument();
+    expect(screen.getByText('Exercises').closest('div')).toHaveTextContent('Exercises2');
   });
 
   it("shows each person's own target under their name in a family run", () => {
@@ -415,8 +433,52 @@ describe('TimedPlayer', () => {
     expect(play.addTime).toHaveBeenCalled();
   });
 
-  it('asks once before ending', () => {
+  // Nate, 2026-12-26: a routine ended before any of it was done opened a review with every line Skipped
+  // and "No sets to save". It just ends, and takes the empty workout it opened with it.
+  it('ends with no review when nothing has been done yet', () => {
     setRun(runAt(1, 1_000));
+    mount();
+
+    fireEvent.click(screen.getByRole('button', { name: 'End' }));
+    const [message, onConfirm, options] = openConfirm.mock.calls[0];
+    expect(message).toBe("You haven't done any of it yet, so there's nothing to save.");
+    expect(options).toMatchObject({ title: 'End Intervals?', confirmLabel: 'End' });
+    onConfirm();
+    expect(play.end).not.toHaveBeenCalled();
+    expect(endRoutineFor).toHaveBeenCalledWith(7, 'k7');
+    expect(play.clear).toHaveBeenCalledWith({ ended: true });
+  });
+
+  it('reviews a run with one set in it, even one logged from the Log page', () => {
+    setRun(runAt(3, 1_000, { results: { 0: { 7: { seconds: 2, skipped: true, set: { id: 5 } } } } }));
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'End' }));
+    expect(openConfirm.mock.calls[0][0]).toMatch(/kept for the review/);
+  });
+
+  it('says what is left the way people do', () => {
+    setRun(runAt(1, 18_000));
+    mount();
+    // 42 seconds of the row and its rest; the plank waits for Done, so it has no time to add.
+    expect(document.querySelector('.player-progress-left')).toHaveTextContent(/^About 1 min left$/);
+  });
+
+  it('counts the steps left when none of them has a time, getting ready and resting too', () => {
+    const untimed = { ...STEPS[1], restAfterSeconds: 45 };
+    const steps = [untimed, { ...untimed, stepId: 3 }, { ...untimed, stepId: 4 }];
+    const leftAt = (seg) => {
+      setRun(runAt(seg, 1_000, { steps }));
+      const { unmount } = mount();
+      const text = document.querySelector('.player-progress-left').textContent;
+      unmount();
+      return text;
+    };
+    // Get ready, the first step, its rest, and the rest before the last.
+    expect([0, 1, 2, 4].map(leftAt)).toEqual(['3 steps left', '3 steps left', '2 steps left', 'Last step']);
+  });
+
+  it('asks once before ending', () => {
+    setRun(runAt(1, 6_000));
     mount();
 
     fireEvent.click(screen.getByRole('button', { name: 'End' }));
@@ -547,7 +609,7 @@ describe('following a family routine on your own phone (phase 6)', () => {
     play.following = false;
     mount();
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
-    expect(screen.queryByText("On Max's phone · Step 1")).toBeNull();
+    expect(screen.queryByText("On Max's phone", { exact: false })).toBeNull();
     expect(screen.queryByText(/On their own/)).toBeNull();
   });
 
@@ -568,7 +630,7 @@ describe('following a family routine on your own phone (phase 6)', () => {
       view: { serverNow: now, members: [{ personId: 8, followState: 'following', seg: 1, lastSeenAt: now, joinedAt: now }] },
     };
     mount();
-    const row = screen.getByText("On Max's phone · Step 1");
+    const row = screen.getByText("On Max's phone · Step 1 of 2");
     // After the names and before the Next bar, in the order it is read out too (Duet loop 6).
     expect(document.querySelector('.player-stage').compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector('.player-dock').compareDocumentPosition(row) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();

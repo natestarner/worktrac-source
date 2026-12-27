@@ -24,6 +24,8 @@
 #                                       would fail the deploy; fail here first.
 #  16. OpenAI's domain challenge     -- the token file is the token alone, and the
 #                                       /.well-known route still serves it.
+#  17. One phone picture             -- the app's sign-in page shows the website's
+#                                       hero phone; the two copies must match.
 #
 # Usage: bash scripts/check-marketing.sh
 set -euo pipefail
@@ -285,6 +287,20 @@ for page in "${PAGES[@]}"; do
   done < <(grep -oE '(href|src|srcset|data-src|poster)="/(assets/shots/[^"]+|styles\.css[^"]*)"' "$page" | grep -v '?v=' | sed -E 's/^[a-z-]+="//; s/"$//')
 done
 [ "$unversioned" -eq 0 ] && pass "screenshots and styles.css carry a cache version"
+
+# --- 17. The sign-in page shows the website's phone ----------------------------
+# The app's signed-out pages carry the same picture of a phone as the homepage (Nate, 2026-12-26: it
+# has to change whenever the website's does). The app can't load it from the website: it would be
+# another origin, and missing offline. So there are two copies, and marketing-demo-shots.mjs saves both.
+site_phone="$DIR/assets/shots/device-iphone.jpg"
+app_phone="frontend/src/assets/device-iphone.jpg"
+if [ ! -f "$site_phone" ] || [ ! -f "$app_phone" ]; then
+  fail "device-iphone.jpg must exist in both $DIR/assets/shots/ and frontend/src/assets/"
+elif ! cmp -s "$site_phone" "$app_phone"; then
+  fail "the website's phone picture and the sign-in page's differ: copy $site_phone over $app_phone, or retake both (SCENES=phone, e2e/tools/marketing-demo-shots.mjs)"
+else
+  pass "the sign-in page shows the same phone picture as the website"
+fi
 
 # --- 14. Every placeholder is one the deploy can fill ------------------------
 # Runs the real fill on a throwaway copy, so a misspelt or new placeholder fails here, before merge,

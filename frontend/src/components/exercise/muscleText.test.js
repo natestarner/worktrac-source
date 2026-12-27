@@ -15,7 +15,7 @@ describe('aboutLabel', () => {
   // Playwright matches accessible names by substring, so a new control on the Log screen must not
   // contain an existing label, nor be contained by one.
   it('collides with no other label on the Log screen', () => {
-    const others = ['Add to favorites', 'Remove from favorites', 'Add a note for this session', 'Edit note for this session', 'Customize this exercise', 'Log set'];
+    const others = ['Add to favorites', 'Remove from favorites', 'Add a note for this workout', 'Edit note for this workout', 'Customize this exercise', 'Log set'];
     const label = aboutLabel({ primary: ['chest'], secondary: [] });
     for (const other of others) {
       expect(label.toLowerCase().includes(other.toLowerCase())).toBe(false);

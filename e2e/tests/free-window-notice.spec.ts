@@ -181,3 +181,35 @@ forEachConnectivityMode<void>('a Free household is told what its full history ho
     await expect(page.getByRole('button', { name: 'About your full history' })).toBeVisible();
   },
 });
+
+// Someone with workouts on both sides of the window reads their own first: one line over the list, and
+// the offer once, after the last workout (Nate, 2026-12-26).
+forEachConnectivityMode<void>('a Free list says what it covers, and ends with the offer', {
+  setup: async (page, request) => {
+    await registerHousehold(page, request, 'Jamie');
+    await logAnOutOfWindowWorkout(page);
+    await page.getByRole('link', { name: 'Log', exact: true }).click();
+    await pickExercise(page, 'Barbell Bench Press');
+    await tapLogSet(page);
+    await dismissPrCelebration(page);
+    await page.getByRole('link', { name: 'History' }).click();
+    await expect(page.getByRole('button', { name: /^Last 90 days 1 earlier workout$/ })).toBeVisible();
+  },
+  navigate: async (page) => {
+    await page.getByRole('link', { name: 'History' }).click();
+  },
+  act: async () => {},
+  assert: async (page) => {
+    const line = page.getByRole('button', { name: /^Last 90 days 1 earlier workout$/ });
+    await expect(line).toBeVisible();
+    const ending = page.getByRole('region', { name: 'Earlier workouts' });
+    await expect(ending.getByRole('heading', { name: '1 earlier workout is saved' })).toBeVisible();
+    await expect(ending.getByRole('link', { name: 'See Plus' })).toBeVisible();
+
+    // The line answers "what is this?" and never opens by itself.
+    await expect(page.getByText(/Nothing is deleted, ever/)).toHaveCount(0);
+    await line.click();
+    await expect(page.getByRole('dialog').getByText(/Nothing is deleted, ever/)).toBeVisible();
+    await page.keyboard.press('Escape');
+  },
+});

@@ -125,6 +125,9 @@ describe('RegisterPage validation', () => {
       expect(screen.getByText(/By creating an account, you agree to our/)).toBeInTheDocument();
 
       expect(screen.queryByText(/household/i)).not.toBeInTheDocument();
+      // A trainer read about kids and training partners (Duet, 2026-12-25).
+      expect(screen.getByText(/Add each client inside the app/)).toBeInTheDocument();
+      expect(screen.queryByText(/Kids/)).not.toBeInTheDocument();
     });
 
     it('previews and then SENDS its own default, rather than falling through to the household one', async () => {
@@ -176,6 +179,7 @@ describe('RegisterPage validation', () => {
 
     expect(screen.getByRole('heading', { name: 'Create your household' })).toBeInTheDocument();
     expect(screen.getByLabelText('Household name (optional)')).toBeInTheDocument();
+    expect(screen.getByText(/Kids and training partners/)).toBeInTheDocument();
   });
 
   it('ignores a plan parameter that names neither paid plan', async () => {

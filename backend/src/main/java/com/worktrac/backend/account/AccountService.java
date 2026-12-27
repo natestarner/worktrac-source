@@ -8,6 +8,8 @@ import com.worktrac.backend.membership.AccountAccessService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
+
 @Service
 public class AccountService {
 
@@ -38,6 +40,15 @@ public class AccountService {
         Account account = accountRepository.findById(accountId)
                 .orElseThrow(() -> new NotFoundException("We couldn't find that account."));
         account.setMuscleMapEnabled(enabled);
+        return AccountDto.from(account, subscriptionService.entitledPlan(accountId));
+    }
+
+    // The plates the household owns, one unit at a time. Null pairs put it back to a full gym set.
+    @Transactional
+    public AccountDto setPlates(Long accountId, String unit, Map<String, Integer> pairs) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new NotFoundException("We couldn't find that account."));
+        account.setPlatePairs(PlatePairs.with(account.getPlatePairs(), unit, pairs));
         return AccountDto.from(account, subscriptionService.entitledPlan(accountId));
     }
 

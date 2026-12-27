@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import SectionLabel from '../shared/SectionLabel';
 import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { useCatalogById } from '../../hooks/useCatalogById';
 import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { listSessionSets } from '../../api/sets';
 import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
@@ -13,6 +14,7 @@ import PrBadge, { prBadgeLabel, prEntryBadgeTitle } from '../shared/PrBadge';
 import IconButton from '../shared/IconButton';
 import { liveSessionPrFlagKey } from '../../utils/historyPrFlags';
 import Card from '../shared/Card';
+import ExerciseThumb from '../shared/ExerciseThumb';
 import { IconPencil, IconTrash } from '../shared/icons';
 
 // `prFlags` is the { setMarks, sessionMarks } pair from historyPrFlags.js#buildHistoryPrFlags,
@@ -49,6 +51,7 @@ function mayHaveServerRows(queryClient, entry, { personId, sessionId }) {
 export default function SessionSummary({ entries, prFlags, loading, sessionId, personId, onSelectExercise, onChanged }) {
   const { openConfirm } = useUI();
   const distanceStyles = useDistanceStyles();
+  const catalogById = useCatalogById();
   const queryClient = useQueryClient();
   // Someone else's workout, for a login that may only look: the server refuses both buttons, so neither
   // is offered (the notice above the page says why). An exercise still opens from the picker below.
@@ -123,7 +126,7 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
   if (entries.length === 0) {
     return (
       <Card size="dense" style={{ marginBottom: 16, color: 'var(--color-muted)', fontSize: 14 }}>
-        Nothing logged in this workout yet — pick an exercise below to start.
+        Nothing logged in this workout yet. Pick an exercise below to start.
       </Card>
     );
   }
@@ -150,7 +153,8 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
             }}
           >
             <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', marginBottom: 4 }}>
+              <div className="session-exercise-head">
+                <ExerciseThumb exercise={catalogById.get(entry.exerciseId) ?? { id: entry.exerciseId }} />
                 {/* Leads the name, matching History's entry header -- glyph-only in its own pill
                     (`PrBadge`'s `pill` prop), not the wider icon+word badge this replaced.
                     flexShrink: 0 so a long name wraps around it instead of squeezing it. */}
@@ -164,7 +168,7 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
                     <PrBadge type={type} size={12} pill />
                   </span>
                 ))}
-                <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--color-text)', minWidth: 0, overflowWrap: 'anywhere' }}>
+                <div id={`session-exercise-${entry.exerciseId}`} style={{ fontSize: 15, fontWeight: 700, color: 'var(--color-text)', minWidth: 0, overflowWrap: 'anywhere' }}>
                   {entry.exerciseName}
                 </div>
               </div>
@@ -177,7 +181,7 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
                 (`getByRole('button', { name: 'Edit' })` etc.) is unaffected. */}
             {canWrite && (
               <div style={{ display: 'flex', gap: 'var(--space-1)', flexShrink: 0 }}>
-                <IconButton onClick={() => onSelectExercise(entry.exerciseId)} label="Edit" icon={IconPencil} tone="accent" />
+                <IconButton onClick={() => onSelectExercise(entry.exerciseId)} label="Edit" aria-describedby={`session-exercise-${entry.exerciseId}`} icon={IconPencil} tone="accent" />
                 {/* Removing an entry that may have server rows still needs a connection: the deletes
                     themselves are durable now, but enumerating which rows to delete needs a live
                     listSessionSets read (see mayHaveServerRows). An entry that is only offline-logged
@@ -190,9 +194,10 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
                     onClick={() => openConfirm(
                         `The ${entry.sets.length} set${entry.sets.length === 1 ? '' : 's'} you logged for it in this workout will be deleted.`,
                         () => handleRemove(entry),
-                        { title: `Remove ${entry.exerciseName}?` },
+                        { title: `Remove ${entry.exerciseName}?`, confirmLabel: 'Remove' },
                       )}
                     label="Remove"
+                    aria-describedby={`session-exercise-${entry.exerciseId}`}
                     icon={IconTrash}
                     tone="danger"
                   />

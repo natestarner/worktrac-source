@@ -80,6 +80,17 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
 - Never add `workout-processing` (Apple refuses the upload) or `audio` (App Review 2.5.4) to `UIBackgroundModes`.
 - The `certificates` lane touches only the chosen app.
 
+## Home Screen widgets and Control Center buttons
+
+- **A widget opens a page and never starts a routine**: it is a link (see Siri, above).
+- **A Control Center button's intent belongs to the app AND `HuddleWidgets`** (`Shared/OpenHuddle.swift`), or the
+  button does nothing. It opens a universal link, never the app's scheme.
+- Tinted and clear Home Screens keep only transparency: no solid fill behind a drawing there.
+- **"This week" is given dates, never "today" or "this week"**: days pass with Huddle closed, and `WeekRules.swift`
+  decides what still holds. No weights on any widget, no names on the Lock Screen, never a zero.
+- Every sign-out path calls `clearWidgets`. **The App Group is made by hand in Nate's Apple account**: until it is, no
+  build can be signed.
+
 ## Saving workouts to Apple Health
 
 - **Only `healthSaving.js` decides what is saved, from History**, never from an End tap or a live session, and only

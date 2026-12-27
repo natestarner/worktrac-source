@@ -4,10 +4,11 @@ import { isOfflineError } from '../api/client';
 import { previewSecureAccount, secureAccount } from '../api/emailChange';
 import Spinner from '../components/shared/Spinner';
 import PasswordInput from '../components/shared/PasswordInput';
-import { authCardStyle, authPageStyle, errorBannerStyle, fieldLabelStyle } from '../components/auth/authStyles';
+import { errorBannerStyle, fieldLabelStyle } from '../components/auth/authStyles';
 import logoLight from '../assets/huddle-lockup-vertical-onlight.svg';
 import logoDark from '../assets/huddle-lockup-vertical-ondark.svg';
 import { FIELD_LIMITS } from '../utils/fieldLimits';
+import AuthScene from '../components/auth/AuthScene';
 
 /**
  * Where the "This wasn't me: secure my account" link lands: the button in the notice mailed to a
@@ -89,11 +90,12 @@ export default function SecureAccountPage() {
   }
 
   return (
-    <main style={authPageStyle}>
-      <form onSubmit={handleSubmit} style={authCardStyle}>
+    <main className="auth-page">
+      <AuthScene />
+      <form onSubmit={handleSubmit} className="auth-card auth-card--centered">
         <picture>
           <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
-          <img src={logoLight} alt="Huddle" style={{ width: 216, maxWidth: '100%', height: 'auto', marginBottom: 32 }} />
+          <img src={logoLight} alt="Huddle" className="auth-logo" />
         </picture>
 
         <h1 style={headingStyle}>Secure your account</h1>

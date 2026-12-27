@@ -186,8 +186,12 @@ explain_failure() {
 # One attempt at a flow, with the app force-quit first. Retried at once, and ALWAYS, when Maestro's
 # driver never started: that is the runner's simulator, not the app, and no step of the flow ran.
 attempt() {
-  local flow="$1" name="$2" s
+  local flow="$1" name="$2" s clip
   xcrun simctl terminate "$UDID" "$BUNDLE_ID" >/dev/null 2>&1
+  # "# clipboard: <text>" in a flow: what the phone has copied when it starts. Maestro's own
+  # setClipboard never reaches the phone (it only feeds its pasteText), so iOS had nothing to offer.
+  clip=$(sed -n 's/^# clipboard: //p' "$flow" | head -n 1)
+  [ -z "$clip" ] || printf '%s' "$clip" | xcrun simctl pbcopy "$UDID"
   run_flow "$flow" "$name"
   s=$?
   if [ "$s" -ne 0 ] && grep -q "iOS driver not ready in time" "$OUT/.last-run.log"; then

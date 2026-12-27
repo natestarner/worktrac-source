@@ -95,6 +95,32 @@ export function muscleSets(digests, catalog, { weeks, zone, now }) {
   };
 }
 
+// The exercises behind one muscle's number: { mainly, helped }, each [{ exerciseId, name, sets }], most first, with
+// `sets` as they count toward it (half for one that helps), so the two lists add up to its row in the map.
+export function exercisesForMuscle(digests, catalog, code, { weeks, zone, now }) {
+  const { today, rangeStart } = trendsRange({ weeks, zone, now });
+  const byId = new Map((catalog ?? []).map((e) => [String(e.id), e]));
+  const mainly = new Map();
+  const helped = new Map();
+  for (const digest of digests) {
+    for (const [exerciseId, ex] of digest.exercises) {
+      const row = byId.get(String(exerciseId));
+      const { primary, secondary } = exerciseMuscles(row);
+      if (row?.countsTowardMuscles === false || !(primary.includes(code) || secondary.includes(code))) continue;
+      let sets = 0;
+      for (const point of ex.sessions) {
+        const day = dayOf(point.session, zone);
+        if (day != null && day >= rangeStart && day <= today) sets += point.allSets;
+      }
+      if (sets === 0) continue;
+      const [list, share] = primary.includes(code) ? [mainly, 1] : [helped, 0.5];
+      list.set(exerciseId, { exerciseId, name: ex.name, sets: (list.get(exerciseId)?.sets ?? 0) + sets * share });
+    }
+  }
+  const mostFirst = (list) => [...list.values()].sort((a, b) => b.sets - a.sets || a.name.localeCompare(b.name));
+  return { mainly: mostFirst(mainly), helped: mostFirst(helped) };
+}
+
 // The shade a worked muscle gets on the body: four steps relative to the most-worked muscle in the
 // range, so the busiest muscle is always the darkest and a light week still shows its shape. Steps
 // rather than a continuous scale because a reader compares shades, and four are easy to tell apart.
@@ -108,5 +134,5 @@ export function shadeFor(sets, maxSets) {
 
 // "1 set", "2.5 sets", "1.5 sets" -- a half set reads as a decimal, never "2½".
 export function setsLabel(sets) {
-  return `${sets} set${sets === 1 ? '' : 's'}`;
+  return `${sets.toLocaleString('en-US')} set${sets === 1 ? '' : 's'}`;
 }

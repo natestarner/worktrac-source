@@ -78,11 +78,33 @@ runs:
         test "$(read_plist "$widgets" CFBundleVersion)" = "$(read_plist "$app" CFBundleVersion)"
         test "$(read_plist "$widgets" CFBundleShortVersionString)" = "$(read_plist "$app" CFBundleShortVersionString)"
 
+    # A Control Center button does nothing unless iOS finds its intent in the app AND in the extension, and a
+    # widget without its drawings shows empty tiles. Neither fails a build.
+    - name: The widgets' buttons and drawings are in the built app
+      shell: bash
+      working-directory: frontend
+      run: |
+        app=build/Build/Products/Debug-iphonesimulator/App.app
+        widgets="$app/PlugIns/HuddleWidgets.appex"
+        for intent in OpenHuddleIntent OpenRoutinesIntent; do
+          for bundle in "$app" "$widgets"; do
+            grep -rqF -- "$intent" "$bundle/Metadata.appintents" || { echo "::error::$bundle has no $intent."; exit 1; }
+          done
+        done
+        for name in barbell-overhead-press barbell-back-squat; do
+          test -f "$widgets/$name.webp" || { echo "::error::The widget has no $name drawing."; exit 1; }
+        done
+        xcrun assetutil --info "$widgets/Assets.car" | grep -q '"Name" : "HuddleMark"' || { echo "::error::The widget has no HuddleMark symbol."; exit 1; }
+
     # The Watch app's rules, with no simulator, then the Watch app itself: installed with the iPhone's, so it
     # must be inside it, name it as its companion and carry the same version.
     - name: The Watch app's rules
       shell: bash
       run: bash scripts/test-watch-rules.sh
+
+    - name: The "This week" widget's rules
+      shell: bash
+      run: bash scripts/test-widget-rules.sh
 
     - name: The Watch app is in the built app
       shell: bash
@@ -100,15 +122,15 @@ runs:
         test "$(read_plist "$face" CFBundleIdentifier)" = "$(read_plist "$watch" CFBundleIdentifier).face"
         test "$(read_plist "$face" CFBundleVersion)" = "$(read_plist "$app" CFBundleVersion)"
 
-    # Siri, Shortcuts and Spotlight learn the app's phrase from this file, which an Xcode build step
+    # Siri, Shortcuts and Spotlight learn the app's phrases from this file, which an Xcode build step
     # writes from RoutineShortcuts.swift. Without it the app builds, runs and is silently deaf.
-    - name: Siri's phrase is in the built app
+    - name: Siri's phrases are in the built app
       shell: bash
       working-directory: frontend
       run: |
         meta=build/Build/Products/Debug-iphonesimulator/App.app/Metadata.appintents
         ls -R "$meta" || { echo "::error::No App Intents metadata in the built app."; exit 1; }
-        for want in StartRoutineIntent RoutineEntity 'Start ${routine} in ${applicationName}'; do
+        for want in StartRoutineIntent RoutineEntity 'Start ${routine} in ${applicationName}' 'Open ${routine} in ${applicationName}'; do
           grep -rqF -- "$want" "$meta" || { echo "::error::App Intents metadata lacks: $want"; cat "$meta/extract.actionsdata" | head -c 6000; exit 1; }
         done
 

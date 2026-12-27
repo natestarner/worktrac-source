@@ -27,7 +27,16 @@ public class ExportController {
     @GetMapping("/api/people/{personId}/export.csv")
     @RequiresPermission(personScoped = true)
     public ResponseEntity<byte[]> export(@PathVariable Long personId) {
-        CsvExportService.CsvExport export = csvExportService.export(currentUser.access(), personId);
+        return csv(csvExportService.export(currentUser.access(), personId));
+    }
+
+    @GetMapping("/api/people/{personId}/body-weights.csv")
+    @RequiresPermission(personScoped = true)
+    public ResponseEntity<byte[]> exportBodyWeight(@PathVariable Long personId) {
+        return csv(csvExportService.exportBodyWeight(currentUser.access(), personId));
+    }
+
+    private static ResponseEntity<byte[]> csv(CsvExportService.CsvExport export) {
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
                 .header(HttpHeaders.CONTENT_DISPOSITION,

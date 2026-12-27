@@ -30,6 +30,7 @@ import { PLUS_BENEFITS, PRO_ADDITIONS, PRO_BANDS, planCopy, yearlyPerMonth, year
 import { accountVocab } from '../../utils/accountVocab';
 import { isPaidPlan, planIncludes } from '../../utils/planFeatures';
 import BackLink from '../shared/BackLink';
+import PageTitle from '../shared/PageTitle';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useBillingChannel } from '../../hooks/useBillingChannel';
 import {
@@ -472,6 +473,7 @@ export default function BillingTab() {
     <div>
       {/* On the payment form, Back is one step: the plans. */}
       <BackLink onClick={checkout ? () => setCheckout(null) : goBack}>&larr; Back</BackLink>
+      <PageTitle>Plan &amp; billing</PageTitle>
 
       {checkout ? (
         <>
@@ -715,7 +717,7 @@ function PaidSummary({
               ? '1 personal login will stop working'
               : `${pausableLogins.length} personal logins will stop working`}
           </strong>{' '}
-          if this {vocab.account} goes back to Free &mdash; {formatNames(pausableLogins)} would no
+          if this {vocab.account} goes back to Free. {formatNames(pausableLogins)} would no
           longer be able to sign in on their own device. Nothing is deleted: their workouts stay,
           you keep seeing everything, and their logins start working again the moment you return to{' '}
           {name}.
@@ -1073,7 +1075,7 @@ function ProUpgradeCard({
           </Button>
         </OfflineDisabledWrap>
         <p style={finePrintStyle}>
-          Your own training is free &mdash; everyone else on the account takes a client place,
+          Your own training is free. Everyone else on the account takes a client place,
           assistants included. Change bands whenever your roster does.
         </p>
       </div>

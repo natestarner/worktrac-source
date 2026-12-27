@@ -1,404 +1,301 @@
 import { onlineManager } from '@tanstack/react-query';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-// This tab's data hooks are all mocked, but OfflineDataNotice reads the durable outbox count
-// straight off the mutation cache, so the tree still needs a real QueryClient around it.
+// OfflineDataNotice reads the durable outbox count straight off the mutation cache, so the tree needs a real
+// QueryClient around it.
 import { renderWithQuery } from '../../test/queryWrapper';
+import { CATALOG, NOW, dayAgo, every, hold, lift, routineRun, run, statsReady } from '../../test/trendsHistory';
+import Whereabouts from '../../test/Whereabouts';
 import TrendsTab from './TrendsTab';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
-import { useTrendsOverview } from '../../hooks/useTrendsOverview';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
+import { useRoutines } from '../../hooks/useRoutines';
+import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 
-// TrendsTab's own job is orchestration -- loading/empty states, the range toggle, and
-// wiring the overview into SummaryCards -- so the heavier chart subcomponents (which
-// render recharts, unreliable in jsdom without real layout) are mocked out here and
-// exercised for real in TrendsTab manually / via the backend integration tests instead.
-// ConsistencyHeatmap is deliberately NOT mocked-by-necessity: it's plain DOM and has its own
-// real test file, so it's stubbed here only to keep this file about orchestration.
+// Everything below the History this device holds is real: the numbers, the cards and the charts, which are plain DOM.
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
-vi.mock('../../hooks/useTrendsOverview', () => ({ useTrendsOverview: vi.fn() }));
 vi.mock('../../hooks/useHistoryWindow', () => ({ useHistoryWindow: vi.fn() }));
-vi.mock('./WeeklyMetricChart', () => ({ default: () => <div>weekly-metric-chart</div> }));
-vi.mock('./ConsistencyHeatmap', () => ({ default: () => <div>consistency-heatmap</div> }));
-vi.mock('./ExerciseTrendSection', () => ({ default: () => <div>exercise-trend-section</div> }));
+vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: CATALOG }) }));
+vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
+vi.mock('../../hooks/useStatsFromHistory', async (original) => ({ ...(await original()), useStatsFromHistory: vi.fn() }));
 
-const overviewWithActivity = {
-  weeks: [
-    { weekStart: '2026-06-22', workoutCount: 0, totalVolumeLb: 0, totalSets: 0, totalReps: 0 },
-    { weekStart: '2026-06-29', workoutCount: 2, totalVolumeLb: 3000, totalSets: 18, totalReps: 140 },
-  ],
-  currentStreakWeeks: 1,
-  workoutsThisWeek: 2,
-  workoutsLastWeek: 0,
-  volumeThisMonthLb: 3000,
-  volumeLastMonthLb: 1500,
-  workoutDays: [{ date: '2026-06-29', sessionCount: 1, setCount: 9 }],
-  hasAnyHistory: true,
-};
+const bench = (day) => ({ 1: [lift(200 - day, 5), lift(200 - day, 5)] });
+// Mondays and Fridays, for as many weeks as asked, this one included.
+const twiceFor = (weeks) => ({ ...every(7, weeks * 7 - 6, 1, bench), ...every(7, weeks * 7 - 2, 5, bench) });
+const twiceAWeek = twiceFor(16);
 
-const emptyRange = (hasAnyHistory) => ({
-  ...overviewWithActivity,
-  weeks: [{ weekStart: '2026-06-29', workoutCount: 0, totalVolumeLb: 0, totalSets: 0, totalReps: 0 }],
-  hasAnyHistory,
+let state;
+function setState(over = {}) {
+  state = {
+    activePersonId: 7,
+    trendsRangeWeeks: 12,
+    setTrendsRange: vi.fn(),
+    trendsWeeklyMetric: 'workouts',
+    setTrendsWeeklyMetric: vi.fn(),
+    ...over,
+  };
+  useAppState.mockReturnValue(state);
+}
+
+function renderTrends(log, { window: historyWindow = null, runs = {} } = {}) {
+  useHistoryWindow.mockReturnValue({ historyWindow });
+  useStatsFromHistory.mockReturnValue(Array.isArray(log) || log?.status ? log : statsReady(log, historyWindow, runs));
+  return renderWithQuery(
+    <MemoryRouter initialEntries={['/app/trends']}>
+      <TrendsTab />
+      <Whereabouts />
+    </MemoryRouter>,
+  );
+}
+const whereabouts = () => JSON.parse(screen.getByTestId('whereabouts').textContent);
+const activity = () => within(screen.getByTestId('activity-card'));
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  onlineManager.setOnline(true);
+  useAuth.mockReturnValue({ account: { defaultUnit: 'lb' } });
+  useRoutines.mockReturnValue({ routines: [] });
+  setState();
+});
+afterEach(() => {
+  onlineManager.setOnline(true);
+  vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 describe('TrendsTab', () => {
-  let setTrendsRange;
+  const waiting = { digests: [], status: 'loading', historyWindow: null, isFetching: true, isPaused: false, isError: false };
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    useHistoryWindow.mockReturnValue({ historyWindow: null });
-    setTrendsRange = vi.fn();
-    useAppState.mockReturnValue({
-      activePersonId: 7,
-      trendsRangeWeeks: 12,
-      setTrendsRange,
-      trendsExerciseId: null,
-      selectTrendsExercise: vi.fn(),
-      trendsWeeklyMetric: 'volume',
-      setTrendsWeeklyMetric: vi.fn(),
-      trendsExerciseMetric: 'est1rm',
-      setTrendsExerciseMetric: vi.fn(),
-    });
-    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' } });
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('shows a skeleton while the overview is being fetched', () => {
-    useTrendsOverview.mockReturnValue({ overview: null, loading: true });
-    renderWithQuery(
-      <MemoryRouter>
-        <TrendsTab />
-      </MemoryRouter>,
-    );
+  it('shows a skeleton while History is on its way', () => {
+    renderTrends(waiting);
     expect(screen.getByTestId('trends-skeleton')).toBeInTheDocument();
+    expect(screen.queryByText('Trends need a connection')).not.toBeInTheDocument();
   });
 
-  it('shows the onboarding empty state only for a person who has never logged anything', () => {
-    useTrendsOverview.mockReturnValue({ overview: emptyRange(false), loading: false });
-    renderWithQuery(
-      <MemoryRouter>
-        <TrendsTab />
-      </MemoryRouter>,
-    );
-    expect(screen.getByText(/no workouts logged yet/i)).toBeInTheDocument();
-  });
+  // Offline the query PAUSES: not loading, and no data either. A skeleton there is a spinner over a request that will
+  // never succeed. Registered in .claude/rules/resilience.md.
+  it.each([['paused offline', { isPaused: true }], ['failed', { isError: true }]])(
+    'says so when nothing is held and the fetch has %s',
+    (_, over) => {
+      renderTrends({ ...waiting, status: 'unavailable', ...over });
+      expect(screen.getByText('Trends need a connection')).toBeInTheDocument();
+      expect(screen.getByText(/You can still log sets/)).toBeInTheDocument();
+      expect(screen.queryByTestId('trends-skeleton')).not.toBeInTheDocument();
+    },
+  );
 
-  it('names the person who has logged nothing, as History does', () => {
-    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [{ id: 7, name: 'Theo' }] });
-    useTrendsOverview.mockReturnValue({ overview: emptyRange(false), loading: false });
-    renderWithQuery(
-      <MemoryRouter>
-        <TrendsTab />
-      </MemoryRouter>,
-    );
-    expect(screen.getByText('No workouts logged yet for Theo.')).toBeInTheDocument();
-  });
-
-  it('tells a lapsed person the RANGE is empty, not that they have never trained', () => {
-    // The regression this guards: keying the onboarding copy off the selected range alone told
-    // someone with years of history "No workouts logged yet" the moment they clicked 4wk.
-    useTrendsOverview.mockReturnValue({ overview: emptyRange(true), loading: false });
-    renderWithQuery(
-      <MemoryRouter>
-        <TrendsTab />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByText(/no workouts in the last 12 weeks/i)).toBeInTheDocument();
-    expect(screen.queryByText(/no workouts logged yet/i)).not.toBeInTheDocument();
-  });
-
-  it('keeps the range toggle usable on the empty-range state so the person can widen it', () => {
-    useTrendsOverview.mockReturnValue({ overview: emptyRange(true), loading: false });
-    renderWithQuery(
-      <MemoryRouter>
-        <TrendsTab />
-      </MemoryRouter>,
-    );
-
-    fireEvent.click(screen.getByText('All'));
-    expect(setTrendsRange).toHaveBeenCalledWith(260);
-  });
-
-  it('names the actual selected range in the empty-range copy, including "All"', () => {
-    useAppState.mockReturnValue({
-      activePersonId: 7,
-      trendsRangeWeeks: 260,
-      setTrendsRange,
-      trendsExerciseId: null,
-      selectTrendsExercise: vi.fn(),
-      trendsWeeklyMetric: 'volume',
-      setTrendsWeeklyMetric: vi.fn(),
-      trendsExerciseMetric: 'est1rm',
-      setTrendsExerciseMetric: vi.fn(),
-    });
-    useTrendsOverview.mockReturnValue({ overview: emptyRange(true), loading: false });
-    renderWithQuery(
-      <MemoryRouter>
-        <TrendsTab />
-      </MemoryRouter>,
-    );
-
-    // "All" is 5 years, not 12 weeks -- a hardcoded label got this wrong.
-    expect(screen.getByText(/no workouts in the last 5 years/i)).toBeInTheDocument();
-  });
-
-  it('renders summary cards and every chart section once there is activity in range', () => {
-    useTrendsOverview.mockReturnValue({ overview: overviewWithActivity, loading: false });
-    renderWithQuery(
-      <MemoryRouter>
-        <TrendsTab />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByText('1 week')).toBeInTheDocument();
-    expect(screen.getByText('consistency-heatmap')).toBeInTheDocument();
-    expect(screen.getByText('weekly-metric-chart')).toBeInTheDocument();
-    expect(screen.getByText('exercise-trend-section')).toBeInTheDocument();
-  });
-
-  it('lets the user change the range toggle', () => {
-    useTrendsOverview.mockReturnValue({ overview: overviewWithActivity, loading: false });
-    renderWithQuery(
-      <MemoryRouter>
-        <TrendsTab />
-      </MemoryRouter>,
-    );
-
-    fireEvent.click(screen.getByText('4wk'));
-    expect(setTrendsRange).toHaveBeenCalledWith(4);
-  });
-
-  it('shows the offline data notice only while offline', () => {
-    onlineManager.setOnline(true);
-    useTrendsOverview.mockReturnValue({
-      overview: overviewWithActivity,
-      loading: false,
-      updatedAt: new Date('2026-07-22T15:00:00').getTime(),
-    });
-    renderWithQuery(
-      <MemoryRouter>
-        <TrendsTab />
-      </MemoryRouter>,
-    );
-    expect(screen.queryByText(/Offline/)).not.toBeInTheDocument();
-
+  it('shows everything it holds while paused offline, and how old it is', () => {
     act(() => onlineManager.setOnline(false));
+    renderTrends({ ...statsReady(twiceAWeek), isPaused: true });
     expect(screen.getByText(/Offline.*data as of/)).toBeInTheDocument();
-    onlineManager.setOnline(true);
+    expect(activity().getByTestId('activity-total')).toHaveTextContent('24 workouts');
+  });
+
+  it('invites somebody who has never logged anything to start, by name', () => {
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [{ id: 7, name: 'Theo' }] });
+    renderTrends({});
+    expect(screen.getByText('No workouts logged yet for Theo.')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Time range' })).not.toBeInTheDocument();
+  });
+
+  // Keying that copy off the range alone told someone with years of history they had none.
+  it('tells a lapsed person the range is empty, and when the last workout was', () => {
+    renderTrends({ 120: bench(1) });
+    expect(screen.getByRole('heading', { name: 'No workouts in the last 12 weeks' })).toBeInTheDocument();
+    expect(screen.getByText('The last one was Aug 28.')).toBeInTheDocument();
+    expect(screen.queryByText(/no workouts logged yet/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'See everything' }));
+    expect(state.setTrendsRange).toHaveBeenCalledWith(260);
+  });
+
+  it('changes the period from the control at the top', () => {
+    renderTrends(twiceAWeek);
+    fireEvent.click(screen.getByRole('button', { name: '4 weeks' }));
+    expect(state.setTrendsRange).toHaveBeenCalledWith(4);
   });
 });
 
-// The pre-existing bug this covers: Trends is deliberately excluded from offlineCacheWarm, so a
-// device that has never opened it online has nothing cached. Offline the query PAUSES, which means
-// isLoading is false and data is undefined at the same time -- so `loading || !overview` latched
-// TrendsSkeleton forever. A spinner over a request that will never succeed is exactly what
-// resilience.md forbids. Registered in that file's divergence table.
-describe('TrendsTab with nothing cached and nothing coming', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    useAppState.mockReturnValue({
-      activePersonId: 7,
-      trendsRangeWeeks: 12,
-      setTrendsRange: vi.fn(),
-      trendsExerciseId: null,
-      selectTrendsExercise: vi.fn(),
-      trendsWeeklyMetric: 'volume',
-      setTrendsWeeklyMetric: vi.fn(),
-      trendsExerciseMetric: 'est1rm',
-      setTrendsExerciseMetric: vi.fn(),
+describe('the chart that leads', () => {
+  it('reads the period, how it compares, and the week under way', () => {
+    renderTrends(twiceFor(25));
+    expect(activity().getByRole('heading', { name: 'Last 12 weeks' })).toBeInTheDocument();
+    expect(activity().getByTestId('activity-total')).toHaveTextContent('24 workouts');
+    expect(activity().getByText(/^Same as the 12 weeks/)).toBeInTheDocument();
+    expect(activity().getByTestId('activity-before')).toBeInTheDocument();
+    expect(activity().getByRole('button', { name: /^This week 2 workouts/ })).toBeInTheDocument();
+  });
+
+  it('draws no dashed line where there is nothing fair to compare with', () => {
+    renderTrends(twiceAWeek);
+    expect(activity().queryByTestId('activity-before')).not.toBeInTheDocument();
+  });
+
+  it('reads a bar when it is tapped, and opens its days in History', () => {
+    renderTrends(twiceAWeek);
+    const bar = activity().getByRole('button', { name: `Week of Dec 14: 2 workouts` });
+    fireEvent.click(bar);
+    expect(bar).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(activity().getByRole('button', { name: 'Week of Dec 14 2 workouts' }));
+    expect(whereabouts()).toEqual({
+      pathname: '/app/history',
+      state: { historyDates: { from: '2026-12-14', to: '2026-12-20', backTo: 'Trends' } },
     });
-    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' } });
-    useHistoryWindow.mockReturnValue({ historyWindow: null });
   });
 
-  function renderTrends() {
-    return renderWithQuery(
-      <MemoryRouter>
-        <TrendsTab />
-      </MemoryRouter>,
-    );
-  }
-
-  it('says so when the query is paused offline, instead of spinning forever', () => {
-    useTrendsOverview.mockReturnValue({ overview: null, loading: false, isPaused: true });
-    renderTrends();
-
-    expect(screen.getByText('Trends need a connection')).toBeInTheDocument();
-    expect(screen.queryByTestId('trends-skeleton')).not.toBeInTheDocument();
-    // It must point at what DOES still work, or it reads as the whole app being broken. Trends is
-    // built from this person's History now, so it is exactly the device with no History that lands
-    // here -- where History and PRs have nothing either, but logging still works.
-    expect(screen.getByText(/You can still log sets/)).toBeInTheDocument();
+  it('is one Tab stop, and the arrow keys move along the bars in view', () => {
+    setState({ trendsRangeWeeks: 4 });
+    renderTrends(twiceAWeek);
+    const bars = activity().getByRole('group', { name: /Weeks/ });
+    const stops = () => [...bars.querySelectorAll('button')].filter((b) => b.tabIndex === 0).map((b) => b.getAttribute('aria-label'));
+    expect(stops()).toEqual(['Week of Dec 21: 2 workouts']);
+    fireEvent.keyDown(bars, { key: 'ArrowLeft' });
+    expect(stops()).toEqual(['Week of Dec 14: 2 workouts']);
+    fireEvent.keyDown(bars, { key: 'Home' });
+    fireEvent.keyDown(bars, { key: 'ArrowLeft' });
+    expect(stops()[0]).toMatch(/^Week of Nov 30/);
+    // Weeks that are not in view are not there for a screen reader either.
+    expect(within(bars).getAllByRole('button')).toHaveLength(4);
   });
 
-  it('says the same thing when the request failed and there is no cache to fall back on', () => {
-    useTrendsOverview.mockReturnValue({ overview: null, loading: false, isError: true });
-    renderTrends();
-
-    expect(screen.getByText('Trends need a connection')).toBeInTheDocument();
-    expect(screen.queryByTestId('trends-skeleton')).not.toBeInTheDocument();
+  it('counts what the tiles under it say', () => {
+    setState({ trendsWeeklyMetric: 'volume' });
+    renderTrends(twiceAWeek);
+    expect(activity().getByRole('button', { name: /Volume/, pressed: true })).toBeInTheDocument();
+    fireEvent.click(activity().getByRole('button', { name: /Sets/ }));
+    expect(state.setTrendsWeeklyMetric).toHaveBeenCalledWith('sets');
   });
 
-  // The skeleton is still right for a genuine first load -- this must not swallow it.
-  it('still shows the skeleton while a request is actually in flight', () => {
-    useTrendsOverview.mockReturnValue({ overview: null, loading: true, isPaused: false, isError: false });
-    renderTrends();
-
-    expect(screen.getByTestId('trends-skeleton')).toBeInTheDocument();
-    expect(screen.queryByText('Trends need a connection')).not.toBeInTheDocument();
-  });
-
-  // Paused with data already cached is the ordinary offline read: show the cache, not a notice.
-  it('renders the cached overview when paused but warm', () => {
-    useTrendsOverview.mockReturnValue({ overview: overviewWithActivity, loading: false, isPaused: true });
-    renderTrends();
-
-    expect(screen.queryByText('Trends need a connection')).not.toBeInTheDocument();
-    expect(screen.getByText('consistency-heatmap')).toBeInTheDocument();
+  it('explains the weeks in a row', () => {
+    renderTrends(twiceAWeek);
+    fireEvent.click(activity().getByRole('button', { name: '16 weeks in a row' }));
+    const sheet = within(screen.getByRole('dialog', { name: '16 weeks in a row' }));
+    expect(sheet.getByText('Sep 7')).toBeInTheDocument();
+    expect(sheet.getByText('16 weeks, this one')).toBeInTheDocument();
   });
 });
 
-describe('TrendsTab deep link from a PR row', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' } });
-    useHistoryWindow.mockReturnValue({ historyWindow: null });
-    useTrendsOverview.mockReturnValue({ overview: overviewWithActivity, loading: false });
+describe('the exercises', () => {
+  const log = every(4, 80, 0, (day) => ({
+    ...bench(day),
+    3: [lift(0, 8)],
+    ...(day < 12 ? { 4: [hold(60 - day)], 5: [run(3, 1800)], 2: [lift(100, 10)] } : {}),
+  }));
+
+  it('says how each one moved and opens its page', () => {
+    renderTrends(log);
+    fireEvent.click(screen.getByRole('button', { name: /^Bench Press \+\d+ lb est\. 1RM$/ }));
+    expect(whereabouts()).toEqual({ pathname: '/app/trends/exercise/1', state: { from: 'trends' } });
   });
 
-  function mockState(selectTrendsExercise, trendsExerciseId = null) {
-    useAppState.mockReturnValue({
-      activePersonId: 7,
-      trendsRangeWeeks: 12,
-      setTrendsRange: vi.fn(),
-      trendsExerciseId,
-      selectTrendsExercise,
-      trendsWeeklyMetric: 'volume',
-      setTrendsWeeklyMetric: vi.fn(),
-      trendsExerciseMetric: 'est1rm',
-      setTrendsExerciseMetric: vi.fn(),
-    });
-  }
-
-  function renderWithSeed(state) {
-    return renderWithQuery(
-      <MemoryRouter initialEntries={[{ pathname: '/app/trends', state }]}>
-        <TrendsTab />
-      </MemoryRouter>,
-    );
-  }
-
-  it('selects the seeded exercise and persists it, so it is still there next visit', () => {
-    const selectTrendsExercise = vi.fn();
-    mockState(selectTrendsExercise);
-    renderWithSeed({ trendsExerciseFocus: { exerciseId: 42 } });
-
-    expect(selectTrendsExercise).toHaveBeenCalledWith(42);
+  it('shows four on a phone and the rest behind All', () => {
+    renderTrends(log);
+    fireEvent.click(screen.getByRole('button', { name: 'All 5 exercises' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Your exercises' }));
+    expect(sheet.getAllByRole('listitem')).toHaveLength(5);
+    expect(sheet.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
-  it('does not touch the selection when arriving without a seed', () => {
-    const selectTrendsExercise = vi.fn();
-    mockState(selectTrendsExercise);
-    renderWithSeed(null);
-
-    expect(selectTrendsExercise).not.toHaveBeenCalled();
+  it('opens what is behind a muscle, and the two lists add up to it', () => {
+    renderTrends(log);
+    const row = within(screen.getByRole('list', { name: 'Sets per muscle' })).getByText('Triceps').closest('li');
+    expect(row).toHaveTextContent('Triceps21 sets');
+    fireEvent.click(within(row).getByRole('button'));
+    const sheet = within(screen.getByRole('dialog', { name: 'Triceps' }));
+    expect(sheet.getByText('21 sets · last 12 weeks')).toBeInTheDocument();
+    expect(sheet.getByText(/Helped by/)).toBeInTheDocument();
+    expect(sheet.getByRole('button', { name: /Bench Press/ })).toHaveTextContent('21');
   });
+});
+
+describe('the routines', () => {
+  const routines = () => within(screen.getByTestId('routines-card'));
+  const step = (id, exerciseId, exerciseName) => ({ id, exerciseId, exerciseName });
+  const PUSH = { id: 3, name: 'Push Day', exercises: [step(31, 1, 'Bench Press')] };
+  const push = [routineRun(3, 'Push Day')];
+
+  it('is not there when none was done in the period', () => {
+    renderTrends(twiceAWeek);
+    expect(screen.queryByTestId('routines-card')).not.toBeInTheDocument();
+  });
+
+  it('says how often, when last and what is up, and opens its page', () => {
+    useRoutines.mockReturnValue({ routines: [PUSH] });
+    renderTrends(twiceAWeek, { runs: { 1: push, 5: push, 8: push } });
+    expect(routines().getByRole('heading', { name: 'Your routines · last 12 weeks' })).toBeInTheDocument();
+    fireEvent.click(routines().getByRole('button', { name: /^Push Day 3 times · last .* 1 of 1 exercise up$/ }));
+    expect(whereabouts()).toEqual({ pathname: '/app/trends/routine/3', state: { from: 'trends' } });
+  });
+
+  it('shows three on a phone and the rest behind All, with a search once there are many', () => {
+    const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'Upper'];
+    renderTrends(twiceAWeek, { runs: { 1: names.map((name, i) => routineRun(i + 1, name)) } });
+    expect(routines().getAllByRole('listitem')).toHaveLength(3);
+    fireEvent.click(routines().getByRole('button', { name: 'All 8 routines' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Your routines' }));
+    expect(sheet.getAllByRole('listitem')).toHaveLength(8);
+    fireEvent.change(sheet.getByRole('searchbox', { name: 'Search your routines' }), { target: { value: 'upp' } });
+    expect(sheet.getAllByRole('listitem')).toHaveLength(1);
+    fireEvent.change(sheet.getByRole('searchbox', { name: 'Search your routines' }), { target: { value: 'zzz' } });
+    expect(sheet.getByText('None of your routines match.')).toBeInTheDocument();
+  });
+});
+
+describe('Worth a look', () => {
+  it('is not there when there is nothing to say', () => {
+    renderTrends(twiceAWeek);
+    expect(screen.queryByTestId('worth-a-look')).not.toBeInTheDocument();
+  });
+
+  it('states a fact and opens what it is about', () => {
+    renderTrends(every(7, 154, 0, (day) => ({ 1: [lift(day > 98 ? 95 : 135, 8)] })));
+    const card = within(screen.getByTestId('worth-a-look'));
+    fireEvent.click(card.getByRole('button', { name: 'Bench Press has been level for 14 weeks Your best: 135 lb × 8 on Sep 19' }));
+    expect(whereabouts().pathname).toBe('/app/trends/exercise/1');
+  });
+});
+
+it('opens a calendar day in History', () => {
+  renderTrends(twiceAWeek);
+  fireEvent.click(screen.getByTestId(`heat-${dayAgo(1)}`));
+  fireEvent.click(screen.getByRole('button', { name: 'See workout' }));
+  expect(whereabouts().state).toEqual({ historyDates: { from: dayAgo(1), to: dayAgo(1), backTo: 'Trends' } });
 });
 
 describe('TrendsTab and the Free-tier window', () => {
-  const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
-  const clipped = { windowStart: ninetyDaysAgo, hiddenSessions: 21, earliestHiddenAt: '2025-01-02T10:00:00Z' };
+  const windowStart = new Date(NOW - 90 * 864e5).toISOString();
+  const clipped = { windowStart, hiddenSessions: 21, earliestHiddenAt: '2025-01-02T10:00:00Z' };
+  const seen = twiceFor(12);
 
-  function renderTrends() {
-    return renderWithQuery(
-      <MemoryRouter>
-        <TrendsTab />
-      </MemoryRouter>,
-    );
-  }
+  beforeEach(() => useAuth.mockReturnValue({ account: { defaultUnit: 'lb', plan: 'FREE' } }));
 
-  function mockAppState(trendsRangeWeeks) {
-    useAppState.mockReturnValue({
-      activePersonId: 7,
-      trendsRangeWeeks,
-      setTrendsRange: vi.fn(),
-      trendsExerciseId: null,
-      selectTrendsExercise: vi.fn(),
-      trendsWeeklyMetric: 'volume',
-      setTrendsWeeklyMetric: vi.fn(),
-      trendsExerciseMetric: 'est1rm',
-      setTrendsExerciseMetric: vi.fn(),
-    });
-  }
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    onlineManager.setOnline(true);
-    useAuth.mockReturnValue({ account: { defaultUnit: 'lb', plan: 'FREE' } });
-    useHistoryWindow.mockReturnValue({ historyWindow: clipped });
+  // 12 weeks is 84 days, whole inside the window: "Last 90 days" over it would be false. The calendar and the
+  // records still stop at the window, so the heading is there on every range.
+  it('names the range when it is whole, and the window when it is not', () => {
+    const { unmount } = renderTrends(seen, { window: clipped });
+    expect(screen.getByRole('button', { name: 'Last 12 weeks 21 earlier workouts' })).toBeInTheDocument();
+    unmount();
+    setState({ trendsRangeWeeks: 260 });
+    renderTrends(seen, { window: clipped });
+    expect(screen.getByRole('button', { name: '90 days' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Last 90 days 21 earlier workouts' })).toBeInTheDocument();
   });
 
-  it('qualifies the charts on a populated screen', () => {
-    mockAppState(12);
-    useTrendsOverview.mockReturnValue({ overview: overviewWithActivity, loading: false });
-
-    renderTrends();
-
-    expect(screen.getByText(/Your full history has 21 more workouts/)).toBeInTheDocument();
+  it('claims no comparison it cannot see, and no longest streak', () => {
+    renderTrends(seen, { window: clipped });
+    expect(activity().getByText(/^About 2 workouts a week$/)).toBeInTheDocument();
+    fireEvent.click(activity().getByRole('button', { name: /weeks in a row/ }));
+    expect(screen.queryByText('Your longest')).not.toBeInTheDocument();
   });
 
-  // 12 weeks is 84 days and fits inside a 90-day window, so the charts for THAT range are complete
-  // and a "this range is clipped" lead would be false. The notice still shows, because the
-  // consistency grid ignores the range toggle and is clipped on every range.
-  it('does not claim a range is clipped when that range fits inside the window', () => {
-    mockAppState(12);
-    useTrendsOverview.mockReturnValue({ overview: overviewWithActivity, loading: false });
-
-    renderTrends();
-
-    expect(screen.queryByText(/This range shows/)).not.toBeInTheDocument();
-  });
-
-  // "All" promises five years while the charts stop at 90 days. That is the sharpest version of the
-  // problem and the one place the range itself is worth naming.
-  it('names the range when the toggle promises more than the window can show', () => {
-    mockAppState(260);
-    useTrendsOverview.mockReturnValue({ overview: overviewWithActivity, loading: false });
-
-    renderTrends();
-
-    expect(screen.getByText(/This range shows the last 90 days on Free/)).toBeInTheDocument();
-  });
-
-  // "Try a wider range" is a loop for someone on Free: widening the range is exactly what the
-  // window is clipping, so it cannot reach what it is hiding.
-  it('does not send a clipped household to widen a range that cannot help', () => {
-    mockAppState(4);
-    useTrendsOverview.mockReturnValue({ overview: emptyRange(true), loading: false });
-
-    renderTrends();
-
-    expect(screen.queryByText(/Try a wider range/)).not.toBeInTheDocument();
+  // Widening the range is exactly what the window clips, so it cannot reach what is behind it.
+  it('does not send a household whose workouts are all behind the window round in a circle', () => {
+    renderTrends({}, { window: clipped });
+    expect(screen.getByText('No workouts in the last 90 days')).toBeInTheDocument();
     expect(screen.getByText(/Earlier training is part of your full history/)).toBeInTheDocument();
-  });
-
-  it('keeps the original range-empty copy when nothing is hidden', () => {
-    mockAppState(4);
-    useHistoryWindow.mockReturnValue({
-      historyWindow: { windowStart: ninetyDaysAgo, hiddenSessions: 0, earliestHiddenAt: null },
-    });
-    useTrendsOverview.mockReturnValue({ overview: emptyRange(true), loading: false });
-
-    renderTrends();
-
-    expect(screen.getByText(/Try a wider range/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /See / })).not.toBeInTheDocument();
   });
 });

@@ -45,6 +45,12 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<!-- The site whose links open this app, for the Control Center buttons (Shared/OpenHuddle.swift). -->
+	<key>HuddleLinkDomain</key>
+	<string>$(APP_LINK_DOMAIN)</string>
+	<!-- Where the app leaves the week for the widget (Shared/WeekStore.swift). -->
+	<key>HuddleAppGroup</key>
+	<string>group.$(APP_BUNDLE_ID)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>

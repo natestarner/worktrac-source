@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold } from './support/auth';
 import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercises';
-import { outboxCountText, waitForOutboxDrain } from './support/offline';
+import { anyChangesWaiting, outboxCountText, waitForOutboxDrain } from './support/offline';
 import { failNetwork } from './support/faults';
 
 const LIVE_SETS = /^https?:\/\/[^/]+\/api\/people\/\d+\/live-sets/;
@@ -54,7 +54,7 @@ test.describe('One login, two households', () => {
     await page.goto('/login');
     await page.getByLabel('Email', { exact: true }).fill(sharedEmail);
     await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
     // Not signed in yet -- the picker stands between the password and a session.
     await expect(page.getByRole('heading', { name: 'Choose a household' })).toBeVisible();
@@ -81,7 +81,7 @@ test.describe('One login, two households', () => {
     await page.goto('/login');
     await page.getByLabel('Email', { exact: true }).fill(sharedEmail);
     await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByRole('button', { name: /you own this/ }).click();
     await expect(page).toHaveURL(/\/app\/log/);
 
@@ -114,7 +114,7 @@ test.describe('One login, two households', () => {
     await page.goto('/login');
     await page.getByLabel('Email', { exact: true }).fill(sharedEmail);
     await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByRole('button', { name: /you own this/ }).click();
     await expect(page).toHaveURL(/\/app\/log/);
 
@@ -137,7 +137,7 @@ test.describe('One login, two households', () => {
 
     // Household B carries none of it: A's queue is on A's own key, not inherited here.
     await expect(personPill(page, 'Sam')).toBeVisible();
-    await expect(page.getByText(/waiting to sync/i)).toBeHidden();
+    await expect(anyChangesWaiting(page)).toBeHidden();
 
     // Back to A, and the write is still theirs -- restored on the way in, and it lands.
     await openAccountMenu(page);
@@ -147,7 +147,7 @@ test.describe('One login, two households', () => {
     blocked.stop();
     await waitForOutboxDrain(page);
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press', { exact: true }).first()).toBeVisible();
   });
 
   // A single-household login must see none of this. The overwhelmingly common path has to be
@@ -182,10 +182,10 @@ test.describe('Household picker on a narrow phone', () => {
     await page.goto('/login');
     await page.getByLabel('Email', { exact: true }).fill(sharedEmail);
     await page.getByLabel('Password', { exact: true }).fill('password123');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Choose a household' })).toBeVisible();
 
-    const card = page.locator('main > div');
+    const card = page.locator('.auth-card');
     const cardBox = await card.boundingBox();
     expect(cardBox).not.toBeNull();
 

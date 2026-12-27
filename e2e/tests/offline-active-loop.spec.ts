@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, endWorkout, pickExercise, tapLogSet } from './support/exercises';
+import { dismissPrCelebration, endWorkout, pickExercise, tapLogSet, workoutBar } from './support/exercises';
 import { holdNetwork } from './support/faults';
-import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
+import { anyChangesWaiting, goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
 
 // Mode 3 (elected/hard offline): the rest of the active-workout loop beyond plain set-logging --
 // editing/deleting an ALREADY-SYNCED set, favoriting, session notes, and ending the workout --
@@ -177,7 +177,7 @@ test.describe('Offline mode — the rest of the active-workout loop', () => {
     await page.getByRole('button', { name: 'Add to favorites' }).click();
     await expect(page.getByRole('button', { name: 'Remove from favorites' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Add a note for this session' }).click();
+    await page.getByRole('button', { name: 'Add a note for this workout' }).click();
     await page.getByPlaceholder('Write a note...').fill('Felt strong today');
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Felt strong today')).toBeVisible();
@@ -199,21 +199,21 @@ test.describe('Offline mode — the rest of the active-workout loop', () => {
     await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(1);
 
     await page.getByRole('button', { name: '← Log' }).click();
-    await expect(page.getByText(/Session in progress/)).toBeVisible();
+    await expect(workoutBar(page)).toBeVisible();
 
     await goHardOffline(page);
     await endWorkout(page);
 
     // Optimistic clear happens immediately -- doesn't wait for the write to settle.
-    await expect(page.getByText(/Session in progress/)).toBeHidden();
+    await expect(workoutBar(page)).toBeHidden();
     await expect(outboxCountText(page, 1)).toBeVisible();
 
     await goOnline(page);
     await waitForOutboxDrain(page);
-    await expect(page.getByText(/Session in progress/)).toBeHidden();
+    await expect(workoutBar(page)).toBeHidden();
 
     await page.reload();
-    await expect(page.getByText(/Session in progress/)).toBeHidden();
+    await expect(workoutBar(page)).toBeHidden();
   });
 
   // THE reported bug, end to end. Editing a not-yet-synced set queues a separate EDIT_SET against
@@ -249,7 +249,7 @@ test.describe('Offline mode — the rest of the active-workout loop', () => {
     // edit listed was the visible half of the report: "the edit record still shows in the syncing
     // list, but the set was removed."
     await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0);
-    await expect(page.getByText(/waiting to sync/)).toBeHidden();
+    await expect(anyChangesWaiting(page)).toBeHidden();
 
     await goOnline(page);
     await waitForOutboxDrain(page);
@@ -274,7 +274,7 @@ test.describe('Offline mode — the rest of the active-workout loop', () => {
     await dismissPrCelebration(page);
     await expect(outboxCountText(page, 1)).toBeVisible();
 
-    await page.getByRole('button', { name: /waiting to sync/ }).click();
+    await anyChangesWaiting(page).click();
     await expect(page.getByText('Waiting to sync (1)')).toBeVisible();
 
     // Destructive, so it confirms first rather than firing on the tap.
@@ -282,7 +282,7 @@ test.describe('Offline mode — the rest of the active-workout loop', () => {
     await expect(page.getByRole('heading', { name: 'Discard 1 unsynced change?' })).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Discard', exact: true }).click();
 
-    await expect(page.getByText(/waiting to sync/)).toBeHidden();
+    await expect(anyChangesWaiting(page)).toBeHidden();
 
     // And the outbox still works: a set logged after the clear syncs normally on reconnect.
     await goOnline(page);

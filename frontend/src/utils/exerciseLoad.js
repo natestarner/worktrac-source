@@ -3,26 +3,34 @@
 // Two independent questions describe an exercise, and they are kept apart on purpose:
 //   - trackingType: what do you COUNT -- 'strength' (reps) or 'duration' (seconds), one day distance
 //   - loadType:     is a WEIGHT expected -- 'external' (barbell, machine, weighted dips) or
-//                   'bodyweight' (usually just you; the number is weight ADDED on top)
-// A future value on either axis ('none' for a run, 'assisted' for a counterweight machine) is a
-// change here and in Exercise.java, not a rework of the other axis.
+//                   'bodyweight' (usually just you; the number is weight ADDED on top) or
+//                   'assisted' (a machine that lifts part of you; the number is HELP, V188)
+// A future value on either axis ('none' for a run) is a change here and in Exercise.java, not a
+// rework of the other axis.
 //
-// The load type decides only two things, both on the Log screen: what the weight box is called,
-// and how a person's FIRST set of an exercise asks for its weight. Records, volume and every stat
-// read each set's own weight, never this.
+// Between the first two it decides only two things, both on the Log screen: what the weight box is
+// called, and how a person's FIRST set of an exercise asks for its weight. Records, volume and every
+// stat read each set's own weight. 'assisted' also turns the ranking round, and there every set says so
+// itself (`assisted`, formulas.js#isAssisted): the server marks them, and this device its unsynced ones.
 
 export const LOAD_EXTERNAL = 'external';
 export const LOAD_BODYWEIGHT = 'bodyweight';
+export const LOAD_ASSISTED = 'assisted';
 
 // ⚠️ Anything else -- a catalog cached before the field existed (axis D), an optimistic row built by
 // an older bundle, or a value a newer server added -- reads as 'external': an empty weight box with
 // "Enter 0 for bodyweight" under Log set. That can cost typing a 0; it can never strand anyone.
 export function loadTypeOf(exercise) {
-  return exercise?.loadType === LOAD_BODYWEIGHT ? LOAD_BODYWEIGHT : LOAD_EXTERNAL;
+  const { loadType } = exercise ?? {};
+  return loadType === LOAD_BODYWEIGHT || loadType === LOAD_ASSISTED ? loadType : LOAD_EXTERNAL;
 }
 
 export function isBodyweightLoad(loadType) {
   return loadType === LOAD_BODYWEIGHT;
+}
+
+export function isAssistedLoad(loadType) {
+  return loadType === LOAD_ASSISTED;
 }
 
 // "Added" on a bodyweight exercise: 0 there honestly means "just me", and a vest is the number on
@@ -32,6 +40,7 @@ export function isBodyweightLoad(loadType) {
 // ⚠️ Both labels contain "weight" on purpose: the stepper's aria-label is this text, and every e2e
 // helper finds the box with a case-insensitive substring ("Weight", "Weight (lb)").
 export function weightLabel(loadType, unit) {
+  if (isAssistedLoad(loadType)) return `Help (${unit})`;
   return isBodyweightLoad(loadType) ? `Added (${unit})` : `Weight (${unit})`;
 }
 

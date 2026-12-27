@@ -46,7 +46,9 @@ public record ParsedImport(
             // A timed routine's set facts; NONE when the file has none of them.
             TimedFacts timed,
             // How far a timed set went, or null: none in the file, or one that can't be stored.
-            SetDistance distance) {
+            SetDistance distance,
+            // Marked as a warm-up. False when the file doesn't say.
+            boolean warmup) {
 
         public boolean isHold() {
             return durationSeconds != null;

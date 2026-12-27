@@ -9,11 +9,11 @@ import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useRoutines } from '../../hooks/useRoutines';
 import { listenForVoiceStarts, setVoiceRoutines } from '../../lib/native';
+import { routineAsDone } from '../../utils/stepAlternatives';
 import { isTimedRoutine } from '../../utils/timedSteps';
 import { useExerciseScreen } from '../log/useExerciseScreen';
 import { ROUTINES_PATH, routinePagePath } from './routineRoutes';
 import { useRoutineStart } from './useRoutineStart';
-import { dismissSiriTip } from './siriTipDismissal';
 
 // "Hey Siri, start Upper Push in Huddle" (lib/native/shortcuts.js). Mounted once in AppShell, so it
 // works whatever screen the app opens on, and only for someone signed in with a person on screen.
@@ -69,7 +69,7 @@ function useHeldRoutines(personId) {
 
 function VoiceStart({ routineId }) {
   const navigate = useNavigate();
-  const { activePersonId, activeRoutineId, routineIndex, routineLoggedSteps, activeRoutinesByPerson } = useAppState();
+  const { activePersonId, activeRoutineId, routineIndex, routineLoggedSteps, routineSwaps, activeRoutinesByPerson } = useAppState();
   const { people } = useAuth();
   const { canWritePerson } = useAccountAccess();
   const { openConfirm, showToast } = useUI();
@@ -94,7 +94,6 @@ function VoiceStart({ routineId }) {
       }
       return;
     }
-    dismissSiriTip(); // they know the phrase now
     // Its own page says whose it is and why there is no Start.
     if (!canWritePerson(activePersonId)) {
       navigate(routinePagePath(routine.id));
@@ -109,7 +108,8 @@ function VoiceStart({ routineId }) {
     }
     const underWay = activeRoutineId != null && (routineLoggedSteps ?? []).length > 0;
     if (underWay && String(activeRoutineId) === String(routine.id)) {
-      const step = routine.exercises?.[routineIndex] ?? routine.exercises?.[0];
+      const { exercises } = routineAsDone(routine, routineSwaps);
+      const step = exercises?.[routineIndex] ?? exercises?.[0];
       if (step) openExercise(step.exerciseId);
       return;
     }

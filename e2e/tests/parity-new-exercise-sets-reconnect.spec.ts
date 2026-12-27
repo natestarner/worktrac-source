@@ -176,7 +176,7 @@ function spec(title: string, { slowSetSaves }: { slowSetSaves: boolean }) {
 
       // And after a reload: the persisted copy of the list must hold both too.
       await page.reload();
-      await expect(page.getByText(EXERCISE, { exact: true })).toBeVisible();
+      await expect(page.locator('#main-content').getByText(EXERCISE, { exact: true })).toBeVisible();
       await expectBothSets(page);
     },
   });
@@ -216,7 +216,7 @@ test('a new exercise keeps both sets through a reload while queued, then the rec
   await waitForQueryCachePersist(page, `"name":"${EXERCISE}"`);
 
   await page.reload();
-  await expect(page.getByText(EXERCISE, { exact: true })).toBeVisible();
+  await expect(page.locator('#main-content').getByText(EXERCISE, { exact: true })).toBeVisible();
   await expectBothSets(page);
 
   await startRowSampler(page);
@@ -227,6 +227,6 @@ test('a new exercise keeps both sets through a reload while queued, then the rec
   await expectBothSets(page);
 
   await page.reload();
-  await expect(page.getByText(EXERCISE, { exact: true })).toBeVisible();
+  await expect(page.locator('#main-content').getByText(EXERCISE, { exact: true })).toBeVisible();
   await expectBothSets(page);
 });

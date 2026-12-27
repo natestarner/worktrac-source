@@ -1,23 +1,26 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import SectionLabel from './SectionLabel';
-import { addCustomField, updateCustomField, removeCustomField, setExerciseTags, updateExercise, updateExerciseLoadType, updateExerciseMuscles, updateExercisePicture } from '../../api/exercises';
+import { addCustomField, updateCustomField, removeCustomField, setExercisePlates, setExerciseTags, updateExercise, updateExerciseLoadType, updateExerciseMuscles } from '../../api/exercises';
 import { EXERCISE_KIND_OPTIONS, fieldsForKind, kindOf } from '../../utils/exerciseLoad';
 import MusclePicker from '../exercise/MusclePicker';
-import ExercisePicturePicker from '../exercise/ExercisePicturePicker';
-import PictureField from '../exercise/PictureField';
-import { usePicturePicking } from '../exercise/usePicturePicking';
-import { useExercises } from '../../hooks/useExercises';
 import SegmentedToggle from './SegmentedToggle';
 import Switch from './Switch';
 import { DISTANCE_UNIT_OPTIONS } from '../../utils/distance';
+import { useAuth } from '../../context/AuthContext';
+import WeightRepsStepper from '../log/WeightRepsStepper';
+import HouseholdPlates from '../settings/HouseholdPlates';
+import { BAR_STEP, barWeightFor, canLoadPlates, householdPairs, isMachine, showsPlates, usualBarWeight } from '../../utils/plates';
 import { setPersistentNote } from '../../api/notes';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import Modal from './Modal';
 import OfflineNotice from './OfflineNotice';
+import { IconChevronRight } from './icons';
 import { cancelButtonStyle } from './ConfirmDialog';
 import Button from './Button';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
+import { mayDescribeExercise } from '../../utils/exerciseOwnership';
 
 // One place to personalize an exercise: rename/delete (your own exercises only), which of the
 // account's tags are applied to it (for this person), and the custom setup fields they've added.
@@ -52,16 +55,14 @@ export default function ConfigureExerciseModal({
   // and the callback that writes the server's answer back into the cached catalog.
   loadType = 'external',
   onLoadTypeSaved,
-  // The catalog row's picture key, and the same kind of callback.
-  imageKey = null,
-  onPictureSaved,
   // Cardio with a distance (utils/distance.js), or null for every other exercise:
   // { unit, onUnitChange, addedWeight, onAddedWeightChange }. `unit` is null where there is no choice (a
   // rower is always in meters). Both are how the next set is logged, not something saved about the
   // exercise: they change this screen's own numbers, so unlike everything else here they work offline.
   distance = null,
 }) {
-  const { isMember, ownerName } = useAccountAccess();
+  const { isMember, isOwner, ownerName } = useAccountAccess();
+  const { account } = useAuth();
   const isHousehold = !!exercise && !exercise.isGlobal;
   // Chrome only, and it MUST fail open. `renamable` is undefined on a DTO cached before this field
   // existed (resilience.md axis D), and `isMember` is false on a v1 auth snapshot -- both have to
@@ -85,7 +86,7 @@ export default function ConfigureExerciseModal({
   // carries forward SharedResourceMessages.inUse's remedy, which hiding the control would
   // otherwise discard, and degrades to "the account owner" the same way it does.
   const renameHint = mine
-    ? `Other people have already logged this, so only ${ownerName || 'the account owner'} can rename it now — or add your own exercise instead.`
+    ? `Other people have already logged this, so only ${ownerName || 'the account owner'} can rename it now. You can add your own exercise instead.`
     : `Only ${exercise?.createdByName || 'the person who added it'} or the account owner can rename this exercise.`;
   const [name, setName] = useState(exercise?.name || '');
   const [note, setNote] = useState(exercise?.note || '');
@@ -103,21 +104,29 @@ export default function ConfigureExerciseModal({
   const [unsavedText, setUnsavedText] = useState(false);
   // Unsaved muscle edits, or null while the picker shows what is saved.
   const [musclesDraft, setMusclesDraft] = useState(null);
-  // Who may change an exercise's muscles: whoever added it, or the account owner -- rename's rule
-  // without its "nobody else is using it" part (muscles relabel nobody's history). Fails OPEN like
-  // canRename above: an older cached DTO lacks createdByYou, and the server is the authority.
-  const canEditMuscles = isHousehold && (exercise.createdByYou !== false || !isMember);
+  const canEditMuscles = mayDescribeExercise(exercise, { isMember });
   const shownMuscles = musclesDraft ?? muscles;
   // Weight & reps <-> Bodyweight, for the same people and exercises as muscles. Never Time: an
   // exercise's measure is fixed once sets exist (Exercise.trackingType has no setter), so a timed
   // exercise shows no choice here at all. Saved the moment it is tapped, like a toggle.
   const canEditLoadType = canEditMuscles && exercise?.trackingType !== 'duration';
   const [shownKind, setShownKind] = useState(() => kindOf({ trackingType: exercise?.trackingType, loadType }));
-  // The picture, for the same people and exercises as muscles, saved the moment it is chosen.
-  const canEditPicture = canEditMuscles;
-  const [shownPicture, setShownPicture] = useState(imageKey);
-  const { exercises: catalog } = useExercises();
-  const { picking, rowRef, openPicker, closePicker } = usePicturePicking();
+  // The plate drawing in How-to (utils/plates.js), where plates can go on this at all: a switch saved on
+  // tap, and the bar's weight, saved on closing like the note. Per person: a 15 lb bar is one person's.
+  const unit = account?.defaultUnit || 'lb';
+  const plateExercise = { ...exercise, loadType };
+  const canPlate = canLoadPlates(plateExercise);
+  const machine = isMachine(plateExercise);
+  const [platesOn, setPlatesOn] = useState(() => canPlate && showsPlates(plateExercise));
+  const savedBar = barWeightFor(plateExercise, unit);
+  const [bar, setBar] = useState(savedBar);
+  const [choosingPlates, setChoosingPlates] = useState(false);
+  // Back from the household's plates, on the row that opened them.
+  const platesRowRef = useRef(null);
+  const closePlates = () => {
+    flushSync(() => setChoosingPlates(false));
+    platesRowRef.current?.focus();
+  };
   // `busy` stays the source of truth for `locked` because it also covers the non-write work these
   // handlers do (onExerciseChanged/onTagsChanged refetches). useGatedMutation adds the error path
   // every one of these handlers was missing -- each had try/finally with no catch, so a failed
@@ -175,18 +184,33 @@ export default function ConfigureExerciseModal({
     }
   }
 
-  // Saved on choosing, like the measure above, and put back the same way if the save fails.
-  async function savePicture(next) {
-    if (next === shownPicture) return;
-    const previous = shownPicture;
-    setShownPicture(next);
+  // The usual answer is stored as none, so an exercise keeps following it. The switch sends the saved bar,
+  // not one still being stepped, which closing saves.
+  async function savePlates(show, weight) {
+    const usual = showsPlates({ ...plateExercise, showPlates: null });
+    const barWeight = weight === usualBarWeight(plateExercise, unit) ? null : weight;
+    await setExercisePlates(personId, exerciseId, { showPlates: show === usual ? null : show, barWeight, barUnit: barWeight == null ? null : unit });
+    if (onExerciseChanged) await onExerciseChanged();
+  }
+
+  async function togglePlates(next) {
+    setPlatesOn(next);
     setBusy(true);
     try {
-      const updated = await updateExercisePicture(exercise.id, next);
-      if (onPictureSaved) onPictureSaved(updated);
+      await savePlates(next, savedBar);
     } catch (error) {
-      setShownPicture(previous);
+      setPlatesOn(!next);
       throw error;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveBar() {
+    setBusy(true);
+    try {
+      await savePlates(platesOn, bar);
+      return true;
     } finally {
       setBusy(false);
     }
@@ -210,9 +234,10 @@ export default function ConfigureExerciseModal({
   // field is disabled -- so this only matters when signal drops after the edit.
   const nameEdited = canRename && name.trim() !== '' && name.trim() !== exercise.name;
   const noteEdited = note.trim() !== (exercise?.note || '');
+  const barEdited = canPlate && platesOn && bar !== savedBar;
   async function handleClose() {
     if (closing) return;
-    if (!nameEdited && !noteEdited) {
+    if (!nameEdited && !noteEdited && !barEdited) {
       if (musclesDraft) guardedSaveMuscles();
       onClose();
       return;
@@ -221,6 +246,7 @@ export default function ConfigureExerciseModal({
     const saves = [];
     if (nameEdited) saves.push(guardedSaveName());
     if (noteEdited) saves.push(guardedSaveNote());
+    if (barEdited) saves.push(guardedSaveBar());
     if (musclesDraft) saves.push(guardedSaveMuscles());
     const results = await Promise.all(saves);
     if (results.every((saved) => saved === true)) {
@@ -335,11 +361,8 @@ export default function ConfigureExerciseModal({
     showServerMessage: true,
   });
   const guardedSaveKind = run(saveKind, { offlineMessage: 'Editing needs a connection.' });
-  const guardedSavePicture = run(savePicture, {
-    offlineMessage: 'Editing needs a connection.',
-    errorMessage: "Your picture didn't save. Try again.",
-    showServerMessage: true,
-  });
+  const guardedTogglePlates = run(togglePlates, { offlineMessage: 'Editing needs a connection.' });
+  const guardedSaveBar = run(saveBar, { offlineMessage: 'Editing needs a connection.' });
   const guardedToggleTag = run(toggleTag, { offlineMessage: 'Editing needs a connection.' });
   const guardedAddTag = run(addTag, { offlineMessage: 'Editing needs a connection.' });
   const guardedAddField = run(addField, { offlineMessage: 'Editing needs a connection.' });
@@ -355,27 +378,22 @@ export default function ConfigureExerciseModal({
     // landing on the dialog is an accepted landing spot, not a downgrade.
     <Modal
       width={360}
-      onClose={picking ? closePicker : handleClose}
-      title={picking ? 'Choose a picture' : 'Customize this exercise'}
+      onClose={choosingPlates ? closePlates : handleClose}
+      title={choosingPlates ? 'Your plates' : 'Customize this exercise'}
       initialFocus="dialog"
     >
-      {picking && (
-        <ExercisePicturePicker
-          exerciseName={exercise.name}
-          catalog={catalog}
-          value={shownPicture}
-          onPick={(key) => {
-            closePicker();
-            guardedSavePicture(key);
-          }}
-        />
+      {choosingPlates && (
+        <>
+          <p className="household-plates-note">One list for everyone here.</p>
+          <HouseholdPlates onSaved={closePlates} />
+        </>
       )}
-      <div hidden={picking}>
+      <div hidden={choosingPlates}>
       <div style={{ marginBottom: 18 }}>
         <span style={mine ? ownBadgeStyle : neutralBadgeStyle}>{badgeText}</span>
       </div>
 
-      <OfflineNotice message="Editing needs a connection — your current setup is still shown below." />
+      <OfflineNotice message="Editing needs a connection. Your current setup is still shown below." />
 
       {canRename && (
         <>
@@ -425,16 +443,38 @@ export default function ConfigureExerciseModal({
         </>
       )}
 
-      {canEditPicture && (
-        <PictureField
-          buttonRef={rowRef}
-          imageKey={shownPicture}
-          exerciseName={exercise.name}
-          catalog={catalog}
-          disabled={locked}
-          onChoose={openPicker}
-          style={{ marginBottom: 'var(--space-5)' }}
-        />
+      {canPlate && (
+        <div className="plates-field">
+          <SectionLabel>Plates</SectionLabel>
+          <div className="settings-switch-row">
+            <span className="settings-switch-label">Show them in <span style={{ whiteSpace: 'nowrap' }}>How-to</span></span>
+            <Switch checked={platesOn} onChange={guardedTogglePlates} label="Show plates in How-to" disabled={locked} />
+          </div>
+          {platesOn && (
+            <>
+              <WeightRepsStepper
+                label={machine ? `Empty machine (${unit})` : `Your bar (${unit})`}
+                unit={unit}
+                size="sm"
+                value={bar}
+                max={FIELD_LIMITS.maxWeight}
+                atMin={bar <= 0}
+                onDec={() => setBar((b) => Math.max(0, b - BAR_STEP[unit]))}
+                onInc={() => setBar((b) => b + BAR_STEP[unit])}
+                onChange={(typed) => setBar(Math.max(0, typed ?? usualBarWeight(plateExercise, unit)))}
+              />
+              {isOwner && (
+                <button ref={platesRowRef} type="button" className="plates-field-row pressable" onClick={() => setChoosingPlates(true)}>
+                  <span>Household’s plates</span>
+                  <span className="plates-field-row-value">
+                    {householdPairs(account, unit) ? 'What we own' : 'Full gym set'}
+                    <IconChevronRight size={16} />
+                  </span>
+                </button>
+              )}
+            </>
+          )}
+        </div>
       )}
 
       <SectionLabel>Standing note</SectionLabel>
@@ -445,7 +485,7 @@ export default function ConfigureExerciseModal({
         disabled={locked}
         maxLength={FIELD_LIMITS.note}
         rows={2}
-        placeholder="e.g. Keep elbows tucked, bad knee — go light"
+        placeholder="e.g. Keep elbows tucked, bad knee, go light"
         style={{ ...inputStyle, width: '100%', resize: 'vertical', fontFamily: 'inherit', marginBottom: 20, opacity: locked ? 0.6 : 1 }}
       />
 

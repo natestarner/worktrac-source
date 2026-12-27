@@ -225,6 +225,18 @@ gym basement was silently never celebrated.
     improvements on day one) was considered and deferred — add it on top if first workouts still pop
     too often.
   - The "New PR!" literal stays pinned for every other card (`PRCelebration.jsx` header).
+- **The "New PR!" card is a keepsake (Nate chose it 2026-12-26).** `NewPrCard.jsx` draws the exercise's
+  picture with the record's own symbol, ONE large number (est. 1RM whenever it fell, else the first
+  record), "Beat your best by 5 lb", and the other records as rows under it. With at least three workouts
+  that each raised that best, a second page, "Your climb", draws them (`PrClimbChart.jsx`): one dot per
+  workout, not per set, so a warm-up ladder doesn't read as six records.
+  - The gain and the climb come from `prCard.js#withGains`, read from the priors the detection already
+    holds and from `history` folded with today's sets, so both work with no signal. A prior that is
+    missing or in another measure gives no line rather than a wrong one. It is wrapped in its own
+    `try/catch`: a decoration must never cost anyone the celebration, or the set.
+  - On Free the climb starts at the 90-day window, and says "since <day>", never "all time".
+  - A tap on the front page closes the card like the scrim does; a tap on the climb page does not, and a
+    swipe only turns the page. All four exits work from both pages.
 - **Prior bests come from `exerciseSummary`, checked against `history` — never replaced by it.**
   `getSummary` applies no Free-tier window (unlike `getPrList`), so a Free household is never
   congratulated for beating a 90-day best; deriving the priors from the window-clamped `history`
@@ -307,6 +319,28 @@ is what was settled on (2026-10-04).
 - The view is local state stamped with `exercise.id` — every exercise opens on "Last time".
 - `overscroll-behavior-x: contain` on the strip is load-bearing: without it a swipe past the last
   page carries on into the browser's back/forward gesture.
+
+### One card: the sets, the record and the note (Dec 26, 2026)
+
+"Last time" and the record used to be two cards side by side. The record's was solid peach and stretched to
+match a long note, so the loudest thing on the page was an empty box, and a ten-set day with a note pushed
+Log set under the bottom bar. Nate picked one white card (screen 6 of the brand guide's twelve, "One card").
+
+- **The record** is one large number in the record color, with what it doesn't say on a line under it: "from
+  172.5 lb × 9" for an estimate, "with 112.5 lb" for a loaded hold. Cardio keeps its two lines.
+- **Columns go by the card's own width**, not the screen's: 52% at most for the record, 38% and no "from" at
+  345px and under, and under the sets at 295px and under (cardio's two records at 320px and under).
+- **Three rows of sets**, then "+5 more" (`CappedSetPills`). How many fit is worked out from the pills' own
+  widths (`utils/pillsThatFit.js`), so the ones past the third row stay in the page, `visibility: hidden` and
+  out of the flow. Don't draw a second, hidden copy to measure: every set would then be on the page twice.
+  Its tolerance is a fiftieth of a pixel on purpose: with half a pixel, two pills the browser had wrapped
+  still counted as one row at 390px, and the cap never came.
+- **Two lines of note**, then More (`LastWorkoutNote`). More and Less are one button, so a keyboard keeps its
+  place. On the target and best-volume pages the note is hidden but keeps its space.
+- Nothing measured (jsdom, no `ResizeObserver`) means everything shows.
+- The heights, at 402px: ten sets with a 1,000-character note is 185px, from 468.
+
+`e2e/tests/parity-summary-card.spec.ts` holds the ten-set case in every connectivity mode.
 
 ### Session volume is a CROSSING, not a flag — don't key it on a session id
 
@@ -461,7 +495,7 @@ register; that list is specifically for behaviour that differs by network state.
   It is the only source of those rows while `contextSessionId` is null (a person's whole outage),
   so missing it renders a hold correctly online and blank in all three degraded modes.
   `parity-endurance.spec.ts` fails in exactly that shape — verified by breaking it.
-- `mergeBestWithLocalSets`/`deriveBest` rank through **`comparableValue`**, not `comparableLb`.
+- `mergeBestWithLocalSets`/`deriveBest` rank through **`outranks`**, which reads `comparableValue`, not `comparableLb`.
   Routed through `comparableLb` a hold's weight-0/reps-0 pair reads as a comparable of 0, the `max`
   silently becomes a no-op, and the PR pill lands on the wrong row for the whole outage.
 - **The Time value opens a picker, and Weight/Reps deliberately do not.** `WeightRepsStepper`'s
@@ -570,7 +604,11 @@ register; that list is specifically for behaviour that differs by network state.
   the instant it started, and a draft persisted by a build that predates the floor.
 - The **Start/Stop timer** button is `variant="dark"`, not `secondary`. The input card is already
   `--color-surface` with a `--color-border` edge and `.btn-secondary` is that exact pair, so a
-  secondary button there is surface-on-surface and reads as a label rather than a control.
+  secondary button there is surface-on-surface and reads as a label rather than a control. It is
+  soft charcoal, 48px high with a stopwatch (a stop square while it runs), so Log set below it stays
+  the one big button. It was near-black and as tall as Log set, and the two competed (2.5, Nate).
+- **A very long name ends in "…" on Log set**, on a 320px phone too: `.log-set-button > span` holds
+  `Button`'s own wrapper to the button. Without it the words were cut off at both ends.
 
 ### The hold timer is wall-clock, and that is load-bearing
 
@@ -841,10 +879,11 @@ returns is preserved exactly.
   a bare "Show all" (or "Collapse") is mutually ambiguous. The label is a **direct text-node
   child** beside the icon, never wrapped in a `<span>` — RTL's `getByText` concatenates only direct
   text children.
-- **A person with nothing favorited or logged is offered five starters** ("Start with one of these",
-  `starterExercises.js`): the same pictured rows and preview button as search
-  (`ExerciseSearchResults`), a fixed list in a fixed order, the same for everyone, gone the moment
-  the person has a list. Opening one adds nothing; logging a set (or a favorite) does. They come from
+- **A person is offered starters until they have five exercises of their own** (`starterExercises.js`):
+  the same pictured rows and preview button as search (`ExerciseSearchResults`), a fixed list in a fixed
+  order. With nothing on their list it is "Start with one of these" and all five; after that "Try one of
+  these", below their own and less what they have. They used to go with the first exercise logged, which
+  left a page with one chip on it (Nate, 2026-12-26). Opening one adds nothing; logging a set (or a favorite) does. They come from
   the cached library through `allSearchableExercises`, so a household exercise of the same name
   wins, as in search, and they show in every connectivity mode whenever the library is on the
   device (`log-starters.spec.ts`'s parity block); with no library, the old "Let's find your first
@@ -856,17 +895,18 @@ returns is preserved exactly.
   set exists and then stands for 60s; lower's burn-in caught it, and the spec now holds the save.
 - **The Log page's top (Duet loop 4): routines in a sideways row, favorites as a grid.** "Start a
   routine" shows the first four routines (`ROUTINE_PREVIEW_COUNT`) as cards in a scroll-snap row;
-  with more than one, a "View all" link (`aria-label="View all N routines"`) goes to the Routines tab.
+  with more than one, a "View all N" link (`aria-label="View all N routines"`) goes to the Routines tab.
+  From six routines the row ends on `AllRoutinesCard`: "All 12 routines", the next three names and "and 5
+  more", one button to the same tab. Swiping to the end of four cards looked like the end of the list
+  (Nate, 2026-12-26). Five are all shown, so the card never stands in for just one. The row keeps its
+  place per person while the app is open (`useSideScroll`'s `placeKey`), so Back returns to the same card.
   It used to appear only past four, so on a desktop, where nothing swipes, a fourth card off the edge
   could not be reached at all (Nate, 2026-12-23). With a mouse the row also has arrows
   (`shared/ScrollArrows.jsx` over `hooks/useSideScroll.js`, shared with Explore's row). There is no
   expand-in-place for routines any more. Favorites are a two-column grid (three from 720px) of
-  pictured tiles, each with its LAST SET from the History already on the device
-  (`utils/favoriteLastLines.js` over `useHistory(personId, { fetch: false })`: no request, and
-  nothing when History isn't held), the "+ Add your own exercise" tile last (it carries the tour's
-  anchor). Past seven favorites, "Show all N favorites" / "Collapse favorites" as before. Previously
-  Logged stays the bounded chip group described above. The tiles keep the picker's order: last set
-  is shown, never sorted by.
+  pictured tiles, picture and name only (the last-set line went in loop 5, N10), the "+ Add your own
+  exercise" tile last (it carries the tour's anchor). Past seven favorites, "Show all N favorites" / "Collapse favorites" as before. Previously
+  Logged stays the bounded chip group described above. The tiles are A to Z, never by last use.
 - **Expanded state is local `useState` + `key={activePersonId}` on `<ExercisePicker>`.** The picker
   is NOT unmounted by a person switch on its own (AppShell navigates to that person's `lastTab`,
   usually this one), so without the key one person's expanded list shows on the next person's
@@ -893,14 +933,21 @@ earlier exercise as complete.
 
 - **Done = the step index is in `PERSON_DEFAULTS.routineLoggedSteps`**, recorded synchronously when
   a set is logged for the current step's exercise (`ExerciseDetail`'s `onSetLogged` →
-  `LogTab.handleSetLogged`). By index, for the duplicate-exercise reason above. A set logged
-  off-script credits the exercise's first position only when no position of it is recorded.
-- **⚠️ A recorded step must NOT also require its exercise to appear in `useSessionEntries`.** That
-  looks like the way to un-green a step whose sets were deleted, and it was the first cut — but a
-  set leaves `useSessionEntries` the moment its LOG_SET succeeds and returns only when `history`'s
-  refetch lands (the window `SessionSummary#mayHaveServerRows` describes). Online, finishing inside
-  it counted the step just logged as skipped. `parity-routine-progress.spec.ts` caught it
-  intermittently; delaying `/history` reproduces it every time.
+  `LogTab.handleSetLogged`). By index, for the duplicate-exercise reason above. A set logged off-script
+  (its exercise opened from the picker while the routine runs) is recorded the same way, at the step
+  `stepForOutsideSet` names: where that exercise's work already went, else its first position, and
+  never a step with a number of sets.
+- **⚠️ Never derive "done" from the workout's sets** (`useSessionEntries`, History). Two reasons, each a bug
+  we shipped or nearly did:
+  - **A routine starts fresh** (Nate, 2026-12-26). Off-script sets used to be read from the workout, so a
+    routine started partway through one came up with earlier exercises already checked. Leaving out sets
+    timed before the routine began worked only until they had saved: a set from History carries no time.
+    So the credit is recorded at the tap, like any other step's. What that gives up: an off-script set
+    logged on ANOTHER device while the routine runs here no longer ticks a step.
+  - A set leaves `useSessionEntries` the moment its LOG_SET succeeds and returns only when `history`'s
+    refetch lands (the window `SessionSummary#mayHaveServerRows` describes). Online, finishing inside
+    it counted the step just logged as skipped. `parity-routine-progress.spec.ts` caught it
+    intermittently; delaying `/history` reproduces it every time.
 - **Un-greening is explicit:** Remove on "This workout" forgets that exercise's steps
   (`FORGET_ROUTINE_STEPS_LOGGED`), and so does deleting the last set logged at a step
   (`FORGET_ROUTINE_SET`). Until 2.4 that one was left done; counting sets made it easy to get right.
@@ -938,6 +985,29 @@ Nate's three rules (2026-12-25), after a first design put a Target line and a se
 A person sees only their own target, never a family routine's `sharedReps`. A hold has sets only. On an iPad on its side, and
 a short laptop window, the page loses a little air while a routine runs so Log set clears the bar
 (`index.css`, last block). Pinned by `parity-self-paced-targets.spec.ts` in every mode.
+
+### Suggested weights: an offer in the Target card
+
+Nate, 2026-12-26: "I like option A, and I want to make sure we don't lose the N number of reps until est 1rm", then
+"I think this makes sense. Make sure it look premium". So the record hint keeps its place under the numbers, and the
+offer sits in the Target card: "You hit 3 × 10 last time" and a soft gray "Try 162.5 lb". The peach on this screen
+belongs to the record, so the button has none.
+
+- **The rule is one pure function**, `utils/suggestedTarget.js#suggestTarget`, from numbers on the device: every planned
+  set at the target or better in the last workout, warm-ups aside. Up by the person's weight step, or one more rep where
+  that step is over a tenth of the weight. From what they really did when that was more than the target. Nothing after
+  28 days, on an assisted machine, where the sets differ, or once a set is logged at the step.
+- **A routine with the same lift at two steps offers it at the heavier one only** (`isHeaviestStep`). Last time's sets don't
+  say which step they were logged at, so 3 × 8 at 100 lb and later at 80 lb offered 105 at the lighter one (Fable's review,
+  2026-12-27). Sets from a lighter step never reach the heavier target. On a tie, or where the other step has no weight,
+  neither offers. A step where the lift is another choice counts too.
+- **Taking it moves the TARGET**, so the prefill, the Watch and the next workout follow with nothing new to read. A number
+  typed before the tap gives way to it. "+2.5" and Undo stand until the first set; they are this screen's own state,
+  so leaving it keeps the new target and drops the Undo.
+- **`RAISE_TARGET` carries `from` and `to`.** It may wait hours for a signal; a target somebody changed since is left
+  alone, and a replay does nothing. The run copies its targets when it opens, on the first set, which is queued behind it.
+- **Who sees it**: `suggestWeights` on each person in `/me`, decided by `PersonService#suggestsWeights`. Missing (a snapshot
+  from before V197) is off, because a trainer's client must not see one until the trainer says so.
 
 ### A timed routine's Target line: shown and NEVER prefilled
 
@@ -1063,11 +1133,11 @@ save (phase 5), so in-player logging can later go through the same save path. It
   Minimize did nothing on a joined phone (found by `parity-follow-along.spec.ts`; pinned by
   `TimedPlayContext.test.jsx`, verified red). After 60s with nothing from the
   starter's phone it offers "Continue on your own" (`goOwnWay`): the run becomes this phone's, and
-  the starter's phone shows "Left at step N".
+  the starter's phone shows "Left · Step 4 of 5".
 - **The starter's phone keeps everyone in view** (`StarterPresence`, only when `play.role ===
   'starter'`: a phone that went its own way listed itself, Duet Dec 16): under the names, in the markup
   too, from Start (Duet Dec 17), a line per person and no sentence above them (Nate, Dec 22), from `groupRun.js#followerLines`: "Invited, not here yet",
-  "On Sam's phone · Step 3", "On their own · Step 5", "Left at step 4", "Finished on their own"
+  "On Sam's phone · Step 3 of 5", "On their own · Step 5 of 5", "Left · Step 4 of 5", "Finished on their own"
   (V151) or "Not connected" (10s without a check-in), in body text with a dot per state. They
   leave this phone's run (`away`: off the lanes, the Who's in it sheet says "On their own phone",
   Finish skips them), and its review says "Sam reviews and saves on their own phone" and saves and
@@ -1256,7 +1326,7 @@ The exercise's picture, its name and the favorite star share the first line
 muscles' names or "About this exercise", a chevron), which opens `ExerciseAboutSheet` (muscles on a
 body, front and back), and the labeled 40px actions **How-to / Note / Customize** (`.exercise-action`,
 44px tap area). They were a row of five icons until Duet loop 4. **Each keeps its old accessible name
-as its `aria-label`, verbatim** ("Show how-to video", "Edit/Add a note for this session", "Customize
+as its `aria-label`, verbatim** ("Show how-to video", "Edit/Add a note for this workout", "Customize
 this exercise"), and shows a short word.
 
 - **Fixed height, and nothing in it waits on data.** It renders synchronously from the props, and
@@ -1269,7 +1339,10 @@ this exercise"), and shows a short word.
   the picture's height: the name is `--text-xl` on a phone and `--text-2xl` from a 520px head
   (`@container`), so every library name fits beside it in two lines at 375px. The About sheet and
   every preview open with the same picture beside the muscle names (`.exercise-about-head`; the
-  lists stack in one column below a 320px head, where two columns overflowed).
+  lists stack in one column below a 320px head, where two columns overflowed). In the About sheet that
+  picture is a button, a pencil on its corner (Nate chose it over the word "Change" under it), for
+  whoever may change it (`mayDescribeExercise`); everyone else, and every built-in exercise, gets the
+  plain picture. Previews never do: they are for looking.
   `parity-log-exercise-pictures.spec.ts` covers chips, head and sheet in all four modes.
 - **No How-to button without a video** (Duet loop 4, approved by Nate; it was a struck-through
   "No how-to video" icon from 2026-11-08). How-to comes first in the row, so Note and Customize
@@ -1314,6 +1387,32 @@ this exercise"), and shows a short word.
   is disabled until its create syncs. Customize hands the server's row back through
   `onMusclesSaved`, which patches the cached catalog in place — never builds it.
 
+### Load the bar: the plates, in How-to
+
+Nate, 2026-12-26: "I feel like it could add noise putting additional numbers on the log screen", then "It should be under
+the 'how-to' and look more premium". So nothing on Log changes; How-to draws one side of the bar under the video, which
+is one line until it plays so both fit a phone. The look took eight rounds: plates of one height from 55 to 10 lb that
+get thinner, as bumpers do, only 5 and 2.5 small, soft charcoal with one peach stripe (Nate, 2026-12-27). The number is on
+the plate and nowhere else, and there is no clip, because it "looks like a small weight".
+
+- **`utils/plates.js` holds every rule**, all on the device: which exercises have a bar, what it weighs, which plates.
+  Heaviest first, the way people load, so 60 a side is 45 + 10 + 5. When the plates can't make the weight it shows
+  the closest they can, the lighter of two as near.
+- **Two things are remembered.** The household's plates (`accounts.plate_pairs`, `PlatePairs.java`), one list, the owner's to
+  change; none is a full gym set without 55s. And each person's bar on an exercise (`person_exercise`, V199), where null
+  follows the exercise, so a better default later reaches everybody who never chose. A row with either counts as
+  personalized, for the reason a note does (`PersonExerciseService#listForPerson`).
+- **A bar entered in the other unit is the bar it stands for** (45 lb is 20 kg), not its exact conversion, which no plates
+  could bring to a round number.
+- **Change plates** (1.25 to 0.25 lb, 1 to 0.25 kg; Nate, 2026-12-27: "What about small change weights, and different
+  weighted bars?") belong to the household like the rest, but sit closed under the list and start at none, because
+  few people own any and a gym's set doesn't include them. So a stored list with nothing but change plates still means a
+  full gym set. A bar can be any weight, and − and + move it by 1 lb (0.5 kg).
+- **Machines are off until somebody turns them on**, and weigh nothing until they say what the empty one weighs.
+  A landmine and a T-bar load at one end, so "each side" would be wrong and they have no switch.
+
+Pinned by `plates.test.js`, `PlatesTest`, and `parity-plates.spec.ts` in every mode.
+
 ### The same sheet away from the Log screen: "Preview exercise"
 
 `components/exercise/ExercisePreview.jsx` shows an exercise's muscles and video **before** it is
@@ -1340,6 +1439,11 @@ the page above the keyboard, so a portrait phone typing a weight is ~390x300, wh
 "landscape". Without the width gate the form's grid column computed to 0px (on prod from July to
 2026-11-27). The same goes for any new height-based query. `log-keyboard-shrink.spec.ts`
 (`@critical`) pins it. `docs/incidents/2026-11-27-brave-keyboard-collapses-log-form.md`.
+
+**A phone on its side splits the screen differently** (2026-12-26; `frontend-reference.md`, "A phone on its
+side"): what the exercise is (`.exercise-detail-about`) on the left, the entry card and then this workout's sets
+on the right, so Log set is on screen without scrolling. The routine's row of pictures goes under both. Every
+other landscape window keeps the card under the exercise and the sets in a narrow column of their own.
 
 ### The empty sets column (Duet loop 4, option A)
 

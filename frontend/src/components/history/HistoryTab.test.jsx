@@ -373,16 +373,14 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it('"View progress" deep-links into Trends with that exercise seeded', async () => {
+  it('"View progress" opens that exercise’s page on Trends', async () => {
     renderHistoryTab();
     await screen.findByRole('button', { name: 'Push' });
 
     fireEvent.click(screen.getAllByRole('button', { name: 'View options for Bench Press' })[0]);
     fireEvent.click(screen.getByRole('button', { name: 'View progress' }));
 
-    expect(mockNavigate).toHaveBeenCalledWith('/app/trends', {
-      state: { trendsExerciseFocus: { exerciseId: 1 } },
-    });
+    expect(mockNavigate).toHaveBeenCalledWith('/app/trends/exercise/1', { state: { from: 'history' } });
   });
 
   it('clicking an exercise name, then "View this exercise’s history", filters history to just that exercise', async () => {
@@ -837,7 +835,16 @@ describe('HistoryTab and the Free-tier window', () => {
 
     renderHistoryTab();
 
-    expect(await screen.findByText(/Your full history has 12 more workouts/)).toBeInTheDocument();
+    // The list's heading says so, and the offer comes once, after the last workout.
+    expect(await screen.findByRole('button', { name: /12 earlier workouts/ })).toBeInTheDocument();
+    const offer = screen.getByRole('link', { name: 'See Plus' });
+    const lastWorkout = screen.getByText('Squat');
+    expect(lastWorkout.compareDocumentPosition(offer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // The count is of every earlier workout, so it is not offered as the rest of a search.
+    fireEvent.change(screen.getByPlaceholderText('Search exercises'), { target: { value: 'squ' } });
+    expect(screen.queryByRole('link', { name: 'See Plus' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /12 earlier workouts/ })).toBeInTheDocument();
   });
 });
 
@@ -870,19 +877,15 @@ describe('HistoryTab record legend', () => {
     useHistory.mockReturnValue(withSets([{ weight: 135, reps: 8, unit: 'lb' }]));
     renderHistoryTab();
 
-    const key = await screen.findByRole('note');
-    expect(key).toHaveAccessibleName(/a clock is a longest time record/);
-    // One line (Duet loop 5, N2): the icons, each named by its title, then the word Records.
-    expect(key).toHaveTextContent(/^Records/);
+    // One line of words (Nate, 2026-12-26; a row of six icons before that).
+    const key = await screen.findByRole('button', { name: 'What the record badges mean' });
     // Under the search, just above the first workout, whose badges it explains (Duet loop 6).
     const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(follows(screen.getByLabelText('Search exercises'), key)).toBe(true);
     expect(follows(key, screen.getAllByText('Bench Press')[0])).toBe(true);
-    expect(key.querySelector('[title="Longest time"] [data-glyph="longestTime"]')).toBeInTheDocument();
     expect(screen.getByTitle(/Personal record/).querySelector('[data-glyph="est1rm"]')).toBeInTheDocument();
-    // The same "?" as every other one: it opens the record-badge sheet in place, and the sheet links
-    // on to the handbook (it was a link straight to the handbook until 2026-11-20).
-    fireEvent.click(screen.getByRole('button', { name: 'How records work' }));
+    // It opens the record-badge sheet in place, and the sheet links on to the handbook.
+    fireEvent.click(key);
     const sheet = screen.getByRole('dialog', { name: 'Record badges' });
     expect(sheet).toHaveTextContent('beat your previous best');
     expect(sheet).toHaveTextContent('Longest time: your longest single hold');
@@ -933,7 +936,7 @@ describe('HistoryTab record legend', () => {
     renderHistoryTab();
 
     await screen.findByText(/No workouts logged yet/);
-    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'What the record badges mean' })).not.toBeInTheDocument();
   });
 
   // ⚠️ The legend repeats the badges' own words, and Playwright matches an accessible name as a
@@ -943,7 +946,7 @@ describe('HistoryTab record legend', () => {
     useHistory.mockReturnValue(withSets([{ weight: 135, reps: 8, unit: 'lb' }]));
     renderHistoryTab();
 
-    await screen.findByRole('note');
+    await screen.findByRole('button', { name: 'What the record badges mean' });
     // One badged set on screen -> exactly one titled badge, legend notwithstanding.
     expect(screen.getAllByTitle(/^Personal record/)).toHaveLength(1);
   });

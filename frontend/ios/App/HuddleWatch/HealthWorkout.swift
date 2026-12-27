@@ -75,16 +75,29 @@ final class HealthWorkout: NSObject, ObservableObject {
         starting = true
         openedForWorkout = false
         defer { starting = false }
-        try? await store.requestAuthorization(toShare: [HKQuantityType.workoutType()], read: [HKQuantityType(.heartRate)])
-        let allowed = store.authorizationStatus(for: HKQuantityType.workoutType()) == .sharingAuthorized
-        shouldSayItIsOff = !allowed && !UserDefaults.standard.bool(forKey: Self.saidItIsOff)
-        guard allowed, !PhoneLink.shared.workout.training.isEmpty else { return }
+        let allowed = await isAllowed()
+        shouldSayItIsOff = allowed == false && !UserDefaults.standard.bool(forKey: Self.saidItIsOff)
+        guard allowed == true, !PhoneLink.shared.workout.training.isEmpty else { return }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
         configuration.locationType = .indoor
         guard let session = try? HKWorkoutSession(healthStore: store, configuration: configuration) else { return }
         let source = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: configuration)
         await run(session, source: source)
+    }
+
+    /// Nil when it isn't known: the question failed, or has no answer yet. Then nothing is said, and the next set or
+    /// the next opening asks again. Someone who had just allowed everything was told it was off (Nate, 2026-12-27), so
+    /// anything but a yes is looked at again before it counts.
+    private func isAllowed() async -> Bool? {
+        let asked: Void? = try? await store.requestAuthorization(
+            toShare: [HKQuantityType.workoutType()], read: [HKQuantityType(.heartRate)])
+        for wait in [0, 1, 2] {
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            if store.authorizationStatus(for: HKQuantityType.workoutType()) == .sharingAuthorized { return true }
+        }
+        let isNo = store.authorizationStatus(for: HKQuantityType.workoutType()) == .sharingDenied
+        return asked != nil && isNo ? false : nil
     }
 
     /// One left running by a crash: carried on, not started twice.

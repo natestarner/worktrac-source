@@ -56,7 +56,7 @@ import ReadOnlyWrap from './ReadOnlyWrap';
 //
 // ## What follows the End
 //
-//   Nothing: the question showed the card, and SessionBar says "Workout saved to History." After
+//   Nothing: the question showed the card, and SessionBar says "Workout saved to History" After
 //   "End routine only" the workout carries on, and its card comes again at End workout. The one
 //   exception is "who else trains with you?", when due, asked on "Workout done".
 //
@@ -487,7 +487,7 @@ export default function EndWorkoutSheet({
           {/* The two fit the card at its 380px with a slimmer inset, and stack where a phone is narrower
               still: at the full one, End workout ran past the card's edge. */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-            <Button variant="secondary" size="lg" onClick={onEndRoutineOnly} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
+            <Button variant="quiet" size="lg" onClick={onEndRoutineOnly} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
               Keep logging
             </Button>
             <ReadOnlyWrap personId={personId}>
@@ -526,7 +526,7 @@ export default function EndWorkoutSheet({
           {/* The question's two answers, side by side; either one closes the sheet. "Just me" is
               not offline-gated: it writes only to this device. */}
           <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-            <OfflineDisabledWrap message="Adding a person needs a connection.">
+            <OfflineDisabledWrap explain message="Adding a person needs a connection.">
               <Button variant="primary" size="lg" onClick={() => setAddingPerson(true)} style={{ flex: 1 }}>
                 Add a person
               </Button>
@@ -542,7 +542,7 @@ export default function EndWorkoutSheet({
             You can keep going any time. Logging another set later will simply start a new workout.
           </p>
           <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-            <Button variant="secondary" size="lg" onClick={onCancel} style={{ flex: 1 }}>
+            <Button variant="quiet" size="lg" onClick={onCancel} style={{ flex: 1 }}>
               Cancel
             </Button>
             <Button variant="primary" size="lg" onClick={handleEnd} style={{ flex: 1 }}>

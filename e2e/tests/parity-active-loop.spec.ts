@@ -218,7 +218,7 @@ forEachConnectivityMode<void>('favoriting and adding a session note both show im
     await expect(editButtons(page)).toHaveCount(1);
 
     await page.getByRole('button', { name: 'Add to favorites' }).click();
-    await page.getByRole('button', { name: 'Add a note for this session' }).click();
+    await page.getByRole('button', { name: 'Add a note for this workout' }).click();
     await page.getByPlaceholder('Write a note...').fill(NOTE_TEXT);
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   },

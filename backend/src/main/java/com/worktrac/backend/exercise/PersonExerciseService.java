@@ -34,6 +34,7 @@ public class PersonExerciseService {
     private final QuotaService quotaService;
     private final ExerciseAttributionResolver attributionResolver;
     private final ExerciseVisibility visibility;
+    private final ExerciseRepository exerciseRepository;
 
     public PersonExerciseService(PersonExerciseRepository personExerciseRepository,
                                   PersonExerciseFieldRepository personExerciseFieldRepository,
@@ -42,7 +43,8 @@ public class PersonExerciseService {
                                   PersonService personService,
                                   QuotaService quotaService,
                                   ExerciseAttributionResolver attributionResolver,
-                                  ExerciseVisibility visibility) {
+                                  ExerciseVisibility visibility,
+                                  ExerciseRepository exerciseRepository) {
         this.personExerciseRepository = personExerciseRepository;
         this.personExerciseFieldRepository = personExerciseFieldRepository;
         this.tagService = tagService;
@@ -51,10 +53,11 @@ public class PersonExerciseService {
         this.quotaService = quotaService;
         this.attributionResolver = attributionResolver;
         this.visibility = visibility;
+        this.exerciseRepository = exerciseRepository;
     }
 
     // The person's Log picker: every exercise they've favorited, logged a set for, left a
-    // standing note on, tagged, or added a custom setup field to -- carrying their
+    // standing note on, set a bar for, tagged, or added a custom setup field to -- carrying their
     // personalization. Anything else in the catalog is reachable only via search. Each of
     // note/tags/customFields has to count here the same way favoriting does -- otherwise that
     // personalization is set on an exercise the person hasn't favorited/logged yet, and it
@@ -74,28 +77,40 @@ public class PersonExerciseService {
             boolean personalized = pe.isFavorite()
                     || (pe.getNote() != null && !pe.getNote().isBlank())
                     || !pe.getTags().isEmpty()
+                    || pe.getShowPlates() != null || pe.getBarWeight() != null
                     || !pe.getCustomFields().isEmpty();
             if (personalized) {
                 pickerIds.add(exId);
             }
         }
         pickerIds.addAll(workoutSetRepository.findDistinctExerciseIdsByPerson(person.getId()));
-        if (pickerIds.isEmpty()) {
+        // Saving a routine stars nothing (Nate, 2026-12-26), so for a private client this list must still
+        // carry what only their routines have: an exercise another client made is not in the catalogue
+        // they are sent, and a step the app can't find is a step that won't open.
+        Set<Long> onlyInRoutines = new HashSet<>();
+        if (!ExerciseVisibility.seesWholeCatalogue(access)) {
+            onlyInRoutines.addAll(exerciseRepository.findIdsInRoutinesOf(person.getId()));
+            onlyInRoutines.removeAll(pickerIds);
+        }
+        Set<Long> ids = new HashSet<>(pickerIds);
+        ids.addAll(onlyInRoutines);
+        if (ids.isEmpty()) {
             return List.of();
         }
 
         // The id routes' rule (ExerciseVisibility), so a favourite a private client made by probing
         // another client's exercise id before that rule existed drops out here (Duet loop 3, P1),
         // while an exercise a trainer put into their own sets or routines stays.
-        List<Exercise> visible = visibility.usableAmong(access, person.getId(), pickerIds).stream()
+        List<Exercise> visible = visibility.usableAmong(access, person.getId(), ids).stream()
                 .filter(ex -> !ex.isDeleted())
+                .filter(ex -> !(ex.isGlobal() && onlyInRoutines.contains(ex.getId()))) // the library is in every catalogue
                 .sorted(Comparator.comparing(Exercise::getName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
         // ⚠️ Resolved ONCE, outside the mapping -- per-row it is an N+1 across the picker.
         Map<Long, ExerciseAttribution> attribution = attributionResolver.resolve(access, visible);
         return visible.stream()
                 .map(ex -> PersonExerciseDto.of(ex, byExerciseId.get(ex.getId()),
-                        attribution.get(ex.getId())))
+                        attribution.get(ex.getId()), onlyInRoutines.contains(ex.getId())))
                 .toList();
     }
 
@@ -138,6 +153,16 @@ public class PersonExerciseService {
         PersonExercise pe = getOrCreate(person, exercise);
         String trimmed = note == null ? "" : note.trim();
         pe.setNote(trimmed.isEmpty() ? null : trimmed);
+        return PersonExerciseDto.of(exercise, pe, attributionResolver.resolveOne(access, exercise));
+    }
+
+    @Transactional
+    public PersonExerciseDto setPlates(AccountAccess access, Long personId, Long exerciseId,
+                                       PersonExercisePlatesRequest request) {
+        Person person = personService.requireWritablePerson(personId, access);
+        Exercise exercise = visibility.requireUsable(access, person.getId(), exerciseId);
+        PersonExercise pe = getOrCreate(person, exercise);
+        pe.setPlates(request.showPlates(), request.barWeight(), request.barUnit());
         return PersonExerciseDto.of(exercise, pe, attributionResolver.resolveOne(access, exercise));
     }
 
@@ -204,16 +229,6 @@ public class PersonExerciseService {
 
     public record PersonalizationApplied(boolean noteApplied, boolean noteSkipped, boolean favoriteApplied,
                                           int tagsAdded, List<String> newTagNames) {
-    }
-
-    // Auto-favorite hook for when an exercise is added to a routine (called from
-    // RoutineService with an already-resolved, already-owned person/exercise).
-    @Transactional
-    public void ensureFavorite(Person person, Exercise exercise) {
-        PersonExercise pe = getOrCreate(person, exercise);
-        if (!pe.isFavorite()) {
-            pe.setFavorite(true);
-        }
     }
 
     @Transactional(readOnly = true)

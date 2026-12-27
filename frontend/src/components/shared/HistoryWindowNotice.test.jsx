@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import HistoryWindowNotice from './HistoryWindowNotice';
+import HistoryWindowNotice, { HistoryWindowEnding, HistoryWindowHeading } from './HistoryWindowNotice';
 
 const HIDDEN = {
   windowStart: '2026-03-17T12:00:00Z',
@@ -16,6 +16,47 @@ function renderNotice(props) {
     </MemoryRouter>,
   );
 }
+
+// What the list's heading and its ending say, and that the same three gates silence both.
+describe.each([
+  ['the heading', HistoryWindowHeading],
+  ['the ending', HistoryWindowEnding],
+])('%s', (_name, Shape) => {
+  const draw = (props) =>
+    render(
+      <MemoryRouter>
+        <Shape {...props} />
+      </MemoryRouter>,
+    );
+
+  it.each([
+    ['the household is Plus', { plan: 'PLUS', historyWindow: HIDDEN }],
+    ['the plan is unknown', { plan: undefined, historyWindow: HIDDEN }],
+    ['the server has not answered yet', { plan: 'FREE', historyWindow: null }],
+    ['nothing is earlier', { plan: 'FREE', historyWindow: { ...HIDDEN, hiddenSessions: 0 } }],
+  ])('renders nothing when %s', (_why, props) => {
+    expect(draw(props).container).toBeEmptyDOMElement();
+  });
+
+  it('counts one workout in the singular, and never says hidden or locked', () => {
+    const { container } = draw({ plan: 'FREE', historyWindow: { ...HIDDEN, hiddenSessions: 1 } });
+    expect(container).toHaveTextContent(/1 earlier workout\b(?!s)/);
+    expect(container).not.toHaveTextContent(/hidden|locked/i);
+  });
+});
+
+describe('HistoryWindowHeading', () => {
+  it('explains on a tap, and makes no offer of its own', () => {
+    render(
+      <MemoryRouter>
+        <HistoryWindowHeading plan="FREE" historyWindow={HIDDEN} period="Last 4 weeks" />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('link', { name: 'See Plus' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Last 4 weeks 47 earlier workouts' }));
+    expect(screen.getByText(/Nothing is deleted, ever/)).toBeInTheDocument();
+  });
+});
 
 describe('HistoryWindowNotice', () => {
   it('tells a Free household exactly how much is hidden, and offers a way to see it', () => {

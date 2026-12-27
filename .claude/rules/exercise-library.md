@@ -51,10 +51,11 @@ All of these resolve **once per list call**, never per row, and go on `ExerciseD
 ## Aliases and search
 
 - **Search only**: never shown as the name, written to History, or matched by the duplicate check.
-- Ranking: whole name, whole alias, name tiers, alias tiers, then main muscle; ties by fewest words. A
+- Ranking: whole name, whole alias, name tiers, alias tiers, both together, then main muscle; ties by fewest words. A
   plain word's alias ("Squat") decides which exercise leads for it. History's filter is name-only.
-- **Two copies** (`exerciseSearch.js`, `ExerciseSearch.java`) change together, checked by
-  `shared/exercise-search/cases.json`.
+- **Three copies** (`exerciseSearch.js`, `ExerciseSearch.java`, `ExerciseSearch.swift`) change together,
+  checked by `shared/exercise-search/cases.json`. No aliases for plurals or hyphens, or
+  with "alternating" and the like: search reads the first two and drops the last when nothing is found.
 - A household's own exercise hides its library twin in search only. Never merge or rename either row.
 
 ## Pictures
@@ -65,6 +66,8 @@ All of these resolve **once per list call**, never per row, and go on `ExerciseD
 - **A household's own exercise borrows one**: a library drawing's key, or a simple icon's (`icon-…`, no
   file, drawn by `ExerciseIconArt`). The icon list lives in `ExercisePictures.java`, `exerciseIcons.js`
   and `shared/exercise-pictures/icons.json`, and changes in all three.
+- **An existing exercise's picture is changed in ONE place**, its About sheet on Log (`OwnExerciseAboutSheet`),
+  not Customize. Anyone who may not change it sees no cue.
 - **A create ignores an unknown key, never refuses it** (durable write). `PUT /{id}/picture` may refuse.
 - The suggested picture and muscles come from one ranker, `closestExercises`: movement words decide,
   equipment only breaks ties.

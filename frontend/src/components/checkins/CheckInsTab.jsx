@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
@@ -8,16 +9,17 @@ import { queryKeys } from '../../api/queryKeys';
 import { addCheckIn, listCheckIns, removeCheckIn } from '../../api/checkIns';
 import { accountVocab } from '../../utils/accountVocab';
 import { formatDateLabel, toLocalDateStr } from '../../utils/datetime';
-import SectionLabel from '../shared/SectionLabel';
+import PageTitle from '../shared/PageTitle';
 import Card from '../shared/Card';
 import Button from '../shared/Button';
 import Skeleton from '../shared/Skeleton';
 import EmptyState from '../shared/EmptyState';
 import IconButton from '../shared/IconButton';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
-import { IconClose } from '../shared/icons';
+import { IconTrash } from '../shared/icons';
 import BackLink from '../shared/BackLink';
 import { useGoBack } from '../../hooks/useGoBack';
+import { useCutText } from '../../hooks/useCutText';
 import TargetField from '../routines/TargetField';
 
 /**
@@ -41,7 +43,7 @@ export default function CheckInsTab() {
   const { activePersonId, checkInDraft, setCheckInDraft, clearCheckInDraft } = useAppState();
   const { canWritePerson, isMember, isOwner, selfPersonId } = useAccountAccess();
   const { run, pending } = useGatedMutation();
-  const { openConfirm } = useUI();
+  const { openConfirm, showToast } = useUI();
 
   const vocab = accountVocab(account?.vocab);
   const person = people.find((p) => String(p.id) === String(activePersonId));
@@ -87,6 +89,8 @@ export default function CheckInsTab() {
       // after one successful save. Same trap frontend-core.md records for
       // LogTab.handleExerciseCreated; the refetch does not need to be waited on to happen.
       queryClient.invalidateQueries({ queryKey: queryKeys.checkIns(activePersonId) });
+      // The new entry can land below the screen, so this is what says it worked.
+      showToast('Check-in saved');
     },
     {
       offlineMessage: 'Saving a check-in needs a connection.',
@@ -106,7 +110,7 @@ export default function CheckInsTab() {
     },
   );
 
-  // The × asks first, like every other delete in the app: it removed the entry on the first tap,
+  // The trash asks first, like every other delete in the app: it removed the entry on the first tap,
   // with no undo, beside the text a trainer reads (Duet, 2026-12-18).
   function confirmDiscard(entry) {
     openConfirm("This can't be undone.", () => discard(entry), {
@@ -121,7 +125,7 @@ export default function CheckInsTab() {
     <div>
       <BackLink onClick={goBack}>&larr; Back</BackLink>
 
-      <SectionLabel>Check-ins{person ? ` — ${person.name}` : ''}</SectionLabel>
+      <PageTitle>{person ? `${person.name}’s check-ins` : 'Check-ins'}</PageTitle>
 
       {mayWrite && (
         <Card size="dense" style={{ marginBottom: 24 }}>
@@ -160,7 +164,7 @@ export default function CheckInsTab() {
               {/* Phrased as what it DOES rather than as a state, so there is no ambiguity about
                   which way a ticked box points. */}
               <span style={{ fontSize: 'var(--text-sm)' }}>
-                Keep this to myself &mdash; {person?.name || `this ${vocab.member}`} won&rsquo;t see it
+                Keep this to myself: {person?.name || `this ${vocab.member}`} won&rsquo;t see it
               </span>
             </label>
           )}
@@ -189,7 +193,7 @@ export default function CheckInsTab() {
       )}
 
       {entries && entries.length === 0 && (
-        <EmptyState title="No check-ins yet" body="Record a weigh-in or how a session felt." />
+        <EmptyState title="No check-ins yet" body="Record a weigh-in or how a workout felt." />
       )}
 
       {entries && entries.length > 0 && (
@@ -223,13 +227,13 @@ export default function CheckInsTab() {
                   </div>
                 )}
                 {entry.note && (
-                  <div style={{ fontSize: 'var(--text-sm)', marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{entry.note}</div>
+                  <CheckInNote note={entry.note} about={`check-in from ${formatDateLabel(toLocalDateStr(entry.enteredAt))}`} />
                 )}
               </div>
               {(entry.authoredByYou || !isMember) && (
                 <OfflineDisabledWrap message="Removing a check-in needs a connection.">
                   <IconButton
-                    icon={IconClose}
+                    icon={IconTrash}
                     label={`Remove check-in from ${formatDateLabel(toLocalDateStr(entry.enteredAt))}`}
                     tone="danger"
                     onClick={() => confirmDiscard(entry)}
@@ -239,6 +243,29 @@ export default function CheckInsTab() {
             </div>
           ))}
         </Card>
+      )}
+    </div>
+  );
+}
+
+// What was written, six lines of it and then More: one long check-in pushed the ones before it off the
+// screen (Duet, 2026-12-25). The same More as the last workout's note on the Log page.
+function CheckInNote({ note, about }) {
+  const [open, setOpen] = useState(false);
+  const [text, cut] = useCutText(note, open);
+  return (
+    <div className="check-in-note">
+      <div ref={text} className={`check-in-note-text${open ? ' is-open' : ''}`}>{note}</div>
+      {(cut || open) && (
+        <button
+          type="button"
+          className="check-in-note-more"
+          aria-expanded={open}
+          aria-label={`${open ? 'Less' : 'More'}: ${about}`}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Less' : 'More'}
+        </button>
       )}
     </div>
   );

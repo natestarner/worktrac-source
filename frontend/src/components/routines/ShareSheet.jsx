@@ -4,14 +4,14 @@ import { shareRoutine, stopSharingRoutine } from '../../api/shared';
 import { queryKeys } from '../../api/queryKeys';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useSharedRoutine } from '../../hooks/useSharedRoutine';
-import { formatRestTime } from '../../utils/datetime';
-import { isTimedRoutine, roundsLabel, UNTIL_DONE } from '../../utils/timedSteps';
 import { copyText } from '../../lib/copyText';
 import { canShareLink, shareLink } from '../../lib/native';
 import Button from '../shared/Button';
 import Modal from '../shared/Modal';
 import Skeleton from '../shared/Skeleton';
 import { IconCopy } from '../shared/icons';
+import RoutineSteps from './RoutineSteps';
+import { routineFromShared } from './sharedRoutine';
 
 // Share a routine by link (Duet loop 2): the link, Copy link, the system share sheet where there is
 // one (the App Store app, Safari on a phone; Duet, F), what the link shows, and Stop sharing.
@@ -148,34 +148,20 @@ export default function ShareSheet({ routine, personId, onClose }) {
 // What the link shows, read from the link itself (GET /api/shared/{code}, the page anyone with it
 // opens), so the sharer sees any step note before sending it (round 2: notes stay in shared links).
 // Nothing here while it loads or if the read fails; the visibility line above still says what goes.
+//
+// Drawn with the page's own steps (RoutineSteps), so the preview is a picture of the page and not a second
+// telling of it.
 function SharePreview({ code }) {
   const { routine: shared } = useSharedRoutine(code);
   if (!shared) return null;
-  const timed = isTimedRoutine(shared);
-  const rounds = roundsLabel(shared);
+  const { routine, exerciseById } = routineFromShared(shared);
   return (
     <section className="share-preview" aria-label="What the link shows">
       <div className="share-preview-label">What the link shows</div>
-      <div className="share-preview-name">{shared.name}</div>
-      {rounds && <div className="share-preview-meta">{rounds}</div>}
-      {/* The page's "Shared by" line, so the preview is what the link shows (Duet loop 3, S6). */}
+      <div className="share-preview-name">{routine.name}</div>
+      {/* The page's "Shared by" line (Duet loop 3, S6). The rounds are in the steps' own heading. */}
       {shared.sharedBy && <div className="share-preview-meta">{`Shared by ${shared.sharedBy}`}</div>}
-      <ol className="share-preview-steps">
-        {(shared.exercises ?? []).map((step, i) => (
-          <li key={i}>
-            <span className="share-preview-step">
-              {step.exerciseName}
-              {timed && stepTime(step) && <span className="share-preview-time">{` · ${stepTime(step)}`}</span>}
-            </span>
-            {step.note && <span className="share-preview-note">{step.note}</span>}
-          </li>
-        ))}
-      </ol>
+      <RoutineSteps routine={routine} exerciseById={exerciseById} />
     </section>
   );
-}
-
-function stepTime(step) {
-  if (step.stepMode === UNTIL_DONE) return 'Until done';
-  return step.durationSeconds > 0 ? formatRestTime(step.durationSeconds) : null;
 }

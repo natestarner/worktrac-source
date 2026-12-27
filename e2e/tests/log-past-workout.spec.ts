@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
-import { dismissPrCelebration, logSetAt, pickExercise, tapLogSet, searchTrigger } from './support/exercises';
+import { dismissPrCelebration, logSetAt, pickExercise, tapLogSet, searchTrigger, workoutBar } from './support/exercises';
 import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
 import { openAppSettingsList } from './support/appSettings';
 import { addPerson } from './support/people';
@@ -48,7 +48,7 @@ test.describe('Log a past workout', () => {
     // session bar stays away entirely, because editing a past session is an editor, not a live
     // session.
     await expect(page.getByRole('img', { name: /^Rest [0-9]/ })).toHaveCount(0);
-    await expect(page.getByText(/Session in progress/)).toHaveCount(0);
+    await expect(workoutBar(page)).toHaveCount(0);
 
     // The day is said again at the button that writes to it: the card at the top has scrolled away.
     await expect(page.getByText('Goes into Thursday, Jan 15')).toBeVisible();
@@ -72,7 +72,7 @@ test.describe('Log a past workout', () => {
     await expect(page).toHaveURL(/\/app\/history/);
 
     await expect(page.getByText('Jan 16')).toBeVisible();
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
 
     // …and once Done, Log is today's again. Wait for the tab's own content first, or the zero count
     // passes before it renders.
@@ -108,11 +108,11 @@ test.describe('Log a past workout', () => {
 
     // Only that workout: today's is still there, online and after a fresh read.
     await expect(page).toHaveURL(/\/app\/history/);
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
-    await expect(page.getByText('Barbell Back Squat')).toHaveCount(0);
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Back Squat')).toHaveCount(0);
     await page.reload();
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
-    await expect(page.getByText('Barbell Back Squat')).toHaveCount(0);
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Back Squat')).toHaveCount(0);
   });
 
   // Every set still waiting to sync was listed in whichever workout was open, with a trash beside it that
@@ -128,7 +128,7 @@ test.describe('Log a past workout', () => {
     await logSetAt(page, 135, 5);
     await waitForOutboxDrain(page);
     await page.getByRole('button', { name: 'Done' }).click();
-    await expect(page.getByText('Barbell Bench Press')).toBeVisible();
+    await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toBeVisible();
 
     await page.getByRole('link', { name: 'Log', exact: true }).click();
     await pickExercise(page, 'Barbell Bench Press');

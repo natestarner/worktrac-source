@@ -42,7 +42,7 @@ export function RoundRestLine({ value }) {
 
 // The top of a step's bottom sheet: the exercise's picture beside a context line and, optionally, a
 // second line (the builder's muscles).
-export function StepSheetHead({ exercise, context, contextClassName, children }) {
+export function StepSheetHead({ exercise, context, contextClassName, end = null, children }) {
   return (
     <div className="step-editor-head">
       <ExerciseThumb exercise={exercise} />
@@ -50,6 +50,7 @@ export function StepSheetHead({ exercise, context, contextClassName, children })
         <span className={`step-editor-context${contextClassName ? ` ${contextClassName}` : ''}`}>{context}</span>
         {children}
       </span>
+      {end}
     </div>
   );
 }

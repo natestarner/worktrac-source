@@ -371,7 +371,7 @@ test.describe('Enabling a member login', () => {
     // Email/Password -- you@example.com belongs to RegisterPage, a different screen.
     await page.getByLabel('Email', { exact: true }).fill(memberEmail);
     await page.getByLabel('Password', { exact: true }).fill('password123');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page).not.toHaveURL(/\/app\//);
   });

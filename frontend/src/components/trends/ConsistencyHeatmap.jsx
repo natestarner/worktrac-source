@@ -6,9 +6,8 @@ import ChartHelp from '../shared/ChartHelp';
 import { CONSISTENCY_HELP } from './chartHelp';
 import Card from '../shared/Card';
 
-// Deliberately plain DOM rather than recharts: a day-grid isn't a plot, and staying out of
-// recharts means this is the one Trends chart that can be asserted on for real in jsdom (the
-// others need layout, so their tests mock them out -- see TrendsTab.test.jsx).
+// Deliberately plain DOM: a day-grid isn't a plot, and with no chart library it can be asserted on for
+// real in jsdom, as every Trends chart now can.
 //
 // Always a fixed trailing 26 weeks, NOT the range toggle -- 4 columns reads as broken and 260 is
 // unusable on a phone. See StatsService.HEATMAP_DAYS.
@@ -28,12 +27,16 @@ function levelColor(level) {
   return `var(--chart-heat-${level})`;
 }
 
+// A workout of nothing but warm-ups counts no sets.
+const isActive = (cell) => cell.setCount > 0 || cell.sessionCount > 0;
+
 function describe(cell) {
   const date = localeFormat(cell.date, { weekday: 'short', month: 'short', day: 'numeric' });
   if (cell.future) return `${date}, upcoming`;
-  if (!cell.setCount) return `${date}, rest day`;
+  if (!isActive(cell)) return `${date}, rest day`;
   const sets = `${cell.setCount} set${cell.setCount === 1 ? '' : 's'}`;
   const workouts = cell.sessionCount === 1 ? '1 workout' : `${cell.sessionCount} workouts`;
+  if (!cell.setCount) return `${date}: ${workouts}`;
   // The minutes are named whenever there are any, because they can be what shaded the square: a
   // 40-minute run is one set and a dark square, and "1 set" alone would contradict the colour.
   const time = cell.activeSeconds > 0 ? ` and ${formatActiveTime(cell.activeSeconds)} active` : '';
@@ -55,15 +58,19 @@ function Legend() {
   );
 }
 
-export default function ConsistencyHeatmap({ workoutDays }) {
-  const [activeKey, setActiveKey] = useState(null);
+export default function ConsistencyHeatmap({ workoutDays, onOpenDay }) {
+  // The day tapped stays read out until another is, so its "See workout" can be reached; hovering or focusing
+  // another one only shows it for as long as that lasts.
+  const [pickedKey, setPickedKey] = useState(null);
+  const [passingKey, setPassingKey] = useState(null);
+  const activeKey = passingKey ?? pickedKey;
   const scrollRef = useRef(null);
 
   const cells = useMemo(() => buildGrid(workoutDays), [workoutDays]);
   const labels = useMemo(() => monthLabels(cells), [cells]);
 
   const activeCell = cells.find((c) => c.key === activeKey) || null;
-  const activeDays = cells.filter((c) => c.setCount > 0).length;
+  const activeDays = cells.filter(isActive).length;
 
   // ONE Tab stop for the whole grid, with the arrow keys moving between days: the WAI-ARIA
   // "roving tabindex" pattern for a composite widget. Every day was its own Tab stop, so a keyboard
@@ -136,14 +143,9 @@ export default function ConsistencyHeatmap({ workoutDays }) {
 
   return (
     <Card size="dense">
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-muted)' }}>Consistency &middot; last 6 months</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <div style={{ fontSize: 13, color: 'var(--color-muted)' }}>
-            {activeDays} active day{activeDays === 1 ? '' : 's'}
-          </div>
-          <ChartHelp help={CONSISTENCY_HELP} />
-        </div>
+      <div className="trends-card-head" style={{ marginBottom: 12 }}>
+        <h2 className="trends-card-title">Your calendar &middot; last 6 months</h2>
+        <ChartHelp help={CONSISTENCY_HELP} />
       </div>
 
       {/* Narrow phones scroll the grid rather than squeezing the squares below tap size. */}
@@ -211,12 +213,12 @@ export default function ConsistencyHeatmap({ workoutDays }) {
                   data-level={cell.future ? 'future' : cell.level}
                   aria-label={describe(cell)}
                   tabIndex={cell.key === tabStopKey ? 0 : -1}
-                  onMouseEnter={() => setActiveKey(cell.key)}
-                  onMouseLeave={() => setActiveKey(null)}
-                  onFocus={() => setActiveKey(cell.key)}
-                  onBlur={() => setActiveKey(null)}
+                  onMouseEnter={() => setPassingKey(cell.key)}
+                  onMouseLeave={() => setPassingKey(null)}
+                  onFocus={() => setPassingKey(cell.key)}
+                  onBlur={() => setPassingKey(null)}
                   onClick={() => {
-                    setActiveKey(cell.key);
+                    setPickedKey(cell.key);
                     if (!cell.future) setFocusKey(cell.key);
                   }}
                   style={{
@@ -239,8 +241,13 @@ export default function ConsistencyHeatmap({ workoutDays }) {
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12, flexWrap: 'wrap' }}>
         <div aria-live="polite" style={{ fontSize: 13, color: 'var(--color-muted)', minHeight: 18 }}>
-          {activeCell ? describe(activeCell) : ''}
+          {activeCell ? describe(activeCell) : `${activeDays} active day${activeDays === 1 ? '' : 's'}`}
         </div>
+        {activeCell && isActive(activeCell) && (
+          <button type="button" className="chart-link pressable" onClick={() => onOpenDay(activeCell.key)}>
+            See {activeCell.sessionCount === 1 ? 'workout' : 'workouts'}
+          </button>
+        )}
         <Legend />
       </div>
     </Card>

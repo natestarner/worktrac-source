@@ -24,6 +24,9 @@
 	<!-- The site whose links open this app (App.entitlements), for the card's tap. -->
 	<key>HuddleLinkDomain</key>
 	<string>$(APP_LINK_DOMAIN)</string>
+	<!-- Where the app leaves the week for the widget (Shared/WeekStore.swift). -->
+	<key>HuddleAppGroup</key>
+	<string>group.$(APP_BUNDLE_ID)</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

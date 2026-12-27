@@ -19,5 +19,8 @@ public record MembershipRevokedEvent(
         boolean loginDeleted,
         // "household" or "practice" (AccountVocab), so the email says what the dialog said (round 1's
         // F6). Null on a row queued before it existed: the email says "household".
-        String accountNoun) {
+        String accountNoun,
+        // The person was removed too, workouts and all (PersonRemovalService), so the email must not say
+        // the workouts stay. Absent on an older row: false, which was always true then.
+        boolean personRemoved) {
 }

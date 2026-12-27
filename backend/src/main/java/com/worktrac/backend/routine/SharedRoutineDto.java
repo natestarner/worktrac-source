@@ -11,15 +11,26 @@ import java.util.List;
  * <p>{@code sharedBy} is "Pat S." (SharedByName), or the creator's name ("Huddle") for a creator's
  * routine, in which case {@code creator} is set too. {@code imageKey} names the
  * exercise's picture: a library drawing, or the one chosen for somebody's own exercise. Null for none.
+ *
+ * <p>{@code tags} holds only Huddle's own workout types ({@link RoutineTags#WORKOUT_TYPES}): a household's
+ * own words never leave it. A step's muscles, whether it counts toward them and its distance style are what
+ * the app suggests a workout type from, and are public facts of a library exercise.
  */
 public record SharedRoutineDto(String code, String name, String routineType, int rounds,
                                Integer roundRestSeconds, boolean roundRestUntilReady,
-                               String sharedBy, Creator creator, List<Step> exercises) {
+                               String sharedBy, Creator creator, List<Step> exercises,
+                               List<String> tags, boolean suggestedTagOff) {
 
     public record Creator(String key, String name, String photoFocus) {
     }
 
     public record Step(String exerciseName, String trackingType, String section, String stepMode,
-                       Integer durationSeconds, Integer restAfterSeconds, String note, String imageKey) {
+                       Integer durationSeconds, Integer restAfterSeconds, String note, String imageKey,
+                       List<Alternative> alternatives, List<String> primaryMuscles,
+                       boolean countsTowardMuscles, String distanceStyle) {
+    }
+
+    /** An exercise that can stand in for the step's (V182). Nobody's own choice is ever shown here. */
+    public record Alternative(String exerciseName, String note, String imageKey) {
     }
 }

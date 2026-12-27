@@ -320,10 +320,10 @@ class ExerciseFavoritesTest extends AbstractIntegrationTest {
         assertTrue(hasPush, "a new tag name is added to the shared vocabulary");
     }
 
-    // --- Routine membership auto-favorites ---
+    // --- Only the person stars (Nate, 2026-12-26) ---
 
     @Test
-    void addingAnExerciseToARoutineAutoFavoritesIt() throws Exception {
+    void addingAnExerciseToARoutineStarsNothing() throws Exception {
         assertFalse(contains(pickerList(tokenA, personA1), "Barbell Bench Press"));
 
         String routineBody = objectMapper.writeValueAsString(Map.of("name", "Push", "exercises", List.of(Map.of("exerciseId", benchPressId))));
@@ -333,8 +333,17 @@ class ExerciseFavoritesTest extends AbstractIntegrationTest {
                         .content(routineBody))
                 .andExpect(status().isOk());
 
-        assertTrue(contains(pickerList(tokenA, personA1), "Barbell Bench Press"),
-                "an exercise added to a routine should appear in the picker");
+        assertFalse(contains(pickerList(tokenA, personA1), "Barbell Bench Press"),
+                "an exercise in a routine stays in the routine until the person stars or logs it");
+
+        // A star the person gave it themselves survives the routine being saved again.
+        favorite(tokenA, personA1, benchPressId);
+        mockMvc.perform(post("/api/people/" + personA1 + "/routines")
+                        .header("Authorization", "Bearer " + tokenA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(routineBody))
+                .andExpect(status().isOk());
+        assertTrue(findByName(pickerList(tokenA, personA1), "Barbell Bench Press").get("isFavorite").asBoolean());
     }
 
     @Test

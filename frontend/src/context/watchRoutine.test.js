@@ -38,7 +38,7 @@ it('reads a slice saved before the Watch existed', () => {
 });
 
 it('lists only the people in a routine', () => {
-  expect(selectRoutinePlacesByPerson({ ...state(here).byPerson, 8: PERSON_DEFAULTS })).toEqual({ 7: { run: run('a'), index: 0, loggedSteps: [2], sets: [] } });
+  expect(selectRoutinePlacesByPerson({ ...state(here).byPerson, 8: PERSON_DEFAULTS })).toEqual({ 7: { run: run('a'), index: 0, loggedSteps: [2], sets: [], swaps: {} } });
 });
 
 const sets = (s, list) => reducer(s, { type: 'APPLY_WATCH_ROUTINE_SETS', personId: 7, sets: list });

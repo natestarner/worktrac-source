@@ -24,6 +24,11 @@ import {
   splitTargets,
   targetsRequest,
   setDraftTimed,
+  addRowAlternative,
+  chooseRowExercise,
+  removeRowAlternative,
+  setRowAlternativeNote,
+  toggleDraftTag,
 } from './routineDraft';
 
 const routine = {
@@ -425,5 +430,73 @@ describe('a different target each round', () => {
     const draft = setRowSplit(draftFromRoutine(routineWith(null, set(null, null))), 1, true);
     const typed = setRowRoundTarget(draft, 1, 1, { targetWeight: 40 }, 'kg');
     expect(routineRequest(typed, 'lb').exercises[0].targetSets.map((t) => t.targetUnit)).toEqual([null, 'kg', null]);
+  });
+});
+
+describe('alternatives', () => {
+  const catalog = { 1: { trackingType: 'strength' }, 5: { trackingType: 'strength' } };
+  const exerciseOf = (id) => catalog[id];
+  const pressUps = { id: 7, name: 'Push', exercises: [{ id: 31, exerciseId: 1, trackingType: 'strength', targetWeight: 40, targetReps: 8, targetUnit: 'lb', alternatives: [], chosen: null, alternativeTargets: [] }] };
+
+  it('go with the routine, in order, a blank note as none', () => {
+    let draft = draftFromRoutine(pressUps);
+    const { key } = draft.rows[0];
+    draft = addRowAlternative(addRowAlternative(draft, key, 5), key, 6);
+    draft = setRowAlternativeNote(setRowAlternativeNote(draft, key, 5, ' No bar needed '), key, 6, '  ');
+    expect(routineRequest(draft).exercises[0].alternatives).toEqual([{ exerciseId: 5, note: 'No bar needed' }, { exerciseId: 6, note: null }]);
+    expect(isDraftDirty(draft)).toBe(true);
+    // One already there, or the step's own, is nothing new.
+    expect(addRowAlternative(draft, key, 5).rows[0].alternatives).toHaveLength(2);
+    expect(addRowAlternative(draft, key, 1).rows[0].alternatives).toHaveLength(2);
+    expect(removeRowAlternative(draft, key, 5).rows[0].alternatives.map((a) => a.exerciseId)).toEqual([6]);
+  });
+
+  it('are left out for a routine this device cached before they existed', () => {
+    const { alternatives: _a, chosen: _c, alternativeTargets: _t, ...older } = pressUps.exercises[0];
+    expect(routineRequest(draftFromRoutine({ ...pressUps, exercises: [older] })).exercises[0]).not.toHaveProperty('alternatives');
+  });
+
+  it('keep each exercise its own numbers as the check moves', () => {
+    let draft = draftFromRoutine({ ...pressUps, exercises: [{ ...pressUps.exercises[0], alternatives: [{ exerciseId: 5, note: null }] }] });
+    const { key } = draft.rows[0];
+    draft = chooseRowExercise(draft, key, 5, exerciseOf);
+    expect(draft.rows[0]).toMatchObject({ targetWeight: null, targetReps: 8, carriedTargets: true });
+    expect(chooseRowExercise(draft, key, 1, exerciseOf).rows[0]).toMatchObject({ targetWeight: 40, targetReps: 8 });
+  });
+});
+
+describe('tags', () => {
+  const tagged = { ...routine, tags: ['Leg day', 'HIIT'], suggestedTagOff: false };
+
+  it('come from the routine and go back whole, whatever else changed', () => {
+    const draft = draftFromRoutine(tagged);
+    expect(isDraftDirty(draft)).toBe(false);
+    expect(routineRequest(setDraftName(draft, 'New name'), 'lb')).toMatchObject({ tags: ['HIIT', 'Leg day'], suggestedTagOff: false });
+  });
+
+  it('are left out of a save when this device never read them, so the server keeps what it has', () => {
+    const request = routineRequest(setDraftName(draftFromRoutine(routine), 'New name'), 'lb');
+    expect(request).not.toHaveProperty('tags');
+    expect(request).not.toHaveProperty('suggestedTagOff');
+  });
+
+  it('go on and off, in any case, and putting one back is no change', () => {
+    let draft = toggleDraftTag(draftFromRoutine(tagged), 'leg day', null);
+    expect(draft.tags).toEqual(['HIIT']);
+    expect(isDraftDirty(draft)).toBe(true);
+    draft = toggleDraftTag(draft, 'Leg day', null);
+    expect(isDraftDirty(draft)).toBe(false);
+  });
+
+  it("Huddle's suggestion is on without being saved: a tap takes it off, and another puts it back", () => {
+    const off = toggleDraftTag(draftFromRoutine(null), 'Core', 'Core');
+    expect(off).toMatchObject({ tags: [], suggestedTagOff: true });
+    expect(isDraftDirty(off)).toBe(true);
+    expect(toggleDraftTag(off, 'Core', 'Core')).toMatchObject({ tags: [], suggestedTagOff: false });
+  });
+
+  it('a type added by hand that Huddle now suggests too comes off with one tap', () => {
+    const draft = draftFromRoutine({ ...routine, tags: ['Core'], suggestedTagOff: false });
+    expect(toggleDraftTag(draft, 'Core', 'Core')).toMatchObject({ tags: [], suggestedTagOff: true });
   });
 });

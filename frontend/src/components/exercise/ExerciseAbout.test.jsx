@@ -45,9 +45,19 @@ describe('ExerciseAboutStrip', () => {
   it('puts the actions in their own row under the About line', () => {
     const { container } = renderStrip(BENCH);
     const strip = container.querySelector('.exercise-strip');
-    expect(strip.firstElementChild.className).toContain('exercise-strip-about');
+    expect(strip.firstElementChild.firstElementChild.className).toContain('exercise-strip-about');
     expect(strip.lastElementChild.className).toBe('exercise-strip-actions');
     expect(strip.lastElementChild.textContent).toBe('Customize this exercise');
+  });
+
+  // The sheet is about the muscles, so the tags beside them are text and not part of what opens it.
+  it('puts the tags after the muscles, outside the button', () => {
+    const tags = [{ id: 1, name: 'Barbell' }, { id: 2, name: 'Push' }];
+    render(<ExerciseAboutStrip muscles={BENCH} tags={tags} onOpen={() => {}} actions={null} />);
+    const about = screen.getByRole('button', { name: /^About this exercise/ });
+    expect(about).toHaveTextContent('Chest');
+    expect(about).not.toHaveTextContent('Barbell');
+    expect(about.nextElementSibling).toHaveTextContent('BarbellPush');
   });
 
   // The About line's glyph is a small line icon (2026-11-08), not the shaded body thumbnail it
@@ -139,9 +149,9 @@ describe('ExerciseAboutSheet', () => {
     expect(screen.queryByRole('img', { name: 'Front of the body' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Body diagram' })).toBeNull();
     expect(screen.getByTestId('muscle-map-off')).toHaveTextContent(
-      'Want to see these muscles on a body diagram? Turn on the muscle highlighter on the Settings page.',
+      'Want to see these muscles on a body diagram? Turn on the muscle highlighter in App settings.',
     );
-    expect(screen.getByRole('link', { name: 'Settings page' })).toHaveAttribute('href', '/app/settings/muscles');
+    expect(screen.getByRole('link', { name: 'App settings' })).toHaveAttribute('href', '/app/settings/muscles');
     expect(screen.getByText('Primary muscles')).toBeTruthy();
     expect(screen.getByText('Triceps')).toBeTruthy();
   });
@@ -156,7 +166,7 @@ describe('ExerciseAboutSheet', () => {
   it('names who can turn it on when this login cannot', () => {
     renderSheet({ bodyFigure: 'male', muscleMap: { on: false, canChange: false, owner: 'trainer' } });
     expect(screen.getByTestId('muscle-map-off')).toHaveTextContent(
-      'Body diagrams are turned off. Your trainer can turn on the muscle highlighter on the Settings page.',
+      'Body diagrams are turned off. Your trainer can turn on the muscle highlighter in App settings.',
     );
   });
 
@@ -165,7 +175,7 @@ describe('ExerciseAboutSheet', () => {
     render(
       <ExerciseAboutContent exerciseName="Barbell Bench Press" muscles={BENCH} bodyFigure="male" onChooseFigure={vi.fn()} muscleMap={OFF} settingsLink={false} />,
     );
-    expect(screen.getByTestId('muscle-map-off')).toHaveTextContent('Turn on the muscle highlighter on the Settings page.');
+    expect(screen.getByTestId('muscle-map-off')).toHaveTextContent('Turn on the muscle highlighter in App settings.');
     expect(screen.queryByRole('link')).toBeNull();
   });
 

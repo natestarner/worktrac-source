@@ -13,6 +13,7 @@ import com.worktrac.backend.support.MutableClock;
 import com.worktrac.backend.support.RegistrationTestSupport;
 import com.worktrac.backend.user.TestCodeCache;
 import com.worktrac.backend.workoutsession.HistoryEntryDto;
+import com.worktrac.backend.workoutsession.HistoryRunDto;
 import com.worktrac.backend.workoutsession.HistoryEpoch;
 import com.worktrac.backend.workoutsession.HistoryFingerprints;
 import com.worktrac.backend.workoutsession.HistorySessionDto;
@@ -178,6 +179,27 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         editSet(setId, 102.5, 5);
 
         assertChangedExactly(before, snap(), MARCH);
+    }
+
+    // Marking a set as a warm-up is an edit that changes no number, and every device still has to hear of it.
+    @Test
+    void markingASetAsAWarmUpChangesItsMonthAndUnmarkingChangesItAgain() throws Exception {
+        long march = createPastSession("2026-03-10T10:00:00Z");
+        long setId = logSet(march, 100, 5);
+        long may = createPastSession("2026-05-10T10:00:00Z");
+        logSet(may, 100, 5);
+
+        for (boolean warmup : new boolean[]{true, false}) {
+            Snapshot before = snap();
+            mockMvc.perform(patch("/api/sets/" + setId)
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("weight", 100, "reps", 5, "warmup", warmup))))
+                    .andExpect(status().isOk());
+            Snapshot after = snap();
+            assertChangedExactly(before, after, MARCH);
+            assertNotEquals(before.content().get(MARCH), after.content().get(MARCH));
+        }
     }
 
     @Test
@@ -502,7 +524,12 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
                 "routineName",                             // workout_sessions.row_version (V135; no backfill,
                                                            // so no FORMAT_VERSION bump -- see HistoryEpoch)
                 "entries",                                 // derived from the sets below
-                "parts"));                                 // the sets' runs, as HistoryEntryDto.routineName
+                "parts",                                   // the sets' runs, as HistoryEntryDto.routineName
+                "runs"));                                  // the same, below
+        covered.put(HistoryRunDto.class, Set.of(
+                "routineId", "routineName",                // fixed when a run is opened (asserted below)
+                "seconds",                                 // its start, fixed, to its last set's created_at
+                "parts"));                                 // which sets carry the run
         covered.put(HistoryEntryDto.class, Set.of(
                 "exerciseId", "sets",                      // workout_sets.row_version
                 "exerciseName",                            // exercises.row_version
@@ -512,7 +539,10 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         covered.put(SetSummaryDto.class, Set.of(
                 "weight", "reps", "durationSeconds", "unit", "elapsedSeconds", "clockTimed",
                 "weightNotRecorded", "repsNotRecorded",   // workout_sets.row_version (phase 5, V145; V148)
-                "distance", "distanceUnit"));   // workout_sets.row_version (V178)
+                "distance", "distanceUnit",               // workout_sets.row_version (V178)
+                "assisted",                               // exercises.row_version (load_type, V188)
+                "warmup"));                               // workout_sets.row_version (V195; every row before it is
+                                                           // no warm-up, so no FORMAT_VERSION bump -- see HistoryEpoch)
 
         for (Map.Entry<Class<?>, Set<String>> entry : covered.entrySet()) {
             Set<String> actual = Arrays.stream(entry.getKey().getRecordComponents())
@@ -543,6 +573,7 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         String[] writes = {
                 "UPDATE workout_sets SET weight = weight + 1 WHERE id = " + setId,
                 "UPDATE workout_sets SET reps = reps + 1 WHERE id = " + setId,
+                "UPDATE workout_sets SET warmup = CASE warmup WHEN 1 THEN 0 ELSE 1 END WHERE id = " + setId,
                 "UPDATE workout_sets SET unit = CASE unit WHEN 'lb' THEN 'kg' ELSE 'lb' END WHERE id = " + setId,
                 "UPDATE workout_sets SET created_at = DATEADD(second, 1, created_at) WHERE id = " + setId,
                 "UPDATE workout_sessions SET ended_at = DATEADD(minute, 5, ended_at) WHERE id = " + march,
@@ -593,10 +624,10 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         Set<String> loadedRange = tablesIn(loadSql(true));
         Set<String> fingerprinted = tablesIn(sqlConstant(HistoryFingerprints.class, "AGGREGATE"));
         assertEquals(loaded, loadedRange, "a range load and a full load must read the same tables");
-        // The one table read and not fingerprinted: a run's name is fixed when it is opened, and the set
+        // The one table read and not fingerprinted: what is read of a run is fixed when it is opened, and the set
         // that points at the run is fingerprinted. Asserted, so making it changeable fails here.
         assertTrue(loaded.remove("routine_runs"));
-        for (String fixed : java.util.List.of("routineName", "personId")) {
+        for (String fixed : java.util.List.of("routineName", "personId", "routineId", "startedAt")) {
             assertFalse(com.worktrac.backend.routine.RoutineRun.class.getDeclaredField(fixed)
                     .getAnnotation(jakarta.persistence.Column.class).updatable(), fixed + " must not change after a run is opened");
         }

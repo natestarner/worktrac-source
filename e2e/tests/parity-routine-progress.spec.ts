@@ -1,6 +1,7 @@
 import { expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, logSetAt, pickExercise, tapLogSet, startNewRoutine, workoutBar } from './support/exercises';
+import { waitForOutboxDrain } from './support/offline';
 import { forEachConnectivityMode } from './support/parity';
 
 const BENCH = 'Barbell Bench Press';
@@ -15,9 +16,8 @@ function pill(page: Page, name: string) {
 // ahead painted every exercise before it as complete. Green now means a set was logged at that
 // step (utils/routineProgress.js), and a step passed over with nothing logged reads as skipped.
 //
-// "Done" is derived from useSessionEntries, which folds in sets that have not synced yet -- so a
-// set logged with no signal has to turn its step green immediately, by the same path as online.
-// That is the claim this spec runs in every mode.
+// "Done" is recorded at the tap, so a set logged with no signal has to turn its step green
+// immediately, by the same path as online. That is the claim this spec runs in every mode.
 //
 // The flow is the "machine was taken" case from the handbook: skip ahead, do a later exercise, go
 // back to fill in the gap -- the later one must stay done, and the one never touched stays skipped.
@@ -73,6 +73,47 @@ forEachConnectivityMode<{ personName: string }>('routine pills show what was log
     await ask.getByRole('button', { name: 'End routine only' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByText('3 of 3', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('Session in progress')).toBeVisible();
+    await expect(workoutBar(page)).toBeVisible();
+  },
+});
+
+// A routine starts fresh (Nate, 2026-12-26): an exercise already done in the workout, saved long before the
+// routine began, is not a step done. One logged from the exercise list once it runs is.
+forEachConnectivityMode<void>('a routine started partway through a workout starts fresh', {
+  setup: async (page, request) => {
+    await registerHousehold(page, request, 'Petra');
+    await page.getByRole('link', { name: 'Routines' }).click();
+    await startNewRoutine(page);
+    await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
+    await addExerciseToRoutine(page, BENCH);
+    await addExerciseToRoutine(page, PRESS);
+    await page.getByRole('button', { name: 'Save routine' }).click();
+    await expect(page.getByRole('button', { name: /^Start / })).toBeVisible();
+
+    await page.getByLabel('Sections').getByRole('link', { name: 'Log' }).click();
+    await pickExercise(page, PRESS);
+    await logSetAt(page, 40, 8);
+    await waitForOutboxDrain(page);
+    // Back from the server, in History: the form in which it used to count.
+    await page.reload();
+    await expect(workoutBar(page)).toBeVisible();
+  },
+
+  act: async (page) => {
+    await page.getByLabel('Sections').getByRole('link', { name: 'Routines' }).click();
+    await page.getByRole('button', { name: /^Start / }).click();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
+  },
+
+  assert: async (page) => {
+    await expect(pill(page, BENCH)).toHaveAttribute('aria-current', 'step');
+    await expect(pill(page, PRESS)).toBeVisible();
+
+    await page.getByLabel('Sections').getByRole('link', { name: 'Log' }).click();
+    await pickExercise(page, PRESS);
+    await tapLogSet(page);
+    await dismissPrCelebration(page);
+    await expect(pill(page, `${PRESS}, done`)).toBeVisible();
+    await expect(pill(page, BENCH)).toHaveAttribute('aria-current', 'step');
   },
 });

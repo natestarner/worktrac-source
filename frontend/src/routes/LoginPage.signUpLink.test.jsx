@@ -12,7 +12,7 @@ vi.mock('../lib/native', async (importOriginal) => ({
   availableSignInProviders: () => [],
 }));
 
-// "Sign up" is the usual partner of "Log in". Not "Sign up with email": the sign-up page offers Apple
+// "Sign up" is the usual partner of "Sign in". Not "Sign up with email": the sign-up page offers Apple
 // and Google too, and on this page the Continue-with buttons already sign a new person up.
 describe('LoginPage sign-up link', () => {
   it('says "New to Huddle? Sign up" and goes to the sign-up page', () => {
