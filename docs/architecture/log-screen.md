@@ -1186,6 +1186,10 @@ phone is across the room, so the words are about what to do next and nothing els
 - **Per device, not per person**: on a family routine only one phone in the room should talk. The switch is in App
   settings and on top of the player's routine list. It isn't a mute button on the player: Nate doesn't want one, people
   use the phone's own controls (2026-12-25).
+- **The built-in voice, to start** (Nate, 2026-12-27, after asking whether it would sound robotic). `SpokenSounds.voice`
+  and `bestVoice` take the most natural English one installed; iOS comes with a basic one, and better ones are the
+  person's own download. Recordings in one natural voice are a possible later step, with this as the fallback. They
+  would slot in where a phrase becomes a file (`SpokenSounds.file(for:)`) and in `speech.js#speak`.
 - Turning it on says a sample at once. That tap is also what unlocks speech in an iPhone's browser.
 - In a browser it is `speechSynthesis`, on screen only. Safari lowers other audio while it speaks (WebKit bug 278598)
   and may interrupt the page's own audio session, which is how the player recognises a phone call: `isSpeaking` tells
