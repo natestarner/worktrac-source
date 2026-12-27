@@ -6,6 +6,7 @@ import { __routineStore } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useRoutines } from '../../hooks/useRoutines';
+import { routinesAnswer } from '../../test/mockRoutines';
 import { useExercises } from '../../hooks/useExercises';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useHistory } from '../../hooks/useHistory';
@@ -131,7 +132,7 @@ beforeEach(() => {
   showToast = vi.fn();
   useAuth.mockReturnValue({ account: { defaultUnit: 'lb' } });
   useUI.mockReturnValue({ openConfirm, showToast });
-  useRoutines.mockReturnValue({ routines: [push], loading: false, refetch: vi.fn() });
+  useRoutines.mockReturnValue(routinesAnswer({ routines: [push], loading: false, refetch: vi.fn() }));
   useExercises.mockReturnValue({ exercises: catalog, loading: false, unavailable: false, refetch: vi.fn() });
   usePersonExercises.mockReturnValue({ exercises: [{ id: 4, name: 'Cable Row', isFavorite: true }], refetch: vi.fn() });
   useHistory.mockReturnValue({ history: [] });
@@ -150,11 +151,11 @@ describe('RoutineBuilder: starting', () => {
   });
 
   it('starts an edit from the saved routine, a repeated exercise included', () => {
-    useRoutines.mockReturnValue({
+    useRoutines.mockReturnValue(routinesAnswer({
       routines: [{ ...push, exercises: [...push.exercises, { exerciseId: 1 }] }],
       loading: false,
       refetch: vi.fn(),
-    });
+    }));
     renderAt('/app/routines/9/edit');
     expect(screen.getByRole('heading', { name: 'Edit routine' })).toBeInTheDocument();
     expect(screen.getByLabelText('Routine name')).toHaveValue('Push day');
@@ -537,7 +538,7 @@ describe('RoutineBuilder: family routines', () => {
 
   beforeEach(() => {
     saveRoutineTargets.mockResolvedValue([]);
-    useRoutines.mockReturnValue({ routines: [push, familyNight], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [push, familyNight], loading: false, refetch: vi.fn() }));
   });
 
   it('offers nothing new to a household without early access', () => {
@@ -638,7 +639,7 @@ describe('RoutineBuilder: family routines', () => {
 
   it('somebody else’s self-paced routine takes your own targets, with nothing of theirs in them', async () => {
     withEarlyAccess();
-    useRoutines.mockReturnValue({ routines: [push, { ...familyNight, routineType: 'standard' }], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [push, { ...familyNight, routineType: 'standard' }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/12/edit');
     expect(screen.getByText('Nate manages this routine.', { exact: false })).toHaveTextContent('Open a step to set your targets.');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
@@ -668,7 +669,7 @@ describe('RoutineBuilder: family routines', () => {
 
   it('plans a different weight and reps each round behind one switch, and saves them', async () => {
     withEarlyAccess();
-    useRoutines.mockReturnValue({ routines: [push, { ...familyNight, rounds: 3 }], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [push, { ...familyNight, rounds: 3 }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/12/edit');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Dumbbell Curl (2 of 2)' }));
     const group = screen.getByRole('group', { name: 'Your targets: Dumbbell Curl (2 of 2)' });
@@ -747,7 +748,7 @@ describe('RoutineBuilder: timed routines', () => {
 
   beforeEach(() => {
     useExercises.mockReturnValue({ exercises: timedCatalog, loading: false, unavailable: false, refetch: vi.fn() });
-    useRoutines.mockReturnValue({ routines: [push, intervals], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [push, intervals], loading: false, refetch: vi.fn() }));
   });
 
   const openStep = (position) => fireEvent.click(screen.getByRole('button', { name: `Details: ${position}` }));
@@ -764,11 +765,11 @@ describe('RoutineBuilder: timed routines', () => {
 
   it('turning Timed on gives every step its default, and saves a timed routine', async () => {
     withTimedAccess();
-    useRoutines.mockReturnValue({
+    useRoutines.mockReturnValue(routinesAnswer({
       routines: [{ ...push, exercises: [...push.exercises, { exerciseId: 5 }, { exerciseId: 6 }] }],
       loading: false,
       refetch: vi.fn(),
-    });
+    }));
     renderAt('/app/routines/9/edit');
     fireEvent.click(screen.getByRole('switch', { name: 'Timed' }));
     // Cardio 5:00, any other Time exercise 0:30, a rep exercise Until done; no rest.
@@ -896,7 +897,7 @@ describe('RoutineBuilder: rounds and sections', () => {
 
   beforeEach(() => {
     useAuth.mockReturnValue({ account: { defaultUnit: 'lb', earlyAccess: ['timed_routines'] } });
-    useRoutines.mockReturnValue({ routines: [circuit], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [circuit], loading: false, refetch: vi.fn() }));
   });
 
   it('draws each section in its own box, the Workout repeating, with the round rest and the total', () => {
@@ -958,7 +959,7 @@ describe('RoutineBuilder: rounds and sections', () => {
   });
 
   it('unticks Until ready as soon as a time is picked, and the X keeps neither (Duet, Dec 11)', () => {
-    useRoutines.mockReturnValue({ routines: [{ ...circuit, roundRestUntilReady: true }], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...circuit, roundRestUntilReady: true }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/30/edit');
     openTiming();
     fireEvent.click(screen.getByRole('button', { name: 'Rest between rounds Until ready' }));
@@ -1002,7 +1003,7 @@ describe('RoutineBuilder: rounds and sections', () => {
   });
 
   it('shows no rounds or sections on a standard routine, keeping what it had (Nate, Dec 13)', async () => {
-    useRoutines.mockReturnValue({ routines: [{ ...circuit, routineType: 'standard' }], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...circuit, routineType: 'standard' }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/30/edit');
     expect(screen.queryByRole('group', { name: 'Rounds' })).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Warm-up' })).not.toBeInTheDocument();
@@ -1018,11 +1019,11 @@ describe('RoutineBuilder: rounds and sections', () => {
   });
 
   it('counts an untimed step every time it plays (Nate, Dec 13)', () => {
-    useRoutines.mockReturnValue({
+    useRoutines.mockReturnValue(routinesAnswer({
       routines: [{ ...circuit, exercises: circuit.exercises.map((e) => (e.id === 73 ? { ...e, stepMode: 'until_done' } : e)) }],
       loading: false,
       refetch: vi.fn(),
-    });
+    }));
     renderAt('/app/routines/30/edit');
     // The squat Until done over 3 rounds, plus the warm-up and cool-down once each.
     expect(screen.getByText('plus 5 untimed steps')).toBeInTheDocument();
@@ -1082,7 +1083,7 @@ describe('RoutineBuilder: circuits', () => {
     ],
   };
   const open = (routine) => {
-    useRoutines.mockReturnValue({ routines: [routine], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [routine], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/40/edit');
   };
   const press = (name, within_ = screen) => fireEvent.click(within_.getByRole('button', { name }));
@@ -1288,7 +1289,7 @@ describe('RoutineBuilder: tags', () => {
 
   it('says so at 50 and keeps the name typed', () => {
     const tags = Array.from({ length: 49 }, (_, i) => `Tag ${i}`);
-    useRoutines.mockReturnValue({ routines: [{ ...push, tags }], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...push, tags }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/9/edit');
     openTags();
     fireEvent.change(within(sheet()).getByLabelText('New tag'), { target: { value: 'One more' } });
@@ -1299,7 +1300,7 @@ describe('RoutineBuilder: tags', () => {
   });
 
   it('is not there on a routine somebody else manages', () => {
-    useRoutines.mockReturnValue({ routines: [{ ...push, family: true, editable: false }], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...push, family: true, editable: false }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/9/edit');
     expect(screen.queryByRole('button', { name: /^Tags/ })).toBeNull();
   });

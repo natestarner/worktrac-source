@@ -3,6 +3,7 @@ import { queryKeys } from '../api/queryKeys';
 import { listExercises, listPersonExercises } from '../api/exercises';
 import { listTags } from '../api/tags';
 import { listRoutines } from '../api/routines';
+import { listPrograms } from '../api/programs';
 import { getGallery } from '../api/shared';
 import { getHistory, getHistoryWindow } from '../api/sessions';
 import { refreshHistory, scopedHistoryRefreshInFlight } from './queryClient';
@@ -53,11 +54,13 @@ const WARM_STALE_TIME = 30 * 1000;
 //   - exercises, personExercises -- insertOptimisticExercise (AddEditExerciseModal) puts a temp
 //                       exercise in both while its create is still queued in the outbox.
 //   - liveSession    -- EndWorkoutSheet optimistically nulls it on end-workout.
-function personWarmTargets(queryClient, { id: personId, bodyWeightOn }) {
+function personWarmTargets(queryClient, { id: personId, bodyWeightOn }, { programsOn }) {
   return [
     { queryKey: queryKeys.liveSession(personId), queryFn: () => fetchLiveSession(queryClient, personId) },
     { queryKey: queryKeys.personExercises(personId), queryFn: () => listPersonExercises(personId) },
     { queryKey: queryKeys.routines(personId), queryFn: () => listRoutines(personId), refreshAfterRestore: true },
+    // Never holds something still waiting to sync: the screens read that from the queue (hooks/usePrograms.js).
+    ...(programsOn ? [{ queryKey: queryKeys.programs(personId), queryFn: () => listPrograms(personId), refreshAfterRestore: true }] : []),
     // Refreshed through refreshHistory, like every other History refresh, never a bare prefetch --
     // see warmOfflineCache below.
     { queryKey: queryKeys.history(personId), historyOf: personId, refreshAfterRestore: true },
@@ -136,7 +139,7 @@ export function peopleToWarm(people, { selfPersonId = null, activePersonId = nul
 export async function warmOfflineCache(
   queryClient,
   people,
-  { afterRestore = false, selfPersonId = null, activePersonId = null } = {},
+  { afterRestore = false, selfPersonId = null, activePersonId = null, programsOn = false } = {},
 ) {
   if (!onlineManager.isOnline() || !people || people.length === 0) return;
 
@@ -158,7 +161,7 @@ export async function warmOfflineCache(
     // reads rather than a sibling key nothing observes.
     { queryKey: queryKeys.roster(undefined), queryFn: () => listRoster() },
     ...peopleToWarm(people, { selfPersonId, activePersonId })
-      .flatMap((person) => personWarmTargets(queryClient, person)),
+      .flatMap((person) => personWarmTargets(queryClient, person, { programsOn })),
   ];
 
   await Promise.allSettled(

@@ -53,6 +53,7 @@ import IconButton from '../shared/IconButton';
 import Modal from '../shared/Modal';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { RoundHeadings, RoundLine, RoundSwitch } from '../routines/RoundLines';
+import { finishProgramWorkout } from '../../lib/programEntries';
 import TargetField from '../routines/TargetField';
 import { PersonPillButton } from '../layout/PersonPillBar';
 import PersonCircle from '../shared/PersonCircle';
@@ -198,6 +199,15 @@ export default function TimedReview() {
         for (const vars of reviewWrites(run, person.personId, rows)) {
           dispatchDurableWrite(queryClient, LOG_SET_MUTATION_KEY, vars);
         }
+        // Not on whether anything is left to send: a run can have saved every set as it went.
+        if (person.program && savedSummary(reviewLines(rows)).done > 0) {
+          finishProgramWorkout(
+            queryClient,
+            person.personId,
+            { key: person.runKey, routineName: run.routineName, program: person.program },
+            run.endedAt ? new Date(run.endedAt).toISOString() : null,
+          );
+        }
         // "Keep for next time", which only a saved review keeps.
         for (const [stepId, exercise] of Object.entries(run.keep?.[person.personId] ?? {})) {
           keepStepChoice(queryClient, { personId: person.personId, routineId: run.routineId, stepId: Number(stepId), exercise });
@@ -222,6 +232,9 @@ export default function TimedReview() {
       const counted = savedSummary(reviewLines(rows));
       others.push({
         personId: person.personId,
+        key: person.runKey,
+        routineName: run.routineName,
+        program: person.program ?? null,
         freshWorkout: !!person.freshWorkout,
         startedAt: run.startedAt,
         endedAt: run.endedAt ?? null,
@@ -264,6 +277,8 @@ export default function TimedReview() {
           run: {
             key: you.person.runKey,
             routineId: run.routineId,
+            routineName: run.routineName,
+            program: you.person.program ?? null,
             freshWorkout: !!you.person.freshWorkout,
             startedAt: run.startedAt,
             endedAt: run.endedAt ?? null,

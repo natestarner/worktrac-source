@@ -109,6 +109,7 @@ export function snapshotOf(run, offsetMs = 0) {
       ...(p.gaps?.length ? { gaps: p.gaps } : {}),
       freshWorkout: !!p.freshWorkout,
       away: !!p.away,
+      ...(p.program ? { program: p.program } : {}),
     })),
     log,
     undone,
@@ -161,6 +162,8 @@ export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey
         freshWorkout: !!freshWorkout,
         from: picked ? picked.from : snapshot.seg,
         to: null,
+        // The program workout it was started as, which this phone's own review marks as done.
+        ...(picked?.program ? { program: picked.program } : {}),
       },
     ],
     seg: snapshot.seg,

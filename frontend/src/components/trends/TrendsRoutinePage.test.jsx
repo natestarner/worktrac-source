@@ -12,6 +12,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useRoutines } from '../../hooks/useRoutines';
+import { routinesAnswer } from '../../test/mockRoutines';
 import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
@@ -42,7 +43,7 @@ function renderPage({ log = LOG, runs = RUNS, routines = [PUSH, LEGS], id = 3, w
   useAppState.mockReturnValue(state);
   useAuth.mockReturnValue({ account: { defaultUnit: 'lb', plan: historyWindow ? 'FREE' : 'PLUS' }, people });
   useHistoryWindow.mockReturnValue({ historyWindow });
-  useRoutines.mockReturnValue({ routines, loading: false, unavailable: false, ...list });
+  useRoutines.mockReturnValue(routinesAnswer({ routines, loading: false, unavailable: false, ...list }));
   useStatsFromHistory.mockReturnValue({ ...statsReady(log, historyWindow, runs), ...stats });
   return renderWithQuery(
     <MemoryRouter initialEntries={[path]}>

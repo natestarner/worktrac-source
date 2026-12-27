@@ -1,0 +1,252 @@
+import { useId, useState } from 'react';
+import Button from '../shared/Button';
+import Modal from '../shared/Modal';
+import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
+import PersonCircle from '../shared/PersonCircle';
+import { IconCheck, IconChevronRight } from '../shared/icons';
+import { WEEKDAYS, nextDay, planOf, weeksIn } from '../../utils/programPlan';
+import { daysMeaning, slotText, trainingDaysText, weekText } from '../../utils/programWords';
+
+// A program's bottom sheets, in the routine menu's own rows (.routine-menu).
+
+export function MenuRow({ label, hint, onClick, disabled, title, danger = false, checked = null }) {
+  return (
+    <button
+      type="button"
+      className={`routine-menu-item pressable${danger ? ' routine-menu-item--danger' : ''}`}
+      onClick={onClick}
+      disabled={disabled}
+      aria-current={checked ? 'true' : undefined}
+    >
+      <span className={checked ? 'program-menu-checked' : undefined}>
+        {label}
+        {checked && <IconCheck size={18} />}
+      </span>
+      {(disabled && title ? title : hint) && <small>{disabled && title ? title : hint}</small>}
+    </button>
+  );
+}
+
+// One workout: do it now, or say it is done, or leave it. `nextName` is what stays next when this one is done early.
+export function WorkoutSheet({ slot, nextName, onStart, onMarkDone, onSkip, onUndo, onSee, onClose }) {
+  const pick = (action) => () => {
+    onClose();
+    action(slot);
+  };
+  return (
+    <Modal title={slot.workout.name} onClose={onClose} align="bottom" width={480}>
+      <p className="program-sheet-sub">{slotText(slot)} of {slot.of}</p>
+      <div className="routine-menu" role="group" aria-label={`Options for ${slot.workout.name}`}>
+        {onStart && !slot.state && <MenuRow label="Start now" hint={nextName && `${nextName} stays next.`} onClick={pick(onStart)} />}
+        {!slot.state && (
+          <>
+            <MenuRow label="Mark as done" hint="You did it somewhere else." onClick={pick(onMarkDone)} />
+            <MenuRow label="Skip it" hint="Moves on without it. You can undo this." onClick={pick(onSkip)} />
+          </>
+        )}
+        {slot.state && (
+          <MenuRow
+            label={slot.state === 'done' ? 'Not done after all' : 'Undo skip'}
+            hint={slot.state === 'done' ? 'Anything you logged stays in History.' : 'Puts it back in the week.'}
+            onClick={pick(onUndo)}
+          />
+        )}
+        <MenuRow label="See the workout" onClick={pick(onSee)} />
+      </div>
+    </Modal>
+  );
+}
+
+// Changing course, all in one place.
+export function ProgramMenuSheet({ program, plan, onDays, onRepeat, onGoTo, onStartOver, onStop, onClose }) {
+  const pick = (action) => () => {
+    onClose();
+    action();
+  };
+  const week = plan.current;
+  return (
+    <Modal title={program.name} onClose={onClose} align="bottom" width={480}>
+      <div className="routine-menu" role="group" aria-label={`Options for ${program.name}`}>
+        <OfflineDisabledWrap message="Training days need a connection.">
+          <MenuRow label="Training days" hint={trainingDaysText(program.mine.trainingDays) ?? 'Not set'} onClick={pick(onDays)} />
+        </OfflineDisabledWrap>
+        {week && week.slots.some((s) => s.state) && (
+          <MenuRow label={`Repeat week ${week.number}`} hint="Starts it again from workout 1." onClick={pick(onRepeat)} />
+        )}
+        {plan.weeks.length > 1 && <MenuRow label="Go to another week" hint="Back or ahead." onClick={pick(onGoTo)} />}
+        <MenuRow label="Start over" hint="Your workouts stay in History." onClick={pick(onStartOver)} />
+        <OfflineDisabledWrap message="Stopping a program needs a connection.">
+          <MenuRow label="Stop this program" hint="It keeps your place if you come back." onClick={pick(onStop)} />
+        </OfflineDisabledWrap>
+      </div>
+    </Modal>
+  );
+}
+
+// `current`: the week they are on, or the one picked.
+export function WeekSheet({ title, plan, current, onPick, onClose }) {
+  return (
+    <Modal title={title} onClose={onClose} align="bottom" width={480}>
+      <div className="routine-menu" role="group" aria-label={title}>
+        {plan.weeks.map((week) => (
+          <MenuRow
+            key={week.number}
+            label={`Week ${week.number}`}
+            hint={weekText(week)}
+            checked={week.number === current}
+            onClick={() => onPick(week)}
+          />
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
+// Training days, and what they mean for when it ends. `left`: workouts still to do.
+export function TrainingDaysSheet({ name, program, left, initial, onSave, onClose }) {
+  const [days, setDays] = useState(initial ?? 0);
+  const perWeek = Math.round(program.workouts.length / Math.max(1, weeksIn(program)));
+  const first = nextDay({ ...program, mine: { entries: program.mine?.entries ?? [], trainingDays: days } });
+  const meaning = first && daysMeaning(days, left, perWeek, first);
+  return (
+    <Modal title={name ? `${name}’s training days` : 'Training days'} onClose={onClose} align="bottom" width={480}>
+      <p className="program-sheet-sub">Miss one and the workout moves to your next day.</p>
+      <div className="program-days" role="group" aria-label="Training days">
+        {WEEKDAYS.map((day) => (
+          <button
+            key={day.bit}
+            type="button"
+            className="program-day pressable"
+            aria-pressed={(days & day.bit) !== 0}
+            aria-label={day.name}
+            onClick={() => setDays((d) => d ^ day.bit)}
+          >
+            {day.letter}
+          </button>
+        ))}
+      </div>
+      <div className="program-meaning" aria-live="polite">
+        {meaning ? (
+          <>
+            <strong>{meaning.lead}</strong>
+            <span>{meaning.rest}</span>
+          </>
+        ) : (
+          <>
+            <strong>No set days</strong>
+            <span>The next workout waits until you’re ready.</span>
+          </>
+        )}
+      </div>
+      <Button variant="primary" size="lg" fullWidth onClick={() => onSave(days)}>
+        Done
+      </Button>
+    </Modal>
+  );
+}
+
+// Who, from where, and on which days: one sheet with everything already answered. `doing` names the program each
+// person is doing now, which this one stops (keeping their place).
+export function StartProgramSheet({ program, people, activePersonId, doing, onStart, onClose }) {
+  const [picked, setPicked] = useState(() => new Set([activePersonId]));
+  const [week, setWeek] = useState(null);
+  const [days, setDays] = useState(null);
+  const [asking, setAsking] = useState(null); // 'week' | 'days'
+  const hintId = useId();
+  const plan = planOf({ ...program, mine: null });
+  const at = week ?? plan.weeks[0];
+
+  if (asking === 'week') {
+    return (
+      <WeekSheet
+        title="Start at"
+        plan={plan}
+        current={at.number}
+        onPick={(w) => {
+          setWeek(w);
+          setAsking(null);
+        }}
+        onClose={() => setAsking(null)}
+      />
+    );
+  }
+  if (asking === 'days') {
+    const left = plan.weeks.filter((w) => w.number >= at.number).reduce((n, w) => n + w.slots.length, 0);
+    return (
+      <TrainingDaysSheet
+        program={{ ...program, mine: null }}
+        left={left}
+        initial={days}
+        onSave={(d) => {
+          setDays(d || null);
+          setAsking(null);
+        }}
+        onClose={() => setAsking(null)}
+      />
+    );
+  }
+
+  const toggle = (id) =>
+    setPicked((held) => {
+      const next = new Set(held);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const chosen = people.filter((p) => picked.has(p.id));
+  return (
+    <Modal title={`Start ${program.name}`} onClose={onClose} align="bottom" width={480}>
+      {people.length > 1 && (
+        <div className="program-people" role="group" aria-label="People starting this program">
+          {people.map((p) => (
+            <label key={p.id} className="who-picker-person pressable">
+              <input
+                type="checkbox"
+                className="pick-circle"
+                checked={picked.has(p.id)}
+                onChange={() => toggle(p.id)}
+                aria-label={p.name}
+                aria-describedby={doing[p.id] ? `${hintId}-${p.id}` : undefined}
+              />
+              <PersonCircle personId={p.id} size={30} />
+              <span>
+                {p.name}
+                {doing[p.id] && <span id={`${hintId}-${p.id}`} className="who-picker-hint">Doing {doing[p.id]} now. It keeps their place.</span>}
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+      {people.length === 1 && doing[people[0].id] && (
+        <p className="program-sheet-sub">This stops {doing[people[0].id]}. It keeps your place.</p>
+      )}
+      <div className="program-choices">
+        <Choice label="Start at" value={`Week ${at.number}`} onClick={() => setAsking('week')} />
+        <Choice label="Training days" hint="Optional" value={trainingDaysText(days) ?? 'Not set'} onClick={() => setAsking('days')} />
+      </div>
+      <Button
+        variant="primary"
+        size="lg"
+        fullWidth
+        disabled={chosen.length === 0}
+        onClick={() => onStart({ personIds: chosen.map((p) => p.id), startAt: { lap: at.lap, week: at.week }, trainingDays: days })}
+      >
+        Start program
+      </Button>
+    </Modal>
+  );
+}
+
+function Choice({ label, hint, value, onClick }) {
+  return (
+    <button type="button" className="program-choice pressable" onClick={onClick}>
+      <span>
+        {label}
+        {hint && <small>{hint}</small>}
+      </span>
+      <span className="program-choice-value">
+        {value}
+        <IconChevronRight size={16} />
+      </span>
+    </button>
+  );
+}

@@ -18,6 +18,7 @@ import { endWorkoutNow } from '../../lib/endWorkout';
 import { forgetWatchSets, listenForWatch, openOnWatch, publishToWatch } from '../../lib/native';
 import { withQueuedChanges } from '../../lib/offlineSetEdits';
 import { outboxRestored } from '../../lib/outboxPersistence';
+import { finishProgramWorkout } from '../../lib/programEntries';
 import { END_ROUTINE_RUN_MUTATION_KEY, dispatchDurableWrite } from '../../lib/queryClient';
 import { onHealthSavingChange, readHealthSaving } from '../../lib/healthSaving';
 import { isTempExerciseId } from '../../lib/exerciseIdMap';
@@ -100,6 +101,10 @@ function useTakeFromWatch(login) {
       dispatchDurableWrite(queryClient, END_ROUTINE_RUN_MUTATION_KEY, {
         personId, key: run.key, routineName: run.routineName ?? null, endedAt: new Date(ended).toISOString(),
       });
+      const slot = app.routinePlacesByPerson?.[personId]?.run?.program ?? app.timedPlay.run?.people?.find((p) => p.runKey === run.key)?.program;
+      if (slot && sets.some((set) => set.routineRun?.key === run.key && !set.undone)) {
+        finishProgramWorkout(queryClient, personId, { key: run.key, routineName: run.routineName, program: slot }, new Date(ended).toISOString());
+      }
       app.endRoutineFor(personId, run.key);
       // Saved or thrown away on the Watch, so there is nothing left to review here.
       if (isTheirsAlone(app.timedPlay.run, personId, run.key)) app.timedPlay.clear({ ended: true });
@@ -217,7 +222,10 @@ function WatchPlan({ login, people, account, unit }) {
 function WatchPersonPart({ person, unit, playsTimed, place, peopleCount, onPart }) {
   const { people } = useAuth();
   const colorOf = usePlayPeople();
-  const { routines } = useRoutines(person.id);
+  const { routines: listed, everyRoutine } = useRoutines(person.id);
+  // One from a program is on no list, but the Watch still needs it while it is running.
+  const running = place && everyRoutine.find((r) => r.programId != null && String(r.id) === String(place.run?.routineId));
+  const routines = running ? [...listed, running] : listed;
   const { exercises } = useExercises();
   const { exercises: theirs } = usePersonExercises(person.id);
   const { run: played, following } = useTimedPlay();

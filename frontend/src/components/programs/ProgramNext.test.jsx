@@ -1,0 +1,65 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, expect, it, vi } from 'vitest';
+import ProgramNext from './ProgramNext';
+
+const actions = { goTo: vi.fn(), startOver: vi.fn(), stop: vi.fn() };
+vi.mock('./useProgramActions', () => ({ useProgramActions: () => actions }));
+vi.mock('../routines/RoutineCard', () => ({
+  default: ({ routine, last, quietStart, onStart }) => (
+    <button onClick={onStart} data-quiet={quietStart}>{`${routine.name}: ${last.text}`}</button>
+  ),
+}));
+
+const DAY = 86_400_000;
+const today = 1 << ((new Date().getDay() + 6) % 7);
+const done = (id, daysAgo, lap = 1) => ({ key: `${lap}:${id}`, kind: 'DONE', lap, workoutId: id, happenedAt: new Date(Date.now() - daysAgo * DAY).toISOString() });
+const routines = [{ id: 1, name: 'Legs' }, { id: 2, name: 'Push' }];
+const onStart = vi.fn();
+
+function show(entries, trainingDays = null, held = routines) {
+  const program = {
+    id: 3, name: 'Strong at Home', timesAround: 1, people: [7, 8],
+    workouts: [{ id: 11, week: 1, routineId: 1, name: 'Legs' }, { id: 12, week: 1, routineId: 2, name: 'Push' }],
+    mine: { trainingDays, entries },
+  };
+  return render(<ProgramNext program={program} routines={held} personId={7} onOpen={vi.fn()} onOpenRoutine={vi.fn()} onStart={onStart} />);
+}
+
+beforeEach(() => vi.clearAllMocks());
+
+it('is the next workout, started as its place in the program', () => {
+  show([done(11, 1)]);
+  const card = screen.getByRole('button', { name: 'Push: Week 1, workout 2' });
+  expect(card).toHaveAttribute('data-quiet', 'false');
+  fireEvent.click(card);
+  expect(onStart).toHaveBeenCalledWith(routines[1], { slot: { programId: 3, lap: 1, week: 1, workoutId: 12 }, people: [7, 8] });
+});
+
+it('says the day it falls on, and goes quiet once today’s is done', () => {
+  show([], today);
+  expect(screen.getByText('Legs: Week 1, workout 1 · Today')).toHaveAttribute('data-quiet', 'false');
+  show([done(11, 0)], today);
+  expect(screen.getByText(/^Push: Week 1, workout 2 · /)).toHaveAttribute('data-quiet', 'true');
+});
+
+it('offers the week again after two weeks away', () => {
+  show([done(11, 13)]);
+  expect(screen.queryByRole('button', { name: /^Repeat/ })).toBeNull();
+  show([done(11, 15)]);
+  expect(screen.getByText('Two weeks away')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Repeat week 1' }));
+  expect(actions.goTo).toHaveBeenCalledWith(expect.objectContaining({ lap: 1, week: 1 }));
+});
+
+it('says it is finished until it is done again or closed', () => {
+  show([done(11, 2), done(12, 1)]);
+  expect(screen.getByText('Program finished')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Do it again' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect([actions.startOver, actions.stop].map((f) => f.mock.calls.length)).toEqual([1, 1]);
+});
+
+it('shows nothing while its routine isn’t on this device', () => {
+  const { container } = show([], null, []);
+  expect(container).toBeEmptyDOMElement();
+});

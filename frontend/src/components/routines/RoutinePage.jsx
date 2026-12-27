@@ -62,7 +62,7 @@ export default function RoutinePage() {
   const { activePersonId } = useAppState();
   const { account, people } = useAuth();
   const { canWritePerson, isMember } = useAccountAccess();
-  const { routines, loading, unavailable, isFetching, updatedAt } = useRoutines(activePersonId);
+  const { everyRoutine: routines, loading, unavailable, isFetching, updatedAt } = useRoutines(activePersonId);
   const { exercises: catalog } = useExercises();
   const exerciseById = useMemo(() => new Map((catalog ?? []).map((e) => [e.id, e])), [catalog]);
   const { openBuilder } = useOpenBuilder(routines);

@@ -37,7 +37,9 @@ export function useJoinRun() {
       const theirs = (queryClient.getQueryData(queryKeys.routines(personId)) ?? []).find((r) => r.id === run.routineId);
       steps = theirs ? buildPlaySteps(theirs, [personId]) : null;
     }
-    play.addPerson({ personId, runKey, groupKey, freshWorkout, timeZone: deviceTimeZone() }, steps);
+    // Doing it with somebody who is on it in a program counts there for them too, if they are in it.
+    const program = existing?.program ?? run.people.find((p) => p.program)?.program;
+    play.addPerson({ personId, runKey, groupKey, freshWorkout, timeZone: deviceTimeZone(), ...(program ? { program } : {}) }, steps);
   };
 }
 

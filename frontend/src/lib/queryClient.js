@@ -16,6 +16,8 @@ import { isCreateInEndedWorkout, isSessionEnded, markSessionEnded } from './ende
 import { byEnqueueOrder, withEnqueueSeq } from './outboxSequence';
 import { flattenHistory } from './historySync';
 import { putBodyWeight, removeBodyWeight } from '../api/bodyWeights';
+import { recordProgramEntry } from '../api/programs';
+import { withQueuedEntries } from '../utils/programPlan';
 import { withWrites } from '../utils/bodyWeight';
 import { KEEP_SAVED_WRITES_MS, markSetConfirmed, markSetDeleted } from './confirmedSets';
 
@@ -119,6 +121,8 @@ export const KEEP_STEP_CHOICE_MUTATION_KEY = ['keepStepChoice'];
 export const RAISE_TARGET_MUTATION_KEY = ['raiseTarget'];
 // A day's body weight, saved or removed (V200): lib/bodyWeights.js sends it.
 export const SAVE_BODY_WEIGHT_MUTATION_KEY = ['saveBodyWeight'];
+// Something done in a program (V219): lib/programEntries.js sends it.
+export const PROGRAM_ENTRY_MUTATION_KEY = ['programEntry'];
 // Phase 5: starts (or joins) the live workout when a timed routine starts, for each person in it.
 export const START_WORKOUT_MUTATION_KEY = ['startWorkout'];
 
@@ -1083,6 +1087,24 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     },
     onSettled: (_d, _e, vars) => {
       client.invalidateQueries({ queryKey: queryKeys.bodyWeights(vars.personId) });
+    },
+  }));
+
+  // A workout done or skipped in a program, that taken back, or a jump to a week. Idempotent by its key, and the
+  // server quietly ignores a program since deleted or one this person isn't in. The screens show it from the queue
+  // until it lands, then from the list this patches.
+  define(PROGRAM_ENTRY_MUTATION_KEY, durable({
+    mutationFn: ({ personId, programId, key, kind, lap, week, workoutId, routineName, happenedAt }) =>
+      recordProgramEntry(personId, programId, { key, kind, lap, week, workoutId, routineName, happenedAt }),
+    onSuccess: (_d, { personId, programId, ...entry }) => {
+      client.setQueryData(queryKeys.programs(personId), (list) =>
+        Array.isArray(list)
+          ? list.map((p) => (p.id === programId && p.mine ? { ...p, mine: { ...p.mine, entries: withQueuedEntries(p.mine.entries, [entry]) } } : p))
+          : list,
+      );
+    },
+    onSettled: (_d, _e, vars) => {
+      client.invalidateQueries({ queryKey: queryKeys.programs(vars.personId) });
     },
   }));
 

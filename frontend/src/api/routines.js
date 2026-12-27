@@ -1,7 +1,10 @@
 import { apiClient } from './client';
 
+// The routines that live inside this person's programs come too, after the list (`programId` set), so
+// everything that finds a routine by id finds those. What draws a LIST reads useRoutines' `routines`, which
+// leaves them out.
 export function listRoutines(personId) {
-  return apiClient.get(`/api/people/${personId}/routines`);
+  return apiClient.get(`/api/people/${personId}/routines?programs=true`);
 }
 
 // ⚠️ `exercises` is the WHOLE TRUTH about the routine, targets included. The server rebuilds the

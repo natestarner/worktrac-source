@@ -1,0 +1,121 @@
+import { expect, Page } from '@playwright/test';
+import { dismissPrCelebration, logSetAt } from './support/exercises';
+import { forEachConnectivityMode } from './support/parity';
+import { call, householdWithProgram, programOnLog, SeededProgram } from './support/programs';
+
+// Doing a program (docs/architecture/programs.md): what's next, what counts, and how it ends are worked out on the
+// device, so all of it is the same with no signal, and the server ends up with the same facts.
+
+const BENCH = 'Barbell Bench Press';
+
+async function openTab(page: Page, name: string, url: RegExp) {
+  await expect(async () => {
+    await page.getByLabel('Sections').getByRole('link', { name }).click();
+    await expect(page).toHaveURL(url, { timeout: 2000 });
+  }).toPass({ timeout: 15000 });
+}
+
+// The next workout, from the card on Log to its end sheet.
+async function doNext(page: Page, program: string, routine: string, weight: number) {
+  await programOnLog(page, program).getByRole('button', { name: `Start ${routine}` }).click();
+  await logSetAt(page, weight, 8);
+  await dismissPrCelebration(page);
+  await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
+  return page.getByRole('dialog', { name: 'End this workout?' });
+}
+
+const entriesOf = async (page: Page, { signed, personId, programId }: SeededProgram) => {
+  const programs = await call(page.request, signed, 'get', `/api/people/${personId}/programs`);
+  return programs.find((p: { id: number }) => p.id === programId).mine.entries.map((e: { kind: string }) => e.kind);
+};
+
+forEachConnectivityMode<SeededProgram>('the last workout of a program finishes it, in every mode', {
+  setup: async (page, request) => {
+    const seeded = await householdWithProgram(page, request, 'Nora', {
+      name: 'Zorp Strong',
+      routines: { 'Push Day': [BENCH] },
+      weeks: [['Push Day']],
+      timesAround: 2,
+    });
+    const ask = await doNext(page, 'Zorp Strong', 'Push Day', 45);
+    await expect(ask.locator('.brand-card')).not.toContainText('Program finished');
+    await ask.getByRole('button', { name: 'End workout' }).click();
+    // A household of one is asked this once.
+    await page.getByRole('button', { name: 'Just me' }).click();
+    await expect(programOnLog(page, 'Zorp Strong')).toContainText('1 of 2 done');
+    // On the device, so what it came to can be worked out without a signal.
+    await openTab(page, 'History', /\/app\/history$/);
+    await expect(page.locator('.history-card').first()).toContainText('Push Day');
+    return seeded;
+  },
+
+  navigate: async (page) => {
+    await expect(programOnLog(page, 'Zorp Strong')).toContainText('Week 2, workout 1');
+  },
+
+  act: async (page) => {
+    const ask = await doNext(page, 'Zorp Strong', 'Push Day', 50);
+    const card = ask.locator('.program-finished');
+    await expect(card).toContainText('Program finished');
+    await expect(card).toContainText('2 workouts in 1 week');
+    await expect(card.getByRole('listitem')).toHaveText(/Barbell Bench Press45 .*50 lb/);
+    await ask.getByRole('button', { name: 'End workout' }).click();
+  },
+
+  assert: async (page) => {
+    const card = programOnLog(page, 'Zorp Strong');
+    await expect(card).toContainText('2 of 2 done');
+    await expect(card).toContainText('Program finished');
+    await expect(card.getByRole('button', { name: 'Do it again' })).toBeVisible();
+  },
+
+  afterReconnect: async (page, seeded) => {
+    expect(await entriesOf(page, seeded)).toEqual(['DONE', 'DONE']);
+    await page.reload();
+    await expect(programOnLog(page, 'Zorp Strong')).toContainText('2 of 2 done');
+  },
+});
+
+forEachConnectivityMode<SeededProgram>('skipping, undoing and repeating a week, in every mode', {
+  setup: (page, request) =>
+    householdWithProgram(page, request, 'Nora', {
+      name: 'Zorp Strong',
+      routines: { 'Push Day': [BENCH], 'Leg Day': ['Barbell Back Squat'], 'Arm Day': ['Dumbbell Bicep Curl'] },
+      weeks: [['Push Day', 'Leg Day'], ['Arm Day']],
+    }),
+
+  navigate: async (page) => {
+    await openTab(page, 'Routines', /\/app\/routines$/);
+    await page.getByRole('button', { name: 'Zorp Strong' }).click();
+    await expect(page.getByRole('heading', { name: 'Zorp Strong' })).toBeVisible();
+  },
+
+  act: async (page) => {
+    const choose = async (workout: string, choice: string) => {
+      await page.getByRole('button', { name: workout, exact: true }).click();
+      await page.getByRole('dialog').getByRole('button', { name: choice }).click();
+    };
+    await choose('Push Day', 'Skip it');
+    await expect(page.getByText('Skipped', { exact: true })).toBeVisible();
+    await choose('Push Day', 'Undo skip');
+    await expect(page.getByText('Skipped', { exact: true })).toHaveCount(0);
+    await choose('Push Day', 'Mark as done');
+    await choose('Leg Day', 'Skip it');
+    // Week 1 is behind them: the page moves on by itself.
+    await expect(page.getByRole('button', { name: 'Start Arm Day' })).toBeVisible();
+    await page.getByRole('button', { name: 'More: Zorp Strong' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Go to another week' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Week 1/ }).click();
+  },
+
+  assert: async (page) => {
+    await expect(page.getByRole('button', { name: 'Start Push Day' })).toBeVisible();
+    await expect(page.getByText('0 of 3 done')).toBeVisible();
+  },
+
+  afterReconnect: async (page, seeded) => {
+    expect(await entriesOf(page, seeded)).toEqual(['SKIPPED', 'UNDONE', 'DONE', 'SKIPPED', 'GO_TO']);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Start Push Day' })).toBeVisible();
+  },
+});

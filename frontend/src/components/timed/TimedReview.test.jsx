@@ -23,7 +23,7 @@ vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 let mockCanWrite = () => true;
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: (id) => mockCanWrite(id) }) }));
-vi.mock('../../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), LOG_SET_MUTATION_KEY: ['logSet'], KEEP_STEP_CHOICE_MUTATION_KEY: ['keepStepChoice'] }));
+vi.mock('../../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), LOG_SET_MUTATION_KEY: ['logSet'], KEEP_STEP_CHOICE_MUTATION_KEY: ['keepStepChoice'], PROGRAM_ENTRY_MUTATION_KEY: ['programEntry'] }));
 // Ending a workout is lib/endWorkout's (EndWorkoutSheet shares it); here only whether Discard asks.
 let mockHasSets = false;
 vi.mock('../../lib/endWorkout', () => ({ endWorkoutNow: vi.fn(), liveWorkoutHasSets: vi.fn(() => mockHasSets) }));
@@ -284,6 +284,29 @@ describe('TimedReview, on your own', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(writes().map((w) => w.exerciseId)).toEqual([21]);
+  });
+
+  describe('started from a program', () => {
+    const program = { programId: 3, lap: 1, week: 2, workoutId: 12 };
+    const entries = () => dispatchDurableWrite.mock.calls.filter(([, key]) => key[0] === 'programEntry').map(([, , vars]) => vars);
+
+    it('counts there once saved, named by its run, and tells the end sheet', () => {
+      client.setQueryData(queryKeys.liveSession(7), { id: 40, startedAt: STARTED, endedAt: null });
+      setRun([{ ...person(7), program }], results);
+      mount();
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(entries()).toEqual([
+        { ...program, personId: 7, kind: 'DONE', key: 'k7', routineName: 'Intervals', happenedAt: new Date(T0 + 300_000).toISOString() },
+      ]);
+      expect(setEndSheet.mock.calls[0][0].routine.run).toMatchObject({ key: 'k7', routineName: 'Intervals', program });
+    });
+
+    it('doesn’t count with nothing done in it', () => {
+      setRun([{ ...person(7), program }], { 0: { 7: { seconds: 2, skipped: true, endedAt: T0 + 1000 } } });
+      mount();
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(entries()).toEqual([]);
+    });
   });
 
   it('Discard ends the routine and saves nothing', () => {

@@ -15,9 +15,9 @@ import { useRoutines } from './useRoutines';
 export function useRunningRoutine(personId) {
   const place = useAppState();
   const { activeRoutineId, routineIndex } = place;
-  const { routines } = useRoutines(personId);
+  const { everyRoutine } = useRoutines(personId);
   const { exercises: catalog } = useExercises();
-  const routine = activeRoutineId != null ? routineAsDone(routines.find((r) => r.id === activeRoutineId), place.routineSwaps) : null;
+  const routine = activeRoutineId != null ? routineAsDone(everyRoutine.find((r) => r.id === activeRoutineId), place.routineSwaps) : null;
   if (!routine) return null;
   return {
     routine,

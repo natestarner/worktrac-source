@@ -44,6 +44,7 @@ import PRsTab from './components/prs/PRsTab';
 import RoutinesTab from './components/routines/RoutinesTab';
 import RoutineBuilder from './components/routines/RoutineBuilder';
 import RoutinePage from './components/routines/RoutinePage';
+import ProgramPage from './components/programs/ProgramPage';
 import SharedRoutinePage from './components/routines/SharedRoutinePage';
 import TrendsTab from './components/trends/TrendsTab';
 import TrendsExercisePage from './components/trends/TrendsExercisePage';
@@ -248,6 +249,8 @@ export default function App() {
                 {/* A routine's own page (the routines list hand-off): read from the routine list this
                     device holds, so it opens offline and after a reload. */}
                 <Route path="routines/:routineId" element={<RoutinePage />} />
+                {/* A program's page (components/programs/programRoutes.js). */}
+                <Route path="routines/program/:programId" element={<ProgramPage />} />
                 {/* A shared routine inside the app: a /r/ link once signed in, and Explore's cards. */}
                 <Route path="shared/:code" element={<SharedRoutinePage inApp />} />
                 <Route path="play" element={<TimedPlayer />} />

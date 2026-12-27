@@ -18,6 +18,7 @@ import { localeFormat } from '../../utils/datetime';
 import { runElapsedMs, sessionElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
 import { workoutHeadline, workoutRecords } from '../../utils/workoutHeadline';
 import { nthTimeOf, ordinal } from '../../utils/routineRuns';
+import ProgramFinishedCard, { useProgramFinish } from '../programs/ProgramFinishedCard';
 import lockupOnDark from '../../assets/huddle-lockup-horizontal-ondark.svg';
 import AddPersonModal from './AddPersonModal';
 import Button from './Button';
@@ -54,6 +55,9 @@ import ReadOnlyWrap from './ReadOnlyWrap';
 // ONE card, whatever is chosen (Nate, 2026-12-06 and 2026-12-25). It is always the WHOLE workout's,
 // even when the workout began before the routine: that case used to show a thin card of the
 // routine's steps, and then the workout's own card after the choice, two sheets in a row.
+//
+// The one other card is a program's: the workout that finishes a program shows what the program came to in its
+// place (ProgramFinishedCard.jsx).
 //
 // ## What follows the End
 //
@@ -222,9 +226,12 @@ function OtherRoutineCard({ facts, personName, date, canEndWorkout }) {
     [facts.hadSets, stats.digests, stats.status, workoutId],
   );
   const tiles = facts.hadSets && canEndWorkout ? routineSheetTiles(recap, facts) : null;
+  const programFinish = useProgramFinish(personId, facts.hadSets ? facts : null, stats);
   return (
     <>
-      {tiles ? (
+      {tiles && programFinish ? (
+        <ProgramFinishedCard result={programFinish} />
+      ) : tiles ? (
         <WorkoutCard personName={personName} date={date} tiles={tiles} headline={null} />
       ) : (
         <p style={{ margin: '0 0 var(--space-3)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
@@ -308,7 +315,7 @@ export default function EndWorkoutSheet({
   // The run being ended (phase 1d) -- the active person's, which is who the routine question is
   // always opened for. After a review it has already ended, and the question carries it (TimedReview).
   const run = routine?.run ?? (routineRun && activePersonId === personId ? routineRun : null);
-  const { routines } = useRoutines(personId);
+  const { everyRoutine: routines } = useRoutines(personId);
   const { people, account } = useAuth();
   const { isMember } = useAccountAccess();
   const compact = useMediaQuery('(max-width: 599px)');
@@ -358,6 +365,8 @@ export default function EndWorkoutSheet({
   // recap would be counting a workout that is not the one on screen.
   const reported = routine?.hadSets && run ? run : null;
   const nth = reported ? nthTimeOf(routines.find((r) => r.id === reported.routineId), reported.key) : null;
+  // The workout that finishes a program: that card stands in for the workout's.
+  const programFinish = useProgramFinish(personId, reported, stats);
   // Every exercise done, and a workout to end: the workout's own sheet (the header).
   const finished = !!routine?.finished && canEndWorkout && hasSets;
   const showsRecords = !!routine && !finished && canEndWorkout && hasSets;
@@ -374,7 +383,7 @@ export default function EndWorkoutSheet({
 
   function handleEnd() {
     // Captured first, while the workout is still live in every cache it is read from.
-    const captured = { tiles: asking?.tiles ?? tiles, headline };
+    const captured = { tiles: asking?.tiles ?? tiles, headline, programFinish };
     for (const id of [personId, ...alsoEnds]) endWorkoutOf(id);
     // A softer tick than the PR's double tap: finishing is an acknowledgement, not a fanfare.
     tryHaptic('complete');
@@ -417,7 +426,14 @@ export default function EndWorkoutSheet({
       ? // A timed run's time stops at its end, not after its review.
         { tiles: routineSheetTiles(recap, run), headline: records.length === 0 ? headline : null }
       : { tiles, headline };
+  const finishedProgram = done ? done.programFinish : programFinish;
   const card = done ?? asking;
+  const cardFor = ({ tiles, headline }) =>
+    finishedProgram ? (
+      <ProgramFinishedCard result={finishedProgram} />
+    ) : (
+      <WorkoutCard personName={personName} date={today} tiles={tiles} headline={headline} />
+    );
   const title = done
     ? 'Workout done'
     : routine && !finished
@@ -452,9 +468,7 @@ export default function EndWorkoutSheet({
           )}
           <PersonPager names={[personName, ...others.map((o) => nameOf(o.personId))]}>
             <>
-              {card?.tiles && (
-                <WorkoutCard personName={personName} date={today} tiles={card.tiles} headline={card.headline} />
-              )}
+              {card?.tiles && cardFor(card)}
               <RoutineRecords records={records} />
             </>
             {others.map((o) => (
@@ -470,9 +484,7 @@ export default function EndWorkoutSheet({
         </>
       )}
 
-      {(done || !routine) && card?.tiles && (
-        <WorkoutCard personName={personName} date={today} tiles={card.tiles} headline={card.headline} />
-      )}
+      {(done || !routine) && card?.tiles && cardFor(card)}
 
       {done && !askingForPerson ? (
         <Button variant="primary" size="lg" onClick={close} style={{ width: '100%' }}>

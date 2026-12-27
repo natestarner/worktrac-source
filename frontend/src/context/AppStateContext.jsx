@@ -4,7 +4,8 @@ import { loadAppState, saveAppState } from '../lib/appStatePersistence';
 import { LOG_PATH, isLogScreenPath } from '../components/log/searchRoute';
 import { isUsableDraft } from '../components/routines/routineDraft';
 import { newId } from '../utils/id';
-import { END_ROUTINE_RUN_MUTATION_KEY, enqueueOutboxWrite } from '../lib/queryClient';
+import { END_ROUTINE_RUN_MUTATION_KEY, enqueueOutboxWrite, queryClient } from '../lib/queryClient';
+import { finishProgramWorkout } from '../lib/programEntries';
 
 // Client-only navigation/draft state -- which exercise is selected, active routine progress,
 // in-flight weight/reps draft, current tab, etc. The server owns everything else (logged sets,
@@ -40,6 +41,9 @@ const PERSON_DEFAULTS = {
   // groupKey }, or null. `groupKey` (phase 2b) is shared by everyone a family routine was started for
   // together ("Who's doing this?"): each person keeps their OWN run and key, and the group key is
   // what records who took part. Absent for a routine started alone.
+  // `program` is the program workout it was started from (lib/programEntries.js#runSlot), which ending it with
+  // something logged marks as done. Only on a self-paced run: the timed player keeps its own, and its review
+  // says whether the workout was saved.
   // The DEVICE names the run with `key` when the routine starts, so starting one needs no signal:
   // every live set logged in it carries the run, and the server opens the run the first time it
   // sees the key. Ending it is one queued END_ROUTINE_RUN write, sent by the provider's watcher
@@ -778,12 +782,14 @@ export function AppStateProvider({ children }) {
     }
     const runs = {};
     for (const [id, slice] of Object.entries(state.byPerson)) {
-      if (slice?.routineRun?.key) runs[id] = slice.routineRun;
+      if (slice?.routineRun?.key) {
+        runs[id] = { run: slice.routineRun, logged: slice.routineLoggedSteps?.length > 0 || slice.routineSets?.length > 0 };
+      }
     }
     const previous = previousRunsRef.current;
     previousRunsRef.current = { scopeKey, runs };
     if (!previous || previous.scopeKey !== scopeKey) return;
-    for (const [id, run] of Object.entries(previous.runs)) {
+    for (const [id, { run, logged }] of Object.entries(previous.runs)) {
       const slice = state.byPerson[id];
       if (!slice || slice.routineRun?.key === run.key) continue;
       if ((slice.handedOffRuns ?? []).includes(run.key)) continue;
@@ -795,6 +801,8 @@ export function AppStateProvider({ children }) {
         // saved (STAMP_ROUTINE_RUN_ENDED).
         endedAt: run.endedAt ?? new Date().toISOString(),
       });
+      // Its place in a program moves on, unless nothing was done in it.
+      if (run.program && logged) finishProgramWorkout(queryClient, id, run, run.endedAt);
     }
   }, [state.byPerson, status, hydrated, scopeKey]);
 
@@ -847,7 +855,7 @@ export function AppStateProvider({ children }) {
       // A `groupKey` puts the run in a family run's group (someone joining it in the player).
       startRoutine: (
         routineId,
-        { routineName = null, freshWorkout = false, key = null, personId = null, startedAt = null, groupKey = null } = {},
+        { routineName = null, freshWorkout = false, key = null, personId = null, startedAt = null, groupKey = null, program = null } = {},
       ) =>
         dispatch({
           type: 'START_ROUTINE',
@@ -860,6 +868,7 @@ export function AppStateProvider({ children }) {
             startedAt: startedAt ?? new Date().toISOString(),
             freshWorkout,
             ...(groupKey ? { groupKey } : {}),
+            ...(program ? { program } : {}),
           },
         }),
       // Phase 2b: one Start for everyone ticked on "Who's doing this?". `people` is
@@ -870,7 +879,7 @@ export function AppStateProvider({ children }) {
       // startRoutine above.
       startRoutineTogether: (
         routineId,
-        { routineName = null, people, firstPath = null, activePersonId = null, groupKey = null, startedAt = null },
+        { routineName = null, people, firstPath = null, activePersonId = null, groupKey = null, startedAt = null, program = null },
       ) => {
         const group = groupKey ?? newId();
         const at = startedAt ?? new Date().toISOString();
@@ -883,7 +892,7 @@ export function AppStateProvider({ children }) {
             personId,
             // Their own first exercise, where they do another one at the first step.
             ...(theirs ? { firstPath: theirs } : {}),
-            run: { key: key ?? newId(), routineId, routineName, startedAt: at, freshWorkout, groupKey: group },
+            run: { key: key ?? newId(), routineId, routineName, startedAt: at, freshWorkout, groupKey: group, ...(program ? { program } : {}) },
           })),
         });
       },

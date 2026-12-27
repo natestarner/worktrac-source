@@ -10,6 +10,7 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useSharedRoutine } from '../../hooks/useSharedRoutine';
 import { useRoutines } from '../../hooks/useRoutines';
+import { routinesAnswer } from '../../test/mockRoutines';
 import { addSharedRoutine } from '../../api/shared';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
@@ -77,7 +78,7 @@ describe('SharedRoutinePage', () => {
     useAccountAccess.mockReturnValue({ selfPersonId: 7, canWritePerson: () => true });
     useOnlineStatus.mockReturnValue(true);
     useSharedRoutine.mockReturnValue(read());
-    useRoutines.mockReturnValue({ routines: [] });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [] }));
   });
 
   describe('signed out', () => {
@@ -170,7 +171,7 @@ describe('SharedRoutinePage', () => {
   });
 
   it('your own link offers Open, not Add', () => {
-    useRoutines.mockReturnValue({ routines: [{ id: 5, name: "Pat's Push Day", shareCode: 'AbCdE12345' }] });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ id: 5, name: "Pat's Push Day", shareCode: 'AbCdE12345' }] }));
     renderAt('/app/shared/AbCdE12345');
     expect(screen.getByText('This is your routine.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "Add Pat's Push Day" })).toBeNull();
@@ -179,7 +180,7 @@ describe('SharedRoutinePage', () => {
   });
 
   it('a routine already added says In your routines, with Open', () => {
-    useRoutines.mockReturnValue({ routines: [{ id: 22, name: "Pat's Push Day", sourceName: 'Pat' }] });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ id: 22, name: "Pat's Push Day", sourceName: 'Pat' }] }));
     renderAt('/app/shared/AbCdE12345');
     expect(screen.getByText('In your routines.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "Add Pat's Push Day" })).toBeNull();

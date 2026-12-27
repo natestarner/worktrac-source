@@ -14,6 +14,7 @@ import { askForReviewAfterWorkout, noteWorkoutEnded } from '../../lib/reviewProm
 import { useAuth } from '../../context/AuthContext';
 import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 import { useRoutines } from '../../hooks/useRoutines';
+import { routinesAnswer } from '../../test/mockRoutines';
 import { useRunningRoutine } from '../../hooks/useRunningRoutine';
 import { workoutRecords } from '../../utils/workoutHeadline';
 import { historyDigests } from '../../utils/statsFromHistory';
@@ -56,6 +57,7 @@ vi.mock('../../lib/reviewPrompt', () => ({ noteWorkoutEnded: vi.fn(() => false),
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [] }) }));
 // The Routines list, for the routine sheet's "Nth time" (phase 1d).
+vi.mock('../../hooks/usePrograms', () => ({ usePrograms: () => ({ programs: [], active: null }) }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
 // The running self-paced routine, null for none; its progress is routineProgress.test.js's.
 vi.mock('../../hooks/useRunningRoutine', () => ({ useRunningRoutine: vi.fn(() => null) }));
@@ -126,7 +128,7 @@ beforeEach(() => {
   useSessionRecap.mockReturnValue({ exerciseCount: 3, setCount: 12, startedAt: liveSession.startedAt });
   useAuth.mockReturnValue({ people: [{ id: 7 }], account: { id: 1 }, refreshPeople: vi.fn() });
   useStatsFromHistory.mockReturnValue({ digests: [], status: 'loading', historyWindow: null });
-  useRoutines.mockReturnValue({ routines: [] });
+  useRoutines.mockReturnValue(routinesAnswer({ routines: [] }));
   useRunningRoutine.mockReturnValue(null);
   workoutRecords.mockReturnValue([]);
   // The household ask's "It's just me" answer is remembered per account on the device.
@@ -799,7 +801,7 @@ describe('SessionBar end routine', () => {
     beforeEach(() => {
       useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }, { id: 8, name: 'Sam' }], account: { id: 1 }, refreshPeople: vi.fn() });
       // Done 5 times before, and this run not counted yet.
-      useRoutines.mockReturnValue({ routines: [{ id: 4, name: 'Push Day', timesDone: 5, lastRunKey: 'older' }] });
+      useRoutines.mockReturnValue(routinesAnswer({ routines: [{ id: 4, name: 'Push Day', timesDone: 5, lastRunKey: 'older' }] }));
     });
 
     function cardValues(dialog) {
@@ -834,7 +836,7 @@ describe('SessionBar end routine', () => {
 
     it('does not count the run twice once the list already has it', () => {
       useAppState.mockReturnValue(baseAppState({ routineRun: run }));
-      useRoutines.mockReturnValue({ routines: [{ id: 4, name: 'Push Day', timesDone: 6, lastRunKey: 'run-1' }] });
+      useRoutines.mockReturnValue(routinesAnswer({ routines: [{ id: 4, name: 'Push Day', timesDone: 6, lastRunKey: 'run-1' }] }));
       mockUI(baseUI(), doneSheet);
       render(<SessionBar />);
 

@@ -27,6 +27,7 @@ const EVERY_SHIPPED_DURABLE_KEY = [
   ['startWorkout'], // phase 5 (Dec 2026)
   ['keepStepChoice'], // alternatives (2.5)
   ['raiseTarget'], // suggested weights (after 2.5)
+  ['programEntry'], // programs (after 2.5)
 ];
 
 describe('outbox compatibility across builds', () => {

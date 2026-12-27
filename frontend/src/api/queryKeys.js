@@ -60,6 +60,9 @@ export const queryKeys = {
   // Every person's list at once: a family routine is on everyone's list, so saving, deleting or
   // reordering a routine refreshes all of them (useRoutines' refetch).
   routinesForEveryone: () => ['routines'],
+  // A person's programs and what they did in each. The routines in them are in `routines`.
+  programs: (personId) => ['programs', personId],
+  programsForEveryone: () => ['programs'],
   // What the creator changed since this person's copy was made (the "updated this routine" sheet).
   routineUpdate: (personId, routineId) => ['routine-update', personId, routineId],
   // A shared routine by its link's code (Duet loop 2): the same for everyone who opens it, so no

@@ -1,0 +1,28 @@
+---
+paths:
+  - "backend/src/main/java/com/worktrac/backend/program/**"
+  - "frontend/src/components/programs/**"
+  - "frontend/src/hooks/usePrograms*"
+  - "frontend/src/lib/programEntries*"
+  - "frontend/src/utils/program*"
+---
+
+# Programs
+
+Story, words and reasons: `docs/architecture/programs.md`. Behind `EarlyAccessFeature.PROGRAMS`.
+
+- **`utils/programPlan.js` is the ONE place that decides what is next**, what is done and when it ends. The server
+  keeps facts (`program_entries`) and never says what is next, so another way of choosing is a change to that file.
+  A screen that works any of it out itself is the bug.
+- **An entry names its workout, never its week.** Read the week off the program (`planOf`).
+- **Everything somebody does is one durable entry** (`lib/programEntries.js`), never patched into the list: screens
+  read the queue over it (`usePrograms`). Starting, stopping and training days are online-only.
+- **A finished workout's entry carries its RUN's key**, so the end watcher and the timed review can both say it and it
+  counts once. Only a run with something done in it counts.
+- `record` on the server refuses only what could never be right. A program deleted since is quietly nothing: a queued
+  write must not block the queue.
+- **Nothing is ever late.** A training day only says which day the next workout falls on.
+- One program at a time per person; starting another stops the first and keeps its place.
+- A routine inside a program (`routines.program_id`) is on nobody's list. `useRoutines` gives `routines` (the list) and
+  `everyRoutine`: look a routine up by id in the second, or a program's workout "is gone" halfway through.
+- The card that ends a program leaves out what History can't vouch for (`programResult.js`).

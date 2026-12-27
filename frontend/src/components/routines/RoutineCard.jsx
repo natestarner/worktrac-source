@@ -24,12 +24,13 @@ import TypeLine from './TypeLine';
 // `children` is the Join row or the "in the player" row, kept on the card above the last line
 // (decided, loop 1). `onMenu` absent (the Log page) means no ⋯. `note` is a quiet line under the name
 // ("Unsaved edits" on the Log page). `showUpdate` (the Routines tab) adds "Pat S. updated this routine" on a
-// copy whose original has changed; the Log page is for training, so it never asks there.
-export default function RoutineCard({ routine, personId, exerciseById, onOpen, onStart, onMenu, note = null, showUpdate = false, children }) {
+// copy whose original has changed; the Log page is for training, so it never asks there. `last` ({ text }) takes
+// the last line's place, and `quietStart` outlines Start: a program's next workout (programs/ProgramNext.jsx).
+export default function RoutineCard({ routine, personId, exerciseById, onOpen, onStart, onMenu, note = null, showUpdate = false, last = null, quietStart = false, children }) {
   const { account, people } = useAuth();
   const { canWritePerson } = useAccountAccess();
   const who = routineWho(routine);
-  const last = lastDoneLine(routine);
+  const lastLine = last ?? lastDoneLine(routine);
   const facts = routineFacts(routine, exerciseById);
   const viewOnly = !canWritePerson(personId);
   const ownerName = (people ?? []).find((p) => String(p.id) === String(personId))?.name ?? null;
@@ -65,7 +66,7 @@ export default function RoutineCard({ routine, personId, exerciseById, onOpen, o
           <div className="routine-card-facts">
             {facts.lead} · {facts.rest[0]}
           </div>
-          <div className={`routine-card-last${last.today ? ' routine-card-last--today' : ''}`}>{last.text}</div>
+          <div className={`routine-card-last${lastLine.today ? ' routine-card-last--today' : ''}`}>{lastLine.text}</div>
         </div>
         {/* No Start for the routine already in this phone's player: its row above opens it, and
             starting it again would start it over (Duet, Dec 16; the caller passes no onStart). */}
@@ -76,7 +77,7 @@ export default function RoutineCard({ routine, personId, exerciseById, onOpen, o
             {ownerName ? `${ownerName}’s routine` : 'View only'}
           </span>
         ) : onStart && (
-          <button type="button" className="routine-card-start pressable" onClick={onStart} aria-label={`Start ${routine.name}`}>
+          <button type="button" className={`routine-card-start pressable${quietStart ? ' routine-card-start--quiet' : ''}`} onClick={onStart} aria-label={`Start ${routine.name}`}>
             <IconPlay size={14} />
             Start
           </button>

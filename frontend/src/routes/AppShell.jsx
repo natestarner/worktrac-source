@@ -47,6 +47,7 @@ import WidgetSync from '../components/widgets/WidgetSync';
 import WelcomeModal from '../components/onboarding/WelcomeModal';
 import ProductTour from '../components/onboarding/ProductTour';
 import { usePushRegistration } from '../hooks/usePushRegistration';
+import { EARLY_ACCESS, hasEarlyAccess } from '../utils/earlyAccess';
 
 export default function AppShell() {
   const { people, refreshPeople, account } = useAuth();
@@ -120,7 +121,7 @@ export default function AppShell() {
   // Proactively warms every person's logging-essentials data into the offline cache (not just
   // whichever person/tab is on screen), so a device hand-off mid-outage still has something to
   // render. See useOfflineCacheWarming.js for the full trigger list.
-  useOfflineCacheWarming(people, { selfPersonId, activePersonId });
+  useOfflineCacheWarming(people, { selfPersonId, activePersonId, programsOn: hasEarlyAccess(account, EARLY_ACCESS.PROGRAMS) });
 
   // Which person the app opens on when nothing is persisted for this login yet.
   //

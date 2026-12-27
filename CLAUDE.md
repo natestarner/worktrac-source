@@ -166,6 +166,7 @@ a rule section you can't find in the rule means that file too.
 | **Degraded-conditions contract (all code)** | `resilience.md` | `resilience.md` |
 | Backend-wide (person scoping, `Clock`, error handling), who may do what | `backend-core.md`, `backend-access.md` | `backend-reference.md` |
 | Workout data model, exercise library, routines | `workout-data-model.md`, `exercise-library.md`, `routines.md` | `data-model.md`, `data-model-reference.md` |
+| Programs: routines over several weeks (what's next, what counts) | `programs.md` | `programs.md` |
 | CSV/Excel import & export (round trip, dedup, undo) | `workout-data-model.md` | `import-export.md` |
 | Registration, email, tokens, invites | `registration-and-email.md`, `auth-sessions.md` | `registration-reference.md` |
 | Member logins, Apple / Google sign-in | `member-access.md`, `social-sign-in.md` | `member-access-reference.md`, `social-sign-in-reference.md` |

@@ -16886,3 +16886,390 @@ button.player-lane-open:active,
   border-color: var(--color-accent);
   color: var(--color-accent-text);
 }
+
+/* ── Programs (components/programs) ───────────────────────────────────────── */
+
+/* The Log page's first card: the ordinary routine card under the program's name. */
+.program-next {
+  margin-bottom: var(--space-6);
+}
+
+.program-next-head {
+  margin-bottom: var(--space-3);
+}
+
+.program-next-head .section-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Not one of their training days: Start still works, and doesn't ask to be tapped. */
+.routine-card-start--quiet {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-accent-text);
+}
+
+.program-away {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.program-away .picker-all-link {
+  margin: 0;
+}
+
+.program-over {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.program-over-title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+.program-over-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* The program's page. */
+.program-bar {
+  height: 6px;
+  margin: var(--space-3) 0 0;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.program-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+}
+
+.program-note {
+  margin: var(--space-3) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.program-week-head {
+  margin: var(--space-6) 0 var(--space-3);
+}
+
+.card.program-list {
+  padding: 0 var(--space-4);
+}
+
+.program-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 60px;
+  padding: var(--space-3) 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+}
+
+.program-row + .program-row {
+  border-top: 1px solid var(--color-border);
+}
+
+button.program-row {
+  cursor: pointer;
+}
+
+.program-row > svg {
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+
+.program-row .exercise-thumb {
+  width: 44px;
+  height: 44px;
+}
+
+.program-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.program-row-name,
+.program-row-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.program-row-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.program-row-open:focus-visible {
+  outline: none;
+}
+
+.program-row:has(.program-row-open:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.program-row .routine-card-start {
+  z-index: 1;
+}
+
+.program-row-sub {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* Done, skipped, next, or still to come. */
+.program-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-full);
+}
+
+.program-mark--next {
+  border-width: 2px;
+  border-color: var(--color-accent);
+}
+
+.program-mark--done {
+  border-color: transparent;
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.program-mark-skipped {
+  width: 10px;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--color-muted);
+}
+
+/* Its sheets. */
+.program-sheet-sub {
+  /* Under the title, not under the gap the sheet leaves after it. */
+  margin: calc(-1 * var(--space-3)) 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* Lined up with the title above it. */
+.program-sheet-sub + .routine-menu .routine-menu-item {
+  padding-inline: 0;
+}
+
+.routine-menu-item > .program-menu-checked {
+  justify-content: space-between;
+}
+
+.program-menu-checked svg {
+  color: var(--color-accent-text);
+}
+
+.program-people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.program-choices {
+  margin: var(--space-2) 0 var(--space-5);
+}
+
+.program-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  text-align: left;
+  cursor: pointer;
+}
+
+.program-choice small {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-normal);
+}
+
+.program-choice-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-muted);
+  font-weight: var(--weight-normal);
+  text-align: right;
+}
+
+.program-days {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-1);
+  max-width: 400px;
+  margin: var(--space-4) auto;
+}
+
+.program-day {
+  flex: 0 1 44px;
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.program-day[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--color-accent-strong);
+  color: var(--color-accent-contrast);
+}
+
+.program-meaning {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-subtle-bg);
+  font-size: var(--text-sm);
+}
+
+.program-meaning strong {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.program-meaning span {
+  color: var(--color-muted);
+}
+
+/* The Routines tab. */
+.routines-heading {
+  margin-bottom: var(--space-3);
+}
+
+.programs-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+.program-card .program-bar {
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+/* The card a program ends on (ProgramFinishedCard.jsx), on the workout card's ground. */
+.program-finished {
+  margin-bottom: var(--space-5);
+}
+
+.program-finished-kicker {
+  color: var(--brand-card-highlight);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.program-finished-name {
+  margin-top: var(--space-1);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.program-finished-facts {
+  margin: var(--space-3) 0 0;
+  color: var(--brand-card-muted);
+  font-size: var(--text-base);
+}
+
+.program-finished-facts strong {
+  color: var(--brand-card-highlight);
+  font-weight: var(--weight-semibold);
+}
+
+.program-finished-label {
+  margin-top: var(--space-4);
+  color: var(--brand-card-muted);
+  font-size: var(--text-xs);
+}
+
+.program-finished-lifts {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.program-finished-lifts li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--brand-card-rule);
+}
+
+.program-finished-lifts strong {
+  flex-shrink: 0;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}

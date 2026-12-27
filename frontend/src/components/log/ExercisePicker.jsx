@@ -71,6 +71,8 @@ export default function ExercisePicker({
   // (useJoinableGroups). Each is offered above the list, by name.
   joinableGroups = NO_GROUPS,
   personId = null,
+  // Their program's next workout (programs/ProgramNext.jsx), or null.
+  programCard = null,
 }) {
   // Plain local state, not AppStateContext: LogTab mounts this component with
   // key={activePersonId}, so a person switch remounts it and these reset -- the same isolation
@@ -121,6 +123,7 @@ export default function ExercisePicker({
 
   return (
     <div>
+      {programCard}
       {showRoutineQuickStart && (
         <div style={sectionSpacing}>
           <div className="picker-section-head" style={sectionLabelSpacing}>
@@ -172,7 +175,7 @@ export default function ExercisePicker({
         </div>
       )}
 
-      {showRoutineQuickStart && <SectionLabel style={sectionLabelSpacing}>Or pick an exercise</SectionLabel>}
+      {(showRoutineQuickStart || programCard) && <SectionLabel style={sectionLabelSpacing}>Or pick an exercise</SectionLabel>}
 
       <div style={sectionSpacing}>
         <SearchTrigger onOpen={onOpenSearch} />

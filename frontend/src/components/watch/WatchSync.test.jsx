@@ -13,7 +13,7 @@ const app = vi.hoisted(() => ({ activePersonId: 7, routinePlacesByPerson: {}, re
 const ui = vi.hoisted(() => ({ restTimers: {}, startRestTimer: vi.fn(), clearRestTimer: vi.fn() }));
 const timed = vi.hoisted(() => ({ run: null, takeFromWatch: vi.fn(), clear: vi.fn() }));
 const live = vi.hoisted(() => ({ session: null, history: [], updatedAt: 0 }));
-const work = vi.hoisted(() => ({ listSessionSets: vi.fn(), takeWatchSets: vi.fn(() => []), endWorkoutNow: vi.fn(), dispatchDurableWrite: vi.fn(), useRoutines: vi.fn(() => ({ routines: [] })) }));
+const work = vi.hoisted(() => ({ listSessionSets: vi.fn(), takeWatchSets: vi.fn(() => []), endWorkoutNow: vi.fn(), dispatchDurableWrite: vi.fn(), useRoutines: vi.fn(() => ({ routines: [], everyRoutine: [] })) }));
 vi.mock('../../lib/native', async (real) => ({ ...(await real()), ...native }));
 vi.mock('../../lib/watchSets', async (original) => ({ ...(await original()), takeWatchSets: work.takeWatchSets }));
 vi.mock('../../lib/outboxPersistence', async (real) => ({ ...(await real()), outboxRestored: () => queue.restored }));

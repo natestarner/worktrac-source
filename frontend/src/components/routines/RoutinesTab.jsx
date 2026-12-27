@@ -8,6 +8,9 @@ import { useUI } from '../../context/UIContext';
 import { useAuth } from '../../context/AuthContext';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { useRoutines } from '../../hooks/useRoutines';
+import { usePrograms } from '../../hooks/usePrograms';
+import ProgramsSection from '../programs/ProgramsSection';
+import SectionLabel from '../shared/SectionLabel';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { removeRoutine, reorderRoutines } from '../../api/routines';
 import { stopSharingRoutine } from '../../api/shared';
@@ -121,6 +124,7 @@ export default function RoutinesTab() {
 
   const { account } = useAuth();
   const { canWritePerson } = useAccountAccess();
+  const { programs, active: activeProgram } = usePrograms(activePersonId);
   const familyAccess = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
   const familyWord = capitalize(accountVocab(account?.vocab).group);
 
@@ -143,6 +147,7 @@ export default function RoutinesTab() {
   const filtering = query.trim() !== '';
   const hasExplore = galleryRoutines.length > 0;
   const noneOfTheirOwn = !loading && !unavailable && routines.length === 0;
+  const showsPrograms = programs.length > 0 && !reordering && !filtering;
   // The landing (N7): someone with none of their own opens on Explore. A routine waiting in the
   // builder is theirs too: Cancel keeps it for the Unsaved changes card here (N20). The landing is
   // HELD so the screen never swaps under a tap. With no gallery on the device yet (it is warmed at
@@ -155,7 +160,7 @@ export default function RoutinesTab() {
   // app starts, the list is the copy restored from the device (or not restored yet), nothing is in
   // flight, and an empty one held somebody with a routine on Explore (Dec 2026). Offline that answer
   // never comes, and Explore shows without being held. A person switch clears it (the effect below).
-  const landing = hasExplore && noneOfTheirOwn && !unsaved ? 'explore' : 'mine';
+  const landing = hasExplore && noneOfTheirOwn && programs.length === 0 && !unsaved ? 'explore' : 'mine';
   const settled = !loading && !isFetching && (landing === 'mine' || fetchedAfterMount);
   if (view === null && (!hasExplore || settled)) setView(landing);
   // The tour's "New routine" step spotlights the button, which is My routines' (N7 landed a new
@@ -384,6 +389,13 @@ export default function RoutinesTab() {
 
       {/* Explore (Duet loop 2, A): Huddle's own routines, the switch's second view (N7). */}
       {!mine && <ExploreSection owned={routines} />}
+
+      {mine && showsPrograms && (
+        <>
+          <ProgramsSection programs={programs} active={activeProgram} />
+          <SectionLabel className="routines-heading">Routines</SectionLabel>
+        </>
+      )}
 
       {hasList && !reordering && (
         <div className="routines-controls">

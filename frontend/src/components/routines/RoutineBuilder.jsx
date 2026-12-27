@@ -175,7 +175,7 @@ export default function RoutineBuilder() {
   const { account, people } = useAuth();
   const { selfPersonId } = useAccountAccess();
   const { showToast } = useUI();
-  const { routines, loading: routinesLoading, refetch: refetchRoutines } = useRoutines(activePersonId);
+  const { everyRoutine: routines, loading: routinesLoading, refetch: refetchRoutines } = useRoutines(activePersonId);
   const { exercises: catalog, loading: catalogLoading, unavailable: catalogUnavailable, refetch: refetchCatalog } = useExercises();
   const { exercises: personExercises, refetch: refetchPersonExercises } = usePersonExercises(activePersonId);
   const { run } = useGatedMutation();

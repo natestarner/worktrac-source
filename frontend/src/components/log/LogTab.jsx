@@ -14,6 +14,7 @@ import { useExercises } from '../../hooks/useExercises';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useTags } from '../../hooks/useTags';
 import { useRoutines } from '../../hooks/useRoutines';
+import { usePrograms } from '../../hooks/usePrograms';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useHistory } from '../../hooks/useHistory';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -52,6 +53,8 @@ import { useTimedPlay } from '../../context/TimedPlayContext';
 import { markStepSaved } from '../../utils/timedReview';
 import { viewOf } from '../../utils/timedPlay';
 import { useOpenRoutinePage } from '../routines/routinePageNav';
+import ProgramNext from '../programs/ProgramNext';
+import { useOpenProgram } from '../programs/programRoutes';
 import { useRestoreListScroll } from '../../hooks/useListScroll';
 
 function routineBannerDismissKey(personId) {
@@ -99,14 +102,17 @@ export default function LogTab() {
   // The full catalog powers search and lets us resolve a search-selected exercise that isn't
   // in the person's list yet.
   const { exercises: catalog, loading: catalogLoading, unavailable: catalogUnavailable, refetch: refetchCatalog } = useExercises();
+  const catalogById = useMemo(() => new Map(catalog.map((e) => [e.id, e])), [catalog]);
   const {
     routines,
+    everyRoutine,
     loading: routinesLoading,
     unavailable: routinesUnavailable,
     isFetching: routinesFetching,
     fetchedAfterMount: routinesFetchedAfterMount,
   } = useRoutines(activePersonId);
   const canWriteActive = canWritePerson(activePersonId);
+  const { active: program } = usePrograms(activePersonId);
   // A family routine running on someone else's phone that this person could join: Join above "Start a
   // routine", as on the Routines tab (Duet, 2026-12-18, F4). Asked only where there is a family routine
   // in this person's list to join, so a household without one polls nothing from the Log page.
@@ -153,6 +159,7 @@ export default function LogTab() {
   // A routine card on the picker opens the routine's page; Back comes back to the same place here
   // (useListScroll.js).
   const openRoutinePage = useOpenRoutinePage('log');
+  const openProgram = useOpenProgram('log');
   useRestoreListScroll(routines.length > 0);
   const onSearchRoute = location.pathname === EXERCISE_SEARCH_PATH;
   const searchFieldRef = useRef(null);
@@ -302,10 +309,10 @@ export default function LogTab() {
   // today's, and a set added to that day must not count as one of its steps. Done brings it back.
   // As they do it today, swaps included.
   const activeRoutine = useMemo(
-    () => (activeRoutineId && !editingSession ? routineAsDone(routines.find((r) => r.id === activeRoutineId) ?? null, routineSwaps) : null),
+    () => (activeRoutineId && !editingSession ? routineAsDone(everyRoutine.find((r) => r.id === activeRoutineId) ?? null, routineSwaps) : null),
     // `catalog`: a swap to an exercise made offline takes its real id once the list has it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeRoutineId, editingSession, routines, routineSwaps, catalog],
+    [activeRoutineId, editingSession, everyRoutine, routineSwaps, catalog],
   );
   // A timed routine in the player (phase 4) is the player's: its card, pills and Target line are the
   // player and the playing bar, so this screen draws none of them. A set logged here meanwhile still
@@ -433,10 +440,10 @@ export default function LogTab() {
   // reconciles it. `!routinesFetching` still guards against acting on data about to be superseded.
   useEffect(() => {
     if (!routinesFetchedAfterMount || routinesFetching) return;
-    if (activeRoutineId && !routines.some((r) => r.id === activeRoutineId)) {
+    if (activeRoutineId && !everyRoutine.some((r) => r.id === activeRoutineId)) {
       endRoutine();
     }
-  }, [routinesFetchedAfterMount, routinesFetching, activeRoutineId, routines, endRoutine]);
+  }, [routinesFetchedAfterMount, routinesFetching, activeRoutineId, everyRoutine, endRoutine]);
 
   // Returning to the picker refreshes the person's list so a just-logged exercise (or a
   // favorite/tag change made on the detail screen) shows up.
@@ -659,7 +666,7 @@ export default function LogTab() {
           expanded state and the past-workout wrapper keeps its tree position (log-screen.md). */}
       <div hidden={searchOpen || undefined}>
       {/* On the Log landing only, never over an exercise or its sheets (Duet loop 5, N29). */}
-      {!selectedExerciseId && !editingSession && !routinesLoading && routines.length === 0 && !routineBannerDismissed && (
+      {!selectedExerciseId && !editingSession && !routinesLoading && routines.length === 0 && !program && !routineBannerDismissed && (
         <div
           style={{
             background: 'var(--color-surface)',
@@ -854,6 +861,20 @@ export default function LogTab() {
               // (Duet run, Dec 8: a member started a sibling's routine that could log nothing). Nor while a
               // past workout is open: a routine starts today's workout, not that one.
               routines={canWriteActive && !editingSession ? routines : NO_ROUTINES}
+              // The program they are doing, above the routines, on the same terms.
+              programCard={
+                program && canWriteActive && !editingSession && !activeRoutine && !inPlayer ? (
+                  <ProgramNext
+                    program={program}
+                    routines={everyRoutine}
+                    personId={activePersonId}
+                    exerciseById={catalogById}
+                    onOpen={() => openProgram(program.id)}
+                    onOpenRoutine={openRoutinePage}
+                    onStart={handleStartRoutine}
+                  />
+                ) : null
+              }
               // Starting a routine runs its SAVED version, so one with unsaved edits says so.
               unsavedRoutineId={isDraftDirty(routineDraft) ? routineDraft.routineId : null}
               loading={personExercisesLoading}
