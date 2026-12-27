@@ -215,11 +215,21 @@ public class WorkoutSessionService {
         // offline, and twice from one that never heard the answer, with the next workout already begun.
         if (live.isEmpty() || at.isBefore(live.get().getStartedAt())) {
             Optional<WorkoutSession> earlier = workoutLeftOpen(person, at);
-            earlier.ifPresent(session -> session.setEndedAt(at));
+            earlier.ifPresent(session -> endedByAPerson(session, at));
             if (earlier.isPresent() || alreadyEndedAt(person, at)) return;
         }
         // Still before its start with no workout it could be for: that device's clock is behind.
-        live.ifPresent(session -> session.setEndedAt(at.isBefore(session.getStartedAt()) ? session.getStartedAt() : at));
+        live.ifPresent(session -> endedByAPerson(session, at.isBefore(session.getStartedAt()) ? session.getStartedAt() : at));
+    }
+
+    // An end AT the last set means nobody ended it (workoutLeftOpen), and the next set would reopen it. So an
+    // End tapped that same instant, or put there because two devices' clocks disagree, leaves the set just before.
+    private static void endedByAPerson(WorkoutSession session, Instant at) {
+        session.setEndedAt(at);
+        // Within a millisecond, not equal: the database has already rounded the set's time.
+        if (Duration.between(session.getLastActivityAt(), at).abs().toMillis() < 1) {
+            session.setLastActivityAt(at.minusMillis(1));
+        }
     }
 
     private boolean alreadyEndedAt(Person person, Instant at) {

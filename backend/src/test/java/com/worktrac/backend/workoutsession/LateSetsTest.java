@@ -110,6 +110,14 @@ class LateSetsTest {
     }
 
     @Test
+    void anEndAtTheVeryTimeOfTheLastSetStillEndsTheWorkout() {
+        WorkoutSession first = set(Duration.ZERO);
+        end(Duration.ZERO);
+        assertThat(set(Duration.ofMinutes(1))).isNotSameAs(first);
+        assertThat(first.getEndedAt()).isEqualTo(gym);
+    }
+
+    @Test
     void anEndSentTwiceLeavesTheNextWorkoutOpen() {
         set(Duration.ZERO);
         clock.advance(Duration.ofMinutes(40));
