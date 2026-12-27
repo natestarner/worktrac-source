@@ -8,6 +8,7 @@ import {
   attachOutboxPersistence,
   clearOutbox,
   getOutboxScope,
+  outboxRestored,
   persistOutboxNow,
   restoreOutbox,
   setOutboxScope,
@@ -96,6 +97,25 @@ describe('offline outbox persistence', () => {
     __resetOutboxScopeForTests();
     await clearExerciseIdMap();
     setAuthToken(null);
+  });
+
+  it('says the queue is back only once it is, and also when it could not be read', async () => {
+    const client1 = newClient();
+    onlineManager.setOnline(false);
+    dispatchLogSet(client1, liveSetVars({ idempotencyKey: 'idem-back' }));
+    persistOutboxNow(client1, ACCOUNT);
+    await vi.waitFor(async () => expect((await get(keyFor(ACCOUNT)))?.mutations).toHaveLength(1));
+
+    const client2 = newClient();
+    const heldWhenTold = outboxRestored().then(() => client2.getMutationCache().getAll().length);
+    await restoreOutbox(client2, ACCOUNT);
+    expect(await heldWhenTold).toBe(1);
+
+    __resetOutboxScopeForTests(); // a new page, whose queue is not one it can read
+    await set(keyFor(ACCOUNT), { mutations: [null] });
+    const told = outboxRestored().then(() => 'told');
+    await restoreOutbox(newClient(), ACCOUNT);
+    expect(await told).toBe('told');
   });
 
   it('persists a queued (offline-paused) write and replays it on a fresh client after restore', async () => {
