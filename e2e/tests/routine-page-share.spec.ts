@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, startNewRoutine } from './support/exercises';
+import { addExercisesToRoutine, addExerciseToRoutine, startNewRoutine } from './support/exercises';
 import { goHardOffline, goOnline } from './support/offline';
 import { chooseFromRoutineMenu, routineCard } from './support/routineCards';
 
@@ -80,4 +80,36 @@ test("a message on a routine's page leaves Start and Edit uncovered on a phone",
       return box ? box.y + box.height : Infinity;
     })
     .toBeLessThanOrEqual(bar.y);
+});
+
+// Four pictures at their full size are wider than the cover on a 320px phone, and the last stuck out of it.
+test('the pictures on a shared routine stay inside its cover, all the same size', async ({ page, request, browser }) => {
+  await registerHousehold(page, request, 'Pat');
+  await page.getByRole('link', { name: 'Routines' }).click();
+  await startNewRoutine(page);
+  await page.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
+  await addExercisesToRoutine(page, ['Barbell Bench Press', 'Barbell Back Squat', 'Romanian Deadlift', 'Leg Press', 'Plank']);
+  await page.getByRole('button', { name: 'Save routine' }).click();
+  await chooseFromRoutineMenu(page, NAME, 'Share\u2026');
+  const link = page.getByRole('dialog', { name: `Share ${NAME}` }).getByLabel('Routine link');
+  await expect(link).toHaveText(/\/r\/[A-Za-z0-9]{10}$/);
+  const path = (await link.textContent())!.match(/\/r\/\w+$/)![0];
+
+  const context = await browser.newContext({ baseURL: new URL(page.url()).origin, viewport: { width: 320, height: 568 } });
+  const visitor = await context.newPage();
+  await visitor.goto(path);
+  const pictures = visitor.locator('.shared-cover .routine-drawing');
+  await expect(pictures).toHaveCount(4);
+  for (const width of [320, 344, 360, 402]) {
+    await visitor.setViewportSize({ width, height: 700 });
+    const cover = (await visitor.locator('.shared-cover').boundingBox())!;
+    const boxes = await pictures.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map(({ right, width: w, height }) => ({ right, w, height })));
+    for (const box of boxes) {
+      expect(box.right).toBeLessThanOrEqual(cover.x + cover.width - 15);
+      expect(box.w).toBeCloseTo(boxes[0].w, 0);
+      expect(box.height).toBeCloseTo(box.w, 0);
+    }
+    if (width === 402) expect(boxes[0].w).toBe(64);
+  }
+  await context.close();
 });
