@@ -50,7 +50,7 @@ public class Account {
     @Column(name = "muscle_map_enabled", nullable = false)
     private boolean muscleMapEnabled = false;
 
-    // The plates the household owns, in PlatePairs' format, or null for a full gym set (V193). Nothing on
+    // The plates the household owns, in PlatePairs' format, or null for a full gym set (V198). Nothing on
     // the server reads it: the app works out the plates for a bar.
     @Column(name = "plate_pairs", length = 200)
     private String platePairs;

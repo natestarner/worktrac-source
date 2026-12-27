@@ -74,7 +74,7 @@ public class CsvImportParser {
     // How far a timed set went (V178). Optional and never a reason to reject a row, like the four above.
     static final String DISTANCE = "distance";
     static final String DISTANCE_UNIT = "distance unit";
-    // The person marked it as a warm-up (V190): "Yes", or blank like the flags above.
+    // The person marked it as a warm-up (V195): "Yes", or blank like the flags above.
     static final String WARMUP = "warm-up";
 
     // Noon rather than midnight, when a file carries no Time. History renders in local time, so a

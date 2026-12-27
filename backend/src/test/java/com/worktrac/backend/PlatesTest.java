@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * What the plate drawing remembers: the household's plates (V193) and each person's bar on an exercise (V194).
+ * What the plate drawing remembers: the household's plates (V198) and each person's bar on an exercise (V199).
  * Which plates go on is worked out on the phone (utils/plates.js).
  */
 @AutoConfigureMockMvc

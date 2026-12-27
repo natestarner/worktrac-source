@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Pattern;
 import java.math.BigDecimal;
 
 /**
- * The bar this person uses for this exercise (V194). The whole truth: a null {@code showPlates} leaves it to
+ * The bar this person uses for this exercise (V199). The whole truth: a null {@code showPlates} leaves it to
  * the exercise, and a null {@code barWeight} is the usual bar.
  */
 public record PersonExercisePlatesRequest(

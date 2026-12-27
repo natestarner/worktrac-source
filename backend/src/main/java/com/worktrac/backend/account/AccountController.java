@@ -58,7 +58,7 @@ public class AccountController {
     }
 
     /**
-     * The plates the household owns (V193), for the drawing in How-to. {@code MANAGE_HOUSEHOLD}, so OWNER
+     * The plates the household owns (V198), for the drawing in How-to. {@code MANAGE_HOUSEHOLD}, so OWNER
      * only, like the default unit: one list for everyone.
      */
     @PutMapping("/plates")

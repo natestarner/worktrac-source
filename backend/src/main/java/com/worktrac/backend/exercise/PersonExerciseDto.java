@@ -27,7 +27,7 @@ public record PersonExerciseDto(
         // Not on the person's list at all: a private client's routine has it and their catalogue doesn't
         // (another client made it), so this row is how the app can open it. Never shown in the picker.
         boolean onlyInRoutines,
-        // The bar they use here (V194), each null until they say: utils/plates.js has the defaults.
+        // The bar they use here (V199), each null until they say: utils/plates.js has the defaults.
         Boolean showPlates,
         BigDecimal barWeight,
         String barUnit

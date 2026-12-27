@@ -8,7 +8,7 @@ import java.util.stream.Collectors;
 
 /**
  * The plates a household owns: how many pairs of each size, in pounds and in kilos apart
- * ({@code accounts.plate_pairs}, V193). A unit that isn't there has a full gym set, as many of each as it takes,
+ * ({@code accounts.plate_pairs}, V198). A unit that isn't there has a full gym set, as many of each as it takes,
  * and so has one that lists only change plates.
  *
  * <p>Stored as {@code lb 45=2 35=0 2.5=1 0.5=1|kg 0.5=1}: change plates only where there are some. The server only keeps the list: which plates go on

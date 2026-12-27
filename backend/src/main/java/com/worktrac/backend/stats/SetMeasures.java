@@ -28,7 +28,7 @@ public class SetMeasures {
     }
 
     // Whether a set counts: toward set and rep totals, targets, and as somewhere to start the next one. All
-    // but a warm-up (V190), which is done to get ready and says nothing about what somebody can lift. The
+    // but a warm-up (V195), which is done to get ready and says nothing about what somebody can lift. The
     // workout it is in still counts as a workout, and its time as time. Mirrored by formulas.js#isWorkingSet.
     public static boolean isWorkingSet(WorkoutSet set) {
         return !set.isWarmup();

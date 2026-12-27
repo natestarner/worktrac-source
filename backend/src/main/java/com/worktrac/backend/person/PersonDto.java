@@ -12,9 +12,9 @@ import java.math.BigDecimal;
 // (PersonService#list) knows; the single-person answers say false, and nothing reads it from them.
 //
 // suggestWeights: whether Log offers them a little more once they hit their target, as decided by
-// PersonService#suggestsWeights. A client that finds it missing (a snapshot from before V192) shows none.
+// PersonService#suggestsWeights. A client that finds it missing (a snapshot from before V197) shows none.
 //
-// bodyWeightOn: they are an adult who has body weight turned on (V196), and this login may see it. False to a family
+// bodyWeightOn: they are an adult who has body weight turned on (V201), and this login may see it. False to a family
 // member who may not, so nothing tells them it exists.
 //
 // color: a PersonColor key, or null for a person with none saved (the app then goes by their place).

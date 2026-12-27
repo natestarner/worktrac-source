@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// Marking a logged set as a warm-up (V190), from the edit to every place that reads the set back. Two rules
+// Marking a logged set as a warm-up (V195), from the edit to every place that reads the set back. Two rules
 // matter most: an app or a Watch that has never heard of warm-ups can still correct a marked set without
 // unmarking it, and a warm-up is a workout but never a set, a record or part of a total.
 @AutoConfigureMockMvc

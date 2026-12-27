@@ -33,7 +33,7 @@ export function setStepperIncrements(personId, weightIncrement, durationIncremen
   return apiClient.put(`/api/people/${personId}/stepper-increments`, { weightIncrement, durationIncrementSeconds });
 }
 
-// Whether Log offers this person a little more once they hit their target (V192).
+// Whether Log offers this person a little more once they hit their target (V197).
 export function setSuggestWeights(personId, enabled) {
   return apiClient.put(`/api/people/${personId}/suggested-weights`, { enabled });
 }

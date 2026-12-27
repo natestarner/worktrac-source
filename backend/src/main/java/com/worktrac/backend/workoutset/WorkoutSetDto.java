@@ -14,7 +14,7 @@ import java.time.Instant;
 //
 // distance and distanceUnit (V178) are null together: how far a timed set went, as entered.
 //
-// warmup (V190) is true on a set the person marked as a warm-up, null on any other.
+// warmup (V195) is true on a set the person marked as a warm-up, null on any other.
 public record WorkoutSetDto(Long id, Long sessionId, Long exerciseId, BigDecimal weight, int reps,
                              Integer durationSeconds, String unit, Instant createdAt, Integer restSeconds,
                              Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded,

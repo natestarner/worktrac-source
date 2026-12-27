@@ -104,7 +104,7 @@ routes or calories.
 Tests: `SetDistanceTest`, `SetDistanceFlowTest`, `utils/distance.test.js`,
 `ExerciseDetail.distance.test.jsx`, `parity-cardio-distance.spec.ts`.
 
-## Warm-ups (`workout_sets.warmup`, V190/V191)
+## Warm-ups (`workout_sets.warmup`, V195/V196)
 
 A person logs a warm-up like any set, then taps its number on the Log screen and it becomes a W (Nate,
 2026-12-26). There is no "log a warm-up" button and no question before logging: most people never use this,
@@ -124,7 +124,7 @@ and it must cost them nothing.
 - **A record already celebrated is taken back by the mark**, since records are worked out from the sets.
 - **Nullable with no backfill, and `HistoryEpoch.FORMAT_VERSION` was not bumped**: every set from before the
   column answers exactly as it did, and marking one writes its row, which moves its month's fingerprint.
-- **V191** adds the column to the two covering indexes the stats reads lean on, so they stay covering.
+- **V196** adds the column to the two covering indexes the stats reads lean on, so they stay covering.
 - **Known gap, the same one every edit has:** a mark made with no signal on a set that had ALREADY synced
   shows at once on the exercise, and in "This workout", the recap and Trends once it syncs.
 - **Left out for now** (Nate, 2026-12-26): planned warm-up sets in a routine. Someone who wants them adds the

@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Suggested weights (V192): the target a tap on Log moves, and who sees suggestions at all. What is
+ * Suggested weights (V197): the target a tap on Log moves, and who sees suggestions at all. What is
  * suggested, and when, is worked out on the phone (utils/suggestedTarget.js).
  */
 @AutoConfigureMockMvc

@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/** What a person weighed on one day (V195). Who may read it: {@link BodyWeightService}. */
+/** What a person weighed on one day (V200). Who may read it: {@link BodyWeightService}. */
 @Entity
 @Table(name = "body_weights")
 public class BodyWeight {

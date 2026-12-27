@@ -263,7 +263,7 @@ public class PersonService {
         return dto(access, person);
     }
 
-    // Suggested weights (V192). A training preference like the two above, with one difference: a trainer
+    // Suggested weights (V197). A training preference like the two above, with one difference: a trainer
     // decides it for their clients, so a client can't turn it on for themselves.
     @Transactional
     public PersonDto setSuggestWeights(AccountAccess access, Long personId, boolean enabled) {

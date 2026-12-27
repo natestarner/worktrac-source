@@ -541,7 +541,7 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
                 "weightNotRecorded", "repsNotRecorded",   // workout_sets.row_version (phase 5, V145; V148)
                 "distance", "distanceUnit",               // workout_sets.row_version (V178)
                 "assisted",                               // exercises.row_version (load_type, V188)
-                "warmup"));                               // workout_sets.row_version (V190; every row before it is
+                "warmup"));                               // workout_sets.row_version (V195; every row before it is
                                                            // no warm-up, so no FORMAT_VERSION bump -- see HistoryEpoch)
 
         for (Map.Entry<Class<?>, Set<String>> entry : covered.entrySet()) {

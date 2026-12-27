@@ -270,7 +270,7 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         assertThat(unknown.at("/result/content/0/text").asText()).contains("No exercise with id 987654321");
     }
 
-    // The totals an AI reads are the ones the app shows: a warm-up (V190) is a workout and nothing more.
+    // The totals an AI reads are the ones the app shows: a warm-up (V195) is a workout and nothing more.
     @Test
     void trainingStatsLeaveWarmUpsOutAsTheAppDoes() throws Exception {
         long exerciseId = createExercise("Zorp Press");

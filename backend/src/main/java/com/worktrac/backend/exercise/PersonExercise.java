@@ -58,7 +58,7 @@ public class PersonExercise {
     @Column(length = 1000)
     private String note;
 
-    // The bar this person uses here, for the plate drawing in How-to (V194). A null showPlates leaves it to
+    // The bar this person uses here, for the plate drawing in How-to (V199). A null showPlates leaves it to
     // the exercise, and a null barWeight is the usual bar; on a machine it is what the empty machine weighs.
     @Column(name = "show_plates")
     private Boolean showPlates;

@@ -998,7 +998,7 @@ belongs to the record, so the button has none.
 - **`RAISE_TARGET` carries `from` and `to`.** It may wait hours for a signal; a target somebody changed since is left
   alone, and a replay does nothing. The run copies its targets when it opens, on the first set, which is queued behind it.
 - **Who sees it**: `suggestWeights` on each person in `/me`, decided by `PersonService#suggestsWeights`. Missing (a snapshot
-  from before V192) is off, because a trainer's client must not see one until the trainer says so.
+  from before V197) is off, because a trainer's client must not see one until the trainer says so.
 
 ### A timed routine's Target line: shown and NEVER prefilled
 
@@ -1387,7 +1387,7 @@ the plate and nowhere else, and there is no clip, because it "looks like a small
   Heaviest first, the way people load, so 60 a side is 45 + 10 + 5. When the plates can't make the weight it shows
   the closest they can, the lighter of two as near.
 - **Two things are remembered.** The household's plates (`accounts.plate_pairs`, `PlatePairs.java`), one list, the owner's to
-  change; none is a full gym set without 55s. And each person's bar on an exercise (`person_exercise`, V194), where null
+  change; none is a full gym set without 55s. And each person's bar on an exercise (`person_exercise`, V199), where null
   follows the exercise, so a better default later reaches everybody who never chose. A row with either counts as
   personalized, for the reason a note does (`PersonExerciseService#listForPerson`).
 - **A bar entered in the other unit is the bar it stands for** (45 lb is 20 kg), not its exact conversion, which no plates

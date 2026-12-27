@@ -1,4 +1,4 @@
--- WorkoutSet maps V190's column, so the two covering indexes carry it, as V179 did for distance
+-- WorkoutSet maps V195's column, so the two covering indexes carry it, as V179 did for distance
 -- (StatsCostTest, HistorySyncCostTest: a mapped column missing here is a key lookup per row). Each
 -- keeps its key and every column it had; only the INCLUDE list grows.
 IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_workout_sets_person_id_exercise_id')

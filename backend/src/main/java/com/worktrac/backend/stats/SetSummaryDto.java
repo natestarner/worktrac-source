@@ -16,7 +16,7 @@ import java.math.BigDecimal;
 // assisted is true on a set of a machine whose weight is help (V188), null on any other, so every fold on
 // the device ranks it as SetMeasures does without needing the catalog.
 //
-// warmup (V190) is true on a set the person marked as a warm-up, null on any other.
+// warmup (V195) is true on a set the person marked as a warm-up, null on any other.
 public record SetSummaryDto(BigDecimal weight, int reps, Integer durationSeconds, String unit,
                             Integer elapsedSeconds, Boolean clockTimed, Boolean weightNotRecorded,
                             Boolean repsNotRecorded, BigDecimal distance, String distanceUnit, Boolean assisted,

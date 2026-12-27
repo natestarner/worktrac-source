@@ -114,9 +114,9 @@ export const FAVORITE_MUTATION_KEY = ['favorite'];
 export const END_ROUTINE_RUN_MUTATION_KEY = ['endRoutineRun'];
 // The exercise somebody does at a routine's step from now on (V183): lib/stepChoice.js sends it.
 export const KEEP_STEP_CHOICE_MUTATION_KEY = ['keepStepChoice'];
-// A suggested weight taken, or its Undo (V192): lib/raiseTarget.js sends it.
+// A suggested weight taken, or its Undo (V197): lib/raiseTarget.js sends it.
 export const RAISE_TARGET_MUTATION_KEY = ['raiseTarget'];
-// A day's body weight, saved or removed (V195): lib/bodyWeights.js sends it.
+// A day's body weight, saved or removed (V200): lib/bodyWeights.js sends it.
 export const SAVE_BODY_WEIGHT_MUTATION_KEY = ['saveBodyWeight'];
 // Phase 5: starts (or joins) the live workout when a timed routine starts, for each person in it.
 export const START_WORKOUT_MUTATION_KEY = ['startWorkout'];

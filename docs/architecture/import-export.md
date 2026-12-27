@@ -194,7 +194,7 @@ After `Session End`, so no earlier column moves. Written only where a set has a 
 
 ### `Warm-up` (the last column)
 
-`Yes` on a set marked as a warm-up (V190), else blank, after `Distance Unit` so no earlier column moves.
+`Yes` on a set marked as a warm-up (V195), else blank, after `Distance Unit` so no earlier column moves.
 Not part of a set's identity, as with distance: a file from before the column matches the same sets, and
 neither adds them again nor takes a mark off. A file without it imports every set as an ordinary one.
 

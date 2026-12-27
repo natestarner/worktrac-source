@@ -51,7 +51,7 @@ public class Person {
     @Column(name = "duration_increment_seconds", nullable = false)
     private int durationIncrementSeconds = 5;
 
-    // Whether Log suggests a little more after they hit their target (V192). Null: nobody has chosen, and
+    // Whether Log suggests a little more after they hit their target (V197). Null: nobody has chosen, and
     // PersonService#suggestsWeights says what that means.
     @Column(name = "suggest_weights")
     private Boolean suggestWeights;

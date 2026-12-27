@@ -213,7 +213,7 @@ export function prefillWithTarget(usual, target, defaultUnit) {
 }
 
 // Whether a set counts: toward set and rep totals, targets, and as somewhere to start the next one. All but a
-// warm-up (V190), which is done to get ready and says nothing about what somebody can lift. The workout it is
+// warm-up (V195), which is done to get ready and says nothing about what somebody can lift. The workout it is
 // in still counts as a workout, and its time as time. Mirrors SetMeasures.java#isWorkingSet.
 export function isWorkingSet(set) {
   return set != null && set.warmup !== true;

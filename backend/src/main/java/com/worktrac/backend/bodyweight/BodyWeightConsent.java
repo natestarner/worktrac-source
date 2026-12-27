@@ -9,7 +9,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 
-/** Body weight is on for this person, and this login said they are an adult (V196). */
+/** Body weight is on for this person, and this login said they are an adult (V201). */
 @Entity
 @Table(name = "body_weight_consents")
 public class BodyWeightConsent {

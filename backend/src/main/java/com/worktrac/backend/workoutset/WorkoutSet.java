@@ -133,7 +133,7 @@ public class WorkoutSet {
     @Column(name = "distance_unit", length = 2)
     private String distanceUnit;
 
-    // The person marked this set as a warm-up, after logging it (V190). It is still part of the workout and
+    // The person marked this set as a warm-up, after logging it (V195). It is still part of the workout and
     // of History, and counts toward nothing else: no set count, reps, volume or record. Null unless marked,
     // and only an edit that says so changes it (EditSetRequest).
     @Column
