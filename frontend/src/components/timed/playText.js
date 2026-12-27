@@ -90,10 +90,11 @@ export function metaText(view) {
 
 // "About 12 min left": what is left, under the progress bar and in its spoken name. A person's words,
 // not a countdown ("-1:53 + 9 untimed"; Nate, 2.4 regression): the big clock counts this step. Steps
-// with no time of their own aren't in it, so a routine with only those left counts them instead.
+// with no time of their own aren't in it, so a routine with only those left counts them instead, also while
+// getting ready or resting before one (it said "Under 1 min left" there, of a whole routine).
 export function leftShortText(view) {
   if (!view) return '';
-  const seconds = Math.ceil(view.routineLeftMs / 1000);
+  const seconds = view.timedLeft > 0 ? Math.ceil(view.routineLeftMs / 1000) : 0;
   if (seconds >= 60) return `About ${Math.round(seconds / 60)} min left`;
   if (seconds > 0) return 'Under 1 min left';
   return view.untimedLeft > 1 ? `${view.untimedLeft} steps left` : 'Last step';

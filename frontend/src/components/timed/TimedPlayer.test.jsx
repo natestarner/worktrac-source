@@ -400,6 +400,15 @@ describe('TimedPlayer', () => {
     expect(exercises).toHaveTextContent('Exercises1');
   });
 
+  it('counts an exercise once however many steps it has, as its card does', () => {
+    const at = Date.now();
+    const steps = [STEPS[0], STEPS[1], { ...STEPS[0], stepId: 3 }, { ...STEPS[1], stepId: 4 }];
+    const results = Object.fromEntries(steps.map((_, i) => [i, { 7: { seconds: 20, skipped: false, endedAt: at } }]));
+    setRun(runAt(8, 0, { status: 'review', endedAt: at, finished: true, steps, results }));
+    mount();
+    expect(screen.getByText('Exercises').closest('div')).toHaveTextContent('Exercises2');
+  });
+
   it("shows each person's own target under their name in a family run", () => {
     setRun(runAt(1, 1_000, { people: [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }] }));
     mount();
@@ -452,6 +461,20 @@ describe('TimedPlayer', () => {
     mount();
     // 42 seconds of the row and its rest; the plank waits for Done, so it has no time to add.
     expect(document.querySelector('.player-progress-left')).toHaveTextContent(/^About 1 min left$/);
+  });
+
+  it('counts the steps left when none of them has a time, getting ready and resting too', () => {
+    const untimed = { ...STEPS[1], restAfterSeconds: 45 };
+    const steps = [untimed, { ...untimed, stepId: 3 }, { ...untimed, stepId: 4 }];
+    const leftAt = (seg) => {
+      setRun(runAt(seg, 1_000, { steps }));
+      const { unmount } = mount();
+      const text = document.querySelector('.player-progress-left').textContent;
+      unmount();
+      return text;
+    };
+    // Get ready, the first step, its rest, and the rest before the last.
+    expect([0, 1, 2, 4].map(leftAt)).toEqual(['3 steps left', '3 steps left', '2 steps left', 'Last step']);
   });
 
   it('asks once before ending', () => {

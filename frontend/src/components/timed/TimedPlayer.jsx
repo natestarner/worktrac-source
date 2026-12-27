@@ -25,7 +25,8 @@ import { RoundRestLine, RoutineSection } from '../routines/RoutineParts';
 import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
 import TimedReview from './TimedReview';
 import { usePutAwayRun } from './usePutAwayRun';
-import { reviewLines, reviewRows } from '../../utils/timedReview';
+import { exerciseCount } from '../../utils/routineCard';
+import { doneLines, exercisesIn, reviewLines, reviewRows } from '../../utils/timedReview';
 import {
   IconCheck,
   IconChevronDown,
@@ -773,7 +774,7 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
             heading={structured ? SECTION_NAMES[group.section] : 'Exercises'}
             repeats={repeats}
             rounds={rounds}
-            count={group.rows.length}
+            count={exerciseCount({ exercises: group.rows.map(({ index }) => run.steps[index]) })}
             status={view.section === MAIN ? `Round ${shownRound} of ${rounds}` : undefined}
             footer={
               repeats &&
@@ -850,18 +851,13 @@ function Finish() {
   const together = people.length > 1;
   const soloName = household?.find((p) => String(p.id) === String(people[0]))?.name;
   const worked = Math.max(0, (run.endedAt ?? Date.now()) - run.startedAt - (run.pausedMs ?? 0));
-  // Exercises DONE, by anyone, counted as the review's lines (an exercise once, whatever its rounds):
-  // the same count the end sheet's "5 of 6 done" and the workout card's "5 exercises" give. It counted
-  // every exercise in the routine, skipped ones too, so the finish said 6 where both said 5 (Duet, Dec 11).
-  const exercises = useMemo(() => {
-    const done = new Set();
-    for (const personId of run.people.map((p) => p.personId)) {
-      for (const line of reviewLines(reviewRows(run, personId))) {
-        if (line.rounds.some((r) => r.ticked || r.saved)) done.add(line.base);
-      }
-    }
-    return done.size;
-  }, [run]);
+  // Exercises DONE, by anyone, each once whatever its rounds and steps, as the routine's card counts them.
+  // It counted every exercise in the routine, skipped ones too (Duet, Dec 11), then every step, so a
+  // pyramid of 7 exercises said 21.
+  const exercises = useMemo(
+    () => exercisesIn(run.people.flatMap((p) => doneLines(reviewLines(reviewRows(run, p.personId))))),
+    [run],
+  );
   const rounds = run.rounds ?? 1;
   const name = run.routineName ?? 'Routine';
   // Every step skipped: nothing to praise, so no check and no ticks either (Duet loop 6).

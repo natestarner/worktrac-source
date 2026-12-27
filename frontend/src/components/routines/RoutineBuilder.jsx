@@ -22,6 +22,7 @@ import { accountVocab } from '../../utils/accountVocab';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { exerciseMuscles, muscleName } from '../../utils/muscles';
 import { formatRestTime } from '../../utils/datetime';
+import { exerciseCount } from '../../utils/routineCard';
 import { loadTypeOf, weightLabel } from '../../utils/exerciseLoad';
 import {
   COUNTDOWN,
@@ -752,7 +753,7 @@ function BuilderPage({
                     heading={SECTION_NAMES[section]}
                     repeats={repeats}
                     rounds={rounds}
-                    count={sectionRows.length}
+                    count={exerciseCount({ exercises: sectionRows.map(({ row }) => row) })}
                     footer={
                       repeats && timed && <RoundRestRow draft={draft} locked={locked} onOpen={() => setTimeSheet({ round: true })} />
                     }

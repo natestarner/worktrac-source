@@ -936,7 +936,7 @@ export default function HelpTab() {
           <p>
             <T>Start routine</T> opens the <strong>player</strong>. It counts you in for 10 seconds, then runs
             each step: a Countdown counts down and moves on by itself, with a beep for each of the last three
-            seconds and a cue at halfway; an Until done step counts up until you tap{' '}
+            seconds and, on a step of a minute or longer, a cue at halfway; an Until done step counts up until you tap{' '}
             <T>Done, continue to</T> (the next step, by name). Each step shows its picture, its note, its how-to
             video and your target; getting ready and resting, you see the next step&rsquo;s target. Rest counts
             down between steps, and the bar under the clock names what&rsquo;s next: tap it to go there now.{' '}

@@ -77,6 +77,7 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
       index,
       key: keyOf(step, index),
       base: step.baseIndex ?? index,
+      writtenId: step.exerciseId, // the routine's own exercise here, whatever was done instead
       round: step.round ?? null,
       section: sectionOf(step),
       stepId: step.stepId ?? null,
@@ -113,6 +114,7 @@ export function reviewLines(rows) {
       line = {
         key: row.key,
         base: row.base,
+        writtenId: row.writtenId,
         stepId: row.stepId,
         insteadOf: row.insteadOf,
         section: row.section,
@@ -364,8 +366,14 @@ export function splitsWeight(run, personId, line) {
   return new Set(line.rounds.filter((r) => !r.saved).map((r) => r.weight)).size > 1;
 }
 
-// "3 of 5 done · 1 skipped" for the routine's end sheet, counted on EXERCISES, as the player's finish
-// counts them (the hand-off): an exercise is done when any round of it is saved.
+// How many of the routine's exercises are in these lines, each once however many steps it has: the card's
+// count (routineCard.js#exerciseCount). A step two exercises were done at is one of them.
+export function exercisesIn(lines) {
+  return new Set(lines.map((line) => line.writtenId)).size;
+}
+
+// "3 of 5 done · 1 skipped" for the routine's end sheet, counted on the routine's STEPS, so a skipped one
+// shows even when its exercise was done at another step. A step is done when any round of it is saved.
 export function savedSummary(lines) {
   const steps = new Set(lines.map((line) => line.base));
   const done = doneSteps(lines).size;
@@ -373,9 +381,13 @@ export function savedSummary(lines) {
 }
 
 // The steps with a round of anything saved, by place in the routine: a step two exercises were done at is
-// one of the routine's exercises, done.
+// one step, done.
 export function doneSteps(lines) {
-  return new Set(lines.filter((line) => line.rounds.some((r) => r.ticked || r.saved)).map((line) => line.base));
+  return new Set(doneLines(lines).map((line) => line.base));
+}
+
+export function doneLines(lines) {
+  return lines.filter((line) => line.rounds.some((r) => r.ticked || r.saved));
 }
 
 // How many sets a Save writes for one person's lines.

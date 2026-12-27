@@ -22,6 +22,7 @@ import {
   needsNumbers,
   needsReps,
   needsWeight,
+  exercisesIn,
   reviewLines,
   reviewRows,
   reviewWrites,
@@ -465,7 +466,7 @@ function ReviewList({ lines, rounds, byId, who, onOpen }) {
             heading={heading}
             repeats={repeats}
             rounds={rounds}
-            count={new Set(sectionLines.map((l) => l.base)).size}
+            count={exercisesIn(sectionLines)}
           >
             {sectionLines.map((line) => (
               <ReviewLine

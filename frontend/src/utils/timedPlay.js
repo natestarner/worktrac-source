@@ -542,7 +542,7 @@ export function wasSkipped(run, index) {
 
 // Everything the screen shows, at `now`. `remainingMs` and `progress` are null on a step that waits
 // for a tap; `routineLeftMs` is every Countdown and rest still to come plus what is left of this one,
-// and `untimedLeft` how many steps from here (this one included) have no time to add.
+// and `untimedLeft` and `timedLeft` how many steps from here (this one included) have no time, or some.
 export function viewOf(run, now) {
   if (!run) return null;
   const segments = segmentList(run);
@@ -552,9 +552,12 @@ export function viewOf(run, now) {
   const remaining = total == null ? null : Math.max(0, total - elapsed);
   let routineLeftMs = remaining ?? 0;
   let untimedLeft = segment.kind === STEP && segment.seconds == null ? 1 : 0;
+  let timedLeft = segment.kind === STEP && segment.seconds != null ? 1 : 0;
   for (let i = run.seg + 1; i < segments.length; i += 1) {
     if (segments[i].seconds != null) routineLeftMs += segments[i].seconds * 1000;
-    else if (segments[i].kind === STEP) untimedLeft += 1;
+    if (segments[i].kind !== STEP) continue;
+    if (segments[i].seconds == null) untimedLeft += 1;
+    else timedLeft += 1;
   }
   // The part on screen, its step count, and how full each part is: steps done plus the share of the
   // one under way (a step that waits fills when it is finished).
@@ -596,6 +599,7 @@ export function viewOf(run, now) {
     progress,
     routineLeftMs,
     untimedLeft,
+    timedLeft,
     paused: run.pausedAt != null,
     people,
     // Rounds and sections (the player hand-off).

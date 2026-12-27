@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { formatRestTime } from '../../utils/datetime';
+import { exerciseCount } from '../../utils/routineCard';
 import { COUNTDOWN, MAIN, SECTIONS, SECTION_NAMES, hasSections, isTimedRoutine, restAfter, roundsOf, sectionOf, stepTargetText, timedTargetText } from '../../utils/timedSteps';
 import { alternativesLine, hasAlternatives, stepOptions, writtenStep } from '../../utils/stepAlternatives';
 import ExerciseThumb from '../shared/ExerciseThumb';
@@ -50,7 +51,7 @@ export default function RoutineSteps({ routine, exerciseById, onChoose = null, s
             headingAs="h2"
             rounds={rounds}
             repeats={repeats}
-            count={steps.length}
+            count={exerciseCount({ exercises: steps })}
             footer={repeats && roundRest && <RoundRestLine value={roundRest} />}
           >
             {steps.map((step, i) => (
