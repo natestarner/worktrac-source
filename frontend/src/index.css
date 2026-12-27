@@ -14193,7 +14193,12 @@ p.household-plates-note + .household-plates {
     min-width: 0;
   }
 
+  /* A width of their own, not their content's: Safari measured that upright, kept it when the phone was
+     turned, and the button beside them covered Add time (2026-12-27, timed-player-layout.spec.ts in
+     WebKit). rem, so it grows with the text. */
   .player-dock > .player-controls {
+    flex: none;
+    width: 19rem;
     gap: var(--space-2);
     padding-bottom: 0;
   }

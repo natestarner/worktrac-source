@@ -129,7 +129,6 @@ for (const others of [['Sam'], ['Sam', 'Alex']]) {
         .toBeLessThanOrEqual(0);
     }
     // What comes next is right of the controls it shares the row with (Nate, 2026-12-26).
-    // Polled: Safari's engine is still laying the turned screen out on the first read.
     await expect
       .poll(async () => {
         const addTime = await player.getByRole('button', { name: 'Add time, 30 seconds' }).boundingBox();
