@@ -172,6 +172,27 @@ test.describe('The People list, by viewer and login state', () => {
     expect(login.status()).toBe(200);
   });
 
+  // Removing somebody who could sign in failed every time, whatever the connection (2026-12-27).
+  test('the owner removes a person who has a login, and the login goes too', async ({ page, request }) => {
+    const ownerEmail = await registerHousehold(page, request, 'Nate');
+    await addPerson(page, 'Sam');
+    const sam = await addMemberLogin(page, request, ownerEmail, 'Sam');
+    await page.reload();
+    await openProfile(page);
+    await expect(signedInRows(page)).toHaveCount(2);
+
+    const sheet = await openPersonSheet(page, 'Sam');
+    await sheet.getByRole('button', { name: 'Remove Sam' }).click();
+    const confirm = page.getByRole('dialog', { name: 'Remove Sam?' });
+    await expect(confirm.getByText(/Their login goes too\./)).toBeVisible();
+    await confirm.getByRole('button', { name: 'Remove', exact: true }).click();
+
+    await expect(signedInRows(page)).toHaveCount(1);
+    await expect(peopleList(page).getByText('Sam', { exact: true })).toHaveCount(0);
+    const login = await request.post(`${await apiUrlOf(request)}/api/auth/login`, { data: { email: sam.email, password: sam.password } });
+    expect(login.status()).toBe(401);
+  });
+
   // Renaming moved from its own modal into the sheet; the new name has to reach both the list and
   // the person bar, which read the same people.
   test('renames a person from their sheet, everywhere at once', async ({ page, request }) => {

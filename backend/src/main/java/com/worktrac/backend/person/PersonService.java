@@ -5,7 +5,6 @@ import com.worktrac.backend.account.AccountRepository;
 import com.worktrac.backend.billing.PlanFeature;
 import com.worktrac.backend.bodyweight.BodyWeightConsentRepository;
 import com.worktrac.backend.common.ConflictException;
-import com.worktrac.backend.csvimport.ImportBatchCleanup;
 import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.membership.AccountAccess;
@@ -13,10 +12,6 @@ import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.AccountRole;
 import com.worktrac.backend.membership.Permission;
 import com.worktrac.backend.quota.QuotaService;
-import com.worktrac.backend.routine.FamilyRoutines;
-import com.worktrac.backend.routine.RoutineListPositionRepository;
-import com.worktrac.backend.routine.RoutineStepChoiceRepository;
-import com.worktrac.backend.routine.RoutineStepTargetRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,30 +39,16 @@ public class PersonService {
 
     static final String OWNER_ONLY = "Only the account owner can change their own workouts.";
 
-    private final RoutineStepTargetRepository routineStepTargetRepository;
-    private final RoutineStepChoiceRepository routineStepChoiceRepository;
-    private final RoutineListPositionRepository routineListPositionRepository;
     private final PersonRepository personRepository;
     private final AccountRepository accountRepository;
     private final QuotaService quotaService;
     private final AccountMembershipRepository membershipRepository;
-    private final ImportBatchCleanup importBatchCleanup;
-    private final FamilyRoutines familyRoutines;
     private final BodyWeightConsentRepository bodyWeightConsentRepository;
 
     public PersonService(PersonRepository personRepository, AccountRepository accountRepository,
                           QuotaService quotaService, AccountMembershipRepository membershipRepository,
-                          RoutineStepTargetRepository routineStepTargetRepository,
-                          RoutineStepChoiceRepository routineStepChoiceRepository,
-                          RoutineListPositionRepository routineListPositionRepository,
-                          ImportBatchCleanup importBatchCleanup, FamilyRoutines familyRoutines,
                           BodyWeightConsentRepository bodyWeightConsentRepository) {
         this.bodyWeightConsentRepository = bodyWeightConsentRepository;
-        this.familyRoutines = familyRoutines;
-        this.importBatchCleanup = importBatchCleanup;
-        this.routineStepTargetRepository = routineStepTargetRepository;
-        this.routineStepChoiceRepository = routineStepChoiceRepository;
-        this.routineListPositionRepository = routineListPositionRepository;
         this.personRepository = personRepository;
         this.accountRepository = accountRepository;
         this.quotaService = quotaService;
@@ -294,31 +275,5 @@ public class PersonService {
     private PersonDto dto(AccountAccess access, Person person) {
         return PersonDto.from(person, false, suggestsWeights(access, person),
                 bodyWeightConsentRepository.existsById(person.getId()));
-    }
-
-    // Visible rather than writable: removing a person deletes their entire training history, so it
-    // is gated by REMOVE_PEOPLE at the controller (owner only) rather than by write access to that
-    // person. A member must not be able to delete themselves and take their own history with them.
-    @Transactional
-    public void remove(AccountAccess access, Long personId) {
-        Person person = requireVisiblePerson(personId, access);
-        if (person.isPrimary()) {
-            throw new ConflictException("Cannot remove the primary person on an account");
-        }
-        // A Family routine is the household's, never deleted along with one person (FamilyRoutines).
-        familyRoutines.keepBeforeRemoving(person);
-        // Their own targets on other people's family routines go with them: routine_step_targets has
-        // no FK to people (V139), so nothing else would. Their own routines' targets go with the steps.
-        routineStepTargetRepository.deleteByPersonId(person.getId());
-        // And which exercises they do there instead (V183), for the same reason.
-        routineStepChoiceRepository.deleteByPersonId(person.getId());
-        // And where they had placed other people's family routines in their list (V140), for the
-        // same reason.
-        routineListPositionRepository.deleteByPersonId(person.getId());
-        // Their imports' records (import_batches), even undone ones, which undo keeps: that table's
-        // FK to people does not cascade, and can't (ImportBatchCleanup), so without this a person
-        // who had ever imported could not be removed (a 503).
-        importBatchCleanup.deleteForPerson(person.getId());
-        personRepository.delete(person);
     }
 }

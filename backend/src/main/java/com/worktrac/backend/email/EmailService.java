@@ -284,18 +284,24 @@ public class EmailService {
     }
 
     public String sendLoginRevoked(String toEmail, String accountName, String ownerName,
-                                    boolean wasOnlyAnInvitation, boolean loginDeleted, String accountNoun) {
+                                    boolean wasOnlyAnInvitation, boolean loginDeleted, String accountNoun,
+                                    boolean personRemoved) {
         String noun = accountNoun == null || accountNoun.isBlank() ? "household" : accountNoun;
         String heading = wasOnlyAnInvitation
                 ? "Your invitation to " + accountName + " was withdrawn"
+                : personRemoved ? "You were removed from " + accountName
                 : "Your login for " + accountName + " was removed";
-        String body = wasOnlyAnInvitation
-                ? ownerName + " withdrew the invitation to join " + accountName + ". Nothing was"
-                        + " set up, and there is nothing you need to do."
+        String kept = personRemoved
+                ? ownerName + " removed you from " + accountName + ". Your login for it and your workouts"
+                        + " there are gone, and this can't be undone. "
                 : ownerName + " removed your login for " + accountName + ". Your workouts stay in"
                         + " that " + noun + " — they were never yours to take with you — and anything"
                         + " you logged on a device that was offline may not have synced before"
-                        + " access ended. "
+                        + " access ended. ";
+        String body = wasOnlyAnInvitation
+                ? ownerName + " withdrew the invitation to join " + accountName + ". Nothing was"
+                        + " set up, and there is nothing you need to do."
+                : kept
                         + (loginDeleted
                                 ? "You weren't in any other " + otherPlaces(noun) + ", so we deleted your"
                                         + " Huddle login: " + LOGIN_PARTS + "."

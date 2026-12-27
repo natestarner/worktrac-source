@@ -8,7 +8,6 @@ import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.AccountRole;
 import com.worktrac.backend.quota.QuotaService;
-import com.worktrac.backend.routine.RoutineStepTargetRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -48,12 +47,7 @@ class PersonGuardTest {
         personRepository = mock(PersonRepository.class);
         membershipRepository = mock(AccountMembershipRepository.class);
         personService = new PersonService(personRepository, mock(AccountRepository.class), mock(QuotaService.class),
-                membershipRepository, mock(RoutineStepTargetRepository.class),
-                mock(com.worktrac.backend.routine.RoutineStepChoiceRepository.class),
-                mock(com.worktrac.backend.routine.RoutineListPositionRepository.class),
-                mock(com.worktrac.backend.csvimport.ImportBatchCleanup.class),
-                mock(com.worktrac.backend.routine.FamilyRoutines.class),
-                mock(com.worktrac.backend.bodyweight.BodyWeightConsentRepository.class));
+                membershipRepository, mock(com.worktrac.backend.bodyweight.BodyWeightConsentRepository.class));
 
         // Built BEFORE the stubbing below: person() stubs a mock of its own, and creating it
         // inside a when(...) argument nests one stubbing inside another (UnfinishedStubbing).

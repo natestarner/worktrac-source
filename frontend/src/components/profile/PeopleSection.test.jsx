@@ -373,6 +373,16 @@ describe('PeopleSection', () => {
     expect(screen.queryByRole('dialog', { name: 'Robin' })).not.toBeInTheDocument();
   });
 
+  it('says their login goes too, when they have one', async () => {
+    const said = async (name) => {
+      fireEvent.click(within(await openSheet(name)).getByRole('button', { name: `Remove ${name}` }));
+      return openConfirm.mock.calls[openConfirm.mock.calls.length - 1][0];
+    };
+    renderSection();
+    expect(await said('Sam')).not.toMatch(/login|invite/i);
+    expect(await said('Robin')).toMatch(/setup values\. Their login goes too\. This can't be undone\.$/);
+  });
+
   // Removing whoever made one used to delete it for everyone (Duet, 2026-12-25).
   it('says family routines stay, when there are any', async () => {
     const said = async () => {

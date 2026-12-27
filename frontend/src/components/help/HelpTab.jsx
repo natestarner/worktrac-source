@@ -1964,6 +1964,10 @@ export default function HelpTab() {
             person and their workouts still stay with you.
           </p>
           <p>
+            Removing the <em>person</em> is different: that deletes their workouts for good, and their
+            login goes with them.
+          </p>
+          <p>
             One thing to know: if their phone is offline when you remove them, anything they logged
             and haven&rsquo;t synced yet may never arrive. There is no way around that &mdash; their
             phone can&rsquo;t be reached. If it matters, wait until they&rsquo;re back on a

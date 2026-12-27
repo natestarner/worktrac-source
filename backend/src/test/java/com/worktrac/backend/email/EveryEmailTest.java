@@ -74,8 +74,9 @@ class EveryEmailTest {
                 s -> s.sendMembershipInvite(TO, LONG, LONG, "practice", LONG, LONG_URL, true));
         all.put("sendAddedToHousehold", s -> s.sendAddedToHousehold(TO, LONG, LONG, LONG));
         all.put("sendInviteAccepted", s -> s.sendInviteAccepted(TO, LONG_ADDRESS, LONG, LONG));
-        all.put("sendLoginRevoked, invitation", s -> s.sendLoginRevoked(TO, LONG, LONG, true, false, "household"));
-        all.put("sendLoginRevoked, login deleted", s -> s.sendLoginRevoked(TO, LONG, LONG, false, true, "practice"));
+        all.put("sendLoginRevoked, invitation", s -> s.sendLoginRevoked(TO, LONG, LONG, true, false, "household", false));
+        all.put("sendLoginRevoked, login deleted", s -> s.sendLoginRevoked(TO, LONG, LONG, false, true, "practice", false));
+        all.put("sendLoginRevoked, person removed", s -> s.sendLoginRevoked(TO, LONG, LONG, false, true, "practice", true));
         for (SecurityNoticeEvent.Kind kind : SecurityNoticeEvent.Kind.values()) {
             all.put("sendSecurityNotice, " + kind,
                     s -> s.sendSecurityNotice(SecurityNoticeEvent.of(TO, kind, "Google", AT)));

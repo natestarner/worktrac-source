@@ -849,7 +849,7 @@ class MembershipInviteTest extends AbstractIntegrationTest {
         void revokingSomebodyWithNoLoginSucceedsQuietly() throws Exception {
             revoke(samPersonId, ownerToken).andExpect(status().isNoContent());
 
-            verify(emailService, never()).sendLoginRevoked(anyString(), anyString(), anyString(), anyBoolean(), anyBoolean(), nullable(String.class));
+            verify(emailService, never()).sendLoginRevoked(anyString(), anyString(), anyString(), anyBoolean(), anyBoolean(), nullable(String.class), anyBoolean());
         }
 
         @Test
@@ -967,7 +967,7 @@ class MembershipInviteTest extends AbstractIntegrationTest {
 
             verify(emailService, timeout(2000)).sendLoginRevoked(
                     eq("sam-" + suffix + "@example.com"), anyString(), eq("Nate"),
-                    eq(false), anyBoolean(), nullable(String.class));   // false = a real login was removed, not just an invitation
+                    eq(false), anyBoolean(), nullable(String.class), eq(false));   // false = a real login was removed, not just an invitation
         }
 
         @Test
@@ -978,7 +978,86 @@ class MembershipInviteTest extends AbstractIntegrationTest {
 
             verify(emailService, timeout(2000)).sendLoginRevoked(
                     eq("sam-" + suffix + "@example.com"), anyString(), eq("Nate"),
-                    eq(true), anyBoolean(), nullable(String.class));    // true = there was never a login, only an invitation
+                    eq(true), anyBoolean(), nullable(String.class), eq(false));    // true = there was never a login, only an invitation
+        }
+    }
+
+    @Nested
+    @DisplayName("removing the person")
+    class RemovingThePerson {
+
+        private ResultActions removeSam() throws Exception {
+            return mockMvc.perform(delete("/api/people/" + samPersonId).header("Authorization", bearer(ownerToken)));
+        }
+
+        private String samAccepts(String email) throws Exception {
+            invite(samPersonId, email);
+            long inviteId = pendingInviteId(samPersonId);
+            return json(mockMvc.perform(post("/api/auth/accept-invite")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("inviteId", inviteId,
+                                    "token", plantKnownToken(inviteId), "password", "password123"))))
+                    .andExpect(status().isOk())).get("token").asText();
+        }
+
+        // Removing somebody who could sign in failed with a 503, every time (Fable's review, 2026-12-27):
+        // their login, the invitation they accepted and a message sent to Huddle all point at them.
+        @Test
+        void takesTheirLoginWithThemAndTellsThem() throws Exception {
+            String samEmail = "sam-" + suffix + "@example.com";
+            String samToken = samAccepts(samEmail);
+            mockMvc.perform(post("/api/contact")
+                            .header("Authorization", bearer(ownerToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("category", "SUGGESTION", "subject", "Sam",
+                                    "message", "How does Sam sign in?", "personId", samPersonId))))
+                    .andExpect(status().is2xxSuccessful());
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM contact_messages WHERE person_id = ?",
+                    Integer.class, samPersonId)).isEqualTo(1);
+
+            removeSam().andExpect(status().isNoContent());
+
+            mockMvc.perform(get("/api/auth/me").header("Authorization", bearer(samToken)))
+                    .andExpect(status().isUnauthorized());
+            assertThat(json(mockMvc.perform(get("/api/account/logins").header("Authorization", bearer(ownerToken)))))
+                    .hasSize(1);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = ?", Integer.class, samEmail))
+                    .isZero();
+            // The message to Huddle stays.
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM contact_messages WHERE account_id = ?",
+                    Integer.class, accountId)).isEqualTo(1);
+            // Its last argument is what keeps the email from saying their workouts stay.
+            verify(emailService, timeout(2000)).sendLoginRevoked(
+                    eq(samEmail), anyString(), eq("Nate"), eq(false), eq(true), nullable(String.class), eq(true));
+        }
+
+        // The invitation they accepted outlives the login, and points at them on its own.
+        @Test
+        void worksAfterTheirLoginWasRemovedFirst() throws Exception {
+            samAccepts("sam-" + suffix + "@example.com");
+            mockMvc.perform(delete("/api/account/logins/" + samPersonId).header("Authorization", bearer(ownerToken)))
+                    .andExpect(status().is2xxSuccessful());
+
+            removeSam().andExpect(status().isNoContent());
+        }
+
+        @Test
+        void withdrawsAnInvitationStillWaiting() throws Exception {
+            invite(samPersonId, "sam-" + suffix + "@example.com");
+
+            removeSam().andExpect(status().isNoContent());
+
+            assertThat(inviteRepository.findPendingForAccount(accountId)).isEmpty();
+        }
+
+        // The next table that points at a person without a cascade would bring the 503 back.
+        // workout_sets goes with its workouts; PersonRemovalService clears the rest.
+        @Test
+        void everyTableThatWouldStopItIsKnown() {
+            assertThat(jdbc.queryForList("SELECT OBJECT_NAME(parent_object_id) FROM sys.foreign_keys "
+                    + "WHERE referenced_object_id = OBJECT_ID('people') AND delete_referential_action = 0",
+                    String.class)).containsExactlyInAnyOrder("account_memberships", "contact_messages",
+                    "import_batches", "membership_invites", "workout_sets");
         }
     }
 

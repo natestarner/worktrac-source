@@ -57,6 +57,11 @@ public interface MembershipInviteRepository extends JpaRepository<MembershipInvi
     @Query("DELETE FROM MembershipInvite i WHERE i.account.id IN :accountIds")
     void deleteByAccountIdIn(@Param("accountIds") List<Long> accountIds);
 
+    /** Accepted ones too, which removing a login keeps: for removing the person ({@code PersonRemovalService}). */
+    @Modifying
+    @Query("DELETE FROM MembershipInvite i WHERE i.person.id = :personId")
+    void deleteByPersonId(@Param("personId") Long personId);
+
     /**
      * Clears the "who sent this" stamp without deleting the invite.
      *

@@ -42,8 +42,8 @@ public class AccountMembership {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    // Which Person this login IS. Nullable and legitimately so -- an owner need not correspond to
-    // a person, and removing a person must not silently delete someone's way into the household.
+    // Which Person this login IS. Nullable: an owner need not correspond to a person. Removing a person
+    // takes their login with them, and tells both sides (PersonRemovalService).
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "person_id")
     private Person person;
@@ -113,8 +113,7 @@ public class AccountMembership {
         this.accountRole = accountRole;
     }
 
-    // Set when a login is attached to a person, and cleared if that person is removed. Deliberately
-    // not part of the constructor contract for updates -- the membership outlives the person.
+    // Set when a login is attached to a person.
     public void setPerson(Person person) {
         this.person = person;
     }

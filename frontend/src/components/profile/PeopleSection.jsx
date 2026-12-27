@@ -252,10 +252,13 @@ export default function PeopleSection({
     // A family routine belongs to the account holder, so it outlives whoever made it. Read from the list
     // this device holds for them, and left unsaid when it holds none.
     const familyStays = (queryClient.getQueryData(queryKeys.routines(person.id)) ?? []).some((r) => r.family);
+    // Their login goes with them (PersonRemovalService).
+    const status = loginFor(person.id)?.status;
+    const login = { ACTIVE: ' Their login goes too.', INVITED: ' Their invite is withdrawn too.' }[status] ?? '';
     openConfirm(
       `This permanently deletes all of their workouts, their own routines and their setup values.${
         familyStays ? ' Family routines stay.' : ''
-      } This can't be undone.`,
+      }${login} This can't be undone.`,
       () => deletePerson(person),
       { title: `Remove ${person.name}?`, confirmLabel: 'Remove' },
     );

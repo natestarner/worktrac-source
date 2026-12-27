@@ -23,10 +23,13 @@ import java.util.List;
 public class PersonController {
 
     private final PersonService personService;
+    private final PersonRemovalService personRemovalService;
     private final CurrentUser currentUser;
 
-    public PersonController(PersonService personService, CurrentUser currentUser) {
+    public PersonController(PersonService personService, PersonRemovalService personRemovalService,
+                            CurrentUser currentUser) {
         this.personService = personService;
+        this.personRemovalService = personRemovalService;
         this.currentUser = currentUser;
     }
 
@@ -98,6 +101,6 @@ public class PersonController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @RequiresPermission(Permission.REMOVE_PEOPLE)
     public void remove(@PathVariable Long personId) {
-        personService.remove(currentUser.access(), personId);
+        personRemovalService.remove(currentUser.access(), personId);
     }
 }

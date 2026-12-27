@@ -38,6 +38,11 @@ public interface ContactMessageRepository extends JpaRepository<ContactMessage, 
     @Query("UPDATE ContactMessage c SET c.user = NULL WHERE c.user.id = :userId")
     void detachUser(@Param("userId") Long userId);
 
+    /** The same for a removed person: the messages sent while they were selected stay. */
+    @Modifying
+    @Query("UPDATE ContactMessage c SET c.person = NULL WHERE c.person.id = :personId")
+    void detachPerson(@Param("personId") Long personId);
+
     @Modifying
     @Query("DELETE FROM ContactMessage c WHERE c.account.id IN :accountIds")
     void deleteByAccountIdIn(@Param("accountIds") List<Long> accountIds);
