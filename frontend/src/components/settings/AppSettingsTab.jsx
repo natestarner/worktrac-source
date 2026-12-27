@@ -611,8 +611,8 @@ export default function AppSettingsTab() {
       body: (
         <Card size="dense">
           <div style={{ ...explainStyle, marginBottom: 16 }}>
-            A private page for what you weigh, in the account menu. For adults only. Only that person, and anyone
-            who logs for them, can see it, and connected AI apps can&rsquo;t read it.
+            Optional, and for adults only: a private page for what you weigh, in the account menu. Only that
+            person, and anyone who logs for them, can see it, and connected AI apps can&rsquo;t read it.
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {bodyWeightPeople.map((person) => (

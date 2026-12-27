@@ -1755,7 +1755,7 @@ export default function HelpTab() {
       <Section id="body-weight" title="Body weight">
         <p className="help-lede">
           A page of your own for what you weigh: the latest, a line of how it has moved, and every day you
-          added. It&rsquo;s for adults, and it&rsquo;s free.
+          added. It&rsquo;s optional, free, and for adults only.
         </p>
         <ul>
           <li>
@@ -1804,7 +1804,7 @@ export default function HelpTab() {
             ['Steppers', 'How far one tap of −/+ moves weight and time, per person.'],
             ['Suggested weights', 'Whether Log offers a little more after you hit a target, per person. A trainer decides it for each client.'],
             ['Your plates', 'The plates you own, for the drawing in How-to. Only the account owner can change it.'],
-            ['Body weight', 'A private page for what you weigh, per person. Adults only, and off to start.'],
+            ['Body weight', 'An optional, private page for what you weigh, per person. Adults only, and off to start.'],
             ['Trainer reminders', 'For a trainer’s client: turns off reminders and new-routine messages.'],
             ...(isNativeApp() ? [['Apple Health', 'On iPhone, saves the workouts you finish to Apple Health.']] : []),
             ['Tags', 'Create and delete the categories you tag exercises with.'],
