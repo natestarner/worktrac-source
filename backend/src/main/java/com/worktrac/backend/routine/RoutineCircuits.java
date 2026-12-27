@@ -162,7 +162,7 @@ final class RoutineCircuits {
         List<Integer> used = request.exercises().stream().map(RoutineExerciseRequest::circuit)
                 .filter(Objects::nonNull).distinct().sorted().toList();
         List<CircuitDto> circuits = used.stream().map(request.circuits()::get).toList();
-        if (circuits.isEmpty() || circuits.size() == 1 && circuits.get(0).isPlain()) {
+        if (circuits.isEmpty() || circuits.size() == 1 && circuits.get(0).isPlain(routine.isTimed())) {
             clear(routine);
             circuits.forEach(only -> showOldApps(routine, only));
             return;

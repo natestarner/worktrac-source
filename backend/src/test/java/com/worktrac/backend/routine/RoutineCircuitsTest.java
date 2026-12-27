@@ -146,6 +146,22 @@ class RoutineCircuitsTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("a self-paced routine's one superset is a circuit, and turning Timed on makes it the routine's rounds")
+    void selfPacedSuperset() throws Exception {
+        Map<String, Object> superset = body(List.of(circuit(null, null, 3, false, null, null)), step(null, 0, "main", 0),
+                step(null, 1, "main", 0));
+        superset.put("routineType", "standard");
+        JsonNode routine = create(superset);
+        assertThat(routine.get("circuits")).hasSize(1);
+        assertThat(circuits(routine)).containsExactly(0, 0);
+
+        JsonNode timed = save(routine, body(List.of(circuit(routine.get("circuits").get(0).get("id").asLong(), null, 3,
+                false, null, null)), step(id(routine, 0), 0, "main", 0), step(id(routine, 1), 1, "main", 0)));
+        assertThat(timed.get("circuits")).isEmpty();
+        assertThat(timed.get("rounds").asInt()).isEqualTo(3);
+    }
+
+    @Test
     @DisplayName("refuses 21 rounds, a 31 character name and more than 500 steps played")
     void limits() throws Exception {
         refuse(body(List.of(circuit(null, null, 21, false, null, null)), step(null, 0, "main", 0)));

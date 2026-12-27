@@ -61,10 +61,11 @@ public record CircuitDto(
     }
 
     /**
-     * Whether {@code routines.rounds} says all there is to say about it: no name, every exercise in turn,
-     * and rounds an older app can hold too.
+     * Whether {@code routines.rounds} says all there is to say about it: no name, every exercise in turn, and
+     * rounds an older app can hold too. Not on a self-paced routine, where {@code rounds} has always been
+     * hidden: a superset there is a circuit, or a routine that was once timed would show rounds nobody set.
      */
-    boolean isPlain() {
-        return name == null && !oneAtATime && rounds <= Routine.ROUNDS_MAX;
+    boolean isPlain(boolean timed) {
+        return name == null && !oneAtATime && rounds <= (timed ? Routine.ROUNDS_MAX : 1);
     }
 }
