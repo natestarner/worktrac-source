@@ -7596,14 +7596,12 @@ button.person-row {
   height: 36px;
 }
 
-/* The picture as a button, on an exercise whose picture can be changed (OwnExerciseAboutSheet). The word
-   is under it, never over the drawing. */
+/* The picture as a button, on an exercise whose picture can be changed (OwnExerciseAboutSheet): a pencil
+   on its corner, mostly outside the drawing. */
 .exercise-about-picture {
-  display: flex;
-  flex-direction: column;
+  position: relative;
+  display: block;
   flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-2);
   margin: 0;
   padding: 0;
   border: 0;
@@ -7613,22 +7611,33 @@ button.person-row {
 }
 
 .exercise-about-picture-cue {
-  display: inline-flex;
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  display: flex;
   align-items: center;
-  gap: var(--space-1);
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--color-dialog-border);
+  border-radius: var(--radius-full);
+  background: var(--color-dialog-surface);
+  box-shadow: var(--shadow-2);
   color: var(--color-accent-text);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-tight);
-  white-space: nowrap;
 }
 
-.exercise-about-picture[aria-disabled='true'] .exercise-about-picture-cue {
-  color: var(--color-muted);
+.exercise-about-head .exercise-about-picture-cue svg {
+  width: 14px;
+  height: 14px;
 }
 
 .exercise-about-picture[aria-disabled='true'] {
   cursor: not-allowed;
+}
+
+.exercise-about-picture[aria-disabled='true'] .exercise-about-picture-cue {
+  box-shadow: none;
+  color: var(--color-faint);
 }
 
 .exercise-about-problem {

@@ -98,7 +98,7 @@ describe('OwnExerciseAboutSheet', () => {
 
   it('offers to add one where there is none', () => {
     renderSheet({ imageKey: null });
-    expect(screen.getByRole('button', { name: 'Add picture' })).toHaveTextContent('Add picture');
+    expect(screen.getByRole('button', { name: 'Add picture' })).toBeEnabled();
   });
 
   it('does not open offline, and says why', () => {

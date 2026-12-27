@@ -12,7 +12,7 @@ import { usePicturePicking } from './usePicturePicking';
 const DIDNT_SAVE = "Your picture didn't save. Try again.";
 
 // "About this exercise" on the Log screen, for whoever may change this exercise's picture (one of the
-// household's own: ExerciseDetail decides who). The picture is a button, with the word under it, and
+// household's own: ExerciseDetail decides who). The picture is a button, with a pencil on its corner, and
 // this is the ONE place an existing exercise's picture is changed (Nate, 2026-12-27; it was a row in
 // Customize). Everyone else, and every library exercise, gets ExerciseAboutSheet: the same sheet with a
 // plain picture, so nothing looks tappable that isn't.

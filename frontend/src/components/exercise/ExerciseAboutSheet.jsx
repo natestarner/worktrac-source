@@ -75,17 +75,17 @@ function MuscleList({ title, codes, tone }) {
   );
 }
 
-// The picture and the word under it are one button. aria-disabled rather than disabled: choosing a
+// The picture, with a pencil on its corner to say it can be changed (Nate, 2026-12-27, over a word under it).
+// aria-disabled rather than disabled: choosing a
 // picture hands focus back here while it saves, and a natively disabled button would drop the focus out
 // of the sheet, where Escape no longer reaches it.
 function PictureButton({ picture, ref, disabled, onOpen }) {
-  const chosen = !!picture?.imageKey;
   return (
     <button
       ref={ref}
       type="button"
       className="exercise-about-picture pressable"
-      aria-label={chosen ? 'Change picture' : 'Add picture'}
+      aria-label={picture?.imageKey ? 'Change picture' : 'Add picture'}
       aria-disabled={disabled || undefined}
       onClick={() => {
         if (!disabled) onOpen();
@@ -93,8 +93,7 @@ function PictureButton({ picture, ref, disabled, onOpen }) {
     >
       <ExerciseThumb key={picture?.imageKey ?? 'none'} exercise={picture} />
       <span className="exercise-about-picture-cue">
-        {chosen && <IconPencil size={13} />}
-        {chosen ? 'Change' : 'Add picture'}
+        <IconPencil size={14} />
       </span>
     </button>
   );

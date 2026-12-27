@@ -303,7 +303,7 @@ Nate asked for it: his "strict form barbell squat" should be able to wear the ba
   id. `ExercisePictures` checks the format before the database does, because SQL Server's `=` ignores
   trailing spaces and the column's CHECK does not, which would be a 500 retried forever.
 - **Later**, `PUT /{id}/picture` from the About sheet on the Log screen (`OwnExerciseAboutSheet`): tap the
-  picture, then "Change" under the larger one. It was a row in Customize until Nate moved it (2026-12-27):
+  picture, then the larger one, with a pencil on its corner. It was a row in Customize until Nate moved it (2026-12-27):
   one place, on the picture itself. Gated, `updateMuscles`' "who may", and it refuses an
   unknown key. It never touches `exercises`, so no `row_version` moves and History is not re-downloaded.
 - **The suggestion** is `closestExercises` (`utils/exerciseMatch.js`), shared with `suggestMuscles`,
