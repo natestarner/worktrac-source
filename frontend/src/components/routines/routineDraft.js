@@ -325,7 +325,7 @@ export function setDraftRounds(draft, value) {
 }
 
 function padded(sets, rounds) {
-  return [...sets, ...Array.from({ length: Math.max(0, rounds - sets.length) }, () => ({ ...sets.at(-1) }))];
+  return [...sets, ...Array.from({ length: Math.max(0, rounds - sets.length) }, () => ({ ...sets[sets.length - 1] }))];
 }
 
 // The rest between rounds: a time (picking one turns Until ready off), or Until ready.
