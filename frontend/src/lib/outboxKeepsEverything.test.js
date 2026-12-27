@@ -5,7 +5,7 @@ import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { __resetOutboxScopeForTests, attachOutboxPersistence, awaitNextLoginsOutbox, restoreOutbox, setOutboxScope } from './outboxPersistence';
 import * as queue from './queryClient';
-import { withQueuedChanges } from './offlineSetEdits';
+import { patchPendingLogSetDisplay, withQueuedChanges } from './offlineSetEdits';
 import { setAuthToken } from '../api/client';
 import { editSet, logLiveSet } from '../api/sets';
 import { endWorkout } from '../api/sessions';
@@ -126,6 +126,54 @@ it('sends nothing more for a write taken out of the queue', async () => {
   queue.clearOutboxMutations(client); // somebody else signs in, or it is discarded
   await vi.advanceTimersByTimeAsync(60000);
   expect(logLiveSet).toHaveBeenCalledTimes(1);
+});
+
+it('stops a write whose set was corrected while it waited, too', async () => {
+  onlineManager.setOnline(true);
+  logLiveSet.mockRejectedValue(refused(503));
+  const { client } = openPage(ALEX);
+  vi.useFakeTimers();
+  log(client, 'a1');
+  await vi.advanceTimersByTimeAsync(10);
+  patchPendingLogSetDisplay(client, 'a1', { weight: 105 });
+  queue.clearOutboxMutations(client);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(logLiveSet).toHaveBeenCalledTimes(1);
+});
+
+// Both had a set numbered 1, and both were still being tried when the other took over.
+it('sends each login’s set when that login is back, and only then', async () => {
+  localStorage.clear();
+  await leaveQueued(SAM, ['s1']);
+  localStorage.clear();
+  onlineManager.setOnline(true);
+  logLiveSet.mockRejectedValue(refused(503));
+  const { client } = openPage(ALEX);
+  await restoreOutbox(client);
+  log(client, 'a1');
+  await settle();
+  const takeOver = async (login) => {
+    setOutboxScope(login);
+    awaitNextLoginsOutbox();
+    queue.clearOutboxMutations(client);
+    await restoreOutbox(client);
+    client.resumePausedMutations();
+    await settle();
+  };
+  const sent = () => logLiveSet.mock.calls.map(([, body]) => body.idempotencyKey);
+  const seqs = client.getMutationCache().getAll().map((m) => m.state.variables.enqueueSeq);
+
+  logLiveSet.mockClear();
+  await takeOver(SAM);
+  seqs.push(...client.getMutationCache().getAll().map((m) => m.state.variables.enqueueSeq));
+  await settle(1300); // past the first retry
+  expect(new Set(sent())).toEqual(new Set(['s1']));
+
+  logLiveSet.mockClear();
+  await takeOver(ALEX);
+  await settle(1300);
+  expect(new Set(sent())).toEqual(new Set(['a1']));
+  expect(seqs[0]).toBe(seqs[1]);
 });
 
 it('sends a refused write and the ones after it one at a time, in order', async () => {

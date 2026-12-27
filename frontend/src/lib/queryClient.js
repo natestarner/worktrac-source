@@ -572,17 +572,24 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
   // ⚠️ A write taken out of the queue (another login took over the device, or somebody discarded it) stops
   // here. TanStack leaves its retry loop running, so its next try still went out: up to 30 seconds later,
   // and with the NEW login's token.
-  const takenOut = new Set();
+  //
+  // Known by its variables, the object itself, and by every one it has had: an edit of a waiting set gives
+  // it new ones, while its retries go on with the first. Not by enqueueSeq: two logins on one device can
+  // each have a write numbered 1. And one read back got its number too late to be seen (TanStack announces
+  // it before it has variables), so a set waiting for its household never sent after a switch away and back.
+  const takenOut = new WeakSet();
+  const allItHad = new WeakMap();
   client.getMutationCache().subscribe(({ type, mutation }) => {
-    const seq = mutation?.state.variables?.enqueueSeq;
-    if (seq == null) return;
-    if (type === 'removed') takenOut.add(seq);
-    else if (type === 'added') takenOut.delete(seq); // read back for the login it belongs to
+    const vars = mutation?.state.variables;
+    if (!vars) return;
+    if (!allItHad.has(mutation)) allItHad.set(mutation, new Set());
+    const had = allItHad.get(mutation).add(vars);
+    if (type === 'removed') had.forEach((v) => takenOut.add(v));
   });
   const define = (key, options) => client.setMutationDefaults(key, {
     ...options,
     mutationFn: (vars) => {
-      if (takenOut.has(vars?.enqueueSeq)) throw Object.assign(new Error('No longer queued'), { terminal: true });
+      if (takenOut.has(vars)) throw Object.assign(new Error('No longer queued'), { terminal: true });
       return options.mutationFn(vars);
     },
   });
