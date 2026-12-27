@@ -3256,11 +3256,26 @@ describe('ExerciseDetail draft ownership', () => {
     expectNoReseed();
   });
 
+  it('keeps a typed value when the sets already logged arrive after it was typed', async () => {
+    // Slow connection: the exercise opens, 101 is typed, and only then does the list with this morning's
+    // 100 arrive. It took the box back to 100, and Log set saved that.
+    mockDraft({ weightDraft: 101, repsDraft: 11, draftExerciseId: 1, draftSetCount: 0, draftSource: 'user' });
+    getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+    listSessionSets.mockResolvedValue([{ id: 1, weight: 100, reps: 7, unit: 'lb' }]);
+
+    renderExerciseDetail({ liveSession: { id: 101 } });
+
+    await screen.findByText('Set 1');
+    expect(screen.getByLabelText('Weight (lb)')).toHaveValue('101');
+    expect(screen.getByLabelText('Reps')).toHaveValue('11');
+    expectNoReseed();
+  });
+
   it('still re-seeds the carry-forward once a set is actually logged', async () => {
     // The counterpart to the case above -- ownership must not become a permanent lock, or the
     // carry-forward (the thing that stops a brand-new exercise re-seeding to blank before every
     // set of its first workout) silently dies.
-    mockDraft({ weightDraft: 315, repsDraft: 5, draftExerciseId: 1, draftSetCount: 0, draftSource: 'user' });
+    mockDraft({ weightDraft: 315, repsDraft: 5, draftExerciseId: 1, draftSetCount: 0, draftSource: 'logged' });
     getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
     listSessionSets.mockResolvedValue([{ id: 1, weight: 135, reps: 8, unit: 'lb' }]);
 

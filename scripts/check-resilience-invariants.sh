@@ -316,7 +316,9 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 #   in Huddle Lower only. Storage refused means there is less to read; no alert or set depends on it.
 # 101 with lib/warmupHint.js (+2): whether "Warm-up? Tap its number" has done its job on this device. Storage
 #   refused means the line shows again; the mark itself is an ordinary queued edit and never reads it.
-EXPECTED_LIB_SWALLOWS=101
+# 102 with queryClient.js#saveScreensNow (+1): the screens saved as the app is put away. Refused, the
+#   persister's own save a second later is what there was before. Queued writes are stored apart.
+EXPECTED_LIB_SWALLOWS=102
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"

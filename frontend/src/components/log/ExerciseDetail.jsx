@@ -25,7 +25,7 @@ import {
   isDeleteQueuedFor,
   isUnsyncedWrite,
 } from '../../lib/queryClient';
-import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
+import { deleteQueuedSet, patchSessionSets, withQueuedChanges } from '../../lib/offlineSetEdits';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { hasUsedWarmups, noteWarmupUsed } from '../../lib/warmupHint';
 import { markWarmup } from '../../lib/warmupMark';
@@ -134,6 +134,7 @@ import ExerciseAboutStrip from '../exercise/ExerciseAboutStrip';
 import ExerciseAboutSheet from '../exercise/ExerciseAboutSheet';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { useMuscleMap } from '../../hooks/useMuscleMap';
+import { useHeldDuringTap } from '../../hooks/useHeldDuringTap';
 import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
 
 // How far from a record the nudge under the steppers is still worth showing. Past this it stops
@@ -340,7 +341,7 @@ export default function ExerciseDetail({
   });
   const sessionSetsQuery = useQuery({
     queryKey: queryKeys.sessionSets(contextSessionId, exercise.id),
-    queryFn: () => listSessionSets(contextSessionId, exercise.id),
+    queryFn: async () => withQueuedChanges(queryClient, await listSessionSets(contextSessionId, exercise.id)),
     enabled: !!contextSessionId && !!exercise.id,
   });
   const customFieldsQuery = useQuery({
@@ -972,17 +973,16 @@ export default function ExerciseDetail({
     if (Math.round(el.scrollLeft / el.clientWidth) !== lastCardPage) el.scrollLeft = lastCardPage * el.clientWidth;
   });
 
-  // A set was ADDED since the draft was seeded -- the carry-forward re-seed, and the only thing
-  // allowed to replace a value the person typed.
+  // The set they logged from this draft is in the list: the carry-forward re-seed, and the only thing
+  // allowed to replace a value the person typed. Log set stamps the draft ('logged', with the count then).
   //
-  // Strictly `>`, never `!==`. displaySets.length is transiently 0 while sessionSets reloads,
-  // which happens on every remount -- and this component IS remounted whenever you step back to
-  // the picker and reopen the exercise (LogTab renders it under `selectedExercise &&`). Keyed on
-  // "the count changed", that transient reads as "a set was logged", hands ownership back to the
-  // prefill, and lets the effect below permanently destroy a weight the person had typed before
-  // stepping away. An increase can only mean a real addition. The cost is that deleting a set no
-  // longer re-seeds; the draft is a suggestion, so that is the right side to err on.
-  const setLoggedSinceSeed = displaySets.length > draftSetCount;
+  // ⚠️ Only a set logged HERE. The list also grows when it arrives late, or when a set from the Watch or
+  // another phone does, and on a slow connection that put the old number back over the one just typed, in
+  // the moment before the tap: 101 typed, 100 saved (offline review, 2026-12-27).
+  //
+  // Strictly `>`, never `!==`. displaySets.length is transiently 0 while sessionSets reloads, which
+  // happens on every remount (LogTab renders this under `selectedExercise &&`).
+  const setLoggedSinceSeed = draftSource === 'logged' && displaySets.length > draftSetCount;
 
   // The person owns the value once they have typed or stepped it, and keeps owning it until they
   // log a set or leave for another exercise. Everything else that moves underneath -- a background
@@ -1005,7 +1005,7 @@ export default function ExerciseDetail({
   const userOwnsDraft =
     draftExerciseId != null
     && resolveExerciseId(draftExerciseId) === resolveExerciseId(exercise.id)
-    && draftSource === 'user'
+    && (draftSource === 'user' || draftSource === 'logged')
     && !setLoggedSinceSeed;
 
   // Paint the stored draft only while the person owns it; otherwise the freshly computed prefill,
@@ -1102,8 +1102,7 @@ export default function ExerciseDetail({
     ? paceParts({ distance: shownDistance, distanceUnit, durationSeconds: shownDuration }, distanceStyle)
     : null;
 
-  // Every user edit carries the whole on-screen state and claims ownership. `...patch` sits before
-  // setCount/source so a caller can't accidentally override them.
+  // Every user edit carries the whole on-screen state and claims ownership. Only Log set passes a source.
   const commitDraft = (patch) =>
     setDraft({
       exerciseId: exercise.id,
@@ -1111,9 +1110,9 @@ export default function ExerciseDetail({
       reps: repsEmptied ? EMPTIED : shownReps,
       durationSeconds: shownDuration,
       ...(distanceStyle ? { distance: shownDistance, distanceUnit } : {}),
-      ...patch,
       setCount: displaySets.length,
       source: 'user',
+      ...patch,
     });
 
   // Added weight on a bodyweight move is the one box that may be left empty: that is none.
@@ -1521,6 +1520,7 @@ export default function ExerciseDetail({
       clientLoggedAt: new Date().toISOString(),
       routineRun: editingSessionId ? null : routineRun,
     };
+    if (userOwnsDraft) commitDraft({ source: 'logged' });
     logSetMutation.mutate(logged);
     showLogged(displaySets.filter(isWorkingSet).length + 1);
     // The variables, so a timed routine's player can mark its step saved (LogTab).
@@ -1721,6 +1721,8 @@ export default function ExerciseDetail({
     }
     return null;
   })();
+
+  const { shown: shownPrHint, hold: holdPrHint } = useHeldDuringTap(prHint);
 
   // Which size the two numbers share on a phone (index.css, .stepper-pair--distance).
   const distancePairClass = !distanceStyle
@@ -2215,18 +2217,19 @@ export default function ExerciseDetail({
               </div>
             )}
             {/* The nudge, directly above the button it is about. Rendered only when it has
-                something to say, so it costs no permanent space -- and it never moves the primary
-                button under a thumb mid-set, because it appears while the person is adjusting the
-                steppers, not while they are reaching for Log set. */}
+                something to say, so it costs no permanent space.
+                ⚠️ It must not arrive during a tap on Log set. A typed number counts once its box is left,
+                and going straight from the keys to Log set does that: the chip came in, pushed the button
+                out from under the finger, and the set was not logged (useHeldDuringTap). */}
             {/* A small chip in the record tint (Duet loop 4). */}
-            {prHint && (
+            {shownPrHint && (
               <div role="status" className="pr-hint-chip">
                 {/* The glyph appears only once the draft HAS the record, so the line reads as the
                     same event the row below is about to show -- same icon, same tint. While still
                     counting down it stays text-only; a record glyph over a set you have not done
                     yet would be claiming something untrue. */}
-                {prHint.arrived && <PrBadge type={prHint.type ?? 'est1rm'} set={prHint.set} size={14} />}
-                {prHint.text}
+                {shownPrHint.arrived && <PrBadge type={shownPrHint.type ?? 'est1rm'} set={shownPrHint.set} size={14} />}
+                {shownPrHint.text}
               </div>
             )}
             {/* The screen's one primary action, and the only place size="lg" is used on
@@ -2239,6 +2242,7 @@ export default function ExerciseDetail({
                 must never be able to log a set onto somebody else's history. */}
             <ReadOnlyWrap personId={personId}>
             <Button
+              onPointerDown={holdPrHint}
               onClick={() => handleLogSet()}
               variant="primary"
               size="lg"
