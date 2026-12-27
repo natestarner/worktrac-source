@@ -1,5 +1,7 @@
 package com.worktrac.backend.export;
 
+import com.worktrac.backend.bodyweight.BodyWeightDto;
+import com.worktrac.backend.bodyweight.BodyWeightService;
 import com.worktrac.backend.exercise.ExerciseMuscleResolver;
 import com.worktrac.backend.exercise.ExerciseMuscles;
 import com.worktrac.backend.exercise.MuscleNames;
@@ -44,10 +46,12 @@ public class CsvExportService {
     private final EpleyCalculator epleyCalculator;
     private final ExerciseMuscleResolver exerciseMuscleResolver;
     private final MuscleNames muscleNames;
+    private final BodyWeightService bodyWeightService;
 
     public CsvExportService(PersonService personService, WorkoutRowProjection workoutRowProjection,
                              EpleyCalculator epleyCalculator, ExerciseMuscleResolver exerciseMuscleResolver,
-                             MuscleNames muscleNames) {
+                             MuscleNames muscleNames, BodyWeightService bodyWeightService) {
+        this.bodyWeightService = bodyWeightService;
         this.personService = personService;
         this.workoutRowProjection = workoutRowProjection;
         this.epleyCalculator = epleyCalculator;
@@ -162,6 +166,19 @@ public class CsvExportService {
         return new CsvExport(filename, csv);
     }
 
+    /** Their body weight, a file of its own: the workout file is one an import reads back. */
+    @Transactional(readOnly = true)
+    public CsvExport exportBodyWeight(AccountAccess access, Long personId) {
+        List<BodyWeightDto> entries = bodyWeightService.list(access, personId);
+        Person person = personService.requireWritablePerson(personId, access);
+        List<List<String>> rows = new ArrayList<>();
+        rows.add(List.of("Date", "Weight", "Unit"));
+        entries.reversed().forEach(entry ->
+                rows.add(List.of(entry.date().toString(), entry.weight().toPlainString(), entry.unit())));
+        String today = DATE_FMT.format(Instant.now());
+        return new CsvExport(safeFileName(person.getName()) + "-body-weight-" + today + ".csv", join(rows));
+    }
+
     // One CSV per person in the account, zipped together -- lets the "export all data"
     // Settings action download everyone's workout history in one request instead of
     // requiring a separate export per person. Reuses export() per person rather than
@@ -174,19 +191,10 @@ public class CsvExportService {
         Set<String> usedEntryNames = new HashSet<>();
         try (ZipOutputStream zip = new ZipOutputStream(buffer)) {
             for (PersonDto person : people) {
-                CsvExport csvExport = export(access, person.id());
-                String entryName = csvExport.filename();
-                // Compared ignoring case: Windows and macOS file systems do, so "QA Twin" and
-                // "qa twin" unzipped over each other (Duet, Dec 18, F17). Two people whose names
-                // differ only by case, or share one, are told apart by id rather than silently
-                // overwriting or failing on a duplicate zip entry.
-                if (!usedEntryNames.add(entryName.toLowerCase(Locale.ROOT))) {
-                    entryName = entryName.replace(".csv", "-" + person.id() + ".csv");
-                    usedEntryNames.add(entryName.toLowerCase(Locale.ROOT));
+                add(zip, export(access, person.id()), person.id(), usedEntryNames);
+                if (person.bodyWeightOn()) {
+                    add(zip, exportBodyWeight(access, person.id()), person.id(), usedEntryNames);
                 }
-                zip.putNextEntry(new ZipEntry(entryName));
-                zip.write(csvExport.bytes());
-                zip.closeEntry();
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -195,6 +203,21 @@ public class CsvExportService {
         String today = DATE_FMT.format(Instant.now());
         String filename = "workout-data-all-people-" + today + ".zip";
         return new ZipExport(filename, buffer.toByteArray());
+    }
+
+    private static void add(ZipOutputStream zip, CsvExport csvExport, Long personId, Set<String> usedEntryNames) throws IOException {
+        String entryName = csvExport.filename();
+        // Compared ignoring case: Windows and macOS file systems do, so "QA Twin" and
+        // "qa twin" unzipped over each other (Duet, Dec 18, F17). Two people whose names
+        // differ only by case, or share one, are told apart by id rather than silently
+        // overwriting or failing on a duplicate zip entry.
+        if (!usedEntryNames.add(entryName.toLowerCase(Locale.ROOT))) {
+            entryName = entryName.replace(".csv", "-" + personId + ".csv");
+            usedEntryNames.add(entryName.toLowerCase(Locale.ROOT));
+        }
+        zip.putNextEntry(new ZipEntry(entryName));
+        zip.write(csvExport.bytes());
+        zip.closeEntry();
     }
 
     // A person's name as a file name every system can write. A name is free text, so "A/B: Kid?"

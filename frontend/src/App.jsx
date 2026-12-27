@@ -51,6 +51,7 @@ import AppSettingsTab from './components/settings/AppSettingsTab';
 import ProfileTab from './components/profile/ProfileTab';
 import RosterTab from './components/roster/RosterTab';
 import CheckInsTab from './components/checkins/CheckInsTab';
+import BodyWeightPage from './components/bodyweight/BodyWeightPage';
 import ContactTab from './components/contact/ContactTab';
 // Eagerly imported like every other route. React.lazy would trim ~6KB gzipped and add the app's
 // only Suspense boundary plus a second route-loading mechanism -- and in an app whose whole point
@@ -243,6 +244,7 @@ export default function App() {
                     than one that cannot, even when the chunk is precached. */}
                 <Route path="roster" element={<RoleGate who="staff"><RosterTab /></RoleGate>} />
                 <Route path="check-ins" element={<CheckInsTab />} />
+                <Route path="body-weight" element={<BodyWeightPage />} />
                 <Route path="billing" element={<RoleGate who="owner"><BillingTab /></RoleGate>} />
                 <Route path="help" element={<HelpTab />} />
                 <Route path="contact" element={<ContactTab />} />

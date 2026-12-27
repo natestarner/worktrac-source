@@ -52,7 +52,8 @@ class PersonGuardTest {
                 mock(com.worktrac.backend.routine.RoutineStepChoiceRepository.class),
                 mock(com.worktrac.backend.routine.RoutineListPositionRepository.class),
                 mock(com.worktrac.backend.csvimport.ImportBatchCleanup.class),
-                mock(com.worktrac.backend.routine.FamilyRoutines.class));
+                mock(com.worktrac.backend.routine.FamilyRoutines.class),
+                mock(com.worktrac.backend.bodyweight.BodyWeightConsentRepository.class));
 
         // Built BEFORE the stubbing below: person() stubs a mock of its own, and creating it
         // inside a when(...) argument nests one stubbing inside another (UnfinishedStubbing).

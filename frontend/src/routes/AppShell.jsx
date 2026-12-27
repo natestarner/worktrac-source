@@ -19,7 +19,7 @@ import TabsNav from '../components/layout/TabsNav';
 import { EXERCISE_SEARCH_PATH, LOG_PATH, exerciseIdFromPath, isLogScreenPath, keepsPastWorkoutOpen } from '../components/log/searchRoute';
 
 // Screens a person switch keeps you on rather than taking you to the new person's last tab.
-const STAY_ON_PERSON_SWITCH = ['/app/check-ins'];
+const STAY_ON_PERSON_SWITCH = ['/app/check-ins', '/app/body-weight'];
 import { builderRouteFromPath } from '../components/routines/routineRoutes';
 import { isPlayPath, pathOnSwitch } from '../components/timed/playRoutes';
 import { useTimedPlay } from '../context/TimedPlayContext';

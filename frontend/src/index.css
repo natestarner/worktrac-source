@@ -7830,6 +7830,92 @@ button.person-row {
   }
 }
 
+/* Body weight (components/bodyweight/): Trends' figure and line, then a row a day. */
+.body-weight {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+
+.body-weight > .page-title {
+  margin-bottom: 0;
+}
+
+.body-weight p,
+.body-weight h2 {
+  margin: 0;
+}
+
+.body-weight-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.body-weight-change,
+.body-weight .body-weight-private {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.body-weight .body-weight-change {
+  margin-top: var(--space-1);
+}
+
+.body-weight .body-weight-private {
+  margin-top: var(--space-1);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.body-weight-chart > .segmented {
+  margin-top: var(--space-2);
+}
+
+.weigh-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weigh-rows > li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.weigh-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 52px;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--text-base);
+  text-align: left;
+  cursor: pointer;
+}
+
+.weigh-row > span {
+  flex: 1;
+}
+
+.weigh-row > b {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.weigh-row > svg {
+  color: var(--color-muted);
+}
+
+.weigh-in-value {
+  padding: var(--space-3) 0 var(--space-2);
+}
+
 /* The household's plates: how many pairs of each (HouseholdPlates.jsx). */
 .household-plates {
   display: flex;

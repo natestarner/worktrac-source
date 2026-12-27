@@ -8,6 +8,7 @@ import { useTags } from '../../hooks/useTags';
 import { setMemberVisibility, setMuscleMap, updateDefaultUnit } from '../../api/account';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { getSubscription } from '../../api/billing';
+import { setBodyWeightTracking } from '../../api/bodyWeights';
 import { setRestTimerPreference, setStepperIncrements, setSuggestWeights } from '../../api/people';
 import { createTag, deleteTag } from '../../api/tags';
 import { downloadAllPeopleZip } from '../../api/export';
@@ -75,7 +76,7 @@ export default function AppSettingsTab() {
   const siriAppName = useVoiceStartAppName();
   const vocab = accountVocab(account?.vocab);
   const unit = account?.defaultUnit || 'lb';
-  const { openConfirm } = useUI();
+  const { openConfirm, showToast } = useUI();
   const offlinePinned = useOfflinePin();
   // Settings writes are Tier-3. They had the online gate but no error path -- a failed unit change
   // or tag delete left the old value on screen with no indication anything went wrong.
@@ -296,6 +297,30 @@ export default function AppSettingsTab() {
     errorMessage: "Couldn't change that setting.",
   });
   const guardedRestTimerToggle = run(handleRestTimerToggle, { offlineMessage: 'Changing this needs a connection.' });
+  const guardedBodyWeight = run(
+    async (person, enabled) => {
+      await setBodyWeightTracking(person.id, enabled);
+      queryClient.removeQueries({ queryKey: queryKeys.bodyWeights(person.id) });
+      await refreshPeople();
+      if (enabled) showToast('Body weight is in the account menu');
+    },
+    { offlineMessage: 'Changing this needs a connection.' },
+  );
+  // Turning it on says they are an adult, so it is asked, never assumed from a tap on a switch.
+  function askBodyWeight(person, enabled) {
+    if (enabled) {
+      openConfirm(`Body weight is for adults. Turn it on only if ${person.name} is 18 or older.`, () => guardedBodyWeight(person, true), {
+        title: `Is ${person.name} 18 or older?`,
+        confirmLabel: 'Yes, turn on',
+        destructive: false,
+      });
+    } else {
+      openConfirm(`This deletes every weight saved for ${person.name}. It can’t be undone.`, () => guardedBodyWeight(person, false), {
+        title: `Turn off body weight for ${person.name}?`,
+        confirmLabel: 'Turn off',
+      });
+    }
+  }
   const guardedSuggestWeights = run(handleSuggestWeights, { offlineMessage: 'Changing this needs a connection.' });
   const guardedStepperIncrements = run(handleStepperIncrements, { offlineMessage: 'Changing this needs a connection.' });
   const guardedAddTag = run(handleAddTag, { offlineMessage: 'Adding a tag needs a connection.' });
@@ -308,6 +333,9 @@ export default function AppSettingsTab() {
   // The ids are addresses (Help and other screens may link to one), so don't rename them.
   const writablePeople = people.filter((person) => canWritePerson(person.id));
   const restOn = writablePeople.filter((person) => person.restTimerEnabled ?? true).length;
+  const trainersCall = isMember && planIncludes(account?.plan, 'ROSTER');
+  const bodyWeightPeople = writablePeople.filter((person) => person.bodyWeightOn || !trainersCall);
+  const bodyWeightCount = bodyWeightPeople.filter((person) => person.bodyWeightOn).length;
   const suggestOn = writablePeople.filter((person) => person.suggestWeights).length;
   const muscleMapOn = account?.muscleMapEnabled === true;
   const platesValue = householdPairs(account, account?.defaultUnit ?? unit) ? 'What we own' : 'Full gym set';
@@ -547,7 +575,7 @@ export default function AppSettingsTab() {
       ),
     },
     // A trainer decides this for their clients, so a client has no row (PersonService#setSuggestWeights).
-    !(isMember && planIncludes(account?.plan, 'ROSTER')) && {
+    !trainersCall && {
       id: 'suggestions',
       title: 'Suggested weights',
       value: writablePeople.length === 1 ? (suggestOn ? 'On' : 'Off') : `${suggestOn} of ${writablePeople.length} on`,
@@ -567,6 +595,33 @@ export default function AppSettingsTab() {
                   onChange={(value) => guardedSuggestWeights(person.id, value)}
                   disabled={pendingSuggestPerson === person.id || !online}
                   pending={pendingSuggestPerson === person.id}
+                  title={online ? undefined : 'Changing this needs a connection.'}
+                />
+              </SwitchRow>
+            ))}
+          </div>
+        </Card>
+      ),
+    },
+    // The same for body weight, but a client who has it can always turn it off (BodyWeightService#track).
+    bodyWeightPeople.length > 0 && {
+      id: 'body-weight',
+      title: 'Body weight',
+      value: bodyWeightPeople.length === 1 ? (bodyWeightCount ? 'On' : 'Off') : `${bodyWeightCount} of ${bodyWeightPeople.length} on`,
+      body: (
+        <Card size="dense">
+          <div style={{ ...explainStyle, marginBottom: 16 }}>
+            A private page for what you weigh, in the account menu. For adults only. Only that person, and anyone
+            who logs for them, can see it, and connected AI apps can&rsquo;t read it.
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {bodyWeightPeople.map((person) => (
+              <SwitchRow key={person.id} label={person.name}>
+                <Switch
+                  label={`Body weight for ${person.name}`}
+                  checked={person.bodyWeightOn === true}
+                  onChange={(value) => askBodyWeight(person, value)}
+                  disabled={!online}
                   title={online ? undefined : 'Changing this needs a connection.'}
                 />
               </SwitchRow>

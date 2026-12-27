@@ -267,6 +267,15 @@ export const IconTrash = (props) => (
   </Icon>
 );
 
+// Body weight, in the account menu: a bathroom scale and its dial.
+export const IconScale = (props) => (
+  <Icon {...props}>
+    <rect x="3" y="3" width="18" height="18" rx="4" />
+    <path d="M7.5 10.5a5.5 5.5 0 0 1 9 0Z" />
+    <path d="m12 10.5 1.2-2.2" />
+  </Icon>
+);
+
 // Export / download a file (History's "Export data"). Lucide's download.
 export const IconDownload = (props) => (
   <Icon {...props}>

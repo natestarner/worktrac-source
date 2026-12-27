@@ -14,6 +14,8 @@ import { resolveSetId, setSetIdMapping, isTempSetId } from './setIdMap';
 import { isCreateInEndedWorkout, isSessionEnded, markSessionEnded } from './endedSessions';
 import { byEnqueueOrder, withEnqueueSeq } from './outboxSequence';
 import { flattenHistory } from './historySync';
+import { putBodyWeight, removeBodyWeight } from '../api/bodyWeights';
+import { withWrites } from '../utils/bodyWeight';
 import { KEEP_SAVED_WRITES_MS, markSetConfirmed, markSetDeleted } from './confirmedSets';
 
 // Bump when the shape of anything we cache changes incompatibly -- the persister discards a
@@ -114,6 +116,8 @@ export const END_ROUTINE_RUN_MUTATION_KEY = ['endRoutineRun'];
 export const KEEP_STEP_CHOICE_MUTATION_KEY = ['keepStepChoice'];
 // A suggested weight taken, or its Undo (V192): lib/raiseTarget.js sends it.
 export const RAISE_TARGET_MUTATION_KEY = ['raiseTarget'];
+// A day's body weight, saved or removed (V195): lib/bodyWeights.js sends it.
+export const SAVE_BODY_WEIGHT_MUTATION_KEY = ['saveBodyWeight'];
 // Phase 5: starts (or joins) the live workout when a timed routine starts, for each person in it.
 export const START_WORKOUT_MUTATION_KEY = ['startWorkout'];
 
@@ -1036,6 +1040,19 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
       // Not while an Undo is waiting behind it: the list would show the higher target again until it lands.
       if (client.isMutating({ mutationKey: RAISE_TARGET_MUTATION_KEY }) > 1) return;
       client.invalidateQueries({ queryKey: queryKeys.routines(vars.personId) });
+    },
+  }));
+
+  // A day's body weight, or its removal (no weight). Idempotent: a day holds one weight, and the last write
+  // stands. The page shows it from the queue until it lands, then from the list this patches.
+  client.setMutationDefaults(SAVE_BODY_WEIGHT_MUTATION_KEY, durable({
+    mutationFn: ({ personId, date, weight, unit }) =>
+      weight == null ? removeBodyWeight(personId, date) : putBodyWeight(personId, date, { weight, unit }),
+    onSuccess: (_d, vars) => {
+      client.setQueryData(queryKeys.bodyWeights(vars.personId), (list) => (Array.isArray(list) ? withWrites(list, [vars]) : list));
+    },
+    onSettled: (_d, _e, vars) => {
+      client.invalidateQueries({ queryKey: queryKeys.bodyWeights(vars.personId) });
     },
   }));
 

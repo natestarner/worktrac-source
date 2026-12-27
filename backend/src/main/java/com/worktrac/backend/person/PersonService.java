@@ -3,6 +3,7 @@ package com.worktrac.backend.person;
 import com.worktrac.backend.account.Account;
 import com.worktrac.backend.account.AccountRepository;
 import com.worktrac.backend.billing.PlanFeature;
+import com.worktrac.backend.bodyweight.BodyWeightConsentRepository;
 import com.worktrac.backend.common.ConflictException;
 import com.worktrac.backend.csvimport.ImportBatchCleanup;
 import com.worktrac.backend.common.ForbiddenException;
@@ -52,13 +53,16 @@ public class PersonService {
     private final AccountMembershipRepository membershipRepository;
     private final ImportBatchCleanup importBatchCleanup;
     private final FamilyRoutines familyRoutines;
+    private final BodyWeightConsentRepository bodyWeightConsentRepository;
 
     public PersonService(PersonRepository personRepository, AccountRepository accountRepository,
                           QuotaService quotaService, AccountMembershipRepository membershipRepository,
                           RoutineStepTargetRepository routineStepTargetRepository,
                           RoutineStepChoiceRepository routineStepChoiceRepository,
                           RoutineListPositionRepository routineListPositionRepository,
-                          ImportBatchCleanup importBatchCleanup, FamilyRoutines familyRoutines) {
+                          ImportBatchCleanup importBatchCleanup, FamilyRoutines familyRoutines,
+                          BodyWeightConsentRepository bodyWeightConsentRepository) {
+        this.bodyWeightConsentRepository = bodyWeightConsentRepository;
         this.familyRoutines = familyRoutines;
         this.importBatchCleanup = importBatchCleanup;
         this.routineStepTargetRepository = routineStepTargetRepository;
@@ -195,9 +199,11 @@ public class PersonService {
                 .filter(m -> m.getPerson() != null && !m.getUser().getId().equals(access.userId()))
                 .map(m -> m.getPerson().getId())
                 .collect(Collectors.toSet());
+        Set<Long> withBodyWeight = bodyWeightConsentRepository.findPersonIdsByAccount(access.accountId());
         return personRepository.findByAccount_IdOrderByCreatedAtAscIdAsc(access.accountId()).stream()
                 .filter(person -> access.has(Permission.VIEW_OTHER_PEOPLE) || access.isSelf(person.getId()))
-                .map(person -> PersonDto.from(person, withLogins.contains(person.getId()), suggestsWeights(access, person)))
+                .map(person -> PersonDto.from(person, withLogins.contains(person.getId()), suggestsWeights(access, person),
+                        withBodyWeight.contains(person.getId()) && mayWrite(person, access)))
                 .toList();
     }
 
@@ -262,11 +268,16 @@ public class PersonService {
     @Transactional
     public PersonDto setSuggestWeights(AccountAccess access, Long personId, boolean enabled) {
         Person person = requireWritablePerson(personId, access);
+        requireNotTheTrainersCall(access);
+        person.setSuggestWeights(enabled);
+        return dto(access, person);
+    }
+
+    /** Refuses a client what their trainer decides for them: suggested weights, and turning on body weight. */
+    public void requireNotTheTrainersCall(AccountAccess access) {
         if (hasClients(access) && !access.has(Permission.WRITE_OTHER_PEOPLE)) {
             throw new ForbiddenException("Only your trainer can change this.");
         }
-        person.setSuggestWeights(enabled);
-        return dto(access, person);
     }
 
     /** On until someone turns it off, except for a trainer's client: off until the trainer turns it on. */
@@ -280,8 +291,10 @@ public class PersonService {
         return access.accountPlan() != null && access.accountPlan().has(PlanFeature.ROSTER);
     }
 
-    private static PersonDto dto(AccountAccess access, Person person) {
-        return PersonDto.from(person, false, suggestsWeights(access, person));
+    // Only ever a person this login may write.
+    private PersonDto dto(AccountAccess access, Person person) {
+        return PersonDto.from(person, false, suggestsWeights(access, person),
+                bodyWeightConsentRepository.existsById(person.getId()));
     }
 
     // Visible rather than writable: removing a person deletes their entire training history, so it

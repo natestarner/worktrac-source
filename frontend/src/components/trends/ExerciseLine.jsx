@@ -7,6 +7,7 @@ import { sayText, valueAxis } from './exerciseChart';
 // ActivityBars, so it needs no chart library and its behavior is tested in jsdom.
 //
 // Dots are spaced evenly, not by date (the "?" says so): a break would otherwise crush the workouts either side of it.
+// `byDate` spaces them by date instead: a body weight is about the time that passed, not about the weigh-ins.
 //
 // A workout with a note has a small mark on the floor of the chart, and the note itself is read under the chart once
 // that workout is picked. When marks would touch, they shrink to dots, and are thinned.
@@ -32,11 +33,19 @@ function noteMarks(points, x) {
   return marks;
 }
 
-export default function ExerciseLine({ points, view, picked, onPick }) {
+// Where each date is between the first and the last, 0 to 1.
+function datePlaces(points) {
+  const times = points.map((p) => Date.parse(p.date));
+  const [first] = times;
+  return times.map((time) => (time - first) / (times[times.length - 1] - first));
+}
+
+export default function ExerciseLine({ points, view, picked, onPick, byDate = false, label = 'Workout on the chart' }) {
   const plotRef = useRef(null);
   const last = points.length - 1;
   const { bottom, top, ticks } = valueAxis(points.map((p) => p.value), view);
-  const x = (i) => (last === 0 ? LONE : INSET + (i * (100 - 2 * INSET)) / last);
+  const along = byDate ? datePlaces(points) : points.map((_, i) => i / last);
+  const x = (i) => (last === 0 ? LONE : INSET + along[i] * (100 - 2 * INSET));
   const y = (value) => {
     const up = (value - bottom) / (top - bottom);
     return (view.lowIsBetter ? up : 1 - up) * 100;
@@ -45,14 +54,15 @@ export default function ExerciseLine({ points, view, picked, onPick }) {
   const dense = points.length > DENSE;
   const marks = noteMarks(points, x);
   if (points[picked].note) marks.set(picked, 'icon');
-  const dated = [...new Set(last === 0 ? [0] : [0, Math.round(last / 2), last])];
+  // By date, the middle one can sit right beside an end, so only the ends are named.
+  const dated = [...new Set(last === 0 ? [0] : byDate ? [0, last] : [0, Math.round(last / 2), last])];
   const manyYears = points[0].date.slice(0, 4) !== points[last].date.slice(0, 4);
 
   function pickNearest(event) {
     const { left, width } = plotRef.current.getBoundingClientRect();
     if (!width) return;
     const at = ((event.clientX - left) / width) * 100;
-    onPick(Math.min(last, Math.max(0, Math.round(((at - INSET) / (100 - 2 * INSET)) * last))));
+    onPick(points.reduce((near, _, i) => (Math.abs(x(i) - at) < Math.abs(x(near) - at) ? i : near), 0));
   }
 
   function move(event) {
@@ -75,7 +85,7 @@ export default function ExerciseLine({ points, view, picked, onPick }) {
         className="exercise-line-plot"
         role="slider"
         tabIndex={0}
-        aria-label="Workout on the chart"
+        aria-label={label}
         aria-valuemin={1}
         aria-valuemax={points.length}
         aria-valuenow={picked + 1}

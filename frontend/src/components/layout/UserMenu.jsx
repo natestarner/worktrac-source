@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { queryClient } from '../../lib/queryClient';
 import { getUnsyncedWriteCount } from '../../hooks/useOutboxCount';
@@ -20,6 +21,7 @@ import {
   IconLogOut,
   IconMail,
   IconRepeat,
+  IconScale,
   IconSliders,
   IconStar,
   IconUser,
@@ -52,6 +54,8 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
   const reviewUrl = appReviewUrl(client?.appStoreUrl);
   const vocab = accountVocab(account?.vocab);
   const { selfPersonId, isMember, isOwner } = useAccountAccess();
+  const { activePersonId } = useAppState();
+  const bodyWeightOn = people.find((p) => String(p.id) === String(activePersonId))?.bodyWeightOn === true;
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
@@ -237,6 +241,8 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
           {planIncludes(account?.plan, 'CHECK_INS') && (
             <MenuItem icon={IconClipboardList} label="Check-ins" onClick={() => go('/app/check-ins')} />
           )}
+          {/* The person on screen's, like Check-ins, and only once it is on for them (App settings). */}
+          {bodyWeightOn && <MenuItem icon={IconScale} label="Body weight" onClick={() => go('/app/body-weight')} />}
           {/* Icons and sentence case (Duet loop 5, N26): "App settings", "Contact us", and "Sign
               out" set apart at the bottom. */}
           <MenuItem icon={IconUser} label="Profile" onClick={() => go('/app/profile')} />
