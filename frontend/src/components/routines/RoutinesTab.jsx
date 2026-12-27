@@ -112,7 +112,7 @@ export default function RoutinesTab() {
   const [query, setQuery] = useState('');
   // 'mine' | 'explore': the person's choice, or the landing decided below; null = not decided yet.
   const [view, setView] = useState(null);
-  const { routines: galleryRoutines } = useGallery();
+  const gallery = useGallery();
   // Under 375px "Search 15 routines" no longer fits beside the two buttons, and a hint cut to "Search
   // 15 rou" reads as broken; the plain word does (Duet loop 4 round 2).
   const narrow = useMediaQuery('(max-width: 374px)');
@@ -152,7 +152,7 @@ export default function RoutinesTab() {
   const rows = reordering ? draftOrder : routines;
   const shown = filterRoutines(sortRoutines(routines, routineSort), { query, familyWord, exerciseOf: (id) => exerciseById.get(id) });
   const filtering = query.trim() !== '';
-  const hasExplore = galleryRoutines.length > 0;
+  const hasExplore = gallery.routines.length > 0 || gallery.programs?.length > 0;
   const noneOfTheirOwn = !loading && !unavailable && routines.length === 0;
   const showsPrograms = programs.length > 0 && !reordering && !filtering;
   // The landing (N7): someone with none of their own opens on Explore. A routine waiting in the
@@ -395,7 +395,7 @@ export default function RoutinesTab() {
       )}
 
       {/* Explore (Duet loop 2, A): Huddle's own routines, the switch's second view (N7). */}
-      {!mine && <ExploreSection owned={routines} />}
+      {!mine && <ExploreSection owned={routines} ownedPrograms={programs} />}
 
       {mine && showsPrograms && (
         <>

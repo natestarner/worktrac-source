@@ -109,3 +109,7 @@ export function setAdminExploreLogin(email) {
 export function setAdminExploreShown(routineId, shown) {
   return apiClient.put(`/api/admin/explore/${routineId}`, { shown });
 }
+
+export function setAdminExploreProgramShown(programId, shown) {
+  return apiClient.put(`/api/admin/explore/programs/${programId}`, { shown });
+}

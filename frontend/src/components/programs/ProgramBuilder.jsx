@@ -73,7 +73,7 @@ export default function ProgramBuilder() {
   const { activePersonId, programDraft, setProgramDraft, updateProgramDraft, clearProgramDraft } = useAppState();
   const { programs, loading } = usePrograms(activePersonId);
   const { routines, everyRoutine } = useRoutines(activePersonId);
-  const { openBuilder } = useOpenBuilder(routines);
+  const { openBuilder } = useOpenBuilder(everyRoutine);
   const { showToast } = useUI();
   const { run } = useGatedMutation();
   const queryClient = useQueryClient();
@@ -407,7 +407,7 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
           <div className="routine-menu" role="group" aria-label={`Options for ${nameOf(row)}`}>
             <MenuRow label="Swap for another routine" onClick={() => setOpen({ swap: row.key })} />
             {several && <MenuRow label="Move to another week" onClick={() => setOpen({ move: row.key })} />}
-            {routines.some((r) => r.id === row.routineId && r.editable !== false) && (
+            {routineById.get(row.routineId)?.editable !== false && routineById.has(row.routineId) && (
               <MenuRow label="Edit this routine" hint="It changes everywhere it comes up." onClick={() => onEditRoutine(row.routineId)} />
             )}
             <MenuRow

@@ -91,8 +91,8 @@ export function SwapSheet({ slot, routines, onOnce, onEvery, onClose }) {
 }
 
 // Everything about the whole program, in one place. `plan` only while they are doing it; onEdit and onDelete only
-// for whoever may change it.
-export function ProgramMenuSheet({ program, plan, onDays, onRepeat, onGoTo, onStartOver, onStop, onEdit, onDelete, onClose }) {
+// for whoever may change it, onShare for whoever it is to share.
+export function ProgramMenuSheet({ program, plan, onDays, onRepeat, onGoTo, onStartOver, onStop, onShare, onEdit, onDelete, onClose }) {
   const pick = (action) => () => {
     onClose();
     action();
@@ -111,6 +111,11 @@ export function ProgramMenuSheet({ program, plan, onDays, onRepeat, onGoTo, onSt
         )}
         {plan?.weeks.length > 1 && <MenuRow label="Go to another week" hint="Back or ahead." onClick={pick(onGoTo)} />}
         {plan && <MenuRow label="Start over" hint="Your workouts stay in History." onClick={pick(onStartOver)} />}
+        {onShare && (
+          <OfflineDisabledWrap message="Sharing a program needs a connection.">
+            <MenuRow label={program.shareCode ? 'Share link' : 'Share'} hint="Anyone with the link can add their own copy." onClick={pick(onShare)} />
+          </OfflineDisabledWrap>
+        )}
         {onEdit && <MenuRow label="Edit program" hint="Its weeks, routines and name." onClick={pick(onEdit)} />}
         {plan && (
           <OfflineDisabledWrap message="Stopping a program needs a connection.">

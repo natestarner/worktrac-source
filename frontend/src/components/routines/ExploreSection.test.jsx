@@ -23,11 +23,11 @@ function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
 }
 
-function renderExplore(owned) {
+function renderExplore(owned, ownedPrograms) {
   return renderWithQuery(
     <MemoryRouter initialEntries={['/app/routines']}>
       <Routes>
-        <Route path="*" element={<ExploreSection owned={owned} />} />
+        <Route path="*" element={<ExploreSection owned={owned} ownedPrograms={ownedPrograms} />} />
       </Routes>
       <Where />
     </MemoryRouter>,
@@ -67,6 +67,40 @@ describe('ExploreSection', () => {
     expect(cards[0]).toHaveTextContent('In your routines');
     // Their own routine of the same name, not from Huddle, is not the copy.
     expect(cards[1]).not.toHaveTextContent('In your routines');
+  });
+
+  describe('with programs', () => {
+    const PROGRAM = {
+      code: 'PrOg123456',
+      name: 'Strong at Home',
+      timesAround: 3,
+      sharedBy: 'Huddle',
+      creator: { key: 'huddle', name: 'Huddle' },
+      workouts: [{ week: 1, routine: 0 }, { week: 2, routine: 0 }],
+      routines: [{ ...CORE, code: null }],
+    };
+    const show = (over) => useGallery.mockReturnValue({ creator: { key: 'huddle', name: 'Huddle' }, routines: [CORE], programs: [PROGRAM], ...over });
+
+    it('puts them on a shelf of their own above the routines, and a card opens the program', () => {
+      show();
+      const { container } = renderExplore([]);
+      expect([...container.querySelectorAll('.explore-head')].map((head) => head.textContent)).toEqual(['Programs', 'Routines']);
+      expect(screen.getAllByTestId('explore-card')[0]).toHaveTextContent(/Strong at Home6.weeks/);
+      fireEvent.click(screen.getByRole('button', { name: 'Strong at Home' }));
+      expect(screen.getByTestId('where')).toHaveTextContent('/app/shared/program/PrOg123456');
+    });
+
+    it('names no shelf when there is only one', () => {
+      show({ routines: [] });
+      const { container } = renderExplore([]);
+      expect([...container.querySelectorAll('.explore-head')].map((head) => head.textContent)).toEqual(['From Huddle']);
+    });
+
+    it('marks one the person already added', () => {
+      show();
+      renderExplore([], [{ id: 4, name: 'My version', sourceShareCode: 'PrOg123456' }]);
+      expect(screen.getAllByTestId('explore-card')[0]).toHaveTextContent('In your programs');
+    });
   });
 
   // Duet loop 5, round 2 (N12, option 3): a small "From Huddle" line with the mark, no cover banner.

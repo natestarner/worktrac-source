@@ -1,0 +1,72 @@
+import { DONE, SKIPPED } from '../../utils/programPlan';
+import { isWeekDone, pictureStep, slotName, weekText } from '../../utils/programWords';
+import { routineFacts } from '../../utils/routineCard';
+import Card from '../shared/Card';
+import ExerciseThumb from '../shared/ExerciseThumb';
+import SectionLabel from '../shared/SectionLabel';
+import { IconCheck, IconChevronRight, IconPlay } from '../shared/icons';
+
+// One week of a program open, its workouts (SlotRow) as `children`, and the others one tap away. `aside`: what is
+// left of it, for somebody doing it.
+export default function ProgramWeeks({ plan, week, onWeek, aside, children }) {
+  return (
+    <>
+      <div className="picker-section-head program-week-head">
+        <SectionLabel>Week {week.number}</SectionLabel>
+        {aside && <span className="program-row-sub">{aside}</span>}
+      </div>
+      <Card className="program-list">{children}</Card>
+
+      {plan.weeks.length > 1 && (
+        <>
+          <SectionLabel className="program-week-head">Other weeks</SectionLabel>
+          <Card className="program-list">
+            {plan.weeks.filter((w) => w !== week).map((w) => (
+              <button key={w.number} type="button" className="program-row pressable" onClick={() => onWeek(w.number)}>
+                {isWeekDone(w) && <StateMark state={DONE} />}
+                <span className="program-row-text">
+                  <span className="program-row-name">Week {w.number}</span>
+                  <span className="program-row-sub">{weekText(w)}</span>
+                </span>
+                <IconChevronRight size={18} />
+              </button>
+            ))}
+          </Card>
+        </>
+      )}
+    </>
+  );
+}
+
+function StateMark({ state, isNext = false }) {
+  return (
+    <span className={`program-mark${state === DONE ? ' program-mark--done' : ''}${isNext ? ' program-mark--next' : ''}`} aria-hidden="true">
+      {state === DONE && <IconCheck size={14} />}
+      {state === SKIPPED && <span className="program-mark-skipped" />}
+    </span>
+  );
+}
+
+// `isNext` null: a program nobody here is doing, so there is nothing to mark.
+// The name is the row's button, stretched over it (RoutineCard's way), so Start keeps its own taps.
+export function SlotRow({ slot, routine, exerciseById, isNext = null, text = null, onOpen, onStart = null }) {
+  const step = pictureStep(routine);
+  return (
+    <div className="program-row">
+      {isNext !== null && <StateMark state={slot.state} isNext={isNext} />}
+      <ExerciseThumb exercise={step ? (exerciseById.get(step.exerciseId) ?? { name: step.exerciseName }) : null} />
+      <span className="program-row-text">
+        <button type="button" className="program-row-open" onClick={onOpen}>{slotName(slot)}</button>
+        <span className="program-row-sub">{text ?? (routine ? routineFacts(routine, exerciseById).lead : null)}</span>
+      </span>
+      {onStart ? (
+        <button type="button" className="routine-card-start pressable" onClick={onStart} aria-label={`Start ${slot.workout.name}`}>
+          <IconPlay size={14} />
+          Start
+        </button>
+      ) : (
+        <IconChevronRight size={18} />
+      )}
+    </div>
+  );
+}

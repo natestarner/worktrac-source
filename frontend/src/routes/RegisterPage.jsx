@@ -10,7 +10,7 @@ import { FIELD_LIMITS } from '../utils/fieldLimits';
 import SocialSignIn from '../components/auth/SocialSignIn';
 import AccountPicker from '../components/auth/AccountPicker';
 import { useUI } from '../context/UIContext';
-import { returningToSharedRoutine, takeAfterSignIn } from '../lib/afterSignIn';
+import { returningToSharedLink, takeAfterSignIn } from '../lib/afterSignIn';
 import PasswordInput from '../components/shared/PasswordInput';
 import AuthScene from '../components/auth/AuthScene';
 
@@ -61,10 +61,11 @@ export default function RegisterPage() {
   // not carried through router state, and retyping it is the price of starting over.
   const location = useLocation();
   const startOver = location.state?.startOver ?? null;
-  // Arrived from a shared routine's Sign up (Duet loop 2, round 1): say which routine they're adding.
+  // Arrived from a shared routine's or program's Sign up (Duet loop 2, round 1): say which one they're adding.
   // Only a name, from this tab's history state; returning to the link is afterSignIn's job.
-  const sharedRoutineName =
-    typeof location.state?.sharedRoutineName === 'string' ? location.state.sharedRoutineName.slice(0, 200) : null;
+  const nameFrom = (value) => (typeof value === 'string' ? value.slice(0, 200) : null);
+  const sharedRoutineName = nameFrom(location.state?.sharedRoutineName);
+  const sharedProgramName = nameFrom(location.state?.sharedProgramName);
   const [personName, setPersonName] = useState(startOver?.personName ?? '');
   const [accountName, setAccountName] = useState(startOver?.accountName ?? '');
   const [email, setEmail] = useState(startOver?.email ?? '');
@@ -138,7 +139,7 @@ export default function RegisterPage() {
     } else {
       // Arrived from a routine shared by link: back to it, with the welcome held until it is added
       // (Duet loop 2, C; AppShell lifts the hold once they leave that page).
-      if (returningToSharedRoutine()) deferOnboarding();
+      if (returningToSharedLink()) deferOnboarding();
       navigate(takeAfterSignIn());
     }
   }
@@ -183,6 +184,11 @@ export default function RegisterPage() {
         {!signingUp && (
         <form onSubmit={handleSubmit}>
 
+        {sharedProgramName && (
+          <p className="register-shared-routine">
+            Sign up to start <strong>{sharedProgramName}</strong>.
+          </p>
+        )}
         {sharedRoutineName && (
           <p className="register-shared-routine">
             Sign up to add <strong>{sharedRoutineName}</strong> to your routines.

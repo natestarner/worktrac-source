@@ -47,6 +47,7 @@ import RoutinePage from './components/routines/RoutinePage';
 import ProgramBuilder from './components/programs/ProgramBuilder';
 import ProgramPage from './components/programs/ProgramPage';
 import SharedRoutinePage from './components/routines/SharedRoutinePage';
+import SharedProgramPage from './components/programs/SharedProgramPage';
 import TrendsTab from './components/trends/TrendsTab';
 import TrendsExercisePage from './components/trends/TrendsExercisePage';
 import TrendsRoutinePage from './components/trends/TrendsRoutinePage';
@@ -211,6 +212,8 @@ export default function App() {
             {/* A routine someone shared by link (Duet loop 2). Public: signed out it shows the routine
                 with Sign up / Sign in, which come back here; signed in it opens /app/shared/:code. */}
             <Route path="/r/:code" element={<SharedRoutinePage />} />
+            {/* A program shared by link: the same two doors. */}
+            <Route path="/p/:code" element={<SharedProgramPage />} />
             {/* Where Stripe's hosted checkout (the App Store app's US purchase) lands the BROWSER. */}
             <Route path="/checkout-complete" element={<CheckoutCompletePage />} />
             <Route path="/billing-done" element={<BillingDonePage />} />
@@ -259,6 +262,7 @@ export default function App() {
                 <Route path="routines/program/:programId/edit/add" element={<ProgramBuilder />} />
                 {/* A shared routine inside the app: a /r/ link once signed in, and Explore's cards. */}
                 <Route path="shared/:code" element={<SharedRoutinePage inApp />} />
+                <Route path="shared/program/:code" element={<SharedProgramPage inApp />} />
                 <Route path="play" element={<TimedPlayer />} />
                 {/* Following a family routine on your own phone (phase 6): an invitation's push or
                     email, and a routine's Join, open the player in step from here. */}

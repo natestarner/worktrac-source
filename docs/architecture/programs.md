@@ -63,3 +63,26 @@ as a pure function.
 - **Swap for another routine**, from a workout's sheet on the program's page. Just this time starts the other routine in
   this place, and its entry keeps that name, which is how the page then calls it (`slotName`). Every time changes the
   program, wherever that routine comes up in it.
+
+## Sharing one
+
+A program's link is `/p/{code}`, and it does what a routine's link does: a page anyone can open, a picture in a text
+message, a place on Explore, a copy that is the person's own. Every workout opens to look at before starting, because
+"what am I signing up for" is the question a program raises. "Start this program" makes the copy and starts it, two
+requests: if the second fails the copy is there, on its page, with Start on it. "Add it for later" is only the first.
+
+The routines come along inside the copy and stay off the Routines list: ten extra cards would bury the person's own.
+
+### When its creator changes it
+
+The copy's page says "Huddle updated this program", and See what changed lists it. Nothing happens until the person
+takes it, and then:
+
+- what they have done stays done, and what comes next stays next. A workout added behind them is passed over, not owed;
+- a workout they put in themselves, or swapped for a routine of their own list, stays as they made it;
+- a routine they changed is replaced by the creator's version only if the creator changed that routine too, and the
+  list says so beside it;
+- times around follows the creator. A name or note the person rewrote stays.
+
+A program is matched by its workouts (`program_workouts.source_workout_id`), so a creator can move one to another week
+and it is still the one somebody did.

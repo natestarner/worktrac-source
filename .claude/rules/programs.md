@@ -1,6 +1,7 @@
 ---
 paths:
   - "backend/src/main/java/com/worktrac/backend/program/**"
+  - "backend/src/main/java/com/worktrac/backend/routine/ProgramRoutines.java"
   - "frontend/src/components/programs/**"
   - "frontend/src/hooks/usePrograms*"
   - "frontend/src/lib/programEntries*"
@@ -29,3 +30,17 @@ Story, words and reasons: `docs/architecture/programs.md`. Behind `EarlyAccessFe
 - **Making one is a draft** (`programDraft` in `AppStateContext`, changed only by `programDraft.js`), as a routine's is:
   a refused save loses nothing. A row keeps its workout's `id` wherever it moves, or what people did in it is lost.
 - A done workout is named by its entry (`slotName`): the program may hold another routine there by now.
+
+## Sharing, Explore, updates
+
+- A shared program carries its routines whole and **none of the sharer's ids or routine codes** (`SharedProgramDto`):
+  a program's link must not hand out links to the routines in it.
+- The copy's routines live inside it (`ProgramService.createWithRoutines`, the one way to save a program and its
+  routines together, in one transaction).
+- `programs.version` moves when anything in it changes, a routine it uses included (`markProgramsChanged`): it is what
+  tells a copy that its original has moved on. A routine inside a program never offers an update of its own.
+- **An update never moves the person or undoes anything.** Workouts match by `source_workout_id`; one they added, or
+  swapped for a routine of their own, stays; a workout that lands behind them is written SKIPPED (`ProgramPlace`), and
+  so is one they put there themselves.
+- One set of parts with a routine's link: `SharedLink.jsx`, `SharedCover`, `ShareLinkSheet`, `UpdateSheet`. The facts
+  under a shared program's name are `programFacts`, for the page, Explore's card and the link preview.

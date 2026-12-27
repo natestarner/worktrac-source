@@ -178,6 +178,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 
 ## Sharing by link and Explore
 
+A program's sharing is `programs.md`; both use the same parts.
+
 - A link is `share_code`: 10 random characters from `SecureRandom`. Stopping clears it; sharing again
   makes a new one. The URL comes from the server.
 - **Who may share: `RoutineService#mayShare`** (`canShare`), enforced server-side. Not a routine a

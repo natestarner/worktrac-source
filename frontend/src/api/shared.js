@@ -41,7 +41,41 @@ export function dismissRoutineUpdate(personId, routineId, version) {
   return apiClient.post(`/api/people/${personId}/routines/${routineId}/update/dismiss`, { version });
 }
 
-// Explore: { creator, routines }. Empty routines means no Explore section.
+// ## A program by its link: the same five, answered for a whole program
+
+export function shareProgram(personId, programId) {
+  return apiClient.post(`/api/people/${personId}/programs/${programId}/share`);
+}
+
+export function stopSharingProgram(personId, programId) {
+  return apiClient.delete(`/api/people/${personId}/programs/${programId}/share`);
+}
+
+// { code, name, note, timesAround, sharedBy, creator, workouts: [{ week, routine }], routines }: a workout names
+// its routine by its place in `routines`, each as getSharedRoutine answers it.
+export function getSharedProgram(code) {
+  return apiClient.get(`/api/shared-programs/${encodeURIComponent(code)}`);
+}
+
+// Makes `personId`'s own copy, not started: { program, alreadyHad }.
+export function addSharedProgram(code, personId) {
+  return apiClient.post(`/api/shared-programs/${encodeURIComponent(code)}/add`, { personId });
+}
+
+// utils/programUpdate.js words it.
+export function getProgramUpdate(personId, programId) {
+  return apiClient.get(`/api/people/${personId}/programs/${programId}/update`);
+}
+
+export function takeProgramUpdate(personId, programId, version) {
+  return apiClient.post(`/api/people/${personId}/programs/${programId}/update`, { version });
+}
+
+export function dismissProgramUpdate(personId, programId, version) {
+  return apiClient.post(`/api/people/${personId}/programs/${programId}/update/dismiss`, { version });
+}
+
+// Explore: { creator, routines, programs }. None of either means no Explore section.
 export function getGallery() {
   return apiClient.get('/api/gallery');
 }

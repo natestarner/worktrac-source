@@ -89,7 +89,7 @@ export function trainingDaysText(days) {
 // The line under a workout that is done or skipped: "Monday", "Sunday, done early", "Skipped".
 export function slotStateText(slot, week, now) {
   if (slot.state === SKIPPED) return 'Skipped';
-  const early = week.slots.some((s) => s.place < slot.place && (!s.state || Date.parse(s.entry.happenedAt) > Date.parse(slot.entry.happenedAt)));
+  const early = week.slots.some((s) => s.place < slot.place && s.state !== SKIPPED && (!s.state || Date.parse(s.entry.happenedAt) > Date.parse(slot.entry.happenedAt)));
   return `${dayDone(slot.entry.happenedAt, now)}${early ? ', done early' : ''}`;
 }
 

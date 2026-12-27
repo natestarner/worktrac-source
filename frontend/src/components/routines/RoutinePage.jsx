@@ -11,7 +11,6 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { routineFacts, routineMeta, routineMetaExtra, routineWho } from '../../utils/routineCard';
-import { isTimedRoutine } from '../../utils/timedSteps';
 import { routineTags } from '../../utils/workoutType';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
@@ -28,8 +27,10 @@ import { keepStepChoice } from '../../lib/stepChoice';
 import RoutineDrawings from './RoutineDrawings';
 import RoutineSteps from './RoutineSteps';
 import RoutineUpdateLine from './RoutineUpdate';
+import SharedCover from './SharedCover';
 import ShareSheet from './ShareSheet';
 import TypeLine from './TypeLine';
+import { programPath } from '../programs/programRoutes';
 import { ROUTINES_PATH } from './routineRoutes';
 import { useOpenBuilder } from './useOpenBuilder';
 import { useRoutineStart } from './useRoutineStart';
@@ -58,7 +59,6 @@ export default function RoutinePage() {
   const { routineId: idParam } = useParams();
   const location = useLocation();
   const from = location.state?.from;
-  const goBack = useGoBack(from === 'log' ? '/app/log' : ROUTINES_PATH);
   const { activePersonId } = useAppState();
   const { account, people } = useAuth();
   const { canWritePerson, isMember } = useAccountAccess();
@@ -72,6 +72,8 @@ export default function RoutinePage() {
   const queryClient = useQueryClient();
   const [sharing, setSharing] = useState(false);
   const routine = routines.find((r) => String(r.id) === String(idParam)) ?? null;
+  const home = routine?.programId != null ? programPath(routine.programId) : ROUTINES_PATH;
+  const goBack = useGoBack(from === 'log' ? '/app/log' : home);
   const vocab = accountVocab(account?.vocab);
   // A routine marked for the group that asks nobody who is doing it: with privacy on Private it starts
   // for the person on screen alone, and nothing said why the tag was there (Duet, 2026-12-25). Only for
@@ -110,7 +112,7 @@ export default function RoutinePage() {
           )
         }
       >
-        {BACK_TO[from] ?? '← Routines'}
+        {BACK_TO[from] ?? (routine?.programId != null ? '← Program' : '← Routines')}
       </BackLink>
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
@@ -192,29 +194,17 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
   const who = sharedBy ? `Shared by ${sharedBy}` : routineWho(routine);
 
   if (cover) {
-    // A shared link's page (Duet loop 4), on the dark brand cover (Duet loop 5, N12, option 3): cream
-    // drawing tiles, what kind of workout it is and who it is by, the name, and one plain facts line with
-    // the length in amber, no pill shapes. The steps are the routine page's own.
-    const facts = routineFacts(routine, exerciseById, { full: true });
-    const byHuddle = (sharedBy ?? '').trim().toLowerCase() === 'huddle';
+    // A shared link's page. The steps are the routine page's own.
     return (
       <>
-        <div className="shared-cover">
-          {coverLogo}
-          {routine.exercises.length > 0 && (
-            <div className="shared-cover-drawings" aria-hidden="true">
-              <RoutineDrawings routine={routine} exerciseById={exerciseById} limit={4} />
-            </div>
-          )}
-          <div className="shared-cover-head">
-            <TypeLine className="type-line--cover" tags={tags} others={[byHuddle ? 'By Huddle' : who]} />
-            <h1 className="routine-page-title shared-cover-title">{routine.name}</h1>
-          </div>
-          <p className="shared-cover-facts">
-            <span className="shared-cover-lead">{facts.lead}</span>
-            {facts.rest.map((fact) => ` · ${fact}`).join('')}
-          </p>
-        </div>
+        <SharedCover
+          logo={coverLogo}
+          drawings={routine.exercises.length > 0 && <RoutineDrawings routine={routine} exerciseById={exerciseById} limit={4} />}
+          tags={tags}
+          sharedBy={sharedBy}
+          name={routine.name}
+          facts={routineFacts(routine, exerciseById, { full: true })}
+        />
         <RoutineSteps routine={routine} exerciseById={exerciseById} shared />
       </>
     );
