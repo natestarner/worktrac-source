@@ -132,6 +132,9 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
             Map.entry("workout_sets.person_id", "goes with its workout, which cascades from people"),
             // Cascading or SET NULL foreign keys: the database does it.
             Map.entry("ai_connection_people.person_id", "cascade"),
+            Map.entry("body_weights.person_id", "cascade"),
+            Map.entry("body_weight_consents.person_id", "cascade"),
+            Map.entry("body_weight_consents.confirmed_by_user_id", "set null"),
             Map.entry("check_ins.person_id", "cascade"),
             Map.entry("check_ins.author_user_id", "set null"),
             // The Huddle login behind Explore (V155, Duet loop 2): deleting it empties the setting.
@@ -265,6 +268,14 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
                         .content(objectMapper.writeValueAsString(Map.of("name", "Sweep routine",
                                 "exercises", List.of(Map.of("exerciseId", exerciseId))))))
                 .andExpect(status().isOk());
+        mockMvc.perform(put("/api/people/" + personId + "/body-weight-tracking")
+                        .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("enabled", true, "adult", true))))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(put("/api/people/" + personId + "/body-weights/2026-12-27")
+                        .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("weight", 180, "unit", "lb"))))
+                .andExpect(status().isNoContent());
         mockMvc.perform(post("/api/people/" + personId + "/check-ins")
                         .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("bodyWeight", 180, "bodyWeightUnit", "lb"))))
