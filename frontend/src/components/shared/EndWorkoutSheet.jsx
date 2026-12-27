@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { endWorkoutNow } from '../../lib/endWorkout';
 import { tryHaptic } from '../../lib/haptics';
+import { flattenHistory } from '../../lib/historySync';
 import { noteWorkoutEnded } from '../../lib/reviewPrompt';
 import { declineHouseholdAsk, isHouseholdAskDeclined } from '../../lib/householdAsk';
 import { useAppState } from '../../context/AppStateContext';
@@ -18,6 +19,7 @@ import { localeFormat } from '../../utils/datetime';
 import { runElapsedMs, sessionElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
 import { workoutHeadline, workoutRecords } from '../../utils/workoutHeadline';
 import { nthTimeOf, ordinal } from '../../utils/routineRuns';
+import { usedRoutine } from '../routines/workoutDraft';
 import lockupOnDark from '../../assets/huddle-lockup-horizontal-ondark.svg';
 import AddPersonModal from './AddPersonModal';
 import Button from './Button';
@@ -60,6 +62,12 @@ import ReadOnlyWrap from './ReadOnlyWrap';
 //   Nothing: the question showed the card, and SessionBar says "Workout saved to History" After
 //   "End routine only" the workout carries on, and its card comes again at End workout. The one
 //   exception is "who else trains with you?", when due, asked on "Workout done".
+//
+// ## "End and save as a routine" (Nate, 2026-12-27)
+//
+// Under the two buttons, for a workout done without a routine. The End above, then the routine builder with this
+// workout in it (useSaveAsRoutine), which SessionBar opens: `onClose({ reviewDue, saveAs })`, `saveAs` being the
+// workout's exercises. The household question waits for the next workout, since one thing was asked for.
 //
 // A workout with nothing in it (a mis-tap, every set deleted) gets no card -- "0 exercises · 0
 // sets" would be worse than nothing -- and SessionBar says the plain sentence after the End.
@@ -366,13 +374,19 @@ export default function EndWorkoutSheet({
     [showsRecords, stats.digests, stats.status, workoutId],
   );
 
+  // This workout's exercises, from the same copy the headline is read from, for "End and save as a routine". Left
+  // out for a workout that used a routine, and while this device can't list all of it (its History never loaded):
+  // half a workout would make the wrong routine.
+  const entries = (stats.live ?? flattenHistory(stats.history).find((s) => s.id === sessionId))?.entries ?? [];
+  const canSaveAsRoutine = !routine && hasSets && entries.length >= exerciseCount && !usedRoutine(entries);
+
   // Only while the household is one person, only for whoever can add one (MANAGE_PEOPLE is
   // owner-only, and PersonPillBar hides its button from a member for the same reason), and only
   // until it has been answered. A second person answers it; so does "Just me", which is
   // remembered -- without it, someone who trains alone was asked after every workout, forever.
   const askForPerson = !isMember && (people?.length ?? 0) === 1 && !isHouseholdAskDeclined(account?.id);
 
-  function handleEnd() {
+  function handleEnd({ saveAs = null } = {}) {
     // Captured first, while the workout is still live in every cache it is read from.
     const captured = { tiles: asking?.tiles ?? tiles, headline };
     for (const id of [personId, ...alsoEnds]) endWorkoutOf(id);
@@ -384,11 +398,11 @@ export default function EndWorkoutSheet({
     const reviewDue = noteWorkoutEnded({ setCount });
     const hadSets = !!captured.tiles;
     // The question showed the card, so "Workout done" follows only to ask the household question.
-    const staysOpen = hadSets && askForPerson;
+    const staysOpen = hadSets && askForPerson && !saveAs;
     // staysOpen: the card follows, so SessionBar adds no toast ("Workout done" is the confirmation).
     onEnded({ hadSets, staysOpen });
     if (staysOpen) setDone({ ...captured, reviewDue });
-    else onClose({ reviewDue });
+    else onClose(saveAs ? { reviewDue, saveAs } : { reviewDue });
   }
 
   // One person's End, the same for the person on screen and anyone ending with them.
@@ -493,7 +507,7 @@ export default function EndWorkoutSheet({
               Keep logging
             </Button>
             <ReadOnlyWrap personId={personId}>
-              <Button variant="primary" size="lg" onClick={handleEnd} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
+              <Button variant="primary" size="lg" onClick={() => handleEnd()} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
                 {alsoEnds.length > 0 ? 'End workouts' : 'End workout'}
               </Button>
             </ReadOnlyWrap>
@@ -512,7 +526,7 @@ export default function EndWorkoutSheet({
             personId={personId}
             canEndWorkout={canEndWorkout}
             everyone={alsoEnds.length > 0}
-            onEndBoth={handleEnd}
+            onEndBoth={() => handleEnd()}
             onEndRoutineOnly={onEndRoutineOnly}
             onBack={routine.saved ? null : onCancel}
           />
@@ -543,14 +557,20 @@ export default function EndWorkoutSheet({
           <p style={{ margin: '0 0 var(--space-5)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
             You can keep going any time. Logging another set later will simply start a new workout.
           </p>
+          {/* The slimmer inset for the reason above: End workout ran past the card's edge at 320px. */}
           <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-            <Button variant="quiet" size="lg" onClick={onCancel} style={{ flex: 1 }}>
+            <Button variant="quiet" size="lg" onClick={onCancel} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
               Cancel
             </Button>
-            <Button variant="primary" size="lg" onClick={handleEnd} style={{ flex: 1 }}>
+            <Button variant="primary" size="lg" onClick={() => handleEnd()} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
               End workout
             </Button>
           </div>
+          {canSaveAsRoutine && (
+            <Button variant="ghost" fullWidth onClick={() => handleEnd({ saveAs: entries })} style={{ marginTop: 'var(--space-2)' }}>
+              End and save as a routine
+            </Button>
+          )}
         </>
       )}
     </Modal>

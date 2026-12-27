@@ -95,6 +95,7 @@ import {
   copyRestToSection,
   draftFromRoutine,
   duplicateRow,
+  hasUnsavedExercise,
   isDraftDirty,
   isUsableDraft,
   moveRow,
@@ -114,6 +115,7 @@ import {
   splitTargets,
   targetUnitOf,
   targetsRequest,
+  withSavedExercises,
 } from './routineDraft';
 import { suggestedType } from '../../utils/workoutType';
 import { ROUTINES_PATH, addExercisesPath, builderPath, builderRouteFromPath } from './routineRoutes';
@@ -217,6 +219,12 @@ export default function RoutineBuilder() {
     navigate(builderPath(routineDraft.routineId), { replace: true });
   }, [draftElsewhereDirty, routineDraft, navigate]);
 
+  // An exercise made offline gets its real id when it is saved, and the catalog's row changes to it then: the
+  // draft's row follows, or it loses its name and picture.
+  useEffect(() => {
+    if (draftHere && withSavedExercises(routineDraft) !== routineDraft) updateRoutineDraft(withSavedExercises);
+  }, [draftHere, routineDraft, catalog, updateRoutineDraft]);
+
   // Opened from a list scrolled down, it would otherwise open part way down too, as a routine's page did.
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -230,7 +238,11 @@ export default function RoutineBuilder() {
   // button flashing its saving state first (lower test pass, Dec 4).
   function handleSave() {
     if (!draft.editable) return saveTargets(targetsRequest(draft, account?.defaultUnit));
-    const request = routineRequest(draft, account?.defaultUnit, exerciseOf);
+    if (hasUnsavedExercise(draft)) {
+      showToast('A new exercise in this routine is still being saved. Try again in a moment.');
+      return;
+    }
+    const request = routineRequest(withSavedExercises(draft), account?.defaultUnit, exerciseOf);
     if (!request.name || request.exercises.length === 0) {
       setNameError(!request.name);
       setExercisesError(request.exercises.length === 0 ? 'Add at least one exercise.' : null);

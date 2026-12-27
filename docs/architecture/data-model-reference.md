@@ -565,6 +565,22 @@ dialog that held the routine, the search and its results in one scrolling panel 
 - **New routine over an unsaved NEW routine asks** ("Discard changes?"), like Edit on another
   routine; Cancel keeps it for the Unsaved changes card's Continue. The Log tab's "Start a routine"
   list marks a routine with unsaved edits ("Unsaved edits"), because starting it runs the saved one.
+- **"Save as a routine"** (Nate, 2026-12-27: "I like this ... In the end workout card?") opens the builder with a
+  workout already in it. `workoutDraft.js#draftFromWorkout` makes the draft: each exercise once, in the order it
+  was first logged, with how many sets were done, named after `suggestedType` ("Lower body", then "Lower body 2").
+  - Not the weights and reps. A target stays put, so Log would keep opening at that day's numbers after the person
+    had passed them; a step without one fills in last time's.
+  - From the end-workout card ("End and save as a routine") only where no set was logged in a routine, and only
+    when the device can list the whole workout (its History loaded). It ends the workout like any End, then
+    `SessionBar` opens the builder in place of the household question, the rating ask and the forced update.
+  - From History, a workout's ⋯, on every workout for whoever may write that person: one done in a routine can
+    have had more in it. Always the whole workout, a search or not.
+  - An unsaved routine is asked about first (`useOpenBuilder#openDraft`). Cancel keeps the draft, as for any new
+    routine: with no signal, saving later is the point.
+  - An exercise made offline is in the draft under its device id. The builder swaps in the real one when it
+    lands, and Save waits for it (`withSavedExercises`).
+  - An exercise deleted since is left out, and a toast names it.
+  - `parity-save-as-routine.spec.ts`.
 - **Each step shows the exercise's picture** (`ExerciseThumb` at 38px since the compact rows, between grip and
   name, so the row is no taller; Nate, 2026-12-04). **Look exercises up with the CATALOG row
   winning** over the person's own list: a `PersonExerciseDto` carries no `imageKey` and no muscles,

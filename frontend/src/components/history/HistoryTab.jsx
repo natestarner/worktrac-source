@@ -22,6 +22,7 @@ import PullToRefresh from './PullToRefresh';
 import { jumpAndSettle } from '../../lib/jumpAndSettle';
 import { useGrowingList } from './useGrowingList';
 import { DEFAULT_ROW_WIDTH, estimatedSessionBlockHeight } from './blockHeightEstimate';
+import { useSaveAsRoutine } from '../routines/useSaveAsRoutine';
 import { formatRunLength, groupByRoutine, secondsBetween } from '../../utils/routineRuns';
 import BackLink from '../shared/BackLink';
 import ChartHelp from '../shared/ChartHelp';
@@ -162,6 +163,8 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   const [backTo] = useState(initialDates?.backTo ?? null);
   const [showPastSessionModal, setShowPastSessionModal] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  // The workout whose own ··· menu is open, or null.
+  const [workoutMenu, setWorkoutMenu] = useState(null);
   // The row whose destination chooser is open, or null -- one modal for the whole list rather
   // than one per row, mirroring PRsTab's identical `navTarget` (see its header comment for why a
   // record/entry now leads two useful places and neither is obviously the default).
@@ -606,6 +609,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
             prSetMarks={prSetMarks}
             prSessionMarks={prSessionMarks}
             onEdit={handleEdit}
+            onMenu={canWritePerson(activePersonId) ? setWorkoutMenu : null}
             onOptions={openExerciseOptions}
             setSessionRef={setSessionRef}
             rowWidth={rowWidth}
@@ -696,6 +700,8 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
         </Modal>
       )}
 
+      {workoutMenu && <WorkoutMenu session={workoutMenu} personId={activePersonId} onClose={() => setWorkoutMenu(null)} />}
+
       {/* The destination chooser -- see PRsTab.jsx's identical `navTarget` modal, which this
           mirrors deliberately: a tapped exercise now leads two useful places (stay here, filtered,
           or jump to its progress chart) and neither is obviously the default. */}
@@ -738,6 +744,32 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   );
 }
 
+// A workout's own ··· menu. Not greyed out offline: it only opens the builder (useSaveAsRoutine).
+function WorkoutMenu({ session, personId, onClose }) {
+  const saveAsRoutine = useSaveAsRoutine(personId);
+  return (
+    <Modal title={formatDayHeading(toLocalDateStr(session.startedAt))} onClose={onClose} align="bottom" width={480}>
+      <div className="routine-menu">
+        <button
+          type="button"
+          className="routine-menu-item pressable"
+          onClick={() => {
+            onClose();
+            // The whole workout's, never `entries`, which a search has cut down.
+            saveAsRoutine(session.entries);
+          }}
+        >
+          <span>
+            <IconClipboardList size={18} />
+            Save as a routine
+          </span>
+          <small>Its exercises, in this order, to start again any time.</small>
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 // One workout on History. Memoized, with every prop stable across renders of the list, so drawing
 // the next page (useGrowingList) renders only the new blocks: before this, each page re-rendered
 // every block already drawn, and a page's cost grew with how far down the list it was (220ms ->
@@ -752,11 +784,13 @@ const SessionBlock = memo(function SessionBlock({
   prSetMarks,
   prSessionMarks,
   onEdit,
+  onMenu,
   onOptions,
   setSessionRef,
   rowWidth,
 }) {
   const groups = groupByRoutine(session, entries);
+  const day = formatDayHeading(toLocalDateStr(session.startedAt));
   return (
     <div
       ref={(el) => setSessionRef(session.id, el)}
@@ -772,7 +806,7 @@ const SessionBlock = memo(function SessionBlock({
       <div className="history-card">
         <div className="history-card-head">
           <div className="history-block-heading">
-            <h2 className="history-block-label">{formatDayHeading(toLocalDateStr(session.startedAt))}</h2>
+            <h2 className="history-block-label">{day}</h2>
             <div className="history-block-time">{sessionTimeLabel(session)}</div>
           </div>
           <ReadOnlyWrap personId={activePersonId}>
@@ -780,6 +814,11 @@ const SessionBlock = memo(function SessionBlock({
               Edit
             </button>
           </ReadOnlyWrap>
+          {onMenu && (
+            <button type="button" onClick={() => onMenu(session)} className="history-more pressable" aria-label={`More: ${day}`} aria-haspopup="dialog">
+              <IconEllipsis size={18} aria-hidden="true" />
+            </button>
+          )}
         </div>
         {groups.map((group) => (
           <div key={`${group.kind}-${group.name}`} className="history-group">

@@ -12,7 +12,7 @@ import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { routineFacts, routineMeta, routineMetaExtra, routineWho } from '../../utils/routineCard';
 import { isTimedRoutine } from '../../utils/timedSteps';
-import { routineTags } from '../../utils/workoutType';
+import { routineTags, sameTag } from '../../utils/workoutType';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
@@ -188,7 +188,7 @@ export default function RoutinePage() {
 // Exported for the shared routine page (SharedRoutinePage), which draws the same body with "Shared by
 // Pat S." in the who line.
 export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null, onChoose = null }) {
-  const tags = routineTags(routine, (id) => exerciseById?.get(id));
+  const tags = routineTags(routine, (id) => exerciseById?.get(id)).filter((tag) => !sameTag(tag, routine.name));
   const who = sharedBy ? `Shared by ${sharedBy}` : routineWho(routine);
 
   if (cover) {

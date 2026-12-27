@@ -508,7 +508,8 @@ export default function HelpTab() {
           When you&rsquo;re done, tap <T>End workout</T> in that bar (just <T>End</T> on a phone). Huddle shows what the
           workout came to and asks whether to end it; tap <T>End workout</T> again to finish, or{' '}
           <T>Cancel</T> to keep going. Logging another set any time afterwards simply starts a new
-          one.
+          one. To do the same workout again another day, tap <T>End and save as a routine</T> (see{' '}
+          <Jump to="routines">Routines</Jump>).
         </p>
 
         <Note title="If you forget to end it">
@@ -680,6 +681,12 @@ export default function HelpTab() {
           works. An exercise can appear more than once; each position is its own step, so a routine
           that opens and closes with the same movement works fine. To change one, open its{' '}
           <T>&#8943;</T> menu (or its page) and tap <T>Edit</T>.
+        </p>
+        <p>
+          Or start from a workout you&rsquo;ve done. When you end one that didn&rsquo;t use a routine, tap{' '}
+          <T>End and save as a routine</T>. For an older one, open <T>History</T>, tap its <T>&#8943;</T>, then{' '}
+          <T>Save as a routine</T>. A new routine opens with the exercises in the order you did them and how
+          many sets of each, warm-ups not counted. Change anything you like, then tap <T>Save</T>.
         </p>
         <p>
           Saving needs a connection, but nothing is lost without one. What you&rsquo;ve built stays

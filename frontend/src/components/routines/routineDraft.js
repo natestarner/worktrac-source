@@ -1,3 +1,4 @@
+import { isTempExerciseId, resolveExerciseId } from '../../lib/exerciseIdMap';
 import { formatRestTime } from '../../utils/datetime';
 import { arrayMove } from '@dnd-kit/sortable';
 import {
@@ -609,6 +610,16 @@ function circuitRequests(draft) {
     restAfterUntilReady: c.restAfterUntilReady === true,
   }));
 }
+
+// The draft with the server's id for every exercise made on this device that has one by now (lib/exerciseIdMap.js),
+// and whether any is still waiting for its own: a workout with a new exercise in it, saved as a routine offline.
+// The same draft where there is nothing to change.
+export function withSavedExercises(draft) {
+  if (!draft.rows.some((r) => resolveExerciseId(r.exerciseId) !== r.exerciseId)) return draft;
+  return { ...draft, rows: draft.rows.map((r) => ({ ...r, exerciseId: resolveExerciseId(r.exerciseId) })) };
+}
+
+export const hasUnsavedExercise = (draft) => withSavedExercises(draft).rows.some((r) => isTempExerciseId(r.exerciseId));
 
 // The create/update request. Duplicates are kept in order: the server stores one row per position.
 // `routineType` is always sent: it is what tells the server this build sends the steps' settings,

@@ -2,7 +2,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { lastDoneLine, routineFacts, routineWho } from '../../utils/routineCard';
-import { routineTags } from '../../utils/workoutType';
+import { routineTags, sameTag } from '../../utils/workoutType';
 import Card from '../shared/Card';
 import IconButton from '../shared/IconButton';
 import { IconEllipsis, IconLock, IconPlay } from '../shared/icons';
@@ -38,7 +38,8 @@ export default function RoutineCard({ routine, personId, exerciseById, onOpen, o
     <Card className="routine-card" data-testid="routine-card" data-routine-id={routine.id}>
       <TypeLine
         fit
-        tags={routineTags(routine, (id) => exerciseById?.get(id))}
+        // Not a second time over a routine that is called that, as one saved from a workout is.
+        tags={routineTags(routine, (id) => exerciseById?.get(id)).filter((tag) => !sameTag(tag, routine.name))}
         others={[
           routine.family === true && capitalize(accountVocab(account?.vocab).group),
           // One source: "From Huddle" before "Managed by Nate", which the page still says.
