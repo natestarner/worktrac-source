@@ -289,7 +289,7 @@ names and small corrections:
   Press (Nate's example), Seated Overhead Dumbbell Tricep Extension, Seated Smith Machine Shoulder Press,
   Wide-Grip Pull-up, Leg Press Calf Raise, Incline Treadmill Walk. **Sets already logged stay where they
   were**: nothing says which version an old set was. Their other names moved with them.
-- **Swim, Hike and Sprint take a distance** (`distance_style`, V177): Swim per 500 m, the others as pace.
+- **Swim, Hike and Sprint take a distance** (`distance_style`, V177): Swim per 500 m, the others as pace. They have no how-to video on purpose.
 - **High Knees and Butt Kicks stop counting toward muscles**, like Jump Rope.
 - **Tibialis Raise says calves**, as the kettlebell one does: there is no shin muscle to name.
 - Sixteen drawings and four corrected ones were pieced together by code from Huddle's own.
