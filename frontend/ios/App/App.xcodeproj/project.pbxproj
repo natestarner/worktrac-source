@@ -63,7 +63,6 @@
 		C0DE5F000000000000000016 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000004 /* Assets.xcassets */; };
 		C0DE5F000000000000000017 /* barbell-overhead-press.webp in Resources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000005 /* barbell-overhead-press.webp */; };
 		C0DE5F000000000000000018 /* barbell-back-squat.webp in Resources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000006 /* barbell-back-squat.webp */; };
-		C0DE5F000000000000000019 /* pull-up.webp in Resources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000007 /* pull-up.webp */; };
 		C0DE5F000000000000000041 /* WeekRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000031 /* WeekRules.swift */; };
 		C0DE5F000000000000000042 /* WeekRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000031 /* WeekRules.swift */; };
 		C0DE5F000000000000000043 /* WeekStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE5F000000000000000032 /* WeekStore.swift */; };
@@ -191,7 +190,6 @@
 		C0DE5F000000000000000004 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		C0DE5F000000000000000005 /* barbell-overhead-press.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "barbell-overhead-press.webp"; path = "../../public/exercise-images/barbell-overhead-press.webp"; sourceTree = SOURCE_ROOT; };
 		C0DE5F000000000000000006 /* barbell-back-squat.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "barbell-back-squat.webp"; path = "../../public/exercise-images/barbell-back-squat.webp"; sourceTree = SOURCE_ROOT; };
-		C0DE5F000000000000000007 /* pull-up.webp */ = {isa = PBXFileReference; lastKnownFileType = file; name = "pull-up.webp"; path = "../../public/exercise-images/pull-up.webp"; sourceTree = SOURCE_ROOT; };
 		C0DE5F000000000000000031 /* WeekRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekRules.swift; sourceTree = "<group>"; };
 		C0DE5F000000000000000032 /* WeekStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekStore.swift; sourceTree = "<group>"; };
 		C0DE5F000000000000000033 /* WidgetsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetsPlugin.swift; sourceTree = "<group>"; };
@@ -310,7 +308,6 @@
 				C0DE5F000000000000000004 /* Assets.xcassets */,
 				C0DE5F000000000000000005 /* barbell-overhead-press.webp */,
 				C0DE5F000000000000000006 /* barbell-back-squat.webp */,
-				C0DE5F000000000000000007 /* pull-up.webp */,
 				C0DE10000000000000000007 /* Info.plist */,
 			);
 			path = HuddleWidgets;
@@ -514,7 +511,6 @@
 				C0DE5F000000000000000016 /* Assets.xcassets in Resources */,
 				C0DE5F000000000000000017 /* barbell-overhead-press.webp in Resources */,
 				C0DE5F000000000000000018 /* barbell-back-squat.webp in Resources */,
-				C0DE5F000000000000000019 /* pull-up.webp in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

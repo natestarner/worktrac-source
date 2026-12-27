@@ -142,6 +142,14 @@ struct WeekColors {
     }
 }
 
+/// How much taller this phone's widget is than the smallest iPhone's, from 0 to 1 on the largest. Everything grows
+/// with it, so the room goes to the numbers, the days and the bars rather than to a gap between them.
+private struct Room {
+    let extra: CGFloat
+    init(_ size: CGSize) { extra = min(1, max(0, (size.height - 109) / 29)) }
+    func from(_ smallest: CGFloat, to largest: CGFloat) -> CGFloat { smallest + (largest - smallest) * extra }
+}
+
 struct WeekSmall: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.widgetRenderingMode) private var mode
@@ -149,33 +157,39 @@ struct WeekSmall: View {
     let week: Week
 
     var body: some View {
-        let colors = WeekColors(scheme, mode)
+        GeometryReader { space in
+            card(WeekColors(scheme, mode), Room(space.size), width: space.size.width)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+
+    private func card(_ colors: WeekColors, _ room: Room, width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Text(person.name.prefix(1).uppercased())
-                    .font(.system(size: 10.5, weight: .bold))
+                    .font(.system(size: room.from(10.5, to: 11.5), weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: 20, height: 20)
+                    .frame(width: room.from(20, to: 22), height: room.from(20, to: 22))
                     .background(Circle().fill(mode == .fullColor ? Color(hex: person.color) : colors.dot))
                 Text(who).font(.system(size: 12, weight: .medium)).foregroundStyle(colors.muted).lineLimit(1)
             }
             .privacySensitive()
-            headline(colors).padding(.top, 5)
+            headline(colors, room).padding(.top, room.from(5, to: 7))
             Spacer(minLength: 4)
-            DayRow(week: week, colors: colors)
+            // Never wider than the card: seven full-size days are, on the smallest phone.
+            DayRow(week: week, colors: colors, size: min(room.from(16, to: 18), (width - 6) / 7), letters: room.from(9.5, to: 10.5))
             if let streak = week.streak {
                 Label(streak, systemImage: "flame")
                     .labelStyle(Tight())
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: room.from(12, to: 12.5), weight: .semibold))
                     .foregroundStyle(colors.accent)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                    .padding(.top, 8)
+                    .padding(.top, room.from(8, to: 9))
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
     }
 
     private var who: String {
@@ -183,14 +197,14 @@ struct WeekSmall: View {
         return person.name
     }
 
-    @ViewBuilder private func headline(_ colors: WeekColors) -> some View {
+    @ViewBuilder private func headline(_ colors: WeekColors, _ room: Room) -> some View {
         switch week.headline {
         case .workouts(let count):
-            Count(count, count == 1 ? "workout" : "workouts", colors: colors).widgetAccentable()
+            Count(count, count == 1 ? "workout" : "workouts", size: room.from(27, to: 32), colors: colors).widgetAccentable()
         case .last(let day):
             VStack(alignment: .leading, spacing: 0) {
                 Text("Last workout").font(.system(size: 12, weight: .medium)).foregroundStyle(colors.muted)
-                Text(Day.text(day, "EEE, MMM d")).font(.system(size: 19, weight: .bold)).foregroundStyle(colors.ink)
+                Text(Day.text(day, "EEE, MMM d")).font(.system(size: room.from(19, to: 21), weight: .bold)).foregroundStyle(colors.ink)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
         case .first:
@@ -224,16 +238,20 @@ struct WeekMedium: View {
             // Nothing to draw for somebody new, or back after a long time.
             if week.inBars > 0 {
                 Rectangle().fill(colors.rule).frame(width: 1)
-                VStack(alignment: .leading, spacing: 0) {
-                    summary(colors)
-                    Spacer(minLength: 6)
-                    Bars(week: week, colors: colors)
-                    HStack {
-                        Text(Day.text(week.barsFrom, "MMM d"))
-                        Spacer()
-                        Text("This week")
+                GeometryReader { space in
+                    let room = Room(space.size)
+                    VStack(alignment: .leading, spacing: 0) {
+                        // The words first, whole, then the bars with what is left, and the gap takes only what they don't.
+                        summary(colors, room).layoutPriority(2)
+                        Spacer(minLength: 8)
+                        Bars(week: week, colors: colors).frame(maxHeight: room.from(50, to: 80)).layoutPriority(1)
+                        HStack {
+                            Text(Day.text(week.barsFrom, "MMM d"))
+                            Spacer()
+                            Text("This week")
+                        }
+                        .font(.system(size: 10.5, weight: .medium)).foregroundStyle(colors.muted).padding(.top, 4).layoutPriority(2)
                     }
-                    .font(.system(size: 10.5, weight: .medium)).foregroundStyle(colors.muted).padding(.top, 4)
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(spoken)
@@ -241,14 +259,15 @@ struct WeekMedium: View {
         }
     }
 
-    @ViewBuilder private func summary(_ colors: WeekColors) -> some View {
+    @ViewBuilder private func summary(_ colors: WeekColors, _ room: Room) -> some View {
         if let sets = week.sets {
             // Both smaller together where a big week is too wide: one alone shrank to "12…".
             ViewThatFits(in: .horizontal) {
-                counts(sets, size: 20, spacing: 14, colors)
+                counts(sets, size: room.from(20, to: 22), spacing: 14, colors)
+                counts(sets, size: 18, spacing: 10, colors)
                 counts(sets, size: 16, spacing: 8, colors)
             }
-            .frame(height: 24)
+            .frame(height: room.from(24, to: 26))
         } else {
             VStack(alignment: .leading, spacing: 5) {
                 Text("Last 12 weeks").font(.system(size: 12, weight: .medium)).foregroundStyle(colors.muted).frame(height: 20)
@@ -316,7 +335,7 @@ private struct Count: View {
 
     var body: some View {
         (Text("\(number)").font(.system(size: size, weight: .bold)).foregroundColor(colors.ink)
-            + Text(" \(word)").font(.system(size: size > 20 ? 14.5 : size * 0.65, weight: .semibold)).foregroundColor(colors.muted))
+            + Text(" \(word)").font(.system(size: size > 24 ? size * 0.54 : size * 0.65, weight: .semibold)).foregroundColor(colors.muted))
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -327,6 +346,8 @@ private struct Count: View {
 private struct DayRow: View {
     let week: Week
     let colors: WeekColors
+    let size: CGFloat
+    let letters: CGFloat
 
     var body: some View {
         HStack(spacing: 0) {
@@ -334,17 +355,17 @@ private struct DayRow: View {
                 if day > 0 { Spacer(minLength: 1) }
                 VStack(spacing: 3) {
                     Text(String(Array("MTWTFSS")[day]))
-                        .font(.system(size: 9.5, weight: .semibold))
+                        .font(.system(size: letters, weight: .semibold))
                         .foregroundStyle(day == week.today ? colors.ink : colors.muted)
                     ZStack {
                         Circle().fill(week.trained[day] ? colors.on : colors.dot)
                         if week.trained[day] {
-                            Image(systemName: "checkmark").font(.system(size: 7.5, weight: .heavy)).foregroundStyle(.white)
+                            Image(systemName: "checkmark").font(.system(size: size * 0.47, weight: .heavy)).foregroundStyle(.white)
                         } else if day == week.today {
                             Circle().strokeBorder(colors.on, lineWidth: 1.5)
                         }
                     }
-                    .frame(width: 16, height: 16)
+                    .frame(width: size, height: size)
                 }
             }
         }
@@ -367,7 +388,6 @@ private struct Bars: View {
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
         }
-        .frame(maxHeight: 50)
         .widgetAccentable()
     }
 }

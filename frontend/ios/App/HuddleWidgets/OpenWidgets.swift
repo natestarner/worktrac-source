@@ -95,13 +95,14 @@ enum StartColors {
 struct StartRoutineCard: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.widgetRenderingMode) private var mode
-    static let drawings = ["barbell-overhead-press", "barbell-back-squat", "pull-up"]
+    /// Two, not three: large enough to fill the card, where three left its middle empty (Nate, 2026-12-27).
+    static let drawings = ["barbell-overhead-press", "barbell-back-squat"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 5) {
+            HStack(spacing: 6) {
                 ForEach(Self.drawings, id: \.self) { name in
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(plain ? StartColors.tile(scheme) : .white.opacity(0.18))
                         .aspectRatio(1, contentMode: .fit)
                         .overlay { drawing(name) }
