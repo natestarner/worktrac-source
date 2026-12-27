@@ -96,7 +96,8 @@ duplicates "Next exercise" leaves the exercise unchanged, and both write to one 
   starts from (`log-entry.md`); there is no Target line. Only at the step's own exercise.
 - **A suggested weight is an offer on that page, never a prefill** (`utils/suggestedTarget.js`; Nate, 2026-12-26): the set
   opens at the target, and only a tap moves the target itself (`lib/raiseTarget.js`, queued). Never down, never in place
-  of the record hint. The write says what the target WAS, so a stale one does nothing.
+  of the record hint. The write says what the target WAS, so a stale one does nothing. A lift at two steps: only the
+  heavier one's (`isHeaviestStep`).
 - **Swap changes the exercise at a step, never the step**: `routineSwaps` by position, gone when the routine ends;
   "Keep for next time" also queues the choice (`lib/stepChoice.js`). Sets already logged there still count.
 - **The Target line is a TIMED routine's, is text and never prefills**, read by position. It adds time, rest (`restAfter`) and note through `timedSteps.js#formatStepTarget`. No countdown here.

@@ -997,6 +997,10 @@ belongs to the record, so the button has none.
   set at the target or better in the last workout, warm-ups aside. Up by the person's weight step, or one more rep where
   that step is over a tenth of the weight. From what they really did when that was more than the target. Nothing after
   28 days, on an assisted machine, where the sets differ, or once a set is logged at the step.
+- **A routine with the same lift at two steps offers it at the heavier one only** (`isHeaviestStep`). Last time's sets don't
+  say which step they were logged at, so 3 × 8 at 100 lb and later at 80 lb offered 105 at the lighter one (Fable's review,
+  2026-12-27). Sets from a lighter step never reach the heavier target. On a tie, or where the other step has no weight,
+  neither offers. A step where the lift is another choice counts too.
 - **Taking it moves the TARGET**, so the prefill, the Watch and the next workout follow with nothing new to read. A number
   typed before the tap gives way to it. "+2.5" and Undo stand until the first set; they are this screen's own state,
   so leaving it keeps the new target and drops the Undo.

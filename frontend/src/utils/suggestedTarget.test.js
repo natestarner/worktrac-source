@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { suggestTarget, suggestionGain, suggestionLabel } from './suggestedTarget';
+import { isHeaviestStep, suggestTarget, suggestionGain, suggestionLabel } from './suggestedTarget';
 
 const NOW = new Date('2026-12-27T12:00:00Z').getTime();
 const set = (weight, reps, extra) => ({ weight, reps, unit: 'lb', ...extra });
@@ -90,5 +90,44 @@ describe('suggestTarget', () => {
 
   it('stops at the most a box takes', () => {
     expect(suggest({ target: target(9999, 10), lastSession: last(times(3, set(9999, 10))) })).toBeNull();
+  });
+});
+
+// Last time's sets don't say which step they were logged at.
+describe('isHeaviestStep', () => {
+  const step = (exerciseId, targetWeight, extra) => ({ exerciseId, exerciseName: `Lift ${exerciseId}`, targetWeight, targetReps: 8, targetUnit: 'lb', ...extra });
+  const at = (index, ...exercises) => isHeaviestStep({ exercises }, index, exercises[index]);
+
+  it('is every step whose lift the routine has once', () => {
+    expect(at(0, step(1, 100), step(2, 135))).toBe(true);
+    expect(at(1, step(1, 100), step(2, 135))).toBe(true);
+  });
+
+  it('is the heavier of two with the same lift, and never the lighter', () => {
+    expect(at(0, step(1, 135), step(1, 95))).toBe(true);
+    expect(at(1, step(1, 135), step(1, 95))).toBe(false);
+    // 60 kg is 132 lb.
+    expect(at(1, step(1, 135), step(1, 60, { targetUnit: 'kg' }))).toBe(false);
+    expect(at(1, step(1, 130), step(1, 60, { targetUnit: 'kg' }))).toBe(true);
+  });
+
+  it('is neither when they weigh the same, or the other one has no weight', () => {
+    expect(at(0, step(1, 135), step(1, 135))).toBe(false);
+    expect(at(1, step(1, 135), step(1, 135))).toBe(false);
+    expect(at(0, step(1, 135), step(1, null))).toBe(false);
+  });
+
+  it("goes by the heaviest of another step's sets", () => {
+    const sets = [95, 140].map((targetWeight) => ({ targetWeight, targetReps: 8, targetUnit: 'lb' }));
+    expect(at(0, step(1, 135), step(1, 95, { targetSetCount: 2, targetSets: sets }))).toBe(false);
+    expect(at(0, step(1, 145), step(1, 95, { targetSetCount: 2, targetSets: sets }))).toBe(true);
+  });
+
+  it('counts a step where the lift is another choice', () => {
+    const choice = { alternatives: [{ exerciseId: 1, exerciseName: 'Lift 1' }] };
+    const theirs = (targetWeight) => ({ ...choice, alternativeTargets: [{ exerciseId: 1, targetWeight, targetReps: 8, targetUnit: 'lb' }] });
+    expect(at(0, step(1, 100), step(2, 50, choice))).toBe(false);
+    expect(at(0, step(1, 100), step(2, 50, theirs(80)))).toBe(true);
+    expect(at(0, step(1, 100), step(2, 50, theirs(120)))).toBe(false);
   });
 });
