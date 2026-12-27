@@ -280,6 +280,22 @@ duplicates and one bad drawing listed in `docs/exercise-library-expansion.md`. B
 - **"BOSU" and "Suspension" are other names**, so either brand or plain word finds the exercise.
 - Both web picture caches went from 600 entries to 900, above the library's new size.
 
+## The 2026-12-27 review (V190-V194)
+
+Batch 4: 34 exercises (716 to 750) from a review of the whole library Nate asked for, plus 200 or so other
+names and small corrections:
+
+- **Versions that shared one exercise are split** where lifters track them apart: Seated Dumbbell Overhead
+  Press (Nate's example), Seated Overhead Dumbbell Tricep Extension, Seated Smith Machine Shoulder Press,
+  Wide-Grip Pull-up, Leg Press Calf Raise, Incline Treadmill Walk. **Sets already logged stay where they
+  were**: nothing says which version an old set was. Their other names moved with them.
+- **Swim, Hike and Sprint take a distance** (`distance_style`, V177): Swim per 500 m, the others as pace. They have no how-to video on purpose.
+- **High Knees and Butt Kicks stop counting toward muscles**, like Jump Rope.
+- **Tibialis Raise says calves**, as the kettlebell one does: there is no shin muscle to name.
+- Sixteen drawings and four corrected ones were pieced together by code from Huddle's own.
+- Waiting for RepDB to release their drawings: Marching in Place, Figure 4 Stretch, and the quad, hamstring,
+  glute and IT band foam rolls.
+
 ## The 2026-11-30 library expansion and video backfill (V115-V120)
 
 103 exercises joined the library (213 to 316), reviewed with Nate. After this every library

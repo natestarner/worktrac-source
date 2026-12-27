@@ -297,7 +297,6 @@ Left out: Weighted Wall Crunch, because RepDB's drawing shows neither a wall nor
 Same exercise as one Huddle has or one in batch 1 or 2, under another name. The name goes into search instead.
 
 - Jackknife Sit-up (V-Up)
-- Seated Dumbbell Tricep Extension (Overhead Dumbbell Tricep Extension)
 - Single Dumbbell Svend Press (Dumbbell Svend Press: RepDB draws one dumbbell for both)
 - Bench Couch Stretch (Bench Bulgarian Split Stretch, which is what a couch stretch looks like)
 - Machine Calf Raise (Standing Calf Raise)
@@ -305,12 +304,13 @@ Same exercise as one Huddle has or one in batch 1 or 2, under another name. The 
 - Barbell Box Squat (Box Squat)
 - Skull Crusher and Lying Tricep Extension (EZ-Bar Skull Crusher)
 - Dumbbell Reverse Fly (Dumbbell Rear Delt Fly)
-- Seated Dumbbell Press (Dumbbell Overhead Press)
-- Seated Smith Machine Shoulder Press (Smith Machine Shoulder Press)
 - Overhead dumbbell "Tricep Extension" (Overhead Dumbbell Tricep Extension)
 - Single-Arm Tricep Pushdown (Single-Arm Cable Tricep Extension)
-- Weighted Pull-up and Wide-Grip Pull-up (Pull-up)
+- Weighted Pull-up (Pull-up)
 - Weighted Dips (Chest Dip)
 - Wrist Curl (Barbell or Dumbbell Wrist Curl)
 - Rings Inverted Row (Ring Row)
 - Deep Squat Hold, Locust Pose, Ring Dead Hang, Kettlebell Farmer's Walk, Kettlebell Overhead Carry (already other names)
+
+The seated dumbbell press, seated tricep extension, seated Smith press and wide-grip pull-up were on this list
+until 2026-12-27, when Nate asked for them as exercises of their own (V190).
