@@ -137,6 +137,7 @@ class LibraryExerciseAliasesTest extends AbstractIntegrationTest {
         // V171 (2026-12-23) gave 93 of the 173 V169 added other names.
         // V192 (2026-12-27) gave most of the 34 V190 added other names, and more to 113 earlier ones.
         // V202 (2026-12-27) gave everyday names to 51, 16 of them for the first time.
-        assertEquals(423, described);
+        // V212 (2026-12-27) gave all 38 V210 added other names, 3 of them moved from Jumping Jack.
+        assertEquals(461, described);
     }
 }

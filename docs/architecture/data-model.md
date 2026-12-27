@@ -293,8 +293,8 @@ names and small corrections:
 - **High Knees and Butt Kicks stop counting toward muscles**, like Jump Rope.
 - **Tibialis Raise says calves**, as the kettlebell one does: there is no shin muscle to name.
 - Sixteen drawings and four corrected ones were pieced together by code from Huddle's own.
-- Waiting for RepDB to release their drawings: Marching in Place, Figure 4 Stretch, and the quad, hamstring,
-  glute and IT band foam rolls.
+- Waiting for RepDB to release their drawings: Figure 4 Stretch, and the quad, hamstring, glute and IT band
+  foam rolls. (Marching in Place came with V210, drawn by code.)
 
 ## The 2026-12-27 everyday names (V202)
 
@@ -304,6 +304,20 @@ exercise names in 621 YouTube workouts in the app's search. Names that mean diff
 
 "Alternating", "left", "tempo" and the like are not other names: search leaves them out when what was typed finds
 nothing (`data-model-reference.md`).
+
+## The 2026-12-27 home workout moves (V210-V214)
+
+Batch 5: 38 exercises (750 to 788), the moves Nourish Move Love and other workout creators use most that the
+library lacked:
+
+- **Footwork is timed cardio that counts toward no muscle**, like High Knees: Lateral Shuffle, Fast Feet,
+  Heisman, Line Hops, Step Jack, Marching in Place, Standing Punches. Jumps done for reps (Squat Jack, Pop
+  Squat, Pogo Jump, Single-Leg Hop) count, like Squat Jump.
+- **Step Jack and Lying Hip Raise are named apart from near neighbors**: "Side Step" alone reads as a step-up
+  or the banded walk, and "Hip Raise" is another name of Glute Bridge.
+- V202's three step-out names ("Half Jack") moved from Jumping Jack to Step Jack.
+- Left out: Inner Thigh Lift (already there) and High Row, which is Wide Dumbbell Row.
+- All 38 drawings were pieced together by code from Huddle's own.
 
 ## The 2026-11-30 library expansion and video backfill (V115-V120)
 
