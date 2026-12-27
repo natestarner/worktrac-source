@@ -175,6 +175,7 @@ test.describe('CSV import', () => {
 
   // Duet, 2026-12-25: a big import ran behind a spinner with no word, and its button ran off a phone's sheet.
   test('a big import says what it is doing, and fits the sheet on the narrowest phone', async ({ page, request }) => {
+    test.slow(); // about 1,100 rows took 62s alone on lower's database (history-long-list.spec.ts)
     await page.setViewportSize({ width: 320, height: 640 });
     await registerAsPro(page, request, 'Bartholomew');
     await openImportModal(page);
@@ -196,7 +197,7 @@ test.describe('CSV import', () => {
     await go.click();
     await expect(sheet.getByText(/^Importing 1,200 sets/)).toBeVisible();
     release();
-    await expect(page.getByText('Import complete')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Import complete')).toBeVisible({ timeout: 180_000 });
   });
 
   test('the entry point refuses offline, in the offline-gating idiom', async ({ page, request, context }) => {
