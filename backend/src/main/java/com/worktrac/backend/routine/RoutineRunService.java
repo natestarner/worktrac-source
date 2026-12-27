@@ -7,6 +7,7 @@ import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.Permission;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
+import com.worktrac.backend.stats.SetMeasures;
 import com.worktrac.backend.workoutsession.WorkoutSession;
 import com.worktrac.backend.workoutsession.WorkoutSessionRepository;
 import com.worktrac.backend.workoutset.LogSetRoutineRun;
@@ -311,7 +312,8 @@ public class RoutineRunService {
                 measuredTotal += seconds;
                 measured++;
             }
-            allRuns.add(new RoutineReportDto.Run(run.getStartedAt(), seconds, runSets.size()));
+            allRuns.add(new RoutineReportDto.Run(run.getStartedAt(), seconds,
+                    (int) runSets.stream().filter(SetMeasures::isWorkingSet).count()));
         }
         List<RoutineRun> recent = shown.subList(Math.max(0, shown.size() - RoutineReportDto.RECENT_RUNS), shown.size());
 
@@ -322,7 +324,7 @@ public class RoutineRunService {
             Map<Long, Exercise> done = new LinkedHashMap<>();
             for (RoutineRun run : recent) {
                 setsByRun.getOrDefault(run.getId(), List.of()).stream()
-                        .filter(s -> step.getId().equals(s.getRoutineStepId()))
+                        .filter(s -> SetMeasures.isWorkingSet(s) && step.getId().equals(s.getRoutineStepId()))
                         .forEach(s -> done.putIfAbsent(s.getExercise().getId(), s.getExercise()));
             }
             List<Exercise> lines = new ArrayList<>();
@@ -352,7 +354,7 @@ public class RoutineRunService {
         List<RoutineReportDto.Point> points = new ArrayList<>();
         for (RoutineRun run : recent) {
             List<WorkoutSet> atStep = setsByRun.getOrDefault(run.getId(), List.of()).stream()
-                    .filter(s -> step.getId().equals(s.getRoutineStepId())
+                    .filter(s -> SetMeasures.isWorkingSet(s) && step.getId().equals(s.getRoutineStepId())
                             && exercise.getId().equals(s.getExercise().getId()))
                     .toList();
             if (!atStep.isEmpty()) {

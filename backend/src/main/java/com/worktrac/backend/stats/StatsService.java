@@ -426,8 +426,8 @@ public class StatsService {
                 breakdown(sessionSets), sessionSets.size());
     }
 
-    // The sets records and volume read (phase 5): all but those saved with no weight to use, whose 0 is
-    // "unknown", not bodyweight. They still count as sets, reps, time and workouts (getOverview).
+    // The sets records and volume read (phase 5): all but warm-ups and those saved with no weight to use,
+    // whose 0 is "unknown", not bodyweight. The latter still count as sets, reps, time and workouts (getOverview).
     private static List<WorkoutSet> weighed(List<WorkoutSet> sets) {
         return sets.stream().allMatch(SetMeasures::ranksOnWeight)
                 ? sets
@@ -570,10 +570,12 @@ public class StatsService {
             // counted by sessionHoldSeconds and by the set count instead.
             // Weight x reps, deliberately NOT SessionVolume's per-exercise measure: this sums across
             // exercises, and pounds cannot be added to reps or seconds.
+            sessionHoldSeconds.merge(sessionId, SetMeasures.activeSeconds(s), Integer::sum);
+            // A warm-up is part of the workout and its time, and of no other total.
+            if (!SetMeasures.isWorkingSet(s)) continue;
             sessionVolumeLb.merge(sessionId, sessionVolume.loadVolumeLb(s), BigDecimal::add);
             sessionSetCount.merge(sessionId, 1, Integer::sum);
             sessionRepCount.merge(sessionId, s.getReps(), Integer::sum);
-            sessionHoldSeconds.merge(sessionId, SetMeasures.activeSeconds(s), Integer::sum);
         }
 
         Map<LocalDate, Integer> workoutCountByWeek = new LinkedHashMap<>();
@@ -627,6 +629,7 @@ public class StatsService {
         BigDecimal volumeThisMonthLb = BigDecimal.ZERO;
         BigDecimal volumeLastMonthLb = BigDecimal.ZERO;
         for (WorkoutSet s : all) {
+            if (!SetMeasures.isWorkingSet(s)) continue;
             LocalDate date = sessionDate.get(s.getSession().getId());
             if (!date.isBefore(thisWindowStart) && !date.isAfter(today)) {
                 volumeThisMonthLb = volumeThisMonthLb.add(sessionVolume.loadVolumeLb(s));

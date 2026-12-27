@@ -913,6 +913,8 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
           durationSeconds: vars.durationSeconds,
           // Only when the edit was about one (0 takes it off); absent, the server keeps the set's own.
           ...(vars.distance != null ? { distance: vars.distance, distanceUnit: vars.distanceUnit } : {}),
+          // Only from a tap on the set's number (lib/warmupMark.js).
+          ...(vars.warmup != null ? { warmup: vars.warmup } : {}),
         });
       } catch (error) {
         if (error?.status === 404) return null;

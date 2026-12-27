@@ -50,6 +50,15 @@ stricter**; don't align the two.
 - Stored in the unit entered, never converted. Pace is worked out, never stored.
 - Not part of a set's import identity.
 
+## Warm-ups (`workout_sets.warmup`)
+
+- **Counts as a workout, a day and active time, and as nothing else**: not a set, reps, volume, a record, a
+  target, a suggestion or a prefill. One predicate: `SetMeasures#isWorkingSet` / `formulas.js#isWorkingSet`.
+  Anything new that counts or ranks sets asks it.
+- Set only by an edit. **Absent on an edit keeps the mark**, `false` takes it off: older apps and the Watch
+  don't know of it.
+- Not part of a set's import identity. Huddle never marks a set, or moves a step, by itself.
+
 ## Load type (`exercises.load_type`)
 
 A second axis beside `tracking_type`: `external` (default), `bodyweight` or `assisted`.

@@ -180,4 +180,10 @@ describe('ConsistencyHeatmap', () => {
       Object.defineProperty(Element.prototype, 'scrollWidth', original);
     }
   });
+
+  it('shows a workout of only warm-ups as a workout, not a rest day', () => {
+    render(<ConsistencyHeatmap workoutDays={[{ date: '2026-07-14', setCount: 0, sessionCount: 1, activeSeconds: 0 }]} />);
+    const day = screen.getByTestId('heat-2026-07-14');
+    expect(day.getAttribute('aria-label')).toMatch(/: 1 workout$/);
+  });
 });

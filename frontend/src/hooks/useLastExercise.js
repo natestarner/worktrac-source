@@ -4,6 +4,7 @@ import { resolveExerciseId } from '../lib/exerciseIdMap';
 import { setDeletedAt } from '../lib/confirmedSets';
 import { DELETE_SET_MUTATION_KEY, LOG_SET_MUTATION_KEY, isDeadWrite } from '../lib/queryClient';
 import { isTempSetId } from '../lib/setIdMap';
+import { isWorkingSet } from '../utils/formulas';
 import { useExercises } from './useExercises';
 import { useHistory } from './useHistory';
 import { useSessionEntries } from './useSessionEntries';
@@ -53,14 +54,15 @@ export function useLastExercise(personId, session) {
 
   // A deleted set is still in History until the delete lands and History is read again. One deleted before it
   // was ever saved is already out of `entries` (useSessionEntries).
-  const goneFrom = (entry) =>
+  const goneFrom = (entry, counts = () => true) =>
     deleted.filter(
       ({ vars, waiting }) =>
-        !isTempSetId(vars.setId) && sameExercise(vars.exerciseId, entry.exerciseId) && (waiting || setDeletedAt(vars.setId) > (updatedAt ?? 0)),
+        counts(vars) && !isTempSetId(vars.setId) && sameExercise(vars.exerciseId, entry.exerciseId) && (waiting || setDeletedAt(vars.setId) > (updatedAt ?? 0)),
     ).length;
+  // An exercise with only warm-ups so far is the last one too, with no sets to count yet.
   const done = entries
-    .map((entry) => ({ ...entry, count: entry.sets.length - goneFrom(entry) }))
-    .filter((entry) => entry.count > 0);
+    .filter((entry) => entry.sets.length > goneFrom(entry))
+    .map((entry) => ({ ...entry, count: Math.max(0, entry.sets.filter(isWorkingSet).length - goneFrom(entry, isWorkingSet)) }));
   if (done.length === 0) return null;
 
   const deletedIds = new Set(deleted.map((d) => d.vars.setId));

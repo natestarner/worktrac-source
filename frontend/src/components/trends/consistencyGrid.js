@@ -76,7 +76,8 @@ export function buildGrid(workoutDays, today = new Date()) {
         sessionCount: entry?.sessionCount ?? 0,
         setCount: entry?.setCount ?? 0,
         activeSeconds: entry?.activeSeconds ?? 0,
-        level: intensityLevel(entry?.setCount ?? 0, entry?.activeSeconds ?? 0),
+        // A workout of nothing but warm-ups has no sets to count, and is still not a rest day.
+        level: Math.max(entry?.sessionCount ? 1 : 0, intensityLevel(entry?.setCount ?? 0, entry?.activeSeconds ?? 0)),
       });
     }
   }

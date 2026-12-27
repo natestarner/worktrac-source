@@ -183,7 +183,7 @@ fall before the start.
 > takes the person's first session with a null `endedAt`, so an imported 2019 workout with an open
 > end would become their live session and quietly swallow the next set they logged.
 
-### `Distance` and `Distance Unit` (the last two columns)
+### `Distance` and `Distance Unit`
 
 After `Session End`, so no earlier column moves. Written only where a set has a distance; the unit is
 `mi`, `km` or `m`. An import reads a file without them as before.
@@ -191,6 +191,12 @@ After `Session End`, so no earlier column moves. Written only where a set has a 
 - **Not part of a set's identity.** A file exported before the columns existed must still match the
   sets it came from, so a re-import skips the set rather than adding it twice (and doesn't fill in a
   distance on a set that is already there).
+
+### `Warm-up` (the last column)
+
+`Yes` on a set marked as a warm-up (V190), else blank, after `Distance Unit` so no earlier column moves.
+Not part of a set's identity, as with distance: a file from before the column matches the same sets, and
+neither adds them again nor takes a mark off. A file without it imports every set as an ordinary one.
 
 ### `Set #` is advisory, never structural
 

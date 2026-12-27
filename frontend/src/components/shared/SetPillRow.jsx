@@ -1,5 +1,6 @@
 import { formatPace, hasDistance } from '../../utils/distance';
 import { formatSet } from '../../utils/formatSet';
+import { isWorkingSet } from '../../utils/formulas';
 import { toRuns } from '../../utils/setRuns';
 import PrBadge, { prBadgeLabel } from './PrBadge';
 
@@ -29,9 +30,23 @@ import PrBadge, { prBadgeLabel } from './PrBadge';
 // ("4×105lb×10"), the way the PRs board reads a session-volume record's sets. Only for a caller
 // that passes no prMarks: a run has no single set to carry a mark.
 //
+// A warm-up is a quieter pill with a W in front, "Warm-up" to a screen reader (WarmupMark). It never holds a record.
+//
 // `distanceStyle` is a cardio exercise's (utils/distance.js#distanceStyleOf). With it, the one set of an
 // entry says its pace beside its pill, in muted text: pace is worked out, not logged, so it is never a
 // pill of its own. With several sets it would be a line of numbers nobody could match to a set.
+export const pillClass = (set) => (isWorkingSet(set) ? 'set-pill' : 'set-pill set-pill--warmup');
+
+export function WarmupMark({ set }) {
+  if (isWorkingSet(set)) return null;
+  return (
+    <>
+      <b className="set-pill-w" aria-hidden="true">W</b>
+      <span className="sr-only">Warm-up </span>
+    </>
+  );
+}
+
 export default function SetPillRow({ sets, prMarks, style, collapseRuns = false, distanceStyle = null }) {
   if (!sets?.length) return null;
   if (collapseRuns) {
@@ -40,7 +55,8 @@ export default function SetPillRow({ sets, prMarks, style, collapseRuns = false,
         {toRuns(sets).map(({ set, count }, i) => {
           const text = formatSet(set);
           return (
-            <span key={i} className="set-pill">
+            <span key={i} className={pillClass(set)}>
+              <WarmupMark set={set} />
               {count > 1 ? `${count}×${text}` : text}
             </span>
           );
@@ -60,13 +76,14 @@ export default function SetPillRow({ sets, prMarks, style, collapseRuns = false,
         return (
           <span
             key={s.id ?? i}
-            className={isPr ? 'set-pill set-pill--record' : 'set-pill'}
+            className={isPr ? 'set-pill set-pill--record' : pillClass(s)}
             title={label ? label.charAt(0).toUpperCase() + label.slice(1) : undefined}
             aria-label={isPr ? `${text}, ${label}` : undefined}
           >
             {types.map((type) => (
               <PrBadge key={type} type={type} size={12} set={s} />
             ))}
+            <WarmupMark set={s} />
             {text}
           </span>
         );

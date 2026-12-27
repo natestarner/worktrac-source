@@ -109,4 +109,21 @@ describe('useHistoryWithSavedSets', () => {
     add(client, DELETE_SET_MUTATION_KEY, { status: 'error', error: { status: 400 }, variables: { setId: 'h' } });
     expect(repsShown(client)).toEqual([[30, [9, 10]], [20, [10]]]);
   });
+
+  it('keeps a warm-up mark through a later edit that says nothing of it, and drops it when it is taken off', () => {
+    const client = newClient();
+    const pending = { status: 'pending' };
+    const shown = () => {
+      const { result } = renderHook(() => useHistoryWithSavedSets(PERSON, BENCH, null), {
+        wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+      });
+      return result.current.historyWithSaved[0].entries[0].sets.map((s) => [s.reps, s.warmup ?? false]);
+    };
+    saved(client, 'a', 1, 12);
+    add(client, EDIT_SET_MUTATION_KEY, { ...pending, variables: { setId: 1, weight: 0, reps: 12, warmup: true } });
+    add(client, EDIT_SET_MUTATION_KEY, { ...pending, variables: { setId: 1, weight: 0, reps: 9 } });
+    expect(shown()).toEqual([[9, true]]);
+    add(client, EDIT_SET_MUTATION_KEY, { ...pending, variables: { setId: 1, weight: 0, reps: 9, warmup: false } });
+    expect(shown()).toEqual([[9, false]]);
+  });
 });

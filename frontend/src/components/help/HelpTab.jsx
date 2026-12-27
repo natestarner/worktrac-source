@@ -415,6 +415,19 @@ export default function HelpTab() {
           delete on every row.
         </p>
 
+        <h3 className="help-h3">Warm-up sets</h3>
+        <p>
+          Log a warm-up like any other set, then tap its number under <T>This workout</T>. It turns into
+          a <strong>W</strong>, and the sets after it count from 1. Tap the W to turn it back into a set. You can do it
+          at any time, with no signal too, and in a past workout from <Jump to="history">History</Jump>.
+        </p>
+        <p>
+          A warm-up stays in your workout and your History, and its time and the day still count. It is
+          left out of everything that measures you: records, est. 1RM, volume, set and rep totals, Trends, the muscle
+          map, a routine&rsquo;s targets, and the numbers the steppers fill in next time. If a warm-up
+          set off a &ldquo;New PR!&rdquo;, marking it takes that record back.
+        </p>
+
         <h3 className="help-h3">Runs, rides and rowing</h3>
         <p>
           Running, walking, cycling, the elliptical, the rower and the ski machine take a{' '}
@@ -2189,6 +2202,10 @@ export default function HelpTab() {
           <strong>Distance</strong> and <strong>Distance Unit</strong> (mi, km or m) are for cardio, and
           only count beside a duration. Without a unit, a distance is read as miles or kilometers to
           match your account.
+        </p>
+        <p>
+          <strong>Warm-up</strong> says <strong>Yes</strong> on a set you marked as one. Leave it empty for any
+          other set.
         </p>
         <p>
           Four columns carry what a timed routine saved: <strong>Time Taken (sec)</strong> for

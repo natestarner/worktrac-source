@@ -45,6 +45,8 @@ public class HistoryEpoch {
     // NOT bumped for SetSummaryDto.assisted: V189 writes the two exercises it is about, and an exercise's
     // row_version is in the fingerprint of every month that logged it.
     //
+    // NOT bumped for SetSummaryDto.warmup (V190), for distance's reason: marking a set writes it.
+    //
     // 4: HistorySessionDto.runs, for routineName's second reason: read from runs that already exist.
     public static final int FORMAT_VERSION = 4;
 

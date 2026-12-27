@@ -48,8 +48,11 @@ const onlyReps = (s) => !isHold(s) && !helped(s) && Number(s.weight) === 0;
 const inItsClass = (s) => (onlyReps(s) ? 0n : 1n);
 const alike = (s) => (other) => onlyReps(other) === onlyReps(s);
 
+// A warm-up is part of the workout and its time, and in no other number.
+const isSet = (s) => s.warmup !== true;
+
 // A number left out, or a lift with no reps, is in no record and no volume.
-export const counts = (s) => !s.weightNotRecorded && !s.repsNotRecorded && (isHold(s) || s.reps > 0);
+export const counts = (s) => isSet(s) && !s.weightNotRecorded && !s.repsNotRecorded && (isHold(s) || s.reps > 0);
 
 // ── distances ─────────────────────────────────────────────────────────────────────────────────
 
@@ -256,6 +259,7 @@ export function plainOverview(history, { weeks, zone, now }) {
   const volume = (list) => asPounds(sum(list.flatMap((w) => w.sets).filter(counts), volumeOfSet));
   // Time worked: a hold's, or what a timed routine measured for a set of reps.
   const worked = (list) => list.flatMap((w) => w.sets).reduce((n, s) => n + (s.durationSeconds ?? s.elapsedSeconds ?? 0), 0);
+  const setsOf = (list) => list.flatMap((w) => w.sets).filter(isSet);
   const between = (a, b) => workouts.filter((w) => w.day >= a && w.day <= b);
 
   // This week can still be trained, so an empty one so far doesn't end the streak.
@@ -271,8 +275,8 @@ export function plainOverview(history, { weeks, zone, now }) {
       const weekStart = addDays(thisWeek, -7 * (weeks - 1 - i));
       const list = inWeek(weekStart);
       return {
-        weekStart, workoutCount: list.length, totalVolumeLb: volume(list), totalSets: list.flatMap((w) => w.sets).length,
-        totalReps: reps(list.flatMap((w) => w.sets)), totalHoldSeconds: worked(list),
+        weekStart, workoutCount: list.length, totalVolumeLb: volume(list), totalSets: setsOf(list).length,
+        totalReps: reps(setsOf(list)), totalHoldSeconds: worked(list),
       };
     }),
     currentStreakWeeks: streak,
@@ -282,7 +286,7 @@ export function plainOverview(history, { weeks, zone, now }) {
     volumeLastMonthLb: volume(between(addDays(today, -59), addDays(today, -30))),
     workoutDays: days.map((date) => {
       const list = workouts.filter((w) => w.day === date);
-      return { date, sessionCount: list.length, setCount: list.flatMap((w) => w.sets).length, activeSeconds: worked(list) };
+      return { date, sessionCount: list.length, setCount: setsOf(list).length, activeSeconds: worked(list) };
     }),
   };
 }
@@ -300,7 +304,7 @@ export function plainPeriod(history, { weeks, zone, now }) {
     const list = workouts.filter((w) => w.day >= a && w.day <= b);
     const sets = list.flatMap((w) => w.sets);
     return {
-      workoutCount: list.length, totalSets: sets.length, totalReps: reps(sets), totalVolumeLb: asPounds(sum(sets.filter(counts), volumeOfSet)),
+      workoutCount: list.length, totalSets: sets.filter(isSet).length, totalReps: reps(sets.filter(isSet)), totalVolumeLb: asPounds(sum(sets.filter(counts), volumeOfSet)),
       totalHoldSeconds: sets.reduce((n, s) => n + (s.durationSeconds ?? s.elapsedSeconds ?? 0), 0),
     };
   };

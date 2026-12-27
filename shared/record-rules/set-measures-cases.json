@@ -61,7 +61,10 @@
     { "name": "a bodyweight set with no reps recorded has nothing to show", "set": { "weight": 0, "reps": 0, "unit": "lb", "repsNotRecorded": true, "elapsedSeconds": 40 }, "expected": { "onValue": false, "onWeight": false, "activeSeconds": 40, "hasNumbers": false } },
     { "name": "a failed lift ranks for nothing", "set": { "weight": 1000, "reps": 0, "unit": "lb" }, "expected": { "onValue": false, "onWeight": false, "activeSeconds": 0, "hasNumbers": true } },
     { "name": "nor does a bodyweight set of 0 reps", "set": { "weight": 0, "reps": 0, "unit": "lb" }, "expected": { "onValue": false, "onWeight": false, "activeSeconds": 0, "hasNumbers": true } },
-    { "name": "a bodyweight set with its reps does", "set": { "weight": 0, "reps": 12, "unit": "lb" }, "expected": { "onValue": true, "onWeight": true, "activeSeconds": 0, "hasNumbers": true } }
+    { "name": "a bodyweight set with its reps does", "set": { "weight": 0, "reps": 12, "unit": "lb" }, "expected": { "onValue": true, "onWeight": true, "activeSeconds": 0, "hasNumbers": true } },
+    { "name": "a warm-up ranks for nothing and is no number to start from", "set": { "weight": 315, "reps": 5, "unit": "lb", "warmup": true }, "expected": { "onValue": false, "onWeight": false, "activeSeconds": 0, "hasNumbers": false } },
+    { "name": "nor does a warm-up hold, whose time is still time", "set": { "weight": 0, "reps": 0, "durationSeconds": 300, "unit": "lb", "warmup": true }, "expected": { "onValue": false, "onWeight": false, "activeSeconds": 300, "hasNumbers": false } },
+    { "name": "a set whose mark was taken off counts again", "set": { "weight": 135, "reps": 5, "unit": "lb", "warmup": false }, "expected": { "onValue": true, "onWeight": true, "activeSeconds": 0, "hasNumbers": true } }
   ],
   "outranks": [
     { "name": "a weighted set beats any number of reps at bodyweight", "set": { "weight": 25, "reps": 8, "unit": "lb" }, "best": { "weight": 0, "reps": 35, "unit": "lb" }, "expected": true },

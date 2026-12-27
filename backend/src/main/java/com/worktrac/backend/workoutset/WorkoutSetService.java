@@ -370,6 +370,10 @@ public class WorkoutSetService {
         if (distance != null || (request.distance() != null && request.distance().signum() == 0)) {
             set.recordDistance(distance);
         }
+        // Absent leaves the mark alone, as with distance (EditSetRequest).
+        if (request.warmup() != null) {
+            set.setWarmup(request.warmup());
+        }
         return WorkoutSetDto.from(set);
     }
 

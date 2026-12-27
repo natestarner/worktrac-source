@@ -146,6 +146,7 @@ class SetMeasuresTest {
         built.recordTimedStep(set.hasNonNull("elapsedSeconds") ? set.get("elapsedSeconds").asInt() : null,
                 set.path("clockTimed").asBoolean(false), set.path("weightNotRecorded").asBoolean(false),
                 set.path("repsNotRecorded").asBoolean(false));
+        built.setWarmup(set.path("warmup").asBoolean(false));
         if (set.hasNonNull("distance")) {
             built.recordDistance(SetDistance.of(decimal(set.get("distance")), set.get("distanceUnit").asText()));
         }

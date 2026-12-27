@@ -79,6 +79,7 @@ export default function LogTab() {
     swapRoutineStep,
     forgetRoutineStepsLogged,
     forgetRoutineSet,
+    markRoutineSet,
     doneEditingSession,
     updateEditingSession,
     clearVolumePrCelebrated,
@@ -614,9 +615,18 @@ export default function LogTab() {
   }
 
   // A deleted set no longer counts toward the step it was logged at, which may not be the one on screen.
+  const routineSetOf = (set) =>
+    (routineSets ?? []).find((s) => s.id === set.tempId || s.id === set.id || resolveSetId(s.id) === set.id);
+
   function handleSetDeleted(set) {
-    const held = (routineSets ?? []).find((s) => s.id === set.tempId || s.id === set.id || resolveSetId(s.id) === set.id);
+    const held = routineSetOf(set);
     if (held) forgetRoutineSet(held.id, activeRoutine?.exercises.findIndex((e) => e.id === held.stepId));
+  }
+
+  // Nor does a warm-up, until the mark is taken off it again.
+  function handleSetMarked(set, warmup) {
+    const held = routineSetOf(set);
+    if (held) markRoutineSet(held.id, warmup);
   }
 
   // Bailing out of a routine partway through asks the same question as finishing it. It was a bare
@@ -912,6 +922,7 @@ export default function LogTab() {
               onSetLogged={handleSetLogged}
               swap={openStep?.id != null && canWriteActive ? { insteadOf: openStep.insteadOf?.exerciseName ?? null, onOpen: () => setSwapping(true) } : null}
               onSetDeleted={handleSetDeleted}
+              onSetMarked={handleSetMarked}
               // What this person aims for at this step of a self-paced routine, and the sets they have
               // logged at it in this run. Only while the step's own exercise is open: one opened from
               // the picker has no target.

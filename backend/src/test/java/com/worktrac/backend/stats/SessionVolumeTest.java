@@ -73,7 +73,9 @@ class SessionVolumeTest {
 
     private static WorkoutSet toSet(JsonNode set) {
         Integer duration = set.hasNonNull("durationSeconds") ? set.get("durationSeconds").asInt() : null;
-        return new WorkoutSet(null, null, AssistedMachine.orNull(set), new BigDecimal(set.get("weight").asText()),
+        WorkoutSet built = new WorkoutSet(null, null, AssistedMachine.orNull(set), new BigDecimal(set.get("weight").asText()),
                 set.get("reps").asInt(), duration, set.get("unit").asText(), null, null, null);
+        built.setWarmup(set.path("warmup").asBoolean(false));
+        return built;
     }
 }

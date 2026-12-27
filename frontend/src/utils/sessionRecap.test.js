@@ -13,6 +13,11 @@ describe('sessionRecapTiles', () => {
     ]);
   });
 
+  it('leaves the sets out of a workout that was only warm-ups', () => {
+    expect(sessionRecapTiles({ exerciseCount: 1, setCount: 0, elapsedMs: 5 * 60 * 1000 }).map((t) => t.label)).toEqual(['exercise', 'minutes']);
+    expect(sessionRecapTiles({ exerciseCount: 0, setCount: 0, elapsedMs: 5 * 60 * 1000 })).toBeNull();
+  });
+
   it('gives the time from an hour on as h:mm over "hours"', () => {
     const summary = { exerciseCount: 5, setCount: 20, elapsedMs: 72 * 60 * 1000 };
     expect(sessionRecapTiles(summary)[2]).toEqual({ value: '1:12', label: 'hours' });

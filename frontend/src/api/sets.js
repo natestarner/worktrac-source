@@ -50,13 +50,15 @@ export function logSetIntoSession(sessionId, { exerciseId, weight, reps, duratio
 }
 
 // A set's distance is left as it was unless `distance` is sent; 0 takes it off. That is what keeps an
-// edit from an older app, which doesn't know about distance, from erasing one.
-export function editSet(setId, { weight, reps, durationSeconds, distance, distanceUnit }) {
+// edit from an older app, which doesn't know about distance, from erasing one. `warmup` is the same: true
+// marks the set, false takes the mark off, and left out it stays as it was.
+export function editSet(setId, { weight, reps, durationSeconds, distance, distanceUnit, warmup }) {
   return apiClient.patch(`/api/sets/${setId}`, {
     weight,
     reps,
     durationSeconds,
     ...(distance != null ? { distance, distanceUnit } : {}),
+    ...(warmup != null ? { warmup } : {}),
   });
 }
 

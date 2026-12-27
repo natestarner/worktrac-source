@@ -40,7 +40,7 @@ export default function WorkoutBar({ personId, session, rest, onEnd }) {
             <span className="playing-bar-title" id="workout-bar-title">{last.exerciseName}</span>
             {/* Two pieces, so a narrow bar drops the time whole instead of cutting it off (index.css). */}
             <span className="playing-bar-detail workout-bar-detail" id="workout-bar-detail">
-              <span>{last.sets} {last.sets === 1 ? 'set' : 'sets'}</span>{' '}
+              <span>{last.sets === 0 ? 'Warming up' : `${last.sets} ${last.sets === 1 ? 'set' : 'sets'}`}</span>{' '}
               {started && <span>{'\u00b7 '}since {started}</span>}
             </span>
           </button>

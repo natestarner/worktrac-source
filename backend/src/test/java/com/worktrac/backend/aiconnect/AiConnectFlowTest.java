@@ -270,6 +270,23 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
         assertThat(unknown.at("/result/content/0/text").asText()).contains("No exercise with id 987654321");
     }
 
+    // The totals an AI reads are the ones the app shows: a warm-up (V190) is a workout and nothing more.
+    @Test
+    void trainingStatsLeaveWarmUpsOutAsTheAppDoes() throws Exception {
+        long exerciseId = createExercise("Zorp Press");
+        logSet(natePersonId, exerciseId, 200, 1);
+        jdbcTemplate.update("UPDATE workout_sets SET warmup = 1 WHERE exercise_id = ?", exerciseId);
+        logSet(natePersonId, exerciseId, 110, 5);
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        JsonNode row = callTool(tokens.access, "query_training_stats", Map.of(
+                "exercise_names", List.of("Zorp Press"), "measures", List.of("heaviest_weight", "sets", "workouts"),
+                "group_by", List.of("person"))).at("/result/structuredContent/rows/0");
+        assertThat(row.get("heaviest_weight").decimalValue()).isEqualByComparingTo("110");
+        assertThat(row.get("sets").asInt()).isEqualTo(1);
+        assertThat(row.get("workouts").asInt()).isEqualTo(1);
+    }
+
     // "12 of your sets count as unspecified" left the AI unable to say WHICH exercises had no muscles
     // set (2026-12-02). Grouping or filtering by muscle now names them.
     @Test

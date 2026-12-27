@@ -589,6 +589,14 @@ export function reducer(state, action) {
         routineLoggedSteps: left ? active.routineLoggedSteps : active.routineLoggedSteps.filter((i) => i !== action.index),
       });
     }
+    // One marked as a warm-up, or not one after all. It stays in the list, so taking the mark off counts it
+    // at its step again (routineProgress.js).
+    case 'MARK_ROUTINE_SET': {
+      const active = activeSlice(state);
+      const sets = active.routineSets ?? [];
+      if (!sets.some((s) => s.id === action.id)) return state;
+      return updateActive(state, { routineSets: sets.map((s) => (s.id === action.id ? { ...s, warmup: action.warmup } : s)) });
+    }
     // Sets the Apple Watch logged, or took back, in the run this person is in here. Offered more than
     // once, so by id.
     case 'APPLY_WATCH_ROUTINE_SETS': {
@@ -876,6 +884,7 @@ export function AppStateProvider({ children }) {
       recordRoutineStepLogged: (index, set = null) => dispatch({ type: 'RECORD_ROUTINE_STEP_LOGGED', index, set }),
       forgetRoutineStepsLogged: (indexes, stepIds) => dispatch({ type: 'FORGET_ROUTINE_STEPS_LOGGED', indexes, stepIds }),
       forgetRoutineSet: (id, index, personId) => dispatch({ type: 'FORGET_ROUTINE_SET', id, index, personId }),
+      markRoutineSet: (id, warmup) => dispatch({ type: 'MARK_ROUTINE_SET', id, warmup }),
       applyWatchRoutineSets: (personId, sets) => dispatch({ type: 'APPLY_WATCH_ROUTINE_SETS', personId, sets }),
       startEditingSession: (session) => dispatch({ type: 'START_EDITING_SESSION', session }),
       updateEditingSession: (session, personId) => dispatch({ type: 'UPDATE_EDITING_SESSION', session, personId }),

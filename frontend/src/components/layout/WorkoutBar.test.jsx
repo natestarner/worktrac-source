@@ -92,4 +92,10 @@ describe('WorkoutBar', () => {
     fireEvent.click(open());
     expect(where()).toBe('/app/log/exercise/1');
   });
+
+  it('says warming up until there is a set to count', () => {
+    useLastExercise.mockReturnValue({ ...bench, sets: 0 });
+    renderBar();
+    expect(screen.getByText('Warming up')).toBeInTheDocument();
+  });
 });

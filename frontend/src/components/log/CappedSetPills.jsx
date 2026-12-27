@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { formatSet } from '../../utils/formatSet';
 import { pillsThatFit } from '../../utils/pillsThatFit';
 import { toRuns } from '../../utils/setRuns';
-import SetPillRow from '../shared/SetPillRow';
+import SetPillRow, { WarmupMark, pillClass } from '../shared/SetPillRow';
 
 const ROWS = 3;
 
@@ -49,7 +49,8 @@ export default function CappedSetPills({ sets, collapseRuns = false, distanceSty
   return (
     <div ref={row} className="set-pill-row set-pill-row--capped">
       {runs.map(({ set, count }, i) => (
-        <span key={collapseRuns ? i : (set.id ?? i)} className={i < shown ? 'set-pill' : 'set-pill set-pill--beyond'}>
+        <span key={collapseRuns ? i : (set.id ?? i)} className={i < shown ? pillClass(set) : `${pillClass(set)} set-pill--beyond`}>
+          <WarmupMark set={set} />
           {count > 1 ? `${count}×${formatSet(set)}` : formatSet(set)}
         </span>
       ))}

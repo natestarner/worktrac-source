@@ -1,4 +1,5 @@
 import { exercisesInPeriod } from './exerciseProgress';
+import { isWorkingSet } from './formulas';
 import { digestSessions, isoDay, localDay, trendsRange } from './statsFromHistory';
 import { writtenStep } from './stepAlternatives';
 
@@ -139,7 +140,7 @@ export function routinesDone(history, { live = null, routines = [] } = {}) {
   return done;
 }
 
-export const setCount = (time) => time.entries.reduce((sum, e) => sum + e.sets.length, 0);
+export const setCount = (time) => time.entries.reduce((sum, e) => sum + e.sets.filter(isWorkingSet).length, 0);
 
 // The usual length of the times given, in seconds, or null when none could be measured.
 export function averageSeconds(times) {

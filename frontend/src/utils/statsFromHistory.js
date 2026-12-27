@@ -1,6 +1,6 @@
 import { hasDistance } from './distance';
 import { betterDistanceBest, distanceBestOf } from './exerciseSummaryFromHistory';
-import { activeSeconds, comparableLb, comparableValue, epley, isAssisted, isBetterRecord, isBodyweightReps, lbE7, ranksOnValue, ranksOnWeight } from './formulas';
+import { activeSeconds, comparableLb, comparableValue, epley, isAssisted, isBetterRecord, isBodyweightReps, isWorkingSet, lbE7, ranksOnValue, ranksOnWeight } from './formulas';
 import { setVolumeScaled, volumeScale } from './sessionVolume';
 
 // The PRs board and Trends, derived from the History the device already holds instead of asking
@@ -113,6 +113,7 @@ export function digestSessions(sessions) {
   for (let s = (sessions?.length ?? 0) - 1; s >= 0; s -= 1) {
     const session = sessions[s];
     const workout = { id: session.id, startedAt: session.startedAt, load: 0, sets: 0, reps: 0, hold: 0 };
+    let any = false;
     for (const entry of session.entries || []) {
       if (!entry.sets?.length) continue;
       let ex = exercises.get(entry.exerciseId);
@@ -131,11 +132,14 @@ export function digestSessions(sessions) {
       // This exercise in this workout: one trend point's worth.
       const point = { session, items: [], allSets: 0, load: 0, reps: 0, hold: 0, best: null, bodyweightReps: 0, heaviest: null, bestSetVolume: 0, bestHold: null };
       for (const set of entry.sets) {
-        // Every set is a set, reps and time of the workout (getOverview reads them all, phase 5)...
+        // Every set is part of the workout and its time, and every one but a warm-up a set and reps of it
+        // (getOverview reads them all, phase 5)...
+        any = true;
+        workout.hold += activeSeconds(set);
+        if (!isWorkingSet(set)) continue;
         point.allSets += 1;
         workout.sets += 1;
         workout.reps += set.reps;
-        workout.hold += activeSeconds(set);
         // ...but one saved with no weight to use is in no record and no volume (StatsService#weighed).
         if (!ranksOnWeight(set)) continue;
         const it = item(set, session);
@@ -188,7 +192,7 @@ export function digestSessions(sessions) {
       }
       ex.sessions.push(point);
     }
-    if (workout.sets > 0) workouts.push(workout);
+    if (any) workouts.push(workout);
   }
   return { workouts, exercises };
 }

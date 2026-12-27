@@ -62,6 +62,7 @@ matching row there when you change one of these files.**
 | what ranks a PR (est. 1RM, reps, seconds), ties, and that a record marks the set that BEAT your best | `SetMeasures`, `formulas.js`, `prDetection.js`, `historyPrFlags.js`, `StatsService` |
 | which records celebrate, "First <exercise>", "Your climb", and that detection works with no signal | `exerciseMetrics.js`, `prDetection.js`, `prCard.js`, `PRCelebration.jsx`, `NewPrCard.jsx` |
 | runs, rides and rowing: which take a distance, the units, how pace reads and when it counts | `distance.js`, `formulas.js#speedMeasure`, `V177` |
+| warm-up sets: tapping the number, what a W counts for and what it doesn't | `isWorkingSet` (`SetMeasures`, `formulas.js`), `SetNumber.jsx`, `lib/warmupMark.js` |
 | what volume counts, and that a first workout is a baseline | `sessionVolume.js`, `SessionVolume.java` |
 | badges: one color, the glyph names the record, a clock for a hold | `PrBadge.jsx`, `SetPillRow.jsx`, `historyHelp.js` |
 | which exercises each PRs board measure skips | `statsFromHistory.js`, `prMeasures.js`, `chartHelp.js` |

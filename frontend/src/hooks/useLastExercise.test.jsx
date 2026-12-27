@@ -118,4 +118,17 @@ describe('useLastExercise', () => {
     client.setQueryData(queryKeys.history(PERSON), [{ ...SESSION, entries: [{ exerciseId: 99, exerciseName: 'Sled Drag', sets: [{}] }] }]);
     expect(last().current).toMatchObject({ exerciseName: 'Sled Drag', exercise: { id: 99, name: 'Sled Drag' } });
   });
+
+  it('leaves warm-ups out of the count, and is still on an exercise that has only those', async () => {
+    const warmup = { weight: 45, reps: 10, unit: 'lb', warmup: true };
+    const benched = entry(1, 2);
+    history([{ ...benched, sets: [warmup, ...benched.sets] }]);
+    expect(last().current).toMatchObject({ exerciseName: 'Bench Press', sets: 2 });
+    // Deleting the warm-up takes nothing off the count.
+    write(DELETE_SET_MUTATION_KEY, { setId: 101, personId: PERSON, exerciseId: 1, sessionId: SESSION.id, warmup: true });
+    await waitFor(() => expect(client.getMutationCache().getAll()).toHaveLength(1));
+    expect(last().current.sets).toBe(2);
+    history([entry(1, 2), { ...entry(2, 0), sets: [warmup] }]);
+    expect(last().current).toMatchObject({ exerciseName: 'Row', sets: 0 });
+  });
 });

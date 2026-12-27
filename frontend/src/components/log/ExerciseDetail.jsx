@@ -5,6 +5,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useHistoryWithSavedSets } from '../../hooks/useHistoryWithSavedSets';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useStepperIncrements } from '../../hooks/useStepperIncrements';
 import { useDurableMutation } from '../../hooks/useDurableMutation';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
@@ -25,6 +26,8 @@ import {
 } from '../../lib/queryClient';
 import { deleteQueuedSet, patchSessionSets } from '../../lib/offlineSetEdits';
 import { isSessionEnded } from '../../lib/endedSessions';
+import { hasUsedWarmups, noteWarmupUsed } from '../../lib/warmupHint';
+import { markWarmup } from '../../lib/warmupMark';
 import { isQueuedSetOf } from '../../lib/queuedSetOf';
 import {
   comparableValue,
@@ -32,6 +35,7 @@ import {
   distanceMeasure,
   epley,
   isBodyweightReps,
+  isWorkingSet,
   prefillWithTarget,
   setHasNumbers,
   speedMeasure,
@@ -88,6 +92,7 @@ import CappedSetPills from './CappedSetPills';
 import { shortPersonName } from '../../utils/shortPersonName';
 import { withFavorite } from '../../utils/favoriteRows';
 import LastWorkoutNote from './LastWorkoutNote';
+import SetNumber from './SetNumber';
 import WeightRepsStepper from './WeightRepsStepper';
 import { FIELD_LIMITS, clampWeight } from '../../utils/fieldLimits';
 import { EMPTIED, leaveNumberBox } from '../../utils/typedNumber';
@@ -181,6 +186,8 @@ export default function ExerciseDetail({
   targetSetsLogged = 0,
   // Optional: called with a set's row when it is deleted, so its routine step can count one fewer.
   onSetDeleted,
+  // A logged set marked as a warm-up, or not one after all: (set, warmup).
+  onSetMarked,
   // Optional: called once per set logged here, after the write is dispatched. LogTab uses it to
   // mark the routine step the set was logged at.
   onSetLogged,
@@ -204,6 +211,8 @@ export default function ExerciseDetail({
   distanceStyle = null,
 }) {
   const { account, people } = useAuth();
+  const canWrite = useAccountAccess().canWritePerson(personId);
+  const [warmupsUsed, setWarmupsUsed] = useState(() => hasUsedWarmups(account?.id));
   // The account-wide muscle highlighter switch: the strip's thumbnail and the About sheet's diagram.
   const muscleMap = useMuscleMap();
   const activePersonFirstName = people.length >= 2 ? shortPersonName(people.find((p) => p.id === personId), people) : null;
@@ -687,6 +696,8 @@ export default function ExerciseDetail({
       clockTimed: mutation.state.variables?.clockTimed,
       weightNotRecorded: mutation.state.variables?.weightNotRecorded,
       repsNotRecorded: mutation.state.variables?.repsNotRecorded,
+      // Marked while still queued (lib/warmupMark.js).
+      warmup: mutation.state.variables?.warmup,
     }),
   })
     // A create deleted mid-save is still pending until it lands and the DELETE_SET queued behind it
@@ -743,6 +754,7 @@ export default function ExerciseDetail({
       ...(m.clockTimed ? { clockTimed: true } : {}),
       ...(m.weightNotRecorded ? { weightNotRecorded: true } : {}),
       ...(m.repsNotRecorded ? { repsNotRecorded: true } : {}),
+      ...(m.warmup ? { warmup: true } : {}),
     }))
     .sort((a, b) => new Date(a.clientLoggedAt ?? 0) - new Date(b.clientLoggedAt ?? 0));
 
@@ -1475,7 +1487,7 @@ export default function ExerciseDetail({
       routineRun: editingSessionId ? null : routineRun,
     };
     logSetMutation.mutate(logged);
-    showLogged(displaySets.length + 1);
+    showLogged(displaySets.filter(isWorkingSet).length + 1);
     // The variables, so a timed routine's player can mark its step saved (LogTab).
     onSetLogged?.(logged);
     return ack;
@@ -1502,12 +1514,32 @@ export default function ExerciseDetail({
     // deleted) as success. NOT awaited on the network -- awaiting would hang the confirm dialog
     // while the mutation is paused offline; the local cache removal above is synchronous, so the
     // dialog closes right away.
-    deleteSetMutation.mutate({ setId: set.id, personId, sessionId: contextSessionId, exerciseId: exercise.id, exerciseName: exercise.name });
+    deleteSetMutation.mutate({
+      setId: set.id,
+      personId,
+      sessionId: contextSessionId,
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      // So the workout bar doesn't take a set off its count for it (hooks/useLastExercise.js).
+      ...(isWorkingSet(set) ? {} : { warmup: true }),
+    });
     // Re-arm the volume-celebration latch for this exercise. Editing a set down (or deleting one)
     // can LOWER the all-time session-volume record, and the latch holds the value last celebrated
     // -- left alone it would suppress every genuine new record below that old high-water mark, for
     // good, since it is persisted. See PERSON_DEFAULTS.volumePrCelebrated.
     clearVolumePrCelebrated(exercise.id);
+  }
+
+  // A tap on a set's number. Like an edit, it can lower the volume record, so the latch goes too.
+  function handleMarkWarmup(set) {
+    const warmup = isWorkingSet(set);
+    markWarmup(queryClient, set, warmup, { personId, sessionId: contextSessionId, exerciseId: exercise.id, exerciseName: exercise.name });
+    onSetMarked?.(set, warmup);
+    clearVolumePrCelebrated(exercise.id);
+    if (warmup) {
+      noteWarmupUsed(account?.id);
+      setWarmupsUsed(true);
+    }
   }
 
   // Never broken inside the date ("Dec / 20").
@@ -2241,7 +2273,13 @@ export default function ExerciseDetail({
               cards above legitimately wait on `ready`. */}
           {displaySets.length > 0 && (
             <>
-              <div className="log-sets-heading">This workout</div>
+              <div className="log-sets-heading">
+                <span>This workout</span>
+                {/* Until they have done it once on this device. Not over a hold or a run, which hardly ever has one. */}
+                {canWrite && !warmupsUsed && !isDuration && displaySets.every(isWorkingSet) && (
+                  <span className="log-sets-hint">Warm-up? Tap its number</span>
+                )}
+              </div>
               <div
                 className="log-sets-list"
                 style={{
@@ -2257,17 +2295,21 @@ export default function ExerciseDetail({
                   // earliest) so "Set N" always labels a set's true chronological position --
                   // reverse only the rendering, not the numbering, so the most recently logged
                   // set shows on top.
-                  const setNumber = displaySets.length - i;
+                  const position = displaySets.length - i;
+                  // Warm-ups have no number, so the set after two of them is set 1.
+                  const warmup = !isWorkingSet(set);
+                  const setNumber = displaySets.slice(0, position).filter(isWorkingSet).length;
                   // prMarksForSession is index-aligned to displaySets (oldest-first); this list is
                   // reversed for display only, so index back through the same arithmetic that
-                  // produces setNumber rather than reversing the marks too.
-                  const prTypes = prMarksForSession[setNumber - 1] || [];
+                  // produces position rather than reversing the marks too.
+                  const prTypes = prMarksForSession[position - 1] || [];
                   // One identity for the row's whole life. A confirmed row seeded by LOG_SET's
                   // onSettled carries the tempId its optimistic predecessor was keyed on, so the
                   // temp -> real swap updates the row in place instead of unmounting it and
                   // replaying `set-row-new`. Used for the highlight test too, so the animation
                   // tracks the same row rather than restarting on a new one.
                   const rowKey = set.tempId ?? set.id;
+                  const saving = set.optimistic && !editableTempIds.includes(set.id);
                   return (
                     <div
                       key={rowKey}
@@ -2287,8 +2329,13 @@ export default function ExerciseDetail({
                             readers and for the ~70 specs that find a row by it (and reach the row
                             through its parent, so both stay direct children here); the circle's
                             digit is decoration. */}
-                        <span className="set-number-circle" aria-hidden="true">{setNumber}</span>
-                        <span id={`set-number-${rowKey}`} className="sr-only">Set {setNumber}</span>
+                        <SetNumber
+                          number={setNumber}
+                          warmup={warmup}
+                          describedBy={`set-number-${rowKey} set-row-${rowKey}`}
+                          onToggle={canWrite && !saving ? () => handleMarkWarmup(set) : null}
+                        />
+                        <span id={`set-number-${rowKey}`} className="sr-only">{warmup ? 'Warm-up set' : `Set ${setNumber}`}</span>
                         {/* Deliberately one text node. Styling the unit and the "x" down to
                             --color-muted would read better typographically, but it requires
                             splitting this into spans, and ~20 assertions in this component's
@@ -2296,10 +2343,11 @@ export default function ExerciseDetail({
                             concatenates only DIRECT text-node children -- and then navigate
                             to the row via .parentElement. Not worth destabilising the offline
                             set-handling and PR-badge coverage for a subtle refinement. */}
-                        <div id={`set-row-${rowKey}`} style={{ fontSize: 'var(--text-lg)', fontWeight: 'var(--weight-bold)', color: 'var(--color-text)' }}>
+                        <div id={`set-row-${rowKey}`} style={{ fontSize: 'var(--text-lg)', fontWeight: warmup ? 'var(--weight-semibold)' : 'var(--weight-bold)', color: warmup ? 'var(--color-muted)' : 'var(--color-text)' }}>
                           {formatSetSpaced(set)}
                           {distanceStyle && hasDistance(set) && <span className="set-row-pace">{formatPace(set, distanceStyle)}</span>}
                         </div>
+                        {warmup && <span className="set-row-warmup" aria-hidden="true">Warm-up</span>}
                         {prTypes.length > 0 && (
                           // The same glyphs, the same tint and the same accessible name History's
                           // set pills use -- one PrBadge, so a top-weight record cannot look like
@@ -2320,7 +2368,7 @@ export default function ExerciseDetail({
                           </span>
                         )}
                       </div>
-                      {set.optimistic && !editableTempIds.includes(set.id) ? (
+                      {saving ? (
                         <div
                           style={{
                             display: 'flex',
@@ -2361,7 +2409,7 @@ export default function ExerciseDetail({
                                   () => handleDeleteSet(set),
                                   // Names WHICH set, as the row does (1.5 test pass: "Delete this
                                   // set?" over a list of several said nothing about which).
-                                  { title: `Delete set ${setNumber} (${formatSetSpaced(set)})?` },
+                                  { title: `Delete ${warmup ? 'warm-up' : `set ${setNumber}`} (${formatSetSpaced(set)})?` },
                                 )}
                               label="Delete"
                               aria-describedby={`set-number-${rowKey} set-row-${rowKey}`}

@@ -160,9 +160,12 @@ export function speedMeasure(set) {
 // set alone, never from an older one: a run logged without a distance opens without one again. The unit
 // is the one this exercise was last logged in, today's sets first, which is how "Distance in" in
 // Customize is remembered with nothing stored for it.
+//
+// Warm-ups are passed over on both sides: the set after two of them is the first one that counts, so it
+// opens at last time's first.
 export function computePrefillDraft(lastSession, todaysSets, defaultUnit, earlier = null, distanceStyle = null) {
-  const todays = todaysSets || [];
-  const last = lastSession?.sets ?? [];
+  const todays = (todaysSets || []).filter(isWorkingSet);
+  const last = (lastSession?.sets ?? []).filter(isWorkingSet);
   const idx = last.length > 0 ? Math.min(todays.length, last.length - 1) : -1;
   const fromLast = [...last.slice(0, idx + 1).reverse(), ...last.slice(idx + 1)];
   const latestToday = [...todays].reverse();
@@ -209,12 +212,20 @@ export function prefillWithTarget(usual, target, defaultUnit) {
   };
 }
 
+// Whether a set counts: toward set and rep totals, targets, and as somewhere to start the next one. All but a
+// warm-up (V190), which is done to get ready and says nothing about what somebody can lift. The workout it is
+// in still counts as a workout, and its time as time. Mirrors SetMeasures.java#isWorkingSet.
+export function isWorkingSet(set) {
+  return set != null && set.warmup !== true;
+}
+
 // Whether a set has a number to show or start from: its time, its reps, or a load. One saved with none of
 // them has none, and a load of 0 is only "bodyweight", so without reps it says nothing either: it stood
-// as "Last time" over the workout before it that had reps (Duet, 2026-12-25). Mirrors
+// as "Last time" over the workout before it that had reps (Duet, 2026-12-25). Nor does a warm-up have one:
+// "Last time" is there to be beaten. Mirrors
 // SetMeasures.java#hasNumbers (shared cases).
 export function setHasNumbers(set) {
-  if (set == null) return false;
+  if (!isWorkingSet(set)) return false;
   return set.durationSeconds != null || !set.repsNotRecorded || (!set.weightNotRecorded && Number(set.weight) !== 0);
 }
 
@@ -252,10 +263,10 @@ export function comparableValue(set) {
 // no weight to use, phase 5) knows only its reps. A Countdown's hold DOES rank on its time (Nate,
 // Dec 8: the review lets the time be lowered, so one left as it is was held for the whole
 // countdown). A lift with 0 reps never does: it is a failed attempt, and 1,000 lb x 0 took "New PR!" for
-// top weight and est. 1RM (Duet, 2026-12-25). Mirrors SetMeasures.java#ranksOnValue, pinned by the
+// top weight and est. 1RM (Duet, 2026-12-25). Nor does a warm-up. Mirrors SetMeasures.java#ranksOnValue, pinned by the
 // shared "ranks" cases.
 export function ranksOnValue(set) {
-  return set != null && !set.weightNotRecorded && !set.repsNotRecorded && didWork(set);
+  return isWorkingSet(set) && !set.weightNotRecorded && !set.repsNotRecorded && didWork(set);
 }
 
 // A hold carries reps 0, so its time is what says it was done.
@@ -267,7 +278,7 @@ function didWork(set) {
 // counts toward volume. A Countdown's load is real; an unrecorded weight, or one never lifted (0 reps),
 // is not. Mirrors SetMeasures.java#ranksOnWeight.
 export function ranksOnWeight(set) {
-  return set != null && !set.weightNotRecorded && !set.repsNotRecorded && didWork(set);
+  return isWorkingSet(set) && !set.weightNotRecorded && !set.repsNotRecorded && didWork(set);
 }
 
 // Seconds of work a set records: a hold's duration, or the time a timed routine's rep step took

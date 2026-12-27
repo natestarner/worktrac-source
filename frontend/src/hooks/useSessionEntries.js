@@ -145,6 +145,8 @@ export function useSessionEntries({ personId, serverEntries, exercises, liveOnly
       ...(vars.clockTimed ? { clockTimed: true } : {}),
       ...(vars.weightNotRecorded ? { weightNotRecorded: true } : {}),
       ...(vars.repsNotRecorded ? { repsNotRecorded: true } : {}),
+      // Marked while still queued (lib/warmupMark.js).
+      ...(vars.warmup ? { warmup: true } : {}),
       // The routine it was logged in, until History says so itself (utils/routineTrends.js).
       ...(vars.routineRun?.key ? { routineRun: vars.routineRun } : {}),
       optimistic: true,

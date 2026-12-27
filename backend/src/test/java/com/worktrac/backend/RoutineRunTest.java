@@ -33,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -589,6 +590,31 @@ class RoutineRunTest extends AbstractIntegrationTest {
         assertEquals(2, benchPoints.get(0).get("sets").asInt());
         assertEquals(115, benchPoints.get(1).get("weight").asInt());
         assertEquals(85, reportSteps.get(0).get("points").get(1).get("weight").asInt());
+    }
+
+    @Test
+    void aWarmUpIsNoneOfTheReportsNumbersAndTheRunStillCounts() throws Exception {
+        JsonNode routine = createRoutine("Push", bench);
+        long routineId = routine.get("id").asLong();
+        long step = stepIds(routine).get(0);
+        String key = UUID.randomUUID().toString();
+        Instant start = now.minus(Duration.ofMinutes(60));
+        // Heavier than the set that counts, so a report that read it would say so.
+        JsonNode warmup = logLive(bench, 200, 1, start.plus(Duration.ofMinutes(2)), run(key, routineId, "Push", start, step));
+        logLive(bench, 110, 5, start.plus(Duration.ofMinutes(5)), run(key, routineId, "Push", start, step));
+        endRun(key, start.plus(Duration.ofMinutes(20)));
+        mockMvc.perform(patch("/api/sets/" + warmup.get("set").get("id").asLong())
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"weight\":200,\"reps\":1,\"warmup\":true}"))
+                .andExpect(status().isOk());
+
+        JsonNode report = report(routineId);
+        assertEquals(1, report.get("timesDone").asInt());
+        assertEquals(1, report.get("runs").get(0).get("sets").asInt());
+        JsonNode point = report.get("steps").get(0).get("points").get(0);
+        assertEquals(110, point.get("weight").asInt());
+        assertEquals(1, point.get("sets").asInt());
     }
 
     @Test

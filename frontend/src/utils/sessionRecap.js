@@ -34,11 +34,12 @@ export function formatWorkoutDuration(elapsedMs) {
 // or "1:12" over "hours" from an hour on -- not "1 hr 12 min", which would be the only value on the
 // card with words in it. Under a minute, the time is left off (formatWorkoutDuration's rule).
 export function sessionRecapTiles({ exerciseCount = 0, setCount = 0, elapsedMs = null } = {}) {
-  if (setCount <= 0) return null;
+  if (setCount <= 0 && exerciseCount <= 0) return null;
   return withDuration(
     [
       { value: String(exerciseCount), label: exerciseCount === 1 ? 'exercise' : 'exercises' },
-      { value: String(setCount), label: setCount === 1 ? 'set' : 'sets' },
+      // Warm-ups are not counted, so a workout of nothing else has exercises and no sets.
+      ...(setCount > 0 ? [{ value: String(setCount), label: setCount === 1 ? 'set' : 'sets' }] : []),
     ],
     elapsedMs,
   );

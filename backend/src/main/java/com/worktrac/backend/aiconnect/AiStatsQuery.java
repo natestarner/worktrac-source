@@ -212,10 +212,12 @@ final class AiStatsQuery {
         LocalDate lastTrained;
 
         void add(WorkoutSet set, LocalDate date) {
-            sets++;
-            reps += set.getReps();
             workouts.add(set.getSession().getId());
             if (lastTrained == null || date.isAfter(lastTrained)) lastTrained = date;
+            // A warm-up makes it a workout and nothing more, as in the app's own totals.
+            if (!SetMeasures.isWorkingSet(set)) return;
+            sets++;
+            reps += set.getReps();
             if (set.getDurationSeconds() != null) {
                 if (longestSeconds == null || set.getDurationSeconds() > longestSeconds) {
                     longestSeconds = set.getDurationSeconds();

@@ -104,6 +104,35 @@ routes or calories.
 Tests: `SetDistanceTest`, `SetDistanceFlowTest`, `utils/distance.test.js`,
 `ExerciseDetail.distance.test.jsx`, `parity-cardio-distance.spec.ts`.
 
+## Warm-ups (`workout_sets.warmup`, V190/V191)
+
+A person logs a warm-up like any set, then taps its number on the Log screen and it becomes a W (Nate,
+2026-12-26). There is no "log a warm-up" button and no question before logging: most people never use this,
+and it must cost them nothing.
+
+- **What it counts for.** The workout, the day, streaks, rest and active time are about being there, so a
+  warm-up counts. Sets, reps, volume, the muscle map, records, Trends' lifting numbers, a routine's targets
+  and its report, "Last time"'s starting numbers and the next set's are about what somebody can lift, so it
+  doesn't. A workout of nothing but warm-ups is still a workout: History lists it, the heatmap shades it and
+  the recap names its exercise with no sets.
+- **It is still shown** wherever sets are listed (the Log rows, "Last time", History), with a W.
+- **One predicate on each side**, `SetMeasures#isWorkingSet` and `formulas.js#isWorkingSet`, held together by
+  `shared/record-rules/*.json`.
+- **Marking is an ordinary edit** (`lib/warmupMark.js` queues an `EDIT_SET` with the set's own numbers), so it
+  works on a queued set and with no signal. **On an edit absent means "leave it"**, for distance's reason: an
+  installed app or a Watch corrects a set without knowing it is a warm-up. `false` takes the mark off.
+- **A record already celebrated is taken back by the mark**, since records are worked out from the sets.
+- **Nullable with no backfill, and `HistoryEpoch.FORMAT_VERSION` was not bumped**: every set from before the
+  column answers exactly as it did, and marking one writes its row, which moves its month's fingerprint.
+- **V191** adds the column to the two covering indexes the stats reads lean on, so they stay covering.
+- **Known gap, the same one every edit has:** a mark made with no signal on a set that had ALREADY synced
+  shows at once on the exercise, and in "This workout", the recap and Trends once it syncs.
+- **Left out for now** (Nate, 2026-12-26): planned warm-up sets in a routine. Someone who wants them adds the
+  exercise to the Warm-up section. A timed routine's Warm-up section is not this: its steps count as they did.
+
+Tests: `WarmupFlowTest`, `HistoryFingerprintTest`, `StatsFromHistoryCasesTest`, `ExerciseDetail.warmup.test.jsx`,
+`lib/warmup.test.js`, `parity-warmup.spec.ts`.
+
 ## How weight applies to an exercise (`exercises.load_type`, V107/V108)
 
 A second axis BESIDE `tracking_type`, never folded into it: `tracking_type` is what you count (reps,

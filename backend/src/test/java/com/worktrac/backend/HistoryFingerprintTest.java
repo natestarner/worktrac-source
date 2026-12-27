@@ -181,6 +181,27 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         assertChangedExactly(before, snap(), MARCH);
     }
 
+    // Marking a set as a warm-up is an edit that changes no number, and every device still has to hear of it.
+    @Test
+    void markingASetAsAWarmUpChangesItsMonthAndUnmarkingChangesItAgain() throws Exception {
+        long march = createPastSession("2026-03-10T10:00:00Z");
+        long setId = logSet(march, 100, 5);
+        long may = createPastSession("2026-05-10T10:00:00Z");
+        logSet(may, 100, 5);
+
+        for (boolean warmup : new boolean[]{true, false}) {
+            Snapshot before = snap();
+            mockMvc.perform(patch("/api/sets/" + setId)
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("weight", 100, "reps", 5, "warmup", warmup))))
+                    .andExpect(status().isOk());
+            Snapshot after = snap();
+            assertChangedExactly(before, after, MARCH);
+            assertNotEquals(before.content().get(MARCH), after.content().get(MARCH));
+        }
+    }
+
     @Test
     void deletingASetChangesItsMonth() throws Exception {
         long march = createPastSession("2026-03-10T10:00:00Z");
@@ -519,7 +540,9 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
                 "weight", "reps", "durationSeconds", "unit", "elapsedSeconds", "clockTimed",
                 "weightNotRecorded", "repsNotRecorded",   // workout_sets.row_version (phase 5, V145; V148)
                 "distance", "distanceUnit",               // workout_sets.row_version (V178)
-                "assisted"));                             // exercises.row_version (load_type, V188)
+                "assisted",                               // exercises.row_version (load_type, V188)
+                "warmup"));                               // workout_sets.row_version (V190; every row before it is
+                                                           // no warm-up, so no FORMAT_VERSION bump -- see HistoryEpoch)
 
         for (Map.Entry<Class<?>, Set<String>> entry : covered.entrySet()) {
             Set<String> actual = Arrays.stream(entry.getKey().getRecordComponents())
@@ -550,6 +573,7 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         String[] writes = {
                 "UPDATE workout_sets SET weight = weight + 1 WHERE id = " + setId,
                 "UPDATE workout_sets SET reps = reps + 1 WHERE id = " + setId,
+                "UPDATE workout_sets SET warmup = CASE warmup WHEN 1 THEN 0 ELSE 1 END WHERE id = " + setId,
                 "UPDATE workout_sets SET unit = CASE unit WHEN 'lb' THEN 'kg' ELSE 'lb' END WHERE id = " + setId,
                 "UPDATE workout_sets SET created_at = DATEADD(second, 1, created_at) WHERE id = " + setId,
                 "UPDATE workout_sessions SET ended_at = DATEADD(minute, 5, ended_at) WHERE id = " + march,

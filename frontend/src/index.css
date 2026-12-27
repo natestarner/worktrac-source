@@ -7464,6 +7464,42 @@ button.person-row {
   font-variant-numeric: tabular-nums;
 }
 
+.set-number-circle--warmup {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--color-border);
+  color: var(--color-text);
+}
+
+/* The circle's tap area (SetNumber.jsx): 48 by the row's 56, into the list's own padding, so nothing moves. */
+.set-number-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 56px;
+  margin: calc(-1 * var(--space-2)) -10px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.set-row-warmup {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* The W says it, and the word doesn't fit beside a long weight. */
+@media (max-width: 350px) {
+  .set-row-warmup {
+    display: none;
+  }
+}
+
 /* The "About this exercise" sheet (ExerciseAboutSheet.jsx). */
 .exercise-about-bodies {
   display: grid;
@@ -8970,7 +9006,24 @@ button.person-row {
    flow, and needs its own label to read as an intentional section rather than
    orphaned content. */
 .log-sets-heading {
-  display: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+/* "Warm-up? Tap its number", until somebody has. */
+.log-sets-hint {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
 }
 
 /* The empty sets placeholder (Duet loop 4, option A): shown only by the two-column block below. */
@@ -9278,7 +9331,6 @@ button.person-row {
   }
 
   .log-sets-heading {
-    display: block;
     font-size: var(--text-xs);
     font-weight: var(--weight-semibold);
     color: var(--color-muted);
@@ -11428,6 +11480,18 @@ button.person-row {
   background: var(--color-highlight-bg);
   color: var(--color-highlight-text);
   font-weight: var(--weight-semibold);
+}
+
+/* A warm-up: quieter than the sets it led up to. */
+.set-pill--warmup {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  color: var(--color-muted);
+}
+
+.set-pill-w {
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
 }
 
 .set-pill--record {

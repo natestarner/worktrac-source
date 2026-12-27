@@ -32,6 +32,15 @@ describe('routineProgress', () => {
     expect(skipped).toEqual([false, false, true, false, false]);
   });
 
+  it('is not done by warm-ups, counts only the sets after them, and is done again when the mark comes off', () => {
+    const steps = [{ id: 1, exerciseId: 10 }, { id: 2, exerciseId: 20 }];
+    const at = (...sets) => routineProgress(steps, 0, [0], new Set([10]), sets.map((warmup) => ({ stepId: 1, ...(warmup == null ? {} : { warmup }) })));
+    const count = (logged) => [{ logged }, { logged: 0 }];
+    expect(at(true)).toMatchObject({ done: [false, false], sets: count(0) });
+    expect(at(true, null)).toMatchObject({ sets: count(1) });
+    expect(at(false, null)).toMatchObject({ done: [true, false], sets: count(2) });
+  });
+
   it('turns a filled-in skipped step done', () => {
     const { done, skipped } = routineProgress(fiveSteps, 2, [0, 3, 1], new Set([10, 20, 40]));
 

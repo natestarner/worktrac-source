@@ -1,4 +1,4 @@
-import { comparableValue, distanceMeasure, epley, isAssisted, isBodyweightReps, outranks, ranksOnValue, ranksOnWeight, setHasNumbers, speedMeasure, weightLb } from './formulas';
+import { comparableValue, distanceMeasure, epley, isAssisted, isBodyweightReps, isWorkingSet, outranks, ranksOnValue, ranksOnWeight, setHasNumbers, speedMeasure, weightLb } from './formulas';
 import { sessionVolume, volumeKindOf } from './sessionVolume';
 
 // Client-side mirror of StatsService#getLastSession / #getBest
@@ -89,7 +89,7 @@ export function lastKnownNumbers(history, exerciseId, excludeSessionId, pastStar
   for (const session of history || []) {
     if (excludeSessionId && session.id === excludeSessionId) continue;
     if (!isBeforePast(session.startedAt, pastStartedAt)) continue;
-    const sets = [...(findEntry(session, exerciseId)?.sets ?? [])].reverse();
+    const sets = (findEntry(session, exerciseId)?.sets ?? []).filter(isWorkingSet).reverse();
     weighed ??= sets.find((s) => !s.weightNotRecorded) ?? null;
     counted ??= sets.find((s) => !s.repsNotRecorded) ?? null;
     if (weighed && counted) break;

@@ -27,12 +27,16 @@ function levelColor(level) {
   return `var(--chart-heat-${level})`;
 }
 
+// A workout of nothing but warm-ups counts no sets.
+const isActive = (cell) => cell.setCount > 0 || cell.sessionCount > 0;
+
 function describe(cell) {
   const date = localeFormat(cell.date, { weekday: 'short', month: 'short', day: 'numeric' });
   if (cell.future) return `${date}, upcoming`;
-  if (!cell.setCount) return `${date}, rest day`;
+  if (!isActive(cell)) return `${date}, rest day`;
   const sets = `${cell.setCount} set${cell.setCount === 1 ? '' : 's'}`;
   const workouts = cell.sessionCount === 1 ? '1 workout' : `${cell.sessionCount} workouts`;
+  if (!cell.setCount) return `${date}: ${workouts}`;
   // The minutes are named whenever there are any, because they can be what shaded the square: a
   // 40-minute run is one set and a dark square, and "1 set" alone would contradict the colour.
   const time = cell.activeSeconds > 0 ? ` and ${formatActiveTime(cell.activeSeconds)} active` : '';
@@ -66,7 +70,7 @@ export default function ConsistencyHeatmap({ workoutDays, onOpenDay }) {
   const labels = useMemo(() => monthLabels(cells), [cells]);
 
   const activeCell = cells.find((c) => c.key === activeKey) || null;
-  const activeDays = cells.filter((c) => c.setCount > 0).length;
+  const activeDays = cells.filter(isActive).length;
 
   // ONE Tab stop for the whole grid, with the arrow keys moving between days: the WAI-ARIA
   // "roving tabindex" pattern for a composite widget. Every day was its own Tab stop, so a keyboard
@@ -239,7 +243,7 @@ export default function ConsistencyHeatmap({ workoutDays, onOpenDay }) {
         <div aria-live="polite" style={{ fontSize: 13, color: 'var(--color-muted)', minHeight: 18 }}>
           {activeCell ? describe(activeCell) : `${activeDays} active day${activeDays === 1 ? '' : 's'}`}
         </div>
-        {activeCell?.setCount > 0 && (
+        {activeCell && isActive(activeCell) && (
           <button type="button" className="chart-link pressable" onClick={() => onOpenDay(activeCell.key)}>
             See {activeCell.sessionCount === 1 ? 'workout' : 'workouts'}
           </button>

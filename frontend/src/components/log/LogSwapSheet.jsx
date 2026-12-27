@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { hasDistance } from '../../utils/distance';
 import { formatSetSpaced } from '../../utils/formatSet';
-import { isAssisted, outranks, toLb } from '../../utils/formulas';
+import { isAssisted, isWorkingSet, outranks, toLb } from '../../utils/formulas';
 import { resolveExerciseId } from '../../lib/exerciseIdMap';
 import { asInstead, standingChoice, stepOptions } from '../../utils/stepAlternatives';
 import SwapSheet from '../swap/SwapSheet';
@@ -43,8 +43,8 @@ export function topSetLastTime(history, exerciseId, liveSessionId = null) {
   for (const session of history ?? []) {
     if (liveSessionId != null && session.id === liveSessionId) continue;
     const entry = (session.entries ?? []).find((e) => String(resolveExerciseId(e.exerciseId)) === String(resolveExerciseId(exerciseId)));
-    // A workout saved with no numbers has nothing to say.
-    const sets = (entry?.sets ?? []).filter((s) => s.weight || s.reps || s.durationSeconds || hasDistance(s));
+    // A workout saved with no numbers has nothing to say, and nor do its warm-ups.
+    const sets = (entry?.sets ?? []).filter((s) => isWorkingSet(s) && (s.weight || s.reps || s.durationSeconds || hasDistance(s)));
     if (sets.length > 0) return sets.reduce((top, set) => (isMore(set, top) ? set : top));
   }
   return null;

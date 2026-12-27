@@ -26,6 +26,9 @@ export function describeOutboxMutation({ mutationKey, variables = {} } = {}, { p
     case 'createExercise':
       return { kind, personName, exerciseName: variables.name || 'a new exercise', detail: 'created this exercise' };
     case 'editSet':
+      if (variables.warmup != null) {
+        return { kind, personName, exerciseName, detail: variables.warmup ? 'marked a set as a warm-up' : 'took a set’s warm-up mark off' };
+      }
       // No unit is carried on an edit (see EditSetModal.jsx) -- shown without one rather than
       // guessing and possibly showing the wrong unit for someone who logs in kg. A hold reads as
       // its time alone, which needs no unit either way.

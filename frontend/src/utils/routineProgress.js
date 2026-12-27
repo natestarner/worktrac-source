@@ -1,3 +1,4 @@
+import { isWorkingSet } from './formulas';
 import { isTimedRoutine, stepSetCount } from './timedSteps';
 
 // Which steps of a running routine are done, which were skipped, and where "Next exercise" goes.
@@ -23,6 +24,9 @@ import { isTimedRoutine, stepSetCount } from './timedSteps';
 // how far along each step is: { logged, of }, `of` null where the first set does it. A step with some of
 // its sets is neither done nor skipped, wherever it is: stopping early is the person's call.
 //
+// A set marked as a warm-up (`warmup` in `loggedSets`) counts for nothing here: a step whose only sets are
+// warm-ups is not done.
+//
 // ⚠️ Don't make a recorded step ALSO require its exercise to be in `loggedExerciseIds`. It reads
 // like the way to un-do a step whose sets were deleted, but useSessionEntries briefly LOSES a set
 // the moment it syncs: its LOG_SET leaves the pending list on success, and `history` only has it
@@ -31,9 +35,10 @@ import { isTimedRoutine, stepSetCount } from './timedSteps';
 // exercise from "This workout" un-records its steps explicitly instead (LogTab), and deleting a
 // step's last set on the exercise screen un-records that step.
 export function routineProgress(routineExercises, currentIndex, loggedSteps, loggedExerciseIds, loggedSets = [], setCounts = []) {
-  const recorded = new Set(loggedSteps);
-  const sets = routineExercises.map((step, idx) => {
-    const here = step.id == null ? 0 : loggedSets.filter((s) => s.stepId === step.id).length;
+  const setsAt = routineExercises.map((step) => (step.id == null ? [] : loggedSets.filter((s) => s.stepId === step.id)));
+  const recorded = new Set(loggedSteps.filter((idx) => !setsAt[idx]?.length || setsAt[idx].some(isWorkingSet)));
+  const sets = routineExercises.map((_, idx) => {
+    const here = setsAt[idx].filter(isWorkingSet).length;
     // Recorded by a build that kept no sets: at least the one.
     return { logged: Math.max(here, recorded.has(idx) ? 1 : 0), of: setCounts[idx] ?? null };
   });
@@ -45,7 +50,7 @@ export function routineProgress(routineExercises, currentIndex, loggedSteps, log
     routineExercises.forEach((other, i) => {
       if (other.exerciseId === step.exerciseId) positions.push(i);
     });
-    return positions[0] === idx && !positions.some((i) => recorded.has(i));
+    return positions[0] === idx && !positions.some((i) => recorded.has(i) || setsAt[i].length > 0);
   });
 
   // "Skipped" means passed over: not done, and before the furthest point reached -- the later of
@@ -77,7 +82,7 @@ export function routineProgress(routineExercises, currentIndex, loggedSteps, log
 // `routineRun` is the run (AppStateContext), absent on one started by an older build, which counts them all.
 export function progressOfRun(routine, { routineIndex, routineLoggedSteps, routineSets, routineRun }, sessionEntries) {
   const began = Date.parse(routineRun?.startedAt ?? '');
-  const inThisRun = (set) => !(set.loggedAt && Date.parse(set.loggedAt) < began);
+  const inThisRun = (set) => isWorkingSet(set) && !(set.loggedAt && Date.parse(set.loggedAt) < began);
   return routineProgress(
     routine.exercises,
     routineIndex,
