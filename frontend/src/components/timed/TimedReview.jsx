@@ -9,6 +9,9 @@ import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { useRoutines } from '../../hooks/useRoutines';
+import { useStepperIncrements } from '../../hooks/useStepperIncrements';
+import { useSuggestedWeights } from '../../hooks/useSuggestedWeights';
 import { dispatchDurableWrite, LOG_SET_MUTATION_KEY } from '../../lib/queryClient';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { queryKeys } from '../../api/queryKeys';
@@ -38,6 +41,9 @@ import {
 } from '../../utils/timedReview';
 import { stepOptions, targetFor } from '../../utils/stepAlternatives';
 import { keepStepChoice } from '../../lib/stepChoice';
+import { raiseTargets } from '../../lib/raiseTarget';
+import { easyEnough, nextTarget, offerTaken, offerText, rememberedWeights, remembers, setRemembers, takeOffer, targetAtLine } from '../../utils/nextWeights';
+import { planIncludes } from '../../utils/planFeatures';
 import SwapSheet from '../swap/SwapSheet';
 import { LOAD_BODYWEIGHT, loadTypeOf, weightLabel as nameOfWeight } from '../../utils/exerciseLoad';
 import { MAIN, SECTIONS, SECTION_NAMES } from '../../utils/timedSteps';
@@ -57,7 +63,8 @@ import { finishProgramWorkout } from '../../lib/programEntries';
 import TargetField from '../routines/TargetField';
 import { PersonPillButton } from '../layout/PersonPillBar';
 import PersonCircle from '../shared/PersonCircle';
-import { IconChevronRight, IconMinimize, IconSwap } from '../shared/icons';
+import Switch from '../shared/Switch';
+import { IconArrowUp, IconChevronRight, IconMinimize, IconSwap } from '../shared/icons';
 import { RoutineSection, StepSheetHead } from '../routines/RoutineParts';
 
 // The review of a timed routine (phase 5, rebuilt from the review hand-off, Dec 11): each person's
@@ -159,6 +166,9 @@ export default function TimedReview() {
   const savedRef = useRef(false);
   const shown = reviewPeople.find((p) => String(p.personId) === String(tab)) ?? reviewPeople[0] ?? null;
 
+  // Next time (utils/nextWeights.js). On a trainer's account a planned weight is the trainer's to change.
+  const keepPlanned = planIncludes(account?.plan, 'ROSTER');
+
   const alone = reviewPeople.length <= 1;
   const nameOf = (personId) => names[String(personId)] ?? 'Someone';
   const missingFor = (personId) => linesOf(personId).filter(lineNeeds).length;
@@ -212,6 +222,19 @@ export default function TimedReview() {
         for (const [stepId, exercise] of Object.entries(run.keep?.[person.personId] ?? {})) {
           keepStepChoice(queryClient, { personId: person.personId, routineId: run.routineId, stepId: Number(stepId), exercise });
         }
+        // Their weights for next time, after the sets: the workout keeps what they were aiming for in it.
+        const routine = queryClient.getQueryData(queryKeys.routines(person.personId))?.find((r) => String(r.id) === String(run.routineId));
+        const moves = reviewLines(rows).map((line) => ({ line, next: nextTarget(run, person.personId, line, routine, { keepPlanned }) }));
+        raiseTargets(
+          queryClient,
+          moves.filter(({ next }) => next).map(({ line, next }) => ({
+            personId: person.personId,
+            routineId: run.routineId,
+            stepId: line.stepId,
+            exercise: { exerciseId: line.exerciseId, exerciseName: line.exerciseName },
+            ...next,
+          })),
+        );
       }
       if (writable && runInLiveWorkout(queryClient, person)) live.push({ person, rows });
       // Over the moment it is saved, for everyone, whatever the end question is answered: the question
@@ -390,12 +413,17 @@ export default function TimedReview() {
           </div>
         )}
         {shown && (
-          <ReviewList
+          <PersonReview
+            key={shown.personId}
+            run={run}
+            personId={shown.personId}
             lines={linesOf(shown.personId)}
             rounds={rounds}
             byId={byId}
             who={alone ? null : nameOf(shown.personId)}
+            keepPlanned={keepPlanned}
             onOpen={(key) => setOpen({ personId: shown.personId, key })}
+            onChange={(edit) => play.replace((current) => current && edit(current))}
           />
         )}
         <Button variant="ghost" size="sm" onClick={discard} className="review-discard">
@@ -460,10 +488,48 @@ export default function TimedReview() {
   );
 }
 
+// One person's lines, and what they leave for next time: a little more on the ones that were easy, and a switch
+// that keeps the weights. The switch is there only when keeping them would change something.
+function PersonReview({ run, personId, lines, rounds, byId, who, keepPlanned, onOpen, onChange }) {
+  const { everyRoutine } = useRoutines(personId);
+  const { weightIncrement } = useStepperIncrements(personId);
+  const suggests = useSuggestedWeights(personId);
+  const routine = everyRoutine.find((r) => String(r.id) === String(run.routineId));
+  const targets = new Map(lines.map((line) => [line.key, targetAtLine(routine, line, run.keep?.[personId])]));
+
+  function nextOf(line) {
+    const loadType = loadTypeOf(byId.get(String(line.exerciseId)));
+    const offer = suggests ? easyEnough(targets.get(line.key), line, { weightStep: weightIncrement, loadType }) : null;
+    if (!offer) return null;
+    const take = (value) => onChange((current) => takeOffer(current, personId, line, value));
+    return { text: offerText(offer), taken: offerTaken(run, personId, line) != null, onTake: () => take(offer), onUndo: () => take(null) };
+  }
+
+  const remember = remembers(run, personId);
+  return (
+    <>
+      <ReviewList lines={lines} rounds={rounds} byId={byId} who={who} nextOf={nextOf} onOpen={onOpen} />
+      {lines.some((line) => rememberedWeights(targets.get(line.key), line, { keepPlanned })) && (
+        <div className="review-remember">
+          <span>
+            <strong>Remember these weights</strong>
+            <small>They&rsquo;re filled in the next time you do this routine.</small>
+          </span>
+          <Switch
+            label="Remember these weights"
+            checked={remember}
+            onChange={(on) => onChange((current) => setRemembers(current, personId, on))}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 // The lines under the builder's headings and containers: one list under "Exercises" for a routine
 // with no sections, else Warm-up / Workout / Cool-down, with the repeat box around a Workout that
 // plays two or more rounds, and a box for each circuit of one that has them.
-function ReviewList({ lines, rounds, byId, who, onOpen }) {
+function ReviewList({ lines, rounds, byId, who, nextOf, onOpen }) {
   const structured = isStructured(lines) || rounds > 1;
   return (
     <div className="review-sections">
@@ -485,6 +551,7 @@ function ReviewList({ lines, rounds, byId, who, onOpen }) {
                 line={line}
                 exercise={byId.get(String(line.exerciseId)) ?? { id: line.exerciseId }}
                 who={who}
+                next={nextOf(line)}
                 onOpen={() => onOpen(line.key)}
               />
             ))}
@@ -518,7 +585,8 @@ function LineNumbers({ text }) {
     ));
 }
 
-function ReviewLine({ line, exercise, who, onOpen }) {
+// `next`: a little more next time ({ text, taken, onTake, onUndo }), under the line and never in its button.
+function ReviewLine({ line, exercise, who, next, onOpen }) {
   const { text, state } = lineText(line);
   const need = state === 'need';
   const ask = askText(line.rounds);
@@ -548,6 +616,25 @@ function ReviewLine({ line, exercise, who, onOpen }) {
           <IconChevronRight size={18} className="routine-step-chevron" />
         )}
       </button>
+      {next && (
+        <div className="review-next">
+          {next.taken ? (
+            <>
+              <span className="review-next-taken" role="status">
+                {next.text}
+              </span>
+              <button type="button" className="target-offer target-offer--undo pressable" aria-label={`Undo ${line.exerciseName}, ${next.text}`} onClick={next.onUndo}>
+                Undo
+              </button>
+            </>
+          ) : (
+            <button type="button" className="target-offer pressable" aria-label={`${line.exerciseName}: try ${next.text}`} onClick={next.onTake}>
+              <IconArrowUp size={14} />
+              Try {next.text}
+            </button>
+          )}
+        </div>
+      )}
     </li>
   );
 }

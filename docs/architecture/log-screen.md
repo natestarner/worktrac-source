@@ -1009,6 +1009,23 @@ belongs to the record, so the button has none.
 - **Who sees it**: `suggestWeights` on each person in `/me`, decided by `PersonService#suggestsWeights`. Missing (a snapshot
   from before V197) is off, because a trainer's client must not see one until the trainer says so.
 
+### A timed routine's weights, kept for next time
+
+Built with programs (2026-12-27): a program done three times asked for every weight three times, because a review fills
+in from targets and never from the last set (Nate, Dec 11). So the review can write the person's target.
+
+- **Weights only** (`utils/nextWeights.js`). The weight is what somebody picks up before a step; the reps are what they
+  then manage, so those are asked each time. Planned reps stay as they are, and none are made up.
+- **"Remember these weights"** shows only when saving would change a target, and starts on. **"Try 32.5 lb next time"** sits
+  under a line that was easy: 12 or more reps in every round where no reps are planned (15 where the step up is over a
+  tenth of the weight), else `suggestTarget`'s own rule. It needs `suggestWeights`; the switch doesn't.
+- **On a trainer's account only blanks are filled**: a weight the trainer planned is never moved by a review.
+- Both live on the run (`run.review[personId]`), so a reload keeps them, and are sent only on Save, behind the sets, as
+  `RAISE_TARGET` with `from` and `to`. A target that was empty starts from `{}`. Rounds at different weights travel as `sets`.
+- **The server makes a first target only for an exercise the step can really be done with** (its own, an alternative, or
+  the one kept): one done there once has nowhere to keep it (`RoutineTargets#raise`).
+- Tests: `nextWeights.test.js`, `TimedReview.test.jsx`, `SuggestedWeightTest`, `parity-timed-weights.spec.ts`.
+
 ### A timed routine's Target line: shown and NEVER prefilled
 
 `ExerciseDetail`'s Target line reads the routine step at `routineIndex` (`prescribed`, from

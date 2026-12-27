@@ -67,7 +67,8 @@ public class RoutineController {
         routineService.choose(currentUser.access(), personId, routineId, stepId, request.exerciseId());
     }
 
-    // A suggested weight taken on the Log screen, or its Undo. Queues offline (RAISE_TARGET), like the choice above.
+    // A suggested weight taken or undone, or a timed routine's weights kept for next time. Queues offline
+    // (RAISE_TARGET), like the choice above.
     @PutMapping("/api/people/{personId}/routines/{routineId}/steps/{stepId}/target")
     @RequiresPermission(personScoped = true)
     @ResponseStatus(HttpStatus.NO_CONTENT)

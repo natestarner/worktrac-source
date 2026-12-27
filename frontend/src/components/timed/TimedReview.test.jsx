@@ -23,7 +23,7 @@ vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 let mockCanWrite = () => true;
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: (id) => mockCanWrite(id) }) }));
-vi.mock('../../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), LOG_SET_MUTATION_KEY: ['logSet'], KEEP_STEP_CHOICE_MUTATION_KEY: ['keepStepChoice'], PROGRAM_ENTRY_MUTATION_KEY: ['programEntry'] }));
+vi.mock('../../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), LOG_SET_MUTATION_KEY: ['logSet'], KEEP_STEP_CHOICE_MUTATION_KEY: ['keepStepChoice'], PROGRAM_ENTRY_MUTATION_KEY: ['programEntry'], RAISE_TARGET_MUTATION_KEY: ['raiseTarget'] }));
 // Ending a workout is lib/endWorkout's (EndWorkoutSheet shares it); here only whether Discard asks.
 let mockHasSets = false;
 vi.mock('../../lib/endWorkout', () => ({ endWorkoutNow: vi.fn(), liveWorkoutHasSets: vi.fn(() => mockHasSets) }));
@@ -596,5 +596,73 @@ describe('TimedReview, somebody did another exercise', () => {
       expect(dispatchDurableWrite).toHaveBeenCalledWith(client, ['keepStepChoice'], expect.objectContaining({ personId: 7, routineId: 5, stepId: 2, exerciseId: 24 })),
     );
     expect(writes().filter((w) => w.reps != null).map((w) => w.exerciseId)).toEqual([24, 24, 24]);
+  });
+});
+
+describe('TimedReview, for next time', () => {
+  const rounds = [0, 1].map((round) => ({ ...STEPS[1], stepId: 2, baseIndex: 0, round: round + 1, targets: {} }));
+
+  function open({ reps = [12, 12], planned = {}, plan = 'FREE', suggestWeights = true } = {}) {
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate', suggestWeights }], account: { defaultUnit: 'lb', plan } });
+    client.setQueryData(queryKeys.routines(7), [
+      { id: 5, exercises: [{ id: 2, exerciseId: STEPS[1].exerciseId, exerciseName: STEPS[1].exerciseName, targetWeight: null, targetReps: null, ...planned }] },
+    ]);
+    setRun([person(7)], { 0: { 7: did(40, 60_000) }, 1: { 7: did(40, 120_000) } });
+    play.run = { ...play.run, steps: rounds, rounds: 2, review: { 7: { 0: { weight: 30, reps: reps[0] }, 1: { weight: 30, reps: reps[1] } } } };
+    play.replace = vi.fn((fn) => {
+      play = { ...play, run: fn(play.run) };
+      useTimedPlay.mockReturnValue(play);
+      view.rerender(tree());
+    });
+    useTimedPlay.mockReturnValue(play);
+    const view = mount();
+  }
+  const raised = () => dispatchDurableWrite.mock.calls.filter(([, [key]]) => key === 'raiseTarget').map(([, , vars]) => vars);
+  const save = () => fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+  const remember = () => screen.queryByRole('switch', { name: 'Remember these weights' });
+  const NONE = { weight: null, reps: null, unit: null };
+
+  it('keeps the weights, not the reps, behind the sets it saves', () => {
+    open({ reps: [10, 9] });
+    expect(remember()).toBeChecked();
+    save();
+    expect(raised()).toEqual([expect.objectContaining({ personId: 7, routineId: 5, stepId: 2, from: NONE, to: { weight: 30, reps: null, unit: 'lb' } })]);
+    expect(dispatchDurableWrite.mock.calls.map(([, [key]]) => key)).toEqual(['logSet', 'logSet', 'raiseTarget']);
+  });
+
+  it('keeps nothing with the switch off', () => {
+    open({ reps: [10, 9] });
+    fireEvent.click(remember());
+    expect(remember()).not.toBeChecked();
+    save();
+    expect(raised()).toEqual([]);
+  });
+
+  it('has no switch when these are the weights planned', () => {
+    open({ planned: { targetWeight: 30, targetUnit: 'lb' } });
+    expect(remember()).toBeNull();
+  });
+
+  it('offers a little more when it was easy, and Undo takes it back', () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /: try 32.5 lb next time$/ }));
+    expect(screen.getByRole('status')).toHaveTextContent('32.5 lb next time');
+    fireEvent.click(screen.getByRole('button', { name: /^Undo/ }));
+    fireEvent.click(screen.getByRole('button', { name: /: try 32.5 lb next time$/ }));
+    save();
+    expect(raised().map((v) => v.to)).toEqual([{ weight: 32.5, reps: null, unit: 'lb' }]);
+  });
+
+  it('offers nothing to somebody who has suggestions off', () => {
+    open({ suggestWeights: false });
+    expect(screen.queryByRole('button', { name: /next time/ })).toBeNull();
+    expect(remember()).toBeInTheDocument();
+  });
+
+  it("leaves a trainer's planned weight alone", () => {
+    open({ plan: 'PRO', planned: { targetWeight: 25, targetUnit: 'lb' } });
+    expect(remember()).toBeNull();
+    save();
+    expect(raised()).toEqual([]);
   });
 });
