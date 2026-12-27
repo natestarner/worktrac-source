@@ -296,6 +296,15 @@ names and small corrections:
 - Waiting for RepDB to release their drawings: Marching in Place, Figure 4 Stretch, and the quad, hamstring,
   glute and IT band foam rolls.
 
+## The 2026-12-27 everyday names (V202)
+
+97 more other names for 51 exercises, after Nate asked about names like "lawnmower pulls". They come from trying the
+exercise names in 621 YouTube workouts in the app's search. Names that mean different things to different people
+(Commandos, Toe Touches, Around the World, Knee Hugs) were left out on purpose.
+
+"Alternating", "left", "tempo" and the like are not other names: search leaves them out when what was typed finds
+nothing (`data-model-reference.md`).
+
 ## The 2026-11-30 library expansion and video backfill (V115-V120)
 
 103 exercises joined the library (213 to 316), reviewed with Nate. After this every library

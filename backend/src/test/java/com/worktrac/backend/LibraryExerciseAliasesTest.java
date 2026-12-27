@@ -136,6 +136,7 @@ class LibraryExerciseAliasesTest extends AbstractIntegrationTest {
         // V166 (2026-12-23) gave 43 of the 49 new home exercises other names, and V-Up its first.
         // V171 (2026-12-23) gave 93 of the 173 V169 added other names.
         // V192 (2026-12-27) gave most of the 34 V190 added other names, and more to 113 earlier ones.
-        assertEquals(407, described);
+        // V202 (2026-12-27) gave everyday names to 51, 16 of them for the first time.
+        assertEquals(423, described);
     }
 }
