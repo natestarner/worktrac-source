@@ -12,6 +12,12 @@ export {
   scheduleRestNotifications,
   scheduleStepAlerts,
   cancelStepAlerts,
+  askForReminders,
+  clearProgramReminders,
+  hasReminders,
+  listenForReminderTaps,
+  remindersAllowed,
+  scheduleProgramReminders,
 } from './notifications';
 export { initialBillingChannel, resolveBillingChannel } from './billingChannel';
 export {

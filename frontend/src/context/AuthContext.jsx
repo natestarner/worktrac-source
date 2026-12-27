@@ -21,7 +21,7 @@ import {
   signInWithIdToken as apiSignInWithIdToken,
 } from '../api/socialSignIn';
 import { getAuthToken, isOfflineError, setAuthToken, setUnauthorizedHandler } from '../api/client';
-import { clearVoiceRoutines, clearWatch, clearWidgets, forgetPushRegistration } from '../lib/native';
+import { clearProgramReminders, clearVoiceRoutines, clearWatch, clearWidgets, forgetPushRegistration } from '../lib/native';
 import { queryClient, resetQueryCache, clearOutboxMutations, flushOutbox } from '../lib/queryClient';
 import { awaitNextLoginsOutbox, clearOutbox, getOutboxScope, restoreOutbox, setOutboxScope } from '../lib/outboxPersistence';
 import { showQueuedChanges } from '../lib/offlineSetEdits';
@@ -178,6 +178,7 @@ async function verifyNewSession(token) {
   clearVoiceRoutines();
   clearWatch();
   clearWidgets();
+  clearProgramReminders();
   clearAuthSnapshot();
   return data;
 }
@@ -197,6 +198,7 @@ export function AuthProvider({ children }) {
       clearVoiceRoutines();
       clearWatch();
       clearWidgets();
+      clearProgramReminders();
       clearAuthSnapshot();
       // Deliberately does NOT clear the outbox (hardening #4): a token can expire mid-offline, and a
       // queued write must survive the forced logout so it replays after the user logs back in as the
@@ -600,6 +602,7 @@ export function AuthProvider({ children }) {
     clearVoiceRoutines();
     clearWatch();
     clearWidgets();
+    clearProgramReminders();
     clearAuthSnapshot();
     // Explicit logout DISCARDS queued writes (a different household may log in next). UserMenu warns
     // first when the outbox is non-empty, so this is a confirmed choice, not silent data loss. Both
