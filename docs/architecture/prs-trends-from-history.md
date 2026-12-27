@@ -130,7 +130,7 @@ fresh as History, work offline, and show a set the moment it is logged.
 - `historyDigests` makes one per month and memoizes it **on the month object**. A sync that leaves a
   month alone keeps its object (`lib/historySync.js`), so logging a set refolds only its own month.
 - `prBoard`, `exerciseRecords`, `exerciseTrend` and `trendsOverview` combine the digests oldest first
-  and apply what does depend on the viewer: time zone (`VIEWER_ZONE`), today, the range.
+  and apply what does depend on the viewer: time zone (`useViewerZone`), today, the range.
 - Every output is exactly its endpoint's DTO, so the screens read it unchanged.
 
 ### Proven equal to the server

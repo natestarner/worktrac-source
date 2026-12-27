@@ -59,6 +59,12 @@ stricter**; don't align the two.
   don't know of it.
 - Not part of a set's import identity. Huddle never marks a set, or moves a step, by itself.
 
+## A workout's time zone (`workout_sessions.time_zone`)
+
+- `started_at` stays UTC; beside it, the device's IANA name **read at the tap and queued with the write**, never at
+  replay. Set once at creation. Missing or unknown is null, never a refusal, never a guess or a backfill.
+- **Nothing is worked out from it.** Which day a workout counts for is still the viewer's zone (`useViewerZone`).
+
 ## Load type (`exercises.load_type`)
 
 A second axis beside `tracking_type`: `external` (default), `bodyweight` or `assisted`.

@@ -81,9 +81,10 @@ struct TimedView: View {
     private var seconds: Int { run.remaining(now).map { Int(($0 / 1000).rounded(.up)) } ?? Int(run.elapsed(now) / 1000) }
 
     private var detail: String {
-        let round = run.rounds > 1 && isWork ? run.step.round.map { "Round \($0) of \(run.rounds)" } : nil
         if run.waits, !isWork, !follows { return "Start when you’re ready" }
-        return [isWork ? run.step.target : nil, round].compactMap { $0 }.joined(separator: " · ")
+        guard isWork else { return run.segment.circuit ?? "" }
+        let round = run.step.turn ?? (run.rounds > 1 ? run.step.round.map { "Round \($0) of \(run.rounds)" } : nil)
+        return [run.step.target, round].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var next: String? {

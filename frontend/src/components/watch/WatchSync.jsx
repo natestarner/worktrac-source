@@ -87,12 +87,12 @@ function useTakeFromWatch(login) {
     if (taken.length) setTimeout(() => forgetWatchSets(taken), FORGET_AFTER_MS);
 
     for (const routine of held.routines ?? []) {
-      const { personId, run, ended } = routine;
+      const { personId, run, ended, timeZone } = routine;
       if (!ended) {
         // A run this page has had before and no longer has was ended here: only a new one opens the player.
         const isNew = routine.startedOnWatch && !(app.watchRunsByPerson?.[personId] ?? []).includes(run.key);
         app.applyWatchRoutine(routine);
-        if (routine.timed) app.timedPlay.takeFromWatch({ personId, run, state: routine.timed, isNew });
+        if (routine.timed) app.timedPlay.takeFromWatch({ personId, run, state: routine.timed, timeZone, isNew });
         continue;
       }
       // With the time it ended on the Watch. AppStateContext's own watcher queues a second end when the
@@ -120,12 +120,19 @@ function useTakeFromWatch(login) {
       })));
     }
 
-    // The rest that is still running, for whoever last logged on the Watch.
+    // The rest that is still running, for whoever last logged on the Watch. In a superset a set can start none
+    // (utils/routineLoops.js#restsAfter), which the Watch says itself.
     const lastSet = {};
+    const noRest = new Set(sets.filter((set) => set.noRest).map((set) => set.loggedAt));
     for (const set of sets) if (!set.undone && !(set.loggedAt <= lastSet[set.personId])) lastSet[set.personId] = set.loggedAt;
     for (const [id, startedAt] of Object.entries(lastSet)) {
       const personId = Number(id);
       if (isRestTimerExpired(startedAt) || (held.finished ?? []).some((f) => f.personId === personId)) continue;
+      if (noRest.has(startedAt)) {
+        app.clearRestTimer(personId);
+        app.setRestTimer({ personId });
+        continue;
+      }
       const targetSeconds = resolveRestTargetSeconds({ person: app.people?.find((p) => p.id === personId) });
       app.startRestTimer(personId, targetSeconds, startedAt);
       app.setRestTimer({ personId, startedAt, targetSeconds });

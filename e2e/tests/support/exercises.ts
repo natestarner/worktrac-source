@@ -73,6 +73,14 @@ export function routineBuilder(page: Page) {
   return page.getByRole('region', { name: 'Routine builder' });
 }
 
+// The builder's Tags sheet: under More options until the person has picked something, then a row on the page.
+export async function openRoutineTags(page: Page) {
+  const row = routineBuilder(page).getByRole('button', { name: /^Tags / });
+  if (!(await row.isVisible())) await routineBuilder(page).getByRole('button', { name: 'More options' }).click();
+  await row.or(page.getByRole('dialog', { name: 'More options' }).getByRole('button', { name: /^Tags/ })).click();
+  return page.getByRole('dialog', { name: 'Tags' });
+}
+
 // The builder's add screen: a region named "Add exercises".
 export function routinePicker(page: Page) {
   return page.getByRole('region', { name: 'Add exercises' });
@@ -82,9 +90,12 @@ export function routinePicker(page: Page) {
 // search each name, tick it, then "Add N". Starts and ends on the builder.
 // `section` picks Warm-up or Cool-down first (a timed routine with early access offers the choice).
 export async function addExercisesToRoutine(page: Page, names: string[], section?: 'Warm-up' | 'Cool-down') {
-  await routineBuilder(page).getByRole('button', { name: 'Add exercises' }).click();
+  // Every box of a routine with sections has its own, "Add exercises to Warm-up".
+  await routineBuilder(page).getByRole('button', { name: /^Add exercises/ }).first().click();
   const picker = routinePicker(page);
-  if (section) await picker.getByRole('group', { name: 'Add to section' }).getByRole('button', { name: section }).click();
+  await expect(picker).toBeVisible();
+  const sections = picker.getByRole('group', { name: 'Add to section' });
+  if (section || (await sections.isVisible())) await sections.getByRole('button', { name: section ?? 'Workout' }).click();
   const field = picker.getByPlaceholder('Search all exercises');
   for (const name of names) {
     await field.fill(name);

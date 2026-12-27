@@ -78,8 +78,8 @@ public class WorkoutSessionService {
     // falls back to the server clock, matching every caller before offline replay
     // needed to honor an original client-side start time.
     @Transactional
-    public WorkoutSession getOrCreateLiveSession(Person person) {
-        return getOrCreateLiveSession(person, null);
+    public WorkoutSession getOrCreateLiveSession(Person person, String timeZone) {
+        return getOrCreateLiveSession(person, null, timeZone);
     }
 
     // Same as above, for a set done at clientLoggedAt, which can be long before now: a phone that was
@@ -97,8 +97,11 @@ public class WorkoutSessionService {
     // replicas, two family devices, or an offline queue draining while another set is logged. So
     // the person row is locked first, and the check-then-create runs one request at a time per
     // person. Sets for DIFFERENT people never wait on each other. LiveSessionConcurrencyTest pins it.
+    //
+    // `timeZone` is the one sent with this set, and only a workout created here takes it: a workout keeps the
+    // zone it started in, however far away its next set is logged.
     @Transactional
-    public WorkoutSession getOrCreateLiveSession(Person person, Instant clientLoggedAt) {
+    public WorkoutSession getOrCreateLiveSession(Person person, Instant clientLoggedAt, String timeZone) {
         workoutSessionRepository.lockPersonForLiveSession(person.getId());
         Instant now = Instant.now(clock);
         Instant at = clientLoggedAt == null || clientLoggedAt.isAfter(now) ? now : clientLoggedAt;
@@ -117,7 +120,7 @@ public class WorkoutSessionService {
         // Still going only if it is recent, and no later workout is open: that one is the live one.
         boolean over = open.isPresent() || Duration.between(at, now).compareTo(AUTOCLOSE) > 0;
         WorkoutSession session = workoutLeftOpen(person, at)
-                .orElseGet(() -> workoutSessionRepository.save(new WorkoutSession(person, at, false)));
+                .orElseGet(() -> workoutSessionRepository.save(new WorkoutSession(person, at, false, timeZone)));
         if (at.isAfter(session.getLastActivityAt())) {
             session.setLastActivityAt(at);
         }
@@ -156,7 +159,7 @@ public class WorkoutSessionService {
      * with two open workouts. A set with no run never comes here.
      */
     @Transactional
-    public WorkoutSession sessionForRoutineSet(Person person, Long runSessionId, Instant at) {
+    public WorkoutSession sessionForRoutineSet(Person person, Long runSessionId, Instant at, String timeZone) {
         workoutSessionRepository.lockPersonForLiveSession(person.getId());
         Instant now = Instant.now(clock);
         Instant loggedAt = at == null || at.isAfter(now) ? now : at;
@@ -183,7 +186,7 @@ public class WorkoutSessionService {
             return live.get();
         }
         // No live workout, or one that began after this set was done (it belongs to an earlier one).
-        WorkoutSession earlier = new WorkoutSession(person, loggedAt, false);
+        WorkoutSession earlier = new WorkoutSession(person, loggedAt, false, timeZone);
         boolean stale = Duration.between(loggedAt, now).compareTo(AUTOCLOSE) > 0;
         if (live.isPresent() || stale) {
             earlier.setEndedAt(loggedAt);
@@ -240,12 +243,12 @@ public class WorkoutSessionService {
     }
 
     @Transactional
-    public WorkoutSessionDto createPastSession(AccountAccess access, Long personId, Instant startedAt) {
+    public WorkoutSessionDto createPastSession(AccountAccess access, Long personId, Instant startedAt, String timeZone) {
         Person person = personService.requireWritablePerson(personId, access);
         if (startedAt.isAfter(Instant.now(clock))) {
             throw new IllegalArgumentException("A workout can't start in the future.");
         }
-        WorkoutSession session = new WorkoutSession(person, startedAt, true);
+        WorkoutSession session = new WorkoutSession(person, startedAt, true, timeZone);
         session.setEndedAt(startedAt); // point-in-time marker until sets are logged into it
         return WorkoutSessionDto.from(workoutSessionRepository.save(session));
     }

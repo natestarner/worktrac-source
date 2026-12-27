@@ -8,7 +8,7 @@ import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useKeepPlace, useRestoreListScroll } from '../../hooks/useListScroll';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useMuscleMap } from '../../hooks/useMuscleMap';
-import { VIEWER_ZONE } from '../../hooks/useStatsFromHistory';
+import { useViewerZone } from '../../hooks/useViewerZone';
 import { useTrendsOverview } from '../../hooks/useTrendsOverview';
 import { formatDay } from '../../utils/dateRange';
 import { exercisesForMuscle } from '../../utils/muscleSets';
@@ -91,6 +91,7 @@ function TrendsContent() {
   const catalogById = useCatalogById();
   const styles = useDistanceStyles();
   const wide = useMediaQuery('(min-width: 700px)');
+  const zone = useViewerZone();
   const location = useLocation();
   const navigate = useNavigate();
   const keepPlace = useKeepPlace();
@@ -107,8 +108,8 @@ function TrendsContent() {
   const [showingStreak, setShowingStreak] = useState(false);
   const muscleExercises = useMemo(
     () =>
-      muscle && exercisesForMuscle(digests, [...catalogById.values()], muscle.code, { weeks, zone: VIEWER_ZONE, now: Date.now() }),
-    [muscle, digests, catalogById, weeks],
+      muscle && exercisesForMuscle(digests, [...catalogById.values()], muscle.code, { weeks, zone, now: Date.now() }),
+    [muscle, digests, catalogById, weeks, zone],
   );
 
   useRestoreListScroll(overview != null);

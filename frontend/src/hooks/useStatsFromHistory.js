@@ -97,7 +97,3 @@ export function useStatsFromHistory(personId) {
     refetch: history.refetch,
   };
 }
-
-// The viewer's zone -- what the Trends endpoints were sent as `zone`, so the device buckets weeks
-// and days exactly as the server did (shared/record-rules/stats-from-history-cases.json).
-export const VIEWER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;

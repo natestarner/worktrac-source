@@ -1,14 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
+import { addExercisesToRoutine, openRoutineTags, startNewRoutine } from './support/exercises';
 import { chooseFromRoutineMenu, routineCard } from './support/routineCards';
 
 const NAME = 'Zorp Day';
-
-async function openTags(page: Page) {
-  await routineBuilder(page).getByRole('button', { name: /^Tags / }).click();
-  return page.getByRole('dialog', { name: 'Tags' });
-}
 
 async function newTag(page: Page, name: string) {
   const sheet = page.getByRole('dialog', { name: 'Tags' });
@@ -24,7 +19,7 @@ test('a shared link shows the workout types and never a tag of your own', async 
   await startNewRoutine(page);
   await page.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
   await addExercisesToRoutine(page, ['Barbell Bench Press', 'Barbell Row', 'Barbell Back Squat']);
-  const sheet = await openTags(page);
+  const sheet = await openRoutineTags(page);
   await expect(sheet.getByRole('button', { name: 'Full body Suggested' })).toHaveAttribute('aria-pressed', 'true');
   await sheet.getByRole('button', { name: 'HIIT', exact: true }).click();
   await newTag(page, 'Private words');
@@ -51,7 +46,7 @@ test('a tag deleted in App settings comes off its routine', async ({ page, reque
   await startNewRoutine(page);
   await page.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
   await addExercisesToRoutine(page, ['Plank']);
-  const sheet = await openTags(page);
+  const sheet = await openRoutineTags(page);
   await newTag(page, 'Hotel');
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('button', { name: 'Save routine' }).click();
@@ -77,7 +72,7 @@ test('the type line fits a small phone, with the type whole', async ({ page, req
   await startNewRoutine(page);
   await page.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
   await addExercisesToRoutine(page, ['Barbell Bench Press', 'Barbell Row', 'Barbell Back Squat']);
-  const sheet = await openTags(page);
+  const sheet = await openRoutineTags(page);
   await newTag(page, 'Averyveryveryverylongtagofsomeonesown and then some more of it');
   await newTag(page, 'Hotel');
   const wider = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

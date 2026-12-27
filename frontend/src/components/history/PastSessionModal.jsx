@@ -10,7 +10,7 @@ import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useHistory } from '../../hooks/useHistory';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { localDateTimeToIso, localDateTimeToMs, toLocalDateStr, toLocalTimeStr } from '../../utils/datetime';
+import { deviceTimeZone, localDateTimeToIso, localDateTimeToMs, toLocalDateStr, toLocalTimeStr } from '../../utils/datetime';
 import { workoutDayCounts } from '../../utils/exerciseFilter';
 import WorkoutWhen, { TimeField } from '../log/WorkoutWhen';
 import Modal from '../shared/Modal';
@@ -58,7 +58,7 @@ export default function PastSessionModal({ onClose }) {
   // action anyway, never done mid-workout with no signal.
   const handleStart = run(async () => {
     const iso = localDateTimeToIso(date, time);
-    const session = await createPastSession(activePersonId, iso);
+    const session = await createPastSession(activePersonId, iso, deviceTimeZone());
     // The new (empty) session belongs in this person's History immediately -- its month only.
     refreshHistory(queryClient, activePersonId,
       historyScopeFor(queryClient, activePersonId, session?.id, session?.startedAt ?? null));

@@ -63,7 +63,8 @@ it works in all four connectivity modes.
   copy). It must return one of its two inputs, never a new object, or the prefill effect loops. The
   effect's `userOwnsDraft` early return keeps a late history off a typed value.
 - **Read History here through `useHistoryWithSavedSets`**, not `useHistory`: it folds in sets the server
-  confirmed that a failed or paused refresh hasn't brought yet, or "Last time" is a workout behind.
+  confirmed that a failed or paused refresh hasn't brought yet, and sets still queued from a workout
+  already ENDED, or "Last time" is a workout behind. Never a queued set of the workout in progress.
 - **What the card adds ("Beat your best by", "Your climb") is decoration** (`prCard.js#withGains`): it says
   nothing when it can't be sure, and never throws, so the "New PR!" always shows. The climb is drawn from
   History, folded with today's sets, so it works offline and covers 90 days on Free.

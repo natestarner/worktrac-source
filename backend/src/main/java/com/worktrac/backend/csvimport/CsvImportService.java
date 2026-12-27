@@ -407,7 +407,8 @@ public class CsvImportService {
     // session with a null endedAt, so an imported 2019 workout with an open end would become their
     // live session and quietly swallow the next set they logged.
     private WorkoutSession newSession(Person person, PlannedSession planned, ImportBatch batch) {
-        WorkoutSession session = new WorkoutSession(person, planned.source().startedAt(), planned.source().manual());
+        WorkoutSession session = new WorkoutSession(person, planned.source().startedAt(), planned.source().manual(),
+                planned.source().timeZone());
         session.setEndedAt(planned.source().endedAt());
         session.setLastActivityAt(planned.source().endedAt());
         // Only a session the import CREATED carries the stamp. One it merely appended to must not,

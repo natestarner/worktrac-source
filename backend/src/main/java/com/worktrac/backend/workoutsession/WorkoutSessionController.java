@@ -52,7 +52,7 @@ public class WorkoutSessionController {
     @RequiresPermission(personScoped = true)
     public WorkoutSessionDto createPastSession(@PathVariable Long personId,
                                                 @Valid @RequestBody CreatePastSessionRequest request) {
-        return workoutSessionService.createPastSession(currentUser.access(), personId, request.startedAt());
+        return workoutSessionService.createPastSession(currentUser.access(), personId, request.startedAt(), request.timeZone());
     }
 
     @PatchMapping("/api/sessions/{sessionId}")

@@ -65,7 +65,8 @@ public class RoutineUpdateService {
         return new RoutineUpdateDto(source.getVersion(), copy.getName(), copy.getSourceName(),
                 copy.isEditedSinceCopy(), changes.routineDetails(),
                 changes.steps(imageRepository.forExercises(RoutineShareService.exerciseIds(List.of(copy, source))),
-                        choices.forRoutine(person.getId(), copy.getId())));
+                        choices.forRoutine(person.getId(), copy.getId())),
+                changes.circuitsNow(), changes.circuitsThen());
     }
 
     /** Update my copy. Taking a version the copy already has answers with the copy as it is (a double tap). */
@@ -86,10 +87,8 @@ public class RoutineUpdateService {
         RoutineChanges changes = RoutineChanges.between(copy, source);
         copy.setName(changes.nameAfter());
         copy.setRoutineType(source.getRoutineType());
-        copy.setRounds(source.getRounds());
-        copy.setRoundRestSeconds(source.getRoundRestSeconds());
-        copy.setRoundRestUntilReady(source.isRoundRestUntilReady());
         takeSteps(access, copy, source, changes);
+        RoutineCircuits.copyOnto(source, copy, true);
         if (!before.equals(RoutineService.contentOf(copy))) {
             copy.markContentChanged();
         }

@@ -10,7 +10,7 @@ paths:
   - "frontend/src/components/timed/TimedReview*"
 ---
 
-# Routines: order, builder, runs, family, timed, sharing
+# Routines: order, builder, circuits, runs, family, timed, sharing
 
 Each rule's full story, decisions and tests are under the same heading in
 `docs/architecture/data-model-reference.md`: **read that section before changing what a rule
@@ -43,6 +43,25 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - `api/routines.js#routineBody` names every field sent: add new ones there.
 - Equipment is read from the name (`utils/exerciseEquipment.js`).
 - Toasts drop in at the top (`.toast`), clear of the bar. Feedback inside a sheet is a line, never a toast.
+
+- **The builder starts simple** (Nate, 2026-12-27): what a routine doesn't use sits behind one "More options" line
+  (`MoreOptions.jsx`) and shows on the page once used; on an exercise, unused things are "Add" rows. Never
+  drop a control to make it calmer. Boxes are `BuilderBoxes.jsx`, a box's settings `CircuitSheet.jsx`.
+
+## Circuits and supersets (V206, V207)
+
+- **One plain circuit has no row**: `routines.rounds` says it, as before V206. Rows in `routine_circuits` exist only
+  for several, or one that is named, one at a time, over 10 rounds, or self-paced and repeating. With several,
+  `routines.rounds` is 1. `RoutineCircuits` is the one writer and reader on the server.
+- **Null `circuits` in a save keeps them** (older apps); `[]` is none. A step names its circuit by place in the
+  list. A step without one, where there are circuits, belongs to the one before it.
+- **`timedSteps.js#groupsOf` is the one reader in the app**: sections, circuits, names and rounds. Never read
+  `routine.rounds` or `circuitId` on a screen. `ORDERS` holds the words for the two orders, for the builder and Help.
+- **Self-paced: `routineLoops.js`.** Nothing moves anybody (Nate). Next goes around, and leaves once nothing was
+  logged in the group since last time around; the rest starts after its last exercise. The Watch repeats
+  these rules (`WatchWorkout.around`, `rests`): change both.
+- At most 20 rounds, a 30-character name, and 500 played steps (400 over that).
+- "Superset with …" on a step is one line, meant to be easy to remove: nothing is saved for it.
 
 ## Tags and the workout type
 
@@ -132,7 +151,7 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
   rest after a section's last step.
 - A Countdown with no time warns at Start and runs as Until done; nothing is saved.
 - Say "Step note", never just "Note" (`coaching.md`).
-- Rounds repeat the Workout; warm-up and cool-down play once. Steps are read in section order on both
+- Each circuit of the Workout repeats its own rounds; warm-up and cool-down play once. Steps are read in section order on both
   sides. The player expands each round into its own steps.
 - Known: the step sheet jitters when Safari's keyboard opens; undiagnosed.
 

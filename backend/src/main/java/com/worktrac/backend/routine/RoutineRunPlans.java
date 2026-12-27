@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Remembers what a routine held when somebody started it: the one writer of {@code routine_run_plans}.
@@ -49,10 +50,12 @@ public class RoutineRunPlans {
 
     private List<RoutineRunPlan.Step> stepsOf(Long personId, Routine routine) {
         Map<Long, Exercise> chosen = choices.forRoutine(personId, routine.getId());
-        // The order they play in, which the list's own order isn't when a routine has sections.
+        // The order they play in, which the list's own order isn't when a routine has sections or circuits.
+        RoutineCircuits.Placed placed = RoutineCircuits.of(routine);
         List<RoutineExercise> inOrder = routine.getExercises().stream()
                 .sorted(Comparator
                         .comparingInt((RoutineExercise step) -> RoutineExercise.sectionRank(step.getSection()))
+                        .thenComparingInt(step -> Objects.requireNonNullElse(placed.indexOf(step), 0))
                         .thenComparingInt(RoutineExercise::getSortOrder).thenComparing(RoutineExercise::getId))
                 .toList();
         List<RoutineRunPlan.Step> steps = new ArrayList<>();
@@ -64,7 +67,7 @@ public class RoutineRunPlans {
                     && StepSettings.COUNTDOWN.equals(settings.stepMode());
             steps.add(new RoutineRunPlan.Step(steps.size() + 1, step.getId(), step.getExercise().getId(),
                     instead == null ? null : instead.getId(),
-                    RoutineExercise.MAIN.equals(step.getSection()) ? routine.getRounds() : 1,
+                    RoutineCircuits.roundsAt(routine, placed, step),
                     countdown ? settings.durationSeconds() : null));
         }
         return steps;

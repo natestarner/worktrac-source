@@ -180,6 +180,8 @@ function GoogleRenderedButton({ verb, disabled, describedBy, onToken, onUnavaila
   return (
     <div
       ref={ref}
+      // A name needs a role: until Google's iframe is inside, this is an empty div with a label.
+      role="group"
       className="provider-google-button"
       aria-label={`${verb} Google`}
       aria-describedby={describedBy}

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { VIEWER_ZONE, useStatsFromHistory } from './useStatsFromHistory';
+import { useStatsFromHistory } from './useStatsFromHistory';
+import { useViewerZone } from './useViewerZone';
 import { useDistanceStyles } from './useDistanceStyles';
 import { useExercises } from './useExercises';
 import { useRoutines } from './useRoutines';
@@ -29,6 +30,7 @@ export function useTrendsOverview(personId, weeks) {
   const { exercises: catalog } = useExercises();
   const styles = useDistanceStyles();
   const { routines: mine } = useRoutines(personId);
+  const zone = useViewerZone();
   const { digests, history, live } = stats;
   const ready = stats.status === 'ready';
   const hiddenSessions = stats.historyWindow?.hiddenSessions ?? 0;
@@ -39,26 +41,26 @@ export function useTrendsOverview(personId, weeks) {
   /* eslint-disable react-hooks/exhaustive-deps */
   const inRange = useMemo(() => {
     if (!ready) return { overview: null, period: null, exercises: null };
-    const range = { weeks, zone: VIEWER_ZONE, now: Date.now(), windowStart };
+    const range = { weeks, zone, now: Date.now(), windowStart };
     return {
       overview: trendsOverview(digests, { ...range, hiddenSessions }),
       period: trendsPeriod(digests, range),
       exercises: exercisesInPeriod(digests, { ...range, styles }),
     };
-  }, [ready, digests, weeks, hiddenSessions, windowStart, styles, day]);
+  }, [ready, digests, weeks, hiddenSessions, windowStart, styles, zone, day]);
   const done = useMemo(() => (ready ? routinesDone(history, { live, routines: mine }) : null), [ready, history, live, mine]);
   const { period } = inRange;
   const routines = useMemo(
-    () => (done && period ? routinesInPeriod(done, period, { weeks, zone: VIEWER_ZONE, now: Date.now() }) : null),
-    [done, period, weeks, day],
+    () => (done && period ? routinesInPeriod(done, period, { weeks, zone, now: Date.now() }) : null),
+    [done, period, weeks, zone, day],
   );
   const muscleSets = useMemo(
-    () => (ready ? countMuscleSets(digests, catalog, { weeks, zone: VIEWER_ZONE, now: Date.now() }) : null),
-    [ready, digests, catalog, weeks, day],
+    () => (ready ? countMuscleSets(digests, catalog, { weeks, zone, now: Date.now() }) : null),
+    [ready, digests, catalog, weeks, zone, day],
   );
   const notices = useMemo(
-    () => (ready ? worthALook(digests, catalog, { zone: VIEWER_ZONE, now: Date.now(), windowStart }) : null),
-    [ready, digests, catalog, windowStart, day],
+    () => (ready ? worthALook(digests, catalog, { zone, now: Date.now(), windowStart }) : null),
+    [ready, digests, catalog, windowStart, zone, day],
   );
   /* eslint-enable react-hooks/exhaustive-deps */
 

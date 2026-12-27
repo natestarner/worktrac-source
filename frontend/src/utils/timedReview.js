@@ -80,6 +80,7 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
       writtenId: step.exerciseId, // the routine's own exercise here, whatever was done instead
       round: step.round ?? null,
       section: sectionOf(step),
+      circuit: step.circuit ?? null,
       stepId: step.stepId ?? null,
       exerciseId,
       exerciseName: exerciseName ?? exercise?.name ?? 'Exercise',
@@ -118,6 +119,7 @@ export function reviewLines(rows) {
         stepId: row.stepId,
         insteadOf: row.insteadOf,
         section: row.section,
+        circuit: row.circuit,
         exerciseId: row.exerciseId,
         exerciseName: row.exerciseName,
         note: row.note,
@@ -270,6 +272,8 @@ export function reviewWrites(run, personId, rows) {
       tempId: `optimistic-${key}`,
       idempotencyKey: key,
       clientLoggedAt: isoOf(row.endedAt ?? run.endedAt ?? run.startedAt),
+      // Where it was done, not where it is saved: a review can wait days on the device.
+      ...(person.timeZone ? { timeZone: person.timeZone } : {}),
       routineRun: {
         key: person.runKey,
         routineId: run.routineId,
@@ -397,5 +401,5 @@ export function setsToSave(lines) {
 
 // Whether the routine has sections to show (Warm-up / Workout / Cool-down), or is one list.
 export function isStructured(lines) {
-  return lines.some((line) => line.section !== MAIN);
+  return lines.some((line) => line.section !== MAIN || line.circuit);
 }

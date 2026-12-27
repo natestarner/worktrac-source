@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { VIEWER_ZONE, useStatsFromHistory } from './useStatsFromHistory';
+import { useStatsFromHistory } from './useStatsFromHistory';
+import { useViewerZone } from './useViewerZone';
 import { useDistanceStyles } from './useDistanceStyles';
 import { useRoutines } from './useRoutines';
 import { routineExercises, routinesDone, routinesInPeriod } from '../utils/routineTrends';
@@ -17,6 +18,7 @@ export function useRoutineTrends(personId, routineId, weeks) {
   const stats = useStatsFromHistory(personId);
   const styles = useDistanceStyles();
   const { routines: mine, loading: listing, unavailable: unlisted } = useRoutines(personId);
+  const zone = useViewerZone();
   const { digests, history, live } = stats;
   const ready = stats.status === 'ready';
   const windowStart = stats.historyWindow?.windowStart ?? null;
@@ -28,13 +30,13 @@ export function useRoutineTrends(personId, routineId, weeks) {
   /* eslint-disable react-hooks/exhaustive-deps */
   const derived = useMemo(() => {
     if (!all) return { period: null, exercises: [], others: [] };
-    const range = { weeks, zone: VIEWER_ZONE, now: Date.now(), windowStart };
+    const range = { weeks, zone, now: Date.now(), windowStart };
     return {
       period: done && trendsPeriod(done.digests, range),
       exercises: done ? routineExercises(done, { ...range, styles }) : [],
       others: routinesInPeriod(all, trendsPeriod(digests, range), range),
     };
-  }, [all, done, digests, weeks, windowStart, styles, day]);
+  }, [all, done, digests, weeks, windowStart, styles, zone, day]);
   /* eslint-enable react-hooks/exhaustive-deps */
 
   return {

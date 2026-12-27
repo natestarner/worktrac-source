@@ -57,6 +57,8 @@ struct WatchPlan: Codable {
         /// every set. Absent with no target, and from a page older than these.
         var sets: Int?
         var aims: [Aim]?
+        /// In a superset or a circuit to go around: where its first step is. The same for each step in it.
+        var loop: Int?
     }
 
     /// A blank half comes from last time.
@@ -81,6 +83,8 @@ struct WatchPlan: Codable {
             let step: Int
             /// Nil when it waits for a tap.
             let seconds: Int?
+            /// A rest that leads into the next circuit: what that one is called.
+            var circuit: String?
         }
 
         struct Step: Codable {
@@ -97,6 +101,8 @@ struct WatchPlan: Codable {
             let seconds: Int?
             let weightNotRecorded: Bool
             let repsNotRecorded: Bool
+            /// "Round 2 of 3" or "Set 2 of 3" in its own circuit, in a routine with several.
+            var turn: String?
         }
 
         let segments: [Segment]
@@ -198,13 +204,23 @@ struct WatchWorkout: Codable {
         var joined: Bool?
         /// Done instead of the routine's own exercise today, by step.
         var swaps: [Int: Int]?
+        /// How things stood in its superset when each step was last left.
+        var left: [Int: Left]?
         var startedOnWatch = false
+        /// Where the Watch was when it was started here.
+        var timeZone: String?
         /// The iPhone's plan has had this workout in it, so its absence later means it ended there.
         var known = false
         var rev = 0
         var changedAt: Double
 
         var key: String? { run.map { "routine:\($0.key)" } }
+    }
+
+    /// Sets logged so far at a step, and in the whole superset it is in.
+    struct Left: Codable, Equatable {
+        let here: Int
+        let all: Int
     }
 
     struct Rest: Equatable {
@@ -400,7 +416,8 @@ struct WatchWorkout: Codable {
         let own = routine.steps[index]
         guard let other = places[id]?.swaps?[index].flatMap(exercise) else { return own }
         return WatchPlan.Step(
-            stepId: nil, exerciseId: other.id, name: other.name, hold: other.hold, bodyweight: other.bodyweight, target: nil, sets: own.sets)
+            stepId: nil, exerciseId: other.id, name: other.name, hold: other.hold, bodyweight: other.bodyweight, target: nil, sets: own.sets,
+            loop: own.loop)
     }
 
     private func steps(_ id: Int) -> [WatchPlan.Step] {
@@ -623,18 +640,54 @@ struct WatchWorkout: Codable {
         return set
     }
 
-    /// Forward only, past steps already done, like the page's own Next (utils/routineProgress.js).
+    /// The steps of the superset or circuit a step is in, where there is one to go around (utils/routineLoops.js).
+    private func loop(_ index: Int, _ id: Int) -> [Int]? {
+        let steps = steps(id)
+        guard steps.indices.contains(index), let first = steps[index].loop else { return nil }
+        let all = steps.indices.filter { steps[$0].loop == first }
+        return all.count > 1 ? all : nil
+    }
+
+    /// Where Next goes around it: the next one with rounds left. `ready` when this one isn't behind it. Nil once nothing was
+    /// logged in it since last time around, so stepping through a routine always gets to its end.
+    private func around(_ id: Int) -> (next: Int?, ready: Bool)? {
+        guard let here = index(id), let loop = loop(here, id), let at = loop.firstIndex(of: here) else { return nil }
+        let left = places[id]?.left?[here], own = doneAt(here, id)
+        guard loop.reduce(0, { $0 + doneAt($1, id) }) > left?.all ?? 0 else { return nil }
+        let others = (loop[(at + 1)...] + loop[..<at]).filter { !isDone($0, id) }
+        let isReady = own > left?.here ?? 0 && own >= others.map { doneAt($0, id) }.min() ?? 0
+        return (others.first, isReady)
+    }
+
+    /// Whether the set just logged starts the rest: in a superset, only when it ends a round or is the same exercise again.
+    private func rests(after index: Int, _ id: Int) -> Bool {
+        guard let loop = loop(index, id), index != loop.last else { return true }
+        let own = doneAt(index, id), fewest = loop.filter { $0 != index }.map { doneAt($0, id) }.min() ?? 0
+        return fewest >= own || own - fewest > 1
+    }
+
+    /// Before they go on to another step.
+    private mutating func leave(_ index: Int, _ id: Int) {
+        guard let loop = loop(index, id), var left = places[id].map({ $0.left ?? [:] }) else { return }
+        left[index] = Left(here: doneAt(index, id), all: loop.reduce(0) { $0 + doneAt($1, id) })
+        places[id]?.left = left
+    }
+
+    /// Around the superset they are in. Otherwise forward only, past steps already done, like the page's own Next
+    /// (utils/routineProgress.js).
     func nextIndex(_ id: Int) -> Int? {
         guard let place = places[id] else { return nil }
         let steps = steps(id), here = min(max(0, place.index), steps.count - 1)
         // Away on an exercise of their own: back to where they were.
         if place.exercise != nil, !steps.isEmpty, !isDone(here, id) { return here }
-        return steps.indices.first { $0 > here && !isDone($0, id) }
+        return around(id)?.next ?? steps.indices.first { $0 > here && !isDone($0, id) }
     }
 
     /// As many sets of it as its target, or with none as last time, so what they want now is the next exercise.
+    /// In a superset, one set of it.
     func isDone(_ id: Int) -> Bool {
         guard let step = step(id) else { return false }
+        if around(id)?.ready == true { return true }
         if let count = step.sets { return setNumber(id) > count }
         let planned = last(id, step.exerciseId).count
         guard planned > 0 else { return false }
@@ -701,8 +754,11 @@ struct WatchWorkout: Codable {
             personId = [new.wearer, new.activePersonId].compactMap { $0 }.first { id in new.people.contains { $0.id == id } } ?? new.people.first?.id
         }
         let waiting = held.union(outbox.map(\.key))
+        let before = places
         for person in new.people { follow(person, at: new.at, waiting: waiting, now: now) }
         plan = new
+        // Moved on on the iPhone.
+        for (id, was) in before where places[id]?.run?.key == was.run?.key && places[id]?.index != was.index { leave(was.index, id) }
         let oldest = now - Self.daysKept * 86_400_000
         sets.removeAll { set in set.loggedAt < oldest && !outbox.contains { $0.key == set.key } }
         edits = edits?.filter { id, edit in edit.at >= oldest || outbox.contains { $0.key == Self.editKey(id) } }
@@ -789,14 +845,15 @@ struct WatchWorkout: Codable {
     mutating func select(_ id: Int) { if person(id) != nil { personId = id } }
 
     /// For one person. A routine for several is started, and moved on, from a phone, an iPad or a computer.
-    mutating func start(_ routine: WatchPlan.Routine, for id: Int, now: Double) {
+    mutating func start(_ routine: WatchPlan.Routine, for id: Int, now: Double, timeZone: String = Self.timeZone) {
         guard person(id) != nil else { return }
         // The one they were in, if any, ends by being replaced, as on the iPhone.
         endRoutine(id, now: now)
         let run = RoutineRun(
             key: UUID().uuidString.lowercased(), routineId: routine.id, routineName: routine.name, startedAt: Self.iso(now), groupKey: nil)
         places[id] = Place(
-            run: run, startedAt: now, timed: routine.play.map { TimedRun($0, at: now) }, startedOnWatch: true, changedAt: now)
+            run: run, startedAt: now, timed: routine.play.map { TimedRun($0, at: now) }, startedOnWatch: true,
+            timeZone: timeZone, changedAt: now)
         tell(id)
     }
 
@@ -884,15 +941,21 @@ struct WatchWorkout: Codable {
         endRest(id, now: now)
     }
 
-    mutating func log(_ draft: Draft, for id: Int, now: Double) {
+    mutating func log(_ draft: Draft, for id: Int, now: Double, timeZone: String = Self.timeZone) {
         guard let plan = plan, let login = login, let step = step(id), var place = places[id] else { return }
         var run = place.run
         run?.stepId = step.stepId
-        let set = WatchSet(
+        var set = WatchSet(
             key: UUID().uuidString.lowercased(), personId: id, exerciseId: step.exerciseId, exerciseName: step.name,
             unit: plan.unit, weight: draft.weight, reps: step.hold ? 0 : draft.reps,
-            durationSeconds: step.hold ? draft.seconds : nil, loggedAt: now, routineRun: run)
+            durationSeconds: step.hold ? draft.seconds : nil, loggedAt: now, routineRun: run,
+            timeZone: timeZone)
         sets.append(set)
+        if let here = index(id), !rests(after: here, id) {
+            restCleared[id] = now
+            set.noRest = true
+            sets[sets.count - 1] = set
+        }
         send(WatchItem(key: set.key, login: login, set: set))
         place.changedAt = now
         let isNew = place.run != nil && place.exercise == nil && !place.logged.contains(place.index)
@@ -916,9 +979,12 @@ struct WatchWorkout: Codable {
     mutating func go(to index: Int, for id: Int, now: Double) {
         guard let routine = routine(id), let place = places[id], routine.steps.indices.contains(index),
               place.index != index || place.exercise != nil else { return }
+        // Around a superset, the rest goes on: the next exercise is what it is for.
+        let staysInLoop = place.exercise == nil && loop(place.index, id)?.contains(index) == true
+        if !staysInLoop { endRest(id, now: now) }
+        leave(place.index, id)
         places[id]?.index = index
         places[id]?.exercise = nil
-        endRest(id, now: now)
         places[id]?.changedAt = now
         tell(id)
     }
@@ -936,7 +1002,7 @@ struct WatchWorkout: Codable {
     mutating func finishTimed(_ id: Int, saving: Bool, now: Double) {
         guard let login = login, let place = places[id], place.follows != true, let run = place.run,
               let timed = place.timed?.at(now) else { return }
-        for set in saving ? timed.sets(for: id, run: run) : [] {
+        for set in saving ? timed.sets(for: id, run: run, timeZone: place.timeZone) : [] {
             sets.append(set)
             send(WatchItem(key: set.key, login: login, set: set))
         }
@@ -981,7 +1047,8 @@ struct WatchWorkout: Codable {
         places[id] = place
         send(WatchItem(key: key, rev: place.rev, login: login, routine: WatchRoutine(
             personId: id, run: run, index: place.index, loggedSteps: place.logged,
-            startedOnWatch: place.startedOnWatch, ended: ended, timed: place.timed?.state)))
+            startedOnWatch: place.startedOnWatch, ended: ended, timed: place.timed?.state,
+            timeZone: place.timeZone)))
     }
 
     private mutating func send(_ item: WatchItem) {
@@ -990,6 +1057,9 @@ struct WatchWorkout: Codable {
     }
 
     // MARK: Times
+
+    /// Where the Watch is right now, asked at each tap.
+    static var timeZone: String { TimeZone.current.identifier }
 
     private static func iso(_ ms: Double) -> String {
         let format = ISO8601DateFormatter()

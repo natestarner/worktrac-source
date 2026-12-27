@@ -76,6 +76,9 @@ and the time, `viewOf` says where it is. So following is "get the starter's run,
 - **How fast a tap travels** (Duet, Dec 17, measured 1.8-5s against a 1-2s target): it used to wait
   for the starter's next 2s publish AND the follower's next 2s check-in. Now it is one check-in
   interval plus two round trips: about 1.3-1.6s at worst on warm lower.
+- **The snapshot has a FORMAT of its own, and only a routine with circuits sends format 2.** A follower works the
+  segments out from the steps, and an app from before circuits would rest in the wrong places. It refuses a
+  format it doesn't know, so that phone can't join until it is updated.
 - The server stores the newest snapshot by `version` (an older one is ignored, so a late request
   can't move a group backwards) and each member's last check-in, and never interprets the run
   beyond its status. All timing stays on the phones, which is why a phone that loses the connection

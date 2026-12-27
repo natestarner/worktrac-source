@@ -206,7 +206,7 @@ export async function waitForOutboxDrain(page: Page, timeout = 15000) {
   // Attached BEFORE the assertions below, deliberately: the last queued write issues its request in
   // the same turn the banner's count drops to zero, so a tracker started afterwards can miss the
   // very request this helper exists to wait for.
-  const api = trackApiRequests(page);
+  const api = writesOf.get(page) ?? trackApiRequests(page);
   try {
     // The banner's count button only, never page text: the Help page's offline section quotes "3
     // changes waiting to sync" as an example and Contact Us lists "Changes waiting to sync" in its
@@ -221,8 +221,18 @@ export async function waitForOutboxDrain(page: Page, timeout = 15000) {
       })
       .toBeGreaterThanOrEqual(API_QUIET_MS);
   } finally {
-    api.stop();
+    if (!writesOf.has(page)) api.stop();
   }
+}
+
+// For a spec that reads the server straight after a tap: call it before the first tap. A write already on the
+// wire when waitForOutboxDrain starts is one it never saw begin, so an answer slower than the quiet window
+// passed for "drained" and the server was read too early (saved-numbers.spec.ts, five times in one lower run,
+// 2026-12-27). Watched from the start, no write is missed.
+const writesOf = new WeakMap<Page, ReturnType<typeof trackApiRequests>>();
+
+export function watchWrites(page: Page) {
+  if (!writesOf.has(page)) writesOf.set(page, trackApiRequests(page));
 }
 
 // Counts in-flight WRITES to the backend. Two filters, both load-bearing:

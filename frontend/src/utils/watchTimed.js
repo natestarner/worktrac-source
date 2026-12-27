@@ -3,6 +3,7 @@
 // where it is in a `state` this page can take over, and the other way round. Everything in a state is a
 // wall-clock time or a result, so the two need no more than one message for each tap.
 import { buildPlaySteps } from '../components/timed/playSteps';
+import { circuitTitle, RoundWord } from '../components/timed/playText';
 import { currentPeople, PLAYING, REVIEW, segmentsOf } from './timedPlay';
 import { reviewRows, rowSet } from './timedReview';
 import { doingAt } from './stepAlternatives';
@@ -19,11 +20,25 @@ export function watchPlay(routine, { personId, unit, exerciseOf }) {
   return playOf({ steps: watchSteps(routine, personId, exerciseOf), roundRest: roundRestOf(routine) }, { personId, unit, exerciseOf });
 }
 
+// Where a step is in its own circuit, in words: the Watch's own count is of one circuit's rounds.
+function turnOf({ circuit, round }) {
+  if (!circuit) return { round };
+  return { round: null, ...(circuit.rounds > 1 ? { turn: `${RoundWord(circuit)} ${round} of ${circuit.rounds}` } : {}) };
+}
+
+// The rest before a circuit says which one is coming.
+function comingUp(steps, { step, before }) {
+  const title = before === 'circuit' ? circuitTitle(steps[step + 1].circuit) : '';
+  return title ? { circuit: title } : {};
+}
+
 function playOf(run, { personId, unit, exerciseOf }) {
   // Each step as the review would save it had it been done: the person's own targets, else not recorded.
   const rows = reviewRows({ steps: run.steps, swaps: run.swaps, results: {} }, personId, { exerciseOf, defaultUnit: unit });
   return {
-    segments: segmentsOf(run.steps, run.roundRest).map(({ kind, step, seconds }) => ({ kind, step, seconds })),
+    segments: segmentsOf(run.steps, run.roundRest).map((segment) => ({
+      kind: segment.kind, step: segment.step, seconds: segment.seconds, ...comingUp(run.steps, segment),
+    })),
     steps: rows.map((row, i) => {
       const set = rowSet({ ...row, ticked: true, saved: false });
       const { target } = doingAt(run, i, personId);
@@ -31,7 +46,7 @@ function playOf(run, { personId, unit, exerciseOf }) {
         stepId: row.stepId,
         exerciseId: resolveExerciseId(row.exerciseId),
         name: row.exerciseName,
-        round: row.round,
+        ...turnOf({ circuit: run.steps[i].circuit, round: row.round }),
         target: target ? formatTarget({ targetWeight: target.weight, targetReps: target.reps, targetUnit: target.unit }) : null,
         hold: row.timed,
         weight: set.weight,

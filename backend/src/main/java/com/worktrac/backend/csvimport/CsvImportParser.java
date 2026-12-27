@@ -76,6 +76,9 @@ public class CsvImportParser {
     static final String DISTANCE_UNIT = "distance unit";
     // The person marked it as a warm-up (V195): "Yes", or blank like the flags above.
     static final String WARMUP = "warm-up";
+    // The workout's time zone (V205). Optional, and one we don't know is left out: never a reason to reject
+    // a row. It says nothing about the file's times, which are UTC whatever it holds.
+    static final String TIME_ZONE = "time zone";
 
     // Noon rather than midnight, when a file carries no Time. History renders in local time, so a
     // set stamped 00:00 UTC shows up on the PREVIOUS day for anyone west of Greenwich -- the
@@ -225,12 +228,13 @@ public class CsvImportParser {
             ParsedImport.TimedFacts timed,
             SetDistance distance,
             boolean warmup,
+            String timeZone,
             Instant resolvedCreatedAt) {
 
         RawRow withCreatedAt(Instant createdAt) {
             return new RawRow(line, exerciseName, date, time, sessionStart, sessionEnd, live, setNumber, weight,
                     unit, reps, durationSeconds, restSeconds, exerciseNote, favorite, tags, sessionNote,
-                    primaryMuscles, secondaryMuscles, timed, distance, warmup, createdAt);
+                    primaryMuscles, secondaryMuscles, timed, distance, warmup, timeZone, createdAt);
         }
     }
 
@@ -397,7 +401,8 @@ public class CsvImportParser {
         return new RawRow(line, exerciseName, date, time, sessionStart, sessionEnd, live, setNumber, weight,
                 unit, reps == null ? 0 : reps, duration, rest, exerciseNote, favorite, tags, sessionNote,
                 primaryMuscles, secondaryMuscles, timed,
-                duration == null ? null : distanceOf(row, columns, accountDefaultUnit), yes(cell(row, columns, WARMUP)), null);
+                duration == null ? null : distanceOf(row, columns, accountDefaultUnit), yes(cell(row, columns, WARMUP)),
+                cell(row, columns, TIME_ZONE), null);
     }
 
     // ── Defaults and grouping ──────────────────────────────────────────────────────────────────
@@ -462,6 +467,9 @@ public class CsvImportParser {
             // then yields manual sessions throughout, which is the truthful reading.
             boolean manual = !rows.stream().allMatch(r -> Boolean.TRUE.equals(r.live()));
 
+            String timeZone = rows.stream().map(RawRow::timeZone).filter(z -> z != null && !z.isBlank())
+                    .findFirst().orElse(null);
+
             List<ParsedImport.ParsedRow> parsedRows = new ArrayList<>();
             for (RawRow r : rows) {
                 parsedRows.add(new ParsedImport.ParsedRow(r.line(), r.exerciseName(), r.resolvedCreatedAt(),
@@ -469,7 +477,7 @@ public class CsvImportParser {
                         r.exerciseNote(), r.favorite(), r.tags(), r.sessionNote(), r.primaryMuscles(),
                         r.secondaryMuscles(), r.timed(), r.distance(), r.warmup()));
             }
-            sessions.add(new ParsedImport.ParsedSession(startedAt, endedAt, manual, parsedRows));
+            sessions.add(new ParsedImport.ParsedSession(startedAt, endedAt, manual, timeZone, parsedRows));
         }
         sessions.sort(Comparator.comparing(ParsedImport.ParsedSession::startedAt));
         return sessions;

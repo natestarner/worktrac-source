@@ -38,8 +38,9 @@ export default function RoutineBar({ run, rest, personId, onFinish, onEndWorkout
   const next = progress.nextIndex == null ? null : routine.exercises[progress.nextIndex];
   const allDone = progress.done.every(Boolean);
   // Every set planned for this step is in, so Next is what's left to do here: it takes the soft tint
-  // Finish does. Only with a planned number of sets: without one, nobody but the person knows.
-  const stepDone = progress.sets[index]?.of != null && progress.done[index];
+  // Finish does. Only with a planned number of sets: without one, nobody but the person knows. In a superset or
+  // circuit that is each round's set.
+  const stepDone = progress.ready ?? (progress.sets[index]?.of != null && progress.done[index]);
   const onLog = isLogScreenPath(pathname);
 
   const openStep = () => step && openAsStep(step.exerciseId);
@@ -75,7 +76,8 @@ export default function RoutineBar({ run, rest, personId, onFinish, onEndWorkout
         <span className="playing-bar-title" id="routine-bar-title">{step?.exerciseName}</span>
         <span className="playing-bar-detail" id="routine-bar-detail">
           <span className="routine-bar-routine">{routine.name} · </span>{' '}
-          {Math.min(index + 1, total)} of {total} ·{' '}
+          {/* Going around a group, "3 of 8" would count back and forth; the card says the round. */}
+          {!progress.round && `${Math.min(index + 1, total)} of ${total} · `}
           {next ? `Next: ${next.exerciseName}` : allDone ? 'All done' : 'Last one'}
         </span>
       </button>
