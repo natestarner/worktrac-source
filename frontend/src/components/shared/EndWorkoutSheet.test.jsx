@@ -78,15 +78,15 @@ describe('EndWorkoutSheet', () => {
     expect(isCreateInEndedWorkout(PERSON, 'optimistic-past-session')).toBe(false);
   });
 
-  // The known-id path is unchanged: the id is the marker, and no creates are recorded.
-  it('marks the session id, and records no creates, when the session has one', () => {
+  // The signal went halfway: the queued sets are marked as well as the id, or the next workout lists them.
+  it('marks the session id and the creates still queued when the session has an id', () => {
     queryClient.setQueryData(queryKeys.liveSession(PERSON), { id: 55, startedAt: '2026-09-23T10:00:00Z' });
     logPendingSet('optimistic-a', { sessionId: 55 });
 
     endWorkout();
 
     expect(isSessionEnded(PERSON, 55)).toBe(true);
-    expect(isCreateInEndedWorkout(PERSON, 'optimistic-a')).toBe(false);
+    expect(isCreateInEndedWorkout(PERSON, 'optimistic-a')).toBe(true);
   });
 
   // The rating schedule (lib/reviewPrompt.js) counts finished workouts by their sets, so the End

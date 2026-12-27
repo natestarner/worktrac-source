@@ -206,3 +206,34 @@ forEachConnectivityMode<Record<string, never>>('Last time, the prefill and the r
     await expect(page.getByText(/^Set \d+$/)).toHaveCount(1);
   },
 });
+
+// The signal goes in the MIDDLE of the workout, so the server knows it, but not its last set nor its end.
+forEachConnectivityMode<Record<string, never>>('Last time has every set of a workout that lost its signal halfway', {
+  setup: async (page, request) => {
+    await registerHousehold(page, request, 'Stale');
+    await workout(page, 10);
+    await reopenChinUp(page);
+    await logReps(page, 11);
+    await dismissPrCelebration(page);
+    await waitForOutboxDrain(page);
+    return {};
+  },
+  navigate: async (page) => {
+    await reopenChinUp(page);
+    await logReps(page, 12);
+    await expect(page.getByText(/^Set \d+$/)).toHaveCount(2);
+    await dismissPrCelebration(page);
+    await endWorkout(page);
+    await expect(page.getByRole('button', { name: 'End workout' })).toHaveCount(0);
+  },
+  act: reopenChinUp,
+  assert: async (page) => {
+    await expect(page.getByText(/^Set \d+$/)).toHaveCount(0);
+    await expect(page.locator('.summary-card', { hasText: 'Last time' }).first()).toContainText('BW×11');
+    await expect(page.locator('.summary-card', { hasText: 'Last time' }).first()).toContainText('BW×12');
+  },
+  afterReconnect: async (page) => {
+    await expect(page.locator('.summary-card', { hasText: 'Last time' }).first()).toContainText('BW×12');
+    await expect(page.getByText(/^Set \d+$/)).toHaveCount(0);
+  },
+});

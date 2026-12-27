@@ -758,6 +758,12 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
       }
       client.invalidateQueries({ queryKey: queryKeys.sessionSets(sessionId, exerciseId) });
       client.invalidateQueries({ queryKey: queryKeys.exerciseSummary(vars.personId, exerciseId, sessionId) });
+      // A set of a workout already ended counts for the screen between workouts too. A summary fetched there
+      // just before it landed has that workout without it, and "Last time" kept that copy until the
+      // exercise was opened again (2026-12-27).
+      if (vars.mode !== 'session' && isCreateInEndedWorkout(vars.personId, vars.tempId)) {
+        client.invalidateQueries({ queryKey: queryKeys.exerciseSummary(vars.personId, exerciseId, null) });
+      }
       if (vars.mode !== 'session') {
         client.invalidateQueries({ queryKey: queryKeys.liveSession(vars.personId) });
       }
