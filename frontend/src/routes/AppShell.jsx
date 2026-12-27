@@ -43,6 +43,7 @@ import LockedRoutine from '../components/timed/LockedRoutine';
 import VoiceStarts from '../components/routines/VoiceStarts';
 import WatchSync from '../components/watch/WatchSync';
 import HealthSync from '../components/health/HealthSync';
+import WidgetSync from '../components/widgets/WidgetSync';
 import WelcomeModal from '../components/onboarding/WelcomeModal';
 import ProductTour from '../components/onboarding/ProductTour';
 import { usePushRegistration } from '../hooks/usePushRegistration';
@@ -440,6 +441,8 @@ export default function AppShell() {
       <WatchSync />
       {/* Finished workouts to Apple Health, for whoever turned it on; nothing on the web. */}
       <HealthSync />
+      {/* The "This week" widget, in the iPhone and iPad app; nothing on the web. */}
+      <WidgetSync />
       {/* Keeps the Lock Screen card moving through a routine on a locked iPhone; nothing on the web. */}
       <LockedRoutine />
       <Toast />
