@@ -125,7 +125,7 @@ class LiveSessionClientLoggedAtStartedAtTest extends AbstractIntegrationTest {
         Instant originalStartedAt = Instant.parse(first.get("session").get("startedAt").asText());
 
         clock.advance(Duration.ofMinutes(10));
-        Instant secondSetLoggedAt = Instant.parse("2026-06-02T08:00:00Z");
+        Instant secondSetLoggedAt = clock.instant().minus(Duration.ofMinutes(2));
         JsonNode second = logLiveSet(Map.of("clientLoggedAt", secondSetLoggedAt.toString()));
 
         Instant sessionStartedAtAfterSecondSet = Instant.parse(second.get("session").get("startedAt").asText());
@@ -137,7 +137,7 @@ class LiveSessionClientLoggedAtStartedAtTest extends AbstractIntegrationTest {
         // into the *next* whole microsecond (e.g. ...836 vs ...837), which truncation doesn't
         // absorb since it floors rather than rounds. A 1ms tolerance comfortably covers that
         // rounding noise while still failing hard on a genuine rewrite (the 10-minutes-later
-        // clock or the unrelated 2026-06-02 clientLoggedAt, both many orders of magnitude
+        // clock or the set's own time, both many orders of magnitude
         // outside this tolerance).
         Duration drift = Duration.between(originalStartedAt, sessionStartedAtAfterSecondSet).abs();
         assertTrue(drift.compareTo(Duration.ofMillis(1)) < 0,

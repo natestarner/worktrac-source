@@ -82,14 +82,13 @@ public class WorkoutSessionService {
         return getOrCreateLiveSession(person, null);
     }
 
-    // Same as above, but honors clientLoggedAt (when supplied) for a BRAND NEW session's
-    // startedAt -- so a set logged offline and replayed later after reconnecting still
-    // records when the workout actually started, not when the replay reached the server.
-    // Only the new-session branch uses it: lastActivityAt (the reuse branch) only feeds the
-    // 8-hour AUTOCLOSE staleness check below, which is read-time-relative and can only ever
-    // judge a session MORE stale using now() than clientLoggedAt would, never flip a
-    // should-be-closed session into "still live" incorrectly -- so it's left on the server
-    // clock. rest_seconds is independent (computed from each set's own createdAt).
+    // Same as above, for a set done at clientLoggedAt, which can be long before now: a phone that was
+    // offline sends its sets when it is back. ⚠️ Where it goes is judged by the time of the SET, never by
+    // the time it arrived. Judged by arrival, five sets of one workout that arrived ten hours later became
+    // five workouts (each opened one that was already too old to join), and a workout whose sets arrived
+    // late stayed open into the next morning's.
+    //
+    // One rule, both ways: more than AUTOCLOSE between a set and a workout, and they are not one workout.
     //
     // ⚠️ ONE LIVE SESSION PER PERSON is decided here by "find one, else create one", and two
     // requests doing that at once both find none and both create -- two open sessions, the second
@@ -101,15 +100,40 @@ public class WorkoutSessionService {
     @Transactional
     public WorkoutSession getOrCreateLiveSession(Person person, Instant clientLoggedAt) {
         workoutSessionRepository.lockPersonForLiveSession(person.getId());
-        Optional<WorkoutSession> live = getLiveSession(person);
         Instant now = Instant.now(clock);
-        if (live.isPresent()) {
-            WorkoutSession session = live.get();
-            session.setLastActivityAt(now);
-            return session;
+        Instant at = clientLoggedAt == null || clientLoggedAt.isAfter(now) ? now : clientLoggedAt;
+        Optional<WorkoutSession> open = workoutSessionRepository.findFirstByPerson_IdAndEndedAtIsNull(person.getId());
+        if (open.isPresent() && !at.isBefore(open.get().getStartedAt().minus(AUTOCLOSE))) {
+            WorkoutSession session = open.get();
+            if (!at.isAfter(session.getLastActivityAt().plus(AUTOCLOSE))) {
+                if (at.isAfter(session.getLastActivityAt())) {
+                    session.setLastActivityAt(at);
+                }
+                return session;
+            }
+            session.setEndedAt(session.getLastActivityAt());
+            open = Optional.empty();
         }
-        Instant startedAt = clientLoggedAt != null ? clientLoggedAt : now;
-        return workoutSessionRepository.save(new WorkoutSession(person, startedAt, false));
+        // Still going only if it is recent, and no later workout is open: that one is the live one.
+        boolean over = open.isPresent() || Duration.between(at, now).compareTo(AUTOCLOSE) > 0;
+        WorkoutSession session = workoutLeftOpen(person, at)
+                .orElseGet(() -> workoutSessionRepository.save(new WorkoutSession(person, at, false)));
+        if (at.isAfter(session.getLastActivityAt())) {
+            session.setLastActivityAt(at);
+        }
+        session.setEndedAt(over ? session.getLastActivityAt() : null);
+        return session;
+    }
+
+    // A workout nobody ended: closed at its last set because hours had passed since (its end IS that set),
+    // so a later-arriving set of the same workout still belongs in it. An End tapped by a person is after
+    // the last set, and a workout logged afterwards or imported is not one that sets arrive for.
+    private Optional<WorkoutSession> workoutLeftOpen(Person person, Instant at) {
+        return workoutSessionRepository
+                .findFirstByPerson_IdAndStartedAtLessThanEqualOrderByStartedAtDesc(person.getId(), at)
+                .filter(session -> !session.isManual() && session.getImportBatchId() == null)
+                .filter(session -> session.getLastActivityAt().equals(session.getEndedAt()))
+                .filter(session -> !at.isAfter(session.getLastActivityAt().plus(AUTOCLOSE)));
     }
 
     /**
@@ -184,11 +208,25 @@ public class WorkoutSessionService {
     @Transactional
     public void endWorkout(AccountAccess access, Long personId, Instant endedAt) {
         Person person = personService.requireWritablePerson(personId, access);
-        getLiveSession(person).ifPresent(session -> {
-            Instant now = Instant.now(clock);
-            Instant at = endedAt == null || endedAt.isAfter(now) ? now : endedAt;
-            session.setEndedAt(at.isBefore(session.getStartedAt()) ? session.getStartedAt() : at);
-        });
+        Instant now = Instant.now(clock);
+        Instant at = endedAt == null || endedAt.isAfter(now) ? now : endedAt;
+        Optional<WorkoutSession> live = getLiveSession(person);
+        // ⚠️ An End can be for an earlier workout than the one open now. It arrives late from a phone that was
+        // offline, and twice from one that never heard the answer, with the next workout already begun.
+        if (live.isEmpty() || at.isBefore(live.get().getStartedAt())) {
+            Optional<WorkoutSession> earlier = workoutLeftOpen(person, at);
+            earlier.ifPresent(session -> session.setEndedAt(at));
+            if (earlier.isPresent() || alreadyEndedAt(person, at)) return;
+        }
+        // Still before its start with no workout it could be for: that device's clock is behind.
+        live.ifPresent(session -> session.setEndedAt(at.isBefore(session.getStartedAt()) ? session.getStartedAt() : at));
+    }
+
+    private boolean alreadyEndedAt(Person person, Instant at) {
+        return workoutSessionRepository
+                .findFirstByPerson_IdAndStartedAtLessThanEqualOrderByStartedAtDesc(person.getId(), at)
+                .filter(session -> session.getEndedAt() != null && !session.getEndedAt().isBefore(at))
+                .isPresent();
     }
 
     @Transactional

@@ -16,6 +16,9 @@ public interface WorkoutSessionRepository extends JpaRepository<WorkoutSession, 
 
     Optional<WorkoutSession> findFirstByPerson_IdAndEndedAtIsNull(Long personId);
 
+    // The workout that a set done at :at would continue, if any (WorkoutSessionService.workoutLeftOpen).
+    Optional<WorkoutSession> findFirstByPerson_IdAndStartedAtLessThanEqualOrderByStartedAtDesc(Long personId, Instant at);
+
     // Takes a write lock on the PERSON row (WITH (UPDLOCK, HOLDLOCK, ROWLOCK)) until the transaction
     // ends -- see WorkoutSessionService.getOrCreateLiveSession for why. Returns nothing useful; the
     // lock is the point. Lives here rather than on PersonRepository because it exists only for that

@@ -89,6 +89,12 @@ insert.** Mirrored by `utils/exerciseDuplicates.js`.
   Global rows count; other accounts never do.
 - Same name with a different measure is a different exercise. Never rename the existing one.
 
+## Which workout a set or an End belongs to
+
+- **By the time it was DONE, never by when it arrived** (`WorkoutSessionService#getOrCreateLiveSession`,
+  `#endWorkout`): a phone that was offline sends both late, and an End twice when its answer was lost. Judged
+  by arrival, one late workout became five, and an End closed the next workout. `LateSetsTest`.
+
 ## Sets and workouts from a timed routine
 
 - **A review's set goes into the RUN's workout, never "the live one"**
