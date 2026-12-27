@@ -165,3 +165,44 @@ forEachConnectivityMode<Record<string, never>>('Last time shows a workout whose 
     release();
   },
 });
+
+// The same card when the workout itself was done and ended in the mode under test. Offline, nothing of it
+// is saved, so neither the summary nor History has it: the exercise named, prefilled and judged records
+// against the workout before (nightly check, 2026-12-27). It is now also read from the queued sets of a
+// workout already ended (useHistoryWithSavedSets.js). Measured on the unfixed code: lie-fi, hard-offline
+// and pinned fail.
+async function lastTimeIs12(page: Page) {
+  await expect(page.getByText('BW×12', { exact: true })).toBeVisible();
+  await expect(page.getByText('BW×10', { exact: true })).toHaveCount(0);
+}
+
+async function logAndEnd(page: Page, reps: number) {
+  await reopenChinUp(page);
+  await logReps(page, reps);
+  await expect(page.getByText(/^Set \d+$/)).toHaveCount(1);
+  await dismissPrCelebration(page);
+  await endWorkout(page);
+  await expect(page.getByRole('button', { name: 'End workout' })).toHaveCount(0);
+}
+
+forEachConnectivityMode<Record<string, never>>('Last time, the prefill and the records follow a workout just ended', {
+  setup: async (page, request) => {
+    await registerHousehold(page, request, 'Stale');
+    await workout(page, 10);
+    return {};
+  },
+  navigate: (page) => logAndEnd(page, 12),
+  act: reopenChinUp,
+  assert: async (page) => {
+    await lastTimeIs12(page);
+    await expect(page.getByText(/^Set \d+$/)).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Reps' })).toHaveValue('12');
+    await logReps(page, 11);
+    await expectNoRecord(page);
+  },
+  // Saved now, and still one workout of one set, with today's 11 not part of it.
+  afterReconnect: async (page) => {
+    await lastTimeIs12(page);
+    await expect(page.getByText(/^Set \d+$/)).toHaveCount(1);
+  },
+});
