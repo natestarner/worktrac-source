@@ -25,7 +25,7 @@ export function widgetWeek(digests, { zone, now, windowStart = null, hiddenSessi
 
   return {
     days: workouts.filter(({ day }) => day >= week - 7 * (WEEKS - 1)).map(({ day }) => isoDay(day)),
-    lastWorkout: workouts.length ? isoDay(workouts.at(-1).day) : null,
+    lastWorkout: workouts.length ? isoDay(workouts[workouts.length - 1].day) : null,
     streak: currentStreakWeeks,
     streakPlus: streakMayBeLonger,
     week: isoDay(week),

@@ -175,7 +175,7 @@ export function recordClimb({ type, set, history, exerciseId, current, volumeKin
   // Not raised by the workout on screen: this device's History holds a better one the record didn't know
   // of, so there is no climb to today to draw.
   if (points.length === earlier || points.length < LEAST_POINTS) return null;
-  const gain = gainOver(points.at(-1).measure, points[0].measure);
+  const gain = gainOver(points[points.length - 1].measure, points[0].measure);
   if (!gain) return null;
   return {
     prs,

@@ -138,7 +138,7 @@ function workoutNow(session, entries) {
   const startedAt = Date.parse(session.startedAt) || latest?.at;
   if (latest) return { startedAt, ...latest };
   // History's sets carry no time. It is still a workout, from when it started.
-  const last = entries.filter((e) => e.sets.length && known(e.exerciseId)).at(-1);
+  const [last] = entries.filter((e) => e.sets.length && known(e.exerciseId)).slice(-1);
   return last && startedAt ? { startedAt, at: startedAt, exerciseId: resolveExerciseId(last.exerciseId) } : null;
 }
 
