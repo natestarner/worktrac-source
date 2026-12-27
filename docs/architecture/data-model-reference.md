@@ -253,6 +253,10 @@ Full narrative: `docs/architecture/data-model.md`, "How-to videos".
   after. So don't seed an alias only to add a plural or a hyphen. Two traps:
   - A short word without its plural is never looked for inside a longer one, or "abs" finds "Cable".
   - `bb` is replaced as a word first, or it finds every "dumBBell".
+- **Words that say how a move is done** ("alternating", "left", "tempo", "weighted") are left out, and `sa`,
+  `sl`, `oh` and "flye" are read as words, **only when what was typed finds nothing** (`LOOSE_WORDS`), so a
+  search that already works never changes, and "Standing Calf Raise" is still found by its own words. Until
+  2.5 every one of 64 YouTube names starting with "alternating" or "alt" found nothing.
 - **Three copies of the name and alias tiers**: the app's, the server's (`exercise/ExerciseSearch.java`, for
   the AI connector, which answers where the app's search can't run) and the Watch's
   (`HuddleWatch/ExerciseSearch.swift`). Change them together: `shared/exercise-search/cases.json` is checked

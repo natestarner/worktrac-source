@@ -30,7 +30,8 @@ import java.util.stream.IntStream;
  * Ranked: the name starts with what was typed, then contains it, then contains every word; then the
  * same three against another name ("OHP"), then every word somewhere among all its names. Plurals,
  * hyphens and apostrophes are ignored ("pull ups" finds Pull-up) and "db", "kb", "bb" and "bw" are read
- * as their words. Above them all, a whole name, then a whole other name:
+ * as their words. Only when that finds nothing, words like "alternating" are left out and it looks again.
+ * Above them all, a whole name, then a whole other name:
  * "Squat" is another name of Barbell Back Squat, so the common version leads and its variations
  * follow. Ties go to the name with fewer words, then alphabetically. The app also matches a main
  * muscle below those; search_exercises has its own muscle input, so that tier is not ported.
@@ -50,6 +51,12 @@ public final class ExerciseSearch {
     // Short forms and the two commonest misspellings, a whole word at a time ("bb" is in "dumbbell").
     private static final Map<String, String> SHORT_FORMS = Map.of("db", "dumbbell", "kb", "kettlebell",
             "bb", "barbell", "bw", "bodyweight", "dumbell", "dumbbell", "dumbel", "dumbbell", "barbel", "barbell");
+    // Words that say how a movement is done, and short forms too risky to read at once: used only when what
+    // was typed finds nothing (exerciseSearch.js, LOOSE_WORDS).
+    private static final Set<String> HOW_WORDS = Set.of("alternating", "alternate", "alt", "left", "right", "slow",
+            "tempo", "partial", "partials", "pulse", "pulses", "pulsing", "standing", "weighted");
+    private static final Map<String, String> LOOSE_FORMS = Map.of("flye", "fly", "oh", "overhead",
+            "sa", "single arm", "sl", "single leg");
 
     /** Text as the search compares it: the folded letters, its words, and the words without plurals. */
     private record Text(String full, List<String> words, List<String> singulars) {
@@ -99,6 +106,16 @@ public final class ExerciseSearch {
         boolean isBlank() {
             return tokens.isEmpty();
         }
+
+        /** The same search read more loosely; blank when that leaves nothing to look for. */
+        Typed loosened() {
+            return of(all.words().stream().filter(w -> !HOW_WORDS.contains(w))
+                    .map(w -> LOOSE_FORMS.getOrDefault(w, w)).collect(Collectors.joining(" ")));
+        }
+
+        boolean isLoose() {
+            return all.words().stream().anyMatch(w -> HOW_WORDS.contains(w) || LOOSE_FORMS.containsKey(w));
+        }
     }
 
     private ExerciseSearch() {
@@ -138,6 +155,12 @@ public final class ExerciseSearch {
     public static <T> List<T> ranked(List<T> catalog, String term, Function<T, String> name,
                                      Function<T, List<String>> aliases) {
         Typed typed = Typed.of(term);
+        List<T> found = ranked(catalog, typed, name, aliases);
+        return found.isEmpty() && typed.isLoose() ? ranked(catalog, typed.loosened(), name, aliases) : found;
+    }
+
+    private static <T> List<T> ranked(List<T> catalog, Typed typed, Function<T, String> name,
+                                      Function<T, List<String>> aliases) {
         if (typed.isBlank()) return List.of();
         // English, as the app's localeCompare is for its English names: case and accents tie first.
         Collator collator = Collator.getInstance(Locale.ENGLISH);
