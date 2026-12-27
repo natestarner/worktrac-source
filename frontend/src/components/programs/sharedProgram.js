@@ -50,7 +50,7 @@ function lengthOf(routines) {
   const minutes = routines.map((r) => (isTimedRoutine(r) ? Math.round(routineTotal(r.exercises, r).seconds / 60) : 0));
   const [least, most] = [Math.min(...minutes), Math.max(...minutes)];
   if (least < 1) return null;
-  if (most - least > 5) return `${least} to ${most} min`;
+  if (most - least > 5) return `${least}\u00a0to\u00a0${most} min`;
   const inOrder = [...minutes].sort((a, b) => a - b);
   return `About ${inOrder[Math.floor(inOrder.length / 2)]} min`;
 }
