@@ -100,33 +100,44 @@ function Order({ circuit, onChange }) {
   );
 }
 
+// What each time of a box is called, on its row and on its wheel. Where the repeats are sets, one at a time, a
+// time is of one set.
+function timeLabels({ circuit, rounds, steps }) {
+  const perSet = countsSets(circuit, steps.length);
+  return {
+    time: perSet && rounds > 1 ? 'Time per set' : steps.length > 1 ? 'Time per exercise' : 'Time',
+    rest: circuit?.oneAtATime ? 'Rest between exercises' : 'Rest after each exercise',
+    round: `Rest between ${perSet ? 'sets' : 'rounds'}`,
+  };
+}
+
 function Times({ group, nameOf, onPick }) {
   const { circuit, rounds, steps } = group;
   const list = steps.map(({ step }) => step);
   const several = list.length > 1;
   const time = timingOf(list, 'time');
   const rest = timingOf(list, 'rest');
-  const between = `Rest between ${countsSets(circuit, list.length) ? 'sets' : 'rounds'}`;
+  const labels = timeLabels(group);
   return (
     <div className="circuit-sheet-times">
       <SettingButton
-        label={several ? 'Every exercise' : 'Time'}
-        ariaLabel={several ? 'Time for every exercise' : 'Time'}
+        label={labels.time}
+        ariaLabel={labels.time}
         value={time.value}
         exceptions={exceptionsOf(time, nameOf)}
         onClick={() => onPick('time')}
       />
       {several && (
         <SettingButton
-          label={circuit?.oneAtATime ? 'Rest between exercises' : 'Rest after each'}
-          ariaLabel={circuit?.oneAtATime ? 'Rest between exercises' : 'Rest after each exercise'}
+          label={labels.rest}
+          ariaLabel={labels.rest}
           value={rest.value}
           exceptions={exceptionsOf(rest, nameOf)}
           onClick={() => onPick('rest')}
         />
       )}
       {circuit && rounds > 1 && (
-        <SettingButton label={between} ariaLabel={between} value={restText(roundRestOf(circuit)) ?? 'None'} onClick={() => onPick('round')} />
+        <SettingButton label={labels.round} ariaLabel={labels.round} value={restText(roundRestOf(circuit)) ?? 'None'} onClick={() => onPick('round')} />
       )}
     </div>
   );
@@ -147,11 +158,12 @@ export function CircuitTimeSheet({ field, group, nextName, nameOf, onEvery, onCh
   const { circuit, index, steps } = group;
   const list = steps.map(({ step }) => step);
   const round = countsSets(circuit, list.length) ? 'set' : 'round';
+  const labels = timeLabels(group);
   const timing = field === 'time' || field === 'rest' ? timingOf(list, field) : null;
   const { title, seconds, waits } = {
-    time: { title: list.length > 1 ? 'Time for every exercise' : 'Time', seconds: timing?.seconds, waits: timing?.untilDone },
-    rest: { title: circuit?.oneAtATime ? 'Rest between exercises' : 'Rest after each exercise', seconds: timing?.seconds },
-    round: { title: `Rest between ${round}s`, seconds: circuit?.roundRestSeconds, waits: circuit?.roundRestUntilReady },
+    time: { title: labels.time, seconds: timing?.seconds, waits: timing?.untilDone },
+    rest: { title: labels.rest, seconds: timing?.seconds },
+    round: { title: labels.round, seconds: circuit?.roundRestSeconds, waits: circuit?.roundRestUntilReady },
     after: { title: `Rest before ${nextName}`, seconds: circuit?.restAfterSeconds, waits: circuit?.restAfterUntilReady },
   }[field];
   const [waiting, setWaiting] = useState(waits === true);

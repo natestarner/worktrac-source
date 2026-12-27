@@ -2582,8 +2582,12 @@ p.routine-round-rest .routine-round-rest-value {
 }
 
 /* The add screen's Warm-up / Workout / Cool-down choice and its hint. */
+/* Where the exercises go, above a line; which exercises to show, below it. The two rows of pills look
+   alike and do different things (Nate, Dec 27). */
 .routine-picker-sections {
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-1);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .routine-picker-section-hint {

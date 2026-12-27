@@ -932,8 +932,8 @@ export default function HelpTab() {
           </p>
           <p>
             To repeat the workout, tap <T>+</T> at the top of it, up to 20 rounds. The row under its exercises sets
-            their times together: one time for every exercise, the rest after each, and the rest between rounds, which
-            can be a time or <strong>Until ready</strong>. An exercise with a time of its own keeps it, and is named
+            their times together: <T>Time per exercise</T>, <T>Rest after each exercise</T> and{' '}
+            <T>Rest between rounds</T>, which can be a time or <strong>Until ready</strong>. An exercise with a time of its own keeps it, and is named
             there. Set them all from there and Huddle first says which ones that replaces. A step with no time is
             counted each time it plays, so three in the workout over 4 rounds are &ldquo;plus 12 untimed
             steps&rdquo;.

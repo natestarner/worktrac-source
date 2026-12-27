@@ -1144,8 +1144,8 @@ describe('RoutineBuilder: circuits', () => {
   it('says whose times change before one time goes to every exercise', async () => {
     open({ ...two, exercises: two.exercises.map((e) => (e.id === 2 ? { ...e, durationSeconds: 50 } : e)) });
     press('Edit Strength, 3 rounds');
-    press(/^Time for every exercise/);
-    const sheet = within(screen.getByRole('dialog', { name: 'Time for every exercise' }));
+    press(/^Time per exercise/);
+    const sheet = within(screen.getByRole('dialog', { name: 'Time per exercise' }));
     expect(sheet.getByText(/^This (also changes|replaces)/)).toBeInTheDocument();
     fireEvent.keyDown(sheet.getByRole('listbox', { name: 'Seconds' }), { key: '3' });
     fireEvent.keyDown(sheet.getByRole('listbox', { name: 'Seconds' }), { key: '0' });
