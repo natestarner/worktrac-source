@@ -110,7 +110,7 @@ public class RoutineRunService {
         RoutineRun run = runRepository.findByClientKey(key).orElse(null);
         if (run == null) {
             run = runRepository.saveAndFlush(open(person, key, ref, loggedAt));
-            targets.keepForRun(run);
+            targets.keepForRun(run, ref.programWorkoutId());
         } else if (!run.getPersonId().equals(person.getId())) {
             // Another person's run. A device names a run per person -- people who start a family routine
             // together each get their own run, tied by its group key (phase 2b) -- so this is a forged
@@ -182,7 +182,7 @@ public class RoutineRunService {
         RoutineRun run = runRepository.findByClientKey(key).orElse(null);
         if (run == null) {
             run = runRepository.saveAndFlush(open(person, key, ref, startedAt));
-            targets.keepForRun(run);
+            targets.keepForRun(run, ref.programWorkoutId());
         } else if (!run.getPersonId().equals(person.getId())) {
             return;
         }

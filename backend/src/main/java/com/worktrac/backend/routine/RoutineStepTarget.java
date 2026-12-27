@@ -51,6 +51,10 @@ public class RoutineStepTarget {
     @Column(name = "target_reps")
     private Integer targetReps;
 
+    // The top of a rep range (V221), targetReps being its bottom; null for one number.
+    @Column(name = "target_reps_max")
+    private Integer targetRepsMax;
+
     @Column(name = "target_unit", length = 2)
     private String targetUnit;
 
@@ -109,11 +113,12 @@ public class RoutineStepTarget {
         this.setCount = setCount;
     }
 
-    /** All three together; a null weight clears the unit too (RoutineExercise.setTarget's rule). */
-    public void set(BigDecimal weight, Integer reps, String unit) {
-        this.targetWeight = weight;
-        this.targetReps = reps;
-        this.targetUnit = weight == null ? null : unit;
+    /** All together; a null weight clears the unit too (RoutineExercise.setTarget's rule). */
+    void set(TargetValues values) {
+        this.targetWeight = values.weight();
+        this.targetReps = values.reps();
+        this.targetRepsMax = values.repsMax();
+        this.targetUnit = values.weight() == null ? null : values.unit();
     }
 
     /** Nothing planned at all. A blank first set with later ones after it is still a plan. */
@@ -122,7 +127,7 @@ public class RoutineStepTarget {
     }
 
     TargetValues firstSet() {
-        return new TargetValues(targetWeight, targetReps, targetUnit);
+        return new TargetValues(targetWeight, targetReps, targetRepsMax, targetUnit);
     }
 
     /** Every set's target from the first, or an empty list when the one target is for all of them. */

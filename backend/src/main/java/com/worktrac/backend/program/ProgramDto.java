@@ -1,5 +1,8 @@
 package com.worktrac.backend.program;
 
+import com.worktrac.backend.routine.ProgramStepTarget;
+import com.worktrac.backend.routine.ProgramTargets;
+
 import java.time.Instant;
 import java.util.List;
 
@@ -16,15 +19,25 @@ import java.util.List;
  */
 public record ProgramDto(Long id, String name, String note, int timesAround, boolean family,
                          String managedByName, boolean managedByYou, boolean editable, int version,
-                         List<Workout> workouts, Mine mine, List<Long> people) {
+                         List<Workout> workouts, Mine mine, List<Long> people, List<Week> weeks) {
 
-    /** @param own whether its routine lives only in this program, and so isn't on the Routines list */
-    public record Workout(Long id, int week, Long routineId, String name, String routineType, boolean own) {
+    /** A week with a name or a note of its own (V222); the others aren't listed. */
+    public record Week(int week, String name, String note) {
+    }
 
-        static Workout from(ProgramWorkout workout) {
+    /**
+     * @param own        whether its routine lives only in this program, and so isn't on the Routines list
+     * @param targets    the numbers this workout has of its own (V223), which stand in for the routine's; null for none
+     * @param ownTargets whether they are this person's, or somebody else's sets and reps standing in
+     */
+    public record Workout(Long id, int week, Long routineId, String name, String routineType, boolean own,
+                          List<ProgramStepTarget> targets, boolean ownTargets) {
+
+        static Workout from(ProgramWorkout workout, ProgramTargets.Planned planned) {
             return new Workout(workout.getId(), workout.getWeek(), workout.getRoutine().getId(),
                     workout.getRoutine().getName(), workout.getRoutine().getRoutineType(),
-                    workout.getRoutine().getProgramId() != null);
+                    workout.getRoutine().getProgramId() != null, planned == null ? null : planned.steps(),
+                    planned != null && planned.own());
         }
     }
 

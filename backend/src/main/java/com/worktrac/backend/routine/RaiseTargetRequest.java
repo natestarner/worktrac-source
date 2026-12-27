@@ -26,7 +26,7 @@ public record RaiseTargetRequest(@NotNull Long exerciseId, @NotNull @Valid Targe
             @NotNull @Pattern(regexp = "lb|kg", message = "must be lb or kg") String unit) {
 
         TargetValues values() {
-            return TargetValues.of(weight, reps, unit);
+            return TargetValues.of(weight, reps, null, unit);
         }
     }
 }

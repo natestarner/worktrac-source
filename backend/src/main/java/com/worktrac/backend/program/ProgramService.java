@@ -13,7 +13,10 @@ import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.quota.QuotaService;
 import com.worktrac.backend.routine.ProgramRoutines;
+import com.worktrac.backend.routine.ProgramStepTarget;
+import com.worktrac.backend.routine.ProgramTargets;
 import com.worktrac.backend.routine.Routine;
+import com.worktrac.backend.routine.RoutineExercise;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +29,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -56,6 +60,7 @@ public class ProgramService {
     private final ProgramPersonRepository programPersonRepository;
     private final ProgramEntryRepository entryRepository;
     private final ProgramRoutines programRoutines;
+    private final ProgramTargets programTargets;
     private final PersonService personService;
     private final AccountRepository accountRepository;
     private final AccountMembershipRepository membershipRepository;
@@ -64,12 +69,13 @@ public class ProgramService {
 
     public ProgramService(ProgramRepository programRepository, ProgramPersonRepository programPersonRepository,
                           ProgramEntryRepository entryRepository, ProgramRoutines programRoutines,
-                          PersonService personService, AccountRepository accountRepository,
+                          ProgramTargets programTargets, PersonService personService, AccountRepository accountRepository,
                           AccountMembershipRepository membershipRepository, QuotaService quotaService, Clock clock) {
         this.programRepository = programRepository;
         this.programPersonRepository = programPersonRepository;
         this.entryRepository = entryRepository;
         this.programRoutines = programRoutines;
+        this.programTargets = programTargets;
         this.personService = personService;
         this.accountRepository = accountRepository;
         this.membershipRepository = membershipRepository;
@@ -116,6 +122,8 @@ public class ProgramService {
         Map<Long, String> names = programs.stream().noneMatch(Program::isFamily) ? Map.of()
                 : membershipRepository.findPersonNamesByUser(access.accountId()).stream()
                         .collect(Collectors.toMap(MemberPersonName::userId, MemberPersonName::personName, (a, b) -> a));
+        Map<Long, ProgramTargets.Planned> planned = programTargets.of(person.getId(),
+                programs.stream().map(Program::getId).toList());
         return programs.stream().map(program -> {
             ProgramPerson row = mine.get(program.getId());
             Long maker = program.isFamily() ? program.getCreatedByUserId() : null;
@@ -123,10 +131,13 @@ public class ProgramService {
                     program.isFamily(), maker == null ? null : names.get(maker),
                     maker != null && maker.equals(access.userId()),
                     personService.mayWrite(person, access) && mayChange(access, program), program.getVersion(),
-                    program.getWorkouts().stream().map(ProgramDto.Workout::from).toList(),
+                    program.getWorkouts().stream().map(w -> ProgramDto.Workout.from(w, planned.get(w.getId()))).toList(),
                     row == null ? null : new ProgramDto.Mine(row.getStartedAt(), row.getEndedAt(),
                             row.getTrainingDays(), entries.getOrDefault(row.getId(), List.of())),
-                    access.membersSeeEveryone() ? doing.getOrDefault(program.getId(), List.of()) : List.of());
+                    access.membersSeeEveryone() ? doing.getOrDefault(program.getId(), List.of()) : List.of(),
+                    new TreeMap<>(program.getWeeks()).entrySet().stream()
+                            .map(week -> new ProgramDto.Week(week.getKey(), week.getValue().name(), week.getValue().note()))
+                            .toList());
         }).toList();
     }
 
@@ -139,8 +150,9 @@ public class ProgramService {
         quotaService.requireProgramCapacity(access.accountId(), person.getId(),
                 programRepository.countByPerson_Id(person.getId()));
         Program program = new Program(person, request.name().trim(), access.userId(), clock.instant());
-        write(access, person, program, request);
+        List<ProgramWorkout> rows = write(access, person, program, request);
         programRepository.saveAndFlush(program);
+        writeTargets(person, program, request, rows);
         return single(access, person, program);
     }
 
@@ -150,11 +162,12 @@ public class ProgramService {
         Program program = requireVisible(access, person, programId);
         requireMayChange(access, program, "Only whoever manages this family program can change it.");
         String before = contentOf(program);
-        write(access, person, program, request);
+        List<ProgramWorkout> rows = write(access, person, program, request);
         if (!before.equals(contentOf(program))) {
             program.markContentChanged();
         }
         programRepository.saveAndFlush(program);
+        writeTargets(person, program, request, rows);
         if (program.isFamily()) {
             programRoutines.shareWithFamily(access, routinesOf(program));
         }
@@ -175,7 +188,9 @@ public class ProgramService {
 
     // The rows keep their workouts by id, whatever week or place they move to, so what people did stays
     // with them (RoutineService#keepSteps does the same for a routine's steps).
-    private void write(AccountAccess access, Person person, Program program, ProgramRequest request) {
+    //
+    // Answers each of the request's rows as the workout it is now, in the request's order.
+    private List<ProgramWorkout> write(AccountAccess access, Person person, Program program, ProgramRequest request) {
         program.setName(request.name().trim());
         program.setNote(request.note());
         program.setTimesAround(request.timesAround());
@@ -189,6 +204,7 @@ public class ProgramService {
                 .collect(Collectors.toMap(ProgramWorkout::getId, workout -> workout));
         Map<Integer, Integer> placed = new HashMap<>();
         List<ProgramWorkout> added = new ArrayList<>();
+        List<ProgramWorkout> rows = new ArrayList<>();
         for (ProgramRequest.Workout row : request.workouts()) {
             Routine routine = routines.get(row.routineId());
             ProgramWorkout workout = row.id() == null ? null : unclaimed.remove(row.id());
@@ -199,11 +215,45 @@ public class ProgramService {
             workout.setRoutine(routine);
             int week = weeks.indexOf(row.week()) + 1;
             workout.moveTo(week, placed.merge(week, 1, Integer::sum) - 1);
+            rows.add(workout);
         }
         program.getWorkouts().removeAll(unclaimed.values());
         program.getWorkouts().addAll(added);
         program.getWorkouts().sort(Comparator.comparingInt(ProgramWorkout::getWeek)
                 .thenComparingInt(ProgramWorkout::getPosition));
+
+        Map<Integer, ProgramWeek> named = new TreeMap<>();
+        if (request.weeks() == null) {
+            program.getWeeks().forEach((week, text) -> {
+                if (week <= weeks.size()) {
+                    named.put(week, text);
+                }
+            });
+        } else {
+            for (ProgramRequest.Week sent : request.weeks()) {
+                ProgramWeek week = ProgramWeek.of(sent.name(), sent.note());
+                if (!week.isEmpty() && weeks.contains(sent.week())) {
+                    named.putIfAbsent(weeks.indexOf(sent.week()) + 1, week);
+                }
+            }
+        }
+        program.setWeeks(named);
+        return rows;
+    }
+
+    // This person's own numbers for each workout that says any (V223), once the workouts have their ids.
+    private void writeTargets(Person person, Program program, ProgramRequest request, List<ProgramWorkout> rows) {
+        Map<Long, List<ProgramStepTarget>> sent = new HashMap<>();
+        Map<Long, Set<Long>> steps = new HashMap<>();
+        for (int i = 0; i < rows.size(); i++) {
+            List<ProgramStepTarget> targets = request.workouts().get(i).targets();
+            if (targets != null) {
+                sent.put(rows.get(i).getId(), targets);
+                steps.put(rows.get(i).getId(), targets.isEmpty() ? Set.of() : rows.get(i).getRoutine().getExercises().stream()
+                        .map(RoutineExercise::getId).collect(Collectors.toSet()));
+            }
+        }
+        programTargets.write(person.getId(), program.getId(), sent, steps);
     }
 
     /** What a copy of this program carries, as one comparable string (RoutineService#contentOf). */
@@ -214,6 +264,9 @@ public class ProgramService {
             out.append('|').append(workout.getId()).append(':').append(workout.getWeek()).append(':')
                     .append(workout.getRoutine().getId());
         }
+        // A week's name and note, never anybody's numbers: those are a person's, as a routine's targets are.
+        new TreeMap<>(program.getWeeks()).forEach((week, text) ->
+                out.append("|w").append(week).append(':').append(text.name()).append(':').append(text.note()));
         return out.toString();
     }
 

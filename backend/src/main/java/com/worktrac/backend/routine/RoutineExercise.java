@@ -49,6 +49,9 @@ public class RoutineExercise {
     @Column(name = "target_reps")
     private Integer sharedReps;
 
+    @Column(name = "target_reps_max")
+    private Integer sharedRepsMax;
+
     // ── Section (V147): warm-up and cool-down play once, main plays every round ─────────────────
     public static final String WARMUP = "warmup";
     public static final String MAIN = "main";
@@ -160,8 +163,13 @@ public class RoutineExercise {
         return sharedReps;
     }
 
-    void setSharedReps(Integer sharedReps) {
-        this.sharedReps = sharedReps;
+    public Integer getSharedRepsMax() {
+        return sharedRepsMax;
+    }
+
+    void setSharedReps(Integer reps, Integer repsMax) {
+        this.sharedReps = reps;
+        this.sharedRepsMax = repsMax;
     }
 
     public StepSettings getSettings() {

@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -30,10 +31,13 @@ public class RoutineTargets {
     private final RoutineRunTargetWriter runTargets;
     private final RoutineExerciseRepository stepRepository;
     private final RoutineChoices choices;
+    private final ProgramTargets programTargets;
 
     public RoutineTargets(RoutineStepTargetRepository targetRepository,
                           RoutineRunTargetWriter runTargets,
-                          RoutineExerciseRepository stepRepository, RoutineChoices choices) {
+                          RoutineExerciseRepository stepRepository, RoutineChoices choices,
+                          ProgramTargets programTargets) {
+        this.programTargets = programTargets;
         this.stepRepository = stepRepository;
         this.choices = choices;
         this.targetRepository = targetRepository;
@@ -42,20 +46,37 @@ public class RoutineTargets {
 
     /**
      * Keeps what this person is aiming for in a run that has just opened (V181): their own targets, never
-     * a family routine's shared reps. Called once per run, by {@link RoutineRunService}, inside the
+     * a family routine's shared reps, unless the program workout it was started from has numbers of its own
+     * ({@link ProgramTargets}), which are what they were shown. Called once per run, by {@link RoutineRunService}, inside the
      * write that opened it.
      *
      * <p>The targets are read when the run reaches the server. A workout done offline keeps the ones the
      * server has when it syncs, so a target changed in between is the one kept.
      */
-    public void keepForRun(RoutineRun run) {
+    public void keepForRun(RoutineRun run, Long programWorkoutId) {
         if (run.getRoutineId() == null) {
             return;
         }
         List<RoutineRunTargetWriter.Row> rows = new ArrayList<>();
         Own own = Own.of(targetRepository.findForRoutine(run.getPersonId(), run.getRoutineId()));
         Map<Long, Exercise> chosen = choices.forRoutine(run.getPersonId(), run.getRoutineId());
+        Set<Long> planned = new HashSet<>();
+        for (ProgramStepTarget target : programTargets.forRun(run.getPersonId(), programWorkoutId, run.getRoutineId())) {
+            Long stepId = target.stepId();
+            planned.add(stepId);
+            if (chosen.containsKey(stepId) && !carries(stepId, chosen.get(stepId))) {
+                continue;
+            }
+            List<TargetValues> every = target.everySet();
+            for (int i = 0; i < every.size(); i++) {
+                TargetValues values = chosen.containsKey(stepId) ? every.get(i).withoutWeight() : every.get(i);
+                rows.add(new RoutineRunTargetWriter.Row(stepId, i + 1, target.setCount(), values));
+            }
+        }
         for (Long stepId : own.steps()) {
+            if (planned.contains(stepId)) {
+                continue;
+            }
             RoutineStepTarget target = own.forExercise(stepId, chosen.containsKey(stepId) ? chosen.get(stepId).getId() : null);
             // Doing another exercise with no target of its own: the sets and reps of the step's, never its weight.
             boolean carried = target == null || target.isEmpty();
@@ -70,7 +91,7 @@ public class RoutineTargets {
                 every = List.of(target.firstSet());
             }
             for (int i = 0; i < every.size(); i++) {
-                TargetValues values = carried ? new TargetValues(null, every.get(i).reps(), null) : every.get(i);
+                TargetValues values = carried ? every.get(i).withoutWeight() : every.get(i);
                 rows.add(new RoutineRunTargetWriter.Row(stepId, i + 1, target.getSetCount(), values));
             }
         }
@@ -137,7 +158,7 @@ public class RoutineTargets {
         for (RoutineExercise step : routine.getExercises()) {
             if (all || added.contains(step.getId())) {
                 RoutineStepTarget target = theirs.get(step.getId());
-                step.setSharedReps(target == null ? null : target.getTargetReps());
+                step.setSharedReps(target == null ? null : target.getTargetReps(), target == null ? null : target.firstSet().repsMax());
             }
         }
     }
@@ -156,7 +177,7 @@ public class RoutineTargets {
         for (RoutineExercise step : routine.getExercises()) {
             RoutineTargetsRequest.StepTarget t = byStep.get(step.getId());
             values.add(t == null ? StepValues.UNNAMED
-                    : StepValues.of(TargetValues.of(t.targetWeight(), t.targetReps(), t.targetUnit()), t.targetSets(),
+                    : StepValues.of(TargetValues.of(t.targetWeight(), t.targetReps(), t.targetRepsMax(), t.targetUnit()), t.targetSets(),
                             t.targetSetCount()));
         }
         writeTargets(person.getId(), routine, values,
@@ -193,7 +214,7 @@ public class RoutineTargets {
         for (int i = 0; i < routine.getExercises().size(); i++) {
             RoutineExerciseRequest row = i < rows.size() ? rows.get(i) : null;
             values.add(row == null ? StepValues.UNNAMED
-                    : StepValues.of(TargetValues.of(row.targetWeight(), row.targetReps(), row.targetUnit()), row.targetSets(),
+                    : StepValues.of(TargetValues.of(row.targetWeight(), row.targetReps(), row.targetRepsMax(), row.targetUnit()), row.targetSets(),
                             row.targetSetCount()));
         }
         List<List<ExerciseTarget>> others = new ArrayList<>();
@@ -270,16 +291,22 @@ public class RoutineTargets {
 
     private void writeOne(RoutineStepTarget row, Long stepId, Long personId, Long exerciseId, StepValues value) {
         boolean sameFirst = row != null && row.firstSet().sameAs(value.first());
-        if (sameFirst && value.sets() == null && value.count() == null) {
+        List<TargetValues> held = row == null ? List.of() : row.everySet().isEmpty() ? List.of(row.firstSet()) : row.everySet();
+        TargetValues first = value.first().over(held.isEmpty() ? null : held.getFirst());
+        if (sameFirst && Objects.equals(first.repsMax(), held.getFirst().repsMax()) && value.sets() == null
+                && value.count() == null) {
             return;
         }
         List<TargetValues> later;
         if (value.sets() != null) {
-            later = value.sets().stream().skip(1).toList();
+            later = new ArrayList<>();
+            for (int i = 1; i < value.sets().size(); i++) {
+                later.add(value.sets().get(i).over(i < held.size() ? held.get(i) : null));
+            }
         } else {
-            later = sameFirst ? row.everySet().stream().skip(1).toList() : List.of();
+            later = sameFirst ? held.stream().skip(1).toList() : List.of();
         }
-        boolean none = value.first().isEmpty() && later.isEmpty();
+        boolean none = first.isEmpty() && later.isEmpty();
         Integer count;
         if (value.count() != null) {
             count = value.count() == 0 ? null : value.count();
@@ -295,7 +322,7 @@ public class RoutineTargets {
         if (row == null) {
             row = new RoutineStepTarget(stepId, personId, exerciseId);
         }
-        row.set(value.first().weight(), value.first().reps(), value.first().unit());
+        row.set(first);
         row.setLaterSets(later);
         row.setSetCount(count);
         targetRepository.save(row);
@@ -330,7 +357,7 @@ public class RoutineTargets {
                 values.add(new StepValues(mine.firstSet(), mine.everySet(), noNumberAsZero(mine.getSetCount())));
             } else if (i < sourceSteps.size()) {
                 RoutineExerciseDto step = sourceSteps.get(i);
-                values.add(StepValues.of(TargetValues.of(step.targetWeight(), step.targetReps(), step.targetUnit()),
+                values.add(StepValues.of(TargetValues.of(step.targetWeight(), step.targetReps(), step.targetRepsMax(), step.targetUnit()),
                         step.targetSets(), noNumberAsZero(step.targetSetCount())));
             } else {
                 values.add(StepValues.UNNAMED);
