@@ -7,7 +7,6 @@ import { queryKeys } from '../api/queryKeys';
 import { approveAiConnectRequest, denyAiConnectRequest, lookupAiConnectRequest } from '../api/aiConnect';
 import { useGatedMutation } from '../hooks/useGatedMutation';
 import { rememberAfterSignIn } from '../lib/afterSignIn';
-import { deviceTimeZone } from '../utils/datetime';
 import Spinner from '../components/shared/Spinner';
 import Button from '../components/shared/Button';
 import AiAppTile from '../components/shared/AiAppLogo';
@@ -123,7 +122,7 @@ function ConsentForm({ requestKey, details }) {
     });
 
   const allow = run(async () => {
-    const timeZone = deviceTimeZone() || 'UTC';
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const { redirectUrl } = await approveAiConnectRequest(requestKey, [...chosen], timeZone, adult);
     window.location.assign(redirectUrl);
   });
