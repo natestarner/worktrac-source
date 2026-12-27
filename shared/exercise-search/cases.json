@@ -19,7 +19,9 @@
     { "name": "Farmer\u2019s Carry", "aliases": ["Farmer's Walk"], "isGlobal": true },
     { "name": "Cable Fly", "aliases": [], "isGlobal": true },
     { "name": "Woodchopper", "aliases": [], "isGlobal": true },
-    { "name": "Zorp Curl", "aliases": [], "isGlobal": false }
+    { "name": "Zorp Curl", "aliases": [], "isGlobal": false },
+    { "name": "Left Hip Zorp", "aliases": [], "isGlobal": false },
+    { "name": "Hip Zorp", "aliases": [], "isGlobal": true }
   ],
   "search": [
     { "term": "squats", "expect": ["Barbell Back Squat", "front squat", "Goblet Squat"], "why": "a plural finds the same as the word" },
@@ -54,6 +56,14 @@
     { "term": "", "expect": [] },
     { "term": "   ", "expect": [] },
     { "term": "zzz", "expect": [] },
+    { "term": "alternating leg presses", "expect": ["Leg Press", "Assisted Leg Press", "Horizontal Leg Press"], "why": "nothing has the word, so it is left out" },
+    { "term": "Alt. pull-ups (left)", "expect": ["Pull-up", "Neutral-Grip Pull-up"], "why": "whatever is around the words" },
+    { "term": "oh press", "expect": ["Overhead Press"], "why": "as typed first: OHP is another name" },
+    { "term": "cable flye", "expect": ["Cable Fly"] },
+    { "term": "sa zorp curl", "expect": [], "why": "single arm, which no name here has" },
+    { "term": "left hip zorp", "expect": ["Left Hip Zorp"], "why": "a word a name really has is never left out" },
+    { "term": "right hip zorp", "expect": ["Hip Zorp", "Left Hip Zorp"], "why": "and one no name has is" },
+    { "term": "alternating", "expect": [], "why": "leaving it out leaves nothing to look for" },
     { "term": "b\u00e9nch", "expect": ["Barbell Bench Press", "Bench Dip", "Dumbbell Bench Press"], "why": "accents ignored in what is typed" }
   ],
   "filter": [

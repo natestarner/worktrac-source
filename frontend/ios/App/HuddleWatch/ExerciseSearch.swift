@@ -7,6 +7,12 @@ enum ExerciseSearch {
     static func find(_ term: String, in exercises: [WatchPlan.Exercise]) -> [WatchPlan.Exercise] {
         // Dictation ends a phrase with a full stop.
         let typed = Text(term.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)))
+        let found = find(typed, in: exercises)
+        guard found.isEmpty, typed.words.contains(where: { looseWords[$0] != nil }) else { return found }
+        return find(Text(typed.words.map { looseWords[$0] ?? $0 }.filter { !$0.isEmpty }.joined(separator: " ")), in: exercises)
+    }
+
+    private static func find(_ typed: Text, in exercises: [WatchPlan.Exercise]) -> [WatchPlan.Exercise] {
         let tokens = typed.full.split(whereSeparator: \.isWhitespace).map { Text(String($0)) }
         guard !tokens.isEmpty else { return [] }
         return exercises.filter { $0.hidden != true }
@@ -100,6 +106,14 @@ enum ExerciseSearch {
     private static let shortForms = [
         "db": "dumbbell", "kb": "kettlebell", "bb": "barbell", "bw": "bodyweight",
         "dumbell": "dumbbell", "dumbel": "dumbbell", "barbel": "barbell",
+    ]
+
+    /// Words that say how a movement is done, and short forms too risky to read at once: used only when
+    /// what was said finds nothing (exerciseSearch.js, LOOSE_WORDS).
+    private static let looseWords = [
+        "alternating": "", "alternate": "", "alt": "", "left": "", "right": "", "slow": "", "tempo": "",
+        "partial": "", "partials": "", "pulse": "", "pulses": "", "pulsing": "", "standing": "", "weighted": "",
+        "flye": "fly", "oh": "overhead", "sa": "single arm", "sl": "single leg",
     ]
 
     /// "crunches" to "crunch", "flyes" and "flies" to "fly", "squats" to "squat"; "press" stays.

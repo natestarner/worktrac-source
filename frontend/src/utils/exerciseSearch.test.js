@@ -219,6 +219,14 @@ describe('plurals, spacing and short forms', () => {
     expect(matchReason({ ...pressed, aliases: [] }, 'shoulders')).toBe('Works Shoulders');
   });
 
+  it('leaves out a word like "alternating" only when nothing has it, and still says why it matched', () => {
+    const catalog = [pressed, { id: 2, name: 'Standing Calf Raise' }, { id: 3, name: 'Calf Raise Hold' }];
+    expect(searchExercises(catalog, 'alternating seated dumbbell press')).toEqual([pressed]);
+    expect(matchReason(pressed, 'alternating seated dumbbell press')).toBe('Also called Seated Dumbbell Press');
+    expect(matchReason(pressed, 'alternating dumbbell press')).toBeNull();
+    expect(searchExercises(catalog, 'standing calf raise')).toEqual([catalog[1]]);
+  });
+
   it('finds an exercise at every letter on the way to its plural', () => {
     const catalog = [{ id: 1, name: 'Pull-up' }];
     for (let i = 1; i <= 'pullups'.length; i++) {

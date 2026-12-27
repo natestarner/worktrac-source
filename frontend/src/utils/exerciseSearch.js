@@ -34,6 +34,19 @@ const SHORT_FORMS = new Map([
 
 const WORDS = /[\p{L}\p{N}]+/gu;
 
+// Words that say HOW a movement is done, which hardly any exercise's name has: "alternating bicep
+// curls" is Dumbbell Bicep Curl. And short forms too risky to read at once ("sa" is also half of
+// "sandbag"). Read this way ONLY when what was typed finds nothing (`loosened`), so no search that
+// already finds something changes.
+const LOOSE_WORDS = new Map([
+  ...['alternating', 'alternate', 'alt', 'left', 'right', 'slow', 'tempo', 'partial', 'partials', 'pulse',
+    'pulses', 'pulsing', 'standing', 'weighted'].map((word) => [word, '']),
+  ['flye', 'fly'],
+  ['oh', 'overhead'],
+  ['sa', 'single arm'],
+  ['sl', 'single leg'],
+]);
+
 // "crunches" -> "crunch", "flyes" and "flies" -> "fly", "squats" -> "squat"; "press" stays. Only ever
 // compared with another word put through the same steps, so a wrong guess ("abs" -> "ab") is harmless.
 function singular(word) {
@@ -67,6 +80,13 @@ function readName(name) {
 function readTerm(term) {
   const read = readText((term || '').trim());
   return { ...read, tokens: read.full.split(/\s+/).filter(Boolean).map(readText) };
+}
+
+// The same search read more loosely (LOOSE_WORDS), or null when that changes nothing or leaves nothing.
+function loosened(typed) {
+  if (!typed.words.some((word) => LOOSE_WORDS.has(word))) return null;
+  const loose = readTerm(typed.words.map((word) => LOOSE_WORDS.get(word) ?? word).join(' '));
+  return loose.tokens.length === 0 ? null : loose;
 }
 
 // How many of the name's words, from `start`, say what was typed, whatever the spacing: "pullups" and
@@ -162,7 +182,8 @@ function wordCount(name) {
 // `term` (in any order), ranked best-first: exact-prefix, then contiguous substring, then
 // scattered tokens -- then the same three against an alias, then against a main muscle. A whole
 // name, then a whole alias, comes before all of them. Ties go to the name with fewer words, then
-// alphabetically. Never caps the result count.
+// alphabetically. Never caps the result count. Only when all of that finds nothing are words like
+// "alternating" left out and the search made again.
 //
 // A household's own exercise hides a library exercise of the same name (case-insensitively, as SQL
 // Server compares names). That happens when the library gains an exercise a household had already
@@ -174,7 +195,15 @@ export function searchExercises(catalog, term) {
   const typed = readTerm(term);
   if (typed.tokens.length === 0) return [];
 
-  return searchable(catalog)
+  const exercises = searchable(catalog);
+  const found = ranked(exercises, typed);
+  if (found.length > 0) return found;
+  const loose = loosened(typed);
+  return loose ? ranked(exercises, loose) : [];
+}
+
+function ranked(exercises, typed) {
+  return exercises
     .map((ex) => ({ ex, tier: rankExercise(ex, typed), words: wordCount(ex.name) }))
     .filter(({ tier }) => tier !== null)
     .sort((a, b) => a.tier - b.tier || a.words - b.words || a.ex.name.localeCompare(b.ex.name))
@@ -200,8 +229,11 @@ export function searchable(catalog) {
 // result with nothing highlighted otherwise looks arbitrary. "Also called OHP" for an alias match,
 // "Works Chest" for a muscle match, null for a name match.
 export function matchReason(ex, term) {
-  const typed = readTerm(term);
-  if (typed.tokens.length === 0 || rank(ex.name, typed) !== null) return null;
+  let typed = readTerm(term);
+  if (typed.tokens.length === 0) return null;
+  // The reading that found it: as typed, or without "alternating" and the like.
+  if (rankExercise(ex, typed) === null) typed = loosened(typed) ?? typed;
+  if (rank(ex.name, typed) !== null) return null;
   const aliases = aliasesOf(ex);
   const alias = aliases
     .map((a) => ({ a, tier: rank(a, typed) }))

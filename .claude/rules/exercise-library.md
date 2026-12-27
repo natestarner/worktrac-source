@@ -54,7 +54,8 @@ All of these resolve **once per list call**, never per row, and go on `ExerciseD
 - Ranking: whole name, whole alias, name tiers, alias tiers, both together, then main muscle; ties by fewest words. A
   plain word's alias ("Squat") decides which exercise leads for it. History's filter is name-only.
 - **Three copies** (`exerciseSearch.js`, `ExerciseSearch.java`, `ExerciseSearch.swift`) change together,
-  checked by `shared/exercise-search/cases.json`. No aliases for plurals or hyphens: search reads those.
+  checked by `shared/exercise-search/cases.json`. No aliases for plurals or hyphens, or
+  with "alternating" and the like: search reads the first two and drops the last when nothing is found.
 - A household's own exercise hides its library twin in search only. Never merge or rename either row.
 
 ## Pictures
