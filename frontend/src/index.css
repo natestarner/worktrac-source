@@ -12767,6 +12767,14 @@ p.household-plates-note + .household-plates {
   gap: var(--space-2);
 }
 
+/* Room for "Circuit 2 · Round 1 of 3" on one line. */
+@media (max-width: 359px) {
+  .player-top {
+    grid-template-columns: 60px minmax(0, 1fr) 60px;
+    gap: var(--space-1);
+  }
+}
+
 /* The review has only Minimize, on the right: its sides are that button wide, so a long routine
    name keeps room (the player's 72px are for End). */
 .player-top--review {
@@ -12815,6 +12823,16 @@ p.household-plates-note + .household-plates {
 
 .player-step-count > span {
   white-space: nowrap;
+}
+
+@media (max-width: 599px) {
+  .player-step-dot {
+    display: none;
+  }
+
+  .player-step-own {
+    display: block;
+  }
 }
 
 .player-routine-bar {

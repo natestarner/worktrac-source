@@ -290,7 +290,7 @@ function Playing() {
         </div>
         <div className="player-heading">
           <span className="player-routine-name">{run.routineName ?? 'Routine'}</span>
-          <span className="player-step-count">{phrasesKeptWhole(metaText(view))}</span>
+          <StepCount text={metaText(view)} />
         </div>
         <div className="player-top-side player-top-side--end">
           <IconButton icon={IconMinimize} label="Minimize player" onClick={goBack} size={20} />
@@ -988,6 +988,19 @@ function HoldToUnlock({ onUnlock }) {
 // onto two centred lines, and never inside a phrase (it ran under the people button, Duet, Dec 13).
 // The space BEFORE the middot is unbreakable too, so a wrap leaves the dot at the end of the first
 // line and the second never starts with one ("Warm-up / · Step 1 of 1", Duet, Dec 14).
+// With a circuit's name in front there are three phrases, too wide for a phone: the step is then a line of its own.
+function StepCount({ text }) {
+  const parts = text.split(' · ');
+  if (parts.length < 3) return <span className="player-step-count">{phrasesKeptWhole(text)}</span>;
+  return (
+    <span className="player-step-count">
+      {phrasesKeptWhole(parts.slice(0, -1).join(' · '))}
+      <span className="player-step-dot"> · </span>
+      <span className="player-step-own">{parts[parts.length - 1]}</span>
+    </span>
+  );
+}
+
 function phrasesKeptWhole(text) {
   return text
     .split(' · ')
