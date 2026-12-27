@@ -58,6 +58,7 @@ import SegmentedToggle from '../shared/SegmentedToggle';
 import Skeleton from '../shared/Skeleton';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import Modal from '../shared/Modal';
+import { POINTER_SENSOR_OPTIONS, dragInstructions } from '../shared/dragRows';
 import { IconChevronRight, IconGripVertical, IconInfo, IconMinus, IconPlus } from '../shared/icons';
 import { RoundHeadings, RoundLine, RoundSwitch } from './RoundLines';
 import { StepSheetHead } from './RoutineParts';
@@ -68,6 +69,7 @@ import SettingButton, { AddRow } from './SettingButton';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import StepAlternatives from './StepAlternatives';
 import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
+import { addWorkouts } from '../programs/programDraft';
 import RoutineExercisePicker, { NEW_CIRCUIT } from './RoutineExercisePicker';
 import {
   addCircuit,
@@ -171,7 +173,7 @@ export default function RoutineBuilder() {
   const navigate = useNavigate();
   const goBack = useGoBack(ROUTINES_PATH);
   const route = builderRouteFromPath(location.pathname);
-  const { activePersonId, routineDraft, setRoutineDraft, updateRoutineDraft, clearRoutineDraft } = useAppState();
+  const { activePersonId, routineDraft, setRoutineDraft, updateRoutineDraft, clearRoutineDraft, updateProgramDraft } = useAppState();
   const { account, people } = useAuth();
   const { selfPersonId } = useAccountAccess();
   const { showToast } = useUI();
@@ -249,14 +251,23 @@ export default function RoutineBuilder() {
   // Back to the list at its top, where a new routine lands. The page kept the builder's scroll, so a
   // long list opened partway down with the routine just saved out of sight (Duet, Dec 13).
   function leaveForRoutines() {
+    // Opened from the program being built: back to it, not to the list (ProgramBuilder.jsx).
+    if (location.state?.fromProgram) {
+      goBack();
+      return;
+    }
     navigate(ROUTINES_PATH, { replace: true });
     window.scrollTo(0, 0);
   }
 
   const save = run(
     async (request) => {
-      if (draft.routineId == null) await createRoutine(activePersonId, request);
-      else await updateRoutine(activePersonId, draft.routineId, request);
+      if (draft.routineId == null) {
+        const made = await createRoutine(activePersonId, request);
+        // Made for a week of a program: it joins that week.
+        const { weekKey } = location.state?.fromProgram ?? {};
+        if (weekKey != null) updateProgramDraft((d) => addWorkouts(d, weekKey, [made]));
+      } else await updateRoutine(activePersonId, draft.routineId, request);
       leavingRef.current = true;
       clearRoutineDraft();
       refetchRoutines();
@@ -1508,16 +1519,6 @@ function TargetLines({ row, exercise, position, each, noun, all, defaultUnit, on
   );
 }
 
-// Hoisted: useSensor memoizes on this object's identity, so a fresh literal every render rebuilds
-// the sensor and reattaches dnd-kit's document listeners.
-const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 4 } };
-
-// dnd-kit's default text describes its own keyboard sensor, which is deliberately not registered.
-const dndAccessibility = {
-  screenReaderInstructions: {
-    draggable:
-      'To reorder this exercise, press and drag its grip handle with a mouse or touch. Or, with the handle focused, press the up or down arrow key to move it one position at a time.',
-  },
-};
+const dndAccessibility = dragInstructions('exercise');
 
 const mutedStyle = { color: 'var(--color-muted)', fontSize: 'var(--text-base)', marginTop: 'var(--space-5)' };

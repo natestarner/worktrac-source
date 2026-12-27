@@ -5,7 +5,8 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import PersonCircle from '../shared/PersonCircle';
 import { IconCheck, IconChevronRight } from '../shared/icons';
 import { WEEKDAYS, nextDay, planOf, weeksIn } from '../../utils/programPlan';
-import { daysMeaning, slotText, trainingDaysText, weekText } from '../../utils/programWords';
+import RoutinePickList from './RoutinePickList';
+import { daysMeaning, slotName, slotText, trainingDaysText, weekText } from '../../utils/programWords';
 
 // A program's bottom sheets, in the routine menu's own rows (.routine-menu).
 
@@ -28,20 +29,21 @@ export function MenuRow({ label, hint, onClick, disabled, title, danger = false,
 }
 
 // One workout: do it now, or say it is done, or leave it. `nextName` is what stays next when this one is done early.
-export function WorkoutSheet({ slot, nextName, onStart, onMarkDone, onSkip, onUndo, onSee, onClose }) {
+export function WorkoutSheet({ slot, nextName, onStart, onMarkDone, onSkip, onSwap, onUndo, onSee, onClose }) {
   const pick = (action) => () => {
     onClose();
     action(slot);
   };
   return (
-    <Modal title={slot.workout.name} onClose={onClose} align="bottom" width={480}>
+    <Modal title={slotName(slot)} onClose={onClose} align="bottom" width={480}>
       <p className="program-sheet-sub">{slotText(slot)} of {slot.of}</p>
-      <div className="routine-menu" role="group" aria-label={`Options for ${slot.workout.name}`}>
+      <div className="routine-menu" role="group" aria-label={`Options for ${slotName(slot)}`}>
         {onStart && !slot.state && <MenuRow label="Start now" hint={nextName && `${nextName} stays next.`} onClick={pick(onStart)} />}
         {!slot.state && (
           <>
             <MenuRow label="Mark as done" hint="You did it somewhere else." onClick={pick(onMarkDone)} />
             <MenuRow label="Skip it" hint="Moves on without it. You can undo this." onClick={pick(onSkip)} />
+            {onSwap && <MenuRow label="Swap for another routine" hint="This time, or every time it comes up." onClick={() => onSwap(slot)} />}
           </>
         )}
         {slot.state && (
@@ -57,27 +59,69 @@ export function WorkoutSheet({ slot, nextName, onStart, onMarkDone, onSkip, onUn
   );
 }
 
-// Changing course, all in one place.
-export function ProgramMenuSheet({ program, plan, onDays, onRepeat, onGoTo, onStartOver, onStop, onClose }) {
+// Another routine in place of this workout: which one, then for how long. `onEvery` is left out where the program
+// is somebody else's to change.
+export function SwapSheet({ slot, routines, onOnce, onEvery, onClose }) {
+  const [routine, setRoutine] = useState(null);
+  const { name, routineId } = slot.workout;
+  if (!routine) {
+    return (
+      <Modal title={`Swap ${name}`} onClose={onClose} align="bottom" width={480} initialFocus="dialog">
+        <RoutinePickList routines={routines.filter((r) => r.id !== routineId)} onSelect={setRoutine} />
+      </Modal>
+    );
+  }
+  const pick = (action) => () => {
+    onClose();
+    action(routine);
+  };
+  return (
+    <Modal title={routine.name} onClose={onClose} align="bottom" width={480}>
+      <p className="program-sheet-sub">Instead of {name}</p>
+      <div className="routine-menu" role="group" aria-label={`Use ${routine.name} instead`}>
+        <MenuRow label="Just this time" hint="Starts it now, and counts it here." onClick={pick(onOnce)} />
+        {onEvery && (
+          <OfflineDisabledWrap message="Changing a program needs a connection.">
+            <MenuRow label="Every time it comes up" hint="Changes the program. What you’ve done stays as it was." onClick={pick(onEvery)} />
+          </OfflineDisabledWrap>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+// Everything about the whole program, in one place. `plan` only while they are doing it; onEdit and onDelete only
+// for whoever may change it.
+export function ProgramMenuSheet({ program, plan, onDays, onRepeat, onGoTo, onStartOver, onStop, onEdit, onDelete, onClose }) {
   const pick = (action) => () => {
     onClose();
     action();
   };
-  const week = plan.current;
+  const week = plan?.current;
   return (
     <Modal title={program.name} onClose={onClose} align="bottom" width={480}>
       <div className="routine-menu" role="group" aria-label={`Options for ${program.name}`}>
-        <OfflineDisabledWrap message="Training days need a connection.">
-          <MenuRow label="Training days" hint={trainingDaysText(program.mine.trainingDays) ?? 'Not set'} onClick={pick(onDays)} />
-        </OfflineDisabledWrap>
+        {plan && (
+          <OfflineDisabledWrap message="Training days need a connection.">
+            <MenuRow label="Training days" hint={trainingDaysText(program.mine.trainingDays) ?? 'Not set'} onClick={pick(onDays)} />
+          </OfflineDisabledWrap>
+        )}
         {week && week.slots.some((s) => s.state) && (
           <MenuRow label={`Repeat week ${week.number}`} hint="Starts it again from workout 1." onClick={pick(onRepeat)} />
         )}
-        {plan.weeks.length > 1 && <MenuRow label="Go to another week" hint="Back or ahead." onClick={pick(onGoTo)} />}
-        <MenuRow label="Start over" hint="Your workouts stay in History." onClick={pick(onStartOver)} />
-        <OfflineDisabledWrap message="Stopping a program needs a connection.">
-          <MenuRow label="Stop this program" hint="It keeps your place if you come back." onClick={pick(onStop)} />
-        </OfflineDisabledWrap>
+        {plan?.weeks.length > 1 && <MenuRow label="Go to another week" hint="Back or ahead." onClick={pick(onGoTo)} />}
+        {plan && <MenuRow label="Start over" hint="Your workouts stay in History." onClick={pick(onStartOver)} />}
+        {onEdit && <MenuRow label="Edit program" hint="Its weeks, routines and name." onClick={pick(onEdit)} />}
+        {plan && (
+          <OfflineDisabledWrap message="Stopping a program needs a connection.">
+            <MenuRow label="Stop this program" hint="It keeps your place if you come back." onClick={pick(onStop)} />
+          </OfflineDisabledWrap>
+        )}
+        {onDelete && (
+          <OfflineDisabledWrap message="Deleting a program needs a connection.">
+            <MenuRow label="Delete program" danger onClick={pick(onDelete)} />
+          </OfflineDisabledWrap>
+        )}
       </div>
     </Modal>
   );

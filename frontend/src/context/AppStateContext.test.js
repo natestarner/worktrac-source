@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { initialState, reducer, selectRestTimersByPerson, PERSON_DEFAULTS } from './AppStateContext';
+import { addWeek, draftFromProgram } from '../components/programs/programDraft';
 import { appendExercises, draftFromRoutine, setDraftName } from '../components/routines/routineDraft';
 
 // The active person's slice, flattened -- mirrors what the provider exposes to consumers.
@@ -797,5 +798,26 @@ describe('the timed routine player', () => {
     expect(state.byPerson[2].lastTab).toBe('/app/play');
     expect(state.byPerson[2].lastLogPath).toBe('/app/log');
     expect(active(state).lastTab).not.toBe('/app/play');
+  });
+});
+
+describe('programDraft', () => {
+  const held = () => reducer(withPerson(1), { type: 'SET_PROGRAM_DRAFT', draft: draftFromProgram(null) });
+
+  it('is kept for each person, and two quick changes both land', () => {
+    let s = held();
+    s = reducer(s, { type: 'UPDATE_PROGRAM_DRAFT', fn: addWeek });
+    s = reducer(s, { type: 'UPDATE_PROGRAM_DRAFT', fn: addWeek });
+    expect(active(s).programDraft.weeks).toHaveLength(3);
+    expect(active(reducer(s, { type: 'SELECT_PERSON', personId: 2 })).programDraft).toBeNull();
+    expect(active(reducer(s, { type: 'SET_PROGRAM_DRAFT', draft: null })).programDraft).toBeNull();
+  });
+
+  it('is null after an update from a build without it, and a shape it cannot read is left alone', () => {
+    const { programDraft: _gone, ...older } = PERSON_DEFAULTS;
+    const s = reducer(initialState, { type: 'HYDRATE', activePersonId: 1, byPerson: { 1: older } });
+    expect(active(s).programDraft).toBeNull();
+    const odd = reducer(held(), { type: 'SET_PROGRAM_DRAFT', draft: { name: 'x' } });
+    expect(reducer(odd, { type: 'UPDATE_PROGRAM_DRAFT', fn: addWeek })).toBe(odd);
   });
 });

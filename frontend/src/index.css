@@ -4296,7 +4296,8 @@ p.routine-round-rest .routine-round-rest-value {
 }
 
 .routine-draft-text {
-  flex: 1;
+  /* Under this the buttons take a line of their own: at 320px the words broke in the middle. */
+  flex: 1 1 120px;
   min-width: 0;
 }
 
@@ -4317,6 +4318,7 @@ p.routine-round-rest .routine-round-rest-value {
 
 .routine-draft-actions {
   display: flex;
+  margin-left: auto;
   gap: var(--space-2);
 }
 
@@ -17219,6 +17221,59 @@ button.program-row {
 }
 
 /* The card a program ends on (ProgramFinishedCard.jsx), on the workout card's ground. */
+.program-builder-week {
+  margin-top: var(--space-5);
+}
+.program-builder-week-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.program-builder-week .circuit-add:first-child {
+  border-top: 0;
+}
+.program-builder-add-week {
+  margin-top: var(--space-3);
+}
+.program-builder-times {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.program-builder-times strong {
+  display: block;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+.program-builder-times > div:first-child span {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+.program-builder-none,
+.program-pick-none {
+  margin: var(--space-5) 0;
+  color: var(--color-muted);
+  font-size: var(--text-base);
+}
+.routine-builder .program-pick-new {
+  margin: var(--space-2) 0 var(--space-2) calc(-1 * var(--space-4));
+}
+.search-input + .routine-list {
+  margin-top: var(--space-3);
+}
+.program-pick-label {
+  margin: var(--space-2) 0 var(--space-3);
+}
+.routine-list .exercise-result {
+  padding: 0 var(--space-4);
+}
 .program-finished {
   margin-bottom: var(--space-5);
 }

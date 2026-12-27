@@ -1,7 +1,6 @@
 import { expect, Page } from '@playwright/test';
-import { dismissPrCelebration, logSetAt } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
-import { call, householdWithProgram, programOnLog, SeededProgram } from './support/programs';
+import { call, endFirstWorkout, finishRoutine, householdWithProgram, programOnLog, SeededProgram } from './support/programs';
 
 // Doing a program (docs/architecture/programs.md): what's next, what counts, and how it ends are worked out on the
 // device, so all of it is the same with no signal, and the server ends up with the same facts.
@@ -18,10 +17,7 @@ async function openTab(page: Page, name: string, url: RegExp) {
 // The next workout, from the card on Log to its end sheet.
 async function doNext(page: Page, program: string, routine: string, weight: number) {
   await programOnLog(page, program).getByRole('button', { name: `Start ${routine}` }).click();
-  await logSetAt(page, weight, 8);
-  await dismissPrCelebration(page);
-  await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
-  return page.getByRole('dialog', { name: 'End this workout?' });
+  return finishRoutine(page, weight);
 }
 
 const entriesOf = async (page: Page, { signed, personId, programId }: SeededProgram) => {
@@ -39,9 +35,7 @@ forEachConnectivityMode<SeededProgram>('the last workout of a program finishes i
     });
     const ask = await doNext(page, 'Zorp Strong', 'Push Day', 45);
     await expect(ask.locator('.brand-card')).not.toContainText('Program finished');
-    await ask.getByRole('button', { name: 'End workout' }).click();
-    // A household of one is asked this once.
-    await page.getByRole('button', { name: 'Just me' }).click();
+    await endFirstWorkout(page);
     await expect(programOnLog(page, 'Zorp Strong')).toContainText('1 of 2 done');
     // On the device, so what it came to can be worked out without a signal.
     await openTab(page, 'History', /\/app\/history$/);

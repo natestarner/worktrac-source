@@ -21,6 +21,17 @@ export function refreshProgramLists(queryClient) {
   ]);
 }
 
+// A program the server just saved, on this person's list at once: the page it opens must not wait for a refetch,
+// which on a bad connection may not come.
+export async function holdProgram(queryClient, personId, program) {
+  const queryKey = queryKeys.programs(personId);
+  await queryClient.cancelQueries({ queryKey }); // one in flight would put the list back as it was
+  queryClient.setQueryData(queryKey, (held = []) =>
+    held.some((p) => p.id === program.id) ? held.map((p) => (p.id === program.id ? program : p)) : [program, ...held],
+  );
+  refreshProgramLists(queryClient);
+}
+
 // One person's programs, newest first, with whatever they did that is still waiting to sync. `active` is the one
 // they are doing, or null. `unavailable`: never held on this device, and it can't be asked for now.
 export function usePrograms(personId) {

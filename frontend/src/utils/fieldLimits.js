@@ -24,6 +24,8 @@ export const FIELD_LIMITS = {
   accountName: 200, // accounts.name
   tagName: 100, // tags.name
   routineName: 200, // routines.name
+  programName: 200, // programs.name
+  programNote: 500, // programs.note
   customFieldName: 100, // person_exercise_fields.name
   customFieldValue: 200, // person_exercise_fields.value
   note: 1000, // person_exercise.note and session_exercise_notes.note

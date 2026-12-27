@@ -1,14 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { saveTrainingDays, startProgram, stopProgram } from '../../api/programs';
+import { deleteProgram, saveTrainingDays, startProgram, stopProgram, updateProgram } from '../../api/programs';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
-import { refreshProgramLists } from '../../hooks/usePrograms';
+import { holdProgram, refreshProgramLists } from '../../hooks/usePrograms';
 import { useUI } from '../../context/UIContext';
 import { goToWeek, markSlot } from '../../lib/programEntries';
 import { ENTRY } from '../../utils/programPlan';
+import { swapRequest } from './programDraft';
 
 // What somebody can do in a program, from its page or the Log card. Marking, skipping, undoing and going to a week
-// are queued, the same in every condition (lib/programEntries.js). Starting one, stopping one and choosing
-// training days need a connection: starting can share a program with the family, and stops another.
+// are queued, the same in every condition (lib/programEntries.js). Starting one, stopping one, choosing
+// training days and changing the program itself need a connection: starting can share a program with the family,
+// and stops another.
 export function useProgramActions(personId, program) {
   const queryClient = useQueryClient();
   const { showToast } = useUI();
@@ -16,6 +18,7 @@ export function useProgramActions(personId, program) {
   const ids = { personId, programId: program?.id };
 
   return {
+    refresh: () => refreshProgramLists(queryClient),
     markDone: (slot) => markSlot(queryClient, { ...ids, slot, kind: ENTRY.DONE }),
     skip: (slot) => markSlot(queryClient, { ...ids, slot, kind: ENTRY.SKIPPED }),
     undo: (slot) => markSlot(queryClient, { ...ids, slot, kind: ENTRY.UNDONE }),
@@ -37,6 +40,24 @@ export function useProgramActions(personId, program) {
         return true;
       },
       { offlineMessage: 'Training days need a connection to save.', errorMessage: "Couldn't save those days. Try again." },
+    ),
+    // Another routine wherever this one comes up in the program.
+    swapEvery: run(
+      async (slot, routine) => {
+        const saved = await updateProgram(personId, program.id, swapRequest(program, slot.workout.routineId, routine.id));
+        await holdProgram(queryClient, personId, saved);
+        showToast(`${routine.name} is in ${program.name} now`);
+        return true;
+      },
+      { offlineMessage: 'Changing a program needs a connection.', errorMessage: "Couldn't change that program. Try again." },
+    ),
+    remove: run(
+      async () => {
+        await deleteProgram(personId, program.id);
+        showToast('Program deleted');
+        return true;
+      },
+      { offlineMessage: 'Deleting a program needs a connection.', errorMessage: "Couldn't delete that program. Try again." },
     ),
     stop: run(
       async (message) => {

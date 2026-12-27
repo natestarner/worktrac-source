@@ -22,6 +22,18 @@ export function lengthText(program) {
   return `${count(weeksIn(program) * program.timesAround, 'week')} · ${count(program.workouts.length * program.timesAround, 'workout')}`;
 }
 
+// "2 weeks, 3 times: 6 weeks", while one is being made.
+export function builtLengthText(weeks, timesAround) {
+  const each = count(weeks, 'week');
+  return timesAround === 1 ? `${each}, once` : `${each}, ${timesAround} times: ${count(weeks * timesAround, 'week')}`;
+}
+
+// The workout by its name; one already done by what was done, which can have been another routine that day, or
+// before the program was changed.
+export function slotName(slot) {
+  return (slot.state === DONE && slot.entry.routineName) || slot.workout.name;
+}
+
 export function slotText(slot) {
   return `Week ${slot.weekNumber}, workout ${slot.place}`;
 }

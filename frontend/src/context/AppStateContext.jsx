@@ -3,6 +3,7 @@ import { useAuth } from './AuthContext';
 import { loadAppState, saveAppState } from '../lib/appStatePersistence';
 import { LOG_PATH, isLogScreenPath } from '../components/log/searchRoute';
 import { isUsableDraft } from '../components/routines/routineDraft';
+import { isUsableProgramDraft } from '../components/programs/programDraft';
 import { newId } from '../utils/id';
 import { END_ROUTINE_RUN_MUTATION_KEY, enqueueOutboxWrite, queryClient } from '../lib/queryClient';
 import { finishProgramWorkout } from '../lib/programEntries';
@@ -161,6 +162,9 @@ const PERSON_DEFAULTS = {
   // screen and back, a reload, an app switch, and `tryForceUpdate`'s silent reload on the
   // navigation that trip makes. One draft per person; cleared on a save or a Discard.
   routineDraft: null,
+
+  // The program being made or edited (components/programs/programDraft.js), kept for the same reasons.
+  programDraft: null,
 
   // Which body the muscle diagram draws for this person: 'male' | 'female', or null until they
   // choose. Null draws the male body (the About sheet and the Trends muscle map both fall back to
@@ -678,6 +682,14 @@ export function reducer(state, action) {
     }
     case 'CLEAR_ROUTINE_DRAFT':
       return updateActive(state, { routineDraft: null });
+    case 'SET_PROGRAM_DRAFT':
+      return updateActive(state, { programDraft: action.draft ?? null });
+    case 'UPDATE_PROGRAM_DRAFT': {
+      const current = activeSlice(state)?.programDraft;
+      if (!isUsableProgramDraft(current)) return state;
+      const next = action.fn(current);
+      return next === current ? state : updateActive(state, { programDraft: next });
+    }
     default:
       return state;
   }
@@ -922,6 +934,9 @@ export function AppStateProvider({ children }) {
       setRoutineDraft: (draft) => dispatch({ type: 'SET_ROUTINE_DRAFT', draft }),
       updateRoutineDraft: (fn) => dispatch({ type: 'UPDATE_ROUTINE_DRAFT', fn }),
       clearRoutineDraft: () => dispatch({ type: 'CLEAR_ROUTINE_DRAFT' }),
+      setProgramDraft: (draft) => dispatch({ type: 'SET_PROGRAM_DRAFT', draft }),
+      updateProgramDraft: (fn) => dispatch({ type: 'UPDATE_PROGRAM_DRAFT', fn }),
+      clearProgramDraft: () => dispatch({ type: 'SET_PROGRAM_DRAFT', draft: null }),
     }),
     [],
   );

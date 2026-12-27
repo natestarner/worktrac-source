@@ -44,6 +44,7 @@ import PRsTab from './components/prs/PRsTab';
 import RoutinesTab from './components/routines/RoutinesTab';
 import RoutineBuilder from './components/routines/RoutineBuilder';
 import RoutinePage from './components/routines/RoutinePage';
+import ProgramBuilder from './components/programs/ProgramBuilder';
 import ProgramPage from './components/programs/ProgramPage';
 import SharedRoutinePage from './components/routines/SharedRoutinePage';
 import TrendsTab from './components/trends/TrendsTab';
@@ -251,6 +252,11 @@ export default function App() {
                 <Route path="routines/:routineId" element={<RoutinePage />} />
                 {/* A program's page (components/programs/programRoutes.js). */}
                 <Route path="routines/program/:programId" element={<ProgramPage />} />
+                {/* Making and editing one: one page across all four, as the routine builder is. */}
+                <Route path="routines/program/new" element={<ProgramBuilder />} />
+                <Route path="routines/program/new/add" element={<ProgramBuilder />} />
+                <Route path="routines/program/:programId/edit" element={<ProgramBuilder />} />
+                <Route path="routines/program/:programId/edit/add" element={<ProgramBuilder />} />
                 {/* A shared routine inside the app: a /r/ link once signed in, and Explore's cards. */}
                 <Route path="shared/:code" element={<SharedRoutinePage inApp />} />
                 <Route path="play" element={<TimedPlayer />} />

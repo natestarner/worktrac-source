@@ -14,7 +14,7 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { runSlot } from '../../lib/programEntries';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { DONE, SKIPPED, activeProgram, nextDay, planOf } from '../../utils/programPlan';
-import { dayAhead, doneText, finishText, isWeekDone, lengthText, pictureStep, programWho, slotStateText, weekText } from '../../utils/programWords';
+import { dayAhead, doneText, finishText, isWeekDone, lengthText, pictureStep, programWho, slotName, slotStateText, weekText } from '../../utils/programWords';
 import { routineFacts } from '../../utils/routineCard';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
@@ -32,7 +32,8 @@ import TypeLine from '../routines/TypeLine';
 import { useRoutineStart } from '../routines/useRoutineStart';
 import { ROUTINES_PATH } from '../routines/routineRoutes';
 import ProgramBar from './ProgramBar';
-import { ProgramMenuSheet, StartProgramSheet, TrainingDaysSheet, WeekSheet, WorkoutSheet } from './ProgramSheets';
+import { ProgramMenuSheet, StartProgramSheet, SwapSheet, TrainingDaysSheet, WeekSheet, WorkoutSheet } from './ProgramSheets';
+import { useOpenProgramBuilder } from './useOpenProgramBuilder';
 import { useProgramActions } from './useProgramActions';
 
 // A program's own page: where this person is in it, this week's workouts, and the other weeks one tap away.
@@ -55,7 +56,7 @@ export default function ProgramPage() {
     <div className="routine-page">
       {/* Another person's page is another place: nothing open on this one carries over. */}
       {program ? (
-        <Program key={`${activePersonId}:${program.id}`} program={program} fromLog={fromLog} goBack={goBack} notices={<><RefreshIndicator show={isFetching && !loading} /><OfflineDataNotice updatedAt={updatedAt} /></>} />
+        <Program key={`${activePersonId}:${program.id}`} program={program} programs={programs} fromLog={fromLog} goBack={goBack} notices={<><RefreshIndicator show={isFetching && !loading} /><OfflineDataNotice updatedAt={updatedAt} /></>} />
       ) : (
         <>
           <BackLink onClick={goBack}>{fromLog ? '← Log' : '← Routines'}</BackLink>
@@ -77,18 +78,19 @@ export default function ProgramPage() {
   );
 }
 
-function Program({ program, fromLog, goBack, notices }) {
+function Program({ program, programs, fromLog, goBack, notices }) {
   const navigate = useNavigate();
-  const { activePersonId } = useAppState();
+  const { activePersonId, programDraft, clearProgramDraft } = useAppState();
   const { account, people } = useAuth();
   const { canWritePerson } = useAccountAccess();
   const { openConfirm } = useUI();
-  const { everyRoutine } = useRoutines(activePersonId);
+  const { routines, everyRoutine } = useRoutines(activePersonId);
+  const { openProgramBuilder } = useOpenProgramBuilder(programs);
   const { exercises } = useExercises();
   const exerciseById = useMemo(() => new Map((exercises ?? []).map((e) => [e.id, e])), [exercises]);
   const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const actions = useProgramActions(activePersonId, program);
-  const [open, setOpen] = useState(null); // the sheet: 'menu' | 'days' | 'week' | 'start' | a slot
+  const [open, setOpen] = useState(null); // the sheet: 'menu' | 'days' | 'week' | 'start' | a slot | { swap: slot }
   const [shownWeek, setShownWeek] = useState(null); // a week tapped open; null follows the one they are on
 
   const canWrite = canWritePerson(activePersonId);
@@ -98,11 +100,21 @@ function Program({ program, fromLog, goBack, notices }) {
   const day = doing ? nextDay(program) : null;
   const finish = doing ? finishText(program, plan) : null;
   const name = (id) => (people ?? []).find((p) => p.id === id)?.name;
-  const routineOf = (slot) => everyRoutine.find((r) => r.id === slot.workout.routineId);
+  // What was done there can have been another routine: it is pictured by its name, the one thing kept of it.
+  const routineOf = (slot) =>
+    everyRoutine.find(slotName(slot) === slot.workout.name ? (r) => r.id === slot.workout.routineId : (r) => r.name === slotName(slot));
+  const canChange = canWrite && program.editable;
   const close = () => setOpen(null);
 
-  function start(slot) {
-    startRoutine(routineOf(slot), { slot: runSlot(program.id, slot), people: program.people });
+  function start(slot, routine = routineOf(slot)) {
+    startRoutine(routine, { slot: runSlot(program.id, slot), people: program.people });
+  }
+
+  async function remove() {
+    if (!(await actions.remove())) return;
+    if (programDraft?.programId === program.id) clearProgramDraft(); // changes to it have nowhere to go
+    navigate(ROUTINES_PATH, { replace: true });
+    actions.refresh();
   }
 
   function showWeek(number) {
@@ -115,7 +127,7 @@ function Program({ program, fromLog, goBack, notices }) {
       <BackLink
         onClick={goBack}
         aside={
-          doing && canWrite && (
+          ((doing && canWrite) || canChange) && (
             <ForwardLink onClick={() => setOpen('menu')} aria-label={`More: ${program.name}`}>
               <IconEllipsis size={22} />
             </ForwardLink>
@@ -212,7 +224,7 @@ function Program({ program, fromLog, goBack, notices }) {
       {open === 'menu' && (
         <ProgramMenuSheet
           program={program}
-          plan={plan}
+          plan={doing ? plan : null}
           onClose={close}
           onDays={() => setOpen('days')}
           onRepeat={() => actions.goTo(plan.current)}
@@ -225,6 +237,12 @@ function Program({ program, fromLog, goBack, notices }) {
             })
           }
           onStop={() => actions.stop(`${program.name} stopped. Your place is kept.`)}
+          onEdit={canChange ? () => openProgramBuilder(program.id) : null}
+          onDelete={
+            canChange
+              ? () => openConfirm(deleteText(program, accountVocab(account?.vocab)), remove, { title: `Delete "${program.name}"?` })
+              : null
+          }
         />
       )}
       {open === 'days' && (
@@ -271,13 +289,33 @@ function Program({ program, fromLog, goBack, notices }) {
           onStart={routineOf(open) ? start : null}
           onMarkDone={actions.markDone}
           onSkip={actions.skip}
+          onSwap={routines.some((r) => r.id !== open.workout.routineId) ? (slot) => setOpen({ swap: slot }) : null}
           onUndo={actions.undo}
           onSee={(slot) => navigate(routinePagePath(slot.workout.routineId))}
+        />
+      )}
+      {open?.swap && (
+        <SwapSheet
+          slot={open.swap}
+          routines={routines}
+          onClose={close}
+          onOnce={(routine) => start(open.swap, routine)}
+          onEvery={canChange ? (routine) => actions.swapEvery(open.swap, routine) : null}
         />
       )}
       {whoSheet}
     </>
   );
+}
+
+function deleteText(program, vocab) {
+  return [
+    program.family && `Everyone in the ${vocab.account} loses it.`,
+    program.workouts.some((w) => w.own) ? 'The routines that came with it go too.' : 'The routines in it stay on your list.',
+    'Workouts you’ve done stay in History.',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 // The start sheet, with what each person is doing now: their lists are the ones kept for offline.
@@ -310,7 +348,7 @@ function SlotRow({ slot, routine, exerciseById, isNext, text, onOpen, onStart })
       <StateMark state={slot.state} isNext={isNext} />
       <ExerciseThumb exercise={step ? (exerciseById.get(step.exerciseId) ?? { name: step.exerciseName }) : null} />
       <span className="program-row-text">
-        <button type="button" className="program-row-open" onClick={onOpen}>{slot.workout.name}</button>
+        <button type="button" className="program-row-open" onClick={onOpen}>{slotName(slot)}</button>
         <span className="program-row-sub">{text ?? (routine ? routineFacts(routine, exerciseById).lead : null)}</span>
       </span>
       {onStart ? (

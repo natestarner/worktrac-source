@@ -45,3 +45,21 @@ it. Done from the Routines tab instead, a routine is only a routine: the program
 The workout that finishes a program ends on the program's card instead of the workout's: how many, how long, and what
 got heavier between the first time and the last. It finds each workout's sets in History by routine and time, because
 History names a run's routine and not its key. Log then says "Program finished" until it is done again or closed.
+
+## Making one
+
+The Routines tab's + asks "Make something new": a routine or a program (only the first, without programs). The program
+builder is the routine builder's page with weeks for boxes, and shares its parts: the top bar, the compact rows with
+grips, the add screen, the draft that outlives a refused save, a reload and Cancel. `programDraft.js` holds every change
+as a pure function.
+
+- **"Do it all 3×"** repeats every week. That is how trainers write theirs (two weeks, three times), and it makes a
+  four-day gym plan one week long.
+- **The routines stay the person's own.** Changing one changes it everywhere it comes up. "Make a new routine" on the
+  add screen opens the ordinary routine builder in its place (`fromProgram` in the navigation state); saving it puts it
+  in that week and comes back. What was ticked before goes in with it.
+- **A workout keeps its id** when it is moved or swapped, so what people did in it stays. Duplicating a week makes new
+  workouts, with nothing done in them.
+- **Swap for another routine**, from a workout's sheet on the program's page. Just this time starts the other routine in
+  this place, and its entry keeps that name, which is how the page then calls it (`slotName`). Every time changes the
+  program, wherever that routine comes up in it.

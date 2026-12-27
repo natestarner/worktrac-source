@@ -1,0 +1,157 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MAX_PROGRAM_WORKOUTS,
+  addWeek,
+  addWorkouts,
+  canDuplicate,
+  draftFromProgram,
+  dropRow,
+  duplicateWeek,
+  filledWeeks,
+  isProgramDraftDirty,
+  isUsableProgramDraft,
+  moveToWeek,
+  moveWeek,
+  programRequest,
+  putBackWeek,
+  putBackWorkout,
+  removeWeek,
+  removeWorkout,
+  setTimesAround,
+  stepRow,
+  swapRequest,
+  swapRow,
+} from './programDraft';
+
+const PROGRAM = {
+  id: 9,
+  name: 'Strong at Home',
+  note: null,
+  timesAround: 3,
+  workouts: [
+    { id: 11, week: 1, routineId: 1, name: 'Legs' },
+    { id: 12, week: 1, routineId: 2, name: 'Push' },
+    { id: 13, week: 2, routineId: 1, name: 'Legs' },
+  ],
+};
+const held = () => draftFromProgram(PROGRAM);
+const names = (d) => d.weeks.map((w) => w.rows.map((r) => r.name));
+const keyOf = (d, week, row) => d.weeks[week].rows[row].key;
+
+it('starts a new one with an empty week, and nothing to lose', () => {
+  const draft = draftFromProgram(null);
+  expect(names(draft)).toEqual([[]]);
+  expect(isProgramDraftDirty(draft)).toBe(false);
+  expect(isUsableProgramDraft(draft)).toBe(true);
+});
+
+it('saves back exactly what it was opened with', () => {
+  expect(isProgramDraftDirty(held())).toBe(false);
+  expect(programRequest(held())).toEqual({
+    name: 'Strong at Home',
+    note: null,
+    timesAround: 3,
+    workouts: [
+      { id: 11, week: 1, routineId: 1 },
+      { id: 12, week: 1, routineId: 2 },
+      { id: 13, week: 2, routineId: 1 },
+    ],
+  });
+});
+
+it('adds routines in the order they were ticked, as new workouts, and stops at the limit', () => {
+  const draft = addWorkouts(held(), held().weeks[1].key, [{ id: 3, name: 'Pull' }, { id: 2, name: 'Push' }]);
+  expect(names(draft)).toEqual([['Legs', 'Push'], ['Legs', 'Pull', 'Push']]);
+  expect(programRequest(draft).workouts[3]).toEqual({ week: 2, routineId: 3 });
+  expect(isProgramDraftDirty(draft)).toBe(true);
+
+  const many = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, name: `R${i}` }));
+  const full = addWorkouts(held(), held().weeks[0].key, many);
+  expect(programRequest(full).workouts).toHaveLength(MAX_PROGRAM_WORKOUTS);
+  expect(canDuplicate(full, full.weeks[1].key)).toBe(false);
+  expect(addWorkouts(held(), 'gone', many)).toEqual(held());
+});
+
+describe('moving a workout', () => {
+  it('keeps its id, so what people did in it stays theirs', () => {
+    const draft = moveToWeek(held(), keyOf(held(), 0, 0), held().weeks[1].key);
+    expect(names(draft)).toEqual([['Push'], ['Legs', 'Legs']]);
+    expect(programRequest(draft).workouts).toEqual([
+      { id: 12, week: 1, routineId: 2 },
+      { id: 13, week: 2, routineId: 1 },
+      { id: 11, week: 2, routineId: 1 },
+    ]);
+  });
+
+  it('drops where it was let go, in its own week or another', () => {
+    const d = held();
+    const ids = (x) => x.weeks.map((w) => w.rows.map((r) => r.id));
+    expect(ids(dropRow(d, keyOf(d, 0, 0), keyOf(d, 0, 1)))).toEqual([[12, 11], [13]]);
+    expect(ids(dropRow(d, keyOf(d, 0, 0), keyOf(d, 1, 0)))).toEqual([[12], [13, 11]]);
+    expect(ids(dropRow(d, keyOf(d, 1, 0), keyOf(d, 0, 0)))).toEqual([[13, 11, 12], []]);
+  });
+
+  it('steps one place at a time, across the edge of a week, and stops at the ends', () => {
+    const d = held();
+    const key = keyOf(d, 0, 1);
+    const over = stepRow(d, key, 1);
+    expect(names(over)).toEqual([['Legs'], ['Push', 'Legs']]);
+    expect(names(stepRow(over, key, -1))).toEqual(names(d));
+    expect(stepRow(d, keyOf(d, 0, 0), -1)).toBe(d);
+    const empty = addWeek(d);
+    expect(names(stepRow(empty, keyOf(d, 1, 0), 1))).toEqual([['Legs', 'Push'], [], ['Legs']]);
+  });
+});
+
+it('duplicates a week as new workouts, right after it', () => {
+  const draft = duplicateWeek(held(), held().weeks[0].key);
+  expect(names(draft)).toEqual([['Legs', 'Push'], ['Legs', 'Push'], ['Legs']]);
+  expect(programRequest(draft).workouts.map((w) => w.id)).toEqual([11, 12, undefined, undefined, 13]);
+  const keys = draft.weeks.flatMap((w) => [w.key, ...w.rows.map((r) => r.key)]);
+  expect(new Set(keys).size).toBe(keys.length);
+});
+
+it('moves and removes a week, and always leaves one', () => {
+  const d = held();
+  expect(names(moveWeek(d, d.weeks[1].key, -1))).toEqual([['Legs'], ['Legs', 'Push']]);
+  expect(moveWeek(d, d.weeks[1].key, 1)).toBe(d);
+  const one = removeWeek(d, d.weeks[0].key);
+  expect(names(one)).toEqual([['Legs']]);
+  expect(removeWeek(one, one.weeks[0].key)).toBe(one);
+});
+
+it('undoes a remove without losing what changed since', () => {
+  const was = held();
+  const key = keyOf(was, 0, 0);
+  const since = addWorkouts(removeWorkout(was, key), was.weeks[0].key, [{ id: 3, name: 'Pull' }]);
+  expect(names(putBackWorkout(since, was, key))).toEqual([['Legs', 'Push', 'Pull'], ['Legs']]);
+  expect(putBackWorkout(was, was, key)).toBe(was);
+
+  const week = was.weeks[0].key;
+  expect(names(putBackWeek(addWeek(removeWeek(was, week)), was, week))).toEqual([['Legs', 'Push'], ['Legs'], []]);
+  // The week it was in has gone too: the last one takes it.
+  expect(names(putBackWorkout(removeWeek(removeWorkout(was, key), week), was, key))).toEqual([['Legs', 'Legs']]);
+});
+
+it('counts the weeks somebody will do, and keeps the times around in range', () => {
+  expect(filledWeeks(addWeek(held()))).toBe(2);
+  expect(setTimesAround(held(), 0).timesAround).toBe(1);
+  expect(setTimesAround(held(), 11).timesAround).toBe(10);
+});
+
+it('swaps one row in the builder, and every one from the program page, keeping their ids', () => {
+  const d = held();
+  expect(names(swapRow(d, keyOf(d, 0, 0), { id: 3, name: 'Pull' }))).toEqual([['Pull', 'Push'], ['Legs']]);
+  expect(swapRequest(PROGRAM, 1, 3).workouts).toEqual([
+    { id: 11, week: 1, routineId: 3 },
+    { id: 12, week: 1, routineId: 2 },
+    { id: 13, week: 2, routineId: 3 },
+  ]);
+});
+
+it('never reads a draft another build kept in a shape it does not know', () => {
+  for (const bad of [null, 5, {}, { name: 'x' }, { ...held(), weeks: [] }, { ...held(), weeks: [{ key: 1 }] }, { ...held(), note: null }]) {
+    expect(isUsableProgramDraft(bad)).toBe(false);
+    expect(isProgramDraftDirty(bad)).toBe(false);
+  }
+});

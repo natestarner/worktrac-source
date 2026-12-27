@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './auth';
+import { dismissPrCelebration, logSetAt } from './exercises';
 
 // Programs through the API: what a spec is about starts once there is one.
 
@@ -57,3 +58,17 @@ export async function householdWithProgram(
 
 // The Log page's card for the program being done.
 export const programOnLog = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+
+// One set of the routine on screen (its only exercise), then Finish: the sheet that ends the workout.
+export async function finishRoutine(page: Page, weight = 45) {
+  await logSetAt(page, weight, 8);
+  await dismissPrCelebration(page);
+  await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: 'Finish routine' }).click();
+  return page.getByRole('dialog', { name: 'End this workout?' });
+}
+
+// Ends it, the first time: a household of one is asked once who is in it.
+export async function endFirstWorkout(page: Page) {
+  await page.getByRole('dialog', { name: 'End this workout?' }).getByRole('button', { name: 'End workout' }).click();
+  await page.getByRole('button', { name: 'Just me' }).click();
+}

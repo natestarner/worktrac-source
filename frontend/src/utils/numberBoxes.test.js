@@ -28,6 +28,7 @@ const TESTED = {
 };
 // Counted up and down with no box to type in: rounds, sets, and pairs of each plate.
 const COUNTED = {
+  'components/programs/ProgramBuilder.jsx': 1, // times around: parity-program-builder.spec.ts reads back what was saved
   'components/routines/BuilderBoxes.jsx': 1,
   'components/routines/RoutineBuilder.jsx': 1,
   'components/settings/HouseholdPlates.jsx': 1,
