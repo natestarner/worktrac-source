@@ -83,26 +83,36 @@ public class RoutineUpdateService {
                     CHANGED_AGAIN);
         }
 
+        take(access, copy, source, new HashMap<>());
+        // It has changed, for anybody who added a program of this person's with it in.
+        routineRepository.markProgramsChanged(copy.getId());
+        return routineService.single(access, person, copy);
+    }
+
+    /**
+     * Makes the copy match its source, and saves it. {@code own} is the person's exercise for each of the
+     * source's, added to as steps need more, so several routines updated together share theirs.
+     */
+    void take(AccountAccess access, Routine copy, Routine source, Map<Long, Exercise> own) {
         String before = RoutineService.contentOf(copy);
         RoutineChanges changes = RoutineChanges.between(copy, source);
         copy.setName(changes.nameAfter());
         copy.setRoutineType(source.getRoutineType());
-        takeSteps(access, copy, source, changes);
+        takeSteps(access, copy, source, changes, own);
         RoutineCircuits.copyOnto(source, copy, true);
         if (!before.equals(RoutineService.contentOf(copy))) {
             copy.markContentChanged();
         }
-        copy.markUpdatedFromSource(version, !copy.getName().equals(source.getName()));
+        copy.markUpdatedFromSource(source.getVersion(), !copy.getName().equals(source.getName()));
         routineRepository.saveAndFlush(copy);
-        return routineService.single(access, person, copy);
     }
 
     // As RoutineService#keepSteps does it: a kept step's row is changed in place, never taken out and
     // put back, or orphanRemoval would delete it.
-    private void takeSteps(AccountAccess access, Routine copy, Routine source, RoutineChanges changes) {
+    private void takeSteps(AccountAccess access, Routine copy, Routine source, RoutineChanges changes,
+                           Map<Long, Exercise> own) {
         // The copy's own exercise for each of the source's, so a second step of an exercise already in
         // the copy uses the same one, whatever the person has since called it.
-        Map<Long, Exercise> own = new HashMap<>();
         for (int i = 0; i < source.getExercises().size(); i++) {
             if (changes.keptAt(i) != null) {
                 own.putIfAbsent(source.getExercises().get(i).getExercise().getId(), changes.keptAt(i).getExercise());

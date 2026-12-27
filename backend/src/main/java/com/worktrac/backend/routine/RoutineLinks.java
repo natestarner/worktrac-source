@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Whether a routine's link is live, and its address: the ONE rule behind the shared page, Add, Explore
- * and "Pat S. updated this routine" ({@link RoutineUpdateService}). Live means it has a code and whoever
+ * and "Pat S. updated this routine" ({@link RoutineUpdateService}), and a program's ({@link ProgramRoutines}). Live means it has a code and whoever
  * shared it can still use Huddle: a login paused because its household lost member logins has its links
  * off until the household is Plus again, and a person whose login has gone has theirs off.
  */
@@ -40,18 +40,17 @@ public class RoutineLinks {
         if (!ShareCodes.looksValid(code)) {
             return Optional.empty();
         }
-        return routineRepository.findByShareCode(code).filter(this::sharerCanUseHuddle);
+        return routineRepository.findByShareCode(code).filter(routine -> canUseHuddle(familyRoutines.makerOf(routine)));
     }
 
     boolean isLive(Routine routine) {
-        return routine.getShareCode() != null && sharerCanUseHuddle(routine);
+        return routine.getShareCode() != null && canUseHuddle(familyRoutines.makerOf(routine));
     }
 
     // The sharer is the routine's person, or a Family routine's maker (only your own routines can be
     // shared). Their login must still exist and not be paused. An owner never pauses, so the plan is
     // read only for anyone else.
-    private boolean sharerCanUseHuddle(Routine routine) {
-        Person person = familyRoutines.makerOf(routine);
+    boolean canUseHuddle(Person person) {
         Optional<AccountMembership> membership =
                 membershipRepository.findByAccount_IdAndPerson_Id(person.getAccount().getId(), person.getId());
         if (membership.isEmpty()) {

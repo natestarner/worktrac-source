@@ -1,12 +1,19 @@
 package com.worktrac.backend.routine;
 
 import com.worktrac.backend.common.NotFoundException;
+import com.worktrac.backend.exercise.Exercise;
+import com.worktrac.backend.exercise.ExerciseImageRepository;
+import com.worktrac.backend.exercise.ExerciseMuscles;
+import com.worktrac.backend.explore.Creator;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.person.Person;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -25,12 +32,22 @@ public class ProgramRoutines {
     private final RoutineRepository routineRepository;
     private final RoutineService routineService;
     private final FamilyRoutines familyRoutines;
+    private final RoutineShareService shareService;
+    private final RoutineUpdateService updateService;
+    private final RoutineLinks links;
+    private final ExerciseImageRepository imageRepository;
 
     public ProgramRoutines(RoutineRepository routineRepository, RoutineService routineService,
-                           FamilyRoutines familyRoutines) {
+                           FamilyRoutines familyRoutines, RoutineShareService shareService,
+                           RoutineUpdateService updateService, RoutineLinks links,
+                           ExerciseImageRepository imageRepository) {
         this.routineRepository = routineRepository;
         this.routineService = routineService;
         this.familyRoutines = familyRoutines;
+        this.shareService = shareService;
+        this.updateService = updateService;
+        this.links = links;
+        this.imageRepository = imageRepository;
     }
 
     /**
@@ -68,6 +85,79 @@ public class ProgramRoutines {
         Set<Long> kept = used.stream().map(Routine::getId).collect(Collectors.toSet());
         routineRepository.deleteAll(routineRepository.findByProgramId(programId).stream()
                 .filter(routine -> !kept.contains(routine.getId())).toList());
+    }
+
+    public List<Routine> livingIn(Long programId) {
+        return routineRepository.findByProgramId(programId);
+    }
+
+    // ── Sharing a program by link: a routine's own rules, asked for a program ──────────────────
+
+    /** Whose a program is to share: {@link FamilyRoutines#makerOf}. */
+    public Person makerOf(Person owner, boolean family, Long createdByUserId) {
+        return familyRoutines.makerOf(owner, family, createdByUserId);
+    }
+
+    /** Whether links this person shared are live ({@link RoutineLinks}). */
+    public boolean canUseHuddle(Person sharer) {
+        return links.canUseHuddle(sharer);
+    }
+
+    public String linkTo(String path) {
+        return links.webOrigin() + path;
+    }
+
+    public Optional<Creator> creatorOf(Long createdByUserId) {
+        return shareService.creatorOf(createdByUserId);
+    }
+
+    /**
+     * These routines as a program's page shows them to anyone with its link, by id. Never with a code: a
+     * routine in it may have a link of its own, which is its owner's to hand out.
+     */
+    public Map<Long, SharedRoutineDto> asShared(Collection<Long> ids, String sharedBy, Optional<Creator> creator) {
+        List<Routine> routines = routineRepository.findWithStepsByIdIn(ids);
+        Map<Long, String> imageKeys = imageRepository.forExercises(RoutineShareService.exerciseIds(routines));
+        Map<Long, ExerciseMuscles> muscles = shareService.musclesOf(routines);
+        return routines.stream().collect(Collectors.toMap(Routine::getId,
+                routine -> shareService.toShared(routine, null, sharedBy, creator, imageKeys, muscles)));
+    }
+
+    /**
+     * Copies shared routines into a program, each living in it. One of these for one Add or one update, so
+     * an exercise the person needs is looked up or made once however many routines use it.
+     */
+    public final class Copier {
+
+        private final AccountAccess access;
+        private final String label;
+        private final Map<Long, Exercise> own = new HashMap<>();
+
+        private Copier(AccountAccess access, String label) {
+            this.access = access;
+            this.label = label;
+        }
+
+        public Routine copyInto(Long programId, Person person, Routine source) {
+            Routine copy = shareService.copyOf(access, source, person, label, own);
+            copy.livesIn(programId);
+            shareService.save(access, source, copy);
+            return copy;
+        }
+
+        /** Makes a copy in the program match its source again ({@link RoutineUpdateService}). */
+        public void update(Routine copy, Routine source) {
+            updateService.take(access, copy, source, own);
+        }
+    }
+
+    public Copier copier(AccountAccess access, String label) {
+        return new Copier(access, label);
+    }
+
+    /** What {@link Copier#update} would change in a copy, counted: its exercises added, taken out, changed or moved. */
+    public RoutineChangeCounts changeCounts(Routine copy, Routine source) {
+        return RoutineChangeCounts.of(RoutineChanges.between(copy, source));
     }
 
     /** Every routine that lives inside the program, before the program itself goes. */

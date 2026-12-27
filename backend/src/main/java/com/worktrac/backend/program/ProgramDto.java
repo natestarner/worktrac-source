@@ -12,11 +12,19 @@ import java.util.List;
  * @param managedByName on a Family program, who made it, or null (name nobody)
  * @param editable      whether this login may change or delete it
  * @param mine          this person's own, or null when they have never started it
+ * @param canShare      whether this login may share it by link, and so sees {@code shareCode}, its live link's
+ *                      code or null
+ * @param sourceName    on a copy added from a link, whose it was ("Pat S.", "Huddle"); null on any other
+ * @param sourceShareCode that program's link while it is shared, so its page and Explore can say this person
+ *                      has it
+ * @param updateAvailable that program has changed since, and this login may change the copy
  * @param people        everyone who is doing it now, this person included; empty where people can't see each other
  */
 public record ProgramDto(Long id, String name, String note, int timesAround, boolean family,
                          String managedByName, boolean managedByYou, boolean editable, int version,
-                         List<Workout> workouts, Mine mine, List<Long> people) {
+                         List<Workout> workouts, Mine mine, List<Long> people,
+                         boolean canShare, String shareCode, String sourceName, String sourceShareCode,
+                         boolean updateAvailable) {
 
     /** @param own whether its routine lives only in this program, and so isn't on the Routines list */
     public record Workout(Long id, int week, Long routineId, String name, String routineType, boolean own) {

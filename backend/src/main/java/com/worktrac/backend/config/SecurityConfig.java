@@ -124,6 +124,9 @@ public class SecurityConfig {
                         // SharedRoutineController. Add (POST .../add) stays authenticated.
                         .requestMatchers(HttpMethod.GET, "/api/shared/*", "/api/shared/*/preview",
                                 "/api/shared/*/preview.jpg").permitAll()
+                        // A shared program's, by the same rules (SharedProgramController).
+                        .requestMatchers(HttpMethod.GET, "/api/shared-programs/*", "/api/shared-programs/*/preview",
+                                "/api/shared-programs/*/preview.jpg").permitAll()
                         // The AI connector's OAuth and discovery endpoints (aiconnect/AiOAuthController).
                         // Called by Claude's and ChatGPT's own servers, which hold no Huddle session: each
                         // checks what it needs itself (PKCE, the code, the refresh token). /mcp is NOT

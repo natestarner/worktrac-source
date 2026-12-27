@@ -25,9 +25,10 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
 /**
@@ -90,7 +91,7 @@ public class ProgramService {
                 access.membersSeeEveryone()));
     }
 
-    private ProgramDto single(AccountAccess access, Person person, Program program) {
+    ProgramDto single(AccountAccess access, Person person, Program program) {
         return toDtos(access, person, List.of(program)).getFirst();
     }
 
@@ -116,17 +117,31 @@ public class ProgramService {
         Map<Long, String> names = programs.stream().noneMatch(Program::isFamily) ? Map.of()
                 : membershipRepository.findPersonNamesByUser(access.accountId()).stream()
                         .collect(Collectors.toMap(MemberPersonName::userId, MemberPersonName::personName, (a, b) -> a));
+        List<Long> sourceIds = programs.stream().map(Program::getSourceProgramId).filter(Objects::nonNull).distinct().toList();
+        Map<Long, Program> sources = sourceIds.isEmpty() ? Map.of()
+                : programRepository.findSharedByIdIn(sourceIds).stream()
+                        .collect(Collectors.toMap(Program::getId, source -> source));
         return programs.stream().map(program -> {
             ProgramPerson row = mine.get(program.getId());
             Long maker = program.isFamily() ? program.getCreatedByUserId() : null;
+            Program source = program.getSourceProgramId() == null ? null : sources.get(program.getSourceProgramId());
+            boolean editable = personService.mayWrite(person, access) && mayChange(access, program);
+            // Read from the names already here: asking whose it is would be a query for each Family program.
+            boolean canShare = editable && (maker != null && names.containsKey(maker)
+                    ? access.selfPersonId() != null && maker.equals(access.userId())
+                    : access.isSelf(program.getPerson().getId()));
             return new ProgramDto(program.getId(), program.getName(), program.getNote(), program.getTimesAround(),
                     program.isFamily(), maker == null ? null : names.get(maker),
                     maker != null && maker.equals(access.userId()),
-                    personService.mayWrite(person, access) && mayChange(access, program), program.getVersion(),
+                    editable, program.getVersion(),
                     program.getWorkouts().stream().map(ProgramDto.Workout::from).toList(),
                     row == null ? null : new ProgramDto.Mine(row.getStartedAt(), row.getEndedAt(),
                             row.getTrainingDays(), entries.getOrDefault(row.getId(), List.of())),
-                    access.membersSeeEveryone() ? doing.getOrDefault(program.getId(), List.of()) : List.of());
+                    access.membersSeeEveryone() ? doing.getOrDefault(program.getId(), List.of()) : List.of(),
+                    canShare, canShare ? program.getShareCode() : null, program.getSourceName(),
+                    source == null ? null : source.getShareCode(),
+                    // Whether the link works is asked only of one that is behind, as for a routine.
+                    editable && source != null && program.isBehind(source.getVersion()) && isLive(source));
         }).toList();
     }
 
@@ -144,22 +159,97 @@ public class ProgramService {
         return single(access, person, program);
     }
 
+    /** A workout of a program being made whole: its week, and what its routine is to be made from. */
+    record NewWorkout<R>(int week, R routine, Long sourceWorkoutId) {
+    }
+
+    /**
+     * Saves a program together with the routines that live in it, all or nothing. {@code make} saves one
+     * routine inside the program it is given, from whatever the caller has for it, and is asked once for
+     * each different one, however many workouts use it. The caller has checked the person.
+     */
+    <R> Program createWithRoutines(AccountAccess access, Program program, List<NewWorkout<R>> workouts,
+                                   BiFunction<Program, R, Routine> make) {
+        requireAllowed(access);
+        Long personId = program.getPerson().getId();
+        quotaService.requireProgramCapacity(access.accountId(), personId, programRepository.countByPerson_Id(personId));
+        // Its routines name it, so it has to be there first.
+        programRepository.saveAndFlush(program);
+        Map<R, Routine> made = new HashMap<>();
+        for (NewWorkout<R> row : workouts) {
+            Routine routine = made.get(row.routine());
+            if (routine == null) {
+                routine = make.apply(program, row.routine());
+                made.put(row.routine(), routine);
+            }
+            program.getWorkouts().add(new ProgramWorkout(program, routine, row.sourceWorkoutId()));
+            program.getWorkouts().getLast().moveTo(row.week(), program.getWorkouts().size() - 1);
+        }
+        arrange(program);
+        return programRepository.saveAndFlush(program);
+    }
+
+    /** Weeks run 1, 2, 3 with none missing, and places 0, 1, 2 in each: a week left with no workouts is gone. */
+    static void arrange(Program program) {
+        List<ProgramWorkout> workouts = program.getWorkouts();
+        workouts.sort(Comparator.comparingInt(ProgramWorkout::getWeek).thenComparingInt(ProgramWorkout::getPosition));
+        List<Integer> weeks = workouts.stream().map(ProgramWorkout::getWeek).distinct().toList();
+        Map<Integer, Integer> placed = new HashMap<>();
+        for (ProgramWorkout workout : workouts) {
+            int week = weeks.indexOf(workout.getWeek()) + 1;
+            workout.moveTo(week, placed.merge(week, 1, Integer::sum) - 1);
+        }
+    }
+
     @Transactional
     public ProgramDto update(AccountAccess access, Long personId, Long programId, ProgramRequest request) {
         Person person = personService.requireWritablePerson(personId, access);
         Program program = requireVisible(access, person, programId);
         requireMayChange(access, program, "Only whoever manages this family program can change it.");
         String before = contentOf(program);
+        Set<Long> workoutsBefore = workoutIds(program);
         write(access, person, program, request);
         if (!before.equals(contentOf(program))) {
             program.markContentChanged();
         }
+        saveChanged(access, program, workoutsBefore);
+        return single(access, person, program);
+    }
+
+    /** After any change to what a program holds. {@code workoutsBefore}: {@link #workoutIds} from before it. */
+    void saveChanged(AccountAccess access, Program program, Set<Long> workoutsBefore) {
         programRepository.saveAndFlush(program);
         if (program.isFamily()) {
             programRoutines.shareWithFamily(access, routinesOf(program));
         }
         programRoutines.deleteUnused(program.getId(), routinesOf(program));
-        return single(access, person, program);
+        passOver(program, workoutsBefore);
+    }
+
+    static Set<Long> workoutIds(Program program) {
+        return program.getWorkouts().stream().map(ProgramWorkout::getId).collect(Collectors.toSet());
+    }
+
+    // A workout put in behind where somebody has got to was never theirs to do, so for them it is skipped:
+    // without this it would be the first one not done, and send them back weeks. They can still do it.
+    private void passOver(Program program, Set<Long> before) {
+        List<ProgramWorkout> workouts = program.getWorkouts();
+        if (workouts.stream().allMatch(workout -> before.contains(workout.getId()))) {
+            return;
+        }
+        List<ProgramPerson> people = programPersonRepository.findByProgramIdInOrderByIdAsc(List.of(program.getId()));
+        if (people.isEmpty()) {
+            return;
+        }
+        Map<Long, List<ProgramEntry>> entries = entryRepository.findFor(people.stream().map(ProgramPerson::getId).toList())
+                .stream().collect(Collectors.groupingBy(ProgramEntry::getProgramPersonId));
+        Instant now = clock.instant();
+        entries.forEach((personRow, did) -> {
+            for (ProgramPlace.Behind behind : ProgramPlace.behind(workouts, did, before)) {
+                entryRepository.addOnce(personRow, UUID.randomUUID().toString(), ProgramEntry.SKIPPED, behind.lap(), null,
+                        behind.workout().getId(), shortened(behind.workout().getRoutine().getName()), now, now);
+            }
+        });
     }
 
     /** With its own routines and what everyone did in it. Their workouts, sets and records stay. */
@@ -182,32 +272,27 @@ public class ProgramService {
 
         Map<Long, Routine> routines = programRoutines.requireUsable(access, person, program.getId(),
                 request.workouts().stream().map(ProgramRequest.Workout::routineId).collect(Collectors.toSet()));
-        // Weeks run 1, 2, 3 with none missing, whatever was sent: a week left with no workouts is gone.
-        List<Integer> weeks = List.copyOf(new TreeSet<>(
-                request.workouts().stream().map(ProgramRequest.Workout::week).toList()));
         Map<Long, ProgramWorkout> unclaimed = program.getWorkouts().stream()
                 .collect(Collectors.toMap(ProgramWorkout::getId, workout -> workout));
-        Map<Integer, Integer> placed = new HashMap<>();
         List<ProgramWorkout> added = new ArrayList<>();
+        int place = 0;
         for (ProgramRequest.Workout row : request.workouts()) {
             Routine routine = routines.get(row.routineId());
             ProgramWorkout workout = row.id() == null ? null : unclaimed.remove(row.id());
             if (workout == null) {
-                workout = new ProgramWorkout(program, routine);
+                workout = new ProgramWorkout(program, routine, null);
                 added.add(workout);
             }
             workout.setRoutine(routine);
-            int week = weeks.indexOf(row.week()) + 1;
-            workout.moveTo(week, placed.merge(week, 1, Integer::sum) - 1);
+            workout.moveTo(row.week(), place++);
         }
         program.getWorkouts().removeAll(unclaimed.values());
         program.getWorkouts().addAll(added);
-        program.getWorkouts().sort(Comparator.comparingInt(ProgramWorkout::getWeek)
-                .thenComparingInt(ProgramWorkout::getPosition));
+        arrange(program);
     }
 
     /** What a copy of this program carries, as one comparable string (RoutineService#contentOf). */
-    private static String contentOf(Program program) {
+    static String contentOf(Program program) {
         StringBuilder out = new StringBuilder().append(program.getName()).append('|').append(program.getNote())
                 .append('|').append(program.getTimesAround());
         for (ProgramWorkout workout : program.getWorkouts()) {
@@ -332,8 +417,17 @@ public class ProgramService {
                 .orElseThrow(() -> new NotFoundException("We couldn't find that program."));
     }
 
+    /** Whether a program's link is live: it has one, and whoever shared it can use Huddle. */
+    boolean isLive(Program program) {
+        return program.getShareCode() != null && programRoutines.canUseHuddle(makerOf(program));
+    }
+
+    Person makerOf(Program program) {
+        return programRoutines.makerOf(program.getPerson(), program.isFamily(), program.getCreatedByUserId());
+    }
+
     /** RoutineService#mayChange, for a program. */
-    private boolean mayChange(AccountAccess access, Program program) {
+    boolean mayChange(AccountAccess access, Program program) {
         return !program.isFamily()
                 || access.mayEditSharedResource(program.getCreatedByUserId())
                 || personService.mayWrite(program.getPerson(), access);

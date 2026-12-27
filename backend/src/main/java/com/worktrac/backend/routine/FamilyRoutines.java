@@ -70,13 +70,17 @@ public class FamilyRoutines {
      * owner when that login has left.
      */
     Person makerOf(Routine routine) {
-        if (!routine.isFamily() || routine.getCreatedByUserId() == null) {
-            return routine.getPerson();
+        return makerOf(routine.getPerson(), routine.isFamily(), routine.getCreatedByUserId());
+    }
+
+    /** The same, for anything that belongs to a person and may be Family: a program too. */
+    Person makerOf(Person owner, boolean family, Long createdByUserId) {
+        if (!family || createdByUserId == null) {
+            return owner;
         }
-        return membershipRepository
-                .findByAccount_IdAndUser_Id(routine.getPerson().getAccount().getId(), routine.getCreatedByUserId())
+        return membershipRepository.findByAccount_IdAndUser_Id(owner.getAccount().getId(), createdByUserId)
                 .map(AccountMembership::getPerson)
-                .orElse(routine.getPerson());
+                .orElse(owner);
     }
 
     /** The primary person of this person's account: whose every Family routine is. */

@@ -205,6 +205,12 @@ public class RoutineShareService {
 
     public SharedRoutineDto toShared(Routine routine, Optional<Creator> creator, Map<Long, String> imageKeys,
                                      Map<Long, ExerciseMuscles> muscles) {
+        return toShared(routine, routine.getShareCode(),
+                creator.map(Creator::getDisplayName).orElseGet(() -> links.sharedBy(routine)), creator, imageKeys, muscles);
+    }
+
+    SharedRoutineDto toShared(Routine routine, String code, String sharedBy, Optional<Creator> creator,
+                              Map<Long, String> imageKeys, Map<Long, ExerciseMuscles> muscles) {
         RoutineCircuits.Placed placed = RoutineCircuits.of(routine);
         List<SharedRoutineDto.Step> steps = routine.getExercises().stream()
                 .map(step -> {
@@ -223,9 +229,9 @@ public class RoutineShareService {
                             placed.of(step) == null ? null : placed.indexOf(step) + 1L);
                 })
                 .toList();
-        return new SharedRoutineDto(routine.getShareCode(), routine.getName(), routine.getRoutineType(),
+        return new SharedRoutineDto(code, routine.getName(), routine.getRoutineType(),
                 routine.getRounds(), routine.getRoundRestSeconds(), routine.isRoundRestUntilReady(),
-                creator.map(Creator::getDisplayName).orElseGet(() -> links.sharedBy(routine)),
+                sharedBy,
                 creator.map(c -> new SharedRoutineDto.Creator(c.getKey(), c.getDisplayName(), c.getPhotoFocus()))
                         .orElse(null),
                 steps, RoutineTags.workoutTypesOf(routine), routine.isSuggestedTagOff(), sharedCircuits(placed.toDtos()));
@@ -238,9 +244,11 @@ public class RoutineShareService {
     // A creator's routine is "From Huddle", not the Huddle login's person name. Asked by the routine's
     // creating login, which is the creator row's login.
     private Optional<Creator> creatorOf(Routine routine) {
-        return routine.getCreatedByUserId() == null
-                ? Optional.empty()
-                : creatorRepository.findFirstByLoginUserId(routine.getCreatedByUserId());
+        return creatorOf(routine.getCreatedByUserId());
+    }
+
+    Optional<Creator> creatorOf(Long createdByUserId) {
+        return createdByUserId == null ? Optional.empty() : creatorRepository.findFirstByLoginUserId(createdByUserId);
     }
 
     // ── Add ────────────────────────────────────────────────────────────────────────────────────
@@ -267,13 +275,22 @@ public class RoutineShareService {
         String label = creatorOf(source).map(Creator::getDisplayName)
                 .orElseGet(() -> links.sharedBy(source));
 
+        Routine copy = copyOf(access, source, target, label, new HashMap<>());
+        copy.setSortOrder(listOrder.topOf(target));
+        save(access, source, copy);
+        return new AddSharedRoutineResult(routineService.single(access, target, copy), false);
+    }
+
+    /**
+     * The adder's own copy of a routine, not saved yet: {@link #save} does that. {@code adderExercise} is the
+     * exercise the adder uses for each of the source's, so several routines added together share theirs.
+     */
+    Routine copyOf(AccountAccess access, Routine source, Person target, String label, Map<Long, Exercise> adderExercise) {
         // The original name, kept (Duet, D): the card's "From Pat S. · your copy" tells it apart.
         Routine copy = new Routine(target, source.getName(), access.userId());
         copy.setRoutineType(source.getRoutineType());
-        copy.setSortOrder(listOrder.topOf(target));
         copy.markCopiedFrom(source.getId(), label, source.getVersion());
 
-        Map<Long, Exercise> adderExercise = new HashMap<>();
         int order = 0;
         for (RoutineExercise sourceStep : source.getExercises()) {
             Exercise exercise = adderExercise.computeIfAbsent(sourceStep.getExercise().getId(),
@@ -286,9 +303,12 @@ public class RoutineShareService {
             copy.getExercises().add(step);
         }
         RoutineCircuits.copyOnto(source, copy, true);
+        return copy;
+    }
+
+    void save(AccountAccess access, Routine source, Routine copy) {
         routineRepository.saveAndFlush(copy);
         tags.copyFromLink(access, source, copy);
-        return new AddSharedRoutineResult(routineService.single(access, target, copy), false);
     }
 
     /**
