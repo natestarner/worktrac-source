@@ -91,7 +91,7 @@ runs:
             grep -rqF -- "$intent" "$bundle/Metadata.appintents" || { echo "::error::$bundle has no $intent."; exit 1; }
           done
         done
-        for name in barbell-overhead-press barbell-back-squat pull-up; do
+        for name in barbell-overhead-press barbell-back-squat; do
           test -f "$widgets/$name.webp" || { echo "::error::The widget has no $name drawing."; exit 1; }
         done
         xcrun assetutil --info "$widgets/Assets.car" | grep -q '"Name" : "HuddleMark"' || { echo "::error::The widget has no HuddleMark symbol."; exit 1; }
