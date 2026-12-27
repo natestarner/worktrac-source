@@ -1130,7 +1130,7 @@ describe('RoutineBuilder: circuits', () => {
     press('More rounds', box('Circuit 2'));
     press('Edit Strength, 3 rounds');
     const sheet = within(screen.getByRole('dialog', { name: 'Strength' }));
-    press('Strength, rename', sheet);
+    press('Rename Strength', sheet);
     fireEvent.change(sheet.getByRole('textbox', { name: 'Name' }), { target: { value: 'Heavy' } });
     press('One at a time', sheet);
     expect(sheet.getByText('Straight sets: all 3 sets of an exercise, then the next one.')).toBeInTheDocument();
@@ -1145,14 +1145,14 @@ describe('RoutineBuilder: circuits', () => {
   it('renames a circuit in the sheet’s title, and goes back to its own name when emptied', () => {
     open(two);
     press('Edit Strength, 3 rounds');
-    press('Strength, rename');
+    press('Rename Strength');
     const field = () => screen.getByRole('textbox', { name: 'Name' });
     expect(field()).toHaveFocus();
     fireEvent.change(field(), { target: { value: 'Heavy ' } });
     fireEvent.keyDown(field(), { key: 'Enter' });
     expect(screen.getByRole('dialog', { name: 'Heavy' })).toHaveFocus();
 
-    press('Heavy, rename');
+    press('Rename Heavy');
     fireEvent.change(field(), { target: { value: '' } });
     expect(field()).toHaveAttribute('placeholder', 'Circuit 1');
     fireEvent.blur(field());

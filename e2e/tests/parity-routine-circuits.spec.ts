@@ -47,6 +47,7 @@ async function save(page: Page) {
   await expect(page).toHaveURL(/\/app\/routines$/);
   // Read back from the server, not the draft.
   await page.reload();
+  await expect(page.getByRole('button', { name: /^Start / })).toBeVisible();
 }
 
 const MIX = 'Zorp Mix';
@@ -81,7 +82,7 @@ forEachConnectivityMode<void>('several circuits are built the same in every mode
     for (const _ of [2, 3]) await box(page, 'Circuit 1').getByRole('button', { name: 'More rounds' }).click();
     await box(page, 'Circuit 1').getByRole('button', { name: /^Edit Circuit 1/ }).click();
     const first = page.getByRole('dialog', { name: 'Circuit 1' });
-    await first.getByRole('button', { name: 'Circuit 1, rename' }).click();
+    await first.getByRole('button', { name: 'Rename Circuit 1' }).click();
     await first.getByRole('textbox', { name: 'Name', exact: true }).fill('Strength');
     await done(page.getByRole('dialog', { name: 'Strength' }));
 
@@ -137,7 +138,7 @@ forEachConnectivityMode<void>('the player goes through one circuit and then the 
     const step = player(page).locator('.player-step-count');
     const next = player(page).getByRole('button', { name: /^Done, continue to/ });
     // Reps wait for a tap, so each of these is a step the player moved on by itself.
-    for (const place of [/Circuit.1 · Round.1.of.2.*Step.1.of.2/, /Round.1.of.2.*Step.2.of.2/, /Round.2.of.2.*Step.1.of.2/, /Round.2.of.2.*Step.2.of.2/]) {
+    for (const place of [/Circuit.1.·.Round.1.of.2.*Step.1.of.2/, /Round.1.of.2.*Step.2.of.2/, /Round.2.of.2.*Step.1.of.2/, /Round.2.of.2.*Step.2.of.2/]) {
       await expect(step).toHaveText(place);
       await next.click();
     }

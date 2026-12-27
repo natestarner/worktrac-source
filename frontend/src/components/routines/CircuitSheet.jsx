@@ -80,9 +80,8 @@ function CircuitTitle({ id, title, circuit, onRename }) {
   const [renaming, setRenaming] = useState(false);
   if (!renaming) {
     return (
-      <button type="button" className="circuit-sheet-title pressable" onClick={() => setRenaming(true)}>
+      <button type="button" className="circuit-sheet-title pressable" aria-label={`Rename ${title}`} onClick={() => setRenaming(true)}>
         <span id={id}>{title}</span>
-        <span className="sr-only">, rename</span>
         <IconPencil size={16} />
       </button>
     );
