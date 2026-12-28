@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { exerciseCount } from '../../utils/routineCard';
+import { useDroppable } from '@dnd-kit/core';
 import {
   CIRCUIT_ROUNDS_MAX,
   COOLDOWN,
@@ -7,7 +7,7 @@ import {
   SECTION_NAMES,
   WARMUP,
   countsSets,
-  hasCircuits,
+  joinLoose,
   repeatsText,
   restAfterCircuit,
   restText,
@@ -19,54 +19,64 @@ import SectionLabel from '../shared/SectionLabel';
 import { IconChevronRight, IconMinus, IconPencil, IconPlus } from '../shared/icons';
 
 // The routine builder's list: a box for the warm-up, each circuit and the cool-down (timedSteps.js#groupsOf).
-// What a plain routine doesn't use isn't here (Nate, Dec 27, "the calmer builder"): its one box says only that
-// it plays once, with the rounds beside it, and the rest is under More options (MoreOptions.jsx) until used.
+// Only a circuit is a box with a head; an exercise on its own is a plain row, for several sets too (Nate, 2026-12-28).
+// What a plain routine doesn't use isn't here ("the calmer builder"): it is under More options (MoreOptions.jsx).
 
 /** Names a box while its sheet is open. Not `group.key`: naming the only circuit gives it another key. */
 export const boxOf = (group) => (group.circuit ? group.index : group.section);
 
-export function TimedBoxes({ draft, groups, headed, locked, canRepeat, stepRow, onRounds, onOpen, onRestAfter, onAddTo, onAddAfter, onAddCircuit }) {
-  const circuits = hasCircuits(draft);
+export function TimedBoxes({ groups, headed, locked, canRepeat, nameOf, stepRow, onRounds, onRepeat, onOpen, onRestAfter, onAddTo, onAddAfter, onAddCircuit }) {
   const canChange = !locked && canRepeat;
-  const boxes = locked || groups.some((g) => g.circuit) ? groups : withEmptyWorkout(groups);
-  return boxes.map((group, i) => {
-    if (group === EMPTY_WORKOUT) return <Box key="empty" heading={SECTION_NAMES[MAIN]} group={group} onAdd={() => onAddTo(MAIN)} />;
-    const { circuit, section } = group;
-    const headingOf = (g) => (headed ? SECTION_NAMES[g.section] : 'Exercises');
+  const boxes = listsOf(locked || groups.some((g) => g.circuit) ? groups : withEmptyWorkout(groups));
+  return boxes.map((box, i) => {
+    if (box === EMPTY_WORKOUT) return <Box key="empty" heading={SECTION_NAMES[MAIN]} box={box} onAdd={() => onAddTo(MAIN)} />;
+    const { circuit, section, loose, last } = box;
+    const headingOf = (b) => (headed ? SECTION_NAMES[b.section] : 'Exercises');
+    // Exercises on their own have no one time where some are done for several sets, and one alone has its own sheet.
+    const timing = !loose || (box.end === box.index && box.steps.length > 1);
     return (
-      <Fragment key={group.key}>
+      <Fragment key={box.key}>
         <Box
-          heading={i > 0 && headingOf(boxes[i - 1]) === headingOf(group) ? null : headingOf(group)}
-          group={group}
-          head={
-            circuit && (
-              <BoxHead
-                group={group}
-                onOpen={circuits && canChange ? () => onOpen(boxOf(group)) : null}
-                onRounds={canChange ? onRounds : null}
-              />
-            )
-          }
-          onAdd={locked ? null : () => onAddTo(section, circuit?.id ?? null)}
-          footer={<Timing group={group} onOpen={canChange ? () => onOpen(boxOf(group)) : null} />}
+          dropFirst={circuit && !loose && box.index === 0 && !locked}
+          heading={i > 0 && headingOf(boxes[i - 1]) === headingOf(box) ? null : headingOf(box)}
+          box={box}
+          head={circuit && !loose && <BoxHead group={box} onOpen={canChange ? () => onOpen(boxOf(box)) : null} onRounds={canChange ? onRounds : null} />}
+          onAdd={locked ? null : () => onAddTo(section, box.addTo)}
+          addLabel={circuit && !loose ? 'Add to circuit' : 'Add exercises'}
+          footer={timing && <Timing group={box} onOpen={canChange ? () => onOpen(boxOf(box)) : null} />}
         >
           {stepRow}
         </Box>
-        {circuit && group.last && group.rounds > 1 && onAddAfter && (
-          <Button variant="secondary" fullWidth onClick={onAddAfter} className="routine-builder-add routine-builder-add--after" aria-label={`Add exercises after ${group.name}`}>
+        {circuit && !last && (
+          <Between rest={loose ? null : restText(restAfterCircuit(circuit))} next={nextName(boxes[i + 1], nameOf)} index={box.end + 1} locked={locked} onOpen={canChange && !loose ? () => onRestAfter(box.index) : null} />
+        )}
+        {circuit && last && !loose && !locked && <DropBetween index={box.end + 1} />}
+        {circuit && last && !loose && onAddAfter && (
+          <Button variant="secondary" fullWidth onClick={onAddAfter} className="routine-builder-add routine-builder-add--after">
             <IconPlus size={16} />
             Add exercises
           </Button>
         )}
-        {circuit && group.last && onAddCircuit && (
+        {onRepeat && loose && box.count === 1 && box.steps.length > 1 && (
+          <Button variant="ghost" fullWidth onClick={onRepeat} className="routine-builder-add-circuit">
+            Repeat as a circuit
+          </Button>
+        )}
+        {circuit && last && onAddCircuit && (
           <Button variant="ghost" fullWidth onClick={onAddCircuit} className="routine-builder-add-circuit">
             Add a circuit
           </Button>
         )}
-        {circuit && !group.last && <Between circuit={circuit} next={boxes[i + 1]} onOpen={canChange ? () => onRestAfter(group.index) : null} />}
       </Fragment>
     );
   });
+}
+
+// The groups as they are drawn: exercises on their own that follow each other are one list, whether each is done
+// once or for several sets. `end` is the last circuit a box holds, `addTo` where its "Add exercises" puts them.
+function listsOf(groups) {
+  const boxes = groups.map((group) => (group === EMPTY_WORKOUT ? group : { ...group, end: group.index, addTo: group.circuit?.id ?? null }));
+  return joinLoose(boxes, (list, { end, last, addTo, steps }) => ({ ...list, end, last, addTo, steps: [...list.steps, ...steps] }));
 }
 
 // With only a warm-up or a cool-down so far, the Workout is still on the page, between them, to be added to.
@@ -76,36 +86,41 @@ function withEmptyWorkout(groups) {
   return [...after, EMPTY_WORKOUT, ...groups.slice(after.length)];
 }
 
-// The same boxes without a clock: a head only on what goes around, and none on the exercises between.
+// The same boxes without a clock.
 export function SelfPacedBoxes({ groups, locked, stepRow, onRounds, onOpen, onAddTo }) {
-  return groups.map((group) => {
-    const loops = group.rounds > 1;
+  return listsOf(groups).map((box, i) => {
+    const loops = box.circuit && !box.loose;
     return (
-      <Box
-        key={group.key}
-        group={group}
-        head={loops && <BoxHead group={group} fewest={2} onOpen={locked ? null : () => onOpen(boxOf(group))} onRounds={locked ? null : onRounds} />}
-        onAdd={locked ? null : () => onAddTo(MAIN, group.circuit?.id ?? null)}
-      >
-        {stepRow}
-      </Box>
+      <Fragment key={box.key}>
+        <Box
+          dropFirst={loops && i === 0 && !locked}
+          box={box}
+          head={loops && <BoxHead group={box} onOpen={locked ? null : () => onOpen(boxOf(box))} onRounds={locked ? null : onRounds} />}
+          onAdd={locked ? null : () => onAddTo(MAIN, box.addTo)}
+          addLabel={loops ? `Add to ${box.steps.length === 2 && !box.circuit.oneAtATime ? 'superset' : 'circuit'}` : 'Add exercises'}
+        >
+          {stepRow}
+        </Box>
+        {box.circuit && !locked && (!box.last || loops) && <DropBetween index={box.end + 1} />}
+      </Fragment>
     );
   });
 }
 
-function Box({ heading = null, group, head, onAdd, footer = null, children: stepRow }) {
-  const { name, rounds, steps } = group;
-  const boxName = name ?? heading ?? 'Exercises';
+function Box({ heading = null, dropFirst = false, box, head, onAdd, addLabel = 'Add exercises', footer = null, children: stepRow }) {
+  const { rounds, steps } = box;
+  const boxName = head ? titleOf(box) : (heading ?? 'Exercises');
   return (
     <div className={heading ? 'routine-section' : 'routine-section routine-section--next'} role="group" aria-label={boxName}>
       {heading && <SectionLabel className="routine-section-head">{heading}</SectionLabel>}
-      <div className={rounds > 1 ? 'routine-list routine-list--repeats' : 'routine-list'}>
+      {dropFirst && <DropBetween index={0} className="drop-between--first" />}
+      <div className={head && rounds > 1 ? 'routine-list routine-list--repeats' : 'routine-list'}>
         {head}
         {steps.length > 0 && <ol className="routine-steps">{steps.map(({ step, index }, i) => stepRow(step, index, i === steps.length - 1))}</ol>}
         {onAdd && (
-          <button type="button" className="circuit-add pressable" aria-label={boxName === 'Exercises' ? 'Add exercises' : `Add exercises to ${boxName}`} onClick={onAdd}>
+          <button type="button" className="circuit-add pressable" aria-label={head ? `Add exercises to ${boxName}` : box.section && box.section !== MAIN ? `Add exercises to ${boxName}` : 'Add exercises'} onClick={onAdd}>
             <IconPlus size={16} />
-            Add exercises
+            {addLabel}
           </button>
         )}
         {footer}
@@ -114,11 +129,16 @@ function Box({ heading = null, group, head, onAdd, footer = null, children: step
   );
 }
 
-// What a circuit is and how often it plays: "Repeats 3 times · 4 exercises", or by its name once it has one or
-// there are others. `onOpen` makes the words the way to its sheet, `onRounds` adds the stepper.
-function BoxHead({ group, fewest = 1, onOpen, onRounds }) {
-  const { circuit, index, name, rounds, steps } = group;
-  const { title, detail } = headText(group);
+/** What a box is called; a routine's only circuit has no name anywhere else. */
+export const titleOf = ({ circuit, name, loose }) => name ?? (loose ? 'Exercises' : circuit ? 'Circuit' : 'Workout');
+
+// What a circuit is called and how often it plays. `onOpen` makes the words the way to its sheet, `onRounds` adds the
+// stepper. Down to 2: a circuit that plays once is only its exercises (Ungroup), unless it has a name to keep.
+function BoxHead({ group, onOpen, onRounds }) {
+  const { circuit, index, rounds, steps } = group;
+  const title = titleOf(group);
+  const detail = repeatsText(circuit, steps.length);
+  const fewest = circuit.name?.trim() ? 1 : 2;
   const words = (
     <>
       <strong>
@@ -139,7 +159,7 @@ function BoxHead({ group, fewest = 1, onOpen, onRounds }) {
         <span className="circuit-head-text">{words}</span>
       )}
       {onRounds && (
-        <div className="routine-rounds-stepper" role="group" aria-label={name ? `Rounds, ${name}` : 'Rounds'}>
+        <div className="routine-rounds-stepper" role="group" aria-label={`Rounds, ${title}`}>
           <IconButton icon={IconMinus} label={`Fewer ${noun}`} disabled={rounds <= fewest} onClick={() => onRounds(index, rounds - 1)} />
           <span className="routine-rounds-value" aria-live="polite">
             {rounds}
@@ -149,13 +169,6 @@ function BoxHead({ group, fewest = 1, onOpen, onRounds }) {
       )}
     </div>
   );
-}
-
-function headText({ circuit, name, rounds, steps }) {
-  if (name) return { title: name, detail: repeatsText(circuit, steps.length) };
-  if (circuit.oneAtATime && rounds > 1) return { title: repeatsText(circuit, steps.length), detail: 'One exercise at a time' };
-  const count = exerciseCount({ exercises: steps.map(({ step }) => step) });
-  return { title: rounds > 1 ? `Repeats ${rounds} times` : 'Plays once', detail: `${count} ${count === 1 ? 'exercise' : 'exercises'}` };
 }
 
 // The foot of a box: every time in it, in words, and the way to change them together. One exercise that plays
@@ -180,25 +193,39 @@ function Timing({ group, onOpen }) {
   );
 }
 
-// The rest before the next circuit, between their boxes.
-function Between({ circuit, next, onOpen }) {
-  const rest = restText(restAfterCircuit(circuit));
+// Between two boxes: the rest before the next one, and a place to drop an exercise on its own.
+function Between({ rest, next, index, locked, onOpen }) {
   const text = rest ? `Rest ${rest.replace('Until', 'until')}` : null;
-  if (!onOpen) return text && <p className="circuit-between">{text}</p>;
+  if (locked || !onOpen) return text ? <p className="circuit-between">{text}</p> : locked ? null : <DropBetween index={index} />;
   return (
-    <div className="circuit-between">
-      <button type="button" className="circuit-between-button pressable" aria-label={`${text ?? 'Add rest'} before ${next.name}`} onClick={onOpen}>
+    <DropBetween index={index} className="circuit-between">
+      <button type="button" className="circuit-between-button pressable" aria-label={`${text ?? 'Add rest'} before ${next}`} onClick={onOpen}>
         {text ?? 'Add rest'}
         {text && <IconChevronRight size={14} />}
       </button>
+    </DropBetween>
+  );
+}
+
+/** What comes after a rest, in words: a circuit by its name, else the exercise itself. */
+export const nextName = (box, nameOf) => (box.loose || !box.name ? nameOf(box.steps[0].step) : box.name);
+
+const DROP = 'between-';
+/** The place in the Workout a drag was dropped at, before the circuit at that index, or null for on an exercise. */
+export const droppedBetween = (id) => (String(id).startsWith(DROP) ? Number(String(id).slice(DROP.length)) : null);
+
+function DropBetween({ index, className = '', children }) {
+  const { setNodeRef, isOver } = useDroppable({ id: `${DROP}${index}` });
+  return (
+    <div ref={setNodeRef} className={`drop-between ${className}${isOver ? ' drop-between--over' : ''}`}>
+      {children}
     </div>
   );
 }
 
-/** What More options still has to offer a routine: { circuit, after, warmup, cooldown }. */
+/** What More options still has to offer a routine: { circuit, warmup, cooldown }. */
 export function unusedExtras(groups, { timed, circuits }) {
   const has = (section) => groups.some((g) => g.section === section);
   // A timed Workout with nothing in it yet has its own way in on the page (TimedBoxes).
-  const circuit = !circuits && (!timed || has(MAIN));
-  return { circuit, after: circuit && timed && groups.some((g) => g.circuit && g.rounds > 1), warmup: timed && !has(WARMUP), cooldown: timed && !has(COOLDOWN) };
+  return { circuit: !circuits && (!timed || has(MAIN)), warmup: timed && !has(WARMUP), cooldown: timed && !has(COOLDOWN) };
 }

@@ -14,6 +14,7 @@ import { EQUIPMENT, exerciseEquipment } from '../../utils/exerciseEquipment';
 import { recentExerciseIds } from '../../utils/recentExercises';
 import { useHistory } from '../../hooks/useHistory';
 import { useUI } from '../../context/UIContext';
+import { NEW_CIRCUIT } from './draftCircuits';
 import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
 
 // The routine builder's add screen: tick several exercises, then "Add N" puts them on the routine
@@ -38,7 +39,7 @@ import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
 // Typing searches within whatever the chip shows, ranked as the Log's search ranks.
 //
 // `startIn` ({ section, circuitId }) is where the builder was asked for exercises, and `circuits` ([{ id, name }])
-// where in the Workout they can go, NEW_CIRCUIT and AFTER_CIRCUITS ones that Add makes. A self-paced routine has no sections to
+// where in the Workout they can go, one marked `own` for exercises in no circuit, and NEW_CIRCUIT for one that Add makes. A self-paced routine has no sections to
 // choose from, and its supersets are only named on the button.
 export default function RoutineExercisePicker({ personId, routineName = '', rowCount = 0, showSections = false, rounds = 1, startIn = null, circuits = null, catalog, loading = false, unavailable = false, personExercises, onAdd, onCancel, onExerciseCreated = null }) {
   const [term, setTerm] = useState('');
@@ -49,10 +50,12 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
   // Which section the ticked exercises go into (the builder hand-off), and which circuit of the Workout. The
   // screen's own state: it opens where its button was, else on Workout (Nate's pick), so nothing remembers it.
   const [section, setSection] = useState(startIn?.section ?? MAIN);
-  const [circuitId, setCircuitId] = useState(startIn?.circuitId ?? (showSections ? (circuits?.[circuits.length - 1]?.id ?? null) : null));
+  const [circuitId, setCircuitId] = useState(
+    showSections && circuits && !circuits.some((c) => c.id === startIn?.circuitId) ? circuits[circuits.length - 1].id : (startIn?.circuitId ?? null),
+  );
   const circuit = section === MAIN ? circuits?.find((c) => c.id === circuitId) : null;
   const makesGroup = !showSections && circuitId === NEW_CIRCUIT;
-  const into = !circuit ? '' : circuitId === AFTER_CIRCUITS ? ` ${circuit.name.replace('After', 'after')}` : !makesGroup ? ` to ${circuit.name}` : ['', '', ' as a superset'][selected.length] ?? ' as a circuit';
+  const into = !circuit || circuit.own ? '' : !makesGroup ? ` to ${circuit.name}` : ['', '', ' as a superset'][selected.length] ?? ' as a circuit';
   const [creating, setCreating] = useState(false);
   const [preview, setPreview] = useState(null);
   const { showToast } = useUI();
@@ -300,11 +303,6 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
     </section>
   );
 }
-
-/** Not a circuit yet: one that adding the ticked exercises makes. */
-export const NEW_CIRCUIT = 'new';
-/** Done once, after the last circuit. */
-export const AFTER_CIRCUITS = 'after';
 
 const RECENT_SHOWN = 5;
 

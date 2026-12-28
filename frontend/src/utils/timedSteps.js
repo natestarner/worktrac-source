@@ -90,17 +90,25 @@ export function roundsAt(routine, step) {
   return circuits[circuitIndexOf(step, circuits)].rounds;
 }
 
-// What a circuit is called: its own name, or its number among the others. One exercise on its own (`only`, its
-// name) is no circuit to anybody, so it goes by that and takes no number. Null where nothing needs telling
-// apart: a timed routine's only circuit, and the plain exercises of a self-paced one. `counts` is how many
-// exercises each circuit has.
+// Whether a circuit is only exercises on their own: plain rows, with no box around them (Nate, 2026-12-28). In a
+// timed routine that is any that plays once, and one exercise done for several sets, unless it was given a name.
+// `boxed` is the builder's own mark on a circuit being made or taken apart there: a box with one exercise in it.
+export function isLoose(circuit, count, timed = true) {
+  if (circuit.boxed) return false;
+  return timed ? !circuit.name?.trim() && (circuit.rounds < 2 || count === 1) : circuit.rounds < 2;
+}
+
+// What a circuit is called: its own name, or "Circuit", numbered among several. One exercise on its own (`only`,
+// its name) goes by that. Null where nothing needs telling apart: a timed routine's only circuit, and several
+// exercises on their own. `counts` is how many exercises each circuit has.
 export function circuitName(circuits, i, counts, only, timed = true) {
   const own = circuits[i].name?.trim();
   if (own) return own;
   if (!timed) return loopName(circuits, i, counts, only);
   if (circuits.length < 2) return null;
-  if (counts[i] === 1 && only) return only;
-  return `Circuit ${circuits.slice(0, i + 1).filter((c, n) => c.name?.trim() || counts[n] !== 1).length}`;
+  if (isLoose(circuits[i], counts[i])) return counts[i] === 1 ? (only ?? null) : null;
+  const boxes = circuits.map((_, n) => n).filter((n) => !isLoose(circuits[n], counts[n]));
+  return boxes.length > 1 ? `Circuit ${boxes.indexOf(i) + 1}` : 'Circuit';
 }
 
 // Two exercises are what lifters call a superset. Numbered only where there are several of the same.
@@ -114,14 +122,14 @@ function loopName(circuits, i, counts, only) {
 
 // How a routine reads from top to bottom, for every screen that draws one: its warm-up, each circuit and its
 // cool-down, those with steps in them. `routine` is a RoutineDto or a draft, `nameOf` a step's exercise name.
-//   { key, section, circuit, index, count, name, single, last, rounds, steps: [{ step, index }] }
+//   { key, section, circuit, index, count, name, single, loose, last, rounds, steps: [{ step, index }] }
 // `circuit` and `index` are null in a warm-up and cool-down; `count` is how many circuits there are; `single` is a circuit that goes by its one
-// exercise's name; `steps[].index` is the step's place in the routine.
+// exercise's name, `loose` one that is only exercises on their own (isLoose); `steps[].index` is the step's place in the routine.
 export function groupsOf(routine, steps = routine?.exercises ?? [], nameOf = (s) => s.exerciseName) {
   const circuits = circuitsOf(routine);
   const placed = steps.map((step, index) => ({ step, index }));
   const inSection = (section) => placed.filter(({ step }) => sectionOf(step) === section);
-  const once = (section) => ({ key: section, section, circuit: null, index: null, count: circuits.length, name: SECTION_NAMES[section], single: false, last: false, rounds: 1, steps: inSection(section) });
+  const once = (section) => ({ key: section, section, circuit: null, index: null, count: circuits.length, name: SECTION_NAMES[section], single: false, loose: false, last: false, rounds: 1, steps: inSection(section) });
   const lists = circuits.map((_, i) => inSection(MAIN).filter(({ step }) => circuitIndexOf(step, circuits) === i));
   const counts = lists.map((list) => list.length);
   const groups = circuits.map((circuit, i) => ({
@@ -131,12 +139,31 @@ export function groupsOf(routine, steps = routine?.exercises ?? [], nameOf = (s)
     index: i,
     count: circuits.length,
     name: circuitName(circuits, i, counts, lists[i][0] && nameOf(lists[i][0].step), isTimedRoutine(routine)),
-    single: counts[i] === 1 && !circuit.name?.trim(),
+    single: counts[i] === 1 && !circuit.name?.trim() && !circuit.boxed,
+    loose: isLoose(circuit, counts[i], isTimedRoutine(routine)),
     last: i === circuits.length - 1,
     rounds: circuit.rounds,
     steps: lists[i],
   }));
   return [once(WARMUP), ...groups, once(COOLDOWN)].filter((g) => g.steps.length > 0);
+}
+
+/** The groups as they are drawn: exercises on their own that follow each other are one list. `join` adds a group to it. */
+export function joinLoose(groups, join) {
+  const lists = [];
+  for (const group of groups) {
+    const before = lists[lists.length - 1];
+    if (group.loose && before?.loose) lists[lists.length - 1] = join(before, group);
+    else lists.push(group);
+  }
+  return lists;
+}
+
+/** What an exercise done for several sets on its own says of its circuit: ["3 sets", "rest 0:30 between"], or [] done once. */
+export function ownSets(rounds, roundRest) {
+  if (!(rounds > 1)) return [];
+  const between = restText(roundRest);
+  return [`${rounds} sets`, ...(between ? [`rest ${between.replace('Until', 'until')} between`] : [])];
 }
 
 // One rest, however it is kept: { seconds, untilReady }, or null for none.

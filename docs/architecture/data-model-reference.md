@@ -1022,7 +1022,7 @@ Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design
 - **Builder UI** (the hand-off, adjusted with Nate on Dec 9): the settings (name with no label,
   Family, Timed, Rounds in matching boxes) sit on the page under a hairline, with no card; compact
   rows (grip, picture, name, summary, chevron), one container per section under a bare heading
-  (no "Plays once"), the repeating Workout in an accent box with "Repeats N times" and the round
+  (no "Plays once"), the repeating Workout in an accent box headed "Circuit" and "N rounds" (exercises on their own are plain rows, `timedSteps.js#isLoose`) and the round
   rest at its foot; the step editor is a bottom sheet holding Remove (with an Undo toast,
   `showToast`'s `action`); the add screen picks Warm-up / Workout / Cool-down and always opens on
   Workout; a step crosses a heading by drag or one grip arrow press (`moveRowByOne`), and with headings

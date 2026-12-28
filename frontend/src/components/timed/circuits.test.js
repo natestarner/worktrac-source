@@ -24,8 +24,8 @@ const runOf = (routine = circuitRoutine()) =>
   });
 
 // The run with everything before its `n`th step of that name skipped, and the view there.
-function at(name, n = 1) {
-  let run = runOf();
+function at(name, n = 1, routine = undefined) {
+  let run = runOf(routine);
   for (let i = 0; i < 60; i += 1) {
     const view = viewOf(run, 0);
     if (view.kind === 'step' && view.step.exerciseName === name && (view.step.round ?? 1) === n) return { run, view };
@@ -76,6 +76,34 @@ describe('playing several circuits', () => {
 
   it('shows one part for each circuit in the progress bar', () => {
     expect(partsOf(runOf()).map((p) => p.key)).toEqual(['warmup', 'circuit-0', 'circuit-1', 'circuit-2', 'cooldown']);
+  });
+});
+
+describe('exercises on their own', () => {
+  // A superset, then a plank for three sets, then two done once.
+  const routine = circuitRoutine({
+    circuits: [
+      { id: 101, rounds: 2 },
+      { id: 102, rounds: 3, roundRestSeconds: 30, restAfterSeconds: 60 },
+      { id: 103, rounds: 1 },
+    ],
+    exercises: circuitRoutine().exercises.slice(1, 6).map((s, i) => ({ ...s, circuitId: [101, 101, 102, 103, 103][i] })),
+  });
+  it('are one list in the player, each with its sets and the rest after it', () => {
+    const { run, view } = at('Plank', 2, routine);
+    const [circuit, own] = planGroups(run, view);
+    expect(circuit.loose).toBeFalsy();
+    expect(own).toMatchObject({ loose: true, rounds: 1, roundRest: null, status: undefined });
+    expect(own.rows.map((r) => [r.step.exerciseName, r.step.round, r.own, r.rest])).toEqual([
+      ['Plank', 2, ['3 sets', 'rest 0:30 between'], 'Rest 1:00'],
+      ['Crunch', 1, [], null],
+      ['Run', 1, [], null],
+    ]);
+  });
+
+  it('are never called anything: no name to miss before them', () => {
+    expect(nowTitle(viewOf(catchUp(at('Plank', 3, routine).run, 40500), 40500))).toBe('Rest');
+    expect(placeText(at('Crunch', 1, routine).view)).toBe('');
   });
 });
 
@@ -141,7 +169,7 @@ describe("the player's list of circuits", () => {
       'warmup: Jacks | ',
       'Superset: Squat, Row | Round 2 of 2',
       'Circuit 2: Plank, Crunch | 2 sets',
-      'Run: Run | Plays once',
+      'Run: Run | ',
       'cooldown: Stretch | ',
     ]);
     expect(listAt('Crunch', 1).slice(1, 3)).toEqual(['Superset: Squat, Row | Done', 'Circuit 2: Plank, Crunch | Set 1 of 2']);

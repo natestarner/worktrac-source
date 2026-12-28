@@ -29,10 +29,25 @@ async function newRoutine(page: Page, name: string, exercises: string[], { timed
 }
 
 // More options, then the exercises of a group of their own.
-async function addGroup(page: Page, option: 'Another circuit' | 'Superset/circuit', names: string[]) {
+async function addSuperset(page: Page, names: string[]) {
   await routineBuilder(page).getByRole('button', { name: 'More options' }).click();
-  await page.getByRole('dialog', { name: 'More options' }).getByRole('button', { name: new RegExp(`^${option}`) }).click();
+  await page.getByRole('dialog', { name: 'More options' }).getByRole('button', { name: /^Superset\/circuit/ }).click();
   await pickAndAdd(page, names);
+}
+
+// The list so far goes around three times, then a second circuit after it.
+async function addSecondCircuit(page: Page, names: string[]) {
+  await routineBuilder(page).getByRole('button', { name: 'Repeat as a circuit' }).click();
+  await expect(box(page, 'Circuit').getByText('3 rounds')).toBeVisible();
+  await routineBuilder(page).getByRole('button', { name: 'Add a circuit' }).click();
+  await pickAndAdd(page, names);
+}
+
+// Only a circuit is a box: an exercise on its own is a row in a plain list, with its sets.
+async function expectOnItsOwn(page: Page, name: string, summary: string) {
+  await expect(box(page, name)).toHaveCount(0);
+  await expect(box(page, 'Exercises').getByRole('button', { name: new RegExp(`^Reorder: ${name}`) })).toBeVisible();
+  await expect(box(page, 'Exercises').getByText(summary, { exact: true })).toBeVisible();
 }
 
 async function pickAndAdd(page: Page, names: string[]) {
@@ -64,7 +79,7 @@ async function expectCircuits(page: Page) {
   await expect(box(page, 'Strength').getByRole('button', { name: /^Reorder: / })).toHaveCount(2);
   await expect(box(page, 'Circuit 2').getByText('2 sets of each')).toBeVisible();
   await expect(box(page, 'Circuit 2').getByRole('button', { name: /^Reorder: / })).toHaveCount(2);
-  await expect(box(page, 'Hammer Curl').getByText('Plays once')).toBeVisible();
+  await expectOnItsOwn(page, 'Hammer Curl', '3 sets · Until done');
 }
 
 forEachConnectivityMode<void>('several circuits are built the same in every mode, and save once connected', {
@@ -86,8 +101,7 @@ forEachConnectivityMode<void>('several circuits are built the same in every mode
   },
 
   async act(page) {
-    await addGroup(page, 'Another circuit', ['Plank', 'Burpee']);
-    for (const _ of [2, 3]) await box(page, 'Circuit 1').getByRole('button', { name: 'More rounds' }).click();
+    await addSecondCircuit(page, ['Plank', 'Burpee']);
     await box(page, 'Circuit 1').getByRole('button', { name: /^Edit Circuit 1/ }).click();
     const first = page.getByRole('dialog', { name: 'Circuit 1' });
     await first.getByRole('button', { name: 'Rename Circuit 1' }).click();
@@ -101,9 +115,13 @@ forEachConnectivityMode<void>('several circuits are built the same in every mode
     await second.getByRole('button', { name: 'One at a time' }).click();
     await done(second);
 
-    // One done once, after them both.
-    await routineBuilder(page).getByRole('button', { name: 'Add exercises after Circuit 2' }).click();
+    // One on its own after them both, for three sets.
+    await routineBuilder(page).getByRole('button', { name: 'Add exercises', exact: true }).click();
     await pickAndAdd(page, ['Hammer Curl']);
+    await box(page, 'Exercises').getByRole('button', { name: /^Details: Hammer Curl/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Hammer Curl' });
+    for (const _ of [2, 3]) await sheet.getByRole('button', { name: 'More sets' }).click();
+    await done(sheet);
   },
 
   // Mode-independent: this IS the parity claim.
@@ -131,8 +149,8 @@ forEachConnectivityMode<void>('the player goes through one circuit and then the 
     await setEarlyAccess(request, email, 'timed_routines');
     await page.reload();
     await newRoutine(page, PLAYED, ['Push-up', 'Air Squat'], { timed: true });
-    await addGroup(page, 'Another circuit', ['Dumbbell Lateral Raise', 'Hammer Curl']);
-    await box(page, 'Circuit 1').getByRole('button', { name: 'More rounds' }).click();
+    await addSecondCircuit(page, ['Dumbbell Lateral Raise', 'Hammer Curl']);
+    await box(page, 'Circuit 1').getByRole('button', { name: 'Fewer rounds' }).click();
     await save(page);
   },
 
@@ -177,7 +195,7 @@ forEachConnectivityMode<void>('Next goes around a superset and nothing moves by 
   async setup(page, request) {
     await registerHousehold(page, request, 'Casey');
     await newRoutine(page, GYM, ['Hammer Curl']);
-    await addGroup(page, 'Superset/circuit', [BENCH, ROW]);
+    await addSuperset(page, [BENCH, ROW]);
     const rounds = box(page, 'Superset').locator('.routine-rounds-value');
     while (Number(await rounds.textContent()) > 2) await box(page, 'Superset').getByRole('button', { name: 'Fewer rounds' }).click();
     await save(page);

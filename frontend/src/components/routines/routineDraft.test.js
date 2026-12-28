@@ -4,12 +4,8 @@ import {
   copyRestSummary,
   copyRestToSection,
   draftFromRoutine,
-  duplicateRow,
   isDraftDirty,
   isUsableDraft,
-  moveRow,
-  moveRowByOne,
-  removeRow,
   routineRequest,
   setDraftFamily,
   setDraftName,
@@ -27,6 +23,7 @@ import {
   setRowAlternativeNote,
   toggleDraftTag,
 } from './routineDraft';
+import { duplicateRow, moveRow, moveRowByOne, removeRow } from './draftItems';
 import { putBack, setCircuit } from './draftCircuits';
 
 const routine = {
