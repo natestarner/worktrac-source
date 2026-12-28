@@ -11,7 +11,8 @@ vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
 vi.mock('../../api/dataImport', () => ({ previewImport: vi.fn(), commitImport: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
-vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: vi.fn(), openConfirm: vi.fn() }) }));
+const showToast = vi.hoisted(() => vi.fn());
+vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast, openConfirm: vi.fn() }) }));
 
 function renderModal(onClose = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -66,6 +67,13 @@ describe('ImportDataModal', () => {
 
   // The contract has to be readable BEFORE a file is picked -- discovering it from an error is
   // the failure this disclosure exists to prevent.
+  it("says why the server refused the file, not only that it did", async () => {
+    previewImport.mockRejectedValue(Object.assign(new Error('That file has no Exercise column.'), { status: 400 }));
+    renderModal();
+    chooseFile();
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('That file has no Exercise column.', expect.anything()));
+  });
+
   it('states which columns are required before any file is chosen', () => {
     renderModal();
 
