@@ -118,6 +118,9 @@ it('names a week, and gives one workout targets of its own', async () => {
   expect(button(/^Exercise.*3 sets · 95 lb × 5, only this week/)).toBeInTheDocument();
   fireEvent.click(button('Done'));
   expect(button('Details: Legs (week 1, 1 of 1)')).toHaveTextContent('Its own targets');
+  fireEvent.click(button('Details: Legs (week 1, 1 of 1)'));
+  expect(button(/^Swap for another routine/)).toHaveTextContent('Its own targets are removed.');
+  fireEvent.click(button('Close'));
 
   fireEvent.click(button('Save'));
   await waitFor(() => expect(updateProgram).toHaveBeenCalled());

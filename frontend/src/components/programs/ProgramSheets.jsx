@@ -62,8 +62,9 @@ export function WorkoutSheet({ slot, nextName, onStart, onMarkDone, onSkip, onSw
 }
 
 // Another routine in place of this workout: which one, then for how long. `onEvery` is left out where the program
-// is somebody else's to change.
-export function SwapSheet({ slot, routines, onOnce, onEvery, onClose }) {
+// is somebody else's to change. `weekTargets`: a week has its own targets for this routine, which are for its
+// exercises and can't go to another's.
+export function SwapSheet({ slot, routines, weekTargets = false, onOnce, onEvery, onClose }) {
   const [routine, setRoutine] = useState(null);
   const { name, routineId } = slot.workout;
   if (!routine) {
@@ -84,7 +85,11 @@ export function SwapSheet({ slot, routines, onOnce, onEvery, onClose }) {
         <MenuRow label="Just this time" hint="Starts it now, and counts it here." onClick={pick(onOnce)} />
         {onEvery && (
           <OfflineDisabledWrap message="Changing a program needs a connection.">
-            <MenuRow label="Every time it comes up" hint="Changes the program. What you’ve done stays as it was." onClick={pick(onEvery)} />
+            <MenuRow
+              label="Every time it comes up"
+              hint={`Changes the program. What you’ve done stays as it was.${weekTargets ? ` Targets set for one week of ${name} are removed.` : ''}`}
+              onClick={pick(onEvery)}
+            />
           </OfflineDisabledWrap>
         )}
       </div>

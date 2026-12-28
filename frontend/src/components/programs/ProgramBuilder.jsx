@@ -414,7 +414,11 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
       {row && open.row != null && (
         <Modal title={nameOf(row)} onClose={close} align="bottom" width={480}>
           <div className="routine-menu" role="group" aria-label={`Options for ${nameOf(row)}`}>
-            <MenuRow label="Swap for another routine" onClick={() => setOpen({ swap: row.key })} />
+            <MenuRow
+              label="Swap for another routine"
+              hint={(row.targets ?? row.planned)?.length > 0 ? 'Its own targets are removed.' : null}
+              onClick={() => setOpen({ swap: row.key })}
+            />
             {several && <MenuRow label="Move to another week" onClick={() => setOpen({ move: row.key })} />}
             {rowRoutine?.exercises.length > 0 && (several || row.targets?.length > 0) && (
               <MenuRow label={`Targets for week ${rowWeek + 1}`} hint="Sets, reps and weight, only here." onClick={() => setOpen({ targets: row.key })} />

@@ -198,6 +198,7 @@ export default function ExerciseDetail({
   // Moves that target ({ weight, reps, unit } from, to): a suggested weight taken, or its Undo. Null when
   // this login can't.
   onRaiseTarget = null,
+  weekPlanned = false,
   // Optional: called with a set's row when it is deleted, so its routine step can count one fewer.
   onSetDeleted,
   // A logged set marked as a warm-up, or not one after all: (set, warmup).
@@ -1751,7 +1752,9 @@ export default function ExerciseDetail({
     return null;
   })();
 
-  const { shown: shownPrHint, hold: holdPrHint } = useHeldDuringTap(prHint);
+  // A week of a program with its own numbers has said how hard today is: an easy week asking for one more rep
+  // argues with it. Numbers that would be a record already still say so.
+  const { shown: shownPrHint, hold: holdPrHint } = useHeldDuringTap(weekPlanned && !prHint?.arrived ? null : prHint);
 
   // Which size the two numbers share on a phone (index.css, .stepper-pair--distance).
   const distancePairClass = !distanceStyle

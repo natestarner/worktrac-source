@@ -136,6 +136,13 @@ it('swaps it every time by changing the program, for whoever may', async () => {
   expect(updateProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ workouts: [{ id: 11, week: 1, routineId: 2 }, { id: 12, week: 1, routineId: 2 }] }));
 });
 
+it('says first that a week’s own targets go with the routine they were for', async () => {
+  const legs = { week: 1, routineId: 1, name: 'Legs' };
+  await swapLegs([program({ editable: true, workouts: [{ id: 11, ...legs }, { id: 12, ...legs, week: 2, targets: [{ stepId: 9, targetReps: 8 }], ownTargets: true }] })]);
+  expect(screen.getByRole('button', { name: /^Every time it comes up/ })).toHaveTextContent('Targets set for one week of Legs are removed.');
+  expect(screen.getByRole('button', { name: /^Just this time/ })).not.toHaveTextContent('Targets');
+});
+
 it('offers changing it only to whoever may', async () => {
   await swapLegs([program({ family: true, managedByYou: false, managedByName: 'Sam', editable: false })]);
   expect(screen.queryByRole('button', { name: /^Every time/ })).toBeNull();

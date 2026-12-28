@@ -968,7 +968,8 @@ export default function LogTab() {
               // the picker has no target.
               target={openStep && !isTimedRoutine(activeRoutine) ? targetAt(activeRoutine, routineIndex, openStep, selectedRow) : null}
               targetSetsLogged={progress?.sets[routineIndex]?.logged ?? 0}
-              // Not where the week sets the numbers: the plan says what comes next there.
+              // Not where the week sets the numbers: the plan says what comes next there, and how hard today is.
+              weekPlanned={openStep?.weekTarget === true}
               onRaiseTarget={openStep?.id != null && !openStep.weekTarget && canWriteActive && isHeaviestStep(activeRoutine, routineIndex, openStep) ? handleRaiseTarget : null}
             />
             </div>
