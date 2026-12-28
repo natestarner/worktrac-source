@@ -168,11 +168,14 @@ export function roundsOf(routine) {
   return Number.isFinite(n) && n >= 1 ? Math.min(n, ROUNDS_MAX) : 1;
 }
 
-// "2 circuits", or "3 rounds" for one that repeats, else null (the Routines card, Duet, Dec 11). An exercise on
-// its own isn't counted, as it takes no number (circuitName).
+// Whether a group is a circuit to a person, for a count of them: it has a name of its own, or several exercises that
+// repeat. A walk between two circuits isn't one, nor is a plank for three sets.
+export const isCircuit = ({ circuit, rounds, steps }) => !!circuit && (!!circuit.name?.trim() || (rounds > 1 && steps.length > 1));
+
+// "2 circuits", or "3 rounds" for one that repeats, else null (the Routines card, Duet, Dec 11).
 export function roundsLabel(routine) {
   if (routine?.circuits?.length > 1) {
-    const count = groupsOf(routine).filter((g) => g.circuit && !g.single).length;
+    const count = groupsOf(routine).filter(isCircuit).length;
     return count > 0 ? `${count} ${count === 1 ? 'circuit' : 'circuits'}` : null;
   }
   const [circuit] = circuitsOf(routine);

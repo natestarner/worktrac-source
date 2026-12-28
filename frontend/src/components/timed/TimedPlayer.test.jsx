@@ -7,6 +7,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
+import { circuitRoutine } from '../../test/circuitRoutine';
+import { buildPlaySteps } from './playSteps';
+import { segmentsOf } from '../../utils/timedPlay';
 
 // The player screen (phase 4): what it draws for each moment of a run, and which control does what.
 // The run's own rules are timedPlay.test.js's; the provider's TimedPlayContext.test.jsx's.
@@ -349,6 +352,31 @@ describe('TimedPlayer', () => {
     setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true, celebrated: true }));
     mount();
     expect(screen.getByRole('region', { name: 'Routine review' })).toBeInTheDocument();
+  });
+
+  // Jacks, a superset, two exercises one at a time, a run on its own, a stretch: two circuits, as the card says.
+  it('counts the circuits at the end without an exercise on its own', () => {
+    const finish = (routine) => {
+      const steps = buildPlaySteps(routine, [7], () => []);
+      setRun(runAt(0, 0, { status: 'review', endedAt: Date.now(), finished: true, steps }));
+      const { container, unmount } = mount();
+      const stats = [...container.querySelectorAll('.finish-stats div')].map((d) => d.textContent).slice(2);
+      unmount();
+      return stats;
+    };
+    expect(finish(circuitRoutine())).toEqual(['Circuits2']);
+    // One circuit and a run after it: its rounds.
+    const one = circuitRoutine();
+    expect(finish({ ...one, circuits: [one.circuits[0], one.circuits[2]], exercises: one.exercises.filter((e) => e.circuitId !== 102) })).toEqual(['Rounds2']);
+  });
+
+  it('says only the time left on an exercise on its own, which has no place to say', () => {
+    const steps = buildPlaySteps(circuitRoutine(), [7], () => []);
+    const run = steps.findIndex((s) => s.exerciseName === 'Run');
+    const at = segmentsOf(steps).findIndex((s) => s.kind === 'step' && s.step === run);
+    setRun(runAt(at, 0, { steps }));
+    mount();
+    expect(screen.getByRole('button', { name: /Show the whole routine\.$/ }).getAttribute('aria-label')).toMatch(/^(About|Under) \d+ min left\. Show/);
   });
 
   // Every step skipped: no check, no ticks, nothing that reads as a success (Duet loop 6).

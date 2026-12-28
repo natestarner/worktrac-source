@@ -272,7 +272,7 @@ function Playing() {
     setVideoFor({ name: focusStep.exerciseName, video: focusVideo, own: !focusRow?.isGlobal });
   }
 
-  const progressLabel = `${metaText(view)}, ${leftShortText(view)}. Show the whole routine.`;
+  const progressLabel = `${[metaText(view), leftShortText(view)].filter(Boolean).join(', ')}. Show the whole routine.`;
 
   return (
     <section
@@ -836,10 +836,15 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
   );
 }
 
-// Of several circuits their number says it: each has rounds of its own.
+// Of several circuits their number says it: each has rounds of its own. Counted as on the routine's card
+// (timedSteps.js#isCircuit): a walk between two circuits said "Circuits 3".
 function finishedRounds(run) {
   const circuit = run.steps.find((s) => s.circuit)?.circuit;
-  if (circuit?.count > 1) return { circuits: circuit.count, rounds: 1 };
+  if (circuit?.count > 1) {
+    const counted = new Map(run.steps.filter((s) => s.circuit?.counted).map((s) => [s.circuit.index, s.circuit]));
+    const [only] = counted.values();
+    return { circuits: counted.size, rounds: counted.size === 1 && !only.sets ? only.rounds : 1 };
+  }
   return { circuits: 1, rounds: circuit && !circuit.sets ? circuit.rounds : (run.rounds ?? 1) };
 }
 

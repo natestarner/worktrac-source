@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { circuitRoutine } from '../../test/circuitRoutine';
 import { parseSnapshot, snapshotOf } from '../../utils/groupRun';
+import { roundsLabel } from '../../utils/timedSteps';
 import { reviewLines, reviewRows } from '../../utils/timedReview';
 import { catchUp, createRun, done, partsOf, segmentsOf, skip, viewOf } from '../../utils/timedPlay';
 import { buildPlaySteps } from './playSteps';
@@ -75,6 +76,20 @@ describe('playing several circuits', () => {
 
   it('shows one part for each circuit in the progress bar', () => {
     expect(partsOf(runOf()).map((p) => p.key)).toEqual(['warmup', 'circuit-0', 'circuit-1', 'circuit-2', 'cooldown']);
+  });
+});
+
+// The card and the player's finish both read it. A walk between two circuits is an exercise, and so is a pair done once.
+describe('counting circuits', () => {
+  const several = (circuits, ids) =>
+    circuitRoutine({ circuits, exercises: ids.map((circuitId, i) => ({ id: i, exerciseId: i, exerciseName: `Move ${i}`, stepMode: 'countdown', durationSeconds: 30, section: 'main', circuitId })) });
+
+  it('counts what repeats with several exercises, or has a name of its own', () => {
+    expect(roundsLabel(circuitRoutine())).toBe('2 circuits');
+    expect(roundsLabel(several([{ id: 1, rounds: 3 }, { id: 2, rounds: 1 }, { id: 3, rounds: 3 }], [1, 1, 2, 3, 3]))).toBe('2 circuits');
+    expect(roundsLabel(several([{ id: 1, rounds: 3 }, { id: 2, rounds: 1 }], [1, 1, 2, 2]))).toBe('1 circuit');
+    expect(roundsLabel(several([{ id: 1, rounds: 3 }, { id: 2, rounds: 1, name: 'Finisher' }], [1, 1, 2, 2]))).toBe('2 circuits');
+    expect(roundsLabel(several([{ id: 1, rounds: 3 }, { id: 2, rounds: 4 }], [1, 2]))).toBeNull();
   });
 });
 
