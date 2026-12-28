@@ -32,8 +32,9 @@ async function routineOf(request: Parameters<typeof signedIn>[1], signed: Signed
   return { personId, routineId };
 }
 
-async function openCoverSheet(page: Page) {
-  await page.goto('/app/routines');
+// From the routines list, or from the routine's own page: both have the same ⋯.
+async function openCoverSheet(page: Page, from = '/app/routines') {
+  await page.goto(from);
   await page.getByRole('button', { name: new RegExp(`More.*${NAME}`) }).click();
   await page.getByRole('button', { name: /^Cover photo/ }).click();
   return page.getByRole('dialog', { name: 'Cover photo' });
@@ -108,8 +109,9 @@ test('a creator adds, moves and removes a cover photo, and a copy follows only w
   await fran.getByRole('button', { name: 'Update my copy' }).click();
   await expect.poll(() => cover(fran).getAttribute('style')).toBe(zoomed);
 
-  // Taken off, it goes from Pat's and stays on Fran's, with nothing to update.
-  const last = await openCoverSheet(page);
+  // Taken off, from the routine's own page this time, it goes from Pat's and stays on Fran's, with nothing
+  // to update.
+  const last = await openCoverSheet(page, `/app/routines/${routineId}`);
   await last.getByRole('button', { name: 'Remove' }).click();
   await page.getByRole('dialog', { name: 'Remove cover photo?' }).getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByText('Cover photo removed')).toBeVisible();
