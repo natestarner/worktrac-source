@@ -343,6 +343,16 @@ light and dark by the visitor's theme, as it does for the offline phone.
 
 Never put them in Apple's device frame, and never commit one of those frames here.
 
+### The Apple Watch
+
+`watch-log.png`, `watch-people.png` and `watch-timed.png` are the Watch app's own screens with the demo household, the
+same captures as the App Store's Watch pictures (416 x 496, from CI's Watch simulator: `scripts/watch-screens.sh`).
+Retake them together. They sit in **a watch we drew**, `assets/watch.svg`, never Apple's product image, which is
+for the App Store pictures only. `.watch__screen` repeats the drawing's glass as percentages, so change both.
+
+The section claims only what the Watch app in the App Store does. Two limits to keep in the words: it needs an
+iPhone, and the tap when rest is up needs Apple Health allowed.
+
 ### The household clip
 
 "Everyone's in the huddle" plays nine seconds of the real app on a phone, in the hero's phone frame:

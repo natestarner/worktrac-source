@@ -186,8 +186,8 @@ Every image in `marketing/assets/shots/` and the link preview `assets/og-image-<
 `e2e/tools/marketing-demo-shots.mjs`, captured from the demo household (Alex, Sam, Jordan) in
 the SCREENSHOT account (`screenshot_demo.txt`; refresh it first with `demo-household.mjs
 --replace`, docs/app-store-submission.md), the same people the App Store screenshots show. **Don't add a capture from anywhere else**
-(an on-device photo, a real family's account; the one exception is the Home Screen widgets, which iOS draws
-and `mobile-ci.yml` captures with sample data: `docs/marketing-site.md`, "The widgets"): it brings back mismatched names and a real family on
+(an on-device photo, a real family's account; the exceptions are the Home Screen widgets and the Apple Watch screens,
+which CI captures with sample data: `docs/marketing-site.md`, "The widgets" and "The Apple Watch"): it brings back mismatched names and a real family on
 a public page, which is what this replaced on 2026-10-27.
 
 - **Never capture from the reviewer's account** (`reviewer_demo.txt`): App Review signs in to it,

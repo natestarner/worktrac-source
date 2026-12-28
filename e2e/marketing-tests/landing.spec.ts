@@ -380,6 +380,25 @@ test.describe('marketing landing page', () => {
     }
   });
 
+  // The watch is our own drawing with a real screen laid over its glass, so the two can drift apart. And the
+  // two limits have to stay in the words: it needs an iPhone, and the wrist tap needs Apple Health.
+  test('the Apple Watch section keeps each screen on its glass, and says what it needs', async ({ page }) => {
+    await page.goto('/');
+    const section = page.locator('section', { has: page.getByRole('heading', { name: 'The whole room, on your wrist' }) });
+    await expect(section).toContainText('Needs an iPhone.');
+    await expect(section).toContainText('Allow Apple Health, and your wrist gets a tap when rest is up.');
+    await expect(section.locator('.watch')).toHaveCount(3);
+    for (const watch of await section.locator('.watch').all()) {
+      const box = (await watch.locator('.watch__case').boundingBox())!;
+      const screen = (await watch.locator('.watch__screen').boundingBox())!;
+      // The glass in assets/watch.svg: x 17 to 393 and y 187 to 633, of 430 x 820.
+      expect(screen.x).toBeGreaterThan(box.x + (box.width * 17) / 430);
+      expect(screen.x + screen.width).toBeLessThan(box.x + (box.width * 393) / 430);
+      expect(screen.y).toBeGreaterThan(box.y + (box.height * 187) / 820);
+      expect(screen.y + screen.height).toBeLessThan(box.y + (box.height * 633) / 820);
+    }
+  });
+
   // The hero photo's one hard rule: the device (an iPad on desktop, an iPhone at 1000px and below)
   // covers the dad's face, at every screen size. The first mockup only managed it at one width: the
   // photo was cropped by the viewport's shape and the phone placed by the page's, so his whole face
