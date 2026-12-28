@@ -942,7 +942,7 @@ describe('RoutineBuilder: rounds and sections', () => {
     openTiming();
     fireEvent.click(screen.getByRole('button', { name: 'Rest between rounds 1:00' }));
     const sheet = screen.getByRole('dialog', { name: 'Rest between rounds' });
-    fireEvent.click(within(sheet).getByRole('checkbox', { name: 'Until ready' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Until ready' }));
     fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
     expect(screen.getByRole('button', { name: 'Rest between rounds Until ready' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
@@ -964,26 +964,33 @@ describe('RoutineBuilder: rounds and sections', () => {
     ]);
   });
 
-  it('unticks Until ready as soon as a time is picked, and the X keeps neither (Duet, Dec 11)', () => {
-    useRoutines.mockReturnValue({ routines: [{ ...circuit, roundRestUntilReady: true }], loading: false, refetch: vi.fn() });
+  // Nate, Dec 28: a checkbox above a wheel at 0:00 was not the switch an exercise's own sheet has.
+  it('switches the rest between rounds to a Countdown and back, and the X keeps neither (Duet, Dec 11)', () => {
+    useRoutines.mockReturnValue({
+      routines: [{ ...circuit, roundRestSeconds: null, roundRestUntilReady: true }],
+      loading: false,
+      refetch: vi.fn(),
+    });
     renderAt('/app/routines/30/edit');
     openTiming();
-    fireEvent.click(screen.getByRole('button', { name: 'Rest between rounds Until ready' }));
-    const sheet = screen.getByRole('dialog', { name: 'Rest between rounds' });
-    const ready = within(sheet).getByRole('checkbox', { name: 'Until ready' });
-    expect(ready).toBeChecked();
-    fireEvent.keyDown(within(sheet).getByRole('listbox', { name: 'Seconds' }), { key: '4' });
-    fireEvent.keyDown(within(sheet).getByRole('listbox', { name: 'Seconds' }), { key: '5' });
-    expect(ready).not.toBeChecked();
+    const open = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Rest between rounds Until ready' }));
+      return within(screen.getByRole('dialog', { name: 'Rest between rounds' }));
+    };
+    let sheet = open();
+    expect(sheet.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(sheet.getByRole('button', { name: 'Until ready' })).toHaveAttribute('aria-pressed', 'true');
+    expect(sheet.getByText('Waits for a tap before the next round.')).toBeInTheDocument();
+    expect(sheet.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(sheet.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
+    fireEvent.click(sheet.getByRole('button', { name: 'Countdown' }));
+    expect(sheet.getByRole('option', { name: '1', selected: true })).toBeInTheDocument();
     // Nothing is decided until Done: closing keeps Until ready.
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
-    expect(screen.getByRole('button', { name: 'Rest between rounds Until ready' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Rest between rounds Until ready' }));
-    const again = screen.getByRole('dialog', { name: 'Rest between rounds' });
-    fireEvent.keyDown(within(again).getByRole('listbox', { name: 'Seconds' }), { key: '4' });
-    fireEvent.keyDown(within(again).getByRole('listbox', { name: 'Seconds' }), { key: '5' });
-    fireEvent.click(within(again).getByRole('button', { name: 'Done' }));
-    expect(screen.getByRole('button', { name: /^Rest between rounds 1:45$|^Rest between rounds 0:45$/ })).toBeInTheDocument();
+    fireEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    sheet = open();
+    fireEvent.click(sheet.getByRole('button', { name: 'Countdown' }));
+    fireEvent.click(sheet.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: 'Rest between rounds 1:00' })).toBeInTheDocument();
   });
 
   it('keeps the focus on a grip whose arrow moved it into another section (Duet, Dec 11)', () => {
@@ -1245,6 +1252,46 @@ describe('RoutineBuilder: circuits', () => {
     press('Done');
     const { exercises } = await saved();
     expect(exercises.map((e) => e.durationSeconds)).toEqual([30, 30, 40, 40]);
+  });
+
+  // Nate, Dec 28: the same switch as on an exercise's own sheet, and the time isn't lost on the way.
+  it('switches a circuit’s time between Countdown and Until done without losing it', async () => {
+    open(two);
+    press('Edit Strength, 3 rounds');
+    const time = (kind) => {
+      press(new RegExp(`^Time per exercise ${kind}`));
+      return within(screen.getByRole('dialog', { name: 'Time per exercise' }));
+    };
+    let sheet = time('0:40');
+    press('Until done', sheet);
+    expect(sheet.getByText('Shows the target and waits for a tap.')).toBeInTheDocument();
+    expect(sheet.queryByRole('listbox')).not.toBeInTheDocument();
+    press('Countdown', sheet);
+    expect(within(sheet.getByRole('listbox', { name: 'Seconds' })).getByRole('option', { selected: true })).toHaveTextContent('40');
+    press('Until done', sheet);
+    press('Done', sheet);
+    // Opened again, it still has the time from before.
+    sheet = time('Until done');
+    press('Countdown', sheet);
+    press('Done', sheet);
+    press(/^Time per exercise 0:40/);
+    press('Until done', within(screen.getByRole('dialog', { name: 'Time per exercise' })));
+    press('Done', within(screen.getByRole('dialog', { name: 'Time per exercise' })));
+    press('Done');
+    expect((await saved()).exercises.slice(0, 2)).toMatchObject([
+      { stepMode: 'until_done', durationSeconds: 40 },
+      { stepMode: 'until_done', durationSeconds: 40 },
+    ]);
+  });
+
+  it('starts a circuit that never had a time at 0:30, not 0:00', () => {
+    open({ ...two, exercises: two.exercises.map((e) => ({ ...e, stepMode: 'until_done', durationSeconds: null })) });
+    press('Edit Strength, 3 rounds');
+    press(/^Time per exercise Until done/);
+    const sheet = within(screen.getByRole('dialog', { name: 'Time per exercise' }));
+    press('Countdown', sheet);
+    press('Done', sheet);
+    expect(screen.getByRole('button', { name: /^Time per exercise 0:30/ })).toBeInTheDocument();
   });
 
   it('moves a step out of its circuit and into the next with its grip, and says which', () => {

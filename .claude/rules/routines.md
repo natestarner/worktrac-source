@@ -170,6 +170,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - Turning Timed off keeps the times and rests, hidden.
 - **`timedSteps.js` is the one home** for defaults, rests, totals, summaries and the Target line. No
   rest after a section's last step.
+- What can wait for a tap has one switch, Countdown / Until done (Until ready for a rest), and the wheel shows only
+  under Countdown, never at 0:00. Switching keeps the time (`CircuitSheet.jsx#CircuitTimeSheet`; Nate, Dec 28).
 - A Countdown with no time warns at Start and runs as Until done; nothing is saved.
 - Say "Step note", never just "Note" (`coaching.md`). Both kinds of routine have it.
 - Each circuit of the Workout repeats its own rounds; warm-up and cool-down play once. Steps are read in section order on both

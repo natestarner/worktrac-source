@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import {
   CIRCUIT_NAME_MAX,
   COUNTDOWN,
+  COUNTDOWN_SECONDS,
   UNTIL_DONE,
   countsSets,
   restText,
@@ -13,6 +14,7 @@ import DurationPickerSheet from '../shared/DurationPickerSheet';
 import Input from '../shared/Input';
 import { IconPencil } from '../shared/icons';
 import Modal from '../shared/Modal';
+import SegmentedToggle from '../shared/SegmentedToggle';
 import { titleOf } from './BuilderBoxes';
 import SettingButton from './SettingButton';
 
@@ -165,9 +167,13 @@ function exceptionsOf({ mixed, hasUsual, others }, nameOf) {
   return others.map(({ step, text }) => ({ name: nameOf(step), text }));
 }
 
+// What the rest before a new round starts at when it was Until ready and never had a time.
+const REST_SECONDS = 60;
+
 // One time or rest of a box, on the app's own wheel: 'time' and 'rest' go to every exercise in it, 'round' is
-// between its rounds and 'after' before the next circuit. Until done and Until ready are this sheet's own until
-// Done, like the wheel, and picking a time unticks them at once (Duet, Dec 11).
+// between its rounds and 'after' before the next circuit. What can also wait for a tap has the switch of an
+// exercise's own sheet above it (Nate, Dec 28), and the wheel only while it counts down. All of it is this
+// sheet's own until Done.
 export function CircuitTimeSheet({ field, group, nextName, nameOf, onEvery, onChange, onClose }) {
   const { circuit, index, steps } = group;
   const list = steps.map(({ step }) => step);
@@ -181,14 +187,17 @@ export function CircuitTimeSheet({ field, group, nextName, nameOf, onEvery, onCh
     after: { title: `Rest before ${nextName}`, seconds: circuit?.restAfterSeconds, waits: circuit?.restAfterUntilReady },
   }[field];
   const [waiting, setWaiting] = useState(waits === true);
-  const [picked, setPicked] = useState(false);
+  const isTime = field === 'time';
+  // Never 0:00 for what had no time yet. A rest that counts down can be none, so that one stays 0:00.
+  const start = seconds || (isTime ? COUNTDOWN_SECONDS : waits ? REST_SECONDS : 0);
 
   function save(value) {
-    // Done with the wheel untouched keeps the time as it was, hidden under Until ready.
-    const time = !picked && !timing ? (seconds ?? null) : value > 0 ? value : null;
-    if (field === 'time') {
-      if (waiting) onEvery({ stepMode: UNTIL_DONE });
-      else if (time) onEvery({ stepMode: COUNTDOWN, durationSeconds: time });
+    // While it waits, a time somebody set is kept for when it counts down again; the one it started at isn't.
+    const time = waiting && value === start ? (seconds ?? null) : value;
+    if (isTime) {
+      const kept = time > 0 ? { durationSeconds: time } : {};
+      if (waiting) onEvery(value === start ? { stepMode: UNTIL_DONE } : { stepMode: UNTIL_DONE, ...kept });
+      else if (time) onEvery({ stepMode: COUNTDOWN, ...kept });
     } else if (field === 'rest') onEvery({ restAfterSeconds: time });
     else if (field === 'round') onChange(index, { roundRestSeconds: time, roundRestUntilReady: waiting });
     else onChange(index, { restAfterSeconds: time, restAfterUntilReady: waiting });
@@ -198,28 +207,34 @@ export function CircuitTimeSheet({ field, group, nextName, nameOf, onEvery, onCh
   return (
     <DurationPickerSheet
       title={title}
-      valueSeconds={seconds ?? 0}
-      clearable={field !== 'time'}
+      valueSeconds={start}
+      wheel={!waiting}
+      clearable={!isTime}
       doneLabel={timing?.mixed ? `Use for ${asked === 2 ? 'both' : `all ${asked}`}` : 'Done'}
-      onDraftChange={(value) => {
-        setPicked(true);
-        if (value > 0) setWaiting(false);
-      }}
       onChange={save}
       onClose={onClose}
     >
       {timing?.mixed && <p className="circuit-replaces">{replacesText(timing, nameOf, field)}</p>}
       {field !== 'rest' && (
-        <label className="routine-builder-toggle routine-round-ready">
-          <input type="checkbox" checked={waiting} onChange={(e) => setWaiting(e.target.checked)} aria-label={field === 'time' ? 'Until done' : 'Until ready'} />
-          <span>
-            <strong>{field === 'time' ? 'Until done' : 'Until ready'}</strong>
-            <br />
-            <span>
-              {field === 'time' ? 'No countdown. Waits for a tap.' : `Waits for a tap before ${field === 'round' ? `the next ${round}` : nextName}.`}
-            </span>
-          </span>
-        </label>
+        <div className="circuit-time-kind">
+          <SegmentedToggle
+            fill
+            ariaLabel={`${title}: kind`}
+            value={waiting}
+            onChange={setWaiting}
+            options={[
+              { label: 'Countdown', value: false },
+              { label: isTime ? 'Until done' : 'Until ready', value: true },
+            ]}
+          />
+          <p className="routine-step-setting-hint">
+            {!waiting
+              ? 'Counts down and moves on by itself.'
+              : isTime
+                ? 'Shows the target and waits for a tap.'
+                : `Waits for a tap before ${field === 'round' ? `the next ${round}` : nextName}.`}
+          </p>
+        </div>
       )}
     </DurationPickerSheet>
   );
