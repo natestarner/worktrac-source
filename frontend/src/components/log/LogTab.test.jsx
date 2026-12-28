@@ -67,9 +67,11 @@ let mockGallery = { creator: null, routines: [], loading: false };
 vi.mock('../../hooks/useGallery', () => ({ useGallery: () => mockGallery }));
 vi.mock('../../api/sessions', () => ({ endWorkout: vi.fn().mockResolvedValue(), editSession: vi.fn() }));
 vi.mock('./ExercisePicker', () => ({
-  default: ({ onAddExercise, onOpenSearch, onSelectExercise, routines, onStartRoutine }) => (
+  default: ({ onAddExercise, onOpenSearch, onSelectExercise, routines, onStartRoutine, programCard, programRoutineId }) => (
     <div>
       exercise-picker
+      {programCard && <span>{`program shows routine ${programRoutineId}`}</span>}
+      {!programCard && programRoutineId != null && 'left out with no card for it'}
       {routines?.map((r) => (
         <button key={r.id} onClick={() => onStartRoutine(r)}>{`mock-start ${r.name}`}</button>
       ))}
@@ -851,7 +853,7 @@ describe('the ready-made shelf', () => {
   // A program's own routines aren't on the Routines list, so somebody doing one can have no routine: its next workout
   // leads the page, not other workouts to try.
   it('is not offered to somebody doing a program, nor before it is known whether they are', () => {
-    const doing = { id: 5, name: 'Strong Start', routineIds: [], workouts: [], entries: [], weeks: 1, timesAround: 1 };
+    const doing = { id: 5, name: 'Strong Start', workouts: [], weeks: [], timesAround: 1 };
     try {
       for (const state of [{ programs: [doing], active: doing }, { programs: [], active: null, loading: true }]) {
         mockPrograms = state;
@@ -860,6 +862,25 @@ describe('the ready-made shelf', () => {
         expect(screen.queryByText(/For faster exercise logging/)).not.toBeInTheDocument();
         unmount();
       }
+    } finally {
+      mockPrograms = { programs: [], active: null };
+    }
+  });
+
+  // Decided by Nate, 2026-12-28: a program's next workout is on Log once.
+  it('says which routine the program’s card starts, only while the card is there', () => {
+    const doing = {
+      id: 5, name: 'Strong Start', timesAround: 1, people: [1], mine: { entries: [] },
+      workouts: [{ id: 11, week: 1, routineId: 40, name: 'Legs' }, { id: 12, week: 1, routineId: 41, name: 'Push' }],
+    };
+    mockPrograms = { programs: [doing], active: doing };
+    try {
+      const { unmount } = render(logRoutesFor());
+      expect(screen.getByText('program shows routine 40')).toBeInTheDocument();
+      unmount();
+      mockCanWrite = false;
+      render(logRoutesFor());
+      expect(screen.queryByText(/program shows routine|left out with no card/)).not.toBeInTheDocument();
     } finally {
       mockPrograms = { programs: [], active: null };
     }

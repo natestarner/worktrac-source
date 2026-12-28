@@ -16,7 +16,7 @@ import { useTags } from '../../hooks/useTags';
 import { useRoutines } from '../../hooks/useRoutines';
 import { usePrograms } from '../../hooks/usePrograms';
 import { routineForSlot } from '../../utils/programNumbers';
-import { programWorkoutOf } from '../../utils/programPlan';
+import { planOf, programWorkoutOf } from '../../utils/programPlan';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useHistory } from '../../hooks/useHistory';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -672,6 +672,9 @@ export default function LogTab() {
     askToEndRoutine();
   }
 
+  const showsProgram = !!program && canWriteActive && !editingSession && !activeRoutine && !inPlayer;
+  const unsavedRoutineId = isDraftDirty(routineDraft) ? routineDraft.routineId : null;
+
   return (
     <div>
       {/* The Log page. Hidden, never unmounted, while the search screen is up: lists keep their
@@ -877,7 +880,7 @@ export default function LogTab() {
               routines={canWriteActive && !editingSession ? routines : NO_ROUTINES}
               // The program they are doing, above the routines, on the same terms.
               programCard={
-                program && canWriteActive && !editingSession && !activeRoutine && !inPlayer ? (
+                showsProgram ? (
                   <ProgramNext
                     program={program}
                     routines={everyRoutine}
@@ -886,11 +889,13 @@ export default function LogTab() {
                     onOpen={() => openProgram(program.id)}
                     onOpenRoutine={openRoutinePage}
                     onStart={handleStartRoutine}
+                    unsavedRoutineId={unsavedRoutineId}
                   />
                 ) : null
               }
+              programRoutineId={showsProgram ? planOf(program).next?.workout.routineId : null}
               // Starting a routine runs its SAVED version, so one with unsaved edits says so.
-              unsavedRoutineId={isDraftDirty(routineDraft) ? routineDraft.routineId : null}
+              unsavedRoutineId={unsavedRoutineId}
               loading={personExercisesLoading}
               catalog={catalog}
               catalogLoading={catalogLoading}
