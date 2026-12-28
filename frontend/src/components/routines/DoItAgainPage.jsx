@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAppState } from '../../context/AppStateContext';
@@ -85,11 +85,19 @@ export default function DoItAgainPage() {
 function AgainBar({ draft, routines, personId, exerciseById }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { account } = useAuth();
+  const { account, people } = useAuth();
   const { showToast } = useUI();
   const { openDraft } = useOpenBuilder(routines);
   const { startRoutine } = useRoutineStart();
   const { online, pending, run } = useGatedMutation();
+  // Who is on screen with this page, nobody once it is left: the save can take seconds (as SharedRoutinePage's Add).
+  const hereFor = useRef(null);
+  useEffect(() => {
+    hereFor.current = personId;
+    return () => {
+      hereFor.current = null;
+    };
+  }, [personId]);
 
   const start = run(
     async () => {
@@ -100,6 +108,13 @@ function AgainBar({ draft, routines, personId, exerciseById }) {
       queryClient.setQueryData(queryKeys.routines(personId), (list) =>
         Array.isArray(list) && !list.some((r) => r.id === routine.id) ? [routine, ...list] : list,
       );
+      if (hereFor.current !== personId) {
+        // They went on to something else, or to someone else, while it saved: say so and leave them there, with
+        // nothing begun.
+        const name = (people ?? []).find((p) => p.id === personId)?.name;
+        showToast(`Saved ${routine.name} to ${name ? `${name}'s` : 'your'} routines`);
+        return;
+      }
       showToast(`Saved ${routine.name} to your routines`);
       // Back from the first exercise is the routine's own page, never this one, whose Start would save it twice.
       navigate(routinePagePath(routine.id), { replace: true, state: { from: 'log' } });
