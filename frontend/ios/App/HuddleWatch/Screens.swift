@@ -344,7 +344,8 @@ struct StartView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(routine.name).font(.headline).lineLimit(2)
                 if let program = routine.nextIn {
-                    Text("Next in \(program)").font(.footnote).foregroundStyle(Color.ready).lineLimit(2)
+                    // While a workout runs, "Now" is the one line in color.
+                    Text("Next in \(program)").font(.footnote).foregroundStyle(training ? Color.muted : Color.ready).lineLimit(2)
                 } else {
                     Text(Self.detail(routine)).font(.footnote).foregroundStyle(Color.muted).lineLimit(1)
                 }
