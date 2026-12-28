@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { easyEnough, nextTarget, offerTaken, offerText, rememberedWeights, setRemembers, takeOffer, targetAtLine } from './nextWeights';
+import { easyEnough, liftedElsewhere, nextTarget, offerReason, offerTaken, offerText, rememberedWeights, setRemembers, takeOffer, targetAtLine } from './nextWeights';
 
 const step = (over = {}) => ({ id: 31, exerciseId: 1, exerciseName: 'Goblet Squat', targetWeight: null, targetReps: null, targetUnit: null, targetSets: null, ownTarget: true, ...over });
 const routine = (over) => ({ id: 5, exercises: [step(over)] });
@@ -121,6 +121,50 @@ describe('a little more next time', () => {
   it('says what it is', () => {
     expect(offerText({ weight: 32.5, unit: 'lb' })).toBe('32.5 lb next time');
     expect(offerText({ weight: 10, reps: 9, unit: 'lb' })).toBe('9 reps next time');
+  });
+});
+
+describe('a step up for what they lift outside the routine', () => {
+  const now = Date.parse('2026-12-27T18:00:00Z');
+  const ago = (days) => new Date(now - days * 86_400_000).toISOString();
+  const lift = (weight, reps, over = {}) => ({ weight, reps, unit: 'lb', ...over });
+  const workout = (days, ...sets) => ({ startedAt: ago(days), entries: [{ exerciseId: 1, sets }] });
+  const offer = (sessions, { l = line([[25, 10], [25, 9]]), over, ...options } = {}) =>
+    liftedElsewhere(targetAtLine(routine(over), l), l, { ...STEP, sessions, now, ...options });
+
+  it('is one step, never the weight lifted there, and says which set it goes by', () => {
+    expect(offer([workout(2, lift(45, 12), lift(50, 6))])).toEqual({ weight: 27.5, unit: 'lb', saw: { ...lift(45, 12), startedAt: ago(2) } });
+    expect(offer([workout(2, lift(20, 12, { unit: 'kg' }))])).toMatchObject({ weight: 27.5, unit: 'lb' });
+  });
+
+  it('goes by 12 reps or more, at the weight it offers, in the last four weeks', () => {
+    expect(offer([workout(2, lift(45, 11))])).toBeNull();
+    expect(offer([workout(2, lift(26, 15))])).toBeNull();
+    expect(offer([workout(27, lift(45, 12))])).not.toBeNull();
+    expect(offer([workout(28, lift(45, 12))])).toBeNull();
+  });
+
+  it('goes by nothing done in a timed routine, a warm-up, or a number nobody knew', () => {
+    for (const over of [{ elapsedSeconds: 40 }, { warmup: true }, { repsNotRecorded: true }, { weightNotRecorded: true }]) {
+      expect(offer([workout(2, lift(45, 12, over))])).toBeNull();
+    }
+  });
+
+  it('is not for a weight that was hard enough here, planned reps, or a weight a trainer planned', () => {
+    const lifted = [workout(2, lift(45, 12))];
+    expect(offer(lifted, { l: line([[25, 10], [25, 7]]) })).toBeNull();
+    expect(offer(lifted, { over: { targetReps: 12 } })).toBeNull();
+    const planned = { targetWeight: 25, targetUnit: 'lb' };
+    expect(offer(lifted, { over: planned })).not.toBeNull();
+    expect(offer(lifted, { over: planned, keepPlanned: true })).toBeNull();
+    expect(offer(lifted, { loadType: 'assisted' })).toBeNull();
+  });
+
+  it('gives its reason, and an easy round needs none', () => {
+    const today = new Date().toISOString();
+    expect(offerReason({ saw: { ...lift(45, 12), startedAt: today } })).toBe('You did 45 lb × 12 today');
+    expect(offerReason({ saw: { ...lift(45, 12), startedAt: '2026-01-05T12:00:00' } })).toBe('You did 45 lb × 12 on Jan 5');
+    expect(offerReason({ weight: 32.5, unit: 'lb' })).toBeNull();
   });
 });
 

@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { namesText, stepNumberAt } from '../../utils/groupRun';
 import { useQueryClient } from '@tanstack/react-query';
@@ -11,10 +11,12 @@ import { useGoBack } from '../../hooks/useGoBack';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
+import { useHistoryWithLive } from '../../hooks/useStatsFromHistory';
 import { useStepperIncrements } from '../../hooks/useStepperIncrements';
 import { useSuggestedWeights } from '../../hooks/useSuggestedWeights';
 import { dispatchDurableWrite, LOG_SET_MUTATION_KEY } from '../../lib/queryClient';
 import { isSessionEnded } from '../../lib/endedSessions';
+import { flattenHistory } from '../../lib/historySync';
 import { queryKeys } from '../../api/queryKeys';
 import {
   askText,
@@ -43,7 +45,8 @@ import {
 import { stepOptions, targetFor } from '../../utils/stepAlternatives';
 import { keepStepChoice } from '../../lib/stepChoice';
 import { raiseTargets } from '../../lib/raiseTarget';
-import { easyEnough, nextTarget, offerTaken, offerText, rememberedWeights, remembers, setRemembers, takeOffer, targetAtLine } from '../../utils/nextWeights';
+import { madeBefore, noteMade } from '../../lib/outsideOffers';
+import { easyEnough, liftedElsewhere, nextTarget, offerReason, offerTaken, offerText, rememberedWeights, remembers, setRemembers, takeOffer, targetAtLine } from '../../utils/nextWeights';
 import { routineForSlot } from '../../utils/programNumbers';
 import { planIncludes } from '../../utils/planFeatures';
 import SwapSheet from '../swap/SwapSheet';
@@ -498,16 +501,43 @@ function PersonReview({ run, personId, lines, rounds, byId, who, keepPlanned, on
   const { weightIncrement } = useStepperIncrements(personId);
   const suggests = useSuggestedWeights(personId);
   const { programs } = usePrograms(personId);
-  const { program } = run.people.find((p) => String(p.personId) === String(personId)) ?? {};
+  const { program, runKey } = run.people.find((p) => String(p.personId) === String(personId)) ?? {};
   const routine = routineForSlot(everyRoutine.find((r) => String(r.id) === String(run.routineId)), program, programs);
   const targets = new Map(lines.map((line) => [line.key, targetAtLine(routine, line, run.keep?.[personId])]));
 
+  // What they have lifted, the sets still waiting to sync included, for the offer that goes by it.
+  const { history, live } = useHistoryWithLive(personId);
+  const lifted = useMemo(() => {
+    const sessions = flattenHistory(history.history);
+    return live ? [live, ...sessions.filter((s) => s.id !== live.id)] : sessions;
+  }, [history.history, live]);
+  const offers = new Map(suggests ? lines.map((line) => [line.key, offerFor(line)]) : []);
+
+  function offerFor(line) {
+    const target = targets.get(line.key);
+    const how = { weightStep: weightIncrement, loadType: loadTypeOf(byId.get(String(line.exerciseId))) };
+    const easy = easyEnough(target, line, how);
+    if (easy) return easy;
+    const elsewhere = liftedElsewhere(target, line, { ...how, sessions: lifted, keepPlanned });
+    return elsewhere && !madeBefore({ personId, runKey, line }, elsewhere) ? elsewhere : null;
+  }
+
+  // Once on screen it has been made, whatever they do with it.
+  useEffect(() => {
+    noteMade(lines.filter((line) => offers.get(line.key)?.saw).map((line) => ({ personId, runKey, line, offer: offers.get(line.key) })));
+  });
+
   function nextOf(line) {
-    const loadType = loadTypeOf(byId.get(String(line.exerciseId)));
-    const offer = suggests ? easyEnough(targets.get(line.key), line, { weightStep: weightIncrement, loadType }) : null;
+    const offer = offers.get(line.key);
     if (!offer) return null;
     const take = (value) => onChange((current) => takeOffer(current, personId, line, value));
-    return { text: offerText(offer), taken: offerTaken(run, personId, line) != null, onTake: () => take(offer), onUndo: () => take(null) };
+    return {
+      text: offerText(offer),
+      why: offerReason(offer),
+      taken: offerTaken(run, personId, line) != null,
+      onTake: () => take(offer),
+      onUndo: () => take(null),
+    };
   }
 
   const remember = remembers(run, personId);
@@ -590,7 +620,7 @@ function LineNumbers({ text }) {
     ));
 }
 
-// `next`: a little more next time ({ text, taken, onTake, onUndo }), under the line and never in its button.
+// `next`: a little more next time ({ text, why, taken, onTake, onUndo }), under the line and never in its button.
 function ReviewLine({ line, exercise, who, next, onOpen }) {
   const { text, state } = lineText(line);
   const need = state === 'need';
@@ -633,10 +663,13 @@ function ReviewLine({ line, exercise, who, next, onOpen }) {
               </button>
             </>
           ) : (
-            <button type="button" className="target-offer pressable" aria-label={`${line.exerciseName}: try ${next.text}`} onClick={next.onTake}>
-              <IconArrowUp size={14} />
-              Try {next.text}
-            </button>
+            <>
+              <button type="button" className="target-offer pressable" aria-label={`${line.exerciseName}: try ${next.text}`} onClick={next.onTake}>
+                <IconArrowUp size={14} />
+                Try {next.text}
+              </button>
+              {next.why && <small className="review-next-why">{next.why}</small>}
+            </>
           )}
         </div>
       )}

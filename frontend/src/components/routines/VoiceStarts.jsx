@@ -42,7 +42,7 @@ export default function VoiceStarts() {
     taughtForRef.current = activePersonId;
     setVoiceRoutines(
       canStart
-        ? routines.map((r) => ({ id: r.id, name: r.name, detail: isTimedRoutine(r) ? 'Timed' : 'Self-paced' }))
+        ? listed(routines).map((r) => ({ id: r.id, name: r.name, detail: isTimedRoutine(r) ? 'Timed' : 'Self-paced' }))
         : [],
     );
   }, [activePersonId, canStart, routines]);
@@ -56,6 +56,9 @@ export default function VoiceStarts() {
   // has asked, and a second request replaces the first one's "Who's doing this?".
   return request ? <VoiceStart key={request.n} routineId={request.routineId} /> : null;
 }
+
+// A program's own routines are on no list (useRoutines), and one started by name would move no program on.
+const listed = (routines) => routines.filter((r) => r.programId == null);
 
 // The person's routine list as this device holds it, WITHOUT observing the query. An observer here
 // would be on every screen: it would refetch the list wherever the person is, on the web too, where

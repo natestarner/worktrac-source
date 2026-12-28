@@ -27,10 +27,33 @@ import { historyDigests } from '../utils/statsFromHistory';
 export const LIVE_WORKOUT_ID = null;
 
 export function useStatsFromHistory(personId) {
+  const { history, live } = useHistoryWithLive(personId);
+  const { historyWindow } = useHistoryWindow(personId);
+  const digests = useMemo(() => historyDigests(history.history, { live }), [history.history, live]);
+
+  const status = history.held ? 'ready' : history.isPaused || history.isError ? 'unavailable' : 'loading';
+
+  return {
+    digests,
+    // What the digests are made of, for a fold that needs only some of the sets (utils/routineTrends.js).
+    history: history.history,
+    live,
+    status,
+    historyWindow,
+    isFetching: history.isFetching,
+    isPaused: history.isPaused,
+    isError: history.isError,
+    updatedAt: history.updatedAt,
+    refetch: history.refetch,
+  };
+}
+
+// The two halves of it: useHistory's own answer, and the workout in progress while it holds a set History doesn't,
+// else null.
+export function useHistoryWithLive(personId) {
   // Fetched on open like the History tab (a stale History is re-checked by the ordinary sync --
   // usually one fingerprint check), so another device's change arrives when the screen is opened.
   const history = useHistory(personId, { synced: true });
-  const { historyWindow } = useHistoryWindow(personId);
   const { session: live } = useLiveSession(personId);
   const { exercises } = useExercises();
 
@@ -79,21 +102,5 @@ export function useStatsFromHistory(personId) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [history.history, pendingKey],
   );
-  const digests = useMemo(() => historyDigests(history.history, { live: unsynced }), [history.history, unsynced]);
-
-  const status = history.held ? 'ready' : history.isPaused || history.isError ? 'unavailable' : 'loading';
-
-  return {
-    digests,
-    // What the digests are made of, for a fold that needs only some of the sets (utils/routineTrends.js).
-    history: history.history,
-    live: unsynced,
-    status,
-    historyWindow,
-    isFetching: history.isFetching,
-    isPaused: history.isPaused,
-    isError: history.isError,
-    updatedAt: history.updatedAt,
-    refetch: history.refetch,
-  };
+  return { history, live: unsynced };
 }

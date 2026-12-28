@@ -320,7 +320,9 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 #   persister's own save a second later is what there was before. Queued writes are stored apart.
 # 104 with lib/programReminders.js (+2): who this device reminds on their training days. Storage refused or
 #   damaged reads as "off", which the switch then shows. No Huddle data is involved.
-EXPECTED_LIB_SWALLOWS=104
+# 106 with lib/outsideOffers.js (+2): which step up a timed routine's review has already offered. Storage refused
+#   or damaged means it is offered once more. The target it changes is an ordinary queued write.
+EXPECTED_LIB_SWALLOWS=106
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"

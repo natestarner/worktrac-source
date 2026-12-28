@@ -185,14 +185,16 @@ public class ProgramService {
         quotaService.requireProgramCapacity(access.accountId(), personId, programRepository.countByPerson_Id(personId));
         // Its routines name it, so it has to be there first.
         programRepository.saveAndFlush(program);
+        // Every routine before the first workout: saving a routine would also save the workouts added so far, which
+        // are then written again once they are in their places.
         Map<R, Routine> made = new HashMap<>();
         for (NewWorkout<R> row : workouts) {
-            Routine routine = made.get(row.routine());
-            if (routine == null) {
-                routine = make.apply(program, row.routine());
-                made.put(row.routine(), routine);
+            if (!made.containsKey(row.routine())) {
+                made.put(row.routine(), make.apply(program, row.routine()));
             }
-            program.getWorkouts().add(new ProgramWorkout(program, routine, row.sourceWorkoutId()));
+        }
+        for (NewWorkout<R> row : workouts) {
+            program.getWorkouts().add(new ProgramWorkout(program, made.get(row.routine()), row.sourceWorkoutId()));
             program.getWorkouts().getLast().moveTo(row.week(), program.getWorkouts().size() - 1);
         }
         arrange(program);

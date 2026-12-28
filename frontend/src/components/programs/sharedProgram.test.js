@@ -31,6 +31,12 @@ describe('a shared program', () => {
     expect(words(shared([PUSH], at([1, 0]), 4))).toBe('4 weeks · 1 workout a week · About 20 min');
   });
 
+  it('says No equipment when every exercise is done with bodyweight', () => {
+    const squat = (loadType) => shared([{ ...PUSH, exercises: [{ ...step('Air Squat', 60), loadType }] }], at([1, 0]));
+    expect(programFacts(programFromShared(squat('bodyweight'))).equipment).toBe('No equipment');
+    expect(programFacts(programFromShared(squat('external'))).equipment).toBeNull();
+  });
+
   it('is pictured by its workouts first, and then what else is in them', () => {
     const { routines } = programFromShared(shared([PUSH, LEGS], at([1, 0], [1, 1])));
     expect(programPicture(routines, 4).exercises.map((s) => s.exerciseName)).toEqual(['Dumbbell Floor Press', 'Dumbbell Goblet Squat', 'Plank']);

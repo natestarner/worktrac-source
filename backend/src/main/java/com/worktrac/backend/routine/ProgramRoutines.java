@@ -7,6 +7,7 @@ import com.worktrac.backend.exercise.ExerciseMuscles;
 import com.worktrac.backend.explore.Creator;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.person.Person;
+import org.hibernate.Hibernate;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
@@ -148,6 +149,18 @@ public class ProgramRoutines {
         /** Makes a copy in the program match its source again ({@link RoutineUpdateService}). */
         public void update(Routine copy, Routine source) {
             updateService.take(access, copy, source, own);
+        }
+    }
+
+    /**
+     * Reads these routines whole, in a handful of queries, before any is copied. Every save forgets which rows were
+     * read together, so from the second copy on each routine's circuits, tags and alternatives were read by themselves.
+     */
+    public void loadWhole(Collection<Long> ids) {
+        for (Routine routine : routineRepository.findWithStepsByIdIn(ids)) {
+            Hibernate.initialize(routine.getCircuits());
+            Hibernate.initialize(routine.getTags());
+            routine.getExercises().forEach(step -> Hibernate.initialize(step.getAlternatives()));
         }
     }
 

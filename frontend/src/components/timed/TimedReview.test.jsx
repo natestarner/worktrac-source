@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
 import { dispatchDurableWrite } from '../../lib/queryClient';
 import { endWorkoutNow } from '../../lib/endWorkout';
+import { getHistory } from '../../api/sessions';
 import { queryKeys } from '../../api/queryKeys';
 import { markSessionEnded } from '../../lib/endedSessions';
 
@@ -26,6 +27,7 @@ vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canW
 vi.mock('../../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), LOG_SET_MUTATION_KEY: ['logSet'], KEEP_STEP_CHOICE_MUTATION_KEY: ['keepStepChoice'], PROGRAM_ENTRY_MUTATION_KEY: ['programEntry'], RAISE_TARGET_MUTATION_KEY: ['raiseTarget'] }));
 // Ending a workout is lib/endWorkout's (EndWorkoutSheet shares it); here only whether Discard asks.
 let mockHasSets = false;
+vi.mock('../../api/sessions', async (actual) => ({ ...(await actual()), getHistory: vi.fn(), getLiveSession: vi.fn().mockResolvedValue(null) }));
 vi.mock('../../lib/endWorkout', () => ({ endWorkoutNow: vi.fn(), liveWorkoutHasSets: vi.fn(() => mockHasSets) }));
 
 const T0 = Date.parse('2026-12-07T18:00:00.000Z');
@@ -90,6 +92,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockCanWrite = () => true;
   localStorage.clear();
+  getHistory.mockResolvedValue([]);
   client = new QueryClient();
   useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }, { id: 8, name: 'Max' }], account: { defaultUnit: 'lb' } });
   useAppState.mockReturnValue({ endRoutineFor, activePersonId: 7 });
@@ -602,12 +605,12 @@ describe('TimedReview, somebody did another exercise', () => {
 describe('TimedReview, for next time', () => {
   const rounds = [0, 1].map((round) => ({ ...STEPS[1], stepId: 2, baseIndex: 0, round: round + 1, targets: {} }));
 
-  function open({ reps = [12, 12], planned = {}, plan = 'FREE', suggestWeights = true } = {}) {
+  function open({ reps = [12, 12], planned = {}, plan = 'FREE', suggestWeights = true, runKey = 'k7' } = {}) {
     useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate', suggestWeights }], account: { defaultUnit: 'lb', plan } });
     client.setQueryData(queryKeys.routines(7), [
       { id: 5, exercises: [{ id: 2, exerciseId: STEPS[1].exerciseId, exerciseName: STEPS[1].exerciseName, targetWeight: null, targetReps: null, ...planned }] },
     ]);
-    setRun([person(7)], { 0: { 7: did(40, 60_000) }, 1: { 7: did(40, 120_000) } });
+    setRun([{ ...person(7), runKey }], { 0: { 7: did(40, 60_000) }, 1: { 7: did(40, 120_000) } });
     play.run = { ...play.run, steps: rounds, rounds: 2, review: { 7: { 0: { weight: 30, reps: reps[0] }, 1: { weight: 30, reps: reps[1] } } } };
     play.replace = vi.fn((fn) => {
       play = { ...play, run: fn(play.run) };
@@ -657,6 +660,30 @@ describe('TimedReview, for next time', () => {
     open({ suggestWeights: false });
     expect(screen.queryByRole('button', { name: /next time/ })).toBeNull();
     expect(remember()).toBeInTheDocument();
+  });
+
+  // Once for a weight: somebody who lifts heavier on their own has the same reason in every workout.
+  it('offers one step up for what they lift outside the routine, says why, and only the once', async () => {
+    const startedAt = new Date().toISOString();
+    getHistory.mockResolvedValue([{ id: 90, startedAt, entries: [{ exerciseId: 22, sets: [{ weight: 45, reps: 12, unit: 'lb' }] }] }]);
+    const offer = () => screen.queryByRole('button', { name: /: try 32.5 lb next time$/ });
+    open({ reps: [10, 9] });
+    expect(await screen.findByText('You did 45 lb × 12 today')).toBeInTheDocument();
+    fireEvent.click(offer());
+    expect(screen.queryByText('You did 45 lb × 12 today')).toBeNull();
+    save();
+    expect(raised().map((v) => v.to)).toEqual([{ weight: 32.5, reps: null, unit: 'lb' }]);
+    cleanup();
+
+    open({ reps: [10, 9] }); // the same run, opened again after a reload
+    expect(await screen.findByText('You did 45 lb × 12 today')).toBeInTheDocument();
+    cleanup();
+
+    open({ reps: [10, 9], runKey: 'later' });
+    expect(offer()).toBeNull();
+    cleanup();
+    open({ reps: [12, 12], runKey: 'later still' }); // easy in the routine itself is another reason
+    expect(offer()).toBeInTheDocument();
   });
 
   it("leaves a trainer's planned weight alone", () => {

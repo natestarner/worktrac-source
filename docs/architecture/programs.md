@@ -109,6 +109,10 @@ requests: if the second fails the copy is there, on its page, with Start on it. 
 
 The routines come along inside the copy and stay off the Routines list: ten extra cards would bury the person's own.
 
+Measured with 60 workouts, each its own ten-step routine (2026-12-27): 740 trips to the database, all but about 20 of
+them the rows being written, one second on a laptop-sized server. The shared page is 15 trips and 194 KB.
+`ProgramRoutines#loadWhole` and saving every routine before the first workout took a third off.
+
 ### When its creator changes it
 
 The copy's page says "Huddle updated this program", and See what changed lists it. Nothing happens until the person

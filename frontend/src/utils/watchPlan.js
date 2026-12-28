@@ -4,7 +4,7 @@
 //
 // Built from what this device already holds, so it is the same in every connectivity mode.
 import { computePrefillDraft, convertWeight, isWorkingSet, setHasNumbers } from './formulas';
-import { lastKnownNumbers } from './exerciseSummaryFromHistory';
+import { isFromTimedRoutine, lastKnownNumbers } from './exerciseSummaryFromHistory';
 import { searchable } from './exerciseSearch';
 import { isTempExerciseId, resolveExerciseId } from '../lib/exerciseIdMap';
 import { isTempSetId, resolveSetId } from '../lib/setIdMap';
@@ -79,20 +79,25 @@ export function watchExercises(exercises) {
 
 // For each exercise, last time's sets and what came after it that day. One walk over a History that is
 // already newest first (exerciseSummaryFromHistory.js#deriveLastSession is the same rule for one): a workout
-// saved without any numbers gives way to the one before it that has some.
+// saved without any numbers gives way to the one before it that has some. The sets are what the Watch starts
+// from, so they are the last ones outside a timed routine where there are any (#startingSession).
 function lastTimes(history, liveSessionId) {
   const found = new Map();
+  const starts = new Map();
   for (const session of history ?? []) {
     if (liveSessionId && session.id === liveSessionId) continue;
     (session.entries ?? []).forEach((entry, i) => {
       const id = resolveExerciseId(entry.exerciseId);
       const known = found.get(id);
       const sets = (entry.sets ?? []).filter(isWorkingSet);
+      const own = starts.has(id) ? [] : sets.filter((set) => !isFromTimedRoutine(set));
+      if (own.some(setHasNumbers)) starts.set(id, own);
       const hasNumbers = sets.some(setHasNumbers);
       if (known && (known.hasNumbers || !hasNumbers)) return;
       found.set(id, { exerciseId: entry.exerciseId, sets, hasNumbers, then: session.entries[i + 1]?.exerciseId ?? null });
     });
   }
+  for (const [id, sets] of starts) found.get(id).sets = sets;
   return found;
 }
 

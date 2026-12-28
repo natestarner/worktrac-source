@@ -422,7 +422,8 @@ export default function HelpTab() {
         <p>
           Open an exercise and you get two steppers, weight and reps, and one big{' '}
           <T>Log set for&hellip;</T> button with the active person&rsquo;s name on it. The steppers
-          fill in from what you did last time, so a repeat set really is one tap. Press and hold{' '}
+          fill in from what you did last time, so a repeat set really is one tap. A timed routine keeps its own
+          weights, so its sets are passed over when you have others. Press and hold{' '}
           <T>&minus;</T> or <T>+</T> to run through numbers quickly instead of tapping one at a
           time; how big each tap or hold-step is can be set per person in{' '}
           <T>App settings</T> &rarr; <T>Steppers</T>.
@@ -1088,6 +1089,13 @@ export default function HelpTab() {
             you know it, or leave it: it still saves as done, with that number not recorded. Tap{' '}
             <T>Save</T> (<T>Save all</T> together) to save everyone&rsquo;s. A set you logged on the Log page
             during the routine shows as saved and is never logged twice.
+          </p>
+          <p>
+            <T>Remember these weights</T> keeps the weights you used for the next time you do this routine; the reps
+            are asked each time. They stay this routine&rsquo;s own: what you lift outside it doesn&rsquo;t change
+            them, and every set counts in your History and records either way. If a weight was easy, or you&rsquo;ve
+            lately done 12 reps with more on your own, the review offers one small step up, like{' '}
+            <T>Try 27.5 lb next time</T>. Tap it to take it, or leave it.
           </p>
           <p>
             Every step saves its time. A set with no weight or no reps recorded still counts as a set and a
