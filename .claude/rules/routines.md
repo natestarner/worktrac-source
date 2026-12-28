@@ -31,6 +31,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **Reorder takes the person's WHOLE list**, family routines included, else 400. It has its own
   endpoint. `RoutineDto` doesn't expose `sortOrder`.
 - Test ordering by creating AFTER a reorder; anything else passes against a column stuck at 0.
+- **The ⋯ is one menu, `useRoutineMenu`**, on the card and on the routine's page; every delete goes through
+  `useDeleteRoutine`. After one, the page goes back to the list it came from, else to Routines.
 - A copy onto its own person's list is renamed server-side (`copyName`).
 - **Reordering is a MODE**, gated on the way IN, with a local draft and one PUT on Done. A failed
   commit keeps the draft; an unchanged order writes nothing; a person switch drops it. Drag listeners
@@ -210,7 +212,7 @@ A program's sharing is `programs.md`; both use the same parts.
 - A link is `share_code`: 10 random characters from `SecureRandom`. Stopping clears it; sharing again
   makes a new one. The URL comes from the server.
 - **Who may share: `RoutineService#mayShare`** (`canShare`), enforced server-side. Not a routine a
-  trainer assigned. The card's ⋯ and the routine's page both show Share by it, with one `ShareSheet`.
+  trainer assigned. The ⋯ and the routine's page both show Share by it, with one `ShareSheet`.
   Notes go out with it, and the preview reads the public endpoint.
 - **A dead link is always a 404**, never a 403.
 - **Add makes one copy, never a second** (`alreadyHad`). `source_*` ids are not foreign keys. Unknown

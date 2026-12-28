@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useAuth } from '../../context/AuthContext';
-import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
@@ -25,7 +24,8 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import Skeleton from '../shared/Skeleton';
-import { IconClipboardList, IconLock, IconPlay, IconShare } from '../shared/icons';
+import IconButton from '../shared/IconButton';
+import { IconClipboardList, IconEllipsis, IconLock, IconPlay, IconShare } from '../shared/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { keepStepChoice } from '../../lib/stepChoice';
 import CoverPicture from '../covers/CoverPicture';
@@ -33,11 +33,11 @@ import RoutineDrawings from './RoutineDrawings';
 import RoutineSteps from './RoutineSteps';
 import RoutineUpdateLine from './RoutineUpdate';
 import SharedCover from './SharedCover';
-import ShareSheet from './ShareSheet';
 import TypeLine from './TypeLine';
 import { programPath } from '../programs/programRoutes';
 import { ROUTINES_PATH } from './routineRoutes';
 import { useOpenBuilder } from './useOpenBuilder';
+import { useRoutineMenu } from './useRoutineMenu';
 import { useRoutineStart } from './useRoutineStart';
 
 // A routine's own page (the routines list hand-off, phase 1): up to four drawings, a line with every tag and
@@ -53,7 +53,8 @@ import { useRoutineStart } from './useRoutineStart';
 // (resilience.md's register: keyed on the read's state, never on connectivity).
 //
 // Share sits at the top, for the same routines and with the same sheet as the card's ⋯ menu
-// (RoutineDto.canShare; Stop sharing is in the sheet). Nate, Dec 23.
+// (RoutineDto.canShare; Stop sharing is in the sheet). Nate, Dec 23. Beside it is that ⋯ itself, the card's
+// own menu (useRoutineMenu), so Delete is here too (Nate, 2026-12-28).
 //
 // Opened from a card on the Routines tab or the Log page, or from the routine's progress; `location.state.from`
 // names which, for the back link. Back is the browser's (useGoBack), so the list comes back where it was left
@@ -76,9 +77,7 @@ export default function RoutinePage() {
   const { openBuilder } = useOpenBuilder(routines);
   const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const timedPlay = useTimedPlay();
-  const { showToast } = useUI();
   const queryClient = useQueryClient();
-  const [sharing, setSharing] = useState(false);
   const { programs } = usePrograms(activePersonId);
   const plain = routines.find((r) => String(r.id) === String(idParam)) ?? null;
   // Not one kept in this page's history whose workout has been taken out since, or holds another routine.
@@ -108,6 +107,24 @@ export default function RoutinePage() {
     String(timedPlay.run.routineId) === String(routine.id) &&
     timedPlay.includes(activePersonId);
 
+  // Once it is deleted there is no page to stay on: back to the list it was opened from, in its place.
+  // Opened from anywhere else (its progress, a shared link), Back is another page about the same routine,
+  // so it goes to Routines. Whoever left while it was being deleted stays where they went.
+  const navigate = useNavigate();
+  const onScreen = useRef(true);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
+  function leaveDeleted() {
+    if (!onScreen.current) return;
+    if (from === 'routines' || from === 'log') goBack();
+    else navigate(ROUTINES_PATH, { replace: true });
+  }
+  const { openMenu, openShare, sheets } = useRoutineMenu({ openBuilder, exerciseById, from: 'routine', onDeleted: leaveDeleted });
+
   // A list scrolled down would otherwise open this page part way down it.
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -118,13 +135,18 @@ export default function RoutinePage() {
       <BackLink
         onClick={goBack}
         aside={
-          routine?.canShare === true && (
-            <OfflineDisabledWrap message="Sharing a routine needs a connection.">
-              <ForwardLink onClick={() => setSharing(true)}>
-                <IconShare size={18} />
-                {routine.shareCode ? 'Share link' : 'Share'}
-              </ForwardLink>
-            </OfflineDisabledWrap>
+          routine && (
+            <div className="routine-page-tools">
+              {routine.canShare === true && (
+                <OfflineDisabledWrap message="Sharing a routine needs a connection.">
+                  <ForwardLink onClick={() => openShare(routine)}>
+                    <IconShare size={18} />
+                    {routine.shareCode ? 'Share link' : 'Share'}
+                  </ForwardLink>
+                </OfflineDisabledWrap>
+              )}
+              <IconButton icon={IconEllipsis} label={`More: ${routine.name}`} onClick={() => openMenu(plain)} />
+            </div>
           )
         }
       >
@@ -190,16 +212,7 @@ export default function RoutinePage() {
           />
         </>
       )}
-      {sharing && routine && (
-        <ShareSheet
-          routine={routine}
-          personId={activePersonId}
-          onClose={(how) => {
-            setSharing(false);
-            if (how === 'stopped') showToast('Link turned off');
-          }}
-        />
-      )}
+      {sheets}
       {whoSheet}
     </div>
   );

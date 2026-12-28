@@ -831,7 +831,7 @@ export default function HelpTab() {
           &ldquo;About 24 min &middot; Timed&rdquo;), and when you last did it. <T>Start</T> starts it right there. Tap
           anywhere else on the card to open its page, which lists every step (on a timed routine, by
           warm-up, workout and cool-down, with each step&rsquo;s time and rests), with your targets, and has <T>Start</T> and{' '}
-          <T>Edit</T> at the bottom, and <T>Share</T> at the top of your own routines. The card&rsquo;s <T>&#8943;</T> holds <T>Copy to&hellip;</T>,{' '}
+          <T>Edit</T> at the bottom, and <T>Share</T> at the top of your own routines. The <T>&#8943;</T> on the card, and at the top of the page, holds <T>Copy to&hellip;</T>,{' '}
           <T>Edit</T>, <T>View progress</T>, <T>Share&hellip;</T> on your own routines, and{' '}
           <T>Delete</T>. The page opens with no signal too, showing the routine as this device last saw
           it.
@@ -2973,6 +2973,10 @@ function ProgramsHelp() {
         You do one program at a time. Starting another, or <T>Stop this program</T>, keeps your place in case you come back.
         A routine that is your next workout counts wherever you start it, the <T>Routines</T> tab included. At any other time
         it&rsquo;s an ordinary workout. Doing one together counts for everyone whose next workout it is.
+      </p>
+      <p>
+        A routine that&rsquo;s in a program can&rsquo;t be deleted, even once you&rsquo;ve finished the program. <T>Delete</T> says
+        which program it&rsquo;s in and takes you there: take the routine out of it first. <ChipWait />
       </p>
       {/* App-only copy: the device holds the reminders itself, and a browser can't (ProgramReminders.jsx). */}
       {isNativeApp() ? (

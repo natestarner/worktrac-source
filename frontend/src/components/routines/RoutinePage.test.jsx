@@ -1,5 +1,5 @@
 import { circuitRoutine } from '../../test/circuitRoutine';
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,7 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { routinesAnswer } from '../../test/mockRoutines';
 import { useRoutineStart } from './useRoutineStart';
 import { useOpenBuilder } from './useOpenBuilder';
+import { removeRoutine } from '../../api/routines';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
@@ -20,7 +21,9 @@ vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
 vi.mock('./useRoutineStart', () => ({ useRoutineStart: vi.fn() }));
-vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: vi.fn() }) }));
+const ui = vi.hoisted(() => ({ showToast: vi.fn(), openConfirm: vi.fn() }));
+vi.mock('../../context/UIContext', () => ({ useUI: () => ui }));
+vi.mock('../../api/routines', async (importOriginal) => ({ ...(await importOriginal()), removeRoutine: vi.fn() }));
 vi.mock('./ShareSheet', () => ({ default: ({ routine }) => <p>{`Sharing ${routine.name}`}</p> }));
 vi.mock('./useOpenBuilder', () => ({ useOpenBuilder: vi.fn() }));
 let mockTimedPlay = null;
@@ -197,7 +200,7 @@ describe('RoutinePage', () => {
       ],
       exercises: full.slice(0, 4).map((step, i) => ({ ...step, circuitId: [1, 1, 2, 3][i] })),
     };
-    useRoutines.mockReturnValue({ routines: [routine], loading: false, isFetching: false, updatedAt: 1 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [routine], loading: false, isFetching: false, updatedAt: 1 }));
     const { container } = renderPage(9);
     expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Circuit', 'Exercises']);
     const [box, list] = container.querySelectorAll('.routine-list');
@@ -286,6 +289,87 @@ describe('RoutinePage', () => {
     useAccountAccess.mockReturnValue({ canWritePerson: () => true, isMember: true });
     renderPage(family.id);
     expect(screen.queryByText(/Starts for one person at a time/)).toBeNull();
+  });
+
+  // Nate, 2026-12-28: Delete was only in the card's ⋯ on the list.
+  describe('the ⋯ menu, with Delete', () => {
+    const list = (routine) => routinesAnswer({ routines: [routine], loading: false, isFetching: false, updatedAt: 1, refetch: vi.fn() });
+    const openMenu = (name) => {
+      fireEvent.click(screen.getByRole('button', { name: `More: ${name}` }));
+      return within(screen.getByRole('group', { name: `Options for ${name}` }));
+    };
+    // Delete, then "Delete" in the question.
+    const deleteIt = async () => {
+      fireEvent.click(openMenu('Strongman Odds').getByRole('button', { name: 'Delete' }));
+      expect(removeRoutine).not.toHaveBeenCalled();
+      const [message, confirm, options] = ui.openConfirm.mock.calls[0];
+      expect(options.title).toBe('Delete "Strongman Odds"?');
+      expect(message).toBe("This routine will be permanently deleted. This can't be undone.");
+      await act(async () => confirm());
+    };
+
+    beforeEach(() => {
+      removeRoutine.mockResolvedValue(undefined);
+      useRoutines.mockReturnValue(list(strongman));
+      useAppState.mockReturnValue({ activePersonId: 7, routineDraft: null, clearRoutineDraft: vi.fn() });
+    });
+    afterEach(() => window.history.replaceState(null, ''));
+
+    it.each(['routines', 'log'])('deletes it, says so, and goes back to the list it came from (%s)', async (from) => {
+      // What BrowserRouter keeps: there is a screen to go back to.
+      window.history.replaceState({ idx: 1 }, '');
+      renderPage(7, { from });
+      await deleteIt();
+      expect(removeRoutine).toHaveBeenCalledWith(7, 7);
+      expect(ui.showToast).toHaveBeenCalledWith('Routine deleted');
+      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/start'));
+    });
+
+    it('goes to Routines when Back would be another page about the same routine', async () => {
+      window.history.replaceState({ idx: 1 }, '');
+      renderPage(7, { from: 'progress' });
+      await deleteIt();
+      await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/app/routines'));
+    });
+
+    it("stays, with the server's reason, when it is refused", async () => {
+      removeRoutine.mockRejectedValue(Object.assign(new Error('Only whoever manages this family routine can delete it.'), { status: 403 }));
+      renderPage(7, { from: 'routines' });
+      await deleteIt();
+      expect(ui.showToast).toHaveBeenCalledWith('Only whoever manages this family routine can delete it.', { tone: 'error' });
+      expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/7');
+    });
+
+    it('drops unsaved changes to it, and nobody else’s', async () => {
+      const clearRoutineDraft = vi.fn();
+      useAppState.mockReturnValue({ activePersonId: 7, routineDraft: { routineId: 9 }, clearRoutineDraft });
+      const first = renderPage(7);
+      await deleteIt();
+      expect(clearRoutineDraft).not.toHaveBeenCalled();
+      first.unmount();
+      ui.openConfirm.mockClear();
+      removeRoutine.mockClear();
+      useAppState.mockReturnValue({ activePersonId: 7, routineDraft: { routineId: 7 }, clearRoutineDraft });
+      renderPage(7);
+      await deleteIt();
+      expect(clearRoutineDraft).toHaveBeenCalled();
+    });
+
+    it('greys Delete offline and says why', () => {
+      onlineManager.setOnline(false);
+      renderPage(7);
+      const menu = openMenu('Strongman Odds');
+      expect(menu.getByRole('button', { name: /^Delete/ })).toBeDisabled();
+      expect(menu.getByText('Deleting a routine needs a connection.')).toBeInTheDocument();
+    });
+
+    it('has no Delete on a family routine someone else manages', () => {
+      useRoutines.mockReturnValue(list({ ...strongman, family: true, editable: false }));
+      renderPage(7);
+      const menu = openMenu('Strongman Odds');
+      expect(menu.queryByRole('button', { name: 'Delete' })).toBeNull();
+      expect(menu.getByRole('button', { name: 'View progress' })).toBeInTheDocument();
+    });
   });
 
   it('says so when the routine is not in the list', () => {

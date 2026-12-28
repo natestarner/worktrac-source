@@ -1408,7 +1408,7 @@ describe('RoutineBuilder: replacing an exercise', () => {
   });
 
   it('is not there on a routine somebody else manages', () => {
-    useRoutines.mockReturnValue({ routines: [{ ...push, family: true, editable: false }], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...push, family: true, editable: false }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/9/edit');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
     expect(screen.queryByRole('button', { name: /^Replace/ })).toBeNull();

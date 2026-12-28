@@ -30,6 +30,8 @@ Story, words and reasons: `docs/architecture/programs.md`. Behind `EarlyAccessFe
 - One program at a time per person; starting another stops the first and keeps its place.
 - A routine inside a program (`routines.program_id`) is on nobody's list. `useRoutines` gives `routines` (the list) and
   `everyRoutine`: look a routine up by id in the second, or a program's workout "is gone" halfway through.
+- **A routine in any program can't be deleted**, a finished program or somebody else's included (Nate, 2026-12-28), nor stop
+  being Family while somebody else's program needs it. The server's refusal names every program; `useDeleteRoutine` says it first.
 - **Reminders belong to the device** (`lib/programReminders.js`), are set only by `ProgramReminders.jsx`, and name what `planOf` says
   is next. iPhone and iPad app only, off until turned on.
 - The card that ends a program leaves out what History can't vouch for (`programResult.js`).

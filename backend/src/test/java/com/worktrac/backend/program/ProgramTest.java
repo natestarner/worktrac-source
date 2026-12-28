@@ -169,15 +169,67 @@ class ProgramTest extends AbstractIntegrationTest {
     // ── A routine in a program ──────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("a routine in a program can't be deleted, and the refusal names the program")
+    @DisplayName("a routine in programs can't be deleted, finished ones too, and the refusal names every one")
     void routineInUse() throws Exception {
-        JsonNode made = make("Strong at Home");
-        String refusal = send(HttpMethod.DELETE, nate, routine(natePersonId, legs), null)
-                .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
-        assertThat(refusal).contains("Strong at Home");
-        send(HttpMethod.DELETE, nate, program(natePersonId, made), null).andExpect(status().isNoContent());
+        JsonNode home = make("Strong at Home");
+        JsonNode gym = ok(send(HttpMethod.POST, nate, programs(natePersonId), program("At the Gym", 1, row(1, legs), row(2, legs))));
+        assertThat(refusedDelete(nate, natePersonId, legs)).isEqualTo("This routine is in the program \"At the Gym\" and "
+                + "the program \"Strong at Home\". Take it out of those programs first.");
+
+        start(nate, natePersonId, home, Map.of());
+        done(nate, natePersonId, home, 0);
+        done(nate, natePersonId, home, 1);
+        send(HttpMethod.DELETE, nate, program(natePersonId, gym), null).andExpect(status().isNoContent());
+        assertThat(refusedDelete(nate, natePersonId, legs))
+                .isEqualTo("This routine is in the program \"Strong at Home\". Take it out of that program first.");
+
+        // What it says to do is enough, and what they did in the program stays.
+        ok(send(HttpMethod.PUT, nate, program(natePersonId, home), program("Strong at Home", 1,
+                row(1, push, home.get("workouts").get(0).get("id").asLong()),
+                row(2, push, home.get("workouts").get(1).get("id").asLong()))));
         send(HttpMethod.DELETE, nate, routine(natePersonId, legs), null).andExpect(status().isNoContent());
-        assertThat(list(nate, natePersonId)).isEmpty();
+        assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push");
+        assertThat(open(nate, natePersonId, home).get("mine").get("entries")).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("a Family routine in somebody else's program stays, and stays Family, and the refusal says whose it is")
+    void routineInUseBySomebodyElse() throws Exception {
+        Map<String, Object> family = new HashMap<>(steps("Legs"));
+        family.put("family", true);
+        ok(send(HttpMethod.PUT, nate, routine(natePersonId, legs), family));
+        JsonNode sams = ok(send(HttpMethod.POST, sam, programs(samPersonId), program("Sam's Four Weeks", 1, row(1, legs))));
+
+        assertThat(refusedDelete(nate, natePersonId, legs))
+                .isEqualTo("This routine is in Sam's program \"Sam's Four Weeks\". Take it out of that program first.");
+        // From Sam's own list it is simply the program.
+        assertThat(refusedDelete(nate, samPersonId, legs))
+                .isEqualTo("This routine is in the program \"Sam's Four Weeks\". Take it out of that program first.");
+        family.put("family", false);
+        assertThat(message(send(HttpMethod.PUT, nate, routine(natePersonId, legs), family).andExpect(status().isConflict())))
+                .isEqualTo("Sam's program \"Sam's Four Weeks\" needs this routine, so it stays a Family routine.");
+        assertThat(texts(open(sam, samPersonId, sams).get("workouts"), "name")).containsExactly("Legs");
+
+        send(HttpMethod.DELETE, nate, program(samPersonId, sams), null).andExpect(status().isNoContent());
+        send(HttpMethod.DELETE, nate, routine(natePersonId, legs), null).andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("a trainer can't delete a routine out of a client's program, and a client isn't told about anybody else's")
+    void routineInUseByAClient() throws Exception {
+        // Sam's login made this one for everybody, and Nate uses it. On Pro, people stop seeing each other.
+        Map<String, Object> family = new HashMap<>(steps("Shared"));
+        family.put("family", true);
+        long shared = ok(send(HttpMethod.POST, sam, "/api/people/" + samPersonId + "/routines", family)).get("id").asLong();
+        ok(send(HttpMethod.POST, nate, programs(natePersonId), program("Private Plan", 1, row(1, shared))));
+        testSupport("/api/auth/test/billing-plan", "email", nateEmail, "plan", "PRO");
+        assertThat(refusedDelete(sam, samPersonId, shared))
+                .isEqualTo("This routine is in somebody else's program. Take it out of that program first.");
+
+        long clients = routine(nate, samPersonId, "Client's");
+        ok(send(HttpMethod.POST, nate, programs(samPersonId), program("Client Plan", 1, row(1, clients))));
+        assertThat(refusedDelete(nate, samPersonId, clients))
+                .isEqualTo("This routine is in the program \"Client Plan\". Take it out of that program first.");
     }
 
     @Test
@@ -347,6 +399,14 @@ class ProgramTest extends AbstractIntegrationTest {
 
     private JsonNode make(String name) throws Exception {
         return ok(send(HttpMethod.POST, nate, programs(natePersonId), program(name, 1, row(1, legs), row(2, push))));
+    }
+
+    private String refusedDelete(String token, long personId, long routineId) throws Exception {
+        return message(send(HttpMethod.DELETE, token, routine(personId, routineId), null).andExpect(status().isConflict()));
+    }
+
+    private String message(ResultActions refused) throws Exception {
+        return json(refused).get("message").asText();
     }
 
     private JsonNode start(String token, long personId, JsonNode made, Map<String, Object> body) throws Exception {

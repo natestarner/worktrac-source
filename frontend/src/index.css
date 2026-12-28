@@ -3649,6 +3649,20 @@ p.routine-round-rest .routine-round-rest-value {
   margin: 0 auto;
 }
 
+/* Share and ⋯ at the far end of the back link's row. The ⋯ takes no height from the row, as .nav-link
+   doesn't, and its dots line up with the page's edge. */
+.routine-page-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.routine-page-tools .icon-btn {
+  margin-block: -12px;
+  margin-right: calc(-1 * var(--space-3));
+}
+
 .routine-page-strip {
   margin: var(--space-4) 0 var(--space-3);
 }
@@ -18504,8 +18518,14 @@ button.program-row {
   padding-inline: 0;
 }
 
-.routine-menu-item > .program-menu-checked {
+.routine-menu-item > .program-menu-checked,
+.routine-menu-item > .program-menu-opens {
   justify-content: space-between;
+}
+
+.program-menu-opens svg {
+  flex-shrink: 0;
+  color: var(--color-muted);
 }
 
 .program-menu-checked svg {

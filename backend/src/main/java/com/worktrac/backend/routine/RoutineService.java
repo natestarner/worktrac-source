@@ -13,10 +13,12 @@ import com.worktrac.backend.exercise.ExerciseVisibility;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.MemberPersonName;
+import com.worktrac.backend.membership.Permission;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.quota.QuotaService;
 import com.worktrac.backend.reminder.ClientReminderService;
+import com.worktrac.backend.routine.RoutineRepository.ProgramUsing;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -187,7 +189,7 @@ public class RoutineService {
                 familyRoutines.share(routine);
                 newlyShared = true;
             } else {
-                requireNotInProgram(routine, true, "Everyone doing \"%s\" needs this routine, so it stays a Family routine.");
+                requireNobodyElseNeeds(access, person, routine);
                 familyRoutines.unshare(routine, person);
             }
         }
@@ -364,15 +366,51 @@ public class RoutineService {
         Person person = personService.requireWritablePerson(personId, access);
         Routine routine = requireVisibleRoutine(access, person, routineId);
         requireMayChange(access, routine, false);
-        requireNotInProgram(routine, false, "This routine is in the program \"%s\". Take it out of the program first.");
+        requireInNoProgram(access, person, routine);
         routineRepository.delete(routine);
     }
 
-    // The program would lose its workouts. Names one: taking the routine out of it shows the next.
-    private void requireNotInProgram(Routine routine, boolean familyOnly, String refusal) {
-        routineRepository.findProgramsWith(routine.getId(), familyOnly).stream().findFirst().ifPresent(name -> {
-            throw new ConflictException(String.format(refusal, name));
-        });
+    // The program would lose its workouts, whoever is doing it and whether or not they have finished it. It names every
+    // one, so that taking the routine out of them is one trip.
+    private void requireInNoProgram(AccountAccess access, Person person, Routine routine) {
+        List<ProgramUsing> programs = routineRepository.findProgramsUsing(routine.getId());
+        if (programs.isEmpty()) {
+            return;
+        }
+        List<String> named = programs.stream().map(p -> isOnListOf(person, access, p)
+                ? "the program \"" + p.getName() + "\"" : somebodyElses(access, p)).toList();
+        int last = named.size() - 1;
+        String all = last == 0 ? named.get(0) : String.join(", ", named.subList(0, last)) + " and " + named.get(last);
+        throw new ConflictException("This routine is in " + all + ". Take it out of "
+                + (last == 0 ? "that program" : "those programs") + " first.");
+    }
+
+    // Turning Family off gives the routine to this person alone, so a program that anybody else does keeps it Family.
+    private void requireNobodyElseNeeds(AccountAccess access, Person person, Routine routine) {
+        for (ProgramUsing program : routineRepository.findProgramsUsing(routine.getId())) {
+            if (program.getFamily()) {
+                throw new ConflictException("Everyone doing \"" + program.getName()
+                        + "\" needs this routine, so it stays a Family routine.");
+            }
+            if (!program.getPersonId().equals(person.getId())) {
+                String whose = somebodyElses(access, program);
+                throw new ConflictException(Character.toUpperCase(whose.charAt(0)) + whose.substring(1)
+                        + " needs this routine, so it stays a Family routine.");
+            }
+        }
+    }
+
+    // ProgramRepository's SEEN_BY, for a program already loaded.
+    private static boolean isOnListOf(Person person, AccountAccess access, ProgramUsing program) {
+        return program.getPersonId().equals(person.getId())
+                || (program.getFamily() && (access.membersSeeEveryone() || access.userId().equals(program.getCreatedByUserId())));
+    }
+
+    // Named only to a login that may see that person at all: a trainer's clients don't learn about each other.
+    private static String somebodyElses(AccountAccess access, ProgramUsing program) {
+        return access.has(Permission.VIEW_OTHER_PEOPLE) || access.isSelf(program.getPersonId())
+                ? program.getPersonName() + "'s program \"" + program.getName() + "\""
+                : "somebody else's program";
     }
 
     @Transactional
