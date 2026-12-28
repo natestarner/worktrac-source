@@ -3,11 +3,12 @@ import { shareProgram, stopSharingProgram } from '../../api/shared';
 import { refreshProgramLists } from '../../hooks/usePrograms';
 import { useSharedProgram } from '../../hooks/useSharedProgram';
 import { count } from '../../utils/programWords';
-import ShareLinkSheet, { SharePreview } from '../routines/ShareLinkSheet';
+import ShareLinkSheet, { SharePreview, WithVideos } from '../routines/ShareLinkSheet';
 import { programFacts, programFromShared } from './sharedProgram';
 
 // Share a program by link: a routine's own sheet (ShareLinkSheet).
-export default function ShareProgramSheet({ program, personId, onClose }) {
+// `withVideos`: whether an exercise in it has a how-to video of the household's own.
+export default function ShareProgramSheet({ program, personId, withVideos, onClose }) {
   const queryClient = useQueryClient();
   return (
     <ShareLinkSheet
@@ -24,7 +25,11 @@ export default function ShareProgramSheet({ program, personId, onClose }) {
       }}
       onClose={onClose}
       preview={(code) => <ProgramPreview code={code} />}
-      visibility="Anyone with the link sees this program, its routines, and their sets, reps and notes. Not your history or weights, or who is doing it."
+      visibility={
+        <WithVideos when={withVideos}>
+          Anyone with the link sees this program, its routines, and their sets, reps and notes. Not your history or weights, or who is doing it.
+        </WithVideos>
+      }
     />
   );
 }

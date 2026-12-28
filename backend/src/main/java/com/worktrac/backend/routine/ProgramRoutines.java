@@ -177,8 +177,8 @@ public class ProgramRoutines {
     }
 
     /** What {@link Copier#update} would change in a copy, counted: its exercises added, taken out, changed or moved. */
-    public RoutineChangeCounts changeCounts(Routine copy, Routine source) {
-        return RoutineChangeCounts.of(RoutineChanges.between(copy, source, true));
+    public RoutineChangeCounts changeCounts(AccountAccess access, Routine copy, Routine source) {
+        return RoutineChangeCounts.of(updateService.changesBetween(access, copy, source, true));
     }
 
     /** Every routine that lives inside the program, before the program itself goes. */

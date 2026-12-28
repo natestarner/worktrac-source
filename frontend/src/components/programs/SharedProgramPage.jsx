@@ -19,7 +19,7 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import RoutineDrawings from '../routines/RoutineDrawings';
 import { PageBody } from '../routines/RoutinePage';
 import SharedCover from '../routines/SharedCover';
-import { CoverLogo, LinkTrouble, PublicPage, SignUpBar, WhatIsHuddle } from '../routines/SharedLink';
+import { CoverLogo, LinkTrouble, PublicPage, ReportSharedLink, SignUpBar, WhatIsHuddle } from '../routines/SharedLink';
 import { ROUTINES_PATH } from '../routines/routineRoutes';
 import ProgramWeeks, { SlotRow } from './ProgramWeeks';
 import { ProgramUpdateSheet } from './ProgramUpdate';
@@ -55,6 +55,7 @@ function SharedProgram({ code, signedIn }) {
   const [search] = useSearchParams();
   const goBack = useGoBack(ROUTINES_PATH);
   const opened = shared && programFromShared(shared);
+  const report = shared && <ReportSharedLink thing="program" name={shared.name} path={`/p/${code}`} signedIn={signedIn} />;
   // As it is that week, by the workout's place in the program.
   const slot = opened?.program.workouts[Number(search.get('workout') ?? NaN)];
   const workout = slot ? withWeekTargets(opened.routines[slot.routineId], slot) : null;
@@ -81,9 +82,12 @@ function SharedProgram({ code, signedIn }) {
               <Overview shared={shared} opened={opened} signedIn={signedIn} weekNumber={weekNumber} onWeek={setWeekNumber} onLeave={() => (place.current = window.scrollY)} />
               {!signedIn && <WhatIsHuddle beside="programs like this one" />}
               {signedIn ? (
-                <SignedInBar code={code} program={opened.program} />
+                <SignedInBar code={code} program={opened.program} report={report} />
               ) : (
-                <SignUpBar path={`/p/${code}`} label="Start this program" state={{ sharedProgramName: shared.name }} />
+                <>
+                  {report}
+                  <SignUpBar path={`/p/${code}`} label="Start this program" state={{ sharedProgramName: shared.name }} />
+                </>
               )}
             </>
           )}
@@ -155,8 +159,8 @@ function SharedWorkout({ program, routine, exerciseById, code, signedIn }) {
 }
 
 // Theirs already (their own, or a copy made from this link, whatever it is called now): Open, and what changed
-// since. Otherwise Start, or add it for later.
-function SignedInBar({ code, program }) {
+// since. Otherwise Start, or add it for later. `report` stands over it, except on their own.
+function SignedInBar({ code, program, report }) {
   const { activePersonId } = useAppState();
   const { canWritePerson } = useAccountAccess();
   const { allowed, programs } = usePrograms(activePersonId);
@@ -174,32 +178,43 @@ function SignedInBar({ code, program }) {
   const have = yours ?? programs.find((p) => p.sourceShareCode === code);
   if (have) {
     return (
-      <div className="routine-page-bar shared-routine-bar">
-        <p className="shared-routine-bar-hint">{yours ? 'This is your program.' : 'In your programs.'}</p>
-        <div className="shared-routine-bar-buttons">
-          <Button variant="primary" onClick={() => navigate(programPath(have.id))} style={{ flex: 1 }}>
-            Open
-          </Button>
-          {have.updateAvailable === true && (
-            <Button onClick={() => setSeeingChanges(true)} style={{ flex: 1 }}>
-              See what changed
+      <>
+        {!yours && report}
+        <div className="routine-page-bar shared-routine-bar">
+          <p className="shared-routine-bar-hint">{yours ? 'This is your program.' : 'In your programs.'}</p>
+          <div className="shared-routine-bar-buttons">
+            <Button variant="primary" onClick={() => navigate(programPath(have.id))} style={{ flex: 1 }}>
+              Open
             </Button>
-          )}
+            {have.updateAvailable === true && (
+              <Button onClick={() => setSeeingChanges(true)} style={{ flex: 1 }}>
+                See what changed
+              </Button>
+            )}
+          </div>
+          {seeingChanges && <ProgramUpdateSheet program={have} personId={activePersonId} onClose={() => setSeeingChanges(false)} />}
         </div>
-        {seeingChanges && <ProgramUpdateSheet program={have} personId={activePersonId} onClose={() => setSeeingChanges(false)} />}
-      </div>
+      </>
     );
   }
-  if (!canWritePerson(activePersonId)) return null;
+  if (!canWritePerson(activePersonId)) return report;
   if (!allowed) {
     // Behind its switch (earlyAccess.js): a link can reach somebody before programs do.
     return (
-      <div className="routine-page-bar shared-routine-bar">
-        <p className="shared-routine-bar-hint">Programs aren&rsquo;t ready for your account yet.</p>
-      </div>
+      <>
+        {report}
+        <div className="routine-page-bar shared-routine-bar">
+          <p className="shared-routine-bar-hint">Programs aren&rsquo;t ready for your account yet.</p>
+        </div>
+      </>
     );
   }
-  return <StartBar code={code} program={program} onHandOff={setHandingOffTo} />;
+  return (
+    <>
+      {report}
+      <StartBar code={code} program={program} onHandOff={setHandingOffTo} />
+    </>
+  );
 }
 
 function StartBar({ code, program, onHandOff }) {

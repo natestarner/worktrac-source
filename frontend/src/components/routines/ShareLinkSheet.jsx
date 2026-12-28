@@ -135,6 +135,16 @@ export default function ShareLinkSheet({ name, thing, onShare, onStop, onClose, 
   );
 }
 
+// What goes with the link, and the one thing the preview doesn't show: a video only comes with adding it.
+export function WithVideos({ when, children }) {
+  return (
+    <>
+      {children}
+      {when && <strong> People who add it get your how-to videos too.</strong>}
+    </>
+  );
+}
+
 // The top of what a link shows: its name and the page's "Shared by" line (Duet loop 3, S6).
 export function SharePreview({ name, sharedBy, children }) {
   return (

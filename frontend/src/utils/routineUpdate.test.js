@@ -61,6 +61,34 @@ describe('updateGroups: circuits', () => {
   });
   const words = (circuitsNow, circuitsThen, steps = [], timed = true, routine = []) => updateGroups({ circuitsNow, circuitsThen, steps, routine }, timed).map((g) => [g.label, ...g.rows.map((r) => [r.name, ...r.details])]);
 
+  // An exercise's own, which updates bring since how-to videos (Nate, 2026-12-28).
+  it('says what changed about the exercise itself, a line each', () => {
+    const details = [
+      detail('note', null, 'Chest up'),
+      detail('video', null, 'Jess Moreno'),
+      detail('picture', 'air-squat', null),
+      detail('muscles', 'quads/', 'glutes/'),
+      detail('loadType', 'external', 'bodyweight'),
+      detail('alternativeExercise', 'Leg Press', 'video'),
+      detail('alternativeExercise', 'Hack Squat', 'somethingNewer'),
+    ];
+    expect(words([], [], [step('changed', 'Squat', details)])).toEqual([
+      [
+        'Changed',
+        [
+          'Squat',
+          'Note: Chest up',
+          'New how-to video',
+          'Picture removed',
+          'Muscles worked changed',
+          'How its weight is entered changed',
+          'Leg Press: new how-to video',
+        ],
+      ],
+    ]);
+    expect(words([], [], [step('changed', 'Squat', [detail('video', 'Jess Moreno', null)])])).toEqual([['Changed', ['Squat', 'How-to video removed']]]);
+  });
+
   it('says what a new circuit is, and only what changed on one that was there', () => {
     expect(
       words(

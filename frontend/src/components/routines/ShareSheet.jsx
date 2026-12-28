@@ -1,9 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { shareRoutine, stopSharingRoutine } from '../../api/shared';
 import { queryKeys } from '../../api/queryKeys';
+import { useExercises } from '../../hooks/useExercises';
 import { useSharedRoutine } from '../../hooks/useSharedRoutine';
+import { carriesOwnVideo } from '../../utils/exerciseVideo';
 import RoutineSteps from './RoutineSteps';
-import ShareLinkSheet, { SharePreview } from './ShareLinkSheet';
+import ShareLinkSheet, { SharePreview, WithVideos } from './ShareLinkSheet';
 import { routineFromShared } from './sharedRoutine';
 
 const LINK = 'Anyone with the link sees this routine’s name, exercises, sets and reps, times and step notes. Not your history or weights.';
@@ -15,6 +17,7 @@ const OLDER_LINK =
 // Share a routine by link: the sheet a program's Share opens too (ShareLinkSheet).
 export default function ShareSheet({ routine, personId, onClose }) {
   const queryClient = useQueryClient();
+  const { exercises } = useExercises();
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.routines(personId) });
   return (
     <ShareLinkSheet
@@ -31,7 +34,9 @@ export default function ShareSheet({ routine, personId, onClose }) {
       }}
       onClose={onClose}
       preview={(code) => <RoutinePreview code={code} />}
-      visibility={(link) => (link?.targets === false ? OLDER_LINK : LINK)}
+      visibility={(link) => (
+        <WithVideos when={carriesOwnVideo(routine.exercises, exercises)}>{link?.targets === false ? OLDER_LINK : LINK}</WithVideos>
+      )}
     />
   );
 }

@@ -6,7 +6,7 @@ import ExerciseVideoCard from './ExerciseVideoCard';
 import { muscleName } from '../../utils/muscles';
 import MuscleMapOffNote from './MuscleMapOffNote';
 import ExerciseThumb from '../shared/ExerciseThumb';
-import { IconPencil } from '../shared/icons';
+import { IconChevronRight, IconPencil, IconPlay } from '../shared/icons';
 import { MUSCLE_MAP_OFF } from '../../hooks/useMuscleMap';
 
 // "About this exercise": what it works, drawn on a body, front and back. Opened from the strip
@@ -99,6 +99,35 @@ function PictureButton({ picture, ref, disabled, onOpen }) {
   );
 }
 
+// The how-to video of one of the household's own exercises, for whoever may change it (OwnExerciseAboutSheet): whose
+// it is, or the offer to add one. Watching it is the How-to button's, on the Log screen. aria-disabled for the
+// picture button's reason.
+function VideoRow({ video, unavailable, ref, disabled, onOpen }) {
+  const has = video || unavailable;
+  const which = video ? `${video.sourceLabel} on YouTube` : unavailable ? 'This video can’t be played any more' : 'A YouTube link';
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className="exercise-about-video pressable"
+      aria-label={has ? `Change the how-to video. ${which}` : 'Add a how-to video'}
+      aria-disabled={disabled || undefined}
+      onClick={() => {
+        if (!disabled) onOpen();
+      }}
+    >
+      <IconPlay size={20} />
+      <span className="exercise-about-video-text">
+        <span>{has ? 'How-to video' : 'Add a how-to video'}</span>
+        <span className="exercise-about-video-which">{which}</span>
+      </span>
+      <span className="exercise-about-video-action" aria-hidden="true">
+        {has ? 'Change' : <IconChevronRight size={16} />}
+      </span>
+    </button>
+  );
+}
+
 // `video` (utils/exerciseVideo.js) adds the how-to video below the muscles. The previews pass it;
 // the Log screen does not, because its play button opens the video in a sheet of its own.
 //
@@ -113,8 +142,9 @@ function PictureButton({ picture, ref, disabled, onOpen }) {
 // so the sheet answers "which exercise is this?" before "what does it work?". With the muscle
 // highlighter off (the default) the sheet was two lists of words. No row, or a row with no
 // picture, draws ExerciseThumb's dumbbell, so the head is the same shape for every exercise.
-// `changePicture` ({ ref, disabled, onOpen }) makes that picture a button (OwnExerciseAboutSheet).
-export function ExerciseAboutContent({ exerciseName, picture = null, muscles, bodyFigure, onChooseFigure, muscleMap = MUSCLE_MAP_OFF, settingsLink = true, onAddMuscles = null, changePicture = null, video = null, children }) {
+// `changePicture` ({ ref, disabled, onOpen }) makes that picture a button, and `changeVideo` adds the row the
+// how-to video is added and changed from (OwnExerciseAboutSheet).
+export function ExerciseAboutContent({ exerciseName, picture = null, muscles, bodyFigure, onChooseFigure, muscleMap = MUSCLE_MAP_OFF, settingsLink = true, onAddMuscles = null, changePicture = null, changeVideo = null, video = null, children }) {
   const hasMuscles = muscles.primary.length > 0;
   // Male until chosen, the same fallback as the Trends muscle map (TrendsTab).
   const figure = bodyFigure ?? 'male';
@@ -138,6 +168,7 @@ export function ExerciseAboutContent({ exerciseName, picture = null, muscles, bo
           </div>
         )}
       </div>
+      {changeVideo && <VideoRow {...changeVideo} />}
       {hasMuscles && (
         <div className="exercise-about-map">
           {!muscleMap.on ? (

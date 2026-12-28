@@ -25,7 +25,7 @@ Reconciled in exactly two places: `AuthService.login` (promotes **and** demotes,
 `AdminBootstrap` (an `ApplicationRunner` — promotes only, at startup).
 `RegistrationService.confirmEmail`'s auto-login deliberately does **not** reconcile.
 
-## Read-only, with exactly four sanctioned exceptions
+## Read-only, with exactly six sanctioned exceptions
 
 `/api/admin/**` is gated at the route level (`SecurityConfig` → `hasRole("ADMIN")`), not
 per-method. `AdminController`/`AdminService` are the one place in the app that deliberately reads
@@ -34,7 +34,7 @@ across every account instead of scoping to `CurrentUser.accountId()`.
 Admin DTOs must **never** include `password_hash`, `pending_registrations.code_hash`, or any
 hashed value — curate every field added to them.
 
-The four exceptions (any new admin action touching app data needs the same explicit sign-off):
+The six exceptions (any new admin action touching app data needs the same explicit sign-off):
 
 1. `PUT /api/admin/registration-alert-settings` — alerting *configuration*, not app data.
 2. `DELETE /api/admin/test-data` — see below.
@@ -43,6 +43,10 @@ The four exceptions (any new admin action touching app data needs the same expli
    one household (V137). Signed off in the timed and family routines plan ("Early access"). See below.
    Family and timed routines were released in 2.0, so today the list it offers is empty until the
    next unreleased feature is added to `EarlyAccessFeature`.
+
+5. `POST` / `DELETE /api/admin/turned-off-videos` (V230) — a YouTube video nobody can use in Huddle.
+6. `PUT /api/admin/accounts/{id}/sharing` (V231) — a household's sharing off or on. Both signed off in the
+   how-to videos plan (Nate, 2026-12-28): the answer to a report. Neither deletes anything, and both can be undone.
 
 **Keep a new admin route on `AdminController`.** Both admin controllers are on
 `HandlerPermissionCoverageTest`'s exempt list by class name, so a route on a *new* class fails the
