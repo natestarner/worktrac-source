@@ -30,7 +30,7 @@ Nate has chosen these. Don't change one without asking.
 | Finishing a routine (2.4) | "End routine" becomes a softly tinted "Finish routine" | A progress ring with a peach glow |
 | Ending | One charcoal card, about this person's progress | Two cards in a row |
 | Warnings (2.4) | Soft sand (`--color-warning-*`), for real warnings only, with outlined buttons. A missing number is an empty box with one orange "Add" | Yellow panels, filled yellow rows and buttons |
-| History cards | The date is the divider, and the routine name is quieter | |
+| History cards | The date is the divider, and the routine name is quieter. A soft orange line runs beside the exercises done in a routine, and nothing beside the others | Tinted heading strips, the routine in its own panel |
 | Watch buttons (2.4) | "Log set", "Next step". "Finish" ends the workout | "Done" |
 | Plus on History, PRs and Trends (2.5) | One quiet heading above the content: "Last 90 days", and "22 earlier workouts", which explains Plus. The offer comes once, at the end of History | The gray See Plus box, an offer only at the end |
 | A new PR (2.5) | One charcoal card: the exercise's drawing with the record's symbol, one big number, how much it beat the old best. Swipe to see the climb. Confetti across the whole screen | A generic triangle on a white card |

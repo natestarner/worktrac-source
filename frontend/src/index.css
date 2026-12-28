@@ -6022,8 +6022,18 @@ button.person-row {
   color: var(--color-success);
 }
 
-/* The number a card is about. */
+/* A fact that stays whole when its line has to break (components/trends/Dotted.jsx). */
+.unbroken {
+  white-space: nowrap;
+}
+
+/* The number a card is about, with its unit. One line, whatever is measured: a second one moves the chart under it. Its
+   words are kept short for that (exerciseMetrics.js), and past any real number they drop below it whole. */
 .trends-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
   font-size: 40px;
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
@@ -6037,12 +6047,7 @@ button.person-row {
   font-size: var(--text-xl);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-tight);
-}
-
-@media (max-width: 359px) {
-  .trends-figure {
-    font-size: var(--text-3xl);
-  }
+  white-space: nowrap;
 }
 
 .trends-page .activity-comparison {
@@ -6339,7 +6344,18 @@ button.person-row {
 @container (max-width: 290px) {
   .seg-fill.metric-tiles {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .seg-fill.metric-tiles .seg-item {
+    grid-column: span 2;
+  }
+
+  /* Two in a row fill it: the last two of five, and the only two of a bodyweight exercise. */
+  .seg-fill.metric-tiles .seg-item:nth-child(n + 4),
+  .seg-fill.metric-tiles .seg-item:first-child:nth-last-child(2),
+  .seg-fill.metric-tiles .seg-item:nth-child(2):last-child {
+    grid-column: span 3;
   }
 
   .activity-card .trends-card-head {
@@ -6349,6 +6365,26 @@ button.person-row {
   .activity-card .streak-pill {
     order: 1;
     margin-left: 0;
+  }
+}
+
+@container (max-width: 280px) {
+  .trends-figure {
+    font-size: var(--text-3xl);
+  }
+
+  .trends-figure small {
+    font-size: var(--text-lg);
+  }
+}
+
+@container (max-width: 250px) {
+  .trends-figure small {
+    font-size: var(--text-base);
+  }
+
+  .activity-comparison.has-two-lines {
+    min-height: calc(2em * var(--leading-normal));
   }
 }
 
@@ -6481,12 +6517,14 @@ button.person-row {
   stroke-width: 2;
 }
 
-/* The name matters more than its picture of a line: with large text, or on a 320px phone, the line gives way. */
-@container (max-width: 300px) {
+/* The name matters more than its picture of a line: with large text, or on a small phone, the line gives way. */
+@container (max-width: 330px) {
   .trends-row .sparkline {
     width: 60px;
   }
+}
 
+@container (max-width: 300px) {
   /* A routine's row has three lines to fit, and says how many times in one of them. */
   .trends-row .week-marks {
     display: none;
@@ -8576,20 +8614,6 @@ p.household-plates-note + .household-plates {
 
 /* The Trends muscle map (MuscleMapCard.jsx): two bodies, then one row per worked muscle whose bar
    carries the same shade as the muscle on the body, so the list and the bodies read as one chart. */
-.muscle-map-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.muscle-map-title {
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--color-muted);
-}
-
 .muscle-map-layout {
   container-type: inline-size;
 }
@@ -8616,7 +8640,7 @@ p.household-plates-note + .household-plates {
 
 .muscle-map-row {
   display: grid;
-  grid-template-columns: minmax(0, 6.5rem) 1fr 2.5rem 14px;
+  grid-template-columns: minmax(0, 6.5rem) 1fr max(2.5rem, calc(var(--digits) * 1ch)) 14px;
   align-items: center;
   gap: var(--space-3);
   position: relative;
@@ -12214,12 +12238,33 @@ p.household-plates-note + .household-plates {
 }
 
 .history-group {
+  position: relative;
   padding: 0 20px;
 }
 
+/* Edge to edge, so it reads as the end of a group; the rules between exercises stop at the text. */
+.history-group + .history-group {
+  border-top: 1px solid var(--color-border);
+}
+
+/* The line beside everything done in a routine, from its name to its last exercise, so which ones were
+   part of it still shows halfway down a long workout (Nate, 2026-12-28). It hangs in the card's own
+   padding and takes no room, so no height in blockHeightEstimate.js knows about it. Half the accent: a
+   marker, never the screen's one strong orange thing, and it shows on a dark card too. */
+.history-group--routine::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: 8px;
+  width: 3px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-accent) 50%, var(--color-surface));
+}
+
 /* Over a group of exercises: the routine they were done in, or "Also in this workout" for the ones
-   added on the day. Quieter than the exercise names it heads. One line; its height is GROUP_LABEL_PX /
-   ADDED_LABEL_PX in blockHeightEstimate.js. */
+   added on the day. Smaller than the exercise names it heads. One line; its height is GROUP_LABEL_PX /
+   NEXT_LABEL_PX in blockHeightEstimate.js. */
 .history-group-label {
   display: flex;
   align-items: center;
@@ -12235,9 +12280,17 @@ p.household-plates-note + .household-plates {
   flex: none;
 }
 
+/* A routine's name is in ink with its icon in the accent; "Also in this workout" stays quiet. */
+.history-block-routine {
+  color: var(--color-text);
+}
+
+.history-block-routine svg {
+  color: var(--color-accent-text);
+}
+
 .history-group + .history-group .history-group-label {
   padding-top: 14px;
-  border-top: 1px solid var(--color-border);
 }
 
 .history-group-name {

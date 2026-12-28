@@ -40,6 +40,25 @@ describe('exerciseViews', () => {
   });
 });
 
+describe('the number over the chart', () => {
+  // Number, unit and title are one line on a phone, or the chart moves as the tiles are tapped. The longest anybody
+  // comes to is about "1,207.5 lb top weight"; trends.spec.ts measures it.
+  it('has a title of a word or two, whatever the exercise', () => {
+    for (const kind of ['weight', 'reps', 'assisted', 'time', 'distance']) {
+      for (const { title } of exerciseViews({ kind, distanceUnit: 'mi' }, 'lb', 'pace')) {
+        expect(title.length, title).toBeLessThanOrEqual(10);
+      }
+    }
+  });
+
+  it('has a comma in every number over a thousand, and is brief on a tile past a hundred thousand', () => {
+    const [est1rm, , volume] = exerciseViews({ kind: 'weight' }, 'lb', null);
+    expect(sayText(est1rm, 1818.6)).toBe('1,818.6 lb');
+    expect(sayText(volume, 194850)).toBe('194,850 lb');
+    expect([volume.brief(194850), volume.brief(9840)]).toEqual(['195k', null]);
+  });
+});
+
 describe('headline', () => {
   it('says how the first number moved, in the exercise’s own terms', () => {
     expect(words({ 1: { 1: [lift(150, 1)] }, 8: { 1: [lift(135, 1)] } }, 1)).toEqual({ text: '+15 lb', detail: 'est. 1RM', better: true });
