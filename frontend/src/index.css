@@ -12214,12 +12214,33 @@ p.household-plates-note + .household-plates {
 }
 
 .history-group {
+  position: relative;
   padding: 0 20px;
 }
 
+/* Edge to edge, so it reads as the end of a group; the rules between exercises stop at the text. */
+.history-group + .history-group {
+  border-top: 1px solid var(--color-border);
+}
+
+/* The line beside everything done in a routine, from its name to its last exercise, so which ones were
+   part of it still shows halfway down a long workout (Nate, 2026-12-28). It hangs in the card's own
+   padding and takes no room, so no height in blockHeightEstimate.js knows about it. Half the accent: a
+   marker, never the screen's one strong orange thing, and it shows on a dark card too. */
+.history-group--routine::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: 8px;
+  width: 3px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-accent) 50%, var(--color-surface));
+}
+
 /* Over a group of exercises: the routine they were done in, or "Also in this workout" for the ones
-   added on the day. Quieter than the exercise names it heads. One line; its height is GROUP_LABEL_PX /
-   ADDED_LABEL_PX in blockHeightEstimate.js. */
+   added on the day. Smaller than the exercise names it heads. One line; its height is GROUP_LABEL_PX /
+   NEXT_LABEL_PX in blockHeightEstimate.js. */
 .history-group-label {
   display: flex;
   align-items: center;
@@ -12235,9 +12256,17 @@ p.household-plates-note + .household-plates {
   flex: none;
 }
 
+/* A routine's name is in ink with its icon in the accent; "Also in this workout" stays quiet. */
+.history-block-routine {
+  color: var(--color-text);
+}
+
+.history-block-routine svg {
+  color: var(--color-accent-text);
+}
+
 .history-group + .history-group .history-group-label {
   padding-top: 14px;
-  border-top: 1px solid var(--color-border);
 }
 
 .history-group-name {
