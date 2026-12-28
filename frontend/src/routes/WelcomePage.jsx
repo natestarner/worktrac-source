@@ -6,7 +6,7 @@ import logoDark from '../assets/huddle-lockup-vertical-ondark.svg';
 import AccountPicker from '../components/auth/AccountPicker';
 import AuthScene from '../components/auth/AuthScene';
 import SocialSignIn from '../components/auth/SocialSignIn';
-import { returningToSharedRoutine, takeAfterSignIn } from '../lib/afterSignIn';
+import { returningToSharedLink, takeAfterSignIn } from '../lib/afterSignIn';
 import { useUI } from '../context/UIContext';
 
 // The first screen on a device nobody has signed in on (Nate, 2026-12-27, "B"): what Huddle is, and the
@@ -27,7 +27,7 @@ export default function WelcomePage() {
   const [signingUp, setSigningUp] = useState(false);
 
   function enter() {
-    if (returningToSharedRoutine()) deferOnboarding();
+    if (returningToSharedLink()) deferOnboarding();
     navigate(takeAfterSignIn());
   }
 
