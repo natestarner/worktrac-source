@@ -1030,7 +1030,7 @@ async function seedPersonColors() {
     exercises: [
       step(take('Plank'), { section: 'warmup', stepMode: 'countdown', durationSeconds: 120 }),
       step(take('Barbell Bench Press'), {
-        section: 'main', stepMode: 'until_done', targetSets: 1, targetReps: 10, targetWeight: 135,
+        section: 'main', stepMode: 'until_done', targetReps: 10, targetWeight: 135,
         note: 'Keep elbows tucked at forty-five degrees and drive your feet down',
       }),
       step(take('Plank'), { section: 'main', stepMode: 'countdown', durationSeconds: 45 }),
