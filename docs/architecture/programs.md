@@ -47,7 +47,7 @@ and nothing otherwise (`programEntries.js#nextWorkoutAs`). Never a later one in 
 several weeks, and somebody may do it on purpose outside the program. "Not done after all" takes it back.
 
 **The Watch** is sent the next workout first among the routines, on the Routines list or not (`WatchSync.jsx`), with
-"Next in" and the program's name under it (`nextIn`; the coordinator's pick, 2026-12-28, shown to Nate). A routine
+"Next in" and the program's name under it (`nextIn`; decided by Nate, 2026-12-28). A routine
 done there with the iPhone locked arrives once, already ended, so its slot is worked out then, the oldest run first.
 Accepted, because each is rare and "Mark as done" puts it right: if the same routine was done on another device meanwhile,
 the slot is what this device thought was next; and a device that has never held the programs list counts nothing. If what is next
