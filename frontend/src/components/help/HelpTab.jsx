@@ -12,7 +12,6 @@ import Button from '../shared/Button';
 import BackLink from '../shared/BackLink';
 import SearchInput from '../shared/SearchInput';
 import SiriSetupButton from '../routines/SiriSetupButton';
-import { ORDERS } from '../routines/CircuitSheet';
 import { IconChevronDown } from '../shared/icons';
 import { useGoBack } from '../../hooks/useGoBack';
 import { APP_BUILD } from '../../lib/appBuild';
@@ -958,13 +957,12 @@ export default function HelpTab() {
             then two of core: tap <T>Add a circuit</T>, or open an exercise and tap <T>Start a new circuit here</T> to split
             one. Tap a circuit&rsquo;s name to rename it (the pencil beside its title), move it, duplicate it or remove it,
             and the line between two circuits to rest there. <T>Ungroup</T>, in the same place, takes the circuit away and
-            keeps its exercises. Under <T>How it repeats</T>, <T>{ORDERS[0].label}</T> does every exercise once,
-            then goes around again, and <T>{ORDERS[1].label}</T> does all the sets of an exercise, then the next one.
+            keeps its exercises.
           </p>
           <p>
             An exercise doesn&rsquo;t have to be in a circuit. On its own it is a plain row, before, between or after your
             circuits: drag it there, open it and tap <T>Circuit</T>, or tap <T>Add exercises</T> under the last circuit. Open it to
-            do it for several <T>Sets</T>, with a rest between them.
+            do it for several <T>Sets</T>, with a rest between them: all its sets, then the next exercise.
           </p>
           <p>
             Each step also has your own targets: the weight and reps you&rsquo;re aiming for (just a weight, on

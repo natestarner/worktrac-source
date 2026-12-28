@@ -97,7 +97,7 @@ export function SelfPacedBoxes({ groups, locked, stepRow, onRounds, onOpen, onAd
           box={box}
           head={loops && <BoxHead group={box} onOpen={locked ? null : () => onOpen(boxOf(box))} onRounds={locked ? null : onRounds} />}
           onAdd={locked ? null : () => onAddTo(MAIN, box.addTo)}
-          addLabel={loops ? `Add to ${box.steps.length === 2 && !box.circuit.oneAtATime ? 'superset' : 'circuit'}` : 'Add exercises'}
+          addLabel={loops ? `Add to ${box.steps.length === 2 ? 'superset' : 'circuit'}` : 'Add exercises'}
         >
           {stepRow}
         </Box>
@@ -174,19 +174,18 @@ function BoxHead({ group, onOpen, onRounds }) {
 // The foot of a box: every time in it, in words, and the way to change them together. One exercise that plays
 // once has its time on its own row already.
 function Timing({ group, onOpen }) {
-  const { circuit, name, rounds, steps } = group;
+  const { name, rounds, steps } = group;
   if (steps.length < 2 && rounds < 2) return null;
-  const title = circuit && rounds > 1 && steps.length > 1 ? 'Timing and repeats' : 'Timing';
   const text = timingText(group);
   const words = (
     <span>
-      <strong>{title}</strong>
+      <strong>Timing</strong>
       <span>{text}</span>
     </span>
   );
   if (!onOpen) return <p className="circuit-timing">{words}</p>;
   return (
-    <button type="button" className="circuit-timing pressable" aria-label={`${title}${name ? `, ${name}` : ''}: ${text}`} onClick={onOpen}>
+    <button type="button" className="circuit-timing pressable" aria-label={`Timing${name ? `, ${name}` : ''}: ${text}`} onClick={onOpen}>
       {words}
       <IconChevronRight size={16} />
     </button>

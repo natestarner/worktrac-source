@@ -60,12 +60,14 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 ## Circuits and supersets (V206, V207)
 
 - **One plain circuit has no row**: `routines.rounds` says it, as before V206. Rows in `routine_circuits` exist only
-  for several, or one that is named, one at a time, over 10 rounds, or self-paced and repeating. With several,
+  for several, or one that is named, over 10 rounds, or self-paced and repeating. With several,
   `routines.rounds` is 1. `RoutineCircuits` is the one writer and reader on the server.
 - **Null `circuits` in a save keeps them** (older apps); `[]` is none. A step names its circuit by place in the
   list. A step without one, where there are circuits, belongs to the one before it.
 - **`timedSteps.js#groupsOf` is the one reader in the app**: sections, circuits, names and rounds. Never read
-  `routine.rounds` or `circuitId` on a screen. `ORDERS` holds the words for the two orders, for the builder and Help.
+  `routine.rounds` or `circuitId` on a screen.
+- **A circuit always goes around** (Nate, 2026-12-28): straight sets are exercises on their own with `Sets`. `oneAtATime` is
+  from before that; it still plays, and `draftItems.js#straightSetsApart` opens it as separate exercises. Don't offer it.
 - **Self-paced: `routineLoops.js`.** Nothing moves anybody (Nate). Next goes around, and leaves once nothing was
   logged in the group since last time around; the rest starts after its last exercise. The Watch repeats
   these rules (`WatchWorkout.around`, `rests`): change both.

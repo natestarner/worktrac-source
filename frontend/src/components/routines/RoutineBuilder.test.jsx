@@ -903,7 +903,7 @@ describe('RoutineBuilder: rounds and sections', () => {
     renderAt('/app/routines/30/edit');
     const workout = screen.getByRole('group', { name: 'Circuit' });
     expect(within(workout).getByText('3 rounds')).toBeInTheDocument();
-    expect(within(workout).getByRole('button', { name: /^Timing and repeats: 0:30\seach · rest\s0:20 · 1:00\sbetween\srounds$/ })).toBeInTheDocument();
+    expect(within(workout).getByRole('button', { name: /^Timing: 0:30\seach · rest\s0:20 · 1:00\sbetween\srounds$/ })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Cool-down' })).toBeInTheDocument();
     // The last step of a section has no rest line; nothing rests between sections.
     expect(screen.getByRole('button', { name: 'Rest 0:20 after Barbell Bench Press (2 of 4)' })).toBeInTheDocument();
@@ -914,7 +914,7 @@ describe('RoutineBuilder: rounds and sections', () => {
   });
 
   // The time sheet of the Workout's box.
-  const openTiming = () => fireEvent.click(screen.getByRole('button', { name: /^Timing and repeats/ }));
+  const openTiming = () => fireEvent.click(screen.getByRole('button', { name: /^Timing/ }));
 
   it('changes the rounds down to two, and Ungroup plays its exercises once', async () => {
     renderAt('/app/routines/30/edit');
@@ -1193,19 +1193,16 @@ describe('RoutineBuilder: circuits', () => {
     expect((await saved()).exercises).toMatchObject([{ section: 'warmup' }, { section: 'main', exerciseId: 4 }]);
   });
 
-  it('changes a circuit’s name, order and rounds on its own', async () => {
+  it('changes a circuit’s name and rounds on its own', async () => {
     open(two);
     press('More rounds', box('Circuit 2'));
     press('Edit Strength, 3 rounds');
     const sheet = within(screen.getByRole('dialog', { name: 'Strength' }));
     press('Rename Strength', sheet);
     fireEvent.change(sheet.getByRole('textbox', { name: 'Name' }), { target: { value: 'Heavy' } });
-    press('One at a time', sheet);
-    expect(sheet.getByText('Straight sets: all 3 sets of an exercise, then the next one.')).toBeInTheDocument();
     press('Done', sheet);
-    expect(box('Heavy').getByText('3 sets of each')).toBeInTheDocument();
     expect((await saved()).circuits).toMatchObject([
-      { id: 5, name: 'Heavy', rounds: 3, oneAtATime: true },
+      { id: 5, name: 'Heavy', rounds: 3 },
       { id: 6, name: null, rounds: 3, oneAtATime: false },
     ]);
   });

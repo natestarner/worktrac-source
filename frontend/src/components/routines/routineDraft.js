@@ -21,6 +21,7 @@ import {
 import { carriedTarget, writtenStep } from '../../utils/stepAlternatives';
 import { sameTag } from '../../utils/workoutType';
 import { inPlayOrder, keepingRounds, sameBox, startingTimes } from './draftCircuits';
+import { straightSetsApart } from './draftItems';
 
 // The routine builder's draft: everything on the page, kept per person in AppStateContext
 // (PERSON_DEFAULTS.routineDraft), which is written to localStorage synchronously. That is what keeps
@@ -219,39 +220,27 @@ export function draftFromRoutine(routine) {
     return checked(row, chosenExerciseId, (id) => ({ trackingType: kinds[id] }));
   });
   const circuits = routine?.circuits?.length > 0 ? routine.circuits : routine && routine.circuits === undefined ? undefined : null;
-  const rows = inPlayOrder(loaded, { circuits });
-  const name = routine?.name ?? '';
-  const rounds = roundsOf(routine);
-  const roundRestSeconds = routine?.roundRestSeconds > 0 ? routine.roundRestSeconds : null;
-  const roundRestUntilReady = routine?.roundRestUntilReady === true;
-  const family = routine?.family === true;
   const timed = isTimedRoutine(routine);
+  const own = {
+    name: routine?.name ?? '',
+    family: routine?.family === true,
+    timed,
+    rounds: roundsOf(routine),
+    roundRestSeconds: routine?.roundRestSeconds > 0 ? routine.roundRestSeconds : null,
+    roundRestUntilReady: routine?.roundRestUntilReady === true,
+    ...tagsPartOf(routine),
+  };
+  const { rows, nextKey, circuits: apart } = straightSetsApart({ timed, circuits, rows: inPlayOrder(loaded, { circuits }), nextKey: loaded.length + 1 });
   return {
     routineId: routine?.id ?? null,
-    name,
-    family,
-    timed,
+    ...own,
     // Absent (a routine cached before 2a) is "yes": the server still refuses, with its own message.
     editable: routine?.editable !== false,
     managedByName: routine?.managedByName ?? null,
-    rounds,
-    roundRestSeconds,
-    roundRestUntilReady,
-    circuits,
-    ...tagsPartOf(routine),
+    circuits: apart,
     rows,
-    nextKey: rows.length + 1,
-    base: {
-      name,
-      family,
-      timed,
-      rounds,
-      roundRestSeconds,
-      roundRestUntilReady,
-      circuits,
-      ...tagsPartOf(routine),
-      steps: stepsOf(rows, { timed, rounds, circuits }),
-    },
+    nextKey,
+    base: { ...own, circuits: apart, steps: stepsOf(rows, { ...own, circuits: apart }) },
   };
 }
 

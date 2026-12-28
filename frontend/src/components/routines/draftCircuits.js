@@ -130,7 +130,6 @@ export function addCircuit(plain) {
   return appended(draft, {
     ...PLAIN,
     rounds: like?.rounds ?? SETS_DEFAULT,
-    oneAtATime: like?.oneAtATime ?? false,
     boxed: true,
     roundRestSeconds: like?.roundRestSeconds ?? null,
     roundRestUntilReady: like?.roundRestUntilReady ?? false,
@@ -159,12 +158,12 @@ export function repeatAll(draft) {
   return setCircuit(draft, 0, { ...rest, rounds: SETS_DEFAULT });
 }
 
-/** One circuit's name, order, rounds or rests. The only one becomes a list when it is more than plain rounds. */
+/** One circuit's name, rounds or rests. The only one becomes a list when it is more than plain rounds. */
 export function setCircuit(draft, index, patch) {
   const rounds = patch.rounds == null ? null : Math.max(1, Math.min(CIRCUIT_ROUNDS_MAX, Math.floor(patch.rounds) || 1));
   const next = rounds == null ? patch : { ...patch, rounds };
   if (draft.circuits) return patched(draft, index, next);
-  if (next.name || next.oneAtATime || rounds > ROUNDS_MAX) return patched(listed(draft), 0, next);
+  if (next.name || rounds > ROUNDS_MAX) return patched(listed(draft), 0, next);
   const { rounds: _rounds, roundRestSeconds: _seconds, roundRestUntilReady: _ready, ...more } = next;
   return Object.values(more).some(Boolean) ? patched(listed(draft), 0, next) : { ...draft, ...next };
 }

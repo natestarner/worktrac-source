@@ -2334,23 +2334,16 @@ h2:has(> .circuit-sheet-title-field) {
   margin: -8px 0;
 }
 
-.circuit-sheet-order,
-.circuit-sheet-times {
-  margin-bottom: var(--space-4);
-}
-
-.circuit-sheet-order .routine-step-setting-hint {
-  margin-top: var(--space-2);
-}
-
 .circuit-sheet-times {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  margin-bottom: var(--space-4);
 }
 
 .circuit-sheet-move {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
 }

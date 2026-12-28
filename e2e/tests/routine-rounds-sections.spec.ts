@@ -4,7 +4,7 @@ import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './suppor
 import { chooseFromRoutineMenu } from './support/routineCards';
 
 // The foot of the Workout's box, whose spaces inside a phrase don't break.
-const UNTIL_READY = /^Timing and repeats.*until\sready\sbetween\srounds/;
+const UNTIL_READY = /^Timing.*until\sready\sbetween\srounds/;
 
 // Rounds and sections (the builder hand-off, Dec 2026): a warm-up and a cool-down that play once,
 // a Workout that repeats, the rest between rounds, and the total that counts them -- built, saved,
@@ -32,7 +32,7 @@ test.describe('Routine rounds and sections', () => {
     await builder.getByRole('button', { name: 'Repeat as a circuit' }).click();
     const workout = builder.getByRole('group', { name: 'Circuit', exact: true });
     await expect(workout.getByText('3 rounds')).toBeVisible();
-    await workout.getByRole('button', { name: /^Timing and repeats/ }).click();
+    await workout.getByRole('button', { name: /^Timing/ }).click();
     const box = page.getByRole('dialog', { name: 'Circuit' });
     await box.getByRole('button', { name: /^Rest between rounds/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Rest between rounds' });

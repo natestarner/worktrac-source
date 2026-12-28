@@ -117,11 +117,15 @@ function without(item, key, timed) {
   const rows = item.rows.filter((row) => row.key !== key);
   const circuit = { ...item.circuit, boxed: false };
   if (rows.length !== 1 || circuit.name?.trim()) return rows.length > 0 ? [{ circuit, rows }] : [];
-  const [row] = rows;
+  return [{ ...onItsOwnForSets(circuit, rows[0], timed, true), id: circuit.id }];
+}
+
+// An exercise of a circuit on its own, for as many sets as the circuit has rounds, resting between them as it did.
+function onItsOwnForSets(circuit, row, timed, last) {
   const { rounds, roundRestSeconds, roundRestUntilReady } = circuit;
-  const after = restAfterCircuit(circuit) ?? null;
-  if (timed) return [{ row, id: circuit.id, rounds, roundRestSeconds, roundRestUntilReady, after }];
-  return [{ id: circuit.id, row: { ...row, targetSetCount: setCountOf(row) ?? rounds }, rounds: 1, after: after ?? restOf(row.restAfterSeconds) }];
+  const end = last ? restAfterCircuit(circuit) : null;
+  if (timed) return { row, rounds, roundRestSeconds, roundRestUntilReady, after: end ?? (last ? null : restOf(row.restAfterSeconds)) };
+  return { row: { ...row, targetSetCount: setCountOf(row) ?? rounds }, rounds: 1, after: end ?? restOf(row.restAfterSeconds) };
 }
 
 // The parts without one exercise, and that exercise as one on its own.
@@ -276,6 +280,22 @@ export function ungroupCircuit(draft, index) {
     if (item.circuit?.id !== id) return [item];
     const end = restAfterCircuit(item.circuit);
     return item.rows.map((row, i) => (i === item.rows.length - 1 && end ? { ...onItsOwn(row), after: end } : onItsOwn(row)));
+  });
+  return draftOf(draft, { ...parts, main });
+}
+
+/**
+ * A circuit goes around; every set of one exercise and then the next is exercises on their own with sets (Nate,
+ * 2026-12-28). Until then a circuit could do that too, "One at a time", so one saved like that opens as what it is
+ * now: the same sets and rests, in the same order.
+ */
+export function straightSetsApart(draft) {
+  if (!draft.circuits?.some((c) => c.oneAtATime)) return draft;
+  const timed = isTimedRoutine(draft);
+  const parts = partsOf(draft);
+  const main = parts.main.flatMap((item) => {
+    if (!item.circuit?.oneAtATime) return [item];
+    return item.rows.map((row, i) => onItsOwnForSets(item.circuit, row, timed, i === item.rows.length - 1));
   });
   return draftOf(draft, { ...parts, main });
 }
