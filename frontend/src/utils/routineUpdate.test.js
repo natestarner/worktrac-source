@@ -101,7 +101,7 @@ describe('updateGroups: circuits', () => {
       ),
     ).toEqual([
       ['Added', ['Circuit 2', '2 rounds · Rest between rounds until ready']],
-      ['Changed', ['Strength', 'Workout → Strength', '3 rounds → 4 rounds · Rest after it none → 1:30']],
+      ['Changed', ['Strength', 'Circuit → Strength', '3 rounds → 4 rounds · Rest after it none → 1:30']],
     ]);
   });
 
@@ -112,7 +112,7 @@ describe('updateGroups: circuits', () => {
 
   it('says the order by its sets', () => {
     expect(words([circuit(2, 'Squat', 3)], [circuit(2, 'Squat', 3, { oneAtATime: true, roundRestSeconds: 45 }, 0)])).toEqual([
-      ['Changed', ['Workout', '3 rounds → 3 sets of each · Rest between sets none → 0:45']],
+      ['Changed', ['Circuit', '3 rounds → 3 sets of each · Rest between sets none → 0:45']],
     ]);
   });
 

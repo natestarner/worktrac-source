@@ -352,14 +352,15 @@ describe('TimedReview, on your own', () => {
 });
 
 describe('TimedReview, rounds', () => {
-  it('groups rounds into one line in the repeat box, a round not done as "–"', () => {
+  it('groups rounds into one line, a round not done as "–"', () => {
     const squat = STEPS[1];
     const steps = [1, 2].map((round) => ({ ...squat, baseIndex: 0, round, section: 'main' }));
     setRun([person(7)], { 0: { 7: did(45, 120_000) } });
     play.run = { ...play.run, steps, rounds: 2 };
     mount();
     expect(screen.getByRole('group', { name: 'Workout' })).toBeInTheDocument();
-    expect(screen.getByText('Repeats 2 times')).toBeInTheDocument();
+    // One exercise is a plain row, its rounds in its numbers.
+    expect(document.querySelector('.routine-list--repeats')).toBeNull();
     const line = screen.getByRole('button', { name: 'Goblet Squat, 50 lb × 12, not done. Edit' });
     fireEvent.click(line);
     // What the rounds' boxes hold (Duet, Dec 11: a lone box said nothing).

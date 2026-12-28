@@ -11,23 +11,19 @@ import {
   setCircuit,
   setEvery,
   splitCircuit,
-  ungroupCircuit,
 } from './draftCircuits';
 import {
   appendExercises,
   copyRestToSection,
   draftFromRoutine,
-  duplicateRow,
   isDraftDirty,
-  moveRow,
-  moveRowByOne,
-  removeRow,
   routineRequest,
   setDraftTimed,
   setRowRoundTarget,
   setRowSplit,
   splitTargets,
 } from './routineDraft';
+import { duplicateRow, moveRow, removeRow, ungroupCircuit } from './draftItems';
 
 const NAMES = { 1: 'Jacks', 2: 'Squat', 3: 'Row', 4: 'Plank', 5: 'Crunch', 6: 'Run', 7: 'Stretch', 21: 'Lunge', 22: 'Dip' };
 const step = (id, more) => ({ id, exerciseId: id, stepMode: 'countdown', durationSeconds: 40, section: 'main', ...more });
@@ -93,6 +89,12 @@ describe('adding a circuit', () => {
     expect(again.circuits[3]).toMatchObject({ rounds: 2, oneAtATime: true, roundRestUntilReady: true });
   });
 
+  // A plank for five sets made the next circuit five rounds.
+  it('takes nothing from an exercise on its own for several sets', () => {
+    const sets = draftFromRoutine(circuitRoutine({ circuits: [{ id: 1, rounds: 5, roundRestSeconds: 45 }], exercises: [step(2, { circuitId: 1 })] }));
+    expect(addCircuit(sets)[0].circuits[1]).toMatchObject({ rounds: 3, roundRestSeconds: null });
+  });
+
   it('gives its exercises the times of the circuit before it, one by one', () => {
     const [draft, id] = addCircuit(plain({ exercises: [step(2, { durationSeconds: 50, restAfterSeconds: 15 }), step(3, { durationSeconds: 25 })] }));
     const added = appendExercises(draft, [21, 22], () => null, 'main', id).rows.slice(-2);
@@ -130,11 +132,11 @@ describe('changing a circuit', () => {
     expect(copy.circuits[0].restAfterSeconds).toBe(45);
   });
 
-  it('starts a new one from an exercise, with the same rounds and no rest between yet', () => {
+  it('starts a new one from an exercise, with the same rounds, and the rest that was between them before it', () => {
     const draft = several();
     const split = splitCircuit(draft, keyOf(draft, 3));
-    expect(boxes(split).slice(1, 3)).toEqual(['Superset ×2: Squat', 'Row ×2: Row']);
-    expect(split.circuits.slice(0, 2).map((c) => c.restAfterSeconds)).toEqual([null, 120]);
+    expect(boxes(split).slice(1, 3)).toEqual(['Superset ×2: Squat', 'Circuit 2 ×2: Row']);
+    expect(split.circuits.slice(0, 2).map((c) => c.restAfterSeconds)).toEqual([20, 120]);
   });
 });
 
@@ -160,17 +162,6 @@ describe('one time or rest for a whole box', () => {
 describe('moving exercises among circuits', () => {
   it('joins the circuit of the exercise it is dropped on', () => {
     expect(boxes(moveRow(several(), 1, 3)).slice(1, 3)).toEqual(['Superset ×2: Row', 'Circuit 2 ×2: Plank Squat Crunch']);
-  });
-
-  it('crosses into the next circuit before it moves within it', () => {
-    const over = moveRowByOne(several(), 2, 1);
-    expect(boxes(over).slice(1, 3)).toEqual(['Superset ×2: Squat', 'Circuit 2 ×2: Row Plank Crunch']);
-    expect(boxes(moveRowByOne(over, 2, -1)).slice(1, 3)).toEqual(['Superset ×2: Squat Row', 'Circuit 2 ×2: Plank Crunch']);
-  });
-
-  it('goes into the first circuit from the warm-up, and into the last from the cool-down', () => {
-    expect(boxes(moveRowByOne(several(), 0, 1))[0]).toBe('Superset ×2: Jacks Squat Row');
-    expect(boxes(moveRowByOne(several(), 6, -1)).at(-1)).toBe('Circuit 3 ×1: Run Stretch');
   });
 
   it('takes an emptied circuit away, and keeps the last', () => {

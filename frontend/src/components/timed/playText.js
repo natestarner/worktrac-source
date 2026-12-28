@@ -11,7 +11,7 @@ export function nowTitle(view) {
   if (!view) return '';
   if (view.kind === SEGMENT.READY) return 'Get ready';
   if (view.kind === SEGMENT.REST) {
-    if (view.before === 'circuit') return `Rest before ${view.circuit.name}`;
+    if (view.before === 'circuit') return view.circuit.name ? `Rest before ${view.circuit.name}` : 'Rest';
     return view.roundRest && view.round ? `Rest before ${roundWord(view.circuit)} ${view.round}` : 'Rest';
   }
   return view.step?.exerciseName ?? 'Step';
@@ -76,7 +76,7 @@ export function partLabel(part, view) {
   if (!part || view.parts.length < 2) return '';
   if (part.section === 'warmup') return 'Warm-up';
   if (part.section === 'cooldown') return 'Cool-down';
-  if (part.circuit?.count > 1) return part.circuit.name ?? 'Workout';
+  if (part.circuit?.count > 1) return part.circuit.name ?? 'Exercises';
   if (view.rounds < 2) return 'Workout';
   return view.rounds > 3 ? String(part.round) : `Round ${part.round}`;
 }

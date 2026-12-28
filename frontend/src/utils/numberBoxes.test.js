@@ -31,6 +31,7 @@ const COUNTED = {
   'components/programs/ProgramBuilder.jsx': 1, // times around: parity-program-builder.spec.ts reads back what was saved
   'components/routines/BuilderBoxes.jsx': 1,
   'components/routines/StepTargets.jsx': 1,
+  'components/routines/RoutineBuilder.jsx': 1, // a timed exercise's sets
   'components/settings/HouseholdPlates.jsx': 1,
 };
 // The two boxes themselves (`inputMode` on a plain input is the one way to ask for a number pad), and codes sent by email, which are text that happens to be digits.

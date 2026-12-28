@@ -1126,7 +1126,7 @@ save (phase 5), so in-player logging can later go through the same save path. It
   buttons. Back/Skip move the run.
   It is drawn in the builder's and the review's containers (`RoutineSection`, Nate, 2026-12-26: a line of
   words said the workout repeats, where the other two screens put a box around it). The workout is there
-  once, not once per round: its box carries "Repeats 3 times" and, while it is under way, "Round 2 of 3" in
+  once, not once per round: its box carries "3 rounds" and, while it is under way, "Round 2 of 3" in
   the exercise count's place.
 - **Its pictures count rounds across the whole routine** (`ProgressBadge`, the self-paced card's own; Nate,
   2026-12-26): "×3", "1/3", "2/3", then the check once every round is done. A warm-up, a cool-down and a

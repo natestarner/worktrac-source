@@ -1,6 +1,5 @@
 import { Fragment, useState } from 'react';
 import { formatRestTime } from '../../utils/datetime';
-import { exerciseCount } from '../../utils/routineCard';
 import {
   COUNTDOWN,
   SECTION_NAMES,
@@ -9,6 +8,8 @@ import {
   hasCircuits,
   hasSections,
   isTimedRoutine,
+  joinLoose,
+  ownSets,
   repeatsText,
   restAfter,
   restAfterCircuit,
@@ -44,11 +45,10 @@ export default function RoutineSteps({ routine, exerciseById, onChoose = null, s
   const opened = openId == null ? null : routine.exercises.find((s) => s.id === openId);
   const hint = alternativesHint(routine, { shared, seen, canChoose: onChoose != null });
   const timed = isTimedRoutine(routine);
-  const groups = groupsIn(routine);
   return (
     <section className="routine-page-steps" aria-label="Steps">
       {hint && <p className="routine-page-alternatives">{hint}</p>}
-      {groups.map(({ key, heading, name, rounds, steps, status, roundRest, sets, next }) => (
+      {groupsIn(routine).map(({ key, heading, name, rounds, rows, status, roundRest, sets, next }) => (
         <Fragment key={key}>
           <RoutineSection
             heading={heading}
@@ -56,18 +56,18 @@ export default function RoutineSteps({ routine, exerciseById, onChoose = null, s
             name={name}
             rounds={rounds}
             repeats={rounds > 1}
-            count={exerciseCount({ exercises: steps })}
             status={status}
             footer={roundRest && <RoundRestLine value={roundRest} sets={sets} />}
           >
-            {steps.map((step, i) => (
+            {rows.map(({ step, plays, own, rest }, i) => (
               <Step
                 key={step.id ?? `${step.exerciseId}-${i}`}
                 step={step}
                 exercise={exerciseById.get(step.exerciseId)}
                 timed={timed}
-                rounds={rounds}
-                rest={timed ? restAfter(step, i, steps.length, steps[i + 1]) : 0}
+                rounds={plays}
+                own={own}
+                rest={rest}
                 onOpen={open}
               />
             ))}
@@ -91,31 +91,47 @@ export default function RoutineSteps({ routine, exerciseById, onChoose = null, s
   );
 }
 
-// The routine's boxes (timedSteps.js#groupsOf), as this page draws them. A self-paced routine has no sections
-// and no rests, and with nothing to go around it is one list.
+// The routine's lists (timedSteps.js#groupsOf), as this page draws them. A self-paced routine has no sections
+// and no rests, and with nothing to go around it is one list. Each row: how often it `plays`, its `own` sets where
+// it is an exercise on its own, and the `rest` after it, in words.
 function groupsIn(routine) {
   const timed = isTimedRoutine(routine);
   const several = hasCircuits(routine);
   if (!several && !(timed && hasSections(routine))) {
-    return [{ key: 'all', heading: 'Exercises', rounds: 1, steps: routine.exercises }];
+    return [{ key: 'all', heading: 'Exercises', rounds: 1, rows: rowsOf(routine.exercises, { timed }) }];
   }
-  const groups = groupsOf(routine);
-  return groups.map((group, i) => {
-    const { circuit, rounds } = group;
+  const headingOf = (g) => (timed ? SECTION_NAMES[g.section] : 'Exercises');
+  const lists = groupsOf(routine).map((group) => {
+    const { key, circuit, rounds, loose } = group;
     const steps = group.steps.map(({ step }) => step);
-    const after = timed && !group.last && restText(restAfterCircuit(circuit));
-    const headingOf = (g) => (timed ? SECTION_NAMES[g.section] : 'Exercises');
+    const after = timed && !group.last ? restWords(restAfterCircuit(circuit)) : null;
+    if (loose) {
+      const own = ownSets(rounds, timed ? roundRestOf(circuit) : null);
+      return { key, heading: headingOf(group), loose, rounds: 1, rows: rowsOf(steps, { timed, plays: rounds, own, after }) };
+    }
     return {
-      key: group.key,
-      heading: i > 0 && headingOf(groups[i - 1]) === headingOf(group) ? null : headingOf(group),
+      key,
+      heading: headingOf(group),
       name: several && circuit ? group.name : null,
       rounds,
-      steps,
+      rows: rowsOf(steps, { timed, plays: rounds }),
       status: several && circuit ? repeatsText(circuit, steps.length) : undefined,
       roundRest: timed && rounds > 1 ? restText(roundRestOf(circuit)) : null,
       sets: countsSets(circuit, steps.length),
-      next: after ? `Rest ${after.replace('Until', 'until')}` : null,
+      next: after,
     };
+  });
+  return joinLoose(lists, (list, { rows }) => ({ ...list, rows: [...list.rows, ...rows] })).map((list, i, all) =>
+    i > 0 && all[i - 1].heading === list.heading ? { ...list, heading: null } : list,
+  );
+}
+
+const restWords = (rest) => (rest ? `Rest ${restText(rest).replace('Until', 'until')}` : null);
+
+function rowsOf(steps, { timed, plays = 1, own = [], after = null }) {
+  return steps.map((step, i) => {
+    const seconds = timed ? restAfter(step, i, steps.length, steps[i + 1]) : 0;
+    return { step, plays, own, rest: i === steps.length - 1 ? after : seconds > 0 ? `Rest ${formatRestTime(seconds)}` : null };
   });
 }
 
@@ -155,8 +171,9 @@ function AlternativesSheet({ step, exerciseById, shared, onChoose, onClose }) {
   );
 }
 
-function Step({ step, exercise, timed, rounds, rest, onOpen }) {
-  const target = timed ? timedTargetText(step, exercise, rounds) : stepTargetText(step, exercise, rounds);
+function Step({ step, exercise, timed, rounds, own: [sets, between], rest, onOpen }) {
+  const numbers = timed ? timedTargetText(step, exercise, rounds) : stepTargetText(step, exercise, rounds);
+  const target = [sets, numbers, between].filter(Boolean).join(' · ');
   return (
     <li className="routine-step plan-item">
       <StepRow step={step} onOpen={onOpen}>
@@ -174,7 +191,7 @@ function Step({ step, exercise, timed, rounds, rest, onOpen }) {
           full width UNDER the step's row (round 1: beside the time it squeezed to a sliver at
           320px). Its line breaks are kept. Your own routine and a shared one alike. */}
       {step.note && <p className="routine-step-setting-line routine-page-step-note">{step.note}</p>}
-      {rest > 0 && <p className="plan-rest">Rest {formatRestTime(rest)}</p>}
+      {rest && <p className="plan-rest">{rest}</p>}
     </li>
   );
 }

@@ -13,20 +13,22 @@ import DurationPickerSheet from '../shared/DurationPickerSheet';
 import Modal from '../shared/Modal';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import SheetTitle from '../shared/SheetTitle';
+import { titleOf } from './BuilderBoxes';
 import SettingButton from './SettingButton';
 
 // Everything about one box of the builder (BuilderBoxes.jsx) in one sheet: its name, its order, every time in
 // it, and what can be done with it. The timed builder's and the self-paced one's, whose boxes have no times.
-// `simple`: the Workout of a routine with nothing but rounds.
-export default function CircuitSheet({ group, several, simple, timed, nameOf, onChange, onPickTime, onMove, onDuplicate, onUngroup, onRemove, onClose }) {
+// Exercises on their own have the same sheet for their times; naming them makes them a circuit that plays once.
+export default function CircuitSheet({ group, several, timed, nameOf, onChange, onPickTime, onMove, onDuplicate, onUngroup, onRemove, onClose }) {
   const titleId = useId();
-  const { circuit, index, name, rounds, steps } = group;
+  const { circuit, index, loose, rounds, steps } = group;
   const repeats = rounds > 1;
+  const ungroup = circuit && !loose;
   const act = (action) => () => {
     onClose();
     action();
   };
-  const title = name ?? 'Workout';
+  const title = titleOf(group);
   return (
     <Modal
       align="bottom"
@@ -39,29 +41,33 @@ export default function CircuitSheet({ group, several, simple, timed, nameOf, on
       {/* Self-paced, one at a time is what any exercises do, so it is offered only where it is set. */}
       {circuit && repeats && steps.length > 1 && (timed || circuit.oneAtATime) && <Order circuit={circuit} onChange={(patch) => onChange(index, patch)} />}
       {timed && <Times group={group} nameOf={nameOf} onPick={onPickTime} />}
-      {several && (
+      {(several || ungroup) && (
         <div className="circuit-sheet-move">
-          <Button variant="secondary" disabled={index === 0} onClick={act(() => onMove(index, -1))}>
-            Move up
-          </Button>
-          <Button variant="secondary" disabled={group.last} onClick={act(() => onMove(index, 1))}>
-            Move down
-          </Button>
+          {several && (
+            <>
+              <Button variant="secondary" disabled={index === 0} onClick={act(() => onMove(index, -1))}>
+                Move up
+              </Button>
+              <Button variant="secondary" disabled={group.last} onClick={act(() => onMove(index, 1))}>
+                Move down
+              </Button>
+            </>
+          )}
+          {ungroup && (
+            <Button variant="secondary" onClick={act(() => onUngroup(index))}>
+              Ungroup
+            </Button>
+          )}
         </div>
       )}
       <div className="step-editor-buttons">
-        {circuit && !timed && (
-          <Button variant="secondary" onClick={act(() => onUngroup(index))}>
-            Ungroup
-          </Button>
-        )}
-        {circuit && timed && (!simple || repeats) && (
+        {circuit && timed && (several || repeats) && (
           <Button variant="secondary" onClick={act(() => onDuplicate(index))}>
             Duplicate
           </Button>
         )}
         {several && (
-          <Button variant="secondary" className="step-editor-remove" onClick={act(() => onRemove(index, name))}>
+          <Button variant="secondary" className="step-editor-remove" onClick={act(() => onRemove(index, title))}>
             Remove
           </Button>
         )}

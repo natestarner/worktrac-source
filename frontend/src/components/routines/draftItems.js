@@ -1,0 +1,282 @@
+import {
+  CIRCUIT_ROUNDS_MAX,
+  MAIN,
+  ROUNDS_MAX,
+  SECTIONS,
+  SETS_DEFAULT,
+  WARMUP,
+  circuitsOf,
+  isLoose,
+  isTimedRoutine,
+  restAfterCircuit,
+  restOf,
+  sectionOf,
+  setCountOf,
+} from '../../utils/timedSteps';
+import { NEW_CIRCUIT, OWN, PLAIN, restOnwards, rowsAt } from './draftCircuits';
+import { asOwn } from './routineDraft';
+
+// Moving exercises about in the builder's draft (draftCircuits.js), as somebody sees it: the Workout is a list of
+// exercises on their own and of circuits (timedSteps.js#isLoose). Underneath, exercises on their own are circuits
+// that play once, or one exercise's sets, so everything here reads the draft as that list, changes it, and writes
+// it back. Pure, like that file.
+//
+//   { warmup: [row], main: [item], cooldown: [row] }, where an item is a circuit { circuit, rows }, or an
+//   exercise on its own { row, rounds, roundRestSeconds, roundRestUntilReady, after }.
+//
+// `after` is the rest before whatever comes next, { seconds, untilReady } or null, so it goes where its exercise
+// goes. Kept on the row between two exercises and on the circuit before anything else, it was lost on the way.
+
+const NONE = { seconds: null, untilReady: false };
+
+function itemsOf(draft) {
+  const timed = isTimedRoutine(draft);
+  const circuits = circuitsOf(draft);
+  return circuits.flatMap((circuit, index) => {
+    const rows = rowsAt(draft, { section: MAIN, index });
+    if (rows.length === 0) return [];
+    if (!isLoose(circuit, rows.length, timed)) return [{ circuit, rows }];
+    // The last exercise's rest is the circuit's. What its row has is only hidden at the end of the routine, and in
+    // a self-paced one, which shows none.
+    const end = restAfterCircuit(circuit) ?? (timed && index < circuits.length - 1 ? null : restOf(rows[rows.length - 1].restAfterSeconds));
+    const { rounds, roundRestSeconds, roundRestUntilReady } = circuit;
+    return rows.map((row, i) => ({ row, id: circuit.id, rounds, roundRestSeconds, roundRestUntilReady, after: i < rows.length - 1 ? restOf(row.restAfterSeconds) : end }));
+  });
+}
+
+const partsOf = (draft) => {
+  const inSection = (section) => draft.rows.filter((row) => sectionOf(row) === section);
+  return Object.fromEntries(SECTIONS.map((section) => [section, section === MAIN ? itemsOf(draft) : inSection(section)]));
+};
+
+// The parts as a draft again. Exercises on their own that follow each other and are done once are one circuit.
+function draftOf(draft, parts) {
+  const { warmup, main, cooldown } = parts;
+  if (main.length === 0) return { ...draft, rows: [...warmup, ...cooldown], ...(draft.circuits ? { circuits: draft.circuits.slice(0, 1) } : {}) };
+  let { nextKey } = draft;
+  const used = new Set();
+  const idFor = (id) => {
+    const own = id != null && !used.has(id) ? id : `c${nextKey++}`;
+    used.add(own);
+    return own;
+  };
+  const circuits = [];
+  const rows = [];
+  let open = false; // the last circuit takes another exercise done once
+  // A circuit that ended the Workout had no rest to show after it. Now that something follows it does.
+  const all = circuitsOf(draft);
+  const ended = all[all.length - 1].id;
+  for (const item of main) {
+    if (item.circuit) {
+      const id = idFor(item.circuit.id);
+      const followed = item.circuit.id === ended && item !== main[main.length - 1];
+      circuits.push({ ...item.circuit, ...(followed ? restOnwards(item.circuit) : {}), id });
+      rows.push(...item.rows.map((row) => ({ ...row, circuitId: id })));
+      open = false;
+      continue;
+    }
+    const { seconds, untilReady } = item.after ?? NONE;
+    const once = item.rounds < 2;
+    if (!open || !once) {
+      const { roundRestSeconds = null, roundRestUntilReady = false } = once ? {} : item;
+      circuits.push({ ...PLAIN, id: idFor(item.id), rounds: item.rounds, roundRestSeconds, roundRestUntilReady });
+    }
+    const last = circuits.length - 1;
+    circuits[last] = { ...circuits[last], restAfterSeconds: seconds, restAfterUntilReady: untilReady };
+    rows.push({ ...item.row, circuitId: circuits[last].id, restAfterSeconds: untilReady ? (item.row.restAfterSeconds ?? null) : seconds });
+    // A row has no "Until ready" of its own, so an exercise with one ends its circuit.
+    open = once && !untilReady;
+  }
+  const next = { ...draft, rows: [...warmup, ...rows, ...cooldown], circuits, nextKey };
+  return draft.circuits ? next : (asRounds(draft, next, rows) ?? next);
+}
+
+// A routine that never had a list of circuits still needs none while its rounds can say it (draftCircuits.js).
+function asRounds(draft, next, main) {
+  const [only, ...others] = next.circuits;
+  const timed = isTimedRoutine(draft);
+  if (others.length > 0 || only.name || only.oneAtATime || only.rounds > (timed ? ROUNDS_MAX : 1)) return null;
+  if (only.boxed && main.length < 2) return null;
+  const { rounds, roundRestSeconds, roundRestUntilReady } = only;
+  return {
+    ...draft,
+    ...(timed ? { rounds, roundRestSeconds, roundRestUntilReady } : {}),
+    rows: next.rows.map((row) => ({ ...row, circuitId: null })),
+  };
+}
+
+const rowsOf = (item) => (item.circuit ? item.rows : [item.row]);
+const holds = (key) => (item) => rowsOf(item).some((row) => row.key === key);
+const sameKey = (key) => (row) => row.key === key;
+const at = (list, index, ...items) => [...list.slice(0, index), ...items, ...list.slice(index)];
+
+const onItsOwn = (row) => ({ row: { ...row, section: MAIN }, rounds: 1, after: restOf(row.restAfterSeconds) });
+
+// A circuit with an exercise fewer. Two exercises without one of them are no circuit: the other is on its own again,
+// for as many sets (which a self-paced routine keeps as that person's target).
+function without(item, key, timed) {
+  const rows = item.rows.filter((row) => row.key !== key);
+  const circuit = { ...item.circuit, boxed: false };
+  if (rows.length !== 1 || circuit.name?.trim()) return rows.length > 0 ? [{ circuit, rows }] : [];
+  const [row] = rows;
+  const { rounds, roundRestSeconds, roundRestUntilReady } = circuit;
+  const after = restAfterCircuit(circuit) ?? null;
+  if (timed) return [{ row, id: circuit.id, rounds, roundRestSeconds, roundRestUntilReady, after }];
+  return [{ id: circuit.id, row: { ...row, targetSetCount: setCountOf(row) ?? rounds }, rounds: 1, after: after ?? restOf(row.restAfterSeconds) }];
+}
+
+// The parts without one exercise, and that exercise as one on its own.
+function takeOut(parts, key, timed) {
+  for (const section of SECTIONS) {
+    if (section === MAIN) {
+      const n = parts.main.findIndex(holds(key));
+      if (n === -1) continue;
+      const item = parts.main[n];
+      if (!item.circuit) {
+        // Its rest goes along into a circuit or another section, where only the row can have it.
+        const row = item.after?.untilReady ? item.row : { ...item.row, restAfterSeconds: item.after?.seconds ?? null };
+        return [{ ...parts, main: parts.main.filter((_, i) => i !== n) }, { ...item, row }];
+      }
+      const main = parts.main.flatMap((other, i) => (i === n ? without(item, key, timed) : [other]));
+      return [{ ...parts, main }, onItsOwn(item.rows.find(sameKey(key)))];
+    }
+    const row = parts[section].find(sameKey(key));
+    if (row) return [{ ...parts, [section]: parts[section].filter((r) => r !== row) }, onItsOwn(row)];
+  }
+  return [parts, null];
+}
+
+const intoSection = (parts, section, index, { row }) => ({ ...parts, [section]: at(parts[section], index, { ...row, section, circuitId: null }) });
+
+// Next to another exercise: in its section, in its circuit, or on its own beside it.
+function putBeside(parts, item, key, after) {
+  const side = after ? 1 : 0;
+  const section = SECTIONS.find((s) => s !== MAIN && parts[s].some(sameKey(key)));
+  if (section) return intoSection(parts, section, parts[section].findIndex(sameKey(key)) + side, item);
+  const n = parts.main.findIndex(holds(key));
+  const beside = parts.main[n];
+  if (!beside.circuit) return { ...parts, main: at(parts.main, n + side, item) };
+  return { ...parts, main: joined(parts.main, n, item, beside.rows.findIndex(sameKey(key)) + side) };
+}
+
+const joined = (main, n, item, index) => main.map((other, i) => (i === n ? { ...other, rows: at(other.rows, index, item.row) } : other));
+
+/** A drag's drop on another exercise, from one index to the other: after it on the way down, before it going up. */
+export function moveRow(draft, fromIndex, toIndex) {
+  const [row, over] = [draft.rows[fromIndex], draft.rows[toIndex]];
+  if (!row || !over || fromIndex === toIndex) return draft;
+  const [parts, item] = takeOut(partsOf(draft), row.key, isTimedRoutine(draft));
+  return draftOf(draft, putBeside(parts, item, over.key, fromIndex < toIndex));
+}
+
+/** A drop between two boxes: on its own, before the circuit at `index` in the Workout, or at its end. */
+export function moveRowBetween(draft, key, index) {
+  const whole = partsOf(draft);
+  // The exercise after that place, unless it is the one being moved.
+  const next = draft.circuits
+    ? draft.circuits.flatMap((_, i) => (i < index ? [] : rowsAt(draft, { section: MAIN, index: i }))).find((row) => row.key !== key)
+    : index === 0 && draft.rows.find((row) => sectionOf(row) === MAIN && row.key !== key);
+  const [parts, item] = takeOut(whole, key, isTimedRoutine(draft));
+  if (!item) return draft;
+  const n = next ? parts.main.findIndex(holds(next.key)) : parts.main.length;
+  return draftOf(draft, { ...parts, main: at(parts.main, n, item) });
+}
+
+/**
+ * The grip's arrow keys: one place up or down. Out of a circuit an exercise is on its own first, and from there it
+ * goes into the next one, so every place a drag can reach the keyboard can too. At the end of a section it crosses
+ * into the next; with `sections` (the builder shows its headings) also into an empty one, which has no heading on
+ * screen, or an exercise moved out of the Warm-up could never go back (Duet, Dec 13).
+ */
+export function moveRowByOne(draft, index, dir, { sections = false } = {}) {
+  const row = draft.rows[index];
+  if (!row) return draft;
+  const parts = partsOf(draft);
+  const section = sectionOf(row);
+  const list = section === MAIN ? parts.main : parts[section];
+  const n = section === MAIN ? list.findIndex(holds(row.key)) : list.indexOf(row);
+  const step = Math.max(dir, 0);
+
+  const box = section === MAIN && list[n].circuit ? list[n] : null;
+  const inBox = box?.rows[box.rows.indexOf(row) + dir];
+  if (inBox) return moveRow(draft, index, index + dir);
+  const [left, item] = takeOut(parts, row.key, isTimedRoutine(draft));
+  if (box?.rows.length > 1) return draftOf(draft, { ...left, main: at(left.main, n + step, item) });
+  const beside = list[n + dir];
+  if (beside) {
+    if (section !== MAIN) return moveRow(draft, index, index + dir);
+    const to = left.main.indexOf(beside);
+    if (!beside.circuit) return draftOf(draft, { ...left, main: at(left.main, to + step, item) });
+    return draftOf(draft, { ...left, main: joined(left.main, to, item, dir > 0 ? 0 : beside.rows.length) });
+  }
+
+  const neighbour = draft.rows[index + dir];
+  const next = sections ? SECTIONS[SECTIONS.indexOf(section) + dir] : neighbour && sectionOf(neighbour);
+  if (!next) return draft;
+  if (next === MAIN) return draftOf(draft, { ...left, main: at(left.main, dir > 0 ? 0 : left.main.length, item) });
+  return draftOf(draft, intoSection(left, next, next === WARMUP ? left[next].length : 0, item));
+}
+
+/** Where an exercise goes, from its sheet: OWN, NEW_CIRCUIT or a circuit's id. Out of a circuit, right after it. */
+export function placeRow(draft, key, to) {
+  const whole = partsOf(draft);
+  const n = whole.main.findIndex(holds(key));
+  if (n === -1) return draft;
+  const from = whole.main[n];
+  if (to === OWN ? !from.circuit : from.circuit && from.circuit.id === to) return draft;
+  const [parts, item] = takeOut(whole, key, isTimedRoutine(draft));
+  if (to !== OWN && to !== NEW_CIRCUIT) {
+    const into = parts.main.findIndex((other) => other.circuit && other.circuit.id === to);
+    return into === -1 ? draft : draftOf(draft, { ...parts, main: joined(parts.main, into, item, parts.main[into].rows.length) });
+  }
+  const after = from.circuit && from.rows.length > 1 ? n + 1 : n;
+  if (to === OWN) return draftOf(draft, { ...parts, main: at(parts.main, after, item) });
+  const { seconds, untilReady } = item.after ?? NONE;
+  const like = whole.main.filter((other) => other.circuit?.rounds > 1).pop()?.circuit;
+  const { roundRestSeconds = null, roundRestUntilReady = false } = item.rounds > 1 ? item : (like ?? {});
+  const rounds = item.rounds > 1 ? item.rounds : (like?.rounds ?? SETS_DEFAULT);
+  const circuit = { ...PLAIN, id: null, boxed: true, rounds, roundRestSeconds, roundRestUntilReady, restAfterSeconds: seconds, restAfterUntilReady: untilReady };
+  return draftOf(draft, { ...parts, main: at(parts.main, after, { circuit, rows: [item.row] }) });
+}
+
+/** How many sets of an exercise on its own. The first time, they rest between them as it did after it. */
+export function setRowSets(draft, key, value) {
+  const rounds = Math.max(1, Math.min(CIRCUIT_ROUNDS_MAX, Math.floor(value) || 1));
+  const parts = partsOf(draft);
+  const main = parts.main.map((item) => {
+    if (item.circuit || item.row.key !== key) return item;
+    const rest = item.rounds < 2 ? { roundRestSeconds: item.after?.seconds ?? null, roundRestUntilReady: item.after?.untilReady ?? false } : null;
+    return { ...item, ...rest, rounds };
+  });
+  return draftOf(draft, { ...parts, main });
+}
+
+/**
+ * Duplicate (Nate, Dec 3): an exact copy right below it, settings, sets and targets included, as a NEW step (no
+ * stepId), in its circuit if it has one. Whoever adds a step plans it, so the copy's sets and reps are theirs.
+ */
+export function duplicateRow(draft, key) {
+  const row = draft.rows.find(sameKey(key));
+  if (!row) return draft;
+  const copy = { ...asOwn(row), plan: null, key: draft.nextKey, stepId: null, loadedChoice: null };
+  const parts = partsOf(draft);
+  const own = parts.main.find((item) => !item.circuit && item.row === row);
+  return draftOf({ ...draft, nextKey: draft.nextKey + 1 }, putBeside(parts, { ...(own ?? onItsOwn(row)), row: copy }, key, true));
+}
+
+/** An exercise gone. */
+export function removeRow(draft, key) {
+  return draftOf(draft, takeOut(partsOf(draft), key, isTimedRoutine(draft))[0]);
+}
+
+/** A circuit back to separate exercises, each where it was, with the rests it had. */
+export function ungroupCircuit(draft, index) {
+  const parts = partsOf(draft);
+  const { id } = circuitsOf(draft)[index];
+  const main = parts.main.flatMap((item) => {
+    if (item.circuit?.id !== id) return [item];
+    const end = restAfterCircuit(item.circuit);
+    return item.rows.map((row, i) => (i === item.rows.length - 1 && end ? { ...onItsOwn(row), after: end } : onItsOwn(row)));
+  });
+  return draftOf(draft, { ...parts, main });
+}

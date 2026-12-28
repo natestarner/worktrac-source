@@ -25,7 +25,8 @@ Full story and tests: `docs/architecture/data-model-reference.md` (same headings
 
 **Adding library exercises** takes, in one change: a migration for the rows; one for their muscles
 (raise `LibraryExerciseMusclesTest`'s count); one for aliases; a video CSV; one for images, each file
-in `frontend/public/exercise-images/` (raise `LibraryExerciseImagesTest`'s count). Every name-matched
+in `frontend/public/exercise-images/` (raise `LibraryExerciseImagesTest`'s count),
+then `python scripts/watch-exercise-images.py` for the Watch's copies. Every name-matched
 seed THROWS on a name that matches nothing. Load types are seeded the same way
 (`ExerciseLoadTypeTest`).
 

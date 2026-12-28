@@ -14,7 +14,7 @@ import { isSessionEnded } from '../../lib/endedSessions';
 import { SEGMENT, end, nothingDone, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
 import { shownPlayTarget } from '../../utils/planTargets';
 import { doingAt, hasAlternatives } from '../../utils/stepAlternatives';
-import { SECTION_NAMES, hasSections, restAfter, restText } from '../../utils/timedSteps';
+import { SECTION_NAMES, hasSections, restText } from '../../utils/timedSteps';
 import { sameTarget, targetSetParts } from '../../utils/formatSet';
 import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
@@ -26,7 +26,6 @@ import { RoundRestLine, RoutineSection } from '../routines/RoutineParts';
 import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
 import TimedReview from './TimedReview';
 import { usePutAwayRun } from './usePutAwayRun';
-import { exerciseCount } from '../../utils/routineCard';
 import { doneLines, exercisesIn, reviewLines, reviewRows } from '../../utils/timedReview';
 import {
   IconCheck,
@@ -276,7 +275,7 @@ function Playing() {
     setVideoFor({ name: focusStep.exerciseName, video: focusVideo });
   }
 
-  const progressLabel = `${metaText(view)}, ${leftShortText(view)}. Show the whole routine.`;
+  const progressLabel = `${[metaText(view), leftShortText(view)].filter(Boolean).join(', ')}. Show the whole routine.`;
 
   return (
     <section
@@ -767,7 +766,7 @@ function planTarget(run, step, personId, exercise) {
 
 // The whole routine, to read (taps on it do nothing: the transport moves the run), in the builder's and
 // the review's own containers (RoutineParts; Nate, 2026-12-26). The workout is there once, whatever its
-// rounds: its box says "Repeats 3 times" and which round is under way; each circuit has a box of its own. The picture's corner counts the
+// rounds: its box says which round is under way; each circuit has a box of its own. The picture's corner counts the
 // rounds really done ("×3", "1/3", the check: Nate, 2026-12-26), and the round under way
 // has no second mark: the step on screen is highlighted with its live time, the ones behind it are muted, and a
 // skipped one says so. Rests are slim lines; each person's target is a tag.
@@ -780,79 +779,84 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
     <Modal title={run.routineName ?? 'Routine'} onClose={onClose} align="bottom" width={480} initialFocus="dialog">
       {canSpeak() && <SpokenSwitch sample={spokenWarning(view) ?? undefined} />}
       {planGroups(run, view).map((group) => {
-        const { circuit, rounds } = group;
+        const { circuit, rounds, loose } = group;
         const repeats = rounds > 1;
         return (
-          <RoutineSection
-            key={group.key}
-            name={circuit?.name}
-            heading={circuit?.index > 0 ? null : structured ? SECTION_NAMES[group.section] : 'Exercises'}
-            repeats={repeats}
-            rounds={rounds}
-            count={exerciseCount({ exercises: group.rows.map(({ index }) => run.steps[index]) })}
-            status={group.status}
-            footer={repeats && group.roundRest && <RoundRestLine value={restText(group.roundRest)} sets={circuit?.sets} />}
-          >
-            {group.rows.map(({ step, index }, i) => {
-              const current = index === focus && view.kind === SEGMENT.STEP;
-              const past = index < focus;
-              const nextInGroup = group.rows[i + 1]?.step;
-              const rest = nextInGroup ? restAfter(step, i, group.rows.length, nextInGroup) : 0;
-              const { done: count, of } = roundsDone(run, step.baseIndex ?? index);
-              const done = count === of;
-              const length = current
-                ? clockText(view)
-                : past && wasSkipped(run, index)
-                  ? 'Skipped'
-                  : step.durationSeconds > 0
-                  ? formatRestTime(step.durationSeconds)
-                  : 'Until done';
-              return (
-                <li key={index} className="routine-step plan-item">
-                  <div className={`plan-row${current ? ' plan-row--current' : ''}${past ? ' plan-row--past' : ''}`} aria-current={current ? 'step' : undefined}>
-                    <span className="plan-thumb">
-                      <ExerciseThumb exercise={rowOf(step)} />
-                      <ProgressBadge count={count} of={of > 1 ? of : null} done={done} />
-                    </span>
-                    <span className="plan-text">
-                      <span className="plan-name">{step.exerciseName}</span>
-                      {(done || of > 1) && (
-                        <span className="sr-only">{done ? 'Done' : `${count} of ${of} ${roundWord(circuit)}s done`}</span>
-                      )}
-                      {step.note && <span className="plan-note">{step.note}</span>}
-                      <span className="plan-tags">
-                        {view.people.map((id) => {
-                          const doing = step.doing?.[id];
-                          const other = doing && String(doing.exerciseId) !== String(step.exerciseId) ? doing : null;
-                          const t = planTarget(run, step, id, rowOf(other ?? step));
-                          if (!t && !other) return null;
-                          return (
-                            <span key={id} className="plan-tag" style={{ '--person-color': personOf(id).color }}>
-                              {together && `${personOf(id).name} `}
-                              {other && `${other.exerciseName} `}
-                              {t}
-                            </span>
-                          );
-                        })}
+          <Fragment key={group.key}>
+            <RoutineSection
+              name={loose ? null : circuit?.name}
+              heading={circuit?.index > 0 ? null : structured ? SECTION_NAMES[group.section] : 'Exercises'}
+              repeats={repeats}
+              rounds={rounds}
+              status={group.status}
+              footer={repeats && group.roundRest && <RoundRestLine value={restText(group.roundRest)} sets={circuit?.sets} />}
+            >
+              {group.rows.map(({ step, index, own, rest }) => {
+                const current = index === focus && view.kind === SEGMENT.STEP;
+                const past = index < focus;
+                const { done: count, of } = roundsDone(run, step.baseIndex ?? index);
+                const done = count === of;
+                const length = current
+                  ? clockText(view)
+                  : past && wasSkipped(run, index)
+                    ? 'Skipped'
+                    : step.durationSeconds > 0
+                    ? formatRestTime(step.durationSeconds)
+                    : 'Until done';
+                return (
+                  <li key={index} className="routine-step plan-item">
+                    <div className={`plan-row${current ? ' plan-row--current' : ''}${past ? ' plan-row--past' : ''}`} aria-current={current ? 'step' : undefined}>
+                      <span className="plan-thumb">
+                        <ExerciseThumb exercise={rowOf(step)} />
+                        <ProgressBadge count={count} of={of > 1 ? of : null} done={done} />
                       </span>
-                    </span>
-                    <span className="plan-time">{length}</span>
-                  </div>
-                  {rest > 0 && <p className="plan-rest">Rest {formatRestTime(rest)}</p>}
-                </li>
-              );
-            })}
-          </RoutineSection>
+                      <span className="plan-text">
+                        <span className="plan-name">{step.exerciseName}</span>
+                        {(done || of > 1) && (
+                          <span className="sr-only">{done ? 'Done' : `${count} of ${of} ${own.length > 0 ? 'set' : roundWord(circuit)}s done`}</span>
+                        )}
+                        {own.length > 0 && <span className="plan-note">{own.join(' · ')}</span>}
+                        {step.note && <span className="plan-note">{step.note}</span>}
+                        <span className="plan-tags">
+                          {view.people.map((id) => {
+                            const doing = step.doing?.[id];
+                            const other = doing && String(doing.exerciseId) !== String(step.exerciseId) ? doing : null;
+                            const t = planTarget(run, step, id, rowOf(other ?? step));
+                            if (!t && !other) return null;
+                            return (
+                              <span key={id} className="plan-tag" style={{ '--person-color': personOf(id).color }}>
+                                {together && `${personOf(id).name} `}
+                                {other && `${other.exerciseName} `}
+                                {t}
+                              </span>
+                            );
+                          })}
+                        </span>
+                      </span>
+                      <span className="plan-time">{length}</span>
+                    </div>
+                    {rest && <p className="plan-rest">{rest}</p>}
+                  </li>
+                );
+              })}
+            </RoutineSection>
+            {group.after && <p className="circuit-between">{group.after}</p>}
+          </Fragment>
         );
       })}
     </Modal>
   );
 }
 
-// Of several circuits their number says it: each has rounds of its own.
+// Of several circuits their number says it: each has rounds of its own. Counted as on the routine's card
+// (timedSteps.js#isCircuit): a walk between two circuits said "Circuits 3".
 function finishedRounds(run) {
   const circuit = run.steps.find((s) => s.circuit)?.circuit;
-  if (circuit?.count > 1) return { circuits: circuit.count, rounds: 1 };
+  if (circuit?.count > 1) {
+    const counted = new Map(run.steps.filter((s) => s.circuit?.counted).map((s) => [s.circuit.index, s.circuit]));
+    const [only] = counted.values();
+    return { circuits: counted.size, rounds: counted.size === 1 && !only.sets ? only.rounds : 1 };
+  }
   return { circuits: 1, rounds: circuit && !circuit.sets ? circuit.rounds : (run.rounds ?? 1) };
 }
 

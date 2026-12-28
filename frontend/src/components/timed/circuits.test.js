@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { circuitRoutine } from '../../test/circuitRoutine';
 import { parseSnapshot, snapshotOf } from '../../utils/groupRun';
+import { roundsLabel } from '../../utils/timedSteps';
 import { reviewLines, reviewRows } from '../../utils/timedReview';
 import { catchUp, createRun, done, partsOf, segmentsOf, skip, viewOf } from '../../utils/timedPlay';
 import { buildPlaySteps } from './playSteps';
@@ -23,8 +24,8 @@ const runOf = (routine = circuitRoutine()) =>
   });
 
 // The run with everything before its `n`th step of that name skipped, and the view there.
-function at(name, n = 1) {
-  let run = runOf();
+function at(name, n = 1, routine = undefined) {
+  let run = runOf(routine);
   for (let i = 0; i < 60; i += 1) {
     const view = viewOf(run, 0);
     if (view.kind === 'step' && view.step.exerciseName === name && (view.step.round ?? 1) === n) return { run, view };
@@ -78,6 +79,48 @@ describe('playing several circuits', () => {
   });
 });
 
+describe('exercises on their own', () => {
+  // A superset, then a plank for three sets, then two done once.
+  const routine = circuitRoutine({
+    circuits: [
+      { id: 101, rounds: 2 },
+      { id: 102, rounds: 3, roundRestSeconds: 30, restAfterSeconds: 60 },
+      { id: 103, rounds: 1 },
+    ],
+    exercises: circuitRoutine().exercises.slice(1, 6).map((s, i) => ({ ...s, circuitId: [101, 101, 102, 103, 103][i] })),
+  });
+  it('are one list in the player, each with its sets and the rest after it', () => {
+    const { run, view } = at('Plank', 2, routine);
+    const [circuit, own] = planGroups(run, view);
+    expect(circuit.loose).toBeFalsy();
+    expect(own).toMatchObject({ loose: true, rounds: 1, roundRest: null, status: undefined });
+    expect(own.rows.map((r) => [r.step.exerciseName, r.step.round, r.own, r.rest])).toEqual([
+      ['Plank', 2, ['3 sets', 'rest 0:30 between'], 'Rest 1:00'],
+      ['Crunch', 1, [], null],
+      ['Run', 1, [], null],
+    ]);
+  });
+
+  it('are never called anything: no name to miss before them', () => {
+    expect(nowTitle(viewOf(catchUp(at('Plank', 3, routine).run, 40500), 40500))).toBe('Rest');
+    expect(placeText(at('Crunch', 1, routine).view)).toBe('');
+  });
+});
+
+// The card and the player's finish both read it. A walk between two circuits is an exercise, and so is a pair done once.
+describe('counting circuits', () => {
+  const several = (circuits, ids) =>
+    circuitRoutine({ circuits, exercises: ids.map((circuitId, i) => ({ id: i, exerciseId: i, exerciseName: `Move ${i}`, stepMode: 'countdown', durationSeconds: 30, section: 'main', circuitId })) });
+
+  it('counts what repeats with several exercises, or has a name of its own', () => {
+    expect(roundsLabel(circuitRoutine())).toBe('2 circuits');
+    expect(roundsLabel(several([{ id: 1, rounds: 3 }, { id: 2, rounds: 1 }, { id: 3, rounds: 3 }], [1, 1, 2, 3, 3]))).toBe('2 circuits');
+    expect(roundsLabel(several([{ id: 1, rounds: 3 }, { id: 2, rounds: 1 }], [1, 1, 2, 2]))).toBe('1 circuit');
+    expect(roundsLabel(several([{ id: 1, rounds: 3 }, { id: 2, rounds: 1, name: 'Finisher' }], [1, 1, 2, 2]))).toBe('2 circuits');
+    expect(roundsLabel(several([{ id: 1, rounds: 3 }, { id: 2, rounds: 4 }], [1, 2]))).toBeNull();
+  });
+});
+
 describe('saying where a run of circuits is', () => {
   it('says the circuit, and its round or set', () => {
     expect(placeText(at('Row', 2).view)).toBe('Superset · Round 2 of 2');
@@ -126,7 +169,7 @@ describe("the player's list of circuits", () => {
       'warmup: Jacks | ',
       'Superset: Squat, Row | Round 2 of 2',
       'Circuit 2: Plank, Crunch | 2 sets',
-      'Run: Run | Plays once',
+      'Run: Run | ',
       'cooldown: Stretch | ',
     ]);
     expect(listAt('Crunch', 1).slice(1, 3)).toEqual(['Superset: Squat, Row | Done', 'Circuit 2: Plank, Crunch | Set 1 of 2']);

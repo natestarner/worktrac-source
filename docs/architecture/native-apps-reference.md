@@ -432,8 +432,10 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
 - **Screens are a `Page`, not a `List`**, whose gaps are too wide here, and a question is a screen (`AskView`), because
   the system's dialog hides the "no" behind an X. What loses something is never the bright button or a double tap.
   Last buttons keep `Fit.side` and `Fit.bottom` from the edge, clear of the ring.
-- **Drawings** are the app's own files (`public/exercise-images`), copied into the Watch app by a folder reference, about
-  5 MB. RepDB's credit is in Help.
+- **Drawings** are the Watch app's own PNGs (`HuddleWatch/exercise-images`, a folder reference). watchOS can't open
+  WebP, so the iPhone's files all showed the dumbbell, up to and including build 103. `scripts/watch-exercise-images.py` makes them,
+  `watchDrawings.test.js` fails when one is missing or out of date, and mobile-ci when a simulated Watch can't
+  open one. RepDB's credit is in Help.
 - **Wrist down.** With a workout running watchOS redraws about once a second, so clocks keep counting; without one
   (Health refused), once a minute, so they say the time it ends (`seldom`).
 - **Any exercise.** The search runs on the Watch (`ExerciseSearch.swift`, the page's rules, checked by
