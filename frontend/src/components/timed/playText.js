@@ -179,7 +179,12 @@ export const SPOKEN_FINISH = 'Routine complete';
 
 // A longer note is for reading: "left side" is worth hearing, a paragraph isn't.
 const SPOKEN_NOTE_MAX = 40;
-const brief = (step) => ((step?.note ?? '').trim().length > SPOKEN_NOTE_MAX ? { ...step, note: null } : step);
+// Said after a comma, which a voice pauses at; the dot is stepLine's, for reading.
+const brief = (step) => {
+  const note = (step?.note ?? '').trim();
+  if (!note) return step;
+  return { ...step, note: null, exerciseName: note.length > SPOKEN_NOTE_MAX ? step.exerciseName : `${step.exerciseName ?? 'Step'}, ${note}` };
+};
 
 const spokenNext = (lead, view) => {
   const { part, name } = nextParts({ ...view, nextStep: brief(view.nextStep) });
