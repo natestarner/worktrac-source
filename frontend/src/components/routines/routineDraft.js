@@ -21,7 +21,7 @@ import {
 import { carriedTarget, writtenStep } from '../../utils/stepAlternatives';
 import { sameTag } from '../../utils/workoutType';
 import { inPlayOrder, keepingRounds, sameBox, startingTimes } from './draftCircuits';
-import { straightSetsApart } from './draftItems';
+import { setsAsTargets, setsFromTargets, straightSetsApart } from './draftItems';
 
 // The routine builder's draft: everything on the page, kept per person in AppStateContext
 // (PERSON_DEFAULTS.routineDraft), which is written to localStorage synchronously. That is what keeps
@@ -377,9 +377,18 @@ export function toggleDraftTag(draft, name, suggestion) {
 // The Timed switch. On, every step with no settings yet takes its defaults (`exerciseOf(exerciseId)`
 // is the catalog lookup); off, nothing is lost, only hidden (keepingRounds).
 export function setDraftTimed(draft, timed, exerciseOf) {
-  if (!timed) return { ...keepingRounds(draft), timed: false };
-  return { ...draft, timed: true, rows: draft.rows.map((r) => withStepDefaults(r, exerciseOf?.(r.exerciseId))) };
+  const { switched } = draft;
+  const now = workoutOf(draft);
+  // Switched there and back with nothing changed is as it was, the rests between sets too.
+  const back = switched && JSON.stringify(switched.after) === JSON.stringify(now) ? switched.before : null;
+  const next = back ? { ...draft, ...back, timed } : timed ? onTheClock(draft, exerciseOf) : { ...keepingRounds(setsAsTargets(draft)), timed: false };
+  return { ...next, switched: { before: now, after: workoutOf(next) } };
 }
+
+const onTheClock = (draft, exerciseOf) =>
+  setsFromTargets({ ...draft, timed: true, rows: draft.rows.map((r) => withStepDefaults(r, exerciseOf?.(r.exerciseId))) });
+
+const workoutOf = ({ rows, circuits, rounds, roundRestSeconds, roundRestUntilReady }) => ({ rows, circuits, rounds, roundRestSeconds, roundRestUntilReady });
 
 function padded(sets, rounds) {
   return [...sets, ...Array.from({ length: Math.max(0, rounds - sets.length) }, () => ({ ...sets[sets.length - 1] }))];

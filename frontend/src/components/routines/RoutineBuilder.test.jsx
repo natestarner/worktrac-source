@@ -630,6 +630,15 @@ describe('RoutineBuilder: family routines', () => {
     expect(screen.queryByRole('group', { name: /targets/ })).not.toBeInTheDocument();
   });
 
+  it('clears a target on a timed routine too', () => {
+    withEarlyAccess();
+    renderAt('/app/routines/12/edit');
+    fireEvent.click(screen.getAllByRole('button', { name: /^Details: / })[0]);
+    if (!screen.queryByRole('button', { name: 'Clear targets' })) fireEvent.click(screen.getByRole('button', { name: /^Add your targets/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear targets' }));
+    expect(screen.getByRole('button', { name: /^Add your targets/ })).toHaveFocus();
+  });
+
   it('says nothing about filling in from last time on a timed routine', () => {
     withEarlyAccess();
     renderAt('/app/routines/12/edit');
@@ -1148,7 +1157,7 @@ describe('RoutineBuilder: circuits', () => {
   it('adds an exercise on its own after the last circuit, as a plain row', async () => {
     open(two);
     press('Add exercises');
-    expect(within(screen.getByRole('group', { name: 'Add to circuit' })).getByRole('button', { name: 'No circuit' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(screen.getByRole('group', { name: 'Add to circuit' })).getByRole('button', { name: 'On their own' })).toHaveAttribute('aria-pressed', 'true');
     press('Cable Row');
     press('Add 1 to the routine');
     expect(screen.queryByRole('group', { name: 'Cable Row' })).not.toBeInTheDocument();
@@ -1302,6 +1311,31 @@ describe('RoutineBuilder: circuits', () => {
     expect(stepNames()).toEqual(['Barbell Bench Press', 'Barbell Back Squat', 'Dumbbell Curl']);
     // One plain group: the server keeps no circuit for it (RoutineCircuitsTest).
     expect((await saved()).circuits).toMatchObject([{ name: null, rounds: 1, oneAtATime: false }]);
+  });
+
+  // Nate, 2026-12-28: "I want to use common patterns wherever possible".
+  it('says the same things of a superset as of a circuit, and adds to it the same way', async () => {
+    open(gym);
+    // Plain, its Add button is in the list, like a timed one's.
+    expect(within(screen.getByRole('group', { name: 'Exercises' })).getByRole('button', { name: 'Add exercises' })).toBeInTheDocument();
+    press('Details: Barbell Bench Press (1 of 3)');
+    press('Superset with Barbell Back Squat');
+    press('Details: Barbell Back Squat (2 of 3)');
+    expect(screen.getByRole('dialog')).toHaveTextContent(/Superset · step\s2\sof\s2/);
+    press('Done');
+    press('Add exercises');
+    const pills = within(screen.getByRole('group', { name: 'Add to superset or circuit' }));
+    expect(pills.getByRole('button', { name: 'On their own' })).toHaveAttribute('aria-pressed', 'true');
+    press('Superset', pills);
+    press('Cable Row');
+    press('Add 1 to Superset');
+    expect(box('Circuit').getByRole('button', { name: /^Details: Cable Row/ })).toBeInTheDocument();
+  });
+
+  it('heads a timed list Exercises until there is a warm-up or cool-down to tell apart', () => {
+    open(two);
+    expect(screen.getByText('Exercises')).toBeInTheDocument();
+    expect(screen.queryByText('Workout')).not.toBeInTheDocument();
   });
 
   it('asks for no number of sets inside a superset, whose rounds are that', () => {

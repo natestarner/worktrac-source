@@ -242,7 +242,7 @@ describe('TimedPlayer', () => {
     expect(play.toggleCheck).not.toHaveBeenCalled();
   });
 
-  it('names the round, waits on a round rest for Start, and shows the routine once with its repeats', () => {
+  it('names the set of a single exercise, waits on the rest between sets for Start, and shows it once with its sets', () => {
     const steps = [
       { ...STEPS[0], section: 'main', round: 1, restAfterSeconds: 0 },
       { ...STEPS[0], section: 'main', round: 2, restAfterSeconds: 0 },
@@ -250,23 +250,32 @@ describe('TimedPlayer', () => {
     // Segments: get-ready, round 1's Row, the rest before round 2 (until ready), round 2's Row.
     setRun(runAt(2, 3_000, { steps, rounds: 2, roundRest: { seconds: null, untilReady: true } }));
     mount();
-    expect(screen.getByRole('heading', { name: 'Rest before round 2' })).toBeInTheDocument();
-    // It may wrap only AFTER the dot: every space but the one following it is unbreakable, so a
-    // second line never starts "\u00b7 Step" (Duet, Dec 14).
-    expect(screen.getByText('Round 2 of 2 \u00b7 Step 1 of 1').textContent).toBe(
-      'Round\u00a02\u00a0of\u00a02\u00a0\u00b7 Step\u00a01\u00a0of\u00a01',
-    );
+    expect(screen.getByRole('heading', { name: 'Rest before set 2' })).toBeInTheDocument();
+    expect(screen.getByText('Set 2 of 2')).toBeInTheDocument();
     expect(screen.getByText('Tap Start when you\u2019re ready')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Ready? Start Round 2: Row · Easy pace' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ready? Start Row · Easy pace' }));
     expect(play.skip).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
     const sheet = screen.getByRole('dialog', { name: 'Intervals' });
     // One exercise is a plain row, with its sets and the rest between them (Duet, Dec 11: the list left the rest out).
-    const workout = within(sheet).getByRole('group', { name: 'Workout' });
+    const workout = within(sheet).getByRole('group', { name: 'Exercises' });
     expect(workout.querySelector('.routine-list--repeats')).toBeNull();
     expect(within(workout).getAllByText('Row')).toHaveLength(1);
     expect(workout).toHaveTextContent('2 sets · rest until ready between');
+  });
+
+  it('names the round and the step of a circuit', () => {
+    const steps = [1, 2].flatMap((round) => [0, 1].map((i) => ({ ...STEPS[i], baseIndex: i, section: 'main', round, restAfterSeconds: 0 })));
+    setRun(runAt(3, 3_000, { steps, rounds: 2, roundRest: { seconds: null, untilReady: true } }));
+    mount();
+    expect(screen.getByRole('heading', { name: 'Rest before round 2' })).toBeInTheDocument();
+    // It may wrap only AFTER the dot: every space but the one following it is unbreakable, so a
+    // second line never starts "\u00b7 Step" (Duet, Dec 14).
+    expect(screen.getByText('Round 2 of 2 \u00b7 Step 1 of 2').textContent).toBe(
+      'Round\u00a02\u00a0of\u00a02\u00a0\u00b7 Step\u00a01\u00a0of\u00a02',
+    );
+    expect(screen.getByRole('button', { name: 'Ready? Start Round 2: Row · Easy pace' })).toBeInTheDocument();
   });
 
   it('lists a warm-up and a cool-down in plain boxes beside the circuit', () => {

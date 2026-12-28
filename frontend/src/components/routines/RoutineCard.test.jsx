@@ -91,6 +91,7 @@ describe('RoutineCard', () => {
       rounds: 3,
       exercises: [
         { exerciseId: 1, exerciseName: 'Push-up', stepMode: 'countdown', durationSeconds: 30 },
+        { exerciseId: 3, exerciseName: 'Burpee', stepMode: 'countdown', durationSeconds: 30 },
         { exerciseId: 2, exerciseName: 'Sled Push', section: 'cooldown', stepMode: 'until_done' },
       ],
     };
@@ -98,7 +99,7 @@ describe('RoutineCard', () => {
       <RoutineCard routine={circuit} personId={7} exerciseById={exerciseById} onOpen={vi.fn()} onStart={vi.fn()} />,
     );
     // A repeat icon and the count on the orange line (Duet loop 5, N3).
-    expect(container.querySelector('.routine-drawings-times')).toHaveTextContent(/^3$/);
+    expect(container.querySelector('.routine-drawings-times')).toHaveTextContent(/^×3$/);
     expect(container.querySelector('.routine-drawings-times svg')).not.toBeNull();
     expect(container.querySelectorAll('.routine-drawings-group')).toHaveLength(2);
     expect(container.querySelector('.routine-card-facts')).toHaveTextContent('· Timed');

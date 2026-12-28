@@ -11,9 +11,9 @@ import { formatRestTime } from '../../utils/datetime';
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
-import { SEGMENT, end, nothingDone, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
+import { SEGMENT, countsSetsIn, end, nothingDone, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
 import { doingAt, hasAlternatives } from '../../utils/stepAlternatives';
-import { SECTION_NAMES, hasSections, restText } from '../../utils/timedSteps';
+import { SECTION_NAMES, namesSections, restText } from '../../utils/timedSteps';
 import { sameTarget, targetSetParts } from '../../utils/formatSet';
 import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
@@ -761,7 +761,7 @@ function planTarget(run, step, personId, exercise) {
 function PlanSheet({ view, run, personOf, rowOf, onClose }) {
   const together = view.people.length > 1;
   const focus = view.kind === SEGMENT.STEP ? view.stepIndex : view.nextStepIndex;
-  const structured = run.steps.some((s) => s.circuit) || hasSections(run, run.steps);
+  const headed = namesSections(run.steps);
 
   return (
     <Modal title={run.routineName ?? 'Routine'} onClose={onClose} align="bottom" width={480}>
@@ -772,7 +772,7 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
           <Fragment key={group.key}>
             <RoutineSection
               name={loose ? null : circuit?.name}
-              heading={circuit?.index > 0 ? null : structured ? SECTION_NAMES[group.section] : 'Exercises'}
+              heading={circuit?.index > 0 ? null : headed ? SECTION_NAMES[group.section] : 'Exercises'}
               repeats={repeats}
               rounds={rounds}
               status={group.status}
@@ -844,7 +844,7 @@ function finishedRounds(run) {
     const [only] = counted.values();
     return { circuits: counted.size, rounds: counted.size === 1 && !only.sets ? only.rounds : 1 };
   }
-  return { circuits: 1, rounds: circuit && !circuit.sets ? circuit.rounds : (run.rounds ?? 1) };
+  return { circuits: 1, rounds: circuit && !circuit.sets ? circuit.rounds : countsSetsIn(run) ? 1 : (run.rounds ?? 1) };
 }
 
 // The finish (~2s of motion, then it waits): the ring closes green, a check draws, dots burst in the

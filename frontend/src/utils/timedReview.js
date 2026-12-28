@@ -1,7 +1,8 @@
 import { isBodyweightLoad, loadTypeOf } from './exerciseLoad';
 import { formatRestTime } from './datetime';
 import { asInstead, doingAt, swapSteps } from './stepAlternatives';
-import { MAIN, sectionOf } from './timedSteps';
+import { countsSetsIn } from './timedPlay';
+import { sectionOf } from './timedSteps';
 
 // A timed routine's review (phase 5, reworked from the review hand-off, Dec 11): what each person did
 // at each step, ready to save as sets. Pure, so the screen, its tests and the save cannot disagree
@@ -81,6 +82,8 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
       round: step.round ?? null,
       section: sectionOf(step),
       circuit: step.circuit ?? null,
+      // Whether its rounds are sets, in words (playText.js#roundWord).
+      sets: countsSetsIn(run, step.circuit),
       stepId: step.stepId ?? null,
       exerciseId,
       exerciseName: exerciseName ?? exercise?.name ?? 'Exercise',
@@ -120,6 +123,7 @@ export function reviewLines(rows) {
         insteadOf: row.insteadOf,
         section: row.section,
         circuit: row.circuit,
+        sets: row.sets,
         exerciseId: row.exerciseId,
         exerciseName: row.exerciseName,
         note: row.note,
@@ -399,9 +403,4 @@ export function doneLines(lines) {
 // How many sets a Save writes for one person's lines.
 export function setsToSave(lines) {
   return lines.reduce((n, line) => n + line.rounds.filter((r) => r.ticked && !r.saved).length, 0);
-}
-
-// Whether the routine has sections to show (Warm-up / Workout / Cool-down), or is one list.
-export function isStructured(lines) {
-  return lines.some((line) => line.section !== MAIN || line.circuit);
 }

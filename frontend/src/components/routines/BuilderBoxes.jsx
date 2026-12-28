@@ -86,10 +86,10 @@ function withEmptyWorkout(groups) {
   return [...after, EMPTY_WORKOUT, ...groups.slice(after.length)];
 }
 
-// The same boxes without a clock.
+// The same boxes without a clock, or sections: a warm-up kept from when the routine was timed is only its exercises.
 export function SelfPacedBoxes({ groups, locked, stepRow, onRounds, onOpen, onAddTo }) {
-  return listsOf(groups).map((box, i) => {
-    const loops = box.circuit && !box.loose;
+  return listsOf(groups.map((g) => (g.circuit ? g : { ...g, loose: true }))).map((box, i) => {
+    const loops = !box.loose;
     return (
       <Fragment key={box.key}>
         <Box
@@ -101,7 +101,7 @@ export function SelfPacedBoxes({ groups, locked, stepRow, onRounds, onOpen, onAd
         >
           {stepRow}
         </Box>
-        {box.circuit && !locked && (!box.last || loops) && <DropBetween index={box.end + 1} />}
+        {box.end != null && !locked && (!box.last || loops) && <DropBetween index={box.end + 1} />}
       </Fragment>
     );
   });

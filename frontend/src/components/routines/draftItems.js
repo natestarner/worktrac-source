@@ -242,16 +242,36 @@ export function placeRow(draft, key, to) {
   return draftOf(draft, { ...parts, main: at(parts.main, after, { circuit, rows: [item.row] }) });
 }
 
-/** How many sets of an exercise on its own. The first time, they rest between them as it did after it. */
+/** How many sets of an exercise on its own. */
 export function setRowSets(draft, key, value) {
   const rounds = Math.max(1, Math.min(CIRCUIT_ROUNDS_MAX, Math.floor(value) || 1));
   const parts = partsOf(draft);
-  const main = parts.main.map((item) => {
-    if (item.circuit || item.row.key !== key) return item;
-    const rest = item.rounds < 2 ? { roundRestSeconds: item.after?.seconds ?? null, roundRestUntilReady: item.after?.untilReady ?? false } : null;
-    return { ...item, ...rest, rounds };
-  });
+  const main = parts.main.map((item) => (item.circuit || item.row.key !== key ? item : forSets(item, rounds)));
   return draftOf(draft, { ...parts, main });
+}
+
+/**
+ * Timed switched on or off keeps an exercise's sets, each way in the words of its kind: a timed routine's own sets
+ * and the rest between them, or the number of sets a person aims for. `draft` is still, or already, timed.
+ */
+export function setsAsTargets(draft) {
+  return withOwnSets(draft, (item) => item.rounds > 1, (item) => ({ row: { ...item.row, targetSetCount: item.rounds }, rounds: 1, id: item.id, after: item.after }));
+}
+export function setsFromTargets(draft) {
+  return withOwnSets(draft, (item) => item.rounds < 2 && setCountOf(item.row) > 1, (item) => forSets(item, setCountOf(item.row)));
+}
+
+function withOwnSets(draft, asked, change) {
+  const parts = partsOf(draft);
+  const isAsked = (item) => !item.circuit && asked(item);
+  if (!parts.main.some(isAsked)) return draft;
+  return draftOf(draft, { ...parts, main: parts.main.map((item) => (isAsked(item) ? change(item) : item)) });
+}
+
+// The first time an exercise has several sets, they rest between them as it did after it.
+function forSets(item, rounds) {
+  const rest = item.rounds < 2 ? { roundRestSeconds: item.after?.seconds ?? null, roundRestUntilReady: item.after?.untilReady ?? false } : null;
+  return { ...item, ...rest, rounds };
 }
 
 /**

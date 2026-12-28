@@ -46,6 +46,11 @@ it('says where a step is in its own circuit, and which one is coming', () => {
   expect(play.segments.filter((s) => s.circuit)).toEqual([{ kind: 'rest', step: 1, seconds: 90, circuit: 'Core' }]);
 });
 
+it('counts the sets of a routine’s only exercise as sets', () => {
+  const plank = { ...routine, exercises: [routine.exercises[1], routine.exercises[2]] };
+  expect(watchPlay(plank, options).steps.map((s) => s.turn)).toEqual(['Set 1 of 2', 'Set 2 of 2', undefined]);
+});
+
 it('hands a run to the Watch and takes it back exactly where it was', () => {
   const run = done(start(), T + 40_000);
   expect(withWatchState(run, 7, watchTimed(run, options).state)).toEqual({ ...run, undone: {} });

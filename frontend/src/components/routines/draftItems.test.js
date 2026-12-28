@@ -3,7 +3,7 @@ import { buildPlaySteps } from '../timed/playSteps';
 import { groupsOf, restAfterCircuit, restText, roundRestOf } from '../../utils/timedSteps';
 import { NEW_CIRCUIT, OWN, addCircuit, endOf, pairWithNext, plainEnd, putBack, repeatAll } from './draftCircuits';
 import { duplicateRow, moveRow, moveRowBetween, moveRowByOne, placeRow, removeRow, setRowSets, ungroupCircuit } from './draftItems';
-import { appendExercises, draftFromRoutine, isDraftDirty, routineRequest } from './routineDraft';
+import { appendExercises, draftFromRoutine, isDraftDirty, routineRequest, setDraftTimed } from './routineDraft';
 
 const NAMES = { 1: 'Jacks', 2: 'Squat', 3: 'Row', 4: 'Plank', 5: 'Burpee', 6: 'Climber', 7: 'Curl', 21: 'Lunge' };
 const step = (id, circuitId, more) => ({ id, exerciseId: id, stepMode: 'countdown', durationSeconds: 40, section: 'main', circuitId, ...more });
@@ -261,6 +261,31 @@ describe('a circuit saved as one at a time', () => {
     const draft = draftFromRoutine(saved({ routineType: 'standard', circuits: [{ id: 20, rounds: 3, oneAtATime: true }], exercises: [step(4, 20), step(5, 20)] }));
     expect(read(draft)).toEqual(['Plank', 'Burpee']);
     expect(draft.rows.map((row) => row.targetSetCount)).toEqual([3, 3]);
+  });
+});
+
+describe('an exercise’s sets when Timed is switched', () => {
+  const sets = (draft) => draft.rows.map((r) => r.targetSetCount);
+
+  it('are the number of sets to aim for in a self-paced routine, on a plain row', () => {
+    const off = setDraftTimed(mixed(), false);
+    expect(read(off)).toEqual(['Jacks 0:30', '[Squat 0:20, Row] ×3 1:00 1:30', 'Plank 0:45', '[Burpee 0:10, Climber] ×2 Until ready', 'Curl']);
+    expect(sets(off)[3]).toBe(3);
+    const only = setDraftTimed(list({ rounds: 4, exercises: [step(4)] }), false);
+    expect(only).toMatchObject({ circuits: null, rounds: 1, rows: [{ targetSetCount: 4 }] });
+  });
+
+  it('are its own sets in a timed one', () => {
+    const selfPaced = list({ routineType: 'standard', exercises: [step(2, null, { targetSetCount: 3, restAfterSeconds: null }), step(3, null, { restAfterSeconds: null }), step(4, null, { targetSetCount: 5 })] });
+    expect(read(setDraftTimed(selfPaced, true))).toEqual(['Squat ×3 ()', 'Row', 'Plank ×5 ()']);
+  });
+
+  it('are exactly as they were, rests too, switched there and back', () => {
+    for (const draft of [mixed(), list({ rounds: 3, roundRestSeconds: 45, exercises: [step(4)] }), list({ routineType: 'standard', exercises: [step(2, null, { targetSetCount: 3 }), step(3)] })]) {
+      const back = setDraftTimed(setDraftTimed(draft, !draft.timed), draft.timed);
+      expect(read(back)).toEqual(read(draft));
+      expect(isDraftDirty(back)).toBe(false);
+    }
   });
 });
 

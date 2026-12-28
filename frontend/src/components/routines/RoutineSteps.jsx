@@ -7,6 +7,7 @@ import {
   groupsOf,
   hasCircuits,
   hasSections,
+  namesSections,
   isTimedRoutine,
   joinLoose,
   ownSets,
@@ -100,7 +101,7 @@ function groupsIn(routine) {
   if (!several && !(timed && hasSections(routine))) {
     return [{ key: 'all', heading: 'Exercises', rounds: 1, rows: rowsOf(routine.exercises, { timed }) }];
   }
-  const headingOf = (g) => (timed ? SECTION_NAMES[g.section] : 'Exercises');
+  const headingOf = (g) => (timed && namesSections(routine.exercises) ? SECTION_NAMES[g.section] : 'Exercises');
   const lists = groupsOf(routine).map((group) => {
     const { key, circuit, rounds, loose } = group;
     const steps = group.steps.map(({ step }) => step);

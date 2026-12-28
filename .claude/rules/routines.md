@@ -71,6 +71,9 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **Self-paced: `routineLoops.js`.** Nothing moves anybody (Nate). Next goes around, and leaves once nothing was
   logged in the group since last time around; the rest starts after its last exercise. The Watch repeats
   these rules (`WatchWorkout.around`, `rests`): change both.
+- **Timed and self-paced say and place the same things the same way** (Nate, 2026-12-28): a difference comes from the clock, or
+  is the word "superset". Lists are headed "Exercises" unless there is a warm-up or cool-down (`namesSections`).
+  Switching Timed keeps an exercise's number of sets, both ways (`setDraftTimed`).
 - **Only a circuit has a box; an exercise on its own is a plain row**, several sets of it too (Nate, 2026-12-28).
   `timedSteps.js#isLoose` says which; `joinLoose` makes neighbours one list on every screen. It is still a circuit when
   saved. `boxed` marks one being made with a single exercise, in the draft only.
