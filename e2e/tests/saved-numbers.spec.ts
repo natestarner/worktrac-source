@@ -205,7 +205,8 @@ for (const unit of ['lb', 'kg'] as const) {
       const server = await household(page, unit);
       await page.reload();
       const builder = await newRoutine(page, 'Zorp Rounds', [BENCH, 'Plank'], { timed: true });
-      await builder.getByRole('button', { name: 'More rounds' }).click();
+      await builder.getByRole('button', { name: 'Repeat as a circuit' }).click();
+      await builder.getByRole('button', { name: 'Fewer rounds' }).click();
       const bench = await openStep(page, BENCH);
       await bench.getByRole('button', { name: /^Add your targets/ }).click();
       await bench.getByRole('switch', { name: 'Different weight and reps each round' }).check();

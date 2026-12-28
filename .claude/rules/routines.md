@@ -47,6 +47,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - The add screen adds in the order ticked and doesn't take focus. Builder screens hide the chrome.
 - `api/routines.js#routineBody` names every field sent: add new ones there.
 - Equipment is read from the name (`utils/exerciseEquipment.js`).
+- **Replace** puts another exercise in a step's place (`routineDraft.js#replaceRowExercise`): a new step to the server, so
+  nobody else's target or choice comes along; the person's own carry as to an alternative.
 - Toasts drop in at the top (`.toast`), clear of the bar. Feedback inside a sheet is a line, never a toast.
 
 - **The builder starts simple** (Nate, 2026-12-27): what a routine doesn't use sits behind one "More options" line
@@ -65,8 +67,14 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **Self-paced: `routineLoops.js`.** Nothing moves anybody (Nate). Next goes around, and leaves once nothing was
   logged in the group since last time around; the rest starts after its last exercise. The Watch repeats
   these rules (`WatchWorkout.around`, `rests`): change both.
+- **Only a circuit has a box; an exercise on its own is a plain row**, several sets of it too (Nate, 2026-12-28).
+  `timedSteps.js#isLoose` says which; `joinLoose` makes neighbours one list on every screen. It is still a circuit when
+  saved. `boxed` marks one being made with a single exercise, in the draft only.
+- **Moving, sets and removing go through `draftItems.js`**, which keeps every rest and target. Every place an exercise
+  can go has a way in without dragging: each list's Add button, and "Circuit" on its sheet (`placeRow`).
 - At most 20 rounds, a 30-character name, and 500 played steps (400 over that).
-- "Superset with …" on a step is one line, meant to be easy to remove: nothing is saved for it.
+- "Superset with …" on a step is one line, meant to be easy to remove: nothing is saved for it. The last exercise
+  offers the one before it (`draftCircuits.js#partnerOf`).
 
 ## Tags and the workout type
 

@@ -22,7 +22,6 @@ import {
   needsNumbers,
   needsReps,
   needsWeight,
-  exercisesIn,
   reviewLines,
   reviewRows,
   reviewWrites,
@@ -40,11 +39,11 @@ import { stepOptions, targetFor } from '../../utils/stepAlternatives';
 import { keepStepChoice } from '../../lib/stepChoice';
 import SwapSheet from '../swap/SwapSheet';
 import { LOAD_BODYWEIGHT, loadTypeOf, weightLabel as nameOfWeight } from '../../utils/exerciseLoad';
-import { MAIN, SECTIONS, SECTION_NAMES } from '../../utils/timedSteps';
+import { MAIN, SECTIONS, SECTION_NAMES, isLoose, joinLoose } from '../../utils/timedSteps';
 import { formatRestTime } from '../../utils/datetime';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import { LOG_PATH } from '../log/searchRoute';
-import { RoundWord, reviewState, roundWord, targetText } from './playText';
+import { RoundWord, circuitTitle, reviewState, roundWord, targetText } from './playText';
 import { usePutAwayRun } from './usePutAwayRun';
 import { followPath } from './playRoutes';
 import { capitalize } from '../../utils/accountVocab';
@@ -425,7 +424,7 @@ export default function TimedReview() {
           line={openLine}
           exercise={byId.get(String(openLine.exerciseId)) ?? { id: openLine.exerciseId }}
           context={[
-            isStructured(linesOf(openPerson.personId)) || rounds > 1 ? (openLine.circuit?.name ?? SECTION_NAMES[openLine.section]) : null,
+            isStructured(linesOf(openPerson.personId)) || rounds > 1 ? (circuitTitle(openLine.circuit) || SECTION_NAMES[openLine.section]) : null,
             openLine.rounds.length > 1 ? `${openLine.rounds.length} ${roundWord(openLine.circuit)}s` : null,
             openLine.note,
           ]
@@ -446,22 +445,20 @@ export default function TimedReview() {
 }
 
 // The lines under the builder's headings and containers: one list under "Exercises" for a routine
-// with no sections, else Warm-up / Workout / Cool-down, with the repeat box around a Workout that
-// plays two or more rounds, and a box for each circuit of one that has them.
+// with no sections, else Warm-up / Workout / Cool-down, with a box for each circuit. Exercises on their own are
+// plain rows, several sets of one too: their numbers say how many.
 function ReviewList({ lines, rounds, byId, who, onOpen }) {
   const structured = isStructured(lines) || rounds > 1;
   return (
     <div className="review-sections">
-      {groupsIn(lines).map(({ section, circuit, lines: inGroup }) => {
-        const plays = circuit?.rounds ?? (section === MAIN ? rounds : 1);
+      {groupsIn(lines, rounds).map(({ section, circuit, loose, plays, lines: inGroup }) => {
         return (
           <RoutineSection
             key={circuit ? `circuit-${circuit.index}` : section}
             heading={circuit?.index > 0 ? null : structured ? SECTION_NAMES[section] : 'Exercises'}
-            name={circuit?.name}
-            repeats={plays > 1}
+            name={loose ? null : circuit?.name}
+            repeats={plays > 1 && !loose}
             rounds={plays}
-            count={exercisesIn(inGroup)}
             status={circuit ? (plays > 1 ? `${plays} ${roundWord(circuit)}s` : 'Plays once') : undefined}
           >
             {inGroup.map((line) => (
@@ -481,12 +478,17 @@ function ReviewList({ lines, rounds, byId, who, onOpen }) {
 }
 
 // The lines in the order they played, together by section, and by circuit where the workout has them.
-function groupsIn(lines) {
-  return SECTIONS.flatMap((section) => {
+function groupsIn(lines, rounds) {
+  const groups = SECTIONS.flatMap((section) => {
     const inSection = lines.filter((l) => l.section === section);
     const circuits = new Map(inSection.map((l) => [l.circuit?.index, l.circuit ?? null]));
-    return [...circuits].map(([index, circuit]) => ({ section, circuit, lines: inSection.filter((l) => l.circuit?.index === index) }));
+    return [...circuits].map(([index, circuit]) => {
+      const plays = circuit?.rounds ?? (section === MAIN ? rounds : 1);
+      const here = inSection.filter((l) => l.circuit?.index === index);
+      return { section, circuit, plays, loose: circuit ? circuit.loose === true : section === MAIN && isLoose({ rounds: plays }, here.length), lines: here };
+    });
   });
+  return joinLoose(groups, (list, group) => ({ ...list, lines: [...list.lines, ...group.lines] }));
 }
 
 // A line's numbers, with an empty box for each one nobody knows ("?" in lineText). Blanks side by side

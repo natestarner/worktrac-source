@@ -1971,7 +1971,8 @@ button.routine-step-rest {
 }
 
 /* A self-paced routine's optional targets: one quiet row until they are wanted, then the sets. */
-.routine-targets-add {
+.routine-targets-add,
+.routine-step-place {
   margin: var(--space-1) 0 var(--space-3);
 }
 
@@ -2053,6 +2054,11 @@ button.routine-step-rest {
   border-style: dashed;
 }
 
+/* After the last circuit, with the way to another one right under it. */
+.routine-builder-add--after {
+  margin: var(--space-4) 0 0;
+}
+
 /* --- Rounds and sections (the builder hand-off, Dec 2026) ---------------------------------- */
 .routine-list {
   overflow: hidden;
@@ -2113,6 +2119,43 @@ button.routine-step-rest {
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
+}
+
+/* Between two boxes, where an exercise can be dropped on its own. Nothing moves to make room: every place was
+   measured when the drag began, so the space itself lights up. */
+.drop-between {
+  position: relative;
+  min-height: var(--space-4);
+}
+
+.drop-between.circuit-between {
+  margin: 0;
+  padding: var(--space-3) 0;
+}
+
+/* Before a circuit that comes first: over the space under the heading, so it takes none of its own. */
+.drop-between--first {
+  margin: calc(-1 * var(--space-3)) 0 calc(-1 * var(--space-1));
+}
+
+.drop-between::before {
+  content: '';
+  position: absolute;
+  inset: 2px 0;
+  border: 1.5px dashed var(--color-accent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.drop-between--over::before {
+  opacity: 1;
+}
+
+.drop-between + .routine-section--next {
+  margin-top: 0;
 }
 
 .circuit-between-button {
@@ -2209,6 +2252,10 @@ button.circuit-head-text {
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
   cursor: pointer;
+}
+
+.circuit-add:first-child {
+  border-top: none;
 }
 
 /* Every time in the box, in words: a phrase is never broken in the middle (circuitTiming.js). */
@@ -2591,6 +2638,11 @@ p.routine-round-rest .routine-round-rest-value {
   border-color: var(--color-accent-strong);
   background: var(--color-accent-strong);
   color: var(--color-accent-contrast);
+}
+
+.routine-step-sets {
+  padding-block: 0;
+  cursor: default;
 }
 
 .routine-rest-after {
@@ -15970,9 +16022,9 @@ p.household-plates-note + .household-plates {
   }
 }
 
-/* "Round 1 of 3" is longer than "3 of 8": on the narrowest phones it left the routine's name three letters. The
-   checks and counts on the pictures say it too. */
-@media (max-width: 359px) {
+/* "Round 1 of 3" is longer than "3 of 8": on the narrowest phones, and in a narrow window with the mouse's arrows
+   beside it, it left the routine's name a letter or three. The checks and counts on the pictures say it too. */
+@media (max-width: 359px), (max-width: 599px) and (hover: hover) and (pointer: fine) {
   .routine-run-place--round {
     display: none;
   }

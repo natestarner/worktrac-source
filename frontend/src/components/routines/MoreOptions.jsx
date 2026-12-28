@@ -17,7 +17,7 @@ export default function MoreOptions({ timed, unused, tagsHint, onAddCircuit, onA
       {open && (
         <Modal align="bottom" width={480} title="More options" initialFocus="dialog" onClose={() => setOpen(false)}>
           <div className="builder-more-list">
-            {unused.circuit && timed && <Option title="Another circuit" hint="Exercises with their own rounds, rest and name" onClick={onAddCircuit} />}
+            {unused.circuit && timed && <Option title="Circuit" hint="Exercises with their own rounds, rest and name" onClick={onAddCircuit} />}
             {unused.circuit && !timed && <Option title="Superset/circuit" hint="Go around two or more exercises, set by set" onClick={onAddCircuit} />}
             {unused.warmup && <Option title="Warm-up" hint="Plays once, before the workout" onClick={() => onAddTo(WARMUP)} />}
             {unused.cooldown && <Option title="Cool-down" hint="Plays once, after the workout" onClick={() => onAddTo(COOLDOWN)} />}

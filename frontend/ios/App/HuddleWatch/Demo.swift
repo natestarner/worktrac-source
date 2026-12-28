@@ -52,7 +52,7 @@ enum Demo {
 
     /// Opens every exercise drawing the way Thumb does, names the ones watchOS can't, and quits.
     private static func tryDrawings() {
-        let paths = Bundle.main.paths(forResourcesOfType: "webp", inDirectory: "exercise-images")
+        let paths = Bundle.main.paths(forResourcesOfType: "png", inDirectory: "exercise-images")
         let broken = paths.filter { UIImage(contentsOfFile: $0)?.cgImage?.dataProvider?.data == nil }
         print("DRAWINGS \(paths.count) in the app, \(broken.count) don't open: \(broken.map { ($0 as NSString).lastPathComponent }.sorted().joined(separator: " "))")
         exit(0)

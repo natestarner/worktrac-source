@@ -41,10 +41,9 @@ forEachConnectivityMode<void>('each round shows and reviews its own planned numb
     await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
     await addExercisesToRoutine(page, [BENCH]);
     await builder.getByRole('switch', { name: 'Timed' }).check();
-    await builder.getByRole('button', { name: 'More sets' }).click();
-    await builder.getByRole('button', { name: 'More sets' }).click();
     await builder.getByRole('button', { name: /^Details: / }).click();
     const sheet = page.getByRole('dialog', { name: BENCH });
+    for (const _ of [2, 3]) await sheet.getByRole('button', { name: 'More sets' }).click();
     await sheet.getByRole('button', { name: /^Add your targets/ }).click();
     await sheet.getByRole('switch', { name: 'Different weight and reps each set' }).check();
     for (const [i, [weight, reps]] of PLAN.entries()) {

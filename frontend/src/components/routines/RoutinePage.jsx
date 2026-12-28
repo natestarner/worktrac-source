@@ -35,7 +35,7 @@ import { useOpenBuilder } from './useOpenBuilder';
 import { useRoutineStart } from './useRoutineStart';
 
 // A routine's own page (the routines list hand-off, phase 1): up to four drawings, a line with every tag and
-// who it comes from, the name, the meta line, then the steps as Warm-up, Workout (boxed, "Repeats 3 times") and Cool-down,
+// who it comes from, the name, the meta line, then the steps as Warm-up, Workout (its circuits boxed) and Cool-down,
 // in the builder's and the player's own containers.
 // A bar at the bottom holds Start and Edit (Your targets for someone following a family routine
 // somebody else manages, on a timed routine only). Someone who can only look gets no bar at all (Duet
