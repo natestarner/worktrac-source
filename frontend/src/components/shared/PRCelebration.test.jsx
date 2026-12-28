@@ -151,22 +151,20 @@ describe('PRCelebration', () => {
     });
   });
 
-  describe('a first-ever set is a starting mark, not a record', () => {
-    // The first set of anything beats nothing, so it technically takes every record at once.
-    // Claiming PRs for it is how the celebration gets cheap -- a new person's first workout popped
-    // "New PR!" on 5 of 6 sets. Same card, quieter: see PRCelebration.jsx's header.
-    const STARTING_MARK = [{ type: 'startingMark', valueText: '135 lb × 8', caption: 'Your starting mark' }];
+  describe('a person’s very first set', () => {
+    // Same card, quieter, once per person: see PRCelebration.jsx's header.
+    const STARTING_MARK = [{ type: 'startingMark', valueText: '135 lb × 8' }];
     const confettiIn = (container) =>
       container.querySelectorAll('.confetti-piece');
 
-    it('says "First <exercise>", shows the set as the starting mark, and says what beating it means', () => {
+    it('congratulates, shows the set, and says why no more cards come today', () => {
       useUI.mockReturnValue({ celebration: celebrate('Barbell Bench Press', STARTING_MARK, true), dismissCelebration: vi.fn() });
       const { container } = render(<PRCelebration />);
 
-      expect(screen.getByRole('dialog', { name: 'First Barbell Bench Press' })).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Your first set in Huddle!' })).toBeInTheDocument();
       expect(screen.getByText('135 lb × 8')).toBeInTheDocument();
-      expect(screen.getByText('Your starting mark')).toBeInTheDocument();
-      expect(screen.getByText('Beat it and it’s a new PR.')).toBeInTheDocument();
+      expect(screen.getByText('Barbell Bench Press')).toBeInTheDocument();
+      expect(screen.getByText('Today sets your starting marks. Beat one next time, and you’ll get the confetti.')).toBeInTheDocument();
       // Not a record: no "New PR!", no record badge, no confetti.
       expect(screen.queryByText('New PR!')).not.toBeInTheDocument();
       expect(screen.queryByTitle(/Personal record|Est\. 1RM|Top weight/i)).not.toBeInTheDocument();
@@ -175,14 +173,15 @@ describe('PRCelebration', () => {
       expect(screen.getByRole('button', { name: 'Nice' })).toBeInTheDocument();
     });
 
-    it("names the person when the caller passes one (\"Sam's first ...\")", () => {
+    it('names the person when the caller passes one', () => {
       useUI.mockReturnValue({
         celebration: { ...celebrate('Barbell Bench Press', STARTING_MARK, true), personFirstName: 'Sam' },
         dismissCelebration: vi.fn(),
       });
       render(<PRCelebration />);
 
-      expect(screen.getByRole('dialog', { name: 'Sam’s first Barbell Bench Press' })).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Sam’s first set in Huddle!' })).toBeInTheDocument();
+      expect(screen.getByText('Today sets Sam’s starting marks. Beat one next time, and there’ll be confetti.')).toBeInTheDocument();
     });
 
     it('dismisses on Escape, the button and a scrim tap, like the full card', () => {
@@ -205,7 +204,7 @@ describe('PRCelebration', () => {
 
       expect(screen.getByRole('dialog', { name: 'New PR!' })).toBeInTheDocument();
       expect(caption()).toBe('Est. 1RM · 105 lb × 3');
-      expect(screen.queryByText('Beat it and it’s a new PR.')).not.toBeInTheDocument();
+      expect(screen.queryByText(/starting marks/)).not.toBeInTheDocument();
       expect(confettiIn(container).length).toBeGreaterThan(0);
       // Across the whole screen, not only on the card (Nate, 2026-12-26).
       expect(container.querySelector('.confetti-fall').closest('.pr-card')).toBeNull();

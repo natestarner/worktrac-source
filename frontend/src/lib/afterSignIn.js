@@ -19,13 +19,15 @@ const ALLOWED_PATHS = [
 ];
 const isAllowed = (path) => typeof path === 'string' && ALLOWED_PATHS.some((re) => re.test(path));
 
+/** Remembers where to go next; true when `path` is one of the three that may be. */
 export function rememberAfterSignIn(path) {
-  if (!isAllowed(path)) return;
+  if (!isAllowed(path)) return false;
   try {
     sessionStorage.setItem(KEY, path);
   } catch {
     // Storage unavailable: the person lands on Log and opens the link from the AI app again.
   }
+  return true;
 }
 
 /** The path to go to now, or the usual Log screen. Clears what it read. */

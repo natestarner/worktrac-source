@@ -129,36 +129,41 @@ export function isFirstEver(priorBests) {
   return priorBests?.best == null;
 }
 
-// ## The quiet "First <exercise>" card needs CERTAINTY, not an absence
+// ## The first workout an exercise is done in is quiet, and that needs CERTAINTY, not an absence
+//
+// A first workout has nothing to beat but itself, so a new person's first day used to be a pop-up on
+// nearly every set. Now it sets the starting marks and raises no card (Nate, 2026-12-27); "New PR!" is
+// for beating a workout before this one.
 //
 // isFirstEver() answers "has THIS DEVICE seen a best", and that is not the same question as "has
 // this person ever logged it". A Free household's device holds 90 days of History, and offline the
 // server summary is unavailable or a cached answer from an earlier day -- so "nothing found" can be
-// a deadlift from five months ago. Showing the quiet card then would swallow a real PR, which is
-// the one thing a celebration change may never do. So the quiet card needs the SERVER to have said
-// "never logged" on this visit: the summary is computed over full history even on Free
-// (billing.md, "PR detection uses full history even on Free"). Anything short of that -- offline,
-// lie-fi, cold start, a revalidation still in flight -- falls back to the full "New PR!", which is
-// exactly what every first set showed before this card existed. That fallback is on the register
-// in .claude/rules/resilience.md; it is keyed on the READ's state, never on connectivity.
-//
-// Only the first set ever is quiet (option (c), agreed 2026-11-24). From set 2 on -- including set
-// 2 of that same first workout -- set 1 is folded into the prior bests (mergeBestWithLocalSets), so
-// anything that beats it is a full "New PR!" by the ordinary rule. There is no "first workout"
-// state to keep.
+// a deadlift from five months ago. Going quiet then would swallow a real PR, which is the one thing a
+// celebration change may never do. So it needs the SERVER to have said "no earlier workout" on this
+// visit: the summary is computed over full history even on Free (billing.md, "PR detection uses full
+// history even on Free"). Anything short of that -- offline, lie-fi, cold start, a revalidation still
+// in flight -- falls back to the ordinary "New PR!", as every first set showed before any of this. That
+// fallback is on the register in .claude/rules/resilience.md; it is keyed on the READ's state, never
+// on connectivity.
 
 // `query` is the TanStack summary query's { status, fetchStatus, data }.
+const settled = (query) => query?.status === 'success' && query.fetchStatus === 'idle' && query.data != null;
+
 export function summaryConfirmsNeverLogged(query) {
-  if (!query || query.status !== 'success' || query.fetchStatus !== 'idle') return false;
-  const data = query.data;
-  return data != null && data.best == null && data.heaviestWeightLb == null;
+  return settled(query) && query.data.best == null && query.data.heaviestWeightLb == null;
 }
 
 export function isCertainFirstEver(priorBests, serverConfirmsNeverLogged) {
   return isFirstEver(priorBests) && priorBests?.heaviestLb == null && serverConfirmsNeverLogged === true;
 }
 
-// The one row on the quiet card: the set itself, as a person would say it. Bodyweight reads
+// The same certainty once some of this workout's sets are in: "Last time" leaves out the workout on
+// screen, so none means there was no workout before it.
+export function summaryConfirmsNoneEarlier(query) {
+  return settled(query) && query.data.lastSession == null;
+}
+
+// The set on the "Your first set in Huddle!" card, as a person would say it. Bodyweight reads
 // "10 reps" rather than formatSetSpaced's compact "BW × 10" -- this is a sentence on a card, not a
 // pill in a list.
 export function startingMarkText(set) {

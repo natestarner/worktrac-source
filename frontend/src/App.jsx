@@ -15,6 +15,7 @@ import { AuthProvider } from './context/AuthContext';
 import { AppStateProvider } from './context/AppStateContext';
 import { UIProvider } from './context/UIContext';
 import LoginPage from './routes/LoginPage';
+import WelcomePage from './routes/WelcomePage';
 import RegisterPage from './routes/RegisterPage';
 import ConfirmEmailPage from './routes/ConfirmEmailPage';
 import ForgotPasswordPage from './routes/ForgotPasswordPage';
@@ -43,6 +44,7 @@ import HistoryTab from './components/history/HistoryTab';
 import PRsTab from './components/prs/PRsTab';
 import RoutinesTab from './components/routines/RoutinesTab';
 import RoutineBuilder from './components/routines/RoutineBuilder';
+import DoItAgainPage from './components/routines/DoItAgainPage';
 import RoutinePage from './components/routines/RoutinePage';
 import ProgramBuilder from './components/programs/ProgramBuilder';
 import ProgramPage from './components/programs/ProgramPage';
@@ -197,6 +199,8 @@ export default function App() {
             >
             <Routes>
             <Route path="/" element={<Navigate to="/app/log" replace />} />
+            {/* What "/" shows on a device nobody has signed in on (ProtectedRoute). */}
+            <Route path="/welcome" element={<WelcomePage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/confirm-email" element={<ConfirmEmailPage />} />
@@ -261,6 +265,8 @@ export default function App() {
                 <Route path="routines/program/new/add" element={<ProgramBuilder />} />
                 <Route path="routines/program/:programId/edit" element={<ProgramBuilder />} />
                 <Route path="routines/program/:programId/edit/add" element={<ProgramBuilder />} />
+                {/* "Do it again": the last workout, as the routine Start makes of it (the Log page's shelf). */}
+                <Route path="log/again/:sessionId" element={<DoItAgainPage />} />
                 {/* A shared routine inside the app: a /r/ link once signed in, and Explore's cards. */}
                 <Route path="shared/:code" element={<SharedRoutinePage inApp />} />
                 <Route path="shared/program/:code" element={<SharedProgramPage inApp />} />

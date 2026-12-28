@@ -22,6 +22,7 @@ Full story, measurements and tests: `docs/architecture/frontend-reference.md` (s
   transparent, never `visibility: hidden`: otherwise focus drops out of the dialog and Escape dies.
 - **A child never sets `visibility: visible`**: it shows through a hidden ancestor.
 - **A page no tab names has a `PageTitle`** (add it to `showsItsTitle`). Cancel buttons are `quiet`.
+- **A new device opens on `/welcome`; everything else signed out goes to Sign in** (`ProtectedRoute`).
 - **Signed-out screens use `.auth-page`, `<AuthScene />` and `.auth-card`.** The scene is decoration: the form
   never depends on it. Its picture must stay the website's (`design-system.md`, "The signed-out screens").
 - **"← Back" is `BackLink` with `useGoBack()`**, never a bare `navigate(-1)`.

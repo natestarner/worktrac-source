@@ -1,4 +1,5 @@
 import { Locator, Page, expect } from '@playwright/test';
+import { waitForOutboxDrain } from './offline';
 
 // After the favorites redesign, a newly-registered person's Log picker is empty (it only shows
 // their favorites and previously-logged exercises). Selecting an exercise for the first time
@@ -268,13 +269,13 @@ export async function setStepperPair(page: Page, weight: number, reps: number) {
     .toBe(`${weight}x${reps}`);
 }
 
-// The celebration card, whichever headline it carries: "New PR!" for a record, or the quiet
-// "First Barbell Bench Press" a first-ever set gets when the server has confirmed it really is the
-// first (prDetection.js#isCertainFirstEver). Which one a brand-new exercise's first set shows
-// depends on whether its summary had landed before the tap -- a spec that taps straight after
-// pickExercise can get either, and both are correct. Use this wherever a spec only needs "the card
-// is up / dismiss it"; assert getByText('New PR!') only where the set is a genuine record (it beats
-// an earlier set), and getByRole('dialog', { name: 'First …' }) only after waiting for the summary.
+// The celebration card, whichever headline it carries: "New PR!" for a record, or "Your first set in Huddle!"
+// for a person's very first set, once the server has confirmed it (first-time-celebration.spec.ts).
+//
+// ⚠️ An exercise's first workout is quiet (Nate, 2026-12-27): no card for its first set, or for one that beats it,
+// once its summary has landed. A spec that taps straight after pickExercise can beat the summary and get "New PR!",
+// and both are correct. So use this only for "dismiss it if it is up" there; for a real "New PR!", log the set to
+// beat in an earlier workout (intoNextWorkout below).
 export function prCelebration(page: Page) {
   return page.locator('[role="dialog"][aria-labelledby="pr-celebration-title"]');
 }
@@ -292,8 +293,7 @@ export function prCelebration(page: Page) {
 // rendered by the time click() resolves. Back when it waited on the log-set response, this exact
 // helper would have been flaky.
 //
-// Either card: the full "New PR!" or the quiet "First <exercise>" a confirmed first-ever set gets
-// (prCelebration below).
+// Either card: "New PR!" or "Your first set in Huddle!" (prCelebration above).
 export async function dismissPrCelebration(page: Page) {
   const celebration = prCelebration(page);
   if (await celebration.isVisible()) {
@@ -330,8 +330,21 @@ export function workoutBar(page: Page) {
   return page.getByRole('region', { name: 'Workout in progress' }).filter({ hasText: /\bsince\b|Workout in progress/ });
 }
 
-// Logs one set at an exact weight/reps. Every caller so far logs strictly increasing bests, so a
-// celebration (the first-time card, then "New PR!") fires each time and must be dismissed before the next set can be logged.
+// Ends the workout and opens the exercise again in the next one, where a set that beats the last is a real
+// "New PR!". `lastTime` is that workout as the "Last time" card writes it ("135lb×5"): only a summary the server
+// has answered fills it, so what follows is judged against the workout just ended.
+export async function intoNextWorkout(page: Page, exercise: string, lastTime: string) {
+  await endWorkout(page);
+  await expect(page.getByRole('button', { name: 'End workout' })).toHaveCount(0);
+  await waitForOutboxDrain(page);
+  const back = page.getByRole('button', { name: '← Log' });
+  if (await back.isVisible()) await back.click();
+  await pickExercise(page, exercise);
+  await expect(page.locator('.summary-card:not(.summary-card--record)').getByText(lastTime, { exact: true })).toBeVisible();
+}
+
+// Logs one set at an exact weight/reps, and dismisses its card if it gets one (in an exercise's first workout it
+// usually doesn't).
 //
 // Use this rather than driving setStepper yourself -- see setStepperPair above for why, and note
 // the failure mode is remote from the cause: a 315x2 logged as 45x2 is no longer a PR, so what you
@@ -343,16 +356,11 @@ export async function logSetAt(page: Page, weight: number, reps: number) {
   await setStepperPair(page, weight, reps);
   await page.getByRole('button', { name: 'Log set' }).click();
 
-  // The first set of a new exercise may get the quiet first-time card rather than "New PR!".
-  const celebration = prCelebration(page);
-  await expect(celebration).toBeVisible();
-  await celebration.click({ force: true });
-  await expect(celebration).toBeHidden();
-
   // Wait for this set's own row before returning, so the prefill re-seed that THIS write triggers
   // has already fired by the time the next call starts typing -- otherwise the race just moves to
-  // the following set.
+  // the following set. A card is decided before the set is written, so it is up by now if there is one.
   await expect(setRows).toHaveCount(rowsBefore + 1);
+  await dismissPrCelebration(page);
 }
 
 
@@ -410,8 +418,9 @@ export async function setHoldSeconds(page: Page, target: number) {
 
 // logSetAt's counterpart for a duration-tracked exercise: logs one hold at an exact number of
 // seconds. Kept separate rather than overloading logSetAt because the two take different measures
-// and the PR celebration copy differs -- a hold has no est. 1RM.
-export async function logHoldAt(page: Page, seconds: number, { expectPr = true }: { expectPr?: boolean } = {}) {
+// and the PR celebration copy differs -- a hold has no est. 1RM. `expectPr` insists on the card, for a hold that
+// beats an earlier workout's; otherwise one is dismissed if it is there.
+export async function logHoldAt(page: Page, seconds: number, { expectPr = false }: { expectPr?: boolean } = {}) {
   const setRows = page.getByText(/^Set \d+$/);
   const rowsBefore = await setRows.count();
 
@@ -426,6 +435,7 @@ export async function logHoldAt(page: Page, seconds: number, { expectPr = true }
   }
 
   await expect(setRows).toHaveCount(rowsBefore + 1);
+  if (!expectPr) await dismissPrCelebration(page);
 }
 
 // Creates a household exercise measured in TIME rather than reps, via the same
@@ -450,3 +460,7 @@ export async function openExistingViaAddOwn(page: Page, name: string, measure: '
   await page.getByRole('dialog').getByRole('radio', { name: option, exact: true }).check();
   await page.getByRole('dialog').getByRole('button', { name: `Open ${name}`, exact: true }).click();
 }
+
+// The heading over a new person's five starters. With Explore's workouts above them, one exercise is the other way
+// to begin; where Explore has none it stands alone.
+export const STARTERS_HEADING = /^(Start with one of these|Or start with one exercise)$/;

@@ -847,19 +847,23 @@ describe('ExerciseDetail PR celebration payload', () => {
 // but only when the server has confirmed this person never logged it. Nate's rule is that an actual
 // PR is never missed, and "nothing on this device" is not proof (Free holds 90 days; offline the
 // summary may be from another day). Anything unconfirmed gets the full "New PR!" as before.
-// Only set 1 is quiet: set 2 of the same workout has set 1 folded into its priors, so beating it is
-// a full "New PR!". See prDetection.js#isCertainFirstEver.
-describe('ExerciseDetail first-time celebration: quiet only when certain', () => {
+// Confirmed, the whole of an exercise's first workout is quiet, and a person's very first set in Huddle gets
+// one card. See prDetection.js, "The first workout an exercise is done in is quiet".
+describe('ExerciseDetail first workout: quiet only when certain', () => {
   const NEVER_LOGGED = { lastSession: null, best: null, heaviestWeightLb: null, bestSessionVolume: null, volumeKind: null };
   let showCelebration;
   let draft;
+  let hiddenSessions;
+  let hasLogged;
 
   beforeEach(() => {
     vi.clearAllMocks();
     showCelebration = vi.fn();
+    hiddenSessions = 0;
+    hasLogged = false;
     draft = { weight: 135, reps: 8 };
     useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [] });
-    useAppState.mockImplementation(() => typedDraft(draft));
+    useAppState.mockImplementation(() => ({ ...typedDraft(draft), hasLogged, recordHasLogged: () => { hasLogged = true; } }));
     useUI.mockReturnValue({ showCelebration, showToast: vi.fn(), startRestTimer: vi.fn(), openConfirm: vi.fn() });
     getExerciseSummary.mockResolvedValue(NEVER_LOGGED);
     getHistory.mockResolvedValue([]);
@@ -901,6 +905,8 @@ describe('ExerciseDetail first-time celebration: quiet only when certain', () =>
       expect(state?.fetchStatus).toBe('idle');
       expect(queryClient.getQueryState(queryKeys.history(7))?.status).toBe('success');
     });
+    // Warmed beside History in the app (offlineCacheWarm.js).
+    queryClient.setQueryData(queryKeys.historyWindow(7), { windowStart: null, hiddenSessions });
   }
 
   async function logSet() {
@@ -920,7 +926,7 @@ describe('ExerciseDetail first-time celebration: quiet only when certain', () =>
     fireEvent.click(screen.getByText('force render'));
   }
 
-  it('gives a confirmed first-ever set the quiet card: one starting-mark row, no records', async () => {
+  it('gives a person’s very first set its one card, holding the set and no records', async () => {
     const { queryClient } = renderWithQuery(<Harness />);
     await settled(queryClient);
 
@@ -931,7 +937,7 @@ describe('ExerciseDetail first-time celebration: quiet only when certain', () =>
       exerciseName: exercise.name,
       personFirstName: null,
       firstTime: true,
-      prs: [{ type: 'startingMark', valueText: '135 lb × 8', caption: 'Your starting mark' }],
+      prs: [{ type: 'startingMark', valueText: '135 lb × 8' }],
     });
   });
 
@@ -944,7 +950,7 @@ describe('ExerciseDetail first-time celebration: quiet only when certain', () =>
 
     await waitFor(() => expect(showCelebration).toHaveBeenCalledTimes(1));
     expect(lastCard().firstTime).toBe(true);
-    expect(lastCard().prs).toEqual([{ type: 'startingMark', valueText: '10 reps', caption: 'Your starting mark' }]);
+    expect(lastCard().prs).toEqual([{ type: 'startingMark', valueText: '10 reps' }]);
   });
 
   // Weighted bodyweight (a pull-up with a plate on) reads like any loaded set.
@@ -970,53 +976,56 @@ describe('ExerciseDetail first-time celebration: quiet only when certain', () =>
     expect(lastCard()).toMatchObject({ firstTime: true, personFirstName: 'Sam' });
   });
 
-  // Option (c): set 1 is the starting mark, and anything that beats it -- even minutes later, in the
-  // same first workout -- is a real record with the full card. Nothing is held back for "day one".
-  it('celebrates a later set in the same first workout that beats the first as a full New PR', async () => {
-    // Set 1's write stays in flight, so it is on screen only as a not-yet-synced row -- the case
-    // where nothing on the server knows about it yet and only the local fold can stop set 2 being
-    // called "first" too. (This harness never feeds the live session back in, so a write that
-    // landed would drop off the screen in a way the real app's does not.)
+  // Set 1's write stays in flight, so it is on screen only as a not-yet-synced row and no summary knows of
+  // it. (This harness never feeds the live session back in, so a write that landed would drop off the
+  // screen in a way the real app's does not.)
+  it('shows no second card in that workout, and says "Best so far today" for a set that beats the first', async () => {
     logLiveSet.mockImplementation(() => new Promise(() => {}));
     const { queryClient } = renderWithQuery(<Harness />);
     await settled(queryClient);
-
     await logSet();
     await waitFor(() => expect(showCelebration).toHaveBeenCalledTimes(1));
-    expect(lastCard().firstTime).toBe(true);
 
     await retype({ weight: 155, reps: 6 });
+    expect(await screen.findByText('This would be your best today')).toBeInTheDocument();
     await logSet();
 
-    await waitFor(() => expect(showCelebration).toHaveBeenCalledTimes(2));
-    expect(lastCard().firstTime).toBe(false);
-    // 155 beats 135 on top weight, and 155x6 (186) beats 135x8 (171) on est. 1RM: both at once.
-    expect(lastCard().prs.map((pr) => pr.type)).toEqual(['heaviest', 'est1rm']);
-  });
-
-  it('shows nothing for a later set that does not beat the first', async () => {
-    // Set 1's write stays in flight, so it is on screen only as a not-yet-synced row -- the case
-    // where nothing on the server knows about it yet and only the local fold can stop set 2 being
-    // called "first" too. (This harness never feeds the live session back in, so a write that
-    // landed would drop off the screen in a way the real app's does not.)
-    logLiveSet.mockImplementation(() => new Promise(() => {}));
-    const { queryClient } = renderWithQuery(<Harness />);
-    await settled(queryClient);
-
-    await logSet();
-    await waitFor(() => expect(showCelebration).toHaveBeenCalledTimes(1));
-
+    expect(await screen.findByText('Best so far today')).toBeInTheDocument();
     await retype({ weight: 125, reps: 8 });
+    await waitFor(() => expect(screen.queryByText(/best (so far )?today/i)).not.toBeInTheDocument());
     await logSet();
     expect(await screen.findByText('125 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
-
     expect(showCelebration).toHaveBeenCalledTimes(1);
+  });
+
+  // The next exercise's first set, with History still on its way: the card is once per person.
+  it('shows no card for the first set of another exercise', async () => {
+    hasLogged = true;
+    const { queryClient } = renderWithQuery(<Harness />);
+    await settled(queryClient);
+    await logSet();
+    await waitFor(() => expect(logLiveSet).toHaveBeenCalled());
+    expect(showCelebration).not.toHaveBeenCalled();
+  });
+
+  it('never says "first set in Huddle" while Free hides an older workout', async () => {
+    hiddenSessions = 3;
+    const { queryClient } = renderWithQuery(<Harness />);
+    await settled(queryClient);
+    await logSet();
+    await waitFor(() => expect(logLiveSet).toHaveBeenCalled());
+    expect(showCelebration).not.toHaveBeenCalled();
   });
 
   // ⚠️ The Free case the safety rule exists for. Five months ago is outside a Free device's History
   // but not outside the summary, which reads everything. That is a SECOND workout, never a first.
   it('never calls a set "first" when the server knows of older history the device cannot see', async () => {
-    getExerciseSummary.mockResolvedValue({ ...NEVER_LOGGED, best: { weight: 135, reps: 8, unit: 'lb', est1rm: 171 }, heaviestWeightLb: 135 });
+    getExerciseSummary.mockResolvedValue({
+      ...NEVER_LOGGED,
+      lastSession: { sessionId: 5, startedAt: '2026-01-05T10:00:00Z', sets: [{ weight: 135, reps: 8, unit: 'lb' }], note: null },
+      best: { weight: 135, reps: 8, unit: 'lb', est1rm: 171 },
+      heaviestWeightLb: 135,
+    });
     draft = { weight: 155, reps: 6 };
     const { queryClient } = renderWithQuery(<Harness />);
     await settled(queryClient);

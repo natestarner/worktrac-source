@@ -6,6 +6,8 @@ paths:
   - "frontend/src/components/log/searchRoute*"
   - "frontend/src/components/log/useExerciseScreen*"
   - "frontend/src/components/log/starterExercises*"
+  - "frontend/src/components/log/ReadyMadeShelf*"
+  - "frontend/src/components/log/useReadyMade*"
   - "frontend/src/routes/AppShell*"
   - "frontend/src/components/layout/TabsNav*"
   - "frontend/src/utils/exerciseSearch*"
@@ -79,6 +81,9 @@ sync state to history with effects (that failed 22 e2e specs).
 - **Five starters** (`starterExercises.js`), below the person's own and less any they have, until they have
   five exercises (`startersFor`): fixed list and order. Names are LIBRARY names, so a rename migration drops one. The list
   learns of the first set from `LOG_SET`'s `onSettled`, which skips a list holding a temp exercise.
+- **With no routine, the page opens on a shelf** (`ReadyMadeShelf.jsx`, `useReadyMade`; Nate, 2026-12-27): their last
+  workout from the day after it, then Explore's. Gone once they have a routine or close it (the same stored
+  dismissal as the line it replaced, which still shows where there is nothing to put on the shelf).
 - **Only the person stars.** Saving, copying or adding a routine stars nothing (Nate, 2026-12-26). A star
   shows through `utils/favoriteRows.js`, on that person's list only, never the shared catalog.
 - **`onlyInRoutines` rows are never drawn here**: a private client's step whose exercise isn't in their

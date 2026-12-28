@@ -22,5 +22,5 @@ export function useGallery(enabled = true) {
   const routines = query.data?.routines ?? [];
   // A gallery held from before programs has none.
   const programs = (hasEarlyAccess(account, EARLY_ACCESS.PROGRAMS) && query.data?.programs) || [];
-  return { creator: query.data?.creator ?? null, routines, programs };
+  return { creator: query.data?.creator ?? null, routines, programs, loading: query.isLoading };
 }

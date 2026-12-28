@@ -13,7 +13,7 @@ test.describe('pasting the emailed code', () => {
     await page.getByPlaceholder('e.g. Alex').fill('Jordan');
     await page.getByPlaceholder('you@example.com').fill(email);
     await page.getByPlaceholder('At least 8 characters').fill('password123');
-    await page.getByRole('button', { name: 'Create household' }).click();
+    await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).toHaveURL(/\/confirm-email/);
 
     const { apiUrl } = await (await request.get('/config.json')).json();

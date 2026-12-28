@@ -49,7 +49,7 @@ test.describe('sign in with Apple or Google', () => {
     // New: the password form steps aside and the name step asks one thing.
     await expect(page.getByLabel('Password', { exact: true })).toBeHidden();
     await page.getByLabel('Your name').fill('Riley');
-    await page.getByRole('button', { name: 'Create my household' }).click();
+    await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).toHaveURL(/\/app\/log/);
     // A brand-new household gets the first-run welcome, as a password registration does.
     await page.getByRole('button', { name: 'Not now' }).click();
@@ -102,7 +102,7 @@ test.describe('sign in with Apple or Google', () => {
     await page.goto('/login');
     await page.getByRole('button', { name: PROVIDER_BUTTON }).click();
     await page.getByLabel('Your name').fill('Jordan');
-    await page.getByRole('button', { name: 'Create my household' }).click();
+    await page.getByRole('button', { name: 'Create account' }).click();
     await page.getByRole('button', { name: 'Not now' }).click();
 
     await openProfile(page);
@@ -121,7 +121,7 @@ test.describe('sign in with Apple or Google', () => {
     await page.goto('/login');
     await page.getByRole('button', { name: PROVIDER_BUTTON }).click();
     await page.getByLabel('Your name').fill('Avery');
-    await page.getByRole('button', { name: 'Create my household' }).click();
+    await page.getByRole('button', { name: 'Create account' }).click();
     await page.getByRole('button', { name: 'Not now' }).click();
 
     await openProfile(page);
@@ -157,8 +157,8 @@ test.describe('sign in with Apple or Google', () => {
     await expect(page.getByLabel('Your name')).toBeVisible();
     await expect(overlay).toBeHidden();
     await page.getByLabel('Your name').fill('Jordan');
-    await page.getByRole('button', { name: 'Create my household' }).click();
-    await expect(overlay).toContainText('Creating your household…');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(overlay).toContainText('Creating your account…');
     await expect.poll(() => held.length).toBe(2);
     held[1]();
 
@@ -253,7 +253,7 @@ test.describe('sign in with Apple or Google', () => {
     await page.getByRole('button', { name: PROVIDER_BUTTON }).click();
     await expect(page.getByLabel('Your name')).toBeVisible();
 
-    await expect(page.getByText('By creating your household, you agree to our', { exact: false })).toBeVisible();
+    await expect(page.getByText('By creating an account, you agree to our', { exact: false })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Terms', exact: true })).toHaveAttribute('href', 'https://huddle.fitness/terms.html');
     await expect(page.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', 'https://huddle.fitness/privacy.html');
   });
@@ -265,9 +265,9 @@ test.describe('sign in with Apple or Google', () => {
     await page.getByRole('button', { name: PROVIDER_BUTTON }).click();
     // Not "Your name": Register's own password form has a field by that name, so waiting on it
     // passes before the name step exists (that made this test vacuous on its first run).
-    await expect(page.getByRole('heading', { name: 'Welcome to Huddle' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible();
     await expect(page.getByText(/you agree to our/)).toHaveCount(1);
-    await expect(page.getByText('By creating your household, you agree to our', { exact: false })).toBeVisible();
+    await expect(page.getByText('By creating an account, you agree to our', { exact: false })).toBeVisible();
   });
 
   // An Apple "Hide My Email" relay address matches nothing else, so tapping the OTHER provider next
@@ -282,13 +282,13 @@ test.describe('sign in with Apple or Google', () => {
     await expect(caption).toHaveCount(0);
 
     await page.getByRole('button', { name: PROVIDER_BUTTON }).click();
-    // The name step asks first whether this person already has a household (nothing is created
+    // The name step asks first whether this person already has an account (nothing is created
     // until they submit). This device remembers no other way in, so it says "a different way".
-    await expect(page.getByTestId('existing-household-hint')).toContainText(
-      'Already have a household? You may have signed up a different way.',
+    await expect(page.getByTestId('existing-account-hint')).toContainText(
+      'Already have an account? You may have signed up a different way.',
     );
     await page.getByLabel('Your name').fill('Avery');
-    await page.getByRole('button', { name: 'Create my household' }).click();
+    await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).toHaveURL(/\/app\/log/);
     await page.getByRole('button', { name: 'Not now' }).click();
     await logout(page);

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ProfileTab from './ProfileTab';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
+import { renameAccount } from '../../api/account';
 
 const navigate = vi.fn();
 vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
@@ -16,6 +17,7 @@ vi.mock('./PeopleSection', () => ({
     return <div data-testid="people-section">{props.people.map((p) => p.name).join(', ')}</div>;
   },
 }));
+vi.mock('../../api/account', async (importOriginal) => ({ ...(await importOriginal()), renameAccount: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 // Not loaded yet: every component renders exactly what it did before sign in with Apple/Google.
@@ -53,6 +55,21 @@ describe('ProfileTab', () => {
     expect(screen.getByText("The Starners' household")).toBeInTheDocument();
     expect(screen.getByText('nate@example.com')).toBeInTheDocument();
     expect(screen.getAllByText('Nate').length).toBeGreaterThan(0);
+  });
+
+  it('lets the owner rename the household, and shows the new name', async () => {
+    renameAccount.mockResolvedValue();
+    render(<ProfileTab />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rename household' }));
+    const name = screen.getByLabelText('Name');
+    expect(name).toHaveValue("The Starners' household");
+    fireEvent.change(name, { target: { value: '  Team Starner ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(renameAccount).toHaveBeenCalledWith('Team Starner');
+    expect(refreshPeople).toHaveBeenCalled();
   });
 
   it('shows the role as Account owner', () => {

@@ -43,7 +43,7 @@ import {
   setHasNumbers,
   speedMeasure,
 } from '../../utils/formulas';
-import { isCertainFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged } from '../../utils/prDetection';
+import { isCertainFirstEver, setPrTypes, startingMarkText, summaryConfirmsNeverLogged, summaryConfirmsNoneEarlier } from '../../utils/prDetection';
 import { withGains } from '../../utils/prCard';
 import {
   canTakeVolumeRecord,
@@ -92,6 +92,7 @@ import {
   paceWord,
   stepDistance,
 } from '../../utils/distance';
+import { bestTodayHint } from '../../utils/bestToday';
 import { bestInUnit, distancePrHint } from '../../utils/distancePrHint';
 import { formatSetSpaced, formatTarget, sameTarget } from '../../utils/formatSet';
 import { openingTarget } from '../../utils/planTargets';
@@ -266,6 +267,8 @@ export default function ExerciseDetail({
     volumePrCelebrated,
     recordVolumePrCelebrated,
     clearVolumePrCelebrated,
+    hasLogged,
+    recordHasLogged,
     bodyFigure,
     setBodyFigure,
   } = useAppState();
@@ -332,6 +335,9 @@ export default function ExerciseDetail({
   // a choice made on bench must not carry over to rows. Plain local state is enough: it is a
   // display choice for the screen in view, and every exercise opens on "Last time".
   const [lastCardView, setLastCardView] = useState({ place: null, view: null });
+  // The exercise whose first workout this is, as the server confirmed at its first set. Held because the
+  // summary is asked again the moment that set lands, and the next one can be logged before it answers.
+  const [firstWorkoutOf, setFirstWorkoutOf] = useState(null);
   // Resolvers for handleLogSet's tap-ack promise, keyed by tempId -- see logSetMutation's
   // onMutate below.
   const logAckResolvers = useRef(new Map());
@@ -828,6 +834,14 @@ export default function ExerciseDetail({
 
   // What a set at bodyweight has to beat, which is not the best above once any set had weight on it.
   const bodyweightReps = effectiveBodyweightReps(summary, derivedSummary, displaySets);
+
+  // The first workout this exercise is done in: no cards, only "Best so far today" above Log set
+  // (prDetection.js, "The first workout an exercise is done in is quiet"). This device's own History can
+  // rule it out at any time, which is what ends it when the workout does.
+  const inFirstWorkout =
+    !derivedSummary?.lastSession &&
+    (firstWorkoutOf === exercise.id ||
+      (!editingSessionId && displaySets.length > 0 && summaryConfirmsNoneEarlier(summaryQuery)));
 
   // The same fold, one measure over, for the top-weight record. Both bests have to see the sets
   // on screen that have not synced, or a PR logged offline goes uncelebrated and the NEXT, lighter
@@ -1349,9 +1363,11 @@ export default function ExerciseDetail({
         distance: distanceMeasure(distanceBests?.longestDistance),
         speed: speedMeasure(distanceBests?.bestPace),
       };
-      // The quiet "First <exercise>" card, only when the server has confirmed this person never
-      // logged it -- otherwise the full "New PR!" below. See prDetection.js#isCertainFirstEver.
-      const firstTime = isCertainFirstEver(priorBests, summaryConfirmsNeverLogged(summaryQuery));
+      // Quiet for the whole of an exercise's first workout, only when the server has confirmed there was
+      // none before it -- otherwise the full "New PR!" below. See prDetection.js#isCertainFirstEver.
+      const neverLogged = isCertainFirstEver(priorBests, summaryConfirmsNeverLogged(summaryQuery));
+      const quiet = inFirstWorkout || neverLogged;
+      if (neverLogged) setFirstWorkoutOf(exercise.id);
       const prTypes = setPrTypes(loggedSet, priorBests);
 
       // Session volume is the one celebrated measure that is not a property of this set, so it is
@@ -1391,15 +1407,24 @@ export default function ExerciseDetail({
         recordVolumePrCelebrated(exercise.id, { kind: volumeKind, value: volumeAfter });
       }
 
-      if (firstTime) {
-        // A starting mark, not a record: one row, the set itself. Nothing else can fire alongside
-        // it -- a never-logged exercise has no prior session volume to cross.
-        showCelebration({
-          exerciseName: exercise.name,
-          personFirstName: activePersonFirstName ?? null,
-          firstTime: true,
-          prs: [{ type: 'startingMark', valueText: startingMarkText(loggedSet), caption: 'Your starting mark' }],
-        });
+      if (quiet) {
+        // Their very first set in Huddle gets one card, which also says why there are no more today. Not
+        // in a workout logged for another day, and not unless Free is known to be hiding nothing older.
+        const firstEver =
+          neverLogged &&
+          !hasLogged &&
+          !editingSessionId &&
+          !historyLoading &&
+          !history.some((session) => session.entries?.some((entry) => entry.sets?.length)) &&
+          queryClient.getQueryData(queryKeys.historyWindow(personId))?.hiddenSessions === 0;
+        if (firstEver) {
+          showCelebration({
+            exerciseName: exercise.name,
+            personFirstName: activePersonFirstName ?? null,
+            firstTime: true,
+            prs: [{ type: 'startingMark', valueText: startingMarkText(loggedSet) }],
+          });
+        }
       } else if (prTypes.length > 0) {
         const setText = formatSetSpaced({
           weight: loggedSet.weight,
@@ -1512,6 +1537,7 @@ export default function ExerciseDetail({
           }),
         });
       }
+      recordHasLogged();
     } catch {
       // Deliberately silent. There is nothing a person could do about it and nothing to retry;
       // the set below is logged either way, which is the part that matters.
@@ -1704,6 +1730,14 @@ export default function ExerciseDetail({
   // reminder of how far off you are, and it would be on screen for every warm-up set of every
   // exercise. Silence is the right answer far more often than a number is.
   const prHint = (() => {
+    if (inFirstWorkout) {
+      if (missing || holdRunning) return null;
+      const draft = isDuration
+        ? { weight: Number(weightValue) || 0, reps: 0, durationSeconds: durationValue, unit: defaultUnit }
+        : { weight: Number(weightValue) || 0, reps: Number(repsValue) || 0, unit: defaultUnit };
+      const withDistance = distanceStyle ? { ...draft, ...distanceOf({ distance: shownDistance, distanceUnit }) } : draft;
+      return bestTodayHint(marked(withDistance), displaySets);
+    }
     // A set with a distance is held to its distance and pace, as its badges are.
     if (distanceStyle && shownDistance > 0) {
       if (holdRunning) return null;

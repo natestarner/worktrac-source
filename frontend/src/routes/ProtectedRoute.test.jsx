@@ -11,14 +11,16 @@ vi.mock('../components/shared/AppShellSkeleton', () => ({
   default: () => <div data-testid="skeleton" />,
 }));
 
-function renderRoute() {
+function renderRoute(entry = '/app/log') {
   return render(
-    <MemoryRouter initialEntries={['/app/log']}>
+    <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route element={<ProtectedRoute />}>
           <Route path="/app/log" element={<div data-testid="tab" />} />
+          <Route path="/app/follow/:key" element={<div data-testid="tab" />} />
         </Route>
         <Route path="/login" element={<div data-testid="login" />} />
+        <Route path="/welcome" element={<div data-testid="welcome" />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -28,6 +30,8 @@ describe('ProtectedRoute', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useAppState.mockReturnValue({ hydrated: true });
+    localStorage.clear();
+    sessionStorage.clear();
   });
 
   it('shows the boot skeleton while auth is still resolving', () => {
@@ -53,10 +57,27 @@ describe('ProtectedRoute', () => {
     expect(screen.getByTestId('tab')).toBeInTheDocument();
   });
 
-  it('sends an unauthenticated visitor to /login', () => {
-    useAuth.mockReturnValue({ status: 'unauthenticated', bootStalled: false });
-    renderRoute();
-    expect(screen.getByTestId('login')).toBeInTheDocument();
+  // The welcome screen (Nate, 2026-12-27) is for a device nobody has signed in on, opened on its own.
+  describe('signed out', () => {
+    beforeEach(() => {
+      useAuth.mockReturnValue({ status: 'unauthenticated', bootStalled: false });
+    });
+
+    it('welcomes a device nobody has signed in on', () => {
+      renderRoute();
+      expect(screen.getByTestId('welcome')).toBeInTheDocument();
+    });
+
+    it('goes to sign in on a device somebody has signed in on', () => {
+      localStorage.setItem('huddle-sign-in-methods', '["password"]');
+      renderRoute();
+      expect(screen.getByTestId('login')).toBeInTheDocument();
+    });
+
+    it('goes to sign in from a link it comes back to', () => {
+      renderRoute('/app/follow/abc');
+      expect(screen.getByTestId('login')).toBeInTheDocument();
+    });
   });
 
   // Booting with a valid token, no auth snapshot and an unreachable server used to hold the

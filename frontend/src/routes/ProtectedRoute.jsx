@@ -4,6 +4,7 @@ import { useAppState } from '../context/AppStateContext';
 import AppShellSkeleton from '../components/shared/AppShellSkeleton';
 import CriticalErrorFallback from '../components/shared/CriticalErrorFallback';
 import { rememberAfterSignIn } from '../lib/afterSignIn';
+import { usedSignInMethods } from '../lib/lastSignInMethod';
 
 export default function ProtectedRoute() {
   const { status, bootStalled } = useAuth();
@@ -40,8 +41,11 @@ export default function ProtectedRoute() {
   if (status !== 'authenticated') {
     // An invitation to follow a family routine opened signed out comes back here after signing in.
     // Anything else is ignored by rememberAfterSignIn (it accepts two exact shapes only).
-    rememberAfterSignIn(location.pathname + location.search);
-    return <Navigate to="/login" replace />;
+    const followingLink = rememberAfterSignIn(location.pathname + location.search);
+    // A device nobody has signed in on gets the welcome. Anyone on their way somewhere, and any device
+    // that has signed in before, gets Sign in, as always.
+    const firstTimeHere = !followingLink && usedSignInMethods().length === 0;
+    return <Navigate to={firstTimeHere ? '/welcome' : '/login'} replace />;
   }
   return <Outlet />;
 }

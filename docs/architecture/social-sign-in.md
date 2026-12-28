@@ -95,7 +95,7 @@ ones.
 | Case | What happens |
 |---|---|
 | `(provider, subject)` is already linked | Sign in as that user. Update `last_used_at`. |
-| Not linked, and **no** user has that email | **Sign up**: a short "your name / household name" step, then `createAccountUserPerson(email, null, …)`. No emailed code, because the provider has already verified the address. Google tokens with `email_verified != true` are refused. |
+| Not linked, and **no** user has that email | **Sign up**: a short "What should we call you?" step (the account name too for a Pro arrival), then `createAccountUserPerson(email, null, …)`. No emailed code, because the provider has already verified the address. Google tokens with `email_verified != true` are refused. |
 | Not linked, and a user **already has** that email | **Don't link silently.** Reply "You already have a Huddle login for this email. Sign in with your password, then connect Google in Profile." |
 
 **Why not link automatically when the emails match?** Linking on email trusts the provider's claim

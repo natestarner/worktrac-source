@@ -33,6 +33,8 @@ import { restsAfter, targetAt } from '../../utils/routineLoops';
 import { isTimedRoutine, restAfter } from '../../utils/timedSteps';
 import ExercisePicker from './ExercisePicker';
 import ExerciseDetail from './ExerciseDetail';
+import ReadyMadeShelf from './ReadyMadeShelf';
+import { useReadyMade } from './useReadyMade';
 import LogSwapSheet from './LogSwapSheet';
 import SessionSummary from './SessionSummary';
 import PastWorkoutHeader, { dayWithinSentence } from './PastWorkoutHeader';
@@ -114,7 +116,7 @@ export default function LogTab() {
     fetchedAfterMount: routinesFetchedAfterMount,
   } = useRoutines(activePersonId);
   const canWriteActive = canWritePerson(activePersonId);
-  const { active: program, programs } = usePrograms(activePersonId);
+  const { active: program, programs, loading: programsLoading } = usePrograms(activePersonId);
   // A family routine running on someone else's phone that this person could join: Join above "Start a
   // routine", as on the Routines tab (Duet, 2026-12-18, F4). Asked only where there is a family routine
   // in this person's list to join, so a household without one polls nothing from the Log page.
@@ -133,7 +135,19 @@ export default function LogTab() {
   // offline) has no server id to key history on, but it IS an active session -- the summary list
   // below must still show for it, sourced from pending mutations instead (see useSessionEntries).
   const hasActiveSession = !!editingSession || !!liveSession;
-  // Fetched only once there is a server session to show, but READ from the person's cache always:
+  // Someone with no routine of their own is offered a way to one at the top of the Log landing (Duet loop 5, N29),
+  // until they have one or close it. Not mid-workout: "This workout" and the search lead then. Not while they are
+  // doing a program: its next workout leads. That their routines never reached this device is said whatever else
+  // is going on.
+  const [routineNudgeClosedFor, setRoutineNudgeClosedFor] = useState(null);
+  const routineNudgeClosed = useMemo(
+    () => routineNudgeClosedFor === activePersonId || localStorage.getItem(routineBannerDismissKey(activePersonId)) === 'true',
+    [routineNudgeClosedFor, activePersonId],
+  );
+  const noRoutines = !selectedExerciseId && !editingSession && !routinesLoading && routines.length === 0 && !routineNudgeClosed;
+  const offersRoutines =
+    noRoutines && !routinesUnavailable && canWriteActive && !hasActiveSession && !program && !programsLoading;
+  // Fetched only once there is a server session to show, or for the shelf's "Do it again", but READ from the person's cache always:
   // sessionPrFlags below folds the live workout against every earlier one, and a workout that has
   // not synced yet (no id -- the whole of an offline stretch) must still be measured against the
   // history already warmed. Keying on a null person here used to hide that cache entirely, so an
@@ -142,10 +156,11 @@ export default function LogTab() {
     history,
     loading: historyLoading,
     refetch: refetchHistory,
-  } = useHistory(activePersonId, { fetch: !!activeSessionId });
+  } = useHistory(activePersonId, { fetch: !!activeSessionId || offersRoutines });
+  const readyMade = useReadyMade({ enabled: offersRoutines, history, catalog });
+  const showShelf = offersRoutines && !readyMade.empty;
   const [addExerciseName, setAddExerciseName] = useState(null); // null = closed; string = create modal prefilled with this name
   const [swapping, setSwapping] = useState(false);
-  const [routineBannerDismissed, setRoutineBannerDismissed] = useState(false);
 
   // ---- The exercise search screen (ExerciseSearchScreen.jsx) ------------------------------------
   // Opened by the Log page's search "field" (a button), it replaces the page until Cancel, Back or
@@ -162,7 +177,7 @@ export default function LogTab() {
   // (useListScroll.js).
   const openRoutinePage = useOpenRoutinePage('log');
   const openProgram = useOpenProgram('log');
-  useRestoreListScroll(routines.length > 0);
+  useRestoreListScroll(!routinesLoading);
   const onSearchRoute = location.pathname === EXERCISE_SEARCH_PATH;
   const searchFieldRef = useRef(null);
   // Where the Log page was scrolled when the search opened, so Cancel lands back there.
@@ -454,16 +469,11 @@ export default function LogTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedExerciseId]);
 
-  // The "create a routine" nudge banner's dismissal is a permanent-per-person preference,
-  // not in-progress UI state, so it's kept in localStorage (not AppStateContext/UIContext)
-  // and re-read whenever the active person changes.
-  useEffect(() => {
-    setRoutineBannerDismissed(localStorage.getItem(routineBannerDismissKey(activePersonId)) === 'true');
-  }, [activePersonId]);
-
-  function dismissRoutineBanner() {
+  // Closing it is a permanent-per-person preference, not in-progress UI state, so it's kept in localStorage
+  // (not AppStateContext/UIContext). Read during render, so a closed shelf never shows for a frame.
+  function closeRoutineNudge() {
     localStorage.setItem(routineBannerDismissKey(activePersonId), 'true');
-    setRoutineBannerDismissed(true);
+    setRoutineNudgeClosedFor(activePersonId);
   }
 
   async function refreshPersonalization() {
@@ -667,8 +677,10 @@ export default function LogTab() {
       {/* The Log page. Hidden, never unmounted, while the search screen is up: lists keep their
           expanded state and the past-workout wrapper keeps its tree position (log-screen.md). */}
       <div hidden={searchOpen || undefined}>
-      {/* On the Log landing only, never over an exercise or its sheets (Duet loop 5, N29). */}
-      {!selectedExerciseId && !editingSession && !routinesLoading && routines.length === 0 && !program && !routineBannerDismissed && (
+      {showShelf && <ReadyMadeShelf key={activePersonId} shelf={readyMade} personId={activePersonId} onDismiss={closeRoutineNudge} />}
+      {/* One line instead: with nothing for the shelf (Explore is off or never reached this device, and there is no
+          workout to do again), or with the routines themselves never here. */}
+      {((offersRoutines && !showShelf) || (noRoutines && routinesUnavailable)) && (
         <div
           style={{
             background: 'var(--color-surface)',
@@ -710,7 +722,7 @@ export default function LogTab() {
             .
           </div>
           )}
-          <IconButton onClick={dismissRoutineBanner} label="Dismiss" icon={IconClose} size={16} />
+          <IconButton onClick={closeRoutineNudge} label="Dismiss" icon={IconClose} size={16} />
         </div>
       )}
 
@@ -890,6 +902,7 @@ export default function LogTab() {
               hasActiveRoutine={!!activeRoutine}
               joinableGroups={joinableGroups}
               personId={activePersonId}
+              hasShelf={showShelf}
             />
           )}
 

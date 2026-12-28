@@ -13,6 +13,8 @@ import {
   usedSignInMethods,
 } from '../../lib/lastSignInMethod';
 import LegalLinks from '../shared/LegalLinks';
+import { FIELD_LIMITS } from '../../utils/fieldLimits';
+import AuthBack from './AuthBack';
 import { errorBannerStyle, fieldLabelStyle } from './authStyles';
 
 /**
@@ -26,9 +28,11 @@ import { errorBannerStyle, fieldLabelStyle } from './authStyles';
  * - `onSignUpStep(active)`: the name step is (or stops being) on screen, so the page can hide its
  *   password form. Rendered OUTSIDE that form: the name step is a form of its own, and forms can't
  *   nest (Enter would submit the wrong one).
- * - `accountNoun`: 'Household' (default) or 'Account' for a Pro-intent arrival, mirroring
- *   RegisterPage: a blank name becomes "{name}'s Account", sent explicitly, rather than falling
- *   through to the server's "'s Household" default.
+ * - `asksAccountName`: a trainer (a Pro link) also names the account, because their clients read it in
+ *   the invitation; left blank it becomes "{name}'s Account". Nobody else is asked: the server names it
+ *   "{name}'s Household", and Profile changes it.
+ * - `onEmail`: the welcome screen, where email is the last button of the set and there is no password
+ *   form above for an "or" to divide from.
  *
  * The two other answers the server gives are shown here, in words the person can act on:
  * an existing login with this email ("sign in with your password, then connect it in Profile"),
@@ -39,7 +43,7 @@ import { errorBannerStyle, fieldLabelStyle } from './authStyles';
  * connectivity branch (resilience.md's register, "Signing in with Apple or Google").
  */
 export default function SocialSignIn({
-  onSignedIn, onNeedsChoice, onSignUpStep, accountNoun = 'Household', askWhenNothingKnown = true,
+  onSignedIn, onNeedsChoice, onSignUpStep, onEmail, asksAccountName = false, askWhenNothingKnown = true,
 }) {
   const { signInWithIdToken } = useAuth();
   // { message, code? } or null. `code` is a provider's own failure code, shown small for support.
@@ -53,7 +57,7 @@ export default function SocialSignIn({
   // token in LoginPage).
   const [signUp, setSignUp] = useState(null);
 
-  if (availableSignInProviders().length === 0) return null;
+  if (availableSignInProviders().length === 0 && !onEmail) return null;
 
   // Never rejects: every outcome lands in the catch, so a caller may fire and forget it.
   async function finish(provider, token, details) {
@@ -104,7 +108,7 @@ export default function SocialSignIn({
   // in SigningInOverlay.jsx: finish()'s `finally`, this page unmounting, and "Start over".
   const overlay = busy && (
     <SigningInOverlay
-      label={signUp ? `Creating your ${accountNoun.toLowerCase()}…` : 'Signing you in…'}
+      label={signUp ? 'Creating your account…' : 'Signing you in…'}
       onAbandon={abandon}
     />
   );
@@ -117,7 +121,7 @@ export default function SocialSignIn({
           provider={signUp.provider}
           askWhenNothingKnown={askWhenNothingKnown}
           givenName={signUp.token.givenName}
-          accountNoun={accountNoun}
+          asksAccountName={asksAccountName}
           busy={busy}
           error={error}
           onCancel={() => { setSignUp(null); setError(null); onSignUpStep?.(false); }}
@@ -130,15 +134,18 @@ export default function SocialSignIn({
   return (
     <div>
       {overlay}
-      <div style={dividerStyle} aria-hidden="true">
-        <span style={dividerLineStyle} />
-        <span>or</span>
-        <span style={dividerLineStyle} />
-      </div>
+      {!onEmail && (
+        <div style={dividerStyle} aria-hidden="true">
+          <span style={dividerLineStyle} />
+          <span>or</span>
+          <span style={dividerLineStyle} />
+        </div>
+      )}
       <SignInError error={error} />
       <ProviderButtons
         size="large"
         disabled={busy}
+        onEmail={onEmail}
         lastUsed={lastSignInMethod()}
         // Not returned: ProviderButton keeps its own button disabled until onToken settles, so
         // handing it the attempt would leave that button disabled for as long as a stuck attempt
@@ -150,73 +157,67 @@ export default function SocialSignIn({
   );
 }
 
-// A new person: what to call them, and (optionally) the household. Same fields and caps as the
-// Register form, which this replaces for an Apple / Google sign-up.
+// A new person: what to call them, and nothing else (a trainer names the account too). Same fields and
+// caps as the Register form, which this replaces for an Apple / Google sign-up.
 //
-// It opens with "Already have a household?", because this step is exactly where the mistake the
+// "Already have an account?" is here because this step is exactly where the mistake the
 // whole sign-in hint exists for lands: the server has just said it doesn't know this person, and
 // nothing has been created yet, so Back costs nothing. It works on a device with nothing remembered
 // (a new phone, a reinstall), which no on-device hint can. Where this device has signed in some
 // OTHER way before, it names that way; otherwise it says "a different way".
-function SignUpDetails({ provider, askWhenNothingKnown, givenName, accountNoun, busy, error, onCancel, onSubmit }) {
+function SignUpDetails({ provider, askWhenNothingKnown, givenName, asksAccountName, busy, error, onCancel, onSubmit }) {
   const [personName, setPersonName] = useState(givenName ?? '');
   const [accountName, setAccountName] = useState('');
 
   function handleSubmit(e) {
     e.preventDefault();
-    if (!personName.trim()) return;
     const name = personName.trim();
-    const fallback = accountNoun === 'Account' ? `${name}'s Account` : undefined;
-    onSubmit({ personName: name, accountName: accountName.trim() || fallback });
+    if (!name) return;
+    onSubmit({ personName: name, accountName: asksAccountName ? accountName.trim() || `${name}'s Account` : undefined });
   }
 
   return (
-    <form onSubmit={handleSubmit} style={{ textAlign: 'left' }}>
-      <h2 style={{ fontSize: 'var(--text-lg)', margin: '0 0 var(--space-2)' }}>Welcome to Huddle</h2>
-      <p style={{ color: 'var(--color-muted)', fontSize: 'var(--text-sm)', margin: '0 0 var(--space-4)' }}>
-        One more thing before we set up your {accountNoun.toLowerCase()}.
-      </p>
-      <ExistingHouseholdHint provider={provider} accountNoun={accountNoun} askWhenNothingKnown={askWhenNothingKnown} />
+    <form onSubmit={handleSubmit} className="auth-form">
+      <AuthBack onClick={onCancel} disabled={busy} />
+      <h2 className="auth-form-title">What should we call you?</h2>
+      <p className="auth-form-sub">This is the name on your workouts.</p>
+      <ExistingAccountHint provider={provider} askWhenNothingKnown={askWhenNothingKnown} />
       <SignInError error={error} />
       <label htmlFor="signup-person-name" style={fieldLabelStyle}>Your name</label>
       <input
         id="signup-person-name"
         className="input"
         required
-        maxLength={100}
+        maxLength={FIELD_LIMITS.personName}
         autoComplete="given-name"
+        placeholder="e.g. Alex"
         value={personName}
         onChange={(e) => setPersonName(e.target.value)}
-        style={{ marginBottom: 'var(--space-3)' }}
-      />
-      <label htmlFor="signup-account-name" style={fieldLabelStyle}>{accountNoun} name (optional)</label>
-      <input
-        id="signup-account-name"
-        className="input"
-        maxLength={200}
-        placeholder={personName.trim() ? `Defaults to ${personName.trim()}'s ${accountNoun}` : ''}
-        value={accountName}
-        onChange={(e) => setAccountName(e.target.value)}
         style={{ marginBottom: 'var(--space-4)' }}
       />
+      {asksAccountName && (
+        <>
+          <label htmlFor="signup-account-name" style={fieldLabelStyle}>Account name (optional)</label>
+          <input
+            id="signup-account-name"
+            className="input"
+            maxLength={FIELD_LIMITS.accountName}
+            placeholder={personName.trim() ? `Defaults to ${personName.trim()}'s Account` : ''}
+            value={accountName}
+            onChange={(e) => setAccountName(e.target.value)}
+            style={{ marginBottom: 'var(--space-4)' }}
+          />
+        </>
+      )}
       <button type="submit" disabled={busy || !personName.trim()} className="btn btn-primary btn-lg btn-full pressable">
-        {busy ? `Creating your ${accountNoun.toLowerCase()}…` : `Create my ${accountNoun.toLowerCase()}`}
+        {busy ? 'Creating your account…' : 'Create account'}
       </button>
       {/* The agreement sits under the button that creates the account, because this is where an
           Apple / Google sign-up actually happens -- and it can be reached from the Sign in page, which
           (unlike Register) shows no Terms of its own. */}
       <p className="signup-consent">
-        By creating your {accountNoun.toLowerCase()}, you agree to our <LegalLinks />.
+        By creating an account, you agree to our <LegalLinks />.
       </p>
-      <button
-        type="button"
-        onClick={onCancel}
-        disabled={busy}
-        className="btn btn-secondary btn-lg btn-full pressable"
-        style={{ marginTop: 'var(--space-3)' }}
-      >
-        Back
-      </button>
     </form>
   );
 }
@@ -224,15 +225,14 @@ function SignUpDetails({ provider, askWhenNothingKnown, givenName, accountNoun, 
 // `askWhenNothingKnown` is false on Sign up: there the general "a different way" question would
 // only make a new person doubt the choice they just made. The named version always shows, because
 // a device that has signed in another way is the real sign of a duplicate in the making.
-function ExistingHouseholdHint({ provider, accountNoun, askWhenNothingKnown }) {
+function ExistingAccountHint({ provider, askWhenNothingKnown }) {
   const others = describeSignInMethods(usedSignInMethods().filter((m) => m !== provider));
   if (!others && !askWhenNothingKnown) return null;
-  const thing = accountNoun === 'Account' ? 'an account' : 'a household';
   return (
-    <p className="sign-in-method-hint" data-testid="existing-household-hint" style={{ margin: '0 0 var(--space-4)' }}>
-      <strong>{`Already have ${thing}?`}</strong>{' '}
+    <p className="sign-in-method-hint" data-testid="existing-account-hint" style={{ margin: '0 0 var(--space-4)' }}>
+      <strong>Already have an account?</strong>{' '}
       {others ? `You may have signed up with ${others}.` : 'You may have signed up a different way.'}{' '}
-      Tap Back and sign in that way instead.
+      Go back and sign in that way instead.
     </p>
   );
 }

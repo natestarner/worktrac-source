@@ -12,7 +12,7 @@ export function exerciseCount(routine) {
   return new Set((routine?.exercises ?? []).map((s) => s.exerciseId)).size;
 }
 
-function exercisesText(n) {
+export function exercisesText(n) {
   return n === 1 ? '1 exercise' : `${n} exercises`;
 }
 

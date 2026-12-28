@@ -160,7 +160,7 @@ async function signUpThroughScreens(
   await page.getByPlaceholder('e.g. Alex').fill(personName);
   await page.getByPlaceholder('you@example.com').fill(email);
   await page.getByPlaceholder('At least 8 characters').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Create household' }).click();
+  await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL(/\/confirm-email/);
 
   const configResponse = await request.get('/config.json');

@@ -45,22 +45,12 @@ describe('SocialSignIn', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue with Apple' }));
     await screen.findByLabelText('Your name');
 
-    const create = screen.getByRole('button', { name: 'Create my household' });
-    const consent = screen.getByText(/By creating your household, you agree to our/);
+    const create = screen.getByRole('button', { name: 'Create account' });
+    const consent = screen.getByText(/By creating an account, you agree to our/);
     expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', 'https://huddle.fitness/terms.html');
     expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', 'https://huddle.fitness/privacy.html');
-    // Directly after the Create button in reading order, before "Back".
+    // Directly after the Create button in reading order.
     expect(create.compareDocumentPosition(consent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(consent.compareDocumentPosition(screen.getByRole('button', { name: 'Back' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('names the account in the agreement for a Pro arrival', async () => {
-    signInWithIdToken.mockRejectedValueOnce(apiError(409, 'Tell us your name', 'SIGN_UP_REQUIRED'));
-    render(<SocialSignIn onSignedIn={vi.fn()} onNeedsChoice={vi.fn()} accountNoun="Account" />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Continue with Apple' }));
-    await screen.findByLabelText('Your name');
-    expect(screen.getByText(/By creating your account, you agree to our/)).toBeInTheDocument();
   });
 
   describe('a provider failure', () => {
@@ -147,13 +137,13 @@ describe('SocialSignIn', () => {
 
   // The server has just said it doesn't know this person, and nothing exists yet: the moment to ask
   // whether they meant to make a second household (an Apple "Hide My Email" address meeting Google).
-  describe('"Already have a household?" on the name step', () => {
+  describe('"Already have an account?" on the name step', () => {
     async function reachNameStep(buttonName, props = {}) {
       signInWithIdToken.mockRejectedValueOnce(apiError(409, 'Tell us your name', 'SIGN_UP_REQUIRED'));
       render(<SocialSignIn onSignedIn={vi.fn()} onNeedsChoice={vi.fn()} {...props} />);
       fireEvent.click(screen.getByRole('button', { name: buttonName }));
       await screen.findByLabelText('Your name');
-      return screen.queryByTestId('existing-household-hint');
+      return screen.queryByTestId('existing-account-hint');
     }
 
     // Sign up: the person chose to make one, so the general question would only plant doubt.
@@ -164,19 +154,13 @@ describe('SocialSignIn', () => {
     it('on Sign up, still names a way this device has used', async () => {
       localStorage.setItem(ALL_USED_KEY, JSON.stringify(['google']));
       const hint = await reachNameStep('Continue with Apple', { askWhenNothingKnown: false });
-      expect(hint).toHaveTextContent('Already have a household? You may have signed up with Google.');
-    });
-
-    it('says "an account" for a Pro arrival', async () => {
-      localStorage.setItem(ALL_USED_KEY, JSON.stringify(['google']));
-      const hint = await reachNameStep('Continue with Apple', { accountNoun: 'Account' });
-      expect(hint).toHaveTextContent('Already have an account?');
+      expect(hint).toHaveTextContent('Already have an account? You may have signed up with Google.');
     });
 
     it('names the other way this device has signed in', async () => {
       localStorage.setItem(ALL_USED_KEY, JSON.stringify(['apple']));
       const hint = await reachNameStep('Continue with Google');
-      expect(hint).toHaveTextContent('Already have a household? You may have signed up with Apple. Tap Back and sign in that way instead.');
+      expect(hint).toHaveTextContent('Already have an account? You may have signed up with Apple. Go back and sign in that way instead.');
     });
 
     it('names every other way, never the one just tried', async () => {
@@ -188,7 +172,7 @@ describe('SocialSignIn', () => {
     // A new phone or a reinstall remembers nothing; the question still matters most there.
     it('still asks on a device that remembers nothing', async () => {
       const hint = await reachNameStep('Continue with Apple');
-      expect(hint).toHaveTextContent('Already have a household? You may have signed up a different way.');
+      expect(hint).toHaveTextContent('Already have an account? You may have signed up a different way.');
     });
 
     it('Back leaves the step without creating anything', async () => {
@@ -257,7 +241,7 @@ describe('SocialSignIn', () => {
     expect(onSignUpStep).toHaveBeenCalledWith(true);
 
     fireEvent.change(name, { target: { value: 'Samantha' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create my household' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     await waitFor(() => expect(onSignedIn).toHaveBeenCalled());
     expect(signInWithIdToken).toHaveBeenLastCalledWith('apple', {
@@ -272,11 +256,11 @@ describe('SocialSignIn', () => {
     signInWithIdToken
       .mockRejectedValueOnce(apiError(409, 'Tell us your name', 'SIGN_UP_REQUIRED'))
       .mockResolvedValueOnce(null);
-    render(<SocialSignIn onSignedIn={vi.fn()} onNeedsChoice={vi.fn()} accountNoun="Account" />);
+    render(<SocialSignIn onSignedIn={vi.fn()} onNeedsChoice={vi.fn()} asksAccountName />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue with Apple' }));
     await screen.findByLabelText('Your name');
-    fireEvent.click(screen.getByRole('button', { name: 'Create my account' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     await waitFor(() =>
       expect(signInWithIdToken).toHaveBeenLastCalledWith('apple', expect.objectContaining({ accountName: "Sam's Account" })),
@@ -418,8 +402,8 @@ describe('SocialSignIn', () => {
       await passMinimum();
 
       expect(screen.queryByTestId('signing-in-overlay')).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: 'Create my household' }));
-      expect(await screen.findByTestId('signing-in-overlay')).toHaveTextContent('Creating your household…');
+      fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+      expect(await screen.findByTestId('signing-in-overlay')).toHaveTextContent('Creating your account…');
 
       await act(async () => second.reject(apiError(500, 'Something went wrong')));
       await passMinimum();

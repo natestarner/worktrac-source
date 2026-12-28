@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
@@ -18,6 +18,7 @@ import Button from '../shared/Button';
 import Modal from '../shared/Modal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { IconPlus } from '../shared/icons';
+import { LOG_PATH } from '../log/searchRoute';
 import { PageBody } from './RoutinePage';
 import { CoverLogo, LinkTrouble, PublicPage, SignUpBar, WhatIsHuddle } from './SharedLink';
 import { RoutineUpdateSheet } from './RoutineUpdate';
@@ -44,13 +45,15 @@ export default function SharedRoutinePage({ inApp = false }) {
 }
 
 function InAppSharedRoutine({ code }) {
-  const goBack = useGoBack(ROUTINES_PATH);
+  // Opened from the Log page's shelf (log/ReadyMadeShelf.jsx), or from Explore or a link.
+  const fromLog = useLocation().state?.from === 'log';
+  const goBack = useGoBack(fromLog ? LOG_PATH : ROUTINES_PATH);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [code]);
   return (
     <div className="routine-page">
-      <BackLink onClick={goBack}>&larr; Routines</BackLink>
+      <BackLink onClick={goBack}>&larr; {fromLog ? 'Log' : 'Routines'}</BackLink>
       <SharedRoutine code={code} signedIn />
     </div>
   );

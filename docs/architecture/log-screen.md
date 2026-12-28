@@ -206,24 +206,22 @@ gym basement was silently never celebrated.
   Losing a rep because the confetti broke is the worst possible trade.
 - **It cannot double-fire.** A replay has no observer, so `handleLogSet` is never reached twice for
   one set.
-- **The quiet "First <exercise>" card needs the SERVER to have confirmed it (2026-11-24).** A
-  first-ever set shows the same card with the Huddle mark, "First Bench Press" ("Sam's first …" with
-  2+ people), one "Your starting mark" row, no confetti and the lighter `'complete'` haptic. It is
-  decided by `prDetection.js#isCertainFirstEver(priorBests, summaryConfirmsNeverLogged(summaryQuery))`:
-  no prior on either measure **and** the summary query settled this visit (`status === 'success'`,
-  `fetchStatus === 'idle'`) with no best and no top weight. **Never relax that to "nothing found"**
-  (`isFirstEver` alone): a Free device holds 90 days of History, and a cached or paused summary may be
-  from another day or another device — either way a real PR would be shown as a "first", and Nate's
-  hard rule is that an actual PR is never missed. Unconfirmed → the full "New PR!", which is what
-  every first set showed before (register row in `resilience.md`).
-  - **Only the very first set is quiet (option (c)).** Set 2 has set 1 folded into `effectiveBest`
-    (`mergeBestWithLocalSets`), so beating it in the same workout is a full "New PR!" by the ordinary
-    rule -- and independently, once set 1 is logged the summary is re-asked under the new session
-    id (unconfirmed while pending) and answers with set 1 in it. Either alone keeps set 2 from
-    reading as "first", which is why `first-time-celebration.spec.ts`'s parity block only goes red
-    when both are broken. There is deliberately no "first workout" state; a "starting-mark day" rule (no pop-ups for
-    improvements on day one) was considered and deferred — add it on top if first workouts still pop
-    too often.
+- **An exercise's first workout is quiet, and a person's very first set gets the one card (Nate, 2026-12-27).** Walked
+  through as a new person, five of the first six sets popped the full "New PR!" when nothing had been beaten yet.
+  Nate asked for one card on the very first set that also says why nothing else will celebrate that day; the words
+  ("Your first set in Huddle!", "Today sets your starting marks. Beat one next time, and you'll get the confetti.")
+  are approved. It replaced "First Bench Press", which every exercise's first set showed.
+  - "First workout" is per EXERCISE, in any week: a new exercise in month three is quiet the first day too.
+  - In place of the card, the line above Log set says "This would be your best today" while the numbers on screen
+    would beat the day, and "Best so far today" once logged (`utils/bestToday.js`).
+  - **It needs the SERVER to have confirmed it**: `prDetection.js#summaryConfirmsNoneEarlier`, the summary query
+    settled this visit (`status === 'success'`, `fetchStatus === 'idle'`) with nothing before this workout. **Never
+    relax that to "nothing found here"**: a Free device holds 90 days of History, and a cached or paused summary may
+    be from another day or device, so a real PR could go unsaid, and Nate's hard rule is that a PR is never missed.
+    Unconfirmed → the full "New PR!", as every first workout showed before (register row in `resilience.md`).
+  - "Very first set" is `hasLogged`, kept per person in `AppStateContext`. A workout logged for another day gets no
+    card: it isn't today's beginning.
+  - Badges, the Best card, History and the ending card are untouched: the set IS the best, it just isn't an event.
   - The "New PR!" literal stays pinned for every other card (`PRCelebration.jsx` header).
 - **The "New PR!" card is a keepsake (Nate chose it 2026-12-26).** `NewPrCard.jsx` draws the exercise's
   picture with the record's own symbol, ONE large number (est. 1RM whenever it fell, else the first
@@ -885,9 +883,19 @@ returns is preserved exactly.
   a bare "Show all" (or "Collapse") is mutually ambiguous. The label is a **direct text-node
   child** beside the icon, never wrapped in a `<span>` — RTL's `getByText` concatenates only direct
   text children.
+- **With no routine, the page opens on a shelf of workouts** (`ReadyMadeShelf.jsx`; Nate, 2026-12-27: "B. Shelf on
+  Log", then "A. First on the shelf"). Few new people found Explore, one tab away. It holds their own last workout
+  from the day AFTER it (on the day itself they have just done it), then Explore's cards, then "Or make your own
+  routine". It goes once they have a routine, while a workout is under way, or when they close it, which is the
+  stored dismissal the one-line "create a routine" prompt had. That line is still what shows where the shelf would
+  be empty: Explore off or never loaded here, and no workout yet.
+  - It reads the gallery and History as this device has them, so it is the same in every mode
+    (`log-shelf.spec.ts`), and its row keeps one height, so the exercises under it don't move when cards arrive.
+  - The row is a new element when their workout arrives after Explore's cards: the browser keeps a snapped row on
+    the card it was at, which left theirs out of sight to the left.
 - **A person is offered starters until they have five exercises of their own** (`starterExercises.js`):
   the same pictured rows and preview button as search (`ExerciseSearchResults`), a fixed list in a fixed
-  order. With nothing on their list it is "Start with one of these" and all five; after that "Try one of
+  order. With nothing on their list it is "Start with one of these" (under the shelf, "Or start with one exercise") and all five; after that "Try one of
   these", below their own and less what they have. They used to go with the first exercise logged, which
   left a page with one chip on it (Nate, 2026-12-26). Opening one adds nothing; logging a set (or a favorite) does. They come from
   the cached library through `allSearchableExercises`, so a household exercise of the same name
