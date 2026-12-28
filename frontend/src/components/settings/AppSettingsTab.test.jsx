@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppSettingsTab from './AppSettingsTab';
 import { createTag } from '../../api/tags';
+import { setBodyWeightTracking } from '../../api/bodyWeights';
 import { setMemberVisibility, setMuscleMap, updateDefaultUnit } from '../../api/account';
 import { setRestTimerPreference, setStepperIncrements, setSuggestWeights } from '../../api/people';
 import { useAuth } from '../../context/AuthContext';
@@ -38,6 +39,7 @@ vi.mock('../../api/tags', () => ({
   listTags: vi.fn(),
 }));
 vi.mock('../../api/account', () => ({ updateDefaultUnit: vi.fn(), setMemberVisibility: vi.fn(), setMuscleMap: vi.fn() }));
+vi.mock('../../api/bodyWeights', () => ({ setBodyWeightTracking: vi.fn() }));
 vi.mock('../../api/billing', () => ({ getSubscription: vi.fn() }));
 vi.mock('../../api/export', () => ({ downloadAllPeopleZip: vi.fn() }));
 vi.mock('../../api/dataImport', () => ({ listImports: vi.fn(), undoImport: vi.fn() }));
@@ -192,6 +194,26 @@ describe('AppSettingsTab rest timer toggle', () => {
     await waitFor(() => expect(setRestTimerPreference).toHaveBeenCalledWith(7, false));
     expect(setRestTimerPreference).not.toHaveBeenCalledWith(8, expect.anything());
     expect(refreshPeople).toHaveBeenCalled();
+  });
+
+  // Adults only, and turning it off deletes the weights (Nate, 2026-12-26).
+  it('asks whether somebody is an adult before turning body weight on, and before deleting it', () => {
+    const openConfirm = vi.fn();
+    useUI.mockReturnValue({ openConfirm, showToast: vi.fn() });
+    useAuth.mockReturnValue({
+      ...useAuth(),
+      people: [{ id: 7, name: 'Nate', bodyWeightOn: true }, { id: 8, name: 'Sam', bodyWeightOn: false }],
+    });
+    renderTab('body-weight');
+    fireEvent.click(screen.getByRole('switch', { name: 'Body weight for Sam' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Body weight for Nate' }));
+
+    expect(setBodyWeightTracking).not.toHaveBeenCalled();
+    const [[, turnOn, adult], [warning]] = openConfirm.mock.calls;
+    expect(adult).toMatchObject({ title: 'Is Sam 18 or older?', confirmLabel: 'Yes, turn on' });
+    expect(warning).toMatch(/deletes every weight/);
+    act(() => void turnOn());
+    expect(setBodyWeightTracking).toHaveBeenCalledWith(8, true);
   });
 
   it('turns suggested weights on and off for each person', async () => {

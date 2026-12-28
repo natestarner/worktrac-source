@@ -18,6 +18,7 @@ import { useLiveSession } from '../../hooks/useLiveSession';
 import { useHistory } from '../../hooks/useHistory';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { endWorkout } from '../../api/sessions';
+import { selfPacedCircuits } from '../../test/circuitRoutine';
 
 // LogTab's own job here is placement: the Next Exercise / Finish Routine button lives in
 // the routine progress card (rendered by LogTab itself, near the top of the page) rather
@@ -75,11 +76,12 @@ vi.mock('./ExercisePicker', () => ({
 }));
 // Exposes onSetLogged as a button, so the routine-step wiring can be driven without the real screen.
 vi.mock('./ExerciseDetail', () => ({
-  default: ({ exercise, onSetLogged, onBack, swap, routineRun }) => (
+  default: ({ exercise, onSetLogged, onBack, swap, routineRun, restsAfterSet }) => (
     <div data-exercise-id={exercise.id} data-step-id={routineRun?.stepId ?? ''}>
       exercise-detail
       {swap && <button onClick={swap.onOpen}>mock-swap</button>}
       {swap?.insteadOf && <p>{`instead of ${swap.insteadOf}`}</p>}
+      <p>{restsAfterSet ? 'rest after this set' : 'no rest after this set'}</p>
       <button onClick={() => onSetLogged({ tempId: 'optimistic-1', exerciseId: exercise.id })}>mock-log-set</button>
       <button onClick={onBack}>mock-deleted</button>
     </div>
@@ -217,6 +219,20 @@ describe('LogTab routine nav button placement', () => {
     render(logRoutesFor());
     expect(screen.queryByRole('button', { name: 'End routine' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^mock-start/ })).not.toBeInTheDocument();
+  });
+
+  it('rests in a superset only once it has come around, after its last exercise', () => {
+    const superset = selfPacedCircuits(); // Bench and Row, three rounds
+    useExercises.mockReturnValue({ exercises: [{ id: 1, name: 'Bench' }, { id: 2, name: 'Row' }], loading: false });
+    useRoutines.mockReturnValue({ routines: [superset], loading: false, isFetching: false, fetchedAfterMount: true });
+    useAppState.mockReturnValue(baseAppState({ activeRoutineId: superset.id, selectedExerciseId: 1 }));
+    const { unmount } = render(logRoutesFor());
+    expect(screen.getByText('no rest after this set')).toBeInTheDocument();
+    unmount();
+
+    useAppState.mockReturnValue(baseAppState({ activeRoutineId: superset.id, selectedExerciseId: 2, routineIndex: 1, routineLoggedSteps: [0] }));
+    render(logRoutesFor());
+    expect(screen.getByText('rest after this set')).toBeInTheDocument();
   });
 
   describe('Swap', () => {

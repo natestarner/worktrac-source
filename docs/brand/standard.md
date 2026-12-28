@@ -41,6 +41,7 @@ Nate has chosen these. Don't change one without asking.
 | Family (after 2.5) | Its own page, first in the account menu, with a house. Calm: time together, this week, each person's own progress, then a journal of the days. Nobody is ranked | A sixth tab, a chip in the row of names, a cluster of circles, a card after the update, a line in History, a widget |
 | Emails (2.5) | A soft charcoal band with the logo, a white body, fluid width, the code or button first. Footer: "One screen, everyone's workout." | A fixed 600px width, white on light orange, cream on cream |
 | Last time and record (2.5) | One white card: the sets on the left, the record as a large number on the right. A note runs along the bottom, two lines and then "More". Three rows of sets, then "+5 more" | Two boxes, a peach one that stretches with the note |
+| Plates (2.5) | Under How-to. Charcoal, each with one thin peach stripe and its number. The big ones are one height and only get thinner | A drawn clip, the numbers repeated above the bar |
 | Signing in on a computer (2.5) | Daylight: the tagline and a tilted phone showing Huddle, in the website's frame and circles, beside a white form. The logo animation plays once | Stock photos of people training together, a flat phone |
 | The second strong button (2.5) | Soft charcoal, `--brand-card-top`: Start timer, slimmer than Log set and with a stopwatch, and Add and Save in Customize | Solid black, a round play button, an outline, a tinted block |
 | One word (2.5) | "Workout" | "Session" |

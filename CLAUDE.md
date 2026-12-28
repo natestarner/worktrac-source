@@ -203,6 +203,7 @@ Route new documentation to the **narrowest** place that fits:
 | An invariant a future change must not break | One or two lines in the matching `.claude/rules/*.md`, with `paths:` frontmatter; the story goes in its `*-reference.md` |
 | Narrative, rationale, or design discussion | `docs/architecture/` |
 | A post-mortem for a bug that was hard to find | A new `docs/incidents/YYYY-MM-DD-slug.md` + a row in its `README.md` |
+| Something Nate decided | A test, in the PR that builds it, that fails when the decision is undone: break it once to see. A look or a tone no test can judge is a row in `docs/brand/standard.md`, "Decided" |
 | A rule that genuinely applies to **every** task | Here — and only then |
 
 **Never paste subsystem detail back into this file.** Every rule file must carry `paths:` frontmatter,
