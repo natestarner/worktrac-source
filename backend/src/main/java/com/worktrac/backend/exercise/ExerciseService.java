@@ -12,6 +12,7 @@ import com.worktrac.backend.membership.SharedResourceMessages;
 import com.worktrac.backend.workoutset.WorkoutSetRepository;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.quota.QuotaService;
+import com.worktrac.backend.routine.RoutineVersions;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +24,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 @Service
@@ -44,6 +46,8 @@ public class ExerciseService {
     private final ExerciseImageRepository imageRepository;
     private final ExercisePictures pictures;
     private final ExerciseVisibility visibility;
+    private final ExerciseSourceRepository sources;
+    private final RoutineVersions routineVersions;
     private final TransactionTemplate writeTransaction;
     private final TransactionTemplate readTransaction;
 
@@ -58,6 +62,8 @@ public class ExerciseService {
                             ExerciseImageRepository imageRepository,
                             ExercisePictures pictures,
                             ExerciseVisibility visibility,
+                            ExerciseSourceRepository sources,
+                            RoutineVersions routineVersions,
                             PlatformTransactionManager transactionManager) {
         this.exerciseRepository = exerciseRepository;
         this.accountRepository = accountRepository;
@@ -72,15 +78,17 @@ public class ExerciseService {
         this.imageRepository = imageRepository;
         this.pictures = pictures;
         this.visibility = visibility;
+        this.sources = sources;
+        this.routineVersions = routineVersions;
         this.writeTransaction = new TransactionTemplate(transactionManager);
         this.readTransaction = new TransactionTemplate(transactionManager);
         this.readTransaction.setReadOnly(true);
     }
 
     // One row's DTO, for the single-exercise responses (create, rename).
-    private ExerciseDto toDto(AccountAccess access, Exercise exercise) {
-        return ExerciseDto.from(exercise, attributionResolver.resolveOne(access, exercise),
-                muscleResolver.forExercise(exercise), videoRepository.activeForExercise(exercise.getId()),
+    ExerciseDto toDto(AccountAccess access, Exercise exercise) {
+        return ExerciseDto.from(access, exercise, attributionResolver.resolveOne(access, exercise),
+                muscleResolver.forExercise(exercise), videoRepository.forExercise(exercise.getId()),
                 aliasRepository.forExercise(exercise.getId()), imageRepository.forExercise(exercise.getId()));
     }
 
@@ -98,14 +106,14 @@ public class ExerciseService {
         Map<Long, ExerciseAttribution> attribution = attributionResolver.resolve(access, exercises);
         // Same: one query for the whole catalogue (ExerciseMuscleResolver), looked up per row.
         Map<Long, ExerciseMuscles> muscles = muscleResolver.forAccount(access.accountId());
-        // And videos: one query, library rows only (ExerciseVideoRepository).
-        Map<Long, ExerciseVideoDto> videos = videoRepository.activeByExercise();
+        // And videos: one query, the library's and this account's own (ExerciseVideoRepository).
+        Map<Long, ExerciseVideo> videos = videoRepository.forAccount(access.accountId());
         // And search aliases: one query, library rows only (ExerciseAliasRepository).
         Map<Long, List<String>> aliases = aliasRepository.byExercise();
         // And pictures: one query, the library's and this account's own (ExerciseImageRepository).
         Map<Long, String> images = imageRepository.forAccount(access.accountId());
         return exercises.stream()
-                .map(exercise -> ExerciseDto.from(exercise, attribution.get(exercise.getId()),
+                .map(exercise -> ExerciseDto.from(access, exercise, attribution.get(exercise.getId()),
                         muscles.getOrDefault(exercise.getId(), ExerciseMuscles.NONE),
                         videos.get(exercise.getId()),
                         aliases.getOrDefault(exercise.getId(), List.of()),
@@ -145,6 +153,21 @@ public class ExerciseService {
         }
         return exerciseRepository.findVisibleToMemberByNameAndTrackingType(
                 access.accountId(), access.userId(), name, trackingType);
+    }
+
+    /** The exercise a create with this name and measure would answer with, or null when it would make one. */
+    Exercise sameNamed(AccountAccess access, String name, String trackingType) {
+        return dedupCandidates(access, name, trackingType).stream().findFirst().orElse(null);
+    }
+
+    /**
+     * One of the household's own was changed by hand, in something that travels with a shared routine. A copy of a
+     * shared exercise is theirs from now on (V229), and whoever has a copy of a routine with it in is offered the
+     * change ({@link RoutineVersions}).
+     */
+    private void changedByThem(Exercise exercise) {
+        sources.nowTheirs(exercise.getId());
+        routineVersions.exerciseChanged(exercise.getId());
     }
 
     // The one predicate lives in ExerciseVisibility, beside the id routes' rule it must agree with.
@@ -296,7 +319,11 @@ public class ExerciseService {
         if (!access.mayEditSharedResource(exercise.getCreatedByUserId())) {
             throw new ForbiddenException("Only the person who added this exercise, or the account owner, can change its muscles");
         }
+        ExerciseMuscles before = muscleResolver.forExercise(exercise);
         muscleWriter.replace(exercise.getId(), request.primaryMuscles(), request.secondaryMuscles());
+        if (!before.equals(muscleResolver.forExercise(exercise))) {
+            changedByThem(exercise);
+        }
         return toDto(access, exercise);
     }
 
@@ -317,7 +344,11 @@ public class ExerciseService {
         if (!access.mayEditSharedResource(exercise.getCreatedByUserId())) {
             throw new ForbiddenException("Only the person who added this exercise, or the account owner, can change its type");
         }
+        String before = exercise.getLoadType();
         exercise.setLoadType(request.loadType());
+        if (!before.equals(exercise.getLoadType())) {
+            changedByThem(exercise);
+        }
         return toDto(access, exerciseRepository.save(exercise));
     }
 
@@ -334,7 +365,11 @@ public class ExerciseService {
         if (!access.mayEditSharedResource(exercise.getCreatedByUserId())) {
             throw new ForbiddenException("Only the person who added this exercise, or the account owner, can change its picture");
         }
+        String before = imageRepository.forExercise(exercise.getId());
         pictures.replace(exercise.getId(), request.imageKey());
+        if (!Objects.equals(before, request.imageKey())) {
+            changedByThem(exercise);
+        }
         return toDto(access, exercise);
     }
 

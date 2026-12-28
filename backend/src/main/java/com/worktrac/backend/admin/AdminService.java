@@ -267,7 +267,8 @@ public class AdminService {
                         activityByAccount.getOrDefault(account.getId(), noActivity).lastSeen(),
                         activityByAccount.getOrDefault(account.getId(), noActivity).activeDays(),
                         activityByAccount.getOrDefault(account.getId(), noActivity).platforms(),
-                        earlyAccessOf(account)))
+                        earlyAccessOf(account),
+                        account.isSharingOff()))
                 .toList();
     }
 

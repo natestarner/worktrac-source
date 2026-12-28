@@ -191,6 +191,11 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
             + "WHERE p.id IN (SELECT w.program.id FROM ProgramWorkout w WHERE w.routine.id = :routineId)")
     void markProgramsChanged(@Param("routineId") Long routineId, @Param("edited") boolean edited);
 
+    /** Every routine with this exercise in it, as a step or as an alternative of one. */
+    @Query("SELECT r FROM Routine r WHERE EXISTS (SELECT 1 FROM RoutineExercise s WHERE s.routine = r AND s.exercise.id = :exerciseId) "
+            + "OR EXISTS (SELECT 1 FROM RoutineStepAlternative a WHERE a.step.routine = r AND a.exercise.id = :exerciseId)")
+    List<Routine> findAllUsing(@Param("exerciseId") Long exerciseId);
+
     @Query("SELECT COUNT(w) > 0 FROM ProgramWorkout w WHERE w.routine.id = :routineId AND w.program.shareCode IS NOT NULL")
     boolean isInSharedProgram(@Param("routineId") Long routineId);
 
