@@ -11,6 +11,7 @@ import {
   isTimedRoutine,
   restAfterCircuit,
   restOf,
+  roundRestOf,
   roundsAt,
   sectionOf,
   sectionRank,
@@ -114,6 +115,13 @@ function appended(draft, circuit) {
 
 const looseAt = (draft, index) => isLoose(circuitsOf(draft)[index], rowsAt(draft, { section: MAIN, index }).length, isTimedRoutine(draft));
 
+// Whether exercises on their own can join the one there: not one with sets, or with a rest between them that a
+// self-paced routine keeps, hidden (draftItems.js#setsAsTargets).
+function takesMore(draft, index) {
+  const circuit = circuitsOf(draft)[index];
+  return looseAt(draft, index) && circuit.rounds < 2 && (isTimedRoutine(draft) || !roundRestOf(circuit) || rowsAt(draft, { section: MAIN, index }).length > 1);
+}
+
 function restOfLast(draft, index) {
   const circuit = draft.circuits[index];
   if (restAfterCircuit(circuit)) return circuit;
@@ -140,13 +148,13 @@ export function addCircuit(plain) {
 export function plainEnd(draft) {
   const circuits = circuitsOf(draft);
   const last = circuits.length - 1;
-  return looseAt(draft, last) && circuits[last].rounds < 2 ? [draft, circuits[last].id] : appended(listed(draft), PLAIN);
+  return takesMore(draft, last) ? [draft, circuits[last].id] : appended(listed(draft), PLAIN);
 }
 
 /** Where exercises go that were asked for at one of the Workout's boxes: into it, or on their own after its last. */
 export function endOf(plain, circuitId) {
   const index = circuitIndexOf({ circuitId }, circuitsOf(plain));
-  if (!looseAt(plain, index) || circuitsOf(plain)[index].rounds < 2) return [plain, circuitId];
+  if (!looseAt(plain, index) || takesMore(plain, index)) return [plain, circuitId];
   if (index === circuitsOf(plain).length - 1) return plainEnd(plain);
   return inserted(listed(plain), index + 1, PLAIN);
 }

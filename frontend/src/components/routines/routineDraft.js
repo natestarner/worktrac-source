@@ -21,7 +21,7 @@ import {
 import { carriedTarget, writtenStep } from '../../utils/stepAlternatives';
 import { sameTag } from '../../utils/workoutType';
 import { inPlayOrder, keepingRounds, sameBox, startingTimes } from './draftCircuits';
-import { setsAsTargets, setsFromTargets, straightSetsApart } from './draftItems';
+import { loneSetsAsTargets, setsAsTargets, setsFromTargets, straightSetsApart } from './draftItems';
 
 // The routine builder's draft: everything on the page, kept per person in AppStateContext
 // (PERSON_DEFAULTS.routineDraft), which is written to localStorage synchronously. That is what keeps
@@ -230,7 +230,9 @@ export function draftFromRoutine(routine) {
     roundRestUntilReady: routine?.roundRestUntilReady === true,
     ...tagsPartOf(routine),
   };
-  const { rows, nextKey, circuits: apart } = straightSetsApart({ timed, circuits, rows: inPlayOrder(loaded, { circuits }), nextKey: loaded.length + 1 });
+  const { rows, nextKey, circuits: apart } = loneSetsAsTargets(
+    straightSetsApart({ timed, circuits, rows: inPlayOrder(loaded, { circuits }), nextKey: loaded.length + 1 }),
+  );
   return {
     routineId: routine?.id ?? null,
     ...own,

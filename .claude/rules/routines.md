@@ -73,7 +73,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
   these rules (`WatchWorkout.around`, `rests`): change both.
 - **Timed and self-paced say and place the same things the same way** (Nate, 2026-12-28): a difference comes from the clock, or
   is the word "superset". Lists are headed "Exercises" unless there is a warm-up or cool-down (`namesSections`).
-  Switching Timed keeps an exercise's number of sets, both ways (`setDraftTimed`).
+  Switching Timed changes nothing but the clock, through a save too: sets become the target and back, and the rest between
+  them stays on its circuit, hidden (`draftItems.js#setsAsTargets`, `draftSwitching.test.js`).
 - **Only a circuit has a box; an exercise on its own is a plain row**, several sets of it too (Nate, 2026-12-28).
   `timedSteps.js#isLoose` says which; `joinLoose` makes neighbours one list on every screen. It is still a circuit when
   saved. `boxed` marks one being made with a single exercise, in the draft only.
@@ -166,11 +167,11 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 ## Timed routines, rounds and sections
 
 - `routine_type` is a TYPE, not a flag. Shared settings live on the step; one row is one set.
-- Turning Timed off keeps the settings, hidden.
+- Turning Timed off keeps the times and rests, hidden.
 - **`timedSteps.js` is the one home** for defaults, rests, totals, summaries and the Target line. No
   rest after a section's last step.
 - A Countdown with no time warns at Start and runs as Until done; nothing is saved.
-- Say "Step note", never just "Note" (`coaching.md`).
+- Say "Step note", never just "Note" (`coaching.md`). Both kinds of routine have it.
 - Each circuit of the Workout repeats its own rounds; warm-up and cool-down play once. Steps are read in section order on both
   sides. The player expands each round into its own steps.
 - Known: the step sheet jitters when Safari's keyboard opens; undiagnosed.
