@@ -949,6 +949,8 @@ export default function HelpTab() {
             circuit&rsquo;s name to rename it (the pencil beside its title), move it, duplicate it or remove it, and the line between two circuits
             to rest there. Under <T>How it repeats</T>, <T>{ORDERS[0].label}</T> does every exercise once,
             then goes around again, and <T>{ORDERS[1].label}</T> does all the sets of an exercise, then the next one.
+            For something you do once at the end, tap <T>Add exercises</T> under the last circuit, or{' '}
+            <T>Exercises after the rounds</T> in <T>More options</T>.
           </p>
           <p>
             Each step also has your own targets: the weight and reps you&rsquo;re aiming for (just a weight, on

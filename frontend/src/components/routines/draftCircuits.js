@@ -94,17 +94,19 @@ function restOnwards(circuit) {
   return { restAfterSeconds: circuit.roundRestSeconds ?? null, restAfterUntilReady: circuit.roundRestUntilReady === true };
 }
 
-/**
- * A new circuit after the others, with nothing in it yet: [draft, id]. It starts like the last one that
- * repeats, and the rest before it like the one before that.
- */
-export function addCircuit(plain) {
-  const draft = listed(plain);
+// `circuit` after the others, the rest before it like the one before that: [draft, id].
+function appended(draft, circuit) {
   const { circuits } = draft;
-  const like = circuits.filter((c) => c.rounds > 1).pop();
   const last = circuits.length - 1;
   const { restAfterSeconds = null, restAfterUntilReady = false } = circuits[last - 1] ?? restOnwards(circuits[last]);
-  return inserted(patched(draft, last, { restAfterSeconds, restAfterUntilReady }), circuits.length, {
+  return inserted(patched(draft, last, { restAfterSeconds, restAfterUntilReady }), circuits.length, circuit);
+}
+
+/** A new circuit after the others, with nothing in it yet: [draft, id]. It starts like the last one that repeats. */
+export function addCircuit(plain) {
+  const draft = listed(plain);
+  const like = draft.circuits.filter((c) => c.rounds > 1).pop();
+  return appended(draft, {
     ...PLAIN,
     rounds: like?.rounds ?? SETS_DEFAULT,
     oneAtATime: like?.oneAtATime ?? false,
@@ -113,11 +115,11 @@ export function addCircuit(plain) {
   });
 }
 
-/** Where an exercise on its own goes in a self-paced routine: after the last superset or circuit. [draft, id] */
+/** Where an exercise that is done once goes: after the last superset or circuit that repeats. [draft, id] */
 export function plainEnd(draft) {
-  if (!draft.circuits) return [draft, null];
-  const last = draft.circuits[draft.circuits.length - 1];
-  return last.rounds < 2 ? [draft, last.id] : inserted(draft, draft.circuits.length, PLAIN);
+  const circuits = circuitsOf(draft);
+  const last = circuits[circuits.length - 1];
+  return last.rounds < 2 ? [draft, last.id] : appended(listed(draft), PLAIN);
 }
 
 /** One circuit's name, order, rounds or rests. The only one becomes a list when it is more than plain rounds. */

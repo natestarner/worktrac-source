@@ -32,6 +32,10 @@ async function newRoutine(page: Page, name: string, exercises: string[], { timed
 async function addGroup(page: Page, option: 'Another circuit' | 'Superset/circuit', names: string[]) {
   await routineBuilder(page).getByRole('button', { name: 'More options' }).click();
   await page.getByRole('dialog', { name: 'More options' }).getByRole('button', { name: new RegExp(`^${option}`) }).click();
+  await pickAndAdd(page, names);
+}
+
+async function pickAndAdd(page: Page, names: string[]) {
   const picker = routinePicker(page);
   const field = picker.getByPlaceholder('Search all exercises');
   for (const name of names) {
@@ -60,6 +64,7 @@ async function expectCircuits(page: Page) {
   await expect(box(page, 'Strength').getByRole('button', { name: /^Reorder: / })).toHaveCount(2);
   await expect(box(page, 'Circuit 2').getByText('2 sets of each')).toBeVisible();
   await expect(box(page, 'Circuit 2').getByRole('button', { name: /^Reorder: / })).toHaveCount(2);
+  await expect(box(page, 'Hammer Curl').getByText('Plays once')).toBeVisible();
 }
 
 forEachConnectivityMode<void>('several circuits are built the same in every mode, and save once connected', {
@@ -95,6 +100,10 @@ forEachConnectivityMode<void>('several circuits are built the same in every mode
     const second = page.getByRole('dialog', { name: 'Circuit 2' });
     await second.getByRole('button', { name: 'One at a time' }).click();
     await done(second);
+
+    // One done once, after them both.
+    await routineBuilder(page).getByRole('button', { name: 'Add exercises after Circuit 2' }).click();
+    await pickAndAdd(page, ['Hammer Curl']);
   },
 
   // Mode-independent: this IS the parity claim.

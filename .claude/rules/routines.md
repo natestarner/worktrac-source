@@ -65,6 +65,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **Self-paced: `routineLoops.js`.** Nothing moves anybody (Nate). Next goes around, and leaves once nothing was
   logged in the group since last time around; the rest starts after its last exercise. The Watch repeats
   these rules (`WatchWorkout.around`, `rests`): change both.
+- **Every place an exercise can go has a way in on the page or under More options**: each box, the Workout while it is
+  empty, and once after the last circuit that repeats (`AFTER_CIRCUITS`, `draftCircuits.js#plainEnd`).
 - At most 20 rounds, a 30-character name, and 500 played steps (400 over that).
 - "Superset with …" on a step is one line, meant to be easy to remove: nothing is saved for it.
 

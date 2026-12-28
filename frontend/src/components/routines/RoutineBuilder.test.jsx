@@ -1125,6 +1125,38 @@ describe('RoutineBuilder: circuits', () => {
     });
   });
 
+  it('adds an exercise done once after the last circuit', async () => {
+    open(two);
+    press(/^Add exercises after /);
+    expect(within(screen.getByRole('group', { name: 'Add to circuit' })).getByRole('button', { name: 'After Circuit 2' })).toHaveAttribute('aria-pressed', 'true');
+    press('Cable Row');
+    press('Add 1 after Circuit 2');
+    expect(box('Cable Row').getByText('Plays once')).toBeInTheDocument();
+    // More of them go in its own box, so there is no second way in under it.
+    expect(screen.queryByRole('button', { name: /^Add exercises after / })).not.toBeInTheDocument();
+    const { circuits, exercises } = await saved();
+    expect(circuits.map((c) => c.rounds)).toEqual([3, 2, 1]);
+    expect(exercises[exercises.length - 1]).toMatchObject({ circuit: 2, exerciseId: 4 });
+  });
+
+  it('offers the same under More options while there is one circuit', async () => {
+    open(plain);
+    expect(screen.queryByRole('button', { name: /^Add exercises after / })).not.toBeInTheDocument();
+    press('More options');
+    press(/^Exercises after the rounds/);
+    press('Cable Row');
+    press('Add 1 after the rounds');
+    expect((await saved()).circuits.map((c) => c.rounds)).toEqual([3, 1]);
+  });
+
+  it('keeps a way into a Workout with nothing in it yet', async () => {
+    open({ ...plain, exercises: plain.exercises.slice(0, 1).map((e) => ({ ...e, section: 'warmup' })) });
+    press('Add exercises to Workout');
+    press('Cable Row');
+    press('Add 1 to the routine');
+    expect((await saved()).exercises).toMatchObject([{ section: 'warmup' }, { section: 'main', exerciseId: 4 }]);
+  });
+
   it('changes a circuit’s name, order and rounds on its own', async () => {
     open(two);
     press('More rounds', box('Circuit 2'));

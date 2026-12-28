@@ -68,7 +68,7 @@ import SettingButton, { AddRow } from './SettingButton';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import StepAlternatives from './StepAlternatives';
 import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
-import RoutineExercisePicker, { NEW_CIRCUIT } from './RoutineExercisePicker';
+import RoutineExercisePicker, { AFTER_CIRCUITS, NEW_CIRCUIT } from './RoutineExercisePicker';
 import {
   addCircuit,
   duplicateCircuit,
@@ -310,7 +310,8 @@ export default function RoutineBuilder() {
     goBack();
   }
 
-  // `into` says where they go: { section, circuitId }, or a new circuit (NEW_CIRCUIT).
+  // `into` says where they go: { section, circuitId }, a new circuit (NEW_CIRCUIT), or once after them all
+  // (AFTER_CIRCUITS).
   function openAddScreen(into = {}) {
     // `fromBuilder` says this entry was pushed from here, so leaving the add screen can pop back to
     // it instead of piling a second builder entry on top (RoutineExercisePicker#close).
@@ -324,7 +325,8 @@ export default function RoutineBuilder() {
 
   function handleAdd(exerciseIds, section, into) {
     updateRoutineDraft((d) => {
-      const [next, circuitId] = section !== MAIN ? [d, null] : into === NEW_CIRCUIT ? addCircuit(d) : into == null && !d.timed ? plainEnd(d) : [d, into];
+      const once = into === AFTER_CIRCUITS || (into == null && !d.timed);
+      const [next, circuitId] = section !== MAIN ? [d, null] : into === NEW_CIRCUIT ? addCircuit(d) : once ? plainEnd(d) : [d, into];
       return appendExercises(next, exerciseIds, exerciseOf, section, circuitId);
     });
     setExercisesError(null);
@@ -407,7 +409,7 @@ export default function RoutineBuilder() {
         showSections={!!draft.timed && (hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES) || hasSections(draft))}
         rounds={roundsOf(draft)}
         startIn={location.state}
-        circuits={circuitChoices(draft, (row) => exerciseById.get(row.exerciseId)?.name, location.state?.circuitId === NEW_CIRCUIT)}
+        circuits={circuitChoices(draft, (row) => exerciseById.get(row.exerciseId)?.name, location.state?.circuitId)}
         catalog={catalog}
         loading={catalogLoading}
         unavailable={catalogUnavailable}
@@ -645,6 +647,7 @@ function BuilderPage({
   // What this kind of routine has in use: circuits, or a superset. Its way in is then on the page.
   const grouped = timed ? hasCircuits(draft) : groups.some((g) => g.rounds > 1);
   const addCircuitHere = () => onAdd({ circuitId: NEW_CIRCUIT });
+  const addAfter = () => onAdd({ circuitId: AFTER_CIRCUITS });
   const addTo = (section, circuitId = null) => onAdd({ section, circuitId });
   const canAdd = !locked && (!timed || showRounds);
 
@@ -796,6 +799,7 @@ function BuilderPage({
                 onOpen={setOpenBox}
                 onRestAfter={(box) => setTimeSheet({ box, field: 'after' })}
                 onAddTo={addTo}
+                onAddAfter={canAdd && grouped ? addAfter : null}
                 onAddCircuit={canAdd && grouped ? addCircuitHere : null}
               />
             ) : (
@@ -856,6 +860,7 @@ function BuilderPage({
           unused={{ ...(canAdd && unusedExtras(groups, { timed, circuits: grouped })), tags: !ownTags }}
           tagsHint={tagsLine(draft, suggestion)}
           onAddCircuit={addCircuitHere}
+          onAddAfter={addAfter}
           onAddTo={addTo}
           onTags={() => setTagsOpen(true)}
         />
@@ -992,9 +997,15 @@ function stepContext(row, index, groups, { rows, timed, structured }) {
   return `${name ?? SECTION_NAMES[section]} · ${plays} · step ${steps.findIndex(({ step }) => step.key === row.key) + 1}`;
 }
 
-// Where the add screen can put exercises when the Workout has circuits: [{ id, name }], a new one last. Two
-// exercises stand in for the ones it will have, which is what numbers it.
-function circuitChoices(draft, nameOf, adding) {
+// Where the add screen can put exercises when the Workout has circuits: [{ id, name }], and last what was asked
+// for (`asked`): a new one, or after them all. Two exercises stand in for the ones a new one will have, which is
+// what numbers it.
+function circuitChoices(draft, nameOf, asked) {
+  if (asked === AFTER_CIRCUITS) {
+    const last = groupsOf(draft, draft.rows, nameOf).filter((g) => g.circuit).pop();
+    return [...(circuitChoices(draft, nameOf) ?? []), { id: AFTER_CIRCUITS, name: `After ${last?.name ?? 'the rounds'}` }];
+  }
+  const adding = asked === NEW_CIRCUIT;
   if (!adding && !draft.circuits) return null;
   const [next, id] = adding ? addCircuit(draft) : [draft, null];
   const coming = adding ? [1, 2].map((n) => ({ key: `new-${n}`, section: MAIN, circuitId: id })) : [];

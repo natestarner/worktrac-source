@@ -2053,6 +2053,11 @@ button.routine-step-rest {
   border-style: dashed;
 }
 
+/* After the last circuit, with the way to another one right under it. */
+.routine-builder-add--after {
+  margin: var(--space-4) 0 0;
+}
+
 /* --- Rounds and sections (the builder hand-off, Dec 2026) ---------------------------------- */
 .routine-list {
   overflow: hidden;
@@ -2209,6 +2214,10 @@ button.circuit-head-text {
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
   cursor: pointer;
+}
+
+.circuit-add:first-child {
+  border-top: none;
 }
 
 /* Every time in the box, in words: a phrase is never broken in the middle (circuitTiming.js). */

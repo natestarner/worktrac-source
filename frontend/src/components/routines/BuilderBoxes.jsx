@@ -25,16 +25,18 @@ import { IconChevronRight, IconMinus, IconPencil, IconPlus } from '../shared/ico
 /** Names a box while its sheet is open. Not `group.key`: naming the only circuit gives it another key. */
 export const boxOf = (group) => (group.circuit ? group.index : group.section);
 
-export function TimedBoxes({ draft, groups, headed, locked, canRepeat, stepRow, onRounds, onOpen, onRestAfter, onAddTo, onAddCircuit }) {
+export function TimedBoxes({ draft, groups, headed, locked, canRepeat, stepRow, onRounds, onOpen, onRestAfter, onAddTo, onAddAfter, onAddCircuit }) {
   const circuits = hasCircuits(draft);
   const canChange = !locked && canRepeat;
-  return groups.map((group, i) => {
+  const boxes = locked || groups.some((g) => g.circuit) ? groups : withEmptyWorkout(groups);
+  return boxes.map((group, i) => {
+    if (group === EMPTY_WORKOUT) return <Box key="empty" heading={SECTION_NAMES[MAIN]} group={group} onAdd={() => onAddTo(MAIN)} />;
     const { circuit, section } = group;
     const headingOf = (g) => (headed ? SECTION_NAMES[g.section] : 'Exercises');
     return (
       <Fragment key={group.key}>
         <Box
-          heading={i > 0 && headingOf(groups[i - 1]) === headingOf(group) ? null : headingOf(group)}
+          heading={i > 0 && headingOf(boxes[i - 1]) === headingOf(group) ? null : headingOf(group)}
           group={group}
           head={
             circuit && (
@@ -50,15 +52,28 @@ export function TimedBoxes({ draft, groups, headed, locked, canRepeat, stepRow, 
         >
           {stepRow}
         </Box>
+        {circuit && group.last && group.rounds > 1 && onAddAfter && (
+          <Button variant="secondary" fullWidth onClick={onAddAfter} className="routine-builder-add routine-builder-add--after" aria-label={`Add exercises after ${group.name}`}>
+            <IconPlus size={16} />
+            Add exercises
+          </Button>
+        )}
         {circuit && group.last && onAddCircuit && (
           <Button variant="ghost" fullWidth onClick={onAddCircuit} className="routine-builder-add-circuit">
             Add a circuit
           </Button>
         )}
-        {circuit && !group.last && <Between circuit={circuit} next={groups[i + 1]} onOpen={canChange ? () => onRestAfter(group.index) : null} />}
+        {circuit && !group.last && <Between circuit={circuit} next={boxes[i + 1]} onOpen={canChange ? () => onRestAfter(group.index) : null} />}
       </Fragment>
     );
   });
+}
+
+// With only a warm-up or a cool-down so far, the Workout is still on the page, between them, to be added to.
+const EMPTY_WORKOUT = { rounds: 1, steps: [] };
+function withEmptyWorkout(groups) {
+  const after = groups.filter((g) => g.section === WARMUP);
+  return [...after, EMPTY_WORKOUT, ...groups.slice(after.length)];
 }
 
 // The same boxes without a clock: a head only on what goes around, and none on the exercises between.
@@ -86,7 +101,7 @@ function Box({ heading = null, group, head, onAdd, footer = null, children: step
       {heading && <SectionLabel className="routine-section-head">{heading}</SectionLabel>}
       <div className={rounds > 1 ? 'routine-list routine-list--repeats' : 'routine-list'}>
         {head}
-        <ol className="routine-steps">{steps.map(({ step, index }, i) => stepRow(step, index, i === steps.length - 1))}</ol>
+        {steps.length > 0 && <ol className="routine-steps">{steps.map(({ step, index }, i) => stepRow(step, index, i === steps.length - 1))}</ol>}
         {onAdd && (
           <button type="button" className="circuit-add pressable" aria-label={boxName === 'Exercises' ? 'Add exercises' : `Add exercises to ${boxName}`} onClick={onAdd}>
             <IconPlus size={16} />
@@ -180,8 +195,10 @@ function Between({ circuit, next, onOpen }) {
   );
 }
 
-/** What More options still has to offer a routine: { circuit, warmup, cooldown }. */
+/** What More options still has to offer a routine: { circuit, after, warmup, cooldown }. */
 export function unusedExtras(groups, { timed, circuits }) {
   const has = (section) => groups.some((g) => g.section === section);
-  return { circuit: !circuits, warmup: timed && !has(WARMUP), cooldown: timed && !has(COOLDOWN) };
+  // A timed Workout with nothing in it yet has its own way in on the page (TimedBoxes).
+  const circuit = !circuits && (!timed || has(MAIN));
+  return { circuit, after: circuit && timed && groups.some((g) => g.circuit && g.rounds > 1), warmup: timed && !has(WARMUP), cooldown: timed && !has(COOLDOWN) };
 }

@@ -38,7 +38,7 @@ import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
 // Typing searches within whatever the chip shows, ranked as the Log's search ranks.
 //
 // `startIn` ({ section, circuitId }) is where the builder was asked for exercises, and `circuits` ([{ id, name }])
-// where in the Workout they can go, NEW_CIRCUIT one that Add makes. A self-paced routine has no sections to
+// where in the Workout they can go, NEW_CIRCUIT and AFTER_CIRCUITS ones that Add makes. A self-paced routine has no sections to
 // choose from, and its supersets are only named on the button.
 export default function RoutineExercisePicker({ personId, routineName = '', rowCount = 0, showSections = false, rounds = 1, startIn = null, circuits = null, catalog, loading = false, unavailable = false, personExercises, onAdd, onCancel, onExerciseCreated = null }) {
   const [term, setTerm] = useState('');
@@ -52,7 +52,7 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
   const [circuitId, setCircuitId] = useState(startIn?.circuitId ?? (showSections ? (circuits?.[circuits.length - 1]?.id ?? null) : null));
   const circuit = section === MAIN ? circuits?.find((c) => c.id === circuitId) : null;
   const makesGroup = !showSections && circuitId === NEW_CIRCUIT;
-  const into = !circuit ? '' : !makesGroup ? ` to ${circuit.name}` : ['', '', ' as a superset'][selected.length] ?? ' as a circuit';
+  const into = !circuit ? '' : circuitId === AFTER_CIRCUITS ? ` ${circuit.name.replace('After', 'after')}` : !makesGroup ? ` to ${circuit.name}` : ['', '', ' as a superset'][selected.length] ?? ' as a circuit';
   const [creating, setCreating] = useState(false);
   const [preview, setPreview] = useState(null);
   const { showToast } = useUI();
@@ -303,6 +303,8 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
 
 /** Not a circuit yet: one that adding the ticked exercises makes. */
 export const NEW_CIRCUIT = 'new';
+/** Done once, after the last circuit. */
+export const AFTER_CIRCUITS = 'after';
 
 const RECENT_SHOWN = 5;
 
