@@ -98,6 +98,10 @@ message, a place on Explore, a copy that is the person's own. Every workout open
 "what am I signing up for" is the question a program raises. "Start this program" makes the copy and starts it, two
 requests: if the second fails the copy is there, on its page, with Start on it. "Add it for later" is only the first.
 
+⚠️ When the first App Store version with programs is live, add `/p/*` to the App Store app's list in
+`apple-app-site-association.json`. Before that an older app would open the link on Log, and Safari shows the page
+(`native-apps-reference.md`, "The site vouches for the app").
+
 The routines come along inside the copy and stay off the Routines list: ten extra cards would bury the person's own.
 
 Measured with 60 workouts, each its own ten-step routine (2026-12-27): 740 trips to the database, all but about 20 of
