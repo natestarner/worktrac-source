@@ -170,6 +170,18 @@ class SharedExercisesTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("a video Fran takes off stays off, whatever the creator does next")
+    void takenOff() throws Exception {
+        JsonNode copy = added(fran, legs);
+        video(fran, id(one(fran, WALK)), null);
+        video(jess, walk, SECOND);
+
+        assertThat(told(get(fran, update(fran, copy)))).isEmpty();
+        take(fran, copy);
+        assertThat(one(fran, WALK).get("video").isNull()).isTrue();
+    }
+
+    @Test
     @DisplayName("an exercise Fran already had keeps what it has, and only an empty picture or video is filled")
     void sheAlreadyHadIt() throws Exception {
         picture(jess, row, "icon-barbell");

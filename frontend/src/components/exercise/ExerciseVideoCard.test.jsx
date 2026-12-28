@@ -1,6 +1,7 @@
 import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import ExerciseVideoCard from './ExerciseVideoCard';
 import ExerciseAboutSheet from './ExerciseAboutSheet';
 import ExerciseVideoSheet from './ExerciseVideoSheet';
@@ -52,6 +53,42 @@ describe('ExerciseVideoCard', () => {
   });
 });
 
+describe('a household’s own video', () => {
+  const frame = (container) => container.querySelector('.exercise-video-frame');
+
+  it('plays one made to be watched upright, upright', () => {
+    const { container } = render(<ExerciseVideoCard video={{ ...VIDEO, tall: true }} exerciseName="Landmine Squat" />);
+    expect(frame(container)).not.toHaveClass('exercise-video-frame--tall');
+    fireEvent.click(screen.getByRole('button', { name: 'Play the video' }));
+    expect(frame(container)).toHaveClass('exercise-video-frame--tall');
+  });
+
+  // Decided by Nate, 2026-12-28: what came with somebody else's routine can be reported, through Contact us.
+  it('reports one that came with a shared routine, and only that', () => {
+    function Contact() {
+      const { state } = useLocation();
+      return <pre data-testid="report">{`${state.from}|${state.report.subject}|${state.report.message}`}</pre>;
+    }
+    const draw = (video) =>
+      render(
+        <MemoryRouter initialEntries={['/log/4']}>
+          <Routes>
+            <Route path="/log/4" element={<ExerciseVideoCard video={video} exerciseName="Landmine Squat" />} />
+            <Route path="/app/contact" element={<Contact />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+    const { unmount } = draw(VIDEO);
+    expect(screen.queryByRole('button', { name: 'Report this video' })).toBeNull();
+    unmount();
+    draw({ ...VIDEO, shared: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Report this video' }));
+    const report = screen.getByTestId('report').textContent;
+    expect(report).toContain('/log/4|Reporting a how-to video|Exercise: Landmine Squat');
+    expect(report).toContain('https://www.youtube.com/watch?v=j7ULT6dznNc');
+  });
+});
+
 describe('the video in the strip and the sheet', () => {
   it('puts the How-to button in the strip’s row of actions', () => {
     const onPlay = vi.fn();
@@ -85,11 +122,6 @@ describe('the video in the strip and the sheet', () => {
     expect(within(sheet).queryByRole('region', { name: 'How-to video' })).toBeNull();
   });
 
-  it('the video sheet says your own exercise has no video because videos come with the library', () => {
-    render(<ExerciseVideoSheet exerciseName="Qwerty Zorp" video={null} ownExercise onClose={vi.fn()} />);
-    expect(screen.getByText(/How-to videos come with exercises from Huddle’s library/)).toBeTruthy();
-  });
-
   describe('with a bar to load', () => {
     const LOAD = { title: 'Load the bar', text: 'Each side · 185 lb with your 45 lb bar', plates: [45, 25], unit: 'lb' };
 
@@ -105,13 +137,13 @@ describe('the video in the strip and the sheet', () => {
 
     it('needs no video, and no signal', () => {
       act(() => onlineManager.setOnline(false));
-      render(<ExerciseVideoSheet exerciseName="Barbell Zorp" video={null} ownExercise showsPlates load={LOAD} onClose={vi.fn()} />);
+      render(<ExerciseVideoSheet exerciseName="Barbell Zorp" video={null} showsPlates load={LOAD} onClose={vi.fn()} />);
       expect(screen.getByRole('region', { name: 'Load the bar' })).toBeTruthy();
-      expect(screen.queryByText(/How-to videos come with/)).toBeNull();
+      expect(screen.queryByText(/no how-to video/)).toBeNull();
     });
 
     it('says what is coming when there is no video and the weight is under the bar’s', () => {
-      render(<ExerciseVideoSheet exerciseName="Barbell Zorp" video={null} ownExercise showsPlates onClose={vi.fn()} />);
+      render(<ExerciseVideoSheet exerciseName="Barbell Zorp" video={null} showsPlates onClose={vi.fn()} />);
       expect(screen.getByText('Set a heavier weight to see its plates for each side.')).toBeTruthy();
     });
 

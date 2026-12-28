@@ -127,6 +127,10 @@
   hid one YouTube says is gone. It is sorted by how many people have ever logged each exercise,
   across every household. That count is the one cross-account number on it, a count and never
   who. Adding a video stays a reviewed CSV plus a migration (`docs/exercise-videos/README.md`).
+- **Turned-off videos (same tab) and a household's Sharing switch (Accounts tab)** are what a report is answered with
+  (Nate, 2026-12-28; Apple's rule 1.2 asks for a way to report what other people share, and to act on it). Turning a
+  video off hides it wherever it is: a library exercise, a household's own, every copy. Sharing off makes a household's
+  links answer 404 and stops it making new ones; copies already added stay with whoever has them.
 - **Sign-up records are kept 90 days** (Duet loop 3): `UsageDataRetention` deletes
   `registration_events` older than `app.retention.registration-events-days` (90) every night, and
   deleting a login blanks its rows' email and IP (`RegistrationEventRepository.forgetEmail`) rather

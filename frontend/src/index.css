@@ -8383,9 +8383,110 @@ button.person-row {
   }
 }
 
+/* The how-to video of one of your own exercises, as a row (ExerciseAboutSheet.jsx's VideoRow). */
+.exercise-about-video {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  margin: var(--space-5) 0 0;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.exercise-about-video > svg {
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+
+.exercise-about-video-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.exercise-about-video-which {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-normal);
+}
+
+.exercise-about-video-action {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--color-accent-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.exercise-about-video[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.exercise-about-video[aria-disabled='true'] .exercise-about-video-action {
+  color: var(--color-faint);
+}
+
+/* Adding or changing it (OwnExerciseVideoForm.jsx). */
+.video-form:focus {
+  outline: none;
+}
+
+.video-form-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.video-form-help {
+  margin: var(--space-2) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.video-form .exercise-video {
+  margin-top: var(--space-4);
+}
+
+.video-form-save {
+  margin-top: var(--space-5);
+}
+
+.video-form-remove {
+  margin-top: var(--space-2);
+}
+
+/* "Report this video", quiet under what it is about (ReportLink.jsx). */
+.report-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* The how-to video in the About sheet (ExerciseVideoCard.jsx). A 16:9 box that holds the play
    button, the player, or the offline line -- always the same size, so loading the player never
-   moves the credit line or anything below it. */
+   moves the credit line or anything below it. Only a video made to be watched upright grows, once
+   it plays. */
 .exercise-video {
   margin-top: var(--space-5);
 }
@@ -8440,6 +8541,13 @@ button.person-row {
   padding: var(--space-4);
   color: var(--color-muted);
   text-align: center;
+}
+
+.exercise-video-frame--tall {
+  width: auto;
+  height: min(460px, 60vh);
+  aspect-ratio: 9 / 16;
+  margin-inline: auto;
 }
 
 /* One line until it plays, where the plates are under it. */

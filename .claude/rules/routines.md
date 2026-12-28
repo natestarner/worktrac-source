@@ -206,6 +206,10 @@ A program's sharing is `programs.md`; both use the same parts.
   filled only by the list, and `RoutineLinks` is the one "is it live" rule.
 - **`/r/*` is routed to the preview function only by the deploy step** (`frontend/share-preview/`),
   never in `staticwebapp.config.json`: without the function every shared link would 404.
+- **An exercise's picture, muscles, load type and video travel too**, at Add and by update (`SharedExercises`;
+  `exercise-library.md`). The shared page shows no video: it comes with adding it.
+- **Sharing off for a household** (`accounts.sharing_off`, V231, set by an admin) is part of `RoutineLinks`, `mayShare` and
+  `ProgramService.canShare`. Copies stay. "Report this routine" is on every shared page but your own (`ReportLink`).
 - Explore shows only live routines the configured Huddle login made and an admin switched on; unset
   hides it.
 - **Cover photos** (`cover/`, V232-V234; Nate, Dec 28): framed ONCE for card and page. The photo is kept whole and

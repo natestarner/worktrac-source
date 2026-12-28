@@ -12,6 +12,7 @@ import { setReminder } from '../../lib/programReminders';
 import { useRoutines } from '../../hooks/useRoutines';
 import { runSlot } from '../../lib/programEntries';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
+import { carriesOwnVideo } from '../../utils/exerciseVideo';
 import { nextDay, planOf } from '../../utils/programPlan';
 import { dayAhead, doneText, finishText, lengthText, programWho, slotName, slotStateText, weekText } from '../../utils/programWords';
 import BackLink, { ForwardLink } from '../shared/BackLink';
@@ -239,6 +240,7 @@ function Program({ program, programs, fromLog, goBack, notices }) {
         <ShareProgramSheet
           program={program}
           personId={activePersonId}
+          withVideos={carriesOwnVideo(everyRoutine.filter((r) => program.workouts.some((w) => w.routineId === r.id)).flatMap((r) => r.exercises), exercises)}
           onClose={(how) => {
             close();
             if (how === 'stopped') showToast('Link turned off');

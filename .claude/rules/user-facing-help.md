@@ -11,6 +11,9 @@ paths:
   # What the handbook says about updates to a copy.
   - "backend/src/main/java/com/worktrac/backend/routine/RoutineUpdateService.java"
   - "frontend/src/components/routines/RoutineUpdate.jsx"
+  # A how-to video on your own exercise: who may add one, and what travels when it is shared.
+  - "backend/src/main/java/com/worktrac/backend/exercise/OwnExerciseVideos.java"
+  - "backend/src/main/java/com/worktrac/backend/exercise/ExerciseComparison.java"
   - "frontend/src/utils/timedSteps.js"
   - "frontend/src/utils/timedPlay.js"
   - "frontend/src/components/timed/**"
@@ -81,6 +84,7 @@ matching row there when you change one of these files.**
 | family routines: who changes, starts and copies; "Who's doing this?" | `RoutineService`, `RoutinesTab.jsx`, `useRoutineStart.jsx` |
 | a routine you added from a link: updates from its creator, and what they keep | `RoutineUpdateService`, `RoutineUpdate.jsx` |
 | timed routines and the player: defaults, rounds, cues, skip, idle end | `timedSteps.js`, `timedPlay.js`, `TimedPlayContext.jsx`, `components/timed/**` |
+| how-to videos on your own exercises: who adds one, what a share and an update bring, Report | `OwnExerciseVideos`, `ExerciseComparison`, `ReportLink.jsx` |
 | programs: making one, what counts, training days, reminders, sharing and updates | `programPlan.js`, `components/programs/**`, `utils/reminders.js`, `ProgramUpdateService` |
 | following on your own phone: invites, Join, rejoin, connection lost | `routinegroup/**`, `push/**`, `groupRun.js`, `FollowPage.jsx`, `JoinRow.jsx` |
 | what works offline and what needs a connection | `useRequireOnline.js`, `useGatedMutation.js`, `useStatsFromHistory.js` |
