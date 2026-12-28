@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SessionBar from './SessionBar';
+import { IconClipboardList } from '../shared/icons';
 import { startedLabel } from '../../utils/datetime';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
@@ -44,6 +45,8 @@ vi.mock('../../context/TimedPlayContext', () => ({
 // is covered by useSessionRecap's sources, and its wording by utils/sessionRecap.test.js. What
 // matters here is that whatever it reports reaches the sheet and the toast.
 vi.mock('../../hooks/useSessionRecap', () => ({ useSessionRecap: vi.fn() }));
+const mockSaveAsRoutine = vi.fn();
+vi.mock('../routines/useSaveAsRoutine', () => ({ useSaveAsRoutine: () => mockSaveAsRoutine }));
 vi.mock('../../hooks/useRestTimerPreference', () => ({ useRestTimerPreference: vi.fn() }));
 // The fold behind the sheet's headline, mocked like useSessionRecap: its assembly is
 // useStatsFromHistory's own concern, its choice of words utils/workoutHeadline.test.js's. What
@@ -423,6 +426,49 @@ describe('SessionBar end workout', () => {
     fireEvent.keyDown(sheet, { key: 'Escape' });
 
     expect(askForReviewAfterWorkout).toHaveBeenCalledWith({ due: true });
+  });
+
+  describe('End and save as a routine', () => {
+    const SAVE = 'End and save as a routine';
+    const entry = (id, extra) => ({ exerciseId: id, exerciseName: `Lift ${id}`, sets: [{ id, weight: 50, reps: 8 }], ...extra });
+    const withWorkout = (entries) =>
+      useStatsFromHistory.mockReturnValue({ digests: [], status: 'ready', historyWindow: null, live: null, history: [{ ...liveSession, entries }] });
+    const ask = () => fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
+
+    it('ends the workout and hands its exercises to the builder, with nothing else on top of it', async () => {
+      noteWorkoutEnded.mockReturnValueOnce(true);
+      const entries = [entry(1), entry(2), entry(3)];
+      withWorkout(entries);
+      render(<SessionBar />);
+
+      ask();
+      // The Routines tab's own icon on it (Nate, 2026-12-27: it "should at least carry the routine icon").
+      const { container: routines } = render(<IconClipboardList />);
+      const icon = screen.getByRole('button', { name: SAVE }).querySelector('svg');
+      expect(icon?.innerHTML).toBe(routines.querySelector('svg').innerHTML);
+
+      fireEvent.click(screen.getByRole('button', { name: SAVE }));
+
+      await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7, expect.any(String)));
+      expect(mockSaveAsRoutine).toHaveBeenCalledWith(entries);
+      // Not "Who else trains with you?" (due here), the rating ask, or the reload.
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(askForReviewAfterWorkout).not.toHaveBeenCalled();
+      expect(tryForceUpdate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['used a routine', [entry(1), entry(2, { routineName: 'Push Day' }), entry(3)]],
+      ['this device can only list part of', [entry(1), entry(2)]],
+    ])('is not offered for a workout that %s', (_, entries) => {
+      withWorkout(entries);
+      render(<SessionBar />);
+
+      ask();
+
+      expect(screen.getByRole('dialog', { name: 'End this workout?' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: SAVE })).not.toBeInTheDocument();
+    });
   });
 
   // Ending a workout used to report only a state transition ("Workout ended.") while the session's
