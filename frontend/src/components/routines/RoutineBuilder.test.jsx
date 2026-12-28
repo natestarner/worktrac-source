@@ -1391,3 +1391,19 @@ describe('RoutineBuilder: tags', () => {
     expect(screen.queryByRole('button', { name: /^Tags/ })).toBeNull();
   });
 });
+
+describe('RoutineBuilder: replacing an exercise', () => {
+  it('is on the exercise\u2019s sheet', () => {
+    renderAt('/app/routines/9/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Replace: Barbell Bench Press (1 of 2)' }));
+    expect(screen.getByRole('dialog', { name: 'Replace Barbell Bench Press' })).toBeInTheDocument();
+  });
+
+  it('is not there on a routine somebody else manages', () => {
+    useRoutines.mockReturnValue({ routines: [{ ...push, family: true, editable: false }], loading: false, refetch: vi.fn() });
+    renderAt('/app/routines/9/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    expect(screen.queryByRole('button', { name: /^Replace/ })).toBeNull();
+  });
+});

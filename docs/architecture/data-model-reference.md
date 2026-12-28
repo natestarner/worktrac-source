@@ -839,6 +839,15 @@ target), alternatives over the AI connector, one choice for a whole multi-week p
 Pinned by `parity-step-alternatives.spec.ts` (every mode), `family-step-alternatives.spec.ts`,
 `stepAlternatives.test.js` and `stepChoice.test.js`.
 
+### Replacing an exercise (Nate, 2026-12-28)
+
+"Replace" on an exercise's sheet in the builder puts another one in its place. Before it, changing a move was Remove, Add
+exercises, find it and drag it up from the end, and its time, note and targets were gone. The step's place, circuit, time,
+rest, note and alternatives stay. The person's targets follow the rule for an alternative (`targetInstead`): sets and
+reps carry, the weight never, and only the sets between a hold and reps. It is saved as a NEW step (no id), so in a
+family routine other people's targets and choices for the old exercise go with the old step. Swap is for one day; an
+alternative is a choice for each person; Replace changes the routine.
+
 ## Runs done together (phase 2b, V141)
 
 Full narrative: `docs/architecture/data-model.md`, "Who's doing this?".

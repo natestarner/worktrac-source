@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
 import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { addPerson } from './support/people';
+import { chooseFromRoutineMenu } from './support/routineCards';
 
 // One device, two people, each doing their own exercise in a timed family routine: whoever differs has it
 // named on their tile, their name opens their own sheet, somebody who dropped out rejoins in one tap, and
@@ -95,4 +96,70 @@ test('each person does their own exercise in a family routine', async ({ page, r
   await page.goto('/app/routines');
   await page.getByText(NAME, { exact: true }).click();
   await expect(page.getByText(`Instead of ${PUSH_UP}`, { exact: true })).toBeVisible();
+});
+
+// "Replace" writes a new step (docs/architecture/data-model-reference.md, "Replacing an exercise"): what somebody
+// else planned, or does instead, was for the old exercise.
+test('replacing an exercise in a family routine keeps your own reps and nobody else\u2019s', async ({ page, request }) => {
+  const PLANK = 'Plank';
+  const email = await registerHousehold(page, request, 'Petra');
+  await setEarlyAccess(request, email, 'timed_routines');
+  await setEarlyAccess(request, email, 'family_routines');
+  await page.reload();
+  await addPerson(page, 'Milo');
+  await page.getByRole('button', { name: 'Petra', exact: true }).click();
+  await page.getByRole('link', { name: 'Routines' }).click();
+  await startNewRoutine(page);
+  const builder = routineBuilder(page);
+  const sheet = (name: string) => page.getByRole('dialog', { name, exact: true });
+  const setReps = async (name: string, reps: string) => {
+    await builder.getByRole('button', { name: new RegExp(`^Details: ${name}`) }).click();
+    // One quiet row on a new routine; open once somebody has targets here.
+    const reveal = sheet(name).getByRole('button', { name: /^Add your targets/ });
+    const field = sheet(name).getByRole('textbox', { name: /^Target reps/ });
+    await expect(reveal.or(field)).toBeVisible();
+    if (await reveal.isVisible()) await reveal.click();
+    await field.fill(reps);
+    await sheet(name).getByRole('button', { name: 'Done', exact: true }).click();
+  };
+  const save = async () => {
+    await builder.getByRole('button', { name: /^Save( routine)?$/ }).click();
+    await expect(page).toHaveURL(/\/app\/routines$/);
+  };
+
+  await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
+  await addExercisesToRoutine(page, [PUSH_UP, PLANK]);
+  await builder.getByRole('switch', { name: 'Family' }).check();
+  await builder.getByRole('switch', { name: 'Timed' }).check();
+  await setReps(PUSH_UP, '12');
+  await save();
+
+  // Milo plans 5 on the same step.
+  await page.getByRole('button', { name: 'Milo', exact: true }).click();
+  await page.getByRole('link', { name: 'Routines' }).click();
+  await chooseFromRoutineMenu(page, NAME, 'Edit');
+  await setReps(PUSH_UP, '5');
+  await save();
+
+  await page.getByRole('button', { name: 'Petra', exact: true }).click();
+  await page.getByRole('link', { name: 'Routines' }).click();
+  await chooseFromRoutineMenu(page, NAME, 'Edit');
+  await builder.getByRole('button', { name: new RegExp(`^Details: ${PUSH_UP}`) }).click();
+  await sheet(PUSH_UP).getByRole('button', { name: /^Replace: / }).click();
+  const picker = sheet(`Replace ${PUSH_UP}`);
+  await picker.getByRole('textbox', { name: 'Search all exercises' }).fill(KNEE);
+  await picker.getByRole('button', { name: new RegExp(`^${KNEE}`) }).first().click();
+  await sheet(KNEE).getByRole('button', { name: 'Done', exact: true }).click();
+  await save();
+
+  await chooseFromRoutineMenu(page, NAME, 'Edit');
+  await expect(builder.getByRole('button', { name: `Details: ${KNEE} (1 of 2)` })).toBeVisible();
+  await expect(builder.getByText(/12 reps/)).toBeVisible();
+  await builder.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Milo', exact: true }).click();
+  await page.getByRole('link', { name: 'Routines' }).click();
+  await chooseFromRoutineMenu(page, NAME, 'Edit');
+  await expect(builder.getByRole('button', { name: `Details: ${KNEE} (1 of 2)` })).toBeVisible();
+  await expect(builder.getByText(/\b\d+ reps/)).toHaveCount(0);
 });

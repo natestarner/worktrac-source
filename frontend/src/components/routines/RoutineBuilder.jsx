@@ -62,7 +62,8 @@ import SegmentedToggle from '../shared/SegmentedToggle';
 import Skeleton from '../shared/Skeleton';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import Modal from '../shared/Modal';
-import { IconCheck, IconChevronRight, IconGripVertical, IconInfo, IconMinus, IconPlus } from '../shared/icons';
+import { OtherExercises } from '../swap/ExerciseOptions';
+import { IconCheck, IconChevronRight, IconGripVertical, IconInfo, IconMinus, IconPlus, IconSwap } from '../shared/icons';
 import { RoundHeadings, RoundLine, RoundSwitch } from './RoundLines';
 import { StepSheetHead } from './RoutineParts';
 import { SelfPacedBoxes, TimedBoxes, boxOf, droppedBetween, nextName, titleOf, unusedExtras } from './BuilderBoxes';
@@ -102,6 +103,7 @@ import {
   copyRestSummary,
   copyRestToSection,
   draftFromRoutine,
+  replaceRowExercise,
   isDraftDirty,
   isUsableDraft,
   removeRowAlternative,
@@ -473,6 +475,7 @@ export default function RoutineBuilder() {
         return copyRestSummary(draft, key);
       }}
       onDuplicate={(key) => updateRoutineDraft((d) => duplicateRow(d, key))}
+      onReplace={(key, id) => updateRoutineDraft((d) => replaceRowExercise(d, key, id, exerciseOf))}
       onTarget={(key, patch) => updateRoutineDraft((d) => setRowTarget(d, key, patch, account?.defaultUnit))}
       onSplitTargets={(key, on) => updateRoutineDraft((d) => setRowSplit(d, key, on))}
       onSetCount={(key, count) => updateRoutineDraft((d) => setRowSetCount(d, key, count))}
@@ -533,6 +536,7 @@ function BuilderPage({
   onSettings,
   onCopyRest,
   onDuplicate,
+  onReplace,
   onTarget,
   onSplitTargets,
   onRoundTarget,
@@ -954,6 +958,7 @@ function BuilderPage({
                 }
               : null
           }
+          onReplace={onReplace}
           onDuplicate={(key) => {
             onDuplicate(key);
             setEditingKey(null);
@@ -1159,6 +1164,7 @@ function StepEditor({
   onSuperset,
   onStartCircuit,
   onDuplicate,
+  onReplace,
   onRemove,
   onPreview,
   onClose,
@@ -1179,7 +1185,15 @@ function StepEditor({
   const muscleLine = [...muscles.primary, ...muscles.secondary].map(muscleName).filter(Boolean).join(', ');
   return (
     <Modal align="bottom" width={STEP_SHEET_WIDTH} title={name} onClose={onClose}>
-      <StepSheetHead exercise={exercise} context={context}>
+      <StepSheetHead
+        exercise={exercise}
+        context={context}
+        end={
+          !locked && (
+            <ReplaceExercise row={row} exercise={exercise} catalog={catalog} name={name} position={position} timed={timed} onReplace={onReplace} />
+          )
+        }
+      >
         <span className="routine-step-muscles">{muscleLine || 'No muscles listed for this exercise.'}</span>
       </StepSheetHead>
       {timed && (
@@ -1284,6 +1298,33 @@ function StepEditor({
         </Button>
       </div>
     </Modal>
+  );
+}
+
+// The same place in the routine with another exercise in it.
+function ReplaceExercise({ row, exercise, catalog, name, position, timed, onReplace }) {
+  const [choosing, setChoosing] = useState(false);
+  return (
+    <>
+      <Button variant="ghost" size="sm" className="review-swap" aria-label={`Replace: ${position}`} onClick={() => setChoosing(true)}>
+        <IconSwap size={16} />
+        Replace
+      </Button>
+      {choosing && (
+        <Modal align="bottom" width={480} title={`Replace ${name}`} onClose={() => setChoosing(false)} initialFocus="dialog">
+          <p className="exercise-options-hint">{timed ? 'Its place, time, rest and note stay' : 'Its place, sets and reps stay'}.{row.targetWeight != null && ' The weight you planned doesn\u2019t.'}</p>
+          <OtherExercises
+            exercise={exercise}
+            catalog={catalog}
+            leaveOut={[row.exerciseId]}
+            onPick={({ exerciseId }) => {
+              onReplace(row.key, exerciseId);
+              setChoosing(false);
+            }}
+          />
+        </Modal>
+      )}
+    </>
   );
 }
 

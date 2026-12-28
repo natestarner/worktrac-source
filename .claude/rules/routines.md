@@ -47,6 +47,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - The add screen adds in the order ticked and doesn't take focus. Builder screens hide the chrome.
 - `api/routines.js#routineBody` names every field sent: add new ones there.
 - Equipment is read from the name (`utils/exerciseEquipment.js`).
+- **Replace** puts another exercise in a step's place (`routineDraft.js#replaceRowExercise`): a new step to the server, so
+  nobody else's target or choice comes along; the person's own carry as to an alternative.
 - Toasts drop in at the top (`.toast`), clear of the bar. Feedback inside a sheet is a line, never a toast.
 
 - **The builder starts simple** (Nate, 2026-12-27): what a routine doesn't use sits behind one "More options" line

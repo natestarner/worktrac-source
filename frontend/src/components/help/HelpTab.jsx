@@ -750,6 +750,15 @@ export default function HelpTab() {
           Either way every set counts as usual, for records, volume and Trends.
         </p>
 
+        <h3 className="help-h3">Replacing an exercise</h3>
+        <p>
+          To put a different exercise in a routine for good, open the old one in the builder and tap{' '}
+          <T>Replace</T>. The new one takes its place, in the same circuit, with the same time, rest, note and
+          alternatives. Your sets and reps stay, but not the weight, and between a hold and reps only the sets
+          stay. In a Family routine, everyone else sets their own targets again. To change it for one day only,
+          use <T>Swap</T> while you do the routine, below.
+        </p>
+
         <h3 className="help-h3">Alternatives</h3>
         <p>
           An exercise in a routine can have alternatives, for anyone who can&rsquo;t or would rather not do

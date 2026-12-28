@@ -281,6 +281,31 @@ export function chooseRowExercise(draft, key, exerciseId, exerciseOf) {
   return { ...draft, rows: draft.rows.map((r) => (r.key === key ? checked(r, exerciseId, exerciseOf) : r)) };
 }
 
+/**
+ * "Replace": another exercise in this one's place. Its time, rest, note, alternatives, circuit and place stay, and the
+ * person's sets and reps carry as they do to an alternative, never the weight. A new step to the server (no
+ * `stepId`), so nobody else's target or choice for the old exercise comes along.
+ */
+export function replaceRowExercise(draft, key, exerciseId, exerciseOf) {
+  return {
+    ...draft,
+    rows: draft.rows.map((r) => {
+      if (r.key !== key || r.exerciseId === exerciseId) return r;
+      const own = checked(checked(r, r.exerciseId, exerciseOf), exerciseId, exerciseOf);
+      return {
+        ...own,
+        exerciseId,
+        chosenExerciseId: null,
+        stepId: null,
+        loadedChoice: null,
+        otherTargets: {},
+        carriedTargets: false,
+        alternatives: (r.alternatives ?? []).filter((a) => a.exerciseId !== exerciseId),
+      };
+    }),
+  };
+}
+
 export const ALTERNATIVES_MAX = 10;
 
 /** "+ Add an alternative", at the end. One already there, or the step's own exercise, changes nothing. */
