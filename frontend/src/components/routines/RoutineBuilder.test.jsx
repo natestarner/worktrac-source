@@ -1332,6 +1332,18 @@ describe('RoutineBuilder: circuits', () => {
     expect(box('Circuit').getByRole('button', { name: /^Details: Cable Row/ })).toBeInTheDocument();
   });
 
+  it('takes a step note in a self-paced routine, kept when Timed is switched', async () => {
+    open(gym);
+    press('Details: Barbell Bench Press (1 of 3)');
+    press(/^Add a step note/);
+    fireEvent.change(screen.getByLabelText(/^Step note/), { target: { value: 'Slow on the way down' } });
+    press('Done');
+    fireEvent.click(screen.getByRole('switch', { name: 'Timed' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Timed' }));
+    expect(screen.getByText(/Slow on the way down/)).toBeInTheDocument();
+    expect((await saved()).exercises.map((e) => e.note)).toEqual(['Slow on the way down', null, null]);
+  });
+
   it('heads a timed list Exercises until there is a warm-up or cool-down to tell apart', () => {
     open(two);
     expect(screen.getByText('Exercises')).toBeInTheDocument();

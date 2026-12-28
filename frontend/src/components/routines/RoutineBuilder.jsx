@@ -1198,6 +1198,7 @@ function StepEditor({
       >
         <span className="routine-step-muscles">{muscleLine || 'No muscles listed for this exercise.'}</span>
       </StepSheetHead>
+      {!timed && locked && row.note && <p className="routine-step-setting-line routine-step-setting-note">{row.note}</p>}
       {timed && (
         <StepSettings
           row={row}
@@ -1269,7 +1270,7 @@ function StepEditor({
           onClearTarget={onClearTarget}
         />
       )}
-      {timed && !locked && <StepNote row={row} position={position} onSettings={onSettings} />}
+      {!locked && <StepNote row={row} position={position} onSettings={onSettings} />}
       {supersetWith && (
         <Button variant="ghost" size="sm" className="routine-step-about" onClick={onSuperset}>
           Superset with {supersetWith}
@@ -1489,7 +1490,7 @@ const QUICK_TIMES = [30, 60];
 const STEP_SHEET_WIDTH = 480;
 
 // The step note (V143): one line everyone doing the step sees ("Easy pace", "Incline 6", "Left
-// side"). Not the exercise note or a session note, so it is never called just "Note" (coaching.md's
+// side"), in both kinds of routine (Nate, 2026-12-28). Not the exercise note or a session note, so it is never called just "Note" (coaching.md's
 // note table). Open while the sheet is, once there is or was one.
 function StepNote({ row, position, onSettings }) {
   const [open, setOpen] = useState(!!row.note);

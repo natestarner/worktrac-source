@@ -183,6 +183,9 @@ export default function ExerciseDetail({
   // Whether that routine is a TIMED one (phase 3): then the Target line also shows the step's time,
   // the rest after it and its step note. `prescribedRestSeconds` is that rest, 0 for none.
   prescribedTimed = false,
+  // The step's note in a self-paced routine, which everyone doing the step sees. Read only here: it is the
+  // routine's, changed in its builder.
+  stepNote = null,
   prescribedRestSeconds = 0,
   // The routine run this set belongs to (phase 1d), or null: { key, routineId, routineName,
   // startedAt, stepId }. Carried on the set's own durable variables, so a set queued offline still
@@ -1880,6 +1883,16 @@ export default function ExerciseDetail({
             </ReadOnlyWrap>
           )}
 
+          {stepNote?.trim() && (
+            <p style={stepNoteStyle}>
+              <IconNote size={14} style={{ flexShrink: 0, marginTop: 2, color: 'var(--color-faint)' }} />
+              <span>
+                <span className="sr-only">Step note: </span>
+                {stepNote.trim()}
+              </span>
+            </p>
+          )}
+
           {sessionNote && (
             <button onClick={() => setShowSessionNoteModal(true)} className="pressable" style={sessionNoteStyle}>
               <IconNote size={14} style={{ flexShrink: 0, marginTop: 2, color: 'var(--color-accent)' }} />
@@ -2736,6 +2749,8 @@ const sessionNoteStyle = {
   borderLeft: '3px solid var(--color-accent)',
   color: 'var(--color-text)',
 };
+
+const stepNoteStyle = { ...pinnedNoteStyle, margin: '0 0 var(--space-2)', cursor: 'default', whiteSpace: 'pre-line' };
 
 function setupPillStyle(value) {
   return {

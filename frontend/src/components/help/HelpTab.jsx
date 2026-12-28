@@ -728,6 +728,14 @@ export default function HelpTab() {
           <T>&#8943;</T> menu, and never sees yours. <ChipWait />
         </p>
 
+        <h3 className="help-h3">Step notes</h3>
+        <p>
+          A step note is a cue for one exercise in one routine, such as &ldquo;Slow on the way down&rdquo;. In the
+          builder, open the exercise and tap <T>Add</T> beside <T>Step note</T>. Everyone who does the routine sees
+          it at that exercise, in a timed routine and a self-paced one, and it goes along when you share a link.
+          To remind only yourself, use the exercise&rsquo;s own note instead.
+        </p>
+
         <h3 className="help-h3">How to do a superset</h3>
         <p>
           A superset is two exercises back to back, then a rest. A circuit is the same with more exercises. In the

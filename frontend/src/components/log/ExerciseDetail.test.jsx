@@ -244,6 +244,16 @@ describe('ExerciseDetail Target line', () => {
     expect(targetLine()).toHaveTextContent(/^TargetSlow down$/);
   });
 
+  // Nate, 2026-12-28: step notes in self-paced routines too. Said to be one, since it looks like the other notes.
+  it('shows a self-paced step’s note in a box of its own, to read', () => {
+    renderExerciseDetail({ stepNote: ' Slow on the way down\nPause ' });
+    const note = screen.getByText(/Slow on the way down/).closest('p');
+    expect(note).toHaveTextContent('Step note: Slow on the way down Pause');
+    expect(note).toHaveStyle({ whiteSpace: 'pre-line' });
+    expect(note.closest('button')).toBeNull();
+    expect(screen.queryByText('Target')).toBeNull();
+  });
+
   it('never prefills the steppers from it', () => {
     renderExerciseDetail({ prescribed: step, prescribedTimed: true, prescribedRestSeconds: 60 });
     expect(useAppState().setDraft).not.toHaveBeenCalled();

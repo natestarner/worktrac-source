@@ -928,7 +928,8 @@ timed and cardio steps in routines", Phase 3.
   so the builder, the Routines list, the start and the Log screen can never disagree.
 - **The step note is a FOURTH note concept**, so it is always labelled "Step note", never just
   "Note" (`coaching.md`'s note table): one step of one routine, written by whoever manages it,
-  shown to everyone doing that step.
+  shown to everyone doing that step. In both kinds of routine since 2026-12-28 (Nate): the player's pill, or a
+  box of its own above the numbers on Log (`ExerciseDetail`, `stepNote`).
 
 ## Timed routines: the review and save (phase 5, V144-V146, V148)
 

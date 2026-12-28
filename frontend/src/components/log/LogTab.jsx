@@ -947,6 +947,8 @@ export default function LogTab() {
               // A timed routine's step also shows its time, the rest after it and its step note on the
               // Target line (phase 3). The rest is as it is RUN: none after the last step.
               prescribedTimed={isTimedRoutine(activeRoutine)}
+              // A self-paced one has no such line: its note has a box of its own.
+              stepNote={openStep && !isTimedRoutine(activeRoutine) ? openStep.note : null}
               prescribedRestSeconds={
                 activeRoutine
                   ? restAfter(
