@@ -1,4 +1,4 @@
-# The app starts: a fresh install, cold, reaches the login screen and not boot-watchdog.js's
+# The app starts: a fresh install, cold, reaches the welcome and then the login screen, and not boot-watchdog.js's
 # "Huddle couldn't load" fallback. Needs no account and no secret, so it runs on every push in
 # mobile-ci.yml and gates every TestFlight upload (mobile-release.yml).
 #
@@ -10,10 +10,9 @@ name: Launch reaches the login screen
 - launchApp:
     clearState: true
 # Generous: the first launch after install includes WebKit's own cold start on a shared runner.
-# "Forgot password?" first, because the bare text "Sign in" is also LoginPage's visually hidden <h1>
-# and would pass with no form rendered at all. Then the button itself, below it.
+# The welcome's own button: its heading is only for screen readers and would pass with nothing drawn.
 - extendedWaitUntil:
-    visible: 'Forgot password\?'
+    visible: 'Continue with email'
     timeout: 60000
     optional: true
 # ONE relaunch if it didn't appear. On a fresh CI simulator the WebView has been seen drawing nothing
@@ -23,13 +22,16 @@ name: Launch reaches the login screen
 # so the gate still catches it; what it no longer does is block a release on one simulator stall.
 - runFlow:
     when:
-      notVisible: 'Forgot password\?'
+      notVisible: 'Continue with email'
     commands:
       - stopApp
       - launchApp
       - extendedWaitUntil:
-          visible: 'Forgot password\?'
+          visible: 'Continue with email'
           timeout: 60000
+# Then Sign in, one tap away. "Forgot password?" first, because the bare text "Sign in" is also LoginPage's
+# visually hidden <h1> and would pass with no form rendered at all. Then the button itself, below it.
+- runFlow: subflows/open-sign-in.yaml
 - assertVisible:
     text: 'Sign in'
     below: 'Forgot password\?'

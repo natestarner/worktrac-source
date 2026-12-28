@@ -29,9 +29,7 @@ appId: fitness.huddle.app
       visible: 'Open in .*Huddle.*'
     commands:
       - tapOn: 'Cancel'
-- extendedWaitUntil:
-    visible: 'Forgot password\?'
-    timeout: 60000
+- runFlow: open-sign-in.yaml
 - tapOn:
     text: 'Email'
     index: 0
