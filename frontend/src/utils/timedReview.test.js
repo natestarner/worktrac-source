@@ -55,6 +55,15 @@ function reviewed(results, people = [{ personId: 7, runKey: 'rk7', groupKey: nul
 const did = (seconds, endedAt, extra = {}) => ({ seconds, skipped: false, endedAt, clockTimed: false, ...extra });
 
 describe('reviewRows', () => {
+  it('has the tip of the exercise that was done', () => {
+    const run = reviewed({ 2: { 7: did(30, T0 + 40_000) } });
+    const alternatives = [{ exerciseId: 4, exerciseName: 'Curl', note: 'If you have dumbbells' }];
+    Object.assign(run.steps[2], { note: 'Hands on the floor', alternatives });
+    expect(reviewRows(run, 7, { exerciseOf })[2].note).toBe('Hands on the floor');
+    run.steps[2].chosen = { 7: alternatives[0] };
+    expect(reviewRows(run, 7, { exerciseOf })[2].note).toBe('If you have dumbbells');
+  });
+
   it('takes the time from what happened and weight/reps from the person', () => {
     const run = reviewed({
       0: { 7: did(30, T0 + 40_000, { clockTimed: true }) },

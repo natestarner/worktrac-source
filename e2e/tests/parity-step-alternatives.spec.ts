@@ -61,6 +61,8 @@ forEachConnectivityMode<void>('an exercise is swapped in a self-paced routine an
     await swap.getByRole('switch', { name: 'Keep for next time' }).click();
     await swap.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(page.getByText(`Instead of ${BENCH}`, { exact: true })).toBeVisible();
+    // Its own tip, not the bench press's.
+    await expect(page.getByText('No spotter needed')).toBeVisible();
     await page.getByRole('textbox', { name: /^Weight \(/ }).fill('50');
     await page.getByRole('textbox', { name: /^Reps/ }).fill('8');
     await tapLogSet(page);

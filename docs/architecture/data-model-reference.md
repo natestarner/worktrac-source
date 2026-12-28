@@ -888,7 +888,8 @@ be kept in step by hand. Three things, each with one owner:
 
 - **The list is the routine's** (`routine_step_alternatives`, V182): exercises in order, each with a short note
   ("No bar needed"). It is content, so it is in `contentOf`, goes with copies and links, and a creator's change to
-  it is offered to copies like any other. Null in a save is a build that doesn't know them, and keeps them.
+  it is offered to copies like any other. Whoever does the alternative sees its note in place of the step's, which
+  describes another exercise; one without a note keeps the step's (`noteFor`). Null in a save is a build that doesn't know them, and keeps them.
 - **The choice is the person's** (`routine_step_choices`, V183), used every time until they change it; no row is the
   step's own exercise. `PUT /api/people/{id}/routines/{id}/steps/{id}/choice` is its only way in and `RoutineChoices` its only
   writer. It may be ANY exercise they can use, not only a listed one. Taking an alternative off the routine leaves whoever does it

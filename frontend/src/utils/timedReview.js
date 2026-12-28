@@ -1,7 +1,7 @@
 import { isBodyweightLoad, loadTypeOf } from './exerciseLoad';
 import { formatRestTime } from './datetime';
 import { programWorkoutOf } from './programPlan';
-import { asInstead, doingAt, swapSteps } from './stepAlternatives';
+import { asInstead, doingAt, noteFor, swapSteps } from './stepAlternatives';
 import { MAIN, sectionOf } from './timedSteps';
 
 // A timed routine's review (phase 5, reworked from the review hand-off, Dec 11): what each person did
@@ -86,7 +86,7 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
       exerciseId,
       exerciseName: exerciseName ?? exercise?.name ?? 'Exercise',
       insteadOf,
-      note: step.note?.trim() || null,
+      note: noteFor(step, exerciseId)?.trim() || null,
       timed,
       bodyweight,
       // A hold shows a weight only when the person's target for it has some (the hand-off).

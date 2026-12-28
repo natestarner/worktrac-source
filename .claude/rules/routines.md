@@ -139,7 +139,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **A target is per exercise** (`routine_step_targets.exercise_id`, V184; null: the step's own). With none for a
   chosen exercise, sets and reps carry, **weight never**, reps never between a hold and reps.
 - **`utils/stepAlternatives.js` is the only place that puts a choice on a step.** Screens that run a routine read
-  `stepAsDone` / `routineAsDone`; the builder reads `writtenStep`. The DTO's old fields stay the step's own.
+  `stepAsDone` / `routineAsDone`; the builder reads `writtenStep`. An alternative's note replaces the step's (`noteFor`).
+  The DTO's old fields stay the step's own.
 - **The routine's own sets and reps are its PLAN** (`PlanTarget`, V226; a program week's, V227), never a weight. They
   follow the maker's targets at a SAVE of the routine, never a raise or `saveTargets`. Read "A plan's sets and reps" in
   `data-model-reference.md` before touching them.
