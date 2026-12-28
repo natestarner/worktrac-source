@@ -86,6 +86,9 @@ public interface RoutineRunRepository extends JpaRepository<RoutineRun, Long> {
     // shares its group key and has a set, scoped to the account. A run started alone (no group key)
     // gives one row with a null person, so a routine yields between one row and one per person in the
     // household. It is what "Who's doing this?" ticks the next time this person starts the routine.
+    //
+    // ⚠️ "With a set" looks each run's sets up by the run. Left to choose, SQL Server read every set the person
+    // ever logged and looked for its run: five years of them, even with no run at all.
     @Query(value = """
             WITH done AS (
                 SELECT r.routine_id, r.client_key, r.started_at, r.group_key,
@@ -94,13 +97,16 @@ public interface RoutineRunRepository extends JpaRepository<RoutineRun, Long> {
                 FROM routine_runs r
                 WHERE r.person_id = :personId AND r.routine_id IS NOT NULL
                   AND EXISTS (SELECT 1 FROM workout_sets s
+                                  WITH (FORCESEEK (IX_workout_sets_routine_run_id (routine_run_id)))
                               WHERE s.routine_run_id = r.id AND s.person_id = :personId)
             )
             SELECT d.routine_id, d.times_done, d.started_at, d.client_key, o.person_id
             FROM done d
             LEFT JOIN routine_runs o
               ON d.group_key IS NOT NULL AND o.group_key = d.group_key
-             AND EXISTS (SELECT 1 FROM workout_sets s WHERE s.routine_run_id = o.id AND s.person_id = o.person_id)
+             AND EXISTS (SELECT 1 FROM workout_sets s
+                             WITH (FORCESEEK (IX_workout_sets_routine_run_id (routine_run_id)))
+                         WHERE s.routine_run_id = o.id AND s.person_id = o.person_id)
              AND EXISTS (SELECT 1 FROM people p WHERE p.id = o.person_id AND p.account_id = :accountId)
             WHERE d.rn = 1
             """, nativeQuery = true)
