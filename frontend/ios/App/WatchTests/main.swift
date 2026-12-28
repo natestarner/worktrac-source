@@ -85,10 +85,9 @@ let undone = w.outbox.first { $0.set != nil }!
 check(undone.key == logged.key && undone.rev > logged.rev && undone.set!.undone && w.waiting == 0, "Undo is the same item, newer")
 check(w.rest(7, now: t0 + 3000) == nil && w.setNumber(7) == 1, "Undo takes the rest and the set back")
 w.log(w.draft(7), for: 7, now: t0 + 4000)
-w.endRest(7, now: t0 + 5000)
-check(w.rest(7, now: t0 + 6000) == nil, "a rest ended stays ended")
 check(w.nextIndex(7) == 1, "next is the plank")
 w.go(to: 1, for: 7, now: t0 + 7000)
+check(w.rest(7, now: t0 + 7500)?.startedAt == t0 + 4000, "and the rest goes on there, as on the iPhone")
 w.log(.init(weight: 0, reps: 8, seconds: 45), for: 7, now: t0 + 8000)
 check(w.sets.last!.durationSeconds == 45 && w.sets.last!.reps == 0, "a hold is seconds, never reps")
 check(w.nextIndex(7) == nil, "nothing after the last step")
@@ -187,7 +186,7 @@ for round in 1...3 {
     }
 }
 w.go(to: 2, for: 7, now: t0 + 310_000)
-check(w.rest(7, now: t0 + 311_000) == nil && w.nextIndex(7) == nil, "leaving it ends the rest")
+check(w.rest(7, now: t0 + 311_000) != nil && w.nextIndex(7) == nil, "and so does the rest, when they leave it")
 
 w = fresh(superset())
 w.start(w.person!.routines[0], for: 7, now: t0)
@@ -512,6 +511,25 @@ w.take(plan(at: t0 + 7000, today: changed), login: "1:2", held: [], now: t0 + 70
 check(w.today(7, 1).map(\.weight) == [90], "and stays so while the iPhone catches up")
 check(tooBig(w).isEmpty, "and all of it fits in 32 bits")
 
+// Corrected here and then on the iPhone: the last one stands.
+func both(_ mine: Int, _ theirs: Int, at: Double) -> WatchPlan {
+    plan(at: at, today: #"[{"weight":\#(mine),"reps":5,"seconds":null,"at":\#(Int(t0 + 6000)),"id":72},{"weight":\#(theirs),"reps":9,"seconds":null,"at":\#(Int(t0 - 60_000)),"id":70}]"#)
+}
+w = fresh(both(95, 80, at: t0))
+w = fresh(plan(at: t0, today: #"[{"weight":80,"reps":9,"seconds":null,"at":\#(Int(t0 - 60_000)),"id":70}]"#))
+w.pick(1, for: 7, now: t0 + 5000)
+w.log(.init(weight: 95, reps: 5, seconds: 30), for: 7, now: t0 + 6000)
+w.change(w.today(7, 1)[0], of: squat, for: 7, to: .init(weight: 85, reps: 9, seconds: 30), now: t0 + 7000)
+w.change(w.today(7, 1)[1], of: squat, for: 7, to: .init(weight: 100, reps: 5, seconds: 30), now: t0 + 7000)
+w.confirm(Set(w.outbox.map(\.receipt)))
+w.take(both(95, 80, at: t0 + 8000), login: "1:2", held: [], now: t0 + 8000)
+check(w.today(7, 1).map(\.weight) == [85, 100], "the iPhone's list from before the correction changes nothing")
+w.take(both(100, 85, at: t0 + 9000), login: "1:2", held: [], now: t0 + 9000)
+w.take(both(105, 90, at: t0 + 10_000), login: "1:2", held: [], now: t0 + 10_000)
+check(w.today(7, 1).map(\.weight) == [90, 105], "one corrected there since does")
+w.take(both(95, 80, at: t0 + 11_000), login: "1:2", held: [], now: t0 + 11_000)
+check(w.today(7, 1).map(\.weight) == [80, 95], "back to the first numbers too")
+
 w = fresh(plan(at: t0))
 w.start(w.person!.routines[0], for: 7, now: t0)
 w.log(w.draft(7), for: 7, now: t0 + 1000)
@@ -538,7 +556,7 @@ check(w.rows(7)[0].isDone && w.rows(7)[0].sets == 1 && !w.isAllDone(7), "and sho
 w.pick(5, for: 7, now: t0 + 3000)
 check(w.places[7]?.exercise == nil && w.places[7]?.index == 0, "picking it again is that step")
 w.swap(to: 1, for: 7, now: t0 + 4000)
-check(w.step(7)?.exerciseId == 1 && w.outbox.last?.routine?.swaps == [WatchSwap(index: 0, from: 1, exerciseId: 1, exerciseName: "Squat", hold: false)],
+check(w.step(7)?.exerciseId == 1 && w.outbox.last?.routine?.swaps == [WatchSwap(index: 0, from: 1, exerciseId: 1, exerciseName: "Squat", hold: false, at: t0 + 4000)],
       "and swapping back is the routine's own, which the iPhone hears too")
 check(w.undoableNow(7, now: t0 + 5000) == nil, "Undo is offered only for the exercise on screen")
 
@@ -562,7 +580,7 @@ func choices(at: Double, doing: Int, index: Int = 0, swaps: String = "true", act
 w = fresh(choices(at: t0, doing: 1))
 check(w.options(7).map(\.id) == [5] && !w.alternatives(7).contains { $0.id == 5 }, "the routine's other choices are offered, once")
 w.swap(to: 5, for: 7, now: t0 + 1000)
-check(w.outbox.last?.routine?.swaps == [WatchSwap(index: 0, from: 1, exerciseId: 5, exerciseName: "Lat Pulldown", hold: false)], "the iPhone hears of a swap")
+check(w.outbox.last?.routine?.swaps == [WatchSwap(index: 0, from: 1, exerciseId: 5, exerciseName: "Lat Pulldown", hold: false, at: t0 + 1000)], "the iPhone hears of a swap")
 check(w.goal(7) == 3 && w.draft(7) == .init(weight: 70, reps: 9, seconds: 30) && w.options(7).map(\.id) == [1], "with their own target for it, and the way back first")
 let sent = Set(w.outbox.map(\.key))
 w.confirm(Set(w.outbox.map(\.receipt)))
@@ -576,6 +594,12 @@ w.swap(to: 5, for: 7, now: t0 + 5000)
 w.confirm(Set(w.outbox.map(\.receipt)))
 w.take(choices(at: t0 + 6000, doing: 1, swaps: "null"), login: "1:2", held: [], now: t0 + 6000)
 check(w.step(7)?.exerciseId == 5, "an older iPhone app doesn't undo it")
+w = fresh(choices(at: t0, doing: 1))
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+check(w.outbox.last?.routine?.movedAt == t0, "where they are is as old as the iPhone's word for it")
+w.go(to: 1, for: 7, now: t0 + 2000)
+w.log(w.draft(7), for: 7, now: t0 + 9000)
+check(w.outbox.last?.routine?.movedAt == t0 + 2000, "or as their last move here, whatever was logged since")
 
 w = fresh(choices(at: t0, doing: 1, active: "null"))
 w.start(w.person!.routines[0], for: 7, now: t0)
@@ -597,7 +621,14 @@ check(!w.isDone(7) && w.nextIndex(7) == nil && w.suggestion(7)?.id == 5, "what c
 w.log(w.draft(7), for: 7, now: t0 + 3000)
 check(w.isDone(7), "as many sets as last time is done")
 w.pick(5, for: 7, now: t0 + 4000)
-check(w.rest(7, now: t0 + 4500) == nil && w.step(7)?.exerciseId == 5 && w.suggestion(7) == nil, "moving on ends the rest")
+check(w.rest(7, now: t0 + 4500) != nil && w.step(7)?.exerciseId == 5 && w.suggestion(7) == nil, "moving on keeps the rest")
+w.start(w.person!.routines[0], for: 7, now: t0 + 4600)
+check(w.rest(7, now: t0 + 4700) == nil, "a routine starts with none")
+w = fresh(plan(at: t0))
+w.pick(1, for: 7, now: t0 + 1000)
+w.log(w.draft(7), for: 7, now: t0 + 2000)
+w.log(w.draft(7), for: 7, now: t0 + 3000)
+w.pick(5, for: 7, now: t0 + 4000)
 w.take(plan(at: t0 + 3500), login: "1:2", held: [], now: t0 + 5000)
 check(w.step(7)?.exerciseId == 5, "a plan that knows nothing of it leaves it alone")
 w.log(w.draft(7), for: 7, now: t0 + 6000)
@@ -816,6 +847,7 @@ check(resting.replacesAlert("rest", personId: resting.set!.personId, since: t0),
 check(!resting.replacesAlert("rest", personId: resting.set!.personId, since: t0 + 2000), "an older one that arrives late takes nothing")
 check(!resting.replacesAlert("rest", personId: 99, since: t0) && !resting.replacesAlert("step", personId: resting.set!.personId, since: t0), "nor somebody else's, nor a routine's")
 check(!item("r", t0 + 1000, undone: true).replacesAlert("rest", personId: resting.set!.personId, since: t0), "an undone one started no rest")
+check(item("r", t0, undone: true).replacesAlert("rest", personId: resting.set!.personId, since: t0), "and its own goes with it")
 func moved(_ at: Double) -> WatchItem {
     let run = RoutineRun(key: "k", routineId: 3, routineName: nil, startedAt: nil, groupKey: nil)
     return WatchItem(key: "k", login: "1:2", routine: WatchRoutine(personId: 7, run: run, index: 0, loggedSteps: [], startedOnWatch: false,

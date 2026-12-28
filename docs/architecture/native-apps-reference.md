@@ -402,7 +402,8 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
   with the set as first saved, so `WatchQueue` compares what it answered (`told`) and sends a PATCH when they differ;
   the page queues an `EDIT_SET` behind the create for the same reason. One logged on the iPhone goes by its server id
   (`WatchEdit`), which the plan has only for exercises whose sets this page has read (`watchSets.js#withSetIds`):
-  without one the set can be read but not changed. What was corrected on the Watch wins there for the rest of the day.
+  without one the set can be read but not changed. What was corrected on the Watch wins there until the iPhone's plan
+  shows it (`replaced`, `edits`); after that the plan is believed, so a correction made there since shows on the Watch.
 - **A set waiting to sync is marked**, wherever it was logged: still in the Watch's outbox, stored on the iPhone and
   not yet saved (`PhoneContext.unsaved`), or in the page's queue (`waiting` in the plan). `WatchLink` tells the Watch
   again when it saves one, or a set saved with the iPhone locked would keep its mark until Huddle is opened. The arrow
@@ -417,6 +418,13 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
   at the step and must not swap it back (`routineMovedFrom.exerciseId`). The Watch offers the routine's own exercise
   and its alternatives first (`others`, with their targets). Up to build 104 a swap stayed on the Watch, the count
   started again there, and its sets named no step (Nate, 2026-12-28).
+- **The same tap does the same on both** (Nate, 2026-12-28: "we want to have the phone and watch behave identically").
+  So a rest goes on after Next, another exercise or a swap, and only starting a routine clears it; until 2.5 the Watch
+  ended it, and the wrist got no tap. A set taken back on the Watch takes its rest and the iPhone's alert along. A group
+  routine is still only followed (above).
+- **The last tap wins, not the last one heard.** A Watch out of reach delivers its moves late, so each says when it was
+  (`WatchRoutine.movedAt`, `WatchSwap.at`, `TimedState.lastActionAt`), and the page leaves one older than its own
+  (`routineMovedAt`). Sets and steps logged there count either way.
 - **Targets in a self-paced routine** come as `sets` and `aims` (`watchPlan.js#aimsOf`), counted at the step, by the Log
   screen's rules (`WatchWorkout.draft`, `doneAt`). They show only as "Log set 2/3" and "1 of 3 sets".
 - **A set deleted on the iPhone** goes from the Watch once a plan that had it no longer does for ten seconds

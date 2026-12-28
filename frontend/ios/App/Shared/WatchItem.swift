@@ -30,7 +30,10 @@ struct WatchItem: Codable, Equatable {
     /// put in the notification (lib/native/notifications.js), `since` when the thing it is about began.
     func replacesAlert(_ kind: String, personId: Int, since: Double) -> Bool {
         if let finish = finish { return finish.personId == personId && finish.endedAt > since }
-        if kind == "rest", let set = set { return !set.undone && set.personId == personId && set.loggedAt > since }
+        if kind == "rest", let set = set, set.personId == personId {
+            // Taken back, its own rest goes with it.
+            return set.undone ? abs(set.loggedAt - since) < 1000 : set.loggedAt > since
+        }
         if kind == "step", let routine = routine {
             return routine.personId == personId && max(routine.ended ?? 0, routine.timed?.lastActionAt ?? 0) > since
         }
@@ -102,6 +105,8 @@ struct WatchRoutine: Codable, Equatable {
     var timeZone: String?
     /// Exercises swapped on the Watch that the iPhone's plan doesn't have yet.
     var swaps: [WatchSwap]?
+    /// When they last went to another step. Nil when that isn't known.
+    var movedAt: Double?
 }
 
 /// Another exercise at a step of the routine under way, today only.
@@ -112,6 +117,7 @@ struct WatchSwap: Codable, Equatable {
     let exerciseId: Int
     let exerciseName: String
     let hold: Bool
+    let at: Double
 }
 
 /// Where a timed routine is, in the page's own terms (frontend/src/utils/watchTimed.js). Both run it by the

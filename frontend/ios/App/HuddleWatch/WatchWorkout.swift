@@ -224,6 +224,9 @@ struct WatchWorkout: Codable {
         var joined: Bool?
         /// Swapped here, by step, until the iPhone's plan has it.
         var swaps: [Int: Int]?
+        /// When each was, and when they last went to another step, on either device: the later one wins on the iPhone.
+        var swappedAt: [Int: Double]?
+        var movedAt: Double?
         /// How things stood in its superset when each step was last left.
         var left: [Int: Left]?
         var startedOnWatch = false
@@ -255,7 +258,7 @@ struct WatchWorkout: Codable {
 
     /// The numbers of a set. Held to what one can be when it is made and whenever it changes, never as it is saved: the numbers
     /// in the boxes are the ones sent.
-    struct Draft: Equatable {
+    struct Draft: Codable, Equatable {
         private(set) var weight: Double
         private(set) var reps: Int
         private(set) var seconds: Int
@@ -266,6 +269,9 @@ struct WatchWorkout: Codable {
             self.reps = min(WatchWorkout.maxReps, max(0, reps))
             self.seconds = max(1, seconds)
         }
+
+        init(_ set: WatchSet) { self.init(weight: set.weight, reps: set.reps, seconds: set.durationSeconds ?? 30) }
+        init(_ edit: WatchEdit) { self.init(weight: edit.weight, reps: edit.reps, seconds: edit.durationSeconds ?? 30) }
 
         /// A set to correct.
         init(_ fact: WatchPlan.SetFacts) { self.init(weight: fact.weight, reps: fact.reps, seconds: fact.seconds ?? 30) }
@@ -390,6 +396,8 @@ struct WatchWorkout: Codable {
     /// Sets logged here that the iPhone's plan has had, and since when it no longer does.
     private var seen: Set<String>?
     private var gone: [String: Double]?
+    /// Numbers of a set logged here that were corrected here since, until the iPhone shows the new ones.
+    private var replaced: [String: [Draft]]?
     /// Keys of what the iPhone has stored and the server doesn't have.
     private var unsaved: Set<String>?
 
@@ -827,12 +835,20 @@ struct WatchWorkout: Codable {
             }
             seen = (seen ?? []).union([set.key])
             gone?[set.key] = nil
-            // Corrected on the iPhone since. One corrected here stays as it was left here: the iPhone's own list
-            // can lag behind it.
-            if set.rev == nil { (sets[i].weight, sets[i].reps, sets[i].durationSeconds) = (fact.weight, fact.reps, fact.seconds) }
+            // Corrected on the iPhone since. Not the numbers from before it was corrected here: its list can lag.
+            if replaced?[set.key]?.contains(Draft(fact)) == true, Draft(fact) != Draft(set) { continue }
+            replaced?[set.key] = nil
+            (sets[i].weight, sets[i].reps, sets[i].durationSeconds) = (fact.weight, fact.reps, fact.seconds)
+        }
+        // The same for one logged there and corrected here: once it shows, the iPhone's numbers are the ones to believe.
+        edits = edits?.filter { id, edit in
+            edit.deleted || waiting.contains(Self.editKey(id)) || !new.people.contains { person in
+                person.id == edit.personId && person.numbers[edit.exerciseId]?.today.contains { $0.id == id && Draft($0) == Draft(edit) } == true
+            }
         }
         dropGone(now)
         seen?.formIntersection(sets.map(\.key))
+        replaced = replaced?.filter { key, _ in sets.contains { $0.key == key } }
     }
 
     /// Sets deleted on the iPhone, or that went into History with a workout ended there.
@@ -859,11 +875,12 @@ struct WatchWorkout: Codable {
             if started < finished { return }
             var place = held?.run?.key == active.run.key ? held! : Place(run: active.run, startedAt: started, changedAt: at)
             if place.index != active.index { place.exercise = nil }
+            if place.index != active.index || held?.run?.key != active.run.key { place.movedAt = at }
             place.index = active.index
             // Everything done here is in it by now, and a set deleted there can have taken a step back.
             place.logged = active.logged.sorted()
             // Every swap made here is in its steps, and one made there since.
-            if active.swaps == true { place.swaps = nil }
+            if active.swaps == true { (place.swaps, place.swappedAt) = (nil, nil) }
             if let timed = active.timed {
                 place.timed = TimedRun(timed.play, state: timed.state)
                 (place.follows, place.with, place.joined) = (timed.follows, timed.with, timed.joined)
@@ -907,6 +924,7 @@ struct WatchWorkout: Codable {
         guard person(id) != nil else { return }
         // The one they were in, if any, ends by being replaced, as on the iPhone.
         endRoutine(id, now: now)
+        endRest(id, now: now)
         let run = RoutineRun(
             key: UUID().uuidString.lowercased(), routineId: routine.id, routineName: routine.name, startedAt: Self.iso(now), groupKey: nil)
         places[id] = Place(
@@ -933,11 +951,18 @@ struct WatchWorkout: Codable {
         }
         let index = min(max(0, place.index), routine.steps.count - 1)
         guard step(index, of: routine, id).exerciseId != exerciseId else { return }
-        endRest(id, now: now)
         // Swapping back is one too: the iPhone may have the first already.
-        places[id]?.swaps = (place.swaps ?? [:]).merging([index: exerciseId]) { $1 }
+        setSwap(to: exerciseId, at: index, for: id, now: now)
         places[id]?.changedAt = now
         tell(id)
+    }
+
+    private mutating func setSwap(to exerciseId: Int, at index: Int, for id: Int, now: Double) {
+        guard var place = places[id] else { return }
+        place.exercise = nil
+        place.swaps = (place.swaps ?? [:]).merging([index: exerciseId]) { $1 }
+        place.swappedAt = (place.swappedAt ?? [:]).merging([index: now]) { $1 }
+        places[id] = place
     }
 
     /// One of today's sets corrected, or with no numbers deleted, wherever it was logged.
@@ -945,6 +970,7 @@ struct WatchWorkout: Codable {
         guard let login = login else { return }
         if let i = sets.firstIndex(where: { $0.key == fact.key }) {
             if let draft = draft {
+                replaced = (replaced ?? [:]).merging([sets[i].key: [Draft(sets[i])]]) { $0 + $1 }
                 sets[i].weight = draft.weight
                 sets[i].reps = step.hold ? 0 : draft.reps
                 sets[i].durationSeconds = step.hold ? draft.seconds : nil
@@ -997,16 +1023,13 @@ struct WatchWorkout: Codable {
         if places[id] == nil { places[id] = Place(startedAt: now, startedOnWatch: true, changedAt: now) }
         places[id]?.exercise = exerciseId
         places[id]?.changedAt = now
-        endRest(id, now: now)
     }
 
     mutating func log(_ draft: Draft, for id: Int, now: Double, timeZone: String = Self.timeZone) {
         guard let plan = plan, let login = login else { return }
         let standsIn = standsIn(id)
         if let index = standsIn, let picked = places[id]?.exercise {
-            let swaps = (places[id]?.swaps ?? [:]).merging([index: picked]) { $1 }
-            places[id]?.exercise = nil
-            places[id]?.swaps = swaps
+            setSwap(to: picked, at: index, for: id, now: now)
         }
         guard let step = step(id), var place = places[id] else { return }
         var run = place.run
@@ -1037,20 +1060,18 @@ struct WatchWorkout: Codable {
         unlog(id)
     }
 
-    /// Ready for the next set: the rest on screen is over.
-    mutating func endRest(_ id: Int, now: Double) {
+    /// A routine starts with no rest. Moving on to another exercise keeps it, as on the iPhone (Nate, 2026-12-28).
+    private mutating func endRest(_ id: Int, now: Double) {
         if let rest = rest(id, now: now) { restCleared[id] = rest.startedAt }
     }
 
     mutating func go(to index: Int, for id: Int, now: Double) {
         guard let routine = routine(id), let place = places[id], routine.steps.indices.contains(index),
               place.index != index || place.exercise != nil else { return }
-        // Around a superset, the rest goes on: the next exercise is what it is for.
-        let staysInLoop = place.exercise == nil && loop(place.index, id)?.contains(index) == true
-        if !staysInLoop { endRest(id, now: now) }
         leave(place.index, id)
         places[id]?.index = index
         places[id]?.exercise = nil
+        places[id]?.movedAt = now
         places[id]?.changedAt = now
         tell(id)
     }
@@ -1115,12 +1136,13 @@ struct WatchWorkout: Codable {
         let steps = routine(id)?.steps ?? []
         let swaps = (place.swaps ?? [:]).sorted { $0.key < $1.key }.compactMap { index, exerciseId -> WatchSwap? in
             guard steps.indices.contains(index), let to = exercise(exerciseId) else { return nil }
-            return WatchSwap(index: index, from: steps[index].exerciseId, exerciseId: to.id, exerciseName: to.name, hold: to.hold)
+            return WatchSwap(index: index, from: steps[index].exerciseId, exerciseId: to.id, exerciseName: to.name, hold: to.hold,
+                             at: place.swappedAt?[index] ?? place.changedAt)
         }
         send(WatchItem(key: key, rev: place.rev, login: login, routine: WatchRoutine(
             personId: id, run: run, index: place.index, loggedSteps: place.logged,
             startedOnWatch: place.startedOnWatch, ended: ended, timed: place.timed?.state,
-            timeZone: place.timeZone, swaps: swaps.isEmpty ? nil : swaps)))
+            timeZone: place.timeZone, swaps: swaps.isEmpty ? nil : swaps, movedAt: place.movedAt)))
     }
 
     private mutating func send(_ item: WatchItem) {

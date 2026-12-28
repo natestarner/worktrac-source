@@ -116,6 +116,7 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
 - `TimedRun.swift` and `ExerciseSearch.swift` repeat `timedPlay.js` and `exerciseSearch.js`: change both, and the
   cases in `shared/`.
 - **The Watch never moves on a timed routine that other people are in** (`follows`): it only shows it.
+- **The same tap does the same on the Watch and the iPhone**, and the last tap wins, however late it is heard (`movedAt`).
 - Everything stored on the Watch or in `WatchQueue` must still open after an update: a new field is optional, or the
   sets waiting in it are lost.
 - `HuddleWatchFace` is its own target and App ID (`<app>.watchkitapp.face`).
