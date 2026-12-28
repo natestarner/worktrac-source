@@ -43,8 +43,12 @@ export const LIMITS = [
   last('perf:stats', 'perf.reloadTrends', 'phone: app opened on Trends', 900, 'ms', 2),
 
   feel('api:routines', 'routines.list', 'the list with 30 full routines', 1000),
+  feel('api:routines', 'routines.listCircuits', 'the list with 30 routines with circuits', 1000),
+  feel('api:routines', 'routines.listTogether', 'eight phones reading that list at once, p95', 5000),
   feel('api:routines', 'routines.save', 'saving a routine', 2000),
+  feel('api:routines', 'routines.saveCircuits', 'saving one with circuits and tags', 2000),
   feel('api:routines', 'routines.start', 'starting a routine the first time', 1500),
+  feel('api:routines', 'routines.startCircuits', 'starting one with circuits the first time', 1500),
   feel('api:routines', 'routines.startAgain', 'starting it again', 1500),
   feel('api:routines', 'routines.startEdited', 'starting it after an edit', 1500),
   feel('api:routines', 'routines.set', 'a set inside a routine', 1000),
@@ -66,11 +70,12 @@ export const LIMITS = [
 ];
 
 // Sizes don't depend on the machine: the seed is the same everywhere, so production's build measured on a
-// local stack is the baseline for lower too (2026-12-26, source e1e2b40).
+// local stack is the baseline for lower too. Compressed, as a phone downloads it: 2.5 with the fields that
+// production's build (e1e2b40) doesn't send taken out, 2026-12-27. With them it is 123 and 6 KB.
 const size = (suite, key, label, kb) => ({ suite, key, label, unit: 'KB', basis: `production's build ${kb} KB`, max: Math.round(kb * 1.25) });
 export const SIZE_LIMITS = [
-  size('api:bench', 'bench.historyKb', 'size of five years of History', 4080),
-  size('api:routines', 'routines.historyKb', 'size of a year of routines in History', 137),
+  size('api:bench', 'bench.downloadKb', 'download size of five years of History', 114),
+  size('api:routines', 'routines.downloadKb', 'download size of a year of routines in History', 6),
 ];
 
 // A local run against another local run: half as slow again, and never on a difference under 150 ms, which

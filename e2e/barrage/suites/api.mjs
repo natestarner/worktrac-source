@@ -1,6 +1,7 @@
 // API-level suites: every History-changing write checked against simulated devices, hostile input,
 // timings, and load. A "device" here applies sync replies exactly as the app does (lib/device.mjs);
 // GET /history is the truth.
+import { downloadKb } from '../lib/load.mjs';
 import { Device, Mismatch, expectEqual } from '../lib/device.mjs';
 import { log, sleep } from '../lib/config.mjs';
 import { dataAnchor, monthsBackFrom } from '../lib/months.mjs';
@@ -159,11 +160,10 @@ export async function bench({ api, report, cleanup, runs = 10 }) {
   const time = async (n, fn) => { const out = []; for (let i = 0; i < n; i += 1) out.push(await fn(i)); return out; };
   const rows = [];
   const add = (key, label, xs) => { report.measure(key, median(xs)); rows.push([label, ms(median(xs)), ms(p95(xs)), String(xs.length)]); };
-  add('bench.full', 'full sync (holding nothing)', await time(runs, async () => {
-    const r = await api.req('POST', url, { have: {} });
-    report.measure('bench.historyKb', r.bytes / 1024);
-    return r.ms;
-  }));
+  let full;
+  add('bench.full', 'full sync (holding nothing)', await time(runs, async () => { full = await api.req('POST', url, { have: {} }); return full.ms; }));
+  report.measure('bench.downloadKb', downloadKb(full));
+  rows.push(['its size, as downloaded and unpacked', `${Math.round(downloadKb(full))} KB`, `${Math.round(full.bytes / 1024)} KB`, '1']);
   add('bench.unchanged', 'nothing changed (reload / warm)', await time(runs, async () => (await api.req('POST', url, { have })).ms));
   const bench = await api.exerciseId('Barbell Bench Press');
   const scopedT = []; const ordinaryT = [];

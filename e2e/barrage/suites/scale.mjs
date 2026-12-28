@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { Device, canon, describeDiff, expectEqual } from '../lib/device.mjs';
 import { seed } from '../lib/account.mjs';
 import { log, sleep } from '../lib/config.mjs';
-import { APP_TIMEOUT, Breaker, median, p95, readLikeTheApp, writeLikeTheOutbox } from '../lib/load.mjs';
+import { APP_TIMEOUT, Breaker, downloadKb, median, p95, readLikeTheApp, writeLikeTheOutbox } from '../lib/load.mjs';
 
 const ROUTINE_EXERCISES = ['Barbell Back Squat', 'Barbell Bench Press', 'Barbell Row', 'Barbell Overhead Press',
   'Barbell Deadlift', 'Pull-up', 'Dumbbell Bicep Curl', 'Leg Press'];
@@ -31,15 +31,22 @@ async function timed(api, method, path, body) {
   return r;
 }
 
-// Every exercise with four different set targets: what a start has to keep a copy of. Alternatives are
-// ignored by a server from before 2.5.
-async function routineBody(api, name, { family = false, weight = 45 } = {}) {
+// Every exercise with four different set targets: what a start has to keep a copy of. Alternatives, circuits
+// and tags are ignored by a server from before 2.5.
+const CIRCUIT_ROUNDS = [4, 3, 2]; // the exercises in threes, the last circuit holding two
+const TAGS = ['Full body', 'HIIT'];
+async function routineBody(api, name, { family = false, weight = 45, circuits = false } = {}) {
   const ids = await Promise.all(ROUTINE_EXERCISES.map((n) => api.exerciseId(n)));
   const [first, second] = await Promise.all(['Dumbbell Bench Press', 'Push-up'].map((n) => api.exerciseId(n).catch(() => null)));
   return {
     name, family, routineType: 'standard',
+    ...(circuits ? {
+      tags: TAGS,
+      circuits: CIRCUIT_ROUNDS.map((rounds, i) => ({ name: `Circuit ${i + 1}`, rounds, oneAtATime: i === 0,
+        roundRestSeconds: 60, roundRestUntilReady: false, restAfterSeconds: 90, restAfterUntilReady: false })),
+    } : {}),
     exercises: ids.map((exerciseId, i) => ({
-      exerciseId, targetWeight: weight + i * 5, targetReps: 8, targetUnit: 'lb', note: 'Slow on the way down.',
+      exerciseId, ...(circuits ? { circuit: Math.floor(i / 3) } : {}), targetWeight: weight + i * 5, targetReps: 8, targetUnit: 'lb', note: 'Slow on the way down.',
       targetSets: [0, 1, 2, 3].map((n) => ({ targetWeight: weight + i * 5 + n * 5, targetReps: 10 - n, targetUnit: 'lb' })),
       targetSetCount: 4,
       alternatives: [first, second].filter(Boolean).map((id) => ({ exerciseId: id, note: null })),
@@ -52,7 +59,7 @@ const runOf = (routine, startedAt, step = null, groupKey = null, key = randomUUI
 const setOf = (exerciseId, clientLoggedAt, routineRun = null, weight = 100, reps = 8) =>
   ({ exerciseId, weight, reps, idempotencyKey: randomUUID(), clientLoggedAt, routineRun });
 const start = (api, personId, routineRun) =>
-  timed(api, 'POST', `/api/people/${personId}/sessions/live/start`, { startedAt: routineRun.startedAt, routineRun });
+  timed(api, 'POST', `/api/people/${personId}/sessions/live/start`, { startedAt: routineRun.startedAt, routineRun, timeZone: 'America/New_York' });
 const logSet = (api, personId, set) => timed(api, 'POST', `/api/people/${personId}/live-sets`, set);
 const endWorkout = (api, personId) => api.req('POST', `/api/people/${personId}/sessions/live/end`);
 const setCount = (sessions) => sessions.reduce((n, s) => n + s.entries.reduce((m, e) => m + e.sets.length, 0), 0);
@@ -109,11 +116,11 @@ export async function routines({ report, homes: { family } }) {
   for (let i = 0; i < 10; i += 1) lists.push((await timed(api, 'GET', `/api/people/${nate}/routines`)).ms);
   add('routines.list', 'the list, 30 of those routines', lists);
 
-  const starts = async (which) => {
+  const starts = async (which, who = nate) => {
     const out = [];
     for (const routine of which) {
-      out.push((await start(api, nate, runOf(routine, new Date().toISOString()))).ms);
-      await endWorkout(api, nate);
+      out.push((await start(api, who, runOf(routine, new Date().toISOString()))).ms);
+      await endWorkout(api, who);
     }
     return out;
   };
@@ -127,6 +134,8 @@ export async function routines({ report, homes: { family } }) {
     edited.push((await timed(api, 'PUT', `/api/people/${nate}/routines/${routine.id}`, body)).body);
   }
   add('routines.startEdited', 'start after an edit', await starts(edited));
+
+  await circuitRoutines({ report, family, add, starts });
 
   // A set inside a routine against a plain one, taking turns so both see the same server.
   const routine = made[10];
@@ -171,7 +180,7 @@ export async function routines({ report, homes: { family } }) {
   for (let i = 0; i < 10; i += 1) { last = await timed(api, 'GET', `/api/people/${dee}/routines/${deesRoutine.id}/report`); reports.push(last.ms); }
   add('routines.report', `progress of a routine done ${PAST_RUNS} times`, reports);
   report.record(S, 'every past run is counted once', last.body.timesDone === PAST_RUNS ? 'pass' : 'fail', `${last.body.timesDone} of ${PAST_RUNS}`);
-  report.measure('routines.historyKb', (await timed(api, 'GET', `/api/people/${dee}/history`)).bytes / 1024);
+  report.measure('routines.downloadKb', downloadKb(await timed(api, 'GET', `/api/people/${dee}/history`)));
 
   // A start whose answer was lost is sent again, sometimes while the first is still being worked on.
   const again = runOf(made[11], new Date().toISOString());
@@ -180,6 +189,37 @@ export async function routines({ report, homes: { family } }) {
   report.record(S, 'a start sent three times is one workout', ids.size === 1 ? 'pass' : 'fail', `workouts ${[...ids].join(', ')}`);
   await endWorkout(api, nate);
   report.table('Routines, one person at a time', ['Request', 'median', 'p95', 'max', 'n'], rows);
+}
+
+// Another person's 30 routines, each with three circuits and two tags (2.5). The list is read one at a time,
+// then by eight phones at once: every read behind it is repeated for each, which is where a list that
+// searches more than once shows (it did in 2.5, before it read these by the routines' ids).
+async function circuitRoutines({ report, family: { api, ben }, add, starts }) {
+  const S = 'api:routines';
+  const made = []; const saves = [];
+  for (let i = 1; i <= 30; i += 1) {
+    const r = await timed(api, 'POST', `/api/people/${ben}/routines`, await routineBody(api, `Circuits ${i}`, { circuits: true }));
+    if (!r.body.circuits?.length) { report.record(S, 'circuits', 'skip', 'this server is from before 2.5'); return; }
+    made.push(r.body); saves.push(r.ms);
+  }
+  add('routines.saveCircuits', 'save a routine with 3 circuits and 2 tags', saves);
+  const list = () => timed(api, 'GET', `/api/people/${ben}/routines`);
+  const lists = []; let last;
+  for (let i = 0; i < 10; i += 1) { last = await list(); lists.push(last.ms); }
+  add('routines.listCircuits', 'the list, 30 routines with circuits', lists);
+  const together = [];
+  for (let i = 0; i < 5; i += 1) together.push(...(await Promise.all(Array.from({ length: 8 }, list))).map((r) => r.ms));
+  report.measure('routines.listTogether', p95(together));
+  report.table('Eight phones reading that list at the same moment, five times', ['Request', 'median', 'p95', 'max', 'n'], [['the list', ...spread(together)]]);
+
+  const wrong = made.filter(({ id }) => {
+    const r = last.body.find((x) => x.id === id);
+    return !r || r.circuits.map((c) => c.rounds).join() !== CIRCUIT_ROUNDS.join()
+      || r.exercises.some((e, i) => e.circuitId !== r.circuits[Math.floor(i / 3)].id) || [...r.tags].sort().join() !== [...TAGS].sort().join();
+  });
+  report.record(S, 'every routine is listed with its own circuits and tags', wrong.length || last.body.length < made.length ? 'fail' : 'pass',
+    wrong.length ? `wrong: ${wrong.slice(0, 5).map((r) => r.name).join(', ')}` : `${made.length} routines, ${last.body.length} listed`);
+  add('routines.startCircuits', 'start one with circuits, the first time', await starts(made.slice(0, 10), ben));
 }
 
 // ── starts ────────────────────────────────────────────────────────────────────────────────────────

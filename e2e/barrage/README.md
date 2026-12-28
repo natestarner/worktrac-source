@@ -70,7 +70,7 @@ deletes after it (a family with five years of History, and a trainer with 40 cli
 
 | Suite | What it proves |
 |---|---|
-| `api:routines` | Saving, listing and starting full routines (the first time, again, after an edit), a set inside a routine against a plain one, choosing an alternative, the progress of a routine done 150 times, and the phone re-reading a workout after the Watch logged into it |
+| `api:routines` | Saving, listing and starting full routines (the first time, again, after an edit), the same with circuits and tags, eight phones reading that list at once, a set inside a routine against a plain one, choosing an alternative, the progress of a routine done 150 times, and the phone re-reading a workout after the Watch logged into it |
 | `api:starts` | A family of 4 and a class of 12 press Start at the same moment, five times |
 | `api:offline-burst` | 12 phones come back online together with 30 sets each, one in ten sent twice: every set saved exactly once |
 | `api:trainer` | The client list with 40 clients, and three trainers opening the app at once |

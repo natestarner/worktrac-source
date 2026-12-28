@@ -1,9 +1,14 @@
 // Helpers for the suites that put many people on the backend at once.
+import { gzipSync } from 'node:zlib';
 import { Mismatch } from './device.mjs';
 import { sleep } from './config.mjs';
 
 export const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
 export const p95 = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.max(0, Math.ceil(s.length * 0.95) - 1)] : null; };
+
+// What a phone downloads for an answer: the server compresses it, and fetch has already undone that. A new
+// field that is empty on every set adds hundreds of KB to the text and next to nothing to this.
+export const downloadKb = (r) => gzipSync(JSON.stringify(r.body)).length / 1024;
 
 // What the app does with a request (frontend api/client.js, lib/queryClient.js): gives up on it after 15
 // seconds, and tries a read twice more. The server keeps working on what the phone gave up on.
