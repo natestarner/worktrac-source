@@ -50,8 +50,6 @@ public class FolderPhotoController {
         @Order(3)
         SecurityFilterChain folderPhotoFilterChain(HttpSecurity http) throws Exception {
             http.securityMatcher("/api/dev/photos/*")
-                    // lgtm[java/spring-disabled-csrf-protection] -- local profile only; reads alone.
-                    .csrf(csrf -> csrf.disable())
                     .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                     .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
             return http.build();

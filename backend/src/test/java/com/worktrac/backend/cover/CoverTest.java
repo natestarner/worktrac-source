@@ -135,6 +135,9 @@ class CoverTest extends AbstractIntegrationTest {
         assertThat(cover.get("framings")).hasSize(1);
         BufferedImage large = file(cover, "large");
         BufferedImage small = file(cover, "small");
+        // The local stand-in for Azure's address gives it to anybody, signed in or not.
+        String name = cover.get("large").asText().replace("/photos/", "");
+        mockMvc.perform(request(HttpMethod.GET, "/api/dev/photos/" + name)).andExpect(status().isOk());
         assertThat(List.of(large.getWidth(), large.getHeight())).containsExactly(2000, 1500);
         assertThat(List.of(small.getWidth(), small.getHeight())).containsExactly(600, 450);
     }
