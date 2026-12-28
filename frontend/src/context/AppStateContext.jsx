@@ -33,6 +33,10 @@ const PERSON_DEFAULTS = {
   // { [step index]: the last of routineSets when that step was last left, or null }: whether anything was logged
   // in its superset or circuit since, which is when Next goes around again (routineProgress.js).
   routineLeftAt: {},
+  // { key, index, path }: the step the run `key` was at when the Watch moved it on, and the Log screen this
+  // person had open, or null. LogTab follows from it, and a set logged before it has counts at that step. Kept
+  // through more moves on the Watch, until the step's own exercise is open here. Absent on an older slice.
+  routineMovedFrom: null,
   // Swap, for today: { [step index]: { exerciseId, exerciseName, trackingType } }, over what the person usually
   // does at that step (utils/stepAlternatives.js#routineAsDone). Ends with the run. Absent on an older slice.
   routineSwaps: {},
@@ -523,7 +527,9 @@ export function reducer(state, action) {
       if (slice.routineRun?.key === run.key) {
         const logged = [...new Set([...slice.routineLoggedSteps, ...loggedSteps])];
         if (slice.routineIndex === index && logged.length === slice.routineLoggedSteps.length) return state;
-        return updatePerson(state, action.personId, { ...toRoutineStep(slice, index), routineLoggedSteps: logged });
+        const kept = slice.routineMovedFrom?.key === run.key ? slice.routineMovedFrom : null;
+        const movedFrom = slice.routineIndex === index ? {} : { routineMovedFrom: kept ?? { key: run.key, index: slice.routineIndex, path: slice.lastLogPath } };
+        return updatePerson(state, action.personId, { ...toRoutineStep(slice, index), ...movedFrom, routineLoggedSteps: logged });
       }
       if (!action.startedOnWatch || (slice.watchRuns ?? []).includes(run.key)) return state;
       if (slice.routineRun && Date.parse(slice.routineRun.startedAt) >= Date.parse(run.startedAt)) return state;
@@ -550,12 +556,12 @@ export function reducer(state, action) {
     // Routine position only. The exercise for the step is opened by the caller's navigation
     // (useExerciseScreen), since which exercise is open is the URL.
     case 'JUMP_TO_ROUTINE_INDEX':
-      return updateActive(state, toRoutineStep(activeSlice(state), action.index));
+      return updateActive(state, { ...toRoutineStep(activeSlice(state), action.index), routineMovedFrom: null });
     // The caller decides where "next" is (utils/routineProgress.js skips steps already done); a
     // null nextIndex finishes the routine.
     case 'NEXT_EXERCISE_IN_ROUTINE':
       if (action.nextIndex != null) {
-        return updateActive(state, toRoutineStep(activeSlice(state), action.nextIndex));
+        return updateActive(state, { ...toRoutineStep(activeSlice(state), action.nextIndex), routineMovedFrom: null });
       }
       return updateActive(state, {
         activeRoutineId: null,

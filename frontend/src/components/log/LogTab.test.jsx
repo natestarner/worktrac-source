@@ -416,6 +416,70 @@ describe('LogTab routine nav button placement', () => {
       expect(appState.recordRoutineStepLogged.mock.calls[0][0]).toBe(1);
     });
 
+    describe('when Next is tapped on the Watch', () => {
+      const targeted = { ...routine, exercises: routine.exercises.map((e, i) => ({ ...e, id: 31 + i, targetSetCount: 3 })) };
+      const RUN = { key: 'r', startedAt: '2026-12-28T12:00:00Z' };
+      const moved = (over = {}) =>
+        baseAppState({
+          selectedExerciseId: 1, routineIndex: 1, routineSets: [], routineRun: RUN,
+          routineMovedFrom: { key: 'r', index: 0, path: '/app/log/exercise/1' }, ...over,
+        });
+      const open = (state) => {
+        useRoutines.mockReturnValue({ routines: [targeted], loading: false, isFetching: false, fetchedAfterMount: true });
+        useAppState.mockReturnValue(state);
+        return render(logRoutesFor());
+      };
+
+      it('opens the exercise the routine moved to', () => {
+        const state = moved();
+        open(state);
+        expect(routed.pathname).toBe('/app/log/exercise/2');
+        expect(state.jumpToRoutineIndex).toHaveBeenCalledWith(1);
+      });
+
+      it('stays while numbers are typed, and the set still counts where it was done', () => {
+        const state = moved({ draftSource: 'user', draftExerciseId: 1 });
+        const { container, rerender } = open(state);
+        expect(routed.pathname).toBe('/app/log/exercise/1');
+        expect(container.querySelector('[data-step-id]').dataset.stepId).toBe('31');
+        fireEvent.click(screen.getByText('mock-log-set'));
+        expect(state.recordRoutineStepLogged).toHaveBeenCalledWith(0, { id: 'optimistic-1', stepId: 31, exerciseId: 1 });
+
+        // Logged: it doesn't jump then, only at the next move.
+        const logged = { ...state, draftSource: 'prefill' };
+        useAppState.mockReturnValue(logged);
+        rerender(logRoutesFor());
+        expect(routed.pathname).toBe('/app/log/exercise/1');
+      });
+
+      it('stays while a hold runs or a sheet is open', () => {
+        open(moved({ holdStartedAt: 1 })).unmount();
+        expect(routed.pathname).toBe('/app/log/exercise/1');
+        const sheet = document.body.appendChild(document.createElement('div'));
+        sheet.setAttribute('aria-modal', 'true');
+        try {
+          open(moved());
+          expect(routed.pathname).toBe('/app/log/exercise/1');
+        } finally {
+          sheet.remove();
+        }
+      });
+
+      it('leaves another exercise opened here alone, and counts its sets as before', () => {
+        // Overhead Press was open when the Watch moved on; Bench Press opened from the list since.
+        const state = moved({ routineMovedFrom: { key: 'r', index: 0, path: '/app/log/exercise/2' } });
+        open(state);
+        expect(routed.pathname).toBe('/app/log/exercise/1');
+        fireEvent.click(screen.getByText('mock-log-set'));
+        expect(state.recordRoutineStepLogged).not.toHaveBeenCalled();
+      });
+
+      it('has nothing to do with a run since ended', () => {
+        open(moved({ routineRun: { ...RUN, key: 'next' } }));
+        expect(routed.pathname).toBe('/app/log/exercise/1');
+      });
+    });
+
     // Nate, 2026-12-26: "Yes, fresh". Done earlier in the same workout, by hand or in another routine.
     it('starts fresh: an exercise already in the workout is not a step done', () => {
       useAppState.mockReturnValue(baseAppState({ selectedExerciseId: null, routineRun: { key: 'r', startedAt: '2026-07-15T12:30:00Z' } }));
