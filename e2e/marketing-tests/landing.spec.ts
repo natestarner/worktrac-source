@@ -338,6 +338,48 @@ test.describe('marketing landing page', () => {
     }
   });
 
+  // What Huddle 2.5 added, in the words Nate approved for the App Store. Body weight is the one with
+  // limits: it must never read as something for kids, or as shared.
+  test('shows what 2.5 added, and says body weight is optional, private and for adults', async ({ page }) => {
+    await page.goto('/');
+    for (const name of ['No math at the rack', 'Same routine, your exercise', 'Your week, on your Home Screen']) {
+      await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+    }
+    await expect(page.locator('.detail')).toHaveCount(3);
+    await expect(page.getByText(/body weight/i)).toHaveText(
+      'You can track body weight too: optional, private and for adults only.',
+    );
+  });
+
+  test('the two Trends cards stand exactly as tall as each other, or stack on a phone', async ({ page }) => {
+    await page.goto('/');
+    const cards = page.locator('.trends-pair .figure');
+    await expect(cards).toHaveCount(2);
+    const [first, second] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
+    if (page.viewportSize()!.width > 760) {
+      expect(second.y).toBeCloseTo(first.y, 0);
+      expect(Math.abs(second.height - first.height)).toBeLessThan(2);
+    } else {
+      expect(second.y).toBeGreaterThan(first.y + first.height);
+      expect(second.width).toBeCloseTo(first.width, 0);
+    }
+  });
+
+  test('the widgets follow the visitor\'s light or dark theme', async ({ page }) => {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto('/');
+      const widgets = page.locator('.widgets img');
+      await expect(widgets).toHaveCount(3);
+      for (const widget of await widgets.all()) {
+        await widget.scrollIntoViewIfNeeded();
+        const src = () => widget.evaluate((el: HTMLImageElement) => el.currentSrc);
+        if (colorScheme === 'dark') await expect.poll(src).toMatch(/-dark\.png/);
+        else await expect.poll(src).toMatch(/widget-(week|start|week-small)\.png/);
+      }
+    }
+  });
+
   // The hero photo's one hard rule: the device (an iPad on desktop, an iPhone at 1000px and below)
   // covers the dad's face, at every screen size. The first mockup only managed it at one width: the
   // photo was cropped by the viewport's shape and the phone placed by the page's, so his whole face

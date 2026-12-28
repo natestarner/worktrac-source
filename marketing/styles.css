@@ -408,7 +408,8 @@ img {
 
 /* A second heading further down the same section (index.html's "Muscles & how-to", under the
    Trends charts): the space above it separates it from the figures it follows. */
-.section__head--follow {
+.section__head--follow,
+.split--follow {
   margin-top: clamp(56px, 7vw, 96px);
 }
 
@@ -1415,6 +1416,11 @@ img {
   background: var(--color-subtle-bg);
 }
 
+/* A sheet is open over this screen, so the app's own header is dimmed: the band is the capture's top edge. */
+.device--iphone.device--sheet .device__screen {
+  background: #969593;
+}
+
 @media (prefers-color-scheme: dark) {
   .device--iphone.device--offline .device__status {
     color: #ffffff;
@@ -1587,12 +1593,111 @@ img {
   gap: var(--space-4);
 }
 
-/* The trends figures are now full real screenshots (tall, portrait) rather than
-   cropped chart-only elements, so the stack is capped narrower than
-   .container--narrow or it dwarfs the rest of the page. */
-.figure-stack--trends {
-  max-width: 640px;
+/* Two of the app's Trends cards beside each other, both taken at phone width. Each column's share is its
+   picture's width over its height, so the two come out exactly as tall as each other. */
+.trends-pair {
+  display: grid;
+  grid-template-columns: 0.9224fr 0.8615fr;
+  gap: clamp(20px, 2.4vw, 32px);
+  max-width: 1000px;
+}
+
+.figure--phone {
+  max-width: 440px;
   margin: 0 auto;
+}
+
+@media (max-width: 760px) {
+  .trends-pair {
+    grid-template-columns: minmax(0, 440px);
+    justify-content: center;
+  }
+}
+
+/* ============================================================================
+   Details -- three small things the Log screen does, each with one real card of
+   the app on a soft ground (index.html, "No math at the rack")
+   ========================================================================= */
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(24px, 3vw, 40px);
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.detail__stage {
+  display: grid;
+  place-items: center;
+  height: 260px;
+  margin-bottom: var(--space-3);
+  padding: var(--space-6);
+  border-radius: var(--radius-xl);
+  background: var(--hero-ground);
+  border: 1px solid var(--color-border);
+}
+
+.detail__card {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+}
+
+.detail__title {
+  font-size: var(--text-h3);
+  line-height: 1.25;
+}
+
+@media (max-width: 900px) {
+  .details {
+    grid-template-columns: minmax(0, 480px);
+    justify-content: center;
+    gap: var(--space-10);
+  }
+
+  .detail__stage {
+    height: auto;
+    padding: var(--space-8) var(--space-6);
+  }
+}
+
+/* ============================================================================
+   Widgets -- drawn by iOS from the app's own build, set out as on a Home Screen:
+   the wide one over two small ones
+   ========================================================================= */
+
+.widgets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6.6%;
+  width: min(400px, 100%);
+  margin: 0 auto;
+  padding: clamp(28px, 4vw, 48px) 0;
+}
+
+.widgets picture:first-child {
+  grid-column: 1 / -1;
+}
+
+/* A drop shadow follows the picture's own rounded corners; a box shadow would square them off. */
+.widgets img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 10px 18px rgba(28, 27, 25, 0.18));
+}
+
+@media (prefers-color-scheme: dark) {
+  .widgets img {
+    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.5));
+  }
 }
 
 /* ============================================================================
