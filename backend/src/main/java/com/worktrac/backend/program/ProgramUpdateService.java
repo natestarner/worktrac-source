@@ -84,7 +84,7 @@ public class ProgramUpdateService {
 
         List<ChangedRoutine> routines = new ArrayList<>();
         changes.changedRoutines().forEach((theirs, mine) -> routines.add(new ChangedRoutine(mine.getName(),
-                mine.isEditedSinceCopy(), programRoutines.changeCounts(mine, theirs))));
+                mine.isEditedSinceCopy(), programRoutines.changeCounts(access, mine, theirs))));
         return new ProgramUpdateDto(source.getVersion(), copy.getSourceName(),
                 changes.nameAfter().equals(copy.getName()) ? null : changes.nameAfter(),
                 copy.getTimesAround(), source.getTimesAround() == copy.getTimesAround() ? null : source.getTimesAround(),

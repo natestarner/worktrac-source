@@ -4,7 +4,9 @@ import com.worktrac.backend.common.ConflictException;
 import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.exercise.Exercise;
+import com.worktrac.backend.exercise.ExerciseComparison;
 import com.worktrac.backend.exercise.ExerciseImageRepository;
+import com.worktrac.backend.exercise.SharedExercises;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
@@ -13,6 +15,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,10 +46,13 @@ public class RoutineUpdateService {
     private final PersonService personService;
     private final ExerciseImageRepository imageRepository;
     private final RoutineChoices choices;
+    private final SharedExercises sharedExercises;
 
     public RoutineUpdateService(RoutineRepository routineRepository, RoutineService routineService,
                                 RoutineShareService shareService, RoutineLinks links, PersonService personService,
-                                ExerciseImageRepository imageRepository, RoutineChoices choices) {
+                                ExerciseImageRepository imageRepository, RoutineChoices choices,
+                                SharedExercises sharedExercises) {
+        this.sharedExercises = sharedExercises;
         this.choices = choices;
         this.routineRepository = routineRepository;
         this.routineService = routineService;
@@ -61,7 +67,7 @@ public class RoutineUpdateService {
         Person person = personService.requireWritablePerson(personId, access);
         Routine copy = requireOwnCopy(access, person, routineId);
         Routine source = requireLiveSource(copy);
-        RoutineChanges changes = RoutineChanges.between(copy, source, source.isShareHasTargets());
+        RoutineChanges changes = changesBetween(access, copy, source, source.isShareHasTargets());
         List<RoutineUpdateDto.Detail> details = new ArrayList<>(changes.routineDetails());
         if (shareService.coverChanges(source, copy)) {
             details.add(new RoutineUpdateDto.Detail(RoutineUpdateDto.COVER, null, null));
@@ -93,14 +99,38 @@ public class RoutineUpdateService {
         return routineService.single(access, person, copy);
     }
 
+    /** What an update would do to this copy, for its change list. */
+    RoutineChanges changesBetween(AccountAccess access, Routine copy, Routine source, boolean targets) {
+        return RoutineChanges.between(copy, source, targets, compare(access, copy, source));
+    }
+
+    private ExerciseComparison compare(AccountAccess access, Routine copy, Routine source) {
+        return sharedExercises.compare(access, exercisesOf(copy), exercisesOf(source));
+    }
+
+    private static List<Exercise> exercisesOf(Routine routine) {
+        return routine.getExercises().stream()
+                .flatMap(step -> Stream.concat(Stream.of(step.getExercise()),
+                        step.getAlternatives().stream().map(RoutineStepAlternative::getExercise)))
+                .toList();
+    }
+
     /**
-     * Makes the copy match its source, and saves it. {@code own} is the person's exercise for each of the
-     * source's, added to as steps need more, so several routines updated together share theirs.
+     * Makes the copy match its source, and saves it. {@code own} is the person's exercise for each of the source's: what
+     * the copy already has, whatever they have since called it, then more as steps need them, so several routines
+     * updated together share theirs.
      * {@code targets}: whether the link shows the plan's sets and reps. The person's own stay over them.
      */
     void take(AccountAccess access, Routine copy, Routine source, Map<Long, Exercise> own, boolean targets) {
         String before = RoutineService.contentOf(copy) + RoutineService.planOf(copy);
-        RoutineChanges changes = RoutineChanges.between(copy, source, targets);
+        ExerciseComparison exercises = compare(access, copy, source);
+        RoutineChanges changes = RoutineChanges.between(copy, source, targets, exercises);
+        // Before anything of the routine is touched: this gives every routine with one of them in a new version, this
+        // copy too.
+        changes.keptExercises().forEach(exercise -> {
+            sharedExercises.take(exercises, exercise.mine(), exercise.theirs());
+            own.putIfAbsent(exercise.theirs().getId(), exercise.mine());
+        });
         copy.setName(changes.nameAfter());
         copy.setRoutineType(source.getRoutineType());
         takeSteps(access, copy, source, changes, own, targets);
@@ -116,23 +146,6 @@ public class RoutineUpdateService {
     // put back, or orphanRemoval would delete it.
     private void takeSteps(AccountAccess access, Routine copy, Routine source, RoutineChanges changes,
                            Map<Long, Exercise> own, boolean targets) {
-        // The copy's own exercise for each of the source's, so a second step of an exercise already in
-        // the copy uses the same one, whatever the person has since called it.
-        for (int i = 0; i < source.getExercises().size(); i++) {
-            if (changes.keptAt(i) != null) {
-                own.putIfAbsent(source.getExercises().get(i).getExercise().getId(), changes.keptAt(i).getExercise());
-            }
-        }
-        // An alternative of a kept step likewise, by name: its row, note and everyone's targets for it stay.
-        for (int i = 0; i < source.getExercises().size(); i++) {
-            if (changes.keptAt(i) != null) {
-                for (RoutineStepAlternative theirs : source.getExercises().get(i).getAlternatives()) {
-                    changes.keptAt(i).getAlternatives().stream().map(RoutineStepAlternative::getExercise)
-                            .filter(mine -> RoutineChanges.sameExercise(mine, theirs.getExercise())).findFirst()
-                            .ifPresent(mine -> own.putIfAbsent(theirs.getExercise().getId(), mine));
-                }
-            }
-        }
         List<RoutineExercise> newSteps = new ArrayList<>();
         for (int i = 0; i < source.getExercises().size(); i++) {
             RoutineExercise from = source.getExercises().get(i);

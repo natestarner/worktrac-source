@@ -1,5 +1,6 @@
 package com.worktrac.backend.program;
 
+import com.worktrac.backend.account.SharingSwitchService;
 import com.worktrac.backend.common.ConflictException;
 import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
@@ -111,6 +112,9 @@ public class ProgramShareService {
     public Program requireOwn(AccountAccess access, Long personId, Long programId) {
         Person person = personService.requireWritablePerson(personId, access);
         Program program = programService.requireVisible(access, person, programId);
+        if (person.getAccount().isSharingOff()) {
+            throw new ForbiddenException(SharingSwitchService.SWITCHED_OFF);
+        }
         if (!access.isSelf(programService.makerOf(program).getId()) || !programService.mayChange(access, program)) {
             throw new ForbiddenException("Only your own programs can be shared.");
         }

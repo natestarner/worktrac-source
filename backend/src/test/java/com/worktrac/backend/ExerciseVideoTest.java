@@ -13,7 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -27,11 +26,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// How-to videos on library exercises (V94): carried on the catalogue only while active, never on a
-// household's own exercise, and hidden/restored by the daily checker on a definite answer only.
+// How-to videos on library exercises (V94): carried on the catalogue only while active, and hidden/restored by the daily
+// checker on a definite answer only. A household's own exercise's: exercise/OwnExerciseVideoTest.
 @AutoConfigureMockMvc
 class ExerciseVideoTest extends AbstractIntegrationTest {
 
@@ -110,7 +108,9 @@ class ExerciseVideoTest extends AbstractIntegrationTest {
         assertEquals("j7ULT6dznNc", video.get("videoId").asText());
         assertEquals(12, video.get("startSeconds").asInt());
         assertEquals("Muscle & Strength", video.get("sourceLabel").asText());
-        assertEquals(4, video.size(), "the DTO carries exactly provider, id, start and label -- no URL");
+        assertEquals(false, video.get("tall").asBoolean());
+        assertEquals(false, video.get("shared").asBoolean());
+        assertEquals(6, video.size(), "the DTO carries exactly provider, id, start, label, shape and shared -- no URL");
     }
 
     @Test
@@ -122,20 +122,6 @@ class ExerciseVideoTest extends AbstractIntegrationTest {
     void anUnavailableVideoIsNotSent() throws Exception {
         addVideo(BENCH, "j7ULT6dznNc", null, "unavailable");
         assertTrue(catalogRow(BENCH).get("video").isNull());
-    }
-
-    @Test
-    void aHouseholdsOwnExerciseNeverCarriesAVideo() throws Exception {
-        String body = mockMvc.perform(post("/api/exercises")
-                        .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Zorp Press\",\"trackingType\":\"strength\"}"))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        long id = objectMapper.readTree(body).get("id").asLong();
-        // Nothing writes this, but if a row ever pointed at a household exercise it must not show.
-        jdbcTemplate.update("INSERT INTO exercise_videos (exercise_id, video_id, source_label) VALUES (?, 'j7ULT6dznNc', 'x')", id);
-
-        assertTrue(catalogRow("Zorp Press").get("video").isNull());
     }
 
     @Test

@@ -30,6 +30,7 @@ import java.util.stream.StreamSupport;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import com.worktrac.backend.explore.ExploreService;
 
@@ -124,8 +125,9 @@ class ProgramShareTest extends AbstractIntegrationTest {
         assertThat(texts(page.get("routines"), "code")).containsOnly("null");
         assertThat(page.toString()).doesNotContain("routineId", "exerciseId", "personId", "\"id\"");
         send(HttpMethod.GET, null, shared(code) + "/preview", null).andExpect(status().isOk());
-        assertThat(send(HttpMethod.GET, null, shared(code) + "/preview.jpg", null).andReturn().getResponse().getStatus())
-                .isIn(200, 302);
+        // Its own picture, even where no drawing can be read, and not the plain one it falls back to.
+        send(HttpMethod.GET, null, shared(code) + "/preview.jpg", null).andExpect(status().isOk())
+                .andExpect(content().contentType("image/jpeg"));
 
         send(HttpMethod.DELETE, nate, path(nateId, original) + "/share", null).andExpect(status().isNoContent());
         for (String gone : List.of(code, "0000000000", "not-a-code")) {

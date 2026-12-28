@@ -26,6 +26,7 @@ public record RoutineUpdateDto(int version, String name, String sourceName, bool
     static final String ALTERNATIVE = "alternative";
     static final String ALTERNATIVE_KEPT = "alternativeKept";
     static final String ALTERNATIVE_NOTE = "alternativeNote";
+    static final String ALTERNATIVE_EXERCISE = "alternativeExercise";
 
     /**
      * One exercise's change. An added step's details are its own settings (each {@code from} null).
@@ -52,6 +53,8 @@ public record RoutineUpdateDto(int version, String name, String sourceName, bool
      * theirs. alternativeNote is the exercise and its new note. circuit is which of circuitsNow it was in and which
      * of circuitsThen it is in now, from 0, when that isn't the same circuit. targets is the plan's sets and reps
      * (V226) as {@link PlanTarget#text} writes them, null for none.
+     * video (whose it is), picture (its key), muscles and loadType are the exercise's own (ExerciseComparison), null for
+     * none; alternativeExercise is one of those four, in {@code to}, of the alternative named in {@code from}.
      */
     public record Detail(String field, String from, String to) {
     }

@@ -144,7 +144,7 @@ public class ProgramService {
             Program source = program.getSourceProgramId() == null ? null : sources.get(program.getSourceProgramId());
             boolean editable = personService.mayWrite(person, access) && mayChange(access, program);
             // Read from the names already here: asking whose it is would be a query for each Family program.
-            boolean canShare = editable && (maker != null && names.containsKey(maker)
+            boolean canShare = editable && !program.getPerson().getAccount().isSharingOff() && (maker != null && names.containsKey(maker)
                     ? access.selfPersonId() != null && maker.equals(access.userId())
                     : access.isSelf(program.getPerson().getId()));
             return new ProgramDto(program.getId(), program.getName(), program.getNote(), program.getTimesAround(),

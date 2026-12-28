@@ -746,7 +746,8 @@ public class RoutineService {
     // A copy from a link, Explore or Copy to may be shared too, and reads "Shared by" its sharer (Nate,
     // Dec 20, round 2: the simpler rule replaced "only routines you made").
     boolean mayShare(AccountAccess access, Routine routine) {
-        return routine.getAssignedByUserId() == null
+        return !routine.getPerson().getAccount().isSharingOff()
+                && routine.getAssignedByUserId() == null
                 && access.isSelf(familyRoutines.makerOf(routine).getId())
                 && mayChange(access, routine);
     }
@@ -757,7 +758,8 @@ public class RoutineService {
         boolean theirs = routine.isFamily() && makerIsHere
                 ? access.selfPersonId() != null && routine.getCreatedByUserId().equals(access.userId())
                 : access.isSelf(routine.getPerson().getId());
-        return theirs && routine.getAssignedByUserId() == null && mayChange(access, routine);
+        return theirs && routine.getAssignedByUserId() == null && mayChange(access, routine)
+                && !routine.getPerson().getAccount().isSharingOff();
     }
 
     private void requireMayChange(AccountAccess access, Routine routine, boolean saving) {

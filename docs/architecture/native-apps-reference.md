@@ -121,6 +121,7 @@ only when all three agree. A missing half produces no error anywhere: the link j
    show**: an app without the page opens on its home screen and the link is lost. So a new path starts
    on Huddle Lower's list only, and joins the App Store app's once that version is live (one line, plus
    `appLinks.test.js`, which pins both). `/r/*` waited for 2.2.0, live 2026-12-24.
+   `/p/*` (a program's link) is on Huddle Lower's list only until the first version with programs is live.
    - `staticwebapp.config.json` keeps `/.well-known/*` out of the single-page fallback; without that
      exclusion iOS receives `index.html` (`appLinks.test.js` pins it).
    - **The file is stored as `.json` and the extensionless URL Apple fetches is a route `rewrite`

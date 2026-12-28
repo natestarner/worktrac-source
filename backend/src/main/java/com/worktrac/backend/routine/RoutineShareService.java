@@ -1,17 +1,15 @@
 package com.worktrac.backend.routine;
 
+import com.worktrac.backend.account.SharingSwitchService;
 import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.cover.CoverDto;
 import com.worktrac.backend.cover.Covers;
 import com.worktrac.backend.exercise.Exercise;
-import com.worktrac.backend.exercise.ExerciseDto;
 import com.worktrac.backend.exercise.ExerciseImageRepository;
 import com.worktrac.backend.exercise.ExerciseMuscleResolver;
 import com.worktrac.backend.exercise.ExerciseMuscles;
-import com.worktrac.backend.exercise.ExerciseRepository;
-import com.worktrac.backend.exercise.ExerciseRequest;
-import com.worktrac.backend.exercise.ExerciseService;
+import com.worktrac.backend.exercise.SharedExercises;
 import com.worktrac.backend.explore.Creator;
 import com.worktrac.backend.explore.CreatorRepository;
 import com.worktrac.backend.membership.AccountAccess;
@@ -45,11 +43,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p><b>Add</b> makes the person's own copy: the routine's name, type, rounds, sections, step settings
  * and step notes, and the plan's sets and reps where the link shows them. Never anyone's own targets, the Family switch or "assigned by". Each
- * exercise is the adder's: a library exercise is used as it is, and anyone's own exercise goes through
- * ExerciseService's create, which returns a same-named exercise this login can already see (scoped
- * like the catalogue, so a private Pro client never lands on another client's exercise) or creates
- * one with the name, measure, load type and muscles and nothing else -- none of the owner's notes,
- * setup fields or pictures. The copy remembers its source routine, version and steps for {@link RoutineUpdateService}.
+ * exercise is the adder's: a library exercise is used as it is, and anyone's own exercise becomes one of theirs with
+ * its picture, how-to video and muscles ({@link SharedExercises}), scoped like the catalogue, so a private Pro client
+ * never lands on another client's exercise. The copy remembers its source routine, version and steps for {@link RoutineUpdateService}.
  */
 @Service
 public class RoutineShareService {
@@ -59,8 +55,7 @@ public class RoutineShareService {
     private final RoutineListOrder listOrder;
     private final PersonService personService;
     private final QuotaService quotaService;
-    private final ExerciseService exerciseService;
-    private final ExerciseRepository exerciseRepository;
+    private final SharedExercises sharedExercises;
     private final ExerciseMuscleResolver muscleResolver;
     private final ExerciseImageRepository imageRepository;
     private final CreatorRepository creatorRepository;
@@ -71,7 +66,7 @@ public class RoutineShareService {
 
     public RoutineShareService(RoutineRepository routineRepository, RoutineService routineService,
                                RoutineListOrder listOrder, PersonService personService, QuotaService quotaService,
-                               ExerciseService exerciseService, ExerciseRepository exerciseRepository,
+                               SharedExercises sharedExercises,
                                ExerciseMuscleResolver muscleResolver, ExerciseImageRepository imageRepository,
                                CreatorRepository creatorRepository, RoutineLinks links, RoutineTags tags, Covers covers, Clock clock) {
         this.routineRepository = routineRepository;
@@ -79,8 +74,7 @@ public class RoutineShareService {
         this.listOrder = listOrder;
         this.personService = personService;
         this.quotaService = quotaService;
-        this.exerciseService = exerciseService;
-        this.exerciseRepository = exerciseRepository;
+        this.sharedExercises = sharedExercises;
         this.muscleResolver = muscleResolver;
         this.imageRepository = imageRepository;
         this.creatorRepository = creatorRepository;
@@ -148,6 +142,9 @@ public class RoutineShareService {
     public Routine requireOwn(AccountAccess access, Long personId, Long routineId) {
         Person person = personService.requireWritablePerson(personId, access);
         Routine routine = routineService.requireVisibleRoutine(access, person, routineId);
+        if (person.getAccount().isSharingOff()) {
+            throw new ForbiddenException(SharingSwitchService.SWITCHED_OFF);
+        }
         if (!routineService.mayShare(access, routine)) {
             // 403, not 404: the routine is on this person's list (backend-core.md). The app offers
             // Share only where this allows it (RoutineDto.canShare).
@@ -362,13 +359,6 @@ public class RoutineShareService {
 
     /** The exercise this login uses for a shared step: Add's, and an update's new steps (RoutineUpdateService). */
     Exercise exerciseForAdder(AccountAccess access, Exercise source) {
-        if (source.isGlobal() && !source.isDeleted()) {
-            return source;
-        }
-        ExerciseMuscles muscles = muscleResolver.forExercise(source);
-        ExerciseDto created = exerciseService.add(access, new ExerciseRequest(source.getName(), null,
-                source.getTrackingType(), muscles.primary(), muscles.secondary(), source.getLoadType(),
-                imageRepository.forExercise(source.getId())));
-        return exerciseRepository.getReferenceById(created.id());
+        return sharedExercises.forAdder(access, source);
     }
 }
