@@ -43,13 +43,30 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     String MADE_BY_THEM = "OR (:family = false AND r.family = true AND r.person.account.id = :accountId "
             + "AND r.createdByUserId IN (SELECT m.user.id FROM AccountMembership m WHERE m.person.id = :personId)) ";
 
+    //
+    // ⚠️ Three searches in one, never the three as ORs of one WHERE: no index answers an OR across a
+    // person, an account and a login, so SQL Server read every household's routines, steps and people to
+    // find one person's. Apart, each starts from its own index, and :family switches off the one that
+    // doesn't apply before it reads anything. RoutineListQueryCostTest pins it.
+    String SEEN_IDS = "(SELECT own.id FROM Routine own WHERE own.person.id = :personId "
+            + "UNION SELECT shared.id FROM Routine shared WHERE :family = true AND shared.family = true "
+            + "AND shared.person.account.id = :accountId "
+            + "UNION SELECT made.id FROM Routine made WHERE :family = false AND made.family = true "
+            + "AND made.person.account.id = :accountId AND made.createdByUserId IN "
+            + "(SELECT m.user.id FROM AccountMembership m WHERE m.account.id = :accountId AND m.person.id = :personId)) ";
+
     @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.exercises re LEFT JOIN FETCH re.exercise "
-            + "WHERE r.programId IS NULL AND (r.person.id = :personId "
-            + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId) "
-            + MADE_BY_THEM
-            + ") ORDER BY r.sortOrder ASC, r.id ASC")
+            + "WHERE r.programId IS NULL AND r.id IN " + SEEN_IDS + "ORDER BY r.sortOrder ASC, r.id ASC")
     List<Routine> findListedFor(@Param("personId") Long personId, @Param("accountId") Long accountId,
                                 @Param("family") boolean family);
+
+    /** Fills in the circuits of routines already read, for a list of them (RoutineListOrder). */
+    @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.circuits WHERE r.id IN :ids")
+    List<Routine> fetchCircuitsOf(@Param("ids") Collection<Long> ids);
+
+    /** The same for their tags. */
+    @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.tags WHERE r.id IN :ids")
+    List<Routine> fetchTagsOf(@Param("ids") Collection<Long> ids);
 
     @Query("SELECT r FROM Routine r WHERE r.id = :id AND (r.person.id = :personId "
             + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId) "
@@ -135,10 +152,7 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
 
     /** The routines that live inside the programs this person can see, by the list's own rule and in one statement. */
     @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.exercises re LEFT JOIN FETCH re.exercise "
-            + "WHERE r.programId IS NOT NULL AND (r.person.id = :personId "
-            + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId) "
-            + MADE_BY_THEM
-            + ") ORDER BY r.id ASC")
+            + "WHERE r.programId IS NOT NULL AND r.id IN " + SEEN_IDS + "ORDER BY r.id ASC")
     List<Routine> findInProgramsOf(@Param("personId") Long personId, @Param("accountId") Long accountId,
                                    @Param("family") boolean family);
 

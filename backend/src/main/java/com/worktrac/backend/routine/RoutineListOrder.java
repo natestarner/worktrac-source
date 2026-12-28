@@ -31,12 +31,14 @@ import java.util.stream.Collectors;
 public class RoutineListOrder {
 
     private final RoutineRepository routineRepository;
+    private final RoutineExerciseRepository stepRepository;
     private final RoutineListPositionRepository positionRepository;
     private final PersonRepository personRepository;
 
-    public RoutineListOrder(RoutineRepository routineRepository, RoutineListPositionRepository positionRepository,
-                            PersonRepository personRepository) {
+    public RoutineListOrder(RoutineRepository routineRepository, RoutineExerciseRepository stepRepository,
+                            RoutineListPositionRepository positionRepository, PersonRepository personRepository) {
         this.routineRepository = routineRepository;
+        this.stepRepository = stepRepository;
         this.positionRepository = positionRepository;
         this.personRepository = personRepository;
     }
@@ -47,8 +49,7 @@ public class RoutineListOrder {
      * their list.
      */
     public List<Routine> listFor(AccountAccess access, Person person) {
-        List<Routine> listed = routineRepository.findListedFor(person.getId(), access.accountId(),
-                access.membersSeeEveryone());
+        List<Routine> listed = listed(access, person);
         if (listed.stream().allMatch(r -> isOwn(r, person))) {
             return listed; // already in sort_order, id order: most households, and no second query
         }
@@ -75,6 +76,24 @@ public class RoutineListOrder {
         return ordered;
     }
 
+    private List<Routine> listed(AccountAccess access, Person person) {
+        return withCollections(routineRepository.findListedFor(person.getId(), access.accountId(),
+                access.membersSeeEveryone()));
+    }
+
+    // ⚠️ Alternatives, circuits and tags are read by the routines' ids, never left to their own SUBSELECT:
+    // that repeats the whole search that found the routines inside each of them, which doubled what the list
+    // costs the database (RoutineListQueryCostTest). The queries fill the collections of the routines given.
+    List<Routine> withCollections(List<Routine> routines) {
+        if (!routines.isEmpty()) {
+            List<Long> ids = routines.stream().map(Routine::getId).toList();
+            stepRepository.fetchAlternativesOf(ids);
+            routineRepository.fetchCircuitsOf(ids);
+            routineRepository.fetchTagsOf(ids);
+        }
+        return routines;
+    }
+
     /**
      * Rewrites the person's whole arrangement: every routine in their list, family routines included,
      * in the order given, each position written to its one home. The list must name every one of them
@@ -86,8 +105,7 @@ public class RoutineListOrder {
      * from before family routines (which arranges the family routines it was sent, too) still matches.
      */
     public List<Routine> arrange(AccountAccess access, Person person, List<Long> ids) {
-        List<Routine> listed = routineRepository.findListedFor(person.getId(), access.accountId(),
-                access.membersSeeEveryone());
+        List<Routine> listed = listed(access, person);
         Map<Long, Routine> byId = new HashMap<>();
         for (Routine routine : listed) {
             byId.put(routine.getId(), routine);

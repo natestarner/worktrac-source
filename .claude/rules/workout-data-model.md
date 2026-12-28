@@ -126,6 +126,8 @@ insert.** Mirrored by `utils/exerciseDuplicates.js`.
 
 - **Only a session the import CREATED is stamped**, or undo would delete an existing workout.
 - **Every undo query is scoped by person AND batch** (`ImportUndoTest`).
+- An import writes through `ImportRowWriter`, never `saveAll` (one trip a row), and holds the person's lock.
+  A new column on a set or workout that a file carries goes in its INSERT too.
 - The foreign keys stay `NO ACTION`. Deletion order is circular, so `AccountDeletionService` **and**
   `TestDataCleanupService` go through `ImportBatchCleanup`.
 

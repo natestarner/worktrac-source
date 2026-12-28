@@ -1249,6 +1249,15 @@ describe('RoutineBuilder: tags', () => {
     householdTags = [{ id: 1, name: 'Hotel' }, { id: 2, name: 'HIIT' }];
   });
 
+  it('tells a trainer who sees them', () => {
+    useAuth.mockReturnValue({
+      account: { defaultUnit: 'lb', membersSeeEveryone: false }, membership: { accountRole: 'OWNER' },
+    });
+    renderAt('/app/routines/9/edit');
+    openTags();
+    expect(within(sheet()).getByRole('status')).toHaveTextContent('Clients can see the tags on their own routines and exercises.');
+  });
+
   it("has Huddle's suggestion on already, and saves the ones picked with the routine", async () => {
     renderAt('/app/routines/9/edit');
     expect(screen.queryByRole('button', { name: /^Tags/ })).toBeNull();

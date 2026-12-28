@@ -90,8 +90,8 @@ jobs:
           # On its own: it leaves Huddle for Apple's Shortcuts app.
           - shard: siri
             flows: 10-siri-starts-a-routine
-    # Intel, for the reasons in mobile-ci.yml: it starts at once and carries its own Java.
-    runs-on: macos-26-intel
+    # The Mac that carries Xcode 27, as in mobile-ci.yml.
+    runs-on: xcode-27
     timeout-minutes: 75
     environment: mobile-e2e
     defaults:
