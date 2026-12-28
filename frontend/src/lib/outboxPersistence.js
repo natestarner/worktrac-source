@@ -121,7 +121,8 @@ function dehydrateOutbox(queryClient) {
     // (actively retrying against a flaky server), or error (exhausted retries / a definitive 4xx
     // like a stale session) all count. Only a mutation that has actually synced is safe to drop.
     shouldDehydrateMutation: (mutation) =>
-      mutation.options.scope?.id === OUTBOX_SCOPE_ID && mutation.state.status !== 'success',
+      // An idle one is a moment from being sent and holds nothing yet: read back, it could never be.
+      mutation.options.scope?.id === OUTBOX_SCOPE_ID && !['success', 'idle'].includes(mutation.state.status),
   });
 }
 
@@ -158,6 +159,29 @@ export function awaitNextLoginsOutbox() {
   restoring = true;
 }
 
+// ⚠️ One save at a time, and only the newest list waits for it. Every step of every write saves the whole list,
+// so a review's "Save all" for two people asked for seventeen saves in a row, and closing Huddle before they
+// had all been through kept the first one: one set, with the others and the choices gone for good.
+const toSave = new Map(); // key -> its newest list, null to clear it
+let saving = null;
+
+function saveKey(key) {
+  const list = toSave.get(key);
+  toSave.delete(key);
+  return (list ? set(key, list) : del(key)).catch(() => {});
+}
+
+async function saveAll() {
+  while (toSave.size > 0) await Promise.all([...toSave.keys()].map(saveKey));
+  saving = null;
+}
+
+function saveSoon(key, list) {
+  toSave.set(key, list);
+  saving ??= saveAll();
+  return saving;
+}
+
 // Write the current queued writes to disk immediately. Called eagerly on every mutation-cache
 // change AND on pagehide/visibilitychange (hardening #6) -- no throttle, so a set logged and the app
 // swipe-killed a fraction of a second later is already durable.
@@ -167,7 +191,7 @@ export function persistOutboxNow(queryClient, scope) {
   const key = outboxKeyFor(scope);
   if (dehydrated.mutations.length > 0) {
     reconciledKey = key;
-    set(key, dehydrated).catch(() => {});
+    saveSoon(key, dehydrated);
     return;
   }
 
@@ -196,7 +220,7 @@ export function persistOutboxNow(queryClient, scope) {
   if (key !== reconciledKey) return;
 
   // Nothing queued -> clear the key so a stale outbox can't be replayed later.
-  del(key).catch(() => {});
+  saveSoon(key, null);
 }
 
 // Subscribe the outbox to the mutation cache and to app-exit events. Returns a cleanup function.
@@ -214,7 +238,11 @@ export function attachOutboxPersistence(queryClient, scope) {
     }
     persistOutboxNow(queryClient, scope);
   });
-  const flush = () => persistOutboxNow(queryClient, scope);
+  // The page may be going away: nothing waits its turn.
+  const flush = () => {
+    persistOutboxNow(queryClient, scope);
+    [...toSave.keys()].forEach(saveKey);
+  };
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', flush);
   return () => {
@@ -238,6 +266,7 @@ export function attachOutboxPersistence(queryClient, scope) {
 // If the tombstone write fails (private mode, quota), the fallback can run again -- at worst the
 // same owner re-adopts their own already-adopted entries, because the key is deleted on adoption.
 async function readOutboxKey(key, scope) {
+  await saving; // so what was just queued is in what is read
   const dehydrated = await get(key);
   if (dehydrated?.mutations?.length) return dehydrated;
 
@@ -421,7 +450,7 @@ async function readBackQueue(queryClient, scope) {
 
 export function clearOutbox(scope) {
   if (!idbAvailable) return Promise.resolve();
-  return del(outboxKeyFor(scope)).catch(() => {});
+  return saveSoon(outboxKeyFor(scope), null);
 }
 
 // Test-only: undo the scope pointer, every migration tombstone, and what this page has read back,
