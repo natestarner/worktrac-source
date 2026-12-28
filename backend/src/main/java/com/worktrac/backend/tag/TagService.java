@@ -11,6 +11,7 @@ import com.worktrac.backend.exercise.PersonExerciseRepository;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.quota.QuotaService;
 import com.worktrac.backend.routine.RoutineRepository;
+import com.worktrac.backend.routine.RoutineTags;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,12 +46,13 @@ public class TagService {
 
     @Transactional(readOnly = true)
     public List<TagDto> list(AccountAccess access) {
-        // ⚠️ A tag name is free text a client typed ("knee rehab"), so a private client must not
-        // see a sibling's -- the same predicate as ExerciseService.seesWholeCatalogue. Filters the
-        // READ only; getOrCreate never refuses (coaching.md).
+        // ⚠️ Whoever can see a routine or an exercise sees its tags, and a private client is offered no
+        // others (coaching.md). Same predicate as ExerciseService.seesWholeCatalogue. Filters the READ
+        // only; getOrCreate never refuses.
         List<Tag> tags = access.membersSeeEveryone() || access.has(Permission.VIEW_OTHER_PEOPLE)
                 ? tagRepository.findByAccount_IdOrderByNameAsc(access.accountId())
-                : tagRepository.findVisibleToMember(access.accountId(), access.userId(), access.selfPersonId());
+                : tagRepository.findVisibleToMember(access.accountId(), access.userId(), access.selfPersonId(),
+                        RoutineTags.WORKOUT_TYPES);
         return tags.stream()
                 .map(tag -> TagDto.from(tag, canDelete(access, tag)))
                 .toList();

@@ -71,6 +71,13 @@ export default function CheckInsTab() {
     (isOwner && person?.isPrimary === true);
   const mayKeepPrivate = !isMember && !onSelf;
 
+  // Cancel first: an invalidation during a FIRST load is swallowed (frontend-core.md), so a list asked for
+  // before the save answered after it and left "No check-ins yet" under "Check-in saved".
+  function refreshCheckIns() {
+    const queryKey = queryKeys.checkIns(activePersonId);
+    queryClient.cancelQueries({ queryKey }).then(() => queryClient.invalidateQueries({ queryKey }));
+  }
+
   const save = run(
     async () => {
       const weight = draft.bodyWeight === '' ? null : Number(draft.bodyWeight);
@@ -88,7 +95,7 @@ export default function CheckInsTab() {
       // updated but the form stayed disabled until a reload, which reads as the screen being broken
       // after one successful save. Same trap frontend-core.md records for
       // LogTab.handleExerciseCreated; the refetch does not need to be waited on to happen.
-      queryClient.invalidateQueries({ queryKey: queryKeys.checkIns(activePersonId) });
+      refreshCheckIns();
       // The new entry can land below the screen, so this is what says it worked.
       showToast('Check-in saved');
     },
@@ -102,7 +109,7 @@ export default function CheckInsTab() {
   const discard = run(
     async (entry) => {
       await removeCheckIn(activePersonId, entry.id);
-      queryClient.invalidateQueries({ queryKey: queryKeys.checkIns(activePersonId) });
+      refreshCheckIns();
     },
     {
       offlineMessage: 'Removing a check-in needs a connection.',

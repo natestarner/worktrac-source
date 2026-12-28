@@ -101,16 +101,21 @@ test.describe('Pro — private clients', () => {
     };
     const privateTag = `sam knee rehab ${Date.now()}`;
     const alexTag = `alex own tag ${Date.now()}`;
+    const trainerTag = `nate block ${Date.now()}`;
     await tagAs(sam.email, sam.password, privateTag);
+    await tagAs(ownerEmail, 'password123', trainerTag);
+    await tagAs(alex.email, alex.password, alexTag);
 
     await loginAs(page, alex.email, alex.password);
-    await page.goto('/app/settings/tags');
-    // Positive control: Alex adds a tag of their own, which also refetches the list from the server
-    // (an API-seeded row can sit behind the warmed cache for its staleTime). Once Alex's tag shows,
-    // the list on screen is the server's answer, and Sam's tag must not be in it.
-    await page.getByRole('textbox', { name: 'New tag name' }).fill(alexTag);
-    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    // In the app, not by address: a reload within a second of signing in can restore the screens saved
+    // before it.
+    await page.locator('.account-menu').getByRole('button').click();
+    await page.getByRole('menuitem', { name: 'App settings' }).click();
+    await page.getByRole('link', { name: /^Tags/ }).click();
+    // Positive control: once Alex's own tag shows, the list on screen is the server's answer, and neither
+    // Sam's tag nor one of the trainer's that is on nothing of Alex's may be in it.
     await expect(page.getByRole('button', { name: `Delete tag ${alexTag}` })).toBeVisible();
+    await expect(page.getByText(trainerTag)).toHaveCount(0);
     await expect(page.getByText(privateTag)).toHaveCount(0);
 
     await page.locator('.account-menu').getByRole('button').click();

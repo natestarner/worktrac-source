@@ -120,7 +120,11 @@ const loadWorkers = Math.max(workerCount, parseWorkers(process.env.E2E_LOAD_WORK
 // goes up" failure the paragraph above exists to prevent -- now against a single Container App
 // replica instead of a whole local machine. Unifying onto one formula costs nothing at the old
 // value and scales correctly at the new one.
-const perTestTimeout = 30_000 + loadWorkers * 5_000;
+//
+// A deployed target gets twice the per-worker time for a whole test: lower's database is small, and a test
+// is many requests. The same tests took 1.5 times as long there on 2026-12-27 as on 2026-12-24, and about
+// ten a night ran out of 70s with requests still being answered.
+const perTestTimeout = 30_000 + loadWorkers * (isDeployedEnv ? 10_000 : 5_000);
 const assertionTimeout = 12_000 + loadWorkers * 1_500;
 
 export default defineConfig({
