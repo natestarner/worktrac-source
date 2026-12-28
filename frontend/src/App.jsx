@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { onlineManager } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { queryClient, persistOptions, flushOutbox, saveScreensNow } from './lib/queryClient';
-import { attachOutboxPersistence, awaitOutboxRestore, restoreOutbox } from './lib/outboxPersistence';
+import { attachOutboxPersistence, restoreOutbox } from './lib/outboxPersistence';
 import { showQueuedChanges } from './lib/offlineSetEdits';
 // Side-effect import: applies a manually-pinned offline mode (see offlineMode.js) at module load,
 // before the persist provider or any query/mutation fires -- so a device that was pinned offline
@@ -93,7 +93,6 @@ export default function App() {
     // Start capturing queued writes to the durable outbox, and replay them the moment connectivity
     // returns. (Boot-time restore+flush happens in the persist provider's onSuccess below, after
     // the query cache -- and thus the optimistic rows -- has been rehydrated.)
-    awaitOutboxRestore();
     const detach = attachOutboxPersistence(queryClient);
     // No `if (online)` here -- flushOutbox self-gates on connectivity (and on the auth token).
     const unsubscribeOnline = onlineManager.subscribe(() => flushOutbox());

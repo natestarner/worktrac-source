@@ -1,12 +1,11 @@
 // A real (in-memory) IndexedDB so the outbox's actual persist/restore path is exercised, not no-oped.
 // Imported first so `indexedDB` is defined before the modules under test read `typeof indexedDB`.
 import 'fake-indexeddb/auto';
-import { get, set } from 'idb-keyval';
+import { clear, get, set } from 'idb-keyval';
 import { MutationObserver, QueryClient, onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   attachOutboxPersistence,
-  clearOutbox,
   getOutboxScope,
   outboxRestored,
   persistOutboxNow,
@@ -21,6 +20,7 @@ import { queryKeys } from '../api/queryKeys';
 import { logLiveSet } from '../api/sets';
 import { addExercise, favoriteExercise } from '../api/exercises';
 import { setAuthToken } from '../api/client';
+import { leaveOlderList, savedWrites } from '../test/savedQueue';
 
 vi.mock('../api/sets', () => ({
   logLiveSet: vi.fn(),
@@ -40,8 +40,8 @@ vi.mock('../api/exercises', () => ({
 const ACCOUNT = { accountId: 'acct-1', userId: 'user-1' };
 const LEGACY_OUTBOX_KEY = 'worktrac-outbox';
 
-function keyFor(scope) {
-  if (typeof scope === 'string') return `worktrac-outbox:${scope}`;
+// Where builds up to 2.5 kept a login's queue, as one list.
+function olderKeyFor(scope) {
   return scope.userId == null
     ? `worktrac-outbox:${scope.accountId}`
     : `worktrac-outbox:${scope.accountId}:${scope.userId}`;
@@ -83,7 +83,7 @@ describe('offline outbox persistence', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     logLiveSet.mockResolvedValue({ isPR: false, best: null, session: { id: 101 }, set: { id: 201 } });
-    await clearOutbox(ACCOUNT);
+    await clear();
     await clearExerciseIdMap();
     onlineManager.setOnline(true);
     // restoreOutbox's immediate re-dispatch of not-paused writes is gated on an authenticated
@@ -104,7 +104,7 @@ describe('offline outbox persistence', () => {
     onlineManager.setOnline(false);
     dispatchLogSet(client1, liveSetVars({ idempotencyKey: 'idem-back' }));
     persistOutboxNow(client1, ACCOUNT);
-    await vi.waitFor(async () => expect((await get(keyFor(ACCOUNT)))?.mutations).toHaveLength(1));
+    await vi.waitFor(async () => expect(await savedWrites(ACCOUNT)).toHaveLength(1));
 
     const client2 = newClient();
     const heldWhenTold = outboxRestored().then(() => client2.getMutationCache().getAll().length);
@@ -112,7 +112,7 @@ describe('offline outbox persistence', () => {
     expect(await heldWhenTold).toBe(1);
 
     __resetOutboxScopeForTests(); // a new page, whose queue is not one it can read
-    await set(keyFor(ACCOUNT), { mutations: [null] });
+    await set(olderKeyFor(ACCOUNT), { mutations: 7 });
     const told = outboxRestored().then(() => 'told');
     await restoreOutbox(newClient(), ACCOUNT);
     expect(await told).toBe('told');
@@ -127,8 +127,8 @@ describe('offline outbox persistence', () => {
     );
 
     await persistOutboxNow(client1, ACCOUNT);
-    const stored = await get(keyFor(ACCOUNT));
-    expect(stored.mutations).toHaveLength(1);
+    const stored = await savedWrites(ACCOUNT);
+    expect(stored).toHaveLength(1);
 
     // Simulate an app restart: a brand-new client restores the outbox from IndexedDB and replays.
     const client2 = newClient();
@@ -422,8 +422,7 @@ describe('offline outbox persistence', () => {
 
     // No explicit persist call -- the subscription must have written it as soon as it paused.
     await vi.waitFor(async () => {
-      const stored = await get(keyFor(ACCOUNT));
-      expect(stored?.mutations).toHaveLength(1);
+      expect(await savedWrites(ACCOUNT)).toHaveLength(1);
     });
     detach();
   });
@@ -439,8 +438,7 @@ describe('offline outbox persistence', () => {
     );
 
     await persistOutboxNow(client, ACCOUNT);
-    const stored = await get(keyFor(ACCOUNT));
-    expect(stored).toBeUndefined(); // nothing durable to persist -> key cleared
+    expect(await savedWrites(ACCOUNT)).toEqual([]);
   });
 
   it('persists a write that is actively retrying online (pending, not paused) -- not just paused ones', async () => {
@@ -454,9 +452,9 @@ describe('offline outbox persistence', () => {
     expect(mutation.state.status).toBe('pending');
 
     await persistOutboxNow(client, ACCOUNT);
-    const stored = await get(keyFor(ACCOUNT));
-    expect(stored.mutations).toHaveLength(1);
-    expect(stored.mutations[0].state.status).toBe('pending');
+    const stored = await savedWrites(ACCOUNT);
+    expect(stored).toHaveLength(1);
+    expect(stored[0].state.status).toBe('pending');
   });
 
   it('persists a write that terminal-errored, and restore re-dispatches it from its variables (not hydrated as inert history)', async () => {
@@ -469,9 +467,9 @@ describe('offline outbox persistence', () => {
     });
 
     await persistOutboxNow(client, ACCOUNT);
-    const stored = await get(keyFor(ACCOUNT));
-    expect(stored.mutations).toHaveLength(1);
-    expect(stored.mutations[0].state.status).toBe('error');
+    const stored = await savedWrites(ACCOUNT);
+    expect(stored).toHaveLength(1);
+    expect(stored[0].state.status).toBe('error');
 
     // A fresh client (simulating a reload) restores it -- since it wasn't paused, there's no
     // "resume" for it; restoreOutbox must re-dispatch it fresh instead.
@@ -511,20 +509,14 @@ describe('offline outbox persistence', () => {
       expect(client.getMutationCache().getAll().filter((m) => m.state.isPaused)).toHaveLength(1),
     );
     // Simulate data left over from before per-account keys existed, under the bare legacy key.
-    const dehydrated = await (async () => {
-      await persistOutboxNow(client, { accountId: 'temp', userId: 't' });
-      const data = await get(keyFor({ accountId: 'temp', userId: 't' }));
-      await clearOutbox({ accountId: 'temp', userId: 't' });
-      return data;
-    })();
-    await set(LEGACY_OUTBOX_KEY, dehydrated);
+    await leaveOlderList(client, LEGACY_OUTBOX_KEY);
 
     const freshClient = newClient();
     await restoreOutbox(freshClient, { accountId: 'acct-migrated', userId: 'u-m' });
 
     expect(freshClient.getMutationCache().getAll().filter((m) => m.state.isPaused)).toHaveLength(1);
     expect(await get(LEGACY_OUTBOX_KEY)).toBeUndefined();
-    expect(await get(keyFor({ accountId: 'acct-migrated', userId: 'u-m' }))).toBeDefined();
+    expect(await savedWrites({ accountId: 'acct-migrated', userId: 'u-m' })).toHaveLength(1);
   });
 
   // ⚠️ THE REASON THIS PHASE EXISTS. Two members of the SAME household on one device.
@@ -573,14 +565,13 @@ describe('offline outbox persistence', () => {
     await vi.waitFor(() =>
       expect(seed.getMutationCache().getAll().filter((m) => m.state.isPaused)).toHaveLength(1),
     );
-    await persistOutboxNow(seed, { accountId: 'household-2', userId: null });
-    expect(await get(keyFor({ accountId: 'household-2', userId: null }))).toBeDefined();
+    await leaveOlderList(seed, olderKeyFor({ accountId: 'household-2', userId: null }));
 
     // The owner signs in first and inherits their own pre-upgrade writes.
     const ownerClient = newClient();
     await restoreOutbox(ownerClient, owner);
     expect(ownerClient.getMutationCache().getAll().filter((m) => m.state.isPaused)).toHaveLength(1);
-    expect(await get(keyFor({ accountId: 'household-2', userId: null }))).toBeUndefined();
+    expect(await get(olderKeyFor({ accountId: 'household-2', userId: null }))).toBeUndefined();
 
     // A member signing in afterwards gets nothing -- the key is gone AND the tombstone is set.
     const memberClient = newClient();
@@ -600,13 +591,13 @@ describe('offline outbox persistence', () => {
     await vi.waitFor(() =>
       expect(seed.getMutationCache().getAll().filter((m) => m.state.isPaused)).toHaveLength(1),
     );
-    await persistOutboxNow(seed, { accountId: 'household-3', userId: null });
+    await leaveOlderList(seed, olderKeyFor({ accountId: 'household-3', userId: null }));
 
     const client = newClient();
     await restoreOutbox(client, scope);
 
     expect(client.getMutationCache().getAll().filter((m) => m.state.isPaused)).toHaveLength(1);
-    expect(await get(keyFor(scope))).toBeDefined();
+    expect(await savedWrites(scope)).toHaveLength(1);
   });
 
   it('the outbox scope pointer round-trips through localStorage', () => {
@@ -691,74 +682,30 @@ describe('offline outbox persistence', () => {
     });
   });
 
-  // ⚠️ THE HAND-OVER WINDOW. A member signing in after a sibling used to DELETE their own queued
-  // writes -- the ones the login was about to restore for them.
-  //
-  // adoptOutboxScope flips the scope pointer to the incoming login and only then evicts the
-  // outgoing login's mutations. The eviction fires the persistence subscription with an empty
-  // cache and a pointer that already names the newcomer, and the old "nothing queued -> del the
-  // key" branch took that at face value. The cache was not empty because the newcomer had no work;
-  // it was empty because their work had not been loaded yet.
-  //
-  // Found by member-device-handoff.spec.ts, which reproduces the whole path in a browser. These
-  // pin the mechanism directly, because the e2e is a sequence and this is one rule.
-  describe('an empty cache never deletes a key it has not been reconciled with', () => {
-    const OTHER = { accountId: 'acct-1', userId: 'user-2' };
-
-    afterEach(async () => {
-      await clearOutbox(OTHER);
-    });
-
-    it("does not delete the incoming login's queued writes when the outgoing login is evicted", async () => {
-      // user-2 has a queued write on disk, from an earlier session on this device.
-      setOutboxScope(OTHER);
-      const queued = newClient();
-      onlineManager.setOnline(false);
-      dispatchLogSet(queued, liveSetVars());
-      await persistOutboxNow(queued);
-      expect(await get(keyFor(OTHER))).toBeTruthy();
-
-      // A different login now takes the device over: the pointer moves to user-2 (already there
-      // here -- what matters is that the CACHE speaking is not user-2's), and an empty cache
-      // persists on the way through.
-      __resetOutboxScopeForTests();
-      setOutboxScope(OTHER);
-      const empty = newClient();
-      await persistOutboxNow(empty);
-
-      // Still there. This is the assertion the bug failed.
-      expect(await get(keyFor(OTHER))).toBeTruthy();
-    });
-
-    it('still clears the key once the cache genuinely speaks for it', async () => {
-      setOutboxScope(ACCOUNT);
-      const client = newClient();
-      onlineManager.setOnline(false);
-      dispatchLogSet(client, liveSetVars());
-      await persistOutboxNow(client);
-      expect(await get(keyFor(ACCOUNT))).toBeTruthy();
-
-      // The same client, drained. A write leaving the outbox by SUCCEEDING must still clear the
-      // key -- otherwise a stale outbox gets replayed on the next boot, which is what the delete
-      // is for.
-      client.getMutationCache().clear();
-      await persistOutboxNow(client);
-      expect(await get(keyFor(ACCOUNT))).toBeUndefined();
-    });
-
-    it('a restore counts as reconciliation, even when it finds nothing', async () => {
-      // Nothing on disk for this scope, and no write has ever been persisted for it.
-      setOutboxScope(ACCOUNT);
-      const client = newClient();
-      await restoreOutbox(client, ACCOUNT);
-
-      // Seed the key BEHIND the app's back, the way a second tab would. The restore already
-      // answered "this queue is empty", so the cache now speaks for the key and a drain-to-empty
-      // is allowed to clear it.
-      await set(keyFor(ACCOUNT), { mutations: [{ state: {} }] });
-      await persistOutboxNow(client);
-      expect(await get(keyFor(ACCOUNT))).toBeUndefined();
-    });
+  // ⚠️ THE HAND-OVER WINDOW. The scope pointer names the incoming login before the outgoing one's writes have
+  // left memory. When the queue was one list, that wrote "nothing waiting" over what the newcomer had left
+  // here. Found by member-device-handoff.spec.ts, which runs the whole path in a browser.
+  it('touches no record for a write that is merely not in memory', async () => {
+    setOutboxScope(ACCOUNT);
+    const client = newClient();
+    onlineManager.setOnline(false);
+    dispatchLogSet(client, liveSetVars());
+    await persistOutboxNow(client);
+    client.getMutationCache().clear();
+    await persistOutboxNow(client);
+    await persistOutboxNow(newClient());
+    expect(await savedWrites(ACCOUNT)).toHaveLength(1);
   });
 
+  it('removes a record once the server has the write', async () => {
+    const client = newClient();
+    const detach = attachOutboxPersistence(client, ACCOUNT);
+    onlineManager.setOnline(false);
+    dispatchLogSet(client, liveSetVars());
+    await vi.waitFor(async () => expect(await savedWrites(ACCOUNT)).toHaveLength(1));
+    onlineManager.setOnline(true);
+    await client.resumePausedMutations();
+    await vi.waitFor(async () => expect(await savedWrites(ACCOUNT)).toEqual([]));
+    detach();
+  });
 });

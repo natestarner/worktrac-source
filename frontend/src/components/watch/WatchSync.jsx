@@ -51,7 +51,7 @@ export default function WatchSync() {
     let stopped = false;
     const stopListening = listenForWatch((held) => {
       setInstalled(held.installed === true);
-      // ⚠️ Never before this page has its own queue back, or the Watch's sets are saved over the ones
+      // ⚠️ Never before this page has its own queue back, or the Watch's sets go out ahead of older ones
       // still waiting on this phone (outboxPersistence.js). Native keeps them until then.
       outboxRestored().then(() => {
         if (!stopped) take(held); // signed out while it waited: native keeps them for this login

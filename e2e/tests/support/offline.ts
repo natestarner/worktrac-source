@@ -164,6 +164,35 @@ export function recoveryPrompt(page: Page) {
   return page.getByText('Signal’s back', { exact: true });
 }
 
+// Waits until exactly `count` queued writes are on the device, each in a record of its own
+// (frontend/src/lib/outboxPersistence.js). Saving is asynchronous, so this, not the banner, is what says a
+// reload, or the next page, will find them.
+export async function waitForOutboxPersist(page: Page, count: number) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            new Promise<number>((resolve) => {
+              const open = indexedDB.open('keyval-store');
+              open.onerror = () => resolve(-1);
+              open.onsuccess = () => {
+                try {
+                  const keys = open.result.transaction('keyval', 'readonly').objectStore('keyval').getAllKeys();
+                  keys.onsuccess = () =>
+                    resolve(keys.result.filter((key) => String(key).startsWith('worktrac-write:')).length);
+                  keys.onerror = () => resolve(-1);
+                } catch {
+                  resolve(-1);
+                }
+              };
+            }),
+        ),
+      { timeout: 15000 },
+    )
+    .toBe(count);
+}
+
 export function outboxCountText(page: Page, n: number) {
   // By its name: the bar shows only "1 waiting".
   return page.getByRole('button', { name: n === 1 ? '1 change waiting to sync' : `${n} changes waiting to sync`, exact: true });

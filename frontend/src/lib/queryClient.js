@@ -9,7 +9,7 @@ import { saveLiveExerciseNote, saveSessionExerciseNote } from '../api/notes';
 import { endWorkout, getHistory, startWorkout } from '../api/sessions';
 import { chooseStepExercise, endRoutineRun, raiseStepTarget } from '../api/routines';
 import { getAuthToken } from '../api/client';
-import { OUTBOX_SCOPE_ID } from './outboxPersistence';
+import { OUTBOX_SCOPE_ID, getOutboxScope } from './outboxPersistence';
 import { resolveExerciseId, setExerciseIdMapping, isTempExerciseId } from './exerciseIdMap';
 import { resolveSetId, setSetIdMapping, isTempSetId } from './setIdMap';
 import { isCreateInEndedWorkout, isSessionEnded, markSessionEnded } from './endedSessions';
@@ -1218,10 +1218,9 @@ export function flushOutbox() {
 }
 
 // Evicts every outbox-scoped mutation from the LIVE in-memory cache only -- does NOT touch the
-// persisted IndexedDB copy under whichever account currently owns it. Used when a different
+// persisted IndexedDB records, which stay for the login that made them. Used when a different
 // account is about to become active and a stale write must not be able to replay under the wrong
-// session (see AuthContext's adoptOutboxAccount), and by an explicit logout's full discard
-// (alongside clearOutbox, which removes the IndexedDB copy too).
+// session (see AuthContext's adoptOutboxScope). A discard is outboxPersistence.js's takeBackEverything.
 //
 // Takes an explicit client, defaulting to the app singleton. AuthContext calls it bare (it is
 // acting on the one live app client), while a caller that already holds `useQueryClient()` passes
@@ -1247,11 +1246,22 @@ const idbStorage = {
 };
 
 const SCREENS_KEY = 'worktrac-query-cache';
-export const queryPersister = createAsyncStoragePersister({
+// The saved screens belong to the login that saved them, and open for no other. Stamped as they are handed over,
+// not as they are written: that can be a second later (throttleTime). No stamp: a build up to 2.5 wrote it.
+const currentLogin = () => JSON.stringify(getOutboxScope());
+const screensPersister = createAsyncStoragePersister({
   storage: idbStorage,
   key: SCREENS_KEY,
   throttleTime: 1000,
+  deserialize: (saved) => {
+    const screens = JSON.parse(saved);
+    return [undefined, currentLogin()].includes(screens.login) ? screens : undefined;
+  },
 });
+export const queryPersister = {
+  ...screensPersister,
+  persistClient: (screens) => screensPersister.persistClient({ ...screens, login: currentLogin() }),
+};
 
 // The app is being put away: save the screens now, not within the persister's second. A set that had
 // just saved is gone from the queue and was not in the saved screens yet, so when iOS dropped the app and
@@ -1260,6 +1270,7 @@ export function saveScreensNow() {
   return idbStorage.setItem(SCREENS_KEY, JSON.stringify({
     buster: QUERY_CACHE_BUSTER,
     timestamp: Date.now(),
+    login: currentLogin(),
     clientState: dehydrate(queryClient, persistOptions.dehydrateOptions),
   })).catch(() => {});
 }

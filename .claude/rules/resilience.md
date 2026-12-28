@@ -42,7 +42,7 @@ to signed-out, blank, silently-lost, or a spinner over a request that will never
 | **Service-worker silent forced reload** | `swUpdate.js`'s `tryForceUpdate` reloads on ordinary navigation whenever a new build exists — i.e. **always just after a deploy**. Web only: the iOS app has no service worker (register below) |
 | **App suspended, or killed while suspended** (iOS app) | JS is frozen in the background and in-flight fetches die, which presents as a network error, so the outbox retries — correct. A kill is a reload at an arbitrary instant (the row above). The flush on `visibilitychange: hidden` is what saves the last second; confirm it fires in WKWebView on a device |
 | **Storage unavailable / evicted** | Private mode, quota, disabled storage. Persistence modules swallow this and degrade to in-memory |
-| **Multi-tab / multi-device** | One shared `worktrac-outbox:<accountId>:<userId>` IndexedDB key |
+| **Multi-tab / multi-device** | One IndexedDB record for each waiting write (`worktrac-write:…`), so tabs never overwrite each other's. Both may send the same one, which is why every write is idempotent |
 | **Person, LOGIN or account switch mid-outage** | `adoptOutboxScope()`'s ordering is load-bearing (flip the pointer, *then* evict); per-person isolation must hold while writes are queued, and two members of one household on one device must not inherit each other's queue |
 
 ### D. State restored from an earlier world

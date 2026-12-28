@@ -23,7 +23,7 @@ import {
 import { getAuthToken, isOfflineError, setAuthToken, setUnauthorizedHandler } from '../api/client';
 import { clearVoiceRoutines, clearWatch, clearWidgets, forgetPushRegistration } from '../lib/native';
 import { queryClient, resetQueryCache, clearOutboxMutations, flushOutbox } from '../lib/queryClient';
-import { awaitNextLoginsOutbox, clearOutbox, getOutboxScope, restoreOutbox, setOutboxScope } from '../lib/outboxPersistence';
+import { getOutboxScope, keepUnderThisLogin, restoreOutbox, setOutboxScope, takeBackEverything } from '../lib/outboxPersistence';
 import { showQueuedChanges } from '../lib/offlineSetEdits';
 import { clearAuthSnapshot, loadAuthSnapshot, saveAuthSnapshot } from '../lib/authSnapshot';
 import { requestPersistentStorage } from '../lib/durableStorage';
@@ -78,11 +78,7 @@ export const IDENTITY_STALE_AFTER_MS = 5 * 60 * 1000;
 // account re-authenticating after a 401, with no page reload in between) is a no-op here: the
 // queued writes never left the mutation cache, so there's nothing to adopt.
 //
-// Order matters: the pointer is flipped to the NEW account BEFORE evicting the old mutations.
-// Evicting fires the outbox's mutation-cache subscription (attachOutboxPersistence), which
-// immediately re-persists "now empty" -- if the pointer still said the OLD account at that moment,
-// that persist would delete the old account's own still-valid IndexedDB copy. Flipping first makes
-// that persist a harmless no-op against the NEW account's (legitimately empty) key instead.
+// Evicting leaves every record on disk as it was: a write that is not in memory says nothing about its record.
 // Returns whether an actual switch happened, so the caller knows whether it's worth also calling
 // restoreOutbox for the newly-adopted account's own persisted writes.
 //
@@ -102,17 +98,13 @@ function adoptOutboxScope(accountId, userId) {
       // one would evict the writes the migration exists to preserve.
       || (prior.userId != null && userId != null && String(prior.userId) !== String(userId)));
   setOutboxScope({ accountId, userId });
-  if (switched) {
-    // They leave one at a time, and the pointer already names the new login: with two or more waiting, the
-    // ones not gone yet were saved over the new login's own queue.
-    awaitNextLoginsOutbox();
-    clearOutboxMutations();
-  }
+  if (switched) clearOutboxMutations();
+  else keepUnderThisLogin(queryClient);
   return switched;
 }
 
 // After adoptOutboxScope, always: also on a switch found while opening, where the new login's queue was
-// never read and their next write was saved over it.
+// never read.
 async function bringBackOutbox(switched) {
   if (switched) {
     await restoreOutbox(queryClient);
@@ -373,7 +365,7 @@ export function AuthProvider({ children }) {
     // the live mutation cache across a mere 401, and restoring again would duplicate them.
     //
     // On a household SWITCH this is the whole story: the outgoing household's queued writes stay
-    // on their own IndexedDB key (adoptOutboxScope flips the pointer before evicting), so they are
+    // in their own IndexedDB records, so they are
     // suspended rather than lost, and switching back restores them here.
     await bringBackOutbox(switchedAccount);
     requestPersistentStorage();
@@ -603,10 +595,9 @@ export function AuthProvider({ children }) {
     clearAuthSnapshot();
     // Explicit logout DISCARDS queued writes (a different household may log in next). UserMenu warns
     // first when the outbox is non-empty, so this is a confirmed choice, not silent data loss. Both
-    // the in-memory mutations and their persisted IndexedDB copy must be cleared explicitly --
+    // the in-memory mutations and their persisted IndexedDB records must go, and explicitly --
     // resetQueryCache() no longer does this as a side effect (see its own comment).
-    clearOutboxMutations();
-    clearOutbox();
+    takeBackEverything(queryClient);
     setState(SIGNED_OUT);
   }, []);
 

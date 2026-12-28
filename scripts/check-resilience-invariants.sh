@@ -318,7 +318,8 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 #   refused means the line shows again; the mark itself is an ordinary queued edit and never reads it.
 # 102 with queryClient.js#saveScreensNow (+1): the screens saved as the app is put away. Refused, the
 #   persister's own save a second later is what there was before. Queued writes are stored apart.
-EXPECTED_LIB_SWALLOWS=100
+# 96 with one record for each queued write: outboxPersistence.js lost the guards that kept its one list whole.
+EXPECTED_LIB_SWALLOWS=96
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"
