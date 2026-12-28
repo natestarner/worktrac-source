@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
-import { logSetAt, pickExercise, prCelebration, tapLogSet, logSetButton } from './support/exercises';
+import { logSetAt, pickExercise, dismissPrCelebration, tapLogSet, logSetButton } from './support/exercises';
 import { expectEditingPastWorkout, openLogPastWorkout, pickWorkoutDay } from './support/history';
 import { openExerciseTrends } from './support/trends';
 
@@ -18,8 +18,8 @@ async function tagExercise(page, tagName: string) {
 
 async function logSetAndDismissCelebration(page) {
   await tapLogSet(page);
-  await expect(prCelebration(page)).toBeVisible();
-  await prCelebration(page).click({ force: true }); // dismiss (scrim click)
+  await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
+  await dismissPrCelebration(page);
 }
 
 // The PRs board's sort: a round button beside the search, and the sheet it opens.

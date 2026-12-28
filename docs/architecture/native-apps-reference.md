@@ -589,7 +589,7 @@ contains it.
 - **"It starts" is read off the screen, not the console.** A healthy boot logs nothing, so the
   console cannot tell a working app from a blank one. `scripts/ios-maestro.sh` runs
   `e2e/mobile/launch.yaml` with Maestro, which reads the WebView through iOS accessibility: a
-  fresh install must reach "Sign in" and must not show `boot-watchdog.js`'s "Huddle couldn't load".
+  fresh install must draw the welcome, reach "Sign in" from it, and must not show `boot-watchdog.js`'s "Huddle couldn't load".
   Keep that flow account-free and secret-free; it runs on every push.
 - **It gates TestFlight.** `mobile-release.yml` calls it (`workflow_call`) and its `ios` job
   `needs:` it, so a beta that can't start is never uploaded. On push it is still not a required
@@ -607,7 +607,7 @@ contains it.
   flow that ran and failed is never retried; `mobile-flows.yml` sets `RETRY_FAILED_FLOWS` (below). Its `--debug-output` (XCTest runner logs) is in the artifact.
 - **Proven both ways before it gated anything:** a deliberately broken boot failed on `"Sign in" is
   visible`, and a good build passed in about a minute. A gate that can't fail guards nothing.
-- **`launch.yaml` relaunches the app ONCE if the login form hasn't appeared.** A fresh CI simulator
+- **`launch.yaml` relaunches the app ONCE if the welcome hasn't appeared.** A fresh CI simulator
   has drawn a blank WebView (background colour, no watchdog fallback, so no JS ran) for over a
   minute while the same build booted fine in the screenshot step. A real boot failure fails the
   relaunch too, so it still gates; re-prove that with a broken-boot branch after changing the flow.
