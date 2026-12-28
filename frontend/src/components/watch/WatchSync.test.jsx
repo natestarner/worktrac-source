@@ -225,6 +225,21 @@ describe('a program', () => {
     work.useRoutines.mockReturnValue({ routines: [], everyRoutine: [] });
   });
 
+  // Started there, it counts as that workout, so it starts from that week's numbers.
+  it('has its next workout’s own numbers on the Watch, and the routine’s usual ones on every other', async () => {
+    const usual = { targetWeight: 135, targetUnit: 'kg', targetReps: 8, ownTarget: true };
+    const everyRoutine = [4, 5].map((id) => ({ ...routine(id), exercises: [{ id: id * 10, exerciseId: 1, ...usual }] }));
+    const week = (id) => ({ stepId: id * 10, targetWeight: 95, targetUnit: 'kg', targetReps: 6 });
+    client.setQueryData(queryKeys.programs(7), [{ ...program, workouts: workouts.map((w) => ({ ...w, targets: [week(w.routineId)] })) }]);
+    work.useRoutines.mockReturnValue({ routines: everyRoutine, everyRoutine });
+    render(ui_());
+    await held();
+    act(() => vi.advanceTimersByTime(500));
+    const sent = native.publishToWatch.mock.lastCall[0].plan.people[0].routines;
+    expect(sent.map((r) => [r.id, r.steps[0].aims[0].weight])).toEqual([[4, 95], [5, 135]]);
+    work.useRoutines.mockReturnValue({ routines: [], everyRoutine: [] });
+  });
+
   it('counts its next workout when that was started on the Watch, and no other routine', async () => {
     render(ui_());
     const run = { key: 'a', routineId: 4, routineName: 'Push' };

@@ -988,7 +988,8 @@ Nate's three rules (2026-12-25), after a first design put a Target line and a se
    was about is a prefill replacing a number somebody TYPED, and that still can't happen, because the
    target is part of `prefill`, which the stamp already guards.
 
-A person sees only their own target, never a family routine's `sharedReps`. A hold has sets only. On an iPad on its side, and
+A person with no reps of their own sees the plan's (`planTargets.js`; Nate, 2026-12-28), and those don't start the set:
+last time does, or the plan's reps the first time. A hold has sets only. On an iPad on its side, and
 a short laptop window, the page loses a little air while a routine runs so Log set clears the bar
 (`index.css`, last block). Pinned by `parity-self-paced-targets.spec.ts` in every mode.
 

@@ -1,5 +1,5 @@
 import { DONE, SKIPPED } from '../../utils/programPlan';
-import { isWeekDone, pictureStep, slotName, weekText } from '../../utils/programWords';
+import { isWeekDone, pictureStep, slotName, weekLine, weekTitle } from '../../utils/programWords';
 import { routineFacts } from '../../utils/routineCard';
 import Card from '../shared/Card';
 import ExerciseThumb from '../shared/ExerciseThumb';
@@ -12,9 +12,10 @@ export default function ProgramWeeks({ plan, week, onWeek, aside, children }) {
   return (
     <>
       <div className="picker-section-head program-week-head">
-        <SectionLabel>Week {week.number}</SectionLabel>
+        <SectionLabel>{weekTitle(week)}</SectionLabel>
         {aside && <span className="program-row-sub">{aside}</span>}
       </div>
+      {week.note && <p className="program-week-note">{week.note}</p>}
       <Card className="program-list">{children}</Card>
 
       {plan.weeks.length > 1 && (
@@ -26,7 +27,7 @@ export default function ProgramWeeks({ plan, week, onWeek, aside, children }) {
                 {isWeekDone(w) && <StateMark state={DONE} />}
                 <span className="program-row-text">
                   <span className="program-row-name">Week {w.number}</span>
-                  <span className="program-row-sub">{weekText(w)}</span>
+                  <span className="program-row-sub">{weekLine(w)}</span>
                 </span>
                 <IconChevronRight size={18} />
               </button>

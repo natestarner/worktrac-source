@@ -34,6 +34,11 @@ export function slotName(slot) {
   return (slot.state === DONE && slot.entry.routineName) || slot.workout.name;
 }
 
+// "Week 4 · Easy week", or "Week 4" for one with no name.
+export function weekTitle(week) {
+  return [`Week ${week.number}`, week.name].filter(Boolean).join(' · ');
+}
+
 export function slotText(slot) {
   return `Week ${slot.weekNumber}, workout ${slot.place}`;
 }
@@ -105,6 +110,11 @@ export function weekText(week) {
   if (week.skipped === week.slots.length) return 'Skipped';
   const size = count(week.slots.length, 'workout');
   return week.lap > 1 ? `Week ${week.week} again` : size;
+}
+
+// The same with the week's name before it, where only its number is said beside it.
+export function weekLine(week) {
+  return [week.name, weekText(week)].filter(Boolean).join(' · ');
 }
 
 export const isWeekDone = (week) => week.slots.every((s) => s.state) && week.slots.some((s) => s.state === DONE);

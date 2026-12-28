@@ -15,6 +15,8 @@ A week that repeats is the same week, so there is a last time to beat.
 | `program_entries` | What they did: DONE, SKIPPED, UNDONE, GO_TO, each with a key and the moment it happened |
 | `routines.program_id` | A routine that lives only inside a program |
 | `program_gallery` | Programs on Explore |
+| `program_weeks` | A week's name and note, for the weeks that have one (V222) |
+| `program_workout_targets` | One person's targets for a step of one workout, where that week has its own (V223) |
 
 ## What's next
 
@@ -90,6 +92,28 @@ as a pure function.
 - **Swap for another routine**, from a workout's sheet on the program's page. Just this time starts the other routine in
   this place, and its entry keeps that name, which is how the page then calls it (`slotName`). Every time changes the
   program, wherever that routine comes up in it.
+
+## Week names and targets
+
+Approved by Nate, 2026-12-27, so that a plan written elsewhere, by a trainer or by somebody's own AI, fits without
+being cut down: "Easy week", and 4 × 6–8 in week 1 where week 4 is 2 × 8 and lighter.
+
+- **The same routine, other numbers.** The alternative, a copy of the routine for each week, gave twenty routines to
+  change when one exercise did, and no last time to beat.
+- **A week's targets replace the routine's, step by step.** A step the week says nothing about keeps its usual ones.
+  They are for the step's own exercise; somebody who swapped to an alternative that week has last time's numbers.
+- They sit on the workout and not the week, because a routine can come twice in one week.
+- **The plan already says what changes**, so a step with a week's targets offers no heavier weight, and the timed
+  review doesn't keep its weights for next time. Both write the routine's target, which other weeks go back to.
+- Each person has their own rows. The sets and reps of whoever plans the program are also the week's plan
+  (`program_workout_plan`, V227): the Target of anybody else doing it who has no reps of their own, in the family or
+  from a link (Nate, 2026-12-28). The rules are a routine's, in `data-model-reference.md`, "A plan's sets and reps".
+- **In a run together, everybody has the numbers of the workout it is for them** (`playSteps.js#routinesDoing`), since
+  two people can be at different weeks. The Watch gets the next workout with its week's numbers, because starting it
+  there counts as that workout.
+- The target of the day is still written down when a run opens (`routine_run_targets`), from the week's numbers.
+- A run says which workout it is (`programWorkoutId`), so the server can tell. An older app doesn't, and does the
+  routine with its usual targets.
 
 ## Sharing one
 

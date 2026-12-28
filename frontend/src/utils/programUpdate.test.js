@@ -54,4 +54,13 @@ describe('programUpdateGroups', () => {
       'Note: A new one.',
     ]);
   });
+
+  it('says which weeks have other sets and reps', () => {
+    expect(said({ targetWeeks: [4, 8] })).toEqual({ changed: ['Sets and reps: Weeks 4 and 8'] });
+  });
+
+  it('says what a week is called now, or that its note is new', () => {
+    const weeks = [{ week: 4, name: 'Easy week', was: null }, { week: 5, name: 'Build', was: 'Build' }, { week: 6, name: null, was: 'Peak' }];
+    expect(said({ weeks })).toEqual({ changed: ['Week 4: Now Easy week', 'Week 5: A new note.', 'Week 6: No name now.'] });
+  });
 });

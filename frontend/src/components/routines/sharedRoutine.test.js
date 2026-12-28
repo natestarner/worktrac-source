@@ -26,6 +26,12 @@ describe('routineFromShared', () => {
     expect(routine.exercises[2].stepMode).toBe('until_done');
   });
 
+  it('has the plan’s sets and reps as the target of whoever opens it', () => {
+    const [first, second] = routineFromShared({ ...shared, exercises: [{ exerciseName: 'Row', plan: { setCount: 3, sets: [{ reps: 8, repsMax: 10 }] } }, { exerciseName: 'Curl', plan: null }] }).routine.exercises;
+    expect(first).toMatchObject({ targetSetCount: 3, targetReps: 8, targetRepsMax: 10, targetWeight: null });
+    expect(second.targetReps).toBeUndefined();
+  });
+
   it('looks exercises up by name and measure, once each', () => {
     const { routine, exerciseById } = routineFromShared(shared);
     expect(exerciseById.size).toBe(2);

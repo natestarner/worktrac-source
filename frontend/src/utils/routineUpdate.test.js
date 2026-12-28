@@ -42,6 +42,14 @@ describe('updateGroups', () => {
     ).toEqual([['Changed', ['Name', 'Legs → Leg Day'], ['Squat', '0:40 → Until done · In the warm-up', 'Note removed']]]);
     expect(updateGroups(null)).toEqual([]);
   });
+
+  it('says a step’s sets and reps as its Target does', () => {
+    const lines = (from, to) => said({ steps: [step('changed', 'Squat', [detail('targets', from, to)])] })[0][1][1];
+    expect(lines('3x8', '4x6-8')).toBe('3 sets · 8 reps → 4 sets · 6–8 reps');
+    expect(lines(null, '3x12,10,8')).toBe('3 sets · 12, 10, 8 reps');
+    expect(lines('x10', '3x')).toBe('10 reps → 3 sets');
+    expect(lines('3x', null)).toBe('No sets or reps now');
+  });
 });
 
 describe('updateGroups: circuits', () => {

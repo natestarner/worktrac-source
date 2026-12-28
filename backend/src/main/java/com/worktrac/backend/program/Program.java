@@ -2,7 +2,9 @@ package com.worktrac.backend.program;
 
 import com.worktrac.backend.person.Person;
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -10,15 +12,20 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Routines arranged over several weeks (V215), followed in order.
@@ -98,6 +105,13 @@ public class Program {
     @OneToMany(mappedBy = "program", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("week ASC, position ASC, id ASC")
     private List<ProgramWorkout> workouts = new ArrayList<>();
+
+    // By week number, only the weeks with a name or a note (V222). SUBSELECT: one more read for a whole list.
+    @ElementCollection
+    @CollectionTable(name = "program_weeks", joinColumns = @JoinColumn(name = "program_id"))
+    @MapKeyColumn(name = "week")
+    @Fetch(FetchMode.SUBSELECT)
+    private Map<Integer, ProgramWeek> weeks = new TreeMap<>();
 
     protected Program() {
     }
@@ -221,5 +235,19 @@ public class Program {
 
     public List<ProgramWorkout> getWorkouts() {
         return workouts;
+    }
+
+    public Map<Integer, ProgramWeek> getWeeks() {
+        return weeks;
+    }
+
+    /** Only its plan's sets and reps changed (Routine#markPlanChanged, which says why a copy isn't edited). */
+    void markPlanChanged() {
+        this.version++;
+    }
+
+    void setWeeks(Map<Integer, ProgramWeek> next) {
+        weeks.keySet().retainAll(next.keySet());
+        weeks.putAll(next);
     }
 }

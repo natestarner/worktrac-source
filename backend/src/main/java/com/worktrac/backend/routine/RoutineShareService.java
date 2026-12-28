@@ -16,8 +16,6 @@ import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.quota.QuotaService;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -44,7 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
  * existed from one that never did.
  *
  * <p><b>Add</b> makes the person's own copy: the routine's name, type, rounds, sections, step settings
- * and step notes. Never targets (each person's own weights), the Family switch or "assigned by". Each
+ * and step notes, and the plan's sets and reps where the link shows them. Never anyone's own targets, the Family switch or "assigned by". Each
  * exercise is the adder's: a library exercise is used as it is, and anyone's own exercise goes through
  * ExerciseService's create, which returns a same-named exercise this login can already see (scoped
  * like the catalogue, so a private Pro client never lands on another client's exercise) or creates
@@ -55,8 +53,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class RoutineShareService {
 
     private final RoutineRepository routineRepository;
-    @PersistenceContext
-    private EntityManager entityManager;
     private final RoutineService routineService;
     private final RoutineListOrder listOrder;
     private final PersonService personService;
@@ -92,12 +88,17 @@ public class RoutineShareService {
 
     // ── Share and Stop sharing ─────────────────────────────────────────────────────────────────
 
-    /** Shares the routine, or answers with its link when it is already shared. */
+    /**
+     * Shares the routine, or answers with its link when it is already shared.
+     *
+     * @param targets whether a new link shows the plan's sets and reps (V226): the sheet it was asked for from said
+     *                so. One already there stays as it was sent.
+     */
     @Transactional
-    public ShareLinkDto share(AccountAccess access, Long personId, Long routineId) {
+    public ShareLinkDto share(AccountAccess access, Long personId, Long routineId, boolean targets) {
         Routine routine = shareable(access, personId, routineId);
-        String code = claimCode(routine);
-        return new ShareLinkDto(code, linkFor(code));
+        String code = claimCode(routine, targets);
+        return new ShareLinkDto(code, linkFor(code), routine.isShareHasTargets());
     }
 
     /**
@@ -108,7 +109,7 @@ public class RoutineShareService {
     public void stopSharing(AccountAccess access, Long personId, Long routineId) {
         Routine routine = shareable(access, personId, routineId);
         if (routine.getShareCode() != null) {
-            routine.setShare(null, null);
+            routine.stopSharing();
             routineRepository.saveAndFlush(routine);
         }
     }
@@ -120,16 +121,21 @@ public class RoutineShareService {
      */
     @Transactional
     public String shareForExplore(Routine routine) {
-        return claimCode(routine);
+        return claimCode(routine, true);
     }
 
     // The routine's link, making one if it has none. Whichever request claims first wins and every
-    // other gets that same code (RoutineRepository#claimShareCode); the entity is re-read so this
-    // transaction sees the winner's code, not its own guess.
-    private String claimCode(Routine routine) {
+    // other gets that same code (RoutineRepository#claimShareCode); it is read back so this transaction
+    // sees the winner's code, not its own guess. The link alone: Hibernate can't refresh a routine whose steps have
+    // their lists loaded (SUBSELECT).
+    private String claimCode(Routine routine, boolean targets) {
         if (routine.getShareCode() == null) {
-            routineRepository.claimShareCode(routine.getId(), freshCode(), clock.instant());
-            entityManager.refresh(routine);
+            if (targets) {
+                routineService.readyPlan(routine);
+            }
+            routineRepository.claimShareCode(routine.getId(), freshCode(), clock.instant(), targets);
+            RoutineRepository.ShareLink link = routineRepository.findShareLinkById(routine.getId());
+            routine.setShare(link.getShareCode(), link.getSharedAt(), link.isShareHasTargets());
         }
         return routine.getShareCode();
     }
@@ -205,11 +211,11 @@ public class RoutineShareService {
 
     public SharedRoutineDto toShared(Routine routine, Optional<Creator> creator, Map<Long, String> imageKeys,
                                      Map<Long, ExerciseMuscles> muscles) {
-        return toShared(routine, routine.getShareCode(),
+        return toShared(routine, routine.getShareCode(), routine.isShareHasTargets(),
                 creator.map(Creator::getDisplayName).orElseGet(() -> links.sharedBy(routine)), creator, imageKeys, muscles);
     }
 
-    SharedRoutineDto toShared(Routine routine, String code, String sharedBy, Optional<Creator> creator,
+    SharedRoutineDto toShared(Routine routine, String code, boolean targets, String sharedBy, Optional<Creator> creator,
                               Map<Long, String> imageKeys, Map<Long, ExerciseMuscles> muscles) {
         RoutineCircuits.Placed placed = RoutineCircuits.of(routine);
         List<SharedRoutineDto.Step> steps = routine.getExercises().stream()
@@ -226,7 +232,8 @@ public class RoutineShareService {
                                     .toList(),
                             muscles.getOrDefault(exercise.getId(), ExerciseMuscles.NONE).primary(),
                             exercise.countsTowardMuscles(), exercise.getDistanceStyle(), exercise.getLoadType(),
-                            placed.of(step) == null ? null : placed.indexOf(step) + 1L);
+                            placed.of(step) == null ? null : placed.indexOf(step) + 1L,
+                            targets ? step.getPlan() : null);
                 })
                 .toList();
         return new SharedRoutineDto(code, routine.getName(), routine.getRoutineType(),
@@ -275,7 +282,7 @@ public class RoutineShareService {
         String label = creatorOf(source).map(Creator::getDisplayName)
                 .orElseGet(() -> links.sharedBy(source));
 
-        Routine copy = copyOf(access, source, target, label, new HashMap<>());
+        Routine copy = copyOf(access, source, target, label, new HashMap<>(), source.isShareHasTargets());
         copy.setSortOrder(listOrder.topOf(target));
         save(access, source, copy);
         return new AddSharedRoutineResult(routineService.single(access, target, copy), false);
@@ -284,8 +291,10 @@ public class RoutineShareService {
     /**
      * The adder's own copy of a routine, not saved yet: {@link #save} does that. {@code adderExercise} is the
      * exercise the adder uses for each of the source's, so several routines added together share theirs.
+     * {@code targets}: whether the link shows the plan's sets and reps, which the copy then has as its own.
      */
-    Routine copyOf(AccountAccess access, Routine source, Person target, String label, Map<Long, Exercise> adderExercise) {
+    Routine copyOf(AccountAccess access, Routine source, Person target, String label, Map<Long, Exercise> adderExercise,
+                   boolean targets) {
         // The original name, kept (Duet, D): the card's "From Pat S. · your copy" tells it apart.
         Routine copy = new Routine(target, source.getName(), access.userId());
         copy.setRoutineType(source.getRoutineType());
@@ -299,6 +308,7 @@ public class RoutineShareService {
             step.setSettings(sourceStep.getSettings());
             step.setSection(sourceStep.getSection());
             step.setSourceStepId(sourceStep.getId());
+            step.setPlan(targets ? sourceStep.getPlan() : null);
             step.setAlternatives(alternativesForAdder(access, sourceStep, adderExercise));
             copy.getExercises().add(step);
         }

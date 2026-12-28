@@ -157,6 +157,7 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
             Map.entry("ai_usage_daily.account_id", "cascades from its ai_connections row"),
             Map.entry("billing_events.account_id", "deleted per household"),
             Map.entry("program_people.person_id", "cascades from its program (program_id)"),
+            Map.entry("program_workout_targets.person_id", "cascades from its program (program_workout_id)"),
             Map.entry("routine_list_positions.person_id", "cascades from its routine (routine_id)"),
             // A family routine followed on several phones (V149): the group cascades from its
             // household, its members from the group. No FK to users, so a test login that started
@@ -276,6 +277,9 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
                 + " SELECT ?, 'Sweep program', 1, created_by_user_id, SYSUTCDATETIME() FROM routines WHERE id = ?", personId, routineId);
         long programId = jdbc.queryForObject("SELECT id FROM programs WHERE person_id = ?", Long.class, personId);
         jdbc.update("INSERT INTO program_workouts (program_id, week, position, routine_id) VALUES (?, 1, 0, ?)", programId, routineId);
+        jdbc.update("INSERT INTO program_workout_targets (program_workout_id, person_id, routine_step_id, position, target_reps)"
+                + " SELECT w.id, ?, s.id, 1, 8 FROM program_workouts w JOIN routine_exercises s ON s.routine_id = w.routine_id"
+                + " WHERE w.program_id = ?", personId, programId);
         jdbc.update("INSERT INTO program_people (program_id, person_id, started_at) VALUES (?, ?, SYSUTCDATETIME())", programId, personId);
         jdbc.update("UPDATE routines SET program_id = ? WHERE id = ?", programId, routineId);
         mockMvc.perform(put("/api/people/" + personId + "/body-weight-tracking")

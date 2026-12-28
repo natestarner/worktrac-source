@@ -289,6 +289,18 @@ describe('ExerciseDetail with a self-paced target', () => {
     await seeded({ weight: 50, reps: 12 });
   });
 
+  // Nate, 2026-12-28: "Log still starts at what each person last did, or at the plan's reps the first time."
+  it('shows a plan’s reps, and starts at last time, or at the plan’s the first time', async () => {
+    const plan = { count: 3, sets: [t(null, 6)], differ: false, plan: true };
+    const { unmount } = renderExerciseDetail({ target: plan });
+    expect(await screen.findByText('6 reps')).toBeInTheDocument();
+    await seeded({ weight: 50, reps: 10 });
+    unmount();
+    getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+    renderExerciseDetail({ target: plan });
+    await seeded({ weight: null, reps: 6 });
+  });
+
   // Suggested weights (utils/suggestedTarget.js has the rule; LogTab moves the target).
   describe('after every planned set was hit last time', () => {
     const onRaiseTarget = vi.fn();
@@ -1572,6 +1584,19 @@ describe('ExerciseDetail close-to-a-PR hint', () => {
     renderExerciseDetail();
 
     expect(await screen.findByText('2 more reps for an Est. 1RM PR')).toBeInTheDocument();
+  });
+
+  it("doesn't ask for more reps where a program's week has set the numbers, and still says a record is one", async () => {
+    bestOf135x10();
+    useAppState.mockReturnValue(typedDraft({ weight: 135, reps: 9 }));
+    const { unmount } = renderExerciseDetail({ weekPlanned: true });
+    await waitFor(() => expect(getExerciseSummary).toHaveBeenCalled());
+    await screen.findByText(/Est\. 1RM/);
+    expect(screen.queryByText(/more rep/)).toBeNull();
+    unmount();
+    useAppState.mockReturnValue(typedDraft({ weight: 135, reps: 12 }));
+    renderExerciseDetail({ weekPlanned: true });
+    expect(await screen.findByText('This would be an Est. 1RM PR')).toBeInTheDocument();
   });
 
   // 100 x 8 ties 95 x 10 at 126.7 with more on the bar, which logging it celebrates.

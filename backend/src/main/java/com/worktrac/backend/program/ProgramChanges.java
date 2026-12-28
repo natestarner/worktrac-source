@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * A copy of a program against the one it was added from: which workout is which, and what an update would do.
@@ -102,6 +103,31 @@ final class ProgramChanges {
 
     String noteAfter() {
         return copy.isEditedSinceCopy() ? copy.getNote() : source.getNote();
+    }
+
+    /**
+     * Each week's name and note: the creator's, unless the person has changed the copy. Theirs then stay, and
+     * only the weeks past their last one take the creator's.
+     */
+    Map<Integer, ProgramWeek> weeksAfter() {
+        if (!copy.isEditedSinceCopy()) {
+            return Map.copyOf(source.getWeeks());
+        }
+        int last = copy.getWorkouts().stream().mapToInt(ProgramWorkout::getWeek).max().orElse(0);
+        Map<Integer, ProgramWeek> out = new HashMap<>(copy.getWeeks());
+        source.getWeeks().forEach((week, text) -> {
+            if (week > last) {
+                out.put(week, text);
+            }
+        });
+        return out;
+    }
+
+    /** The weeks called or told something else, in order. */
+    List<Integer> renamedWeeks() {
+        Map<Integer, ProgramWeek> after = weeksAfter();
+        return Stream.concat(after.keySet().stream(), copy.getWeeks().keySet().stream()).distinct().sorted()
+                .filter(week -> !Objects.equals(after.get(week), copy.getWeeks().get(week))).toList();
     }
 
     /** The weeks whose own workouts come in another order, those that moved to or from it aside. */

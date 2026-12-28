@@ -20,6 +20,7 @@ public record RoutineUpdateDto(int version, String name, String sourceName, bool
     public static final String CHANGED = "changed";
     public static final String MOVED = "moved";
 
+    static final String TARGETS = "targets";
     static final String CIRCUIT = "circuit";
     static final String ALTERNATIVE = "alternative";
     static final String ALTERNATIVE_KEPT = "alternativeKept";
@@ -47,7 +48,8 @@ public record RoutineUpdateDto(int version, String name, String sourceName, bool
      * or, between rounds, "until_ready". An alternative (V182) is its exercise's name, in {@code to} when
      * added and in {@code from} when taken off: alternativeKept when the person does that one, which stays
      * theirs. alternativeNote is the exercise and its new note. circuit is which of circuitsNow it was in and which
-     * of circuitsThen it is in now, from 0, when that isn't the same circuit.
+     * of circuitsThen it is in now, from 0, when that isn't the same circuit. targets is the plan's sets and reps
+     * (V226) as {@link PlanTarget#text} writes them, null for none.
      */
     public record Detail(String field, String from, String to) {
     }

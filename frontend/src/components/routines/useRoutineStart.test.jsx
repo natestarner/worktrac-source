@@ -384,6 +384,25 @@ describe('useRoutineStart', () => {
     expect(counts()).toEqual([[7, slot(3, 23)], [8, slot(3, 23)], [9, undefined]]);
   });
 
+  it('gives each person in the player the numbers of their own week', () => {
+    const step = { id: 61, exerciseId: 11, targetWeight: 40, targetUnit: 'lb', targetReps: 10, ownTarget: true };
+    const timed = { ...FAMILY, routineType: 'timed', exercises: [step], lastTogether: [7, 8, 9] };
+    const week = (id, n, targetWeight) => ({ id, week: n, routineId: 4, targets: [{ stepId: 61, targetWeight, targetUnit: 'lb', targetReps: 8 }] });
+    const at = (entries) => [{ id: 3, timesAround: 1, workouts: [week(21, 1, 50), week(22, 2, 60)], mine: { startedAt: '2026-12-20T10:00:00Z', entries } }];
+    const did = [{ key: 'k', kind: 'DONE', lap: 1, week: 1, workoutId: 21, happenedAt: '2026-12-21T10:00:00Z' }];
+    for (const [id, programs] of [[7, at([])], [8, at(did)], [9, []]]) {
+      queryClient.setQueryData(queryKeys.programs(id), programs);
+      queryClient.setQueryData(queryKeys.routines(id), [timed]);
+    }
+    useAuth.mockReturnValue({ ...OWNER, account: { ...OWNER.account, earlyAccess: ['family_routines', 'timed_routines'] } });
+    mount();
+    act(() => start(timed));
+    fireEvent.click(screen.getByRole('button', { name: /^Start/ }));
+    const { steps, people } = timedPlay.start.mock.lastCall[0];
+    expect(people.map((p) => p.program?.workoutId)).toEqual([21, 22, undefined]);
+    expect([7, 8, 9].map((id) => steps[0].targets[id].weight)).toEqual([50, 60, 40]);
+  });
+
   it('counts as the next workout from the Routines tab too', () => {
     queryClient.setQueryData(queryKeys.programs(7), [{ id: 3, timesAround: 1, workouts: [{ id: 21, week: 1, routineId: 5 }], mine: { startedAt: '2026-12-20T10:00:00Z', entries: [] } }]);
     mount();

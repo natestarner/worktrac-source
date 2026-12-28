@@ -12,8 +12,12 @@ import com.worktrac.backend.membership.MemberPersonName;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.quota.QuotaService;
+import com.worktrac.backend.routine.PlanTarget;
 import com.worktrac.backend.routine.ProgramRoutines;
+import com.worktrac.backend.routine.ProgramStepTarget;
+import com.worktrac.backend.routine.ProgramTargets;
 import com.worktrac.backend.routine.Routine;
+import com.worktrac.backend.routine.RoutineExercise;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,11 +26,13 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
@@ -57,6 +63,7 @@ public class ProgramService {
     private final ProgramPersonRepository programPersonRepository;
     private final ProgramEntryRepository entryRepository;
     private final ProgramRoutines programRoutines;
+    private final ProgramTargets programTargets;
     private final PersonService personService;
     private final AccountRepository accountRepository;
     private final AccountMembershipRepository membershipRepository;
@@ -65,12 +72,13 @@ public class ProgramService {
 
     public ProgramService(ProgramRepository programRepository, ProgramPersonRepository programPersonRepository,
                           ProgramEntryRepository entryRepository, ProgramRoutines programRoutines,
-                          PersonService personService, AccountRepository accountRepository,
+                          ProgramTargets programTargets, PersonService personService, AccountRepository accountRepository,
                           AccountMembershipRepository membershipRepository, QuotaService quotaService, Clock clock) {
         this.programRepository = programRepository;
         this.programPersonRepository = programPersonRepository;
         this.entryRepository = entryRepository;
         this.programRoutines = programRoutines;
+        this.programTargets = programTargets;
         this.personService = personService;
         this.accountRepository = accountRepository;
         this.membershipRepository = membershipRepository;
@@ -117,6 +125,9 @@ public class ProgramService {
         Map<Long, String> names = programs.stream().noneMatch(Program::isFamily) ? Map.of()
                 : membershipRepository.findPersonNamesByUser(access.accountId()).stream()
                         .collect(Collectors.toMap(MemberPersonName::userId, MemberPersonName::personName, (a, b) -> a));
+        List<Long> programIds = programs.stream().map(Program::getId).toList();
+        Map<Long, List<ProgramStepTarget>> own = programTargets.of(person.getId(), programIds);
+        Map<Long, Map<Long, PlanTarget>> plans = programTargets.plansOf(programIds);
         List<Long> sourceIds = programs.stream().map(Program::getSourceProgramId).filter(Objects::nonNull).distinct().toList();
         Map<Long, Program> sources = sourceIds.isEmpty() ? Map.of()
                 : programRepository.findSharedByIdIn(sourceIds).stream()
@@ -134,14 +145,16 @@ public class ProgramService {
                     program.isFamily(), maker == null ? null : names.get(maker),
                     maker != null && maker.equals(access.userId()),
                     editable, program.getVersion(),
-                    program.getWorkouts().stream().map(ProgramDto.Workout::from).toList(),
+                    program.getWorkouts().stream().map(w -> ProgramDto.Workout.from(w, own.get(w.getId()),
+                            ProgramTargets.asSteps(plans.get(w.getId())))).toList(),
                     row == null ? null : new ProgramDto.Mine(row.getStartedAt(), row.getEndedAt(),
                             row.getTrainingDays(), entries.getOrDefault(row.getId(), List.of())),
                     access.membersSeeEveryone() ? doing.getOrDefault(program.getId(), List.of()) : List.of(),
                     canShare, canShare ? program.getShareCode() : null, program.getSourceName(),
                     source == null ? null : source.getShareCode(),
                     // Whether the link works is asked only of one that is behind, as for a routine.
-                    editable && source != null && program.isBehind(source.getVersion()) && isLive(source));
+                    editable && source != null && program.isBehind(source.getVersion()) && isLive(source),
+                    ProgramDto.weeksOf(program));
         }).toList();
     }
 
@@ -154,8 +167,9 @@ public class ProgramService {
         quotaService.requireProgramCapacity(access.accountId(), person.getId(),
                 programRepository.countByPerson_Id(person.getId()));
         Program program = new Program(person, request.name().trim(), access.userId(), clock.instant());
-        write(access, person, program, request);
+        List<ProgramWorkout> rows = write(access, person, program, request);
         programRepository.saveAndFlush(program);
+        writeTargets(person, program, request, rows, Set.of());
         return single(access, person, program);
     }
 
@@ -191,7 +205,10 @@ public class ProgramService {
         return programRepository.saveAndFlush(program);
     }
 
-    /** Weeks run 1, 2, 3 with none missing, and places 0, 1, 2 in each: a week left with no workouts is gone. */
+    /**
+     * Weeks run 1, 2, 3 with none missing, and places 0, 1, 2 in each: a week left with no workouts is gone, and
+     * its name and note with it.
+     */
     static void arrange(Program program) {
         List<ProgramWorkout> workouts = program.getWorkouts();
         workouts.sort(Comparator.comparingInt(ProgramWorkout::getWeek).thenComparingInt(ProgramWorkout::getPosition));
@@ -201,6 +218,13 @@ public class ProgramService {
             int week = weeks.indexOf(workout.getWeek()) + 1;
             workout.moveTo(week, placed.merge(week, 1, Integer::sum) - 1);
         }
+        Map<Integer, ProgramWeek> named = new HashMap<>();
+        program.getWeeks().forEach((week, text) -> {
+            if (weeks.contains(week) && !text.isEmpty()) {
+                named.put(weeks.indexOf(week) + 1, text);
+            }
+        });
+        program.setWeeks(named);
     }
 
     @Transactional
@@ -210,17 +234,22 @@ public class ProgramService {
         requireMayChange(access, program, "Only whoever manages this family program can change it.");
         String before = contentOf(program);
         Set<Long> workoutsBefore = workoutIds(program);
-        write(access, person, program, request);
-        if (!before.equals(contentOf(program))) {
+        List<ProgramWorkout> rows = write(access, person, program, request);
+        boolean contentChanged = !before.equals(contentOf(program));
+        if (contentChanged) {
             program.markContentChanged();
         }
         saveChanged(access, program, workoutsBefore);
+        if (writeTargets(person, program, request, rows, workoutsBefore) && !contentChanged) {
+            program.markPlanChanged();
+        }
         return single(access, person, program);
     }
 
     /** After any change to what a program holds. {@code workoutsBefore}: {@link #workoutIds} from before it. */
     void saveChanged(AccountAccess access, Program program, Set<Long> workoutsBefore) {
-        programRepository.saveAndFlush(program);
+        // Not a save: that would put copies of the workouts added here in the program, and leave these with no ids.
+        programRepository.flush();
         if (program.isFamily()) {
             programRoutines.shareWithFamily(access, routinesOf(program));
         }
@@ -267,7 +296,9 @@ public class ProgramService {
 
     // The rows keep their workouts by id, whatever week or place they move to, so what people did stays
     // with them (RoutineService#keepSteps does the same for a routine's steps).
-    private void write(AccountAccess access, Person person, Program program, ProgramRequest request) {
+    //
+    // Answers each of the request's rows as the workout it is now, in the request's order.
+    private List<ProgramWorkout> write(AccountAccess access, Person person, Program program, ProgramRequest request) {
         program.setName(request.name().trim());
         program.setNote(request.note());
         program.setTimesAround(request.timesAround());
@@ -277,6 +308,7 @@ public class ProgramService {
         Map<Long, ProgramWorkout> unclaimed = program.getWorkouts().stream()
                 .collect(Collectors.toMap(ProgramWorkout::getId, workout -> workout));
         List<ProgramWorkout> added = new ArrayList<>();
+        List<ProgramWorkout> rows = new ArrayList<>();
         int place = 0;
         for (ProgramRequest.Workout row : request.workouts()) {
             Routine routine = routines.get(row.routineId());
@@ -287,10 +319,73 @@ public class ProgramService {
             }
             workout.setRoutine(routine);
             workout.moveTo(row.week(), place++);
+            rows.add(workout);
         }
         program.getWorkouts().removeAll(unclaimed.values());
         program.getWorkouts().addAll(added);
+        if (request.weeks() != null) {
+            Map<Integer, ProgramWeek> sent = new HashMap<>();
+            request.weeks().forEach(week -> sent.putIfAbsent(week.week(), ProgramWeek.of(week.name(), week.note())));
+            program.setWeeks(sent);
+        }
         arrange(program);
+        return rows;
+    }
+
+    // This person's own numbers for each workout that says any (V223), once the workouts have their ids. What they
+    // aim for is the plan's (V227) wherever they are the one planning, by RoutineService#update's rules. Whether the
+    // plan changed.
+    private boolean writeTargets(Person person, Program program, ProgramRequest request, List<ProgramWorkout> rows,
+                                 Set<Long> workoutsBefore) {
+        Map<Long, Map<Long, PlanTarget>> before = programTargets.setsAndReps(person.getId(), program.getId());
+        Map<Long, List<ProgramStepTarget>> sent = new HashMap<>();
+        Map<Long, Set<Long>> steps = new HashMap<>();
+        for (int i = 0; i < rows.size(); i++) {
+            List<ProgramStepTarget> targets = request.workouts().get(i).targets();
+            if (targets != null) {
+                sent.put(rows.get(i).getId(), targets);
+                steps.put(rows.get(i).getId(), targets.isEmpty() ? Set.of() : rows.get(i).getRoutine().getExercises().stream()
+                        .map(RoutineExercise::getId).collect(Collectors.toSet()));
+            }
+        }
+        programTargets.write(person.getId(), program.getId(), sent, steps);
+
+        Map<Long, Map<Long, PlanTarget>> now = programTargets.setsAndReps(person.getId(), program.getId());
+        Map<Long, Map<Long, PlanTarget>> held = programTargets.plansOf(List.of(program.getId()));
+        boolean plans = makerOf(program).getId().equals(person.getId());
+        boolean plansCopied = plans && (program.isFamily() || program.getShareCode() != null);
+        Map<Long, Map<Long, PlanTarget>> next = new HashMap<>();
+        for (int i = 0; i < rows.size(); i++) {
+            ProgramWorkout workout = rows.get(i);
+            Long id = workout.getId();
+            boolean isNew = !workoutsBefore.contains(id);
+            if (!isNew && !(workout.getSourceWorkoutId() == null ? plans : plansCopied)) {
+                continue;
+            }
+            Map<Long, PlanTarget> copied = isNew ? copied(request.workouts().get(i).plan()) : held.getOrDefault(id, Map.of());
+            Map<Long, PlanTarget> planned = new LinkedHashMap<>();
+            for (RoutineExercise step : workout.getRoutine().getExercises()) {
+                PlanTarget plan = PlanTarget.after(copied.get(step.getId()), before.getOrDefault(id, Map.of()).get(step.getId()),
+                        now.getOrDefault(id, Map.of()).get(step.getId()));
+                if (plan != null) {
+                    planned.put(step.getId(), plan);
+                }
+            }
+            next.put(id, planned);
+        }
+        programTargets.writePlan(program.getId(), next);
+        return next.entrySet().stream().anyMatch(workout -> !workout.getValue().equals(held.getOrDefault(workout.getKey(), Map.of())));
+    }
+
+    // A workout that is a copy of another in the same program brings the plan's numbers with it.
+    private static Map<Long, PlanTarget> copied(List<ProgramTargets.PlanStep> sent) {
+        Map<Long, PlanTarget> plan = new HashMap<>();
+        for (ProgramTargets.PlanStep step : sent == null ? List.<ProgramTargets.PlanStep>of() : sent) {
+            if (step.plan() != null) {
+                plan.putIfAbsent(step.stepId(), step.plan());
+            }
+        }
+        return plan;
     }
 
     /** What a copy of this program carries, as one comparable string (RoutineService#contentOf). */
@@ -301,6 +396,9 @@ public class ProgramService {
             out.append('|').append(workout.getId()).append(':').append(workout.getWeek()).append(':')
                     .append(workout.getRoutine().getId());
         }
+        // A week's name and note, never anybody's own numbers. The plan's change its version by themselves (#update).
+        new TreeMap<>(program.getWeeks()).forEach((week, text) ->
+                out.append("|w").append(week).append(':').append(text.name()).append(':').append(text.note()));
         return out.toString();
     }
 

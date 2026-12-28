@@ -61,7 +61,7 @@ public class RoutineUpdateService {
         Person person = personService.requireWritablePerson(personId, access);
         Routine copy = requireOwnCopy(access, person, routineId);
         Routine source = requireLiveSource(copy);
-        RoutineChanges changes = RoutineChanges.between(copy, source);
+        RoutineChanges changes = RoutineChanges.between(copy, source, source.isShareHasTargets());
         return new RoutineUpdateDto(source.getVersion(), copy.getName(), copy.getSourceName(),
                 copy.isEditedSinceCopy(), changes.routineDetails(),
                 changes.steps(imageRepository.forExercises(RoutineShareService.exerciseIds(List.of(copy, source))),
@@ -83,24 +83,25 @@ public class RoutineUpdateService {
                     CHANGED_AGAIN);
         }
 
-        take(access, copy, source, new HashMap<>());
+        take(access, copy, source, new HashMap<>(), source.isShareHasTargets());
         // It has changed, for anybody who added a program of this person's with it in.
-        routineRepository.markProgramsChanged(copy.getId());
+        routineRepository.markProgramsChanged(copy.getId(), true);
         return routineService.single(access, person, copy);
     }
 
     /**
      * Makes the copy match its source, and saves it. {@code own} is the person's exercise for each of the
      * source's, added to as steps need more, so several routines updated together share theirs.
+     * {@code targets}: whether the link shows the plan's sets and reps. The person's own stay over them.
      */
-    void take(AccountAccess access, Routine copy, Routine source, Map<Long, Exercise> own) {
-        String before = RoutineService.contentOf(copy);
-        RoutineChanges changes = RoutineChanges.between(copy, source);
+    void take(AccountAccess access, Routine copy, Routine source, Map<Long, Exercise> own, boolean targets) {
+        String before = RoutineService.contentOf(copy) + RoutineService.planOf(copy);
+        RoutineChanges changes = RoutineChanges.between(copy, source, targets);
         copy.setName(changes.nameAfter());
         copy.setRoutineType(source.getRoutineType());
-        takeSteps(access, copy, source, changes, own);
+        takeSteps(access, copy, source, changes, own, targets);
         RoutineCircuits.copyOnto(source, copy, true);
-        if (!before.equals(RoutineService.contentOf(copy))) {
+        if (!before.equals(RoutineService.contentOf(copy) + RoutineService.planOf(copy))) {
             copy.markContentChanged();
         }
         copy.markUpdatedFromSource(source.getVersion(), !copy.getName().equals(source.getName()));
@@ -110,7 +111,7 @@ public class RoutineUpdateService {
     // As RoutineService#keepSteps does it: a kept step's row is changed in place, never taken out and
     // put back, or orphanRemoval would delete it.
     private void takeSteps(AccountAccess access, Routine copy, Routine source, RoutineChanges changes,
-                           Map<Long, Exercise> own) {
+                           Map<Long, Exercise> own, boolean targets) {
         // The copy's own exercise for each of the source's, so a second step of an exercise already in
         // the copy uses the same one, whatever the person has since called it.
         for (int i = 0; i < source.getExercises().size(); i++) {
@@ -142,6 +143,9 @@ public class RoutineUpdateService {
             step.setSettings(from.getSettings());
             step.setSection(from.getSection());
             step.setSourceStepId(from.getId());
+            if (targets) {
+                step.setPlan(from.getPlan());
+            }
             step.setAlternatives(shareService.alternativesForAdder(access, from, own));
         }
         copy.getExercises().removeAll(changes.removed());

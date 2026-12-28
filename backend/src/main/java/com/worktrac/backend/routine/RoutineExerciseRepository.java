@@ -22,6 +22,10 @@ public interface RoutineExerciseRepository extends JpaRepository<RoutineExercise
             + "WHERE s.routine.id IN :ids")
     List<RoutineExercise> fetchAlternativesOf(@Param("ids") Collection<Long> ids);
 
+    /** The same for the reps of their planned sets (V226). */
+    @Query("SELECT s FROM RoutineExercise s LEFT JOIN FETCH s.laterSets WHERE s.routine.id IN :ids")
+    List<RoutineExercise> fetchPlannedSetsOf(@Param("ids") Collection<Long> ids);
+
     // The steps where this exercise stands in for the step's own: the ones this person chose it at first
     // (V183), then the ones that offer it (V182), each in the routine's order.
     @Query("SELECT s.id FROM RoutineExercise s WHERE s.routine.id = :routineId AND ("

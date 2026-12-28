@@ -11,11 +11,14 @@ import java.util.List;
  * accepts a change they weren't shown. {@code nameTo} and {@code timesTo} are null when they stay as they are.
  *
  * @param noteChanged    the program's own note is another one now
+ * @param weeks          the weeks whose name or note becomes another one
+ * @param targetWeeks    the weeks that ask for other sets or reps (V227)
  * @param reorderedWeeks the weeks whose workouts come in another order
  */
 public record ProgramUpdateDto(int version, String sourceName, String nameTo, int timesFrom, Integer timesTo,
                                boolean noteChanged, List<Workout> workouts, List<Integer> reorderedWeeks,
-                               List<ChangedRoutine> routines) {
+                               List<ChangedRoutine> routines, List<WeekText> weeks,
+                               List<Integer> targetWeeks) {
 
     static final String ADDED = "added";
     static final String REMOVED = "removed";
@@ -30,6 +33,10 @@ public record ProgramUpdateDto(int version, String sourceName, String nameTo, in
      * @param toName   a replaced one's new routine, else null
      */
     public record Workout(String kind, int week, Integer fromWeek, String name, String toName) {
+    }
+
+    /** @param name the week's name from now on, null for none; the same as {@code was} when only its note changed */
+    public record WeekText(int week, String name, String was) {
     }
 
     /** @param edited the person has changed this one themselves, and the update replaces that */

@@ -8,6 +8,7 @@ import { currentPeople, PLAYING, REVIEW, segmentsOf } from './timedPlay';
 import { reviewRows, rowSet } from './timedReview';
 import { doingAt } from './stepAlternatives';
 import { formatTarget } from './formatSet';
+import { shownPlayTarget } from './planTargets';
 import { resolveExerciseId } from '../lib/exerciseIdMap';
 
 const roundRestOf = (routine) => ({ seconds: routine.roundRestSeconds ?? null, untilReady: routine.roundRestUntilReady === true });
@@ -33,7 +34,8 @@ function comingUp(steps, { step, before }) {
 }
 
 function playOf(run, { personId, unit, exerciseOf }) {
-  // Each step as the review would save it had it been done: the person's own targets, else not recorded.
+  // Each step as the review would save it had it been done: the person's own targets, else not recorded
+  // (a plan's reps are shown, never saved).
   const rows = reviewRows({ steps: run.steps, swaps: run.swaps, results: {} }, personId, { exerciseOf, defaultUnit: unit });
   return {
     segments: segmentsOf(run.steps, run.roundRest).map((segment) => ({
@@ -47,7 +49,7 @@ function playOf(run, { personId, unit, exerciseOf }) {
         exerciseId: resolveExerciseId(row.exerciseId),
         name: row.exerciseName,
         ...turnOf({ circuit: run.steps[i].circuit, round: row.round }),
-        target: target ? formatTarget({ targetWeight: target.weight, targetReps: target.reps, targetUnit: target.unit }) : null,
+        target: target ? formatTarget(shownPlayTarget(target)) : null,
         hold: row.timed,
         weight: set.weight,
         unit: set.unit,

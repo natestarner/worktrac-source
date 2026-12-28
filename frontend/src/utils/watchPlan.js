@@ -15,6 +15,8 @@ import { recentExerciseIds } from './recentExercises';
 import { isTimedRoutine, stepTarget, stepTargetText } from './timedSteps';
 import { loopAt } from './routineLoops';
 import { formatTarget } from './formatSet';
+import { openingTarget } from './planTargets';
+import { programWorkoutOf } from './programPlan';
 import { resolveRestTargetSeconds } from './restTarget';
 import { watchPlay } from './watchTimed';
 
@@ -155,8 +157,9 @@ export function runsOnWatch(routine) {
   return steps.length > 0 && steps.every((s) => known(s.exerciseId));
 }
 
-// `loop` is a superset or circuit to go around (routineLoops.js), by where its first step is.
-function aimsOf(step, exercise, unit, loop) {
+// A plan's reps (planTargets.js) are shown, and open the sets only of somebody who has never done the exercise
+// (`isNew`), as on the Log screen. `loop` is a superset or circuit to go around (routineLoops.js), by where its first step is.
+function aimsOf(step, exercise, unit, loop, isNew) {
   const target = stepTarget(step, exercise, loop?.rounds);
   const group = loop ? { sets: loop.rounds, ...(loop.around ? { loop: loop.steps[0] } : {}) } : {};
   if (!target) return { target: null, ...group };
@@ -165,13 +168,13 @@ function aimsOf(step, exercise, unit, loop) {
     sets: target.count,
     aims: target.sets.map((t) => ({
       weight: t.targetWeight == null ? null : inUnit(t.targetWeight, t.targetUnit, unit),
-      reps: t.targetReps,
+      reps: openingTarget(target, t, !isNew).targetReps,
     })),
     ...group,
   };
 }
 
-function watchRoutine(routine, { person, unit, exercisesById, playsTimed, nextIn }) {
+function watchRoutine(routine, { person, unit, exercisesById, playsTimed, isNew, nextIn }) {
   const timed = playsTimed && isTimedRoutine(routine);
   const steps = routine.exercises.map((step, i) => {
     const exerciseId = resolveExerciseId(step.exerciseId);
@@ -185,7 +188,7 @@ function watchRoutine(routine, { person, unit, exercisesById, playsTimed, nextIn
       // An untimed routine's target also says how many sets and what each starts from, which the Watch
       // fills in by the Log screen's rule (WatchWorkout.draft). `aims` has one entry per set, or the one
       // that is for every set.
-      ...(isTimedRoutine(routine) ? { target: formatTarget(step) } : aimsOf(step, exercise, unit, loopAt(routine, i))),
+      ...(isTimedRoutine(routine) ? { target: formatTarget(step) } : aimsOf(step, exercise, unit, loopAt(routine, i), isNew(step.exerciseId))),
       ...noteOf(step.note),
     };
   });
@@ -215,6 +218,7 @@ export function watchPerson({
   const usable = routines.filter(runsOnWatch);
   const current = active?.run ? usable.find((r) => String(r.id) === String(active.run.routineId)) : null;
   const inPlayer = !!current && playsTimed && isTimedRoutine(current);
+  const isNew = (exerciseId) => !lastKnownNumbers(history, exerciseId, session?.id ?? null).counted;
   const recent = recentExerciseIds(history).filter(known).map(resolveExerciseId);
   const liked = favorites.filter(known).map(resolveExerciseId);
   const shown = recent.slice(0, RECENT_SHOWN);
@@ -228,7 +232,7 @@ export function watchPerson({
     rest: person.restTimerEnabled !== false,
     restTarget: resolveRestTargetSeconds({ person }),
     active: current && (!inPlayer || timed)
-      ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).filter(isWorkingSet).map(stepSet), timed: inPlayer ? timed : null }
+      ? { run: { ...active.run, routineId: current.id, ...programWorkoutOf(active.run) }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).filter(isWorkingSet).map(stepSet), timed: inPlayer ? timed : null }
       : null,
     workout: workoutNow(session, entries),
     // In the order the picker shows them.
@@ -238,6 +242,6 @@ export function watchPerson({
       { title: 'Start with one of these', ids: shown.length || liked.length ? [] : starters.filter(known) },
     ].filter((list) => list.ids.length > 0),
     numbers: numbers({ history, liveSessionId: session?.id ?? null, entries, unit, ids, most: Math.min(EXERCISES_WITH_NUMBERS, Math.ceil(NUMBERS_IN_ALL / peopleCount)), notes: new Map(Object.entries(notes).map(([id, note]) => [Number(id), note])) }),
-    routines: usable.map((r) => watchRoutine(r, { person, unit, exercisesById, playsTimed, nextIn })),
+    routines: usable.map((r) => watchRoutine(r, { person, unit, exercisesById, playsTimed, isNew, nextIn })),
   };
 }

@@ -40,6 +40,9 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **Rows are occurrences with their own keys**, never exercise ids; keys are never reused.
 - **Targets ride along on every save**, or a rename wipes them. On a self-paced routine they are one
   quiet "Your targets: Add" row until asked for (`splitTargets`, `listLength`).
+- **A range of reps** (V221, `target_reps_max`, "6 to 8") is the reps plus a top, null for one number. A save without
+  the field keeps it while the reps stay the same (`TargetValues#over`). `StepTargets.jsx` is the one set of boxes.
+- A step's note and hold time show on Log in a self-paced routine too, not only in the player.
 - **Look exercises up with the CATALOG row winning** over the person's list, which has no picture or
   muscles.
 - The add screen adds in the order ticked and doesn't take focus. Builder screens hide the chrome.
@@ -102,15 +105,14 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **Null in a request means "leave it"** (`family`, `routineType`, rounds, sections): older builds
   don't send them. With no type sent, never write step settings.
 - **`RoutineTargets` is the one writer of `routine_step_targets`**, the one home for targets. Of the
-  old `routine_exercises` columns only `target_reps` lives, as a family step's `sharedReps`. Nothing
+  old `routine_exercises` columns only `target_reps` lives, as the first set of the plan (below). Nothing
   touches another person's row.
 - **A different target per round: `routine_step_target_sets` (V176) holds rounds 2 and up**, round 1 stays
   on the target row. `targetSets` null in a save keeps them (older apps), unless that step's one target
   changed; `[]` clears them. Read `data-model-reference.md`, "A different target each round".
 - **A self-paced target has a number of sets: `routine_step_targets.set_count` (V180), 1 to 20.** In a save,
   `targetSetCount` null keeps it (older apps) and 0 clears it. Sets 2 and up use the V176 rows. A set is a
-  goal, never a step: Next works at any count. **`timedSteps.js#stepTarget` is the one reader**, own
-  targets only.
+  goal, never a step: Next works at any count. **`timedSteps.js#stepTarget` is the one reader.**
 - **Two routine writes queue offline: `KEEP_STEP_CHOICE` and `RAISE_TARGET`** (a suggested weight taken, or its Undo). Both
   answer 204 for a step that has gone. A raise moves a target only if it still reads `from`, and never makes one.
 - **`people.suggest_weights` (V197) null means nobody chose**: on, except for a trainer's client. `PersonService#suggestsWeights`
@@ -130,7 +132,12 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
   chosen exercise, sets and reps carry, **weight never**, reps never between a hold and reps.
 - **`utils/stepAlternatives.js` is the only place that puts a choice on a step.** Screens that run a routine read
   `stepAsDone` / `routineAsDone`; the builder reads `writtenStep`. The DTO's old fields stay the step's own.
-- The DTO shows a person's own target, else on a family routine `sharedReps` (its maker's), never a weight.
+- **The routine's own sets and reps are its PLAN** (`PlanTarget`, V226; a program week's, V227), never a weight. They
+  follow the maker's targets at a SAVE of the routine, never a raise or `saveTargets`. Read "A plan's sets and reps" in
+  `data-model-reference.md` before touching them.
+- **`utils/planTargets.js` is the only place a plan becomes a Target.** Own reps win whole; Log opens at last time, or
+  at the plan's reps the first time; the review never fills them in; nothing raises them (Nate, 2026-12-28).
+- The DTO's old target fields are the person's own, else on a family routine the plan's first reps, for older apps.
 - Sharing places a row on every other list; unsharing deletes them. `person_id` is a soft reference, so
   `PersonService.remove` cleans up targets and positions. `created_by_user_id` is cleared before a
   login is deleted.
@@ -165,7 +172,7 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - Starting a timed routine starts or joins the workout (`START_WORKOUT`). Discard ends it only if the
   routine opened it and nothing is in it.
 - **Weight and reps come ONLY from the person's OWN target**, never their last set, another person's
-  target or the creator's reps.
+  target or the plan's reps, which the player shows (`target.plan`) and the review still asks for.
 - **An unknown number is marked, never required**: `weightNotRecorded` / `repsNotRecorded`, never a
   plain 0.
 - Each write is keyed `review-<runKey>-<step>`. A review is never saved without the person.

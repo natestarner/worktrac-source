@@ -9,7 +9,7 @@
 // routine they are kept, hidden, for when Timed goes back on.
 
 import { formatRestTime } from './datetime';
-import { formatTarget, sameTarget, targetSetsText } from './formatSet';
+import { formatTarget, repRange, sameTarget, targetSetsText } from './formatSet';
 import { LOAD_EXTERNAL, loadTypeOf } from './exerciseLoad';
 
 export const COUNTDOWN = 'countdown';
@@ -384,25 +384,43 @@ export function setCountOf(step) {
 // What a person aims for at one step of a self-paced routine, or null for no target:
 //   { count, sets, differ }
 // `count` is the number of sets or null (above); `sets` one { targetWeight, targetReps, targetUnit } per
-// set, or the one that is for every set. Each holds only what the exercise asks for (targetFieldsFor), so a
-// target can be a number of sets and nothing more (a plank). Someone else's is never a target: a family
-// routine sends a person with none of their own its creator's reps, with `ownTarget: false`.
+// set, or the one that is for every set, with the top of a range of reps as `targetRepsMax` (V221). Each holds only what the exercise asks for (targetFieldsFor), so a
+// target can be a number of sets and nothing more (a plank). `plan: true` where the reps are the plan's and not the
+// person's own (planTargets.js, which put them on the step). A step it hasn't been through says `ownTarget: false`
+// with the creator's reps on it, as a family routine has sent them to older builds: those are no target.
+//
+// A hold's time (`targetSeconds`) is the step's own, so it is there for everyone, with or without a target of
+// theirs: the time the routine gives it, which is all "0:45" on somebody's plan ever meant.
 //
 // In a superset or circuit (`rounds`, routineLoops.js) its rounds are the number of sets, and a target that is
 // only a number of sets is none: the rounds say it.
 export function stepTarget(step, exercise, rounds = 1) {
-  if (!step || step.ownTarget === false) return null;
+  if (!step) return null;
+  const seconds = holdSeconds(step, exercise);
+  const theirs = step.ownTarget === false ? {} : step;
+  if (theirs !== step && seconds == null) return null;
   const fields = exercise ? targetFieldsFor(exercise) : { weight: true, reps: true };
-  const asked = (t) => ({
-    targetWeight: fields.weight ? (t.targetWeight ?? null) : null,
-    targetReps: fields.reps ? (t.targetReps ?? null) : null,
-    targetUnit: fields.weight ? (t.targetUnit ?? null) : null,
-  });
-  const count = rounds > 1 ? rounds : setCountOf(step);
-  const each = ifDiffering(targetsFor(step, count)?.map(asked));
-  const sets = each ?? [asked(step)];
+  const asked = (t) => {
+    const { low, high } = fields.reps ? repRange(t) : {};
+    return {
+      targetWeight: fields.weight ? (t.targetWeight ?? null) : null,
+      targetReps: low ?? null,
+      ...(high != null ? { targetRepsMax: high } : {}),
+      targetUnit: fields.weight ? (t.targetUnit ?? null) : null,
+      ...(seconds != null ? { targetSeconds: seconds } : {}),
+    };
+  };
+  const count = rounds > 1 ? rounds : setCountOf(theirs);
+  const each = ifDiffering(targetsFor(theirs, count)?.map(asked));
+  const sets = each ?? [asked(theirs)];
   if ((count == null || rounds > 1) && sets.every((set) => formatTarget(set) == null)) return null;
-  return { count, sets, differ: each != null };
+  return { count, sets, differ: each != null, ...(step.planTarget ? { plan: true } : {}) };
+}
+
+// How long a self-paced routine says to hold a step (or run, or row), or null. Only for an exercise measured in
+// time: a rep exercise's countdown belongs to the timed player.
+export function holdSeconds(step, exercise) {
+  return isTimeExercise(exercise ?? step) && countsDown(step) ? step.durationSeconds : null;
 }
 
 // The target for the next set at a step with `done` sets logged there, or null once every set has been
@@ -429,7 +447,7 @@ export function stepTargetText(step, exercise, rounds = 1) {
   return [target.count != null && rounds < 2 ? setsLabel(target.count) : null, formatTarget(target.sets[0])].filter(Boolean).join(' · ');
 }
 
-// What a routine's own page says a person aims for at a timed step, or null: only their own (stepTarget says why).
+// What a routine's own page says a person aims for at a timed step, or null.
 export function timedTargetText(step, exercise, rounds) {
   return step.ownTarget === false ? null : targetText(step, exercise, rounds);
 }
@@ -444,6 +462,7 @@ function targetText(step, exercise, rounds) {
     targetWeight: fields.weight ? step.targetWeight : null,
     targetUnit: step.targetUnit,
     targetReps: fields.reps ? step.targetReps : null,
+    targetRepsMax: fields.reps ? step.targetRepsMax : null,
   });
 }
 

@@ -11,6 +11,8 @@ export function programUpdateGroups(update) {
     update.noteChanged && { kind: 'changed', name: 'Note', details: ['A new one.'] },
     ...update.routines.map((r) => ({ kind: 'changed', name: r.name, details: [countsText(r.changes), r.edited && EDITED].filter(Boolean) })),
     ...merged(update.workouts),
+    ...(update.weeks ?? []).map((w) => ({ kind: 'changed', name: `Week ${w.week}`, details: [weekWords(w)] })),
+    (update.targetWeeks ?? []).length > 0 && { kind: 'changed', name: 'Sets and reps', details: [weeksText(update.targetWeeks)] },
     ...update.reorderedWeeks.map((week) => ({ kind: 'moved', name: `Week ${week}`, details: ['In a new order'] })),
   ].filter(Boolean);
   return UPDATE_GROUPS.map((group) => ({ ...group, rows: rows.filter((row) => row.kind === group.kind) })).filter(
@@ -19,6 +21,12 @@ export function programUpdateGroups(update) {
 }
 
 const EDITED = 'You’ve changed this one. Updating replaces your changes.';
+
+// A week's name, or the note under it.
+function weekWords({ name, was }) {
+  if ((name ?? null) === (was ?? null)) return 'A new note.';
+  return name ? `Now ${name}` : 'No name now.';
+}
 
 function timesText(times) {
   return times === 1 ? 'Once' : `${times} times`;

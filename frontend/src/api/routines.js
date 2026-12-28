@@ -14,6 +14,8 @@ export function listRoutines(personId) {
 //
 // Each entry: { id?, exerciseId, targetWeight?, targetReps?, targetUnit?, targetSets?, targetSetCount? }. `targetSets` (V176) is
 // every round's target where they differ, [] where they don't; left out, the server keeps what it has.
+// `targetRepsMax` (V221), on an entry and on each of its sets, is the top of a range of reps, 0 for one number; left
+// out, the server keeps the range it has unless the reps under it changed.
 // `targetSetCount` (V180) is a self-paced routine's number of sets, 0 for none; left out, the same.
 // `id` (phase 1d) is the step's own id when
 // it already exists, so a reorder keeps each step's identity; omit it for a new step.

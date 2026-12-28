@@ -85,6 +85,8 @@ struct RoutineRun: Codable, Equatable {
     let startedAt: String?
     let groupKey: String?
     var stepId: Int?
+    /// The program workout it was started from, sent back with its sets: they aim for that week's own numbers.
+    var programWorkoutId: Int?
 }
 
 struct WatchRoutine: Codable, Equatable {

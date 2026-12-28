@@ -94,6 +94,7 @@ import {
 } from '../../utils/distance';
 import { bestInUnit, distancePrHint } from '../../utils/distancePrHint';
 import { formatSetSpaced, formatTarget, sameTarget } from '../../utils/formatSet';
+import { openingTarget } from '../../utils/planTargets';
 import { formatStepTarget, setsLabel, targetForNextSet } from '../../utils/timedSteps';
 import CappedSetPills from './CappedSetPills';
 import { shortPersonName } from '../../utils/shortPersonName';
@@ -198,6 +199,7 @@ export default function ExerciseDetail({
   // Moves that target ({ weight, reps, unit } from, to): a suggested weight taken, or its Undo. Null when
   // this login can't.
   onRaiseTarget = null,
+  weekPlanned = false,
   // Optional: called with a set's row when it is deleted, so its routine step can count one fewer.
   onSetDeleted,
   // A logged set marked as a warm-up, or not one after all: (set, warmup).
@@ -234,6 +236,8 @@ export default function ExerciseDetail({
   // The account-wide muscle highlighter switch: the strip's thumbnail and the About sheet's diagram.
   const muscleMap = useMuscleMap();
   const activePersonFirstName = people.length >= 2 ? shortPersonName(people.find((p) => p.id === personId), people) : null;
+  // What a self-paced routine says about this step ("2 reps in reserve. Pause on the chest."), under the target.
+  const stepNote = prescribedTimed ? null : prescribed?.note?.trim() || null;
   // The Target line, for a TIMED routine followed here rather than in the player:
   // "6:00 · 135 lb × 10 · rest 1:00 · Easy pace" (timedSteps.js#formatStepTarget).
   const targetLabel =
@@ -900,8 +904,11 @@ export default function ExerciseDetail({
     summary || noneEarlier
       ? computePrefillDraft(startSession, startingSets(displaySets, startSession), defaultUnit, earlierNumbers, distanceStyle)
       : null;
-  // A set with a target starts at its target, every time; only its blanks come from the above.
-  const prefill = prefillWithTarget(usual, targetForNextSet(target, targetSetsLogged), defaultUnit);
+  // A set with a target of theirs starts at it, every time; only its blanks come from the above. A plan's reps only
+  // open it for somebody who has never done the exercise, which this waits to be sure of.
+  const hasHistory = usual == null || [earlierNumbers.counted, ...(startSession?.sets ?? [])].some((s) => s && isWorkingSet(s) && !s.repsNotRecorded);
+  const nextTarget = openingTarget(target, targetForNextSet(target, targetSetsLogged), hasHistory);
+  const prefill = prefillWithTarget(usual, nextTarget, defaultUnit);
 
   // The "Last time" card's other view: the earlier session holding this exercise's volume record.
   // Checked against history's like lastSession is, ranked in one merged kind like the volume prior.
@@ -1749,12 +1756,16 @@ export default function ExerciseDetail({
     return null;
   })();
 
+  // A week of a program with its own numbers has said how hard today is: an easy week asking for one more rep
+  // argues with it. Numbers that would be a record already still say so.
+  const calmPrHint = weekPlanned && !prHint?.arrived ? null : prHint;
+
   // What comes and goes above Log set, kept as it is while the button is being tapped: the hint, and the
   // summary cards or their placeholders. `noCards`: this device's History has already filled the numbers in
   // for an exercise never logged, so no card is coming and the placeholders go at once. Waiting for the
   // summary, they went from above a button already lit, which moved up 97px (nightly, 2026-12-27).
-  const hasCards = cardPages.length > 0 || !!effectiveBest;
-  const { shown: above, hold: holdAbove } = useHeldDuringTap({ prHint, ready, hasCards, noCards: noneEarlier && !hasCards });
+  const hasCards = cardPages.length > 0 || !!effectiveBest || !!stepNote;
+  const { shown: above, hold: holdAbove } = useHeldDuringTap({ prHint: calmPrHint, ready, hasCards, noCards: noneEarlier && !hasCards });
   const shownPrHint = above.prHint;
 
   // Which size the two numbers share on a phone (index.css, .stepper-pair--distance).
@@ -1961,7 +1972,7 @@ export default function ExerciseDetail({
           {above.ready && above.hasCards && hasCards && (
             <div className="summary-card-frame">
             {/* Only a target: the record waits for the first set, so this side has the card to itself. */}
-            <div className={`summary-cards-grid${effectiveBest || !target ? '' : ' summary-cards-grid--alone'}`}>
+            <div className={`summary-cards-grid${effectiveBest || !target ? '' : ' summary-cards-grid--alone'}`} hidden={cardPages.length === 0 && !effectiveBest}>
               <div className={cardPages.length > 1 ? 'summary-card summary-card--paged' : 'summary-card'}>
                 {cardPages.length > 1 ? (
                   <>
@@ -2087,12 +2098,27 @@ export default function ExerciseDetail({
               </div>
               )}
             </div>
-            {shownLast?.note && (
-              <LastWorkoutNote
-                key={exercise.id}
-                note={shownLast.note}
-                hidden={cardPages.length > 1 && cardPages[lastCardPage].view !== 'last'}
-              />
+            {/* The step's note, and the one left last time. With a target they share a line, each beside the page
+                it is about; with none, "Last time" is the page an exercise opens on, so both show. */}
+            {(stepNote || shownLast?.note) && (
+              <div className={target ? 'summary-notes summary-notes--turning' : 'summary-notes'}>
+                {stepNote && (
+                  <LastWorkoutNote
+                    key={`step-${cardPlace}`}
+                    note={stepNote}
+                    about="step note"
+                    step
+                    hidden={!!target && !!shownLast?.note && cardPages[lastCardPage].view === 'last'}
+                  />
+                )}
+                {shownLast?.note && (
+                  <LastWorkoutNote
+                    key={exercise.id}
+                    note={shownLast.note}
+                    hidden={cardPages.length > 1 && cardPages[lastCardPage].view !== 'last'}
+                  />
+                )}
+              </div>
             )}
             </div>
           )}
@@ -2659,8 +2685,8 @@ function captionVolume(sets, kind, unit) {
   return volume > 0 ? ` · ${formatVolume(volume, shownKind, unit)}` : '';
 }
 
-const isTargetNow = (target, { weight, reps, unit }) =>
-  target != null && !target.differ && sameTarget(target.sets[0], { targetWeight: weight, targetReps: reps, targetUnit: unit });
+const isTargetNow = (target, { weight, reps, repsMax, unit }) =>
+  target != null && !target.differ && sameTarget(target.sets[0], { targetWeight: weight, targetReps: reps, targetRepsMax: repsMax, targetUnit: unit });
 
 // The summary card's first page in a self-paced routine: what to aim for, and which set comes next. One
 // line where every set is the same, a pill each where they differ, with the next set's picked out.

@@ -81,13 +81,14 @@ public class RoutineListOrder {
                 access.membersSeeEveryone()));
     }
 
-    // ⚠️ Alternatives, circuits and tags are read by the routines' ids, never left to their own SUBSELECT:
-    // that repeats the whole search that found the routines inside each of them, which doubled what the list
-    // costs the database (RoutineListQueryCostTest). The queries fill the collections of the routines given.
+    // ⚠️ Alternatives, planned sets, circuits and tags are read by the routines' ids, never left to their own
+    // SUBSELECT: that repeats the whole search that found the routines inside each of them, which doubled what the
+    // list costs the database (RoutineListQueryCostTest). The queries fill the collections of the routines given.
     List<Routine> withCollections(List<Routine> routines) {
         if (!routines.isEmpty()) {
             List<Long> ids = routines.stream().map(Routine::getId).toList();
             stepRepository.fetchAlternativesOf(ids);
+            stepRepository.fetchPlannedSetsOf(ids);
             routineRepository.fetchCircuitsOf(ids);
             routineRepository.fetchTagsOf(ids);
         }

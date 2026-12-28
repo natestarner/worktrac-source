@@ -17,6 +17,7 @@
 // Pure. The timed player's steps hold everyone at once, so it has its own reader below (`doingAt`).
 
 import { resolveExerciseId } from '../lib/exerciseIdMap';
+import { overPlan, withPlan } from './planTargets';
 
 const same = (a, b) => a != null && b != null && String(a) === String(b);
 const isHold = (exercise) => exercise?.trackingType === 'duration';
@@ -34,38 +35,41 @@ export function standingChoice(step) {
   return asInstead(written.chosen ?? written);
 }
 
-/** The step as its person does it, with their target for that exercise. */
+/** The step as its person does it, with their target for that exercise, or the plan's (utils/planTargets.js). */
 export function stepAsDone(step, today = null) {
   const written = writtenStep(step);
+  const aimed = withPlan(written);
   const instead = today ?? written?.chosen;
-  if (!instead || same(instead.exerciseId, written.exerciseId)) return written;
+  if (!instead || same(instead.exerciseId, written.exerciseId)) return aimed === written ? written : { ...aimed, written };
   return {
-    ...written,
+    ...aimed,
     ...asInstead(instead),
-    ...targetInstead(written, instead),
+    ...targetInstead(aimed, instead),
     insteadOf: { exerciseId: written.exerciseId, exerciseName: written.exerciseName },
     written,
   };
 }
 
-// Their own target for that exercise. With none, the sets and reps they planned for the step's own carry
+// Their own target for that exercise. With none, the sets and reps they aim for at the step's own carry
 // over, never the weight: 12 knee push-ups is a fair start, and a bench press's weight on dumbbells is
 // not. Reps mean nothing to a hold, nor seconds to reps, so between those only the sets carry.
-export function targetInstead(written, instead) {
-  const theirs = written.alternativeTargets?.find((t) => same(t.exerciseId, instead.exerciseId));
+function targetInstead(aimed, instead) {
+  const theirs = aimed.alternativeTargets?.find((t) => same(t.exerciseId, instead.exerciseId));
+  const repsCarry = isHold(aimed) === isHold(instead);
   if (theirs) {
-    const { targetWeight = null, targetReps = null, targetUnit = null, targetSets = null, targetSetCount = null } = theirs;
-    return { targetWeight, targetReps, targetUnit, targetSets, targetSetCount, ownTarget: true };
+    const { targetWeight = null, targetReps = null, targetRepsMax, targetUnit = null, targetSets = null, targetSetCount = null } = theirs;
+    const own = { targetWeight, targetReps, targetRepsMax, targetUnit, targetSets, targetSetCount };
+    const planned = repsCarry ? overPlan(own, aimed.plan) : null;
+    return { ...(planned ?? own), ownTarget: true, planTarget: planned != null };
   }
-  return carriedTarget(written, isHold(written) === isHold(instead));
+  return carriedTarget(aimed, repsCarry);
 }
 
-export function carriedTarget({ targetReps, targetSets, targetSetCount }, repsCarry) {
+export function carriedTarget({ targetReps, targetRepsMax, targetSets, targetSetCount }, repsCarry) {
+  const repsOnly = (t) => ({ targetWeight: null, targetUnit: null, targetReps: t.targetReps ?? null, targetRepsMax: t.targetRepsMax });
   return {
-    targetWeight: null,
-    targetUnit: null,
-    targetReps: repsCarry ? (targetReps ?? null) : null,
-    targetSets: repsCarry ? (targetSets?.map((t) => ({ targetWeight: null, targetUnit: null, targetReps: t.targetReps ?? null })) ?? null) : null,
+    ...repsOnly(repsCarry ? { targetReps, targetRepsMax } : {}),
+    targetSets: repsCarry ? (targetSets?.map(repsOnly) ?? null) : null,
     targetSetCount: targetSetCount ?? null,
   };
 }
@@ -131,8 +135,9 @@ export function targetFor(step, personId, exercise) {
   if (same(exercise.exerciseId, step.exerciseId)) return own;
   const theirs = step.otherTargets?.[personId]?.[exercise.exerciseId];
   if (theirs) return theirs;
-  if (own?.reps == null || isHold(step) !== isHold(exercise)) return null;
-  return { weight: null, unit: null, reps: own.reps };
+  if ((own?.reps == null && !own?.plan) || isHold(step) !== isHold(exercise)) return null;
+  const { weight: _weight, unit: _unit, ...reps } = own;
+  return { weight: null, unit: null, ...reps };
 }
 
 /**

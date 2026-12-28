@@ -6,6 +6,12 @@ import RoutineSteps from './RoutineSteps';
 import ShareLinkSheet, { SharePreview } from './ShareLinkSheet';
 import { routineFromShared } from './sharedRoutine';
 
+const LINK = 'Anyone with the link sees this routine’s name, exercises, sets and reps, times and step notes. Not your history or weights.';
+
+// One made before links carried sets and reps (V226) goes on showing what its sharer was told it would.
+const OLDER_LINK =
+  'Anyone with the link sees this routine’s name, exercises, times and step notes. This link is an older one, so it doesn’t show your sets and reps. For one that does, stop sharing, then share it again.';
+
 // Share a routine by link: the sheet a program's Share opens too (ShareLinkSheet).
 export default function ShareSheet({ routine, personId, onClose }) {
   const queryClient = useQueryClient();
@@ -25,7 +31,7 @@ export default function ShareSheet({ routine, personId, onClose }) {
       }}
       onClose={onClose}
       preview={(code) => <RoutinePreview code={code} />}
-      visibility="Anyone with the link sees this routine’s name, exercises, times and step notes. Not your history or targets."
+      visibility={(link) => (link?.targets === false ? OLDER_LINK : LINK)}
     />
   );
 }

@@ -12,6 +12,7 @@ import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { SEGMENT, end, nothingDone, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
+import { shownPlayTarget } from '../../utils/planTargets';
 import { doingAt, hasAlternatives } from '../../utils/stepAlternatives';
 import { SECTION_NAMES, hasSections, restAfter, restText } from '../../utils/timedSteps';
 import { sameTarget, targetSetParts } from '../../utils/formatSet';
@@ -596,7 +597,7 @@ function Lanes({ view, tiles, focusStep, personOf, rowOf, lanesRef, locked, onOp
                   {!locked && <IconChevronRight size={14} />}
                 </span>
                 {other && <span className="player-lane-what">{other.exerciseName}</span>}
-                <span className="player-lane-value">{value}</span>
+                <LaneValue text={value} />
               </span>
               {other && (
                 <span className="player-lane-pic">
@@ -637,6 +638,18 @@ function Lanes({ view, tiles, focusStep, personOf, rowOf, lanesRef, locked, onOp
         })}
       </ul>
     </div>
+  );
+}
+
+// "40lb×12–15" may break after the × and nowhere else, so a narrow phone shows all of it on two lines.
+function LaneValue({ text }) {
+  const cut = /×.*–/.test(text) ? text.indexOf('×') + 1 : 0;
+  if (!cut) return <span className="player-lane-value">{text}</span>;
+  return (
+    <span className="player-lane-value player-lane-value--parts">
+      <span>{text.slice(0, cut)}</span>
+      <span>{text.slice(cut)}</span>
+    </span>
   );
 }
 
@@ -723,10 +736,7 @@ function planTarget(run, step, personId, exercise) {
   const rounds = run.steps
     .map((s, index) => ({ s, index }))
     .filter(({ s }) => step.round != null && s.round != null && s.baseIndex === step.baseIndex)
-    .map(({ index }) => {
-      const t = doingAt(run, index, personId).target;
-      return { targetWeight: t?.weight, targetReps: t?.reps, targetUnit: t?.unit };
-    });
+    .map(({ index }) => shownPlayTarget(doingAt(run, index, personId).target));
   if (rounds.length < 2 || rounds.every((t) => sameTarget(t, rounds[0]))) return targetText(step.targets?.[personId]);
   const { before, parts, after } = targetSetParts(rounds, exercise);
   return (

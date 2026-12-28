@@ -31,8 +31,15 @@ import java.util.List;
  * first entry repeats the three target fields), or null when the one target is for every set. A build
  * from before it reads the three fields and plays the first set's target every round.
  *
+ * <p>{@code targetRepsMax} (V221) is the top of a rep range whose bottom is {@code targetReps}, or null for one
+ * number. A build from before it aims for the bottom.
+ *
  * <p>{@code targetSetCount} (V180) is how many sets the person plans on a self-paced routine, or null for no
  * number. Only ever their own: on a family routine nobody is shown another person's.
+ *
+ * <p>{@code plan} (V226) is the sets and reps the routine itself asks for, the same for everyone. The app shows them
+ * as the target of a person with none of their own (utils/planTargets.js); the three target fields only ever carry
+ * the first set's reps of it, and on a Family routine alone, for a build from before it.
  *
  * <p>{@code alternatives} (V182) are the exercises that can stand in for this one, each with its own note.
  * {@code chosen} (V183) is the one the requesting person does instead, or null when they do the step's own;
@@ -51,7 +58,8 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                                  String stepMode, Integer durationSeconds, Integer restAfterSeconds, String note,
                                  String section, List<TargetSet> targetSets, Integer targetSetCount,
                                  List<Alternative> alternatives, Chosen chosen,
-                                 List<ExerciseTarget> alternativeTargets, String trackingType, Long circuitId) {
+                                 List<ExerciseTarget> alternativeTargets, String trackingType, Long circuitId,
+                                 Integer targetRepsMax, PlanTarget plan) {
 
     public record Alternative(Long exerciseId, String exerciseName, String note, String trackingType) {
     }
@@ -76,16 +84,19 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                                           Exercise chosen, boolean family, RoutineCircuit circuit) {
         BigDecimal weight = null;
         Integer reps = null;
+        Integer repsMax = null;
         String unit = null;
         List<TargetSet> sets = null;
         if (own != null && !own.isEmpty()) {
             weight = own.getTargetWeight();
             reps = own.getTargetReps();
+            repsMax = own.firstSet().repsMax();
             unit = own.getTargetUnit();
             List<TargetValues> every = own.everySet();
             sets = every.isEmpty() ? null : every.stream().map(TargetSet::from).toList();
         } else if (family) {
             reps = step.getSharedReps();
+            repsMax = step.getSharedRepsMax();
         }
         return new RoutineExerciseDto(
                 step.getExercise().getId(),
@@ -109,6 +120,8 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                 chosen == null ? null : new Chosen(chosen.getId(), chosen.getName(), chosen.getTrackingType()),
                 others.stream().filter(target -> !target.isEmpty()).map(ExerciseTarget::from).toList(),
                 step.getExercise().getTrackingType(),
-                circuit == null ? null : circuit.getId());
+                circuit == null ? null : circuit.getId(),
+                repsMax,
+                step.getPlan());
     }
 }

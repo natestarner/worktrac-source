@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * A shared routine as anyone with its link sees it (GET /api/shared/{code}, signed in or not), and as
  * an Explore card shows it. Deliberately only the routine itself: no routine, person, account or user
- * ids, no targets (each person's own weights), no done counts, no photos of anyone's own exercises.
+ * ids, nobody's own targets or weights, no done counts, no photos of anyone's own exercises.
  * Step notes are part of the routine, and the share sheet says so.
  *
  * <p>{@code sharedBy} is "Pat S." (SharedByName), or the creator's name ("Huddle") for a creator's
@@ -16,6 +16,8 @@ import java.util.List;
  * own words never leave it. A step's muscles, whether it counts toward them and its distance style are what
  * the app suggests a workout type from, and are public facts of a library exercise. So is its load type, which
  * is how the app knows to say "No equipment".
+ *
+ * <p>A step's {@code plan} (V226) is the sets and reps it asks for, or null: a link from before them has none.
  *
  * <p>{@code circuits} (V206) are as on RoutineDto, except that a circuit's {@code id}, and so a step's
  * {@code circuitId}, is only its place from 1.
@@ -31,7 +33,8 @@ public record SharedRoutineDto(String code, String name, String routineType, int
     public record Step(String exerciseName, String trackingType, String section, String stepMode,
                        Integer durationSeconds, Integer restAfterSeconds, String note, String imageKey,
                        List<Alternative> alternatives, List<String> primaryMuscles,
-                       boolean countsTowardMuscles, String distanceStyle, String loadType, Long circuitId) {
+                       boolean countsTowardMuscles, String distanceStyle, String loadType, Long circuitId,
+                       PlanTarget plan) {
     }
 
     /** An exercise that can stand in for the step's (V182). Nobody's own choice is ever shown here. */

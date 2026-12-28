@@ -18,7 +18,7 @@ import { useExerciseScreen } from '../log/useExerciseScreen';
 import { LOG_PATH, exercisePath } from '../log/searchRoute';
 import { asksWhoIsDoingIt } from './asksWho';
 import WhoIsDoingThisSheet from './WhoIsDoingThisSheet';
-import { buildPlaySteps } from '../timed/playSteps';
+import { buildPlaySteps, routinesDoing } from '../timed/playSteps';
 
 // The ONE start for every routine (the plan's "One start"): the Routines tab's Start routine and the
 // Log page's routine prompt both come through here. A routine starts for the person on screen, as it
@@ -104,10 +104,12 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
       clearRestTimer?.(personId);
       setRestTimer({ personId });
     }
+    // Each at their own place in their own program, with that week's numbers.
+    const slots = new Map(personIds.map((personId) => [personId, programFor(routine, personId, from).program]));
     timedPlay.start({
       routine,
-      steps: buildPlaySteps(routine, personIds),
-      people: personIds.map((personId) => ({ personId, freshWorkout: !hasLiveWorkout(personId), ...programFor(routine, personId, from) })),
+      steps: buildPlaySteps(routine, personIds, routinesDoing((personId) => slots.get(personId))),
+      people: personIds.map((personId) => ({ personId, freshWorkout: !hasLiveWorkout(personId), ...(slots.get(personId) ? { program: slots.get(personId) } : {}) })),
       activePersonId: personIds.some((id) => String(id) === String(activePersonId)) ? activePersonId : personIds[0],
     });
   }

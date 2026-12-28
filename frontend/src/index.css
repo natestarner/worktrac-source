@@ -9401,6 +9401,35 @@ p.household-plates-note + .household-plates {
   white-space: pre-line;
 }
 
+/* A step's own note: what to do, so it reads as the target does and not as an aside. */
+.summary-note--step {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.summary-note--step .summary-note-text {
+  font-style: normal;
+}
+
+/* Beside a target the two notes take turns in one place (ExerciseDetail.jsx), which keeps the taller one's height. */
+.summary-notes--turning {
+  display: grid;
+}
+
+.summary-notes--turning > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.summary-cards-grid[hidden] {
+  display: none;
+}
+
+/* A note with nothing over it needs no line. */
+.summary-cards-grid[hidden] + .summary-notes > .summary-note:first-child {
+  border-top: 0;
+}
+
 .summary-note-more {
   position: relative;
   flex: none;
@@ -13846,6 +13875,19 @@ p.household-plates-note + .household-plates {
   width: 72px;
 }
 
+/* "6 to 8": two boxes where the reps are one. */
+.round-lines--range .round-line-reps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 132px;
+}
+
+.round-lines--range .round-line-reps > span {
+  color: var(--color-muted);
+}
+
 .round-line .review-num {
   display: block;
   width: 100%;
@@ -13872,6 +13914,11 @@ p.household-plates-note + .household-plates {
 
   .round-line-reps {
     width: 56px;
+  }
+
+  .round-lines--range .round-line-reps {
+    gap: var(--space-1);
+    width: 116px;
   }
 }
 
@@ -14301,6 +14348,16 @@ p.household-plates-note + .household-plates {
 
 .player--crowd .player-lane-value {
   font-size: var(--text-base);
+  white-space: nowrap;
+}
+
+/* A weight with a rep range, on a tile too narrow for both: "40lb×" over "12–15", never cut off. */
+.player--crowd .player-lane-value--parts {
+  white-space: normal;
+}
+
+.player-lane-value--parts > span {
+  display: inline-block;
   white-space: nowrap;
 }
 
@@ -17073,6 +17130,16 @@ button.player-lane-open:active,
   margin: var(--space-6) 0 var(--space-3);
 }
 
+/* What a week is for, right under its heading. */
+.program-week-note {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 /* Jumped to when another week is opened. */
 .shared-program-weeks {
   scroll-margin-top: var(--sticky-chrome-clearance);
@@ -17190,6 +17257,11 @@ button.program-row {
   height: 2px;
   border-radius: var(--radius-full);
   background: var(--color-muted);
+}
+
+/* What a workout aims for only this week, among those it takes from its routine. */
+.program-numbers-own {
+  color: var(--color-text);
 }
 
 /* Its sheets. */

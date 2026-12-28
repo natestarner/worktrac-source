@@ -9,6 +9,7 @@ import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
 import { useHistoryWithLive } from '../../hooks/useStatsFromHistory';
 import { useStepperIncrements } from '../../hooks/useStepperIncrements';
@@ -46,6 +47,7 @@ import { keepStepChoice } from '../../lib/stepChoice';
 import { raiseTargets } from '../../lib/raiseTarget';
 import { madeBefore, noteMade } from '../../lib/outsideOffers';
 import { easyEnough, liftedElsewhere, nextTarget, offerReason, offerTaken, offerText, rememberedWeights, remembers, setRemembers, takeOffer, targetAtLine } from '../../utils/nextWeights';
+import { routineForSlot } from '../../utils/programNumbers';
 import { planIncludes } from '../../utils/planFeatures';
 import SwapSheet from '../swap/SwapSheet';
 import { LOAD_BODYWEIGHT, loadTypeOf, weightLabel as nameOfWeight } from '../../utils/exerciseLoad';
@@ -226,7 +228,8 @@ export default function TimedReview() {
           keepStepChoice(queryClient, { personId: person.personId, routineId: run.routineId, stepId: Number(stepId), exercise });
         }
         // Their weights for next time, after the sets: the workout keeps what they were aiming for in it.
-        const routine = queryClient.getQueryData(queryKeys.routines(person.personId))?.find((r) => String(r.id) === String(run.routineId));
+        const held = queryClient.getQueryData(queryKeys.routines(person.personId))?.find((r) => String(r.id) === String(run.routineId));
+        const routine = routineForSlot(held, person.program, queryClient.getQueryData(queryKeys.programs(person.personId)));
         const moves = reviewLines(rows).map((line) => ({ line, next: nextTarget(run, person.personId, line, routine, { keepPlanned }) }));
         raiseTargets(
           queryClient,
@@ -497,7 +500,9 @@ function PersonReview({ run, personId, lines, rounds, byId, who, keepPlanned, on
   const { everyRoutine } = useRoutines(personId);
   const { weightIncrement } = useStepperIncrements(personId);
   const suggests = useSuggestedWeights(personId);
-  const routine = everyRoutine.find((r) => String(r.id) === String(run.routineId));
+  const { programs } = usePrograms(personId);
+  const { program, runKey } = run.people.find((p) => String(p.personId) === String(personId)) ?? {};
+  const routine = routineForSlot(everyRoutine.find((r) => String(r.id) === String(run.routineId)), program, programs);
   const targets = new Map(lines.map((line) => [line.key, targetAtLine(routine, line, run.keep?.[personId])]));
 
   // What they have lifted, the sets still waiting to sync included, for the offer that goes by it.
@@ -506,7 +511,6 @@ function PersonReview({ run, personId, lines, rounds, byId, who, keepPlanned, on
     const sessions = flattenHistory(history.history);
     return live ? [live, ...sessions.filter((s) => s.id !== live.id)] : sessions;
   }, [history.history, live]);
-  const runKey = run.people.find((p) => String(p.personId) === String(personId))?.runKey;
   const offers = new Map(suggests ? lines.map((line) => [line.key, offerFor(line)]) : []);
 
   function offerFor(line) {

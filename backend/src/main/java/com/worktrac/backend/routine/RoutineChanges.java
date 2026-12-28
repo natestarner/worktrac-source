@@ -23,8 +23,10 @@ final class RoutineChanges {
     private final List<RoutineExercise> kept;
     private final RoutineCircuits.Placed copyCircuits;
     private final RoutineCircuits.Placed sourceCircuits;
+    private final boolean targets;
 
-    private RoutineChanges(Routine copy, Routine source, List<RoutineExercise> kept) {
+    private RoutineChanges(Routine copy, Routine source, List<RoutineExercise> kept, boolean targets) {
+        this.targets = targets;
         this.copy = copy;
         this.source = source;
         this.kept = kept;
@@ -36,8 +38,10 @@ final class RoutineChanges {
      * A copy's step is matched by the source step it was added from. A source step with none left (the
      * person removed it and added the exercise back, or the creator did) takes a copy step that belongs
      * to no current source step and has the same exercise by name and measure, so its weights are kept.
+     *
+     * @param targets whether the link shows the plan's sets and reps (V226), and so what changed in them
      */
-    static RoutineChanges between(Routine copy, Routine source) {
+    static RoutineChanges between(Routine copy, Routine source, boolean targets) {
         Set<Long> sourceStepIds = new HashSet<>();
         source.getExercises().forEach(step -> sourceStepIds.add(step.getId()));
         Map<Long, RoutineExercise> bySourceStep = new HashMap<>();
@@ -59,7 +63,7 @@ final class RoutineChanges {
             }
             kept.add(match);
         }
-        return new RoutineChanges(copy, source, kept);
+        return new RoutineChanges(copy, source, kept, targets);
     }
 
     static boolean sameExercise(Exercise a, Exercise b) {
@@ -191,6 +195,10 @@ final class RoutineChanges {
             add(out, "section", from == null ? RoutineExercise.MAIN : from.getSection(), to.getSection());
             add(out, "time", from == null ? null : time(now), time(then));
             add(out, "rest", number(now.restAfterSeconds()), number(then.restAfterSeconds()));
+        }
+        if (targets) {
+            add(out, RoutineUpdateDto.TARGETS, from == null ? null : PlanTarget.text(from.getPlan(), source.isTimed()),
+                    PlanTarget.text(to.getPlan(), source.isTimed()));
         }
         Integer circuit = sourceCircuits.indexOf(to);
         if (from != null && circuit != null) {

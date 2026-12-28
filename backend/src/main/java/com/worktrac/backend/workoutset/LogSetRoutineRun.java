@@ -20,7 +20,10 @@ import java.time.Instant;
  * together ("Who's doing this?"); null, or absent from a build before it, for a run started alone.
  * Like the rest, it is read only when the run is opened and never refuses the set.
  * {@code RoutineRunService.attach} is where that leniency lives.
+ *
+ * <p>{@code programWorkoutId} is the program workout it was started from (V223), whose own numbers are then what
+ * it aimed for; null for a routine started on its own, or by a build from before them.
  */
 public record LogSetRoutineRun(String key, Long routineId, String routineName, Instant startedAt, Long stepId,
-                               String groupKey) {
+                               String groupKey, Long programWorkoutId) {
 }

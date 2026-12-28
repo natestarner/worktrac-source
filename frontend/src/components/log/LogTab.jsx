@@ -15,6 +15,8 @@ import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useTags } from '../../hooks/useTags';
 import { useRoutines } from '../../hooks/useRoutines';
 import { usePrograms } from '../../hooks/usePrograms';
+import { routineForSlot } from '../../utils/programNumbers';
+import { programWorkoutOf } from '../../utils/programPlan';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useHistory } from '../../hooks/useHistory';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -112,7 +114,7 @@ export default function LogTab() {
     fetchedAfterMount: routinesFetchedAfterMount,
   } = useRoutines(activePersonId);
   const canWriteActive = canWritePerson(activePersonId);
-  const { active: program } = usePrograms(activePersonId);
+  const { active: program, programs } = usePrograms(activePersonId);
   // A family routine running on someone else's phone that this person could join: Join above "Start a
   // routine", as on the Routines tab (Duet, 2026-12-18, F4). Asked only where there is a family routine
   // in this person's list to join, so a household without one polls nothing from the Log page.
@@ -307,12 +309,12 @@ export default function LogTab() {
 
   // While a past workout is open, today's routine waits out of sight: its card, targets and ticks are
   // today's, and a set added to that day must not count as one of its steps. Done brings it back.
-  // As they do it today, swaps included.
+  // As they do it today: with the week's own numbers when it was started from a program, and swaps included.
   const activeRoutine = useMemo(
-    () => (activeRoutineId && !editingSession ? routineAsDone(everyRoutine.find((r) => r.id === activeRoutineId) ?? null, routineSwaps) : null),
+    () => (activeRoutineId && !editingSession ? routineAsDone(routineForSlot(everyRoutine.find((r) => r.id === activeRoutineId) ?? null, routineRun?.program, programs), routineSwaps) : null),
     // `catalog`: a swap to an exercise made offline takes its real id once the list has it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeRoutineId, editingSession, everyRoutine, routineSwaps, catalog],
+    [activeRoutineId, editingSession, everyRoutine, routineRun?.program, programs, routineSwaps, catalog],
   );
   // A timed routine in the player (phase 4) is the player's: its card, pills and Target line are the
   // player and the playing bar, so this screen draws none of them. A set logged here meanwhile still
@@ -948,6 +950,7 @@ export default function LogTab() {
                 routineRun?.key && activeRoutineId != null && !editingSession
                   ? {
                       ...routineRun,
+                      ...programWorkoutOf(routineRun),
                       stepId: inPlayer
                         ? playerStepIdFor(timedPlay.run, activePersonId, selectedExercise.id)
                         : (openStep?.id ?? null),
@@ -965,7 +968,9 @@ export default function LogTab() {
               // the picker has no target.
               target={openStep && !isTimedRoutine(activeRoutine) ? targetAt(activeRoutine, routineIndex, openStep, selectedRow) : null}
               targetSetsLogged={progress?.sets[routineIndex]?.logged ?? 0}
-              onRaiseTarget={openStep?.id != null && canWriteActive && isHeaviestStep(activeRoutine, routineIndex, openStep) ? handleRaiseTarget : null}
+              // Not where the week sets the numbers: the plan says what comes next there, and how hard today is.
+              weekPlanned={openStep?.weekTarget === true}
+              onRaiseTarget={openStep?.id != null && !openStep.weekTarget && canWriteActive && isHeaviestStep(activeRoutine, routineIndex, openStep) ? handleRaiseTarget : null}
             />
             </div>
           )}

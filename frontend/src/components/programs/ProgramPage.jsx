@@ -118,6 +118,9 @@ function Program({ program, programs, fromLog, goBack, notices }) {
     actions.refresh();
   }
 
+  // As it is that week, with the week's own targets.
+  const see = (slot) => navigate(routinePagePath(slot.workout.routineId), { state: { slot: runSlot(program.id, slot) } });
+
   function showWeek(number) {
     setShownWeek(number);
     window.scrollTo(0, 0);
@@ -167,7 +170,7 @@ function Program({ program, programs, fromLog, goBack, notices }) {
             exerciseById={exerciseById}
             isNext={doing && slot === plan.next}
             text={slot.state ? slotStateText(slot, week) : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
-            onOpen={() => (doing && canWrite ? setOpen(slot) : navigate(routinePagePath(slot.workout.routineId)))}
+            onOpen={() => (doing && canWrite ? setOpen(slot) : see(slot))}
             onStart={doing && canWrite && slot === plan.next && routineOf(slot) ? () => start(slot) : null}
           />
         ))}
@@ -283,7 +286,7 @@ function Program({ program, programs, fromLog, goBack, notices }) {
           onSkip={actions.skip}
           onSwap={routines.some((r) => r.id !== open.workout.routineId) ? (slot) => setOpen({ swap: slot }) : null}
           onUndo={actions.undo}
-          onSee={(slot) => navigate(routinePagePath(slot.workout.routineId))}
+          onSee={see}
         />
       )}
       {open?.swap && (
@@ -291,6 +294,7 @@ function Program({ program, programs, fromLog, goBack, notices }) {
           slot={open.swap}
           routines={routines}
           onClose={close}
+          weekTargets={program.workouts.some((w) => w.routineId === open.swap.workout.routineId && (w.targets?.length > 0 || w.plan?.length > 0))}
           onOnce={(routine) => start(open.swap, routine)}
           onEvery={canChange ? (routine) => actions.swapEvery(open.swap, routine) : null}
         />

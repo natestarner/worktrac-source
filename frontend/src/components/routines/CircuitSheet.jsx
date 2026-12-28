@@ -10,10 +10,9 @@ import {
 import { timingOf } from '../../utils/circuitTiming';
 import Button from '../shared/Button';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
-import Input from '../shared/Input';
-import { IconPencil } from '../shared/icons';
 import Modal from '../shared/Modal';
 import SegmentedToggle from '../shared/SegmentedToggle';
+import SheetTitle from '../shared/SheetTitle';
 import SettingButton from './SettingButton';
 
 // Everything about one box of the builder (BuilderBoxes.jsx) in one sheet: its name, its order, every time in
@@ -32,7 +31,7 @@ export default function CircuitSheet({ group, several, simple, timed, nameOf, on
     <Modal
       align="bottom"
       width={480}
-      title={circuit ? <CircuitTitle id={titleId} title={title} circuit={circuit} onRename={(to) => onChange(index, { name: to })} /> : title}
+      title={circuit ? <SheetTitle id={titleId} title={title} value={circuit.name ?? ''} placeholder={circuit.name ? undefined : title} maxLength={CIRCUIT_NAME_MAX} onRename={(to) => onChange(index, { name: to })} /> : title}
       labelledBy={circuit ? titleId : undefined}
       initialFocus="dialog"
       onClose={onClose}
@@ -71,44 +70,6 @@ export default function CircuitSheet({ group, several, simple, timed, nameOf, on
         </Button>
       </div>
     </Modal>
-  );
-}
-
-// The sheet's own title is what is renamed, in its place (Nate, Dec 27), with the pencil the box has beside its
-// name. Emptied, it goes back to the name Huddle gives it, which the empty field shows.
-function CircuitTitle({ id, title, circuit, onRename }) {
-  const [renaming, setRenaming] = useState(false);
-  if (!renaming) {
-    return (
-      <button type="button" className="circuit-sheet-title pressable" aria-label={`Rename ${title}`} onClick={() => setRenaming(true)}>
-        <span id={id}>{title}</span>
-        <IconPencil size={16} />
-      </button>
-    );
-  }
-  return (
-    <>
-      <span id={id} className="sr-only">
-        {title}
-      </span>
-      <Input
-        autoFocus
-        aria-label="Name"
-        className="circuit-sheet-title-field"
-        value={circuit.name ?? ''}
-        placeholder={circuit.name ? undefined : title}
-        maxLength={CIRCUIT_NAME_MAX}
-        autoComplete="off"
-        enterKeyHint="done"
-        onChange={(e) => onRename(e.target.value || null)}
-        // To the sheet itself, as when it opened: no ring around the new name, and Tab goes on from here.
-        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.closest('[role="dialog"]').focus()}
-        onBlur={() => {
-          onRename(circuit.name?.trim() || null);
-          setRenaming(false);
-        }}
-      />
-    </>
   );
 }
 

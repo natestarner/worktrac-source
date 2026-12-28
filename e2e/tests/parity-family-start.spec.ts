@@ -135,7 +135,7 @@ forEachConnectivityMode<Record<string, never>>('a family routine starts for ever
 
   // Both runs reached the server: Nate's page for it says Sam did it too.
   afterReconnect: async (page) => {
-    await openTab(page, 'Routines', /\/app\/routines$/);
+    await openTab(page, 'Routines', /\/app\/routines(?:\?programs=true)?$/);
     await expect(page.getByText(/^Done today/)).toBeVisible({ timeout: 15000 });
     await chooseFromRoutineMenu(page, 'Family Night', 'View progress');
     const others = page.getByRole('region', { name: 'Who has it' });

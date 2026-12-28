@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import TagsRow, { TagsSheet, hasOwnTags, tagsLine } from './TagsRow';
-import TargetField from './TargetField';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -23,28 +22,25 @@ import { accountVocab } from '../../utils/accountVocab';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { exerciseMuscles, muscleName } from '../../utils/muscles';
 import { formatRestTime } from '../../utils/datetime';
-import { loadTypeOf, weightLabel } from '../../utils/exerciseLoad';
 import {
   COUNTDOWN,
   MAIN,
   SECTION_NAMES,
-  SETS_MAX,
   STEP_NOTE_MAX,
   UNTIL_DONE,
   countsSets,
   groupsOf,
   hasCircuits,
   hasSections,
+  holdSeconds,
+  isTimeExercise,
   needsTime,
   repeatsText,
   roundsAt,
   roundsOf,
   routineTotalLines,
-  setCountOf,
   stepSummary,
-  stepTarget,
   stepTargetText,
-  targetFieldsFor,
   withStepDefaults,
 } from '../../utils/timedSteps';
 import BackLink from '../shared/BackLink';
@@ -59,8 +55,7 @@ import Skeleton from '../shared/Skeleton';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import Modal from '../shared/Modal';
 import { POINTER_SENSOR_OPTIONS, dragInstructions } from '../shared/dragRows';
-import { IconChevronRight, IconGripVertical, IconInfo, IconMinus, IconPlus } from '../shared/icons';
-import { RoundHeadings, RoundLine, RoundSwitch } from './RoundLines';
+import { IconChevronRight, IconGripVertical, IconInfo, IconPlus } from '../shared/icons';
 import { StepSheetHead } from './RoutineParts';
 import { SelfPacedBoxes, TimedBoxes, boxOf, unusedExtras } from './BuilderBoxes';
 import CircuitSheet, { CircuitTimeSheet } from './CircuitSheet';
@@ -68,6 +63,7 @@ import MoreOptions from './MoreOptions';
 import SettingButton, { AddRow } from './SettingButton';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import StepAlternatives from './StepAlternatives';
+import { SetTargets, TimedTargets } from './StepTargets';
 import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
 import { addWorkouts } from '../programs/programDraft';
 import RoutineExercisePicker, { NEW_CIRCUIT } from './RoutineExercisePicker';
@@ -90,6 +86,7 @@ import {
 import {
   addRowAlternative,
   appendExercises,
+  aimedRow,
   checkedExerciseId,
   chooseRowExercise,
   clearRowTarget,
@@ -109,12 +106,12 @@ import {
   setDraftName,
   setDraftTimed,
   setRowRoundTarget,
+  setRowRange,
   setRowSetCount,
   setRowSettings,
   setRowSplit,
   setRowTarget,
   splitTargets,
-  targetUnitOf,
   targetsRequest,
 } from './routineDraft';
 import { suggestedType } from '../../utils/workoutType';
@@ -477,6 +474,7 @@ export default function RoutineBuilder() {
       onDuplicate={(key) => updateRoutineDraft((d) => duplicateRow(d, key))}
       onTarget={(key, patch) => updateRoutineDraft((d) => setRowTarget(d, key, patch, account?.defaultUnit))}
       onSplitTargets={(key, on) => updateRoutineDraft((d) => setRowSplit(d, key, on))}
+      onRange={(key, on) => updateRoutineDraft((d) => setRowRange(d, key, on))}
       onSetCount={(key, count) => updateRoutineDraft((d) => setRowSetCount(d, key, count))}
       onClearTarget={(key) => updateRoutineDraft((d) => clearRowTarget(d, key))}
       onRoundTarget={(key, index, patch) => updateRoutineDraft((d) => setRowRoundTarget(d, key, index, patch, account?.defaultUnit))}
@@ -534,6 +532,7 @@ function BuilderPage({
   onTarget,
   onSplitTargets,
   onRoundTarget,
+  onRange,
   onSetCount,
   onClearTarget,
   catalog,
@@ -902,6 +901,7 @@ function BuilderPage({
           onTarget={onTarget}
           onSplitTargets={onSplitTargets}
           onRoundTarget={onRoundTarget}
+          onRange={onRange}
           onSetCount={onSetCount}
           onClearTarget={onClearTarget}
           exerciseOf={(id) => exerciseById.get(id)}
@@ -949,10 +949,12 @@ function BuilderPage({
         <DurationPickerSheet
           title={timeSheet.field === 'restAfterSeconds' ? 'Rest after' : 'Time'}
           valueSeconds={sheetRow[timeSheet.field] ?? 0}
-          clearable={timeSheet.field === 'restAfterSeconds'}
+          clearable={!timed || timeSheet.field === 'restAfterSeconds'}
           onChange={(seconds) => {
-            if (timeSheet.field === 'durationSeconds' && seconds == null) return;
-            onSettings(timeSheet.key, { [timeSheet.field]: seconds });
+            if (timed && timeSheet.field === 'durationSeconds' && seconds == null) return;
+            // Self-paced, a time is a Countdown for if Timed goes on, and no time is nothing chosen yet.
+            const mode = timed ? null : { stepMode: seconds > 0 ? COUNTDOWN : null };
+            onSettings(timeSheet.key, { [timeSheet.field]: seconds, ...mode });
           }}
           onClose={() => setTimeSheet(null)}
         />
@@ -1032,7 +1034,8 @@ function StepRow({ row, index, total, rounds, exercise, doing, orLine, name, loc
   // Two rows for one exercise are otherwise the same to a screen reader: the position tells them apart.
   const position = `${name} (${index + 1} of ${total})`;
   const setTime = timed && needsTime(row);
-  const summary = [timed ? stepSummary(row, doing, rounds) : stepTargetText(row, doing, rounds), row.note?.trim() ?? ''].filter(Boolean).join(' · ');
+  const aimed = aimedRow(row);
+  const summary = [timed ? stepSummary(aimed, doing, rounds) : stepTargetText(aimed, doing, rounds), row.note?.trim() ?? ''].filter(Boolean).join(' · ');
   const rest = timed && !lastInSection && row.restAfterSeconds > 0 ? `Rest ${formatRestTime(row.restAfterSeconds)}` : null;
 
   function handleKeyDown(event) {
@@ -1117,6 +1120,7 @@ function StepEditor({
   onTarget,
   onSplitTargets,
   onRoundTarget,
+  onRange,
   onSetCount,
   onClearTarget,
   onPickTime,
@@ -1193,6 +1197,7 @@ function StepEditor({
           onTarget={onTarget}
           onSplitTargets={onSplitTargets}
           onRoundTarget={onRoundTarget}
+          onRange={onRange}
         />
       ) : (
         <SetTargets
@@ -1208,11 +1213,13 @@ function StepEditor({
           onTarget={onTarget}
           onSplitTargets={onSplitTargets}
           onRoundTarget={onRoundTarget}
+          onRange={onRange}
           onSetCount={onSetCount}
           onClearTarget={onClearTarget}
         />
       )}
-      {timed && !locked && <StepNote row={row} position={position} onSettings={onSettings} />}
+      {!timed && <StepTime row={row} exercise={exercise} position={position} locked={locked} onPickTime={onPickTime} />}
+      {locked ? !timed && <LockedNote row={row} /> : <StepNote row={row} position={position} onSettings={onSettings} />}
       {supersetWith && (
         <Button variant="ghost" size="sm" className="routine-step-about" onClick={onSuperset}>
           Superset with {supersetWith}
@@ -1266,7 +1273,7 @@ function StepSettings({ row, exercise, position, locked, lastInSection, onSettin
           {countdown ? (row.durationSeconds > 0 ? `Countdown ${formatRestTime(row.durationSeconds)}` : 'Countdown, no time set') : 'Until done'}
           {!lastInSection && row.restAfterSeconds > 0 ? ` · rest ${rest}` : ''}
         </p>
-        {row.note && <p className="routine-step-setting-line routine-step-setting-note">{row.note}</p>}
+        <LockedNote row={row} />
       </div>
     );
   }
@@ -1338,6 +1345,22 @@ const QUICK_TIMES = [30, 60];
 
 const STEP_SHEET_WIDTH = 480;
 
+function LockedNote({ row }) {
+  return row.note ? <p className="routine-step-setting-line routine-step-setting-note">{row.note}</p> : null;
+}
+
+// How long to do a time exercise in a self-paced routine, where Log's timer opens (timedSteps.js#holdSeconds). The
+// same time a timed routine counts down from, so turning Timed on or off keeps it. Each set's length, so there is
+// nothing to choose between here: a Countdown or Until done is the player's.
+function StepTime({ row, exercise, position, locked, onPickTime }) {
+  if (!isTimeExercise(exercise)) return null;
+  const seconds = holdSeconds(row, exercise);
+  if (locked) return seconds != null && <p className="routine-step-setting-line">Time {formatRestTime(seconds)}</p>;
+  const pick = () => onPickTime(row.key, 'durationSeconds');
+  if (seconds == null) return <AddRow label="Time" ariaLabel={`Add a time: ${position}`} onClick={pick} />;
+  return <SettingButton label="Time" ariaLabel={`Time: ${position}`} value={formatRestTime(seconds)} onClick={pick} />;
+}
+
 // The step note (V143): one line everyone doing the step sees ("Easy pace", "Incline 6", "Left
 // side"). Not the exercise note or a session note, so it is never called just "Note" (coaching.md's
 // note table). Open while the sheet is, once there is or was one.
@@ -1364,158 +1387,6 @@ function StepNote({ row, position, onSettings }) {
         </span>
       )}
     </label>
-  );
-}
-
-// Which numbers a target asks for (utils/timedSteps.js#targetFieldsFor): a rep exercise both, a weighted
-// Time exercise (a carry) the weight, any other Time exercise neither. Unknown (a catalog still loading)
-// asks both.
-function fieldsOf(exercise) {
-  return exercise ? targetFieldsFor(exercise) : { weight: true, reps: true };
-}
-
-// One person's own targets for one step of a timed routine ("Your targets", phase 2a). A step that repeats
-// can have a target per round (V176): the switch above the numbers turns its one "Every round" line into a
-// line each. Weight and reps go together, so a Time exercise has no switch. `noun` is what a time around is:
-// 'round', or 'set' where one exercise is done again. One quiet row until it is wanted, like SetTargets.
-function TimedTargets({ row, exercise, position, label, rounds, noun, split, onSplitTargets, ...lines }) {
-  const fields = fieldsOf(exercise);
-  const [open, setOpen] = useState(row.targetWeight != null || row.targetReps != null || row.inheritedReps != null || split != null);
-  if (!fields.weight && !fields.reps) return null;
-  if (!open) return <AddRow label={label} ariaLabel={addLabel(label, position)} onClick={() => setOpen(true)} />;
-  const repeats = rounds > 1;
-  const canSplit = repeats && fields.weight && fields.reps;
-  const each = canSplit ? split : null;
-  const inherited = !each && fields.reps && row.targetReps == null && row.inheritedReps != null;
-  return (
-    <div className="routine-step-targets" role="group" aria-label={`${label}: ${position}`}>
-      <span className="routine-builder-label">{label}</span>
-      {canSplit && (
-        <RoundSwitch label={`Different weight and reps each ${noun}`} checked={each != null} onChange={(on) => onSplitTargets(row.key, on)} />
-      )}
-      <TargetLines {...lines} row={row} exercise={exercise} position={position} each={each} noun={noun} all={repeats ? `Every ${noun}` : 'Target'} />
-      {/* A family routine hands someone with no reps of their own the creator's (RoutineExerciseDto),
-          but the player and review never use them (playSteps.js; Duet, Dec 8), so neither does this:
-          no grey number, and the hint says what playing shows instead (Duet, Dec 11). */}
-      {inherited && <p className="routine-step-hint">Until you set your own, the player shows a dash here.</p>}
-    </div>
-  );
-}
-
-const addLabel = (label, position) => `Add ${label.replace(/^Your/, 'your')}: ${position}`;
-
-// The same for a self-paced routine, where a target also says how many sets (V180). Optional, so an
-// exercise without one is a single quiet row (Nate, Dec 6: fields on every step were "one more thing to
-// look past"). A hold's target is its number of sets alone.
-//
-// In a superset or circuit (`rounds`) the group's rounds are how many, so there is no Sets here, and a hold has
-// nothing to aim for.
-function SetTargets({ row, exercise, position, label, rounds, noun, split, onSplitTargets, onSetCount, onClearTarget, ...lines }) {
-  const fields = fieldsOf(exercise);
-  // Open while the sheet is, once there is or was a target: emptying the last box must not take the
-  // boxes away from under the keyboard.
-  const [open, setOpen] = useState(() => stepTarget(row, exercise, rounds) != null);
-  const grouped = rounds > 1;
-  // Add and Clear replace each other, so each hands the focus to what took its place.
-  const focusRef = useRef(null);
-  const [toggled, setToggled] = useState(false);
-  useEffect(() => {
-    if (toggled) focusRef.current?.focus();
-  }, [open, toggled]);
-  const toggle = (next) => {
-    setOpen(next);
-    setToggled(true);
-  };
-  if (grouped && !fields.weight && !fields.reps) return null;
-  if (!open) {
-    return (
-      <AddRow
-        label={label}
-        ariaLabel={addLabel(label, position)}
-        buttonRef={focusRef}
-        onClick={() => {
-          if (!grouped) onSetCount(row.key);
-          toggle(true);
-        }}
-      />
-    );
-  }
-  const count = grouped ? rounds : setCountOf(row);
-  const canSplit = count > 1 && fields.weight && fields.reps;
-  return (
-    <div className="routine-step-targets" role="group" aria-label={`${label}: ${position}`} tabIndex={-1} ref={focusRef}>
-      <div className="routine-targets-head">
-        <span className="routine-builder-label">{label}</span>
-        <button
-          type="button"
-          className="routine-targets-clear pressable"
-          onClick={() => {
-            onClearTarget(row.key);
-            toggle(false);
-          }}
-        >
-          Clear targets
-        </button>
-      </div>
-      {!grouped && (
-        <div className="routine-targets-sets">
-          <span>Sets</span>
-          <div className="routine-rounds-stepper" role="group" aria-label="Sets">
-            <IconButton icon={IconMinus} label="Fewer sets" disabled={!(count > 1)} onClick={() => onSetCount(row.key, count - 1)} />
-            <span className="routine-rounds-value" aria-live="polite">
-              {count ?? '–'}
-            </span>
-            <IconButton icon={IconPlus} label="More sets" disabled={count >= SETS_MAX} onClick={() => onSetCount(row.key, (count ?? 0) + 1)} />
-          </div>
-        </div>
-      )}
-      {canSplit && (
-        <RoundSwitch label={`Different weight and reps each ${noun}`} checked={split != null} onChange={(on) => onSplitTargets(row.key, on)} />
-      )}
-      <TargetLines {...lines} row={row} exercise={exercise} position={position} each={canSplit ? split : null} noun={noun} all={count === 1 ? 'Target' : `Every ${noun}`} />
-      {fields.weight && <p className="routine-step-hint">Leave the weight blank to start from last time.</p>}
-    </div>
-  );
-}
-
-// The boxes: one line for all of them, or one each. The draft holds numbers; each field keeps its own text
-// so "12." can be typed on the way to "12.5". Nothing half-typed is ever saved: a value that isn't a number
-// yet leaves the draft as it was.
-function TargetLines({ row, exercise, position, each, noun, all, defaultUnit, onTarget, onRoundTarget }) {
-  const fields = fieldsOf(exercise);
-  if (!fields.weight && !fields.reps) return null;
-  const unit = targetUnitOf(row, defaultUnit);
-  const boxes = (target, name, onCommit) => ({
-    weight: fields.weight && (
-      <TargetField
-        ariaLabel={`Target weight${name}: ${position}`}
-        value={target.targetWeight}
-        decimal
-        onCommit={(targetWeight) => onCommit({ targetWeight })}
-      />
-    ),
-    reps: fields.reps && (
-      <TargetField ariaLabel={`Target reps${name}: ${position}`} value={target.targetReps} onCommit={(targetReps) => onCommit({ targetReps })} />
-    ),
-  });
-  return (
-    <>
-      <RoundHeadings
-        weight={fields.weight && weightLabel(loadTypeOf(exercise), unit)}
-        reps={fields.reps && 'Reps'}
-      />
-      {each ? (
-        each.map((target, i) => (
-          <RoundLine
-            key={i}
-            label={`${noun === 'set' ? 'Set' : 'Round'} ${i + 1}`}
-            {...boxes(target, `, ${noun} ${i + 1}`, (patch) => onRoundTarget(row.key, i, patch))}
-          />
-        ))
-      ) : (
-        <RoundLine label={all} {...boxes(row, '', (patch) => onTarget(row.key, patch))} />
-      )}
-    </>
   );
 }
 

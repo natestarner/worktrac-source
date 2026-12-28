@@ -14,6 +14,9 @@ import { stepTarget } from './timedSteps';
 //     tenth of the weight, which is most light dumbbells, it is one more rep instead.
 //   - From what they really did in all of those sets, when that was more than the target.
 //   - Nothing on a harder day or after a long break. Huddle never suggests going down.
+//   - A range of reps ("6 to 8") is climbed first: only the TOP of it in every set is a reason to go up, always by
+//     weight, and the new weight starts at the bottom of the range again. One more rep is what a range is for.
+//   - Never from a plan's reps (planTargets.js): the plan says what comes next.
 //   - One target for every set. Where the sets differ there is no single number to offer.
 //
 // Not for an assisted machine, whose number is help: more of it is easier.
@@ -24,18 +27,20 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 const round2 = (n) => Math.round(n * 100) / 100;
 
 // `target` is timedSteps.js#stepTarget's. Answers null, or { from, to, hit: { sets, reps } } where from
-// and to are { weight, reps, unit }.
+// and to are { weight, reps, unit }, with `repsMax` for a range.
 export function suggestTarget({ target, lastSession, weightStep, unit, loadType, now = Date.now() }) {
   const [aim] = target?.sets ?? [];
-  if (!aim || target.differ || isAssistedLoad(loadType)) return null;
+  if (!aim || target.differ || target.plan || isAssistedLoad(loadType)) return null;
   const from = { weight: Number(aim.targetWeight), reps: aim.targetReps, unit: aim.targetUnit || 'lb' };
+  const range = aim.targetRepsMax == null ? null : { repsMax: aim.targetRepsMax };
+  const wanted = range?.repsMax ?? from.reps;
   if (!(from.weight > 0) || !(from.reps > 0) || !(weightStep > 0)) return null;
 
   const began = new Date(lastSession?.startedAt ?? NaN).getTime();
   if (!(now - began < LONG_BREAK_DAYS * DAY_MS)) return null;
 
   const sets = lastSession.sets.filter((set) => isWorkingSet(set) && !set.weightNotRecorded && !set.repsNotRecorded);
-  const hits = sets.filter((set) => reached(set, from));
+  const hits = sets.filter((set) => reached(set, { ...from, reps: wanted }));
   // With no number of sets planned, every set they did is the plan.
   const planned = target.count ?? sets.length;
   if (planned === 0 || hits.length < planned) return null;
@@ -47,12 +52,12 @@ export function suggestTarget({ target, lastSession, weightStep, unit, loadType,
   const base = Math.max(aimed, convertWeight(Number(did.weight), did.unit || 'lb', unit));
 
   let to = { weight: round2(base + weightStep), reps: from.reps, unit };
-  if (weightStep / base > TOO_BIG_A_STEP) {
+  if (!range && weightStep / base > TOO_BIG_A_STEP) {
     to = base === aimed ? { ...from } : { weight: base, reps: from.reps, unit };
     to.reps = Math.min(...best.map((set) => set.reps)) + 1;
   }
   if (to.weight > FIELD_LIMITS.maxWeight || to.reps > FIELD_LIMITS.maxReps) return null;
-  return { from, to, hit: { sets: planned, reps: from.reps } };
+  return { from: { ...from, ...range }, to: { ...to, ...range }, hit: { sets: planned, reps: wanted } };
 }
 
 // Whether last time's sets can be told to be this step's. They don't say which step they were logged at, so a

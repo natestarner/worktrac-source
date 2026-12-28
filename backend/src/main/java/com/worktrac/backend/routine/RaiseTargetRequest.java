@@ -30,7 +30,7 @@ public record RaiseTargetRequest(@NotNull Long exerciseId, @NotNull @Valid Targe
             @Size(max = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) List<@NotNull @Valid TargetSet> sets) {
 
         TargetValues values() {
-            return TargetValues.of(weight, reps, unit);
+            return TargetValues.of(weight, reps, null, unit);
         }
 
         List<TargetValues> everySet() {

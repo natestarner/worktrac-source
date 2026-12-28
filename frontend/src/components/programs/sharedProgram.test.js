@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { planOf } from '../../utils/programPlan';
+import { withWeekTargets } from '../../utils/programNumbers';
 import { programFacts, programFromShared, programPicture } from './sharedProgram';
 
 const step = (exerciseName, seconds) => ({ exerciseName, trackingType: 'strength', section: 'main', stepMode: 'countdown', durationSeconds: seconds, imageKey: null });
@@ -20,6 +21,13 @@ describe('a shared program', () => {
     expect(plan.weeks.map((w) => w.slots.map((s) => routines[s.workout.routineId].name))).toEqual([['Push', 'Legs'], ['Push'], ['Push', 'Legs'], ['Push']]);
     expect(program.mine).toBeNull();
     expect([...exerciseById.values()].map((e) => e.name)).toEqual(['Dumbbell Floor Press', 'Plank', 'Dumbbell Goblet Squat']);
+  });
+
+  it('shows a workout with that week’s sets and reps', () => {
+    const planned = { ...PUSH, exercises: [{ ...PUSH.exercises[0], plan: { setCount: 3, sets: [{ reps: 8 }] } }, PUSH.exercises[1]] };
+    const { program, routines } = programFromShared(shared([planned], [{ week: 1, routine: 0 }, { week: 2, routine: 0, plan: [{ step: 0, setCount: 2, sets: [{ reps: 5 }] }] }]));
+    const reps = program.workouts.map((w) => withWeekTargets(routines[w.routineId], w).exercises[0].targetReps);
+    expect(reps).toEqual([8, 5]);
   });
 
   it('says its weeks, how many a week and how long, and only what is so of all of them', () => {

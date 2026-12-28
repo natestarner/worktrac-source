@@ -18,6 +18,16 @@ const kept = (over, l, options) => rememberedWeights(targetAtLine(routine(over),
 const STEP = { weightStep: 2.5, loadType: 'external' };
 const easy = (over, l, options = STEP) => easyEnough(targetAtLine(routine(over), l), l, options);
 
+describe('a routine whose reps somebody else planned', () => {
+  const plan = { setCount: null, sets: [{ reps: 15, repsMax: 20 }] };
+  it('keeps the weights, never the plan’s reps, and offers nothing over the plan', () => {
+    const l = line([[25, 15], [25, 15]]);
+    expect(kept({ ownTarget: false, plan }, l)).toEqual({ from: { weight: null, reps: null, unit: null }, to: LB(25) });
+    expect(easy({ ownTarget: false }, l)).not.toBeNull();
+    expect(easy({ ownTarget: false, plan }, l)).toBeNull();
+  });
+});
+
 describe('the weights kept for next time', () => {
   it('are the ones used, never the reps', () => {
     expect(kept({}, line([[25, 12], [25, 11]]))).toEqual({ from: { weight: null, reps: null, unit: null }, to: LB(25) });
@@ -40,6 +50,20 @@ describe('the weights kept for next time', () => {
     const { to } = kept({}, line(sets));
     expect(to).toEqual({ ...LB(20), sets: each });
     expect(kept({ targetWeight: 20, targetUnit: 'lb', targetSets: each }, line(sets))).toBeNull();
+  });
+
+  it('keep a range of reps, for one weight and for one each round', () => {
+    const range = { targetWeight: 20, targetReps: 6, targetRepsMax: 8, targetUnit: 'lb' };
+    expect(kept(range, line([[25, 8], [25, 7]])).to).toEqual({ ...LB(25, 6), repsMax: 8 });
+    expect(kept(range, line([[25, 8], [30, 7]])).to.sets.map((t) => t.targetRepsMax)).toEqual([8, 8]);
+    // Only the top of it in every round is easy.
+    expect(easy({ ...range, targetWeight: 50 }, line([[50, 8], [50, 7]]))).toBeNull();
+    expect(easy({ ...range, targetWeight: 50 }, line([[50, 8], [50, 8]]))).toEqual({ weight: 52.5, unit: 'lb' });
+  });
+
+  it('are not kept from a week of a program with its own targets', () => {
+    expect(kept({ targetWeight: 40, targetReps: 8, targetUnit: 'lb', weekTarget: true }, line([[25, 12]]))).toBeNull();
+    expect(easy({ targetWeight: 40, targetReps: 8, targetUnit: 'lb', weekTarget: true }, line([[40, 20]]))).toBeNull();
   });
 
   it('fill in a round skipped or left blank when the others agree, and else leave it as planned', () => {

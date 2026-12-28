@@ -24,7 +24,7 @@ export default function ShareProgramSheet({ program, personId, onClose }) {
       }}
       onClose={onClose}
       preview={(code) => <ProgramPreview code={code} />}
-      visibility="Anyone with the link sees this program, its routines and their notes. Not your history or targets, or who is doing it."
+      visibility="Anyone with the link sees this program, its routines, and their sets, reps and notes. Not your history or weights, or who is doing it."
     />
   );
 }
