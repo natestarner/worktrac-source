@@ -15,6 +15,12 @@ vi.mock('../../context/AppStateContext', () => ({ useAppState: () => ({ selectPe
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ visiblePeople: state.people }) }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: CATALOG }) }));
 vi.mock('../../hooks/useStatsFromHistory', async (original) => ({ ...(await original()), useStatsFromHistory: vi.fn() }));
+// Body weight and check-ins are private to each person and never belong on this page (family-page.md). These
+// stand in for every way the app reads them, each answering with a weight the page could be caught showing.
+const privateReads = vi.hoisted(() => ({ weights: vi.fn(), bodyWeights: vi.fn(), checkIns: vi.fn() }));
+vi.mock('../../hooks/useBodyWeights', () => ({ useBodyWeights: privateReads.weights }));
+vi.mock('../../api/bodyWeights', async (original) => ({ ...(await original()), listBodyWeights: privateReads.bodyWeights }));
+vi.mock('../../api/checkIns', async (original) => ({ ...(await original()), listCheckIns: privateReads.checkIns }));
 
 const DAD = { id: 1, name: 'Dad' };
 const SAM = { id: 2, name: 'Sam' };
@@ -183,6 +189,29 @@ describe('FamilyPage', () => {
       expect(screen.getByRole('heading', { name: 'Since they started' })).toBeInTheDocument();
       expect(screen.getAllByText(/First time doing Calf Raise/)).toHaveLength(2);
       expect(card('Time together').getByText('Last 12 months')).toBeInTheDocument();
+    });
+  });
+
+  describe('what stays private to each person', () => {
+    const WEIGH_IN = { date: '2026-12-23', weight: 187.4, unit: 'lb' };
+    const CHECK_IN = { id: 9, enteredAt: '2026-12-23T08:00:00Z', bodyWeight: 187.4, bodyWeightUnit: 'lb', note: 'Down two pounds' };
+
+    beforeEach(() => {
+      privateReads.weights.mockReturnValue({ entries: [WEIGH_IN], loading: false, unavailable: false, updatedAt: NOW });
+      privateReads.bodyWeights.mockResolvedValue([WEIGH_IN]);
+      privateReads.checkIns.mockResolvedValue([CHECK_IN]);
+      state.people = [{ ...DAD, bodyWeightOn: true }, { ...SAM, bodyWeightOn: true }, LILY];
+    });
+
+    it('never reads or shows anyone’s body weight or check-ins, even for people who track theirs', () => {
+      const { container } = renderFamily();
+      expect(card('This week').getByText('Together once')).toBeInTheDocument();
+
+      expect(privateReads.weights).not.toHaveBeenCalled();
+      expect(privateReads.bodyWeights).not.toHaveBeenCalled();
+      expect(privateReads.checkIns).not.toHaveBeenCalled();
+      expect(container).not.toHaveTextContent('187.4');
+      expect(container).not.toHaveTextContent(/body ?weight|weigh-in|check-in/i);
     });
   });
 
