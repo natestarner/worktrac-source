@@ -162,8 +162,37 @@
       </div>
     </section>
 
+    <!-- ================= SEVERAL CLIENTS AT ONCE ================= -->
+    <!-- True on a new Pro account, where clients are private: tapping between names and logging. NOT
+         true there: starting one TIMED routine for several clients (components/routines/asksWho.js),
+         so never promise "one clock" on this page. -->
+    <section class="section" id="several-clients">
+      <div class="container split reveal">
+        <div class="split__text">
+          <p class="eyebrow">Small groups</p>
+          <h2 class="section__title">Two or three clients, one phone</h2>
+          <p class="prose">Tap a client&rsquo;s name and log their set. Tap the next name and log theirs.</p>
+          <p class="prose">Each client keeps their own exercise, last time&rsquo;s numbers and rest timer, so you can go back and forth without losing your place.</p>
+          <p class="prose">Every set lands in that client&rsquo;s own history. When they sign in, they see their own training and nobody else&rsquo;s.</p>
+        </div>
+        <div class="split__media split__media--orb">
+          <span class="orb orb--amber" aria-hidden="true"></span>
+          <!-- A trainer's phone partway through a session (tools/marketing-demo-shots.mjs, clients scene). -->
+          <div class="device device--iphone device--solo">
+            <div class="device__screen">
+              <div class="device__status" aria-hidden="true">
+                <span>9:41</span>
+                <svg viewBox="0 0 74 13" focusable="false"><g fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1" /><rect x="5" y="6" width="3" height="6" rx="1" /><rect x="10" y="3.5" width="3" height="8.5" rx="1" /><rect x="15" y="1" width="3" height="11" rx="1" /><path d="M31 3.2a9.6 9.6 0 0 1 7.6 3.1l1.3-1.4A11.5 11.5 0 0 0 31 1.2a11.5 11.5 0 0 0-8.9 3.7l1.3 1.4A9.6 9.6 0 0 1 31 3.2Zm0 3.6a6 6 0 0 1 4.9 2.2l1.3-1.4A7.9 7.9 0 0 0 31 4.8a7.9 7.9 0 0 0-6.2 2.8L26.1 9A6 6 0 0 1 31 6.8Zm0 3.5a2.6 2.6 0 0 1 2.3 1.2L31 13l-2.3-1.5a2.6 2.6 0 0 1 2.3-1.2Z" /><rect x="46.5" y="1.5" width="24" height="10" rx="3" fill="none" stroke="currentColor" stroke-opacity=".4" /><rect x="48.5" y="3.5" width="20" height="6" rx="1.6" /><path d="M72 5v3a1.6 1.6 0 0 0 0-3Z" fill-opacity=".45" /></g></svg>
+              </div>
+              <img src="/assets/shots/app-clients.jpg?v=20261228" width="800" height="1625" loading="lazy" alt="Huddle on a trainer&rsquo;s iPhone: Chris, Priya and Marcus across the top, each with a rest timer running around their initial, and Priya&rsquo;s Dumbbell Row open with last time&rsquo;s three sets of 25 lb by 12, her weight and reps filled in, and the two sets she has done." />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ================= PRIVACY ================= -->
-    <section class="section">
+    <section class="section section--subtle">
       <div class="section__head reveal">
         <p class="eyebrow">Privacy</p>
         <h2 class="section__title">Your clients&rsquo; data, said plainly</h2>
@@ -179,7 +208,7 @@
     </section>
 
     <!-- ================= PRICING ================= -->
-    <section class="section section--subtle" id="pricing">
+    <section class="section" id="pricing">
       <div class="section__head reveal">
         <p class="eyebrow">Pricing</p>
         <h2 class="section__title">Priced by how many clients you carry</h2>
@@ -229,7 +258,7 @@
     </section>
 
     <!-- ================= FAQ ================= -->
-    <section class="section" id="faq">
+    <section class="section section--subtle" id="faq">
       <div class="section__head reveal">
         <p class="eyebrow">FAQ</p>
         <h2 class="section__title">The things trainers ask first</h2>

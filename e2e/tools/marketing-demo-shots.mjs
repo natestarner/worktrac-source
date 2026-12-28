@@ -30,6 +30,9 @@
  *                        screen like the offline one. Starting a timed routine starts a workout, so it
  *                        needs ALLOW_WRITES=1; it ends the run and discards the review, which ends the
  *                        empty workout. Needs demo-household.mjs's "Saturday Circuit" (--family-routine).
+ *   app-clients.jpg      the trainers page: a trainer's phone between three clients' sets (clients scene).
+ *                        LOCAL STACK ONLY: EMAIL is a throwaway household there, put on Pro, which the
+ *                        scene fills with three clients. Not in the default SCENES.
  *   app-offline(-dark).jpg    the offline banner with two sets waiting, light and dark: a full phone
  *                        screen like the hero phone, since the page shows it in the same frame
  *   <OG_IMAGE>           the 1200 x 630 link preview, built from the hero phone capture
@@ -72,7 +75,7 @@ if (!ASSETS || !EMAIL || !PASSWORD) throw new Error('usage: EMAIL=... PASSWORD=.
 // so a const declared below them is still uninitialised when the og scene reads it.
 const OG_IMAGE = 'og-image-2026-12-4.png';
 const SCENES = (process.env.SCENES || 'trends,muscles,ipad,workout,plan,routine,offline,og').split(',');
-for (const writer of ['ipad', 'workout', 'plan', 'phone', 'routine']) {
+for (const writer of ['ipad', 'workout', 'plan', 'phone', 'routine', 'clients']) {
   if (SCENES.includes(writer) && process.env.ALLOW_WRITES !== '1') {
     throw new Error(`the ${writer} scene writes: set ALLOW_WRITES=1, or leave it out of SCENES`);
   }
@@ -112,6 +115,7 @@ try {
   else if (SCENES.includes('phone')) await withAlexsWorkout(phoneAlone);
   if (SCENES.includes('plan')) await plan();
   if (SCENES.includes('routine')) await routine();
+  if (SCENES.includes('clients')) await clients();
   if (SCENES.includes('offline')) for (const scheme of ['light', 'dark']) await offline(scheme);
   if (SCENES.includes('og')) await ogImage();
 } finally {
@@ -279,6 +283,42 @@ function drive(page) {
     console.log(path);
   };
   return { settle, tab, person, openExercise, logSet, warmUp, card };
+}
+
+// A trainer logging a row for three clients in turn, seen on the second one's set. Clients are private on
+// a new Pro account, so this is what the trainer's own phone shows, never a client's.
+async function clients() {
+  if (!FRONTEND.startsWith('http://localhost')) throw new Error('the clients scene makes clients up: local stack only');
+  const ROW = 'Dumbbell Row';
+  const CLIENTS = [['Chris', 45, 10], ['Priya', 25, 12], ['Marcus', 60, 8]];
+  const s = await open(PHONE_UNDER_STATUS_BAR);
+  const call = await apiFor(s.page);
+  if ((await call('GET', '/api/people')).length > 1) throw new Error('this household already has clients: use a new one');
+  const row = (await call('GET', '/api/exercises')).find((e) => e.name === ROW);
+  const lastWeek = Date.now() - 7 * 86_400_000;
+  for (const [name, weight, reps] of CLIENTS) {
+    const client = await call('POST', '/api/people', { name });
+    for (const n of [0, 1, 2]) {
+      const clientLoggedAt = new Date(lastWeek + n * 120_000).toISOString();
+      await call('POST', `/api/people/${client.id}/live-sets`, { exerciseId: row.id, weight, reps, clientLoggedAt, idempotencyKey: `clients-${client.id}-${n}` });
+    }
+  }
+  await s.page.reload();
+  await s.settle();
+  // Two sets each, in turn: Marcus, Chris, Priya, and round again.
+  const turn = [CLIENTS[2], CLIENTS[0], CLIENTS[1]];
+  for (const [n, [name, weight, reps]] of [...turn, ...turn].entries()) {
+    await s.person(name);
+    if (n < turn.length) await s.openExercise(ROW); // the second time round, the client's exercise is still open
+    await s.logSet(weight, reps);
+  }
+  await s.page.waitForTimeout(4000); // past the button's moment of "Set 2 logged", and a few seconds into the rest
+  await s.settle();
+  await s.page.evaluate(() => window.scrollTo(0, 0));
+  const path = join(SHOTS, 'app-clients.jpg');
+  await s.page.screenshot({ path, type: 'jpeg', quality: 88 });
+  console.log(path);
+  await s.ctx.close();
 }
 
 async function trends({ page, person, tab, card, settle }) {

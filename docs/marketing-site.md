@@ -330,6 +330,10 @@ Things that cost a round trip when they were learned:
 - **A local stack of the released commit works too** (`FRONTEND=http://localhost:3001 API=http://localhost:8081`,
   with a household from `demo-household.mjs --register --write`). It is the same app and household, so
   the 2.2 set was taken that way, 2026-12-23, with no writes to production.
+- **The trainers page's phone** (`app-clients.jpg`, 2026-12-28) is a made-up Pro household on a local
+  stack, never the demo account: register one, put it on Pro as `setBillingPlan` in
+  `e2e/tests/support/auth.ts` does, then run `SCENES=clients ALLOW_WRITES=1` with its `EMAIL` and
+  `PASSWORD`. The scene adds the clients itself.
 - **Free shows 90 days**, so Trends' six-month consistency grid is mostly empty on the demo account.
   That is why the second Trends image is the weekly bars, not the grid.
 
