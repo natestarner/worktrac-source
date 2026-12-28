@@ -15,6 +15,7 @@ import { recentExerciseIds } from './recentExercises';
 import { countsAt } from './routineProgress';
 import { WARMUP, isTimedRoutine, sectionOf, stepTarget, stepTargetText } from './timedSteps';
 import { loopAt } from './routineLoops';
+import { hasAlternatives, stepAsDone, stepOptions } from './stepAlternatives';
 import { formatTarget } from './formatSet';
 import { resolveRestTargetSeconds } from './restTarget';
 import { watchPlay } from './watchTimed';
@@ -186,11 +187,21 @@ function aimsOf(step, exercise, unit, loop) {
   };
 }
 
+// What else a step can be done with, the routine's own exercise first, each with this person's target for it.
+// Only where there is a choice, or one was made: most steps have none.
+const othersOf = (step) =>
+  hasAlternatives(step) || step.insteadOf ? stepOptions(step, step).filter((o) => String(o.exerciseId) !== String(step.exerciseId) && known(o.exerciseId)) : [];
+
 function watchRoutine(routine, { person, unit, exercisesById, playsTimed }) {
   const timed = playsTimed && isTimedRoutine(routine);
   const steps = routine.exercises.map((step, i) => {
     const exerciseId = resolveExerciseId(step.exerciseId);
     const exercise = exercisesById[exerciseId] ?? exercisesById[step.exerciseId];
+    const others = isTimedRoutine(routine) ? [] : othersOf(step).map((option) => {
+      const id = resolveExerciseId(option.exerciseId);
+      const { sets, aims } = aimsOf(stepAsDone(step, option), exercisesById[id], unit, loopAt(routine, i));
+      return { exerciseId: id, sets, aims };
+    });
     return {
       stepId: step.id ?? null,
       exerciseId,
@@ -203,6 +214,7 @@ function watchRoutine(routine, { person, unit, exercisesById, playsTimed }) {
       ...(isTimedRoutine(routine) ? { target: formatTarget(step) } : aimsOf(step, exercise, unit, loopAt(routine, i))),
       ...(sectionOf(step) === WARMUP ? { warmup: true } : {}),
       ...noteOf(step.note),
+      ...(others.length ? { others } : {}),
     };
   });
   return {
@@ -232,9 +244,9 @@ export function watchPerson({
   const recent = recentExerciseIds(history).filter(known).map(resolveExerciseId);
   const liked = favorites.filter(known).map(resolveExerciseId);
   const shown = recent.slice(0, RECENT_SHOWN);
-  const warming = new Set(usable.filter((r) => !isTimedRoutine(r)).flatMap((r) => r.exercises.filter((s) => sectionOf(s) === WARMUP).map((s) => resolveExerciseId(s.exerciseId))));
+  const warming = new Set(usable.filter((r) => !isTimedRoutine(r)).flatMap((r) => r.exercises.filter((s) => sectionOf(s) === WARMUP).flatMap((s) => [s, ...othersOf(s)]).map((s) => resolveExerciseId(s.exerciseId))));
   const stepOf = new Map((current?.exercises ?? []).map((s) => [s.id, s]));
-  const ids = [...usable.flatMap((r) => r.exercises.map((s) => resolveExerciseId(s.exerciseId))), ...shown, ...liked];
+  const ids = [...usable.flatMap((r) => r.exercises.map((s) => resolveExerciseId(s.exerciseId))), ...usable.flatMap((r) => r.exercises.flatMap(othersOf)).map((o) => resolveExerciseId(o.exerciseId)), ...shown, ...liked];
   return {
     id: person.id,
     name: person.name,
@@ -244,7 +256,7 @@ export function watchPerson({
     rest: person.restTimerEnabled !== false,
     restTarget: resolveRestTargetSeconds({ person }),
     active: current && (!inPlayer || timed)
-      ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).filter((set) => countsAt(stepOf.get(set.stepId), set)).map(stepSet), timed: inPlayer ? timed : null }
+      ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).filter((set) => countsAt(stepOf.get(set.stepId), set)).map(stepSet), swaps: true, timed: inPlayer ? timed : null }
       : null,
     workout: workoutNow(session, entries),
     // In the order the picker shows them.

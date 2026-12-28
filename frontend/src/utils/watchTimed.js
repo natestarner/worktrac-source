@@ -107,6 +107,9 @@ export function watchTimed(run, options) {
   };
 }
 
+/** A tap on the Watch from before the last one here, heard of late: the Watch was out of reach. */
+export const isOlder = (state, run) => state.lastActionAt < (run.lastActionAt ?? run.startedAt);
+
 /** The run where the Watch has it. What the Watch doesn't know (a set logged here meanwhile) is kept. */
 export function withWatchState(run, personId, state) {
   const merge = (held, theirs) => Object.fromEntries(

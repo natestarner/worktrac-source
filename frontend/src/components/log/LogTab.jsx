@@ -375,28 +375,28 @@ export default function LogTab() {
   // is running it; and that exercise's catalog row, which knows more than the person's own.
   const currentStep = inPlayer ? null : (activeRoutine?.exercises[routineIndex] ?? null);
   const onStep = currentStep != null && currentStep.exerciseId === selectedExercise?.id;
+  // Or the step this page was at when it was moved on, or swapped, on the Watch, its exercise still open.
+  const movedFrom = !inPlayer && routineRun?.key != null && routineMovedFrom?.key === routineRun.key ? routineMovedFrom : null;
+  const stillOpen = movedFrom != null && exerciseIdFromPath(movedFrom.path ?? '') === selectedExerciseId;
+  const swappedAway = stillOpen && movedFrom.exerciseId != null && movedFrom.exerciseId === resolveExerciseId(selectedExerciseId);
   // Or the step with the open exercise standing in: one of the routine's other choices there, opened from the
   // exercise list. Logging it is doing the step, so it counts there (and swaps it, handleSetLogged), unless
-  // the step is done or the routine has that exercise as a step of its own.
+  // the step is done or the routine has that exercise as a step of its own. Never the one just swapped away on
+  // the Watch: that would swap it back.
   const standIn =
-    currentStep?.id != null && !onStep && selectedExercise && !progress.done[routineIndex] &&
+    currentStep?.id != null && !onStep && !swappedAway && selectedExercise && !progress.done[routineIndex] &&
     !activeRoutine.exercises.some((e) => e.exerciseId === selectedExercise.id)
       ? (stepOptions(currentStep).find((o) => o.exerciseId === selectedExercise.id) ?? null)
       : null;
   const openStep = onStep ? currentStep : standIn ? stepAsDone(currentStep, standIn) : null;
-  // Or the step this page was at when Next was tapped on the Watch, its exercise still open.
-  const movedFrom = !inPlayer && routineRun?.key != null && routineMovedFrom?.key === routineRun.key ? routineMovedFrom : null;
   const stepLeft = movedFrom && !openStep ? (activeRoutine?.exercises[movedFrom.index] ?? null) : null;
-  const leftIndex =
-    stepLeft != null && stepLeft.exerciseId === selectedExerciseId && exerciseIdFromPath(movedFrom.path ?? '') === selectedExerciseId
-      ? movedFrom.index
-      : null;
+  const leftIndex = stepLeft != null && stillOpen && (swappedAway || stepLeft.exerciseId === selectedExerciseId) ? movedFrom.index : null;
   // The step a set logged here is saved at, or null.
   const stepIdHere = inPlayer
     ? (selectedExercise && playerStepIdFor(timedPlay.run, activePersonId, selectedExercise.id))
     : ((openStep ?? (leftIndex != null ? stepLeft : null))?.id ?? null);
 
-  // Next on the Watch moves this page along too (Nate, 2026-12-28), as Next here does. Not in the middle of a
+  // Next, or Swap, on the Watch moves this page along too (Nate, 2026-12-28), as it does here. Not in the middle of a
   // set: numbers typed and not logged, a box being typed in, a hold running, or a sheet open. Then it stays until
   // the next move, and doesn't jump the moment that set is logged. `location.key` because a person switch brings
   // their Log screen a render after their routine.
@@ -407,7 +407,7 @@ export default function LogTab() {
       jumpToRoutineIndex(routineIndex); // Here already: nothing left to follow.
       return;
     }
-    const move = `${activePersonId}-${movedFrom.key}-${routineIndex}`;
+    const move = `${activePersonId}-${movedFrom.key}-${routineIndex}-${currentStep?.exerciseId}`;
     if (leftIndex == null || currentStep == null || stayedFor.current === move) return;
     const midSet =
       (draftSource === 'user' && resolveExerciseId(draftExerciseId) === resolveExerciseId(selectedExerciseId)) ||
@@ -631,7 +631,8 @@ export default function LogTab() {
     if (standIn) swapRoutineStep(routineIndex, asInstead(standIn));
     const index = openStep ? routineIndex : leftIndex ?? stepForOutsideSet(activeRoutine, progress, logged?.exerciseId);
     const step = openStep ?? activeRoutine.exercises[index];
-    if (step) recordRoutineStepLogged(index, step.id == null ? null : { id: logged.tempId, stepId: step.id, exerciseId: step.exerciseId });
+    const { exerciseId } = openStep ?? logged;
+    if (step) recordRoutineStepLogged(index, step.id == null ? null : { id: logged.tempId, stepId: step.id, exerciseId });
   }
 
   // Swap at the step on screen. The screen moves to the new exercise as a step does (Back still leaves the

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { routineAsDone } from './stepAlternatives';
 import { runsOnWatch, watchExercises, watchPerson } from './watchPlan';
 
 const person = { id: 7, name: 'Sam', weightIncrement: '5.0', durationIncrementSeconds: 10 };
@@ -59,7 +60,7 @@ it('has steppers and rest as the person set them, as numbers', () => {
 
 it('says where the person is in a routine, only when the Watch can run it', () => {
   const active = { run: { key: 'r', routineId: 3 }, index: 1, loggedSteps: [0] };
-  expect(build({ active }).active).toEqual({ run: active.run, index: 1, logged: [0], sets: [], timed: null });
+  expect(build({ active }).active).toEqual({ run: active.run, index: 1, logged: [0], sets: [], swaps: true, timed: null });
   const timed = { active, playsTimed: true, routines: [{ ...routine, routineType: 'timed' }] };
   expect(build(timed).active).toBe(null); // everyone's, so the iPhone's
   expect(build({ ...timed, timed: { state: {} } }).active.timed).toEqual({ state: {} });
@@ -156,4 +157,18 @@ it('brings warm-ups along, marked, for an exercise in a routine’s warm-up, and
   expect(built.routines[0].steps.map((s) => s.warmup)).toEqual([true, undefined, undefined]);
   // Never done as anything else, whatever routines there are.
   expect(facts(build({ history: [past(80, 20, [warmup])] }).numbers[1].last)).toEqual([[45, true]]);
+});
+
+it('says what else a step can be done with, and this person’s target for each', () => {
+  const press = { exerciseId: 4, exerciseName: 'Leg Press', trackingType: 'strength', note: null };
+  const step = { ...routine.exercises[0], targetSetCount: 3, alternatives: [press], alternativeTargets: [{ exerciseId: 4, targetWeight: 180, targetReps: 12, targetUnit: 'lb', targetSetCount: 4 }] };
+  const machine = { ...routine, exercises: [step, routine.exercises[1]] };
+  const legPress = { id: 4, name: 'Leg Press', trackingType: 'strength', loadType: 'external' };
+  const [squat, plank] = build({ exercises: [...exercises, legPress], routines: [machine] }).routines[0].steps;
+  expect(squat.others).toEqual([{ exerciseId: 4, sets: 4, aims: [{ weight: 180, reps: 12 }] }]);
+  expect(plank).not.toHaveProperty('others');
+  // Swapped to one the routine doesn't have: back to its own first.
+  const curl = { exerciseId: 2, exerciseName: 'Plank', trackingType: 'duration' };
+  const swapped = build({ exercises: [...exercises, legPress], routines: [routineAsDone(machine, { 0: curl })] }).routines[0].steps[0];
+  expect(swapped).toMatchObject({ stepId: 11, exerciseId: 2, others: [{ exerciseId: 1, aims: [{ weight: 100, reps: 5 }] }, { exerciseId: 4 }] });
 });
