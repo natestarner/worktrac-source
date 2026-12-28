@@ -48,7 +48,7 @@ function mayHaveServerRows(queryClient, entry, { personId, sessionId }) {
     );
 }
 
-export default function SessionSummary({ entries, prFlags, loading, sessionId, personId, onSelectExercise, onChanged }) {
+export default function SessionSummary({ entries, prFlags, loading, sessionId, personId, inPlayer = false, onSelectExercise, onChanged }) {
   const { openConfirm } = useUI();
   const distanceStyles = useDistanceStyles();
   const catalogById = useCatalogById();
@@ -126,7 +126,9 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
   if (entries.length === 0) {
     return (
       <Card size="dense" style={{ marginBottom: 16, color: 'var(--color-muted)', fontSize: 14 }}>
-        Nothing logged in this workout yet. Pick an exercise below to start.
+        {inPlayer
+          ? 'Nothing logged in this workout yet. What you do in the routine is added when you save it.'
+          : 'Nothing logged in this workout yet. Pick an exercise below to start.'}
       </Card>
     );
   }

@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQuery } from '../../test/queryWrapper';
 import PastSessionModal from './PastSessionModal';
 import { useAppState } from '../../context/AppStateContext';
@@ -36,10 +36,10 @@ function pickLongAgo() {
   fireEvent.click(within(screen.getByRole('grid')).getByRole('button', { name: / 15, / }));
 }
 
-function renderModal() {
+function renderModal(props) {
   return renderWithQuery(
     <MemoryRouter>
-      <PastSessionModal onClose={vi.fn()} />
+      <PastSessionModal onClose={vi.fn()} {...props} />
     </MemoryRouter>,
   );
 }
@@ -119,5 +119,25 @@ describe('PastSessionModal and the future', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start adding sets' })).toBeEnabled();
     vi.useRealTimers();
+  });
+});
+
+describe('PastSessionModal and the day chosen in History', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 25, 12, 0), toFake: ['Date'] });
+    useAppState.mockReturnValue({ activePersonId: 7, startEditingSession: vi.fn() });
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }], account: { plan: 'PLUS' } });
+    useHistoryWindow.mockReturnValue({ historyWindow: null });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('opens on it', () => {
+    renderModal({ day: '2026-12-22' });
+    expect(screen.getByRole('button', { name: /^Day/ })).toHaveTextContent('Dec 22');
+  });
+
+  it('opens on today with none, or with one still to come', () => {
+    renderModal({ day: '2026-12-30' });
+    expect(screen.getByRole('button', { name: /^Day/ })).toHaveTextContent('Today');
   });
 });

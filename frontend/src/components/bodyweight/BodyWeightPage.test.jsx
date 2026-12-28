@@ -33,9 +33,9 @@ const figure = () => screen.getByTestId('body-weight-figure').textContent;
 const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
 function type(value) {
   const box = screen.getByRole('textbox', { name: 'Body weight (lb)' });
-  fireEvent.focus(box);
+  act(() => box.focus());
   fireEvent.change(box, { target: { value } });
-  fireEvent.blur(box);
+  act(() => box.blur());
 }
 
 describe('BodyWeightPage', () => {
@@ -71,6 +71,20 @@ describe('BodyWeightPage', () => {
     press('+');
     press('Save');
     await waitFor(() => expect(putBodyWeight).toHaveBeenCalledWith(1, today, { weight: 183.2, unit: 'lb' }));
+  });
+
+  it('starts in the box when there is no weight to step from, and leaves the keyboard away when there is', async () => {
+    listBodyWeights.mockResolvedValue([]);
+    const first = renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add weight' }));
+    expect(screen.getByRole('textbox', { name: 'Body weight (lb)' })).toHaveFocus();
+    first.unmount();
+
+    listBodyWeights.mockResolvedValue([{ date: ago(7), weight: 183, unit: 'lb' }]);
+    renderPage();
+    await waitFor(() => expect(figure()).toBe('183.0 lb'));
+    press('Add weight');
+    expect(screen.getByRole('textbox', { name: 'Body weight (lb)' })).not.toHaveFocus();
   });
 
   it('shows a weight saved with no signal, on a device that never held the list, and says what is missing', async () => {
