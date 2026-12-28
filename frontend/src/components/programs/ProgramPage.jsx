@@ -39,11 +39,13 @@ import { useProgramActions } from './useProgramActions';
 // A program's own page: where this person is in it, this week's workouts, and the other weeks one tap away.
 // Everything is worked out from the lists this device already holds (utils/programPlan.js), so it reads and
 // works the same with no signal; only starting, stopping and choosing days need one (useProgramActions.js).
+const BACK_TO = { log: '← Log', routine: '← Routine' };
+
 export default function ProgramPage() {
   const { programId } = useParams();
   const { state } = useLocation();
-  const fromLog = state?.from === 'log';
-  const goBack = useGoBack(fromLog ? '/app/log' : ROUTINES_PATH);
+  const backTo = BACK_TO[state?.from] ?? '← Routines';
+  const goBack = useGoBack(state?.from === 'log' ? '/app/log' : ROUTINES_PATH);
   const { activePersonId } = useAppState();
   const { programs, loading, unavailable, isFetching, updatedAt } = usePrograms(activePersonId);
   const program = programs.find((p) => String(p.id) === programId) ?? null;
@@ -56,10 +58,10 @@ export default function ProgramPage() {
     <div className="routine-page">
       {/* Another person's page is another place: nothing open on this one carries over. */}
       {program ? (
-        <Program key={`${activePersonId}:${program.id}`} program={program} programs={programs} fromLog={fromLog} goBack={goBack} notices={<><RefreshIndicator show={isFetching && !loading} /><OfflineDataNotice updatedAt={updatedAt} /></>} />
+        <Program key={`${activePersonId}:${program.id}`} program={program} programs={programs} backTo={backTo} goBack={goBack} notices={<><RefreshIndicator show={isFetching && !loading} /><OfflineDataNotice updatedAt={updatedAt} /></>} />
       ) : (
         <>
-          <BackLink onClick={goBack}>{fromLog ? '← Log' : '← Routines'}</BackLink>
+          <BackLink onClick={goBack}>{backTo}</BackLink>
           {loading ? (
             <Card>
               <Skeleton width={200} height={22} style={{ marginBottom: 12 }} />
@@ -78,7 +80,7 @@ export default function ProgramPage() {
   );
 }
 
-function Program({ program, programs, fromLog, goBack, notices }) {
+function Program({ program, programs, backTo, goBack, notices }) {
   const navigate = useNavigate();
   const { activePersonId, programDraft, clearProgramDraft } = useAppState();
   const { account, people } = useAuth();
@@ -135,7 +137,7 @@ function Program({ program, programs, fromLog, goBack, notices }) {
           )
         }
       >
-        {fromLog ? '← Log' : '← Routines'}
+        {backTo}
       </BackLink>
       {notices}
 

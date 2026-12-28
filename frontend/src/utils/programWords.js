@@ -17,6 +17,13 @@ export function doneText(plan) {
   return `${plan.done} of ${plan.total} done`;
 }
 
+// Where they are in it, in a few words. `doing`: it is the one they are doing now.
+export function placeText(program, plan, doing) {
+  if (!program.mine) return 'Not started';
+  if (plan.finished) return 'Finished';
+  return doing ? `Next: ${plan.next?.workout.name}` : `Stopped at week ${plan.current?.number}`;
+}
+
 // "6 weeks · 30 workouts", for a program nobody here has started.
 export function lengthText(program) {
   return `${count(weeksIn(program) * program.timesAround, 'week')} · ${count(program.workouts.length * program.timesAround, 'workout')}`;

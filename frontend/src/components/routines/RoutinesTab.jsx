@@ -16,24 +16,21 @@ import { useOpenProgramBuilder } from '../programs/useOpenProgramBuilder';
 import Modal from '../shared/Modal';
 import SectionLabel from '../shared/SectionLabel';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
-import { removeRoutine, reorderRoutines } from '../../api/routines';
-import { stopSharingRoutine } from '../../api/shared';
-import ShareSheet from './ShareSheet';
+import { reorderRoutines } from '../../api/routines';
 import ExploreSection from './ExploreSection';
 import { useJoinableGroups } from './useJoinableGroups';
 import JoinRow from './JoinRow';
-import CopyRoutineModal from './CopyRoutineModal';
 import { isTimedRoutine } from '../../utils/timedSteps';
-import { builderPath, routineReportPath, sharedRoutinePath } from './routineRoutes';
+import { builderPath } from './routineRoutes';
 import { ROUTINE_SORTS, filterRoutines, routineSortLabel, sortRoutines } from '../../utils/routineCard';
 import { useGallery } from '../../hooks/useGallery';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import { useExercises } from '../../hooks/useExercises';
 import { exerciseImageSrc } from '../../utils/exerciseImage';
 import RoutineCard from './RoutineCard';
-import RoutineMenuSheet from './RoutineMenuSheet';
 import { useOpenBuilder } from './useOpenBuilder';
 import { useOpenRoutinePage } from './routinePageNav';
+import { useRoutineMenu } from './useRoutineMenu';
 import { useRestoreListScroll } from '../../hooks/useListScroll';
 import Skeleton from '../shared/Skeleton';
 import RefreshIndicator from '../shared/RefreshIndicator';
@@ -82,7 +79,7 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 //
 // The cards themselves are RoutineCard (the routines list hand-off, phase 1): tapping one opens the
 // routine's page, Start starts it, and Copy to... / Edit / View progress / Delete live in its ⋯
-// (RoutineMenuSheet). Above them: search (which also matches the tag words and a trainer's name, since
+// (useRoutineMenu, which the page has too). Above them: search (which also matches the tag words and a trainer's name, since
 // Duet loop 5's N6 took the filter chips away) and the sort menu (Your order, Recently done, Name A–Z,
 // and Reorder routines, which opens the mode below).
 //
@@ -92,10 +89,10 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 // routines": it opens on My routines, which says it needs a connection.
 export default function RoutinesTab() {
   const navigate = useNavigate();
-  const { activePersonId, clearRoutineDraft, routineDraft, routineSort, setRoutineSort } = useAppState();
+  const { activePersonId, clearRoutineDraft, routineSort, setRoutineSort } = useAppState();
   // Start routine, and "Who's doing this?" for a family routine (phase 2b).
   const { startRoutine: handleStart, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
-  const { openConfirm, showToast, tour } = useUI();
+  const { openConfirm, tour } = useUI();
   // Where the focus goes after a delete: the deleted card's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
   const newRoutineRef = useRef(null);
@@ -105,9 +102,7 @@ export default function RoutinesTab() {
   const exerciseById = useMemo(() => new Map((catalog ?? []).map((e) => [e.id, e])), [catalog]);
   const { openBuilder, unsaved, unsavedName, discardMessage } = useOpenBuilder(routines);
   const openPage = useOpenRoutinePage('routines');
-  const [copyRoutine, setCopyRoutine] = useState(null); // null = closed, object = routine being copied
-  const [menuRoutine, setMenuRoutine] = useState(null); // the card whose ⋯ is open
-  const [shareFor, setShareFor] = useState(null); // the routine whose share sheet is open
+  const { openMenu, sheets } = useRoutineMenu({ openBuilder, from: 'routines', onDeleted: () => newRoutineRef.current?.focus() });
   const [sortOpen, setSortOpen] = useState(false);
   const [query, setQuery] = useState('');
   // 'mine' | 'explore': the person's choice, or the landing decided below; null = not decided yet.
@@ -190,52 +185,12 @@ export default function RoutinesTab() {
     setLiveMessage('');
     setQuery('');
     setView(null);
-    setMenuRoutine(null);
   }, [activePersonId]);
 
   function discardUnsaved() {
     openConfirm(discardMessage, clearRoutineDraft, {
       title: 'Discard changes?',
       confirmLabel: 'Discard',
-    });
-  }
-
-  // Had no try/catch at all: a failed delete rejected into nothing, the card stayed on screen, and
-  // the person had no idea it hadn't happened.
-  const handleDelete = run(
-    async (routine) => {
-      await removeRoutine(activePersonId, routine.id);
-      // Unsaved changes to a routine that no longer exists have nowhere to go.
-      if (routineDraft?.routineId === routine.id) clearRoutineDraft();
-      refetch();
-      // Said out loud, as Copy to... already is (1.5 test pass: delete and save were silent).
-      showToast('Routine deleted');
-      newRoutineRef.current?.focus();
-    },
-    {
-      offlineMessage: 'Deleting a routine needs a connection.',
-      errorMessage: "Couldn't delete that routine.",
-    },
-  );
-
-  // Stop sharing from the ⋯ menu (the share sheet has its own): the link goes off at once, and a
-  // second Share makes a new one.
-  const handleStopSharing = run(
-    async (routine) => {
-      await stopSharingRoutine(activePersonId, routine.id);
-      refetch();
-      showToast('Link turned off');
-    },
-    {
-      offlineMessage: 'Stopping sharing needs a connection.',
-      errorMessage: "Couldn't stop sharing. Try again.",
-      showServerMessage: true,
-    },
-  );
-
-  function confirmDelete(routine) {
-    openConfirm("This routine will be permanently deleted. This can't be undone.", () => handleDelete(routine), {
-      title: `Delete "${routine.name}"?`,
     });
   }
 
@@ -535,7 +490,7 @@ export default function RoutinesTab() {
               exerciseById={exerciseById}
               onOpen={() => openPage(r.id)}
               onStart={inPlayer(r) ? null : () => handleStart(r)}
-              onMenu={() => setMenuRoutine(r)}
+              onMenu={() => openMenu(r)}
               showUpdate
             >
               {/* The routine this phone's player holds (started here, or joined on this phone): the
@@ -595,34 +550,7 @@ export default function RoutinesTab() {
         </SortSheet>
       )}
 
-      {menuRoutine && (
-        <RoutineMenuSheet
-          routine={menuRoutine}
-          personId={activePersonId}
-          familyAccess={familyAccess}
-          onClose={() => setMenuRoutine(null)}
-          onCopy={setCopyRoutine}
-          onEdit={(r) => openBuilder(r.id)}
-          onReport={(r) => navigate(routineReportPath(r.id))}
-          onDelete={confirmDelete}
-          onSeeOriginal={(r) => navigate(sharedRoutinePath(r.sourceShareCode))}
-          onShare={setShareFor}
-          onStopSharing={handleStopSharing}
-        />
-      )}
-      {shareFor && (
-        <ShareSheet
-          routine={shareFor}
-          personId={activePersonId}
-          onClose={(how) => {
-            setShareFor(null);
-            if (how === 'stopped') showToast('Link turned off');
-          }}
-        />
-      )}
-      {copyRoutine && (
-        <CopyRoutineModal routine={copyRoutine} personId={activePersonId} onClose={() => setCopyRoutine(null)} />
-      )}
+      {sheets}
       {whoSheet}
     </div>
   );

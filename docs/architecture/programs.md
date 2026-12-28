@@ -86,6 +86,12 @@ as a pure function.
 - **The routines stay the person's own.** Changing one changes it everywhere it comes up. "Make a new routine" on the
   add screen opens the ordinary routine builder in its place (`fromProgram` in the navigation state); saving it puts it
   in that week and comes back. What was ticked before goes in with it.
+- **A routine in a program can't be deleted** (Nate, 2026-12-28): "we should tell the user that". Delete opens a sheet
+  that names the programs in place of the question, each one a tap away (`useDeleteRoutine`). A finished program counts:
+  its page still shows its weeks, and it can be done again. The app goes by this person's own list, which it keeps current. Another
+  person's program comes from the server's refusal, after the question, because this device's copy of their list can be
+  old and would block a delete that is fine. The refusal names a person only to a login that may see them. Turning
+  Family off is refused the same way: it hands the routine to one person, and another's program would lose it.
 - **A workout keeps its id** when it is moved or swapped, so what people did in it stays. Duplicating a week makes new
   workouts, with nothing done in them.
 - **Swap for another routine**, from a workout's sheet on the program's page. Just this time starts the other routine in

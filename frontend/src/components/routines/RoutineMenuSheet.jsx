@@ -13,7 +13,7 @@ import {
   IconUnlink,
 } from '../shared/icons';
 
-// A routine card's ⋯ (the routines list hand-off): Copy to…, Edit, View progress and Delete, Delete last
+// A routine's ⋯, on its card and on its own page (the routines list hand-off; useRoutineMenu opens it): Copy to…, Edit, View progress and Delete, Delete last
 // and set apart, titled with the routine's full name (the card may have cut it). Someone following a
 // family routine somebody else manages gets Set targets in place of Edit, and no Delete: RoutineDto.editable is the server's own answer.
 //
@@ -81,7 +81,8 @@ export default function RoutineMenuSheet({
             <MenuItem icon={IconUnlink} onClick={pick(onStopSharing)}>Stop sharing</MenuItem>
           </OfflineDisabledWrap>
         )}
-        {editable && (
+        {/* One that lives inside a program goes when its program lets go of it. */}
+        {editable && routine.programId == null && (
           <OfflineDisabledWrap message="Deleting a routine needs a connection.">
             <ReadOnlyWrap personId={personId}>
               <MenuItem icon={IconTrash} danger separated onClick={pick(onDelete)}>
