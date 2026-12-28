@@ -178,7 +178,7 @@ public class Program {
         return version;
     }
 
-    void markContentChanged() {
+    public void markContentChanged() {
         this.version++;
         if (sourceProgramId != null) {
             this.editedSinceCopy = true;

@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 // the limiter lives inside RegistrationService and deserialization happens first -- was enough
 // to OOM the container for every household.
 //
-// Two tiers rather than one, because import is legitimately different in kind:
+// More than one tier, because an import and a photo are legitimately different in kind:
 //
 //   default 1 MB -- roughly 100x the largest payload the app actually produces. The biggest
 //     ordinary body is a Contact Us submission (a 4000-char message plus a 2000-char captured
@@ -22,6 +22,9 @@ import org.springframework.stereotype.Component;
 //     escaping plus the surrounding envelope needs headroom above the raw file size. Note the
 //     parser's own check runs AFTER the whole string has been materialized, so it documents
 //     intent but protects nothing; this is the cap that actually bounds memory.
+//
+//   cover 4 MB -- a creator's cover photo, which the app sends as a JPEG of at most 3000 pixels a side
+//     and under 3.5 MB (coverPhoto.js).
 @Component
 @ConfigurationProperties(prefix = "app.request-limits")
 public class RequestLimitProperties {
@@ -29,6 +32,16 @@ public class RequestLimitProperties {
     private long defaultMaxBytes = 1024 * 1024;
 
     private long importMaxBytes = 6 * 1024 * 1024;
+
+    private long coverMaxBytes = 4 * 1024 * 1024;
+
+    public long getCoverMaxBytes() {
+        return coverMaxBytes;
+    }
+
+    public void setCoverMaxBytes(long coverMaxBytes) {
+        this.coverMaxBytes = coverMaxBytes;
+    }
 
     public long getDefaultMaxBytes() {
         return defaultMaxBytes;

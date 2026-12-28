@@ -3,6 +3,8 @@ package com.worktrac.backend.explore;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.worktrac.backend.common.NotFoundException;
+import com.worktrac.backend.cover.CoverDto;
+import com.worktrac.backend.cover.Covers;
 import com.worktrac.backend.exercise.ExerciseImageRepository;
 import com.worktrac.backend.exercise.ExerciseMuscles;
 import com.worktrac.backend.program.Program;
@@ -53,6 +55,7 @@ public class ExploreService {
     private final ProgramRepository programRepository;
     private final ProgramShareService programShareService;
     private final UserRepository userRepository;
+    private final Covers covers;
     private final Clock clock;
     private final Cache<String, GalleryDto> cache = Caffeine.newBuilder()
             .expireAfterWrite(Duration.ofMinutes(1)).maximumSize(1).build();
@@ -61,7 +64,7 @@ public class ExploreService {
                           RoutineRepository routineRepository, RoutineShareService shareService,
                           ExerciseImageRepository imageRepository, ProgramGalleryRepository programGalleryRepository,
                           ProgramRepository programRepository, ProgramShareService programShareService,
-                          UserRepository userRepository, Clock clock) {
+                          UserRepository userRepository, Covers covers, Clock clock) {
         this.creatorRepository = creatorRepository;
         this.galleryRepository = galleryRepository;
         this.routineRepository = routineRepository;
@@ -71,6 +74,7 @@ public class ExploreService {
         this.programRepository = programRepository;
         this.programShareService = programShareService;
         this.userRepository = userRepository;
+        this.covers = covers;
         this.clock = clock;
     }
 
@@ -97,9 +101,7 @@ public class ExploreService {
     }
 
     private List<SharedRoutineDto> routinesOf(Creator creator) {
-        List<RoutineGalleryEntry> shown = galleryRepository.findByCreatorId(creator.getId()).stream()
-                .filter(RoutineGalleryEntry::isShown)
-                .toList();
+        List<RoutineGalleryEntry> shown = galleryRepository.findByCreatorIdAndShownTrue(creator.getId());
         if (shown.isEmpty()) {
             return List.of();
         }
@@ -109,19 +111,19 @@ public class ExploreService {
         Map<Long, String> imageKeys = imageRepository.forExercises(
                 RoutineShareService.exerciseIds(byId.values()));
         Map<Long, ExerciseMuscles> muscles = shareService.musclesOf(byId.values());
+        Map<Long, CoverDto> photos = covers.ofShared(byId.keySet(), Optional.of(creator));
         return shown.stream()
                 .sorted(Comparator.comparingInt(RoutineGalleryEntry::getSortOrder)
                         .thenComparing(RoutineGalleryEntry::getRoutineId))
                 .map(entry -> byId.get(entry.getRoutineId()))
                 .filter(routine -> routine != null && isCreators(routine, creator) && shareService.isLive(routine))
-                .map(routine -> shareService.toShared(routine, Optional.of(creator), imageKeys, muscles))
+                .map(routine -> shareService.toShared(routine, Optional.of(creator), imageKeys, muscles,
+                        photos.get(routine.getId())))
                 .toList();
     }
 
     private List<SharedProgramDto> programsOf(Creator creator) {
-        List<ProgramGalleryEntry> shown = programGalleryRepository.findByCreatorId(creator.getId()).stream()
-                .filter(ProgramGalleryEntry::isShown)
-                .toList();
+        List<ProgramGalleryEntry> shown = programGalleryRepository.findByCreatorIdAndShownTrue(creator.getId());
         if (shown.isEmpty()) {
             return List.of();
         }
@@ -151,7 +153,7 @@ public class ExploreService {
             return new AdminExploreDto(null, List.of(), List.of());
         }
         String email = userRepository.findById(creator.getLoginUserId()).map(User::getEmail).orElse(null);
-        Map<Long, RoutineGalleryEntry> entries = galleryRepository.findByCreatorId(creator.getId()).stream()
+        Map<Long, RoutineGalleryEntry> entries = galleryRepository.findByCreatorIdAndShownTrue(creator.getId()).stream()
                 .collect(Collectors.toMap(RoutineGalleryEntry::getRoutineId, Function.identity()));
         List<AdminExploreDto.Row> rows = routineRepository.findInOwnListsOf(creator.getLoginUserId()).stream()
                 .filter(routine -> isCreators(routine, creator))
@@ -160,7 +162,7 @@ public class ExploreService {
                         entries.containsKey(routine.getId()) && entries.get(routine.getId()).isShown(),
                         routine.getShareCode() != null))
                 .toList();
-        Map<Long, ProgramGalleryEntry> programEntries = programGalleryRepository.findByCreatorId(creator.getId()).stream()
+        Map<Long, ProgramGalleryEntry> programEntries = programGalleryRepository.findByCreatorIdAndShownTrue(creator.getId()).stream()
                 .collect(Collectors.toMap(ProgramGalleryEntry::getProgramId, Function.identity()));
         List<AdminExploreDto.ProgramRow> programs = programRepository.findInOwnListsOf(creator.getLoginUserId()).stream()
                 .map(program -> new AdminExploreDto.ProgramRow(program.getId(), program.getName(),
@@ -234,6 +236,11 @@ public class ExploreService {
         programGalleryRepository.saveAndFlush(entry);
         cache.invalidateAll();
         return adminView();
+    }
+
+    /** A cover on it changed ({@code CoverService}). */
+    public void forget() {
+        cache.invalidateAll();
     }
 
     private Creator huddle() {

@@ -1,5 +1,6 @@
 package com.worktrac.backend.routine;
 
+import com.worktrac.backend.cover.CoverDto;
 import java.util.List;
 
 /**
@@ -21,11 +22,14 @@ import java.util.List;
  *
  * <p>{@code circuits} (V206) are as on RoutineDto, except that a circuit's {@code id}, and so a step's
  * {@code circuitId}, is only its place from 1.
+ *
+ * <p>{@code cover} is a creator's photo (V234), null for none and on everybody else's routine.
  */
 public record SharedRoutineDto(String code, String name, String routineType, int rounds,
                                Integer roundRestSeconds, boolean roundRestUntilReady,
                                String sharedBy, Creator creator, List<Step> exercises,
-                               List<String> tags, boolean suggestedTagOff, List<CircuitDto> circuits) {
+                               List<String> tags, boolean suggestedTagOff, List<CircuitDto> circuits,
+                               CoverDto cover) {
 
     public record Creator(String key, String name, String photoFocus) {
     }

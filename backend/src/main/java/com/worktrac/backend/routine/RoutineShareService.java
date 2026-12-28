@@ -2,6 +2,8 @@ package com.worktrac.backend.routine;
 
 import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
+import com.worktrac.backend.cover.CoverDto;
+import com.worktrac.backend.cover.Covers;
 import com.worktrac.backend.exercise.Exercise;
 import com.worktrac.backend.exercise.ExerciseDto;
 import com.worktrac.backend.exercise.ExerciseImageRepository;
@@ -64,13 +66,14 @@ public class RoutineShareService {
     private final CreatorRepository creatorRepository;
     private final RoutineLinks links;
     private final RoutineTags tags;
+    private final Covers covers;
     private final Clock clock;
 
     public RoutineShareService(RoutineRepository routineRepository, RoutineService routineService,
                                RoutineListOrder listOrder, PersonService personService, QuotaService quotaService,
                                ExerciseService exerciseService, ExerciseRepository exerciseRepository,
                                ExerciseMuscleResolver muscleResolver, ExerciseImageRepository imageRepository,
-                               CreatorRepository creatorRepository, RoutineLinks links, RoutineTags tags, Clock clock) {
+                               CreatorRepository creatorRepository, RoutineLinks links, RoutineTags tags, Covers covers, Clock clock) {
         this.routineRepository = routineRepository;
         this.routineService = routineService;
         this.listOrder = listOrder;
@@ -83,6 +86,7 @@ public class RoutineShareService {
         this.creatorRepository = creatorRepository;
         this.links = links;
         this.tags = tags;
+        this.covers = covers;
         this.clock = clock;
     }
 
@@ -96,7 +100,7 @@ public class RoutineShareService {
      */
     @Transactional
     public ShareLinkDto share(AccountAccess access, Long personId, Long routineId, boolean targets) {
-        Routine routine = shareable(access, personId, routineId);
+        Routine routine = requireOwn(access, personId, routineId);
         String code = claimCode(routine, targets);
         return new ShareLinkDto(code, linkFor(code), routine.isShareHasTargets());
     }
@@ -107,7 +111,7 @@ public class RoutineShareService {
      */
     @Transactional
     public void stopSharing(AccountAccess access, Long personId, Long routineId) {
-        Routine routine = shareable(access, personId, routineId);
+        Routine routine = requireOwn(access, personId, routineId);
         if (routine.getShareCode() != null) {
             routine.stopSharing();
             routineRepository.saveAndFlush(routine);
@@ -140,7 +144,8 @@ public class RoutineShareService {
         return routine.getShareCode();
     }
 
-    private Routine shareable(AccountAccess access, Long personId, Long routineId) {
+    /** The routine, if it is this login's own to share, and to put a cover on ({@code CoverService}). */
+    public Routine requireOwn(AccountAccess access, Long personId, Long routineId) {
         Person person = personService.requireWritablePerson(personId, access);
         Routine routine = routineService.requireVisibleRoutine(access, person, routineId);
         if (!routineService.mayShare(access, routine)) {
@@ -149,6 +154,13 @@ public class RoutineShareService {
             throw new ForbiddenException("Only routines on your own list can be shared, and not one a trainer assigned you.");
         }
         return routine;
+    }
+
+    /** Another cover is a change to what the routine holds, for whoever added it or a program with it in. */
+    public void markCoverChanged(Routine routine) {
+        routine.markContentChanged();
+        routineRepository.saveAndFlush(routine);
+        routineRepository.markProgramsChanged(routine.getId(), true);
     }
 
     // A collision is about one in 10^17 per share; the unique index is the backstop for a race.
@@ -185,8 +197,9 @@ public class RoutineShareService {
     }
 
     SharedRoutineDto toShared(Routine routine) {
-        return toShared(routine, creatorOf(routine), imageRepository.forExercises(exerciseIds(List.of(routine))),
-                musclesOf(List.of(routine)));
+        Optional<Creator> creator = creatorOf(routine);
+        return toShared(routine, creator, imageRepository.forExercises(exerciseIds(List.of(routine))),
+                musclesOf(List.of(routine)), covers.ofShared(List.of(routine.getId()), creator).get(routine.getId()));
     }
 
     /** Every exercise these routines use, for {@link ExerciseImageRepository#forExercises}. */
@@ -210,13 +223,14 @@ public class RoutineShareService {
     }
 
     public SharedRoutineDto toShared(Routine routine, Optional<Creator> creator, Map<Long, String> imageKeys,
-                                     Map<Long, ExerciseMuscles> muscles) {
+                                     Map<Long, ExerciseMuscles> muscles, CoverDto cover) {
         return toShared(routine, routine.getShareCode(), routine.isShareHasTargets(),
-                creator.map(Creator::getDisplayName).orElseGet(() -> links.sharedBy(routine)), creator, imageKeys, muscles);
+                creator.map(Creator::getDisplayName).orElseGet(() -> links.sharedBy(routine)), creator, imageKeys, muscles,
+                cover);
     }
 
     SharedRoutineDto toShared(Routine routine, String code, boolean targets, String sharedBy, Optional<Creator> creator,
-                              Map<Long, String> imageKeys, Map<Long, ExerciseMuscles> muscles) {
+                              Map<Long, String> imageKeys, Map<Long, ExerciseMuscles> muscles, CoverDto cover) {
         RoutineCircuits.Placed placed = RoutineCircuits.of(routine);
         List<SharedRoutineDto.Step> steps = routine.getExercises().stream()
                 .map(step -> {
@@ -241,7 +255,8 @@ public class RoutineShareService {
                 sharedBy,
                 creator.map(c -> new SharedRoutineDto.Creator(c.getKey(), c.getDisplayName(), c.getPhotoFocus()))
                         .orElse(null),
-                steps, RoutineTags.workoutTypesOf(routine), routine.isSuggestedTagOff(), sharedCircuits(placed.toDtos()));
+                steps, RoutineTags.workoutTypesOf(routine), routine.isSuggestedTagOff(), sharedCircuits(placed.toDtos()),
+                cover);
     }
 
     private static List<CircuitDto> sharedCircuits(List<CircuitDto> circuits) {
@@ -319,6 +334,17 @@ public class RoutineShareService {
     void save(AccountAccess access, Routine source, Routine copy) {
         routineRepository.saveAndFlush(copy);
         tags.copyFromLink(access, source, copy);
+        takeCover(source, copy);
+    }
+
+    /** The creator's photo as it is now, for a copy just made or being updated. */
+    boolean takeCover(Routine source, Routine copy) {
+        return covers.takeForRoutine(source.getId(), source.getCreatedByUserId(), copy.getId(), copy.getCreatedByUserId());
+    }
+
+    /** Whether {@link #takeCover} would give the copy another photo. */
+    boolean coverChanges(Routine source, Routine copy) {
+        return covers.routineChanges(source.getId(), source.getCreatedByUserId(), copy.getId(), copy.getCreatedByUserId());
     }
 
     /**

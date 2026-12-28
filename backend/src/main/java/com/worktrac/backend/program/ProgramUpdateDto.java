@@ -13,12 +13,13 @@ import java.util.List;
  * @param noteChanged    the program's own note is another one now
  * @param weeks          the weeks whose name or note becomes another one
  * @param targetWeeks    the weeks that ask for other sets or reps (V227)
+ * @param coverChanged   its creator has put another photo on it (V234)
  * @param reorderedWeeks the weeks whose workouts come in another order
  */
 public record ProgramUpdateDto(int version, String sourceName, String nameTo, int timesFrom, Integer timesTo,
                                boolean noteChanged, List<Workout> workouts, List<Integer> reorderedWeeks,
                                List<ChangedRoutine> routines, List<WeekText> weeks,
-                               List<Integer> targetWeeks) {
+                               List<Integer> targetWeeks, boolean coverChanged) {
 
     static final String ADDED = "added";
     static final String REMOVED = "removed";

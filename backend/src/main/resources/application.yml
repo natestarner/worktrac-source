@@ -203,6 +203,13 @@ app:
     # Import carries a whole CSV as a JSON string; CsvImportParser.MAX_BYTES is 5 MB, and escaping
     # plus the JSON envelope needs headroom above the raw file size.
     import-max-bytes: ${APP_REQUEST_IMPORT_MAX_BYTES:6291456}
+    # A creator's cover photo, a JPEG the app has already made small enough (CoverImages).
+    cover-max-bytes: ${APP_REQUEST_COVER_MAX_BYTES:4194304}
+  # Where a creator's uploaded photos are kept (PhotoProperties): the environment's Azure storage account, which
+  # worktrac-deploy's infra makes and hands over as a secret. Empty means nobody can add a photo.
+  photos:
+    connection-string: ${APP_PHOTOS_CONNECTION_STRING:}
+    container: ${APP_PHOTOS_CONTAINER:photos}
   rate-limit:
     per-ip-per-hour: ${APP_RATE_LIMIT_PER_IP_PER_HOUR:10}
     # The global email caps (GlobalEmailCap), counted from the outbox across every replica. Hard

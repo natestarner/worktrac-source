@@ -1,6 +1,8 @@
 package com.worktrac.backend.routine;
 
 import com.worktrac.backend.common.NotFoundException;
+import com.worktrac.backend.cover.CoverDto;
+import com.worktrac.backend.cover.Covers;
 import com.worktrac.backend.exercise.Exercise;
 import com.worktrac.backend.exercise.ExerciseImageRepository;
 import com.worktrac.backend.exercise.ExerciseMuscles;
@@ -37,11 +39,12 @@ public class ProgramRoutines {
     private final RoutineUpdateService updateService;
     private final RoutineLinks links;
     private final ExerciseImageRepository imageRepository;
+    private final Covers covers;
 
     public ProgramRoutines(RoutineRepository routineRepository, RoutineService routineService,
                            FamilyRoutines familyRoutines, RoutineShareService shareService,
                            RoutineUpdateService updateService, RoutineLinks links,
-                           ExerciseImageRepository imageRepository) {
+                           ExerciseImageRepository imageRepository, Covers covers) {
         this.routineRepository = routineRepository;
         this.routineService = routineService;
         this.familyRoutines = familyRoutines;
@@ -49,6 +52,7 @@ public class ProgramRoutines {
         this.updateService = updateService;
         this.links = links;
         this.imageRepository = imageRepository;
+        this.covers = covers;
     }
 
     /**
@@ -125,8 +129,10 @@ public class ProgramRoutines {
         List<Routine> routines = routineRepository.findWithStepsByIdIn(ids);
         Map<Long, String> imageKeys = imageRepository.forExercises(RoutineShareService.exerciseIds(routines));
         Map<Long, ExerciseMuscles> muscles = shareService.musclesOf(routines);
+        Map<Long, CoverDto> photos = covers.ofShared(ids, creator);
         return routines.stream().collect(Collectors.toMap(Routine::getId,
-                routine -> shareService.toShared(routine, null, true, sharedBy, creator, imageKeys, muscles)));
+                routine -> shareService.toShared(routine, null, true, sharedBy, creator, imageKeys, muscles,
+                        photos.get(routine.getId()))));
     }
 
     /**
@@ -178,7 +184,7 @@ public class ProgramRoutines {
 
     /** What {@link Copier#update} would change in a copy, counted: its exercises added, taken out, changed or moved. */
     public RoutineChangeCounts changeCounts(Routine copy, Routine source) {
-        return RoutineChangeCounts.of(RoutineChanges.between(copy, source, true));
+        return RoutineChangeCounts.of(RoutineChanges.between(copy, source, true), shareService.coverChanges(source, copy));
     }
 
     /** Every routine that lives inside the program, before the program itself goes. */

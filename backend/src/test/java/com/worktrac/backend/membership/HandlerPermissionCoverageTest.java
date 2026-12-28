@@ -64,6 +64,9 @@ class HandlerPermissionCoverageTest {
             // does not exist on lower or production (DevLoginProfileGateTest), and it signs in only
             // addresses matching application-local.yml's app.dev-login.email-pattern.
             "DevLoginController",
+            // @Profile("local") only: a folder of cover photos, public as Azure's storage is in a deployed
+            // environment, where the bean does not exist.
+            "FolderPhotoController",
             // permitAll POST /public/page-views: anonymous daily page counts, nothing household-owned.
             "PageViewController",
             // The AI connector's OAuth and discovery endpoints (/oauth/**, /.well-known/oauth-*),
