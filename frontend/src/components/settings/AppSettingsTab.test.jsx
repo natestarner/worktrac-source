@@ -208,6 +208,21 @@ describe('AppSettingsTab rest timer toggle', () => {
     await waitFor(() => expect(setSuggestWeights).toHaveBeenCalledWith(8, true));
     expect(refreshPeople).toHaveBeenCalled();
   });
+
+  // One of its two places (Nate, 2026-12-27); the other is the player's routine list (TimedPlayer.test.jsx).
+  it('has the switch that says the next exercise, off to start, only where the device can speak', () => {
+    renderTab();
+    expect(screen.queryByText('Say the next exercise')).toBeNull();
+    cleanup();
+
+    vi.stubGlobal('speechSynthesis', {});
+    renderTab();
+    expect(screen.getByText('Say the next exercise')).toBeInTheDocument();
+    cleanup();
+    renderTab('voice');
+    expect(screen.getByRole('switch', { name: 'Say the next exercise' })).not.toBeChecked();
+    vi.unstubAllGlobals();
+  });
 });
 
 describe('AppSettingsTab offline mode toggle', () => {

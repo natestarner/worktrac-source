@@ -35,6 +35,13 @@ async function pickTime(page: Page, button: string, title: string, digits: strin
 
 forEachConnectivityMode<void>('a timed routine opens the player and counts its first step, in every mode', {
   async setup(page, request) {
+    // "Say the next exercise" is on, with the browser's voice replaced by a list of what it was given.
+    await page.addInitScript(() => {
+      localStorage.setItem('worktrac-say-next', '1');
+      const said: string[] = [];
+      Object.assign(window, { said });
+      SpeechSynthesis.prototype.speak = (words) => void said.push(words.text.trim());
+    });
     const email = await registerHousehold(page, request, 'Odile');
     await setEarlyAccess(request, email, 'timed_routines');
     await page.reload();
@@ -86,6 +93,10 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
     // The next step carries its note as typed (the player hand-off; Duet loop 5, P1), and the
     // get-ready shows its target lane.
     await expect(player.locator('.player-next-name')).toHaveText('Run, Easy pace');
+    // Said aloud too, with no signal needed.
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { said: string[] }).said.filter(Boolean)))
+      .toEqual(['Get ready. Next: Run, Easy pace']);
     // The get-ready runs out by itself (10 seconds) and the Run counts down from 5:00, with its note.
     await expect(player.getByRole('heading', { name: 'Run' })).toBeVisible({ timeout: 15_000 });
     await expect(player.getByText('of 5:00', { exact: true })).toBeVisible();

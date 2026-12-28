@@ -1000,6 +1000,15 @@ export default function HelpTab() {
             pauses it. If a Countdown has no time, starting asks once first and runs that step as Until done.
           </p>
           <p>
+            Rather listen than look? Turn on <T>Say the next exercise</T>, in <T>App settings</T> or by tapping the
+            bar at the top of the player. As each rest starts, Huddle says what&rsquo;s next in this device&rsquo;s own
+            voice. With no rest in between, it tells you 10 seconds before the change if the step is 30 seconds or
+            longer, and again as the exercise starts. It speaks while Huddle is on screen.{' '}
+            {isNativeApp()
+              ? 'On a locked iPhone, the alert for each step says it instead of beeping, and both follow silent mode. With an Apple Watch on, iOS sends those alerts to your wrist and the iPhone stays quiet.'
+              : 'An iPhone\u2019s browser turns your music down for a moment while it talks.'}
+          </p>
+          <p>
             The bar at the top shows the warm-up, each round (or each circuit, when there are several) and the
             cool-down, filling as you go, with your time so far and what&rsquo;s left. Above it is where you are, such as{' '}
             &ldquo;Circuit 1 &middot; Round 2 of 3&rdquo;. Tap it to see the whole routine; it&rsquo;s there to read, so use{' '}
@@ -1910,6 +1919,7 @@ export default function HelpTab() {
             ],
             ['Offline mode', 'Pins the app offline on this device.'],
             ['Rest timer', 'An on/off switch per person, all on one screen.'],
+            ['Say the next exercise', 'Says what\u2019s next aloud in a timed routine. For this device only, and off to start.'],
             ['Steppers', 'How far one tap of −/+ moves weight and time, per person.'],
             ['Suggested weights', 'Whether Log offers a little more after you hit a target, per person. A trainer decides it for each client.'],
             ['Your plates', 'The plates you own, for the drawing in How-to. Only the account owner can change it.'],

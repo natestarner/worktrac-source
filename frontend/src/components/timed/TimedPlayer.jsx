@@ -50,6 +50,7 @@ import {
   nextLine,
   nowTitle,
   roundWord,
+  spokenWarning,
   stepLengthText,
   targetText,
 } from './playText';
@@ -58,6 +59,8 @@ import { animate, usePlayPeople } from './playPeople';
 import PartsBar from './PartsBar';
 import { planGroups } from './planGroups';
 import PersonSheet from './PersonSheet';
+import SpokenSwitch from './SpokenSwitch';
+import { canSpeak } from '../../lib/native';
 import { useJoinRun } from './useJoinRun';
 import { FollowerControls, StarterPresence } from './FollowAlong';
 import askToLeave from './askToLeave';
@@ -766,7 +769,8 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
   const structured = run.steps.some((s) => s.circuit) || hasSections(run, run.steps);
 
   return (
-    <Modal title={run.routineName ?? 'Routine'} onClose={onClose} align="bottom" width={480}>
+    <Modal title={run.routineName ?? 'Routine'} onClose={onClose} align="bottom" width={480} initialFocus="dialog">
+      {canSpeak() && <SpokenSwitch sample={spokenWarning(view) ?? undefined} />}
       {planGroups(run, view).map((group) => {
         const { circuit, rounds } = group;
         const repeats = rounds > 1;

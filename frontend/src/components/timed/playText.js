@@ -4,7 +4,7 @@
 import { formatRestTime } from '../../utils/datetime';
 import { formatTarget } from '../../utils/formatSet';
 import { shownPlayTarget } from '../../utils/planTargets';
-import { SEGMENT } from '../../utils/timedPlay';
+import { SEGMENT, viewOf, warnsBeforeNext } from '../../utils/timedPlay';
 
 // What is on now: "Get ready", "Rest", or the step's exercise.
 export function nowTitle(view) {
@@ -144,28 +144,78 @@ export function stepLengthText(step) {
   return formatRestTime(s);
 }
 
-// The Next bar's name: the next step, with its part when it starts a new one ("Round 2: Jumping
-// jacks", "Cool-down: Child's pose"), or "Finish routine".
-export function nextLine(view) {
-  const next = view?.nextStep;
-  if (!next) return 'Finish routine';
+// The next step, and its part when it starts a new one: { part: "Round 2", name: "Jumping jacks" }.
+function nextParts(view) {
+  const next = view.nextStep;
+  const name = stepLine(next);
   if (next.circuit) {
     const enters = view.kind === SEGMENT.READY ? view.parts.length > 1 : view.step.circuit?.index !== next.circuit.index;
-    if (enters) {
-      const title = circuitTitle(next.circuit);
-      return title ? `${title}: ${stepLine(next)}` : stepLine(next);
-    }
+    if (enters) return { part: circuitTitle(next.circuit), name };
     const again = view.kind !== SEGMENT.READY && view.step.round !== next.round;
-    return again && !next.circuit.sets ? `Round ${next.round}: ${stepLine(next)}` : stepLine(next);
+    return { part: again && !next.circuit.sets ? `Round ${next.round}` : '', name };
   }
   const here = view.parts[view.partIndex]?.key;
   const nextKey = next.section === 'warmup' || next.section === 'cooldown' ? next.section : `round-${next.round ?? 1}`;
   const crosses =
     (view.kind === SEGMENT.STEP && nextKey !== here) || view.roundRest || (view.kind === SEGMENT.READY && view.parts.length > 1);
-  if (!crosses) return stepLine(next);
+  if (!crosses) return { part: '', name };
   const part =
-    next.section === 'warmup' ? 'Warm-up' : next.section === 'cooldown' ? 'Cool-down' : view.rounds > 1 ? `Round ${next.round ?? 1}` : null;
-  return part ? `${part}: ${stepLine(next)}` : stepLine(next);
+    next.section === 'warmup' ? 'Warm-up' : next.section === 'cooldown' ? 'Cool-down' : view.rounds > 1 ? `Round ${next.round ?? 1}` : '';
+  return { part, name };
+}
+
+// The Next bar's name: the next step, with its part when it starts a new one ("Round 2: Jumping
+// jacks", "Cool-down: Child's pose"), or "Finish routine".
+export function nextLine(view) {
+  if (!view?.nextStep) return 'Finish routine';
+  const { part, name } = nextParts(view);
+  return part ? `${part}: ${name}` : name;
+}
+
+// --- Said aloud (lib/spokenSteps.js) ---------------------------------------------------------------
+
+export const SPOKEN_FINISH = 'Routine complete';
+
+// A longer note is for reading: "left side" is worth hearing, a paragraph isn't.
+const SPOKEN_NOTE_MAX = 40;
+const brief = (step) => ((step?.note ?? '').trim().length > SPOKEN_NOTE_MAX ? { ...step, note: null } : step);
+
+const spokenNext = (lead, view) => {
+  const { part, name } = nextParts({ ...view, nextStep: brief(view.nextStep) });
+  return part ? `${lead}. ${part}: ${name}` : `${lead === 'Next' ? '' : `${lead}. `}Next: ${name}`;
+};
+
+/**
+ * What Huddle says as the run goes from one moment to another, or null. Resting and getting ready name what's
+ * coming, so the exercise itself then starts on its beep alone. With no rest before it, it is named as it starts.
+ * `before` is null when the run has only just begun.
+ */
+export function spokenLine(before, after) {
+  if (after.kind !== SEGMENT.STEP) return after.nextStep ? spokenNext(after.kind === SEGMENT.READY ? 'Get ready' : 'Rest', after) : null;
+  const expected = before?.nextStepIndex === after.stepIndex;
+  if (expected && before.kind !== SEGMENT.STEP) return null;
+  if (!expected) return stepLine(brief(after.step));
+  const { part, name } = nextParts({ ...before, nextStep: brief(before.nextStep) });
+  return part ? `${part}: ${name}` : name;
+}
+
+/** Said shortly before a step that no rest leads into: "Next: Lunge". */
+export const spokenWarning = (view) => (view.nextStep ? spokenNext('Next', view) : null);
+
+/** Everything a run can still say on its own, in the order it comes. */
+export function spokenAhead(run) {
+  const said = new Set();
+  const last = viewOf(run, 0).segmentCount - 1;
+  let before = null;
+  for (let seg = run.seg; seg <= last; seg += 1) {
+    const view = viewOf({ ...run, seg }, 0);
+    said.add(spokenLine(before, view));
+    if (warnsBeforeNext({ ...run, seg })) said.add(spokenWarning(view));
+    before = view;
+  }
+  said.add(SPOKEN_FINISH);
+  said.delete(null);
+  return [...said];
 }
 
 // Whether a run waiting for its review finished: "complete" once it reached its end, "ended" when End
