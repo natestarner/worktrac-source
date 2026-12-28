@@ -1,4 +1,4 @@
-import { Page, Request, expect } from '@playwright/test';
+import { Page, Request, Response, expect } from '@playwright/test';
 import { API_ONLY } from './faults';
 import { openAppSetting, setSwitch } from './appSettings';
 
@@ -212,14 +212,18 @@ export async function waitForOutboxDrain(page: Page, timeout = 15000) {
     // changes waiting to sync" as an example and Contact Us lists "Changes waiting to sync" in its
     // diagnostics, so a page-wide match on a spec that ends on either screen waited on prose that
     // never hides (the onboarding tour's hard-offline mode, ~1 run in 6).
-    await expect(anyChangesWaiting(page)).toBeHidden({ timeout });
-    await expect(savingRow(page)).toBeHidden({ timeout });
-    await expect
-      .poll(() => api.quietForMs(), {
-        timeout,
-        message: 'API traffic never went quiet -- a durable write is probably still in flight',
-      })
-      .toBeGreaterThanOrEqual(API_QUIET_MS);
+    // Again while the banner is back: a first attempt that failed goes quiet for its backoff, and only then
+    // is it counted, with everything behind it (parity-pr-celebration, lower run 52186636430).
+    do {
+      await expect(anyChangesWaiting(page)).toBeHidden({ timeout });
+      await expect(savingRow(page)).toBeHidden({ timeout });
+      await expect
+        .poll(() => api.quietForMs(), {
+          timeout,
+          message: 'API traffic never went quiet -- a durable write is probably still in flight',
+        })
+        .toBeGreaterThanOrEqual(API_QUIET_MS);
+    } while (await anyChangesWaiting(page).isVisible());
   } finally {
     if (!writesOf.has(page)) api.stop();
   }
@@ -247,7 +251,7 @@ export function watchWrites(page: Page) {
 //     suite's wall-clock, which in turn made the known load-dependent Vite death far likelier
 //     (two runs in a row died mid-suite; see .claude/rules/e2e-tests.md).
 function trackApiRequests(page: Page) {
-  let inFlight = 0;
+  const inFlight = new Set<Request>();
   // Seeded to now, not 0, so every call pays one quiet window before passing. That floor is what
   // makes the check meaningful when a write is dispatched just after this tracker attaches.
   let lastActivity = Date.now();
@@ -255,26 +259,33 @@ function trackApiRequests(page: Page) {
     API_ONLY.test(request.url()) && request.method() !== 'GET' && request.method() !== 'HEAD';
   const onRequest = (request: Request) => {
     if (!isApi(request)) return;
-    inFlight += 1;
+    inFlight.add(request);
     lastActivity = Date.now();
   };
   // Both terminal events, so an aborted request (every lie-fi and hard-offline attempt) releases
   // its slot instead of pinning the counter above zero until the timeout.
   const onDone = (request: Request) => {
-    if (!isApi(request)) return;
-    inFlight = Math.max(0, inFlight - 1);
+    if (!inFlight.delete(request)) return;
     lastActivity = Date.now();
   };
+  // A reload drops the old page's requests without a finished or failed event for each, so one cut off
+  // mid-write stayed counted for the rest of the test (both family parity specs reload in their setup).
+  const onResponse = (response: Response) => {
+    const request = response.request();
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) inFlight.clear();
+  };
   page.on('request', onRequest);
+  page.on('response', onResponse);
   page.on('requestfinished', onDone);
   page.on('requestfailed', onDone);
   return {
     // 0 while anything is outstanding, otherwise how long the backend has been silent. Clamped at
     // zero rather than allowed to go negative for a request that was already in flight when this
     // tracker attached and whose 'request' event we therefore never saw.
-    quietForMs: () => (inFlight > 0 ? 0 : Date.now() - lastActivity),
+    quietForMs: () => (inFlight.size > 0 ? 0 : Date.now() - lastActivity),
     stop: () => {
       page.off('request', onRequest);
+      page.off('response', onResponse);
       page.off('requestfinished', onDone);
       page.off('requestfailed', onDone);
     },

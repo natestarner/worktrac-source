@@ -7,6 +7,7 @@ import {
   pinOfflineViaSettings,
   unpinOfflineViaBanner,
   waitForOutboxDrain,
+  watchWrites,
 } from './offline';
 
 // Runs ONE assertion body across every connectivity mode, so "this feature behaves the same
@@ -130,6 +131,8 @@ export function forEachConnectivityMode<T>(title: string, spec: ParitySpec<T>) {
       test.fixme(spec.fixmeModes?.includes(mode) ?? false, 'Known parity divergence in this mode');
       const ctx: ParityContext = { mode, degraded: mode !== 'online' };
 
+      // From the start: a slow first write already on the wire when a drain begins was never counted.
+      watchWrites(page);
       const state = await spec.setup(page, request);
 
       const handle = await enterMode(page, mode);
