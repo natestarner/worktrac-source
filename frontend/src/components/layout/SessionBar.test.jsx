@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SessionBar from './SessionBar';
+import { IconClipboardList } from '../shared/icons';
 import { startedLabel } from '../../utils/datetime';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
@@ -439,6 +440,11 @@ describe('SessionBar end workout', () => {
       render(<SessionBar />);
 
       ask();
+      // The Routines tab's own icon on it (Nate, 2026-12-27: it "should at least carry the routine icon").
+      const { container: routines } = render(<IconClipboardList />);
+      const icon = screen.getByRole('button', { name: SAVE }).querySelector('svg');
+      expect(icon?.innerHTML).toBe(routines.querySelector('svg').innerHTML);
+
       fireEvent.click(screen.getByRole('button', { name: SAVE }));
 
       await waitFor(() => expect(endWorkout).toHaveBeenCalledWith(7, expect.any(String)));
