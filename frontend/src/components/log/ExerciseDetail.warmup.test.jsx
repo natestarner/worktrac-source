@@ -8,6 +8,7 @@ import { useUI } from '../../context/UIContext';
 import { getExerciseSummary } from '../../api/stats';
 import { editSet, listSessionSets, logLiveSet } from '../../api/sets';
 import { getSessionExerciseNote } from '../../api/notes';
+import { getHistory } from '../../api/sessions';
 import ExerciseDetail from './ExerciseDetail';
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
@@ -29,11 +30,11 @@ const bench = { id: 1, name: 'Bench Press', trackingType: 'strength', tags: [], 
 const HINT = 'Warm-up? Tap its number';
 const onSetMarked = vi.fn();
 
-function open() {
+function open(props = {}) {
   return renderWithQuery(
     <ExerciseDetail
       exercise={bench} personId={7} editingSessionId={null} liveSession={{ id: 101 }}
-      refetchLiveSession={vi.fn()} onBack={vi.fn()} onSetMarked={onSetMarked}
+      refetchLiveSession={vi.fn()} onBack={vi.fn()} onSetMarked={onSetMarked} {...props}
     />,
   );
 }
@@ -132,5 +133,64 @@ describe('a tap on a set’s number', () => {
     } finally {
       onlineManager.setOnline(true);
     }
+  });
+});
+
+// Nate, 2026-12-28: "any exercise in a routine in a warm up section should be denoted as a warm up exercise
+// whenever it is logged/saved".
+describe('at a step in a routine’s warm-up', () => {
+  const step = { warmingUp: true, routineRun: { key: 'r', routineId: 3, stepId: 9 } };
+  const past = (id, day, sets) => ({ id, startedAt: `2026-12-${day}T10:00:00Z`, endedAt: `2026-12-${day}T11:00:00Z`, entries: [{ exerciseId: 1, sets }] });
+  const weight = () => screen.getByRole('textbox', { name: /^Weight \(/ });
+  const showCelebration = vi.fn();
+
+  beforeEach(() => {
+    listSessionSets.mockResolvedValue([]);
+    getHistory.mockResolvedValue([]);
+    useUI.mockReturnValue({ showCelebration, showToast: vi.fn(), startRestTimer: vi.fn(), openConfirm: vi.fn() });
+    // Nothing typed: the numbers are the ones filled in.
+    useAppState.mockReturnValue({ ...useAppState(), draftExerciseId: null, draftSource: null });
+  });
+
+  it('saves the set as a warm-up, shows it as one at once, and calls nothing a record', async () => {
+    getExerciseSummary.mockResolvedValue({ lastSession: { sessionId: 80, startedAt: '2026-12-20T10:00:00Z', sets: [{ weight: 95, reps: 5, unit: 'lb' }] }, best: { weight: 45, reps: 1, unit: 'lb' } });
+    logLiveSet.mockImplementation(() => new Promise(() => {}));
+    open(step);
+    await waitFor(() => expect(weight()).toHaveValue('95'));
+    fireEvent.click(screen.getByText('Log set'));
+    await waitFor(() => expect(rows()).toEqual([['Warm-up set', '95 lb × 5']]));
+    expect(document.querySelector('.log-set-logged')).toHaveAttribute('data-words', 'Warm-up logged');
+    await waitFor(() => expect(logLiveSet).toHaveBeenCalledWith(7, expect.objectContaining({ warmup: true, routineRun: step.routineRun })));
+    expect(showCelebration).not.toHaveBeenCalled();
+  });
+
+  it('starts from last time’s warm-ups, not from its heavy sets', async () => {
+    const heavy = { weight: 185, reps: 5, unit: 'lb' };
+    const light = (w) => ({ weight: w, reps: 10, unit: 'lb', warmup: true });
+    getHistory.mockResolvedValue([past(81, 22, [heavy]), past(80, 20, [light(45), light(95), heavy])]);
+    getExerciseSummary.mockResolvedValue({ lastSession: { sessionId: 81, startedAt: '2026-12-22T10:00:00Z', sets: [heavy] }, best: heavy });
+    listSessionSets.mockResolvedValue([{ id: 1, ...light(50) }]);
+    const { unmount } = open(step);
+    await waitFor(() => expect(weight()).toHaveValue('95')); // the second one
+    unmount();
+    open();
+    await waitFor(() => expect(weight()).toHaveValue('185'));
+  });
+
+  it('lets a tap take the mark off while the set still waits to send', async () => {
+    onlineManager.setOnline(false);
+    try {
+      getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+      useAppState.mockReturnValue({ ...useAppState(), draftExerciseId: 1, draftSource: 'user' });
+      logLiveSet.mockResolvedValue({ session: { id: 101, startedAt: new Date().toISOString() }, set: { id: 501, weight: 135, reps: 8, unit: 'lb' } });
+      open(step);
+      fireEvent.click(await screen.findByText('Log set'));
+      await waitFor(() => expect(rows()).toEqual([['Warm-up set', '135 lb × 8']]));
+      fireEvent.click(marks()[0]);
+      await waitFor(() => expect(rows()).toEqual([['Set 1', '135 lb × 8']]));
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    await waitFor(() => expect(editSet).toHaveBeenLastCalledWith(501, expect.objectContaining({ warmup: false })));
   });
 });

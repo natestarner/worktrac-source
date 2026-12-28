@@ -285,7 +285,7 @@ final class WatchLink: NSObject {
             let exerciseId: Int, weight: Double, reps: Int, durationSeconds: Int?
             let idempotencyKey: String, clientLoggedAt: String, routineRun: RoutineRun?
             let elapsedSeconds: Int?, clockTimed: Bool?, weightNotRecorded: Bool?, repsNotRecorded: Bool?
-            let timeZone: String?
+            let timeZone: String?, warmup: Bool?
         }
         let time = ISO8601DateFormatter()
         time.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -294,7 +294,7 @@ final class WatchLink: NSObject {
             idempotencyKey: set.key, clientLoggedAt: time.string(from: Date(timeIntervalSince1970: set.loggedAt / 1000)),
             routineRun: set.routineRun, elapsedSeconds: set.elapsedSeconds, clockTimed: set.clockTimed,
             weightNotRecorded: set.weightNotRecorded, repsNotRecorded: set.repsNotRecorded,
-            timeZone: set.timeZone))
+            timeZone: set.timeZone, warmup: set.warmup))
     }
 
     func finishBackgroundEvents(_ done: @escaping () -> Void) { backgroundDone = done }

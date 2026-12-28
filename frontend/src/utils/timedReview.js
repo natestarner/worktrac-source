@@ -2,7 +2,7 @@ import { isBodyweightLoad, loadTypeOf } from './exerciseLoad';
 import { formatRestTime } from './datetime';
 import { asInstead, doingAt, swapSteps } from './stepAlternatives';
 import { countsSetsIn } from './timedPlay';
-import { sectionOf } from './timedSteps';
+import { WARMUP, sectionOf } from './timedSteps';
 
 // A timed routine's review (phase 5, reworked from the review hand-off, Dec 11): what each person did
 // at each step, ready to save as sets. Pure, so the screen, its tests and the save cannot disagree
@@ -247,6 +247,7 @@ export function rowSet(row) {
   if (row.timed && row.clockTimed) set.clockTimed = true;
   if (!weightKnown) set.weightNotRecorded = true;
   if (!repsKnown) set.repsNotRecorded = true;
+  if (row.section === WARMUP) set.warmup = true;
   return set;
 }
 

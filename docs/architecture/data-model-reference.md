@@ -107,7 +107,7 @@ Tests: `SetDistanceTest`, `SetDistanceFlowTest`, `utils/distance.test.js`,
 ## Warm-ups (`workout_sets.warmup`, V195/V196)
 
 A person logs a warm-up like any set, then taps its number on the Log screen and it becomes a W (Nate,
-2026-12-26). There is no "log a warm-up" button and no question before logging: most people never use this,
+2026-12-26). In a routine's warm-up the set is one from the start (below). There is no "log a warm-up" button and no question before logging: most people never use this,
 and it must cost them nothing.
 
 - **What it counts for.** The workout, the day, streaks, rest and active time are about being there, so a
@@ -127,8 +127,22 @@ and it must cost them nothing.
 - **V196** adds the column to the two covering indexes the stats reads lean on, so they stay covering.
 - **Known gap, the same one every edit has:** a mark made with no signal on a set that had ALREADY synced
   shows at once on the exercise, and in "This workout", the recap and Trends once it syncs.
-- **Left out for now** (Nate, 2026-12-26): planned warm-up sets in a routine. Someone who wants them adds the
-  exercise to the Warm-up section. A timed routine's Warm-up section is not this: its steps count as they did.
+- **A routine's warm-up saves warm-ups** (Nate, 2026-12-28: "any exercise in a routine in a warm up section should be
+  denoted as a warm up exercise whenever it is logged/saved"). Timed or self-paced, on the phone, the web and the
+  Watch, for each person. Before that they were ordinary sets, so a light warm-up counted toward volume and could
+  be the first number filled in next time. Nate was told what it costs and said yes: a run or a row in the warm-up sets
+  no record and isn't in Trends, and weekly totals dip once, because sets already saved were left as they are.
+  - The app sends `warmup` with the set, so what it showed is what is saved, even if the routine changes before the set
+    syncs. Without it the server reads the step's section, which covers installed apps and Watches. Only for the step
+    the set names: an exercise opened from the list, that the routine also warms up with, may be the real thing.
+  - The mark is where the set starts: a tap on its W takes it off, and it still counts toward the step it was done at.
+  - At such a step the Log screen starts from the last warm-ups with that exercise, shows them as "Last time", and
+    has no record hint, celebration or suggested weight. With none yet it starts like any other set.
+  - The routine's report keeps the numbers of its warm-up steps. Its set count, like every other, leaves them out.
+  - The Watch gets the marked sets only for exercises in a warm-up (`watchPlan.js#numbers`) and starts each step from its own
+    kind.
+- **Left out for now** (Nate, 2026-12-26): planned warm-up sets at an exercise. Someone who wants them adds the
+  exercise to the Warm-up section.
 
 Tests: `WarmupFlowTest`, `HistoryFingerprintTest`, `StatsFromHistoryCasesTest`, `ExerciseDetail.warmup.test.jsx`,
 `lib/warmup.test.js`, `parity-warmup.spec.ts`, `warmup-while-saving.spec.ts`.
@@ -833,7 +847,7 @@ as written. What a person chose is in new fields beside them (`alternatives`, `c
 not the player, where the clock is running) also queues the choice, through the ordinary outbox, so it works with
 no signal. It is queued in the same tap: the page may be gone a moment later.
 
-Not built: swaps from the Watch into a step's record of the day (`routine_run_targets` still holds the step's own
+Not built: a swap in the step's record of the day (`routine_run_targets` still holds the step's own
 target), alternatives over the AI connector, one choice for a whole multi-week program.
 
 Pinned by `parity-step-alternatives.spec.ts` (every mode), `family-step-alternatives.spec.ts`,
@@ -1017,8 +1031,12 @@ Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design
 - **The total is one rule** (`timedSteps.js#routineTotal`): Warm-up + rounds x (Workout steps +
   their rests) + (rounds - 1) x round rest + Cool-down; an untimed step counts every time it plays
   (Nate, Dec 13); until ready adds no time and says "rests until ready". The builder's bar and the Routines list use it.
-- **Rounds and sections show only on a Timed routine** (Nate, Dec 13). A standard routine keeps
-  whatever it already has, hidden, and turning Timed off hides them again without clearing them.
+- **Rounds show only on a Timed routine** (Nate, Dec 13). A standard routine keeps the ones it has,
+  hidden, and turning Timed off hides them again without clearing them. **Its warm-up and cool-down show on
+  both** (Nate, 2026-12-28; hidden with the rounds before that): headings in the builder and on the routine's
+  page, while Log goes through the exercises in the same order as ever.
+  The ways in are the same for both: the choice at the top of Add exercises, and More options (Nate chose
+  this over an "Add" row for each on the page).
 - **The Family switch's absence is explained**: where members can't see each other
   (`membersSeeEveryone === false`), the builder says "Family routines need {Member} privacy set to
   Shared" instead of the switch silently missing.

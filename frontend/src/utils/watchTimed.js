@@ -48,6 +48,9 @@ function playOf(run, { personId, unit, exerciseOf }) {
       return {
         stepId: row.stepId,
         exerciseId: resolveExerciseId(row.exerciseId),
+        // The routine's own exercise here, where they do another: the finish counts exercises by it, as the
+        // player's does (timedReview.js#exercisesIn).
+        ...(String(row.writtenId) === String(row.exerciseId) ? {} : { written: resolveExerciseId(row.writtenId) }),
         name: row.exerciseName,
         ...turnOf(run, run.steps[i], row.round),
         target: target ? formatTarget({ targetWeight: target.weight, targetReps: target.reps, targetUnit: target.unit }) : null,
@@ -58,6 +61,7 @@ function playOf(run, { personId, unit, exerciseOf }) {
         seconds: set.durationSeconds,
         weightNotRecorded: set.weightNotRecorded === true,
         repsNotRecorded: set.repsNotRecorded === true,
+        ...(set.warmup ? { warmup: true } : {}),
       };
     }),
   };
@@ -102,6 +106,9 @@ export function watchTimed(run, options) {
     },
   };
 }
+
+/** A tap on the Watch from before the last one here, heard of late: the Watch was out of reach. */
+export const isOlder = (state, run) => state.lastActionAt < (run.lastActionAt ?? run.startedAt);
 
 /** The run where the Watch has it. What the Watch doesn't know (a set logged here meanwhile) is kept. */
 export function withWatchState(run, personId, state) {

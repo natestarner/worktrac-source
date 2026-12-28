@@ -148,7 +148,12 @@ struct TimedDoneView: View {
     @EnvironmentObject private var nav: Nav
 
     var body: some View {
-        FinishCard(seconds: Int(run.worked(nowMs()) / 1000), line: "\(run.stepsDone) \(run.stepsDone == 1 ? "exercise" : "exercises") done", beats: health.averageHeartRate) {
+        let count = run.exercisesDone
+        // The iPhone's words when every step was skipped.
+        FinishCard(
+            title: count == 0 ? "Nothing logged this time" : "Nice work", seconds: Int(run.worked(nowMs()) / 1000),
+            line: count == 0 ? nil : "\(count) \(count == 1 ? "exercise" : "exercises") done", beats: health.averageHeartRate
+        ) {
             if follows {
                 Text("Save it where it was started.").font(.footnote).foregroundStyle(Color.muted)
                 Button("Done") { leave() }.buttonStyle(Pill(primary: true)).doubleTap().padding(.top, 4)

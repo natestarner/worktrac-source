@@ -13,7 +13,7 @@ import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { SEGMENT, countsSetsIn, end, nothingDone, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
 import { doingAt, hasAlternatives } from '../../utils/stepAlternatives';
-import { SECTION_NAMES, namesSections, restText } from '../../utils/timedSteps';
+import { SECTION_NAMES, restText } from '../../utils/timedSteps';
 import { sameTarget, targetSetParts } from '../../utils/formatSet';
 import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
@@ -761,7 +761,6 @@ function planTarget(run, step, personId, exercise) {
 function PlanSheet({ view, run, personOf, rowOf, onClose }) {
   const together = view.people.length > 1;
   const focus = view.kind === SEGMENT.STEP ? view.stepIndex : view.nextStepIndex;
-  const headed = namesSections(run.steps);
 
   return (
     <Modal title={run.routineName ?? 'Routine'} onClose={onClose} align="bottom" width={480}>
@@ -772,7 +771,7 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
           <Fragment key={group.key}>
             <RoutineSection
               name={loose ? null : circuit?.name}
-              heading={circuit?.index > 0 ? null : headed ? SECTION_NAMES[group.section] : 'Exercises'}
+              heading={circuit?.index > 0 ? null : SECTION_NAMES[group.section]}
               repeats={repeats}
               rounds={rounds}
               status={group.status}

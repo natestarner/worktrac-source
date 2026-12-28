@@ -1017,13 +1017,13 @@ describe('RoutineBuilder: rounds and sections', () => {
     expect(screen.getByText('Dumbbell Curl moved to step 1 of 4 in warm-up.')).toBeInTheDocument();
   });
 
-  it('shows no rounds or sections on a standard routine, keeping what it had (Nate, Dec 13)', async () => {
+  // Its warm-up and cool-down show since Nate, 2026-12-28; its rounds still don't.
+  it('shows no rounds on a standard routine, keeping what it had (Nate, Dec 13)', async () => {
     useRoutines.mockReturnValue({ routines: [{ ...circuit, routineType: 'standard' }], loading: false, refetch: vi.fn() });
     renderAt('/app/routines/30/edit');
     expect(screen.queryByRole('group', { name: /^Rounds/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Warm-up' })).not.toBeInTheDocument();
-    expect(screen.getByText('Exercises')).toBeInTheDocument();
-    // Turning Timed on brings both back, as they were.
+    expect(['Warm-up', 'Workout', 'Cool-down'].map((name) => screen.getByRole('group', { name }).querySelectorAll('li').length)).toEqual([1, 2, 1]);
+    // Turning Timed on brings the rounds back, as they were.
     fireEvent.click(screen.getByRole('switch', { name: 'Timed' }));
     expect(screen.getByRole('group', { name: 'Rounds, Circuit' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Warm-up' })).toBeInTheDocument();
@@ -1123,6 +1123,53 @@ describe('RoutineBuilder: circuits', () => {
     press('More options');
     const sheet = within(screen.getByRole('dialog', { name: 'More options' }));
     for (const name of [/^Circuit/, /^Warm-up/, /^Cool-down/]) expect(sheet.getByRole('button', { name })).toBeInTheDocument();
+  });
+
+  // Nate, 2026-12-28: both kinds of routine, "to align exactly to the timed routines".
+  it.each([
+    ['timed', () => list],
+    ['self-paced', () => gym],
+  ])('adds a warm-up and a cool-down to a %s routine, once the workout has exercises', async (_, routine) => {
+    open(routine());
+    press('More options');
+    press(/^Warm-up/, within(screen.getByRole('dialog', { name: 'More options' })));
+    expect(within(screen.getByRole('group', { name: 'Add to section' })).getByRole('button', { name: 'Warm-up' })).toHaveAttribute('aria-pressed', 'true');
+    press('Cable Row');
+    press('Add 1 to the warm-up');
+    // Or from Add exercises, which opens on the Workout.
+    press('Add exercises');
+    const sections = within(screen.getByRole('group', { name: 'Add to section' }));
+    expect(sections.getByRole('button', { name: 'Workout' })).toHaveAttribute('aria-pressed', 'true');
+    press('Cool-down', sections);
+    press('Cable Row');
+    press('Add 1 to the cool-down');
+    press('More options');
+    expect(screen.queryByRole('button', { name: /^(Warm-up|Cool-down) ?Once/ })).not.toBeInTheDocument();
+    press('Close');
+    expect(['Warm-up', 'Workout', 'Cool-down'].map((name) => screen.getByRole('group', { name }).querySelectorAll('li').length)).toEqual([1, 3, 1]);
+    // Its own button adds to it, and the workout's to the workout.
+    press('Add exercises to Warm-up');
+    expect(screen.getByRole('button', { name: 'Warm-up' })).toHaveAttribute('aria-pressed', 'true');
+    press('Cancel');
+    expect((await saved()).exercises.map((e) => [e.exerciseId, e.section])).toEqual([
+      [4, 'warmup'], [1, 'main'], [2, 'main'], [3, 'main'], [4, 'cooldown'],
+    ]);
+  });
+
+  it('keeps the ways into a self-paced workout before its cool-down', () => {
+    const [first, second, third] = gym.exercises;
+    const loop = { ...gym, circuits: [{ id: 5, name: null, rounds: 3 }] };
+    open({ ...loop, exercises: [{ ...first, circuitId: 5 }, { ...second, circuitId: 5 }, { ...third, section: 'cooldown' }] });
+    const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    const at = (name) => names.indexOf(name);
+    expect(at('Add exercises')).toBeGreaterThan(at('Add exercises to Superset'));
+    expect(at('Add a superset/circuit')).toBeGreaterThan(at('Add exercises'));
+    expect(at('Details: Dumbbell Curl (3 of 3)')).toBeGreaterThan(at('Add a superset/circuit'));
+  });
+
+  it('keeps a way into a self-paced workout with only a warm-up', () => {
+    open({ ...gym, exercises: [{ ...gym.exercises[0], section: 'warmup' }] });
+    expect(box('Workout').getByRole('button', { name: 'Add exercises' })).toBeInTheDocument();
   });
 
   // Nate, 2026-12-28: under the cool-down it read as the cool-down's.
@@ -1364,7 +1411,7 @@ describe('RoutineBuilder: circuits', () => {
   it('says the same things of a superset as of a circuit, and adds to it the same way', async () => {
     open(gym);
     // Plain, its Add button is in the list, like a timed one's.
-    expect(within(screen.getByRole('group', { name: 'Exercises' })).getByRole('button', { name: 'Add exercises' })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Workout' })).getByRole('button', { name: 'Add exercises' })).toBeInTheDocument();
     press('Details: Barbell Bench Press (1 of 3)');
     press('Superset with Barbell Back Squat');
     press('Details: Barbell Back Squat (2 of 3)');
@@ -1391,10 +1438,17 @@ describe('RoutineBuilder: circuits', () => {
     expect((await saved()).exercises.map((e) => e.note)).toEqual(['Slow on the way down', null, null]);
   });
 
-  it('heads a timed list Exercises until there is a warm-up or cool-down to tell apart', () => {
-    open(two);
-    expect(screen.getByText('Exercises')).toBeInTheDocument();
-    expect(screen.queryByText('Workout')).not.toBeInTheDocument();
+  // Nate, 2026-12-28: "Exercises" turned into "Workout" as soon as a warm-up was added; "just pick one and keep it consistent".
+  it.each([['self-paced', gym], ['timed', two]])('heads the main list of a %s routine Workout, before and after a warm-up is added', (kind, routine) => {
+    const headings = () => [...document.querySelectorAll('.routine-section-head')].map((h) => h.textContent);
+    open(routine);
+    expect(headings()).toEqual(['Workout']);
+    press('Add exercises');
+    press('Warm-up', within(screen.getByRole('group', { name: 'Add to section' })));
+    press('Cable Row');
+    press(/^Add 1 to the warm-up/);
+    expect(headings()).toEqual(['Warm-up', 'Workout']);
+    expect(screen.queryByText('Exercises')).not.toBeInTheDocument();
   });
 
   it('asks for no number of sets inside a superset, whose rounds are that', () => {

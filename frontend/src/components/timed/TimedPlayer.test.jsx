@@ -259,7 +259,7 @@ describe('TimedPlayer', () => {
     fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
     const sheet = screen.getByRole('dialog', { name: 'Intervals' });
     // One exercise is a plain row, with its sets and the rest between them (Duet, Dec 11: the list left the rest out).
-    const workout = within(sheet).getByRole('group', { name: 'Exercises' });
+    const workout = within(sheet).getByRole('group', { name: 'Workout' });
     expect(workout.querySelector('.routine-list--repeats')).toBeNull();
     expect(within(workout).getAllByText('Row')).toHaveLength(1);
     expect(workout).toHaveTextContent('2 sets · rest until ready between');
@@ -344,7 +344,7 @@ describe('TimedPlayer', () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
     const sheet = screen.getByRole('dialog', { name: 'Intervals' });
-    expect(within(sheet).getByRole('group', { name: 'Exercises' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('group', { name: 'Workout' })).toBeInTheDocument();
     expect(sheet.querySelector('.routine-list--repeats')).toBeNull();
     expect(sheet.querySelector('[aria-current="step"]')).toHaveTextContent('Row');
   });

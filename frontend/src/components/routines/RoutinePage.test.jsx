@@ -201,7 +201,7 @@ describe('RoutinePage', () => {
     };
     useRoutines.mockReturnValue({ routines: [routine], loading: false, isFetching: false, updatedAt: 1 });
     const { container } = renderPage(9);
-    expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Circuit', 'Exercises']);
+    expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Circuit', 'Workout']);
     const [box, list] = container.querySelectorAll('.routine-list');
     expect(box).toHaveTextContent('Circuit3 rounds');
     expect(list.querySelector('.routine-repeats-label')).toBeNull();
@@ -209,6 +209,14 @@ describe('RoutinePage', () => {
       expect.stringMatching(/Plank3 sets · rest 0:30 between0:40Rest 1:30$/),
       expect.stringMatching(/Crunch0:40$/),
     ]);
+  });
+
+  // Nate, 2026-12-28: timed and self-paced match.
+  it('heads the warm-up and cool-down of a self-paced routine, with no rounds from when it was timed', () => {
+    useRoutines.mockReturnValue({ routines: [{ ...circuit, routineType: 'standard' }], loading: false, isFetching: false, updatedAt: 1 });
+    renderPage(9);
+    expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Warm-up', 'Workout', 'Cool-down']);
+    expect(screen.getByRole('region', { name: 'Steps' })).not.toHaveTextContent('3 rounds');
   });
 
   it("says a self-paced routine's targets", () => {

@@ -37,7 +37,7 @@ export function Change({ words }) {
   if (words.note) return words.text;
   return (
     <>
-      <b className={words.better ? 'is-better' : undefined}>{words.text}</b> {words.detail}
+      <b className={`unbroken${words.better ? ' is-better' : ''}`}>{words.text}</b> <span className="unbroken">{words.detail}</span>
     </>
   );
 }

@@ -7,6 +7,7 @@ import ChartHelp from '../shared/ChartHelp';
 import Modal from '../shared/Modal';
 import SearchInput from '../shared/SearchInput';
 import { IconChevronRight } from '../shared/icons';
+import Dotted from './Dotted';
 import RoutineTile from './RoutineTile';
 import WeekMarks from './WeekMarks';
 import { ROUTINE_LIST_HELP } from './chartHelp';
@@ -32,7 +33,7 @@ function RoutineRow({ entry, weeks, windowStart, catalogById, styles, unit, end,
         <span className="trends-row-text">
           <span className="trends-row-name">{entry.name}</span>{' '}
           <span className="trends-row-detail">
-            <b>{timesText(entry.inPeriod.length)}</b> &middot; {lastText(entry.inPeriod[0].startedAt)}
+            <Dotted parts={[<b key="times">{timesText(entry.inPeriod.length)}</b>, lastText(entry.inPeriod[0].startedAt)]} />
           </span>
           {up && (
             <>

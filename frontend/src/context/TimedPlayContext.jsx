@@ -37,7 +37,7 @@ import {
 } from '../utils/timedPlay';
 import { PLAY_PATH, isPlayPath } from '../components/timed/playRoutes';
 import { roundsOf } from '../utils/timedSteps';
-import { isTheirsAlone, watchSteps, withWatchState } from '../utils/watchTimed';
+import { isOlder, isTheirsAlone, watchSteps, withWatchState } from '../utils/watchTimed';
 import { deviceTimeZone } from '../utils/datetime';
 import { closeRun, publishRun, watchRun } from '../lib/groupRunSync';
 import {
@@ -487,7 +487,7 @@ export function TimedPlayProvider({ children }) {
   const takeFromWatch = useCallback(
     ({ personId, run: { key, routineId, routineName, startedAt, groupKey }, state, timeZone, isNew }) =>
       update((current) => {
-        if (current) return isTheirsAlone(current, personId, key) && !isFollowing(current) ? withWatchState(current, personId, state) : current;
+        if (current) return isTheirsAlone(current, personId, key) && !isFollowing(current) && !isOlder(state, current) ? withWatchState(current, personId, state) : current;
         const routine = isNew && (queryClient.getQueryData(queryKeys.routines(personId)) ?? []).find((r) => String(r.id) === String(routineId));
         if (!routine) return current;
         const created = createRun({

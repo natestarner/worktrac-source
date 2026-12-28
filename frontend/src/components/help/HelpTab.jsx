@@ -444,6 +444,10 @@ export default function HelpTab() {
           at any time, with no signal too, and in a past workout from <Jump to="history">History</Jump>.
         </p>
         <p>
+          In a routine&rsquo;s <T>Warm-up</T>, there is nothing to tap: every set you save there is a warm-up already,
+          and the next time you do it, it starts from the last one. Tap the W if one should count.
+        </p>
+        <p>
           A warm-up stays in your workout and your History, and its time and the day still count. It is
           left out of everything that measures you: records, est. 1RM, volume, set and rep totals, Trends, the muscle
           map, a routine&rsquo;s targets, and the numbers the steppers fill in next time. If a warm-up
@@ -696,6 +700,15 @@ export default function HelpTab() {
           off, or add tags of your own, such as Hotel or Travel. A routine can have several. They&rsquo;re the same tags you use on
           exercises, and search on the <T>Routines</T> tab finds a routine by any of them. A shared link
           shows the workout type tags, never your own. <ChipWait />
+        </p>
+
+        <h3 className="help-h3">Warm-up and cool-down</h3>
+        <p>
+          A routine can start with a warm-up and end with a cool-down, timed or self-paced. You do each once, before
+          or after the workout. In the builder, tap <T>Add exercises</T> and choose <T>Warm-up</T> or{' '}
+          <T>Cool-down</T> at the top, or tap <T>More options</T> under the exercises. Drag an exercise past a heading
+          to move it. What you log in the warm-up is saved as warm-up sets, so it isn&rsquo;t counted in your records,
+          totals or Trends.
         </p>
 
         <h3 className="help-h3">Targets</h3>
@@ -956,8 +969,7 @@ export default function HelpTab() {
             steps&rdquo;.
           </p>
           <p>
-            <T>More options</T>, under the exercises, adds a <strong>warm-up</strong> or a <strong>cool-down</strong>{' '}
-            that plays once, before or after the workout. Drag a step past a heading to move it.
+            A warm-up and a cool-down play once, before and after the workout, however many rounds it has.
           </p>
           <p>
             To go around several exercises, tap <T>Repeat as a circuit</T> under the list. A workout can have several{' '}

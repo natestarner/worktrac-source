@@ -1,6 +1,7 @@
 import ExerciseThumb from '../shared/ExerciseThumb';
 import SectionLabel from '../shared/SectionLabel';
 import { IconRepeat } from '../shared/icons';
+import { MAIN, SECTION_NAMES } from '../../utils/timedSteps';
 
 // The pieces the routine builder, a routine's own page, the player's routine list and the review draw alike (the
 // review hand-off: the review is the builder's look). One copy each, so the screens cannot drift apart.
@@ -15,7 +16,7 @@ import { IconRepeat } from '../shared/icons';
 export function RoutineSection({ heading, headingAs, rounds = 1, repeats = false, status, footer, children, name = null }) {
   const title = name ?? (repeats ? 'Circuit' : null);
   return (
-    <div className={heading ? 'routine-section' : 'routine-section routine-section--next'} role="group" aria-label={title ?? heading ?? 'Exercises'}>
+    <div className={heading ? 'routine-section' : 'routine-section routine-section--next'} role="group" aria-label={title ?? heading ?? SECTION_NAMES[MAIN]}>
       {heading && (
         <SectionLabel as={headingAs} className="routine-section-head">
           {heading}

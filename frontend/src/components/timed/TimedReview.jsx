@@ -443,18 +443,16 @@ export default function TimedReview() {
   );
 }
 
-// The lines under the builder's headings and containers: one list under "Exercises" for a routine
-// with only a workout, else Warm-up / Workout / Cool-down, with a box for each circuit. Exercises on their own are
-// plain rows, several sets of one too: their numbers say how many.
+// The lines under the builder's headings and containers: Warm-up, Workout and Cool-down, those it has, with a box
+// for each circuit. Exercises on their own are plain rows, several sets of one too: their numbers say how many.
 function ReviewList({ lines, rounds, byId, who, onOpen }) {
-  const headed = namesSections(lines);
   return (
     <div className="review-sections">
       {groupsIn(lines, rounds).map(({ section, circuit, loose, plays, lines: inGroup }) => {
         return (
           <RoutineSection
             key={circuit ? `circuit-${circuit.index}` : section}
-            heading={circuit?.index > 0 ? null : headed ? SECTION_NAMES[section] : 'Exercises'}
+            heading={circuit?.index > 0 ? null : SECTION_NAMES[section]}
             name={loose ? null : circuit?.name}
             repeats={plays > 1 && !loose}
             rounds={plays}

@@ -25,20 +25,19 @@ import { IconChevronRight, IconMinus, IconPencil, IconPlus } from '../shared/ico
 /** Names a box while its sheet is open. Not `group.key`: naming the only circuit gives it another key. */
 export const boxOf = (group) => (group.circuit ? group.index : group.section);
 
-export function TimedBoxes({ groups, headed, locked, canRepeat, nameOf, stepRow, onRounds, onRepeat, onOpen, onRestAfter, onAddTo, onAddAfter, onAddCircuit }) {
+export function TimedBoxes({ groups, locked, canRepeat, nameOf, stepRow, onRounds, onRepeat, onOpen, onRestAfter, onAddTo, onAddAfter, onAddCircuit }) {
   const canChange = !locked && canRepeat;
   const boxes = listsOf(locked || groups.some((g) => g.circuit) ? groups : withEmptyWorkout(groups));
   return boxes.map((box, i) => {
     if (box === EMPTY_WORKOUT) return <Box key="empty" heading={SECTION_NAMES[MAIN]} box={box} onAdd={() => onAddTo(MAIN)} />;
     const { circuit, section, loose, last } = box;
-    const headingOf = (b) => (headed ? SECTION_NAMES[b.section] : 'Exercises');
     // Exercises on their own have no one time where some are done for several sets, and one alone has its own sheet.
     const timing = !loose || (box.end === box.index && box.steps.length > 1);
     return (
       <Fragment key={box.key}>
         <Box
           dropFirst={circuit && !loose && box.index === 0 && !locked}
-          heading={i > 0 && headingOf(boxes[i - 1]) === headingOf(box) ? null : headingOf(box)}
+          heading={boxes[i - 1]?.section === section ? null : SECTION_NAMES[section]}
           box={box}
           head={circuit && !loose && <BoxHead group={box} onOpen={canChange ? () => onOpen(boxOf(box)) : null} onRounds={canChange ? onRounds : null} />}
           onAdd={locked ? null : () => onAddTo(section, box.addTo)}
@@ -51,12 +50,7 @@ export function TimedBoxes({ groups, headed, locked, canRepeat, nameOf, stepRow,
           <Between rest={loose ? null : restText(restAfterCircuit(circuit))} next={nextName(boxes[i + 1], nameOf)} index={box.end + 1} locked={locked} onOpen={canChange && !loose ? () => onRestAfter(box.index) : null} />
         )}
         {circuit && last && !loose && !locked && <DropBetween index={box.end + 1} />}
-        {circuit && last && !loose && onAddAfter && (
-          <Button variant="secondary" fullWidth onClick={onAddAfter} className="routine-builder-add routine-builder-add--after">
-            <IconPlus size={16} />
-            Add exercises
-          </Button>
-        )}
+        {circuit && last && !loose && onAddAfter && <AddAfter onClick={onAddAfter} />}
         {onRepeat && loose && box.count === 1 && box.steps.length > 1 && (
           <Button variant="ghost" fullWidth onClick={onRepeat} className="routine-builder-add-circuit">
             Repeat as a circuit
@@ -70,6 +64,16 @@ export function TimedBoxes({ groups, headed, locked, canRepeat, nameOf, stepRow,
       </Fragment>
     );
   });
+}
+
+// The way in for an exercise on its own after a last circuit, whose own button adds to the circuit.
+function AddAfter({ onClick }) {
+  return (
+    <Button variant="secondary" fullWidth onClick={onClick} className="routine-builder-add routine-builder-add--after">
+      <IconPlus size={16} />
+      Add exercises
+    </Button>
+  );
 }
 
 // The groups as they are drawn: exercises on their own that follow each other are one list, whether each is done
@@ -86,22 +90,30 @@ function withEmptyWorkout(groups) {
   return [...after, EMPTY_WORKOUT, ...groups.slice(after.length)];
 }
 
-// The same boxes without a clock, or sections: a warm-up kept from when the routine was timed is only its exercises.
-export function SelfPacedBoxes({ groups, locked, stepRow, onRounds, onOpen, onAddTo }) {
-  return listsOf(groups.map((g) => (g.circuit ? g : { ...g, loose: true }))).map((box, i) => {
-    const loops = !box.loose;
+// The same boxes without a clock.
+export function SelfPacedBoxes({ groups, locked, stepRow, onRounds, onOpen, onAddTo, onAddAfter, onAddCircuit }) {
+  return listsOf(locked || groups.some((g) => g.circuit) ? groups : withEmptyWorkout(groups)).map((box, i, all) => {
+    if (box === EMPTY_WORKOUT) return <Box key="empty" heading={SECTION_NAMES[MAIN]} box={box} onAdd={() => onAddTo(MAIN)} />;
+    const loops = !!box.circuit && !box.loose;
     return (
       <Fragment key={box.key}>
         <Box
-          dropFirst={loops && i === 0 && !locked}
+          dropFirst={loops && box.index === 0 && !locked}
           box={box}
+          heading={all[i - 1]?.section === box.section ? null : SECTION_NAMES[box.section]}
           head={loops && <BoxHead group={box} onOpen={locked ? null : () => onOpen(boxOf(box))} onRounds={locked ? null : onRounds} />}
-          onAdd={locked ? null : () => onAddTo(MAIN, box.addTo)}
+          onAdd={locked ? null : () => onAddTo(box.section, box.addTo)}
           addLabel={loops ? `Add to ${box.steps.length === 2 ? 'superset' : 'circuit'}` : 'Add exercises'}
         >
           {stepRow}
         </Box>
         {box.end != null && !locked && (!box.last || loops) && <DropBetween index={box.end + 1} />}
+        {loops && box.last && onAddAfter && <AddAfter onClick={onAddAfter} />}
+        {box.circuit && box.last && onAddCircuit && (
+          <Button variant="ghost" fullWidth onClick={onAddCircuit} className="routine-builder-add-circuit">
+            Add a superset/circuit
+          </Button>
+        )}
       </Fragment>
     );
   });
@@ -109,7 +121,7 @@ export function SelfPacedBoxes({ groups, locked, stepRow, onRounds, onOpen, onAd
 
 function Box({ heading = null, dropFirst = false, box, head, onAdd, addLabel = 'Add exercises', footer = null, children: stepRow }) {
   const { rounds, steps } = box;
-  const boxName = head ? titleOf(box) : (heading ?? 'Exercises');
+  const boxName = head ? titleOf(box) : (heading ?? SECTION_NAMES[MAIN]);
   return (
     <div className={heading ? 'routine-section' : 'routine-section routine-section--next'} role="group" aria-label={boxName}>
       {heading && <SectionLabel className="routine-section-head">{heading}</SectionLabel>}
@@ -130,7 +142,7 @@ function Box({ heading = null, dropFirst = false, box, head, onAdd, addLabel = '
 }
 
 /** What a box is called; a routine's only circuit has no name anywhere else. */
-export const titleOf = ({ circuit, name, loose }) => name ?? (loose ? 'Exercises' : circuit ? 'Circuit' : 'Workout');
+export const titleOf = ({ circuit, name, loose }) => name ?? (circuit && !loose ? 'Circuit' : SECTION_NAMES[MAIN]);
 
 // What a circuit is called and how often it plays. `onOpen` makes the words the way to its sheet, `onRounds` adds the
 // stepper. Down to 2: a circuit that plays once is only its exercises (Ungroup), unless it has a name to keep.
@@ -223,8 +235,8 @@ function DropBetween({ index, className = '', children }) {
 }
 
 /** What More options still has to offer a routine: { circuit, warmup, cooldown }. */
-export function unusedExtras(groups, { timed, circuits }) {
+export function unusedExtras(groups, { circuits, sections }) {
   const has = (section) => groups.some((g) => g.section === section);
-  // A timed Workout with nothing in it yet has its own way in on the page (TimedBoxes).
-  return { circuit: !circuits && (!timed || has(MAIN)), warmup: timed && !has(WARMUP), cooldown: timed && !has(COOLDOWN) };
+  // A Workout with nothing in it yet has its own way in on the page (EMPTY_WORKOUT).
+  return { circuit: !circuits && has(MAIN), warmup: sections && !has(WARMUP), cooldown: sections && !has(COOLDOWN) };
 }

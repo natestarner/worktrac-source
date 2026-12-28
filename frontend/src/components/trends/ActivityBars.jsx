@@ -16,7 +16,10 @@ import { chartValue, metricReading, metricValue } from './weeklyMetrics';
 export const barName = (bar, monthly) =>
   monthly ? formatDay(bar.from, { month: 'long', year: 'numeric' }) : `Week of ${formatDay(bar.from)}`;
 
-const tickText = (tick) => (tick >= 1000 ? `${tick / 1000}k` : String(tick));
+const tickText = (tick) => {
+  if (tick >= 1e6) return `${tick / 1e6}M`;
+  return tick >= 1000 ? `${tick / 1000}k` : String(tick);
+};
 
 export default function ActivityBars({ period, spec, unit, picked, onPick, marks = false }) {
   const barsRef = useRef(null);
@@ -26,8 +29,9 @@ export default function ActivityBars({ period, spec, unit, picked, onPick, marks
   const axis = roundAxis(Math.max(0, ...inView.map((bar) => chartValue(spec, bar, unit))));
   const height = (value) => `calc((100% - var(--bar-dates)) * ${Math.min(1, value / axis.top)})`;
   const width = 100 / count;
-  // A date under every bar while they fit, then three or four spread along it, and always the last.
-  const every = count <= 6 ? 1 : Math.ceil(count / (monthly ? 3 : 4));
+  // A date under every bar while they fit, then three or four spread along it, and always the last. Months name their
+  // year, and a fourth of those touches the last on a small phone.
+  const every = count <= 6 ? 1 : monthly ? Math.floor(count / 2) : Math.ceil(count / 4);
   const isDated = (i) => i === count - 1 || (i % every === 0 && count - 1 - i >= every * 0.7);
   const latest = bars[bars.length - 1].from;
   const usual = !marks && metricValue(spec, period.before) > 0 ? chartValue(spec, period.before, unit) / period.weeksBefore : null;

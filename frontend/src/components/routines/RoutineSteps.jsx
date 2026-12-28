@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import { formatRestTime } from '../../utils/datetime';
 import {
   COUNTDOWN,
+  MAIN,
   SECTION_NAMES,
   countsSets,
   groupsOf,
@@ -92,27 +93,26 @@ export default function RoutineSteps({ routine, exerciseById, onChoose = null, s
   );
 }
 
-// The routine's lists (timedSteps.js#groupsOf), as this page draws them. A self-paced routine has no sections
-// and no rests, and with nothing to go around it is one list. Each row: how often it `plays`, its `own` sets where
+// The routine's lists (timedSteps.js#groupsOf), as this page draws them. A self-paced routine has no rests, and with
+// nothing to go around and no warm-up or cool-down it is one list. Each row: how often it `plays`, its `own` sets where
 // it is an exercise on its own, and the `rest` after it, in words.
 function groupsIn(routine) {
   const timed = isTimedRoutine(routine);
   const several = hasCircuits(routine);
-  if (!several && !(timed && hasSections(routine))) {
-    return [{ key: 'all', heading: 'Exercises', rounds: 1, rows: rowsOf(routine.exercises, { timed }) }];
+  if (!several && !namesSections(routine.exercises) && !(timed && hasSections(routine))) {
+    return [{ key: 'all', heading: SECTION_NAMES[MAIN], rounds: 1, rows: rowsOf(routine.exercises, { timed }) }];
   }
-  const headingOf = (g) => (timed && namesSections(routine.exercises) ? SECTION_NAMES[g.section] : 'Exercises');
   const lists = groupsOf(routine).map((group) => {
     const { key, circuit, rounds, loose } = group;
     const steps = group.steps.map(({ step }) => step);
     const after = timed && !group.last ? restWords(restAfterCircuit(circuit)) : null;
     if (loose) {
       const own = ownSets(rounds, timed ? roundRestOf(circuit) : null);
-      return { key, heading: headingOf(group), loose, rounds: 1, rows: rowsOf(steps, { timed, plays: rounds, own, after }) };
+      return { key, heading: SECTION_NAMES[group.section], loose, rounds: 1, rows: rowsOf(steps, { timed, plays: rounds, own, after }) };
     }
     return {
       key,
-      heading: headingOf(group),
+      heading: SECTION_NAMES[group.section],
       name: several && circuit ? group.name : null,
       rounds,
       rows: rowsOf(steps, { timed, plays: rounds }),

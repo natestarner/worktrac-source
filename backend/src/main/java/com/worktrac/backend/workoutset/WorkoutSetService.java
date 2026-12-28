@@ -320,6 +320,10 @@ public class WorkoutSetService {
         if (routineRun != null) {
             routineRunService.attach(person, session, unsaved, routineRun, createdAt);
         }
+        // What the app showed at the tap wins over the step as it is now: the routine may have changed since.
+        if (timed != null && timed.warmup() != null) {
+            unsaved.setWarmup(timed.warmup());
+        }
         WorkoutSet set = workoutSetRepository.save(unsaved);
 
         // A set that ranks for nothing (a Countdown's time, a weight not recorded) is never a PR, and may
