@@ -27,7 +27,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -138,45 +137,77 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
         assertEquals(1, searches.size(), "statements that search for the person's routines: " + searches);
     }
 
-    // The list must cost what the person has, not what every household has. Written as one WHERE with ORs the
-    // search scanned these tables; small ones are always scanned, so other households fill them first.
+    // The list must cost what the person has in it, not what every household has, nor what they ever logged.
+    // Three ways it didn't: a search written as one WHERE with ORs scanned the routines of everybody; a list of
+    // some thirty routines read everybody's alternatives whole; and counting runs read every set the person had.
+    // Small tables are always scanned, so other households fill them first. Somebody with two routines asks
+    // first, because the plan made for them is the one the long list gets.
     @Test
-    void theSearchSeeksThePersonsOwnRows() throws Exception {
-        seedOtherHouseholds();
+    void everyStatementReadsOnlyWhatIsInTheList() throws Exception {
+        long bigPersonId = addPerson("Big");
+        seedRoutines(bigPersonId);
         jdbcTemplate.execute("ALTER DATABASE SCOPED CONFIGURATION CLEAR PROCEDURE_CACHE");
-        json(mockMvc.perform(get(listUrl(manyPersonId)).header("Authorization", bearer())));
+        json(mockMvc.perform(get(listUrl(fewPersonId)).header("Authorization", bearer())));
+        assertEquals(40, json(mockMvc.perform(get(listUrl(bigPersonId)).header("Authorization", bearer()))).size());
 
-        List<String> plans = jdbcTemplate.queryForList("""
+        List<QueryPlans.Access> read = new ArrayList<>();
+        for (String plan : jdbcTemplate.queryForList("""
                 SELECT CAST(p.query_plan AS NVARCHAR(MAX)) FROM sys.dm_exec_cached_plans c
                 CROSS APPLY sys.dm_exec_sql_text(c.plan_handle) t CROSS APPLY sys.dm_exec_query_plan(c.plan_handle) p
-                WHERE p.dbid = DB_ID() AND t.text LIKE '%from routines%is[_]family=1%' AND t.text NOT LIKE '%dm[_]exec%'""",
-                String.class);
-        assertEquals(1, plans.size(), "plans for the search");
-        List<QueryPlans.Access> read = QueryPlans.accesses(plans.get(0));
-        assertTrue(read.stream().anyMatch(a -> a.table().equals("routine_exercises")), "the plan reads the steps: " + read);
+                WHERE p.dbid = DB_ID() AND t.text LIKE '%from routine%' AND t.text NOT LIKE '%dm[_]exec%'""", String.class)) {
+            read.addAll(QueryPlans.accesses(plan));
+        }
+        for (String table : List.of("routines", "routine_exercises", "routine_step_alternatives", "routine_step_targets",
+                "routine_runs", "workout_sets")) {
+            assertTrue(read.stream().anyMatch(a -> a.table().equals(table)), "the list reads " + table + ": " + read);
+        }
         List<QueryPlans.Access> scans = read.stream()
-                .filter(a -> Set.of("routines", "routine_exercises", "people").contains(a.table()))
+                .filter(a -> a.table().startsWith("routine") || a.table().equals("people"))
                 .filter(a -> !a.physicalOp().endsWith("Seek")).toList();
-        assertTrue(scans.isEmpty(), "the search reads every household's rows: " + scans);
+        assertTrue(scans.isEmpty(), "the list reads every household's rows: " + scans);
+        List<QueryPlans.Access> sets = read.stream()
+                .filter(a -> a.table().equals("workout_sets") && !a.seekColumns().contains("routine_run_id")).toList();
+        assertTrue(sets.isEmpty(), "counting runs reads the person's sets, not their runs': " + sets);
     }
 
-    // 3,000 households with a person, two routines each and three steps in each.
-    private void seedOtherHouseholds() {
+    // 3,000 households with a person, two routines each and three steps in each, every step with two
+    // alternatives and a target of three sets, and a run of each routine; then 40 routines of eight such steps for the person, who has 4,000 sets
+    // logged and has never started a routine.
+    private void seedRoutines(long personId) {
         jdbcTemplate.execute("""
                 SET NOCOUNT ON;
                 DECLARE @n TABLE (n INT);
-                INSERT INTO @n SELECT TOP 3000 ROW_NUMBER() OVER (ORDER BY (SELECT 1)) FROM sys.all_columns a, sys.all_columns b;
+                INSERT INTO @n SELECT TOP 4000 ROW_NUMBER() OVER (ORDER BY (SELECT 1)) FROM sys.all_columns a, sys.all_columns b;
                 DECLARE @accounts TABLE (id BIGINT);
-                INSERT INTO accounts (name) OUTPUT inserted.id INTO @accounts SELECT CONCAT('Other ', n) FROM @n;
+                INSERT INTO accounts (name) OUTPUT inserted.id INTO @accounts SELECT CONCAT('Other ', n) FROM @n WHERE n <= 3000;
                 DECLARE @people TABLE (id BIGINT);
                 INSERT INTO people (account_id, name) OUTPUT inserted.id INTO @people SELECT id, 'Other' FROM @accounts;
-                DECLARE @routines TABLE (id BIGINT);
-                INSERT INTO routines (person_id, name, sort_order) OUTPUT inserted.id INTO @routines
-                SELECT p.id, 'Other', k.n FROM @people p CROSS JOIN (VALUES (0), (1)) k(n);
-                INSERT INTO routine_exercises (routine_id, exercise_id, sort_order)
-                SELECT r.id, e.id, e.n FROM @routines r CROSS JOIN
-                    (SELECT TOP 3 id, ROW_NUMBER() OVER (ORDER BY id) - 1 AS n FROM exercises ORDER BY id) e;""");
-        for (String table : List.of("people", "routines", "routine_exercises")) {
+                DECLARE @routines TABLE (id BIGINT, person_id BIGINT);
+                INSERT INTO routines (person_id, name, sort_order) OUTPUT inserted.id, inserted.person_id INTO @routines
+                SELECT p.id, 'Other', k.n FROM @people p CROSS JOIN (VALUES (0), (1)) k(n)
+                UNION ALL SELECT %1$d, 'Big', n FROM @n WHERE n <= 40;
+                DECLARE @steps TABLE (id BIGINT, routine_id BIGINT);
+                INSERT INTO routine_exercises (routine_id, exercise_id, sort_order) OUTPUT inserted.id, inserted.routine_id INTO @steps
+                SELECT r.id, e.id, e.n FROM @routines r JOIN
+                    (SELECT TOP 8 id, ROW_NUMBER() OVER (ORDER BY id) - 1 AS n FROM exercises ORDER BY id) e
+                    ON r.person_id = %1$d OR e.n < 3;
+                INSERT INTO routine_step_alternatives (routine_exercise_id, exercise_id, sort_order)
+                SELECT s.id, e.id, e.n FROM @steps s CROSS JOIN
+                    (SELECT TOP 2 id, ROW_NUMBER() OVER (ORDER BY id DESC) - 1 AS n FROM exercises ORDER BY id DESC) e;
+                INSERT INTO routine_step_targets (routine_exercise_id, person_id, target_reps)
+                SELECT s.id, r.person_id, 8 FROM @steps s JOIN @routines r ON r.id = s.routine_id;
+                INSERT INTO routine_step_target_sets (step_target_id, position, target_reps)
+                SELECT t.id, k.n, 8 FROM routine_step_targets t JOIN @steps s ON s.id = t.routine_exercise_id
+                CROSS JOIN (VALUES (2), (3)) k(n);
+                DECLARE @session TABLE (id BIGINT);
+                INSERT INTO workout_sessions (person_id, started_at, last_activity_at) OUTPUT inserted.id INTO @session
+                VALUES (%1$d, GETUTCDATE(), GETUTCDATE());
+                INSERT INTO workout_sets (session_id, person_id, exercise_id, reps, weight, unit)
+                SELECT s.id, %1$d, (SELECT MIN(id) FROM exercises), 8, 100, 'lb' FROM @session s CROSS JOIN @n;
+                INSERT INTO routine_runs (person_id, routine_id, routine_name, client_key, started_at)
+                SELECT r.person_id, r.id, 'Other', NEWID(), GETUTCDATE() FROM @routines r WHERE r.person_id <> %1$d;""".formatted(personId));
+        for (String table : List.of("people", "routines", "routine_exercises", "routine_step_alternatives",
+                "routine_step_targets", "routine_step_target_sets", "routine_runs", "workout_sets")) {
             jdbcTemplate.execute("UPDATE STATISTICS " + table);
         }
     }
