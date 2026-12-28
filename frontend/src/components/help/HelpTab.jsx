@@ -2848,7 +2848,8 @@ function ProgramsHelp() {
       </p>
       <p>
         You do one program at a time. Starting another, or <T>Stop this program</T>, keeps your place in case you come back.
-        Doing one of its routines from the <T>Routines</T> tab is an ordinary workout, and the program doesn&rsquo;t count it.
+        A routine that is your next workout counts wherever you start it, the <T>Routines</T> tab included. At any other time
+        it&rsquo;s an ordinary workout. Doing one together counts for everyone whose next workout it is.
       </p>
       {/* App-only copy: the device holds the reminders itself, and a browser can't (ProgramReminders.jsx). */}
       {isNativeApp() ? (

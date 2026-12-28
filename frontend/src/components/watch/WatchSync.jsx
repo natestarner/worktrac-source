@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useIsRestoring, useQueries, useQueryClient } from '@tanstack/react-query';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
@@ -10,6 +10,7 @@ import { useHistory } from '../../hooks/useHistory';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useOutboxPending } from '../../hooks/useOutboxCount';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
+import { usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { queryKeys } from '../../api/queryKeys';
@@ -18,13 +19,14 @@ import { endWorkoutNow } from '../../lib/endWorkout';
 import { forgetWatchSets, listenForWatch, openOnWatch, publishToWatch } from '../../lib/native';
 import { withQueuedChanges } from '../../lib/offlineSetEdits';
 import { outboxRestored } from '../../lib/outboxPersistence';
-import { finishProgramWorkout } from '../../lib/programEntries';
+import { finishProgramWorkout, nextWorkoutAs } from '../../lib/programEntries';
 import { END_ROUTINE_RUN_MUTATION_KEY, dispatchDurableWrite } from '../../lib/queryClient';
 import { onHealthSavingChange, readHealthSaving } from '../../lib/healthSaving';
 import { isTempExerciseId } from '../../lib/exerciseIdMap';
 import { resolveSetId } from '../../lib/setIdMap';
 import { isBehind, takeWatchEdits, takeWatchSets, watchTempId, withSavedSets } from '../../lib/watchSets';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
+import { planOf } from '../../utils/programPlan';
 import { isRestTimerExpired, resolveRestTargetSeconds } from '../../utils/restTarget';
 import { routineAsDone } from '../../utils/stepAlternatives';
 import { WATCH_PLAN_VERSION, watchExercises, watchPerson } from '../../utils/watchPlan';
@@ -47,8 +49,10 @@ export default function WatchSync() {
   const [installed, setInstalled] = useState(false);
   const login = `${account?.id}:${user?.id}`;
   const take = useTakeFromWatch(login);
+  const isRestoring = useIsRestoring();
 
   useEffect(() => {
+    if (isRestoring) return undefined; // which program workout a routine was is read from the lists being restored
     let stopped = false;
     const stopListening = listenForWatch((held) => {
       setInstalled(held.installed === true);
@@ -62,7 +66,7 @@ export default function WatchSync() {
       stopped = true;
       stopListening();
     };
-  }, [take]);
+  }, [take, isRestoring]);
 
   if (!installed) return null;
   return <WatchPlan login={login} people={(people ?? []).filter((p) => canWritePerson(p.id))} account={account} unit={account?.defaultUnit || 'lb'} />;
@@ -87,13 +91,21 @@ function useTakeFromWatch(login) {
     // once, but doesn't say when). Killed in between, native offers them again, which is harmless.
     if (taken.length) setTimeout(() => forgetWatchSets(taken), FORGET_AFTER_MS);
 
-    for (const routine of held.routines ?? []) {
+    // Oldest first: what the first one finished decides what is next in their program for the second.
+    const inOrder = [...(held.routines ?? [])].sort((a, b) => Date.parse(a.run.startedAt) - Date.parse(b.run.startedAt) || 0);
+    for (const routine of inOrder) {
       const { personId, run, ended, timeZone } = routine;
+      const own = app.routinePlacesByPerson?.[personId]?.run;
+      const here = own?.key === run.key ? own : app.timedPlay.run?.people?.find((p) => p.runKey === run.key);
+      // A run this page has had before and no longer has was ended here.
+      const isNew = routine.startedOnWatch && !(app.watchRunsByPerson?.[personId] ?? []).includes(run.key);
+      // Started there, it counts in their program as one started here does (useRoutineStart).
+      const program = here ? here.program : isNew ? nextWorkoutAs(queryClient, personId, run.routineId) : null;
+      const counted = program ? { ...run, program } : run;
       if (!ended) {
-        // A run this page has had before and no longer has was ended here: only a new one opens the player.
-        const isNew = routine.startedOnWatch && !(app.watchRunsByPerson?.[personId] ?? []).includes(run.key);
-        app.applyWatchRoutine(routine);
-        if (routine.timed) app.timedPlay.takeFromWatch({ personId, run, state: routine.timed, timeZone, isNew });
+        app.applyWatchRoutine(counted === run ? routine : { ...routine, run: counted });
+        // Only a new one opens the player.
+        if (routine.timed) app.timedPlay.takeFromWatch({ personId, run: counted, state: routine.timed, timeZone, isNew });
         continue;
       }
       // With the time it ended on the Watch. AppStateContext's own watcher queues a second end when the
@@ -101,9 +113,8 @@ function useTakeFromWatch(login) {
       dispatchDurableWrite(queryClient, END_ROUTINE_RUN_MUTATION_KEY, {
         personId, key: run.key, routineName: run.routineName ?? null, endedAt: new Date(ended).toISOString(),
       });
-      const slot = app.routinePlacesByPerson?.[personId]?.run?.program ?? app.timedPlay.run?.people?.find((p) => p.runKey === run.key)?.program;
-      if (slot && sets.some((set) => set.routineRun?.key === run.key && !set.undone)) {
-        finishProgramWorkout(queryClient, personId, { key: run.key, routineName: run.routineName, program: slot }, new Date(ended).toISOString());
+      if (program && sets.some((set) => set.routineRun?.key === run.key && !set.undone)) {
+        finishProgramWorkout(queryClient, personId, { key: run.key, routineName: run.routineName, program }, new Date(ended).toISOString());
       }
       app.endRoutineFor(personId, run.key);
       // Saved or thrown away on the Watch, so there is nothing left to review here.
@@ -223,9 +234,13 @@ function WatchPersonPart({ person, unit, playsTimed, place, peopleCount, onPart 
   const { people } = useAuth();
   const colorOf = usePlayPeople();
   const { routines: listed, everyRoutine } = useRoutines(person.id);
-  // One from a program is on no list, but the Watch still needs it while it is running.
+  // Their program's next workout comes first, as it does on Log. One from a program is on no list, but the Watch
+  // still needs it while it is running.
+  const { active: program } = usePrograms(person.id);
+  const upNext = program && planOf(program).next?.workout.routineId;
+  const next = upNext != null && everyRoutine.find((r) => String(r.id) === String(upNext));
   const running = place && everyRoutine.find((r) => r.programId != null && String(r.id) === String(place.run?.routineId));
-  const routines = running ? [...listed, running] : listed;
+  const routines = [...new Set([next, ...listed, running])].filter(Boolean);
   const { exercises } = useExercises();
   const { exercises: theirs } = usePersonExercises(person.id);
   const { run: played, following } = useTimedPlay();

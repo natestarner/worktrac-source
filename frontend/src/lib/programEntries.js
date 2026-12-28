@@ -1,6 +1,7 @@
 import { queryKeys } from '../api/queryKeys';
-import { ENTRY } from '../utils/programPlan';
+import { ENTRY, activeProgram, planOf, withQueuedEntries } from '../utils/programPlan';
 import { newId } from '../utils/id';
+import { byEnqueueOrder } from './outboxSequence';
 import { PROGRAM_ENTRY_MUTATION_KEY, dispatchDurableWrite } from './queryClient';
 
 // Everything somebody does in a program goes through here: one queued write in every condition. Nothing is
@@ -43,4 +44,26 @@ export function finishProgramWorkout(client, personId, run, endedAt) {
 // What a routine run remembers of the program it was started from.
 export function runSlot(programId, slot) {
   return { programId, lap: slot.lap, week: slot.week, workoutId: slot.workout.id };
+}
+
+// The entries still waiting to sync, for either cache's filters: the hook watches them, `nextWorkoutAs` asks once.
+export const queuedEntriesOf = (personId) => ({
+  mutationKey: PROGRAM_ENTRY_MUTATION_KEY,
+  predicate: (m) => m.state.status !== 'success' && String(m.state.variables?.personId) === String(personId),
+});
+
+// Somebody's programs with those entries over them.
+export function withQueued(programs, queued) {
+  if (queued.length === 0) return programs;
+  const writes = [...queued].sort(byEnqueueOrder).map((m) => m.state.variables);
+  return programs.map((p) => (p.mine ? { ...p, mine: { ...p.mine, entries: withQueuedEntries(p.mine.entries, writes.filter((w) => w.programId === p.id)) } } : p));
+}
+
+// The slot a routine counts as for one person, however it was started: their OWN program's next workout, when this
+// routine is it, else null. Never a later one, and never somebody else's place.
+export function nextWorkoutAs(client, personId, routineId) {
+  const held = client.getQueryData(queryKeys.programs(personId)) ?? [];
+  const program = activeProgram(withQueued(held, client.getMutationCache().findAll(queuedEntriesOf(personId))));
+  const next = program && planOf(program).next;
+  return next && String(next.workout.routineId) === String(routineId) ? runSlot(program.id, next) : null;
 }
