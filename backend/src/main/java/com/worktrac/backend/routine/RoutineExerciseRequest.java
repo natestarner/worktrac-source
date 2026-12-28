@@ -84,6 +84,13 @@ public record RoutineExerciseRequest(
                 chosenExerciseId, alternativeTargets, newCircuit, targetRepsMax);
     }
 
+    /** This row saying nothing about each round's target, which leaves the ones there are. */
+    RoutineExerciseRequest withoutTargetSets() {
+        return new RoutineExerciseRequest(exerciseId, targetWeight, targetReps, targetUnit, id, stepMode,
+                durationSeconds, restAfterSeconds, note, section, null, targetSetCount, alternatives,
+                chosenExerciseId, alternativeTargets, circuit, targetRepsMax);
+    }
+
     /** The settings this row carries, normalized (a blank note is none, a rest of 0 is none). */
     public StepSettings settings() {
         return new StepSettings(stepMode, durationSeconds, restAfterSeconds, note);

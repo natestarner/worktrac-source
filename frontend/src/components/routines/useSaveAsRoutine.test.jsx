@@ -12,7 +12,7 @@ vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast, openConfirm }) }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [{ id: 1, name: 'Bench Press' }] }) }));
-vi.mock('../../hooks/useRoutines', () => ({ useRoutines: () => ({ routines: [] }) }));
+vi.mock('../../hooks/useRoutines', () => ({ useRoutines: () => ({ routines: [], everyRoutine: [] }) }));
 
 const entry = (exerciseId, exerciseName) => ({ exerciseId, exerciseName, sets: [{ weight: 100, reps: 8 }] });
 

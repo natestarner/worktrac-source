@@ -224,7 +224,7 @@ describe('LogTab routine nav button placement', () => {
   it('rests in a superset only once it has come around, after its last exercise', () => {
     const superset = selfPacedCircuits(); // Bench and Row, three rounds
     useExercises.mockReturnValue({ exercises: [{ id: 1, name: 'Bench' }, { id: 2, name: 'Row' }], loading: false });
-    useRoutines.mockReturnValue({ routines: [superset], loading: false, isFetching: false, fetchedAfterMount: true });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [superset], loading: false, isFetching: false, fetchedAfterMount: true }));
     useAppState.mockReturnValue(baseAppState({ activeRoutineId: superset.id, selectedExerciseId: 1 }));
     const { unmount } = render(logRoutesFor());
     expect(screen.getByText('no rest after this set')).toBeInTheDocument();

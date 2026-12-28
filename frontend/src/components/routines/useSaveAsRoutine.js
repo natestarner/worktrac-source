@@ -9,9 +9,9 @@ import { draftFromWorkout } from './workoutDraft';
 // signal; the draft waits like any other ("Unsaved changes" on the Routines tab).
 export function useSaveAsRoutine(personId) {
   const { showToast } = useUI();
-  const { routines } = useRoutines(personId);
+  const { routines, everyRoutine } = useRoutines(personId);
   const { exercises } = useExercises();
-  const { openDraft } = useOpenBuilder(routines);
+  const { openDraft } = useOpenBuilder(everyRoutine);
 
   return function saveAsRoutine(entries) {
     const byId = new Map(exercises.map((e) => [e.id, e]));

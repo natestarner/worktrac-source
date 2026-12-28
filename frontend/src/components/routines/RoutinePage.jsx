@@ -15,7 +15,6 @@ import { routineForSlot, workoutOfSlot } from '../../utils/programNumbers';
 import { planOf } from '../../utils/programPlan';
 import { weekTitle } from '../../utils/programWords';
 import { routineFacts, routineMeta, routineMetaExtra, routineWho } from '../../utils/routineCard';
-import { isTimedRoutine } from '../../utils/timedSteps';
 import { routineTags, sameTag } from '../../utils/workoutType';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
