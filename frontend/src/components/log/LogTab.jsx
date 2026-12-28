@@ -826,6 +826,7 @@ export default function LogTab() {
               // `undefined`, nothing refetches, and a removed exercise stays on screen forever even
               // though its sets were really deleted server-side.
               personId={activePersonId}
+              inPlayer={inPlayer}
               onSelectExercise={(id) => openExercise(id)}
               onChanged={(removedExerciseId) => {
                 // See PERSON_DEFAULTS.volumePrCelebrated: removing an entry's sets lowers that

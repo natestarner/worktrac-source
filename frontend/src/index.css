@@ -750,6 +750,13 @@ textarea {
   font-family: inherit;
 }
 
+/* A box that sets no ground of its own gets the app's. Without one the browser fills it, and in dark mode
+   that is a cold gray beside the app's warm one. :where(), so any class or inline style wins. */
+:where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), textarea) {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
 button {
   -webkit-tap-highlight-color: transparent;
   /* Kills the ~300ms wait Safari spends deciding whether a tap is the first half of a double-tap
@@ -6153,15 +6160,22 @@ button.person-row {
   white-space: nowrap;
 }
 
+/* Under the middle of their bar too, but wider than a narrow one, the first and last date grow inward from
+   the card's edge instead of past it. */
+.activity-bar-date.is-first,
+.activity-bar-date.is-last {
+  min-width: 100%;
+  text-align: center;
+  transform: none;
+}
+
 .activity-bar-date.is-first {
   left: 0;
-  transform: none;
 }
 
 .activity-bar-date.is-last {
   left: auto;
   right: 0;
-  transform: none;
 }
 
 /* Small counts as blocks, one for each: as tall as the busiest week needs, and no axis to read them by. */

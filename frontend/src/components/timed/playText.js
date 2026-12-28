@@ -126,13 +126,14 @@ export function leftShortText(view) {
   return view.untimedLeft > 1 ? `${view.untimedLeft} steps left` : 'Last step';
 }
 
-// A step's name with its note, for one-line places: "Side plank, left side".
+// A step's name with its note, for one-line places: "Side plank · Left side". The dot, as in the review:
+// a comma ran into a note's own ("Cat-Cow, Slow, with your breath").
 export function stepLine(step) {
   if (!step) return '';
   const name = step.exerciseName ?? 'Step';
   const note = (step.note ?? '').trim();
   // The note as typed (Duet loop 5, P1: lowercasing it turned "QA note" into "qA note").
-  return note ? `${name}, ${note}` : name;
+  return note ? `${name} · ${note}` : name;
 }
 
 // A step's length for a lane with no target, as m:ss ("0:30", "5:00"): the clock's, the plan's and the
