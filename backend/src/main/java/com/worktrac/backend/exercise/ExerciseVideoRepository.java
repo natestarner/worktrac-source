@@ -155,13 +155,13 @@ public class ExerciseVideoRepository {
 
     /** How many library exercises there are, and how many have an active video. */
     public int[] libraryVideoCounts() {
+        // A join, not TURNED_OFF: SQL Server refuses a subquery inside a SUM.
         return jdbc.queryForObject("""
                 SELECT COUNT(*) AS library,
-                       COUNT(CASE WHEN v.status = 'active'
-                             AND NOT EXISTS (SELECT 1 FROM turned_off_videos t
-                                             WHERE t.video_id = v.video_id COLLATE Latin1_General_100_BIN2) THEN 1 END) AS with_video
+                       SUM(CASE WHEN v.status = 'active' AND t.video_id IS NULL THEN 1 ELSE 0 END) AS with_video
                 FROM exercises e
                 LEFT JOIN exercise_videos v ON v.exercise_id = e.id
+                LEFT JOIN turned_off_videos t ON t.video_id = v.video_id COLLATE Latin1_General_100_BIN2
                 WHERE e.account_id IS NULL
                 """, (rs, i) -> new int[] {rs.getInt("library"), rs.getInt("with_video")});
     }
