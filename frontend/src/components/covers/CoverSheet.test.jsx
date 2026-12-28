@@ -59,6 +59,40 @@ describe('CoverSheet', () => {
     expect(addCover).not.toHaveBeenCalled();
   });
 
+  // Found with Huddle's own seven covers, which are already the cover's shape: "Drag to move" did nothing.
+  it('only offers a drag that would do something, and says so until the photo moves', async () => {
+    const hint = () => document.querySelector('.cover-framer-hint');
+    coverFromFile.mockResolvedValue({ ...PICKED, width: 2816, height: 1584 });
+    open();
+    choose();
+    const framer = await screen.findByTestId('cover-framer');
+    expect(hint()).toHaveTextContent('Pinch to zoom, then drag');
+    fireEvent.pointerDown(framer, { pointerId: 1, clientX: 50, clientY: 50 });
+    fireEvent.pointerUp(framer, { pointerId: 1 });
+    expect(hint()).not.toHaveClass('cover-framer-hint--gone');
+    press('Zoom in');
+    expect(screen.getByRole('slider', { name: 'Zoom' })).toHaveValue('1.25');
+    expect(hint()).toHaveClass('cover-framer-hint--gone');
+  });
+
+  it('names the wheel to somebody with a mouse', () => {
+    window.matchMedia = vi.fn(() => ({ matches: true }));
+    open(COVER);
+    expect(screen.getByText('Drag to move, scroll to zoom')).toBeInTheDocument();
+    delete window.matchMedia;
+  });
+
+  it('holds the photo still while it is being saved', async () => {
+    frameCover.mockReturnValue(new Promise(() => {}));
+    open(COVER);
+    const style = () => screen.getByTestId('cover-framer').querySelector('img').getAttribute('style');
+    const before = style();
+    press('Save');
+    await waitFor(() => expect(screen.getByRole('slider', { name: 'Zoom' })).toBeDisabled());
+    fireEvent.keyDown(screen.getByTestId('cover-framer'), { key: 'ArrowDown' });
+    expect(style()).toBe(before);
+  });
+
   it('says why a photo cannot be used, and keeps the one there', async () => {
     coverFromFile.mockRejectedValue(new CoverPhotoError('That photo is too small.'));
     open(COVER);

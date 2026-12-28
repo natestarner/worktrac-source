@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { makeCreator, registerHousehold } from './support/auth';
 import { forEachConnectivityMode } from './support/parity';
 import { call, signedIn, type Signed } from './support/programs';
@@ -120,6 +120,25 @@ test('a creator adds, moves and removes a cover photo, and a copy follows only w
   await expect.poll(() => drawn(fran)).toBe(true);
   await expect(fran.getByRole('button', { name: /See what changed/ })).toHaveCount(0);
   await theirs.close();
+});
+
+// A laptop's window is shorter than the sheet, and the wheel over the photo zooms it instead of scrolling.
+test('Save is in view in a short window, and the photo fills its page', async ({ page, request }) => {
+  await page.setViewportSize({ width: 1280, height: 620 });
+  const email = await registerHousehold(page, request, 'Pat');
+  await makeCreator(request, email);
+  const { routineId } = await routineOf(request, await signedIn(page, request));
+  const sheet = await openCoverSheet(page);
+  await chooseIn(page, 'Choose a photo', await photo(page, 1600, 900));
+  await expect(sheet.getByText('Scroll to zoom, then drag')).toBeVisible();
+  const save = sheet.getByRole('button', { name: 'Save' });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await save.click();
+  await expect(page.getByText('Cover photo saved')).toBeVisible();
+  await page.goto(`/app/routines/${routineId}`);
+  const width = async (of: Locator) => Math.round((await of.boundingBox())!.width);
+  await expect.poll(() => drawn(page)).toBe(true);
+  expect(await width(page.getByTestId('cover-photo'))).toBe(await width(page.locator('.routine-page-bar')));
 });
 
 // The photo is there, or the drawings are where it can't load. Never an empty box, never a page that waits for it.

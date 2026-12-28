@@ -3859,20 +3859,21 @@ p.routine-round-rest .routine-round-rest-value {
     grid-column: 2;
     grid-row: 4;
   }
-
-  .routine-page-photo {
-    max-width: 480px;
-  }
 }
 
 /* The editor: the card itself, its photo to move about. */
+/* Smaller in a short window, so the photo, the slider and Save are in view together: 409px is the rest of the sheet
+   (.modal-panel is 80% of the screen) with the card's words. */
 .explore-card--preview {
+  width: 100%;
+  max-width: max(230px, calc((80vh - 409px) * 16 / 9));
+  max-width: max(230px, calc((80dvh - 409px) * 16 / 9));
+  margin: 0 auto;
   cursor: default;
 }
 
 .cover-framer {
   cursor: grab;
-  touch-action: none; /* a finger on it moves the photo, never the sheet */
   user-select: none;
   -webkit-user-select: none;
 }
@@ -3968,13 +3969,25 @@ p.routine-round-rest .routine-round-rest-value {
 
 .cover-sheet-note,
 .cover-sheet-error {
-  margin: var(--space-2) 0 var(--space-4);
+  margin: var(--space-2) 0 0;
   font-size: var(--text-sm);
   color: var(--color-muted);
 }
 
 .cover-sheet-error {
+  margin: 0 0 var(--space-3);
   color: var(--color-danger);
+}
+
+/* Save, held in view while the rest scrolls under it: the sheet is taller than a laptop's window or a phone on its
+   side has room for. It covers the dialog's own padding (Modal.jsx), as .when-foot does. */
+.cover-sheet-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 calc(-1 * var(--space-6)) calc(-1 * var(--modal-pad-bottom));
+  padding: var(--space-4) var(--space-6) var(--modal-pad-bottom);
+  background: var(--color-dialog-surface);
 }
 
 /* "What is Huddle?" for someone arriving signed out, with the App Store badge at Apple's 40px
@@ -4228,6 +4241,7 @@ p.routine-round-rest .routine-round-rest-value {
   display: flex;
   flex-direction: column;
   flex: 0 0 min(250px, 78%);
+  min-width: 0; /* or a long line of equipment makes one card wider, and its photo taller, than its row */
   padding: var(--space-4);
   border-radius: var(--radius-xl);
   background: linear-gradient(180deg, var(--brand-card-top), var(--brand-card-bottom));

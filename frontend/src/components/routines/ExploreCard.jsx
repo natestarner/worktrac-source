@@ -40,12 +40,15 @@ export default function ExploreCard({ cover, photo = null, pictures, type, name,
       )}
       <p className="explore-card-facts">
         <span className="explore-card-lead">{facts.lead}</span>
-        {facts.rest.map((fact) => ` · ${fact}`).join('')}
+        {facts.rest.map((fact) => ` · ${whole(fact)}`).join('')}
       </p>
       {added && <div className="explore-card-added">{added}</div>}
     </div>
   );
 }
+
+// "No equipment" goes to the next line whole. A list of equipment may break where it likes.
+const whole = (fact) => (fact.includes(',') ? fact : fact.replaceAll(' ', '\u00a0'));
 
 const TYPE_LINE = 'type-line--cover type-line--explore';
 

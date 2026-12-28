@@ -42,6 +42,29 @@ export function movedBy(framing, dx, dy, photoRatio, shape = COVER_RATIO) {
   return clampFraming({ ...framing, x: framing.x - dx / width, y: framing.y - dy / height }, photoRatio, shape);
 }
 
+// Zoomed about a point of the shape (0 to 1 across and down it), which stays under the fingers or the mouse.
+export function zoomedBy(framing, times, at, photoRatio, shape = COVER_RATIO) {
+  const zoom = between(1, framing.zoom * times, ZOOM_MAX);
+  const from = drawnSize(photoRatio, framing.zoom, shape);
+  const to = drawnSize(photoRatio, zoom, shape);
+  return clampFraming(
+    {
+      x: framing.x + (at.x - 0.5) * (1 / from.width - 1 / to.width),
+      y: framing.y + (at.y - 0.5) * (1 / from.height - 1 / to.height),
+      zoom,
+    },
+    photoRatio,
+    shape,
+  );
+}
+
+// Which ways some of the photo is outside the shape, so that a drag can do something. A photo of the shape's own
+// shape has none until it is zoomed.
+export function roomToMove(framing, photoRatio, shape = COVER_RATIO) {
+  const { width, height } = drawnSize(photoRatio, framing.zoom, shape);
+  return { across: width > 1.005, down: height > 1.005 };
+}
+
 // The <img>'s place inside its shape, in percentages, so nothing is measured and it is right at every size.
 export function framingStyle(framing, photoRatio, shape = COVER_RATIO) {
   const f = clampFraming(framing, photoRatio, shape);
