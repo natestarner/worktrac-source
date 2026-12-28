@@ -169,7 +169,7 @@ heavy day from ten junk sets of an empty bar, which is exactly how a volume reco
   the board rode on `/prs` and was persisted to IndexedDB; it stays because the board must equal the
   server's. The **client's** second cap of 3 runs was removed (2026-09-20):
   its `+N more` tail was honest about the count but pointed at sets there was no way to see, since
-  the row is one button that opens a destination chooser and the tail was not tappable. Showing the
+  the row is one button that opens the exercise's page and the tail was not tappable. Showing the
   work *is* the feature, so a caption you cannot finish reading defeats it. The server cap went
   6 → 10 to compensate, which is affordable because runs are collapsed.
 - **A session-level caption takes its own full-width line** on the row (`captionOnOwnLine`, keyed
@@ -373,12 +373,21 @@ limit because by then it is a choice, and repeating it is a nag. The card isn't 
 
 ### An exercise has a page
 
-`/app/trends/exercise/:id`, from Trends, a muscle, "Worth a look", and "View progress" on PRs and History. A page
+`/app/trends/exercise/:id`, from Trends, a muscle, "Worth a look", and an exercise on PRs or in a workout on History. A page
 and not a sheet, so Back leaves it as anywhere else; `state.from` names where that goes (`PROGRESS_FROM`). It
 works for an exercise with a temporary id and follows it once synced. `pageNames.js` counts it as `/app/trends`,
 so no exercise id reaches the page-view counts. `hooks/useListScroll.js` puts the scroll place, the bar and the
 workout picked into the history entry before leaving, so coming Back from History finds them. There is no swipe
 between exercises: sideways reads the line, and is Back at the edge of an iPhone.
+
+**PRs and History open it with no question first.** Both used to ask "View this exercise's history / View progress /
+About this exercise", from before the page held all three (its records, "Exercise history" and "Muscles and video").
+What the question's first answer did still works, from the page: opened on a workout in History, the page reads that
+workout (`pickedWorkout`), and "Exercise history" lands on it, so what came before and after it is right there.
+Because leaving is now the only thing a tap does, Back has to be the same place: PRs and History keep their whole
+filter (`useExerciseFilter`'s `snapshot`) in their own history entry, PRs its scroll, and History the tapped workout
+and how far down the screen it stood (`jumpAndSettle`'s `top`; its blocks have only estimated heights until drawn, so
+a scroll position alone would miss). Each is taken once, so a reload still starts clear.
 
 Everything below the hooks takes History **digests**, so the same rows, lines and bars can be fed a narrowed
 History (one routine's sets, say).

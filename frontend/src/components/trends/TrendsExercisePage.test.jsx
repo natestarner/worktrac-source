@@ -17,7 +17,7 @@ vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: C
 vi.mock('../../hooks/useStatsFromHistory', async (original) => ({ ...(await original()), useStatsFromHistory: vi.fn() }));
 
 let state;
-function renderPage(log, id, { metric = 'est1rm', weeks = 12, window: historyWindow = null, from, stats } = {}) {
+function renderPage(log, id, { metric = 'est1rm', weeks = 12, window: historyWindow = null, from, pickedWorkout, stats } = {}) {
   state = {
     activePersonId: 7,
     trendsRangeWeeks: weeks,
@@ -29,7 +29,7 @@ function renderPage(log, id, { metric = 'est1rm', weeks = 12, window: historyWin
   useHistoryWindow.mockReturnValue({ historyWindow });
   useStatsFromHistory.mockReturnValue({ ...statsReady(log, historyWindow), ...stats });
   return renderWithQuery(
-    <MemoryRouter initialEntries={[{ pathname: `/app/trends/exercise/${id}`, state: from ? { from } : null }]}>
+    <MemoryRouter initialEntries={[{ pathname: `/app/trends/exercise/${id}`, state: from ? { from, pickedWorkout } : null }]}>
       <Routes>
         <Route path="/app/trends/exercise/:exerciseId" element={<TrendsExercisePage />} />
         <Route path="*" element={null} />
@@ -130,6 +130,18 @@ describe('an exercise’s page on Trends', () => {
       '8 reps 130 Dec 25',
       '12 reps 100 Dec 24',
     ]);
+  });
+
+  // trendsHistory.js numbers a workout 1000 less its days ago: Dec 11.
+  const SESSION = 985;
+  it('opened on one workout, reads it and sends its history to it', () => {
+    renderPage(BENCH, 1, { from: 'history', pickedWorkout: SESSION });
+    expect(chart().getByRole('heading', { name: /Dec 11/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Exercise history' }));
+    expect(whereabouts().state).toEqual({
+      historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromTrends: true },
+      historyRevealSessionId: SESSION,
+    });
   });
 
   it('goes to its history, and on to the next exercise', () => {

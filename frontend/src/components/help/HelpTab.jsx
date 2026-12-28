@@ -1273,8 +1273,9 @@ export default function HelpTab() {
           </li>
           <li><strong>Tag chips</strong> narrow the list to a category you&rsquo;ve defined.</li>
           <li>
-            <strong>Tap an exercise name</strong> inside a workout to choose whether to filter
-            down to just that exercise or open its page in Trends.
+            <strong>Tap an exercise name</strong> inside a workout to open its page, reading that
+            workout. <T>Exercise history</T> there shows only the workouts it was in, and Back
+            returns you to where you were.
           </li>
         </ul>
 
@@ -1369,7 +1370,7 @@ export default function HelpTab() {
         <p>
           The round button beside the search sorts the board: <strong>Most recent</strong> (the default: what got better
           lately), <strong>Name A&ndash;Z</strong>, or best-first on whichever record you picked.
-          Tap a row and you can jump to that exercise in History or to its page in Trends.
+          Tap a row to open that exercise&rsquo;s page: its chart, its records and its history.
           The same search and tag filters from History work here too.
         </p>
 
@@ -1618,7 +1619,7 @@ export default function HelpTab() {
 
         <h3 className="help-h3">An exercise&rsquo;s own page</h3>
         <p>
-          Tap an exercise anywhere on Trends, or <T>View progress</T> in PRs or History, for its whole story: a
+          Tap an exercise anywhere on Trends, PRs or History for its whole story: a
           chart, its records and the way to its history. Tap or slide along the chart to read any workout, with
           the note you left on that exercise that day, and <T>See workout</T> opens it. Tap the name to switch to
           another exercise.
@@ -1741,7 +1742,7 @@ export default function HelpTab() {
           You can look before you choose. When you search for an exercise, on Log or while building a
           routine, each result shows a drawing of the exercise and the muscles it mainly works, and
           the <T>i</T> button at the end shows its muscles and video without picking it. On History
-          and PRs, tap an exercise and choose <T>About this exercise</T>.
+          and PRs, tap an exercise, then <T>Muscles and video</T> on its page.
         </p>
         <p>
           Exercises you or your household added show the picture chosen for them, or a dumbbell if

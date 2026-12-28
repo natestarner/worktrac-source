@@ -40,8 +40,8 @@ async function holdsStill(locator: Locator) {
 //   - the blocks really do carry `content-visibility`, so a refactor that drops the style fails
 //     here, not on a phone;
 //   - a long JUMP still lands where it should. An off-screen block that was never drawn has only its
-//     estimated height, so "View this exercise's history" on a workout far down the list scrolls
-//     past hundreds of estimates. That workout must end up on screen, clear of the sticky tab bar.
+//     estimated height, so Back from an exercise's page, or "Exercise history" on it, scrolls past
+//     hundreds of estimates. That workout must end up on screen, clear of the sticky tab bar.
 //
 // What this guards is the OUTCOME, not how it's achieved. Before History's scroll-margin, a smooth
 // scroll missed the target here by a whole workout (3/3). With the margin's slack it usually lands
@@ -105,7 +105,7 @@ test('a long History skips off-screen workouts and still lands a long jump on ta
   const edits = page.getByRole('button', { name: 'Edit', exact: true });
   await expect(edits).toHaveCount(40);
 
-  // A workout ~10 months down: open its exercise chooser and ask for that exercise's history.
+  // A workout ~10 months down: open its exercise's page, come back, then ask for that exercise's history.
   const target = 300;
   const targetHeader = page.getByText(new RegExp(`^${headerDay(target)}$`)).first();
   const targetBlock = targetHeader.locator(BLOCK);
@@ -128,14 +128,26 @@ test('a long History skips off-screen workouts and still lands a long jump on ta
   // 60px further on, which is a click on the card around it, and nothing opened (4/40 locally, up
   // to 3/3 on lower). Scroll from inside the page instead, where it takes effect at once, wait for
   // the button to hold still, and only then click, with nothing left for click() to scroll.
-  const options = targetBlock.getByRole('button', { name: 'View options for Barbell Row' });
+  const options = targetBlock.getByRole('button', { name: 'View progress for Barbell Row' });
   await expect(async () => {
     await options.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const at = await holdsStill(options);
     expect(at.top >= 0 && at.bottom <= at.viewport, `settled partly off screen: ${JSON.stringify(at)}`).toBe(true);
   }).toPass({ timeout: 15000 });
+  const left = await holdsStill(options);
   await options.click();
-  await page.getByRole('button', { name: /View this exercise.s history/ }).click();
+  await expect(page).toHaveURL(/\/app\/trends\/exercise\//);
+  // Back is the same place: the same exercise in the same workout, as far down the screen as it was.
+  await page.locator('#main-content').getByRole('button', { name: '← History' }).click();
+  await expect(page).toHaveURL(/\/app\/history/);
+  await expect(async () => {
+    const back = await holdsStill(options);
+    expect(Math.abs(back.top - left.top), `left at ${left.top}, back at ${back.top}`).toBeLessThan(3);
+  }).toPass({ timeout: 15000 });
+
+  await options.click();
+  await page.getByRole('button', { name: 'Exercise history' }).click();
+  await expect(page.getByRole('button', { name: 'Stop filtering to Barbell Row' })).toBeVisible();
 
   // Wait for the smooth scroll to settle, then the workout must be on screen, near the top.
   await expect

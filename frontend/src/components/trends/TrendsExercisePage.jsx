@@ -39,7 +39,7 @@ import { changeWords, exerciseViews, setWeight } from './exerciseChart';
 import { PROGRESS_FROM, TRENDS_PATH, exerciseIdFromParam, trendsExercisePath } from './trendsRoutes';
 
 // One exercise over time: a page of Trends. Opened from the list there, a muscle, "Worth a look", or a PRs or History
-// row's "View progress". Everything on it is read off the History this device holds (useExerciseProgress), so it works
+// row. Everything on it is read off the History this device holds (useExerciseProgress), so it works
 // with no signal once History is here.
 export default function TrendsExercisePage() {
   const { activePersonId } = useAppState();
@@ -219,7 +219,13 @@ function ExercisePage({ personId, exerciseId }) {
               <button
                 type="button"
                 className="pressable pressable-subtle"
-                onClick={() => openHistory({ historyExerciseFilter: { exerciseId, exerciseName: name, fromTrends: true } })}
+                // At the workout read on the chart, if one was picked: what came before and after it.
+                onClick={() =>
+                  openHistory({
+                    historyExerciseFilter: { exerciseId, exerciseName: name, fromTrends: true },
+                    ...(picked != null && { historyRevealSessionId: picked }),
+                  })
+                }
               >
                 <IconClock size={20} />
                 <span>Exercise history</span>

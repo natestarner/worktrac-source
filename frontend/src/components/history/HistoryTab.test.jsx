@@ -1,5 +1,5 @@
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQuery } from '../../test/queryWrapper';
@@ -206,7 +206,7 @@ describe('HistoryTab session notes', () => {
     renderHistoryTab();
 
     const note = await screen.findByText('Shoulder felt off today');
-    const name = screen.getByRole('button', { name: 'View options for Barbell Bench Press' });
+    const name = screen.getByRole('button', { name: 'View progress for Barbell Bench Press' });
     // The note must not be INSIDE the header button/row. That is the precise arrangement that
     // made the note the only item able to give up space: in the header row it sat next to a
     // flexShrink: 0 name and a badge with no flex props, so it absorbed the entire deficit.
@@ -356,53 +356,43 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     expect(screen.queryByText('Bench Press')).not.toBeInTheDocument();
   });
 
-  // A tapped exercise now offers both destinations rather than jumping straight to one --
-  // mirroring PRsTab's identical chooser (see its header comment for why neither is the default).
-  it('tapping an exercise name offers both destinations rather than jumping straight to one', async () => {
+  it('tapping an exercise opens its page reading that workout, with no question in between', async () => {
     renderHistoryTab();
     await screen.findByRole('button', { name: 'Push' });
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'View options for Bench Press' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'View progress for Bench Press' })[0]);
 
-    // The chooser names the exercise, so it is obvious which row was tapped.
-    expect(screen.getByRole('dialog')).toHaveTextContent('Bench Press');
-    expect(screen.getByRole('button', { name: 'View this exercise’s history' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'View progress' })).toBeInTheDocument();
-    // Opening the chooser must not filter or navigate by itself.
-    expect(screen.queryByLabelText('Stop filtering to Bench Press')).not.toBeInTheDocument();
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mockNavigate).toHaveBeenLastCalledWith('/app/trends/exercise/1', {
+      state: { from: 'history', pickedWorkout: expect.any(Number) },
+    });
   });
 
-  it('"View progress" opens that exercise’s page on Trends', async () => {
+  it('keeps the search and the workout in History’s own entry before leaving, and opens with them again', async () => {
     renderHistoryTab();
     await screen.findByRole('button', { name: 'Push' });
+    fireEvent.change(screen.getByLabelText('Search exercises'), { target: { value: 'bench' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'View progress for Bench Press' })[0]);
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'View options for Bench Press' })[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'View progress' }));
+    const [, kept] = mockNavigate.mock.calls.at(-2);
+    const [, opened] = mockNavigate.mock.calls.at(-1);
+    expect(kept.replace).toBe(true);
+    expect(kept.state.historyPlace).toMatchObject({ filter: { text: 'bench' }, sessionId: opened.state.pickedWorkout });
 
-    expect(mockNavigate).toHaveBeenCalledWith('/app/trends/exercise/1', { state: { from: 'history' } });
-  });
-
-  it('clicking an exercise name, then "View this exercise’s history", filters history to just that exercise', async () => {
-    renderHistoryTab();
-    await screen.findByRole('button', { name: 'Push' });
-
-    fireEvent.click(screen.getAllByRole('button', { name: 'View options for Bench Press' })[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'View this exercise’s history' }));
-
-    // Both Bench Press sessions remain (2 exercise-name link buttons), plus the active-filter
-    // pill itself also reads "Bench Press" -- Squat's session (no Bench Press entry) is gone.
-    expect(screen.getAllByText('Bench Press')).toHaveLength(3);
+    cleanup();
+    mockNavigate.mockClear();
+    renderHistoryTab({ initialEntries: [{ pathname: '/app/history', state: kept.state }] });
+    expect(await screen.findByLabelText('Search exercises')).toHaveValue('bench');
     expect(screen.queryByText('Squat')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Stop filtering to Bench Press')).toBeInTheDocument(); // active-filter pill
+    // Taken once, so a reload starts clear.
+    expect(mockNavigate).toHaveBeenCalledWith('/app/history', { replace: true, state: null });
   });
 
   it('the Edit button always dispatches the full, unfiltered session even while filtered', async () => {
     renderHistoryTab();
     await screen.findByRole('button', { name: 'Push' });
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'View options for Bench Press' })[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'View this exercise’s history' }));
+    fireEvent.change(screen.getByLabelText('Search exercises'), { target: { value: 'bench' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
 
     expect(startEditingSession).toHaveBeenCalledTimes(1);
@@ -508,11 +498,11 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     expect(backLink.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('does not show a "Back to" link for a plain (non-deep-linked) filter', async () => {
-    renderHistoryTab();
-    await screen.findByRole('button', { name: 'Push' });
-    fireEvent.click(screen.getAllByRole('button', { name: 'View options for Bench Press' })[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'View this exercise’s history' }));
+  it('does not show a "Back to" link for a filter that came from neither Log nor Trends', async () => {
+    renderHistoryTab({
+      initialEntries: [{ pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press' } } }],
+    });
+    expect(await screen.findByLabelText('Stop filtering to Bench Press')).toBeInTheDocument();
     expect(screen.queryByText(/Back to Bench Press/)).not.toBeInTheDocument();
   });
 });

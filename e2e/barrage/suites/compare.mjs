@@ -96,15 +96,18 @@ async function capture(target, creds, { offline }) {
   };
   const history = () => page.evaluate(() => {
     const norm = (x) => (x || '').replace(/\s+/g, '');
+    // An exercise's name in a workout: "View options for" up to 2.5, "View progress for" after.
+    const OPENS = /^View (options|progress) for /;
+    const NAMED = 'button[aria-label^="View options for "], button[aria-label^="View progress for "]';
     return [...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Edit').map((e) => {
       let block = e.parentElement;
-      while (block && !block.querySelector('button[aria-label^="View options for"]')) block = block.parentElement;
+      while (block && !block.querySelector(NAMED)) block = block.parentElement;
       if (!block) return null;
       return {
         header: norm(e.parentElement.firstElementChild?.textContent),
-        names: [...block.querySelectorAll('button[aria-label^="View options for"]')].map((b) => b.getAttribute('aria-label').slice(17)),
+        names: [...block.querySelectorAll(NAMED)].map((b) => b.getAttribute('aria-label').replace(OPENS, '')),
         sets: [...block.querySelectorAll('*')].filter((x) => x.children.length === 0 && /×/.test(x.textContent)).map((x) => norm(x.textContent)),
-        labels: [...block.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label')).filter((a) => !/^View options for/.test(a)),
+        labels: [...block.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label')).filter((a) => !OPENS.test(a)),
         note: /Barrage A\/B note/.test(block.textContent),
       };
     }).filter(Boolean);

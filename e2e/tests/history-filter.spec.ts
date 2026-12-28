@@ -72,14 +72,14 @@ test.describe('History and PRs: tags, PR markers, and click-to-filter', () => {
     await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toHaveCount(0);
     await page.getByRole('button', { name: 'Clear all' }).click();
 
-    // Clicking an exercise name offers both destinations rather than jumping straight to one
-    // (requirement 4), mirroring PRsTab's identical row chooser below.
-    await page.getByRole('button', { name: 'View options for Barbell Bench Press' }).click();
-    await page.getByRole('button', { name: 'View this exercise’s history' }).click();
+    // An exercise name opens its page, and "Exercise history" there filters History to it
+    // (requirement 4), as a row on PRs does below.
+    await page.getByRole('button', { name: 'View progress for Barbell Bench Press' }).click();
+    await page.getByRole('button', { name: 'Exercise history' }).click();
     await expect(page.getByRole('button', { name: 'Stop filtering to Barbell Bench Press' })).toBeVisible();
     // "Barbell Bench Press" now also matches the active-filter pill itself, not just the row --
     // assert via the unambiguous row link instead of plain text.
-    await expect(page.getByRole('button', { name: 'View options for Barbell Bench Press' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'View progress for Barbell Bench Press' })).toBeVisible();
     await expect(page.locator('#main-content').getByText('Barbell Back Squat')).toHaveCount(0);
 
     // --- Requirement 5: navigating away and back clears the filter ---
@@ -92,32 +92,31 @@ test.describe('History and PRs: tags, PR markers, and click-to-filter', () => {
     await page.getByRole('link', { name: 'History' }).click();
     await expect(page).toHaveURL(/\/app\/history/);
     await expect(page.getByRole('button', { name: 'Stop filtering to Barbell Bench Press' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'View options for Barbell Back Squat' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'View progress for Barbell Back Squat' })).toBeVisible();
 
     // --- PRs tab: tag chip + tapping a row jumps to History pre-filtered ---
     await page.getByRole('link', { name: 'PRs' }).click();
     await expect(page.locator('#main-content').getByText('Barbell Back Squat')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Legs', exact: true })).toBeVisible();
 
-    // A row now offers both destinations rather than jumping straight to History -- a record leads
-    // two useful places and neither is obviously the default.
     await page.locator('#main-content').getByText('Barbell Back Squat').click();
-    await page.getByRole('button', { name: 'View this exercise’s history' }).click();
+    await page.getByRole('button', { name: 'Exercise history' }).click();
     await expect(page).toHaveURL(/\/app\/history/);
     await expect(page.getByRole('button', { name: 'Stop filtering to Barbell Back Squat' })).toBeVisible();
     await expect(page.locator('#main-content').getByText('Barbell Bench Press')).toHaveCount(0);
   });
 
-  // Both choosers open the exercise's own page on Trends, at its top, and its back link names the screen it came from.
+  // Both open the exercise's own page on Trends, at its top, and its back link names the screen it came from
+  // and brings it back as it was left.
   for (const from of ['History', 'PRs'] as const) {
     test(`a row on ${from} opens that exercise's page on Trends, and its back link returns`, async ({ page, request }) => {
       await registerHousehold(page, request, 'Nate');
       await pickExercise(page, 'Barbell Back Squat');
       await logSetAt(page, 225, 5);
       await page.getByRole('link', { name: from }).click();
-      if (from === 'History') await page.getByRole('button', { name: 'View options for Barbell Back Squat' }).click();
+      await page.getByLabel('Search exercises').fill('squat');
+      if (from === 'History') await page.getByRole('button', { name: 'View progress for Barbell Back Squat' }).click();
       else await page.locator('#main-content').getByText('Barbell Back Squat').click();
-      await page.getByRole('button', { name: 'View progress' }).click();
 
       await expect(page).toHaveURL(/\/app\/trends\/exercise\//);
       await expect(page.locator('.exercise-select', { hasText: 'Barbell Back Squat' })).toBeVisible();
@@ -128,6 +127,7 @@ test.describe('History and PRs: tags, PR markers, and click-to-filter', () => {
       await expect(page.locator('.exercise-select', { hasText: 'Barbell Back Squat' })).toBeVisible();
       await page.locator('#main-content').getByRole('button', { name: `← ${from}` }).click();
       await expect(page).toHaveURL(new RegExp(`/app/${from.toLowerCase()}`));
+      await expect(page.getByLabel('Search exercises')).toHaveValue('squat');
     });
   }
 
@@ -198,7 +198,7 @@ test.describe('History and PRs: tags, PR markers, and click-to-filter', () => {
 test.describe('PRs board sorting', () => {
   // Selected by testid, not by text shape. The old form matched every button whose text started
   // "Barbell ", which coupled this helper to the row's internal layout -- a row gained a chevron
-  // and a destination chooser, and any future control carrying an exercise name would break it
+  // and any future control carrying an exercise name would break it
   // again.
   const boardOrder = async (page) => page.getByTestId('pr-row').allTextContents();
 
