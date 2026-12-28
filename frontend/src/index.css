@@ -7857,6 +7857,9 @@ button.person-row {
 .log-set-logged {
   position: absolute;
   inset: 0;
+  /* Never what a press lands on: it goes after a second, and Safari sends no click for a press whose
+     element is gone by the time it lifts, so that set was not logged. */
+  pointer-events: none;
   display: flex;
   align-items: center;
   justify-content: center;

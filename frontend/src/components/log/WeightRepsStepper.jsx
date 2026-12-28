@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useHeldDuringAnyTap } from '../../hooks/useHeldDuringTap';
 import useHoldRepeat from '../../hooks/useHoldRepeat';
 import useSelectOnFocus from '../../hooks/useSelectOnFocus';
 import { refusedReason, textAfter, typedNumber } from '../../utils/typedNumber';
@@ -122,6 +123,9 @@ export default function WeightRepsStepper({
   // Why the last keystroke, commit or + didn't go through as asked; cleared the next time the field
   // is touched.
   const [note, setNote] = useState(null);
+  // Leaving the box puts the line up or takes it away, and the tap that leaves it is often on Log set,
+  // just below: it moved 25px mid-tap and the set was not logged.
+  const shownNote = useHeldDuringAnyTap(note);
   const isLarge = size === 'lg';
   // Base class always present -- the landscape rules and the e2e helpers both key off it.
   const btnClass = `stepper-circle-btn${isLarge ? '' : ' stepper-circle-btn-sm'} pressable`;
@@ -293,9 +297,9 @@ export default function WeightRepsStepper({
           +
         </button>
       </div>
-      {note && (
+      {shownNote && (
         <p className="stepper-cap-note" role="status">
-          {note}
+          {shownNote}
         </p>
       )}
     </div>
