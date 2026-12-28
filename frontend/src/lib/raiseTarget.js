@@ -28,12 +28,14 @@ export async function raiseTargets(client, moves) {
   }
   const queryKey = queryKeys.routines(moves[0].personId);
   await client.cancelQueries({ queryKey });
-  client.setQueryData(queryKey, (list) =>
-    Array.isArray(list)
-      ? moves.reduce((all, { routineId, stepId, exercise, to }) =>
-          all.map((routine) => (String(routine.id) === String(routineId) ? withTarget(routine, stepId, exercise.exerciseId, to) : routine)), list)
-      : list,
-  );
+  client.setQueryData(queryKey, (list) => moves.reduce((shown, { routineId, stepId, exercise, to }) =>
+    showRaisedTarget(shown, { routineId, stepId, exerciseId: exercise.exerciseId, to }), list));
+}
+
+/** The list with this target on it: at the tap above, and again on any answer while it is queued (routineList.js). */
+export function showRaisedTarget(list, { routineId, stepId, exerciseId, to }) {
+  if (!Array.isArray(list)) return list;
+  return list.map((routine) => (String(routine.id) === String(routineId) ? withTarget(routine, stepId, exerciseId, to) : routine));
 }
 
 function withTarget(routine, stepId, exerciseId, { weight, reps, unit, sets = null }) {

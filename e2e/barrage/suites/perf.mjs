@@ -82,6 +82,8 @@ export async function perf(ctx, runs = 3) {
   const m = (k) => median(results.map((r) => r[k]));
   const s = (x) => (x == null ? '?' : `${(x / 1000).toFixed(1)} s`);
   const kb = (x) => (x == null ? '?' : `${(x / 1024).toFixed(1)} KB`);
+  ctx.report.measure('perf.firstLoad', m('firstLoad'));
+  ctx.report.measure('perf.reload', m('reloadPaint'));
   ctx.report.table(`Phone-sized Chromium, CPU throttled 4x (median of ${live})`, ['Measure', 'Value'], [
     ['History first load on a fresh device (tap -> first set shown)', s(m('firstLoad'))],
     ['Reload on History: cached content painted', s(m('reloadPaint'))],
@@ -187,6 +189,9 @@ export async function statsPerf(ctx, runs = 3) {
   if (!results.length) return ctx.report.record(S, 'PRs / Trends timings', 'fail', 'no run completed');
   const s = (x) => (x == null ? '?' : `${(x / 1000).toFixed(2)} s`);
   const m = (f) => median(results.map(f));
+  for (const [key, step] of [['perf.prs', 'prs'], ['perf.trends', 'trends'], ['perf.trendsAll', 'all'], ['perf.reloadTrends', 'reloadTrends']]) {
+    ctx.report.measure(key, m((r) => r[step].ms));
+  }
   ctx.report.table(`PRs and Trends, phone-sized Chromium, CPU throttled 4x, History already held (median of ${results.length})`,
     ['Step', 'tap -> shown', 'main-thread script'], [
       ['open PRs', s(m((r) => r.prs.ms)), s(m((r) => r.prs.script))],

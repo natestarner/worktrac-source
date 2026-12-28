@@ -31,6 +31,8 @@ if one must be its own server read, add it to both handlers and ask "is it right
   (`docs/incidents/2026-11-24-new-exercise-sets-vanish-on-reconnect.md`).
 - **A `sessionSets` patch goes through `offlineSetEdits.js#patchSessionSets`**, which cancels a refetch
   already in flight first; that refetch's older answer would undo an offline edit or delete.
+- **A person's routines are fetched only through `fetchRoutines`** (`lib/routineList.js`): it puts the choices and
+  raised targets still queued back on the answer, which may be older than the tap.
 - **An invalidation during a FIRST load is swallowed**, warms included. Cancel, then invalidate, but
   only where nothing writes into the key mid-fetch (not `sessionSets` or `exerciseSummary`). Assert
   with `vi.waitFor`
