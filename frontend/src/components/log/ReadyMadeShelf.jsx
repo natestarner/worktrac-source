@@ -14,10 +14,12 @@ import ScrollArrows from '../shared/ScrollArrows';
 import Skeleton from '../shared/Skeleton';
 import { IconClose } from '../shared/icons';
 
+// As tall as a card with a cover photo, so the exercises beneath stay where they are when Explore's cards arrive.
+const WAITING_CARD = { flex: '0 0 min(250px, 78%)', aspectRatio: '16 / 9', boxSizing: 'content-box', paddingBottom: 117 };
+
 // The top of the Log page for someone with no routine yet (Nate, 2026-12-27: "B. Shelf on Log", then "A. First on
 // the shelf"): Explore's ready-made workouts, led by their own last workout from the day after it, and the way to
 // make one of their own. Gone for good once they have a routine, or close it (LogTab). `shelf` is useReadyMade's.
-
 export default function ReadyMadeShelf({ shelf, personId, onDismiss }) {
   const { again, readyMade, pending } = shelf;
   const navigate = useNavigate();
@@ -56,7 +58,7 @@ export default function ReadyMadeShelf({ shelf, personId, onDismiss }) {
           {readyMade.map((shared) => (
             <RoutineExploreCard key={shared.code} {...routineFromShared(shared)} onOpen={() => open(sharedRoutinePath(shared.code))} />
           ))}
-          {pending && [0, 1].map((i) => <Skeleton key={i} height="auto" radius="var(--radius-xl)" style={{ flex: '0 0 min(250px, 78%)' }} />)}
+          {pending && [0, 1].map((i) => <Skeleton key={i} height="auto" radius="var(--radius-xl)" style={WAITING_CARD} />)}
         </div>
       </div>
       <p className="log-shelf-own">

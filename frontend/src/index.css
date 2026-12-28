@@ -4262,8 +4262,7 @@ p.routine-round-rest .routine-round-rest-value {
   margin: -8px -12px -8px 0;
 }
 
-/* As tall as a card with a two-line name and two lines of facts, so the exercises beneath stay where they are when
-   Explore's cards arrive. */
+/* As tall as a card with no photo, a two-line name and two lines of facts: the least any row is. */
 .log-shelf .explore-row {
   min-height: 211px;
 }
