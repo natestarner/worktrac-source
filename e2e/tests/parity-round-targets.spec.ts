@@ -26,7 +26,7 @@ async function openTab(page: Page, name: string, url: RegExp) {
 const player = (page: Page) => page.getByRole('region', { name: 'Routine player' });
 const review = (page: Page) => page.getByRole('region', { name: 'Routine review' });
 
-forEachConnectivityMode<void>('each round shows and reviews its own planned numbers, in every mode', {
+forEachConnectivityMode<void>('each set shows and reviews its own planned numbers, in every mode', {
   // Six serial writes (the start, three sets, the run's end, the workout's end), each followed by a
   // History sync: 12 s of writes alone on lower's nightly of 2026-12-26, past the 15 s default with the
   // last sync on top. Same budget, for the same reason, as parity-family-start.
@@ -68,7 +68,7 @@ forEachConnectivityMode<void>('each round shows and reviews its own planned numb
   async act(page) {
     await page.getByRole('button', { name: /^Start / }).click();
     await expect(player(page).getByRole('heading', { name: 'Get ready' })).toBeVisible();
-    // The list: every round's numbers, the one under way bold.
+    // The list: every set's numbers, the one under way bold.
     await player(page).getByRole('button', { name: /Show the whole routine/ }).click();
     const list = page.getByRole('dialog', { name: NAME });
     await expect(list.getByText('95×12, 115×10, 135×8 lb')).toBeVisible();
@@ -89,15 +89,15 @@ forEachConnectivityMode<void>('each round shows and reviews its own planned numb
   async assert(page) {
     await review(page).getByRole('button', { name: `${BENCH}, 95×12, 115×10, 135×8 lb. Edit` }).click();
     const sheet = page.getByRole('dialog', { name: BENCH });
-    const split = sheet.getByRole('switch', { name: 'Different weight each round' });
+    const split = sheet.getByRole('switch', { name: 'Different weight each set' });
     await expect(split).toBeChecked();
-    await expect(sheet.getByLabel('Weight (lb), Round 2')).toHaveValue('115');
+    await expect(sheet.getByLabel('Weight (lb), Set 2')).toHaveValue('115');
     // Off and on again loses nothing.
     await split.uncheck();
-    await expect(sheet.getByLabel('Weight (lb), every round')).toHaveValue('95');
+    await expect(sheet.getByLabel('Weight (lb), every set')).toHaveValue('95');
     await split.check();
-    await expect(sheet.getByLabel('Weight (lb), Round 3')).toHaveValue('135');
-    await sheet.getByLabel('Reps, Round 3').fill('6');
+    await expect(sheet.getByLabel('Weight (lb), Set 3')).toHaveValue('135');
+    await sheet.getByLabel('Reps, Set 3').fill('6');
     await sheet.getByRole('button', { name: 'Done', exact: true }).click();
     await review(page).getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page).toHaveURL(/\/app\/log$/);

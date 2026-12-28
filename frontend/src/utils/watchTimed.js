@@ -4,10 +4,11 @@
 // wall-clock time or a result, so the two need no more than one message for each tap.
 import { buildPlaySteps } from '../components/timed/playSteps';
 import { circuitTitle, RoundWord } from '../components/timed/playText';
-import { currentPeople, PLAYING, REVIEW, segmentsOf } from './timedPlay';
+import { countsSetsIn, currentPeople, PLAYING, REVIEW, segmentsOf } from './timedPlay';
 import { reviewRows, rowSet } from './timedReview';
 import { doingAt } from './stepAlternatives';
 import { formatTarget } from './formatSet';
+import { roundsOf } from './timedSteps';
 import { resolveExerciseId } from '../lib/exerciseIdMap';
 
 const roundRestOf = (routine) => ({ seconds: routine.roundRestSeconds ?? null, untilReady: routine.roundRestUntilReady === true });
@@ -17,13 +18,15 @@ export const watchSteps = (routine, personId, exerciseOf) => buildPlaySteps(rout
 
 /** What the Watch needs to run it: the player's segments, and what each step saves. */
 export function watchPlay(routine, { personId, unit, exerciseOf }) {
-  return playOf({ steps: watchSteps(routine, personId, exerciseOf), roundRest: roundRestOf(routine) }, { personId, unit, exerciseOf });
+  return playOf({ steps: watchSteps(routine, personId, exerciseOf), rounds: roundsOf(routine), roundRest: roundRestOf(routine) }, { personId, unit, exerciseOf });
 }
 
 // Where a step is in its own circuit, in words: the Watch's own count is of one circuit's rounds.
-function turnOf({ circuit, round }) {
-  if (!circuit) return { round };
-  return { round: null, ...(circuit.rounds > 1 ? { turn: `${RoundWord(circuit)} ${round} of ${circuit.rounds}` } : {}) };
+function turnOf(run, { circuit }, round) {
+  const sets = countsSetsIn(run, circuit);
+  if (!circuit && (!sets || round == null)) return { round };
+  const { rounds } = circuit ?? run;
+  return { round: null, ...(rounds > 1 ? { turn: `${RoundWord({ sets })} ${round} of ${rounds}` } : {}) };
 }
 
 // The rest before a circuit says which one is coming.
@@ -46,7 +49,7 @@ function playOf(run, { personId, unit, exerciseOf }) {
         stepId: row.stepId,
         exerciseId: resolveExerciseId(row.exerciseId),
         name: row.exerciseName,
-        ...turnOf({ circuit: run.steps[i].circuit, round: row.round }),
+        ...turnOf(run, run.steps[i], row.round),
         target: target ? formatTarget({ targetWeight: target.weight, targetReps: target.reps, targetUnit: target.unit }) : null,
         hold: row.timed,
         weight: set.weight,

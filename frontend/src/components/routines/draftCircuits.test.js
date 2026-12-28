@@ -28,7 +28,9 @@ import { duplicateRow, moveRow, removeRow, ungroupCircuit } from './draftItems';
 const NAMES = { 1: 'Jacks', 2: 'Squat', 3: 'Row', 4: 'Plank', 5: 'Crunch', 6: 'Run', 7: 'Stretch', 21: 'Lunge', 22: 'Dip' };
 const step = (id, more) => ({ id, exerciseId: id, stepMode: 'countdown', durationSeconds: 40, section: 'main', ...more });
 const plain = (patch) => draftFromRoutine({ id: 9, name: 'Full body', routineType: 'timed', rounds: 3, circuits: [], exercises: [step(2), step(3), step(4)], ...patch });
-const several = () => draftFromRoutine(circuitRoutine());
+// Its circuits all go around: one saved as "one at a time" opens as exercises on their own (draftItems.test.js).
+const around = { circuits: circuitRoutine().circuits.map((c) => ({ ...c, oneAtATime: false })) };
+const several = () => draftFromRoutine(circuitRoutine(around));
 const keyOf = (draft, exerciseId) => draft.rows.find((r) => r.exerciseId === exerciseId).key;
 
 // "Superset ×2: Squat Row", as the page draws the draft's boxes.
@@ -86,7 +88,7 @@ describe('adding a circuit', () => {
     expect(draft.circuits[0]).toMatchObject({ rounds: 3, restAfterSeconds: 60 });
     const [again] = addCircuit(several());
     expect(again.circuits[2].restAfterUntilReady).toBe(false);
-    expect(again.circuits[3]).toMatchObject({ rounds: 2, oneAtATime: true, roundRestUntilReady: true });
+    expect(again.circuits[3]).toMatchObject({ rounds: 2, roundRestUntilReady: true });
   });
 
   // A plank for five sets made the next circuit five rounds.
@@ -112,7 +114,6 @@ describe('changing a circuit', () => {
     expect(setCircuit(plain(), 0, { rounds: 5 })).toMatchObject({ circuits: null, rounds: 5 });
     expect(setCircuit(plain(), 0, { roundRestSeconds: 30 })).toMatchObject({ circuits: null, roundRestSeconds: 30 });
     expect(setCircuit(plain(), 0, { name: 'Finisher' }).circuits).toMatchObject([{ name: 'Finisher', rounds: 3 }]);
-    expect(setCircuit(plain(), 0, { oneAtATime: true }).circuits).toMatchObject([{ oneAtATime: true, rounds: 3 }]);
     expect(setCircuit(plain(), 0, { rounds: 12 }).circuits).toMatchObject([{ rounds: 12 }]);
     expect(setCircuit(several(), 0, { rounds: 99 }).circuits[0].rounds).toBe(20);
   });

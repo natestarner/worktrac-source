@@ -77,7 +77,7 @@ const MIX = 'Zorp Mix';
 async function expectCircuits(page: Page) {
   await expect(box(page, 'Strength').getByText('3 rounds')).toBeVisible();
   await expect(box(page, 'Strength').getByRole('button', { name: /^Reorder: / })).toHaveCount(2);
-  await expect(box(page, 'Circuit 2').getByText('2 sets of each')).toBeVisible();
+  await expect(box(page, 'Circuit 2').getByText('2 rounds')).toBeVisible();
   await expect(box(page, 'Circuit 2').getByRole('button', { name: /^Reorder: / })).toHaveCount(2);
   await expectOnItsOwn(page, 'Hammer Curl', '3 sets · Until done');
 }
@@ -110,10 +110,6 @@ forEachConnectivityMode<void>('several circuits are built the same in every mode
 
     const rounds = box(page, 'Circuit 2').locator('.routine-rounds-value');
     while (Number(await rounds.textContent()) > 2) await box(page, 'Circuit 2').getByRole('button', { name: 'Fewer rounds' }).click();
-    await box(page, 'Circuit 2').getByRole('button', { name: /^Timing/ }).click();
-    const second = page.getByRole('dialog', { name: 'Circuit 2' });
-    await second.getByRole('button', { name: 'One at a time' }).click();
-    await done(second);
 
     // One on its own after them both, for three sets.
     await routineBuilder(page).getByRole('button', { name: 'Add exercises', exact: true }).click();

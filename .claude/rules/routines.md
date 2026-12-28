@@ -29,6 +29,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **Reorder takes the person's WHOLE list**, family routines included, else 400. It has its own
   endpoint. `RoutineDto` doesn't expose `sortOrder`.
 - Test ordering by creating AFTER a reorder; anything else passes against a column stuck at 0.
+- **The ⋯ is one menu, `useRoutineMenu`**, on the card and on the routine's page; every delete goes through
+  `useDeleteRoutine`. After one, the page goes back to the list it came from, else to Routines.
 - A copy onto its own person's list is renamed server-side (`copyName`).
 - **Reordering is a MODE**, gated on the way IN, with a local draft and one PUT on Done. A failed
   commit keeps the draft; an unchanged order writes nothing; a person switch drops it. Drag listeners
@@ -58,15 +60,21 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 ## Circuits and supersets (V206, V207)
 
 - **One plain circuit has no row**: `routines.rounds` says it, as before V206. Rows in `routine_circuits` exist only
-  for several, or one that is named, one at a time, over 10 rounds, or self-paced and repeating. With several,
+  for several, or one that is named, over 10 rounds, or self-paced and repeating. With several,
   `routines.rounds` is 1. `RoutineCircuits` is the one writer and reader on the server.
 - **Null `circuits` in a save keeps them** (older apps); `[]` is none. A step names its circuit by place in the
   list. A step without one, where there are circuits, belongs to the one before it.
 - **`timedSteps.js#groupsOf` is the one reader in the app**: sections, circuits, names and rounds. Never read
-  `routine.rounds` or `circuitId` on a screen. `ORDERS` holds the words for the two orders, for the builder and Help.
+  `routine.rounds` or `circuitId` on a screen.
+- **A circuit always goes around** (Nate, 2026-12-28): straight sets are exercises on their own with `Sets`. `oneAtATime` is
+  from before that; it still plays, and `draftItems.js#straightSetsApart` opens it as separate exercises. Don't offer it.
 - **Self-paced: `routineLoops.js`.** Nothing moves anybody (Nate). Next goes around, and leaves once nothing was
   logged in the group since last time around; the rest starts after its last exercise. The Watch repeats
   these rules (`WatchWorkout.around`, `rests`): change both.
+- **Timed and self-paced say and place the same things the same way** (Nate, 2026-12-28): a difference comes from the clock, or
+  is the word "superset". Lists are headed "Exercises" unless there is a warm-up or cool-down (`namesSections`).
+  Switching Timed changes nothing but the clock, through a save too: sets become the target and back, and the rest between
+  them stays on its circuit, hidden (`draftItems.js#setsAsTargets`, `draftSwitching.test.js`).
 - **Only a circuit has a box; an exercise on its own is a plain row**, several sets of it too (Nate, 2026-12-28).
   `timedSteps.js#isLoose` says which; `joinLoose` makes neighbours one list on every screen. It is still a circuit when
   saved. `boxed` marks one being made with a single exercise, in the draft only.
@@ -159,11 +167,11 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 ## Timed routines, rounds and sections
 
 - `routine_type` is a TYPE, not a flag. Shared settings live on the step; one row is one set.
-- Turning Timed off keeps the settings, hidden.
+- Turning Timed off keeps the times and rests, hidden.
 - **`timedSteps.js` is the one home** for defaults, rests, totals, summaries and the Target line. No
   rest after a section's last step.
 - A Countdown with no time warns at Start and runs as Until done; nothing is saved.
-- Say "Step note", never just "Note" (`coaching.md`).
+- Say "Step note", never just "Note" (`coaching.md`). Both kinds of routine have it.
 - Each circuit of the Workout repeats its own rounds; warm-up and cool-down play once. Steps are read in section order on both
   sides. The player expands each round into its own steps.
 - Known: the step sheet jitters when Safari's keyboard opens; undiagnosed.
@@ -194,7 +202,7 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - A link is `share_code`: 10 random characters from `SecureRandom`. Stopping clears it; sharing again
   makes a new one. The URL comes from the server.
 - **Who may share: `RoutineService#mayShare`** (`canShare`), enforced server-side. Not a routine a
-  trainer assigned. The card's ⋯ and the routine's page both show Share by it, with one `ShareSheet`.
+  trainer assigned. The ⋯ and the routine's page both show Share by it, with one `ShareSheet`.
   Notes go out with it, and the preview reads the public endpoint.
 - **A dead link is always a 404**, never a 403.
 - **Add makes one copy, never a second** (`alreadyHad`). `source_*` ids are not foreign keys. Unknown

@@ -21,6 +21,7 @@ import {
 import { carriedTarget, writtenStep } from '../../utils/stepAlternatives';
 import { sameTag } from '../../utils/workoutType';
 import { inPlayOrder, keepingRounds, sameBox, startingTimes } from './draftCircuits';
+import { loneSetsAsTargets, setsAsTargets, setsFromTargets, straightSetsApart } from './draftItems';
 
 // The routine builder's draft: everything on the page, kept per person in AppStateContext
 // (PERSON_DEFAULTS.routineDraft), which is written to localStorage synchronously. That is what keeps
@@ -219,39 +220,29 @@ export function draftFromRoutine(routine) {
     return checked(row, chosenExerciseId, (id) => ({ trackingType: kinds[id] }));
   });
   const circuits = routine?.circuits?.length > 0 ? routine.circuits : routine && routine.circuits === undefined ? undefined : null;
-  const rows = inPlayOrder(loaded, { circuits });
-  const name = routine?.name ?? '';
-  const rounds = roundsOf(routine);
-  const roundRestSeconds = routine?.roundRestSeconds > 0 ? routine.roundRestSeconds : null;
-  const roundRestUntilReady = routine?.roundRestUntilReady === true;
-  const family = routine?.family === true;
   const timed = isTimedRoutine(routine);
+  const own = {
+    name: routine?.name ?? '',
+    family: routine?.family === true,
+    timed,
+    rounds: roundsOf(routine),
+    roundRestSeconds: routine?.roundRestSeconds > 0 ? routine.roundRestSeconds : null,
+    roundRestUntilReady: routine?.roundRestUntilReady === true,
+    ...tagsPartOf(routine),
+  };
+  const { rows, nextKey, circuits: apart } = loneSetsAsTargets(
+    straightSetsApart({ timed, circuits, rows: inPlayOrder(loaded, { circuits }), nextKey: loaded.length + 1 }),
+  );
   return {
     routineId: routine?.id ?? null,
-    name,
-    family,
-    timed,
+    ...own,
     // Absent (a routine cached before 2a) is "yes": the server still refuses, with its own message.
     editable: routine?.editable !== false,
     managedByName: routine?.managedByName ?? null,
-    rounds,
-    roundRestSeconds,
-    roundRestUntilReady,
-    circuits,
-    ...tagsPartOf(routine),
+    circuits: apart,
     rows,
-    nextKey: rows.length + 1,
-    base: {
-      name,
-      family,
-      timed,
-      rounds,
-      roundRestSeconds,
-      roundRestUntilReady,
-      circuits,
-      ...tagsPartOf(routine),
-      steps: stepsOf(rows, { timed, rounds, circuits }),
-    },
+    nextKey,
+    base: { ...own, circuits: apart, steps: stepsOf(rows, { ...own, circuits: apart }) },
   };
 }
 
@@ -388,9 +379,18 @@ export function toggleDraftTag(draft, name, suggestion) {
 // The Timed switch. On, every step with no settings yet takes its defaults (`exerciseOf(exerciseId)`
 // is the catalog lookup); off, nothing is lost, only hidden (keepingRounds).
 export function setDraftTimed(draft, timed, exerciseOf) {
-  if (!timed) return { ...keepingRounds(draft), timed: false };
-  return { ...draft, timed: true, rows: draft.rows.map((r) => withStepDefaults(r, exerciseOf?.(r.exerciseId))) };
+  const { switched } = draft;
+  const now = workoutOf(draft);
+  // Switched there and back with nothing changed is as it was, the rests between sets too.
+  const back = switched && JSON.stringify(switched.after) === JSON.stringify(now) ? switched.before : null;
+  const next = back ? { ...draft, ...back, timed } : timed ? onTheClock(draft, exerciseOf) : { ...keepingRounds(setsAsTargets(draft)), timed: false };
+  return { ...next, switched: { before: now, after: workoutOf(next) } };
 }
+
+const onTheClock = (draft, exerciseOf) =>
+  setsFromTargets({ ...draft, timed: true, rows: draft.rows.map((r) => withStepDefaults(r, exerciseOf?.(r.exerciseId))) });
+
+const workoutOf = ({ rows, circuits, rounds, roundRestSeconds, roundRestUntilReady }) => ({ rows, circuits, rounds, roundRestSeconds, roundRestUntilReady });
 
 function padded(sets, rounds) {
   return [...sets, ...Array.from({ length: Math.max(0, rounds - sets.length) }, () => ({ ...sets[sets.length - 1] }))];

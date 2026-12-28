@@ -13,11 +13,10 @@ import DurationPickerSheet from '../shared/DurationPickerSheet';
 import Input from '../shared/Input';
 import { IconPencil } from '../shared/icons';
 import Modal from '../shared/Modal';
-import SegmentedToggle from '../shared/SegmentedToggle';
 import { titleOf } from './BuilderBoxes';
 import SettingButton from './SettingButton';
 
-// Everything about one box of the builder (BuilderBoxes.jsx) in one sheet: its name, its order, every time in
+// Everything about one box of the builder (BuilderBoxes.jsx) in one sheet: its name, every time in
 // it, and what can be done with it. The timed builder's and the self-paced one's, whose boxes have no times.
 // Exercises on their own have the same sheet for their times; naming them makes them a circuit that plays once.
 export default function CircuitSheet({ group, several, timed, nameOf, onChange, onPickTime, onMove, onDuplicate, onUngroup, onRemove, onClose }) {
@@ -39,8 +38,6 @@ export default function CircuitSheet({ group, several, timed, nameOf, onChange, 
       initialFocus="dialog"
       onClose={onClose}
     >
-      {/* Self-paced, one at a time is what any exercises do, so it is offered only where it is set. */}
-      {circuit && repeats && steps.length > 1 && (timed || circuit.oneAtATime) && <Order circuit={circuit} onChange={(patch) => onChange(index, patch)} />}
       {timed && <Times group={group} nameOf={nameOf} onPick={onPickTime} />}
       {(several || ungroup) && (
         <div className="circuit-sheet-move">
@@ -118,30 +115,12 @@ function CircuitTitle({ id, title, circuit, onRename }) {
   );
 }
 
-// The words for the two orders, here and in Help.
-export const ORDERS = [
-  { value: 'around', label: 'Rotate through', hint: (rounds) => `Every exercise once, then around again, ${rounds} times.` },
-  { value: 'each', label: 'One at a time', hint: (rounds) => `Straight sets: all ${rounds} sets of an exercise, then the next one.` },
-];
-
-function Order({ circuit, onChange }) {
-  const value = circuit.oneAtATime ? 'each' : 'around';
-  return (
-    <div className="circuit-sheet-order">
-      <span className="routine-builder-label">How it repeats</span>
-      <SegmentedToggle fill ariaLabel="How it repeats" value={value} onChange={(v) => onChange({ oneAtATime: v === 'each' })} options={ORDERS.map((o) => ({ label: o.label, value: o.value }))} />
-      <p className="routine-step-setting-hint">{ORDERS.find((o) => o.value === value).hint(circuit.rounds)}</p>
-    </div>
-  );
-}
-
-// What each time of a box is called, on its row and on its wheel. Where the repeats are sets, one at a time, a
-// time is of one set.
+// What each time of a box is called, on its row and on its wheel. One exercise's repeats are sets.
 function timeLabels({ circuit, rounds, steps }) {
   const perSet = countsSets(circuit, steps.length);
   return {
     time: perSet && rounds > 1 ? 'Time per set' : steps.length > 1 ? 'Time per exercise' : 'Time',
-    rest: circuit?.oneAtATime ? 'Rest between exercises' : 'Rest after each exercise',
+    rest: 'Rest after each exercise',
     round: `Rest between ${perSet ? 'sets' : 'rounds'}`,
   };
 }

@@ -326,24 +326,24 @@ describe('TimedReview, on your own', () => {
 });
 
 describe('TimedReview, rounds', () => {
-  it('groups rounds into one line, a round not done as "–"', () => {
+  it('groups the sets of the only exercise into one line, one not done as "–"', () => {
     const squat = STEPS[1];
     const steps = [1, 2].map((round) => ({ ...squat, baseIndex: 0, round, section: 'main' }));
     setRun([person(7)], { 0: { 7: did(45, 120_000) } });
     play.run = { ...play.run, steps, rounds: 2 };
     mount();
-    expect(screen.getByRole('group', { name: 'Workout' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Exercises' })).toBeInTheDocument();
     // One exercise is a plain row, its rounds in its numbers.
     expect(document.querySelector('.routine-list--repeats')).toBeNull();
     const line = screen.getByRole('button', { name: 'Goblet Squat, 50 lb × 12, not done. Edit' });
     fireEvent.click(line);
     // What the rounds' boxes hold (Duet, Dec 11: a lone box said nothing).
     expect(screen.getByRole('dialog').querySelector('.review-rounds-head')).toHaveTextContent('Reps');
-    expect(screen.getByRole('button', { name: 'Round 1 done' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Round 2 done' })).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(screen.getByRole('button', { name: 'Round 2 done' }));
+    expect(screen.getByRole('button', { name: 'Set 1 done' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Set 2 done' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Set 2 done' }));
     expect(play.replace.mock.calls.at(-1)[0](play.run).review).toEqual({ 7: { 1: { ticked: true } } });
-    fireEvent.click(screen.getByRole('switch', { name: 'Different weight each round' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Different weight each set' }));
     expect(play.replace.mock.calls.at(-1)[0](play.run).review).toEqual({ 7: { 'line-0': { split: true, weights: null } } });
   });
 
@@ -356,10 +356,10 @@ describe('TimedReview, rounds', () => {
     play.run = { ...play.run, steps, rounds: 2 };
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Goblet Squat, 50×12, 60×10 lb. Edit' }));
-    expect(screen.getByRole('switch', { name: 'Different weight each round' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByLabelText('Weight (lb), Round 1')).toHaveValue('50');
-    expect(screen.getByLabelText('Weight (lb), Round 2')).toHaveValue('60');
-    expect(screen.getByLabelText('Reps, Round 2')).toHaveValue('10');
+    expect(screen.getByRole('switch', { name: 'Different weight each set' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByLabelText('Weight (lb), Set 1')).toHaveValue('50');
+    expect(screen.getByLabelText('Weight (lb), Set 2')).toHaveValue('60');
+    expect(screen.getByLabelText('Reps, Set 2')).toHaveValue('10');
   });
 });
 
@@ -539,7 +539,7 @@ describe('TimedReview, somebody did another exercise', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
     const sheet = within(screen.getByRole('dialog', { name: 'What did Nate do?' }));
     fireEvent.click(sheet.getByRole('button', { name: /^Split Squat/ }));
-    fireEvent.click(sheet.getByRole('button', { name: 'Round 1' }));
+    fireEvent.click(sheet.getByRole('button', { name: 'Set 1' }));
     fireEvent.click(sheet.getByRole('switch', { name: 'Keep for next time' }));
     expect(play.replace).not.toHaveBeenCalled();
     fireEvent.click(sheet.getByRole('button', { name: 'Done' }));

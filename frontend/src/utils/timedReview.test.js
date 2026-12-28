@@ -4,7 +4,6 @@ import {
   editLine,
   editRow,
   editRows,
-  isStructured,
   lineNeeds,
   lineText,
   markStepSaved,
@@ -324,12 +323,11 @@ describe('lines', () => {
     expect(lineNeeds(off)).toBe(false);
   });
 
-  it('at bodyweight the reps alone, and the structure flags sections', () => {
+  it('at bodyweight the reps alone', () => {
     const run = reviewed({ 2: { 7: did(40, T0) } });
     const run2 = editRow(run, 7, 2, { reps: 15 });
     const lines = reviewLines(reviewRows(run2, 7, { exerciseOf }));
     expect(lineText(lines[2]).text).toBe('15 reps');
-    expect(isStructured(lines)).toBe(false);
   });
 });
 

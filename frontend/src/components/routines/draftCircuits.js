@@ -11,6 +11,7 @@ import {
   isTimedRoutine,
   restAfterCircuit,
   restOf,
+  roundRestOf,
   roundsAt,
   sectionOf,
   sectionRank,
@@ -114,6 +115,13 @@ function appended(draft, circuit) {
 
 const looseAt = (draft, index) => isLoose(circuitsOf(draft)[index], rowsAt(draft, { section: MAIN, index }).length, isTimedRoutine(draft));
 
+// Whether exercises on their own can join the one there: not one with sets, or with a rest between them that a
+// self-paced routine keeps, hidden (draftItems.js#setsAsTargets).
+function takesMore(draft, index) {
+  const circuit = circuitsOf(draft)[index];
+  return looseAt(draft, index) && circuit.rounds < 2 && (isTimedRoutine(draft) || !roundRestOf(circuit) || rowsAt(draft, { section: MAIN, index }).length > 1);
+}
+
 function restOfLast(draft, index) {
   const circuit = draft.circuits[index];
   if (restAfterCircuit(circuit)) return circuit;
@@ -130,7 +138,6 @@ export function addCircuit(plain) {
   return appended(draft, {
     ...PLAIN,
     rounds: like?.rounds ?? SETS_DEFAULT,
-    oneAtATime: like?.oneAtATime ?? false,
     boxed: true,
     roundRestSeconds: like?.roundRestSeconds ?? null,
     roundRestUntilReady: like?.roundRestUntilReady ?? false,
@@ -141,13 +148,13 @@ export function addCircuit(plain) {
 export function plainEnd(draft) {
   const circuits = circuitsOf(draft);
   const last = circuits.length - 1;
-  return looseAt(draft, last) && circuits[last].rounds < 2 ? [draft, circuits[last].id] : appended(listed(draft), PLAIN);
+  return takesMore(draft, last) ? [draft, circuits[last].id] : appended(listed(draft), PLAIN);
 }
 
 /** Where exercises go that were asked for at one of the Workout's boxes: into it, or on their own after its last. */
 export function endOf(plain, circuitId) {
   const index = circuitIndexOf({ circuitId }, circuitsOf(plain));
-  if (!looseAt(plain, index) || circuitsOf(plain)[index].rounds < 2) return [plain, circuitId];
+  if (!looseAt(plain, index) || takesMore(plain, index)) return [plain, circuitId];
   if (index === circuitsOf(plain).length - 1) return plainEnd(plain);
   return inserted(listed(plain), index + 1, PLAIN);
 }
@@ -159,12 +166,12 @@ export function repeatAll(draft) {
   return setCircuit(draft, 0, { ...rest, rounds: SETS_DEFAULT });
 }
 
-/** One circuit's name, order, rounds or rests. The only one becomes a list when it is more than plain rounds. */
+/** One circuit's name, rounds or rests. The only one becomes a list when it is more than plain rounds. */
 export function setCircuit(draft, index, patch) {
   const rounds = patch.rounds == null ? null : Math.max(1, Math.min(CIRCUIT_ROUNDS_MAX, Math.floor(patch.rounds) || 1));
   const next = rounds == null ? patch : { ...patch, rounds };
   if (draft.circuits) return patched(draft, index, next);
-  if (next.name || next.oneAtATime || rounds > ROUNDS_MAX) return patched(listed(draft), 0, next);
+  if (next.name || rounds > ROUNDS_MAX) return patched(listed(draft), 0, next);
   const { rounds: _rounds, roundRestSeconds: _seconds, roundRestUntilReady: _ready, ...more } = next;
   return Object.values(more).some(Boolean) ? patched(listed(draft), 0, next) : { ...draft, ...next };
 }

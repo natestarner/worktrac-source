@@ -111,11 +111,14 @@ export function circuitName(circuits, i, counts, only, timed = true) {
   return boxes.length > 1 ? `Circuit ${boxes.indexOf(i) + 1}` : 'Circuit';
 }
 
-// Two exercises are what lifters call a superset. Numbered only where there are several of the same.
+// Two exercises to go around by hand are what lifters call a superset.
+export const loopWord = (circuit, count) => (count === 2 && !circuit.oneAtATime ? 'superset' : 'circuit');
+
+// Numbered only where there are several of the same.
 function loopName(circuits, i, counts, only) {
   if (circuits[i].rounds < 2) return null;
   if (counts[i] === 1) return only;
-  const word = (n) => (counts[n] === 2 && !circuits[n].oneAtATime ? 'Superset' : 'Circuit');
+  const word = (n) => (loopWord(circuits[n], counts[n]) === 'superset' ? 'Superset' : 'Circuit');
   const same = circuits.map((_, n) => n).filter((n) => circuits[n].rounds > 1 && counts[n] > 1 && word(n) === word(i));
   return same.length > 1 ? `${word(i)} ${same.indexOf(i) + 1}` : word(i);
 }
@@ -199,20 +202,24 @@ export function roundsOf(routine) {
 // repeat. A walk between two circuits isn't one, nor is a plank for three sets.
 export const isCircuit = ({ circuit, rounds, steps }) => !!circuit && (!!circuit.name?.trim() || (rounds > 1 && steps.length > 1));
 
-// "2 circuits", or "3 rounds" for one that repeats, else null (the Routines card, Duet, Dec 11).
+// "2 circuits" or "1 superset", or "3 rounds" for a routine that is one, else null (the Routines card, Duet, Dec 11).
 export function roundsLabel(routine) {
   if (routine?.circuits?.length > 1) {
-    const count = groupsOf(routine).filter(isCircuit).length;
-    return count > 0 ? `${count} ${count === 1 ? 'circuit' : 'circuits'}` : null;
+    const words = groupsOf(routine).filter(isCircuit).map((g) => (isTimedRoutine(routine) ? 'circuit' : loopWord(g.circuit, g.steps.length)));
+    const counted = ['superset', 'circuit'].map((word) => [words.filter((w) => w === word).length, word]).filter(([n]) => n > 0);
+    return counted.map(([n, word]) => `${n} ${word}${n === 1 ? '' : 's'}`).join(' · ') || null;
   }
   const [circuit] = circuitsOf(routine);
   return circuit.rounds > 1 ? repeatsText(circuit) : null;
 }
 
-// Whether a routine shows section headings: a warm-up, a cool-down or two or more rounds. A plain
-// routine reads like it always did, one list under "Exercises".
+// Whether the lists say Warm-up, Workout and Cool-down: only with more than the Workout to tell apart. Else they are
+// under "Exercises", with circuits too, as in a self-paced routine (Nate, 2026-12-28: one pattern for both kinds).
+export const namesSections = (steps) => steps.some((s) => sectionOf(s) !== MAIN);
+
+// Whether a routine uses what only the timed player plays: a warm-up, a cool-down, circuits or rounds.
 export function hasSections(routine, steps = routine?.exercises ?? routine?.rows ?? []) {
-  return hasCircuits(routine) || roundsOf(routine) > 1 || steps.some((s) => sectionOf(s) !== MAIN);
+  return hasCircuits(routine) || roundsOf(routine) > 1 || namesSections(steps);
 }
 
 // The step note's limit: routine_exercises.note is NVARCHAR(200) and RoutineExerciseRequest says so.

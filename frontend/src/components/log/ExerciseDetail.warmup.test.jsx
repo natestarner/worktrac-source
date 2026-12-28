@@ -90,6 +90,32 @@ describe('a tap on a set’s number', () => {
     expect(screen.queryByText(HINT)).toBeNull();
   });
 
+  it('works while the set is still saving, and the mark stands once it has', async () => {
+    let land;
+    let saved = [];
+    listSessionSets.mockImplementation(async () => saved);
+    logLiveSet.mockImplementation(() => new Promise((resolve) => { land = resolve; }));
+    editSet.mockImplementation(async (id, { warmup }) => {
+      saved = saved.map((s) => (s.id === id ? { ...s, warmup } : s));
+      return saved[0];
+    });
+    open();
+    fireEvent.click(await screen.findByText('Log set'));
+    expect(await screen.findByText('Saving…')).toBeInTheDocument();
+    fireEvent.click(marks()[0]);
+    await waitFor(() => expect(rows()).toEqual([['Warm-up set', '135 lb × 8']]));
+    // Its turn comes after the set's own save, so there is no set for it to miss.
+    expect(screen.getByText('Saving…')).toBeInTheDocument();
+    expect(editSet).not.toHaveBeenCalled();
+
+    saved = [{ id: 501, weight: 135, reps: 8, unit: 'lb' }];
+    land({ session: { id: 101, startedAt: new Date().toISOString() }, set: saved[0] });
+    await waitFor(() => expect(editSet).toHaveBeenCalledWith(501, expect.objectContaining({ weight: 135, reps: 8, warmup: true })));
+    await waitFor(() => expect(screen.queryByText('Saving…')).toBeNull());
+    expect(rows()).toEqual([['Warm-up set', '135 lb × 8']]);
+    expect(logLiveSet).toHaveBeenCalledTimes(1);
+  });
+
   it('works on a set that has not synced, as an edit queued behind it', async () => {
     listSessionSets.mockResolvedValue([]);
     logLiveSet.mockImplementation(() => new Promise(() => {}));

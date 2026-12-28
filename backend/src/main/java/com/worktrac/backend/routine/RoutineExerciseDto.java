@@ -23,8 +23,8 @@ import java.util.List;
  *
  * <p>{@code stepMode}, {@code durationSeconds}, {@code restAfterSeconds} and {@code note} (phase 3, V143)
  * are the step's SHARED settings, the same for everyone: Countdown or Until done, its time, the rest
- * after it, and the step note. They mean something only on a timed routine ({@code RoutineDto.routineType});
- * on a standard one they are kept, hidden, for when Timed is turned back on. All null on a step that has
+ * after it, and the step note. The note shows in both kinds of routine. The rest mean something only on a
+ * timed one ({@code RoutineDto.routineType}); on a standard one they are kept, hidden, for when Timed is turned back on. All null on a step that has
  * never been in a timed routine, and the app then fills in a default.
  *
  * <p>{@code targetSets} (V176) is the person's different target for each set, from the first (so its

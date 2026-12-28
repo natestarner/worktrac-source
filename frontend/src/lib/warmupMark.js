@@ -7,7 +7,9 @@ import { patchPendingLogSetDisplay, patchSessionSets } from './offlineSetEdits';
 // The numbers go along because the server needs them on every edit. They are the set's own, unchanged.
 export function markWarmup(queryClient, set, warmup, { personId, sessionId, exerciseId, exerciseName }) {
   if (sessionId) {
-    patchSessionSets(queryClient, sessionId, exerciseId, (rows) => rows.map((s) => (s.id === set.id ? { ...s, warmup } : s)));
+    patchSessionSets(queryClient, sessionId, exerciseId, (rows) =>
+      // By tempId too: the save can land between the row being drawn and the tap on it.
+      rows.map((s) => (s.id === set.id || (s.tempId != null && s.tempId === set.id) ? { ...s, warmup } : s)));
   }
   if (set.optimistic) patchPendingLogSetDisplay(queryClient, set.id, { warmup });
   dispatchDurableWrite(queryClient, EDIT_SET_MUTATION_KEY, {
