@@ -36,9 +36,10 @@ function targetOf(step, exercise, planned = step?.planTarget === true) {
   return planned && reps ? { ...load, reps: null, plan: reps } : { ...load, reps: null, ...reps };
 }
 
-/** `routinesOf` below for a run started from a program's workout (`slot`): each person's own numbers for it, over their targets. */
-export function routinesDoing(slot) {
+/** `routinesOf` below where the run counts in somebody's program: `slotOf(personId)` is the workout it is for them, or nothing. That week's numbers go over their targets. */
+export function routinesDoing(slotOf) {
   return (personId) => {
+    const slot = slotOf(personId);
     const programs = queryClient.getQueryData(queryKeys.programs(personId));
     return queryClient.getQueryData(queryKeys.routines(personId))?.map((routine) => routineForSlot(routine, slot, programs));
   };

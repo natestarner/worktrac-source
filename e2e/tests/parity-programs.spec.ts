@@ -70,6 +70,35 @@ forEachConnectivityMode<SeededProgram>('the last workout of a program finishes i
   },
 });
 
+forEachConnectivityMode<SeededProgram>('the next workout counts from the Routines tab too, in every mode', {
+  setup: (page, request) =>
+    householdWithProgram(page, request, 'Nora', {
+      name: 'Zorp Strong',
+      routines: { 'Push Day': [BENCH], 'Leg Day': ['Barbell Back Squat'] },
+      weeks: [['Push Day', 'Leg Day']],
+    }),
+
+  navigate: async (page) => {
+    await openTab(page, 'Routines', /\/app\/routines$/);
+  },
+
+  act: async (page) => {
+    await page.getByRole('button', { name: 'Start Push Day' }).click();
+    await finishRoutine(page);
+    await endFirstWorkout(page);
+  },
+
+  assert: async (page) => {
+    await openTab(page, 'Log', /\/app\/log$/);
+    await expect(programOnLog(page, 'Zorp Strong')).toContainText('1 of 2 done');
+    await expect(programOnLog(page, 'Zorp Strong').getByRole('button', { name: 'Start Leg Day' })).toBeVisible();
+  },
+
+  afterReconnect: async (page, seeded) => {
+    expect(await entriesOf(page, seeded)).toEqual(['DONE']);
+  },
+});
+
 forEachConnectivityMode<SeededProgram>('skipping, undoing and repeating a week, in every mode', {
   setup: (page, request) =>
     householdWithProgram(page, request, 'Nora', {

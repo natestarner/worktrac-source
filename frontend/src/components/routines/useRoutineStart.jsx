@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { nextWorkoutAs } from '../../lib/programEntries';
 import { queryClient } from '../../lib/queryClient';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
@@ -89,6 +90,13 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
     return isTimedRoutine(routine) && hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES);
   }
 
+  // The program workout it counts as for one person: the one tapped, for whoever tapped it, and anybody else's own
+  // next one.
+  function programFor(routine, personId, from) {
+    const program = from && String(personId) === String(activePersonId) ? from.slot : nextWorkoutAs(queryClient, personId, routine.id);
+    return program ? { program } : {};
+  }
+
   // The player takes over for everyone in it: each person's routine is started in their own slice (as
   // any start), and their rest timer stops, since the player is the one clock on screen.
   function play(routine, personIds, from) {
@@ -96,16 +104,18 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
       clearRestTimer?.(personId);
       setRestTimer({ personId });
     }
+    // Each at their own place in their own program, with that week's numbers.
+    const slots = new Map(personIds.map((personId) => [personId, programFor(routine, personId, from).program]));
     timedPlay.start({
       routine,
-      steps: buildPlaySteps(routine, personIds, routinesDoing(from?.slot)),
-      people: personIds.map((personId) => ({ personId, freshWorkout: !hasLiveWorkout(personId), ...(from ? { program: from.slot } : {}) })),
+      steps: buildPlaySteps(routine, personIds, routinesDoing((personId) => slots.get(personId))),
+      people: personIds.map((personId) => ({ personId, freshWorkout: !hasLiveWorkout(personId), ...(slots.get(personId) ? { program: slots.get(personId) } : {}) })),
       activePersonId: personIds.some((id) => String(id) === String(activePersonId)) ? activePersonId : personIds[0],
     });
   }
 
-  // `from`: the program workout it is started as, { slot (lib/programEntries.js#runSlot), people }, the people doing
-  // that program. None for a routine started on its own, which moves no program on.
+  // `from`: the program workout tapped, { slot (lib/programEntries.js#runSlot), people }, the people doing that
+  // program. None for a routine started on its own, which still counts where it is what's next (programFor).
   function startRoutine(routine, from = null) {
     const name = timedPlay.run?.routineName || 'A routine';
     if (timedPlay.isPlaying) {
@@ -149,7 +159,7 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
       play(routine, [activePersonId], from);
       return;
     }
-    startForOne(routine.id, { routineName: routine.name, freshWorkout: !hasLiveWorkout(activePersonId), program: from?.slot });
+    startForOne(routine.id, { routineName: routine.name, freshWorkout: !hasLiveWorkout(activePersonId), ...programFor(routine, activePersonId, from) });
     openFirstStep(routine);
   }
 
@@ -170,9 +180,8 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
     const holdingIncluded = personIds.some((id) => String(id) === String(activePersonId));
     startRoutineTogether(routine.id, {
       routineName: routine.name,
-      people: personIds.map((personId) => ({ personId, freshWorkout: !hasLiveWorkout(personId), firstPath: firstPathOf(routine, personId) })),
+      people: personIds.map((personId) => ({ personId, freshWorkout: !hasLiveWorkout(personId), firstPath: firstPathOf(routine, personId), ...programFor(routine, personId, from) })),
       firstPath: first != null ? exercisePath(first) : LOG_PATH,
-      program: from?.slot,
       // The person holding the device stays on screen when they are doing it too. Otherwise the first
       // person ticked is, and AppShell's person switch opens their first step.
       activePersonId: holdingIncluded ? activePersonId : personIds[0],

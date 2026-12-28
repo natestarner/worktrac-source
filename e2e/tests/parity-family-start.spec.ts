@@ -24,7 +24,7 @@ function personPill(page: Page, name: string) {
 function watchRoutineLists(page: Page, routine: string) {
   const fetched = new Set<string>();
   page.on('response', async (response) => {
-    const match = response.url().match(/\/api\/people\/(\d+)\/routines(?:\?programs=true)?$/);
+    const match = response.url().match(/\/api\/people\/(\d+)\/routines(\?|$)/);
     if (!match || response.request().method() !== 'GET' || !response.ok()) return;
     // A fetch the save cancelled has no body to read.
     const body = await response.text().catch(() => '');

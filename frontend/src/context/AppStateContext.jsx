@@ -891,7 +891,7 @@ export function AppStateProvider({ children }) {
       // startRoutine above.
       startRoutineTogether: (
         routineId,
-        { routineName = null, people, firstPath = null, activePersonId = null, groupKey = null, startedAt = null, program = null },
+        { routineName = null, people, firstPath = null, activePersonId = null, groupKey = null, startedAt = null },
       ) => {
         const group = groupKey ?? newId();
         const at = startedAt ?? new Date().toISOString();
@@ -900,7 +900,7 @@ export function AppStateProvider({ children }) {
           routineId,
           firstPath,
           activePersonId,
-          starts: people.map(({ personId, freshWorkout = false, key = null, firstPath: theirs }) => ({
+          starts: people.map(({ personId, freshWorkout = false, key = null, firstPath: theirs, program = null }) => ({
             personId,
             // Their own first exercise, where they do another one at the first step.
             ...(theirs ? { firstPath: theirs } : {}),

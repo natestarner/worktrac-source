@@ -7,9 +7,9 @@
 #   bash scripts/watch-screens.sh <HuddleWatch.app> <out dir> [all]
 set -euo pipefail
 app="$1" out="$2"
-every="connect start noroutine find search nomatch ready first long goal logged resting restup full last hold together chosen pad padstart padlong padreps padtime padnone detail saving edit delete swap
+every="connect start program noroutine find search nomatch ready first long goal logged resting restup full last hold together chosen pad padstart padlong padreps padtime padnone detail saving edit delete swap
   healthoff workout waiting next now ask switch timed timedwait timedrest timedlist timeddone timeddrop follow followwait everyone summary dimrest dimset dimtimed"
-tight="start noroutine find ready long goal resting full hold pad padlong padtime detail saving edit workout healthoff ask timed timeddone follow summary everyone"
+tight="start program noroutine find ready long goal resting full hold pad padlong padtime detail saving edit workout healthoff ask timed timeddone follow summary everyone"
 id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
 runtime="$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.isAvailable and (.identifier | contains("watchOS")))] | last | .identifier // empty')"
 [ -n "$runtime" ] || { echo "No watchOS simulator on this runner."; exit 1; }
@@ -45,8 +45,8 @@ boot 46mm
 # A drawing watchOS can't open shows the dumbbell instead, and no screenshot would tell.
 SIMCTL_CHILD_HUDDLE_DEMO=drawings xcrun simctl launch --console-pty --terminate-running-process "$watch" "$id" || true
 if [ "${3:-}" != all ]; then
-  shoot 46mm start find ready goal resting chosen pad padstart padtime detail saving edit workout timed summary
-  if boot 40mm; then shoot 40mm resting pad padlong padtime detail workout; fi
+  shoot 46mm start program find ready goal resting chosen pad padstart padtime detail saving edit workout timed summary
+  if boot 40mm; then shoot 40mm program resting pad padlong padtime detail workout; fi
   exit 0
 fi
 shoot 46mm $every

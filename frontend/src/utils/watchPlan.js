@@ -174,7 +174,7 @@ function aimsOf(step, exercise, unit, loop, isNew) {
   };
 }
 
-function watchRoutine(routine, { person, unit, exercisesById, playsTimed, isNew }) {
+function watchRoutine(routine, { person, unit, exercisesById, playsTimed, isNew, nextIn }) {
   const timed = playsTimed && isTimedRoutine(routine);
   const steps = routine.exercises.map((step, i) => {
     const exerciseId = resolveExerciseId(step.exerciseId);
@@ -196,6 +196,8 @@ function watchRoutine(routine, { person, unit, exercisesById, playsTimed, isNew 
     id: routine.id,
     name: routine.name,
     lastDone: Date.parse(routine.lastDoneAt) || null,
+    // The program it is next in, which its row says in place of when it was last done.
+    ...(nextIn && String(nextIn.routineId) === String(routine.id) ? { nextIn: nextIn.name } : {}),
     // Started on the Watch, any of them is for one person. A family starts one together on a bigger screen.
     steps: timed ? [] : steps,
     play: timed ? watchPlay(routine, { personId: person.id, unit, exerciseOf: (id) => exercisesById[resolveExerciseId(id)] }) : null,
@@ -206,11 +208,11 @@ function watchRoutine(routine, { person, unit, exercisesById, playsTimed, isNew 
  * One person's part of the plan. `active` is their routine on this device ({ run, index, loggedSteps,
  * sets }), or null; `timed` the player's run when they are in it (watchTimed.js#watchTimedFor); `routines`
  * the ones they could start; `notes` their own words, by exercise; `playsTimed` whether this household has the timed player;
- * `peopleCount` how many people the plan is for.
+ * `peopleCount` how many people the plan is for; `nextIn` their program's next workout, { routineId, name: the program's }.
  */
 export function watchPerson({
   person, color, unit, active, timed = null, routines, history, session = null, entries = [], exercises = [],
-  favorites = [], starters = [], notes = {}, playsTimed = false, peopleCount = 1,
+  favorites = [], starters = [], notes = {}, playsTimed = false, peopleCount = 1, nextIn = null,
 }) {
   const exercisesById = Object.fromEntries(exercises.map((e) => [e.id, e]));
   const usable = routines.filter(runsOnWatch);
@@ -240,6 +242,6 @@ export function watchPerson({
       { title: 'Start with one of these', ids: shown.length || liked.length ? [] : starters.filter(known) },
     ].filter((list) => list.ids.length > 0),
     numbers: numbers({ history, liveSessionId: session?.id ?? null, entries, unit, ids, most: Math.min(EXERCISES_WITH_NUMBERS, Math.ceil(NUMBERS_IN_ALL / peopleCount)), notes: new Map(Object.entries(notes).map(([id, note]) => [Number(id), note])) }),
-    routines: usable.map((r) => watchRoutine(r, { person, unit, exercisesById, playsTimed, isNew })),
+    routines: usable.map((r) => watchRoutine(r, { person, unit, exercisesById, playsTimed, isNew, nextIn })),
   };
 }

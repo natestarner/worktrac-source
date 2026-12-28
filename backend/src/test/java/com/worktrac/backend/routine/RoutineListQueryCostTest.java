@@ -139,28 +139,36 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
     }
 
     // The list must cost what the person has, not what every household has. Written as one WHERE with ORs the
-    // search scanned these tables; small ones are always scanned, so other households fill them first.
+    // search scanned these tables; small ones are always scanned, so other households fill them first. The app asks
+    // for the routines inside the person's programs with the list, and for the programs, by the same rule.
     @Test
     void theSearchSeeksThePersonsOwnRows() throws Exception {
         seedOtherHouseholds();
         jdbcTemplate.execute("ALTER DATABASE SCOPED CONFIGURATION CLEAR PROCEDURE_CACHE");
-        json(mockMvc.perform(get(listUrl(manyPersonId)).header("Authorization", bearer())));
+        json(mockMvc.perform(get(listUrl(manyPersonId) + "?programs=true").header("Authorization", bearer())));
+        assertSeeks("routines", 2, "routine_exercises");
+        json(mockMvc.perform(get("/api/people/" + manyPersonId + "/programs").header("Authorization", bearer())));
+        assertSeeks("programs", 1, "program_workouts");
+    }
 
+    private void assertSeeks(String table, int searches, String fetched) throws Exception {
         List<String> plans = jdbcTemplate.queryForList("""
                 SELECT CAST(p.query_plan AS NVARCHAR(MAX)) FROM sys.dm_exec_cached_plans c
                 CROSS APPLY sys.dm_exec_sql_text(c.plan_handle) t CROSS APPLY sys.dm_exec_query_plan(c.plan_handle) p
-                WHERE p.dbid = DB_ID() AND t.text LIKE '%from routines%is[_]family=1%' AND t.text NOT LIKE '%dm[_]exec%'""",
-                String.class);
-        assertEquals(1, plans.size(), "plans for the search");
-        List<QueryPlans.Access> read = QueryPlans.accesses(plans.get(0));
-        assertTrue(read.stream().anyMatch(a -> a.table().equals("routine_exercises")), "the plan reads the steps: " + read);
-        List<QueryPlans.Access> scans = read.stream()
-                .filter(a -> Set.of("routines", "routine_exercises", "people").contains(a.table()))
-                .filter(a -> !a.physicalOp().endsWith("Seek")).toList();
-        assertTrue(scans.isEmpty(), "the search reads every household's rows: " + scans);
+                WHERE p.dbid = DB_ID() AND t.text LIKE '%from ' + ? + ' %is[_]family=1%' AND t.text NOT LIKE '%dm[_]exec%'""",
+                String.class, table);
+        assertEquals(searches, plans.size(), "plans for the search of " + table);
+        for (String plan : plans) {
+            List<QueryPlans.Access> read = QueryPlans.accesses(plan);
+            assertTrue(read.stream().anyMatch(a -> a.table().equals(fetched)), "the plan reads " + fetched + ": " + read);
+            List<QueryPlans.Access> scans = read.stream()
+                    .filter(a -> Set.of("routines", "routine_exercises", "programs", "program_workouts", "people").contains(a.table()))
+                    .filter(a -> !a.physicalOp().endsWith("Seek")).toList();
+            assertTrue(scans.isEmpty(), "the search reads every household's rows: " + scans);
+        }
     }
 
-    // 3,000 households with a person, two routines each and three steps in each.
+    // 3,000 households with a person, two routines each (one inside a program) and three steps in each.
     private void seedOtherHouseholds() {
         jdbcTemplate.execute("""
                 SET NOCOUNT ON;
@@ -173,10 +181,15 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
                 DECLARE @routines TABLE (id BIGINT);
                 INSERT INTO routines (person_id, name, sort_order) OUTPUT inserted.id INTO @routines
                 SELECT p.id, 'Other', k.n FROM @people p CROSS JOIN (VALUES (0), (1)) k(n);
+                INSERT INTO programs (person_id, name, created_at) SELECT id, 'Other', SYSUTCDATETIME() FROM @people;
+                UPDATE r SET program_id = p.id FROM routines r JOIN programs p ON p.person_id = r.person_id
+                WHERE r.id IN (SELECT id FROM @routines) AND r.sort_order = 1;
+                INSERT INTO program_workouts (program_id, week, position, routine_id)
+                SELECT program_id, 1, k.n, id FROM routines CROSS JOIN (VALUES (0), (1), (2)) k(n) WHERE program_id IS NOT NULL;
                 INSERT INTO routine_exercises (routine_id, exercise_id, sort_order)
                 SELECT r.id, e.id, e.n FROM @routines r CROSS JOIN
                     (SELECT TOP 3 id, ROW_NUMBER() OVER (ORDER BY id) - 1 AS n FROM exercises ORDER BY id) e;""");
-        for (String table : List.of("people", "routines", "routine_exercises")) {
+        for (String table : List.of("people", "routines", "routine_exercises", "programs", "program_workouts")) {
             jdbcTemplate.execute("UPDATE STATISTICS " + table);
         }
     }

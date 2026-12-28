@@ -20,9 +20,18 @@ public interface ProgramRepository extends JpaRepository<Program, Long> {
             + "OR (:family = false AND p.family = true AND p.person.account.id = :accountId "
             + "AND p.createdByUserId IN (SELECT m.user.id FROM AccountMembership m WHERE m.person.id = :personId)))";
 
-    /** A person's programs, newest first, with their workouts and the routines' names in the one statement. */
-    @Query("SELECT p FROM Program p LEFT JOIN FETCH p.workouts w LEFT JOIN FETCH w.routine WHERE " + SEEN_BY
-            + " ORDER BY p.id DESC")
+    /**
+     * A person's programs, newest first, with their workouts and the routines' names in the one statement. The rule
+     * is SEEN_BY's, as three searches: RoutineRepository#SEEN_IDS says why.
+     */
+    @Query("SELECT p FROM Program p LEFT JOIN FETCH p.workouts w LEFT JOIN FETCH w.routine WHERE p.id IN ("
+            + "SELECT own.id FROM Program own WHERE own.person.id = :personId "
+            + "UNION SELECT shared.id FROM Program shared WHERE :family = true AND shared.family = true "
+            + "AND shared.person.account.id = :accountId "
+            + "UNION SELECT made.id FROM Program made WHERE :family = false AND made.family = true "
+            + "AND made.person.account.id = :accountId AND made.createdByUserId IN "
+            + "(SELECT m.user.id FROM AccountMembership m WHERE m.account.id = :accountId AND m.person.id = :personId)) "
+            + "ORDER BY p.id DESC")
     List<Program> findListedFor(@Param("personId") Long personId, @Param("accountId") Long accountId,
                                 @Param("family") boolean family);
 

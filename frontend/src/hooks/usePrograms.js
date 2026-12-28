@@ -3,10 +3,9 @@ import { useMutationState, useQuery, useQueryClient } from '@tanstack/react-quer
 import { listPrograms } from '../api/programs';
 import { queryKeys } from '../api/queryKeys';
 import { useAuth } from '../context/AuthContext';
-import { byEnqueueOrder } from '../lib/outboxSequence';
-import { PROGRAM_ENTRY_MUTATION_KEY } from '../lib/queryClient';
+import { queuedEntriesOf, withQueued } from '../lib/programEntries';
 import { EARLY_ACCESS, hasEarlyAccess } from '../utils/earlyAccess';
-import { activeProgram, withQueuedEntries } from '../utils/programPlan';
+import { activeProgram } from '../utils/programPlan';
 import { refreshRoutineLists } from './useRoutines';
 
 const NO_PROGRAMS = [];
@@ -43,19 +42,8 @@ export function usePrograms(personId) {
     queryFn: () => listPrograms(personId),
     enabled: allowed && !!personId,
   });
-  const queued = useMutationState({
-    filters: {
-      mutationKey: PROGRAM_ENTRY_MUTATION_KEY,
-      predicate: (m) => m.state.status !== 'success' && String(m.state.variables?.personId) === String(personId),
-    },
-    select: (m) => m,
-  });
-  const programs = useMemo(() => {
-    const held = query.data ?? NO_PROGRAMS;
-    if (queued.length === 0) return held;
-    const writes = [...queued].sort(byEnqueueOrder).map((m) => m.state.variables);
-    return held.map((p) => (p.mine ? { ...p, mine: { ...p.mine, entries: withQueuedEntries(p.mine.entries, writes.filter((w) => w.programId === p.id)) } } : p));
-  }, [query.data, queued]);
+  const queued = useMutationState({ filters: queuedEntriesOf(personId), select: (m) => m });
+  const programs = useMemo(() => withQueued(query.data ?? NO_PROGRAMS, queued), [query.data, queued]);
   const active = useMemo(() => activeProgram(programs), [programs]);
   const refetch = useCallback(() => refreshProgramLists(queryClient), [queryClient]);
   return {

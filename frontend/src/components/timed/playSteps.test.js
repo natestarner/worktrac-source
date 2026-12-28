@@ -31,9 +31,9 @@ describe('buildPlaySteps', () => {
       queryClient.setQueryData(queryKeys.routines(person), [mine]);
       queryClient.setQueryData(queryKeys.programs(person), [{ id: 3, workouts: [{ id: 31, routineId: 5, ...numbers }] }]);
     }
-    const [step] = buildPlaySteps(mine, [7, 8], routinesDoing({ programId: 3, lap: 1, week: 1, workoutId: 31 }));
+    const [step] = buildPlaySteps(mine, [7, 8], routinesDoing(() => ({ programId: 3, lap: 1, week: 1, workoutId: 31 })));
     expect(step.targets).toEqual({ 7: { weight: 95, unit: 'lb', reps: 6, repsMax: 8 }, 8: { weight: 135, unit: 'lb', reps: 10 } });
-    expect(buildPlaySteps(mine, [7], routinesDoing(undefined))[0].targets[7].weight).toBe(135);
+    expect(buildPlaySteps(mine, [7], routinesDoing(() => undefined))[0].targets[7].weight).toBe(135);
     queryClient.clear();
   });
 

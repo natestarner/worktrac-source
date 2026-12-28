@@ -1,8 +1,10 @@
 import { act, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WatchSync from './WatchSync';
+import { queryKeys } from '../../api/queryKeys';
 import { useRestNotifications } from '../../hooks/useRestNotifications';
+import { PROGRAM_ENTRY_MUTATION_KEY } from '../../lib/queryClient';
 
 const queue = vi.hoisted(() => ({ restored: Promise.resolve() }));
 const native = vi.hoisted(() => ({
@@ -198,6 +200,102 @@ it('hands a timed routine to the player, and clears it once the Watch saved it',
   render(ui_());
   await held({ routines: [{ key: 'm', personId: 7, run, ended: Date.now(), startedOnWatch: true }] });
   expect(timed.clear).toHaveBeenCalledWith({ ended: true });
+});
+
+describe('a program', () => {
+  const workouts = [{ id: 11, week: 1, routineId: 4, name: 'Push' }, { id: 12, week: 1, routineId: 5, name: 'Legs' }];
+  const program = { id: 3, name: 'Strong Start', timesAround: 1, workouts, mine: { startedAt: '2026-12-20T10:00:00Z', entries: [] } };
+  const routine = (id, programId = null) => ({ id, name: `R${id}`, programId, exercises: [{ id: id * 10, exerciseId: 1 }] });
+  const slot = { programId: 3, lap: 1, week: 1, workoutId: 11 };
+  const counted = () => work.dispatchDurableWrite.mock.calls.filter(([, key]) => key[0] === PROGRAM_ENTRY_MUTATION_KEY[0]).map(([, , vars]) => vars);
+  beforeEach(() => client.setQueryData(queryKeys.programs(7), [program]));
+  afterEach(() => client.clear());
+
+  it('has its next workout first on the Watch, on the list or not, and once', async () => {
+    const sent = async (everyRoutine) => {
+      work.useRoutines.mockReturnValue({ routines: everyRoutine.filter((r) => r.programId == null), everyRoutine });
+      const view = render(ui_());
+      await held();
+      act(() => vi.advanceTimersByTime(500));
+      view.unmount();
+      return native.publishToWatch.mock.lastCall[0].plan.people[0].routines.map((r) => (r.nextIn ? [r.id, r.nextIn] : r.id));
+    };
+    expect(await sent([routine(6), routine(4, 3), routine(5, 3)])).toEqual([[4, 'Strong Start'], 6]);
+    expect(await sent([routine(6), routine(4), routine(5)])).toEqual([[4, 'Strong Start'], 6, 5]);
+    work.useRoutines.mockReturnValue({ routines: [], everyRoutine: [] });
+  });
+
+  // Started there, it counts as that workout, so it starts from that week's numbers.
+  it('has its next workout’s own numbers on the Watch, and the routine’s usual ones on every other', async () => {
+    const usual = { targetWeight: 135, targetUnit: 'kg', targetReps: 8, ownTarget: true };
+    const everyRoutine = [4, 5].map((id) => ({ ...routine(id), exercises: [{ id: id * 10, exerciseId: 1, ...usual }] }));
+    const week = (id) => ({ stepId: id * 10, targetWeight: 95, targetUnit: 'kg', targetReps: 6 });
+    client.setQueryData(queryKeys.programs(7), [{ ...program, workouts: workouts.map((w) => ({ ...w, targets: [week(w.routineId)] })) }]);
+    work.useRoutines.mockReturnValue({ routines: everyRoutine, everyRoutine });
+    render(ui_());
+    await held();
+    act(() => vi.advanceTimersByTime(500));
+    const sent = native.publishToWatch.mock.lastCall[0].plan.people[0].routines;
+    expect(sent.map((r) => [r.id, r.steps[0].aims[0].weight])).toEqual([[4, 95], [5, 135]]);
+    work.useRoutines.mockReturnValue({ routines: [], everyRoutine: [] });
+  });
+
+  it('counts its next workout when that was started on the Watch, and no other routine', async () => {
+    render(ui_());
+    const run = { key: 'a', routineId: 4, routineName: 'Push' };
+    await held({ routines: [{ key: 'm', personId: 7, run, timed: { seg: 2 }, startedOnWatch: true }] });
+    expect(app.applyWatchRoutine.mock.lastCall[0].run).toEqual({ ...run, program: slot });
+    expect(timed.takeFromWatch.mock.lastCall[0].run.program).toEqual(slot);
+
+  });
+
+  // The main case: done wholly on the Watch with the iPhone locked, so the page hears of it once, already ended.
+  const at = Date.parse('2026-12-24T12:00:00Z');
+  const ended = (key, routineId, over) => ({ key: `item-${key}`, personId: 7, run: { key, routineId, startedAt: new Date(at).toISOString() }, ended: at + 1000, startedOnWatch: true, ...over });
+  const set = (key, over) => ({ key: `set-${key}`, personId: 7, loggedAt: at + 500, routineRun: { key }, ...over });
+  const waitInTheQueue = () => work.dispatchDurableWrite.mockImplementation((c, mutationKey, variables) => {
+    c.getMutationCache().build(c, { mutationKey }, { status: 'pending', isPaused: true, variables });
+  });
+  afterEach(() => work.dispatchDurableWrite.mockReset());
+
+  it('counts one started and ended there, timed or not, with a set in it', async () => {
+    render(ui_());
+    await held({ sets: [set('a')], routines: [ended('a', 4)] });
+    await held({ sets: [set('b')], routines: [ended('b', 4, { timed: { seg: 3 } })] });
+    expect(counted()).toEqual([expect.objectContaining({ ...slot, key: 'a', kind: 'DONE' }), expect.objectContaining({ ...slot, key: 'b' })]);
+  });
+
+  it('counts none with nothing done in it, that wasn’t next, or that this page had and ended', async () => {
+    app.watchRunsByPerson = { 7: ['c'] };
+    render(ui_());
+    await held({ sets: [set('a', { undone: true })], routines: [ended('a', 4)] });
+    await held({ sets: [set('b')], routines: [ended('b', 5)] });
+    await held({ sets: [set('c')], routines: [ended('c', 4)] });
+    expect(counted()).toEqual([]);
+  });
+
+  it('counts two done one after the other, whichever order they come in, and a second offer as the same one', async () => {
+    waitInTheQueue();
+    render(ui_());
+    const second = ended('b', 5);
+    second.run.startedAt = new Date(at + 60_000).toISOString();
+    await held({ sets: [set('b'), set('a')], routines: [second, ended('a', 4)] });
+    expect(counted().map((e) => [e.key, e.workoutId])).toEqual([['a', 11], ['b', 12]]);
+    await held({ sets: [set('a')], routines: [ended('a', 4)] });
+    expect(new Set(counted().map((e) => e.key)).size).toBe(2); // the key is what counts once
+  });
+
+  it('keeps a program’s own routine on the Watch while it runs, although another is next by now', async () => {
+    const everyRoutine = [routine(6), routine(4, 3), routine(5, 3)];
+    work.useRoutines.mockReturnValue({ routines: [everyRoutine[0]], everyRoutine });
+    client.setQueryData(queryKeys.programs(7), [{ ...program, mine: { ...program.mine, entries: [{ key: 'x', kind: 'SKIPPED', lap: 1, workoutId: 11, happenedAt: '2026-12-24T11:00:00Z' }] } }]);
+    app.routinePlacesByPerson = { 7: { run: { key: 'a', routineId: 4 }, index: 0, loggedSteps: [] } };
+    render(ui_());
+    await held();
+    act(() => vi.advanceTimersByTime(500));
+    expect(native.publishToWatch.mock.lastCall[0].plan.people[0].routines.map((r) => r.id)).toEqual([5, 6, 4]);
+    work.useRoutines.mockReturnValue({ routines: [], everyRoutine: [] });
+  });
 });
 
 it('sends each saved set with its id and time, so the Watch knows the ones it logged', async () => {

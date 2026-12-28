@@ -41,8 +41,19 @@ five-day program is told "5 of 30 done" and about when they will finish.
 ## Doing one
 
 The next workout is the ordinary routine card, first on Log, started by the one start (`useRoutineStart`). The run
-remembers its slot (`run.program`), a family run for each person in it, and the end watcher or the timed review records
-it. Done from the Routines tab instead, a routine is only a routine: the program doesn't claim it.
+remembers its slot (`run.program`), and the end watcher or the timed review records it.
+
+**Which slot** (told to Nate on 2026-12-28, no answer yet): the workout tapped, for whoever tapped it. For anybody else in it, and for a routine
+started on its own (the Routines tab, Siri, the Watch), it is their own program's next workout when this routine is that,
+and nothing otherwise (`programEntries.js#nextWorkoutAs`). Never a later one in its place: the same routine can sit in
+several weeks, and somebody may do it on purpose outside the program. "Not done after all" takes it back.
+
+**The Watch** is sent the next workout first among the routines, on the Routines list or not (`WatchSync.jsx`), with
+"Next in" and the program's name under it (`nextIn`; decided by Nate, 2026-12-28). A routine
+done there with the iPhone locked arrives once, already ended, so its slot is worked out then, the oldest run first.
+Accepted, because each is rare and "Mark as done" puts it right: if the same routine was done on another device meanwhile,
+the slot is what this device thought was next; and a device that has never held the programs list counts nothing. If what is next
+changes before the iPhone has heard of a start, the Watch is without that routine until it has.
 
 The workout that finishes a program ends on the program's card instead of the workout's: how many, how long, and what
 got heavier between the first time and the last. It finds each workout's sets in History by routine and time, because
@@ -97,6 +108,9 @@ being cut down: "Easy week", and 4 × 6–8 in week 1 where week 4 is 2 × 8 and
 - Each person has their own rows. The sets and reps of whoever plans the program are also the week's plan
   (`program_workout_plan`, V227): the Target of anybody else doing it who has no reps of their own, in the family or
   from a link (Nate, 2026-12-28). The rules are a routine's, in `data-model-reference.md`, "A plan's sets and reps".
+- **In a run together, everybody has the numbers of the workout it is for them** (`playSteps.js#routinesDoing`), since
+  two people can be at different weeks. The Watch gets the next workout with its week's numbers, because starting it
+  there counts as that workout.
 - The target of the day is still written down when a run opens (`routine_run_targets`), from the week's numbers.
 - A run says which workout it is (`programWorkoutId`), so the server can tell. An older app doesn't, and does the
   routine with its usual targets.

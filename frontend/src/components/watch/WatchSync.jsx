@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useIsRestoring, useQueries, useQueryClient } from '@tanstack/react-query';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
@@ -19,13 +19,14 @@ import { endWorkoutNow } from '../../lib/endWorkout';
 import { forgetWatchSets, listenForWatch, openOnWatch, publishToWatch } from '../../lib/native';
 import { withQueuedChanges } from '../../lib/offlineSetEdits';
 import { outboxRestored } from '../../lib/outboxPersistence';
-import { finishProgramWorkout } from '../../lib/programEntries';
+import { finishProgramWorkout, nextWorkoutAs, runSlot } from '../../lib/programEntries';
 import { END_ROUTINE_RUN_MUTATION_KEY, dispatchDurableWrite } from '../../lib/queryClient';
 import { onHealthSavingChange, readHealthSaving } from '../../lib/healthSaving';
 import { isTempExerciseId } from '../../lib/exerciseIdMap';
 import { resolveSetId } from '../../lib/setIdMap';
 import { isBehind, takeWatchEdits, takeWatchSets, watchTempId, withSavedSets } from '../../lib/watchSets';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
+import { planOf } from '../../utils/programPlan';
 import { isRestTimerExpired, resolveRestTargetSeconds } from '../../utils/restTarget';
 import { routineForSlot } from '../../utils/programNumbers';
 import { routineAsDone } from '../../utils/stepAlternatives';
@@ -49,8 +50,10 @@ export default function WatchSync() {
   const [installed, setInstalled] = useState(false);
   const login = `${account?.id}:${user?.id}`;
   const take = useTakeFromWatch(login);
+  const isRestoring = useIsRestoring();
 
   useEffect(() => {
+    if (isRestoring) return undefined; // which program workout a routine was is read from the lists being restored
     let stopped = false;
     const stopListening = listenForWatch((held) => {
       setInstalled(held.installed === true);
@@ -64,7 +67,7 @@ export default function WatchSync() {
       stopped = true;
       stopListening();
     };
-  }, [take]);
+  }, [take, isRestoring]);
 
   if (!installed) return null;
   return <WatchPlan login={login} people={(people ?? []).filter((p) => canWritePerson(p.id))} account={account} unit={account?.defaultUnit || 'lb'} />;
@@ -89,13 +92,21 @@ function useTakeFromWatch(login) {
     // once, but doesn't say when). Killed in between, native offers them again, which is harmless.
     if (taken.length) setTimeout(() => forgetWatchSets(taken), FORGET_AFTER_MS);
 
-    for (const routine of held.routines ?? []) {
+    // Oldest first: what the first one finished decides what is next in their program for the second.
+    const inOrder = [...(held.routines ?? [])].sort((a, b) => Date.parse(a.run.startedAt) - Date.parse(b.run.startedAt) || 0);
+    for (const routine of inOrder) {
       const { personId, run, ended, timeZone } = routine;
+      const own = app.routinePlacesByPerson?.[personId]?.run;
+      const here = own?.key === run.key ? own : app.timedPlay.run?.people?.find((p) => p.runKey === run.key);
+      // A run this page has had before and no longer has was ended here.
+      const isNew = routine.startedOnWatch && !(app.watchRunsByPerson?.[personId] ?? []).includes(run.key);
+      // Started there, it counts in their program as one started here does (useRoutineStart).
+      const program = here ? here.program : isNew ? nextWorkoutAs(queryClient, personId, run.routineId) : null;
+      const counted = program ? { ...run, program } : run;
       if (!ended) {
-        // A run this page has had before and no longer has was ended here: only a new one opens the player.
-        const isNew = routine.startedOnWatch && !(app.watchRunsByPerson?.[personId] ?? []).includes(run.key);
-        app.applyWatchRoutine(routine);
-        if (routine.timed) app.timedPlay.takeFromWatch({ personId, run, state: routine.timed, timeZone, isNew });
+        app.applyWatchRoutine(counted === run ? routine : { ...routine, run: counted });
+        // Only a new one opens the player.
+        if (routine.timed) app.timedPlay.takeFromWatch({ personId, run: counted, state: routine.timed, timeZone, isNew });
         continue;
       }
       // With the time it ended on the Watch. AppStateContext's own watcher queues a second end when the
@@ -103,9 +114,8 @@ function useTakeFromWatch(login) {
       dispatchDurableWrite(queryClient, END_ROUTINE_RUN_MUTATION_KEY, {
         personId, key: run.key, routineName: run.routineName ?? null, endedAt: new Date(ended).toISOString(),
       });
-      const slot = app.routinePlacesByPerson?.[personId]?.run?.program ?? app.timedPlay.run?.people?.find((p) => p.runKey === run.key)?.program;
-      if (slot && sets.some((set) => set.routineRun?.key === run.key && !set.undone)) {
-        finishProgramWorkout(queryClient, personId, { key: run.key, routineName: run.routineName, program: slot }, new Date(ended).toISOString());
+      if (program && sets.some((set) => set.routineRun?.key === run.key && !set.undone)) {
+        finishProgramWorkout(queryClient, personId, { key: run.key, routineName: run.routineName, program }, new Date(ended).toISOString());
       }
       app.endRoutineFor(personId, run.key);
       // Saved or thrown away on the Watch, so there is nothing left to review here.
@@ -225,9 +235,13 @@ function WatchPersonPart({ person, unit, playsTimed, place, peopleCount, onPart 
   const { people } = useAuth();
   const colorOf = usePlayPeople();
   const { routines: listed, everyRoutine } = useRoutines(person.id);
-  // One from a program is on no list, but the Watch still needs it while it is running.
+  // Their program's next workout comes first, as it does on Log. One from a program is on no list, but the Watch
+  // still needs it while it is running.
+  const { active: program } = usePrograms(person.id);
+  const upNext = program && planOf(program).next;
+  const next = upNext && everyRoutine.find((r) => String(r.id) === String(upNext.workout.routineId));
   const running = place && everyRoutine.find((r) => r.programId != null && String(r.id) === String(place.run?.routineId));
-  const routines = running ? [...listed, running] : listed;
+  const routines = [...new Set([next, ...listed, running])].filter(Boolean);
   const { exercises } = useExercises();
   const { exercises: theirs } = usePersonExercises(person.id);
   const { run: played, following } = useTimedPlay();
@@ -258,14 +272,19 @@ function WatchPersonPart({ person, unit, playsTimed, place, peopleCount, onPart 
   const exerciseOf = (id) => (exercises ?? []).find((e) => String(e.id) === String(id));
   const timed = watchTimedFor(played, place?.run?.key, { personId: person.id, unit, exerciseOf, following, nameOf: (id) => (people ?? []).find((p) => p.id === id)?.name });
   const { programs } = usePrograms(person.id);
-  // The routine under way as they do it today: the week's own numbers from a program, and swaps included.
-  const asDone = place ? routines.map((r) => (String(r.id) === String(place.run?.routineId) ? routineAsDone(routineForSlot(r, place.run?.program, programs), place.swaps) : r)) : routines;
+  // The routine under way as they do it today: the week's own numbers from a program, and swaps included. Their next
+  // workout has its week's numbers too, since starting it there counts as that workout.
+  const asDone = routines.map((r) => {
+    if (place && String(r.id) === String(place.run?.routineId)) return routineAsDone(routineForSlot(r, place.run?.program, programs), place.swaps);
+    return r === next ? routineForSlot(r, runSlot(program.id, upNext), programs) : r;
+  });
   const part = JSON.stringify(watchPerson({
     person, unit, color: colorOf(person.id).color, active: place, timed, routines: asDone, history, session,
     entries: withSavedSets(entries, saved, updatedAt),
     notes: Object.fromEntries(theirs.filter((e) => e.note).map((e) => [e.id, e.note])),
     exercises: exercises ?? [], favorites: theirs.filter((e) => e.isFavorite).map((e) => e.id),
     starters: starterExercises(exercises).map((e) => e.id), playsTimed, peopleCount,
+    nextIn: next ? { routineId: next.id, name: program.name } : null,
   }));
   useEffect(() => onPart(person.id, JSON.parse(part)), [onPart, person.id, part]);
   return null;

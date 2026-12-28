@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../api/queryKeys';
+import { nextWorkoutAs } from '../lib/programEntries';
 import { dispatchDurableWrite, START_WORKOUT_MUTATION_KEY } from '../lib/queryClient';
 import { isSessionEnded } from '../lib/endedSessions';
 import { useAuth } from './AuthContext';
@@ -486,7 +487,7 @@ export function TimedPlayProvider({ children }) {
   // WatchSync.jsx). Taken as it is there: both run on the same wall clock. Never over another run on this
   // device, and `isNew` only for one this device hasn't seen, so a late answer can't bring back a saved one.
   const takeFromWatch = useCallback(
-    ({ personId, run: { key, routineId, routineName, startedAt, groupKey }, state, timeZone, isNew }) =>
+    ({ personId, run: { key, routineId, routineName, startedAt, groupKey, program }, state, timeZone, isNew }) =>
       update((current) => {
         if (current) return isTheirsAlone(current, personId, key) && !isFollowing(current) ? withWatchState(current, personId, state) : current;
         const routine = isNew && (queryClient.getQueryData(queryKeys.routines(personId)) ?? []).find((r) => String(r.id) === String(routineId));
@@ -496,7 +497,7 @@ export function TimedPlayProvider({ children }) {
           routineId,
           routineName: routineName ?? routine.name,
           steps: watchSteps(routine, personId),
-          people: [{ personId, runKey: key, groupKey: groupKey ?? null, startedAt, timeZone, freshWorkout: false }],
+          people: [{ personId, runKey: key, groupKey: groupKey ?? null, startedAt, timeZone, freshWorkout: false, ...(program ? { program } : {}) }],
           now: state.startedAt,
           rounds: roundsOf(routine),
           roundRest: { seconds: routine.roundRestSeconds ?? null, untilReady: routine.roundRestUntilReady === true },
@@ -566,6 +567,7 @@ export function TimedPlayProvider({ children }) {
           freshWorkout,
           timeZone,
           starterName: view.starterName,
+          program: picked ? picked.program : nextWorkoutAs(queryClient, personId, snapshot.routineId),
           now,
         }),
       );

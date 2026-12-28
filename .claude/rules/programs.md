@@ -22,6 +22,8 @@ Story, words and reasons: `docs/architecture/programs.md`. Behind `EarlyAccessFe
   read the queue over it (`usePrograms`). Starting, stopping and training days are online-only.
 - **A finished workout's entry carries its RUN's key**, so the end watcher and the timed review can both say it and it
   counts once. Only a run with something done in it counts.
+- **A routine counts as each person's OWN next workout, or as nothing** (`programEntries.js#nextWorkoutAs`), however it was
+  started; only the workout tapped on a program's page or card is taken as tapped, for the one who tapped it.
 - `record` on the server refuses only what could never be right. A program deleted since is quietly nothing: a queued
   write must not block the queue.
 - **Nothing is ever late.** A training day only says which day the next workout falls on.

@@ -87,8 +87,8 @@ public class RoutineService {
         Person person = personService.requireVisiblePerson(personId, access);
         List<Routine> routines = new ArrayList<>(listOrder.listFor(access, person));
         if (withPrograms) {
-            routines.addAll(listOrder.withCollections(routineRepository.findInProgramsOf(person.getId(), access.accountId(),
-                    access.membersSeeEveryone())));
+            routines.addAll(listOrder.withCollections(routineRepository.findInProgramsOf(person.getId(),
+                    access.accountId(), access.membersSeeEveryone())));
         }
         return view(access, person, routines);
     }
