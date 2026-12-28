@@ -44,7 +44,7 @@ describe('the program workout a routine counts as', () => {
   const done = (workoutId) => ({ key: `d${workoutId}`, kind: 'DONE', lap: 1, week: 1, workoutId, happenedAt: `2026-12-21T10:00:${workoutId}Z` });
   const as = (routineId) => nextWorkoutAs(client, 7, routineId);
 
-  // Decided 2026-12-28 (routine-program-gaps): only what is next, never a later one in its place.
+  // Only what is next, never a later one in its place (docs/architecture/programs.md).
   it('is their next one, only when this routine is it', () => {
     client.setQueryData(queryKeys.programs(7), doing());
     expect(as(4)).toEqual({ programId: 3, lap: 1, week: 1, workoutId: 11 });

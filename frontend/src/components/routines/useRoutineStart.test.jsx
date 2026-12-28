@@ -361,7 +361,7 @@ describe('useRoutineStart', () => {
     });
   });
 
-  // Nate's household, 2026-12-28: two people at different places of one program.
+  // Two people can be at different places of one program.
   it('counts for each person as their own next workout, and for nobody as a later one', () => {
     const at = (entries) => [{
       id: 3, timesAround: 1, workouts: [{ id: 21, week: 1, routineId: 4 }, { id: 22, week: 2, routineId: 6 }, { id: 23, week: 3, routineId: 4 }],
