@@ -98,10 +98,17 @@ const HERO_WIDTH = 0.6;
 const HERO_GAP = 8;
 const HERO_BESIDE_WIDTH = 0.42;
 
+// A box's height to the fraction of a pixel. offsetHeight and clientHeight round, and at 125% scaling on
+// Windows the rounding was the picture's own pixel: it grew and shrank by one forever, and the page's
+// scrollbar flashed with it (hands-on regression, 2026-12-28).
+function heightOf(el) {
+  return parseFloat(getComputedStyle(el).height) || 0;
+}
+
 // How far a page has grown past the one screen it is laid out for (.player's min-height), in px.
 function overflowOf(page) {
   const oneScreen = parseFloat(getComputedStyle(page).minHeight);
-  return Number.isFinite(oneScreen) ? Math.max(0, page.offsetHeight - oneScreen) : 0;
+  return Number.isFinite(oneScreen) ? Math.max(0, heightOf(page) - oneScreen) : 0;
 }
 
 export default function TimedPlayer() {
@@ -463,14 +470,16 @@ function useHeroRoom(ref, takenRef, beside) {
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
     const page = el.closest('.player');
     const stage = el.parentElement;
+    // One pixel more is not worth a new size, and could be the last one's own rounding coming back.
+    const settle = (px) => setRoom((now) => (px >= now && px < now + 2 ? now : Math.floor(px)));
     const measure = () => {
       if (beside) {
-        const height = stage.clientHeight - overflowOf(page) - HERO_GAP;
-        setRoom(Math.floor(Math.max(HERO_MIN, Math.min(height, stage.clientWidth * HERO_BESIDE_WIDTH, HERO_MAX))));
+        const height = heightOf(stage) - overflowOf(page) - HERO_GAP;
+        settle(Math.max(HERO_MIN, Math.min(height, stage.clientWidth * HERO_BESIDE_WIDTH, HERO_MAX)));
         return;
       }
-      const height = el.clientHeight * 2 + takenRef.current - HERO_GAP - overflowOf(page);
-      setRoom(Math.max(0, Math.floor(Math.min(height, el.clientWidth * HERO_WIDTH, HERO_MAX))));
+      const height = heightOf(el) * 2 + takenRef.current - HERO_GAP - overflowOf(page);
+      settle(Math.max(0, Math.min(height, el.clientWidth * HERO_WIDTH, HERO_MAX)));
     };
     measure();
     const observer = new ResizeObserver(measure);

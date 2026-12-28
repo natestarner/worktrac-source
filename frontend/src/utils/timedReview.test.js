@@ -20,6 +20,7 @@ import {
   setsToSave,
   splitWeight,
   splitsWeight,
+  swapRounds,
 } from './timedReview';
 import { catchUp, createRun, done, REVIEW } from './timedPlay';
 
@@ -375,5 +376,24 @@ describe('the switch for a different weight each round', () => {
     const plan = { ...run, steps: [step(1, null, 15), step(2, 5, 10)] };
     const rows = reviewRows(plan, 7, { exerciseOf: () => ({ loadType: 'bodyweight' }) });
     expect(lineText(reviewLines(rows)[0]).text).toBe('BW×15, 5×10 kg');
+  });
+});
+
+describe('swapRounds', () => {
+  const run = reviewed({ 1: { 7: did(52, T0 + 100_000) } });
+  const squat = { exerciseId: 2, exerciseName: 'Goblet Squat', trackingType: 'strength' };
+  const curl = { exerciseId: 4, exerciseName: 'Curl', trackingType: 'strength' };
+  const rowOf = (r) => reviewRows(r, 7, { exerciseOf, defaultUnit: 'lb' })[1];
+
+  it('drops the numbers typed for the exercise it was, and keeps them when it is the same one', () => {
+    const typed = editRow(run, 7, 1, { weight: 70, reps: 9 });
+    expect(rowOf(swapRounds(typed, 7, [1], squat))).toMatchObject({ exerciseId: 2, weight: 70, reps: 9 });
+
+    const other = editRow(swapRounds(typed, 7, [1], curl), 7, 1, { weight: 30, reps: 8 });
+    expect(rowOf(other)).toMatchObject({ exerciseId: 4, weight: 30, reps: 8 });
+    // Done again on the curl, for its "Keep for next time" switch alone.
+    expect(rowOf(swapRounds(other, 7, [1], curl))).toMatchObject({ exerciseId: 4, weight: 30, reps: 8 });
+    // Back to the squat: the curl's numbers go.
+    expect(rowOf(swapRounds(other, 7, [1], squat))).toMatchObject({ exerciseId: 2, weight: 50, reps: 12 });
   });
 });

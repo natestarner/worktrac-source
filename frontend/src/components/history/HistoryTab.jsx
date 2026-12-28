@@ -632,7 +632,12 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
         <HistoryWindowEnding plan={account?.plan} historyWindow={historyWindow} />
       )}
 
-      {showPastSessionModal && <PastSessionModal onClose={() => setShowPastSessionModal(false)} />}
+      {showPastSessionModal && (
+        <PastSessionModal
+          day={filter.dateRange?.from === filter.dateRange?.to ? filter.dateRange?.from : null}
+          onClose={() => setShowPastSessionModal(false)}
+        />
+      )}
 
       {/* The ··· menu (Duet loop 4): the two actions that were buttons over the list. */}
       {/* Offline both rows are greyed out by OfflineDisabledWrap, whose reason is only a title tooltip a

@@ -16,6 +16,7 @@ import { addSharedRoutine } from '../../api/shared';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
 import Modal from '../shared/Modal';
+import PersonCircle from '../shared/PersonCircle';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { IconPlus } from '../shared/icons';
 import { LOG_PATH } from '../log/searchRoute';
@@ -259,7 +260,10 @@ function AddBar({ code, name, onHandOff, hereFor }) {
                   add(person.id);
                 }}
               >
-                <span>{person.name}</span>
+                <span>
+                  <PersonCircle personId={person.id} size={30} />
+                  {person.name}
+                </span>
               </button>
             ))}
           </div>
