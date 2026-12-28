@@ -2148,6 +2148,10 @@ export default function HelpTab() {
             client writing their own check-in has no such box &mdash; nobody hides something from
             themselves.
           </p>
+          <p>
+            Tags have no such box. A client sees the tags on their own routines and exercises, and never the
+            rest of yours, so keep anything only you should read in a check-in instead.
+          </p>
         </Note>
 
         <Note title="Who has stopped showing up">

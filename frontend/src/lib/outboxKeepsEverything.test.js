@@ -255,3 +255,30 @@ it('keeps a stored set whose number in the queue was given out again, because th
   await restoreOutbox(client); // and still never the same one twice
   expect(held(client)).toHaveLength(2);
 });
+
+it('has everything a review saved on the phone in one save, however much it was', async () => {
+  const { client } = openPage(ALEX);
+  const sets = Array.from({ length: 40 }, (_, i) => `s${i}`);
+  const saved = [];
+  const { put: realPut } = IDBObjectStore.prototype;
+  const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function record(value, key) {
+    if (String(key).startsWith('worktrac-outbox:')) saved.push(names(value.mutations));
+    return realPut.call(this, value, key);
+  });
+  sets.forEach((name) => log(client, name));
+  await vi.waitFor(async () => expect(await onDisk(ALEX)).toEqual(sets));
+  await settle();
+  put.mockRestore();
+  expect(saved[0]).toEqual(sets);
+  expect(saved.length).toBeLessThan(5);
+});
+
+it('saves the newest queue at once when the page is going away, without waiting for a save under way', async () => {
+  const { client } = openPage(ALEX);
+  log(client, 'one');
+  await settle(0);
+  log(client, 'two');
+  window.dispatchEvent(new Event('pagehide'));
+  await settle();
+  expect(await onDisk(ALEX)).toEqual(['one', 'two']);
+});

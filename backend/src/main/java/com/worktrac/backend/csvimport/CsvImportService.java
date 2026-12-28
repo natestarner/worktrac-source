@@ -13,7 +13,6 @@ import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.quota.QuotaService;
-import com.worktrac.backend.sessionexercisenote.SessionExerciseNote;
 import com.worktrac.backend.sessionexercisenote.SessionExerciseNoteRepository;
 import com.worktrac.backend.user.User;
 import com.worktrac.backend.user.UserRepository;
@@ -30,6 +29,8 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -57,9 +58,9 @@ import java.util.Set;
 //     docs/incidents/2026-08-01-email-blind-spots-and-delete-timeout.md, where the client giving
 //     up did not stop the transaction behind it.
 //
-//   - What it cannot catch is two commits of the same file racing each other: under RCSI both read
-//     a clean slate and both insert. The guard is the UI disabling the button while a commit is in
-//     flight; the recovery is undo.
+//   - Two commits for one person take turns on that person's lock, taken before anything is read. The
+//     app stops waiting after 60 seconds while the server carries on, so "try again" can arrive with the
+//     first still running; without the lock both read a clean slate and both insert.
 //
 // PR detection is deliberately skipped. WorkoutSetService.insertSetAndDetectPr runs two StatsService
 // queries per set for an isPR flag used only by the celebration overlay -- History, PRs and Trends
@@ -71,8 +72,8 @@ public class CsvImportService {
 
     private static final Logger log = LoggerFactory.getLogger(CsvImportService.class);
 
-    // Flushed in chunks so a large file doesn't build one enormous persistence context. The row
-    // cap in CsvImportParser is what actually bounds the transaction; this keeps memory flat.
+    // Sent to the database in chunks (ImportRowWriter), so a large file is not one enormous request. The
+    // row cap in CsvImportParser is what actually bounds the transaction.
     private static final int BATCH_SIZE = 500;
 
     private final PersonService personService;
@@ -84,6 +85,7 @@ public class CsvImportService {
     private final WorkoutSessionRepository workoutSessionRepository;
     private final WorkoutSetRepository workoutSetRepository;
     private final SessionExerciseNoteRepository sessionExerciseNoteRepository;
+    private final ImportRowWriter importRowWriter;
     private final PersonExerciseService personExerciseService;
     private final ImportBatchRepository importBatchRepository;
     private final QuotaService quotaService;
@@ -97,7 +99,7 @@ public class CsvImportService {
                              WorkoutSessionRepository workoutSessionRepository,
                              WorkoutSetRepository workoutSetRepository,
                              SessionExerciseNoteRepository sessionExerciseNoteRepository,
-                             PersonExerciseService personExerciseService,
+                             ImportRowWriter importRowWriter, PersonExerciseService personExerciseService,
                              ImportBatchRepository importBatchRepository, QuotaService quotaService,
                              MuscleNames muscleNames, ExerciseMuscleWriter exerciseMuscleWriter, Clock clock) {
         this.personService = personService;
@@ -109,6 +111,7 @@ public class CsvImportService {
         this.workoutSessionRepository = workoutSessionRepository;
         this.workoutSetRepository = workoutSetRepository;
         this.sessionExerciseNoteRepository = sessionExerciseNoteRepository;
+        this.importRowWriter = importRowWriter;
         this.personExerciseService = personExerciseService;
         this.importBatchRepository = importBatchRepository;
         this.quotaService = quotaService;
@@ -128,6 +131,7 @@ public class CsvImportService {
     @Transactional
     public ImportPreviewDto commit(AccountAccess access, Long personId, ImportRequest request) {
         Person person = personService.requireWritablePerson(personId, access);
+        workoutSessionRepository.lockPersonForLiveSession(personId);
         Account account = accountRepository.getReferenceById(access.accountId());
         Plan plan = plan(access.accountId(), person, account, request);
 
@@ -299,15 +303,22 @@ public class CsvImportService {
         // are edited in Customize, by whoever may (never by an old file).
         Map<Long, ParsedImport.ParsedRow> createdMuscles = new LinkedHashMap<>();
         Set<Long> created = new LinkedHashSet<>();
-        List<WorkoutSet> pending = new ArrayList<>();
-        int sessionNotesApplied = 0;
+        List<ImportRowWriter.SetRow> pending = new ArrayList<>();
+        List<ImportRowWriter.NoteRow> notes = new ArrayList<>();
+        Set<List<Long>> noted = new HashSet<>();
+
+        // Every new workout first, together, so each set knows the one it belongs to. Only these carry
+        // the import's stamp: one it merely appends to must not, or undo would delete a workout that was
+        // already there.
+        Iterator<Long> newSessionIds = importRowWriter.writeSessions(person.getId(), batch.getId(),
+                plan.sessions().stream().filter(planned -> planned.appendToSessionId() == null)
+                        .map(planned -> newSession(person, planned)).toList(),
+                clock.instant()).iterator();
 
         for (PlannedSession planned : plan.sessions()) {
-            WorkoutSession session = planned.appendToSessionId() != null
-                    ? workoutSessionRepository.getReferenceById(planned.appendToSessionId())
-                    : workoutSessionRepository.save(newSession(person, planned, batch));
+            boolean appended = planned.appendToSessionId() != null;
+            Long sessionId = appended ? planned.appendToSessionId() : newSessionIds.next();
 
-            Map<Long, Exercise> exercisesInSession = new LinkedHashMap<>();
             Map<Long, String> sessionNotes = new LinkedHashMap<>();
 
             for (ParsedImport.ParsedRow row : planned.rows()) {
@@ -326,7 +337,7 @@ public class CsvImportService {
                     createdMuscles.put(exercise.getId(), row);
                 }
 
-                WorkoutSet set = new WorkoutSet(session, person, exercise, row.weight(), row.reps(),
+                WorkoutSet set = new WorkoutSet(null, person, exercise, row.weight(), row.reps(),
                         row.durationSeconds(), row.unit(), row.restSeconds(), row.createdAt(), null);
                 // Restored, like rest and created_at: what the review recorded, through the one
                 // normaliser the review's own save uses, so a fact the set can't carry is dropped.
@@ -335,13 +346,11 @@ public class CsvImportService {
                         timed.repsNotRecorded());
                 set.recordDistance(row.distance());
                 set.setWarmup(row.warmup());
-                set.setImportBatchId(batch.getId());
-                pending.add(set);
+                pending.add(new ImportRowWriter.SetRow(sessionId, set));
                 if (pending.size() >= BATCH_SIZE) {
-                    flush(pending);
+                    flush(person, batch, pending);
                 }
 
-                exercisesInSession.putIfAbsent(exercise.getId(), exercise);
                 if (row.sessionNote() != null) {
                     sessionNotes.putIfAbsent(exercise.getId(), row.sessionNote());
                 }
@@ -350,20 +359,19 @@ public class CsvImportService {
             }
 
             for (Map.Entry<Long, String> note : sessionNotes.entrySet()) {
-                Exercise exercise = exercisesInSession.get(note.getKey());
                 // Never overwrite: a note already on this workout was written by the person, and
-                // the file cannot know it was replaced since.
-                if (sessionExerciseNoteRepository
-                        .findBySession_IdAndExercise_Id(session.getId(), exercise.getId()).isPresent()) {
+                // the file cannot know it was replaced since. A workout this import made has none yet.
+                // Two of the file's workouts can rejoin the same one, so what is about to be written counts.
+                if (appended && (noted.contains(List.of(sessionId, note.getKey())) || sessionExerciseNoteRepository
+                        .findBySession_IdAndExercise_Id(sessionId, note.getKey()).isPresent())) {
                     continue;
                 }
-                SessionExerciseNote saved = sessionExerciseNoteRepository.save(
-                        new SessionExerciseNote(session, exercise, note.getValue()));
-                saved.setImportBatchId(batch.getId());
-                sessionNotesApplied++;
+                noted.add(List.of(sessionId, note.getKey()));
+                notes.add(new ImportRowWriter.NoteRow(sessionId, note.getKey(), note.getValue()));
             }
         }
-        flush(pending);
+        flush(person, batch, pending);
+        importRowWriter.writeSessionNotes(batch.getId(), notes, clock.instant());
 
         if (!createdMuscles.isEmpty()) {
             Map<String, String> vocabulary = muscleNames.namesByCode();
@@ -373,7 +381,7 @@ public class CsvImportService {
         }
 
         Written written = new Written();
-        written.sessionNotesApplied = sessionNotesApplied;
+        written.sessionNotesApplied = notes.size();
         for (Personalization p : personalization.values()) {
             if (!p.hasAnything()) {
                 continue;
@@ -395,25 +403,19 @@ public class CsvImportService {
         return written;
     }
 
-    private void flush(List<WorkoutSet> pending) {
-        if (pending.isEmpty()) {
-            return;
-        }
-        workoutSetRepository.saveAll(pending);
+    private void flush(Person person, ImportBatch batch, List<ImportRowWriter.SetRow> pending) {
+        importRowWriter.writeSets(person.getId(), batch.getId(), pending);
         pending.clear();
     }
 
     // ⚠️ endedAt is never left null. WorkoutSessionService.getLiveSession takes the person's first
     // session with a null endedAt, so an imported 2019 workout with an open end would become their
     // live session and quietly swallow the next set they logged.
-    private WorkoutSession newSession(Person person, PlannedSession planned, ImportBatch batch) {
+    private WorkoutSession newSession(Person person, PlannedSession planned) {
         WorkoutSession session = new WorkoutSession(person, planned.source().startedAt(), planned.source().manual(),
                 planned.source().timeZone());
         session.setEndedAt(planned.source().endedAt());
         session.setLastActivityAt(planned.source().endedAt());
-        // Only a session the import CREATED carries the stamp. One it merely appended to must not,
-        // or undo would delete a workout that was already there.
-        session.setImportBatchId(batch.getId());
         return session;
     }
 

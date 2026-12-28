@@ -21,6 +21,7 @@ import { cancelButtonStyle } from './ConfirmDialog';
 import Button from './Button';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { mayDescribeExercise } from '../../utils/exerciseOwnership';
+import { CLIENTS_SEE_TAGS } from '../../utils/tagWords';
 
 // One place to personalize an exercise: rename/delete (your own exercises only), which of the
 // account's tags are applied to it (for this person), and the custom setup fields they've added.
@@ -61,7 +62,7 @@ export default function ConfigureExerciseModal({
   // exercise: they change this screen's own numbers, so unlike everything else here they work offline.
   distance = null,
 }) {
-  const { isMember, isOwner, ownerName } = useAccountAccess();
+  const { isMember, isOwner, ownerName, hasPrivateClients } = useAccountAccess();
   const { account } = useAuth();
   const isHousehold = !!exercise && !exercise.isGlobal;
   // Chrome only, and it MUST fail open. `renamable` is undefined on a DTO cached before this field
@@ -591,6 +592,11 @@ export default function ConfigureExerciseModal({
       {tagLimitHit && (
         <p role="status" style={{ margin: '-12px 0 20px', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
           Up to {FIELD_LIMITS.maxTagsPerExercise} tags on one exercise. Take one off to add another.
+        </p>
+      )}
+      {hasPrivateClients && !tagLimitHit && (
+        <p style={{ margin: '-12px 0 20px', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
+          {CLIENTS_SEE_TAGS}
         </p>
       )}
 
