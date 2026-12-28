@@ -22,7 +22,8 @@ Each rule's full story, measurements and reproductions are in `docs/architecture
   untagged. Parity specs take `critical: true` or a list of modes.
 - Changed specs are selected by FILE (`select-changed-e2e.sh`), never `--only-changed`, and burn in 3
   times. Fix a burn-in flake warning then. No "new" tag; never `--grep-invert @critical`.
-- E2E never runs in this repo's PR CI.
+- E2E never runs in this repo's PR CI, except the older App Store versions against a backend PR's own server
+  (`older-app.yml`, reports only; `api-compatibility.md`).
 
 ## Running
 

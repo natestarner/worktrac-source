@@ -213,3 +213,14 @@ three things follow (the enforceable version is `.claude/rules/api-compatibility
 3. **Queued writes outlive the code that queued them.** The outbox survives a store update, so the
    new build must replay what the old one queued, under the same keys with the same variables.
    `lib/outboxCompatibility.test.js` pins every key ever shipped.
+
+**How it is checked** (issue #428, 2026-12-28). `scripts/older-app.sh` takes a version from
+`e2e/older-app/versions.txt`, checks out the commit its App Store build was made from, and runs that app and its
+own `@critical` tests against today's server; `older-app.yml` does so for every listed version on a backend PR.
+Replaying recorded requests was the other choice, but a recording goes stale and says nothing about what the app
+does with the answer. `e2e/older-app/household-on-two-versions.spec.ts` covers what no version's own tests can: one
+person on today's app and another on an older one. Its first run found that 2.4.0, saving a routine with several
+circuits, removed each round's planned target. An old version's own test can fail because something was changed on
+purpose; leave it out in `e2e/older-app/playwright.config.ts` with the reason.
+
+It is the version's web app in Chromium: not the iPhone's own parts, and not Safari's engine.

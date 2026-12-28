@@ -1,0 +1,8 @@
+# App Store versions people may still have: version, build, the commit it was built from.
+# scripts/older-app.sh runs each one's own app and tests against today's server.
+#
+# Add a line when a version goes live in the App Store. Take one away only once
+# NATIVE_MIN_SUPPORTED_BUILD is past its build and the logs show nobody on it
+# (.claude/rules/api-compatibility.md).
+2.4.0 97 b625783b17b278d6415a86f7b82cdf909ddbe640
+2.3.0 77 ab7d5450e1f68c17e15191f439c8a65ac30d096e
