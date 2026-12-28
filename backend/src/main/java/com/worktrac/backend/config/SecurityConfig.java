@@ -86,6 +86,7 @@ public class SecurityConfig {
                                 "/api/auth/test/member",
                                 "/api/auth/test/member-visibility",
                                 "/api/auth/test/early-access",
+                                "/api/auth/test/creator",
                                 "/api/auth/test/pending-invite",
                                 "/api/auth/test/pending-secure-link",
                                 // Test-only stand-in for Apple/Google tokens; same two gates as

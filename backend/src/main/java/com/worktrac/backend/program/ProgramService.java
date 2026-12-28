@@ -6,6 +6,8 @@ import com.worktrac.backend.account.EarlyAccessFeature;
 import com.worktrac.backend.common.ConflictException;
 import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
+import com.worktrac.backend.cover.CoverDto;
+import com.worktrac.backend.cover.Covers;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.MemberPersonName;
@@ -68,12 +70,13 @@ public class ProgramService {
     private final AccountRepository accountRepository;
     private final AccountMembershipRepository membershipRepository;
     private final QuotaService quotaService;
+    private final Covers covers;
     private final Clock clock;
 
     public ProgramService(ProgramRepository programRepository, ProgramPersonRepository programPersonRepository,
                           ProgramEntryRepository entryRepository, ProgramRoutines programRoutines,
                           ProgramTargets programTargets, PersonService personService, AccountRepository accountRepository,
-                          AccountMembershipRepository membershipRepository, QuotaService quotaService, Clock clock) {
+                          AccountMembershipRepository membershipRepository, QuotaService quotaService, Covers covers, Clock clock) {
         this.programRepository = programRepository;
         this.programPersonRepository = programPersonRepository;
         this.entryRepository = entryRepository;
@@ -83,6 +86,7 @@ public class ProgramService {
         this.accountRepository = accountRepository;
         this.membershipRepository = membershipRepository;
         this.quotaService = quotaService;
+        this.covers = covers;
         this.clock = clock;
     }
 
@@ -132,6 +136,8 @@ public class ProgramService {
         Map<Long, Program> sources = sourceIds.isEmpty() ? Map.of()
                 : programRepository.findSharedByIdIn(sourceIds).stream()
                         .collect(Collectors.toMap(Program::getId, source -> source));
+        Map<Long, CoverDto> photos = covers.ofPrograms(programIds);
+        boolean addsCovers = covers.mayAdd(access.userId());
         return programs.stream().map(program -> {
             ProgramPerson row = mine.get(program.getId());
             Long maker = program.isFamily() ? program.getCreatedByUserId() : null;
@@ -154,7 +160,7 @@ public class ProgramService {
                     source == null ? null : source.getShareCode(),
                     // Whether the link works is asked only of one that is behind, as for a routine.
                     editable && source != null && program.isBehind(source.getVersion()) && isLive(source),
-                    ProgramDto.weeksOf(program));
+                    ProgramDto.weeksOf(program), photos.get(program.getId()), canShare && addsCovers);
         }).toList();
     }
 

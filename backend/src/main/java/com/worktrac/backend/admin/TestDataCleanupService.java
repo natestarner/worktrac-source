@@ -251,6 +251,13 @@ public class TestDataCleanupService {
             logins += batch.size();
         }
 
+        // The creators specs made (TestSupportController), once their logins are gone and the daily sweep has
+        // cleared their photos (UnusedPhotos).
+        jdbc.update("DELETE c FROM creators c WHERE c.creator_key LIKE 'e2e-%' AND c.login_user_id IS NULL"
+                + " AND NOT EXISTS (SELECT 1 FROM creator_photos p WHERE p.creator_id = c.id)"
+                + " AND NOT EXISTS (SELECT 1 FROM routine_gallery r WHERE r.creator_id = c.id)"
+                + " AND NOT EXISTS (SELECT 1 FROM program_gallery g WHERE g.creator_id = c.id)");
+
         // 3. The tables keyed by email alone.
         long events = 0;
         long pending = 0;

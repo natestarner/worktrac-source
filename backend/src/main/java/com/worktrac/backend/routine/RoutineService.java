@@ -6,6 +6,8 @@ import com.worktrac.backend.account.EarlyAccessFeature;
 import com.worktrac.backend.common.ConflictException;
 import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
+import com.worktrac.backend.cover.CoverDto;
+import com.worktrac.backend.cover.Covers;
 import com.worktrac.backend.exercise.Exercise;
 import com.worktrac.backend.exercise.ExerciseVisibility;
 import com.worktrac.backend.membership.AccountAccess;
@@ -48,6 +50,7 @@ public class RoutineService {
     private final RoutineLinks links;
     private final ClientReminderService clientReminders;
     private final FamilyRoutines familyRoutines;
+    private final Covers covers;
     private final Clock clock;
 
     public RoutineService(RoutineRepository routineRepository, ExerciseVisibility exerciseVisibility,
@@ -56,7 +59,7 @@ public class RoutineService {
                            RoutineRunService routineRunService, RoutineTargets targets,
                            AccountRepository accountRepository, RoutineListOrder listOrder, RoutineLinks links,
                            ClientReminderService clientReminders, FamilyRoutines familyRoutines, RoutineChoices choices,
-                           RoutineTags tags, Clock clock) {
+                           RoutineTags tags, Covers covers, Clock clock) {
         this.choices = choices;
         this.familyRoutines = familyRoutines;
         this.clientReminders = clientReminders;
@@ -71,6 +74,7 @@ public class RoutineService {
         this.quotaService = quotaService;
         this.membershipRepository = membershipRepository;
         this.routineRunService = routineRunService;
+        this.covers = covers;
         this.clock = clock;
     }
 
@@ -437,6 +441,7 @@ public class RoutineService {
             choices.copyOnto(source, target, copy);
             targets.copyOnto(source, sourceSteps, target, copy);
             tags.copyWithin(access, source, copy);
+            covers.copyWithin(source.getId(), copy.getId());
 
             copies.add(single(access, target, copy));
             if (Boolean.TRUE.equals(request.letThemKnow())) {
@@ -656,7 +661,7 @@ public class RoutineService {
      */
     private record View(Person person, AccountAccess access, boolean mayWritePerson,
                         RoutineTargets.Own own, Map<Long, Exercise> chosen,
-                        Map<Long, String> nameByUserId) {
+                        Map<Long, String> nameByUserId, Map<Long, CoverDto> covers, boolean addsCovers) {
     }
 
     private View viewFor(AccountAccess access, Person person, Collection<Routine> routines) {
@@ -673,7 +678,8 @@ public class RoutineService {
                         .collect(Collectors.toMap(MemberPersonName::userId, MemberPersonName::personName,
                                 (first, second) -> first))
                 : Map.of();
-        return new View(person, access, personService.mayWrite(person, access), own, chosen, nameByUserId);
+        return new View(person, access, personService.mayWrite(person, access), own, chosen, nameByUserId,
+                covers.ofRoutines(routines.stream().map(Routine::getId).toList()), covers.mayAdd(access.userId()));
     }
 
     private List<RoutineExerciseDto> steps(Routine routine, View view) {
@@ -693,17 +699,19 @@ public class RoutineService {
     private RoutineDto toDto(Routine routine, View view, String assignedByName, RoutineRunService.Tally tally,
                              String managedByName, Routine source) {
         boolean editable = view.mayWritePerson() && mayChange(view.access(), routine);
+        boolean canShare = mayShare(view.access(), routine,
+                routine.getCreatedByUserId() != null && view.nameByUserId().containsKey(routine.getCreatedByUserId()));
         return RoutineDto.from(routine, steps(routine, view), assignedByName, tally,
                 editable, managedByName,
                 routine.getCreatedByUserId() != null
                         && routine.getCreatedByUserId().equals(view.access().userId()),
                 view.access().membersSeeEveryone(),
-                mayShare(view.access(), routine,
-                        routine.getCreatedByUserId() != null && view.nameByUserId().containsKey(routine.getCreatedByUserId())),
+                canShare,
                 source == null || routine.getProgramId() != null ? null : source.getShareCode(),
                 // The link's rule is read only for a copy that is behind, so an ordinary list costs nothing more.
                 // One inside a program is updated with it (ProgramUpdateService), never on its own.
-                editable && source != null && routine.getProgramId() == null && routine.isBehind(source.getVersion()) && links.isLive(source));
+                editable && source != null && routine.getProgramId() == null && routine.isBehind(source.getVersion()) && links.isLive(source),
+                view.covers().get(routine.getId()), canShare && view.addsCovers());
     }
 
     // A routine just written, as the person it was written for sees it. Names and tallies are left out:

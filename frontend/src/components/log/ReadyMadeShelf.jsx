@@ -4,11 +4,11 @@ import { useKeepPlace } from '../../hooks/useListScroll';
 import { useSideScroll } from '../../hooks/useSideScroll';
 import { exercisesText, keepNumbersWithWords } from '../../utils/routineCard';
 import { setsLabel } from '../../utils/timedSteps';
-import CoverCard from '../routines/CoverCard';
-import { ExploreCard } from '../routines/ExploreSection';
+import ExploreCard, { drawnFirst, RoutineExploreCard } from '../routines/ExploreCard';
 import TypeLine from '../routines/TypeLine';
 import { doItAgainPath, workoutWhen } from '../routines/lastWorkout';
 import { NEW_ROUTINE_PATH, sharedRoutinePath } from '../routines/routineRoutes';
+import { routineFromShared } from '../routines/sharedRoutine';
 import IconButton from '../shared/IconButton';
 import ScrollArrows from '../shared/ScrollArrows';
 import Skeleton from '../shared/Skeleton';
@@ -44,17 +44,17 @@ export default function ReadyMadeShelf({ shelf, personId, onDismiss }) {
             at, so the first one would come in out of sight to the left. */}
         <div key={again ? 'again' : 'ready-made'} ref={rowRef} className="explore-row">
           {again && (
-            <CoverCard
+            <ExploreCard
               testId="do-it-again"
-              exercises={again.exercises}
-              line={<TypeLine className="type-line--cover type-line--explore" tags={[workoutWhen(again.session.startedAt)]} />}
+              pictures={drawnFirst(again.exercises, 3)}
+              type={<TypeLine className="type-line--cover type-line--explore" tags={[workoutWhen(again.session.startedAt)]} />}
               name={again.routine.name}
               facts={againFacts(again)}
               onOpen={() => open(doItAgainPath(again.session.id))}
             />
           )}
           {readyMade.map((shared) => (
-            <ExploreCard key={shared.code} shared={shared} onOpen={() => open(sharedRoutinePath(shared.code))} />
+            <RoutineExploreCard key={shared.code} {...routineFromShared(shared)} onOpen={() => open(sharedRoutinePath(shared.code))} />
           ))}
           {pending && [0, 1].map((i) => <Skeleton key={i} height="auto" radius="var(--radius-xl)" style={{ flex: '0 0 min(250px, 78%)' }} />)}
         </div>

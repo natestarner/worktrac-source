@@ -20,6 +20,7 @@ export function programFromShared(shared) {
     id: null,
     name: shared.name,
     note: shared.note,
+    cover: shared.cover ?? null,
     timesAround: shared.timesAround,
     workouts: shared.workouts.map((w, id) => ({
       id,

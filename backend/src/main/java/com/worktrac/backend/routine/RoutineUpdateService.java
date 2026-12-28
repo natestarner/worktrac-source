@@ -68,8 +68,12 @@ public class RoutineUpdateService {
         Routine copy = requireOwnCopy(access, person, routineId);
         Routine source = requireLiveSource(copy);
         RoutineChanges changes = changesBetween(access, copy, source, source.isShareHasTargets());
+        List<RoutineUpdateDto.Detail> details = new ArrayList<>(changes.routineDetails());
+        if (shareService.coverChanges(source, copy)) {
+            details.add(new RoutineUpdateDto.Detail(RoutineUpdateDto.COVER, null, null));
+        }
         return new RoutineUpdateDto(source.getVersion(), copy.getName(), copy.getSourceName(),
-                copy.isEditedSinceCopy(), changes.routineDetails(),
+                copy.isEditedSinceCopy(), details,
                 changes.steps(imageRepository.forExercises(RoutineShareService.exerciseIds(List.of(copy, source))),
                         choices.forRoutine(person.getId(), copy.getId())),
                 changes.circuitsNow(), changes.circuitsThen());
@@ -131,7 +135,7 @@ public class RoutineUpdateService {
         copy.setRoutineType(source.getRoutineType());
         takeSteps(access, copy, source, changes, own, targets);
         RoutineCircuits.copyOnto(source, copy, true);
-        if (!before.equals(RoutineService.contentOf(copy) + RoutineService.planOf(copy))) {
+        if (shareService.takeCover(source, copy) | !before.equals(RoutineService.contentOf(copy) + RoutineService.planOf(copy))) {
             copy.markContentChanged();
         }
         copy.markUpdatedFromSource(source.getVersion(), !copy.getName().equals(source.getName()));

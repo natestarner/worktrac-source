@@ -37,9 +37,10 @@ export function updateGroups(update, timed = true) {
   );
 }
 
-const ROUTINE_FIELDS = { name: 'Name', type: 'How it plays', rounds: 'Rounds', roundRest: 'Rest between rounds' };
+const ROUTINE_FIELDS = { name: 'Name', type: 'How it plays', rounds: 'Rounds', roundRest: 'Rest between rounds', cover: 'Cover photo' };
 
 function routineDetail({ field, from, to }) {
+  if (field === 'cover') return 'A new one.';
   if (field === 'type') return change(typeText(from), typeText(to));
   if (field === 'roundRest') return change(restText(from), restText(to));
   return change(from, to);

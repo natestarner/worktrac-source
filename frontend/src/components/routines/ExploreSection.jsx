@@ -2,15 +2,12 @@ import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGallery } from '../../hooks/useGallery';
 import { useSideScroll } from '../../hooks/useSideScroll';
-import { routineFacts } from '../../utils/routineCard';
-import { routineTags } from '../../utils/workoutType';
 import HuddleMark from '../shared/HuddleMark';
 import ScrollArrows from '../shared/ScrollArrows';
 import SectionLabel from '../shared/SectionLabel';
-import { programFacts, programFromShared, programPicture } from '../programs/sharedProgram';
+import { programFromShared } from '../programs/sharedProgram';
 import { sharedProgramPath } from '../programs/programRoutes';
-import CoverCard from './CoverCard';
-import TypeLine from './TypeLine';
+import { ProgramExploreCard, RoutineExploreCard } from './ExploreCard';
 import { isCopyOf, routineFromShared } from './sharedRoutine';
 import { sharedRoutinePath } from './routineRoutes';
 
@@ -44,10 +41,10 @@ export default function ExploreSection({ owned = [], ownedPrograms = [] }) {
       {programs.length > 0 && (
         <Shelf noun="programs" count={programs.length} head={both ? <SectionLabel>Programs</SectionLabel> : from}>
           {programs.map((shared) => (
-            <ProgramCard
+            <ProgramExploreCard
               key={shared.code}
-              shared={shared}
-              added={ownedPrograms.some((p) => p.shareCode === shared.code || p.sourceShareCode === shared.code)}
+              opened={programFromShared(shared)}
+              added={ownedPrograms.some((p) => p.shareCode === shared.code || p.sourceShareCode === shared.code) && 'In your programs'}
               onOpen={() => navigate(sharedProgramPath(shared.code))}
             />
           ))}
@@ -56,10 +53,10 @@ export default function ExploreSection({ owned = [], ownedPrograms = [] }) {
       {routines.length > 0 && (
         <Shelf noun="routines" count={routines.length} head={both ? <SectionLabel>Routines</SectionLabel> : from}>
           {routines.map((shared) => (
-            <ExploreCard
+            <RoutineExploreCard
               key={shared.code}
-              shared={shared}
-              added={owned.some((r) => isCopyOf(r, { code: shared.code, sharedBy: creator.name, name: shared.name }))}
+              {...routineFromShared(shared)}
+              added={owned.some((r) => isCopyOf(r, { code: shared.code, sharedBy: creator.name, name: shared.name })) && 'In your routines'}
               onOpen={() => navigate(sharedRoutinePath(shared.code))}
             />
           ))}
@@ -98,43 +95,5 @@ function CreatorLine({ creator }) {
       <HuddleMark size={18} className="explore-from-mark" />
       <span>{`From ${creator.name}`}</span>
     </p>
-  );
-}
-
-// One of Explore's cards: what kind of workout it is, the name, then the length (or size) in amber, Timed or
-// Self-paced, and the equipment. No Start or ⋯: it isn't the person's routine until they add it. The Log page's
-// shelf shows the same ones (log/ReadyMadeShelf.jsx).
-export function ExploreCard({ shared, added = false, onOpen }) {
-  const { routine, exerciseById } = routineFromShared(shared);
-  return (
-    <CoverCard
-      exercises={[...exerciseById.values()]}
-      line={<TypeLine fit className={TYPE_LINE} tags={routineTags(routine, (id) => exerciseById.get(id))} />}
-      name={routine.name}
-      facts={routineFacts(routine, exerciseById)}
-      foot={added ? 'In your routines' : null}
-      onOpen={onOpen}
-    />
-  );
-}
-
-const TYPE_LINE = 'type-line--cover type-line--explore';
-
-// Four tiles for a program, one from each of its first workouts, and its equipment beside the word, because the
-// facts line is its length.
-function ProgramCard({ shared, added, onOpen }) {
-  const opened = programFromShared(shared);
-  const facts = programFacts(opened, { short: true });
-  const pictured = programPicture(opened.routines, 12).exercises.map((s) => opened.exerciseById.get(s.exerciseId)).filter(Boolean);
-  return (
-    <CoverCard
-      exercises={pictured}
-      tiles={4}
-      line={<TypeLine fit className={TYPE_LINE} tags={['Program', facts.equipment].filter(Boolean)} />}
-      name={shared.name}
-      facts={facts}
-      foot={added ? 'In your programs' : null}
-      onOpen={onOpen}
-    />
   );
 }

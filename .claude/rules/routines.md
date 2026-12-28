@@ -2,6 +2,8 @@
 paths:
   - "backend/src/main/java/com/worktrac/backend/routine/**"
   - "backend/src/main/java/com/worktrac/backend/explore/**"
+  - "backend/src/main/java/com/worktrac/backend/cover/**"
+  - "frontend/src/components/covers/**"
   - "frontend/src/components/routines/**"
   - "frontend/share-preview/**"
   - "frontend/src/utils/timedSteps*"
@@ -214,4 +216,9 @@ A program's sharing is `programs.md`; both use the same parts.
   `ProgramService.canShare`. Copies stay. "Report this routine" is on every shared page but your own (`ReportLink`).
 - Explore shows only live routines the configured Huddle login made and an admin switched on; unset
   hides it.
+- **Cover photos** (`cover/`, V232-V234; Nate, Dec 28): framed ONCE for card and page. The photo is kept whole and
+  `Framing` is a point and a zoom, one row per place, falling back to `ALL`: a place's own framing needs no new upload,
+  column or crop. Always 16:9 (`utils/coverPhoto.js`). A `creator_photos` row never changes: a new photo or framing is
+  a new row, so a copy keeps its own until "Update my copy". A copy's gallery row is never `shown`, and its link gives out
+  no photo. Removing one takes it from nobody. Story: `data-model-reference.md`, "Cover photos".
 - Public reads, previews and Add are rate-limited (429), each with its own budget.

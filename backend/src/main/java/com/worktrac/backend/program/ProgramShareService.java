@@ -4,6 +4,7 @@ import com.worktrac.backend.account.SharingSwitchService;
 import com.worktrac.backend.common.ConflictException;
 import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
+import com.worktrac.backend.cover.Covers;
 import com.worktrac.backend.explore.Creator;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.person.Person;
@@ -44,18 +45,20 @@ public class ProgramShareService {
     private final ProgramRoutines programRoutines;
     private final ProgramTargets programTargets;
     private final PersonService personService;
+    private final Covers covers;
     private final Clock clock;
     @PersistenceContext
     private EntityManager entityManager;
 
     public ProgramShareService(ProgramRepository programRepository, ProgramService programService,
                                ProgramRoutines programRoutines, ProgramTargets programTargets,
-                               PersonService personService, Clock clock) {
+                               PersonService personService, Covers covers, Clock clock) {
         this.programTargets = programTargets;
         this.programRepository = programRepository;
         this.programService = programService;
         this.programRoutines = programRoutines;
         this.personService = personService;
+        this.covers = covers;
         this.clock = clock;
     }
 
@@ -64,7 +67,7 @@ public class ProgramShareService {
     /** Shares the program, or answers with its link when it is already shared. */
     @Transactional
     public ShareLinkDto share(AccountAccess access, Long personId, Long programId) {
-        Program program = shareable(access, personId, programId);
+        Program program = requireOwn(access, personId, programId);
         // A trainer's routine is the trainer's to share (RoutineService#mayShare), and the link would.
         program.getWorkouts().stream().map(ProgramWorkout::getRoutine)
                 .filter(routine -> routine.getAssignedByUserId() != null).findFirst().ifPresent(routine -> {
@@ -78,7 +81,7 @@ public class ProgramShareService {
     /** Turns the link off. A program not shared stays not shared. One on Explore leaves it. */
     @Transactional
     public void stopSharing(AccountAccess access, Long personId, Long programId) {
-        shareable(access, personId, programId).stopSharing();
+        requireOwn(access, personId, programId).stopSharing();
     }
 
     /** For the admin Explore page's switch, which has checked the program is the creator login's. */
@@ -105,7 +108,8 @@ public class ProgramShareService {
         return code;
     }
 
-    private Program shareable(AccountAccess access, Long personId, Long programId) {
+    /** The program, if it is this login's own to share, and to put a cover on ({@code CoverService}). */
+    public Program requireOwn(AccountAccess access, Long personId, Long programId) {
         Person person = personService.requireWritablePerson(personId, access);
         Program program = programService.requireVisible(access, person, programId);
         if (person.getAccount().isSharingOff()) {
@@ -149,7 +153,8 @@ public class ProgramShareService {
                         .map(workout -> new SharedProgramDto.Workout(workout.getWeek(), ids.indexOf(workout.getRoutine().getId()),
                                 asSteps(workout.getRoutine(), plans.get(workout.getId()))))
                         .toList(),
-                ids.stream().map(routines::get).toList(), ProgramDto.weeksOf(program));
+                ids.stream().map(routines::get).toList(), ProgramDto.weeksOf(program),
+                covers.ofSharedProgram(program.getId(), creator));
     }
 
     private static List<SharedProgramDto.Step> asSteps(Routine routine, Map<Long, PlanTarget> plan) {
@@ -196,6 +201,7 @@ public class ProgramShareService {
         Program made = programService.createWithRoutines(access, copy, workouts,
                 (program, routine) -> copier.copyInto(program.getId(), person, routine));
         programTargets.writePlan(made.getId(), ProgramPlans.taken(made, source, programTargets.plansOf(List.of(source.getId()))));
+        covers.takeForProgram(source.getId(), source.getCreatedByUserId(), made.getId(), made.getCreatedByUserId());
         return new AddSharedProgramResult(programService.single(access, person, made), false);
     }
 }

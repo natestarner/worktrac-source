@@ -1,5 +1,6 @@
 package com.worktrac.backend.routine;
 
+import com.worktrac.backend.cover.CoverDto;
 import com.worktrac.backend.tag.Tag;
 
 import java.time.Instant;
@@ -64,6 +65,9 @@ import java.util.List;
  * {@code rounds} times. When it isn't empty the circuits say it all, and {@code rounds} and its rest are only
  * what an app from before circuits plays.
  *
+ * <p>{@code cover} (V234): the photo at the top of its page, a creator's own or the one a copy came with, or null.
+ * {@code canAddCover}: this login is a creator and may put one on it.
+ *
  * <p>{@code programId} (V217): the program this routine lives inside, or null for one on the Routines list.
  */
 public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercises,
@@ -74,7 +78,8 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                          String routineType, int rounds, Integer roundRestSeconds, boolean roundRestUntilReady,
                          boolean canShare, String shareCode, String sourceName,
                          String sourceShareCode, boolean updateAvailable,
-                         List<String> tags, boolean suggestedTagOff, List<CircuitDto> circuits, Long programId) {
+                         List<String> tags, boolean suggestedTagOff, List<CircuitDto> circuits, Long programId,
+                         CoverDto cover, boolean canAddCover) {
 
     /**
      * @param steps          the steps, each carrying this person's targets ({@code RoutineExerciseDto.from})
@@ -91,7 +96,7 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
     public static RoutineDto from(Routine routine, List<RoutineExerciseDto> steps, String assignedByName,
                                   RoutineRunService.Tally tally, boolean editable, String managedByName,
                                   boolean managedByYou, boolean seeEachOther, boolean canShare,
-                                  String sourceShareCode, boolean updateAvailable) {
+                                  String sourceShareCode, boolean updateAvailable, CoverDto cover, boolean canAddCover) {
         return new RoutineDto(
                 routine.getId(),
                 routine.getName(),
@@ -118,6 +123,8 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                 routine.getTags().stream().map(Tag::getName).sorted().toList(),
                 routine.isSuggestedTagOff(),
                 RoutineCircuits.of(routine).toDtos(),
-                routine.getProgramId());
+                routine.getProgramId(),
+                cover,
+                canAddCover);
     }
 }

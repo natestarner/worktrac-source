@@ -4,6 +4,7 @@ import Modal from '../shared/Modal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import PersonCircle from '../shared/PersonCircle';
 import { IconCheck, IconChevronRight } from '../shared/icons';
+import { COVER_HINT, canChooseCover } from '../covers/coverMenu';
 import { hasReminders } from '../../lib/native';
 import { WEEKDAYS, nextDay, planOf, weeksIn } from '../../utils/programPlan';
 import RemindMe from './RemindMe';
@@ -99,7 +100,7 @@ export function SwapSheet({ slot, routines, weekTargets = false, onOnce, onEvery
 
 // Everything about the whole program, in one place. `plan` only while they are doing it; onEdit and onDelete only
 // for whoever may change it, onShare for whoever it is to share.
-export function ProgramMenuSheet({ program, plan, remindedAt, onDays, onRepeat, onGoTo, onStartOver, onStop, onShare, onEdit, onDelete, onClose }) {
+export function ProgramMenuSheet({ program, plan, remindedAt, onDays, onRepeat, onGoTo, onStartOver, onStop, onShare, onCover, onEdit, onDelete, onClose }) {
   const pick = (action) => () => {
     onClose();
     action();
@@ -124,6 +125,11 @@ export function ProgramMenuSheet({ program, plan, remindedAt, onDays, onRepeat, 
           </OfflineDisabledWrap>
         )}
         {onEdit && <MenuRow label="Edit program" hint="Its weeks, routines and name." onClick={pick(onEdit)} />}
+        {onCover && canChooseCover() && (
+          <OfflineDisabledWrap message="Changing a cover photo needs a connection.">
+            <MenuRow label="Cover photo" hint={COVER_HINT} onClick={pick(onCover)} />
+          </OfflineDisabledWrap>
+        )}
         {plan && (
           <OfflineDisabledWrap message="Stopping a program needs a connection.">
             <MenuRow label="Stop this program" hint="It keeps your place if you come back." onClick={pick(onStop)} />

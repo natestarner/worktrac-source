@@ -1,5 +1,6 @@
 package com.worktrac.backend.program;
 
+import com.worktrac.backend.cover.CoverDto;
 import com.worktrac.backend.routine.ProgramStepTarget;
 import com.worktrac.backend.routine.ProgramTargets;
 
@@ -22,13 +23,15 @@ import java.util.TreeMap;
  * @param sourceShareCode that program's link while it is shared, so its page and Explore can say this person
  *                      has it
  * @param updateAvailable that program has changed since, and this login may change the copy
+ * @param cover        the photo at the top of its page (V234), a creator's own or the one a copy came with, or null
+ * @param canAddCover  this login is a creator and may put one on it
  * @param people        everyone who is doing it now, this person included; empty where people can't see each other
  */
 public record ProgramDto(Long id, String name, String note, int timesAround, boolean family,
                          String managedByName, boolean managedByYou, boolean editable, int version,
                          List<Workout> workouts, Mine mine, List<Long> people,
                          boolean canShare, String shareCode, String sourceName, String sourceShareCode,
-                         boolean updateAvailable, List<Week> weeks) {
+                         boolean updateAvailable, List<Week> weeks, CoverDto cover, boolean canAddCover) {
 
     /** A week with a name or a note of its own (V222); the others aren't listed. */
     public record Week(int week, String name, String note) {

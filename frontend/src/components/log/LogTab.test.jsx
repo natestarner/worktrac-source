@@ -45,7 +45,9 @@ vi.mock('../../api/exercises', () => ({
   listPersonExercises: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
-vi.mock('../../hooks/usePrograms', () => ({ usePrograms: () => ({ programs: [], active: null }) }));
+// No programs unless a test says so.
+let mockPrograms = { programs: [], active: null };
+vi.mock('../../hooks/usePrograms', () => ({ usePrograms: () => mockPrograms }));
 // The live list of family routines to join is a server read with its own tests (useJoinableGroups.test.jsx).
 vi.mock('../routines/useJoinableGroups', () => ({ useJoinableGroups: () => new Map() }));
 // An owner unless a test says otherwise (a member looking at someone else).
@@ -844,6 +846,23 @@ describe('the ready-made shelf', () => {
     useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
     mockCanWrite = false;
     gone();
+  });
+
+  // A program's own routines aren't on the Routines list, so somebody doing one can have no routine: its next workout
+  // leads the page, not other workouts to try.
+  it('is not offered to somebody doing a program, nor before it is known whether they are', () => {
+    const doing = { id: 5, name: 'Strong Start', routineIds: [], workouts: [], entries: [], weeks: 1, timesAround: 1 };
+    try {
+      for (const state of [{ programs: [doing], active: doing }, { programs: [], active: null, loading: true }]) {
+        mockPrograms = state;
+        const { unmount } = render(logRoutesFor());
+        expect(screen.queryByText('Try a ready-made workout')).not.toBeInTheDocument();
+        expect(screen.queryByText(/For faster exercise logging/)).not.toBeInTheDocument();
+        unmount();
+      }
+    } finally {
+      mockPrograms = { programs: [], active: null };
+    }
   });
 
   it('stays closed once closed', () => {

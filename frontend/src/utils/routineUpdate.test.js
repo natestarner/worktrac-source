@@ -31,6 +31,10 @@ describe('updateGroups', () => {
     ]);
   });
 
+  it('says a new cover photo, which has nothing before or after', () => {
+    expect(said({ routine: [detail('cover', null, null)], steps: [] })).toEqual([['Changed', ['Cover photo', 'A new one.']]]);
+  });
+
   it('words the rest, and leaves out a field it does not know', () => {
     expect(
       said({

@@ -407,7 +407,8 @@ public class SharedRoutineImage {
         g.fill(AffineTransform.getTranslateInstance(x, y).createTransformedShape(shape));
     }
 
-    static byte[] jpeg(BufferedImage image) throws IOException {
+    /** A picture as a JPEG with nothing in it but its pixels. */
+    public static byte[] jpeg(BufferedImage image) throws IOException {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (ImageOutputStream stream = ImageIO.createImageOutputStream(out)) {

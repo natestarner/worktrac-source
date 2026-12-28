@@ -673,6 +673,31 @@ export const IconSearch = (props) => (
   </Icon>
 );
 
+export const IconZoomIn = (props) => (
+  <Icon {...props}>
+    <circle cx="11" cy="11" r="8" />
+    <path d="m21 21-4.34-4.34" />
+    <path d="M11 8v6" />
+    <path d="M8 11h6" />
+  </Icon>
+);
+
+export const IconZoomOut = (props) => (
+  <Icon {...props}>
+    <circle cx="11" cy="11" r="8" />
+    <path d="m21 21-4.34-4.34" />
+    <path d="M8 11h6" />
+  </Icon>
+);
+
+export const IconImage = (props) => (
+  <Icon {...props}>
+    <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+    <circle cx="9" cy="9" r="2" />
+    <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+  </Icon>
+);
+
 // The filled halves of the phone tabs' five icons (TabsNav.jsx): the chosen tab wears its icon filled
 // in, as an iPhone's own tab bars do. Our own drawings, on the outline icons' geometry, so one can fade
 // into the other without moving. The lines inside a filled shape are cut out of it, so the bar shows

@@ -3791,6 +3791,199 @@ p.routine-round-rest .routine-round-rest-value {
   font-weight: var(--weight-bold);
 }
 
+/* ── Cover photos (components/covers) ─────────────────────────────────────────────────────────────
+   Always 16:9, wherever one is shown: a creator frames it once, so what they saw in the editor is what every
+   screen shows. The photo is placed in percentages of the shape (utils/coverPhoto.js). */
+.cover-picture {
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  aspect-ratio: 16 / 9;
+  background: var(--brand-card-top); /* while it loads */
+}
+
+.cover-picture img {
+  position: absolute;
+  max-width: none;
+}
+
+/* Across the top of a card and of a page, to its edges. */
+.explore-card-photo {
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+
+.shared-cover-photo {
+  align-self: stretch;
+  margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-4)) var(--space-1);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+
+/* Signed out, Huddle's name is above it. */
+.shared-cover-logo + .shared-cover-photo {
+  margin-top: 0;
+  border-radius: 0;
+}
+
+.routine-page-photo {
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-xl);
+}
+
+/* With room for both, the words are beside the photo rather than a screen under it. */
+@media (min-width: 700px) {
+  .shared-cover:has(> .shared-cover-photo) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr auto auto 1fr;
+    row-gap: 0;
+    column-gap: var(--space-6);
+    padding: var(--space-4);
+  }
+
+  .shared-cover:has(> .shared-cover-photo) .shared-cover-logo {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: center;
+    margin-bottom: var(--space-4);
+  }
+
+  .shared-cover > .shared-cover-photo {
+    grid-column: 1;
+    grid-row: 2 / -1;
+    align-self: center;
+    margin: 0;
+    border-radius: var(--radius-lg);
+  }
+
+  .shared-cover:has(> .shared-cover-photo) .shared-cover-head {
+    grid-column: 2;
+    grid-row: 3;
+    margin-bottom: var(--space-3);
+  }
+
+  .shared-cover:has(> .shared-cover-photo) .shared-cover-facts {
+    grid-column: 2;
+    grid-row: 4;
+  }
+
+  .routine-page-photo {
+    max-width: 480px;
+  }
+}
+
+/* The editor: the card itself, its photo to move about. */
+.explore-card--preview {
+  cursor: default;
+}
+
+.cover-framer {
+  cursor: grab;
+  touch-action: none; /* a finger on it moves the photo, never the sheet */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cover-framer:active {
+  cursor: grabbing;
+}
+
+.cover-framer:focus-visible {
+  outline: 3px solid var(--color-accent-strong);
+  outline-offset: -3px;
+}
+
+.cover-framer img {
+  pointer-events: none;
+}
+
+.cover-framer-hint {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  background: rgb(40 36 33 / 72%);
+  color: #fff;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.cover-framer-hint--gone {
+  opacity: 0;
+}
+
+.cover-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  color: var(--color-muted);
+}
+
+.cover-zoom input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  background: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.cover-zoom input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(var(--color-accent-strong), var(--color-accent-strong)) 0 / var(--zoomed) 100% no-repeat var(--color-border);
+}
+
+.cover-zoom input::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(var(--color-accent-strong), var(--color-accent-strong)) 0 / var(--zoomed) 100% no-repeat var(--color-border);
+}
+
+.cover-zoom input::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  margin-top: -12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 30%);
+  -webkit-appearance: none;
+}
+
+.cover-zoom input::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 30%);
+}
+
+.cover-sheet-actions {
+  display: flex;
+  justify-content: space-between;
+}
+
+.cover-sheet-note,
+.cover-sheet-error {
+  margin: var(--space-2) 0 var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.cover-sheet-error {
+  color: var(--color-danger);
+}
+
 /* "What is Huddle?" for someone arriving signed out, with the App Store badge at Apple's 40px
    minimum and its clear space (a quarter of its height) all round. */
 .shared-what {

@@ -20,6 +20,7 @@ public record RoutineUpdateDto(int version, String name, String sourceName, bool
     public static final String CHANGED = "changed";
     public static final String MOVED = "moved";
 
+    static final String COVER = "cover";
     static final String TARGETS = "targets";
     static final String CIRCUIT = "circuit";
     static final String ALTERNATIVE = "alternative";
@@ -44,7 +45,8 @@ public record RoutineUpdateDto(int version, String name, String sourceName, bool
     }
 
     /**
-     * One changed setting. {@code field}: name, type, rounds or roundRest on the routine; section, time,
+     * One changed setting. {@code field}: name, type, rounds, roundRest or cover (another photo, with nothing before
+     * or after) on the routine; section, time,
      * rest, note or position (it moved too) on a step. A time is its seconds or "until_done", a rest its seconds (null for none)
      * or, between rounds, "until_ready". An alternative (V182) is its exercise's name, in {@code to} when
      * added and in {@code from} when taken off: alternativeKept when the person does that one, which stays

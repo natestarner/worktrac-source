@@ -3,6 +3,7 @@ package com.worktrac.backend.program;
 import com.worktrac.backend.common.ConflictException;
 import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
+import com.worktrac.backend.cover.Covers;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
@@ -41,15 +42,17 @@ public class ProgramUpdateService {
     private final ProgramRoutines programRoutines;
     private final ProgramTargets programTargets;
     private final PersonService personService;
+    private final Covers covers;
 
     public ProgramUpdateService(ProgramRepository programRepository, ProgramService programService,
                                 ProgramRoutines programRoutines, ProgramTargets programTargets,
-                                PersonService personService) {
+                                PersonService personService, Covers covers) {
         this.programTargets = programTargets;
         this.programRepository = programRepository;
         this.programService = programService;
         this.programRoutines = programRoutines;
         this.personService = personService;
+        this.covers = covers;
     }
 
     @Transactional(readOnly = true)
@@ -90,7 +93,8 @@ public class ProgramUpdateService {
                 changes.renamedWeeks().stream().map(week -> new ProgramUpdateDto.WeekText(week,
                         name(changes.weeksAfter().get(week)), name(copy.getWeeks().get(week)))).toList(),
                 ProgramPlans.changedWeeks(changes, programTargets.plansOf(List.of(source.getId())),
-                        programTargets.plansOf(List.of(copy.getId()))));
+                        programTargets.plansOf(List.of(copy.getId()))),
+                covers.programChanges(source.getId(), source.getCreatedByUserId(), copy.getId(), copy.getCreatedByUserId()));
     }
 
     private static String name(ProgramWeek week) {
@@ -123,7 +127,8 @@ public class ProgramUpdateService {
         copy.setName(changes.nameAfter());
         copy.setNote(changes.noteAfter());
         copy.setTimesAround(source.getTimesAround());
-        boolean contentChanged = !changed.isEmpty() || !before.equals(ProgramService.contentOf(copy));
+        boolean newCover = covers.takeForProgram(source.getId(), source.getCreatedByUserId(), copy.getId(), copy.getCreatedByUserId());
+        boolean contentChanged = newCover || !changed.isEmpty() || !before.equals(ProgramService.contentOf(copy));
         if (contentChanged) {
             copy.markContentChanged();
         }
