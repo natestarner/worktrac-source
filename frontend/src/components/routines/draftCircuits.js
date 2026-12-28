@@ -124,7 +124,9 @@ function restOfLast(draft, index) {
 /** A new circuit after the others, with nothing in it yet: [draft, id]. It starts like the last one that repeats. */
 export function addCircuit(plain) {
   const draft = listed(plain);
-  const like = draft.circuits.filter((c) => c.rounds > 1).pop();
+  // Not an exercise on its own for several sets: a plank for 5 sets says nothing about a circuit's rounds.
+  const isBox = (c, index) => c.rounds > 1 && !isLoose(c, rowsAt(draft, { section: MAIN, index }).length, isTimedRoutine(draft));
+  const like = draft.circuits.filter(isBox).pop();
   return appended(draft, {
     ...PLAIN,
     rounds: like?.rounds ?? SETS_DEFAULT,

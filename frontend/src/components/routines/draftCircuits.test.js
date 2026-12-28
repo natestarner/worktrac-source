@@ -89,6 +89,12 @@ describe('adding a circuit', () => {
     expect(again.circuits[3]).toMatchObject({ rounds: 2, oneAtATime: true, roundRestUntilReady: true });
   });
 
+  // A plank for five sets made the next circuit five rounds.
+  it('takes nothing from an exercise on its own for several sets', () => {
+    const sets = draftFromRoutine(circuitRoutine({ circuits: [{ id: 1, rounds: 5, roundRestSeconds: 45 }], exercises: [step(2, { circuitId: 1 })] }));
+    expect(addCircuit(sets)[0].circuits[1]).toMatchObject({ rounds: 3, roundRestSeconds: null });
+  });
+
   it('gives its exercises the times of the circuit before it, one by one', () => {
     const [draft, id] = addCircuit(plain({ exercises: [step(2, { durationSeconds: 50, restAfterSeconds: 15 }), step(3, { durationSeconds: 25 })] }));
     const added = appendExercises(draft, [21, 22], () => null, 'main', id).rows.slice(-2);
