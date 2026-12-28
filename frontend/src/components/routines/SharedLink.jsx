@@ -8,6 +8,7 @@ import { authPageStyle } from '../auth/authStyles';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
+import ReportLink from '../shared/ReportLink';
 import Skeleton from '../shared/Skeleton';
 import { IconClipboardList } from '../shared/icons';
 import { ROUTINES_PATH } from './routineRoutes';
@@ -78,6 +79,16 @@ export function LinkTrouble({ link, signedIn, thing }) {
         </>
       )}
     </>
+  );
+}
+
+// Under what a link opens, for something in it that shouldn't be there (Apple's rule for what other people share).
+// The link's own code, so whoever reads the report can open it.
+export function ReportSharedLink({ thing, name, path, signedIn }) {
+  return (
+    <ReportLink signedIn={signedIn} subject={`Reporting a shared ${thing}`} about={[`Shared ${thing}: ${name}`, `Link: ${path}`]}>
+      {`Report this ${thing}`}
+    </ReportLink>
   );
 }
 

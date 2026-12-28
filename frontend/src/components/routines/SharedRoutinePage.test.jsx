@@ -94,6 +94,13 @@ describe('SharedRoutinePage', () => {
       expect(sessionStorage.getItem('huddle-after-sign-in')).toBe('/r/AbCdE12345');
     });
 
+    it('can be reported by email, naming the link', () => {
+      renderAt('/r/AbCdE12345');
+      const href = decodeURIComponent(screen.getByRole('link', { name: 'Report this routine' }).getAttribute('href'));
+      expect(href).toContain('mailto:support@huddle.fitness?subject=Reporting a shared routine');
+      expect(href).toContain('Link: /r/AbCdE12345');
+    });
+
     it("says an off link isn't active", () => {
       useSharedRoutine.mockReturnValue(read({ routine: null, inactive: true }));
       renderAt('/r/AbCdE12345');
@@ -170,10 +177,17 @@ describe('SharedRoutinePage', () => {
     expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Sam's routines");
   });
 
+  it('signed in, reporting it opens Contact us', () => {
+    renderAt('/app/shared/AbCdE12345');
+    fireEvent.click(screen.getByRole('button', { name: 'Report this routine' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/contact');
+  });
+
   it('your own link offers Open, not Add', () => {
     useRoutines.mockReturnValue(routinesAnswer({ routines: [{ id: 5, name: "Pat's Push Day", shareCode: 'AbCdE12345' }] }));
     renderAt('/app/shared/AbCdE12345');
     expect(screen.getByText('This is your routine.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Report this routine' })).toBeNull();
     expect(screen.queryByRole('button', { name: "Add Pat's Push Day" })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/5');

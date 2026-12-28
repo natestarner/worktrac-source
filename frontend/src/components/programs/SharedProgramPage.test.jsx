@@ -186,6 +186,17 @@ describe('SharedProgramPage', () => {
     expect(where()).toBe('/app/routines/program/31');
   });
 
+  it('can be reported, except your own', () => {
+    const { unmount } = renderAt(`/app/shared/program/${CODE}`);
+    press('Report this program');
+    expect(where()).toBe('/app/contact');
+    unmount();
+    usePrograms.mockReturnValue({ allowed: true, programs: [{ id: 31, name: 'Strong at Home', shareCode: CODE }] });
+    renderAt(`/app/shared/program/${CODE}`);
+    expect(screen.getByText('This is your program.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Report this program' })).not.toBeInTheDocument();
+  });
+
   it('is only there to read for somebody who may not change this person, or without programs', () => {
     useAccountAccess.mockReturnValue({ canWritePerson: () => false });
     const { unmount } = renderAt(`/app/shared/program/${CODE}`);

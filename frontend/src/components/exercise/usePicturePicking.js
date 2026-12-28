@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
-// The picker takes the dialog over rather than stacking a second one on it: two scrims and two focus
+// The picker (or the how-to video's form, OwnExerciseVideoForm) takes the dialog over rather than stacking a second one on it: two scrims and two focus
 // traps. The form underneath stays mounted and hidden, so everything typed is still there, and the
 // panel's scroll position and the focus come back to the row that opened the picker.
 export function usePicturePicking() {

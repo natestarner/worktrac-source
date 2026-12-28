@@ -184,12 +184,13 @@ depends on which channel a video comes from.
   library exercises by exact name and **throws if any name matched nothing**. V93's name matching
   failed silently on a typo; this one fails every backend test instead. Proven against a local
   database with a deliberately misspelt row (2026-11-06).
-- **An id, never a URL.** `ExerciseVideoDto` is `{ provider, videoId, startSeconds, sourceLabel }`,
+- **An id, never a URL.** `ExerciseVideoDto` is `{ provider, videoId, startSeconds, sourceLabel, tall, shared }`,
   the table checks `LEN(video_id) = 11`, and the client builds the only two URLs it ever uses: its
   own `/embed/youtube.html` page and a plain YouTube watch link. The embed page validates the id
   again, so nothing in a row can point the player anywhere but YouTube.
-- **Library only.** Custom exercises get muscles, not videos (decided 2026-11-06). Every read joins
-  the exercise and requires `account_id IS NULL`.
+- **A household's own exercises too, since 2026-12-28.** "Library only" (2026-11-06) ended with creators, whose
+  exercises are their own. A link is pasted, never a row by migration: `data-model-reference.md`, "A household's own
+  how-to videos".
 - **Only `active` rows are sent.** `ExerciseVideoChecker` asks YouTube's oEmbed endpoint about each
   video once a day (04:30 UTC, ShedLock'd to one replica): 200 means embeddable, 400 means no such
   video (measured: a well-formed id that does not exist answers 400, not 404), and 401/403/404
