@@ -103,6 +103,8 @@ export default function WeightRepsStepper({
   // The log screen's entry card labels each value once, by the caption under its number (Duet loop 5,
   // N32): no row label, and the controls centre. `label` stays the field's accessible name.
   hideLabel = false,
+  // Ready to type into as its dialog opens (shared/Modal.jsx reads the mark).
+  startHere = false,
 }) {
   // The unit shows once, by the number (Duet loop 4 round 2): "Weight (lb)" reads as "Weight" here,
   // and stays the field's name for screen readers and tests.
@@ -242,6 +244,7 @@ export default function WeightRepsStepper({
             value={draft ?? displayValue ?? value ?? ''}
             placeholder="—"
             aria-label={label}
+            data-autofocus={startHere ? '' : undefined}
             // Select-all on focus is the whole trick -- see the header comment. The first
             // keystroke replaces the selection, which is exactly the "replace, don't
             // append" behaviour the keypad used to fake with a manual "fresh buffer" flag.

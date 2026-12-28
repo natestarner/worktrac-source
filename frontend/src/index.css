@@ -9094,6 +9094,12 @@ p.household-plates-note + .household-plates {
   color: var(--color-muted);
 }
 
+/* The keyboard ring stays inside the box: outside it, it ran through the "lb" under the number. */
+.stepper-value:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--radius-md);
+}
+
 /* A first set of an exercise that expects a weight, with none yet (ExerciseDetail's needsWeight).
    A ring in the accent and a soft accent fill: "this is the one to fill in". The em dash stays as
    the placeholder. Rounded like the steppers' own buttons. */
@@ -9101,6 +9107,11 @@ p.household-plates-note + .household-plates {
   border-radius: var(--radius-md);
   box-shadow: 0 0 0 2px var(--color-accent);
   background: var(--color-record-bg);
+}
+
+/* Typed in, one ring rather than two. */
+.stepper-value--needed:focus-visible {
+  outline-offset: 0;
 }
 
 /* "No weight, just bodyweight", between the steppers and Log set -- only while a first set's weight
@@ -13397,8 +13408,10 @@ p.household-plates-note + .household-plates {
 }
 
 /* The review (components/timed/TimedReview.jsx; rebuilt from the review hand-off, Dec 11): the
-   player's own screen and header, the builder's sections and lines in a list that scrolls, and the
-   builder's bottom bar with Save where a thumb is. A number nobody knows is an empty box
+   player's own screen and header, the builder's sections and lines, and the builder's bottom bar with
+   Save where a thumb is. The PAGE scrolls, as in the builder and the player, and the bar stays at its foot:
+   the list used to be a scroll area that never had a height to scroll in, and with `overscroll-behavior`
+   on it Chrome 144 and later let nothing over it scroll the page either, so Save could not be reached. A number nobody knows is an empty box
    with "Add" beside it, in the ordinary colors: it is a blank, not a warning (Nate, Dec 25). A line that
    won't be saved is muted, never hidden. */
 .player--review {
@@ -13407,14 +13420,10 @@ p.household-plates-note + .household-plates {
 
 .review-body {
   flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin: 0 calc(-1 * var(--space-2));
-  padding: 0 var(--space-2) var(--space-2);
+  padding-bottom: var(--space-2);
 }
 
 .review-intro {
@@ -13528,10 +13537,13 @@ p.household-plates-note + .household-plates {
 }
 
 /* The builder's bottom bar, inside the player's column rather than stuck to the page. */
+/* The page ends above the home indicator already (.player), so the bar leaves that room to it. */
 .review-bar {
   flex: none;
-  position: static;
+  bottom: env(safe-area-inset-bottom);
   margin-top: 0;
+  padding-bottom: var(--space-3);
+  box-shadow: 0 env(safe-area-inset-bottom) 0 var(--color-bg);
 }
 
 /* The sheet: one exercise for one person. */
@@ -16785,10 +16797,14 @@ button.player-lane-open:active,
   }
 }
 
+/* One line where both fit: a second one under a swapped exercise took the big picture's room, so it
+   shrank to a thumbnail the moment somebody swapped. */
 .player-now-under {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
+  column-gap: var(--space-1);
   max-width: 100%;
   text-align: center;
 }
