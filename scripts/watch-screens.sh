@@ -42,8 +42,9 @@ shoot() { # <folder> <screens...>
 }
 
 boot 46mm
-# A drawing watchOS can't open shows the dumbbell instead, and no screenshot would tell.
-SIMCTL_CHILD_HUDDLE_DEMO=drawings xcrun simctl launch --console-pty --terminate-running-process "$watch" "$id" || true
+# A drawing watchOS can't open shows the dumbbell instead. mobile-ci fails on what this file says.
+mkdir -p "$out"
+SIMCTL_CHILD_HUDDLE_DEMO=drawings xcrun simctl launch --console-pty --terminate-running-process "$watch" "$id" | tee "$out/drawings.txt" || true
 if [ "${3:-}" != all ]; then
   shoot 46mm start find ready goal resting chosen pad padstart padtime detail saving edit workout timed summary
   if boot 40mm; then shoot 40mm resting pad padlong padtime detail workout; fi
