@@ -137,6 +137,53 @@ forEachConnectivityMode<void>('several circuits are built the same in every mode
   },
 });
 
+// Nate, 2026-12-28: the same two ways in as a timed routine, once the workout has exercises.
+const DAY = 'Zorp Day';
+
+async function expectAround(page: Page) {
+  for (const [name, exercise] of [['Warm-up', 'Jumping Jack'], ['Workout', 'Push-up'], ['Cool-down', "Child's Pose"]]) {
+    await expect(box(page, name).getByRole('button', { name: /^Reorder: / })).toHaveCount(1);
+    await expect(box(page, name).getByRole('button', { name: new RegExp(`^Reorder: ${exercise}`) })).toBeVisible();
+  }
+}
+
+forEachConnectivityMode<void>('a self-paced routine gets a warm-up and a cool-down after its workout, in every mode', {
+  async setup(page, request) {
+    await registerHousehold(page, request, 'Wanda');
+    await newRoutine(page, DAY, ['Push-up']);
+    await page.goBack();
+    await expect(page.getByRole('region', { name: 'Unsaved routine' })).toBeVisible();
+  },
+
+  async navigate(page) {
+    if (await routineBuilder(page).isVisible()) return;
+    await openRoutines(page);
+    await page.getByRole('button', { name: `Continue: ${DAY}` }).click();
+    await expect(routineBuilder(page)).toBeVisible();
+  },
+
+  async act(page) {
+    await routineBuilder(page).getByRole('button', { name: 'More options' }).click();
+    await page.getByRole('dialog', { name: 'More options' }).getByRole('button', { name: /^Warm-up/ }).click();
+    await pickAndAdd(page, ['Jumping Jack']);
+    await addExercisesToRoutine(page, ["Child's Pose"], 'Cool-down');
+  },
+
+  async assert(page) {
+    await expectAround(page);
+  },
+
+  async afterReconnect(page) {
+    await page.reload();
+    await expectAround(page);
+    await save(page);
+    await chooseFromRoutineMenu(page, DAY, 'Edit');
+    await expectAround(page);
+    await routineBuilder(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page).toHaveURL(/\/app\/routines$/);
+  },
+});
+
 const PLAYED = 'Zorp Two';
 
 forEachConnectivityMode<void>('the player goes through one circuit and then the next, in every mode', {

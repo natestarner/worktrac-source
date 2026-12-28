@@ -88,7 +88,7 @@ export function routinePicker(page: Page) {
 
 // Adds exercises to the routine on the builder page, in this order, in ONE trip to the add screen:
 // search each name, tick it, then "Add N". Starts and ends on the builder.
-// `section` picks Warm-up or Cool-down first (a timed routine with early access offers the choice).
+// `section` picks Warm-up or Cool-down first (offered with the timed routines' early access).
 export async function addExercisesToRoutine(page: Page, names: string[], section?: 'Warm-up' | 'Cool-down') {
   // Every box of a routine with sections has its own, "Add exercises to Warm-up".
   await routineBuilder(page).getByRole('button', { name: /^Add exercises/ }).first().click();

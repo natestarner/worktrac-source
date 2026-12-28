@@ -92,16 +92,17 @@ export default function RoutineSteps({ routine, exerciseById, onChoose = null, s
   );
 }
 
-// The routine's lists (timedSteps.js#groupsOf), as this page draws them. A self-paced routine has no sections
-// and no rests, and with nothing to go around it is one list. Each row: how often it `plays`, its `own` sets where
+// The routine's lists (timedSteps.js#groupsOf), as this page draws them. A self-paced routine has no rests, and with
+// nothing to go around and no warm-up or cool-down it is one list. Each row: how often it `plays`, its `own` sets where
 // it is an exercise on its own, and the `rest` after it, in words.
 function groupsIn(routine) {
   const timed = isTimedRoutine(routine);
   const several = hasCircuits(routine);
-  if (!several && !(timed && hasSections(routine))) {
+  const headed = namesSections(routine.exercises);
+  if (!several && !headed && !(timed && hasSections(routine))) {
     return [{ key: 'all', heading: 'Exercises', rounds: 1, rows: rowsOf(routine.exercises, { timed }) }];
   }
-  const headingOf = (g) => (timed && namesSections(routine.exercises) ? SECTION_NAMES[g.section] : 'Exercises');
+  const headingOf = (g) => (headed ? SECTION_NAMES[g.section] : 'Exercises');
   const lists = groupsOf(routine).map((group) => {
     const { key, circuit, rounds, loose } = group;
     const steps = group.steps.map(({ step }) => step);

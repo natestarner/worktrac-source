@@ -72,7 +72,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
   logged in the group since last time around; the rest starts after its last exercise. The Watch repeats
   these rules (`WatchWorkout.around`, `rests`): change both.
 - **Timed and self-paced say and place the same things the same way** (Nate, 2026-12-28): a difference comes from the clock, or
-  is the word "superset". Lists are headed "Exercises" unless there is a warm-up or cool-down (`namesSections`).
+  is the word "superset". Lists are headed "Exercises" unless there is a warm-up or cool-down (`namesSections`),
+  which both kinds of routine have, added the same two ways (Nate, 2026-12-28).
   Switching Timed changes nothing but the clock, through a save too: sets become the target and back, and the rest between
   them stays on its circuit, hidden (`draftItems.js#setsAsTargets`, `draftSwitching.test.js`).
 - **Only a circuit has a box; an exercise on its own is a plain row**, several sets of it too (Nate, 2026-12-28).

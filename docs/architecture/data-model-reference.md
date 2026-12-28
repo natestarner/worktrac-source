@@ -1017,8 +1017,12 @@ Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design
 - **The total is one rule** (`timedSteps.js#routineTotal`): Warm-up + rounds x (Workout steps +
   their rests) + (rounds - 1) x round rest + Cool-down; an untimed step counts every time it plays
   (Nate, Dec 13); until ready adds no time and says "rests until ready". The builder's bar and the Routines list use it.
-- **Rounds and sections show only on a Timed routine** (Nate, Dec 13). A standard routine keeps
-  whatever it already has, hidden, and turning Timed off hides them again without clearing them.
+- **Rounds show only on a Timed routine** (Nate, Dec 13). A standard routine keeps the ones it has,
+  hidden, and turning Timed off hides them again without clearing them. **Its warm-up and cool-down show on
+  both** (Nate, 2026-12-28; hidden with the rounds before that): headings in the builder and on the routine's
+  page, while Log goes through the exercises in the same order as ever.
+  The ways in are the same for both: the choice at the top of Add exercises, and More options (Nate chose
+  this over an "Add" row for each on the page).
 - **The Family switch's absence is explained**: where members can't see each other
   (`membersSeeEveryone === false`), the builder says "Family routines need {Member} privacy set to
   Shared" instead of the switch silently missing.

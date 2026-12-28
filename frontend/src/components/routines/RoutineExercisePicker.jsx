@@ -39,9 +39,8 @@ import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
 // Typing searches within whatever the chip shows, ranked as the Log's search ranks.
 //
 // `startIn` ({ section, circuitId }) is where the builder was asked for exercises, and `circuits` ([{ id, name }])
-// where in the Workout they can go, one marked `own` for exercises in no circuit, and NEW_CIRCUIT for one that Add makes. A self-paced routine has no sections to
-// choose from, only its supersets.
-export default function RoutineExercisePicker({ personId, routineName = '', rowCount = 0, showSections = false, rounds = 1, startIn = null, circuits = null, catalog, loading = false, unavailable = false, personExercises, onAdd, onCancel, onExerciseCreated = null }) {
+// where in the Workout they can go, one marked `own` for exercises in no circuit, and NEW_CIRCUIT for one that Add makes.
+export default function RoutineExercisePicker({ personId, routineName = '', rowCount = 0, timed = true, showSections = false, rounds = 1, startIn = null, circuits = null, catalog, loading = false, unavailable = false, personExercises, onAdd, onCancel, onExerciseCreated = null }) {
   const [term, setTerm] = useState('');
   const [chip, setChip] = useState(null);
   const [muscleGroup, setMuscleGroup] = useState(null);
@@ -54,7 +53,7 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
     circuits && !circuits.some((c) => c.id === startIn?.circuitId) ? circuits[circuits.length - 1].id : (startIn?.circuitId ?? null),
   );
   const circuit = section === MAIN ? circuits?.find((c) => c.id === circuitId) : null;
-  const makesGroup = !showSections && circuitId === NEW_CIRCUIT;
+  const makesGroup = !timed && section === MAIN && circuitId === NEW_CIRCUIT;
   const into = !circuit || circuit.own ? '' : !makesGroup ? ` to ${circuit.name}` : ['', '', ' as a superset'][selected.length] ?? ' as a circuit';
   const [creating, setCreating] = useState(false);
   const [preview, setPreview] = useState(null);
@@ -136,7 +135,7 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
   };
 
   const pills = section === MAIN && circuits && (
-    <div className="routine-picker-chips routine-picker-circuits" role="group" aria-label={`Add to ${showSections ? 'circuit' : 'superset or circuit'}`}>
+    <div className="routine-picker-chips routine-picker-circuits" role="group" aria-label={`Add to ${timed ? 'circuit' : 'superset or circuit'}`}>
       {circuits.map(({ id, name }) => (
         <button
           key={id}
@@ -156,7 +155,7 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
       <div className="exercise-search-bar routine-picker-bar">
         {/* Says which routine these go into (lower test pass, Dec 4: the screen named nothing). */}
         <h2 className="routine-picker-title">{routineName.trim() ? `Add to ${routineName.trim()}` : 'Add to new routine'}</h2>
-        {showSections && (
+        {showSections && !makesGroup && (
           <div className="routine-picker-sections">
             <SegmentedToggle
               fill
@@ -327,7 +326,7 @@ const sectionSpacing = { marginBottom: 'var(--space-5)' };
 
 // The hint under the section buttons: what that section does when the routine plays.
 function sectionHint(section, rounds) {
-  if (section === WARMUP) return 'Plays once, before the workout';
-  if (section === COOLDOWN) return 'Plays once, after the workout';
+  if (section === WARMUP) return 'Once, before the workout';
+  if (section === COOLDOWN) return 'Once, after the workout';
   return rounds > 1 ? `Repeats with the workout, ${rounds} rounds` : 'The main part of the routine';
 }

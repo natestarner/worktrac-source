@@ -211,6 +211,14 @@ describe('RoutinePage', () => {
     ]);
   });
 
+  // Nate, 2026-12-28: timed and self-paced match.
+  it('heads the warm-up and cool-down of a self-paced routine, with no rounds from when it was timed', () => {
+    useRoutines.mockReturnValue({ routines: [{ ...circuit, routineType: 'standard' }], loading: false, isFetching: false, updatedAt: 1 });
+    renderPage(9);
+    expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Warm-up', 'Workout', 'Cool-down']);
+    expect(screen.getByRole('region', { name: 'Steps' })).not.toHaveTextContent('3 rounds');
+  });
+
   it("says a self-paced routine's targets", () => {
     const [sled, ...others] = strongman.exercises;
     const planned = { ...strongman, exercises: [{ ...sled, targetSetCount: 3, targetReps: 12 }, ...others] };

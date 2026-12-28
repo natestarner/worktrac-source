@@ -412,10 +412,9 @@ export default function RoutineBuilder() {
         personId={activePersonId}
         routineName={draft.name}
         rowCount={draft.rows.length}
-        // Sections play only in the timed player, so only a Timed routine offers them (Nate, Dec 13:
-        // a standard routine runs on the Log page, which has none).
-        showSections={!!draft.timed && (hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES) || hasSections(draft))}
-        rounds={roundsOf(draft)}
+        timed={!!draft.timed}
+        showSections={hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES) || hasSections(draft)}
+        rounds={draft.timed ? roundsOf(draft) : 1}
         startIn={location.state}
         circuits={circuitChoices(draft, (row) => exerciseById.get(row.exerciseId)?.name, location.state?.circuitId)}
         catalog={catalog}
@@ -451,10 +450,10 @@ export default function RoutineBuilder() {
       // Already Timed stays switchable off, like Family.
       showTimedSwitch={draft.editable !== false && (timedRoutines || !!draft.timed)}
       familyNeedsShared={draft.editable !== false && familyNeedsShared}
-      // Rounds ride on the timed-routines early access (the hand-off: no new flag), and stay on a
-      // routine that already has rounds or sections. A TIMED routine only: a self-paced one has supersets
-      // instead, and rounds of its own from when it was timed stay hidden (Nate, Dec 13).
-      showRounds={draft.editable !== false && !!draft.timed && (timedRoutines || hasSections(draft))}
+      // Rounds and sections ride on the timed-routines early access (the hand-off: no new flag), and stay on a
+      // routine that already has them. A self-paced one has a warm-up and cool-down too (Nate, 2026-12-28), and
+      // supersets instead of rounds: its own from when it was timed stay hidden (Nate, Dec 13).
+      canSection={draft.editable !== false && (timedRoutines || hasSections(draft))}
       vocab={accountVocab(account?.vocab)}
       defaultUnit={account?.defaultUnit ?? 'lb'}
       onFamily={(on) => updateRoutineDraft((d) => setDraftFamily(d, on))}
@@ -518,7 +517,7 @@ function BuilderPage({
   showFamilySwitch,
   familyNeedsShared,
   showTimedSwitch,
-  showRounds,
+  canSection,
   vocab,
   defaultUnit,
   onFamily,
@@ -569,8 +568,8 @@ function BuilderPage({
   // A timed routine's steps as they will run and be saved: one with no settings yet (added while Timed
   // was off, or by an older build) shows its defaults, which routineRequest also sends.
   const rows = timed ? draft.rows.map((r) => withStepDefaults(r, exerciseById.get(r.exerciseId))) : draft.rows;
-  // Headings only on a timed routine, the one kind that plays them (standard ones keep theirs, hidden).
-  const structured = timed && hasSections(draft, rows);
+  // Whether a grip arrow at the end of a section goes on into the next, an empty one too.
+  const structured = timed ? hasSections(draft, rows) : namesSections(rows);
   // The time sheet, open for one step's time or rest, or for a whole box's: { key, field } or { box, field }.
   // Local: a reload closing it loses nothing.
   const [timeSheet, setTimeSheet] = useState(null);
@@ -672,14 +671,13 @@ function BuilderPage({
 
   // What this kind of routine has in use: circuits, or a superset. Its way in is then on the page.
   const grouped = groups.some((g) => g.circuit && !g.loose);
-  const lastLoops = grouped && !!groups[groups.length - 1].circuit && !groups[groups.length - 1].loose;
   const addCircuitHere = () => onAdd({ circuitId: NEW_CIRCUIT });
   const addAfter = () => onAdd({ circuitId: OWN });
   const addTo = (section, circuitId = null) => onAdd({ section, circuitId });
-  const canAdd = !locked && (!timed || showRounds);
+  const canAdd = !locked && (!timed || canSection);
 
   const hasTotal = !!(totals?.main || totals?.sub);
-  const unused = { ...(canAdd && unusedExtras(groups, { timed, circuits: grouped })), tags: !ownTags };
+  const unused = { ...(canAdd && unusedExtras(groups, { circuits: grouped, sections: canSection })), tags: !ownTags };
   const hasMore = !locked && rows.length > 0 && Object.values(unused).some(Boolean);
 
   function stepRow(row, index, lastInBox) {
@@ -830,7 +828,7 @@ function BuilderPage({
                 groups={groups}
                 headed={namesSections(rows)}
                 locked={locked}
-                canRepeat={showRounds}
+                canRepeat={canSection}
                 stepRow={stepRow}
                 onRounds={(index, rounds) => onCircuit(index, { rounds })}
                 onOpen={setOpenBox}
@@ -842,7 +840,7 @@ function BuilderPage({
               />
             ) : (
               <>
-                <SectionLabel className="routine-builder-section">Exercises</SectionLabel>
+                {!namesSections(rows) && <SectionLabel className="routine-builder-section">Exercises</SectionLabel>}
                 {/* Nate, 2026-12-25: a "tasteful little note" that a self-paced routine with no targets
                     still fills in. Not on a timed one, whose player shows only the targets it has. */}
                 <p className="routine-targets-note">
@@ -850,11 +848,14 @@ function BuilderPage({
                 </p>
                 <SelfPacedBoxes
                   groups={groups}
+                  headed={namesSections(rows)}
                   locked={locked}
                   stepRow={stepRow}
                   onRounds={(index, rounds) => onCircuit(index, { rounds })}
                   onOpen={setOpenBox}
                   onAddTo={addTo}
+                  onAddAfter={canAdd ? addAfter : null}
+                  onAddCircuit={canAdd && grouped ? addCircuitHere : null}
                 />
               </>
             )}
@@ -874,16 +875,11 @@ function BuilderPage({
         </DndContext>
       )}
 
-      {/* Lists have their own, so this is for the first exercise, and for one after a last superset. */}
-      {!locked && (rows.length === 0 || (!timed && lastLoops)) && (
+      {/* Lists have their own, so this is for the first exercise. */}
+      {!locked && rows.length === 0 && (
         <Button variant="secondary" fullWidth onClick={() => onAdd()} className="routine-builder-add">
           <IconPlus size={16} />
           Add exercises
-        </Button>
-      )}
-      {canAdd && !timed && grouped && (
-        <Button variant="ghost" fullWidth onClick={addCircuitHere} className="routine-builder-add-circuit">
-          Add a superset/circuit
         </Button>
       )}
 

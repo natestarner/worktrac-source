@@ -698,6 +698,14 @@ export default function HelpTab() {
           shows the workout type tags, never your own. <ChipWait />
         </p>
 
+        <h3 className="help-h3">Warm-up and cool-down</h3>
+        <p>
+          A routine can start with a warm-up and end with a cool-down, timed or self-paced. You do each once, before
+          or after the workout. In the builder, tap <T>Add exercises</T> and choose <T>Warm-up</T> or{' '}
+          <T>Cool-down</T> at the top, or tap <T>More options</T> under the exercises. Drag an exercise past a heading
+          to move it.
+        </p>
+
         <h3 className="help-h3">Targets</h3>
         <p>
           Targets are optional. Without them, the Log page fills in the weight and reps from last time.
@@ -956,8 +964,7 @@ export default function HelpTab() {
             steps&rdquo;.
           </p>
           <p>
-            <T>More options</T>, under the exercises, adds a <strong>warm-up</strong> or a <strong>cool-down</strong>{' '}
-            that plays once, before or after the workout. Drag a step past a heading to move it.
+            A warm-up and a cool-down play once, before and after the workout, however many rounds it has.
           </p>
           <p>
             To go around several exercises, tap <T>Repeat as a circuit</T> under the list. A workout can have several{' '}
