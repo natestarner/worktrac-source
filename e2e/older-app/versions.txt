@@ -4,5 +4,8 @@
 # Add a line when a version goes live in the App Store. Take one away only once
 # NATIVE_MIN_SUPPORTED_BUILD is past its build and the logs show nobody on it
 # (.claude/rules/api-compatibility.md).
+#
+# Expected with --all: 2.3.0 fails the 2 ai-connector tests. Connecting an AI app has asked "I'm 18 or older"
+# since 2.4, and that page opens in the browser, never in the iPhone app.
 2.4.0 97 b625783b17b278d6415a86f7b82cdf909ddbe640
 2.3.0 77 ab7d5450e1f68c17e15191f439c8a65ac30d096e

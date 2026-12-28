@@ -53,7 +53,7 @@ cp -R "$REPO_ROOT/e2e/older-app" "$APP/e2e/older-app"
 [ -n "${E2E_CHROMIUM:-}" ] || (cd "$APP/e2e" && npx playwright install chromium)
 
 cd "$APP/frontend"
-FRONTEND_PORT="$OLDER_APP_PORT" node node_modules/vite/bin/vite.js > "$APP/frontend.log" 2>&1 &
+APP_COMMIT="$commit" FRONTEND_PORT="$OLDER_APP_PORT" node node_modules/vite/bin/vite.js > "$APP/frontend.log" 2>&1 &
 app_pid=$!
 trap 'kill "$app_pid" 2>/dev/null || true' EXIT
 for _ in $(seq 1 30); do
