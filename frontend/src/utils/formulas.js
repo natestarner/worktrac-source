@@ -219,6 +219,12 @@ export function isWorkingSet(set) {
   return set != null && set.warmup !== true;
 }
 
+// Only the warm-ups of these sets, unmarked: for a step in a routine's warm-up, where they are the sets to
+// start from (computePrefillDraft).
+export function warmupsAsSets(sets) {
+  return (sets ?? []).filter((set) => !isWorkingSet(set)).map((set) => ({ ...set, warmup: false }));
+}
+
 // Whether a set has a number to show or start from: its time, its reps, or a load. One saved with none of
 // them has none, and a load of 0 is only "bodyweight", so without reps it says nothing either: it stood
 // as "Last time" over the workout before it that had reps (Duet, 2026-12-25). Nor does a warm-up have one:

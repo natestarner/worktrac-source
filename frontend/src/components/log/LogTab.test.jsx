@@ -73,8 +73,8 @@ vi.mock('./ExercisePicker', () => ({
 }));
 // Exposes onSetLogged as a button, so the routine-step wiring can be driven without the real screen.
 vi.mock('./ExerciseDetail', () => ({
-  default: ({ exercise, onSetLogged, onBack, swap, routineRun }) => (
-    <div data-exercise-id={exercise.id} data-step-id={routineRun?.stepId ?? ''}>
+  default: ({ exercise, onSetLogged, onBack, swap, routineRun, warmingUp }) => (
+    <div data-exercise-id={exercise.id} data-step-id={routineRun?.stepId ?? ''} data-warming={warmingUp || undefined}>
       exercise-detail
       {swap && <button onClick={swap.onOpen}>mock-swap</button>}
       {swap?.insteadOf && <p>{`instead of ${swap.insteadOf}`}</p>}
@@ -231,6 +231,23 @@ describe('LogTab routine nav button placement', () => {
     beforeEach(() => {
       useExercises.mockReturnValue({ exercises: [{ id: 1, name: 'Bench Press' }, { id: 2, name: 'Overhead Press' }, { id: 3, name: 'Incline Press' }], loading: false });
       useRoutines.mockReturnValue({ routines: [withIds], loading: false, isFetching: false, fetchedAfterMount: true });
+    });
+
+    // Nate, 2026-12-28: what is logged at a step in the warm-up is saved as a warm-up, an alternative too.
+    it('warms up at the steps in the warm-up, and nowhere else', () => {
+      const [first, second] = withIds.exercises;
+      useRoutines.mockReturnValue({ routines: [{ ...withIds, exercises: [{ ...first, section: 'warmup' }, second] }], loading: false, isFetching: false, fetchedAfterMount: true });
+      const warms = (id, over) => {
+        useAppState.mockReturnValue(at(id, over));
+        const { container, unmount } = renderWithQuery(logRoutesFor());
+        const here = container.querySelector('[data-warming]') != null;
+        unmount();
+        return here;
+      };
+      expect(warms(1)).toBe(true);
+      expect(warms(3)).toBe(true);
+      expect(warms(2, { routineIndex: 1 })).toBe(false);
+      expect(warms(2)).toBe(false); // opened from the list
     });
 
     it('swaps the step for today and moves to the new exercise, in place', () => {

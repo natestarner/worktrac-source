@@ -39,6 +39,7 @@ import {
   epley,
   isBodyweightReps,
   isWorkingSet,
+  warmupsAsSets,
   prefillWithTarget,
   setHasNumbers,
   speedMeasure,
@@ -66,6 +67,7 @@ import {
   effectiveDistanceBests,
   isBeforePast,
   lastKnownNumbers,
+  lastWarmup,
   mergeBestWithHistory,
   mergeBestVolumeSessionWithHistory,
   mergeBestWithLocalSets,
@@ -199,6 +201,9 @@ export default function ExerciseDetail({
   // Moves that target ({ weight, reps, unit } from, to): a suggested weight taken, or its Undo. Null when
   // this login can't.
   onRaiseTarget = null,
+  // At a step in the routine's warm-up: a set logged here is a warm-up from the start, and starts from last
+  // time's warm-ups. A tap on its number takes the mark off, as on any other set.
+  warmingUp = false,
   // Optional: called with a set's row when it is deleted, so its routine step can count one fewer.
   onSetDeleted,
   // A logged set marked as a warm-up, or not one after all: (set, warmup).
@@ -306,12 +311,12 @@ export default function ExerciseDetail({
   const [showConfigureModal, setShowConfigureModal] = useState(false);
   const [editingSet, setEditingSet] = useState(null);
   const [justAddedSetId, setJustAddedSetId] = useState(null);
-  // { exerciseId, setNumber } for the second after a set is logged. Held with its exercise, so moving
+  // { exerciseId, setNumber, words } for the second after a set is logged. Held with its exercise, so moving
   // on right after logging never shows the last exercise's set on the next one's button.
   const [justLogged, setJustLogged] = useState(null);
   const loggedTimer = useRef(null);
   useEffect(() => () => clearTimeout(loggedTimer.current), []);
-  const loggedSetNumber = justLogged && justLogged.exerciseId === exercise.id ? justLogged.setNumber : null;
+  const loggedNow = justLogged && justLogged.exerciseId === exercise.id ? justLogged : null;
   const [showSessionNoteModal, setShowSessionNoteModal] = useState(false);
   // false, or 'about' / 'video' -- which strip button opened it (the play button scrolls to the video).
   const [showAboutSheet, setShowAboutSheet] = useState(false);
@@ -631,7 +636,7 @@ export default function ExerciseDetail({
         const key = queryKeys.sessionSets(contextSessionId, exercise.id);
         await queryClient.cancelQueries({ queryKey: key });
         const previous = queryClient.getQueryData(key);
-        const optimisticSet = { id: vars.tempId, weight: vars.weight, reps: vars.reps, durationSeconds: vars.durationSeconds ?? null, unit: defaultUnit, ...distanceOf(vars), optimistic: true };
+        const optimisticSet = { id: vars.tempId, weight: vars.weight, reps: vars.reps, durationSeconds: vars.durationSeconds ?? null, unit: defaultUnit, ...distanceOf(vars), ...(vars.warmup ? { warmup: true } : {}), optimistic: true };
         queryClient.setQueryData(key, (old = []) => [...old, optimisticSet]);
         setJustAddedSetId(vars.tempId);
         return { previous, key };
@@ -883,7 +888,11 @@ export default function ExerciseDetail({
   // later one, so it is passed over here too.
   const summaryLast =
     summary?.lastSession && isBeforePast(summary.lastSession.startedAt, editingStartedAt) ? summary.lastSession : null;
-  const lastSession = summary ? mergeLastSessionWithHistory(summaryLast, derivedSummary?.lastSession ?? null) : null;
+  const lastWarmedUp = useMemo(
+    () => (warmingUp ? lastWarmup(historyWithSaved, exercise.id, contextSessionId, editingStartedAt) : null),
+    [warmingUp, historyWithSaved, exercise.id, contextSessionId, editingStartedAt],
+  );
+  const lastSession = lastWarmedUp ?? (summary ? mergeLastSessionWithHistory(summaryLast, derivedSummary?.lastSession ?? null) : null);
   const earlierNumbers = useMemo(
     () => lastKnownNumbers(history, exercise.id, contextSessionId, editingStartedAt),
     [history, exercise.id, contextSessionId, editingStartedAt],
@@ -891,7 +900,18 @@ export default function ExerciseDetail({
   // This device's own History already says there is no earlier workout, so today's sets are all there is
   // to go by, without waiting for the summary to agree: under lie-fi it retries for seconds.
   const noneEarlier = derivedSummary != null && !derivedSummary.lastSession;
-  const usual = summary || noneEarlier ? computePrefillDraft(lastSession, displaySets, defaultUnit, earlierNumbers, distanceStyle) : null;
+  const usual = usualPrefill();
+  function usualPrefill() {
+    if (warmingUp) {
+      // Only History knows last time's warm-ups. Anyone's first starts like any other set, below.
+      if (historyLoading) return null;
+      const today = warmupsAsSets(displaySets);
+      if (lastWarmedUp || today.length > 0) {
+        return computePrefillDraft({ sets: warmupsAsSets(lastWarmedUp?.sets) }, today, defaultUnit, null, distanceStyle);
+      }
+    }
+    return summary || noneEarlier ? computePrefillDraft(lastSession, displaySets, defaultUnit, earlierNumbers, distanceStyle) : null;
+  }
   // A set with a target starts at its target, every time; only its blanks come from the above.
   const prefill = prefillWithTarget(usual, targetForNextSet(target, targetSetsLogged), defaultUnit);
 
@@ -910,7 +930,7 @@ export default function ExerciseDetail({
     ? mergeBestVolumeSessionWithHistory(summary.bestVolumeSession ?? null, derivedSummary?.bestVolumeSession ?? null, cardVolumeKind)
     : null;
   // What "Last time" draws: a workout saved with no weights, reps or times has nothing to say ("— — —").
-  const shownLast = lastSession?.sets.some((s) => setHasNumbers(s) || s.elapsedSeconds != null) ? lastSession : null;
+  const shownLast = lastWarmedUp ?? (lastSession?.sets.some((s) => setHasNumbers(s) || s.elapsedSeconds != null) ? lastSession : null);
   // Not for cardio with a distance, whose card beside this one already holds its two records: its volume
   // is only its total time, a third number about the same run.
   const lastIsBestVolume = !hasDistanceRecord && !!lastSession && !!bestVolumeSession && bestVolumeSession.sessionId === lastSession.sessionId;
@@ -919,7 +939,7 @@ export default function ExerciseDetail({
   // first set of the day, and never in a past workout. Taken, the target itself moves, so what is kept here is
   // only what Undo needs, for as long as the target still reads what the tap made it.
   const suggestion =
-    suggestsWeights && onRaiseTarget && targetSetsLogged === 0 && !editingSessionId
+    suggestsWeights && onRaiseTarget && !warmingUp && targetSetsLogged === 0 && !editingSessionId
       ? suggestTarget({ target, lastSession, weightStep, unit: defaultUnit, loadType })
       : null;
   const cardPlace = `${exercise.id}:${target ? (prescribed?.id ?? '') : ''}`;
@@ -1247,9 +1267,9 @@ export default function ExerciseDetail({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exercise.id, summary, lastSession, displaySets.length, userOwnsDraft, prefill?.weight, prefill?.reps, prefill?.durationSeconds, prefill?.distance, prefill?.distanceUnit]);
 
-  function showLogged(setNumber) {
+  function showLogged(setNumber, words) {
     clearTimeout(loggedTimer.current);
-    setJustLogged({ exerciseId: exercise.id, setNumber });
+    setJustLogged({ exerciseId: exercise.id, setNumber, words });
     loggedTimer.current = setTimeout(() => setJustLogged(null), LOGGED_MS);
   }
 
@@ -1324,6 +1344,7 @@ export default function ExerciseDetail({
         durationSeconds: isDuration ? Math.max(MIN_HOLD_SECONDS, loggedDuration) : null,
         unit: defaultUnit,
         ...distanceOf({ distance: shownDistance, distanceUnit }),
+        ...(warmingUp ? { warmup: true } : {}),
       });
       // effectiveBest / effectiveHeaviestLb are the bests BEFORE this set: displaySets has not grown
       // yet at this point in the tap.
@@ -1336,7 +1357,7 @@ export default function ExerciseDetail({
       };
       // The quiet "First <exercise>" card, only when the server has confirmed this person never
       // logged it -- otherwise the full "New PR!" below. See prDetection.js#isCertainFirstEver.
-      const firstTime = isCertainFirstEver(priorBests, summaryConfirmsNeverLogged(summaryQuery));
+      const firstTime = !warmingUp && isCertainFirstEver(priorBests, summaryConfirmsNeverLogged(summaryQuery));
       const prTypes = setPrTypes(loggedSet, priorBests);
 
       // Session volume is the one celebrated measure that is not a property of this set, so it is
@@ -1538,10 +1559,12 @@ export default function ExerciseDetail({
       clientLoggedAt: new Date().toISOString(),
       timeZone: deviceTimeZone(),
       routineRun: editingSessionId ? null : routineRun,
+      ...(warmingUp ? { warmup: true } : {}),
     };
     if (userOwnsDraft) commitDraft({ source: 'logged' });
     logSetMutation.mutate(logged);
-    showLogged(displaySets.filter(isWorkingSet).length + 1);
+    const setNumber = displaySets.filter((set) => isWorkingSet(set) !== warmingUp).length + 1;
+    showLogged(setNumber, warmingUp ? 'Warm-up logged' : `Set ${setNumber} logged`);
     // The variables, so a timed routine's player can mark its step saved (LogTab).
     onSetLogged?.(logged);
     return ack;
@@ -1689,6 +1712,7 @@ export default function ExerciseDetail({
   // reminder of how far off you are, and it would be on screen for every warm-up set of every
   // exercise. Silence is the right answer far more often than a number is.
   const prHint = (() => {
+    if (warmingUp) return null; // never a record
     // A set with a distance is held to its distance and pace, as its badges are.
     if (distanceStyle && shownDistance > 0) {
       if (holdRunning) return null;
@@ -2286,18 +2310,18 @@ export default function ExerciseDetail({
               className="log-set-button"
               data-tour-anchor={TOUR_ANCHORS.LOG_SET}
             >
-              <span className={`log-set-label${loggedSetNumber != null ? ' log-set-label--logged' : ''}`}>
+              <span className={`log-set-label${loggedNow ? ' log-set-label--logged' : ''}`}>
                 {missingLabel ?? (activePersonFirstName ? `Log set for ${activePersonFirstName}` : 'Log set')}
               </span>
               {/* For a second, the button says what it just did, where the eyes already are. Drawn over
                   its words and not read out: the button keeps its name, and the next set can be logged
                   at once. The words are drawn by the CSS (attr), so the row below stays the only
                   "Set 3" in the page's text, which is what tests find it by. */}
-              {loggedSetNumber != null && (
+              {loggedNow && (
                 <span
-                  key={loggedSetNumber}
+                  key={loggedNow.setNumber}
                   className="log-set-logged"
-                  data-words={`Set ${loggedSetNumber} logged`}
+                  data-words={loggedNow.words}
                   aria-hidden="true"
                 >
                   <IconCheck size={20} />

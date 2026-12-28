@@ -137,3 +137,23 @@ it('leaves warm-ups out of last time, today and a target’s count', () => {
   expect(numbers[1].last.map((s) => s.weight)).toEqual([100]);
   expect(numbers[1].today.map((s) => s.weight)).toEqual([105]);
 });
+
+it('brings warm-ups along, marked, for an exercise in a routine’s warm-up, and counts them at that step', () => {
+  const warmup = { weight: 45, reps: 10, unit: 'lb', warmup: true };
+  const working = { weight: 100, reps: 5, unit: 'lb' };
+  const twice = { ...routine, exercises: [{ id: 10, exerciseId: 1, exerciseName: 'Squat', section: 'warmup' }, ...routine.exercises] };
+  const past = (id, day, sets, exerciseId = 1) => ({ id, startedAt: `2026-12-${day}T10:00:00Z`, entries: [{ exerciseId, sets }] });
+  const built = build({
+    routines: [twice], entries: [{ exerciseId: 1, sets: [warmup] }],
+    // The last time without a warm-up: the ones from the time before stand.
+    history: [past(81, 21, [working]), past(80, 20, [warmup, { ...working, weight: 95 }])],
+    active: { run: { key: 'a', routineId: 3 }, index: 1, loggedSteps: [0], sets: [{ id: 501, stepId: 10, warmup: true }, { id: 502, stepId: 11, warmup: true }, { id: 503, stepId: 11 }] },
+  });
+  const facts = (sets) => sets.map((s) => [s.weight, s.warmup]);
+  expect(facts(built.numbers[1].last)).toEqual([[45, true], [100, undefined]]);
+  expect(facts(built.numbers[1].today)).toEqual([[45, true]]);
+  expect(built.active.sets.map((s) => s.setId ?? s.id)).toEqual([501, 503]);
+  expect(built.routines[0].steps.map((s) => s.warmup)).toEqual([true, undefined, undefined]);
+  // Never done as anything else, whatever routines there are.
+  expect(facts(build({ history: [past(80, 20, [warmup])] }).numbers[1].last)).toEqual([[45, true]]);
+});
