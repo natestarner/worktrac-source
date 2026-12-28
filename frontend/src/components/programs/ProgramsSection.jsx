@@ -2,7 +2,7 @@ import Card from '../shared/Card';
 import SectionLabel from '../shared/SectionLabel';
 import TypeLine from '../routines/TypeLine';
 import { planOf } from '../../utils/programPlan';
-import { count, doneText, lengthText, programWho } from '../../utils/programWords';
+import { count, doneText, lengthText, placeText, programWho } from '../../utils/programWords';
 import ProgramBar from './ProgramBar';
 import { useOpenProgram } from './programRoutes';
 
@@ -30,20 +30,9 @@ function ProgramCard({ program, doing, onOpen }) {
       <h3 className="routine-card-name">
         <button type="button" className="routine-card-open" onClick={onOpen}>{program.name}</button>
       </h3>
-      {program.mine ? (
-        <>
-          <ProgramBar plan={plan} />
-          <div className="routine-card-facts">{doneText(plan)}</div>
-          <div className="routine-card-last">
-            {plan.finished ? 'Finished' : doing ? `Next: ${plan.next?.workout.name}` : `Stopped at week ${plan.current?.number}`}
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="routine-card-facts">{lengthText(program)}</div>
-          <div className="routine-card-last">Not started</div>
-        </>
-      )}
+      {program.mine && <ProgramBar plan={plan} />}
+      <div className="routine-card-facts">{program.mine ? doneText(plan) : lengthText(program)}</div>
+      <div className="routine-card-last">{placeText(program, plan, doing)}</div>
     </Card>
   );
 }

@@ -185,10 +185,25 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     @Query(WITH_STEPS + "WHERE r.programId IS NOT NULL AND r.id IN " + OWN_AND_MADE + "ORDER BY r.id ASC")
     List<Routine> findInOwnAndMadePrograms(@Param("personId") Long personId, @Param("accountId") Long accountId);
 
-    /** The programs a routine is in, by name: why it can't be deleted, or stop being Family. */
-    @Query("SELECT DISTINCT p.name FROM Program p JOIN p.workouts w WHERE w.routine.id = :routineId "
-            + "AND (:familyOnly = false OR p.family = true) ORDER BY p.name")
-    List<String> findProgramsWith(@Param("routineId") Long routineId, @Param("familyOnly") boolean familyOnly);
+    /** The programs a routine is in, and whose each one is: why it can't be deleted, or stop being Family. */
+    @Query("SELECT DISTINCT p.id AS id, p.name AS name, p.family AS family, p.createdByUserId AS createdByUserId, "
+            + "o.id AS personId, o.name AS personName "
+            + "FROM Program p JOIN p.person o JOIN p.workouts w WHERE w.routine.id = :routineId ORDER BY p.name, p.id")
+    List<ProgramUsing> findProgramsUsing(@Param("routineId") Long routineId);
+
+    interface ProgramUsing {
+        Long getId();
+
+        String getName();
+
+        boolean getFamily();
+
+        Long getCreatedByUserId();
+
+        Long getPersonId();
+
+        String getPersonName();
+    }
 
     List<Routine> findByProgramId(Long programId);
 

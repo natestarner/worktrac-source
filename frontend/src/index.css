@@ -17287,8 +17287,14 @@ button.program-row {
   padding-inline: 0;
 }
 
-.routine-menu-item > .program-menu-checked {
+.routine-menu-item > .program-menu-checked,
+.routine-menu-item > .program-menu-opens {
   justify-content: space-between;
+}
+
+.program-menu-opens svg {
+  flex-shrink: 0;
+  color: var(--color-muted);
 }
 
 .program-menu-checked svg {

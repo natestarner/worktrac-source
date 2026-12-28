@@ -12,7 +12,8 @@ import { daysMeaning, slotName, slotText, trainingDaysHint, trainingDaysText, we
 
 // A program's bottom sheets, in the routine menu's own rows (.routine-menu).
 
-export function MenuRow({ label, hint, onClick, disabled, title, danger = false, checked = null }) {
+// `opens`: it goes to another page.
+export function MenuRow({ label, hint, onClick, disabled, title, danger = false, checked = null, opens = false }) {
   return (
     <button
       type="button"
@@ -21,9 +22,10 @@ export function MenuRow({ label, hint, onClick, disabled, title, danger = false,
       disabled={disabled}
       aria-current={checked ? 'true' : undefined}
     >
-      <span className={checked ? 'program-menu-checked' : undefined}>
+      <span className={checked ? 'program-menu-checked' : opens ? 'program-menu-opens' : undefined}>
         {label}
         {checked && <IconCheck size={18} />}
+        {opens && <IconChevronRight size={18} />}
       </span>
       {(disabled && title ? title : hint) && <small>{disabled && title ? title : hint}</small>}
     </button>
