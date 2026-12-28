@@ -32,7 +32,8 @@ export default function CoverSheet({ kind, id, personId, cover, card, onClose })
 
   const photo = picked ?? (cover && { url: cover.large, width: cover.width, height: cover.height });
   const ratio = photo && photo.width / photo.height;
-  const move = (next) => setFraming(clampFraming(next, ratio));
+  // Not while it is being saved: what is sent is what was there when Save was pressed.
+  const move = (next) => !pending && setFraming(clampFraming(next, ratio));
 
   async function choose(file) {
     if (!file) return;
@@ -104,9 +105,9 @@ export default function CoverSheet({ kind, id, personId, cover, card, onClose })
       {photo ? (
         <>
           {card(<CoverFramer key={photo.url} photo={photo} framing={framing} onChange={move} onUnreadable={() => setError('This photo can’t be shown right now. Try again in a moment.')} />)}
-          <ZoomSlider framing={framing} onChange={move} />
+          <ZoomSlider framing={framing} onChange={move} disabled={pending} />
           <div className="cover-sheet-actions">
-            <Button variant="ghost" onClick={() => move({ ...framing, x: 0.5, y: 0.5 })}>Center</Button>
+            <Button variant="ghost" onClick={() => move({ ...framing, x: 0.5, y: 0.5 })} disabled={pending}>Center</Button>
             <Button variant="ghost" onClick={pick} disabled={opening || pending}>Replace</Button>
             <Button variant="danger" onClick={onRemove} disabled={pending}>Remove</Button>
           </div>
@@ -122,10 +123,12 @@ export default function CoverSheet({ kind, id, personId, cover, card, onClose })
           <p className="cover-sheet-note">Until you add a photo, it shows the exercises.</p>
         </>
       )}
-      {error && <p className="cover-sheet-error" role="alert">{error}</p>}
-      <Button variant="primary" size="lg" fullWidth onClick={photo ? save : pick} disabled={pending || opening}>
-        {pending ? 'Saving…' : opening ? 'Opening…' : photo ? 'Save' : 'Choose a photo'}
-      </Button>
+      <div className="cover-sheet-foot">
+        {error && <p className="cover-sheet-error" role="alert">{error}</p>}
+        <Button variant="primary" size="lg" fullWidth onClick={photo ? save : pick} disabled={pending || opening}>
+          {pending ? 'Saving…' : opening ? 'Opening…' : photo ? 'Save' : 'Choose a photo'}
+        </Button>
+      </div>
     </Modal>
   );
 }

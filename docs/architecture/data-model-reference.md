@@ -1280,6 +1280,9 @@ https://claude.ai/artifact/Dr8TR9o4TLCf5SkWdmcm78.
   future". So the uploaded photo is never cropped, `creator_photo_framings` holds a row per photo and place, and every
   place reads its own or `ALL`. To give a place its own framing: name it (`<CoverPicture place="…">`), and let the
   editor save it. No migration, no new upload. Every place is 16:9 now, so the editor's card is exactly what shows.
+- **What Huddle's own seven covers taught** (Dec 28, added by hand in a browser, as Nate will): a photo that already
+  has the cover's shape can't be dragged until it's zoomed, so the hint says to zoom first; Save sits in the sheet's
+  foot, because a laptop's window is shorter than the sheet; and nothing moves while saving.
 - **What is stored:** `CoverImages` opens the JPEG (at most 3000 px a side, one at a time: production has half a CPU)
   and writes two files of its own, 2000 and 600 wide, with nothing of the original but its pixels, so no location or
   camera details. `AzurePhotoStore` puts them in the environment's storage account (`app.photos`, made by

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampFraming, framingFor, framingStyle, looksSoft, movedBy } from './coverPhoto';
+import { clampFraming, framingFor, framingStyle, looksSoft, movedBy, roomToMove, zoomedBy } from './coverPhoto';
 
 const ALL = { x: 0.2, y: 0.8, zoom: 1.5 };
 const percent = (style) => Object.fromEntries(Object.entries(style).map(([k, v]) => [k, Math.round(parseFloat(v))]));
@@ -53,6 +53,23 @@ describe('moving it', () => {
     // A quarter of the shape is an eighth of a photo drawn twice its size.
     expect(movedBy(start, 0.25, 0, 16 / 9)).toEqual({ x: 0.375, y: 0.5, zoom: 2 });
     expect(movedBy(start, 5, -5, 16 / 9)).toEqual({ x: 0.25, y: 0.75, zoom: 2 });
+  });
+
+  it('zooms about the fingers: what is under them stays there', () => {
+    const start = { x: 0.5, y: 0.5, zoom: 2 };
+    const corner = { x: 0.9, y: 0.2 };
+    const under = (f) => [f.x + (corner.x - 0.5) / f.zoom, f.y + (corner.y - 0.5) / f.zoom];
+    const next = zoomedBy(start, 1.25, corner, 16 / 9);
+    expect(next.zoom).toBe(2.5);
+    under(next).forEach((share, i) => expect(share).toBeCloseTo(under(start)[i], 10));
+    expect(zoomedBy(start, 9, corner, 16 / 9).zoom).toBe(3);
+    expect(zoomedBy(next, 0.1, corner, 16 / 9)).toEqual({ x: 0.5, y: 0.5, zoom: 1 });
+  });
+
+  it('has nowhere to go until some of the photo is outside the shape', () => {
+    expect(roomToMove({ x: 0.5, y: 0.5, zoom: 1 }, 16 / 9)).toEqual({ across: false, down: false });
+    expect(roomToMove({ x: 0.5, y: 0.5, zoom: 1.2 }, 16 / 9)).toEqual({ across: true, down: true });
+    expect(roomToMove({ x: 0.5, y: 0.5, zoom: 1 }, 4 / 3)).toEqual({ across: false, down: true });
   });
 
   it('comes back inside when zoomed out', () => {
