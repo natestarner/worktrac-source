@@ -119,7 +119,7 @@ and it must cost them nothing.
 - **One predicate on each side**, `SetMeasures#isWorkingSet` and `formulas.js#isWorkingSet`, held together by
   `shared/record-rules/*.json`.
 - **Marking is an ordinary edit** (`lib/warmupMark.js` queues an `EDIT_SET` with the set's own numbers), so it
-  works on a queued set and with no signal. **On an edit absent means "leave it"**, for distance's reason: an
+  works on a queued set, on one still saving and with no signal. **On an edit absent means "leave it"**, for distance's reason: an
   installed app or a Watch corrects a set without knowing it is a warm-up. `false` takes the mark off.
 - **A record already celebrated is taken back by the mark**, since records are worked out from the sets.
 - **Nullable with no backfill, and `HistoryEpoch.FORMAT_VERSION` was not bumped**: every set from before the
@@ -131,7 +131,7 @@ and it must cost them nothing.
   exercise to the Warm-up section. A timed routine's Warm-up section is not this: its steps count as they did.
 
 Tests: `WarmupFlowTest`, `HistoryFingerprintTest`, `StatsFromHistoryCasesTest`, `ExerciseDetail.warmup.test.jsx`,
-`lib/warmup.test.js`, `parity-warmup.spec.ts`.
+`lib/warmup.test.js`, `parity-warmup.spec.ts`, `warmup-while-saving.spec.ts`.
 
 ## A workout's time zone (`workout_sessions.time_zone`, V205)
 

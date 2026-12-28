@@ -2394,7 +2394,8 @@ export default function ExerciseDetail({
                           number={setNumber}
                           warmup={warmup}
                           describedBy={`set-number-${rowKey} set-row-${rowKey}`}
-                          onToggle={canWrite && !saving ? () => handleMarkWarmup(set) : null}
+                          // Also while it saves: a server waking up holds that for 15 seconds (lib/warmupMark.js).
+                          onToggle={canWrite ? () => handleMarkWarmup(set) : null}
                         />
                         <span id={`set-number-${rowKey}`} className="sr-only">{warmup ? 'Warm-up set' : `Set ${setNumber}`}</span>
                         {/* Deliberately one text node. Styling the unit and the "x" down to
