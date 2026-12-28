@@ -62,6 +62,8 @@ struct WatchSet: Codable, Equatable {
     /// Where the Watch was at the tap, or when the timed routine it is from began: an IANA name. Nil in a set
     /// an older Huddle stored, whose workout then doesn't say.
     var timeZone: String?
+    /// Done in the routine's warm-up. Nil also from a Watch that can't say, and then the server reads it off the step.
+    var warmup: Bool?
 }
 
 /// A set the Watch didn't log itself, corrected or deleted there. Known by the server's id.

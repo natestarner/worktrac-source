@@ -97,7 +97,7 @@ struct TimedRun: Codable {
                 loggedAt: result.endedAt ?? state.endedAt ?? state.startedAt, routineRun: joined,
                 elapsedSeconds: step.hold ? nil : result.seconds, clockTimed: step.hold && result.clockTimed ? true : nil,
                 weightNotRecorded: step.weightNotRecorded ? true : nil, repsNotRecorded: step.repsNotRecorded ? true : nil,
-                timeZone: timeZone)
+                timeZone: timeZone, warmup: step.warmup == true ? true : nil)
         }
     }
 

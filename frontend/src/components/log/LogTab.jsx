@@ -27,7 +27,7 @@ import { formatTime } from '../../utils/datetime';
 import { isHeaviestStep } from '../../utils/suggestedTarget';
 import { progressOfRun, routineQuestion, stepForOutsideSet } from '../../utils/routineProgress';
 import { restsAfter, targetAt } from '../../utils/routineLoops';
-import { isTimedRoutine, restAfter } from '../../utils/timedSteps';
+import { WARMUP, isTimedRoutine, restAfter, sectionOf } from '../../utils/timedSteps';
 import ExercisePicker from './ExercisePicker';
 import ExerciseDetail from './ExerciseDetail';
 import LogSwapSheet from './LogSwapSheet';
@@ -391,6 +391,10 @@ export default function LogTab() {
     stepLeft != null && stepLeft.exerciseId === selectedExerciseId && exerciseIdFromPath(movedFrom.path ?? '') === selectedExerciseId
       ? movedFrom.index
       : null;
+  // The step a set logged here is saved at, or null.
+  const stepIdHere = inPlayer
+    ? (selectedExercise && playerStepIdFor(timedPlay.run, activePersonId, selectedExercise.id))
+    : ((openStep ?? (leftIndex != null ? stepLeft : null))?.id ?? null);
 
   // Next on the Watch moves this page along too (Nate, 2026-12-28), as Next here does. Not in the middle of a
   // set: numbers typed and not logged, a box being typed in, a hold running, or a sheet open. Then it stays until
@@ -964,14 +968,10 @@ export default function LogTab() {
               // step, the same rule handleSetLogged applies to the pills.
               routineRun={
                 routineRun?.key && activeRoutineId != null && !editingSession
-                  ? {
-                      ...routineRun,
-                      stepId: inPlayer
-                        ? playerStepIdFor(timedPlay.run, activePersonId, selectedExercise.id)
-                        : ((openStep ?? (leftIndex != null ? stepLeft : null))?.id ?? null),
-                    }
+                  ? { ...routineRun, stepId: stepIdHere }
                   : null
               }
+              warmingUp={stepIdHere != null && !editingSession && sectionOf(activeRoutine?.exercises.find((e) => e.id === stepIdHere)) === WARMUP}
               onSetLogged={handleSetLogged}
               // Not between the exercises of a superset or circuit: the rest comes once around.
               restsAfterSet={!openStep || restsAfter(activeRoutine, routineIndex, setsWithOneMore(progress, routineIndex))}
