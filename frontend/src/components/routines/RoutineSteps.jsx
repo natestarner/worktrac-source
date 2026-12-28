@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import { formatRestTime } from '../../utils/datetime';
 import {
   COUNTDOWN,
+  MAIN,
   SECTION_NAMES,
   countsSets,
   groupsOf,
@@ -98,22 +99,20 @@ export default function RoutineSteps({ routine, exerciseById, onChoose = null, s
 function groupsIn(routine) {
   const timed = isTimedRoutine(routine);
   const several = hasCircuits(routine);
-  const headed = namesSections(routine.exercises);
-  if (!several && !headed && !(timed && hasSections(routine))) {
-    return [{ key: 'all', heading: 'Exercises', rounds: 1, rows: rowsOf(routine.exercises, { timed }) }];
+  if (!several && !namesSections(routine.exercises) && !(timed && hasSections(routine))) {
+    return [{ key: 'all', heading: SECTION_NAMES[MAIN], rounds: 1, rows: rowsOf(routine.exercises, { timed }) }];
   }
-  const headingOf = (g) => (headed ? SECTION_NAMES[g.section] : 'Exercises');
   const lists = groupsOf(routine).map((group) => {
     const { key, circuit, rounds, loose } = group;
     const steps = group.steps.map(({ step }) => step);
     const after = timed && !group.last ? restWords(restAfterCircuit(circuit)) : null;
     if (loose) {
       const own = ownSets(rounds, timed ? roundRestOf(circuit) : null);
-      return { key, heading: headingOf(group), loose, rounds: 1, rows: rowsOf(steps, { timed, plays: rounds, own, after }) };
+      return { key, heading: SECTION_NAMES[group.section], loose, rounds: 1, rows: rowsOf(steps, { timed, plays: rounds, own, after }) };
     }
     return {
       key,
-      heading: headingOf(group),
+      heading: SECTION_NAMES[group.section],
       name: several && circuit ? group.name : null,
       rounds,
       rows: rowsOf(steps, { timed, plays: rounds }),

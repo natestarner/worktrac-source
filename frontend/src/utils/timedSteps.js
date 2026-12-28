@@ -213,8 +213,8 @@ export function roundsLabel(routine) {
   return circuit.rounds > 1 ? repeatsText(circuit) : null;
 }
 
-// Whether the lists say Warm-up, Workout and Cool-down: only with more than the Workout to tell apart. Else they are
-// under "Exercises", with circuits too, as in a self-paced routine (Nate, 2026-12-28: one pattern for both kinds).
+// Whether there is a warm-up or a cool-down. The Workout has its heading either way, always by that name (Nate,
+// 2026-12-28: "just pick one and keep it consistent"), in both kinds of routine.
 export const namesSections = (steps) => steps.some((s) => sectionOf(s) !== MAIN);
 
 // Whether a routine uses what only the timed player plays: a warm-up, a cool-down, circuits or rounds.

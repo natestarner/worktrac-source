@@ -201,7 +201,7 @@ describe('RoutinePage', () => {
     };
     useRoutines.mockReturnValue({ routines: [routine], loading: false, isFetching: false, updatedAt: 1 });
     const { container } = renderPage(9);
-    expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Circuit', 'Exercises']);
+    expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Circuit', 'Workout']);
     const [box, list] = container.querySelectorAll('.routine-list');
     expect(box).toHaveTextContent('Circuit3 rounds');
     expect(list.querySelector('.routine-repeats-label')).toBeNull();

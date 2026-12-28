@@ -807,7 +807,7 @@ function BuilderPage({
 
       {rows.length === 0 ? (
         <>
-          <SectionLabel className="routine-builder-section">Exercises</SectionLabel>
+          <SectionLabel className="routine-builder-section">{SECTION_NAMES[MAIN]}</SectionLabel>
           <p className={exercisesError ? 'field-error' : 'routine-builder-empty'}>
             {exercisesError ?? 'No exercises yet. Add some below.'}
           </p>
@@ -826,7 +826,6 @@ function BuilderPage({
               <TimedBoxes
                 nameOf={nameOf}
                 groups={groups}
-                headed={namesSections(rows)}
                 locked={locked}
                 canRepeat={canSection}
                 stepRow={stepRow}
@@ -840,7 +839,6 @@ function BuilderPage({
               />
             ) : (
               <>
-                {!namesSections(rows) && <SectionLabel className="routine-builder-section">Exercises</SectionLabel>}
                 {/* Nate, 2026-12-25: a "tasteful little note" that a self-paced routine with no targets
                     still fills in. Not on a timed one, whose player shows only the targets it has. */}
                 <p className="routine-targets-note">
@@ -848,7 +846,6 @@ function BuilderPage({
                 </p>
                 <SelfPacedBoxes
                   groups={groups}
-                  headed={namesSections(rows)}
                   locked={locked}
                   stepRow={stepRow}
                   onRounds={(index, rounds) => onCircuit(index, { rounds })}

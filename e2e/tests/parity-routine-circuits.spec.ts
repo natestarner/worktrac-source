@@ -46,8 +46,8 @@ async function addSecondCircuit(page: Page, names: string[]) {
 // Only a circuit is a box: an exercise on its own is a row in a plain list, with its sets.
 async function expectOnItsOwn(page: Page, name: string, summary: string) {
   await expect(box(page, name)).toHaveCount(0);
-  await expect(box(page, 'Exercises').getByRole('button', { name: new RegExp(`^Reorder: ${name}`) })).toBeVisible();
-  await expect(box(page, 'Exercises').getByText(summary, { exact: true })).toBeVisible();
+  await expect(box(page, 'Workout').getByRole('button', { name: new RegExp(`^Reorder: ${name}`) })).toBeVisible();
+  await expect(box(page, 'Workout').getByText(summary, { exact: true })).toBeVisible();
 }
 
 async function pickAndAdd(page: Page, names: string[]) {
@@ -114,7 +114,7 @@ forEachConnectivityMode<void>('several circuits are built the same in every mode
     // One on its own after them both, for three sets.
     await routineBuilder(page).getByRole('button', { name: 'Add exercises', exact: true }).click();
     await pickAndAdd(page, ['Hammer Curl']);
-    await box(page, 'Exercises').getByRole('button', { name: /^Details: Hammer Curl/ }).click();
+    await box(page, 'Workout').getByRole('button', { name: /^Details: Hammer Curl/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Hammer Curl' });
     for (const _ of [2, 3]) await sheet.getByRole('button', { name: 'More sets' }).click();
     await done(sheet);

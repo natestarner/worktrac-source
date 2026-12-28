@@ -109,7 +109,7 @@ describe('TimedReview, on your own', () => {
   it('lists each exercise as one line, a skipped one as Skipped, with no person pills', () => {
     setRun([person(7)], results);
     mount();
-    expect(screen.getByRole('group', { name: 'Exercises' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Workout' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Row, 1:00. Edit' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Goblet Squat, 50 lb × 12. Edit' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Plank, Skipped. Edit' })).toBeInTheDocument();
@@ -332,7 +332,7 @@ describe('TimedReview, rounds', () => {
     setRun([person(7)], { 0: { 7: did(45, 120_000) } });
     play.run = { ...play.run, steps, rounds: 2 };
     mount();
-    expect(screen.getByRole('group', { name: 'Exercises' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Workout' })).toBeInTheDocument();
     // One exercise is a plain row, its rounds in its numbers.
     expect(document.querySelector('.routine-list--repeats')).toBeNull();
     const line = screen.getByRole('button', { name: 'Goblet Squat, 50 lb × 12, not done. Edit' });

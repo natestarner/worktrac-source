@@ -20,7 +20,7 @@ test.describe('Routine rounds and sections', () => {
     await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill('Circuit');
     await builder.getByRole('switch', { name: 'Timed' }).check();
 
-    // A plain routine is one box under "Exercises"; a warm-up step brings the sections.
+    // A plain routine is one box under "Workout"; a warm-up step gives it a second.
     await addExercisesToRoutine(page, ['Plank', 'Run']);
     await expect(builder.getByRole('group', { name: 'Warm-up' })).toHaveCount(0);
     await addExercisesToRoutine(page, ['Jumping Jack'], 'Warm-up');

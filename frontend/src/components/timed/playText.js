@@ -77,7 +77,7 @@ export function partLabel(part, view) {
   if (!part || view.parts.length < 2) return '';
   if (part.section === 'warmup') return 'Warm-up';
   if (part.section === 'cooldown') return 'Cool-down';
-  if (part.circuit?.count > 1) return part.circuit.name ?? 'Exercises';
+  if (part.circuit?.count > 1) return part.circuit.name ?? 'Workout';
   if (view.rounds < 2) return 'Workout';
   return view.rounds > 3 ? String(part.round) : `${RoundWord(view)} ${part.round}`;
 }

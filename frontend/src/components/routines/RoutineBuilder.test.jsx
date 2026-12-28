@@ -1411,7 +1411,7 @@ describe('RoutineBuilder: circuits', () => {
   it('says the same things of a superset as of a circuit, and adds to it the same way', async () => {
     open(gym);
     // Plain, its Add button is in the list, like a timed one's.
-    expect(within(screen.getByRole('group', { name: 'Exercises' })).getByRole('button', { name: 'Add exercises' })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Workout' })).getByRole('button', { name: 'Add exercises' })).toBeInTheDocument();
     press('Details: Barbell Bench Press (1 of 3)');
     press('Superset with Barbell Back Squat');
     press('Details: Barbell Back Squat (2 of 3)');
@@ -1438,10 +1438,17 @@ describe('RoutineBuilder: circuits', () => {
     expect((await saved()).exercises.map((e) => e.note)).toEqual(['Slow on the way down', null, null]);
   });
 
-  it('heads a timed list Exercises until there is a warm-up or cool-down to tell apart', () => {
-    open(two);
-    expect(screen.getByText('Exercises')).toBeInTheDocument();
-    expect(screen.queryByText('Workout')).not.toBeInTheDocument();
+  // Nate, 2026-12-28: "Exercises" turned into "Workout" as soon as a warm-up was added; "just pick one and keep it consistent".
+  it.each([['self-paced', gym], ['timed', two]])('heads the main list of a %s routine Workout, before and after a warm-up is added', (kind, routine) => {
+    const headings = () => [...document.querySelectorAll('.routine-section-head')].map((h) => h.textContent);
+    open(routine);
+    expect(headings()).toEqual(['Workout']);
+    press('Add exercises');
+    press('Warm-up', within(screen.getByRole('group', { name: 'Add to section' })));
+    press('Cable Row');
+    press(/^Add 1 to the warm-up/);
+    expect(headings()).toEqual(['Warm-up', 'Workout']);
+    expect(screen.queryByText('Exercises')).not.toBeInTheDocument();
   });
 
   it('asks for no number of sets inside a superset, whose rounds are that', () => {

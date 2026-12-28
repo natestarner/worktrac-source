@@ -25,20 +25,19 @@ import { IconChevronRight, IconMinus, IconPencil, IconPlus } from '../shared/ico
 /** Names a box while its sheet is open. Not `group.key`: naming the only circuit gives it another key. */
 export const boxOf = (group) => (group.circuit ? group.index : group.section);
 
-export function TimedBoxes({ groups, headed, locked, canRepeat, nameOf, stepRow, onRounds, onRepeat, onOpen, onRestAfter, onAddTo, onAddAfter, onAddCircuit }) {
+export function TimedBoxes({ groups, locked, canRepeat, nameOf, stepRow, onRounds, onRepeat, onOpen, onRestAfter, onAddTo, onAddAfter, onAddCircuit }) {
   const canChange = !locked && canRepeat;
   const boxes = listsOf(locked || groups.some((g) => g.circuit) ? groups : withEmptyWorkout(groups));
   return boxes.map((box, i) => {
     if (box === EMPTY_WORKOUT) return <Box key="empty" heading={SECTION_NAMES[MAIN]} box={box} onAdd={() => onAddTo(MAIN)} />;
     const { circuit, section, loose, last } = box;
-    const headingOf = (b) => (headed ? SECTION_NAMES[b.section] : 'Exercises');
     // Exercises on their own have no one time where some are done for several sets, and one alone has its own sheet.
     const timing = !loose || (box.end === box.index && box.steps.length > 1);
     return (
       <Fragment key={box.key}>
         <Box
           dropFirst={circuit && !loose && box.index === 0 && !locked}
-          heading={i > 0 && headingOf(boxes[i - 1]) === headingOf(box) ? null : headingOf(box)}
+          heading={boxes[i - 1]?.section === section ? null : SECTION_NAMES[section]}
           box={box}
           head={circuit && !loose && <BoxHead group={box} onOpen={canChange ? () => onOpen(boxOf(box)) : null} onRounds={canChange ? onRounds : null} />}
           onAdd={locked ? null : () => onAddTo(section, box.addTo)}
@@ -92,7 +91,7 @@ function withEmptyWorkout(groups) {
 }
 
 // The same boxes without a clock.
-export function SelfPacedBoxes({ groups, headed, locked, stepRow, onRounds, onOpen, onAddTo, onAddAfter, onAddCircuit }) {
+export function SelfPacedBoxes({ groups, locked, stepRow, onRounds, onOpen, onAddTo, onAddAfter, onAddCircuit }) {
   return listsOf(locked || groups.some((g) => g.circuit) ? groups : withEmptyWorkout(groups)).map((box, i, all) => {
     if (box === EMPTY_WORKOUT) return <Box key="empty" heading={SECTION_NAMES[MAIN]} box={box} onAdd={() => onAddTo(MAIN)} />;
     const loops = !!box.circuit && !box.loose;
@@ -101,7 +100,7 @@ export function SelfPacedBoxes({ groups, headed, locked, stepRow, onRounds, onOp
         <Box
           dropFirst={loops && box.index === 0 && !locked}
           box={box}
-          heading={headed && all[i - 1]?.section !== box.section ? SECTION_NAMES[box.section] : null}
+          heading={all[i - 1]?.section === box.section ? null : SECTION_NAMES[box.section]}
           head={loops && <BoxHead group={box} onOpen={locked ? null : () => onOpen(boxOf(box))} onRounds={locked ? null : onRounds} />}
           onAdd={locked ? null : () => onAddTo(box.section, box.addTo)}
           addLabel={loops ? `Add to ${box.steps.length === 2 ? 'superset' : 'circuit'}` : 'Add exercises'}
@@ -122,7 +121,7 @@ export function SelfPacedBoxes({ groups, headed, locked, stepRow, onRounds, onOp
 
 function Box({ heading = null, dropFirst = false, box, head, onAdd, addLabel = 'Add exercises', footer = null, children: stepRow }) {
   const { rounds, steps } = box;
-  const boxName = head ? titleOf(box) : (heading ?? 'Exercises');
+  const boxName = head ? titleOf(box) : (heading ?? SECTION_NAMES[MAIN]);
   return (
     <div className={heading ? 'routine-section' : 'routine-section routine-section--next'} role="group" aria-label={boxName}>
       {heading && <SectionLabel className="routine-section-head">{heading}</SectionLabel>}
@@ -143,7 +142,7 @@ function Box({ heading = null, dropFirst = false, box, head, onAdd, addLabel = '
 }
 
 /** What a box is called; a routine's only circuit has no name anywhere else. */
-export const titleOf = ({ circuit, name, loose }) => name ?? (loose ? 'Exercises' : circuit ? 'Circuit' : 'Workout');
+export const titleOf = ({ circuit, name, loose }) => name ?? (circuit && !loose ? 'Circuit' : SECTION_NAMES[MAIN]);
 
 // What a circuit is called and how often it plays. `onOpen` makes the words the way to its sheet, `onRounds` adds the
 // stepper. Down to 2: a circuit that plays once is only its exercises (Ungroup), unless it has a name to keep.
