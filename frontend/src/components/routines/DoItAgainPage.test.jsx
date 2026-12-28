@@ -12,7 +12,7 @@ const openDraft = vi.fn();
 let mockOnline = true;
 let mockCanWrite = true;
 vi.mock('../../context/AppStateContext', () => ({ useAppState: () => ({ activePersonId: 7 }) }));
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ account: { defaultUnit: 'lb' } }) }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ account: { defaultUnit: 'lb' }, people: [{ id: 7, name: 'Alex' }] }) }));
 vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast }) }));
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => mockCanWrite }) }));
 vi.mock('../../hooks/useOnlineStatus', () => ({ useOnlineStatus: () => mockOnline }));
@@ -73,6 +73,20 @@ describe('DoItAgainPage', () => {
     expect(request).toMatchObject({ name: 'Upper push', routineType: 'standard', exercises: [{ exerciseId: 1, targetSetCount: 1, targetWeight: null }] });
     // Back never returns here, where a second Start would save it twice.
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/90'));
+  });
+
+  it('left while it saves: says whose routine it is, begins nothing and moves nobody', async () => {
+    let answer;
+    createRoutine.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const { unmount } = renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Start Upper push' }));
+    await waitFor(() => expect(createRoutine).toHaveBeenCalled());
+
+    unmount();
+    answer({ id: 90, name: 'Upper push', exercises: [] });
+
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith("Saved Upper push to Alex's routines"));
+    expect(startRoutine).not.toHaveBeenCalled();
   });
 
   it('starts nothing when the save fails', async () => {

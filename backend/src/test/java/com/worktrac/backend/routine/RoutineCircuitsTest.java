@@ -237,6 +237,40 @@ class RoutineCircuitsTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("an older app's save keeps each round's target in a circuit whose rounds it could not see")
+    void olderAppKeepsEachRoundsTarget() throws Exception {
+        JsonNode before = plannedRounds();
+        // It was shown one round, so it sends the first round's target and an empty list: 2.4 does.
+        Map<String, Object> row = step(id(before, 0), 0, "main", null);
+        row.putAll(target(20, 12));
+        row.put("targetSets", List.of());
+        row.put("targetSetCount", 0);
+        JsonNode after = save(before, older(before, row, step(id(before, 1), 1, "main", null)));
+        assertThat(eachRound()).isEqualTo(before.get("exercises").get(0).get("targetSets").toString());
+
+        // Typing over the one target it shows is still the target for every round.
+        row.putAll(target(35, 5));
+        JsonNode typed = save(after, older(after, row, step(id(after, 1), 1, "main", null)));
+        assertThat(typed.get("exercises").get(0).get("targetSets").isNull()).isTrue();
+        assertThat(typed.get("exercises").get(0).get("targetReps").asInt()).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("an older app's own targets page keeps them too, and today's app can still clear them there")
+    void olderTargetsPageKeepsEachRoundsTarget() throws Exception {
+        JsonNode before = plannedRounds();
+        Map<String, Object> target = new LinkedHashMap<>(target(20, 12));
+        target.put("stepId", id(before, 0));
+        target.put("targetSets", List.of());
+        target.put("targetSetCount", 0);
+        saveTargets(before, target);
+        assertThat(eachRound()).isEqualTo(before.get("exercises").get(0).get("targetSets").toString());
+
+        target.put("alternativeTargets", List.of());
+        assertThat(saveTargets(before, target).get("exercises").get(0).get("targetSets").isNull()).isTrue();
+    }
+
+    @Test
     @DisplayName("a step a 2.4 server added, with no circuit, is read as part of the one before it")
     void aStepWithNoCircuit() throws Exception {
         JsonNode routine = twoCircuits();
@@ -368,6 +402,31 @@ class RoutineCircuitsTest extends AbstractIntegrationTest {
     private JsonNode twoCircuits() throws Exception {
         return create(body(List.of(circuit(null, null, 3, false, 30, 60), circuit(null, "Core", 4, false, null, null)),
                 step(null, 0, "main", 0), step(null, 1, "main", 0), step(null, 2, "main", 1)));
+    }
+
+    /** Two circuits, the first of 3 rounds with a heavier target each round. */
+    private JsonNode plannedRounds() throws Exception {
+        Map<String, Object> planned = step(null, 0, "main", 0);
+        planned.putAll(target(20, 12));
+        planned.put("targetSets", List.of(target(20, 12), target(25, 10), target(30, 8)));
+        JsonNode routine = create(body(List.of(circuit(null, null, 3, false, 30, 60), circuit(null, "Core", 4, false, null, null)),
+                planned, step(null, 1, "main", 1)));
+        assertThat(routine.get("exercises").get(0).get("targetSets")).hasSize(3);
+        return listed(token, personId).get(0);
+    }
+
+    /** Each round's target of the first step, as the list has it now. */
+    private String eachRound() throws Exception {
+        return listed(token, personId).get(0).get("exercises").get(0).get("targetSets").toString();
+    }
+
+    private static Map<String, Object> target(int weight, int reps) {
+        return Map.of("targetWeight", weight, "targetReps", reps, "targetUnit", "lb");
+    }
+
+    private JsonNode saveTargets(JsonNode routine, Map<String, Object> target) throws Exception {
+        return json(send(put(path(personId) + "/" + routine.get("id").asLong() + "/targets"), token,
+                Map.of("targets", List.of(target))).andExpect(status().isOk()));
     }
 
     private static Map<String, Object> circuit(Long id, String name, int rounds, boolean oneAtATime, Integer rest,
