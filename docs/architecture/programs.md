@@ -38,7 +38,8 @@ five-day program is told "5 of 30 done" and about when they will finish.
 
 ## Doing one
 
-The next workout is the ordinary routine card, first on Log, started by the one start (`useRoutineStart`). The run
+The next workout is the ordinary routine card, first on Log, started by the one start (`useRoutineStart`). It is on Log
+once: "Start a routine" below leaves that routine out while it is next (Nate, 2026-12-28; `programRoutineId`). The run
 remembers its slot (`run.program`), and the end watcher or the timed review records it.
 
 **Which slot** (told to Nate on 2026-12-28, no answer yet): the workout tapped, for whoever tapped it. For anybody else in it, and for a routine

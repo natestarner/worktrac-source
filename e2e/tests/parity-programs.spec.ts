@@ -92,6 +92,9 @@ forEachConnectivityMode<SeededProgram>('the next workout counts from the Routine
     await openTab(page, 'Log', /\/app\/log$/);
     await expect(programOnLog(page, 'Zorp Strong')).toContainText('1 of 2 done');
     await expect(programOnLog(page, 'Zorp Strong').getByRole('button', { name: 'Start Leg Day' })).toBeVisible();
+    // Once on the page: "Start a routine" leaves out whichever is next, and has the one just done again.
+    await expect(page.getByRole('button', { name: 'Start Leg Day' })).toHaveCount(1);
+    await expect(page.locator('.picker-routines').getByRole('button', { name: 'Start Push Day' })).toBeVisible();
   },
 
   afterReconnect: async (page, seeded) => {

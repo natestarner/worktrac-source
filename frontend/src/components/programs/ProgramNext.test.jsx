@@ -5,8 +5,8 @@ import ProgramNext from './ProgramNext';
 const actions = { goTo: vi.fn(), startOver: vi.fn(), stop: vi.fn() };
 vi.mock('./useProgramActions', () => ({ useProgramActions: () => actions }));
 vi.mock('../routines/RoutineCard', () => ({
-  default: ({ routine, last, quietStart, onStart }) => (
-    <button onClick={onStart} data-quiet={quietStart}>{`${routine.name}: ${last.text}`}</button>
+  default: ({ routine, last, note, quietStart, onStart }) => (
+    <button onClick={onStart} data-quiet={quietStart} title={note}>{`${routine.name}: ${last.text}`}</button>
   ),
 }));
 
@@ -16,13 +16,13 @@ const done = (id, daysAgo, lap = 1) => ({ key: `${lap}:${id}`, kind: 'DONE', lap
 const routines = [{ id: 1, name: 'Legs' }, { id: 2, name: 'Push' }];
 const onStart = vi.fn();
 
-function show(entries, trainingDays = null, held = routines) {
+function show(entries, trainingDays = null, held = routines, unsavedRoutineId = null) {
   const program = {
     id: 3, name: 'Strong at Home', timesAround: 1, people: [7, 8],
     workouts: [{ id: 11, week: 1, routineId: 1, name: 'Legs' }, { id: 12, week: 1, routineId: 2, name: 'Push' }],
     mine: { trainingDays, entries },
   };
-  return render(<ProgramNext program={program} routines={held} personId={7} onOpen={vi.fn()} onOpenRoutine={vi.fn()} onStart={onStart} />);
+  return render(<ProgramNext program={program} routines={held} personId={7} onOpen={vi.fn()} onOpenRoutine={vi.fn()} onStart={onStart} unsavedRoutineId={unsavedRoutineId} />);
 }
 
 beforeEach(() => vi.clearAllMocks());
@@ -40,6 +40,11 @@ it('says the day it falls on, and goes quiet once today’s is done', () => {
   expect(screen.getByText('Legs: Week 1, workout 1 · Today')).toHaveAttribute('data-quiet', 'false');
   show([done(11, 0)], today);
   expect(screen.getByText(/^Push: Week 1, workout 2 · /)).toHaveAttribute('data-quiet', 'true');
+});
+
+it('says its routine has edits that aren’t saved: no other card on Log can', () => {
+  show([], null, routines, 1);
+  expect(screen.getByRole('button', { name: /^Legs/ })).toHaveAttribute('title', 'Unsaved edits');
 });
 
 it('offers the week again after two weeks away', () => {

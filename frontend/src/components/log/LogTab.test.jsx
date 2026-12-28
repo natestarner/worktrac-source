@@ -44,7 +44,8 @@ vi.mock('../../api/exercises', () => ({
   listPersonExercises: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
-vi.mock('../../hooks/usePrograms', () => ({ usePrograms: () => ({ programs: [], active: null }) }));
+let mockPrograms = { programs: [], active: null };
+vi.mock('../../hooks/usePrograms', () => ({ usePrograms: () => mockPrograms }));
 // The live list of family routines to join is a server read with its own tests (useJoinableGroups.test.jsx).
 vi.mock('../routines/useJoinableGroups', () => ({ useJoinableGroups: () => new Map() }));
 // An owner unless a test says otherwise (a member looking at someone else).
@@ -61,9 +62,11 @@ vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
 vi.mock('../../hooks/useSessionEntries', () => ({ useSessionEntries: vi.fn() }));
 vi.mock('../../api/sessions', () => ({ endWorkout: vi.fn().mockResolvedValue(), editSession: vi.fn() }));
 vi.mock('./ExercisePicker', () => ({
-  default: ({ onAddExercise, onOpenSearch, onSelectExercise, routines, onStartRoutine }) => (
+  default: ({ onAddExercise, onOpenSearch, onSelectExercise, routines, onStartRoutine, programCard, programRoutineId }) => (
     <div>
       exercise-picker
+      {programCard && <span>{`program shows routine ${programRoutineId}`}</span>}
+      {!programCard && programRoutineId != null && 'left out with no card for it'}
       {routines?.map((r) => (
         <button key={r.id} onClick={() => onStartRoutine(r)}>{`mock-start ${r.name}`}</button>
       ))}
@@ -754,6 +757,40 @@ describe('LogTab "create a routine" banner', () => {
   });
 });
 
+// Decided by Nate, 2026-12-28: a program's next workout is on Log once.
+describe('beside a program’s next workout', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAppState.mockReturnValue(baseAppState({ selectedExerciseId: null, activeRoutineId: null }));
+    useUI.mockReturnValue({ ...SEARCH_UI, showToast: vi.fn() });
+    useExercises.mockReturnValue({ exercises: [], loading: false });
+    usePersonExercises.mockReturnValue({ exercises: [], loading: false, refetch: vi.fn().mockResolvedValue() });
+    useTags.mockReturnValue({ tags: [], loading: false, refetch: vi.fn().mockResolvedValue() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [routine], loading: false }));
+    useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
+    useHistory.mockReturnValue({ history: [], loading: false, refetch: vi.fn() });
+    useSessionEntries.mockReturnValue([]);
+  });
+
+  it('says which routine the program’s card starts, only while the card is there', () => {
+    const doing = {
+      id: 5, name: 'Strong Start', timesAround: 1, people: [1], mine: { entries: [] },
+      workouts: [{ id: 11, week: 1, routineId: 40, name: 'Legs' }, { id: 12, week: 1, routineId: 41, name: 'Push' }],
+    };
+    mockPrograms = { programs: [doing], active: doing };
+    try {
+      const { unmount } = render(logRoutesFor());
+      expect(screen.getByText('program shows routine 40')).toBeInTheDocument();
+      unmount();
+      mockCanWrite = false;
+      render(logRoutesFor());
+      expect(screen.queryByText(/program shows routine|left out with no card/)).not.toBeInTheDocument();
+    } finally {
+      mockPrograms = { programs: [], active: null };
+      mockCanWrite = true;
+    }
+  });
+});
 
 // Creating an exercise stopped opening its detail screen while ONLINE: handleExerciseCreated
 // awaited an invalidation of queryKeys.exercises()/personExercises() -- the exact two keys

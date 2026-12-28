@@ -15,7 +15,7 @@ import { useProgramActions } from './useProgramActions';
 // theirs, and still works. After two weeks away one line offers the week again.
 //
 // Finished, it says so until they start it again or put it away.
-export default function ProgramNext({ program, routines, personId, exerciseById, onOpen, onOpenRoutine, onStart }) {
+export default function ProgramNext({ program, routines, personId, exerciseById, onOpen, onOpenRoutine, onStart, unsavedRoutineId = null }) {
   const { goTo, startOver, stop } = useProgramActions(personId, program);
   const plan = planOf(program);
   const { next } = plan;
@@ -54,6 +54,7 @@ export default function ProgramNext({ program, routines, personId, exerciseById,
           onOpen={() => onOpenRoutine(routine.id)}
           onStart={() => onStart(routine, { slot: runSlot(program.id, next), people: program.people })}
           last={{ text: [slotText(next), day && dayAhead(day)].filter(Boolean).join(' · ') }}
+          note={routine.id === unsavedRoutineId ? 'Unsaved edits' : null}
           quietStart={day != null && toLocalDateStr(day) !== toLocalDateStr(new Date())}
         />
       )}
