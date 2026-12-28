@@ -241,6 +241,26 @@ it('keeps showing a correction when the set it corrects is confirmed first', asy
   expect(client.getQueryData(['session-sets', 3, 5])).toMatchObject([{ id: 9, tempId: 'temp-a', weight: 105, reps: 6 }]);
 });
 
+// Its save had reached the server, the answer was lost, and the list came back with it: deleted from there, the
+// delete names the server's own id. The save's second answer then put an empty row in the list, and the screen
+// went down with it.
+it('leaves a deleted set out when the answer to its save comes after', async () => {
+  const { client } = openPage(ALEX);
+  const at = '2026-12-27T10:00:00.123Z';
+  const row = { id: 9, exerciseId: 5, weight: 100, reps: 5, createdAt: at };
+  logLiveSet.mockResolvedValue({ session: { id: 3, endedAt: null }, set: row });
+  client.setQueryData(['session-sets', 3, 5], []);
+  queue.dispatchDurableWrite(client, queue.LOG_SET_MUTATION_KEY, {
+    mode: 'live', personId: 1, exerciseId: 5, weight: 100, reps: 5, tempId: 'temp-a', idempotencyKey: 'a', clientLoggedAt: at,
+  });
+  queue.dispatchDurableWrite(client, queue.DELETE_SET_MUTATION_KEY, { setId: 9, personId: 1, exerciseId: 5, sessionId: 3 });
+  onlineManager.setOnline(true);
+  client.resumePausedMutations();
+  await vi.waitFor(() => expect(logLiveSet).toHaveBeenCalled());
+  await settle();
+  expect(client.getQueryData(['session-sets', 3, 5])).toEqual([]);
+});
+
 it('keeps a stored set whose number in the queue was given out again, because the counter was cleared', async () => {
   localStorage.removeItem('worktrac-outbox-seq');
   await leaveQueued(ALEX, ['old']);
