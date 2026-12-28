@@ -501,11 +501,21 @@ and the Log picker's quick-start block, and their current program at the bottom.
   couldn't see it; it doubled the list's database time in 2.5, and
   `theSearchForThePersonsRoutinesRunsOnce` fails if it comes back. The ids are bounded by the
   routines-per-person limit, far below SQL Server's 2,100 parameters.
-  **The search itself is three, joined by UNION**: the person's own, the household's Family routines,
-  and (where people can't see each other) the Family routines they made. As ORs of one WHERE, no index
-  answers it, and once the tables grew SQL Server scanned `routines`, `routine_exercises` and `people`
-  whole for every list (measured with 12,000 routines: 13 ms of database time for a list of six, under
-  3 ms since). `theSearchSeeksThePersonsOwnRows` fills the tables and fails on a scan.
+  **The search itself is two, joined by UNION**: the person's own, and either the household's Family
+  routines or (where people can't see each other) the Family routines they made. As ORs of one WHERE, no
+  index answers it, and once the tables grew SQL Server scanned `routines`, `routine_exercises` and
+  `people` whole for every list (measured with 12,000 routines: 13 ms of database time for a list of six,
+  under 3 ms since). The two kinds of household have a statement each: as one with a switch, whichever
+  asked first left the other a plan that scanned.
+  **Each statement says how to join** (`LOOP JOIN`, and `FORCESEEK` on the table joined to). SQL Server
+  keeps the plan it made for whoever asked first, and both mistakes were seen on 2026-12-28. For somebody
+  with next to no targets it expected one row and read `routine_step_target_sets` whole; the same plan then
+  read it whole 240 times for a list of 30 routines. In lower's Query Store that one statement took 748
+  seconds in an hour, and eight phones opening the list waited 21 seconds each. For a long list it went the
+  other way and read everybody's alternatives or targets once. The runs count (`tallyByRoutine`) read every
+  set the person had ever logged, runs or not, so it seeks by run now.
+  `everyStatementReadsOnlyWhatIsInTheList` fills the tables, asks for a short list first and then a long
+  one, and fails on any scan.
 - **The order is `sort_order`, then `id`** (`findListedFor`). The `id` tiebreak is defensive, and
   it is also a **test hazard**: while a list is still in creation order, `id` ascends in the same
   direction as `sort_order`, so an assertion over a freshly-created list passes just as happily
@@ -1246,6 +1256,9 @@ https://claude.ai/artifact/Dr8TR9o4TLCf5SkWdmcm78.
   future". So the uploaded photo is never cropped, `creator_photo_framings` holds a row per photo and place, and every
   place reads its own or `ALL`. To give a place its own framing: name it (`<CoverPicture place="…">`), and let the
   editor save it. No migration, no new upload. Every place is 16:9 now, so the editor's card is exactly what shows.
+- **What Huddle's own seven covers taught** (Dec 28, added by hand in a browser, as Nate will): a photo that already
+  has the cover's shape can't be dragged until it's zoomed, so the hint says to zoom first; Save sits in the sheet's
+  foot, because a laptop's window is shorter than the sheet; and nothing moves while saving.
 - **What is stored:** `CoverImages` opens the JPEG (at most 3000 px a side, one at a time: production has half a CPU)
   and writes two files of its own, 2000 and 600 wide, with nothing of the original but its pixels, so no location or
   camera details. `AzurePhotoStore` puts them in the environment's storage account (`app.photos`, made by

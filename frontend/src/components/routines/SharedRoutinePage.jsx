@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
@@ -111,6 +111,15 @@ function SignedInBar({ code, name, sharedBy, report }) {
   const navigate = useNavigate();
   const [handingOffTo, setHandingOffTo] = useState(null);
   const [seeingChanges, setSeeingChanges] = useState(false);
+  // Who is on screen with this page, nobody once it is left: an Add can take seconds. Kept here, not in the
+  // Add bar, which goes the moment the copy is in the list.
+  const hereFor = useRef(null);
+  useEffect(() => {
+    hereFor.current = activePersonId;
+    return () => {
+      hereFor.current = null;
+    };
+  }, [activePersonId]);
   if (handingOffTo) {
     return (
       <div className="routine-page-bar shared-routine-bar">
@@ -149,14 +158,14 @@ function SignedInBar({ code, name, sharedBy, report }) {
   return (
     <>
       {report}
-      <AddBar code={code} name={name} onHandOff={setHandingOffTo} />
+      <AddBar code={code} name={name} onHandOff={setHandingOffTo} hereFor={hereFor} />
     </>
   );
 }
 
 // Signed in: Add, for the person on screen when this login can log for only them, else a choice of
 // everyone it can log for. Online-only (useGatedMutation); the copy opens when it's made.
-function AddBar({ code, name, onHandOff }) {
+function AddBar({ code, name, onHandOff, hereFor }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { people } = useAuth();
@@ -183,6 +192,13 @@ function AddBar({ code, name, onHandOff }) {
         Array.isArray(list) && !list.some((r) => r.id === result.routine.id) ? [result.routine, ...list] : list,
       );
       const copyPath = routinePagePath(result.routine.id);
+      if (hereFor.current !== activePersonId) {
+        // They went on to something else, or to someone else, while it was added: say so and leave them there.
+        // Opening the copy showed the next person a routine that isn't in their list.
+        const whose = `${nameOf(personId)}'s routines`;
+        showToast(result.alreadyHad ? `Already in ${whose}` : `Added ${name} to ${whose}`);
+        return;
+      }
       if (personId !== activePersonId) {
         // Added for someone else: switch to them and open THEIR copy, naming them (round 1). The
         // switch itself navigates (AppShell goes to the person's last tab), so the copy's page is

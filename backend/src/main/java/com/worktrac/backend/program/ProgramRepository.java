@@ -1,9 +1,13 @@
 package com.worktrac.backend.program;
 
 import com.worktrac.backend.membership.AccountMembership;
+import com.worktrac.backend.routine.RoutineRepository;
+import jakarta.persistence.QueryHint;
+import org.hibernate.jpa.HibernateHints;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
@@ -22,18 +26,29 @@ public interface ProgramRepository extends JpaRepository<Program, Long> {
 
     /**
      * A person's programs, newest first, with their workouts and the routines' names in the one statement. The rule
-     * is SEEN_BY's, as three searches: RoutineRepository#SEEN_IDS says why.
+     * is SEEN_BY's, as a search for each part and a statement for each kind of household: RoutineRepository's
+     * OWN_AND_SHARED says why, and its LOOP_JOIN says why the join is named.
      */
+    default List<Program> findListedFor(Long personId, Long accountId, boolean family) {
+        return family ? findOwnAndShared(personId, accountId) : findOwnAndMade(personId, accountId);
+    }
+
+    @QueryHints(@QueryHint(name = HibernateHints.HINT_QUERY_DATABASE, value = RoutineRepository.LOOP_JOIN + ", TABLE HINT(w1_0, FORCESEEK)"))
     @Query("SELECT p FROM Program p LEFT JOIN FETCH p.workouts w LEFT JOIN FETCH w.routine WHERE p.id IN ("
             + "SELECT own.id FROM Program own WHERE own.person.id = :personId "
-            + "UNION SELECT shared.id FROM Program shared WHERE :family = true AND shared.family = true "
-            + "AND shared.person.account.id = :accountId "
-            + "UNION SELECT made.id FROM Program made WHERE :family = false AND made.family = true "
+            + "UNION SELECT shared.id FROM Program shared WHERE shared.family = true "
+            + "AND shared.person.account.id = :accountId) "
+            + "ORDER BY p.id DESC")
+    List<Program> findOwnAndShared(@Param("personId") Long personId, @Param("accountId") Long accountId);
+
+    @QueryHints(@QueryHint(name = HibernateHints.HINT_QUERY_DATABASE, value = RoutineRepository.LOOP_JOIN + ", TABLE HINT(w1_0, FORCESEEK)"))
+    @Query("SELECT p FROM Program p LEFT JOIN FETCH p.workouts w LEFT JOIN FETCH w.routine WHERE p.id IN ("
+            + "SELECT own.id FROM Program own WHERE own.person.id = :personId "
+            + "UNION SELECT made.id FROM Program made WHERE made.family = true "
             + "AND made.person.account.id = :accountId AND made.createdByUserId IN "
             + "(SELECT m.user.id FROM AccountMembership m WHERE m.account.id = :accountId AND m.person.id = :personId)) "
             + "ORDER BY p.id DESC")
-    List<Program> findListedFor(@Param("personId") Long personId, @Param("accountId") Long accountId,
-                                @Param("family") boolean family);
+    List<Program> findOwnAndMade(@Param("personId") Long personId, @Param("accountId") Long accountId);
 
     @Query("SELECT p FROM Program p LEFT JOIN FETCH p.workouts w LEFT JOIN FETCH w.routine WHERE p.id = :id AND " + SEEN_BY)
     Optional<Program> findVisibleTo(@Param("id") Long id, @Param("personId") Long personId,

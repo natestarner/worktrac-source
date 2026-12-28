@@ -36,14 +36,15 @@ public class ProgramTargets {
     /** Every set of every exercise of the longest program anybody will write, and a stop to a mistaken one. */
     static final int ROWS_MAX = 6000;
 
+    // The hints: RoutineRepository.LOOP_JOIN. Left to choose, SQL Server read every program's workouts whole.
     private static final String SELECT = """
             SELECT t.id, t.program_workout_id, t.person_id, t.routine_step_id, t.position, t.set_count,
                    t.target_weight, t.target_reps, t.target_reps_max, t.target_unit
-            FROM program_workout_targets t
-            JOIN program_workouts w ON w.id = t.program_workout_id
+            FROM program_workouts w WITH (FORCESEEK)
+            JOIN program_workout_targets t WITH (FORCESEEK) ON t.program_workout_id = w.id
             JOIN routine_exercises s ON s.id = t.routine_step_id AND s.routine_id = w.routine_id
             """;
-    private static final String ORDER = " ORDER BY t.program_workout_id, t.person_id, s.sort_order, s.id, t.position";
+    private static final String ORDER = " ORDER BY t.program_workout_id, t.person_id, s.sort_order, s.id, t.position OPTION (LOOP JOIN)";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -109,11 +110,12 @@ public class ProgramTargets {
         Map<Long, Map<Long, List<TargetValues>>> sets = new LinkedHashMap<>();
         jdbc.query("""
                 SELECT t.program_workout_id, t.routine_step_id, t.position, t.set_count, t.target_reps, t.target_reps_max
-                FROM program_workout_plan t
-                JOIN program_workouts w ON w.id = t.program_workout_id
+                FROM program_workouts w WITH (FORCESEEK)
+                JOIN program_workout_plan t WITH (FORCESEEK) ON t.program_workout_id = w.id
                 JOIN routine_exercises s ON s.id = t.routine_step_id AND s.routine_id = w.routine_id
                 WHERE w.program_id IN (:programs)
                 ORDER BY t.program_workout_id, s.sort_order, s.id, t.position
+                OPTION (LOOP JOIN)
                 """, Map.of("programs", programIds), rs -> {
             Long workoutId = rs.getLong("program_workout_id");
             Long stepId = rs.getLong("routine_step_id");
