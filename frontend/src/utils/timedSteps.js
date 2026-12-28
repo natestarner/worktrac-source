@@ -266,11 +266,14 @@ export function isTimeExercise(exercise) {
   return exercise?.trackingType === 'duration';
 }
 
+// What a Countdown starts at where nothing says better.
+export const COUNTDOWN_SECONDS = 30;
+
 // What a step starts as the moment it is in a timed routine (Nate, Dec 3): cardio a 5:00 Countdown,
 // any other Time exercise a 0:30 Countdown, a rep exercise Until done. No rest and no note.
 export function stepDefaults(exercise) {
   if (isTimeExercise(exercise)) {
-    return { stepMode: COUNTDOWN, durationSeconds: isCardio(exercise) ? 300 : 30 };
+    return { stepMode: COUNTDOWN, durationSeconds: isCardio(exercise) ? 300 : COUNTDOWN_SECONDS };
   }
   return { stepMode: UNTIL_DONE, durationSeconds: null };
 }

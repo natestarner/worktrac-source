@@ -27,6 +27,7 @@ import { loadTypeOf, weightLabel } from '../../utils/exerciseLoad';
 import {
   CIRCUIT_ROUNDS_MAX,
   COUNTDOWN,
+  COUNTDOWN_SECONDS,
   MAIN,
   SECTION_NAMES,
   SETS_MAX,
@@ -982,7 +983,7 @@ function BuilderPage({
       {sheetRow && (
         <DurationPickerSheet
           title={timeSheet.field === 'restAfterSeconds' ? 'Rest after' : 'Time'}
-          valueSeconds={sheetRow[timeSheet.field] ?? 0}
+          valueSeconds={sheetRow[timeSheet.field] ?? (timeSheet.field === 'durationSeconds' ? COUNTDOWN_SECONDS : 0)}
           clearable={timeSheet.field === 'restAfterSeconds'}
           onChange={(seconds) => {
             if (timeSheet.field === 'durationSeconds' && seconds == null) return;

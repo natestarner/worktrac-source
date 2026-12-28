@@ -36,7 +36,7 @@ test.describe('Routine rounds and sections', () => {
     const box = page.getByRole('dialog', { name: 'Circuit' });
     await box.getByRole('button', { name: /^Rest between rounds/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Rest between rounds' });
-    await sheet.getByRole('checkbox', { name: 'Until ready' }).check();
+    await sheet.getByRole('button', { name: 'Until ready', exact: true }).click();
     await sheet.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(box.getByRole('button', { name: 'Rest between rounds Until ready' })).toBeVisible();
     await box.getByRole('button', { name: 'Done', exact: true }).click();

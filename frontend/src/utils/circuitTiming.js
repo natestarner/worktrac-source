@@ -38,14 +38,15 @@ const capital = (text) => text.replace(/^./, (c) => c.toUpperCase());
 /**
  * One kind of timing ('time' or 'rest') across a box's steps:
  *   { value, seconds, mixed, hasUsual, untilDone, others: [{ step, text }] }
- * `value` is it in words, `seconds` what a wheel starts at (the usual one, else the first there is), and
- * `others` who differs from the usual one and what they have.
+ * `value` is it in words, `seconds` what a wheel starts at (the usual one, else the first there is, else the
+ * time an Until done step had as a Countdown), and `others` who differs from the usual one and what they have.
  */
 export function timingOf(steps, kind) {
   const valueOf = kind === 'time' ? timeOf : restSecondsOf;
   const asked = kind === 'time' ? steps : steps.slice(0, -1);
   const { values, has, usual, others } = usualOf(asked, valueOf);
-  const first = values.find((v) => v > 0);
+  const hidden = kind === 'time' ? steps.find((step) => step.durationSeconds > 0)?.durationSeconds : undefined;
+  const first = values.find((v) => v > 0) ?? hidden;
   return {
     value: values.length === 0 ? 'None' : has ? capital(valueText(kind, usual)) : rangeText(values),
     seconds: has ? (usual ?? first) : (first ?? 0),
