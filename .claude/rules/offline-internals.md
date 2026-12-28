@@ -34,6 +34,8 @@ pin, after `probeReachability()`.
 - **⚠️ Nothing is saved to that key until its queue is read back** (`awaitOutboxRestore`,
   `awaitNextLoginsOutbox`): until then the copy on disk is the only one. `restoreOutbox` is the only thing
   that lets saving start again (`docs/incidents/2026-12-27-queue-saved-before-it-was-read.md`).
+- **⚠️ One save of the queue at a time, the newest list waiting** (`saveSoon`). A save per event left a line of
+  them, and closing Huddle right after "Save all" lost everything but the first set.
 - **A write taken out of the queue is never sent** (`takenOut`): TanStack's own retry goes on without it, and
   would use the next login's token.
 - No token: hydrate as paused; never send without `Authorization`.

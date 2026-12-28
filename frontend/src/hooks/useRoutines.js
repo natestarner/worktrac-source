@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { listRoutines } from '../api/routines';
 import { queryKeys } from '../api/queryKeys';
+import { fetchRoutines } from '../lib/routineList';
 import { routineAsDone } from '../utils/stepAlternatives';
 
 // One array, so a memo keyed on the list is not remade by every render before it has loaded.
@@ -28,7 +28,7 @@ export function useRoutines(personId) {
 
   const query = useQuery({
     queryKey: queryKeys.routines(personId),
-    queryFn: () => listRoutines(personId),
+    queryFn: () => fetchRoutines(queryClient, personId),
     enabled: !!personId,
   });
 
