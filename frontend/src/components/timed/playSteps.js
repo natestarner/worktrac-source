@@ -10,7 +10,7 @@
 
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
-import { countsSets, groupsOf, hasCircuits, needsTime, restAfterCircuit, restOf, roundRestOf, roundTargets, roundsAt, sectionOf } from '../../utils/timedSteps';
+import { countsSets, isCircuit, groupsOf, hasCircuits, needsTime, restAfterCircuit, restOf, roundRestOf, roundTargets, roundsAt, sectionOf } from '../../utils/timedSteps';
 import { isBodyweightLoad, loadTypeOf } from '../../utils/exerciseLoad';
 import { asInstead, writtenStep } from '../../utils/stepAlternatives';
 
@@ -124,8 +124,9 @@ export function buildPlaySteps(
 }
 
 // What the player needs to say where it is: which circuit, called what, and how many rounds (or sets).
-function circuitOf({ circuit, index, name, single, rounds, count, steps }) {
-  return { index, count, name, single, rounds, sets: countsSets(circuit, steps.length) };
+function circuitOf(group) {
+  const { circuit, index, name, single, loose, rounds, count, steps } = group;
+  return { index, count, name, single, loose, rounds, sets: countsSets(circuit, steps.length), counted: isCircuit(group) };
 }
 
 // The steps of one group in the order they play: [{ step, round, rest }], a round at a time, or every set of an

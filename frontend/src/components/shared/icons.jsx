@@ -207,7 +207,7 @@ export const IconClose = (props) => (
   </Icon>
 );
 
-// The routine builder's "Repeats 3 times" (two arrows chasing each other round).
+// The routine builder's circuits (two arrows chasing each other round).
 export const IconRepeat = (props) => (
   <Icon {...props}>
     <path d="m17 2 4 4-4 4" />

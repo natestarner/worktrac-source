@@ -902,9 +902,8 @@ describe('RoutineBuilder: rounds and sections', () => {
 
   it('draws each section in its own box, the Workout repeating, with the round rest and the total', () => {
     renderAt('/app/routines/30/edit');
-    const workout = screen.getByRole('group', { name: 'Workout' });
-    expect(within(workout).getByText('Repeats 3 times')).toBeInTheDocument();
-    expect(within(workout).getByText('2 exercises')).toBeInTheDocument();
+    const workout = screen.getByRole('group', { name: 'Circuit' });
+    expect(within(workout).getByText('3 rounds')).toBeInTheDocument();
     expect(within(workout).getByRole('button', { name: /^Timing and repeats: 0:30\seach · rest\s0:20 · 1:00\sbetween\srounds$/ })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Cool-down' })).toBeInTheDocument();
     // The last step of a section has no rest line; nothing rests between sections.
@@ -918,18 +917,16 @@ describe('RoutineBuilder: rounds and sections', () => {
   // The time sheet of the Workout's box.
   const openTiming = () => fireEvent.click(screen.getByRole('button', { name: /^Timing and repeats/ }));
 
-  it('changes the rounds, and going back to one keeps the round rest', async () => {
+  it('changes the rounds down to two, and Ungroup plays its exercises once', async () => {
     renderAt('/app/routines/30/edit');
     fireEvent.click(screen.getByRole('button', { name: 'More rounds' }));
-    expect(screen.getByText('Repeats 4 times')).toBeInTheDocument();
-    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: 'Fewer rounds' }));
-    expect(screen.getByText('Plays once')).toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole('group', { name: 'Workout' })).getByRole('button', { name: /^Timing/ }));
-    expect(screen.queryByRole('button', { name: /^Rest between rounds/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByText('4 rounds')).toBeInTheDocument();
+    for (let i = 0; i < 2; i++) fireEvent.click(screen.getByRole('button', { name: 'Fewer rounds' }));
     expect(screen.getByRole('button', { name: 'Fewer rounds' })).toBeDisabled();
-    const request = await savedRequest();
-    expect(request).toMatchObject({ rounds: 1, roundRestSeconds: 60, roundRestUntilReady: false });
+    openTiming();
+    fireEvent.click(screen.getByRole('button', { name: 'Ungroup' }));
+    expect(screen.queryByRole('group', { name: 'Circuit' })).not.toBeInTheDocument();
+    expect(await savedRequest()).toMatchObject({ rounds: 1, exercises: [{}, { restAfterSeconds: 20 }, {}, {}] });
   });
 
   it('rests between rounds until ready', async () => {
@@ -947,7 +944,8 @@ describe('RoutineBuilder: rounds and sections', () => {
 
   it('moves a step into the warm-up with its grip, and saves every step’s section', async () => {
     renderAt('/app/routines/30/edit');
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder: Barbell Bench Press (2 of 4)' }), { key: 'ArrowUp' });
+    // Out of its circuit first, then into the warm-up.
+    for (let i = 0; i < 2; i++) fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder: Barbell Bench Press (2 of 4)' }), { key: 'ArrowUp' });
     expect(within(screen.getByRole('group', { name: 'Warm-up' })).getByRole('button', { name: /^Reorder: Barbell Bench Press/ })).toBeInTheDocument();
     const request = await savedRequest();
     expect(request.exercises.map((e) => [e.exerciseId, e.section])).toEqual([
@@ -982,9 +980,11 @@ describe('RoutineBuilder: rounds and sections', () => {
 
   it('keeps the focus on a grip whose arrow moved it into another section (Duet, Dec 11)', () => {
     renderAt('/app/routines/30/edit');
-    const grip = screen.getByRole('button', { name: 'Reorder: Barbell Bench Press (2 of 4)' });
-    grip.focus();
-    fireEvent.keyDown(grip, { key: 'ArrowUp' });
+    const grip = () => screen.getByRole('button', { name: 'Reorder: Barbell Bench Press (2 of 4)' });
+    grip().focus();
+    fireEvent.keyDown(grip(), { key: 'ArrowUp' });
+    expect(grip()).toHaveFocus();
+    fireEvent.keyDown(grip(), { key: 'ArrowUp' });
     const moved = within(screen.getByRole('group', { name: 'Warm-up' })).getByRole('button', { name: /^Reorder: Barbell Bench Press/ });
     expect(moved).toHaveFocus();
   });
@@ -1005,12 +1005,12 @@ describe('RoutineBuilder: rounds and sections', () => {
   it('shows no rounds or sections on a standard routine, keeping what it had (Nate, Dec 13)', async () => {
     useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...circuit, routineType: 'standard' }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/30/edit');
-    expect(screen.queryByRole('group', { name: 'Rounds' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /^Rounds/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Warm-up' })).not.toBeInTheDocument();
     expect(screen.getByText('Exercises')).toBeInTheDocument();
     // Turning Timed on brings both back, as they were.
     fireEvent.click(screen.getByRole('switch', { name: 'Timed' }));
-    expect(screen.getByRole('group', { name: 'Rounds' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Rounds, Circuit' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Warm-up' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('switch', { name: 'Timed' }));
     const request = await savedRequest();
@@ -1098,25 +1098,35 @@ describe('RoutineBuilder: circuits', () => {
     useAuth.mockReturnValue({ account: { defaultUnit: 'lb', earlyAccess: ['timed_routines'] } });
   });
 
-  it('keeps everything a plain routine could have under More options', () => {
-    open(plain);
+  const list = { ...plain, rounds: 1, roundRestSeconds: null };
+
+  it('starts as a plain list, with everything else under More options', () => {
+    open(list);
     expect(screen.queryByRole('button', { name: 'Add a circuit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /^Rounds/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /No rest/ })).not.toBeInTheDocument();
     press('More options');
     const sheet = within(screen.getByRole('dialog', { name: 'More options' }));
-    for (const name of [/^Another circuit/, /^Warm-up/, /^Cool-down/]) expect(sheet.getByRole('button', { name })).toBeInTheDocument();
+    for (const name of [/^Circuit/, /^Warm-up/, /^Cool-down/]) expect(sheet.getByRole('button', { name })).toBeInTheDocument();
+  });
+
+  it('repeats a list as a circuit, saved as the rounds it always had', async () => {
+    open(list);
+    press('Repeat as a circuit');
+    expect(box('Circuit').getByText('3 rounds')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Repeat as a circuit' })).not.toBeInTheDocument();
+    expect(await saved()).toMatchObject({ rounds: 3, roundRestSeconds: 20, circuits: [] });
   });
 
   it('adds a circuit after the first, with rounds and rest like it, and saves both', async () => {
     open(plain);
-    press('More options');
-    press(/^Another circuit/);
+    press('Add a circuit');
     expect(within(screen.getByRole('group', { name: 'Add to circuit' })).getByRole('button', { name: 'Circuit 2' })).toHaveAttribute('aria-pressed', 'true');
     press('Cable Row');
     press('Add 1 to Circuit 2');
     expect(box('Circuit 1').getByText('3 rounds')).toBeInTheDocument();
-    // One exercise alone goes by its own name.
-    expect(box('Cable Row').getByText('3 sets')).toBeInTheDocument();
+    // Still a box, to be added to.
+    expect(box('Circuit 2').getByText('3 sets')).toBeInTheDocument();
     expect(await saved()).toMatchObject({
       circuits: [
         { rounds: 3, roundRestSeconds: 60 },
@@ -1124,6 +1134,54 @@ describe('RoutineBuilder: circuits', () => {
       ],
       exercises: [{ circuit: 0 }, { circuit: 0 }, { circuit: 0 }, { circuit: 1, exerciseId: 4 }],
     });
+  });
+
+  it('adds an exercise on its own after the last circuit, as a plain row', async () => {
+    open(two);
+    press('Add exercises');
+    expect(within(screen.getByRole('group', { name: 'Add to circuit' })).getByRole('button', { name: 'No circuit' })).toHaveAttribute('aria-pressed', 'true');
+    press('Cable Row');
+    press('Add 1 to the routine');
+    expect(screen.queryByRole('group', { name: 'Cable Row' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Plays once')).not.toBeInTheDocument();
+    // More of them go in the same list, so there is one way in after the circuits.
+    expect(screen.getAllByRole('button', { name: 'Add exercises' })).toHaveLength(1);
+    const { circuits, exercises } = await saved();
+    expect(circuits.map((c) => c.rounds)).toEqual([3, 2, 1]);
+    expect(exercises[exercises.length - 1]).toMatchObject({ circuit: 2, exerciseId: 4 });
+  });
+
+  it('does an exercise on its own for several sets, from its sheet', async () => {
+    open(list);
+    press('Details: Barbell Back Squat (2 of 3)');
+    press('More sets');
+    press('More sets');
+    expect(screen.getByRole('button', { name: /^Rest between sets/ })).toBeInTheDocument();
+    press('Done');
+    expect(screen.getByText('3 sets · 0:40')).toBeInTheDocument();
+    expect((await saved()).circuits.map((c) => c.rounds)).toEqual([1, 3, 1]);
+  });
+
+  it('takes an exercise out of its circuit from its sheet, and puts it in another', async () => {
+    open({ ...two, exercises: [...two.exercises, step(5, 3, 'Dumbbell Curl', { circuitId: 5 })] });
+    press('Details: Barbell Bench Press (1 of 5)');
+    press('Circuit: Barbell Bench Press (1 of 5) Strength');
+    const where = () => within(screen.getByRole('dialog', { name: 'Where Barbell Bench Press goes' }));
+    expect(where().getByRole('button', { name: /^Strength/ })).toHaveAttribute('aria-pressed', 'true');
+    press(/^On its own/, where());
+    press(/^Add to a circuit/);
+    press(/^Circuit 2/, where());
+    press('Done');
+    expect(box('Circuit 2').getByRole('button', { name: /^Details: Barbell Bench Press/ })).toBeInTheDocument();
+    expect((await saved()).exercises.map((e) => [e.exerciseId, e.circuit])).toEqual([[2, 0], [3, 0], [3, 1], [4, 1], [1, 1]]);
+  });
+
+  it('keeps a way into a Workout with nothing in it yet', async () => {
+    open({ ...plain, exercises: plain.exercises.slice(0, 1).map((e) => ({ ...e, section: 'warmup' })) });
+    press('Add exercises');
+    press('Cable Row');
+    press('Add 1 to the routine');
+    expect((await saved()).exercises).toMatchObject([{ section: 'warmup' }, { section: 'main', exerciseId: 4 }]);
   });
 
   it('changes a circuit’s name, order and rounds on its own', async () => {
@@ -1174,9 +1232,12 @@ describe('RoutineBuilder: circuits', () => {
     expect(exercises.map((e) => e.durationSeconds)).toEqual([30, 30, 40, 40]);
   });
 
-  it('moves a step into the next circuit with its grip, and says which', () => {
+  it('moves a step out of its circuit and into the next with its grip, and says which', () => {
     open(two);
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder: Barbell Back Squat (2 of 4)' }), { key: 'ArrowDown' });
+    const down = () => fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder: Barbell Back Squat (2 of 4)' }), { key: 'ArrowDown' });
+    down();
+    expect(screen.getByText('Barbell Back Squat moved to step 2 of 4 in workout.')).toBeInTheDocument();
+    down();
     expect(box('Circuit 2').getByRole('button', { name: 'Reorder: Barbell Back Squat (2 of 4)' })).toHaveFocus();
     expect(screen.getByText('Barbell Back Squat moved to step 2 of 4 in Circuit 2.')).toBeInTheDocument();
   });
@@ -1199,8 +1260,25 @@ describe('RoutineBuilder: circuits', () => {
     press('Details: Barbell Back Squat (2 of 3)');
     press('Start a new circuit here');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(box('Barbell Bench Press').getByText('3 sets')).toBeInTheDocument();
-    expect(box('Circuit 1').getByText('3 rounds')).toBeInTheDocument();
+    // The one before it is on its own, for as many sets.
+    expect(screen.queryByRole('group', { name: 'Barbell Bench Press' })).not.toBeInTheDocument();
+    expect(screen.getByText('3 sets · 0:40 · rest 1:00 between')).toBeInTheDocument();
+    expect(box('Circuit').getByText('3 rounds')).toBeInTheDocument();
+  });
+
+  // Nate, 2026-12-28: "the last exercise doesn't have the option to superset with anything else".
+  it('offers the last exercise a superset with the one before it', async () => {
+    open(gym);
+    press('Details: Dumbbell Curl (3 of 3)');
+    press('Superset with Barbell Back Squat');
+    expect(box('Superset').getByRole('button', { name: /^Details: Dumbbell Curl/ })).toBeInTheDocument();
+    // The first is on its own again, beside a superset: it can join, from its sheet.
+    press('Details: Barbell Bench Press (1 of 3)');
+    expect(screen.queryByRole('button', { name: /^Superset with/ })).not.toBeInTheDocument();
+    press(/^Add to a circuit/);
+    press(/^Superset/);
+    press('Done');
+    expect((await saved()).exercises.map((e) => e.exerciseId)).toEqual([2, 3, 1]);
   });
 
   it('makes a superset of two exercises in a self-paced routine, and takes it apart again', async () => {
@@ -1312,5 +1390,21 @@ describe('RoutineBuilder: tags', () => {
     useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...push, family: true, editable: false }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/9/edit');
     expect(screen.queryByRole('button', { name: /^Tags/ })).toBeNull();
+  });
+});
+
+describe('RoutineBuilder: replacing an exercise', () => {
+  it('is on the exercise\u2019s sheet', () => {
+    renderAt('/app/routines/9/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Replace: Barbell Bench Press (1 of 2)' }));
+    expect(screen.getByRole('dialog', { name: 'Replace Barbell Bench Press' })).toBeInTheDocument();
+  });
+
+  it('is not there on a routine somebody else manages', () => {
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...push, family: true, editable: false }], loading: false, refetch: vi.fn() }));
+    renderAt('/app/routines/9/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    expect(screen.queryByRole('button', { name: /^Replace/ })).toBeNull();
   });
 });

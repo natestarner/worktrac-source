@@ -28,13 +28,12 @@ test.describe('Routine rounds and sections', () => {
     await expect(builder.getByRole('group', { name: 'Warm-up' })).toBeVisible();
     await expect(builder.getByRole('group', { name: 'Cool-down' })).toBeVisible();
 
-    // Three rounds: the Workout box says it repeats, and its foot opens every time in it, the rest between rounds too.
-    await builder.getByRole('button', { name: 'More rounds' }).click();
-    await builder.getByRole('button', { name: 'More rounds' }).click();
-    const workout = builder.getByRole('group', { name: 'Workout' });
-    await expect(workout.getByText('Repeats 3 times')).toBeVisible();
+    // Three rounds: the Workout becomes a circuit, and its foot opens every time in it, the rest between rounds too.
+    await builder.getByRole('button', { name: 'Repeat as a circuit' }).click();
+    const workout = builder.getByRole('group', { name: 'Circuit', exact: true });
+    await expect(workout.getByText('3 rounds')).toBeVisible();
     await workout.getByRole('button', { name: /^Timing and repeats/ }).click();
-    const box = page.getByRole('dialog', { name: 'Workout' });
+    const box = page.getByRole('dialog', { name: 'Circuit' });
     await box.getByRole('button', { name: /^Rest between rounds/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Rest between rounds' });
     await sheet.getByRole('checkbox', { name: 'Until ready' }).check();
@@ -53,7 +52,7 @@ test.describe('Routine rounds and sections', () => {
     await chooseFromRoutineMenu(page, 'Circuit', 'Edit');
     await expect(builder.getByRole('group', { name: 'Warm-up' }).getByRole('button', { name: /^Reorder: Jumping Jack/ })).toBeVisible();
     await expect(builder.getByRole('group', { name: 'Cool-down' }).getByRole('button', { name: /^Reorder: Child's Pose/ })).toBeVisible();
-    await expect(workout.getByText('Repeats 3 times')).toBeVisible();
+    await expect(workout.getByText('3 rounds')).toBeVisible();
     await expect(workout.getByRole('button', { name: UNTIL_READY })).toBeVisible();
 
     // Remove from the step's sheet, and Undo puts it back.

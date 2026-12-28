@@ -1,3 +1,4 @@
+import { circuitRoutine } from '../../test/circuitRoutine';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -154,8 +155,8 @@ describe('RoutinePage', () => {
   it('lays a timed routine out in its sections, with the rounds and each step\'s time', () => {
     renderPage(9);
     expect(screen.getByRole('group', { name: 'Warm-up' })).toHaveTextContent('Jumping Jack0:40');
-    const workout = screen.getByRole('group', { name: 'Workout' });
-    expect(workout).toHaveTextContent('Repeats 3 times');
+    const workout = screen.getByRole('group', { name: 'Circuit' });
+    expect(workout).toHaveTextContent('Circuit3 rounds');
     expect(workout).toHaveTextContent('Plank');
     expect(workout).toHaveTextContent('Until done');
     expect(screen.getByRole('group', { name: 'Cool-down' })).toHaveTextContent("Child's Pose1:00");
@@ -176,12 +177,36 @@ describe('RoutinePage', () => {
     };
     useRoutines.mockReturnValue(routinesAnswer({ routines: [planned], loading: false, isFetching: false, updatedAt: 1 }));
     const { container } = renderPage(9);
-    const workout = screen.getByRole('group', { name: 'Workout' });
-    expect(workout).toHaveTextContent('Repeats 3 times2 exercises');
+    const workout = screen.getByRole('group', { name: 'Circuit' });
     expect(workout).toHaveTextContent('Rest between rounds1:00');
     // Rests that are run: none after a section's last step. Someone else's target is never shown as yours.
     expect([...container.querySelectorAll('.plan-rest')].map((r) => r.textContent)).toEqual(['Rest 0:15']);
     expect([...container.querySelectorAll('.routine-page-step-target')].map((t) => t.textContent)).toEqual(['20 lb × 10']);
+  });
+
+  // Nate, 2026-12-28: only a circuit has a box; the exercises around it are rows, several sets of one too.
+  it('draws exercises on their own as one plain list beside the circuits', () => {
+    const [, ...full] = circuitRoutine().exercises;
+    const routine = {
+      ...circuit,
+      rounds: 1,
+      circuits: [
+        { id: 1, rounds: 3, roundRestSeconds: 60 },
+        { id: 2, rounds: 3, roundRestSeconds: 30, restAfterSeconds: 90 },
+        { id: 3, rounds: 1 },
+      ],
+      exercises: full.slice(0, 4).map((step, i) => ({ ...step, circuitId: [1, 1, 2, 3][i] })),
+    };
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [routine], loading: false, isFetching: false, updatedAt: 1 }));
+    const { container } = renderPage(9);
+    expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Circuit', 'Exercises']);
+    const [box, list] = container.querySelectorAll('.routine-list');
+    expect(box).toHaveTextContent('Circuit3 rounds');
+    expect(list.querySelector('.routine-repeats-label')).toBeNull();
+    expect([...list.querySelectorAll('.routine-step')].map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/Plank3 sets · rest 0:30 between0:40Rest 1:30$/),
+      expect.stringMatching(/Crunch0:40$/),
+    ]);
   });
 
   it("says a self-paced routine's targets", () => {
