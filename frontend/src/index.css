@@ -6050,6 +6050,28 @@ button.person-row {
   white-space: nowrap;
 }
 
+/* Every measure's figure lies in one cell and only the picked one shows, so in a wide font or with large text the
+   chart below still doesn't move when another is picked. */
+.trends-figure-room {
+  display: grid;
+}
+
+.trends-figure-room > .trends-figure {
+  grid-area: 1 / 1;
+  align-content: start;
+  min-width: 0;
+}
+
+.trends-figure[aria-hidden] {
+  visibility: hidden;
+  animation: none;
+}
+
+.trends-figure[aria-hidden]::before,
+.trends-figure[aria-hidden] small::before {
+  content: attr(data-value);
+}
+
 .trends-page .activity-comparison {
   margin-top: var(--space-1);
   color: var(--color-muted);

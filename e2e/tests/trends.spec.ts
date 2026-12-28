@@ -321,27 +321,32 @@ test.describe('Trends analytics', () => {
 
     // "1,305 lb volume per workout" took two lines and the other four measures one, so the chart jumped with every
     // tap on Volume (Nate, 2026-12-28).
-    test(`the chart stays where it is whichever number is tapped at ${width}px`, async ({ page, request }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await registerHousehold(page, request, 'Nate');
-      await pickExercise(page, 'Leg Press');
-      await logSet(page, 1207.5, 12);
-      await openExerciseTrends(page, 'Leg Press');
+    // Letters set wider, as in a wide font, send some of the words below their number; the chart stays then too.
+    for (const spacing of ['0', '2px']) {
+      test(`the chart stays where it is whichever number is tapped at ${width}px, letters ${spacing} apart`, async ({ page, request }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await registerHousehold(page, request, 'Nate');
+        await pickExercise(page, 'Leg Press');
+        await logSet(page, 1207.5, 12);
+        await openExerciseTrends(page, 'Leg Press');
 
-      const card = page.getByTestId('exercise-progress');
-      // Within the card, so neither a scroll nor the rest of the page counts.
-      const chartAt = () =>
-        card.evaluate((el) => el.querySelector('.exercise-line')!.getBoundingClientRect().top - el.getBoundingClientRect().top);
-      const first = await chartAt();
-      const tiles = page.getByRole('group', { name: 'Exercise metric' }).getByRole('button');
-      await expect(tiles).toHaveCount(5);
-      for (const tile of await tiles.all()) {
-        await tile.click();
-        await expect(tile).toHaveAttribute('aria-pressed', 'true');
-        expect(await chartAt(), await page.getByTestId('exercise-figure').innerText()).toBeCloseTo(first, 0);
-      }
-      await expect(page.getByTestId('exercise-figure')).toHaveText('12 reps in total');
-    });
+        const card = page.getByTestId('exercise-progress');
+        await expect(card.locator('.exercise-line')).toBeVisible();
+        if (spacing !== '0') await page.addStyleTag({ content: `.trends-figure, .trends-figure small { letter-spacing: ${spacing} !important; }` });
+        // Within the card, so neither a scroll nor the rest of the page counts.
+        const chartAt = () =>
+          card.evaluate((el) => el.querySelector('.exercise-line')!.getBoundingClientRect().top - el.getBoundingClientRect().top);
+        const first = await chartAt();
+        const tiles = page.getByRole('group', { name: 'Exercise metric' }).getByRole('button');
+        await expect(tiles).toHaveCount(5);
+        for (const tile of await tiles.all()) {
+          await tile.click();
+          await expect(tile).toHaveAttribute('aria-pressed', 'true');
+          expect(await chartAt(), await page.getByTestId('exercise-figure').innerText()).toBeCloseTo(first, 0);
+        }
+        await expect(page.getByTestId('exercise-figure')).toHaveText('12 reps in total');
+      });
+    }
   }
 
   test('a bodyweight-only lift is reps throughout, not a column of zeros', async ({ page, request }) => {
