@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useTags } from '../../hooks/useTags';
+import { CLIENTS_SEE_TAGS } from '../../utils/tagWords';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { WORKOUT_TYPES, isWorkoutType, orderedTags, sameTag } from '../../utils/workoutType';
 import Button from '../shared/Button';
@@ -42,6 +44,7 @@ export default function TagsRow({ draft, suggestion, onOpen }) {
 
 export function TagsSheet({ draft, suggestion, onChange, onClose }) {
   const { tags: household } = useTags();
+  const { hasPrivateClients } = useAccountAccess();
   const [newName, setNewName] = useState('');
   const [limitHit, setLimitHit] = useState(false);
 
@@ -113,7 +116,9 @@ export function TagsSheet({ draft, suggestion, onChange, onClose }) {
       <p className="tags-note" role="status">
         {limitHit
           ? `Up to ${FIELD_LIMITS.maxTagsPerExercise} tags on one routine. Take one off to add another.`
-          : 'Your own tags stay in your household. A shared link shows only the workout type tags.'}
+          : hasPrivateClients
+            ? `${CLIENTS_SEE_TAGS} A shared link shows only the workout type tags.`
+            : 'Your own tags stay in your household. A shared link shows only the workout type tags.'}
       </p>
       <Button variant="primary" fullWidth onClick={onClose}>
         Done
