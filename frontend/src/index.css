@@ -15979,9 +15979,9 @@ p.household-plates-note + .household-plates {
   }
 }
 
-/* "Round 1 of 3" is longer than "3 of 8": on the narrowest phones it left the routine's name three letters. The
-   checks and counts on the pictures say it too. */
-@media (max-width: 359px) {
+/* "Round 1 of 3" is longer than "3 of 8": on the narrowest phones, and in a narrow window with the mouse's arrows
+   beside it, it left the routine's name a letter or three. The checks and counts on the pictures say it too. */
+@media (max-width: 359px), (max-width: 599px) and (hover: hover) and (pointer: fine) {
   .routine-run-place--round {
     display: none;
   }
