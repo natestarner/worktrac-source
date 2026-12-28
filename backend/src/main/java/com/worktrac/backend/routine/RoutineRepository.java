@@ -24,7 +24,6 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
 
     Optional<Routine> findByIdAndPerson_Id(Long id, Long personId);
 
-    // ── Family routines (phase 2a) ─────────────────────────────────────────────────────────────
     // LOOP_JOIN, for every statement the Routines list is made of: walk from the person's own rows to the
     // next table's by its index. Left to choose, SQL Server reads a small table whole instead once a person
     // has some thirty routines, and that is everybody's steps, alternatives or targets, on every open. The
@@ -32,6 +31,7 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     // (RoutineStepTargetRepository.SEEK has what that cost, and where the names come from).
     String LOOP_JOIN = "LOOP JOIN";
 
+    // ── Family routines (phase 2a) ─────────────────────────────────────────────────────────────
     //
     // A person sees their own routines and, when `family` is true, every Family routine in their
     // household. `family` is the caller's AccountAccess.membersSeeEveryone(): where people can't see

@@ -171,8 +171,8 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
     }
 
     // 3,000 households with a person, two routines each and three steps in each, every step with two
-    // alternatives and a target of three sets, and a run of each routine; then 40 routines of eight such steps for the person, who has 4,000 sets
-    // logged and has never started a routine.
+    // alternatives and a target of three sets, and a run of each routine; then 40 routines of eight such steps for
+    // the person, who has 4,000 sets logged and has never started a routine.
     private void seedRoutines(long personId) {
         jdbcTemplate.execute("""
                 SET NOCOUNT ON;
