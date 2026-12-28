@@ -2375,10 +2375,9 @@ h2:has(> .circuit-sheet-title-field) {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   gap: var(--space-1);
-  width: 100%;
-  min-height: 48px;
-  margin: var(--space-1) 0 0;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
@@ -2534,7 +2533,7 @@ p.routine-round-rest .routine-round-rest-value {
   text-align: center;
 }
 
-/* The bar at the foot: the total and Save, always in reach. Sticky at the end of the page, so it
+/* The bar at the foot: the total and More options, always in reach. Sticky at the end of the page, so it
    reserves its own space and covers nothing past the end of the steps. */
 .routine-builder-bar {
   position: sticky;
@@ -2547,6 +2546,12 @@ p.routine-round-rest .routine-round-rest-value {
   padding: var(--space-3) 0 calc(var(--space-3) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-border);
   background: var(--color-bg);
+}
+
+/* With no total (self-paced) there is nothing to keep in reach. */
+.routine-builder-bar--end {
+  position: static;
+  justify-content: center;
 }
 
 .routine-builder-total {

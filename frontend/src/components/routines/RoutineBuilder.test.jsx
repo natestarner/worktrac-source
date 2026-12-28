@@ -1109,6 +1109,16 @@ describe('RoutineBuilder: circuits', () => {
     for (const name of [/^Circuit/, /^Warm-up/, /^Cool-down/]) expect(sheet.getByRole('button', { name })).toBeInTheDocument();
   });
 
+  // Nate, 2026-12-28: under the cool-down it read as the cool-down's.
+  it('has More options at the foot with the total, under the line, or alone there with no total', () => {
+    open(plain);
+    const foot = document.querySelector('.routine-builder-bar');
+    expect(within(foot).getByText(/^About /)).toBeInTheDocument();
+    expect(within(foot).getByRole('button', { name: 'More options' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: 'Timed' }));
+    expect(within(document.querySelector('.routine-builder-bar--end')).getByRole('button', { name: 'More options' })).toBeInTheDocument();
+  });
+
   it('repeats a list as a circuit, saved as the rounds it always had', async () => {
     open(list);
     press('Repeat as a circuit');

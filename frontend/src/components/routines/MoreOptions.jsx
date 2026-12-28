@@ -3,11 +3,10 @@ import { COOLDOWN, WARMUP } from '../../utils/timedSteps';
 import Modal from '../shared/Modal';
 import { IconChevronRight, IconPlus } from '../shared/icons';
 
-// Everything a routine can have and this one doesn't, behind one quiet line under its exercises (Nate, Dec 27).
-// Once used, a thing shows on the page and leaves this list; with nothing left the line goes too.
+// Everything a routine can have and this one doesn't, behind one quiet button at the foot (Nate, Dec 27).
+// Once used, a thing shows on the page and leaves this list; with nothing left the button goes too.
 export default function MoreOptions({ timed, unused, tagsHint, onAddCircuit, onAddTo, onTags }) {
   const [open, setOpen] = useState(false);
-  if (!Object.values(unused).some(Boolean)) return null;
   return (
     <>
       <button type="button" className="builder-more pressable" onClick={() => setOpen(true)}>

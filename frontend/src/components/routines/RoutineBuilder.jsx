@@ -675,6 +675,10 @@ function BuilderPage({
   const addTo = (section, circuitId = null) => onAdd({ section, circuitId });
   const canAdd = !locked && (!timed || showRounds);
 
+  const hasTotal = !!(totals?.main || totals?.sub);
+  const unused = { ...(canAdd && unusedExtras(groups, { timed, circuits: grouped })), tags: !ownTags };
+  const hasMore = !locked && rows.length > 0 && Object.values(unused).some(Boolean);
+
   function stepRow(row, index, lastInBox) {
     const group = groups.find((g) => g.steps.some(({ step }) => step.key === row.key));
     const own = timed && group.loose ? group : null;
@@ -885,24 +889,27 @@ function BuilderPage({
           Add a superset/circuit
         </Button>
       )}
-      {!locked && rows.length > 0 && (
-        <MoreOptions
-          timed={timed}
-          unused={{ ...(canAdd && unusedExtras(groups, { timed, circuits: grouped })), tags: !ownTags }}
-          tagsHint={tagsLine(draft, suggestion)}
-          onAddCircuit={addCircuitHere}
-          onAddTo={addTo}
-          onTags={() => setTagsOpen(true)}
-        />
-      )}
 
-      {/* The bottom bar: the total, always in reach. Save is in the top bar since N20. */}
-      {totals && (totals.main || totals.sub) && (
-        <div className="routine-builder-bar">
-          <div className="routine-builder-total">
-            {totals?.main && <strong>{totals.main}</strong>}
-            {totals?.sub && <span>{totals.main ? totals.sub : capitalize(totals.sub.replace(/^plus /, ''))}</span>}
-          </div>
+      {/* The foot, under one line: what is about the whole routine, not the section above it (Nate, 2026-12-28). With a
+          total it is always in reach. Save is in the top bar since N20. */}
+      {(hasTotal || hasMore) && (
+        <div className={`routine-builder-bar${hasTotal ? '' : ' routine-builder-bar--end'}`}>
+          {hasTotal && (
+            <div className="routine-builder-total">
+              {totals.main && <strong>{totals.main}</strong>}
+              {totals.sub && <span>{totals.main ? totals.sub : capitalize(totals.sub.replace(/^plus /, ''))}</span>}
+            </div>
+          )}
+          {hasMore && (
+            <MoreOptions
+              timed={timed}
+              unused={unused}
+              tagsHint={tagsLine(draft, suggestion)}
+              onAddCircuit={addCircuitHere}
+              onAddTo={addTo}
+              onTags={() => setTagsOpen(true)}
+            />
+          )}
         </div>
       )}
 
