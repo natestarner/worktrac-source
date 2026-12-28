@@ -146,18 +146,24 @@ public class RoutineTargets {
      * "Your targets" saved on their own, by step id: the person's targets on this routine become
      * exactly what the request names. A step it leaves out has none afterwards; a step id that isn't
      * this routine's is skipped, not refused (a stale page).
+     *
+     * <p>⚠️ One that names no targets for other exercises is from an app from before those (V184), which came
+     * out with circuits (V206): it may have been shown one round of several ({@link RoutineCircuits}).
      */
     public void writeFromRequest(Person person, Routine routine, RoutineTargetsRequest request) {
         Map<Long, RoutineTargetsRequest.StepTarget> byStep = new HashMap<>();
         for (RoutineTargetsRequest.StepTarget target : request.targets()) {
             byStep.putIfAbsent(target.stepId(), target);
         }
+        RoutineCircuits.Placed circuits = RoutineCircuits.of(routine);
         List<StepValues> values = new ArrayList<>();
         for (RoutineExercise step : routine.getExercises()) {
             RoutineTargetsRequest.StepTarget t = byStep.get(step.getId());
+            boolean oneRoundShown = t != null && t.alternativeTargets() == null
+                    && RoutineCircuits.showOldAppsOneRound(routine.isTimed(), circuits, step);
             values.add(t == null ? StepValues.UNNAMED
-                    : StepValues.of(TargetValues.of(t.targetWeight(), t.targetReps(), t.targetUnit()), t.targetSets(),
-                            t.targetSetCount()));
+                    : StepValues.of(TargetValues.of(t.targetWeight(), t.targetReps(), t.targetUnit()),
+                            oneRoundShown ? null : t.targetSets(), t.targetSetCount()));
         }
         writeTargets(person.getId(), routine, values,
                 routine.getExercises().stream().map(step -> byStep.get(step.getId()))
