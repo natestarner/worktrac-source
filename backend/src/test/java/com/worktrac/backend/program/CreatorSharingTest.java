@@ -3,6 +3,9 @@ package com.worktrac.backend.program;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.worktrac.backend.email.EmailService;
+import com.worktrac.backend.exercise.VideoAvailabilityProbe;
+import com.worktrac.backend.exercise.VideoAvailabilityProbe.Availability;
+import com.worktrac.backend.exercise.VideoAvailabilityProbe.Details;
 import com.worktrac.backend.support.AbstractIntegrationTest;
 import com.worktrac.backend.support.RegistrationTestSupport;
 import com.worktrac.backend.user.TestCodeCache;
@@ -25,12 +28,14 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * Everything a creator can put in a program at once, followed through sharing, adding and the creator's next
- * version (asked for by Nate, 2026-12-28): their own exercises with a picked picture, step notes, alternatives, a
+ * version (asked for by Nate, 2026-12-28): their own exercises with a picked picture and a how-to video, step notes, alternatives, a
  * circuit, tags, sets and reps and a week with its own. {@link ProgramShareTest} holds each rule of a program's
  * link by itself; this one is that they hold together.
  *
@@ -43,6 +48,8 @@ class CreatorSharingTest extends AbstractIntegrationTest {
     private static final String FLOW = "Zorp Landmine Flow";
     private static final String WALL = "Zorp Wall Drive";
     private static final String SLED = "Zorp Sled";
+    private static final String FIRST = "aqz-KE-bpKQ";
+    private static final String SECOND = "jNQXAC9IVRw";
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
@@ -57,6 +64,10 @@ class CreatorSharingTest extends AbstractIntegrationTest {
 
     @MockitoBean
     private EmailService emailService;
+
+    // Never the real YouTube from a test.
+    @MockitoBean
+    private VideoAvailabilityProbe probe;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -75,10 +86,12 @@ class CreatorSharingTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        when(probe.lookUp(anyString())).thenReturn(new Details(Availability.AVAILABLE, "Riley Moves", false));
         riley = login("Riley");
         fran = login("Fran");
         flow = exercise(riley, FLOW, "barbell-back-squat");
         wall = exercise(riley, WALL, "icon-bodyweight");
+        video(flow, FIRST);
         library = StreamSupport.stream(get(riley, "/api/exercises").spliterator(), false)
                 .filter(e -> e.get("name").asText().equals("Barbell Row")).findFirst().orElseThrow().get("id").asLong();
         put(riley, person(riley) + "/exercises/" + flow + "/note", Map.of("note", "MINE: sore knee"));
@@ -109,8 +122,8 @@ class CreatorSharingTest extends AbstractIntegrationTest {
 
         assertThat(page).contains(FLOW, "barbell-back-squat", "icon-bodyweight", "Drive through the heel.",
                 "No landmine? Use a wall.", "Push and pull", "Burner", "Lower body", "HIIT", "Base", "Learn it.");
-        // Their own note on the exercise, their own words for a tag, and what they lift.
-        assertThat(page).doesNotContain("sore knee", "Riley Method", "95");
+        // Their own note on the exercise, their own words for a tag, and what they lift; and no video before Add.
+        assertThat(page).doesNotContain("sore knee", "Riley Method", "95", FIRST);
     }
 
     @Test
@@ -125,6 +138,7 @@ class CreatorSharingTest extends AbstractIntegrationTest {
         assertThat(named(fran, WALL)).hasSize(1);
         assertThat(named(fran, FLOW).getFirst().get("imageKey").asText()).isEqualTo("barbell-back-squat");
         assertThat(named(fran, WALL).getFirst().get("imageKey").asText()).isEqualTo("icon-bodyweight");
+        assertThat(videoOf(named(fran, FLOW).getFirst())).isEqualTo(FIRST);
 
         // Spelled out once, so that comparing the two can't pass by reading nothing from either.
         assertThat(shape(copyRoutine(copy, 0))).isEqualTo("""
@@ -156,7 +170,13 @@ class CreatorSharingTest extends AbstractIntegrationTest {
         put(fran, person(fran) + "/routines/" + id(mine) + "/targets",
                 Map.of("targets", List.of(Map.of("stepId", stepId(mine, 0), "targetWeight", 65, "targetReps", 9, "targetUnit", "lb"))));
 
-        // Another note, no alternative, a new own exercise in the circuit, which has another name and one more round.
+        // Another note, no alternative, a new own exercise in the circuit, which has another name and one more round. And the
+        // exercises themselves: another picture, muscle, video and name for one, a first video for the other.
+        put(riley, "/api/exercises/" + flow + "/picture", Map.of("imageKey", "landmine-press"));
+        put(riley, "/api/exercises/" + flow + "/muscles", Map.of("primaryMuscles", List.of("shoulders"), "secondaryMuscles", List.of()));
+        video(flow, SECOND);
+        video(wall, FIRST);
+        put(riley, "/api/exercises/" + flow, Map.of("name", FLOW + " Pro"));
         long sled = exercise(riley, SLED, "icon-machine");
         Map<String, Object> flowStep = step(flow, 0, "Drive, then rotate.", Map.of("targetReps", 6, "targetSetCount", 4, "alternatives", List.of()));
         flowStep.put("id", stepId(strength, 0));
@@ -166,24 +186,29 @@ class CreatorSharingTest extends AbstractIntegrationTest {
                 List.of(circuit(null, 1), circuit("Superset A", 4)), flowStep, step(sled, 1, "Slow.", Map.of("targetReps", 12)), wallStep));
 
         JsonNode changes = get(fran, path(fran, copy) + "/update");
-        assertThat(changes.get("routines").toString()).contains("\"added\":1,\"removed\":1,\"changed\":1");
+        assertThat(changes.get("routines").toString()).contains("\"added\":1,\"removed\":1,\"changed\":2");
         JsonNode updated = post(fran, path(fran, copy) + "/update", Map.of("version", changes.get("version").asInt()));
 
         JsonNode after = copyRoutine(updated, 0);
-        assertThat(shape(after)).isEqualTo(shape(next));
+        assertThat(shape(after)).isEqualTo(shape(next).replace(FLOW + " Pro", FLOW));
         assertThat(after.get("exercises").get(0).get("plan").get("sets").get(0).get("reps").asInt()).isEqualTo(6);
         assertThat(after.get("exercises").get(0).get("targetWeight").asInt()).isEqualTo(65);
         assertThat(after.get("exercises").get(0).get("targetReps").asInt()).isEqualTo(9);
         assertThat(named(fran, SLED)).hasSize(1);
         assertThat(named(fran, SLED).getFirst().get("imageKey").asText()).isEqualTo("icon-machine");
-        assertThat(named(fran, FLOW)).hasSize(1);
+        assertThat(named(fran, FLOW + " Pro")).isEmpty();
+        JsonNode hers = named(fran, FLOW).getFirst();
+        assertThat(hers.get("imageKey").asText()).isEqualTo("landmine-press");
+        assertThat(hers.get("primaryMuscles").toString()).isEqualTo("[\"shoulders\"]");
+        assertThat(videoOf(hers)).isEqualTo(SECOND);
+        assertThat(videoOf(named(fran, WALL).getFirst())).isEqualTo(FIRST);
         assertThat(updated.get("mine").get("entries").get(0).get("workoutId").asLong()).isEqualTo(id(done));
         assertThat(updated.get("workouts").get(0).get("id").asLong()).isEqualTo(id(done));
         assertThat(updated.get("updateAvailable").asBoolean()).isFalse();
     }
 
     @Test
-    @DisplayName("an own exercise of the same name that Fran already had is used as it is")
+    @DisplayName("an own exercise of the same name that Fran already had is used as it is, and gains only the video it lacked")
     void herOwnExercise() throws Exception {
         long hers = exercise(fran, FLOW.toLowerCase(), "icon-timer");
 
@@ -192,6 +217,7 @@ class CreatorSharingTest extends AbstractIntegrationTest {
         assertThat(copyRoutine(copy, 0).get("exercises").get(0).get("exerciseId").asLong()).isEqualTo(hers);
         assertThat(named(fran, FLOW)).hasSize(1);
         assertThat(named(fran, FLOW).getFirst().get("imageKey").asText()).isEqualTo("icon-timer");
+        assertThat(videoOf(named(fran, FLOW).getFirst())).isEqualTo(FIRST);
     }
 
     @Test
@@ -205,9 +231,11 @@ class CreatorSharingTest extends AbstractIntegrationTest {
         post(zoe, "/api/shared-programs/" + code + "/add", Map.of("personId", zoe.personId()));
         assertThat(named(zoe, WALL)).hasSize(1);
 
+        send(HttpMethod.DELETE, riley, "/api/exercises/" + flow, null).andExpect(status().isNoContent());
         send(HttpMethod.DELETE, riley, path(riley, program), null).andExpect(status().isNoContent());
         send(HttpMethod.GET, fran, "/api/shared-programs/" + code, null).andExpect(status().isNotFound());
         assertThat(shape(copyRoutine(copy, 0))).isEqualTo(before);
+        assertThat(videoOf(named(fran, FLOW).getFirst())).isEqualTo(FIRST);
         assertThat(get(fran, person(fran) + "/programs").get(0).get("updateAvailable").asBoolean()).isFalse();
     }
 
@@ -243,6 +271,14 @@ class CreatorSharingTest extends AbstractIntegrationTest {
     private List<JsonNode> named(Login who, String name) throws Exception {
         return StreamSupport.stream(get(who, "/api/exercises").spliterator(), false)
                 .filter(e -> e.get("name").asText().equalsIgnoreCase(name)).toList();
+    }
+
+    private void video(long exerciseId, String videoId) throws Exception {
+        put(riley, "/api/exercises/" + exerciseId + "/video", Map.of("link", "https://youtu.be/" + videoId));
+    }
+
+    private static String videoOf(JsonNode exercise) {
+        return exercise.path("video").path("videoId").asText(null);
     }
 
     private long exercise(Login who, String name, String imageKey) throws Exception {
