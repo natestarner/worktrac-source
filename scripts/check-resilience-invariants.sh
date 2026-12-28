@@ -324,7 +324,8 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 #   or damaged means it is offered once more. The target it changes is an ordinary queued write.
 # 107 with lib/spokenSteps.js (+2) and lib/native/speech.js (+1): whether this device says the next exercise aloud,
 #   and hushing it. Storage refused means off, or on only until the app closes; the screen says it all anyway.
-EXPECTED_LIB_SWALLOWS=107
+# 103 with one record for each queued write: outboxPersistence.js lost the guards that kept its one list whole.
+EXPECTED_LIB_SWALLOWS=103
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"

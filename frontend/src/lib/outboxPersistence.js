@@ -1,10 +1,17 @@
-import { get, set, del } from 'idb-keyval';
+import { delMany, getMany, keys, set, setMany } from 'idb-keyval';
 import { MutationObserver, dehydrate, hydrate } from '@tanstack/react-query';
 import { getAuthToken } from '../api/client';
 import { byEnqueueOrder, seedOutboxSeq } from './outboxSequence';
+import { newId } from '../utils/id';
 
-// The durable write outbox: every not-yet-synced (outbox-scoped) mutation, persisted to its OWN
-// IndexedDB key -- deliberately separate from the query cache's persister.
+// The durable write outbox: every not-yet-synced (outbox-scoped) mutation, each kept in a record of its own
+// in IndexedDB -- deliberately separate from the query cache's persister.
+//
+// ⚠️ ONE RECORD PER WRITE. Its record is saved the moment the write is made, under the login that made it, and
+// removed for one of two reasons: the server has it, or a person took it back (`takeBack`). Nothing else
+// touches it: not another write, another tab, another login, the app opening or closing. Until 2026-12 the
+// queue was ONE record holding the whole list, so everything that saved had to have read everything first,
+// and each way of not having done so lost sets (docs/incidents/2026-12-27-queue-saved-before-it-was-read.md).
 //
 // Why separate (hardening #1): the query cache is discarded on restore if it's older than its
 // `maxAge` (30 days) or if `QUERY_CACHE_BUSTER` changes. Unsynced
@@ -21,16 +28,18 @@ import { byEnqueueOrder, seedOutboxSeq } from './outboxSequence';
 // later re-dispatch a write that may have already partially reached the server.
 export const OUTBOX_SCOPE_ID = 'offline-outbox';
 
+const RECORD_PREFIX = 'worktrac-write:';
+// Where builds up to 2.5 kept the whole queue as one list. Read, moved into records, and never written.
 const OUTBOX_KEY_PREFIX = 'worktrac-outbox:';
 // Pre-per-account single global key, from before outbox entries were scoped per account.
 const LEGACY_OUTBOX_KEY = 'worktrac-outbox';
 // Which LOGIN's queued writes currently live in the in-memory mutation cache, so persist/restore
-// know which IndexedDB key to use without threading identity through every mutation dispatch site.
+// know which login's records to use without threading identity through every mutation dispatch site.
 // Kept in localStorage (synchronous, so it's already known at boot before any React context
 // mounts) and kept current by AuthContext at every real login/boot/token-refresh -- see
 // `adoptOutboxScope` there. Deliberately NOT cleared on a 401 (the queued writes still belong to
 // whoever's session just expired, and must survive until they log back in); only an explicit
-// logout's full discard touches it (see clearOutbox).
+// logout's full discard touches it (see takeBackEverything).
 //
 // ⚠️ SCOPED BY (account, user), NOT BY ACCOUNT ALONE -- and that distinction is the whole point of
 // this change. With member logins, two people in the SAME household can sign in on one device.
@@ -42,7 +51,7 @@ const OUTBOX_SCOPE_KEY = 'worktrac-outbox-scope';
 // The account-only pointer this replaced. Read once, to carry an in-flight upgrade across.
 const LEGACY_OUTBOX_ACCOUNT_KEY = 'worktrac-outbox-account';
 // Marks a per-account key as already adopted into a composite one, so the fallback below runs at
-// most ONCE per account per device. See readOutboxKey for why that bound is load-bearing.
+// most ONCE per account per device. See readOlderLists for why that bound is load-bearing.
 const MIGRATED_PREFIX = 'worktrac-outbox-migrated:';
 
 const idbAvailable = typeof indexedDB !== 'undefined';
@@ -70,7 +79,7 @@ export function getOutboxScope() {
     }
     // Upgrade path: the account-only pointer this replaced. A device that was mid-outage when the
     // upgrade landed still has queued writes under the per-account key, and returning its account
-    // here is what lets readOutboxKey find them.
+    // here is what lets readOlderLists find them.
     const legacyAccountId = localStorage.getItem(LEGACY_OUTBOX_ACCOUNT_KEY);
     return legacyAccountId ? { accountId: legacyAccountId, userId: null } : null;
   } catch {
@@ -94,7 +103,7 @@ function markMigrated(accountId) {
   try {
     localStorage.setItem(`${MIGRATED_PREFIX}${accountId}`, '1');
   } catch {
-    // Losing the tombstone only means the fallback may run again -- see readOutboxKey's note on
+    // Losing the tombstone only means the fallback may run again -- see readOlderLists' note on
     // what that would cost, and why it is bounded rather than dangerous.
   }
 }
@@ -106,142 +115,191 @@ function markMigrated(accountId) {
 function outboxKeyFor(scope) {
   const resolved = scope ?? getOutboxScope();
   if (resolved?.accountId == null) return `${OUTBOX_KEY_PREFIX}unknown`;
-  // A scope with no userId is a pre-member-logins device mid-upgrade; it keeps writing to the
-  // per-account key until the next /me supplies a userId, which is exactly the state readOutboxKey
-  // then migrates.
+  // A scope with no userId is a pre-member-logins device mid-upgrade; it stays per-account until the next
+  // /me supplies a userId (keepUnderThisLogin).
   return resolved.userId == null
     ? `${OUTBOX_KEY_PREFIX}${resolved.accountId}`
     : `${OUTBOX_KEY_PREFIX}${resolved.accountId}:${resolved.userId}`;
 }
 
-function dehydrateOutbox(queryClient) {
-  return dehydrate(queryClient, {
-    shouldDehydrateQuery: () => false,
-    // Persist every outbox-scoped write that hasn't yet succeeded -- paused (offline), pending
-    // (actively retrying against a flaky server), or error (exhausted retries / a definitive 4xx
-    // like a stale session) all count. Only a mutation that has actually synced is safe to drop.
-    shouldDehydrateMutation: (mutation) =>
-      // An idle one is a moment from being sent and holds nothing yet: read back, it could never be.
-      mutation.options.scope?.id === OUTBOX_SCOPE_ID && !['success', 'idle'].includes(mutation.state.status),
-  });
+// Every record of one login starts with this, and with no other login's. The colon at the end is what keeps
+// login 1 from reading login 12's.
+function recordPrefixFor(scope) {
+  const resolved = scope ?? getOutboxScope();
+  return `${RECORD_PREFIX}${resolved?.accountId ?? 'unknown'}:${resolved?.userId ?? ''}:`;
 }
 
-// The key the live mutation cache has actually been reconciled with -- set when we write that key,
-// and when restoreOutbox reads it (reading IS the reconciliation). Null until the first of those.
-//
-// It exists to answer one question: is an EMPTY cache evidence that this key's queue is empty, or
-// merely evidence that we have not loaded it yet? See persistOutboxNow.
-let reconciledKey = null;
+const isDurable = (mutation) => mutation.options.scope?.id === OUTBOX_SCOPE_ID;
+const waitingIn = (queryClient) => queryClient.getMutationCache().getAll().filter(isDurable);
+
+// Which record a write is in. It travels in the stored `variables`, so a write read back is still itself.
+// Starts with when it was made: records are read back in the order of their keys, so two writes with nothing
+// else to tell them apart (outboxSequence.js) still go out in the order they were made.
+const ids = new WeakMap();
+let made = 0;
+const newWriteId = () => `${Date.now()}-${String(made += 1).padStart(6, '0')}-${newId()}`;
+function idOf(mutation) {
+  const { writeId } = mutation.state.variables ?? {};
+  if (writeId) return writeId;
+  if (!ids.has(mutation)) ids.set(mutation, newWriteId());
+  return ids.get(mutation);
+}
+
+// ⚠️ mutation -> the record it was saved in and what that says. The key is fixed when the write is first saved,
+// never worked out again: while another login takes over, the pointer already names them and the last one's
+// writes are still leaving.
+const saved = new WeakMap();
+// What this page last wanted each record to say, null once it is to go. A failed save tries this again, never
+// what it had, and a record read just before it went does not come back.
+const wanted = new Map();
 
 // Resolves once this page has read back what an earlier one left queued (or found that it can't).
 let markRestored;
 let whenRestored = new Promise((resolve) => { markRestored = resolve; });
 
-// ⚠️ For a write nobody tapped, made while the page is still starting. Until the queue is read back, the
-// cache holds only the new write, and persistOutboxNow would save that OVER the queue on disk: every
-// set waiting there is gone, with no message. Such a write waits for this first (WatchSync.jsx).
+// For a write nobody tapped, made while the page is still starting (WatchSync.jsx). It can't harm the stored
+// ones, but writes are sent in the order they join the queue, and this one is the newest.
 export const outboxRestored = () => whenRestored;
 
-// ⚠️ From the app opening, or another login taking over, until that login's own queue is read back, the
-// list on disk is the only copy of it: nothing is saved over it (offline review, 2026-12-27: a Watch set
-// at opening, saved screens that couldn't be read, and two members with two sets waiting each all lost
-// one). A write made meanwhile is held in memory, and restoreOutbox saves it with the older ones.
-let restoring = false;
-let opened = false;
-
-/** The app is opening: restoreOutbox follows. Only the first time, so a second mount can't stop saving. */
-export function awaitOutboxRestore() {
-  if (!opened) restoring = true;
-}
-
-/** Another login takes over: call before the last one's writes leave the cache. restoreOutbox follows. */
-export function awaitNextLoginsOutbox() {
-  restoring = true;
-}
-
-// ⚠️ One save at a time, and only the newest list waits for it. Every step of every write saves the whole list,
-// so a review's "Save all" for two people asked for seventeen saves in a row, and closing Huddle before they
-// had all been through kept the first one: one set, with the others and the choices gone for good.
-const toSave = new Map(); // key -> its newest list, null to clear it
+// ⚠️ One save at a time, with everything since in the next one, and a whole tap in the first. A review's "Save all"
+// for two people changes something seventeen times in a row: saved one after the other, closing Huddle before
+// they had all been through kept one set, with the others and the choices gone for good.
+const toSave = new Map(); // record key -> the record, null to remove it
+const failed = new Set(); // keys, for the next try: at the next change, or as the app is put away
 let saving = null;
 
-function saveKey(key) {
-  const list = toSave.get(key);
-  toSave.delete(key);
-  return (list ? set(key, list) : del(key)).catch(() => {});
+function want(key, record) {
+  wanted.set(key, record);
+  toSave.set(key, record);
+}
+
+// What restoring needs and nothing else, for a write whose error or context the store refuses to copy.
+const bare = ({ state, ...record }) => ({
+  ...record,
+  state: { ...state, context: undefined, data: undefined, error: null, failureReason: null },
+});
+
+// Some browsers throw instead of answering "no" when storage is off (private windows).
+const tried = async (save, ...what) => save(...what);
+const saveOne = ([key, record]) =>
+  tried(set, key, record).catch(() => set(key, bare(record))).catch(() => failed.add(key));
+
+// In one transaction, so a tap is kept whole.
+function saveBatch() {
+  const batch = [...toSave];
+  toSave.clear();
+  const records = batch.filter(([, record]) => record);
+  const gone = batch.filter(([, record]) => !record);
+  return Promise.all([
+    records.length > 0 && tried(setMany, records).catch(() => Promise.all(records.map(saveOne))),
+    gone.length > 0 && tried(delMany, gone.map(([key]) => key)).catch(() => gone.forEach(([key]) => failed.add(key))),
+  ]);
 }
 
 async function saveAll() {
   await null; // the whole tap first: a review queues its sets, choices and finished routines one by one
-  while (toSave.size > 0) await Promise.all([...toSave.keys()].map(saveKey));
+  while (toSave.size > 0) await saveBatch();
   saving = null;
 }
 
-function saveSoon(key, list) {
-  toSave.set(key, list);
-  saving ??= saveAll();
-  return saving;
+function saveSoon() {
+  if (toSave.size > 0) saving ??= saveAll();
+  return saving ?? Promise.resolve();
 }
 
-// Write the current queued writes to disk immediately. Called eagerly on every mutation-cache
-// change AND on pagehide/visibilitychange (hardening #6) -- no throttle, so a set logged and the app
+function removeRecordOf(mutation) {
+  const record = saved.get(mutation);
+  if (!record) return;
+  saved.delete(mutation);
+  want(record.key, null);
+}
+
+// Bring the records up to date with the writes in memory: each new or changed one is saved, and one the server
+// has accepted is removed. A write that is NOT in memory says nothing about its record. Called on every
+// mutation-cache change and as the app is put away, with no throttle, so a set logged and the app
 // swipe-killed a fraction of a second later is already durable. Resolves once it is on disk.
 export function persistOutboxNow(queryClient, scope) {
-  if (!idbAvailable || restoring) return undefined;
-  const dehydrated = dehydrateOutbox(queryClient);
-  const key = outboxKeyFor(scope);
-  if (dehydrated.mutations.length > 0) {
-    reconciledKey = key;
-    return saveSoon(key, dehydrated);
+  if (!idbAvailable) return undefined;
+  failed.forEach((key) => toSave.set(key, wanted.get(key)));
+  failed.clear();
+
+  const changed = new Map();
+  for (const mutation of waitingIn(queryClient)) {
+    const { status, variables, isPaused, failureCount } = mutation.state;
+    if (status === 'success') {
+      removeRecordOf(mutation);
+    } else if (status !== 'idle') { // idle has no variables yet
+      const says = [variables, status, isPaused, failureCount > 0];
+      const before = saved.get(mutation);
+      if (!before || says.some((part, i) => part !== before.says[i])) {
+        changed.set(mutation, { key: before?.key ?? recordPrefixFor(scope) + idOf(mutation), says });
+      }
+    }
   }
+  if (changed.size > 0) {
+    // In the order of the cache, as `changed` is.
+    const records = dehydrate(queryClient, {
+      shouldDehydrateQuery: () => false,
+      shouldDehydrateMutation: (mutation) => changed.has(mutation),
+    }).mutations;
+    [...changed].forEach(([mutation, record], i) => {
+      const { state } = records[i];
+      saved.set(mutation, record);
+      want(record.key, { ...records[i], state: { ...state, variables: { ...state.variables, writeId: idOf(mutation) } } });
+    });
+  }
+  return saveSoon();
+}
 
-  // ⚠️ AN EMPTY CACHE IS ONLY EVIDENCE ABOUT A KEY WE HAVE ALREADY LOADED.
-  //
-  // adoptOutboxScope flips the scope pointer to the INCOMING login and only then evicts the
-  // outgoing login's mutations -- deliberately, because evicting first would persist "empty"
-  // against the OUTGOING key and delete work that is still perfectly good. But the eviction fires
-  // this subscription, the cache is momentarily empty, and the pointer already names the new
-  // login, so without this guard the branch below deleted the INCOMING login's own queued writes
-  // -- the ones restoreOutbox was about to hand back to them, a beat later.
-  //
-  // Two members of one household on one device hit that every time both had work queued: the
-  // second one to sign in destroyed the first one's. Silent, and on the return trip, so it looked
-  // like the work had never been saved at all. Proven in member-device-handoff.spec.ts, which fails
-  // on the assertion that the returning member still has their queued write.
-  //
-  // A suspend-during-handover flag cannot do this job: the mutation cache notifies through
-  // notifyManager's setTimeout(0) scheduler, so the callback lands after any window the caller
-  // could hold open. The question has to be answered from the event itself, and this is it.
-  //
-  // Skipping a delete is the safe direction. The key still holds exactly the writes the next
-  // restore will load -- current, not stale -- and a replayed write is idempotency-keyed anyway.
-  // Deleting is the unrecoverable direction, so it happens only where the cache genuinely speaks
-  // for the key.
-  if (key !== reconciledKey) return undefined;
+// A person took these back: a set deleted before it was sent, or changes discarded. The only way a write leaves
+// without the server having it. Taking it out of the cache alone keeps its record, and it is back next time.
+export function takeBack(queryClient, mutations) {
+  mutations.forEach((mutation) => {
+    removeRecordOf(mutation);
+    queryClient.getMutationCache().remove(mutation);
+  });
+  if (idbAvailable) saveSoon();
+}
 
-  // Nothing queued -> clear the key so a stale outbox can't be replayed later.
-  return saveSoon(key, null);
+/** Everything waiting that this page knows of: signing out, or "Discard all". */
+export const takeBackEverything = (queryClient) => takeBack(queryClient, waitingIn(queryClient));
+
+// The same login, now known more exactly (a device from before member logins learns its userId): what is
+// waiting moves to the records that login will read.
+export async function keepUnderThisLogin(queryClient, scope) {
+  if (!idbAvailable) return;
+  const prefix = recordPrefixFor(scope);
+  const old = waitingIn(queryClient).filter((m) => saved.has(m) && !saved.get(m).key.startsWith(prefix));
+  if (old.length === 0) return;
+  const oldKeys = old.map((m) => saved.get(m).key);
+  old.forEach((m) => saved.delete(m));
+  await persistOutboxNow(queryClient, scope);
+  if (failed.size === 0) await delMany(oldKeys).catch(() => {}); // left behind, it is only sent twice
 }
 
 // Subscribe the outbox to the mutation cache and to app-exit events. Returns a cleanup function.
 // Deliberately does NOT capture accountId once at attach time (that would go stale the moment a
-// different account logs in without a reload) -- persistOutboxNow re-reads the live pointer on
-// every single event instead, unless a fixed accountId override is passed (tests only).
+// different account logs in without a reload) -- persistOutboxNow re-reads the live pointer for each new
+// write instead, unless a fixed scope is passed (tests only).
 export function attachOutboxPersistence(queryClient, scope) {
   if (!idbAvailable) return () => {};
   const unsubscribe = queryClient.getMutationCache().subscribe(({ mutation, action }) => {
-    // ⚠️ A refused write (a 401, a 4xx) stays queued until it lands or somebody discards it. Left alone,
-    // TanStack throws it away after its gcTime (5 minutes, or a day for a set), here and so on disk.
-    if (action?.type === 'error' && mutation.options.scope?.id === OUTBOX_SCOPE_ID) {
-      mutation.updateGcTime(Infinity);
-      mutation.clearGcTimeout();
+    if (mutation && isDurable(mutation)) {
+      // ⚠️ A refused write (a 401, a 4xx) stays queued until it lands or somebody discards it. Left alone,
+      // TanStack throws it away after its gcTime (5 minutes, or a day for a set).
+      if (action?.type === 'error') {
+        mutation.updateGcTime(Infinity);
+        mutation.clearGcTimeout();
+      }
+      // Also one no longer in the cache: it was on its way when another login took over.
+      if (mutation.state.status === 'success') removeRecordOf(mutation);
     }
     persistOutboxNow(queryClient, scope);
   });
   // The page may be going away: nothing waits its turn.
   const flush = () => {
     persistOutboxNow(queryClient, scope);
-    [...toSave.keys()].forEach(saveKey);
+    if (toSave.size > 0) saveBatch();
   };
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', flush);
@@ -252,7 +310,7 @@ export function attachOutboxPersistence(queryClient, scope) {
   };
 }
 
-// Reads this login's queued writes, adopting an older key shape if its own is empty.
+// The queue as one list, the way builds up to 2.5 kept it: [key, writes] for each one found.
 //
 // ⚠️ THE TOMBSTONE IS NOT HOUSEKEEPING -- it is what stops this migration handing one member
 // another member's work. The per-account key is shared by everyone in a household, so without a
@@ -264,40 +322,40 @@ export function attachOutboxPersistence(queryClient, scope) {
 // and after that the tombstone makes the per-account key invisible to everyone else.
 //
 // If the tombstone write fails (private mode, quota), the fallback can run again -- at worst the
-// same owner re-adopts their own already-adopted entries, because the key is deleted on adoption.
-async function readOutboxKey(key, scope) {
-  await saving; // so what was just queued is in what is read
-  const dehydrated = await get(key);
-  if (dehydrated?.mutations?.length) return dehydrated;
+// same owner re-adopts their own already-adopted entries, because the list is deleted on adoption.
+async function readOlderLists(scope) {
+  const accountId = (scope ?? getOutboxScope())?.accountId;
+  const places = [
+    outboxKeyFor(scope),
+    ...(accountId != null && !migrationDone(accountId) ? [`${OUTBOX_KEY_PREFIX}${accountId}`] : []),
+    LEGACY_OUTBOX_KEY, // from before entries were scoped at all
+  ];
+  const lists = await getMany([...new Set(places)]);
+  return [...new Set(places)].map((key, i) => [key, lists[i]?.mutations ?? []]).filter(([, writes]) => writes.length > 0);
+}
 
-  const accountId = scope?.accountId ?? getOutboxScope()?.accountId;
+// ⚠️ An older entry has no record of its own yet, so it is named by what it says: the same one each time. Closed
+// before the list was removed, or with a tab of the older build still open, it is read again, and must be the
+// same write again, not another. Not by its enqueueSeq, which can be given out twice.
+const nameOfOlder = (m) => JSON.stringify([m.mutationKey, { ...m.state.variables, mayHaveBeenSent: undefined }]);
 
-  // Per-account key -> composite key. Once only, per account, per device.
-  if (accountId != null && !migrationDone(accountId)) {
-    const perAccountKey = `${OUTBOX_KEY_PREFIX}${accountId}`;
-    if (perAccountKey !== key) {
-      const perAccount = await get(perAccountKey);
-      markMigrated(accountId);
-      if (perAccount?.mutations?.length) {
-        // Both swallowed: the adoption is best-effort, and the entries are RETURNED below
-        // regardless. A failed copy means this restore still replays them and the next one tries
-        // the adoption again; a failed delete means the old key lingers harmlessly behind the
-        // tombstone. Neither can lose a write, which is the only outcome that would matter.
-        await set(key, perAccount).catch(() => {});
-        await del(perAccountKey).catch(() => {});
-        return perAccount;
-      }
-    }
-  }
-
-  // Pre-per-account global key, from before outbox entries were scoped at all.
-  const legacy = await get(LEGACY_OUTBOX_KEY);
-  if (legacy?.mutations?.length) {
-    await set(key, legacy).catch(() => {});
-    await del(LEGACY_OUTBOX_KEY).catch(() => {});
-    return legacy;
-  }
-  return null;
+// Everything this login has waiting on this device, and the keys to remove once it is all in its own records.
+async function readQueue(scope) {
+  const accountId = (scope ?? getOutboxScope())?.accountId;
+  const prefixes = [recordPrefixFor(scope)];
+  // Saved before this device knew which login it had (keepUnderThisLogin), bounded by the same tombstone.
+  if (accountId != null && !migrationDone(accountId)) prefixes.push(recordPrefixFor({ accountId }));
+  const recordKeys = (await keys()).filter((key) => prefixes.some((prefix) => String(key).startsWith(prefix)));
+  const olderLists = await readOlderLists(scope);
+  const readable = (m) => Boolean(m?.state?.variables); // one that isn't never costs the others
+  const older = olderLists
+    .flatMap(([, writes]) => writes.filter(readable))
+    .map((m) => ({ ...m, state: { ...m.state, variables: { writeId: nameOfOlder(m), ...m.state.variables } } }));
+  const records = (await getMany(recordKeys)).filter(readable);
+  return {
+    writes: [...new Map([...older, ...records].map((m) => [m.state.variables.writeId, m])).values()],
+    moved: [...olderLists.map(([key]) => key), ...recordKeys.filter((key) => !key.startsWith(prefixes[0]))],
+  };
 }
 
 // Rehydrate queued writes into the mutation cache on app boot (or after login re-adopts an
@@ -364,101 +422,91 @@ async function readOutboxKey(key, scope) {
 // resumes, permanently stranding the write. Setting status here keeps resume working regardless
 // of that internal detail.
 export async function restoreOutbox(queryClient, scope) {
-  // They go into the cache one by one, and each was saved as if it were the whole queue: Huddle closed
-  // again within that moment kept only the first few.
-  restoring = true;
+  if (!idbAvailable) return;
   try {
-    await readBackQueue(queryClient, scope);
+    const { moved, accountId } = await readBackQueue(queryClient, scope);
+    await persistOutboxNow(queryClient, scope);
+    // Only now that every one of them has a record. A save that failed leaves the older copy for next time.
+    if (failed.size === 0) {
+      if (moved.length > 0) await delMany(moved);
+      if (accountId != null) markMigrated(accountId);
+    }
+  } catch {
+    // An unreadable outbox must never crash boot. Nothing is saved over it, so the next opening reads it.
   } finally {
-    opened = true;
-    restoring = false;
-    persistOutboxNow(queryClient, scope); // with anything made while the list was being read
     markRestored();
   }
 }
 
-// Once more after a storage error: with the list unread, the next write is saved over it.
-const readOutboxKeyTwice = (key, scope) => readOutboxKey(key, scope).catch(async () => {
+// Once more after a storage error, rather than leave the writes for the next opening.
+const readQueueTwice = (scope) => readQueue(scope).catch(async () => {
   await new Promise((resolve) => { setTimeout(resolve, 250); });
-  return readOutboxKey(key, scope);
+  return readQueue(scope);
 });
 
-// ⚠️ The whole write, never its enqueueSeq alone. The counter is in localStorage, which can be cleared while the
-// queue survives: a new set then has an old one's number, and the old one was dropped as already here. A write
-// read as different when it isn't is only sent twice, which every one of them allows.
-const sameWriteKey = (m) => JSON.stringify([m.mutationKey ?? m.options?.mutationKey, { ...m.state.variables, mayHaveBeenSent: undefined }]);
-
 async function readBackQueue(queryClient, scope) {
-  if (!idbAvailable) return;
-  try {
-    let key;
-    let dehydrated;
-    do { // again when another login took over meanwhile: these are not that login's
-      key = outboxKeyFor(scope);
-      dehydrated = await readOutboxKeyTwice(key, scope);
-    } while (key !== outboxKeyFor(scope));
-    // Read or not, the cache now speaks for this key -- an empty result means the queue really is
-    // empty, which is exactly what persistOutboxNow needs to know before it may delete anything.
-    // Set BEFORE the early return so the empty case counts too.
-    reconciledKey = key;
-    // Never one that is here already: opening and a sign-in can both ask for the same queue.
-    const here = new Set(queryClient.getMutationCache().getAll().map(sameWriteKey));
-    if (dehydrated?.mutations) dehydrated.mutations = dehydrated.mutations.filter((m) => !here.has(sameWriteKey(m)));
-    if (!dehydrated?.mutations?.length) return;
+  let prefix;
+  let queue;
+  do { // again when another login took over meanwhile: these are not that login's
+    prefix = recordPrefixFor(scope);
+    queue = await readQueueTwice(scope);
+  } while (prefix !== recordPrefixFor(scope));
+  const { accountId, userId } = scope ?? getOutboxScope() ?? {};
+  const result = { moved: queue.moved, accountId: userId == null ? null : accountId };
 
-    const maxSeq = dehydrated.mutations.reduce((max, m) => Math.max(max, m.state.variables?.enqueueSeq ?? 0), 0);
-    seedOutboxSeq(maxSeq + 1);
+  // Never one that is here already (opening and a sign-in can both ask for the same queue), nor one that was
+  // accepted or taken back while this was reading.
+  const here = new Set(waitingIn(queryClient).map(idOf));
+  const dehydrated = {
+    mutations: queue.writes.filter(({ state: { variables: { writeId } } }) => !here.has(writeId) && wanted.get(prefix + writeId) !== null),
+  };
+  if (dehydrated.mutations.length === 0) return result;
 
-    // A set create persisted mid-attempt (not paused) or after a failed one may already have reached
-    // the server, and both restore paths below start it over with no record of that: a re-dispatch
-    // gets a fresh failureCount, and the signed-out path forces isPaused. Stamped into `variables`
-    // (which the dehydrate/hydrate round trip keeps, and the create's payload never reads) so
-    // offlineSetEdits.js's deleteQueuedSet never "cancels" a create that could still land -- the
-    // Remove-mid-save bug, restored-from-stale-state edition. Sticky across later reloads.
-    const restored = dehydrated.mutations.map((m) =>
-      m.mutationKey?.[0] === 'logSet' && (!m.state.isPaused || m.state.failureCount > 0)
-        ? { ...m, state: { ...m.state, variables: { ...m.state.variables, mayHaveBeenSent: true } } }
-        : m,
-    );
+  const maxSeq = dehydrated.mutations.reduce((max, m) => Math.max(max, m.state.variables?.enqueueSeq ?? 0), 0);
+  seedOutboxSeq(maxSeq + 1);
 
-    if (!getAuthToken()) {
-      const asPaused = restored
-        .slice()
-        .sort(byEnqueueOrder)
-        .map((m) => ({ ...m, state: { ...m.state, isPaused: true, status: 'pending' } }));
-      hydrate(queryClient, { mutations: asPaused, queries: [] });
+  // A set create persisted mid-attempt (not paused) or after a failed one may already have reached
+  // the server, and both restore paths below start it over with no record of that: a re-dispatch
+  // gets a fresh failureCount, and the signed-out path forces isPaused. Stamped into `variables`
+  // (which the dehydrate/hydrate round trip keeps, and the create's payload never reads) so
+  // offlineSetEdits.js's deleteQueuedSet never "cancels" a create that could still land -- the
+  // Remove-mid-save bug, restored-from-stale-state edition. Sticky across later reloads.
+  const restored = dehydrated.mutations.map((m) =>
+    m.mutationKey?.[0] === 'logSet' && (!m.state.isPaused || m.state.failureCount > 0)
+      ? { ...m, state: { ...m.state, variables: { ...m.state.variables, mayHaveBeenSent: true } } }
+      : m,
+  );
+
+  if (!getAuthToken()) {
+    const asPaused = restored
+      .slice()
+      .sort(byEnqueueOrder)
+      .map((m) => ({ ...m, state: { ...m.state, isPaused: true, status: 'pending' } }));
+    hydrate(queryClient, { mutations: asPaused, queries: [] });
+    return result;
+  }
+
+  const ordered = restored.slice().sort(byEnqueueOrder);
+
+  ordered.forEach((m) => {
+    if (m.state.isPaused) {
+      hydrate(queryClient, { mutations: [m], queries: [] });
       return;
     }
-
-    const ordered = restored.slice().sort(byEnqueueOrder);
-
-    ordered.forEach((m) => {
-      if (m.state.isPaused) {
-        hydrate(queryClient, { mutations: [m], queries: [] });
-        return;
-      }
-      const observer = new MutationObserver(queryClient, {
-        ...queryClient.getMutationDefaults(m.mutationKey),
-        mutationKey: m.mutationKey,
-      });
-      observer.mutate(m.state.variables).catch(() => {});
+    const observer = new MutationObserver(queryClient, {
+      ...queryClient.getMutationDefaults(m.mutationKey),
+      mutationKey: m.mutationKey,
     });
-  } catch {
-    // A corrupt/unreadable outbox must never crash boot; the durable store is best-effort.
-  }
-}
-
-export function clearOutbox(scope) {
-  if (!idbAvailable) return Promise.resolve();
-  return saveSoon(outboxKeyFor(scope), null);
+    observer.mutate(m.state.variables).catch(() => {});
+  });
+  return result;
 }
 
 // Test-only: undo the scope pointer, every migration tombstone, and what this page has read back,
 // without touching IndexedDB.
 export function __resetOutboxScopeForTests() {
-  reconciledKey = null;
-  restoring = false;
-  opened = false;
+  wanted.clear();
+  failed.clear();
   whenRestored = new Promise((resolve) => { markRestored = resolve; });
   try {
     localStorage.removeItem(OUTBOX_SCOPE_KEY);

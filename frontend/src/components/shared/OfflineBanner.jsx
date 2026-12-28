@@ -8,8 +8,7 @@ import { useJustSynced } from '../../hooks/useJustSynced';
 import { useOfflineRecoveryHeartbeat } from '../../hooks/useOfflineRecoveryHeartbeat';
 import { useUI } from '../../context/UIContext';
 import { unpinOffline } from '../../lib/offlineMode';
-import { clearOutboxMutations } from '../../lib/queryClient';
-import { clearOutbox } from '../../lib/outboxPersistence';
+import { takeBackEverything } from '../../lib/outboxPersistence';
 import { probeReachability } from '../../lib/reachabilityProbe';
 import Button from './Button';
 import OutboxModal from './OutboxModal';
@@ -149,10 +148,9 @@ function OutboxModalContainer({ online, onClose }) {
     openConfirm(
       message,
       () => {
-        // The same pair AuthContext.logout() uses: the live mutation cache AND the persisted
-        // IndexedDB copy. Clearing only the first lets the next reload restore everything.
-        clearOutboxMutations(queryClient);
-        return clearOutbox();
+        // What AuthContext.logout() does: out of the live mutation cache AND off this device. The first
+        // alone lets the next reload restore everything.
+        takeBackEverything(queryClient);
       },
       { title, confirmLabel: atRisk === 0 ? 'Clear' : 'Discard' },
     );
