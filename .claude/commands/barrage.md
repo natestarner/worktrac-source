@@ -1,5 +1,5 @@
 ---
-description: Run the barrage -- the full pressure test of History, offline, sync and load against lower (or a local stack) with years of data -- and report what it found. Use when the user says "barrage", "run the barrage", "stress test lower", "pressure test", "hammer lower", "attack/storm the app", or asks for the exhaustive lower testing before a production deploy. Optional argument: quick | standard | full (default quick), or "watch" to run through the next lower deploy.
+description: Run the barrage -- the full pressure test of History, offline, sync and load against lower (or a local stack) with years of data -- and report what it found. Use when the user says "barrage", "run the barrage", "stress test lower", "pressure test", "hammer lower", "attack/storm the app", or asks for the exhaustive lower testing before a production deploy. Optional argument: quick | standard | full | scale (default quick), or "watch" to run through the next lower deploy.
 ---
 
 # /barrage
@@ -18,8 +18,13 @@ From the argument or the user's words:
 | nothing, "quick", "smoke" | `--tier quick` (~20 min) |
 | "standard", "normal", or WebKit/Safari mentioned | `--tier standard` (~1 h) |
 | "full", "everything", "exhaustive", "before production" | `--tier full` (~2-3 h) |
+| "scale", "many users", "will it hold up" | `--tier scale` (~30 min), from GitHub: see below |
 | "watch the deploy", "during the deploy" | `--watch-deploy` (see step 5) |
 | a specific area ("just the offline stuff") | `--suites ...` / `--only ...` from the README's tables |
+
+**`scale` on lower runs as a GitHub workflow** ("Lower barrage", `lower-barrage.yml`), because it needs
+lower's test-support key. Start it only when the user asks for it, with nothing merging to main
+meanwhile. Its verdict and report are on the run's summary page; skip to step 6.
 
 ## 2. Credentials (lower)
 
@@ -71,7 +76,8 @@ convergence. Nothing else should load lower meanwhile.
 
 ## 6. Read and triage the report
 
-When the run ends, read `e2e/barrage-reports/<run>/report.md`. Before calling anything a
+When the run ends, read `e2e/barrage-reports/<run>/report.md`. It opens with a verdict (YES, NO or
+INCOMPLETE) and every number beside its limit; lead with that word. Before calling anything a
 regression:
 
 - **Expected warnings** are listed in the README ("Reading a report"). Name them as known, don't

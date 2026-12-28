@@ -92,5 +92,9 @@ seeded with five years of daily History. It covers:
 - a side-by-side comparison with production's build on identical data;
 - lower's own logs (including the History drift canary) and database CPU.
 
-Run `quick` routinely, and `full` before promoting anything that touches sync, caching or History
+Its `scale` tier asks a different question, whether many people at once still get an answer: a class
+starting together, phones coming back online, a trainer with 40 clients, and every device downloading
+History again after a format change. It ends with a yes or a no against explicit limits.
+
+Run `quick` routinely, `scale` after a release's worth of changes to queries or History's format, and `full` before promoting anything that touches sync, caching or History
 to production.

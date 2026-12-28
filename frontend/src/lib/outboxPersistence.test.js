@@ -715,7 +715,7 @@ describe('offline outbox persistence', () => {
       const queued = newClient();
       onlineManager.setOnline(false);
       dispatchLogSet(queued, liveSetVars());
-      persistOutboxNow(queued);
+      await persistOutboxNow(queued);
       expect(await get(keyFor(OTHER))).toBeTruthy();
 
       // A different login now takes the device over: the pointer moves to user-2 (already there
@@ -724,7 +724,7 @@ describe('offline outbox persistence', () => {
       __resetOutboxScopeForTests();
       setOutboxScope(OTHER);
       const empty = newClient();
-      persistOutboxNow(empty);
+      await persistOutboxNow(empty);
 
       // Still there. This is the assertion the bug failed.
       expect(await get(keyFor(OTHER))).toBeTruthy();
@@ -735,15 +735,14 @@ describe('offline outbox persistence', () => {
       const client = newClient();
       onlineManager.setOnline(false);
       dispatchLogSet(client, liveSetVars());
-      persistOutboxNow(client);
+      await persistOutboxNow(client);
       expect(await get(keyFor(ACCOUNT))).toBeTruthy();
 
       // The same client, drained. A write leaving the outbox by SUCCEEDING must still clear the
       // key -- otherwise a stale outbox gets replayed on the next boot, which is what the delete
       // is for.
       client.getMutationCache().clear();
-      persistOutboxNow(client);
-      await Promise.resolve();
+      await persistOutboxNow(client);
       expect(await get(keyFor(ACCOUNT))).toBeUndefined();
     });
 
@@ -757,8 +756,7 @@ describe('offline outbox persistence', () => {
       // answered "this queue is empty", so the cache now speaks for the key and a drain-to-empty
       // is allowed to clear it.
       await set(keyFor(ACCOUNT), { mutations: [{ state: {} }] });
-      persistOutboxNow(client);
-      await Promise.resolve();
+      await persistOutboxNow(client);
       expect(await get(keyFor(ACCOUNT))).toBeUndefined();
     });
   });

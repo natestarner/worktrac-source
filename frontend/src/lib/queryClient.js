@@ -572,6 +572,14 @@ export function invalidateAfterImport(client, personId) {
   return refreshed;
 }
 
+// One person's routine list after a choice or target of theirs landed: CANCEL, then ask again, whoever is on
+// screen. An answer asked for before the write is on its way without it, and an invalidation alone leaves that
+// one running for a list nobody is looking at, which is whose turn is next (routineList.js).
+function refreshRoutinesOf(client, personId) {
+  const queryKey = queryKeys.routines(personId);
+  client.cancelQueries({ queryKey }).then(() => client.invalidateQueries({ queryKey, refetchType: 'all' }));
+}
+
 export function registerOfflineMutationDefaults(client, { retry } = {}) {
   // ⚠️ A write taken out of the queue (another login took over the device, or somebody discarded it) stops
   // here. TanStack leaves its retry loop running, so its next try still went out: up to 30 seconds later,
@@ -1059,7 +1067,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     mutationFn: (vars) =>
       chooseStepExercise(vars.personId, vars.routineId, vars.stepId, requireResolvedExerciseId(client, vars.exerciseId)),
     onSettled: (_d, _e, vars) => {
-      client.invalidateQueries({ queryKey: queryKeys.routines(vars.personId) });
+      refreshRoutinesOf(client, vars.personId);
     },
   }));
 
@@ -1079,7 +1087,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     onSettled: (_d, _e, vars) => {
       // Not while an Undo is waiting behind it: the list would show the higher target again until it lands.
       if (client.isMutating({ mutationKey: RAISE_TARGET_MUTATION_KEY }) > 1) return;
-      client.invalidateQueries({ queryKey: queryKeys.routines(vars.personId) });
+      refreshRoutinesOf(client, vars.personId);
     },
   }));
 
