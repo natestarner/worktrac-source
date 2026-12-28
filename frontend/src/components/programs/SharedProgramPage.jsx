@@ -11,6 +11,7 @@ import { refreshExerciseLists } from '../../hooks/useExercises';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useGoBack } from '../../hooks/useGoBack';
 import { holdProgram, usePrograms } from '../../hooks/usePrograms';
+import { refreshRoutineLists } from '../../hooks/useRoutines';
 import { useSharedProgram } from '../../hooks/useSharedProgram';
 import { planOf } from '../../utils/programPlan';
 import BackLink from '../shared/BackLink';
@@ -160,14 +161,15 @@ function SharedWorkout({ program, routine, exerciseById, code, signedIn }) {
 }
 
 // Theirs already (their own, or a copy made from this link, whatever it is called now): Open, and what changed
-// since. Otherwise Start, or add it for later. `report` stands over it, except on their own.
+// since. Otherwise Start, or add it for later, which stays on screen until it is done: their list has the copy
+// before anything has opened. `report` stands over it, except on their own.
 function SignedInBar({ code, program, report }) {
   const { activePersonId } = useAppState();
   const { canWritePerson } = useAccountAccess();
   const { allowed, programs } = usePrograms(activePersonId);
   const navigate = useNavigate();
   const [seeingChanges, setSeeingChanges] = useState(false);
-  const [handingOffTo, setHandingOffTo] = useState(null);
+  const { add, adding, handingOffTo } = useAddProgram(code);
   if (handingOffTo) {
     return (
       <div className="routine-page-bar shared-routine-bar">
@@ -177,7 +179,7 @@ function SignedInBar({ code, program, report }) {
   }
   const yours = programs.find((p) => p.shareCode === code);
   const have = yours ?? programs.find((p) => p.sourceShareCode === code);
-  if (have) {
+  if (have && !adding) {
     return (
       <>
         {!yours && report}
@@ -213,37 +215,62 @@ function SignedInBar({ code, program, report }) {
   return (
     <>
       {report}
-      <StartBar code={code} program={program} onHandOff={setHandingOffTo} />
+      <StartBar program={program} add={add} adding={adding} />
     </>
   );
 }
 
-function StartBar({ code, program, onHandOff }) {
+// Makes their own copy and starts it. `adding` is 'start' or 'later' while it is on its way, else null;
+// `handingOffTo` names somebody else it was started for, while the app goes over to them.
+function useAddProgram(code) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { people } = useAuth();
   const { activePersonId, selectPerson, setLastTab } = useAppState();
   const { showToast } = useUI();
   const { pending, run } = useGatedMutation({ showServerMessage: true });
-  const [starting, setStarting] = useState(false);
+  const [kind, setKind] = useState(null);
+  const [handingOffTo, setHandingOffTo] = useState(null);
+  // Whose page this is while it is on screen. Somebody who has gone elsewhere since isn't pulled back.
+  const showing = useRef(null);
+  useEffect(() => {
+    showing.current = activePersonId;
+    return () => {
+      showing.current = null;
+    };
+  }, [activePersonId]);
 
-  // Their own copy is made, then started: two steps, so a start that fails leaves it added, on its page with
-  // Start program still there. `request` null: for later.
+  // Two steps, so a start that fails leaves the copy added, on its page with Start program still there.
+  // `request` null: for later.
   const add = run(
     async (request) => {
+      setKind(request ? 'start' : 'later');
       const personId = !request || request.personIds.includes(activePersonId) ? activePersonId : request.personIds[0];
       const { program: copy } = await addSharedProgram(code, personId);
-      await Promise.all([holdProgram(queryClient, personId, copy), refreshExerciseLists(queryClient, personId)]);
+      const start = async () => {
+        if (!request) return copy;
+        try {
+          return await startProgram(personId, copy.id, request);
+        } catch (error) {
+          showToast(error?.message || `Added ${copy.name}, but it hasn't started. Try again.`);
+          return null;
+        }
+      };
+      // The copy's page draws its routines and their exercises, so they come before it opens.
+      const [started] = await Promise.all([
+        start(),
+        refreshRoutineLists(queryClient),
+        refreshExerciseLists(queryClient, personId),
+      ]);
+      await holdProgram(queryClient, personId, started ?? copy);
+      const stayed = showing.current === activePersonId;
+      if (!request) showToast(`Added ${copy.name} to your programs`);
+      else if (started && !stayed) showToast(`Started ${copy.name}`);
+      if (!stayed) return;
       const path = programPath(copy.id);
-      try {
-        if (request) await holdProgram(queryClient, personId, await startProgram(personId, copy.id, request));
-        else showToast(`Added ${copy.name} to your programs`);
-      } catch (error) {
-        showToast(error?.message || `Added ${copy.name}, but it hasn't started. Try again.`);
-      }
       if (personId !== activePersonId) {
         // Started for somebody else: over to them, as adding a routine does (SharedRoutinePage's AddBar).
-        onHandOff(people.find((p) => p.id === personId)?.name);
+        setHandingOffTo(people.find((p) => p.id === personId)?.name);
         selectPerson(personId);
         setLastTab(path);
         return;
@@ -252,18 +279,22 @@ function StartBar({ code, program, onHandOff }) {
     },
     { offlineMessage: START_OFFLINE, errorMessage: "Couldn't add that program. Try again." },
   );
+  return { add, adding: pending ? kind : null, handingOffTo };
+}
 
+function StartBar({ program, add, adding }) {
+  const [starting, setStarting] = useState(false);
   return (
     <div className="routine-page-bar shared-routine-bar">
       <OfflineDisabledWrap explain message={START_OFFLINE}>
-        <Button variant="primary" onClick={() => setStarting(true)} disabled={pending} style={{ flex: 1 }}>
-          Start this program
+        <Button variant="primary" onClick={() => setStarting(true)} disabled={!!adding} style={{ flex: 1 }}>
+          {adding === 'start' ? 'Starting…' : 'Start this program'}
         </Button>
       </OfflineDisabledWrap>
       <p className="shared-routine-bar-hint">
         Not ready yet?{' '}
-        <button type="button" className="shared-routine-signin pressable" onClick={() => add(null)} disabled={pending}>
-          Add it for later
+        <button type="button" className="shared-routine-signin pressable" onClick={() => add(null)} disabled={!!adding}>
+          {adding === 'later' ? 'Adding…' : 'Add it for later'}
         </button>
       </p>
       {starting && (

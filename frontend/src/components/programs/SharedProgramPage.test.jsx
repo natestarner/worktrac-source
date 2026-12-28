@@ -1,5 +1,6 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startProgram } from '../../api/programs';
 import { addSharedProgram } from '../../api/shared';
@@ -20,9 +21,6 @@ vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: vi.fn() }));
 vi.mock('../../hooks/useOnlineStatus', () => ({ useOnlineStatus: vi.fn() }));
 vi.mock('../../hooks/useSharedProgram', () => ({ useSharedProgram: vi.fn() }));
 vi.mock('../../hooks/usePrograms', () => ({ usePrograms: vi.fn(), holdProgram: vi.fn(async () => {}), refreshProgramLists: vi.fn() }));
-vi.mock('../../hooks/useGatedMutation', () => ({
-  useGatedMutation: () => ({ pending: false, run: (fn) => async (...args) => fn(...args) }),
-}));
 vi.mock('../../api/shared', () => ({ addSharedProgram: vi.fn() }));
 vi.mock('../../api/programs', () => ({ listPrograms: vi.fn(async () => []), startProgram: vi.fn() }));
 vi.mock('./ProgramUpdate', () => ({ ProgramUpdateSheet: () => <p>What changed</p> }));
@@ -49,11 +47,18 @@ let setLastTab;
 
 function Where() {
   const { pathname, search } = useLocation();
-  return <p data-testid="where">{pathname + search}</p>;
+  return (
+    <>
+      <p data-testid="where">{pathname + search}</p>
+      <Link to="/app/history" role="button">Another tab</Link>
+    </>
+  );
 }
 
-function renderAt(path) {
-  return renderWithQuery(
+const renderAt = (path) => renderWithQuery(tree(path));
+
+function tree(path) {
+  return (
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/p/:code" element={<SharedProgramPage />} />
@@ -61,7 +66,7 @@ function renderAt(path) {
         <Route path="*" element={null} />
       </Routes>
       <Where />
-    </MemoryRouter>,
+    </MemoryRouter>
   );
 }
 
@@ -139,6 +144,33 @@ describe('SharedProgramPage', () => {
     await waitFor(() => expect(where()).toBe('/app/routines/program/31'));
     expect(addSharedProgram).toHaveBeenCalledWith(CODE, 7);
     expect(startProgram).toHaveBeenCalledWith(7, 31, expect.objectContaining({ personIds: [7] }));
+    expect(selectPerson).not.toHaveBeenCalled();
+  });
+
+  it('stays on Starting until it has started, though the copy is in the list before', async () => {
+    let land;
+    startProgram.mockReturnValue(new Promise((resolve) => { land = resolve; }));
+    const { rerender, queryClient } = renderAt(`/app/shared/program/${CODE}`);
+    await start();
+    await waitFor(() => expect(startProgram).toHaveBeenCalled());
+    usePrograms.mockReturnValue({ allowed: true, programs: [{ ...COPY, sourceShareCode: CODE }] });
+    rerender(<QueryClientProvider client={queryClient}>{tree(`/app/shared/program/${CODE}`)}</QueryClientProvider>);
+    expect(screen.getByRole('button', { name: 'Starting…' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Open' })).not.toBeInTheDocument();
+    land({ ...COPY, mine: {} });
+    await waitFor(() => expect(where()).toBe('/app/routines/program/31'));
+  });
+
+  it("doesn't pull back somebody who has gone to another tab, and says it started", async () => {
+    let land;
+    startProgram.mockReturnValue(new Promise((resolve) => { land = resolve; }));
+    renderAt(`/app/shared/program/${CODE}`);
+    await start();
+    await waitFor(() => expect(startProgram).toHaveBeenCalled());
+    press('Another tab');
+    land({ ...COPY, mine: {} });
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Started Strong at Home'));
+    expect(where()).toBe('/app/history');
     expect(selectPerson).not.toHaveBeenCalled();
   });
 
