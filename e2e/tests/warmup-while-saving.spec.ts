@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, logSetAt, pickExercise, searchTrigger } from './support/exercises';
+import { dismissPrCelebration, logSetAt, pickExercise } from './support/exercises';
 import { API_ONLY, failNetwork, holdNetwork } from './support/faults';
 import { waitForOutboxDrain, waitForQueryCachePersist } from './support/offline';
 
@@ -67,7 +67,7 @@ test('a set still saving becomes a warm-up on the tap, and stays one once it has
 test('the mark survives Huddle closing before the save is answered', async ({ page, request }) => {
   await registerHousehold(page, request, 'Odette');
   await pickExercise(page, LIFT);
-  // The library has to be on the phone to open the exercise again with no answer from the server.
+  // The library has to be on the phone: Log opens the exercise again by itself, with no answer from the server.
   await waitForQueryCachePersist(page, LIFT);
 
   // The set reaches the server and the answer never comes back, so it is sent again after the reload.
@@ -83,12 +83,9 @@ test('the mark survives Huddle closing before the save is answered', async ({ pa
   await expect(row(page, '45 lb × 10')).toContainText('Warm-up set');
 
   // Opened again with the server still not answering: the W is there from what the phone kept.
-  await page.unroute(LIVE_SET);
+  // The held request stays held: unroute would let its answer through just before the reload.
   const dead = await failNetwork(page, API_ONLY);
   await page.reload();
-  const list = page.locator('.log-sets-list');
-  await expect(searchTrigger(page).or(list).first()).toBeVisible();
-  if (!(await list.isVisible())) await pickExercise(page, LIFT);
   await expect(row(page, '45 lb × 10')).toContainText('Warm-up set');
 
   dead.stop();
