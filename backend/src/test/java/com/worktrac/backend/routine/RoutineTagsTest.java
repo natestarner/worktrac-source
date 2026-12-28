@@ -272,6 +272,25 @@ class RoutineTagsTest extends AbstractIntegrationTest {
         assertThat(tags(listed(nate, natePersonId, id))).containsExactly("Leg day");
     }
 
+    @Test
+    @DisplayName("a private client is offered the tags on their own routines and the workout types, and no others")
+    void privateClientsList() throws Exception {
+        membersSeeEachOther(false);
+        create(nate, natePersonId, "tags", List.of("On my own", "HIIT"));
+        assertThat(tagList(sam)).containsExactly("HIIT");
+
+        // Written for them by the trainer.
+        long theirs = create(nate, samPersonId, "tags", List.of("Leg day")).get("id").asLong();
+        assertThat(tags(listed(sam, samPersonId, theirs))).containsExactly("Leg day");
+        assertThat(tagList(sam)).containsExactly("HIIT", "Leg day");
+        assertThat(tagList(nate)).containsExactly("HIIT", "Leg day", "On my own");
+
+        // Off the routine again: off their list, and still on the trainer's.
+        update(nate, samPersonId, theirs, "tags", List.of());
+        assertThat(tagList(sam)).containsExactly("HIIT");
+        assertThat(tagList(nate)).contains("Leg day");
+    }
+
     // ── copies and links ────────────────────────────────────────────────────────────────────
 
     @Test

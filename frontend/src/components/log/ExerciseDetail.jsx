@@ -1758,7 +1758,15 @@ export default function ExerciseDetail({
 
   // A week of a program with its own numbers has said how hard today is: an easy week asking for one more rep
   // argues with it. Numbers that would be a record already still say so.
-  const { shown: shownPrHint, hold: holdPrHint } = useHeldDuringTap(weekPlanned && !prHint?.arrived ? null : prHint);
+  const calmPrHint = weekPlanned && !prHint?.arrived ? null : prHint;
+
+  // What comes and goes above Log set, kept as it is while the button is being tapped: the hint, and the
+  // summary cards or their placeholders. `noCards`: this device's History has already filled the numbers in
+  // for an exercise never logged, so no card is coming and the placeholders go at once. Waiting for the
+  // summary, they went from above a button already lit, which moved up 97px (nightly, 2026-12-27).
+  const hasCards = cardPages.length > 0 || !!effectiveBest || !!stepNote;
+  const { shown: above, hold: holdAbove } = useHeldDuringTap({ prHint: calmPrHint, ready, hasCards, noCards: noneEarlier && !hasCards });
+  const shownPrHint = above.prHint;
 
   // Which size the two numbers share on a phone (index.css, .stepper-pair--distance).
   const distancePairClass = !distanceStyle
@@ -1914,7 +1922,7 @@ export default function ExerciseDetail({
             </div>
           )}
 
-          {!ready && (
+          {!above.ready && !above.noCards && (
             // minmax(0, ...): a plain 1fr can't shrink below the placeholders' fixed widths, which made
             // the whole page wider than a 320px screen until the numbers loaded.
             <div className="summary-card-frame">
@@ -1961,7 +1969,7 @@ export default function ExerciseDetail({
           {/* A brand-new exercise goes straight to the entry card (Duet loop 5, P2): "No sets yet"
               and "No PR yet" say nothing yet. Both cards appear with the first set, which is also
               the first best. */}
-          {ready && (cardPages.length > 0 || effectiveBest || stepNote) && (
+          {above.ready && above.hasCards && hasCards && (
             <div className="summary-card-frame">
             {/* Only a target: the record waits for the first set, so this side has the card to itself. */}
             <div className={`summary-cards-grid${effectiveBest || !target ? '' : ' summary-cards-grid--alone'}`} hidden={cardPages.length === 0 && !effectiveBest}>
@@ -2293,7 +2301,7 @@ export default function ExerciseDetail({
                 must never be able to log a set onto somebody else's history. */}
             <ReadOnlyWrap personId={personId}>
             <Button
-              onPointerDown={holdPrHint}
+              onPointerDown={holdAbove}
               onClick={() => handleLogSet()}
               variant="primary"
               size="lg"
