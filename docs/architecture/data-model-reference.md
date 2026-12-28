@@ -588,6 +588,9 @@ dialog that held the routine, the search and its results in one scrolling panel 
   - From the end-workout card ("End and save as a routine") only where no set was logged in a routine, and only
     when the device can list the whole workout (its History loaded). It ends the workout like any End, then
     `SessionBar` opens the builder in place of the household question, the rating ask and the forced update.
+  - **"Do it again"** (Nate, 2026-12-27) is the same draft from the Log page's shelf: `DoItAgainPage` draws the last
+    workout as the routine it would be, self-paced, with Start and Edit. Start saves it, then starts the saved one, and
+    replaces its own page in the history so Back can't save it twice. Edit opens the builder, in every mode.
   - From History, a workout's ⋯, on every workout for whoever may write that person: one done in a routine can
     have had more in it. Always the whole workout, a search or not.
   - An unsaved routine is asked about first (`useOpenBuilder#openDraft`). Cancel keeps the draft, as for any new

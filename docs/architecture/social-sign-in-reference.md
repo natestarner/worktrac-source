@@ -183,7 +183,7 @@ controls.
   That step is where an Apple / Google account is created, and it is reachable from **Sign in**,
   which shows no Terms of its own. Register hides its own line while the step is up, so exactly one
   agreement is on screen. `social-sign-in.spec.ts` pins both; its Register test waits on the step's
-  "Welcome to Huddle" heading, NOT "Your name" (Register's own form has that field, which made the
+  "What should we call you?" heading, NOT "Your name" (Register's own form has that field, which made the
   first cut pass vacuously).
 - **A provider failure is `signInFailure(provider, code)`** (`lib/native/socialSignIn.js`): plain
   words in `message`, the provider's own code in `code`, `signInFailure: true`. Screens show the
@@ -210,7 +210,7 @@ controls.
   - **Two screens read that list.** Forgot password names the providers this device used when it
     has NEVER used a password (an Apple "Hide My Email" relay address matches nothing typed there,
     so only the device can point back), and only providers this build still offers. The name
-    step opens with "Already have a household?", naming the device's OTHER ways in, or "a different
+    step opens with "Already have an account?", naming the device's OTHER ways in, or "a different
     way" when it knows none: that step is where the duplicate household is about to be made, and
     nothing exists until its Create button. **On Sign up the general version is left out**
     (`askWhenNothingKnown={false}`): the person chose to make one, and the question would only
