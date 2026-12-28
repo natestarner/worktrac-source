@@ -40,6 +40,13 @@ it('queues a set the server has not confirmed under the key made at the tap, in 
   }));
 });
 
+it('keeps one from the routine’s warm-up a warm-up, on this screen and when it is sent', async () => {
+  takeWatchSets(client, [set({ warmup: true }), set({ key: 'k2', loggedAt: T + 60000 })]);
+  expect(queued().map((m) => m.state.variables.warmup)).toEqual([true, undefined]);
+  await vi.waitFor(() => expect(logLiveSet).toHaveBeenCalledTimes(2));
+  expect(logLiveSet.mock.calls.map(([, body]) => body.warmup)).toEqual([true, undefined]);
+});
+
 it('says where the Watch was at the tap, and nothing for a set an older Watch app kept', async () => {
   takeWatchSets(client, [set({ timeZone: 'Asia/Tokyo' }), set({ key: 'k2', loggedAt: T + 60000 })]);
   await vi.waitFor(() => expect(logLiveSet).toHaveBeenCalledTimes(2));

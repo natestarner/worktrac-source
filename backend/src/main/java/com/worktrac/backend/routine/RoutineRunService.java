@@ -125,7 +125,14 @@ public class RoutineRunService {
             // set, outside any run, and leave this workout's name alone.
             return;
         }
-        set.placeInRoutineRun(run.getId(), stepOf(run, set, ref.stepId()));
+        Long step = stepOf(run, set, ref.stepId());
+        set.placeInRoutineRun(run.getId(), step);
+        // A set done at a step in the warm-up is a warm-up (Nate, 2026-12-28), whichever app or Watch sent it. Only
+        // at the step it was logged at: an exercise opened from the list, that the routine also warms up with, may
+        // be the real thing.
+        if (step != null && step.equals(ref.stepId()) && stepRepository.existsByIdAndSection(step, RoutineExercise.WARMUP)) {
+            set.setWarmup(true);
+        }
         run.belongToWorkout(session.getId());
         session.nameRoutineIfUnnamed(run.getRoutineName());
     }
@@ -324,7 +331,7 @@ public class RoutineRunService {
             Map<Long, Exercise> done = new LinkedHashMap<>();
             for (RoutineRun run : recent) {
                 setsByRun.getOrDefault(run.getId(), List.of()).stream()
-                        .filter(s -> SetMeasures.isWorkingSet(s) && step.getId().equals(s.getRoutineStepId()))
+                        .filter(s -> countsAt(step, s))
                         .forEach(s -> done.putIfAbsent(s.getExercise().getId(), s.getExercise()));
             }
             List<Exercise> lines = new ArrayList<>();
@@ -349,13 +356,18 @@ public class RoutineRunService {
                 others(access, person, routine, floor));
     }
 
+    // A step in the warm-up is done by its warm-ups; at any other, a set marked as one counts for nothing.
+    private static boolean countsAt(RoutineExercise step, WorkoutSet set) {
+        return step.getId().equals(set.getRoutineStepId())
+                && (SetMeasures.isWorkingSet(set) || RoutineExercise.WARMUP.equals(step.getSection()));
+    }
+
     private static RoutineReportDto.Step reportStep(RoutineExercise step, Exercise exercise, List<RoutineRun> recent,
                                                     Map<Long, List<WorkoutSet>> setsByRun) {
         List<RoutineReportDto.Point> points = new ArrayList<>();
         for (RoutineRun run : recent) {
             List<WorkoutSet> atStep = setsByRun.getOrDefault(run.getId(), List.of()).stream()
-                    .filter(s -> SetMeasures.isWorkingSet(s) && step.getId().equals(s.getRoutineStepId())
-                            && exercise.getId().equals(s.getExercise().getId()))
+                    .filter(s -> countsAt(step, s) && exercise.getId().equals(s.getExercise().getId()))
                     .toList();
             if (!atStep.isEmpty()) {
                 WorkoutSet best = best(atStep);

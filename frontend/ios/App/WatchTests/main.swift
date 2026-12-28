@@ -236,6 +236,35 @@ check(w.places[7]?.logged == [0], "Undo takes back only its own")
 w.pick(1, for: 7, now: t0 + 4000)
 check(w.places[7]?.index == 2, "picking it goes to the one still to do")
 
+print("Watch: a warm-up in a routine, then the same exercise for real")
+let warmupLast = #"[{"weight":45,"reps":10,"seconds":null,"warmup":true},{"weight":95,"reps":5,"seconds":null},{"weight":100,"reps":4,"seconds":null}]"#
+func warming(today: String = "[]") -> WatchPlan {
+    let json = #"""
+    {"v":1,"at":\#(t0),"unit":"lb","activePersonId":7,"wearer":null,"exercises":[{"id":1,"name":"Squat","hold":false,"bodyweight":false,"aliases":[],"muscles":[]}],
+     "people":[{"id":7,"name":"Sam","color":"#111111","weightStep":2.5,"secondsStep":5,"rest":true,"restTarget":90,"resting":null,"active":null,"workout":null,"lists":[],
+       "numbers":{"1":{"last":\#(warmupLast),"today":\#(today),"then":null}},
+       "routines":[{"id":3,"name":"Legs","lastDone":null,"play":null,"steps":[
+         {"stepId":11,"exerciseId":1,"name":"Squat","hold":false,"bodyweight":false,"target":null,"warmup":true},
+         {"stepId":12,"exerciseId":1,"name":"Squat","hold":false,"bodyweight":false,"target":null}]}]}]}
+    """#
+    return try! JSONDecoder().decode(WatchPlan.self, from: Data(json.utf8))
+}
+w = fresh(warming())
+w.start(w.person!.routines[0], for: 7, now: t0 + 1000)
+check(w.draft(7).weight == 45, "starts from last time's warm-up")
+w.log(w.draft(7), for: 7, now: t0 + 2000)
+check(w.sets.last?.warmup == true, "the set says it is one")
+check(w.rows(7)[0].isDone && w.isDone(7), "and does the step")
+w.go(to: 1, for: 7, now: t0 + 3000)
+check(w.draft(7).weight == 95 && w.setNumber(7) == 1, "the first set after it is set 1, from last time's first")
+w.log(w.draft(7), for: 7, now: t0 + 4000)
+check(w.sets.last?.warmup == nil, "which is no warm-up")
+let warmed = w.today(7, 1)
+check(warmed.map { w.name(of: $0, 7, 1) } == ["Warm-up", "Set 1"], "each by its name")
+check(w.summary(7, now: t0 + 5000).sets == 1, "one set in all")
+w.take(warming(today: #"[{"weight":45,"reps":10,"seconds":null,"at":\#(t0 + 2000),"id":501}]"#), login: "1:2", held: [], now: t0 + 6000)
+check(w.today(7, 1).map { $0.warmup == true } == [false, false], "the mark taken off on the iPhone comes off here")
+
 print("Watch: whose workout it is")
 w = fresh(plan(at: t0, active: "a"))
 check(w.isForThisWatch && w.wearerIsTraining, "not told, every workout is the wearer’s")

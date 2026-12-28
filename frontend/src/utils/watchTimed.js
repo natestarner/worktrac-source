@@ -61,6 +61,7 @@ function playOf(run, { personId, unit, exerciseOf }) {
         seconds: set.durationSeconds,
         weightNotRecorded: set.weightNotRecorded === true,
         repsNotRecorded: set.repsNotRecorded === true,
+        ...(set.warmup ? { warmup: true } : {}),
       };
     }),
   };

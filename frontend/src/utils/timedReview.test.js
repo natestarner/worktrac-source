@@ -136,6 +136,14 @@ describe('rowSet', () => {
 });
 
 describe('reviewWrites', () => {
+  // Nate, 2026-12-28: warm-ups whenever they are saved, cardio included.
+  it('saves what was done in the warm-up as warm-ups, and nothing else as one', () => {
+    const run = reviewed({ 0: { 7: did(30, T0 + 30_000) }, 1: { 7: did(40, T0 + 90_000) }, 2: { 7: did(20, T0 + 120_000) } });
+    ['warmup', 'main', 'cooldown'].forEach((section, i) => { run.steps[i] = { ...run.steps[i], section }; });
+    const writes = reviewWrites(run, 7, reviewRows(run, 7, { exerciseOf }));
+    expect(writes.map((w) => [w.exerciseName, w.warmup])).toEqual([['Plank', true], ['Goblet Squat', undefined], ['Push-up', undefined]]);
+  });
+
   it('one live set per ticked step, at the time it ended, keyed so a second save never doubles', () => {
     const run = reviewed({
       0: { 7: did(30, T0 + 40_000, { clockTimed: true }) },

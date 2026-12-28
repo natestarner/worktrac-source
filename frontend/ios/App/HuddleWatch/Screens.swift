@@ -154,9 +154,8 @@ struct RootView: View {
                 health.follow(phone.workout)
             }
         case .deleteSet(let set):
-            let sets = phone.workout.step(person.id).map { phone.workout.today(person.id, $0.exerciseId) } ?? []
-            let number = sets.firstIndex(of: set).map { "set \($0 + 1)" } ?? "this set"
-            AskView(title: "Delete \(number)?", yes: "Delete", no: "Keep it", isLoss: true) { delete(set, person) }
+            let name = phone.workout.step(person.id).map { phone.workout.name(of: set, person.id, $0.exerciseId).lowercased() } ?? "this set"
+            AskView(title: "Delete \(name)?", yes: "Delete", no: "Keep it", isLoss: true) { delete(set, person) }
         }
     }
 
