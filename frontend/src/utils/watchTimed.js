@@ -48,6 +48,9 @@ function playOf(run, { personId, unit, exerciseOf }) {
       return {
         stepId: row.stepId,
         exerciseId: resolveExerciseId(row.exerciseId),
+        // The routine's own exercise here, where they do another: the finish counts exercises by it, as the
+        // player's does (timedReview.js#exercisesIn).
+        ...(String(row.writtenId) === String(row.exerciseId) ? {} : { written: resolveExerciseId(row.writtenId) }),
         name: row.exerciseName,
         ...turnOf(run, run.steps[i], row.round),
         target: target ? formatTarget({ targetWeight: target.weight, targetReps: target.reps, targetUnit: target.unit }) : null,

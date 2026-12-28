@@ -52,6 +52,13 @@ struct TimedRun: Codable {
     var rounds: Int { play.steps.compactMap(\.round).max() ?? 1 }
     var stepsDone: Int { state.results.values.filter { !$0.skipped }.count }
 
+    /// What the finish says: each of the routine's exercises once, whatever its rounds and steps, as the iPhone's
+    /// does (timedReview.js#exercisesIn).
+    var exercisesDone: Int {
+        let done = state.results.filter { play.steps.indices.contains($0.key) && (!$0.value.skipped || $0.value.saved) }
+        return Set(done.keys.map { play.steps[$0].written ?? play.steps[$0].exerciseId }).count
+    }
+
     func elapsed(_ now: Double) -> Double { max(0, (state.pausedAt ?? now) - state.segStartedAt) }
     private var total: Double? { segment.seconds.map { Double($0 + state.extra) * 1000 } }
     func remaining(_ now: Double) -> Double? { total.map { max(0, $0 - elapsed(now)) } }

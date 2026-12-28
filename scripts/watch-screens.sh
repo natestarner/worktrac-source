@@ -46,7 +46,7 @@ boot 46mm
 mkdir -p "$out"
 SIMCTL_CHILD_HUDDLE_DEMO=drawings xcrun simctl launch --console-pty --terminate-running-process "$watch" "$id" | tee "$out/drawings.txt" || true
 if [ "${3:-}" != all ]; then
-  shoot 46mm start find ready goal resting chosen pad padstart padtime detail saving edit workout timed summary
+  shoot 46mm start find ready goal resting chosen pad padstart padtime detail saving edit workout timed timeddone summary
   if boot 40mm; then shoot 40mm resting pad padlong padtime detail workout; fi
   exit 0
 fi

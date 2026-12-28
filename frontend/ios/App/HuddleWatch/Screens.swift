@@ -465,8 +465,9 @@ struct SummaryView: View {
 
 /// The one card at the end of a workout, timed or not. All of it shows at once, down to the button.
 struct FinishCard<Actions: View>: View {
+    var title = "Nice work"
     let seconds: Int
-    let line: String
+    let line: String?
     let beats: Int?
     @ViewBuilder let actions: () -> Actions
     @State private var shown = 0
@@ -484,14 +485,14 @@ struct FinishCard<Actions: View>: View {
 
     private var card: some View {
         VStack(spacing: 3) {
-            Text("Nice work").font(.headline).foregroundStyle(Color.title).accessibilityAddTraits(.isHeader)
+            Text(title).font(.headline).foregroundStyle(Color.title).accessibilityAddTraits(.isHeader)
             Text(Say.clock(shown))
                 .font(.system(size: Fit.isSmall ? 36 : 42, weight: .bold, design: .rounded).monospacedDigit())
                 .contentTransition(.numericText(value: Double(shown)))
                 .minimumScaleFactor(0.6)
                 .padding(.vertical, -4)
                 .accessibilityLabel("Time \(Say.clock(seconds))")
-            Text(line).font(.footnote).foregroundStyle(Color.muted)
+            if let line = line { Text(line).font(.footnote).foregroundStyle(Color.muted) }
             if let beats = beats {
                 Label { Text("\(beats) average") } icon: { Image(systemName: "heart.fill").foregroundStyle(Color.heart) }
                     .labelStyle(Tight())

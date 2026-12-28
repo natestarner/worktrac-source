@@ -103,6 +103,8 @@ struct WatchPlan: Codable {
             let repsNotRecorded: Bool
             /// "Round 2 of 3" or "Set 2 of 3" in its own circuit, in a routine with several.
             var turn: String?
+            /// The routine's own exercise here, when they do another instead.
+            var written: Int?
         }
 
         let segments: [Segment]
