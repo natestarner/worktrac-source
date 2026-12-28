@@ -47,6 +47,7 @@ const SECTIONS = [
   { id: 'history', title: 'History', group: 'Looking back' },
   { id: 'prs', title: 'PRs', group: 'Looking back' },
   { id: 'trends', title: 'Trends', group: 'Looking back' },
+  { id: 'family', title: 'Family', group: 'Looking back' },
   { id: 'personal', title: 'Notes, tags and favorites', group: 'Making it yours' },
   { id: 'body-weight', title: 'Body weight', group: 'Making it yours' },
   { id: 'settings', title: 'Settings', group: 'Making it yours' },
@@ -1693,6 +1694,46 @@ export default function HelpTab() {
           the last 90 days. Tap one to open the workout it was set in. A lift you have done for at least three
           different rep counts also shows your <T>Best at each rep count</T>, for when you are choosing a weight.
           And <T>Exercise history</T> jumps to every workout it appears in, filtered for you in History.
+        </p>
+      </Section>
+
+      <Section id="family" title="Family">
+        <p className="help-lede">
+          One page for what your household has done: the time you&rsquo;ve trained together, everyone&rsquo;s week,
+          how far each person has come, and a journal of the days. It&rsquo;s first in the account menu, for a
+          household of two or more.
+        </p>
+        <ul>
+          <li>
+            <strong>Time together</strong> counts a workout when a routine was started for more than one of you
+            (<a href="#routines">Who&rsquo;s doing this?</a>). Two people logging on their own at the same time
+            aren&rsquo;t counted. A workout&rsquo;s time is counted once, however many of you were in it, and the
+            bars are the last 12 months.
+          </li>
+          <li>
+            <strong>This week</strong> has a mark for each day a person trained, in their own color, and a soft
+            shape around the people who trained together. The arrows go back a week at a time.
+          </li>
+          <li>
+            <strong>Since they started</strong> gives each person one line: the exercise they have come back to
+            most, from their first weight to their best. Someone with nothing that has gone up yet has no line.
+          </li>
+          <li>
+            <strong>Day by day</strong> lists the workouts, with new PRs and first times under the workout they
+            happened in, your 10th, 25th, 50th and 100th workout together, and what you did a year ago today.
+            Tap a row to open that workout in that person&rsquo;s History.
+          </li>
+        </ul>
+        <p>
+          Nobody is ranked: people stay in the household&rsquo;s order, and a PR is against that person&rsquo;s own
+          best. Body weight, check-ins and notes never show here. Anyone whose login can see the whole household
+          sees the same page. A trainer&rsquo;s account doesn&rsquo;t have it.
+        </p>
+        <p>
+          On <T>Free</T> the page covers the last 90 days, like History. Once a household has more saved than
+          that, first times, milestones and a year ago are left out, because the page can&rsquo;t see far enough
+          back to be sure of them. It works with no signal once each person&rsquo;s workouts have loaded on this
+          device.
         </p>
       </Section>
 

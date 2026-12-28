@@ -26,6 +26,7 @@ const COUNTED = new Set([
   '/app/roster',
   '/app/check-ins',
   '/app/body-weight',
+  '/app/family',
   '/app/billing',
   '/app/help',
   '/app/contact',

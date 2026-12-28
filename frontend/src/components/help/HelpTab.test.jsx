@@ -40,6 +40,7 @@ const SECTION_IDS = [
   'history',
   'prs',
   'trends',
+  'family',
   'personal',
   'body-weight',
   'settings',

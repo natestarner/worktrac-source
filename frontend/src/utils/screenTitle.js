@@ -24,6 +24,7 @@ const TITLES = {
   '/app/roster': 'Clients',
   '/app/check-ins': 'Check-ins',
   '/app/body-weight': 'Body weight',
+  '/app/family': 'Family',
   '/app/contact': 'Contact us',
   // The timed routine player (phase 4). Its visible name is the step on screen, which changes; the
   // screen's is this.
@@ -49,7 +50,7 @@ const OWN_HEADING = ['/app/help', '/app/shared'];
 
 // Screens whose title is on screen (shared/PageTitle.jsx), which is then their <h1>: the shell adds no hidden
 // one, and still names the browser tab. Exact addresses only: a setting's own page shows the setting's.
-const SHOWN_TITLES = ['/app/settings', '/app/profile', '/app/billing', '/app/roster', '/app/check-ins', '/app/body-weight', '/app/contact'];
+const SHOWN_TITLES = ['/app/settings', '/app/profile', '/app/billing', '/app/roster', '/app/check-ins', '/app/body-weight', '/app/family', '/app/contact'];
 
 export function showsItsTitle(pathname) {
   return SHOWN_TITLES.includes(pathname?.replace(/\/$/, ''));
