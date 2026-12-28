@@ -8,9 +8,10 @@ import { useUI } from '../../context/UIContext';
 import { recordClientError } from '../../lib/lastClientError';
 import { queryClient } from '../../lib/queryClient';
 
+let locationState = { from: '/app/log' };
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
-  useLocation: () => ({ pathname: '/app/contact', state: { from: '/app/log' } }),
+  useLocation: () => ({ pathname: '/app/contact', state: locationState }),
 }));
 vi.mock('../../api/contact', () => ({ sendContactMessage: vi.fn() }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
@@ -54,6 +55,7 @@ describe('ContactTab', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    locationState = { from: '/app/log' };
     localStorage.clear();
     onlineManager.setOnline(true);
     showToast = vi.fn();
@@ -171,6 +173,24 @@ describe('ContactTab', () => {
     expect(screen.getByLabelText('Subject')).toHaveValue('Saved subject');
     expect(screen.getByLabelText('Details')).toHaveValue('Saved message body here.');
     expect(screen.getByRole('button', { name: 'Bug' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  // "Report this video" (ReportLink): a form of its own, so a half-written message survives it.
+  it('opens filled in for a report, and leaves the unsent draft alone', async () => {
+    locationState = { from: '/app/log', report: { subject: 'Reporting a how-to video', message: 'Video: https://www.youtube.com/watch?v=kX3sQm8LpZw\n\nWhat’s wrong with it: ' } };
+    const { setContactDraft, clearContactDraft } = mockAppState({ category: 'BUG', subject: 'Saved subject', message: 'Saved message body here.' });
+    render(<ContactTab />);
+    expect(screen.getByLabelText('Subject')).toHaveValue('Reporting a how-to video');
+    fireEvent.change(screen.getByLabelText('Details'), { target: { value: 'Video: kX3sQm8LpZw. It is not an exercise.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+    await screen.findByText('Message sent');
+    expect(sendContactMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ category: 'OTHER', subject: 'Reporting a how-to video', message: 'Video: kX3sQm8LpZw. It is not an exercise.' }),
+    );
+    expect(setContactDraft).not.toHaveBeenCalled();
+    expect(clearContactDraft).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Send another' }));
+    expect(screen.getByLabelText('Subject')).toHaveValue('Saved subject');
   });
 
   it('clears the draft only after a send actually succeeds', async () => {

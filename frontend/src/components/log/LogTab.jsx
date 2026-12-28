@@ -921,7 +921,7 @@ export default function LogTab() {
               loadType={loadTypeOf(selectedRow)}
               // And whether it takes a distance (utils/distance.js).
               distanceStyle={distanceStyleOf(selectedRow)}
-              // The how-to video lives on the catalog row too (library exercises only).
+              // The how-to video lives on the catalog row too.
               video={exerciseVideo(selectedRow)}
               // And the picture beside the name (utils/exerciseImage.js).
               imageKey={selectedRow.imageKey ?? null}

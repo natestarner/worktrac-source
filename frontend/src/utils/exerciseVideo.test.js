@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { embedSrc, exerciseVideo, watchUrl } from './exerciseVideo';
+import { carriesOwnVideo, embedSrc, exerciseVideo, shortLink, watchUrl } from './exerciseVideo';
 
 const row = (video) => ({ id: 1, name: 'Barbell Bench Press', video });
 const VIDEO = { provider: 'youtube', videoId: 'j7ULT6dznNc', startSeconds: 12, sourceLabel: 'Muscle & Strength' };
 
 describe('exerciseVideo', () => {
   it('reads a YouTube video off the catalog row', () => {
-    expect(exerciseVideo(row(VIDEO))).toEqual({ videoId: 'j7ULT6dznNc', startSeconds: 12, sourceLabel: 'Muscle & Strength' });
+    expect(exerciseVideo(row(VIDEO))).toEqual({
+      videoId: 'j7ULT6dznNc',
+      startSeconds: 12,
+      sourceLabel: 'Muscle & Strength',
+      tall: false,
+      shared: false,
+    });
+    expect(exerciseVideo(row({ ...VIDEO, tall: true, shared: true }))).toMatchObject({ tall: true, shared: true });
   });
 
   // A catalog cached before videos existed, a custom exercise, a temp row created offline.
@@ -47,5 +54,26 @@ describe('embedSrc', () => {
 describe('watchUrl', () => {
   it('is the video on YouTube, at the same start', () => {
     expect(watchUrl(exerciseVideo(row(VIDEO)))).toBe('https://www.youtube.com/watch?v=j7ULT6dznNc&t=12s');
+  });
+});
+
+describe('shortLink', () => {
+  it('is the video as somebody would paste it, starting where it starts', () => {
+    expect(shortLink(exerciseVideo(row(VIDEO)))).toBe('youtu.be/j7ULT6dznNc?t=12');
+    expect(shortLink(exerciseVideo(row({ ...VIDEO, startSeconds: null })))).toBe('youtu.be/j7ULT6dznNc');
+  });
+});
+
+describe('carriesOwnVideo', () => {
+  const catalog = [
+    { id: 1, isGlobal: true, video: VIDEO },
+    { id: 2, isGlobal: false, video: VIDEO },
+    { id: 3, isGlobal: false, video: null, videoUnavailable: true },
+  ];
+  it('is for the household’s own videos, in a step or one of its alternatives', () => {
+    expect(carriesOwnVideo([{ exerciseId: 2 }], catalog)).toBe(true);
+    expect(carriesOwnVideo([{ exerciseId: 1, alternatives: [{ exerciseId: 2 }] }], catalog)).toBe(true);
+    expect(carriesOwnVideo([{ exerciseId: 1 }, { exerciseId: 3 }], catalog)).toBe(false);
+    expect(carriesOwnVideo(undefined, undefined)).toBe(false);
   });
 });

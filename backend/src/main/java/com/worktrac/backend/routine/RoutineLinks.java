@@ -15,7 +15,8 @@ import org.springframework.stereotype.Component;
  * Whether a routine's link is live, and its address: the ONE rule behind the shared page, Add, Explore
  * and "Pat S. updated this routine" ({@link RoutineUpdateService}), and a program's ({@link ProgramRoutines}). Live means it has a code and whoever
  * shared it can still use Huddle: a login paused because its household lost member logins has its links
- * off until the household is Plus again, and a person whose login has gone has theirs off.
+ * off until the household is Plus again, and a person whose login has gone has theirs off. So does a household whose
+ * sharing Huddle has switched off (V231).
  */
 @Component
 public class RoutineLinks {
@@ -51,6 +52,9 @@ public class RoutineLinks {
     // shared). Their login must still exist and not be paused. An owner never pauses, so the plan is
     // read only for anyone else.
     boolean canUseHuddle(Person person) {
+        if (person.getAccount().isSharingOff()) {
+            return false;
+        }
         Optional<AccountMembership> membership =
                 membershipRepository.findByAccount_IdAndPerson_Id(person.getAccount().getId(), person.getId());
         if (membership.isEmpty()) {

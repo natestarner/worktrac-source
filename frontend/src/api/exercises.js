@@ -41,6 +41,18 @@ export function updateExercisePicture(exerciseId, imageKey) {
   return apiClient.put(`/api/exercises/${exerciseId}/picture`, { imageKey });
 }
 
+// What a pasted YouTube link would show, to play before saving it: the catalog's `video` shape, or a 400 saying why
+// it can't be used. A read, though it is a POST: the link goes in the body.
+export function lookUpVideo(link) {
+  return apiClient.post('/api/exercises/video-lookup', { link });
+}
+
+// Puts a how-to video on a household exercise; null takes it off. Online-only (gated), and only for whoever manages
+// the household's exercises: a member can't, even on one they added. Answers with the exercise's catalog row.
+export function updateExerciseVideo(exerciseId, link) {
+  return apiClient.put(`/api/exercises/${exerciseId}/video`, { link });
+}
+
 export function updateExercise(exerciseId, { name }) {
   return apiClient.put(`/api/exercises/${exerciseId}`, { name });
 }

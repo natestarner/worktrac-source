@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminAccounts from './AdminAccounts';
-import { listAccounts, grantComp, revokeComp, setEarlyAccess } from '../../api/admin';
+import { listAccounts, grantComp, revokeComp, setEarlyAccess, setSharingOff } from '../../api/admin';
 import { useUI } from '../../context/UIContext';
 
 vi.mock('../../api/admin', () => ({
@@ -9,6 +9,7 @@ vi.mock('../../api/admin', () => ({
   grantComp: vi.fn(),
   revokeComp: vi.fn(),
   setEarlyAccess: vi.fn(),
+  setSharingOff: vi.fn(),
 }));
 
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
@@ -280,6 +281,18 @@ describe('AdminAccounts early access', () => {
     fireEvent.click(box);
     await waitFor(() => expect(setEarlyAccess).toHaveBeenCalledWith(1, 'family_routines', true));
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Family routines for The Starners' })).toBeChecked());
+  });
+
+  // What Huddle does about somebody who shares what they shouldn't (Nate, 2026-12-28).
+  it('switches a household’s sharing off, then reloads the list', async () => {
+    listAccounts.mockResolvedValueOnce([account()]).mockResolvedValueOnce([account({ sharingOff: true })]);
+    setSharingOff.mockResolvedValue(undefined);
+    render(<AdminAccounts />);
+    const box = await screen.findByRole('checkbox', { name: 'Sharing for The Starners' });
+    expect(box).toBeChecked();
+    fireEvent.click(box);
+    await waitFor(() => expect(setSharingOff).toHaveBeenCalledWith(1, true));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Sharing for The Starners' })).not.toBeChecked());
   });
 
   it('shows a dash when no feature is in early access', async () => {

@@ -252,10 +252,8 @@ Full narrative: `docs/architecture/data-model.md`, "Muscles worked".
 
 Full narrative: `docs/architecture/data-model.md`, "How-to videos".
 
-- **Library exercises only, and rows arrive by MIGRATION**, generated from a reviewed CSV in
-  `docs/exercise-videos/` by `scripts/video-migration.mjs`. There is no API that writes the table.
-  Every read requires `account_id IS NULL`; `ExerciseVideoTest` fails if a household exercise's row
-  is ever sent. `LibraryExerciseVideosTest` fails if the migrated rows differ from the CSVs, so add a
+- **A library exercise's row arrives by MIGRATION**, generated from a reviewed CSV in
+  `docs/exercise-videos/` by `scripts/video-migration.mjs`. No API changes one. `LibraryExerciseVideosTest` fails if the migrated rows differ from the CSVs, so add a
   CSV and regenerate; never hand-write a video migration. That folder's README records how each
   batch was found and checked.
 - **An id, never a URL**, on the DTO and in the table (`CK_exercise_videos_video_id`). The client
@@ -263,7 +261,40 @@ Full narrative: `docs/architecture/data-model.md`, "How-to videos".
 - **`ExerciseVideoChecker` hides and restores on a DEFINITE answer only** (oEmbed 200 -> active;
   400/401/403/404 -> unavailable). Anything else changes nothing, so a YouTube outage cannot hide
   every video. It never deletes a row.
-- **Resolved once per list call** (`ExerciseVideoRepository.activeByExercise`), like muscles.
+- **Resolved once per list call** (`ExerciseVideoRepository.forAccount`), like muscles.
+
+## A household's own how-to videos, and what travels with a shared exercise (V228 to V231)
+
+Nate, 2026-12-28: a creator makes an exercise with a how-to video, puts it in a routine and a program and shares it, and
+"whenever others add that routine to their account, all of that should function", also after "the creator later updating
+it". Before this, a copy got an exercise's name, picture and muscles once, and never a later change.
+
+- **A pasted link is looked up before it is saved** (`POST /api/exercises/video-lookup`), so it can be played first, and
+  asked about again on the save, outside any transaction. Kept: the id, the start, the channel's name, and `is_tall`
+  (V228). Asked in the `/shorts/` form, because YouTube gives a Short's own shape only there. A members-only video passes
+  the look-up although the player refuses it: that is why it is played before Save.
+- **Who may**: `EDIT_ANY_SHARED_RESOURCE`, because everyone who has the exercise sees it. Narrower than its picture,
+  which whoever added it may change. Free on every plan: YouTube doesn't allow charging to watch.
+- **Links, not uploads**, so nothing of anybody's is stored or copied.
+- **`exercise_sources` (V229) is a table, not a column on `exercises`**: a column would move every `row_version` and make
+  every device read its History again, as for pictures.
+  - `follows`: Add made it. An update brings the creator's picture, muscles, load type and video, a removal included.
+  - `fills`: the person had it already. Only an empty picture or video is filled, and only by someone who may change it.
+    An exercise from before V229 has no row and reads as this.
+  - `own`: the person changed it since, so it is theirs. Any change to it but its name does this.
+- **What an update says and what it does are one answer** (`ExerciseComparison`), as the steps' are (`RoutineChanges`). An
+  exercise's change moves every routine and program that uses it on by one version (`RoutineVersions`), without marking a
+  copy as edited.
+- **A creator's video that can't be played now is no change**: it may be back tomorrow, and an update must not take a
+  working one away.
+- **The shared page shows no video**, and `SharedRoutineDto` is as it was: a stranger with a link gets no player.
+- **Reports**: "Report this video" is under a video whose row says it came with a share (`video_from_share`), and "Report
+  this routine" on the shared page. Both open Contact us filled in. The answers are `turned_off_videos` (V230) and
+  `accounts.sharing_off` (V231), both in the admin portal.
+- **The AI connector never gets a household's video**, only the library's (`HuddleMcpTools.exerciseInfo`).
+- **Left out: YouTube's made-for-kids status.** YouTube asks an app that embeds to look it up and switch tracking off for
+  those videos. It needs a Google API key and a stored value; the player is already the no-cookie one, and Huddle keeps
+  no record of who played what.
 
 ## Search aliases (`exercise_aliases`, V95/V96)
 

@@ -216,7 +216,7 @@ export default function ExerciseDetail({
   // { insteadOf, onOpen } at a step of the running routine, else null: Swap beside the muscles, and the
   // routine's own exercise under the name when this one stands in for it.
   swap = null,
-  // The library exercise's how-to video (utils/exerciseVideo.js), looked up from the catalog row by
+  // The exercise's how-to video (utils/exerciseVideo.js), looked up from the catalog row by
   // LogTab like the muscles; null for no video.
   video = null,
   // 'external' | 'bodyweight' from the CATALOG row (LogTab looks it up, like muscles): how the
@@ -2582,7 +2582,6 @@ export default function ExerciseDetail({
         <ExerciseVideoSheet
           exerciseName={exercise.name}
           video={video}
-          ownExercise={!exercise.isGlobal}
           showsPlates={showsPlates(plateExercise)}
           load={platesForWeight(weightValue, { exercise: plateExercise, unit: defaultUnit, account })}
           onClose={() => setShowAboutSheet(false)}
@@ -2591,7 +2590,7 @@ export default function ExerciseDetail({
       {showAboutSheet === 'about' && (
         <AboutSheet
           {...(canChangePicture
-            ? { exercise, synced: !isTempExerciseId(exercise.id), onPictureSaved: patchCatalogRow }
+            ? { exercise, synced: !isTempExerciseId(exercise.id), canChangeVideo: !isMember, onSaved: patchCatalogRow }
             : { exerciseName: exercise.name })}
           picture={exercisePicture}
           muscles={muscles}

@@ -41,6 +41,8 @@ export const queryKeys = {
   aiConnectRequest: (request) => ['ai-connect-request', request],
   // Following a family routine on your own phone (phase 6): one running group (the Follow page's
   // live read, never kept once the page is gone), and the household's running groups (Join).
+  // What a pasted YouTube link would play (OwnExerciseVideoForm). Kept only while the form is open.
+  videoLookup: (link) => ['video-lookup', link],
   routineGroup: (groupKey) => ['routine-group', groupKey],
   liveRoutineGroups: () => ['routine-groups', 'live'],
 

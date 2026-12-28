@@ -662,6 +662,14 @@ export default function HelpTab() {
           the exercise or the account owner can do it. Everyone in the household sees the new picture.
           Built-in exercises keep their own drawing.
         </p>
+        <p>
+          It can have a <strong>how-to video</strong> too, from YouTube. In the same place, tap{' '}
+          <T>Add a how-to video</T>, paste the link, play it there to check it, then <T>Save</T>. Public and
+          unlisted videos work, and a link with a start time starts there. The account owner or a trusted member (on
+          Pro, you or an assistant) can add, change or remove it, and everyone who has the exercise sees it under{' '}
+          <T>How-to</T>. If the video is taken off YouTube, <T>How-to</T> goes away, and the exercise says so
+          there. That needs a connection as well.
+        </p>
 
         <Note title="You can't accidentally end up with two of the same thing">
           <p>
@@ -886,7 +894,8 @@ export default function HelpTab() {
           Someone without Huddle taps <T>Add this routine</T>, which signs them up and brings them back
           to it (someone who already has Huddle taps <T>Sign in</T> under it); then{' '}
           <T>Add to routines</T> makes their own copy, marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
-          are used as they are, and any they don&rsquo;t are added for them. Their copy is theirs to
+          are used as they are, and any they don&rsquo;t are added for them, with the picture, muscles and how-to
+          video you gave them. Their copy is theirs to
           change; what they log is theirs too, and you never see it. Adding the same link again opens the
           copy they already have. Every plan can share and add.
         </p>
@@ -903,7 +912,8 @@ export default function HelpTab() {
           copy says so on its card and its page: &ldquo;Tom updated this routine&rdquo;. Tap{' '}
           <T>See what changed</T> for the list, then <T>Update my copy</T> or <T>Keep mine</T>. Nothing in
           your copy changes until you choose. Updating keeps your weights and reps on every exercise
-          that stays, and never touches workouts you&rsquo;ve logged. If you had changed your copy, the sheet
+          that stays, and never touches workouts you&rsquo;ve logged. A new how-to video, picture or muscles on an
+          exercise that came with it arrive the same way, unless you have changed that exercise yourself. If you had changed your copy, the sheet
           warns you first: updating replaces those changes, but keeps the name you gave it. Keep mine
           hides it until the next change. The card&rsquo;s <T>&#8943;</T> has <T>See original</T> while the
           original is still shared. <ChipWait />
@@ -1798,11 +1808,14 @@ export default function HelpTab() {
         </p>
         <p>
           Every exercise in Huddle&rsquo;s library also has a how-to video: the <T>How-to</T> button
-          beside <T>Note</T>. Tap it and the video opens on its own. When an exercise has no video (one
-          you added yourself, or one whose video was taken off YouTube), there&rsquo;s no{' '}
+          beside <T>Note</T>. Tap it and the video opens on its own. You can{' '}
+          <a href="#own" className="help-inline-link">add one to your own exercises</a>. When an exercise has no
+          video, or its video was taken off YouTube, there&rsquo;s no{' '}
           <T>How-to</T> button, unless it has a bar to load. Nothing downloads until you
           press play, and it starts with the sound off. Use the player&rsquo;s own controls to turn it
-          up or go full screen. The video needs a connection; the muscles beside it don&rsquo;t.
+          up or go full screen. The video needs a connection; the muscles beside it don&rsquo;t. Under a video that
+          came with a routine someone shared, <T>Report this video</T> tells us about one that shouldn&rsquo;t be
+          there.
         </p>
         <h3>Which plates go on the bar</h3>
         <p>

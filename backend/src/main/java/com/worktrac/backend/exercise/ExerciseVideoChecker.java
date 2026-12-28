@@ -9,9 +9,14 @@ import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
- * Once a day, asks YouTube whether each library video can still be embedded, and hides the ones
+ * Once a day, asks YouTube whether each video can still be embedded, the library's and those on households' own
+ * exercises, and hides the ones
  * that cannot ({@code exercise_videos.status}, V94). A creator deleting a video, making it private
  * or turning embedding off would otherwise leave a play button that opens YouTube's error screen.
  *
@@ -22,6 +27,8 @@ import java.time.Instant;
  *   <li><b>It never deletes.</b> An unavailable row stays, so it can be replaced by a migration
  *       and the history of what was linked is kept.</li>
  * </ul>
+ *
+ * <p>Each video is asked about once however many exercises have it: a creator's is on every copy of their routine.
  *
  * <p>Daily is plenty: the catalogue changes when a migration ships, and a dead video costs a
  * person one tap on YouTube's own error screen. One replica per day (SchedulingConfig).
@@ -58,14 +65,16 @@ public class ExerciseVideoChecker {
         }
     }
 
-    /** One pass over every library video. Public so tests (and an operator) can run it directly. */
+    /** One pass over every video. Public so tests (and an operator) can run it directly. */
     public Summary checkAll() {
         int available = 0;
         int unavailable = 0;
         int unknown = 0;
         int changed = 0;
-        for (ExerciseVideoRepository.VideoRow row : videos.allForCheck()) {
-            VideoAvailabilityProbe.Availability answer = probe.check(row.videoId());
+        Map<String, List<ExerciseVideoRepository.VideoRow>> byVideo = videos.allForCheck().stream()
+                .collect(Collectors.groupingBy(ExerciseVideoRepository.VideoRow::videoId, LinkedHashMap::new, Collectors.toList()));
+        for (Map.Entry<String, List<ExerciseVideoRepository.VideoRow>> video : byVideo.entrySet()) {
+            VideoAvailabilityProbe.Availability answer = probe.check(video.getKey());
             if (answer == VideoAvailabilityProbe.Availability.UNKNOWN) {
                 unknown++;
                 continue;
@@ -76,12 +85,15 @@ public class ExerciseVideoChecker {
             } else {
                 unavailable++;
             }
-            if (!status.equals(row.status())) {
-                changed++;
-                log.info("Exercise video for \"{}\" ({}) is now {}", row.exerciseName(), row.videoId(), status);
-            }
             Instant now = clock.instant();
-            videos.markChecked(row.id(), status, now);
+            for (ExerciseVideoRepository.VideoRow row : video.getValue()) {
+                if (!status.equals(row.status())) {
+                    changed++;
+                    log.info("Exercise video {} for {} is now {}", row.videoId(),
+                            row.libraryName() == null ? "a household's own exercise" : "\"" + row.libraryName() + "\"", status);
+                }
+                videos.markChecked(row.id(), row.videoId(), status, now);
+            }
         }
         if (available + unavailable + unknown > 0) {
             log.info("Exercise videos checked: {} available, {} unavailable, {} no answer, {} changed",

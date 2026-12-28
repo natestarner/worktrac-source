@@ -49,10 +49,10 @@ function typeText(type) {
   return type === 'timed' ? 'Timed' : 'Self-paced';
 }
 
-// Its settings on one line ("0:45 · Rest 0:15"), and its sets and reps, a note, which can be long, and each
-// alternative on lines of their own.
+// Its settings on one line ("0:45 · Rest 0:15"), and its sets and reps, a note, which can be long, each
+// alternative and what is the exercise's own on lines of their own.
 function stepLines(details, circuits) {
-  const alone = (d) => d.field === 'note' || d.field === 'targets' || d.field.startsWith('alternative');
+  const alone = (d) => d.field === 'note' || d.field === 'targets' || d.field.startsWith('alternative') || d.field in EXERCISE_PARTS;
   const settings = details.filter((d) => !alone(d)).map((d) => (d.field === 'circuit' ? circuitDetail(d, circuits) : stepDetail(d))).filter(Boolean).join(' · ');
   return [settings, ...details.filter(alone).map(stepDetail)].filter(Boolean);
 }
@@ -67,8 +67,19 @@ function stepDetail({ field, from, to }) {
   if (field === 'alternative') return to == null ? `Not an alternative now: ${from}` : `New alternative: ${to}`;
   if (field === 'alternativeKept') return `Not an alternative now: ${from}. You do this one, so it stays yours.`;
   if (field === 'alternativeNote') return to == null ? `${from}: note removed` : `${from}: ${to}`;
+  if (field === 'alternativeExercise') return EXERCISE_PARTS[to] && `${from}: ${EXERCISE_PARTS[to].changed.toLowerCase()}`;
+  if (field in EXERCISE_PARTS) return EXERCISE_PARTS[field][to == null ? 'gone' : from == null ? 'added' : 'changed'];
   return null;
 }
+
+// The exercise's own, which an update brings to one that came with the routine (ExerciseComparison.java). Its muscles
+// and how it is weighed are never none.
+const EXERCISE_PARTS = {
+  video: { added: 'New how-to video', changed: 'New how-to video', gone: 'How-to video removed' },
+  picture: { added: 'New picture', changed: 'New picture', gone: 'Picture removed' },
+  muscles: { changed: 'Muscles worked changed' },
+  loadType: { changed: 'How its weight is entered changed' },
+};
 
 // ## Circuits: { now, then }, the copy's and its original's, each { was, circuit, exercises, name, timed }
 

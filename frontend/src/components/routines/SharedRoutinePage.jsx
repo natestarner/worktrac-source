@@ -20,7 +20,7 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { IconPlus } from '../shared/icons';
 import { LOG_PATH } from '../log/searchRoute';
 import { PageBody } from './RoutinePage';
-import { CoverLogo, LinkTrouble, PublicPage, SignUpBar, WhatIsHuddle } from './SharedLink';
+import { CoverLogo, LinkTrouble, PublicPage, ReportSharedLink, SignUpBar, WhatIsHuddle } from './SharedLink';
 import { RoutineUpdateSheet } from './RoutineUpdate';
 import { routinePagePath, ROUTINES_PATH, sharedRoutinePath } from './routineRoutes';
 import { isCopyOf, routineFromShared } from './sharedRoutine';
@@ -76,15 +76,19 @@ function SharedRoutineBody({ code, signedIn }) {
   if (link.loading || !shared) return <LinkTrouble link={link} signedIn={signedIn} thing="routine" />;
 
   const { routine, exerciseById } = routineFromShared(shared);
+  const report = <ReportSharedLink thing="routine" name={shared.name} path={`/r/${code}`} signedIn={signedIn} />;
   return (
     <>
       <PageBody routine={routine} exerciseById={exerciseById} sharedBy={shared.sharedBy} cover coverLogo={signedIn ? null : <CoverLogo />} />
       {!signedIn && <WhatIsHuddle beside="timed routines like this one" />}
       {signedIn ? (
-        <SignedInBar code={code} name={shared.name} sharedBy={shared.sharedBy} />
+        <SignedInBar code={code} name={shared.name} sharedBy={shared.sharedBy} report={report} />
       ) : (
-        // Adding it is what someone arriving here came to do, and it starts with signing up.
-        <SignUpBar path={`/r/${code}`} label="Add this routine" state={{ sharedRoutineName: shared.name }} />
+        <>
+          {report}
+          {/* Adding it is what someone arriving here came to do, and it starts with signing up. */}
+          <SignUpBar path={`/r/${code}`} label="Add this routine" state={{ sharedRoutineName: shared.name }} />
+        </>
       )}
     </>
   );
@@ -95,13 +99,14 @@ function SharedRoutineBody({ code, signedIn }) {
 //   already added for the person on screen (a copy made from this link, whatever it's called now;
 //   sharedRoutine.js#isCopyOf, the Explore card's match too): "In your routines." with Open
 // With "See what changed" beside Open when the original has moved on since (RoutineUpdate.jsx).
+// `report` stands over the bar, except on your own.
 // While a list hasn't loaded, Add is offered, and Add on a routine you have opens it anyway ("Already
 // in your routines").
 //
 // Added for someone else, the app switches to them and opens their copy. Until it does, this bar says
 // so (Duet loop 3, S2): the switch makes their list "the person on screen", and the bar read "In your
 // routines." under the adder for a moment before the page changed.
-function SignedInBar({ code, name, sharedBy }) {
+function SignedInBar({ code, name, sharedBy, report }) {
   const { selfPersonId } = useAccountAccess();
   const { activePersonId } = useAppState();
   const { routines: ownList } = useRoutines(selfPersonId);
@@ -123,25 +128,33 @@ function SignedInBar({ code, name, sharedBy }) {
   const have = yours ?? added;
   if (have) {
     return (
-      <div className="routine-page-bar shared-routine-bar">
-        <p className="shared-routine-bar-hint">{yours ? 'This is your routine.' : 'In your routines.'}</p>
-        <div className="shared-routine-bar-buttons">
-          <Button variant="primary" onClick={() => navigate(routinePagePath(have.id))} style={{ flex: 1 }}>
-            Open
-          </Button>
-          {added?.updateAvailable === true && (
-            <Button onClick={() => setSeeingChanges(true)} style={{ flex: 1 }}>
-              See what changed
+      <>
+        {!yours && report}
+        <div className="routine-page-bar shared-routine-bar">
+          <p className="shared-routine-bar-hint">{yours ? 'This is your routine.' : 'In your routines.'}</p>
+          <div className="shared-routine-bar-buttons">
+            <Button variant="primary" onClick={() => navigate(routinePagePath(have.id))} style={{ flex: 1 }}>
+              Open
             </Button>
+            {added?.updateAvailable === true && (
+              <Button onClick={() => setSeeingChanges(true)} style={{ flex: 1 }}>
+                See what changed
+              </Button>
+            )}
+          </div>
+          {seeingChanges && added && (
+            <RoutineUpdateSheet routine={added} personId={activePersonId} onClose={() => setSeeingChanges(false)} />
           )}
         </div>
-        {seeingChanges && added && (
-          <RoutineUpdateSheet routine={added} personId={activePersonId} onClose={() => setSeeingChanges(false)} />
-        )}
-      </div>
+      </>
     );
   }
-  return <AddBar code={code} name={name} onHandOff={setHandingOffTo} />;
+  return (
+    <>
+      {report}
+      <AddBar code={code} name={name} onHandOff={setHandingOffTo} />
+    </>
+  );
 }
 
 // Signed in: Add, for the person on screen when this login can log for only them, else a choice of

@@ -266,7 +266,7 @@ function Playing() {
   const insteadOf = !together && onStep ? view.step?.insteadOf : null;
 
   function showVideo() {
-    setVideoFor({ name: focusStep.exerciseName, video: focusVideo, own: !focusRow?.isGlobal });
+    setVideoFor({ name: focusStep.exerciseName, video: focusVideo });
   }
 
   const progressLabel = `${metaText(view)}, ${leftShortText(view)}. Show the whole routine.`;
@@ -436,7 +436,6 @@ function Playing() {
         <ExerciseVideoSheet
           exerciseName={videoFor.name}
           video={videoFor.video}
-          ownExercise={videoFor.own}
           onClose={() => setVideoFor(null)}
         />
       )}
