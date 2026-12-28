@@ -338,12 +338,11 @@ export default function AppSettingsTab() {
   const restOn = writablePeople.filter((person) => person.restTimerEnabled ?? true).length;
   // A client's list is the tags on their own things (TagService.list), so they add one there, not here: a tag
   // that is on nothing yet may not be listed.
-  const whereTagsGo = 'exercises, from an exercise\u2019s Customize screen, and routines, from a routine\u2019s Edit screen.';
-  let tagsIntro = `Shared tags anyone on this account can put on ${whereTagsGo}`;
+  let tagsIntro = 'Shared tags anyone on this account can apply to exercises, from an exercise\u2019s Customize screen, and to routines, from a routine\u2019s Edit screen.';
   if (isPrivateClient) {
     tagsIntro = 'The tags on your exercises and routines. Add one from an exercise\u2019s Customize screen or a routine\u2019s Edit screen.';
   } else if (hasPrivateClients) {
-    tagsIntro = `Tags for ${whereTagsGo} ${CLIENTS_SEE_TAGS}`;
+    tagsIntro = `Put these on an exercise from its Customize screen, or on a routine from its Edit screen. ${CLIENTS_SEE_TAGS}`;
   }
   const trainersCall = isMember && planIncludes(account?.plan, 'ROSTER');
   const bodyWeightPeople = writablePeople.filter((person) => person.bodyWeightOn || !isMember);
@@ -677,7 +676,7 @@ export default function AppSettingsTab() {
             {tagsLoading && [88, 64, 104, 72].map((w, i) => <Skeleton key={i} width={w} height={34} radius={999} />)}
             {!tagsLoading &&
               tags.map((t) => (
-                <div key={t.id} style={categoryChipStyle}>
+                <div key={t.id} style={!isMember || t.deletable ? categoryChipStyle : { ...categoryChipStyle, paddingRight: 14 }}>
                   <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{t.name}</span>
                   {/* An owner may always delete any tag. A member may delete only one they created
                       AND that nobody else has applied yet; the server decides it: `t.deletable` is

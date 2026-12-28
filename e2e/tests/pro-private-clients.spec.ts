@@ -107,7 +107,11 @@ test.describe('Pro — private clients', () => {
     await tagAs(alex.email, alex.password, alexTag);
 
     await loginAs(page, alex.email, alex.password);
-    await page.goto('/app/settings/tags');
+    // In the app, not by address: a reload within a second of signing in can restore the screens saved
+    // before it.
+    await page.locator('.account-menu').getByRole('button').click();
+    await page.getByRole('menuitem', { name: 'App settings' }).click();
+    await page.getByRole('link', { name: /^Tags/ }).click();
     // Positive control: once Alex's own tag shows, the list on screen is the server's answer, and neither
     // Sam's tag nor one of the trainer's that is on nothing of Alex's may be in it.
     await expect(page.getByRole('button', { name: `Delete tag ${alexTag}` })).toBeVisible();
