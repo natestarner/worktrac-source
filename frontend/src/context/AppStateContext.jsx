@@ -33,8 +33,8 @@ const PERSON_DEFAULTS = {
   // { [step index]: the last of routineSets when that step was last left, or null }: whether anything was logged
   // in its superset or circuit since, which is when Next goes around again (routineProgress.js).
   routineLeftAt: {},
-  // { key, index, path }: the step the run `key` was at when the Watch moved it on, and the Log screen this
-  // person had open, or null. LogTab follows from it, and a set logged before it has counts at that step. Kept
+  // { key, index, path, exerciseId }: the step the run `key` was at when the Watch moved it on, and the Log
+  // screen this person had open, or null. `exerciseId` is set when the Watch swapped that step: what it was. LogTab follows from it, and a set logged before it has counts at that step. Kept
   // through more moves on the Watch, until the step's own exercise is open here. Absent on an older slice.
   routineMovedFrom: null,
   // Swap, for today: { [step index]: { exerciseId, exerciseName, trackingType } }, over what the person usually
@@ -523,13 +523,25 @@ export function reducer(state, action) {
     case 'APPLY_WATCH_ROUTINE': {
       const slice = state.byPerson[action.personId] ?? PERSON_DEFAULTS;
       const { run, index, loggedSteps } = action;
+      const newSwaps = (action.swaps ?? []).filter((s) => String(slice.routineSwaps?.[s.index]?.exerciseId ?? s.from) !== String(s.exerciseId));
+      const routineSwaps = { ...slice.routineSwaps };
+      for (const { index: at, exerciseId, exerciseName, hold } of newSwaps) {
+        routineSwaps[at] = { exerciseId, exerciseName, trackingType: hold ? 'duration' : 'strength' };
+      }
       if (!run?.key || (slice.handedOffRuns ?? []).includes(run.key)) return state;
       if (slice.routineRun?.key === run.key) {
         const logged = [...new Set([...slice.routineLoggedSteps, ...loggedSteps])];
-        if (slice.routineIndex === index && logged.length === slice.routineLoggedSteps.length) return state;
+        if (slice.routineIndex === index && logged.length === slice.routineLoggedSteps.length && newSwaps.length === 0) return state;
         const kept = slice.routineMovedFrom?.key === run.key ? slice.routineMovedFrom : null;
-        const movedFrom = slice.routineIndex === index ? {} : { routineMovedFrom: kept ?? { key: run.key, index: slice.routineIndex, path: slice.lastLogPath } };
-        return updatePerson(state, action.personId, { ...toRoutineStep(slice, index), ...movedFrom, routineLoggedSteps: logged });
+        const left = kept ?? { key: run.key, index: slice.routineIndex, path: slice.lastLogPath };
+        const swapped = newSwaps.find((s) => s.index === left.index);
+        const movedFrom = swapped ? { exerciseId: swapped.from, ...left } : left;
+        return updatePerson(state, action.personId, {
+          ...toRoutineStep(slice, index),
+          ...(slice.routineIndex === index && !swapped ? {} : { routineMovedFrom: movedFrom }),
+          routineLoggedSteps: logged,
+          ...(newSwaps.length > 0 ? { routineSwaps } : {}),
+        });
       }
       if (!action.startedOnWatch || (slice.watchRuns ?? []).includes(run.key)) return state;
       if (slice.routineRun && Date.parse(slice.routineRun.startedAt) >= Date.parse(run.startedAt)) return state;
@@ -539,7 +551,7 @@ export function reducer(state, action) {
         routineLoggedSteps: [...loggedSteps],
         routineSets: [],
         routineLeftAt: {},
-        routineSwaps: {},
+        routineSwaps: Object.fromEntries(newSwaps.map((s) => [s.index, routineSwaps[s.index]])),
         routineRun: run,
         watchRuns: [...(slice.watchRuns ?? []), run.key].slice(-10),
       });
@@ -625,11 +637,11 @@ export function reducer(state, action) {
       const key = slice?.routineRun?.key;
       if (!key) return state;
       let sets = slice.routineSets ?? [];
-      for (const { id, runKey, stepId, undone } of action.sets) {
+      for (const { id, runKey, stepId, exerciseId, undone } of action.sets) {
         if (runKey !== key || stepId == null) continue;
         const held = sets.some((s) => s.id === id);
         if (undone && held) sets = sets.filter((s) => s.id !== id);
-        else if (!undone && !held) sets = [...sets, { id, stepId }];
+        else if (!undone && !held) sets = [...sets, { id, stepId, ...(exerciseId == null ? {} : { exerciseId }) }];
       }
       return sets === (slice.routineSets ?? sets) ? state : updatePerson(state, action.personId, { routineSets: sets });
     }

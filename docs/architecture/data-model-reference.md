@@ -847,7 +847,7 @@ as written. What a person chose is in new fields beside them (`alternatives`, `c
 not the player, where the clock is running) also queues the choice, through the ordinary outbox, so it works with
 no signal. It is queued in the same tap: the page may be gone a moment later.
 
-Not built: swaps from the Watch into a step's record of the day (`routine_run_targets` still holds the step's own
+Not built: a swap in the step's record of the day (`routine_run_targets` still holds the step's own
 target), alternatives over the AI connector, one choice for a whole multi-week program.
 
 Pinned by `parity-step-alternatives.spec.ts` (every mode), `family-step-alternatives.spec.ts`,

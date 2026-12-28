@@ -116,7 +116,7 @@ function useTakeFromWatch(login) {
     // Which step each set was for, once the run it names is here.
     for (const personId of new Set(sets.map((set) => set.personId))) {
       app.applyWatchRoutineSets(personId, sets.filter((set) => set.personId === personId).map((set) => ({
-        id: watchTempId(set.key), runKey: set.routineRun?.key ?? null, stepId: set.routineRun?.stepId ?? null, undone: set.undone === true,
+        id: watchTempId(set.key), runKey: set.routineRun?.key ?? null, stepId: set.routineRun?.stepId ?? null, exerciseId: set.exerciseId, undone: set.undone === true,
       })));
     }
 

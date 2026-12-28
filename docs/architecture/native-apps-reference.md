@@ -409,9 +409,14 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
   alone says a set can be corrected. Until 2.5 the word "Saving" stood for "can't be corrected here", so in Offline
   mode the sets from the iPhone had it and the one from the Watch didn't (Nate, 2026-12-27). A correction made on the
   Watch loses its mark once the page has queued it.
-- **Swapping an exercise** is the Watch's alone (`Place.swaps`): the step counts as done, the set is saved under what was
-  done with no step id, and the routine is unchanged. The iPhone shows the routine's own exercise at that step. It keeps
-  the number of sets to do, not the target's weight and reps.
+- **Swapping an exercise** in a self-paced routine is the iPhone's own Swap (`routineSwaps`), whichever device made it: the
+  step stays, sets already logged at it count, each set is saved under what was done, with the step's id. The Watch
+  sends it as a routine move (`WatchRoutine.swaps`, swapping back included) and lays it over the plan (`Place.swaps`)
+  until a plan from a page that takes swaps (`active.swaps`) arrives: that plan's steps have it, or one made on the
+  iPhone since. The iPhone's open exercise goes along as with Next, except in the middle of a set, whose set then counts
+  at the step and must not swap it back (`routineMovedFrom.exerciseId`). The Watch offers the routine's own exercise
+  and its alternatives first (`others`, with their targets). Up to build 104 a swap stayed on the Watch, the count
+  started again there, and its sets named no step (Nate, 2026-12-28).
 - **Targets in a self-paced routine** come as `sets` and `aims` (`watchPlan.js#aimsOf`), counted at the step, by the Log
   screen's rules (`WatchWorkout.draft`, `doneAt`). They show only as "Log set 2/3" and "1 of 3 sets".
 - **A set deleted on the iPhone** goes from the Watch once a plan that had it no longer does for ten seconds

@@ -100,6 +100,18 @@ struct WatchRoutine: Codable, Equatable {
     var timed: TimedState?
     /// Where it was started, for the page to save its review with. Nil unless it was started on the Watch.
     var timeZone: String?
+    /// Exercises swapped on the Watch that the iPhone's plan doesn't have yet.
+    var swaps: [WatchSwap]?
+}
+
+/// Another exercise at a step of the routine under way, today only.
+struct WatchSwap: Codable, Equatable {
+    let index: Int
+    /// The one the iPhone has there.
+    let from: Int
+    let exerciseId: Int
+    let exerciseName: String
+    let hold: Bool
 }
 
 /// Where a timed routine is, in the page's own terms (frontend/src/utils/watchTimed.js). Both run it by the

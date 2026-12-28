@@ -271,6 +271,34 @@ describe('LogTab routine nav button placement', () => {
       expect(state.recordRoutineStepLogged).toHaveBeenCalledWith(0, { id: 'optimistic-1', stepId: 31, exerciseId: 3 });
     });
 
+    describe('made on the Watch', () => {
+      const swappedThere = (id, over) =>
+        at(id, { routineSwaps: { 0: KNEE }, routineMovedFrom: { key: 'r', index: 0, path: '/app/log/exercise/1', exerciseId: 1 }, ...over });
+
+      it('opens the new exercise here', () => {
+        useAppState.mockReturnValue(swappedThere(1));
+        renderWithQuery(logRoutesFor());
+        expect(routed.pathname).toBe('/app/log/exercise/3');
+      });
+
+      it('leaves a set being entered alone, which counts at the step and swaps nothing back', () => {
+        const state = swappedThere(1, { draftSource: 'user', draftExerciseId: 1 });
+        useAppState.mockReturnValue(state);
+        const { container } = renderWithQuery(logRoutesFor());
+        expect(routed.pathname).toBe('/app/log/exercise/1');
+        expect(container.querySelector('[data-step-id="31"]')).not.toBeNull();
+        fireEvent.click(screen.getByText('mock-log-set'));
+        expect(state.swapRoutineStep).not.toHaveBeenCalled();
+        expect(state.recordRoutineStepLogged).toHaveBeenCalledWith(0, { id: 'optimistic-1', stepId: 31, exerciseId: 1 });
+      });
+
+      it('leaves another exercise opened here alone', () => {
+        useAppState.mockReturnValue(swappedThere(2, { routineMovedFrom: { key: 'r', index: 0, path: '/app/log/exercise/2', exerciseId: 1 } }));
+        renderWithQuery(logRoutesFor());
+        expect(routed.pathname).toBe('/app/log/exercise/2');
+      });
+    });
+
     it('counts an alternative opened from the exercise list for the step once a set is logged', () => {
       const state = at(3);
       useAppState.mockReturnValue(state);

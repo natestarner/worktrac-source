@@ -141,11 +141,15 @@ w.log(w.draft(7), for: 7, now: t0 + 2000)
 check(w.rows(7)[0].isDone && w.goal(7) == nil && w.setNumber(7) == 3, "2 of 2 is, and a third is just set 3")
 w.go(to: 1, for: 7, now: t0 + 3000)
 w.go(to: 0, for: 7, now: t0 + 4000)
+w.undo(7)
 w.swap(to: 5, for: 7, now: t0 + 5000)
-check(w.goal(7) == 2 && w.setNumber(7) == 1 && w.draft(7) == .init(weight: 0, reps: 8, seconds: 30), "done instead, it keeps the count and not the numbers")
+check(w.setNumber(7) == 2 && w.goal(7) == 2 && w.rows(7)[0].sets == 1, "a set done before a swap still counts")
+check(w.draft(7) == .init(weight: 0, reps: 10, seconds: 30), "with the reps planned, never the weight")
 w.log(w.draft(7), for: 7, now: t0 + 6000)
-w.log(w.draft(7), for: 7, now: t0 + 7000)
-check(w.isDone(7) && w.rows(7)[0].isDone && w.nextIndex(7) == 1, "and is done at the same count")
+check(w.isDone(7) && w.rows(7)[0].isDone && w.nextIndex(7) == 1, "one of each is two of two")
+check(w.today(7, 1).count == 1 && w.today(7, 5).count == 1 && w.sets.last?.routineRun?.stepId == 11, "each under its own name, at the same step")
+w.swap(to: 1, for: 7, now: t0 + 7000)
+check(w.step(7)?.name == "Squat" && w.isDone(7) && w.rows(7)[0].sets == 2, "and swapping back changes no count")
 w = fresh(aimed(sets: #"[{"id":"70","stepId":11,"setId":70}]"#, active: "a"))
 check(w.setNumber(7) == 2, "a set logged on the iPhone counts")
 w.change(.init(weight: 1, reps: 1, seconds: nil, at: t0, id: 70), of: w.step(7)!, for: 7, to: nil, now: t0 + 1000)
@@ -529,13 +533,59 @@ w.start(w.person!.routines[0], for: 7, now: t0)
 w.swap(to: 5, for: 7, now: t0 + 1000)
 check(w.step(7)?.name == "Lat Pulldown" && w.rows(7).map(\.exerciseId) == [5, 2] && w.places[7]?.index == 0, "it takes the step's place")
 w.log(w.draft(7), for: 7, now: t0 + 2000)
-check(w.places[7]?.logged == [0] && w.sets.last?.exerciseId == 5 && w.sets.last?.routineRun?.stepId == nil && w.nextIndex(7) == 1, "counts as the step, under its own name")
+check(w.places[7]?.logged == [0] && w.sets.last?.exerciseId == 5 && w.sets.last?.routineRun?.stepId == 11 && w.nextIndex(7) == 1, "counts as the step, under its own name")
 check(w.rows(7)[0].isDone && w.rows(7)[0].sets == 1 && !w.isAllDone(7), "and shows as done")
 w.pick(5, for: 7, now: t0 + 3000)
 check(w.places[7]?.exercise == nil && w.places[7]?.index == 0, "picking it again is that step")
 w.swap(to: 1, for: 7, now: t0 + 4000)
-check(w.step(7)?.stepId == 11 && w.places[7]?.swaps == nil, "and swapping back is the routine's own")
+check(w.step(7)?.exerciseId == 1 && w.outbox.last?.routine?.swaps == [WatchSwap(index: 0, from: 1, exerciseId: 1, exerciseName: "Squat", hold: false)],
+      "and swapping back is the routine's own, which the iPhone hears too")
 check(w.undoableNow(7, now: t0 + 5000) == nil, "Undo is offered only for the exercise on screen")
+
+/// As the page writes the routine: `doing` at the first step, which can be a squat or a pulldown.
+func choices(at: Double, doing: Int, index: Int = 0, swaps: String = "true", active: String = "a") -> WatchPlan {
+    var tree = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(aimed(sets: "[]", active: active, index: index))) as! [String: Any]
+    var people = tree["people"] as! [[String: Any]], routines = people[0]["routines"] as! [[String: Any]]
+    var steps = routines[0]["steps"] as! [[String: Any]]
+    steps[0]["exerciseId"] = doing
+    steps[0]["name"] = doing == 1 ? "Squat" : "Lat Pulldown"
+    steps[0]["others"] = [["exerciseId": doing == 1 ? 5 : 1, "sets": 3, "aims": [["weight": 70, "reps": 9]]]]
+    routines[0]["steps"] = steps
+    people[0]["routines"] = routines
+    if var now = people[0]["active"] as? [String: Any] {
+        now["swaps"] = swaps == "true" ? true : nil
+        people[0]["active"] = now
+    }
+    (tree["people"], tree["at"]) = (people, at)
+    return try! JSONDecoder().decode(WatchPlan.self, from: JSONSerialization.data(withJSONObject: tree))
+}
+w = fresh(choices(at: t0, doing: 1))
+check(w.options(7).map(\.id) == [5] && !w.alternatives(7).contains { $0.id == 5 }, "the routine's other choices are offered, once")
+w.swap(to: 5, for: 7, now: t0 + 1000)
+check(w.outbox.last?.routine?.swaps == [WatchSwap(index: 0, from: 1, exerciseId: 5, exerciseName: "Lat Pulldown", hold: false)], "the iPhone hears of a swap")
+check(w.goal(7) == 3 && w.draft(7) == .init(weight: 70, reps: 9, seconds: 30) && w.options(7).map(\.id) == [1], "with their own target for it, and the way back first")
+let sent = Set(w.outbox.map(\.key))
+w.confirm(Set(w.outbox.map(\.receipt)))
+w.take(choices(at: t0 + 2000, doing: 1), login: "1:2", held: sent, now: t0 + 2000)
+check(w.step(7)?.exerciseId == 5, "it stays while the iPhone's page has yet to take it")
+w.take(choices(at: t0 + 3000, doing: 5), login: "1:2", held: [], now: t0 + 3000)
+check(w.step(7)?.exerciseId == 5 && w.places[7]?.swaps == nil, "and then the iPhone's routine has it")
+w.take(choices(at: t0 + 4000, doing: 1), login: "1:2", held: [], now: t0 + 4000)
+check(w.step(7)?.exerciseId == 1, "so one made there since is followed")
+w.swap(to: 5, for: 7, now: t0 + 5000)
+w.confirm(Set(w.outbox.map(\.receipt)))
+w.take(choices(at: t0 + 6000, doing: 1, swaps: "null"), login: "1:2", held: [], now: t0 + 6000)
+check(w.step(7)?.exerciseId == 5, "an older iPhone app doesn't undo it")
+
+w = fresh(choices(at: t0, doing: 1, active: "null"))
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+w.swap(to: 5, for: 7, now: t0 + 2000)
+w.pick(1, for: 7, now: t0 + 3000)
+check(w.places[7]?.exercise == 1 && w.rows(7).contains { $0.index == 0 && $0.exerciseId == 5 }, "looking at the first one again swaps nothing")
+w.log(w.draft(7), for: 7, now: t0 + 4000)
+check(w.step(7)?.exerciseId == 1 && w.sets.last?.routineRun?.stepId == 11 && w.rows(7)[0].sets == 2 && w.outbox.contains { $0.routine?.swaps?.first?.exerciseId == 1 },
+      "a set of it does, and counts at the step")
 
 print("Watch: no routine")
 w = fresh(plan(at: t0))
