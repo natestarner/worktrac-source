@@ -11,11 +11,12 @@ import { WEEKLY_METRICS, metricBrief, metricParts, metricReading, metricValue, w
 // made of, and the five ways to count it. Tapping a bar reads it; the line under the chart opens its workouts.
 
 // "↑ 3 more than the 12 weeks before", with the dashed line's key after it. Up is green and down is plain: training
-// less is a fact, not a warning.
-export function Comparison({ words, dashed }) {
+// less is a fact, not a warning. `twoLines`: on the narrowest phones some measures' words need a second line and some
+// don't, so all of them keep room for it, and the chart stays put as the tiles are tapped.
+export function Comparison({ words, dashed = false, twoLines = false }) {
   const cut = words.rest.lastIndexOf(' ') + 1;
   return (
-    <p className="activity-comparison">
+    <p className={`activity-comparison${twoLines ? ' has-two-lines' : ''}`}>
       {words.direction && (
         <>
           <b className={words.direction === 'up' ? 'is-better' : undefined}>
@@ -77,7 +78,7 @@ export default function ActivityCard({
         {total.value}
         {total.unit && <small> {total.unit}</small>}
       </p>
-      <Comparison words={comparisonWords(period, spec, unit)} dashed={metricValue(spec, period.before) > 0} />
+      <Comparison words={comparisonWords(period, spec, unit)} dashed={metricValue(spec, period.before) > 0} twoLines={period.before != null} />
 
       <ActivityBars period={period} spec={spec} unit={unit} picked={bar.from} onPick={onPick} />
 
@@ -93,7 +94,10 @@ export default function ActivityCard({
           {isNow && metricValue(spec, previous) > 0 && (
             <span className="chart-reading-more">
               {' '}
-              &middot; last {noun} {metricBrief(spec, metricValue(spec, previous), unit)}
+              &middot;{' '}
+              <span className="unbroken">
+                last {noun} {metricBrief(spec, metricValue(spec, previous), unit)}
+              </span>
             </span>
           )}
         </span>

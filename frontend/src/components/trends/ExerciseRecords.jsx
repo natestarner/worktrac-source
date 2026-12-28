@@ -8,6 +8,7 @@ import { formatWhole } from '../../utils/formatSet';
 import { displayWeight } from '../../utils/formulas';
 import { dtoVolumeKind, formatVolume } from '../../utils/sessionVolume';
 import { setWeight } from './exerciseChart';
+import { briefNumber } from './weeklyMetrics';
 
 // The exercise's bests, whatever the range above: all time, or on Free `period` ("last 90 days"), all that Free's
 // History holds. The heading says which, so nobody reads a 90-day best as their best ever. A row opens the workout it
@@ -20,7 +21,7 @@ function rowsFor(progress, records, unit, style) {
   const lb = (value) => setWeight(value, unit);
   const volume = {
     glyph: 'sessionVolume',
-    label: { seconds: 'Most time in one workout', reps: 'Most reps in one workout' }[records.volumeKind] ?? 'Most volume in one workout',
+    label: { seconds: 'Most time in a workout', reps: 'Most reps in a workout' }[records.volumeKind] ?? 'Most volume in a workout',
     value: formatVolume(records.bestSessionVolume.valueLb, dtoVolumeKind(records), unit),
     date: records.bestSessionVolume.date,
   };
@@ -108,9 +109,8 @@ function rowsFor(progress, records, unit, style) {
   ].filter(Boolean);
 }
 
-const brief = (n) => (n >= 10000 ? `${Math.round(n / 1000)}k` : formatWhole(n));
 // A few short runs come to 3.1 miles, not 3.
-const distanceBrief = (n) => (n < 100 ? formatDistanceNumber(Math.round(n * 10) / 10) : brief(n));
+const distanceBrief = (n) => (n < 100 ? formatDistanceNumber(Math.round(n * 10) / 10) : briefNumber(n));
 
 function totalsFor(progress, records, unit) {
   const time = { label: 'time', value: formatVolume(records.totalHoldSeconds, 'seconds', unit) };
@@ -120,7 +120,7 @@ function totalsFor(progress, records, unit) {
   if (progress.totalDistance > 0) return [workouts, { label: progress.distanceUnit, value: distanceBrief(progress.totalDistance) }, time];
   if (records.durationTracked) return [workouts, sets, time];
   if (records.bodyweightOnly) return [workouts, sets, reps];
-  return [workouts, sets, reps, { label: `${unit} lifted`, value: brief(displayWeight(records.totalVolumeLb, unit)) }];
+  return [workouts, sets, reps, { label: `${unit} lifted`, value: briefNumber(displayWeight(records.totalVolumeLb, unit)) }];
 }
 
 export default function ExerciseRecords({ progress, records, unit, style, period = null, onOpenDates }) {
