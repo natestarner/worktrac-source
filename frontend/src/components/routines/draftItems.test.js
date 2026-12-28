@@ -172,6 +172,27 @@ describe('circuits and lists', () => {
     }
   });
 
+  it('gives it back in its place, with its rests, and keeps what was changed since', () => {
+    for (const exerciseId of [1, 2, 3, 4, 7]) {
+      const was = mixed();
+      const row = was.rows.find((r) => r.exerciseId === exerciseId);
+      const after = removeRow(was, row.key);
+      const { key } = after.rows[after.rows.length - 1];
+      const since = { ...after, name: 'New name', rows: after.rows.map((r) => (r.key === key ? { ...r, durationSeconds: 75 } : r)) };
+      const undone = putBack(since, was, [row], after);
+      expect(read(undone)).toEqual(read(was));
+      expect(undone.name).toBe('New name');
+      expect(undone.rows.find((r) => r.key === key).durationSeconds).toBe(75);
+    }
+  });
+
+  it('rests after a circuit once something follows it, as between its rounds', () => {
+    const circuit = list({ rounds: 3, roundRestSeconds: 45 });
+    const rested = ['[Squat 0:20, Row] ×3 0:45 0:45', 'Plank'];
+    expect(read(placeRow(circuit, keyOf(circuit, 4), OWN))).toEqual(rested);
+    expect(read(moveRowByOne(circuit, 2, 1))).toEqual(rested);
+  });
+
   it('leaves the other one of a self-paced superset on its own, with as many sets', () => {
     const selfPaced = draftFromRoutine({ id: 9, name: 'Upper', routineType: 'standard', circuits: [], exercises: [2, 3, 4].map((id) => ({ id, exerciseId: id })) });
     const paired = pairWithNext(selfPaced, keyOf(selfPaced, 2));

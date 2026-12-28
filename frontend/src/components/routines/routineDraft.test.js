@@ -325,7 +325,8 @@ describe('routineDraft: rounds and sections', () => {
   it('Undo puts a removed step back where it was', () => {
     const d = sectioned();
     const row = d.rows[2];
-    expect(putBack(removeRow(d, row.key), d, [row]).rows).toEqual(d.rows);
+    const after = removeRow(d, row.key);
+    expect(putBack(after, d, [row], after).rows).toEqual(d.rows);
   });
 
   it('sends the rounds, the round rest and each step’s section', () => {

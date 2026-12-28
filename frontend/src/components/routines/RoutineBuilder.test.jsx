@@ -1259,8 +1259,10 @@ describe('RoutineBuilder: circuits', () => {
     press('Details: Barbell Back Squat (2 of 3)');
     press('Start a new circuit here');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(box('Circuit 1').getByText('3 sets')).toBeInTheDocument();
-    expect(box('Circuit 2').getByText('3 rounds')).toBeInTheDocument();
+    // The one before it is on its own, for as many sets.
+    expect(screen.queryByRole('group', { name: 'Barbell Bench Press' })).not.toBeInTheDocument();
+    expect(screen.getByText('3 sets · 0:40 · rest 1:00 between')).toBeInTheDocument();
+    expect(box('Circuit').getByText('3 rounds')).toBeInTheDocument();
   });
 
   // Nate, 2026-12-28: "the last exercise doesn't have the option to superset with anything else".

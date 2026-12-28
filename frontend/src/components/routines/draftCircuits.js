@@ -96,7 +96,7 @@ export const PLAIN = {
 const patched = (draft, index, patch) => ({ ...draft, circuits: draft.circuits.map((c, i) => (i === index ? { ...c, ...patch } : c)) });
 
 // The rest before the next circuit, where a circuit has none yet: the one between its rounds.
-function restOnwards(circuit) {
+export function restOnwards(circuit) {
   if (restOf(circuit.restAfterSeconds, circuit.restAfterUntilReady) || circuit.rounds < 2) return {};
   return { restAfterSeconds: circuit.roundRestSeconds ?? null, restAfterUntilReady: circuit.roundRestUntilReady === true };
 }
@@ -180,7 +180,8 @@ export function removeCircuit(draft, index) {
  * back where they were. What else changed since stays.
  */
 export function putBack(draft, was, rows, after) {
-  if (JSON.stringify(draft) === JSON.stringify(after)) return was;
+  if (same(draft, after)) return was;
+  if (same(placesOf(draft), placesOf(after))) return undone(draft, was, after);
   const next = { ...draft, rows: [...draft.rows] };
   if (was.circuits && draft.circuits) {
     next.circuits = [...draft.circuits];
@@ -190,6 +191,18 @@ export function putBack(draft, was, rows, after) {
   }
   for (const row of rows) next.rows.splice(was.rows.indexOf(row), 0, row);
   return { ...next, rows: inPlayOrder(next.rows, next) };
+}
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const placesOf = ({ rows, circuits }) => [rows.map((row) => [row.key, row.section, row.circuitId]), circuits?.map((c) => c.id)];
+
+// Removing one exercise can change the ones around it (draftItems.js), so with nothing moved since, everything is as
+// it was but for what somebody changed after it: a name, a time.
+function undone(draft, was, after) {
+  const merged = (now, before, then) =>
+    now && then ? { ...before, ...Object.fromEntries(Object.entries(now).filter(([field, value]) => !same(value, then[field]))) } : before;
+  const each = (list, id) => was[list]?.map((item) => merged(...[draft, was, after].map((d) => d[list]?.find((other) => other[id] === item[id]))));
+  return { ...merged(draft, was, after), rows: each('rows', 'key'), circuits: each('circuits', 'id') ?? was.circuits };
 }
 
 /** The rows of a circuit, for Undo. */
@@ -216,9 +229,10 @@ export function splitCircuit(plain, key) {
   const from = draft.circuits[index];
   const box = rowsAt(draft, { section: MAIN, index });
   const moving = new Set(box.slice(box.findIndex((row) => row.key === key)));
-  // The rest the exercise before it had is the one between them now; the rest that followed goes on following.
+  // The rest the exercise before it had is the one between them now; the rest that followed goes on following. One
+  // left on its own is a plain row at once, as it is when the routine is opened again.
   const before = box[box.length - moving.size - 1]?.restAfterSeconds ?? null;
-  const [next, circuitId] = inserted(patched(draft, index, { restAfterSeconds: before, restAfterUntilReady: false, boxed: true }), index + 1, { ...from, name: null, boxed: true });
+  const [next, circuitId] = inserted(patched(draft, index, { restAfterSeconds: before, restAfterUntilReady: false, boxed: false }), index + 1, { ...from, name: null, boxed: true });
   return { ...next, rows: next.rows.map((row) => (moving.has(row) ? { ...row, circuitId } : row)) };
 }
 

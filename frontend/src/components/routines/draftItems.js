@@ -13,7 +13,7 @@ import {
   sectionOf,
   setCountOf,
 } from '../../utils/timedSteps';
-import { NEW_CIRCUIT, OWN, PLAIN, rowsAt } from './draftCircuits';
+import { NEW_CIRCUIT, OWN, PLAIN, restOnwards, rowsAt } from './draftCircuits';
 
 // Moving exercises about in the builder's draft (draftCircuits.js), as somebody sees it: the Workout is a list of
 // exercises on their own and of circuits (timedSteps.js#isLoose). Underneath, exercises on their own are circuits
@@ -62,10 +62,14 @@ function draftOf(draft, parts) {
   const circuits = [];
   const rows = [];
   let open = false; // the last circuit takes another exercise done once
+  // A circuit that ended the Workout had no rest to show after it. Now that something follows it does.
+  const all = circuitsOf(draft);
+  const ended = all[all.length - 1].id;
   for (const item of main) {
     if (item.circuit) {
       const id = idFor(item.circuit.id);
-      circuits.push({ ...item.circuit, id });
+      const followed = item.circuit.id === ended && item !== main[main.length - 1];
+      circuits.push({ ...item.circuit, ...(followed ? restOnwards(item.circuit) : {}), id });
       rows.push(...item.rows.map((row) => ({ ...row, circuitId: id })));
       open = false;
       continue;
