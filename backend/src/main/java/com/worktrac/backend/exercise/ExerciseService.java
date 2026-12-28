@@ -389,7 +389,7 @@ public class ExerciseService {
         // see resilience.md's AddEditExerciseModal row. A definitive 4xx surfaces as a toast, never
         // as a discarded queued write.
         if (!access.has(Permission.EDIT_ANY_SHARED_RESOURCE)
-                && workoutSetRepository.existsByExercise_IdAndPerson_IdNot(exerciseId, access.requireSelfPersonId())) {
+                && workoutSetRepository.isUsedByAnotherPerson(exerciseId, access.requireSelfPersonId())) {
             throw new ConflictException(SharedResourceMessages.inUse("exercise",
                     membershipRepository.findOwnerPersonNames(access.accountId(), AccountRole.OWNER)));
         }

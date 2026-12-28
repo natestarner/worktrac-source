@@ -80,7 +80,8 @@ one as a record literal.
   a 409, not a 403.** An exercise or tag is household-wide, so its name is the label on everyone's
   history; having created it does not make it yours forever. `ExerciseService.update` and
   `TagService.rename` check
-  `existsByExercise_IdAndPerson_IdNot` / `isTagAppliedByAnotherPerson` against
+  `isUsedByAnotherPerson` (which asks only about the household's own people, so it never reads everybody's sets) /
+  `isTagAppliedByAnotherPerson` against
   `AccountAccess.requireSelfPersonId()`.
   - **"Unused" means nobody OTHER than you** — deliberately not "no rows at all". Using your own
     exercise must not cost you the ability to fix your own typo; the harm is relabelling somebody
