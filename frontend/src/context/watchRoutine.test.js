@@ -10,6 +10,20 @@ it('moves a run already here to where the Watch is, keeping steps logged on eith
   expect(apply(state(here)).byPerson[7]).toMatchObject({ routineIndex: 1, routineLoggedSteps: [2, 0] });
 });
 
+it('remembers the step this page was at while the Watch moves on, until one is chosen here', () => {
+  const from = (s) => s.byPerson[7].routineMovedFrom;
+  const path = '/app/log/exercise/1';
+  const moved = apply(state({ ...here, lastLogPath: path }));
+  expect(from(moved)).toEqual({ key: 'a', index: 0, path });
+  expect(from(apply(moved, { index: 2 }))).toEqual({ key: 'a', index: 0, path });
+  expect(from(reducer(moved, { type: 'JUMP_TO_ROUTINE_INDEX', index: 1 }))).toBeNull();
+  expect(from(reducer(moved, { type: 'NEXT_EXERCISE_IN_ROUTINE', nextIndex: 2 }))).toBeNull();
+  // A set logged on the Watch, with no move, is not one.
+  expect(from(apply(state(here), { index: 0 }))).toBeNull();
+  // Nor is what an earlier run left.
+  expect(from(apply(state({ ...here, routineIndex: 2, routineMovedFrom: { key: 'old', index: 0 }, lastLogPath: path })))).toEqual({ key: 'a', index: 2, path });
+});
+
 it('changes nothing when the Watch says what is already so', () => {
   const s = state({ ...here, routineIndex: 1, routineLoggedSteps: [0] });
   expect(apply(s)).toBe(s);

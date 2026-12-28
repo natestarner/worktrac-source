@@ -312,10 +312,12 @@ export function editRows(run, personId, indexes, change) {
 }
 
 // "What did Sam do?": these rounds were another exercise. A number typed for the one before was for that
-// one, so it goes; the rounds that are on stay on.
+// one, so it goes; the rounds that are on stay on. A round that already was this exercise keeps its
+// numbers (Done with only "Keep for next time" turned on).
 export function swapRounds(run, personId, indexes, instead) {
   const forPerson = { ...(run.review?.[personId] ?? {}) };
   for (const index of indexes) {
+    if (String(doingAt(run, index, personId)?.exerciseId) === String(instead.exerciseId)) continue;
     const { ticked } = forPerson[index] ?? {};
     if (ticked === undefined) delete forPerson[index];
     else forPerson[index] = { ticked };

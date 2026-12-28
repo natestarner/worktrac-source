@@ -943,6 +943,11 @@ earlier exercise as complete.
   (its exercise opened from the picker while the routine runs) is recorded the same way, at the step
   `stepForOutsideSet` names: where that exercise's work already went, else its first position, and
   never a step with a number of sets.
+- **Next on the Apple Watch moves this page too** (Nate, 2026-12-28), unless the person is mid-set here: numbers
+  typed and not logged, a box in use, a hold running, a sheet open. It then stays until the next move. A page on
+  another exercise, tab or person is left alone; coming back to the step's own page follows then.
+  `routineMovedFrom` is the step it was at, and a set logged for that exercise meanwhile counts there, toward its
+  number of sets.
 - **⚠️ Never derive "done" from the workout's sets** (`useSessionEntries`, History). Two reasons, each a bug
   we shipped or nearly did:
   - **A routine starts fresh** (Nate, 2026-12-26). Off-script sets used to be read from the workout, so a

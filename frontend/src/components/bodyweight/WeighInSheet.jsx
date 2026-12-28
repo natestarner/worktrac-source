@@ -13,6 +13,9 @@ export default function WeighInSheet({ entries, date: openedOn, unit, onSave, on
   const [date, setDate] = useState(openedOn);
   const [weight, setWeight] = useState(() => startingAt(entries, openedOn, unit));
   const [typing, setTyping] = useState(null);
+  // With no weight to start from there is nothing to do but type one, and the box already looks chosen. With
+  // one, the keyboard stays away: most days are a tap or two on − and +.
+  const [toType] = useState(() => !(weight > 0));
   const existing = entries.find((entry) => entry.date === date);
   const missing = typing === 'empty' || (typing == null && !(weight > 0));
   const step = WEIGH_STEP[unit];
@@ -30,12 +33,13 @@ export default function WeighInSheet({ entries, date: openedOn, unit, onSave, on
   }
 
   return (
-    <Modal width={360} title={existing ? 'Change weight' : 'Add weight'} onClose={onClose} initialFocus="dialog">
+    <Modal width={360} title={existing ? 'Change weight' : 'Add weight'} onClose={onClose} initialFocus={toType ? 'first' : 'dialog'}>
       <div className="weigh-in-value">
         <WeightRepsStepper
           label={`Body weight (${unit})`}
           unit={unit}
           hideLabel
+          startHere={toType}
           value={weight}
           max={FIELD_LIMITS.maxWeight}
           atMin={!(weight > 0)}
