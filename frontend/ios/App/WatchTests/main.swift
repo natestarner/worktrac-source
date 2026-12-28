@@ -619,7 +619,7 @@ print("Watch: the iPhone player's own cases")
 struct PlayerCases: Decodable {
     struct After: Decodable {
         let seg: Int, segStartedAt: Double, paused: Bool, extra: Int, pausedMs: Double, over: Bool, endedAt: Double?
-        let results: [Int: TimedState.Result]? // after the last tap
+        let results: [Int: TimedState.Result]?, exercises: Int? // after the last tap
     }
     enum Part: Decodable {
         case tap(String), at(Double)
@@ -650,6 +650,7 @@ for (i, one) in player.cases.enumerated() {
         let same = got.seg == after.seg && got.segStartedAt - player.startedAt == after.segStartedAt && (got.pausedAt != nil) == after.paused
             && got.extra == after.extra && got.pausedMs == after.pausedMs && got.over == after.over
             && got.endedAt.map { $0 - player.startedAt } == after.endedAt && after.results.map { $0 == got.results } ?? true
+            && after.exercises.map { $0 == run.exercisesDone } ?? true
         if !same, wrong == nil { wrong = "after \(tap) at \(ms): \(got), not \(after)" }
     }
     check(wrong == nil, "case \(i + 1)\(wrong.map { ": " + $0 } ?? "")")

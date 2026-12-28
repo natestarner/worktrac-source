@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import { addTime, back, catchUp, createRun, done, end, endIfIdle, pause, resume, skip } from './timedPlay';
+import { doneLines, exercisesIn, reviewLines, reviewRows } from './timedReview';
 import { watchPlay, watchSteps, watchTimed } from './watchTimed';
 
 // The Apple Watch has its own copy of the player's clock (ios/App/HuddleWatch/TimedRun.swift). Both are
@@ -15,7 +16,7 @@ const routine = {
     { id: 20, exerciseId: 1, exerciseName: 'Jacks', stepMode: 'countdown', durationSeconds: 20, section: 'warmup' },
     { id: 21, exerciseId: 1, exerciseName: 'Push-up', stepMode: 'until_done', targetReps: 15, restAfterSeconds: 20 },
     { id: 22, exerciseId: 2, exerciseName: 'Plank', stepMode: 'countdown', durationSeconds: 30, restAfterSeconds: 15 },
-    { id: 23, exerciseId: 3, exerciseName: 'Run', stepMode: 'countdown', durationSeconds: 40 },
+    { id: 23, exerciseId: 3, exerciseName: 'Run', stepMode: 'countdown', durationSeconds: 40, chosen: { exerciseId: 2, exerciseName: 'Plank' } },
   ],
 };
 const exerciseOf = (id) => ({ id, name: `E${id}`, loadType: 'bodyweight' });
@@ -31,7 +32,7 @@ function play(sequence) {
   return sequence.map(([tap, at], i) => {
     run = taps[tap](run, T + at);
     const { state } = watchTimed(run, options);
-    return { seg: state.seg, segStartedAt: state.segStartedAt - T, paused: state.pausedAt != null, extra: state.extra, pausedMs: state.pausedMs, over: state.over, endedAt: state.endedAt == null ? null : state.endedAt - T, ...(i === sequence.length - 1 ? { results: state.results } : {}) };
+    return { seg: state.seg, segStartedAt: state.segStartedAt - T, paused: state.pausedAt != null, extra: state.extra, pausedMs: state.pausedMs, over: state.over, endedAt: state.endedAt == null ? null : state.endedAt - T, ...(i === sequence.length - 1 ? { results: state.results, exercises: exercisesIn(doneLines(reviewLines(reviewRows(run, 7)))) } : {}) };
   });
 }
 
