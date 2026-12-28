@@ -15,7 +15,7 @@ function personPill(page: Page, name: string) {
 function watchRoutineLists(page: Page, routine: string) {
   const fetched = new Set<string>();
   page.on('response', async (response) => {
-    const match = response.url().match(/\/api\/people\/(\d+)\/routines$/);
+    const match = response.url().match(/\/api\/people\/(\d+)\/routines(\?|$)/);
     if (!match || response.request().method() !== 'GET' || !response.ok()) return;
     const body = await response.text().catch(() => '');
     if (body.includes(routine)) fetched.add(match[1]);
