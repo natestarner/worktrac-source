@@ -256,7 +256,7 @@ it('keeps a stored set whose number in the queue was given out again, because th
   expect(held(client)).toHaveLength(2);
 });
 
-it('has everything a review saved on the phone by the second save, however much it was', async () => {
+it('has everything a review saved on the phone in one save, however much it was', async () => {
   const { client } = openPage(ALEX);
   const sets = Array.from({ length: 40 }, (_, i) => `s${i}`);
   const saved = [];
@@ -269,7 +269,7 @@ it('has everything a review saved on the phone by the second save, however much 
   await vi.waitFor(async () => expect(await onDisk(ALEX)).toEqual(sets));
   await settle();
   put.mockRestore();
-  expect(saved[Math.min(1, saved.length - 1)]).toEqual(sets);
+  expect(saved[0]).toEqual(sets);
   expect(saved.length).toBeLessThan(5);
 });
 

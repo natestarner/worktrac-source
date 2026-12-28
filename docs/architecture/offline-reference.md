@@ -84,8 +84,8 @@ See `docs/incidents/2026-08-01-outbox-reorder-enqueueseq.md`.
   seventeen in a row. IndexedDB runs them one after another, so leaving the page about 150 ms later threw away
   the ones still in line: the first held one set, and the other person's set, a "Keep for next time" and both
   finished routines were gone, with nothing to show for it. Found on 2026-12-28 by a slow-connection run of
-  `family-step-alternatives.spec.ts`. Now the second save has everything, however long the review, and a page
-  going away saves without waiting. A write still `idle` holds no variables and isn't saved.
+  `family-step-alternatives.spec.ts`. Now a save waits for the end of the
+  tap, so the first one has everything, however long the review, and a page going away saves without waiting. A write still `idle` holds no variables and isn't saved.
   Pinned by `outboxKeepsEverything.test.js`.
 - **The per-account → composite migration is TOMBSTONED, and that bound is load-bearing.** The
   per-account key is shared by the whole household, so an unbounded fallback would hand it to

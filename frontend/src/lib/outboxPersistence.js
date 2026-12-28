@@ -172,6 +172,7 @@ function saveKey(key) {
 }
 
 async function saveAll() {
+  await null; // the whole tap first: a review queues its sets, choices and finished routines one by one
   while (toSave.size > 0) await Promise.all([...toSave.keys()].map(saveKey));
   saving = null;
 }
@@ -184,15 +185,14 @@ function saveSoon(key, list) {
 
 // Write the current queued writes to disk immediately. Called eagerly on every mutation-cache
 // change AND on pagehide/visibilitychange (hardening #6) -- no throttle, so a set logged and the app
-// swipe-killed a fraction of a second later is already durable.
+// swipe-killed a fraction of a second later is already durable. Resolves once it is on disk.
 export function persistOutboxNow(queryClient, scope) {
-  if (!idbAvailable || restoring) return;
+  if (!idbAvailable || restoring) return undefined;
   const dehydrated = dehydrateOutbox(queryClient);
   const key = outboxKeyFor(scope);
   if (dehydrated.mutations.length > 0) {
     reconciledKey = key;
-    saveSoon(key, dehydrated);
-    return;
+    return saveSoon(key, dehydrated);
   }
 
   // ⚠️ AN EMPTY CACHE IS ONLY EVIDENCE ABOUT A KEY WE HAVE ALREADY LOADED.
@@ -217,10 +217,10 @@ export function persistOutboxNow(queryClient, scope) {
   // restore will load -- current, not stale -- and a replayed write is idempotency-keyed anyway.
   // Deleting is the unrecoverable direction, so it happens only where the cache genuinely speaks
   // for the key.
-  if (key !== reconciledKey) return;
+  if (key !== reconciledKey) return undefined;
 
   // Nothing queued -> clear the key so a stale outbox can't be replayed later.
-  saveSoon(key, null);
+  return saveSoon(key, null);
 }
 
 // Subscribe the outbox to the mutation cache and to app-exit events. Returns a cleanup function.
