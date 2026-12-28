@@ -343,7 +343,11 @@ struct StartView: View {
         } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(routine.name).font(.headline).lineLimit(2)
-                Text(Self.detail(routine)).font(.footnote).foregroundStyle(Color.muted).lineLimit(1)
+                if let program = routine.nextIn {
+                    Text("Next in \(program)").font(.footnote).foregroundStyle(Color.ready).lineLimit(2)
+                } else {
+                    Text(Self.detail(routine)).font(.footnote).foregroundStyle(Color.muted).lineLimit(1)
+                }
             }
         }
         .buttonStyle(Card())

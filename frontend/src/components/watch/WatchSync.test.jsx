@@ -204,7 +204,7 @@ it('hands a timed routine to the player, and clears it once the Watch saved it',
 
 describe('a program', () => {
   const workouts = [{ id: 11, week: 1, routineId: 4, name: 'Push' }, { id: 12, week: 1, routineId: 5, name: 'Legs' }];
-  const program = { id: 3, timesAround: 1, workouts, mine: { startedAt: '2026-12-20T10:00:00Z', entries: [] } };
+  const program = { id: 3, name: 'Strong Start', timesAround: 1, workouts, mine: { startedAt: '2026-12-20T10:00:00Z', entries: [] } };
   const routine = (id, programId = null) => ({ id, name: `R${id}`, programId, exercises: [{ id: id * 10, exerciseId: 1 }] });
   const slot = { programId: 3, lap: 1, week: 1, workoutId: 11 };
   const counted = () => work.dispatchDurableWrite.mock.calls.filter(([, key]) => key[0] === PROGRAM_ENTRY_MUTATION_KEY[0]).map(([, , vars]) => vars);
@@ -218,10 +218,10 @@ describe('a program', () => {
       await held();
       act(() => vi.advanceTimersByTime(500));
       view.unmount();
-      return native.publishToWatch.mock.lastCall[0].plan.people[0].routines.map((r) => r.id);
+      return native.publishToWatch.mock.lastCall[0].plan.people[0].routines.map((r) => (r.nextIn ? [r.id, r.nextIn] : r.id));
     };
-    expect(await sent([routine(6), routine(4, 3), routine(5, 3)])).toEqual([4, 6]);
-    expect(await sent([routine(6), routine(4), routine(5)])).toEqual([4, 6, 5]);
+    expect(await sent([routine(6), routine(4, 3), routine(5, 3)])).toEqual([[4, 'Strong Start'], 6]);
+    expect(await sent([routine(6), routine(4), routine(5)])).toEqual([[4, 'Strong Start'], 6, 5]);
     work.useRoutines.mockReturnValue({ routines: [], everyRoutine: [] });
   });
 

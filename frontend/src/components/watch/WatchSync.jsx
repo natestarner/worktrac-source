@@ -278,6 +278,7 @@ function WatchPersonPart({ person, unit, playsTimed, place, peopleCount, onPart 
     notes: Object.fromEntries(theirs.filter((e) => e.note).map((e) => [e.id, e.note])),
     exercises: exercises ?? [], favorites: theirs.filter((e) => e.isFavorite).map((e) => e.id),
     starters: starterExercises(exercises).map((e) => e.id), playsTimed, peopleCount,
+    nextIn: next ? { routineId: next.id, name: program.name } : null,
   }));
   useEffect(() => onPart(person.id, JSON.parse(part)), [onPart, person.id, part]);
   return null;

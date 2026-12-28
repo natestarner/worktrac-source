@@ -119,6 +119,8 @@ struct WatchPlan: Codable {
         let id: Int
         let name: String
         let lastDone: Double?
+        /// The program it is next in. An iPhone from before programs doesn't say.
+        var nextIn: String?
         /// Empty on a timed one, which has `play`.
         let steps: [Step]
         let play: Play?

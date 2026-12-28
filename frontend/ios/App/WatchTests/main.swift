@@ -21,7 +21,7 @@ func plan(at: Double, active: String = "null", today: String = "[]", resting: St
       {"id":7,"name":"Sam","color":"#111111","weightStep":2.5,"secondsStep":5,"rest":true,"restTarget":90,"resting":\#(resting),"active":\#(activeJson),
        "workout":\#(workout),"lists":[{"title":"Recent","ids":[1,5]}],
        "numbers":{"1":{"last":[{"weight":95,"reps":5,"seconds":null,"at":null},{"weight":100,"reps":4,"seconds":null}],"today":\#(today),"then":5}},
-       "routines":[{"id":3,"name":"Legs","lastDone":null,"play":null,"steps":[
+       "routines":[{"id":3,"name":"Legs","lastDone":null,"nextIn":"Strong Start","play":null,"steps":[
          {"stepId":11,"exerciseId":1,"name":"Squat","hold":false,"bodyweight":false,"target":null},
          {"stepId":12,"exerciseId":2,"name":"Plank","hold":true,"bodyweight":true,"target":"0:45"}]},
          {"id":4,"name":"Circuit","lastDone":null,"steps":[],"play":\#(circuit)}]},
@@ -71,6 +71,7 @@ check(tooBig(WatchItem(key: "a", rev: Int(t0), login: "")).count == 1, "and this
 print("Watch: a routine from start to finish")
 var w = fresh(plan(at: t0))
 check(w.person?.id == 7 && w.training.isEmpty, "opens on the person on the iPhone, nothing running")
+check(w.person?.routines.map(\.nextIn) == ["Strong Start", nil], "knows which routine is next in their program, and an older iPhone's plan has none")
 w.start(w.person!.routines[0], for: 7, now: t0 + 1000)
 check(w.draft(7) == .init(weight: 95, reps: 5, seconds: 30) && w.setNumber(7) == 1, "first set from last time's first")
 w.log(w.draft(7), for: 7, now: t0 + 2000)
