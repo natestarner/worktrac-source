@@ -1,6 +1,6 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, logSetAt, pickExercise, prCelebration, setStepperPair, startNewRoutine, showMyRoutines } from './support/exercises';
+import { addExerciseToRoutine, intoNextWorkout, logSetAt, pickExercise, prCelebration, setStepperPair, startNewRoutine, showMyRoutines } from './support/exercises';
 import { openRoutineSort, routineCard, routineNames } from './support/routineCards';
 
 // The routines list hand-off, phase 1 (Duet's loop 1, Dec 20, 2026): a card per routine that opens
@@ -134,13 +134,14 @@ test.describe('routines list', () => {
     await pickExercise(page, BENCH);
     await logSetAt(page, 110, 1); // est. 110, and the top weight
     await logSetAt(page, 95, 10); // est. 126.7: an est. 1RM record
+    await intoNextWorkout(page, BENCH, '95lb×10');
 
     await setStepperPair(page, 100, 8); // est. 126.7 again, at a heavier weight than 95
     await page.getByRole('button', { name: 'Log set' }).click();
     const celebration = prCelebration(page);
     await expect(celebration.getByText('New PR!', { exact: true })).toBeVisible();
     await celebration.click({ force: true });
-    await expect(page.getByText('Set 3', { exact: true })).toBeVisible();
+    await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
   });
 
   test('Help names the build this screen came from', async ({ page, request }) => {
