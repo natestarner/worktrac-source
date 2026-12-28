@@ -207,6 +207,8 @@ describe('PRCelebration', () => {
       expect(caption()).toBe('Est. 1RM · 105 lb × 3');
       expect(screen.queryByText('Beat it and it’s a new PR.')).not.toBeInTheDocument();
       expect(confettiIn(container).length).toBeGreaterThan(0);
+      // Across the whole screen, not only on the card (Nate, 2026-12-26).
+      expect(container.querySelector('.confetti-fall').closest('.pr-card')).toBeNull();
     });
   });
 

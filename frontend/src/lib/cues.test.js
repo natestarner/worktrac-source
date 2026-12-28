@@ -35,6 +35,14 @@ it('beeps again after a locked phone put the sound to sleep', () => {
   expect(context.started).toBe(2);
 });
 
+// Nate, 2026-12-07: over music, never instead of it, and silent on a phone that is on silent.
+it('beeps as ambient sound, which mixes with music and obeys silent mode', () => {
+  const audioSession = { type: 'auto' };
+  vi.stubGlobal('navigator', { audioSession });
+  primeCues();
+  expect(audioSession.type).toBe('ambient');
+});
+
 it('starts by itself for a routine picked up after a relaunch', () => {
   playCue('tick');
   expect(playCue('go')).toBe(true);

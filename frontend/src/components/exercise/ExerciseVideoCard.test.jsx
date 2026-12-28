@@ -125,6 +125,18 @@ describe('the video in the strip and the sheet', () => {
       rerender(<PlateBar plates={[]} unit="lb" />);
       expect(screen.getByRole('img', { name: 'No plates' })).toBeTruthy();
     });
+
+    // Nate, 2026-12-27: like bumper plates, which only get thinner.
+    it.each([
+      ['lb', [55, 45, 35, 25, 10], [5, 2.5]],
+      ['kg', [25, 20, 15, 10, 5], [2.5, 1.25]],
+    ])('draws the big %s plates one height, and the smallest shorter', (unit, big, small) => {
+      const { container } = render(<PlateBar plates={[...big, ...small]} unit={unit} />);
+      const heights = [...container.querySelectorAll('.plate-bar-shadow')].map((plate) => Number(plate.getAttribute('height')));
+      const tall = heights.slice(0, big.length);
+      expect(new Set(tall).size).toBe(1);
+      for (const height of heights.slice(big.length)) expect(height).toBeLessThan(tall[0]);
+    });
   });
 
   it('the muscles sheet, given no video, holds the muscles and no video', () => {

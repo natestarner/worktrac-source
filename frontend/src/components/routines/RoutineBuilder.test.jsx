@@ -1132,6 +1132,9 @@ describe('RoutineBuilder: circuits', () => {
     const sheet = within(screen.getByRole('dialog', { name: 'Strength' }));
     press('Rename Strength', sheet);
     fireEvent.change(sheet.getByRole('textbox', { name: 'Name' }), { target: { value: 'Heavy' } });
+    // "Order" sounded like which exercise comes first (Nate, 2026-12-27).
+    expect(sheet.getByText('How it repeats')).toBeInTheDocument();
+    expect(sheet.getByRole('button', { name: 'Rotate through' })).toBeInTheDocument();
     press('One at a time', sheet);
     expect(sheet.getByText('Straight sets: all 3 sets of an exercise, then the next one.')).toBeInTheDocument();
     press('Done', sheet);
@@ -1162,6 +1165,7 @@ describe('RoutineBuilder: circuits', () => {
   it('says whose times change before one time goes to every exercise', async () => {
     open({ ...two, exercises: two.exercises.map((e) => (e.id === 2 ? { ...e, durationSeconds: 50 } : e)) });
     press('Edit Strength, 3 rounds');
+    expect(screen.getByRole('button', { name: /^Rest after each exercise/ })).toBeInTheDocument();
     press(/^Time per exercise/);
     const sheet = within(screen.getByRole('dialog', { name: 'Time per exercise' }));
     expect(sheet.getByText(/^This (also changes|replaces)/)).toBeInTheDocument();
@@ -1207,6 +1211,7 @@ describe('RoutineBuilder: circuits', () => {
     press('Details: Barbell Bench Press (1 of 3)');
     press('Superset with Barbell Back Squat');
     expect(box('Superset').getByText('3 rounds')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add a superset/circuit' })).toBeInTheDocument();
     // No clock, so no times and no order to choose.
     press('Edit Superset, 3 rounds');
     const sheet = within(screen.getByRole('dialog', { name: 'Superset' }));
@@ -1252,6 +1257,8 @@ describe('RoutineBuilder: tags', () => {
     renderAt('/app/routines/9/edit');
     expect(screen.queryByRole('button', { name: /^Tags/ })).toBeNull();
     openTags();
+    // They are tags like the rest (Nate, 2026-12-27), so the heading says so.
+    expect(within(sheet()).getByText('Workout type tags')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'More options' })).toBeNull();
     expect(chip('Upper body Suggested')).toHaveAttribute('aria-pressed', 'true');
     // The household's own are under Huddle's nine, which never show twice.

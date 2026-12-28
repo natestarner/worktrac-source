@@ -81,7 +81,9 @@ describe('WorkoutBar', () => {
   it('ends the workout, unless it is someone else’s', () => {
     const onEnd = vi.fn();
     renderBar({ onEnd });
-    fireEvent.click(screen.getByRole('button', { name: 'End workout' }));
+    const end = screen.getByRole('button', { name: 'End workout' });
+    expect(end).toHaveTextContent('End workout'); // a phone hides the second word
+    fireEvent.click(end);
     expect(onEnd).toHaveBeenCalledTimes(1);
   });
 

@@ -171,6 +171,18 @@ describe('ExerciseDetail rest-timer live-vs-retroactive gating', () => {
     expect(startRestTimer).not.toHaveBeenCalled();
   });
 
+  it('stops the rest where a superset goes straight on to its next exercise', async () => {
+    const clearRestTimer = vi.fn();
+    useUI.mockReturnValue({ showCelebration: vi.fn(), showToast: vi.fn(), startRestTimer, clearRestTimer, openConfirm: vi.fn() });
+    renderExerciseDetail({ restsAfterSet: false });
+
+    fireEvent.click(await screen.findByText('Log set'));
+
+    await waitFor(() => expect(logLiveSet).toHaveBeenCalled());
+    expect(startRestTimer).not.toHaveBeenCalled();
+    expect(clearRestTimer).toHaveBeenCalledWith(7);
+  });
+
   // LogTab marks the routine step through this; see utils/routineProgress.js.
   it('reports each logged set through onSetLogged', async () => {
     const onSetLogged = vi.fn();

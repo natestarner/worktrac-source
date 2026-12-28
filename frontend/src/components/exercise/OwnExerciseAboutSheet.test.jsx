@@ -53,6 +53,8 @@ describe('OwnExerciseAboutSheet', () => {
     const updated = { id: 9, imageKey: 'barbell-back-squat' };
     updateExercisePicture.mockResolvedValue(updated);
     const { onPictureSaved } = renderSheet();
+    // The pencil on its corner is all that says it can be changed (Nate, 2026-12-27).
+    expect(change().querySelector('.exercise-about-picture-cue svg')).toBeTruthy();
     fireEvent.click(change());
     pick('Barbell Back Squat');
 
