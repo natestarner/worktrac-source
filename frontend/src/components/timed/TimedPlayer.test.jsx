@@ -267,6 +267,20 @@ describe('TimedPlayer', () => {
     expect(workout).toHaveTextContent('Rest between roundsUntil ready');
   });
 
+  // One of its two places (Nate, 2026-12-27); the other is App settings (AppSettingsTab.test.jsx).
+  it('has the switch that says the next exercise on top of the routine list', () => {
+    vi.stubGlobal('speechSynthesis', {});
+    setRun(runAt(0, 3_000));
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Intervals' });
+    const spoken = within(sheet).getByRole('switch', { name: 'Say the next exercise' });
+    expect(spoken).not.toBeChecked();
+    const list = sheet.querySelector('.routine-list');
+    expect(spoken.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
   it('lists a warm-up and a cool-down in plain boxes beside the repeating workout', () => {
     const steps = [
       { ...STEPS[1], exerciseName: 'March', section: 'warmup' },
