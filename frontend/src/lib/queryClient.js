@@ -738,6 +738,8 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
           if (rows.some((r) => r.id === data.set.id)) return rows;
           // A correction queued behind it stands: the first number came back until that was sent too.
           const [confirmed] = withQueuedChanges(client, [{ ...data.set, tempId: vars.tempId }]);
+          // Deleted by the server's own id: the list had come back with it before this answer did.
+          if (!confirmed) return rows.filter((r) => r.id !== vars.tempId);
           const idx = rows.findIndex((r) => r.id === vars.tempId);
           if (idx === -1) return [...rows, confirmed];
           const next = rows.slice();
