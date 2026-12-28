@@ -22,6 +22,8 @@ async function startRoutine(page: Page) {
 }
 
 forEachConnectivityMode<void>('hitting every set of a target offers a little more, and taking it moves the target', {
+  // Six writes one after another, and lower answers each in 2 to 6 s under a full run (run 52186636430).
+  drainTimeout: 45_000,
   async setup(page, request) {
     await registerHousehold(page, request, 'Odell');
     await page.getByRole('link', { name: 'Routines' }).click();

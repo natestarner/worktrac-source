@@ -64,6 +64,8 @@ export default function PeopleSection({
   const [invitingPerson, setInvitingPerson] = useState(null);
   const [addingPerson, setAddingPerson] = useState(false);
   const { run } = useGatedMutation();
+  // Its own, so only a removal under way reads "Removing": the other writes here share the one above.
+  const { run: runRemoval, pending: removing } = useGatedMutation();
   const { showToast, openConfirm } = useUI();
   const channel = useBillingChannel();
 
@@ -187,7 +189,7 @@ export default function PeopleSection({
   // Removing a person deletes their whole training history -- the one Tier-3 write where a silent
   // failure is most alarming, since the row simply staying put reads as "it didn't take" rather
   // than "it errored".
-  const deletePerson = run(
+  const deletePerson = runRemoval(
     async (person) => {
       await removePerson(person.id);
       setOpenPersonId(null);
@@ -356,6 +358,7 @@ export default function PeopleSection({
           onTrustChange={(login, on) => (on ? confirmTrust(login) : changeRole(login, 'MEMBER'))}
           onRemoveLogin={confirmRemoveLogin}
           onRemovePerson={() => confirmRemovePerson(openPerson)}
+          removing={removing}
         />
       )}
       {addingPerson && (
@@ -478,6 +481,7 @@ function PersonSheet({
   onTrustChange,
   onRemoveLogin,
   onRemovePerson,
+  removing,
 }) {
   return (
     // initialFocus="dialog": landing on the Name field would raise the keyboard on an iPhone every
@@ -515,8 +519,8 @@ function PersonSheet({
             Permanently deletes {person.name} and every workout, routine and setup value they have.
           </p>
           <OfflineDisabledWrap message="Removing a person needs a connection.">
-            <Button variant="danger" size="sm" onClick={onRemovePerson}>
-              Remove {person.name}
+            <Button variant="danger" size="sm" onClick={onRemovePerson} disabled={removing}>
+              {removing ? `Removing ${person.name}…` : `Remove ${person.name}`}
             </Button>
           </OfflineDisabledWrap>
         </section>
