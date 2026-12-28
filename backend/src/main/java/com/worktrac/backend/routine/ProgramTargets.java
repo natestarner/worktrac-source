@@ -1,5 +1,10 @@
 package com.worktrac.backend.routine;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.jdbc.core.SqlParameterValue;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -15,13 +20,12 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * The numbers one workout of a program has of its own ({@code program_workout_targets}, V223), which stand in
- * for the routine's targets there: the one place that reads or writes them. A step with none keeps the
- * routine's ({@link RoutineTargets}).
+ * The numbers one workout of a program has of its own, which stand in for the routine's there: the one place that
+ * reads or writes them. A step with none keeps the routine's ({@link RoutineTargets}).
  *
- * <p>They are a person's, as every target is, and only their own are ever what they aim for: somebody else's
- * numbers never stand in for the targets a person set in the routine. Doing a family program with none of their
- * own at a workout, they are told its sets and reps as first planned, never the weight, to start theirs from.
+ * <p>Two sorts, kept apart as a routine's are. A person's own ({@code program_workout_targets}, V223), weight
+ * included, are theirs alone. The plan's ({@code program_workout_plan}, V227), sets and reps only, are for everyone
+ * doing it, and go with its link.
  *
  * <p>Called inside {@code ProgramService}'s and {@link RoutineRunService}'s transactions, after the person
  * guard has run. Rows go to the database together, for {@link RoutineRunTargetWriter}'s reason.
@@ -47,8 +51,21 @@ public class ProgramTargets {
         this.jdbc = jdbc;
     }
 
-    /** @param own whether they are the person's; false for the ones somebody else planned, without weights */
-    public record Planned(boolean own, List<ProgramStepTarget> steps) {
+    /** What the plan asks for at one step of a workout. On the way in, with a workout that is a copy of another. */
+    public record PlanStep(@NotNull Long stepId,
+                           @Min(value = 1, message = "must be 1 or more")
+                           @Max(value = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) Integer setCount,
+                           @Size(max = TargetSet.MAX, message = TargetSet.MAX_MESSAGE)
+                           List<PlanTarget.@NotNull @Valid Reps> sets) {
+
+        static PlanStep of(Long stepId, PlanTarget plan) {
+            return new PlanStep(stepId, plan.setCount(), plan.sets());
+        }
+
+        public PlanTarget plan() {
+            return PlanTarget.of(setCount, sets == null ? List.of()
+                    : sets.stream().map(set -> new TargetValues(null, set.reps(), set.repsMax(), null).over(null)).toList());
+        }
     }
 
     private record Place(Long workoutId, Long stepId, int position) {
@@ -61,12 +78,103 @@ public class ProgramTargets {
         }
     }
 
-    /** By workout, for every workout of these programs that has numbers this person is shown. */
-    public Map<Long, Planned> of(Long personId, Collection<Long> programIds) {
+    /** This person's own, by workout, for every workout of these programs where they have any. */
+    public Map<Long, List<ProgramStepTarget>> of(Long personId, Collection<Long> programIds) {
         if (programIds.isEmpty()) {
             return Map.of();
         }
-        return shownTo(personId, read(SELECT + "WHERE w.program_id IN (:programs)" + ORDER, Map.of("programs", programIds)));
+        return byWorkout(read(SELECT + "WHERE w.program_id IN (:programs) AND t.person_id = :person" + ORDER,
+                Map.of("programs", programIds, "person", personId)));
+    }
+
+    /** Their sets and reps by workout and step: what {@link PlanTarget#after} compares. */
+    public Map<Long, Map<Long, PlanTarget>> setsAndReps(Long personId, Long programId) {
+        Map<Long, Map<Long, PlanTarget>> out = new HashMap<>();
+        of(personId, List.of(programId)).forEach((workoutId, steps) -> steps.forEach(step -> {
+            PlanTarget theirs = PlanTarget.of(step.setCount(), step.everySet());
+            if (theirs != null) {
+                out.computeIfAbsent(workoutId, id -> new HashMap<>()).put(step.stepId(), theirs);
+            }
+        }));
+        return out;
+    }
+
+    /** The plan's own sets and reps, by workout and then step, in the routines' order. */
+    public Map<Long, Map<Long, PlanTarget>> plansOf(Collection<Long> programIds) {
+        Map<Long, Map<Long, PlanTarget>> out = new LinkedHashMap<>();
+        if (programIds.isEmpty()) {
+            return out;
+        }
+        Map<Long, Map<Long, Integer>> counts = new HashMap<>();
+        Map<Long, Map<Long, List<TargetValues>>> sets = new LinkedHashMap<>();
+        jdbc.query("""
+                SELECT t.program_workout_id, t.routine_step_id, t.position, t.set_count, t.target_reps, t.target_reps_max
+                FROM program_workout_plan t
+                JOIN program_workouts w ON w.id = t.program_workout_id
+                JOIN routine_exercises s ON s.id = t.routine_step_id AND s.routine_id = w.routine_id
+                WHERE w.program_id IN (:programs)
+                ORDER BY t.program_workout_id, s.sort_order, s.id, t.position
+                """, Map.of("programs", programIds), rs -> {
+            Long workoutId = rs.getLong("program_workout_id");
+            Long stepId = rs.getLong("routine_step_id");
+            if (rs.getInt("position") == 1) {
+                counts.computeIfAbsent(workoutId, id -> new HashMap<>()).put(stepId, rs.getObject("set_count", Integer.class));
+            }
+            sets.computeIfAbsent(workoutId, id -> new LinkedHashMap<>()).computeIfAbsent(stepId, id -> new ArrayList<>())
+                    .add(new TargetValues(null, rs.getObject("target_reps", Integer.class), rs.getObject("target_reps_max", Integer.class), null));
+        });
+        sets.forEach((workoutId, steps) -> steps.forEach((stepId, values) -> out
+                .computeIfAbsent(workoutId, id -> new LinkedHashMap<>())
+                .put(stepId, PlanTarget.of(counts.getOrDefault(workoutId, Map.of()).get(stepId), values))));
+        return out;
+    }
+
+    public static List<PlanStep> asSteps(Map<Long, PlanTarget> plan) {
+        return plan == null || plan.isEmpty() ? null
+                : plan.entrySet().stream().map(step -> PlanStep.of(step.getKey(), step.getValue())).toList();
+    }
+
+    /** The plan's numbers at these workouts become exactly these; a workout it doesn't name keeps what it has. */
+    public void writePlan(Long programId, Map<Long, Map<Long, PlanTarget>> wanted) {
+        Map<Long, Map<Long, PlanTarget>> held = plansOf(List.of(programId));
+        List<Map<String, Object>> rows = new ArrayList<>();
+        List<Long> changed = new ArrayList<>();
+        wanted.forEach((workoutId, steps) -> {
+            if (steps.equals(held.getOrDefault(workoutId, Map.of()))) {
+                return;
+            }
+            changed.add(workoutId);
+            steps.forEach((stepId, plan) -> {
+                List<PlanTarget.Reps> sets = plan.sets().isEmpty() ? List.of(new PlanTarget.Reps(null, null)) : plan.sets();
+                for (int i = 0; i < sets.size(); i++) {
+                    Map<String, Object> row = new HashMap<>();
+                    row.put("workout", workoutId);
+                    row.put("step", stepId);
+                    row.put("position", i + 1);
+                    row.put("setCount", new SqlParameterValue(Types.INTEGER, i == 0 ? plan.setCount() : null));
+                    row.put("reps", new SqlParameterValue(Types.INTEGER, sets.get(i).reps()));
+                    row.put("repsMax", new SqlParameterValue(Types.INTEGER, sets.get(i).repsMax()));
+                    rows.add(row);
+                }
+            });
+        });
+        if (rows.size() > ROWS_MAX) {
+            throw new IllegalArgumentException("That's more sets than one program can hold.");
+        }
+        if (!changed.isEmpty()) {
+            jdbc.update("DELETE FROM program_workout_plan WHERE program_workout_id IN (:workouts)", Map.of("workouts", changed));
+        }
+        if (!rows.isEmpty()) {
+            insertPlan(rows);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void insertPlan(List<Map<String, Object>> rows) {
+        jdbc.batchUpdate("""
+                INSERT INTO program_workout_plan (program_workout_id, routine_step_id, position, set_count, target_reps, target_reps_max)
+                VALUES (:workout, :step, :position, :setCount, :reps, :repsMax)
+                """, rows.toArray(Map[]::new));
     }
 
     /**
@@ -77,37 +185,24 @@ public class ProgramTargets {
         if (workoutId == null) {
             return List.of();
         }
-        Planned planned = shownTo(personId, read(SELECT + """
-                WHERE t.program_workout_id = :workout AND w.routine_id = :routine
+        return byWorkout(read(SELECT + """
+                WHERE t.program_workout_id = :workout AND w.routine_id = :routine AND t.person_id = :person
                   AND EXISTS (SELECT 1 FROM program_people p WHERE p.program_id = w.program_id AND p.person_id = :person)
-                """ + ORDER, Map.of("workout", workoutId, "routine", routineId, "person", personId))).get(workoutId);
-        return planned == null || !planned.own() ? List.of() : planned.steps();
+                """ + ORDER, Map.of("workout", workoutId, "routine", routineId, "person", personId))).getOrDefault(workoutId, List.of());
     }
 
-    private Map<Long, Planned> shownTo(Long personId, List<Row> rows) {
-        Map<Long, Map<Long, List<Row>>> byWorkout = new LinkedHashMap<>();
+    private static Map<Long, List<ProgramStepTarget>> byWorkout(List<Row> rows) {
+        Map<Long, Map<Long, List<Row>>> steps = new LinkedHashMap<>();
         for (Row row : rows) {
-            byWorkout.computeIfAbsent(row.workoutId(), id -> new LinkedHashMap<>())
-                    .computeIfAbsent(row.personId(), id -> new ArrayList<>()).add(row);
+            steps.computeIfAbsent(row.workoutId(), id -> new LinkedHashMap<>())
+                    .computeIfAbsent(row.stepId(), id -> new ArrayList<>()).add(row);
         }
-        Map<Long, Planned> out = new HashMap<>();
-        byWorkout.forEach((workoutId, byPerson) -> {
-            boolean own = byPerson.containsKey(personId);
-            // First planned: write() changes rows in place, so whoever planned a workout keeps the lowest ids.
-            List<Row> shown = own ? byPerson.get(personId) : byPerson.values().stream()
-                    .min((a, b) -> Long.compare(firstId(a), firstId(b))).orElseThrow();
-            Map<Long, List<Row>> byStep = new LinkedHashMap<>();
-            shown.forEach(row -> byStep.computeIfAbsent(row.stepId(), id -> new ArrayList<>()).add(row));
-            out.put(workoutId, new Planned(own, byStep.entrySet().stream()
-                    .map(step -> ProgramStepTarget.of(step.getKey(), step.getValue().getFirst().setCount(),
-                            step.getValue().stream().map(row -> own ? row.values() : row.values().withoutWeight()).toList()))
-                    .toList()));
-        });
+        Map<Long, List<ProgramStepTarget>> out = new HashMap<>();
+        steps.forEach((workoutId, byStep) -> out.put(workoutId, byStep.entrySet().stream()
+                .map(step -> ProgramStepTarget.of(step.getKey(), step.getValue().getFirst().setCount(),
+                        step.getValue().stream().map(Row::values).toList()))
+                .toList()));
         return out;
-    }
-
-    private static long firstId(List<Row> rows) {
-        return rows.stream().mapToLong(Row::id).min().orElseThrow();
     }
 
     /**
@@ -118,11 +213,13 @@ public class ProgramTargets {
      * @param steps the step ids each workout's routine has; anything else sent is skipped, as for targets
      */
     public void write(Long personId, Long programId, Map<Long, List<ProgramStepTarget>> sent, Map<Long, Set<Long>> steps) {
-        jdbc.update("""
-                DELETE t FROM program_workout_targets t JOIN program_workouts w ON w.id = t.program_workout_id
-                WHERE w.program_id = :program AND NOT EXISTS (
-                    SELECT 1 FROM routine_exercises s WHERE s.id = t.routine_step_id AND s.routine_id = w.routine_id)
-                """, Map.of("program", programId));
+        for (String table : List.of("program_workout_targets", "program_workout_plan")) {
+            jdbc.update("""
+                    DELETE t FROM %s t JOIN program_workouts w ON w.id = t.program_workout_id
+                    WHERE w.program_id = :program AND NOT EXISTS (
+                        SELECT 1 FROM routine_exercises s WHERE s.id = t.routine_step_id AND s.routine_id = w.routine_id)
+                    """.formatted(table), Map.of("program", programId));
+        }
         if (sent.isEmpty()) {
             return;
         }

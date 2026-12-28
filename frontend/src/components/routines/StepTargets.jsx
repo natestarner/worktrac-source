@@ -6,7 +6,7 @@ import { IconMinus, IconPlus } from '../shared/icons';
 import { RoundHeadings, RoundLine, RoundSwitch } from './RoundLines';
 import { AddRow } from './SettingButton';
 import TargetField from './TargetField';
-import { rowHasRange, targetUnitOf } from './routineDraft';
+import { aimedRow, rowHasRange, targetUnitOf } from './routineDraft';
 
 // One person's targets for one step: how many sets, the weight and the reps, one for all of them or one each. Drawn
 // once, for the routine builder's step sheet and for a program's workout with numbers of its own
@@ -23,16 +23,16 @@ function fieldsOf(exercise) {
 // can have a target per round (V176): the switch above the numbers turns its one "Every round" line into a
 // line each. Weight and reps go together, so a Time exercise has no switch. `noun` is what a time around is:
 // 'round', or 'set' where one exercise is done again. One quiet row until it is wanted, like SetTargets.
-export function TimedTargets({ row, exercise, position, label, rounds, noun, split, onSplitTargets, onRange, ...lines }) {
+export function TimedTargets({ row: own, exercise, position, label, rounds, noun, split, onSplitTargets, onRange, ...lines }) {
   const fields = fieldsOf(exercise);
+  const row = aimedRow(own);
   const [range, setRange] = useRange(row, onRange);
-  const [open, setOpen] = useState(row.targetWeight != null || row.targetReps != null || row.inheritedReps != null || split != null);
+  const [open, setOpen] = useState(row.targetWeight != null || row.targetReps != null || split != null);
   if (!fields.weight && !fields.reps) return null;
   if (!open) return <AddRow label={label} ariaLabel={addLabel(label, position)} onClick={() => setOpen(true)} />;
   const repeats = rounds > 1;
   const canSplit = repeats && fields.weight && fields.reps;
   const each = canSplit ? split : null;
-  const inherited = !each && fields.reps && row.targetReps == null && row.inheritedReps != null;
   return (
     <div className="routine-step-targets" role="group" aria-label={`${label}: ${position}`}>
       <span className="routine-builder-label">{label}</span>
@@ -41,10 +41,7 @@ export function TimedTargets({ row, exercise, position, label, rounds, noun, spl
       )}
       {fields.reps && <RoundSwitch label="Rep range" checked={range} onChange={setRange} />}
       <TargetLines {...lines} row={row} range={range} exercise={exercise} position={position} each={each} noun={noun} all={repeats ? `Every ${noun}` : 'Target'} />
-      {/* A family routine hands someone with no reps of their own the creator's (RoutineExerciseDto),
-          but the player and review never use them (playSteps.js; Duet, Dec 8), so neither does this:
-          no grey number, and the hint says what playing shows instead (Duet, Dec 11). */}
-      {inherited && <p className="routine-step-hint">Until you set your own, the player shows a dash here.</p>}
+      {row.planTarget && fields.reps && <PlanHint />}
     </div>
   );
 }
@@ -61,6 +58,13 @@ function useRange(row, onRange) {
   ];
 }
 
+// Under a person's boxes where the sets and reps in them are the plan's (utils/planTargets.js).
+function PlanHint() {
+  return <p className="routine-step-hint">The sets and reps are the plan’s. What you change here is only for you.</p>;
+}
+
+const hasOwn = (row) => row.targetSetCount != null || row.targetSets != null || row.targetWeight != null || row.targetReps != null;
+
 const addLabel = (label, position) => `Add ${label.replace(/^Your/, 'your')}: ${position}`;
 
 // The same for a self-paced routine, where a target also says how many sets (V180). Optional, so an
@@ -69,8 +73,9 @@ const addLabel = (label, position) => `Add ${label.replace(/^Your/, 'your')}: ${
 //
 // In a superset or circuit (`rounds`) the group's rounds are how many, so there is no Sets here, and a hold has
 // nothing to aim for. No `onClearTarget`: they are cleared some other way (WorkoutNumbers.jsx).
-export function SetTargets({ row, exercise, position, label, rounds, noun, split, onSplitTargets, onRange, onSetCount, onClearTarget = null, ...lines }) {
+export function SetTargets({ row: own, exercise, position, label, rounds, noun, split, onSplitTargets, onRange, onSetCount, onClearTarget = null, ...lines }) {
   const fields = fieldsOf(exercise);
+  const row = aimedRow(own);
   const [range, setRange] = useRange(row, onRange);
   // Open while the sheet is, once there is or was a target: emptying the last box must not take the
   // boxes away from under the keyboard.
@@ -106,14 +111,16 @@ export function SetTargets({ row, exercise, position, label, rounds, noun, split
     <div className="routine-step-targets" role="group" aria-label={`${label}: ${position}`} tabIndex={-1} ref={focusRef}>
       <div className="routine-targets-head">
         <span className="routine-builder-label">{label}</span>
-        {onClearTarget && (
+        {onClearTarget && !(own.plan && !hasOwn(own)) && (
           <button
             type="button"
             className="routine-targets-clear pressable"
             onClick={() => {
               onClearTarget(row.key);
-              setRange(false);
-              toggle(false);
+              // The plan's, where there is one, shows again in their place.
+              const plan = aimedRow({ plan: own.plan });
+              setRange(rowHasRange(plan));
+              if (!plan.planTarget) toggle(false);
             }}
           >
             Clear targets
@@ -137,6 +144,7 @@ export function SetTargets({ row, exercise, position, label, rounds, noun, split
       )}
       {fields.reps && <RoundSwitch label="Rep range" checked={range} onChange={setRange} />}
       <TargetLines {...lines} row={row} range={range} exercise={exercise} position={position} each={canSplit ? split : null} noun={noun} all={count === 1 ? 'Target' : `Every ${noun}`} />
+      {row.planTarget && <PlanHint />}
       {fields.weight && <p className="routine-step-hint">Leave the weight blank to start from last time.</p>}
     </div>
   );

@@ -8,7 +8,9 @@ import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.program.ProgramUpdateDto.ChangedRoutine;
 import com.worktrac.backend.program.ProgramUpdateDto.Workout;
+import com.worktrac.backend.routine.PlanTarget;
 import com.worktrac.backend.routine.ProgramRoutines;
+import com.worktrac.backend.routine.ProgramTargets;
 import com.worktrac.backend.routine.Routine;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -37,10 +39,13 @@ public class ProgramUpdateService {
     private final ProgramRepository programRepository;
     private final ProgramService programService;
     private final ProgramRoutines programRoutines;
+    private final ProgramTargets programTargets;
     private final PersonService personService;
 
     public ProgramUpdateService(ProgramRepository programRepository, ProgramService programService,
-                                ProgramRoutines programRoutines, PersonService personService) {
+                                ProgramRoutines programRoutines, ProgramTargets programTargets,
+                                PersonService personService) {
+        this.programTargets = programTargets;
         this.programRepository = programRepository;
         this.programService = programService;
         this.programRoutines = programRoutines;
@@ -83,7 +88,9 @@ public class ProgramUpdateService {
                 !Objects.equals(changes.noteAfter(), copy.getNote()), workouts,
                 changes.reorderedWeeks().stream().sorted().toList(), routines,
                 changes.renamedWeeks().stream().map(week -> new ProgramUpdateDto.WeekText(week,
-                        name(changes.weeksAfter().get(week)), name(copy.getWeeks().get(week)))).toList());
+                        name(changes.weeksAfter().get(week)), name(copy.getWeeks().get(week)))).toList(),
+                ProgramPlans.changedWeeks(changes, programTargets.plansOf(List.of(source.getId())),
+                        programTargets.plansOf(List.of(copy.getId()))));
     }
 
     private static String name(ProgramWeek week) {
@@ -116,11 +123,18 @@ public class ProgramUpdateService {
         copy.setName(changes.nameAfter());
         copy.setNote(changes.noteAfter());
         copy.setTimesAround(source.getTimesAround());
-        if (!changed.isEmpty() || !before.equals(ProgramService.contentOf(copy))) {
+        boolean contentChanged = !changed.isEmpty() || !before.equals(ProgramService.contentOf(copy));
+        if (contentChanged) {
             copy.markContentChanged();
         }
         copy.markUpdatedFromSource(version, stillTheirs(copy, source));
         programService.saveChanged(access, copy, workoutsBefore);
+        // The plan's alone: whatever they aim for themselves in a week stays theirs, over it.
+        Map<Long, Map<Long, PlanTarget>> plans = programTargets.plansOf(List.of(copy.getId()));
+        programTargets.writePlan(copy.getId(), ProgramPlans.taken(copy, source, programTargets.plansOf(List.of(source.getId()))));
+        if (!contentChanged && !plans.equals(programTargets.plansOf(List.of(copy.getId())))) {
+            copy.markPlanChanged();
+        }
         return programService.single(access, person, copy);
     }
 

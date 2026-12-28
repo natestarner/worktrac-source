@@ -1,3 +1,5 @@
+import { stepAsDone } from '../../utils/stepAlternatives';
+
 // Is this routine of the person's own a copy of the shared routine behind `code`? (Duet loop 3, S5.)
 // Matched on the source's live link code (RoutineDto.sourceShareCode), so a copy reads "In your
 // routines" whatever it is now called. A list cached before that field existed (it is absent, not
@@ -28,7 +30,8 @@ export function routineFromShared(shared) {
   };
   const exercises = (shared?.exercises ?? []).map((step, i) => {
     const key = keyOf(step);
-    return {
+    // The plan's sets and reps, where the link shows them (V226). Never a weight.
+    return stepAsDone({
       id: `shared-${i}`,
       exerciseId: key,
       exerciseName: step.exerciseName,
@@ -39,7 +42,8 @@ export function routineFromShared(shared) {
       note: step.note,
       circuitId: step.circuitId ?? null,
       alternatives: (step.alternatives ?? []).map((other) => ({ exerciseId: keyOf(other), exerciseName: other.exerciseName, note: other.note })),
-    };
+      plan: step.plan ?? null,
+    });
   });
   const routine = {
     id: `shared-${shared?.code ?? ''}`,

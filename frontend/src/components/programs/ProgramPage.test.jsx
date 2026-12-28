@@ -138,7 +138,7 @@ it('swaps it every time by changing the program, for whoever may', async () => {
 
 it('says first that a week’s own targets go with the routine they were for', async () => {
   const legs = { week: 1, routineId: 1, name: 'Legs' };
-  await swapLegs([program({ editable: true, workouts: [{ id: 11, ...legs }, { id: 12, ...legs, week: 2, targets: [{ stepId: 9, targetReps: 8 }], ownTargets: true }] })]);
+  await swapLegs([program({ editable: true, workouts: [{ id: 11, ...legs }, { id: 12, ...legs, week: 2, targets: [{ stepId: 9, targetReps: 8 }] }] })]);
   expect(screen.getByRole('button', { name: /^Every time it comes up/ })).toHaveTextContent('Targets set for one week of Legs are removed.');
   expect(screen.getByRole('button', { name: /^Just this time/ })).not.toHaveTextContent('Targets');
 });

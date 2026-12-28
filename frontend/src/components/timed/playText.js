@@ -3,6 +3,7 @@
 
 import { formatRestTime } from '../../utils/datetime';
 import { formatTarget } from '../../utils/formatSet';
+import { shownPlayTarget } from '../../utils/planTargets';
 import { SEGMENT } from '../../utils/timedPlay';
 
 // What is on now: "Get ready", "Rest", or the step's exercise.
@@ -51,10 +52,9 @@ export function allChecked(view) {
   return !!view && view.people.length > 0 && view.people.every((id) => checked.has(String(id)));
 }
 
-// One person's own target for a step ("135 lb × 10"), or null.
+// One person's target for a step ("135 lb × 10"), the plan's reps where they have none of their own, or null.
 export function targetText(target, options) {
-  if (!target) return null;
-  return formatTarget({ targetWeight: target.weight, targetReps: target.reps, targetRepsMax: target.repsMax, targetUnit: target.unit }, options);
+  return target ? formatTarget(shownPlayTarget(target), options) : null;
 }
 
 // The short line the playing bar shows under the step: "0:42 left", "1:05 so far", "Paused".

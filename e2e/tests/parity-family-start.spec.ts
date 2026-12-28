@@ -24,7 +24,7 @@ function personPill(page: Page, name: string) {
 function watchRoutineLists(page: Page, routine: string) {
   const fetched = new Set<string>();
   page.on('response', async (response) => {
-    const match = response.url().match(/\/api\/people\/(\d+)\/routines$/);
+    const match = response.url().match(/\/api\/people\/(\d+)\/routines(?:\?programs=true)?$/);
     if (!match || response.request().method() !== 'GET' || !response.ok()) return;
     // A fetch the save cancelled has no body to read.
     const body = await response.text().catch(() => '');
@@ -135,7 +135,7 @@ forEachConnectivityMode<Record<string, never>>('a family routine starts for ever
 
   // Both runs reached the server: Nate's page for it says Sam did it too.
   afterReconnect: async (page) => {
-    await openTab(page, 'Routines', /\/app\/routines$/);
+    await openTab(page, 'Routines', /\/app\/routines(?:\?programs=true)?$/);
     await expect(page.getByText(/^Done today/)).toBeVisible({ timeout: 15000 });
     await chooseFromRoutineMenu(page, 'Family Night', 'View progress');
     const others = page.getByRole('region', { name: 'Who has it' });

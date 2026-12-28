@@ -1,6 +1,7 @@
 package com.worktrac.backend.program;
 
 import com.worktrac.backend.routine.ProgramStepTarget;
+import com.worktrac.backend.routine.ProgramTargets;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -40,6 +41,8 @@ public record ProgramRequest(
      *           that isn't in this program is a new one too, never an error, as for a routine's steps
      * @param targets this person's numbers for this workout alone (V223), by the routine's step ids; empty for
      *                the routine's own, null to leave what is there
+     * @param plan    a new workout's sets and reps (V227), when it is a copy of one in the program. On any other the
+     *                plan is what whoever plans it aims for, and this isn't read
      */
     public record Workout(
             Long id,
@@ -47,6 +50,8 @@ public record ProgramRequest(
             @Max(value = Program.WEEKS_MAX, message = "must be 52 or fewer") Integer week,
             @NotNull Long routineId,
             @Size(max = 100, message = "cannot hold more than 100 targets")
-            List<@NotNull @Valid ProgramStepTarget> targets) {
+            List<@NotNull @Valid ProgramStepTarget> targets,
+            @Size(max = 100, message = "cannot hold more than 100 targets")
+            List<ProgramTargets.@NotNull @Valid PlanStep> plan) {
     }
 }

@@ -294,7 +294,7 @@ function Program({ program, programs, fromLog, goBack, notices }) {
           slot={open.swap}
           routines={routines}
           onClose={close}
-          weekTargets={program.workouts.some((w) => w.routineId === open.swap.workout.routineId && w.targets?.length > 0)}
+          weekTargets={program.workouts.some((w) => w.routineId === open.swap.workout.routineId && (w.targets?.length > 0 || w.plan?.length > 0))}
           onOnce={(routine) => start(open.swap, routine)}
           onEvery={canChange ? (routine) => actions.swapEvery(open.swap, routine) : null}
         />

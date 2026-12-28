@@ -25,6 +25,7 @@ import ProgramWeeks, { SlotRow } from './ProgramWeeks';
 import { ProgramUpdateSheet } from './ProgramUpdate';
 import StartFor from './StartFor';
 import { programPath, sharedProgramPath } from './programRoutes';
+import { withWeekTargets } from '../../utils/programNumbers';
 import { programFacts, programFromShared, programPicture } from './sharedProgram';
 
 const START_OFFLINE = 'Starting a program needs a connection.';
@@ -54,14 +55,16 @@ function SharedProgram({ code, signedIn }) {
   const [search] = useSearchParams();
   const goBack = useGoBack(ROUTINES_PATH);
   const opened = shared && programFromShared(shared);
-  const workout = opened?.routines[Number(search.get('workout') ?? NaN)] ?? null;
+  // As it is that week, by the workout's place in the program.
+  const slot = opened?.program.workouts[Number(search.get('workout') ?? NaN)];
+  const workout = slot ? withWeekTargets(opened.routines[slot.routineId], slot) : null;
 
   // The week stays open under a workout: Back comes to the same place.
   const [weekNumber, setWeekNumber] = useState(1);
   const place = useRef(0);
   useEffect(() => {
     window.scrollTo(0, workout ? 0 : place.current);
-  }, [code, workout?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [code, slot?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
@@ -130,7 +133,7 @@ function Overview({ shared, opened, signedIn, weekNumber, onWeek, onLeave }) {
               exerciseById={exerciseById}
               onOpen={() => {
                 onLeave();
-                setSearch({ workout: slot.workout.routineId });
+                setSearch({ workout: slot.workout.id });
               }}
             />
           ))}

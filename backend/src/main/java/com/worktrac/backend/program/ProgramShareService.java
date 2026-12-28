@@ -8,8 +8,11 @@ import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.person.Person;
 import com.worktrac.backend.person.PersonService;
 import com.worktrac.backend.program.ProgramService.NewWorkout;
+import com.worktrac.backend.routine.PlanTarget;
 import com.worktrac.backend.routine.ProgramRoutines;
+import com.worktrac.backend.routine.ProgramTargets;
 import com.worktrac.backend.routine.Routine;
+import com.worktrac.backend.routine.RoutineExercise;
 import com.worktrac.backend.routine.ShareCodes;
 import com.worktrac.backend.routine.ShareLinkDto;
 import com.worktrac.backend.routine.SharedByName;
@@ -38,13 +41,16 @@ public class ProgramShareService {
     private final ProgramRepository programRepository;
     private final ProgramService programService;
     private final ProgramRoutines programRoutines;
+    private final ProgramTargets programTargets;
     private final PersonService personService;
     private final Clock clock;
     @PersistenceContext
     private EntityManager entityManager;
 
     public ProgramShareService(ProgramRepository programRepository, ProgramService programService,
-                               ProgramRoutines programRoutines, PersonService personService, Clock clock) {
+                               ProgramRoutines programRoutines, ProgramTargets programTargets,
+                               PersonService personService, Clock clock) {
+        this.programTargets = programTargets;
         this.programRepository = programRepository;
         this.programService = programService;
         this.programRoutines = programRoutines;
@@ -65,7 +71,7 @@ public class ProgramShareService {
                             "\"%s\" was given to you by your trainer, so a program with it in can't be shared.", routine.getName()));
                 });
         String code = claimCode(program);
-        return new ShareLinkDto(code, programRoutines.linkTo("/p/" + code));
+        return new ShareLinkDto(code, programRoutines.linkTo("/p/" + code), true);
     }
 
     /** Turns the link off. A program not shared stays not shared. One on Explore leaves it. */
@@ -83,6 +89,7 @@ public class ProgramShareService {
     // RoutineShareService#claimCode, which says why the entity is read again.
     private String claimCode(Program program) {
         if (program.getShareCode() == null) {
+            programRoutines.readyPlans(program.getWorkouts().stream().map(ProgramWorkout::getRoutine).distinct().toList());
             programRepository.claimShareCode(program.getId(), freshCode(), clock.instant());
             entityManager.refresh(program);
         }
@@ -130,13 +137,24 @@ public class ProgramShareService {
         List<Long> ids = program.getWorkouts().stream().map(workout -> workout.getRoutine().getId()).distinct().toList();
         String sharedBy = sharedBy(program, creator);
         Map<Long, SharedRoutineDto> routines = programRoutines.asShared(ids, sharedBy, creator);
+        Map<Long, Map<Long, PlanTarget>> plans = programTargets.plansOf(List.of(program.getId()));
         return new SharedProgramDto(program.getShareCode(), program.getName(), program.getNote(), program.getTimesAround(),
                 sharedBy,
                 creator.map(c -> new SharedRoutineDto.Creator(c.getKey(), c.getDisplayName(), c.getPhotoFocus())).orElse(null),
                 program.getWorkouts().stream()
-                        .map(workout -> new SharedProgramDto.Workout(workout.getWeek(), ids.indexOf(workout.getRoutine().getId())))
+                        .map(workout -> new SharedProgramDto.Workout(workout.getWeek(), ids.indexOf(workout.getRoutine().getId()),
+                                asSteps(workout.getRoutine(), plans.get(workout.getId()))))
                         .toList(),
                 ids.stream().map(routines::get).toList(), ProgramDto.weeksOf(program));
+    }
+
+    private static List<SharedProgramDto.Step> asSteps(Routine routine, Map<Long, PlanTarget> plan) {
+        if (plan == null) {
+            return null;
+        }
+        List<Long> places = routine.getExercises().stream().map(RoutineExercise::getId).toList();
+        return plan.entrySet().stream().map(step -> new SharedProgramDto.Step(places.indexOf(step.getKey()),
+                step.getValue().setCount(), step.getValue().sets())).toList();
     }
 
     private String sharedBy(Program program, Optional<Creator> creator) {
@@ -173,6 +191,7 @@ public class ProgramShareService {
         ProgramRoutines.Copier copier = programRoutines.copier(access, label);
         Program made = programService.createWithRoutines(access, copy, workouts,
                 (program, routine) -> copier.copyInto(program.getId(), person, routine));
+        programTargets.writePlan(made.getId(), ProgramPlans.taken(made, source, programTargets.plansOf(List.of(source.getId()))));
         return new AddSharedProgramResult(programService.single(access, person, made), false);
     }
 }

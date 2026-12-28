@@ -523,7 +523,7 @@ describe('RoutineBuilder: family routines', () => {
     managedByName: 'Nate',
     routineType: 'timed',
     exercises: [
-      { id: 51, exerciseId: 1, exerciseName: 'Barbell Bench Press', targetWeight: null, targetReps: 10, ownTarget: false },
+      { id: 51, exerciseId: 1, exerciseName: 'Barbell Bench Press', targetWeight: null, targetReps: 10, ownTarget: false, plan: { setCount: null, sets: [{ reps: 10, repsMax: null }] } },
       { id: 52, exerciseId: 3, exerciseName: 'Dumbbell Curl', targetWeight: 20, targetReps: 12, targetUnit: 'lb', ownTarget: true },
     ],
   };
@@ -638,7 +638,7 @@ describe('RoutineBuilder: family routines', () => {
 
   it('somebody else’s self-paced routine takes your own targets, with nothing of theirs in them', async () => {
     withEarlyAccess();
-    useRoutines.mockReturnValue(routinesAnswer({ routines: [push, { ...familyNight, routineType: 'standard' }], loading: false, refetch: vi.fn() }));
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [push, { ...familyNight, routineType: 'standard', exercises: familyNight.exercises.map((e) => ({ ...e, plan: null })) }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/12/edit');
     expect(screen.getByText('Nate manages this routine.', { exact: false })).toHaveTextContent('Open a step to set your targets.');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
@@ -648,13 +648,13 @@ describe('RoutineBuilder: family routines', () => {
     expect(saveRoutineTargets.mock.calls[0][2][0]).toMatchObject({ stepId: 51, targetReps: null, targetSetCount: 3 });
   });
 
-  it('saves only the person own targets, and the creator reps are never shown or saved', async () => {
+  it('shows the plan’s reps as the target, and saves only what the person typed', async () => {
     withEarlyAccess();
     renderAt('/app/routines/12/edit');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
     const group = screen.getByRole('group', { name: 'Your targets: Barbell Bench Press (1 of 2)' });
-    expect(within(group).getByText('Until you set your own, the player shows a dash here.')).toBeInTheDocument();
-    expect(within(group).getByLabelText('Target reps: Barbell Bench Press (1 of 2)')).not.toHaveAttribute('placeholder');
+    expect(within(group).getByText('The sets and reps are the plan’s. What you change here is only for you.')).toBeInTheDocument();
+    expect(within(group).getByLabelText('Target reps: Barbell Bench Press (1 of 2)')).toHaveValue('10');
     fireEvent.change(within(group).getByLabelText('Target weight: Barbell Bench Press (1 of 2)'), { target: { value: '42.5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saveRoutineTargets).toHaveBeenCalled());

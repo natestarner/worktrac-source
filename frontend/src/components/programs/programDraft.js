@@ -10,8 +10,11 @@
 //
 // `targets` are this person's own for that workout alone (utils/programNumbers.js), as ProgramDto sends them; empty
 // for the routine's. Undefined goes back absent, which leaves what the server has: none of their own yet, or a list
-// this device held before it knew of them. `planned` is somebody else's sets and reps there, to start theirs from,
-// and is never sent. A week's `name` and `note` are '' for none, and undefined in the same way.
+// this device held before it knew of them. `planned` is the sets and reps somebody else planned there
+// (utils/planTargets.js): shown under theirs, and sent only with a copy of the workout, which the server can't know
+// is one. A week's `name` and `note` are '' for none, and undefined in the same way.
+
+import { planBeneath } from '../../utils/planTargets';
 
 export const MAX_PROGRAM_WORKOUTS = 100;
 export const MAX_PROGRAM_WEEKS = 52;
@@ -25,7 +28,8 @@ export function draftFromProgram(program) {
     id: w.id,
     routineId: w.routineId,
     name: w.name,
-    ...(w.targets ? { [w.ownTargets ? 'targets' : 'planned']: w.targets } : {}),
+    ...(w.targets ? { targets: w.targets } : {}),
+    ...plannedIn(w),
   }));
   const words = (n) => {
     if (program && !program.weeks) return {};
@@ -46,6 +50,13 @@ export function draftFromProgram(program) {
     nextKey: rows.length + weekCount + 1,
   };
   return { ...draft, base: contentOf(draft) };
+}
+
+// A workout's plan at the steps where it is somebody else's (utils/planTargets.js#planBeneath).
+function plannedIn({ plan, targets }) {
+  const own = new Map((targets ?? []).map((t) => [t.stepId, t]));
+  const planned = (plan ?? []).filter((p) => planBeneath(own.get(p.stepId) ?? {}, p));
+  return planned.length > 0 ? { planned } : {};
 }
 
 // Kept on the device, so it can come from an older or a newer build.
@@ -92,6 +103,7 @@ export function programRequest(draft) {
         week: i + 1,
         routineId: r.routineId,
         ...(r.targets ? { targets: r.targets } : {}),
+        ...(r.id == null && r.planned ? { plan: r.planned } : {}),
       })),
     ),
     ...(draft.weeks.some((w) => w.name !== undefined) ? { weeks: weekWords(draft) } : {}),
@@ -111,6 +123,9 @@ const withWeeks = (draft, weeks) => ({ ...draft, weeks });
 /** A week's name or note ({ name } or { note }). */
 export const setWeekWords = (draft, weekKey, patch) =>
   withWeeks(draft, draft.weeks.map((w) => (w.key === weekKey ? { ...w, name: w.name ?? '', note: w.note ?? '', ...patch } : w)));
+
+/** Whether a workout has numbers of its own that week, whoever's. */
+export const hasOwnTargets = (row) => row.targets?.length > 0 || row.planned?.length > 0;
 
 /** This person's own targets for one workout; empty for the routine's. */
 export const setWorkoutTargets = (draft, key, targets) =>

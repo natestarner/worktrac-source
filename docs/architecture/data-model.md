@@ -583,8 +583,8 @@ person's targets on every routine, the creator's and trainer programs' included.
 old per-step targets in as the routine's own person's, so
 assigning a program, the builder and the Log screen's Target line all read one place. The DTO sends
 each person their own target; on a family routine somebody hasn't set targets on, it sends the
-reps kept on the step (`sharedReps`, its maker's) and never a weight, because a parent's weight is the wrong number for a
-child. An older build reads the same three fields it always did, so it already shows each person
+plan's reps (its maker's, kept on the step) and never a weight, because a parent's weight is the wrong number for a
+child. The whole plan, sets and ranges too, is beside them (`plan`, V226). An older build reads the same three fields it always did, so it already shows each person
 their own.
 
 **A different target each round (V176; Nate, Dec 25).** "95×12, 115×10, 135×8": rounds 2 and up are rows

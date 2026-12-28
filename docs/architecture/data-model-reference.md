@@ -693,15 +693,33 @@ timed and cardio steps in routines", Phase 2.
 - **`routine_step_targets` is the ONE home for targets, on every routine, and `RoutineTargets` the
   one class that writes them (`PersonService.remove`'s cleanup aside)** (creator's, trainer
   programs' and everyone else's). `routine_exercises`' old target columns were copied in once by
-  V139. Only `target_reps` is in use again, as `RoutineExercise.sharedReps`; don't read the others. `person_id` is a soft reference
+  V139. Only `target_reps` is in use again, as the first set of the plan (below); don't read the others. `person_id` is a soft reference
   (no FK: the step cascades, and `people` already reaches routines another way), so
   `PersonService.remove` deletes a removed person's targets itself.
-- **The DTO's target is the requesting person's effective target**: their own (`ownTarget: true`),
-  else on a family routine the step's `sharedReps` and never a weight (the plan's "Targets
-  someone hasn't set"). `sharedReps` follows its maker's own saves (`RoutineTargets#shareReps`); on a
-  step somebody else adds, they start as that person's. On the step because the maker may be a login
-  with no targets of its own, or be gone. The Log screen's Target line reads it unchanged, so every build shows each
-  person their own.
+- **The DTO's target is the requesting person's own** (`ownTarget: true`), else on a family routine the first reps of
+  the plan and never a weight, which is all a build from before plans reads.
+- **A plan's sets and reps (V226, V227; Nate, 2026-12-28: "Yes, show them as the target").** A family member, and
+  whoever added a routine or program from a link or Explore, aims for what its maker planned. Before, somebody with no
+  targets saw none, and a creator wrote "3 x 8" in the step note.
+  - **Where.** `PlanTarget` (a number of sets, and each set's reps or range, one entry where they are alike) on the
+    step: `routine_exercises.target_set_count`, `target_reps` and `target_reps_max` for the first set,
+    `routine_exercise_sets` for the later ones. A program's week: `program_workout_plan`. On the step, not the maker's
+    rows, because the maker may be a login with no targets, or be gone. **No weight column, on purpose.**
+  - **What moves it.** Saving the routine, or program, by whoever plans it (`PlanTarget#after`): numbers they now have
+    are the plan's, ones they took away leave it, ones they never had are left alone. Never `saveTargets`, a suggested
+    weight or "one more rep": those are a person's own progress. A step somebody adds is planned by them.
+  - **A copy keeps its creator's plan** under the person's own numbers, until they pass it on: a copy that is Family,
+    shared or in a shared program is planned by its owner. Builders say whose it is by comparing
+    (`planTargets.js#planBeneath`), so clearing your own shows the creator's again.
+  - **Links.** `routines.share_has_targets` says whether a link shows them. A link from before V226, or made by an app
+    whose sheet says they stay behind, never starts to: its sharer was told so. The app asks with `?targets=true`. The
+    creator can stop sharing and share again, which also offers them to whoever has a copy. A program's link always does.
+  - **Updates.** A change in the numbers alone moves `version` (`markPlanChanged`) without marking a copy as edited.
+  - **In the app** `utils/planTargets.js` puts them on the step with `planTarget`, and everything downstream reads a
+    Target. The exceptions are all about not passing them off as done: Log starts at last time (`openingTarget`), the
+    Watch is sent `reps: null` in `aims` where there is one, the timed player keeps them in `target.plan` so the review
+    asks (an older follower's too), and nothing offers more than them.
+  - A run still records only what was the person's own (`routine_run_targets`).
 - **A different target each round (V176, `routine_step_target_sets`).** One row per later round:
   `step_target_id`, `position` (2 and up; "position", not "round", because a self-paced step's sets can
   use the same rows), and a weight, reps, both or neither. Having any is what "different each round"
@@ -952,9 +970,8 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
   bodyweight or timed exercise, else not recorded. **Never their last set** (Nate, Dec 11, after
   TestFlight: filling numbers in from History "is more hurtful than helpful"; `lastSetOn` was
   removed). Never another person's
-  target, and never the creator's reps a family routine hands someone with none (`ownTarget: false`):
-  `playSteps.js` drops those, so the player shows nothing for that person (Duet run, Dec 8: Max was
-  saved Nate's 10 reps and earned a PR for them).
+  target, and never the plan's reps: `playSteps.js` keeps those apart (`target.plan`), so the player shows
+  them and the review asks (Duet run, Dec 8: Max was saved Nate's 10 reps and earned a PR for them).
 - **An unknown number is MARKED, never required (the review hand-off, Nate, Dec 11).** Save always
   saves: a round left with no weight saves weight 0 + `weightNotRecorded`, with no reps reps 0 +
   `repsNotRecorded` (`timedReview.js#rowSet`). Never a plain 0 for an unknown (a failed set, or
@@ -997,8 +1014,8 @@ Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design
 - **The Family switch's absence is explained**: where members can't see each other
   (`membersSeeEveryone === false`), the builder says "Family routines need {Member} privacy set to
   Shared" instead of the switch silently missing.
-- **A family routine's own targets never show the creator's numbers**: no placeholder, and the hint
-  says the player shows a dash until you set your own (matches the player).
+- **The builder's boxes show the plan's sets and reps** where a person has none, with a line saying they are the
+  plan's. A weight typed beside them leaves them so; typing over the reps makes the whole target theirs.
 - **The player expands rounds into one step per round** (`playSteps.js`, the player hand-off), so
   each round is its own row in the review, its own set and its own idempotency key.
 - **`api/routines.js` names every field it sends** (`routineBody`): a new request field must be

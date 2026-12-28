@@ -18,6 +18,16 @@ const kept = (over, l, options) => rememberedWeights(targetAtLine(routine(over),
 const STEP = { weightStep: 2.5, loadType: 'external' };
 const easy = (over, l, options = STEP) => easyEnough(targetAtLine(routine(over), l), l, options);
 
+describe('a routine whose reps somebody else planned', () => {
+  const plan = { setCount: null, sets: [{ reps: 15, repsMax: 20 }] };
+  it('keeps the weights, never the plan’s reps, and offers nothing over the plan', () => {
+    const l = line([[25, 15], [25, 15]]);
+    expect(kept({ ownTarget: false, plan }, l)).toEqual({ from: { weight: null, reps: null, unit: null }, to: LB(25) });
+    expect(easy({ ownTarget: false }, l)).not.toBeNull();
+    expect(easy({ ownTarget: false, plan }, l)).toBeNull();
+  });
+});
+
 describe('the weights kept for next time', () => {
   it('are the ones used, never the reps', () => {
     expect(kept({}, line([[25, 12], [25, 11]]))).toEqual({ from: { weight: null, reps: null, unit: null }, to: LB(25) });

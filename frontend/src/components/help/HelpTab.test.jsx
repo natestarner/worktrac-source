@@ -224,7 +224,7 @@ describe('HelpTab timed routines', () => {
     renderHelp('#routines');
     expect(screen.getByRole('heading', { name: 'Timed routines' })).toBeInTheDocument();
     expect(screen.getByText(/There is no rest after the last step/)).toBeInTheDocument();
-    expect(screen.getByText(/you see a dash, never anyone\s+else.s\s+numbers/)).toBeInTheDocument();
+    expect(screen.getByText(/you see the ones planned in the routine, or a dash\s+where none are, and never anyone else.s weight/)).toBeInTheDocument();
     expect(screen.getByText(/one clock runs for everyone/)).toBeInTheDocument();
     expect(screen.getByText(/keeps going in the mini player at the bottom of every page/)).toBeInTheDocument();
     expect(screen.getByText(/Countdown you skipped, or any step left in its first 5 seconds, counts as skipped/)).toBeInTheDocument();

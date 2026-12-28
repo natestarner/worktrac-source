@@ -14351,6 +14351,16 @@ p.household-plates-note + .household-plates {
   white-space: nowrap;
 }
 
+/* A weight with a rep range, on a tile too narrow for both: "40lb×" over "12–15", never cut off. */
+.player--crowd .player-lane-value--parts {
+  white-space: normal;
+}
+
+.player-lane-value--parts > span {
+  display: inline-block;
+  white-space: nowrap;
+}
+
 .player--crowd .player-lane:has(.player-lane-check) .player-lane-avatar {
   display: none;
 }

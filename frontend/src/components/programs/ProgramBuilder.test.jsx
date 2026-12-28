@@ -135,7 +135,7 @@ it('names a week, and gives one workout targets of its own', async () => {
 it("puts a workout's targets back to the routine's", async () => {
   const theirs = [{ stepId: 10, targetWeight: null, targetReps: 5, targetRepsMax: null, targetUnit: null, targetSets: null, targetSetCount: 4 }];
   updateProgram.mockResolvedValue(PROGRAM);
-  listPrograms.mockResolvedValue([{ ...PROGRAM, weeks: [], workouts: [{ ...PROGRAM.workouts[0], targets: theirs, ownTargets: true }, PROGRAM.workouts[1]] }]);
+  listPrograms.mockResolvedValue([{ ...PROGRAM, weeks: [], workouts: [{ ...PROGRAM.workouts[0], targets: theirs }, PROGRAM.workouts[1]] }]);
   open('/app/routines/program/3/edit');
   fireEvent.click(await screen.findByRole('button', { name: 'Details: Legs (week 1, 1 of 1)' }));
   fireEvent.click(button(/^Targets for week 1/));
@@ -146,6 +146,30 @@ it("puts a workout's targets back to the routine's", async () => {
   fireEvent.click(button('Save'));
   await waitFor(() => expect(updateProgram).toHaveBeenCalled());
   expect(updateProgram.mock.calls[0][2].workouts[0].targets).toEqual([]);
+});
+
+it('a week somebody else planned shows its sets and reps, which stay under a person’s own', async () => {
+  updateProgram.mockResolvedValue(PROGRAM);
+  listRoutines.mockResolvedValue([{ ...routine(1, 'Legs'), exercises: [{ id: 10, exerciseId: 1, exerciseName: 'Row', plan: { setCount: 3, sets: [{ reps: 8 }] } }] }, routine(2, 'Push')]);
+  const plan = [{ stepId: 10, setCount: 2, sets: [{ reps: 6, repsMax: 8 }] }];
+  listPrograms.mockResolvedValue([{ ...PROGRAM, weeks: [], workouts: [{ ...PROGRAM.workouts[0], targets: null, plan }, PROGRAM.workouts[1]] }]);
+  open('/app/routines/program/3/edit');
+  fireEvent.click(await screen.findByRole('button', { name: 'Details: Legs (week 1, 1 of 1)' }));
+  fireEvent.click(button(/^Targets for week 1/));
+  fireEvent.click(button(/^Exercise.*2 sets · 6–8 reps, only this week/));
+  const weight = screen.getByRole('textbox', { name: /^Target weight: / });
+  fireEvent.change(weight, { target: { value: '95' } });
+  fireEvent.blur(weight);
+  fireEvent.click(button('Done'));
+  expect(button(/^Exercise.*2 sets · 95 lb × 6–8, only this week/)).toBeInTheDocument();
+  fireEvent.click(button('Same as the program'));
+  expect(button(/^Exercise.*2 sets · 6–8 reps, only this week/)).toBeInTheDocument();
+  fireEvent.click(button('Done'));
+  fireEvent.click(button('Save'));
+  await waitFor(() => expect(updateProgram).toHaveBeenCalled());
+  const [saved] = updateProgram.mock.calls[0][2].workouts;
+  expect(saved.targets).toEqual([]);
+  expect(saved).not.toHaveProperty('plan');
 });
 
 it('keeps everything when a save is refused with no connection', async () => {

@@ -21,7 +21,13 @@ export function programFromShared(shared) {
     name: shared.name,
     note: shared.note,
     timesAround: shared.timesAround,
-    workouts: shared.workouts.map((w, id) => ({ id, week: w.week, routineId: w.routine, name: routines[w.routine].name })),
+    workouts: shared.workouts.map((w, id) => ({
+      id,
+      week: w.week,
+      routineId: w.routine,
+      name: routines[w.routine].name,
+      plan: w.plan?.map(({ step, ...plan }) => ({ stepId: routines[w.routine].exercises[step]?.id, ...plan })), // V227
+    })),
     weeks: shared.weekNames, // absent from a server before names
     mine: null,
   };

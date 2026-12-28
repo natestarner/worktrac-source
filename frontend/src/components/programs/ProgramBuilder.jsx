@@ -44,6 +44,7 @@ import {
   dropRow,
   duplicateWeek,
   filledWeeks,
+  hasOwnTargets,
   isProgramDraftDirty,
   isUsableProgramDraft,
   moveToWeek,
@@ -416,11 +417,11 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
           <div className="routine-menu" role="group" aria-label={`Options for ${nameOf(row)}`}>
             <MenuRow
               label="Swap for another routine"
-              hint={(row.targets ?? row.planned)?.length > 0 ? 'Its own targets are removed.' : null}
+              hint={hasOwnTargets(row) ? 'Its own targets are removed.' : null}
               onClick={() => setOpen({ swap: row.key })}
             />
             {several && <MenuRow label="Move to another week" onClick={() => setOpen({ move: row.key })} />}
-            {rowRoutine?.exercises.length > 0 && (several || row.targets?.length > 0) && (
+            {rowRoutine?.exercises.length > 0 && (several || hasOwnTargets(row)) && (
               <MenuRow label={`Targets for week ${rowWeek + 1}`} hint="Sets, reps and weight, only here." onClick={() => setOpen({ targets: row.key })} />
             )}
             {rowRoutine && rowRoutine.editable !== false && (
@@ -442,7 +443,8 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
           title={nameOf(row)}
           weekName={`week ${rowWeek + 1}`}
           routine={rowRoutine}
-          targets={row.targets ?? row.planned}
+          targets={row.targets}
+          plan={row.planned}
           exerciseOf={(id) => exerciseById.get(id)}
           defaultUnit={account?.defaultUnit}
           onChange={(targets) => onChange((d) => setWorkoutTargets(d, row.key, targets))}
@@ -511,7 +513,7 @@ function WorkoutRow({ row, name, position, exercise, onOpen, onStep }) {
           <ExerciseThumb exercise={exercise} />
           <span className="routine-step-text">
             <span className="routine-step-name">{name}</span>
-            {row.targets?.length > 0 && <span className="routine-step-summary">Its own targets</span>}
+            {hasOwnTargets(row) && <span className="routine-step-summary">Its own targets</span>}
           </span>
           <IconChevronRight size={18} className="routine-step-chevron" />
         </button>

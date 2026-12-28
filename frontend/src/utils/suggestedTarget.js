@@ -16,6 +16,7 @@ import { stepTarget } from './timedSteps';
 //   - Nothing on a harder day or after a long break. Huddle never suggests going down.
 //   - A range of reps ("6 to 8") is climbed first: only the TOP of it in every set is a reason to go up, always by
 //     weight, and the new weight starts at the bottom of the range again. One more rep is what a range is for.
+//   - Never from a plan's reps (planTargets.js): the plan says what comes next.
 //   - One target for every set. Where the sets differ there is no single number to offer.
 //
 // Not for an assisted machine, whose number is help: more of it is easier.
@@ -29,7 +30,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 // and to are { weight, reps, unit }, with `repsMax` for a range.
 export function suggestTarget({ target, lastSession, weightStep, unit, loadType, now = Date.now() }) {
   const [aim] = target?.sets ?? [];
-  if (!aim || target.differ || isAssistedLoad(loadType)) return null;
+  if (!aim || target.differ || target.plan || isAssistedLoad(loadType)) return null;
   const from = { weight: Number(aim.targetWeight), reps: aim.targetReps, unit: aim.targetUnit || 'lb' };
   const range = aim.targetRepsMax == null ? null : { repsMax: aim.targetRepsMax };
   const wanted = range?.repsMax ?? from.reps;

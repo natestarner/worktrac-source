@@ -4,6 +4,7 @@ import { withWeekTargets } from '../../utils/programNumbers';
 import { writtenStep } from '../../utils/stepAlternatives';
 import { SetTargets, TimedTargets } from '../routines/StepTargets';
 import {
+  aimedRow,
   draftFromRoutine,
   setRowRange,
   setRowRoundTarget,
@@ -22,24 +23,26 @@ import { MenuRow } from './ProgramSheets';
 // it says something else than the routine, and the routine's again when it says the same, so changing the routine
 // later changes every week that didn't ask for its own.
 //
-// `targets` are what stands there now, or somebody else's to start from; `onChange` gets this person's, for the draft.
-export default function WorkoutNumbers({ title, weekName, routine, targets, exerciseOf, defaultUnit, onChange, onClose }) {
+// `targets` are this person's own there, and `onChange` gets them, for the draft. `plan` is what somebody else planned
+// for that week, which shows where they have none and stays when theirs go.
+export default function WorkoutNumbers({ title, weekName, routine, targets, plan, exerciseOf, defaultUnit, onChange, onClose }) {
   const plain = { ...routine, exercises: routine.exercises.map((step) => ({ ...writtenStep(step), chosen: null })) };
   const usual = new Map(stepTargetsOf(draftFromRoutine(plain), defaultUnit).map((t) => [t.stepId, JSON.stringify(t)]));
-  const [draft, setDraft] = useState(() => draftFromRoutine(withWeekTargets(plain, targets)));
+  const [draft, setDraft] = useState(() => draftFromRoutine(withWeekTargets(plain, { targets, plan })));
   const [openKey, setOpenKey] = useState(null);
 
   const theirs = (d) => stepTargetsOf(d, defaultUnit).filter((t) => JSON.stringify(t) !== usual.get(t.stepId) && aims(t));
   const changed = new Set(theirs(draft).map((t) => t.stepId));
+  const planned = new Set((plan ?? []).map((t) => t.stepId));
 
   const change = (fn) => {
     const next = fn(draft);
     setDraft(next);
     onChange(theirs(next));
   };
-  // Back to the routine's own: at one step, or all of them.
+  // Back to the routine's own, or the program's for that week: at one step, or all of them.
   const reset = (key = null) => {
-    const { rows } = draftFromRoutine(plain);
+    const { rows } = draftFromRoutine(withWeekTargets(plain, { plan }));
     change((d) => ({ ...d, rows: d.rows.map((r) => (key == null || r.key === key ? rows.find((o) => o.stepId === r.stepId) : r)) }));
   };
 
@@ -50,7 +53,9 @@ export default function WorkoutNumbers({ title, weekName, routine, targets, exer
     const fields = targetFieldsFor(exerciseOf(row.exerciseId) ?? {});
     return fields.weight || fields.reps || (!timed && roundsAt(draft, row) < 2);
   };
-  const text = (row) => (timed ? timedTargetText : stepTargetText)(row, exerciseOf(row.exerciseId), roundsAt(draft, row));
+  const text = (row) => (timed ? timedTargetText : stepTargetText)(aimedRow(row), exerciseOf(row.exerciseId), roundsAt(draft, row));
+
+  const isThisWeeks = (row) => changed.has(row.stepId) || (planned.has(row.stepId) && aimedRow(row).planTarget === true);
 
   const open = openKey == null ? null : draft.rows.find((r) => r.key === openKey);
   if (open) {
@@ -86,7 +91,7 @@ export default function WorkoutNumbers({ title, weekName, routine, targets, exer
                 setOpenKey(null);
               }}
             >
-              Same as the routine
+              {planned.has(open.stepId) ? 'Same as the program' : 'Same as the routine'}
             </Button>
           )}
           <Button variant="primary" className="step-editor-done" onClick={() => setOpenKey(null)}>
@@ -105,8 +110,8 @@ export default function WorkoutNumbers({ title, weekName, routine, targets, exer
             key={row.key}
             label={exerciseOf(row.exerciseId)?.name ?? 'Exercise'}
             hint={
-              <span className={changed.has(row.stepId) ? 'program-numbers-own' : undefined}>
-                {[text(row) ?? 'No target', changed.has(row.stepId) && 'only this week'].filter(Boolean).join(', ')}
+              <span className={isThisWeeks(row) ? 'program-numbers-own' : undefined}>
+                {[text(row) ?? 'No target', isThisWeeks(row) && 'only this week'].filter(Boolean).join(', ')}
               </span>
             }
             onClick={() => setOpenKey(row.key)}
@@ -116,7 +121,7 @@ export default function WorkoutNumbers({ title, weekName, routine, targets, exer
       <div className="step-editor-buttons">
         {changed.size > 0 && (
           <Button variant="secondary" onClick={() => reset()}>
-            Same as the routine
+            {planned.size > 0 ? 'Same as the program' : 'Same as the routine'}
           </Button>
         )}
         <Button variant="primary" className="step-editor-done" onClick={onClose}>

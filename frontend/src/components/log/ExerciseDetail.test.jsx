@@ -289,6 +289,18 @@ describe('ExerciseDetail with a self-paced target', () => {
     await seeded({ weight: 50, reps: 12 });
   });
 
+  // Nate, 2026-12-28: "Log still starts at what each person last did, or at the plan's reps the first time."
+  it('shows a plan’s reps, and starts at last time, or at the plan’s the first time', async () => {
+    const plan = { count: 3, sets: [t(null, 6)], differ: false, plan: true };
+    const { unmount } = renderExerciseDetail({ target: plan });
+    expect(await screen.findByText('6 reps')).toBeInTheDocument();
+    await seeded({ weight: 50, reps: 10 });
+    unmount();
+    getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+    renderExerciseDetail({ target: plan });
+    await seeded({ weight: null, reps: 6 });
+  });
+
   // Suggested weights (utils/suggestedTarget.js has the rule; LogTab moves the target).
   describe('after every planned set was hit last time', () => {
     const onRaiseTarget = vi.fn();

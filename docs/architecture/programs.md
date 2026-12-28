@@ -94,8 +94,9 @@ being cut down: "Easy week", and 4 × 6–8 in week 1 where week 4 is 2 × 8 and
 - They sit on the workout and not the week, because a routine can come twice in one week.
 - **The plan already says what changes**, so a step with a week's targets offers no heavier weight, and the timed
   review doesn't keep its weights for next time. Both write the routine's target, which other weeks go back to.
-- Each person has their own rows. Somebody else in the program sees the planner's sets and reps in the plan, and is
-  held to neither.
+- Each person has their own rows. The sets and reps of whoever plans the program are also the week's plan
+  (`program_workout_plan`, V227): the Target of anybody else doing it who has no reps of their own, in the family or
+  from a link (Nate, 2026-12-28). The rules are a routine's, in `data-model-reference.md`, "A plan's sets and reps".
 - The target of the day is still written down when a run opens (`routine_run_targets`), from the week's numbers.
 - A run says which workout it is (`programWorkoutId`), so the server can tell. An older app doesn't, and does the
   routine with its usual targets.

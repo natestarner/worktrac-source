@@ -46,7 +46,13 @@ describe('ShareSheet', () => {
     open();
     expect(await screen.findByLabelText('Routine link')).toHaveTextContent(LINK.url);
     expect(shareRoutine).toHaveBeenCalledWith(7, 5);
-    expect(screen.getByText(/Not your history or\s+targets/)).toBeInTheDocument();
+    expect(screen.getByText(/sets and reps, times and step notes\. Not your history or weights\./)).toBeInTheDocument();
+  });
+
+  it('says an older link does not show sets and reps, and how to get one that does', async () => {
+    shareRoutine.mockResolvedValue({ ...LINK, targets: false });
+    open();
+    expect(await screen.findByText(/it doesn’t show your sets and reps\. For one that does, stop sharing, then share it again\./)).toBeInTheDocument();
   });
 
   it('says the link is not ready, with Try again, when turning it on fails', async () => {

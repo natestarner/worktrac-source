@@ -122,8 +122,8 @@ public class Routine {
     //
     // shareCode: the code in /r/{code}, null when not shared. Set by RoutineShareService only; Stop
     // sharing clears it and sharing again makes a new one, so a stopped link never comes back.
-    // version: goes up when the routine's own content changes (RoutineService#update), never for
-    // targets or list order. The source* fields are set once, by Add, on the copy: where it came
+    // version: goes up when the routine's own content or its plan's sets and reps change
+    // (RoutineService#update), never for anyone's own targets or list order. The source* fields are set once, by Add, on the copy: where it came
     // from, the label it was added under, and that routine's version then. Copy to sets only the
     // routine (markCopyOf), so a source with no version is a trainer's or parent's copy. None is a
     // foreign key (V153 says why); a missing source only means no updates.
@@ -133,6 +133,11 @@ public class Routine {
     @JdbcTypeCode(SqlTypes.TIMESTAMP)
     @Column(name = "shared_at")
     private Instant sharedAt;
+
+    // Whether the link shows the plan's sets and reps (V226). A link from before them never does: whoever
+    // sent it was told it didn't.
+    @Column(name = "share_has_targets", nullable = false)
+    private boolean shareHasTargets;
 
     @Column(name = "version", nullable = false)
     private int version = 1;
@@ -342,10 +347,21 @@ public class Routine {
         return sharedAt;
     }
 
-    /** Shares under a new code, or (null) stops sharing. The two always change together. */
-    public void setShare(String code, Instant at) {
+    /** Shares under a new code. The three always change together. */
+    void setShare(String code, Instant at, boolean targets) {
         this.shareCode = code;
-        this.sharedAt = code == null ? null : at;
+        this.sharedAt = at;
+        this.shareHasTargets = targets;
+    }
+
+    /** Whether its link showed the plan's sets and reps is kept: it says whether the copies made from it have them. */
+    void stopSharing() {
+        this.shareCode = null;
+        this.sharedAt = null;
+    }
+
+    public boolean isShareHasTargets() {
+        return shareHasTargets;
     }
 
     public int getVersion() {
@@ -358,6 +374,11 @@ public class Routine {
         if (sourceRoutineId != null) {
             this.editedSinceCopy = true;
         }
+    }
+
+    /** Only the plan's sets and reps changed. A copy isn't "edited" for it: whoever has it still has their own targets. */
+    public void markPlanChanged() {
+        this.version++;
     }
 
     public Long getSourceRoutineId() {

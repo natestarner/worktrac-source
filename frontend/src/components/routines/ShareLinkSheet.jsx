@@ -19,7 +19,7 @@ import { IconCopy } from '../shared/icons';
 // over toasts.
 //
 // `preview(code)`: what the link shows, so the sharer sees it before sending it (SharePreview). `visibility`: the
-// line that says what goes with it, and what doesn't.
+// line that says what goes with it, and what doesn't, or a function of the link.
 export default function ShareLinkSheet({ name, thing, onShare, onStop, onClose, preview, visibility }) {
   const { pending, run } = useGatedMutation();
   const [link, setLink] = useState(null);
@@ -124,7 +124,7 @@ export default function ShareLinkSheet({ name, thing, onShare, onStop, onClose, 
           </>
         )}
         {link && preview(link.code)}
-        <p className="share-sheet-visibility">{visibility}</p>
+        <p className="share-sheet-visibility">{typeof visibility === 'function' ? visibility(link) : visibility}</p>
         {link && (
           <Button variant="danger" onClick={stop} disabled={pending} className="share-sheet-stop">
             Stop sharing

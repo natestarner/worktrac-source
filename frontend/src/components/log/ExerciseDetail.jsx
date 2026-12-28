@@ -94,6 +94,7 @@ import {
 } from '../../utils/distance';
 import { bestInUnit, distancePrHint } from '../../utils/distancePrHint';
 import { formatSetSpaced, formatTarget, sameTarget } from '../../utils/formatSet';
+import { openingTarget } from '../../utils/planTargets';
 import { formatStepTarget, setsLabel, targetForNextSet } from '../../utils/timedSteps';
 import CappedSetPills from './CappedSetPills';
 import { shortPersonName } from '../../utils/shortPersonName';
@@ -903,8 +904,11 @@ export default function ExerciseDetail({
     summary || noneEarlier
       ? computePrefillDraft(startSession, startingSets(displaySets, startSession), defaultUnit, earlierNumbers, distanceStyle)
       : null;
-  // A set with a target starts at its target, every time; only its blanks come from the above.
-  const prefill = prefillWithTarget(usual, targetForNextSet(target, targetSetsLogged), defaultUnit);
+  // A set with a target of theirs starts at it, every time; only its blanks come from the above. A plan's reps only
+  // open it for somebody who has never done the exercise, which this waits to be sure of.
+  const hasHistory = usual == null || [earlierNumbers.counted, ...(startSession?.sets ?? [])].some((s) => s && isWorkingSet(s) && !s.repsNotRecorded);
+  const nextTarget = openingTarget(target, targetForNextSet(target, targetSetsLogged), hasHistory);
+  const prefill = prefillWithTarget(usual, nextTarget, defaultUnit);
 
   // The "Last time" card's other view: the earlier session holding this exercise's volume record.
   // Checked against history's like lastSession is, ranked in one merged kind like the volume prior.

@@ -37,6 +37,10 @@ import java.util.List;
  * <p>{@code targetSetCount} (V180) is how many sets the person plans on a self-paced routine, or null for no
  * number. Only ever their own: on a family routine nobody is shown another person's.
  *
+ * <p>{@code plan} (V226) is the sets and reps the routine itself asks for, the same for everyone. The app shows them
+ * as the target of a person with none of their own (utils/planTargets.js); the three target fields only ever carry
+ * the first set's reps of it, and on a Family routine alone, for a build from before it.
+ *
  * <p>{@code alternatives} (V182) are the exercises that can stand in for this one, each with its own note.
  * {@code chosen} (V183) is the one the requesting person does instead, or null when they do the step's own;
  * it may be none of the alternatives (one taken off the routine stays with whoever does it).
@@ -55,7 +59,7 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                                  String section, List<TargetSet> targetSets, Integer targetSetCount,
                                  List<Alternative> alternatives, Chosen chosen,
                                  List<ExerciseTarget> alternativeTargets, String trackingType, Long circuitId,
-                                 Integer targetRepsMax) {
+                                 Integer targetRepsMax, PlanTarget plan) {
 
     public record Alternative(Long exerciseId, String exerciseName, String note, String trackingType) {
     }
@@ -117,6 +121,7 @@ public record RoutineExerciseDto(Long exerciseId, String exerciseName,
                 others.stream().filter(target -> !target.isEmpty()).map(ExerciseTarget::from).toList(),
                 step.getExercise().getTrackingType(),
                 circuit == null ? null : circuit.getId(),
-                repsMax);
+                repsMax,
+                step.getPlan());
     }
 }

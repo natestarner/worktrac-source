@@ -38,19 +38,27 @@ public class RoutineExercise {
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
 
-    // ── A family routine's reps, for anyone who hasn't set a target (V175) ─────────────────────
+    // ── The plan's sets and reps (V175, V226), for anyone who hasn't set a target ──────────────
     //
-    // Everyone's own targets live in routine_step_targets (RoutineTargets). On a family routine,
-    // somebody with none of their own is shown these: the reps its maker planned, never a weight.
-    // They used to be read off the routine's person's targets, which stopped working when every
-    // family routine came to belong to the account's primary person. Written only by RoutineTargets,
-    // and meaningless while the routine isn't Family. (The column is V77's; its target_weight and
-    // target_unit are still unused.)
+    // Everyone's own targets live in routine_step_targets (RoutineTargets). These are what the routine
+    // was planned with, never a weight: a family's, and what a link, Explore and a copy carry. Written only
+    // by a save of the routine (RoutineTargets#writePlan), an Add and an update. The first set is these two
+    // columns, which are all a build from before V226 knows; the later ones are rows, where the sets
+    // differ. (target_reps is V77's column; its target_weight and target_unit are still unused.)
     @Column(name = "target_reps")
     private Integer sharedReps;
 
     @Column(name = "target_reps_max")
     private Integer sharedRepsMax;
+
+    @Column(name = "target_set_count")
+    private Integer planSetCount;
+
+    // SUBSELECT, for the alternatives' reason below.
+    @OneToMany(mappedBy = "step", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("position ASC")
+    @Fetch(FetchMode.SUBSELECT)
+    private List<RoutineExerciseSet> laterSets = new ArrayList<>();
 
     // ── Section (V147): warm-up and cool-down play once, main plays every round ─────────────────
     public static final String WARMUP = "warmup";
@@ -167,9 +175,32 @@ public class RoutineExercise {
         return sharedRepsMax;
     }
 
-    void setSharedReps(Integer reps, Integer repsMax) {
-        this.sharedReps = reps;
-        this.sharedRepsMax = repsMax;
+    /** The sets and reps the routine plans here, or null for none. */
+    public PlanTarget getPlan() {
+        List<PlanTarget.Reps> sets = new ArrayList<>();
+        if (sharedReps != null || !laterSets.isEmpty()) {
+            sets.add(new PlanTarget.Reps(sharedReps, sharedRepsMax));
+            laterSets.forEach(set -> sets.add(set.getReps()));
+        }
+        return PlanTarget.orNone(planSetCount, sets);
+    }
+
+    void setPlan(PlanTarget plan) {
+        List<PlanTarget.Reps> sets = plan == null ? List.of() : plan.sets();
+        this.planSetCount = plan == null ? null : plan.setCount();
+        this.sharedReps = sets.isEmpty() ? null : sets.getFirst().reps();
+        this.sharedRepsMax = sets.isEmpty() ? null : sets.getFirst().repsMax();
+        // In place, by position, as RoutineStepTarget#setLaterSets does and says why.
+        laterSets.removeIf(set -> set.getPosition() > sets.size());
+        for (int i = 1; i < sets.size(); i++) {
+            int position = i + 1;
+            RoutineExerciseSet row = laterSets.stream().filter(set -> set.getPosition() == position).findFirst().orElse(null);
+            if (row == null) {
+                row = new RoutineExerciseSet(this, position);
+                laterSets.add(row);
+            }
+            row.setReps(sets.get(i));
+        }
     }
 
     public StepSettings getSettings() {

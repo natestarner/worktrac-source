@@ -385,8 +385,9 @@ export function setCountOf(step) {
 //   { count, sets, differ }
 // `count` is the number of sets or null (above); `sets` one { targetWeight, targetReps, targetUnit } per
 // set, or the one that is for every set, with the top of a range of reps as `targetRepsMax` (V221). Each holds only what the exercise asks for (targetFieldsFor), so a
-// target can be a number of sets and nothing more (a plank). Someone else's is never a target: a family
-// routine sends a person with none of their own its creator's reps, with `ownTarget: false`.
+// target can be a number of sets and nothing more (a plank). `plan: true` where the reps are the plan's and not the
+// person's own (planTargets.js, which put them on the step). A step it hasn't been through says `ownTarget: false`
+// with the creator's reps on it, as a family routine has sent them to older builds: those are no target.
 //
 // A hold's time (`targetSeconds`) is the step's own, so it is there for everyone, with or without a target of
 // theirs: the time the routine gives it, which is all "0:45" on somebody's plan ever meant.
@@ -413,7 +414,7 @@ export function stepTarget(step, exercise, rounds = 1) {
   const each = ifDiffering(targetsFor(theirs, count)?.map(asked));
   const sets = each ?? [asked(theirs)];
   if ((count == null || rounds > 1) && sets.every((set) => formatTarget(set) == null)) return null;
-  return { count, sets, differ: each != null };
+  return { count, sets, differ: each != null, ...(step.planTarget ? { plan: true } : {}) };
 }
 
 // How long a self-paced routine says to hold a step (or run, or row), or null. Only for an exercise measured in
@@ -446,7 +447,7 @@ export function stepTargetText(step, exercise, rounds = 1) {
   return [target.count != null && rounds < 2 ? setsLabel(target.count) : null, formatTarget(target.sets[0])].filter(Boolean).join(' · ');
 }
 
-// What a routine's own page says a person aims for at a timed step, or null: only their own (stepTarget says why).
+// What a routine's own page says a person aims for at a timed step, or null.
 export function timedTargetText(step, exercise, rounds) {
   return step.ownTarget === false ? null : targetText(step, exercise, rounds);
 }

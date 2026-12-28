@@ -112,6 +112,11 @@ public class ProgramRoutines {
         return shareService.creatorOf(createdByUserId);
     }
 
+    /** Before the program gets a link, which shows its routines' sets and reps too ({@link RoutineService#readyPlan}). */
+    public void readyPlans(Collection<Routine> routines) {
+        routines.forEach(routineService::readyPlan);
+    }
+
     /**
      * These routines as a program's page shows them to anyone with its link, by id. Never with a code: a
      * routine in it may have a link of its own, which is its owner's to hand out.
@@ -121,7 +126,7 @@ public class ProgramRoutines {
         Map<Long, String> imageKeys = imageRepository.forExercises(RoutineShareService.exerciseIds(routines));
         Map<Long, ExerciseMuscles> muscles = shareService.musclesOf(routines);
         return routines.stream().collect(Collectors.toMap(Routine::getId,
-                routine -> shareService.toShared(routine, null, sharedBy, creator, imageKeys, muscles)));
+                routine -> shareService.toShared(routine, null, true, sharedBy, creator, imageKeys, muscles)));
     }
 
     /**
@@ -140,7 +145,7 @@ public class ProgramRoutines {
         }
 
         public Routine copyInto(Long programId, Person person, Routine source) {
-            Routine copy = shareService.copyOf(access, source, person, label, own);
+            Routine copy = shareService.copyOf(access, source, person, label, own, true);
             copy.livesIn(programId);
             shareService.save(access, source, copy);
             return copy;
@@ -148,7 +153,7 @@ public class ProgramRoutines {
 
         /** Makes a copy in the program match its source again ({@link RoutineUpdateService}). */
         public void update(Routine copy, Routine source) {
-            updateService.take(access, copy, source, own);
+            updateService.take(access, copy, source, own, true);
         }
     }
 
@@ -160,7 +165,10 @@ public class ProgramRoutines {
         for (Routine routine : routineRepository.findWithStepsByIdIn(ids)) {
             Hibernate.initialize(routine.getCircuits());
             Hibernate.initialize(routine.getTags());
-            routine.getExercises().forEach(step -> Hibernate.initialize(step.getAlternatives()));
+            routine.getExercises().forEach(step -> {
+                Hibernate.initialize(step.getAlternatives());
+                step.getPlan();
+            });
         }
     }
 
@@ -170,7 +178,7 @@ public class ProgramRoutines {
 
     /** What {@link Copier#update} would change in a copy, counted: its exercises added, taken out, changed or moved. */
     public RoutineChangeCounts changeCounts(Routine copy, Routine source) {
-        return RoutineChangeCounts.of(RoutineChanges.between(copy, source));
+        return RoutineChangeCounts.of(RoutineChanges.between(copy, source, true));
     }
 
     /** Every routine that lives inside the program, before the program itself goes. */

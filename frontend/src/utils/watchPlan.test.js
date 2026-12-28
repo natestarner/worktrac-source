@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { stepAsDone } from './stepAlternatives';
 import { runsOnWatch, watchExercises, watchPerson } from './watchPlan';
 
 const person = { id: 7, name: 'Sam', weightIncrement: '5.0', durationIncrementSeconds: 10 };
@@ -111,6 +112,14 @@ it('sends how many sets a target is and what each starts from, in this household
   expect(hold).toMatchObject({ target: '3 sets', sets: 3, aims: [{ weight: null, reps: null }] });
   expect(theirs.target).toBeNull();
   expect(theirs.sets).toBeUndefined();
+});
+
+// Shown to everyone; filled in only where there is no last time (Nate, 2026-12-28), as on the Log screen.
+it('sends a plan’s reps as the target, and starts from them only an exercise never done', () => {
+  const plan = { setCount: 3, sets: [{ reps: 6, repsMax: 8 }] };
+  const steps = (over) => build({ routines: [{ ...routine, exercises: [{ id: 11, exerciseId: 1, ownTarget: false, plan }].map((s) => stepAsDone(s)) }], ...over }).routines[0].steps[0];
+  expect(steps()).toMatchObject({ target: '3 sets · 6–8 reps', sets: 3, aims: [{ weight: null, reps: null }] });
+  expect(steps({ history: [] })).toMatchObject({ target: '3 sets · 6–8 reps', sets: 3, aims: [{ weight: null, reps: 6 }] });
 });
 
 it('sends a superset’s rounds as each exercise’s sets, and which steps to go around', () => {

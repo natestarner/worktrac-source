@@ -126,6 +126,11 @@ public class RoutineStepTarget {
         return targetWeight == null && targetReps == null && setCount == null && laterSets.isEmpty();
     }
 
+    /** Its sets and reps, without the weight, or null when it has neither. */
+    PlanTarget plan() {
+        return PlanTarget.of(setCount, laterSets.isEmpty() ? List.of(firstSet()) : everySet());
+    }
+
     TargetValues firstSet() {
         return new TargetValues(targetWeight, targetReps, targetRepsMax, targetUnit);
     }

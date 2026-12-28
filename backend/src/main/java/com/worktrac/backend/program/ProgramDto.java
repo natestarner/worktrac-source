@@ -40,18 +40,17 @@ public record ProgramDto(Long id, String name, String note, int timesAround, boo
     }
 
     /**
-     * @param own        whether its routine lives only in this program, and so isn't on the Routines list
-     * @param targets    the numbers this workout has of its own (V223), which stand in for the routine's; null for none
-     * @param ownTargets whether they are this person's, or somebody else's sets and reps standing in
+     * @param own     whether its routine lives only in this program, and so isn't on the Routines list
+     * @param targets this person's own numbers for this workout (V223), which stand in for the routine's; null for none
+     * @param plan    the sets and reps the program itself asks for in it (V227), for everyone doing it; null for none
      */
     public record Workout(Long id, int week, Long routineId, String name, String routineType, boolean own,
-                          List<ProgramStepTarget> targets, boolean ownTargets) {
+                          List<ProgramStepTarget> targets, List<ProgramTargets.PlanStep> plan) {
 
-        static Workout from(ProgramWorkout workout, ProgramTargets.Planned planned) {
+        static Workout from(ProgramWorkout workout, List<ProgramStepTarget> targets, List<ProgramTargets.PlanStep> plan) {
             return new Workout(workout.getId(), workout.getWeek(), workout.getRoutine().getId(),
                     workout.getRoutine().getName(), workout.getRoutine().getRoutineType(),
-                    workout.getRoutine().getProgramId() != null, planned == null ? null : planned.steps(),
-                    planned != null && planned.own());
+                    workout.getRoutine().getProgramId() != null, targets, plan);
         }
     }
 

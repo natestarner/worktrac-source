@@ -3,11 +3,12 @@ import { apiClient } from './client';
 // Sharing a routine by link, the public shared page, Add, and Explore (Duet loop 2). Every write is
 // online-only (useGatedMutation); none of these is replayed from the outbox.
 
-// Shares the routine, or answers with its link when it is already shared: { code, url }. The url is
+// Shares the routine, or answers with its link when it is already shared: { code, url, targets }. The url is
 // built by the server from this environment's web address (inside the app the page's own origin is
-// capacitor://localhost, which nobody else can open).
+// capacitor://localhost, which nobody else can open). `targets` says that this app's sheet tells the sharer the sets
+// and reps go too; the answer's says whether they do, which an older link's never do.
 export function shareRoutine(personId, routineId) {
-  return apiClient.post(`/api/people/${personId}/routines/${routineId}/share`);
+  return apiClient.post(`/api/people/${personId}/routines/${routineId}/share?targets=true`);
 }
 
 export function stopSharingRoutine(personId, routineId) {

@@ -162,7 +162,6 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
         assertThat(made.get("workouts").get(0).get("targets").isNull()).isTrue();
         assertThat(made.get("workouts").get(2).get("targets").isNull()).isTrue();
         assertThat(numbers(made, 1)).containsExactly("5 sets 145.0 x 4-6", "3 sets 95.0 x 10-null");
-        assertThat(made.get("workouts").get(1).get("ownTargets").asBoolean()).isTrue();
         // The routine itself is as it was.
         assertThat(send(HttpMethod.GET, routines(nate), null).get(0).get("exercises").get(0).get("targetWeight").asInt()).isEqualTo(135);
 
@@ -194,15 +193,16 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("somebody else doing it sees the sets and reps, never the weight, until they have their own")
+    @DisplayName("somebody else doing it is shown the plan's sets and reps, never the weight, and has their own apart")
     void anotherPerson() throws Exception {
         JsonNode made = send(HttpMethod.POST, programs(nate), program(List.of(workout(1, List.of(at(bench, target("145", 4, 6, 5))))), null));
         send(HttpMethod.POST, program(nate, made) + "/start", Map.of("personIds", List.of(nate, sam)));
 
         JsonNode theirs = send(HttpMethod.GET, programs(sam), null).get(0);
-        assertThat(numbers(theirs, 0)).containsExactly("5 sets null x 4-6");
-        assertThat(theirs.get("workouts").get(0).get("ownTargets").asBoolean()).isFalse();
-        // Shown, never aimed for: Sam's own target in the routine stands.
+        assertThat(theirs.get("workouts").get(0).get("targets").isNull()).isTrue();
+        assertThat(theirs.get("workouts").get(0).get("plan").toString())
+                .isEqualTo("[{\"stepId\":" + bench + ",\"setCount\":5,\"sets\":[{\"reps\":4,\"repsMax\":6}]}]");
+        // The plan's, never what they aimed for: Sam's own target in the routine stands.
         long workout = made.get("workouts").get(0).get("id").asLong();
         send(HttpMethod.PUT, "/api/people/" + sam + "/routines/" + upper + "/targets", Map.of("targets", List.of(at(bench, target("45", 12, null, 2)))));
         assertThat(aimedFor(run(sam, workout), bench)).containsExactly("45.00 x 12-null");
@@ -210,7 +210,10 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
         Map<String, Object> own = workout(1, List.of(at(bench, target("65", 8, null, 3))));
         own.put("id", theirs.get("workouts").get(0).get("id").asLong());
         assertThat(numbers(send(HttpMethod.PUT, program(sam, made), program(List.of(own), null)), 0)).containsExactly("3 sets 65.0 x 8-null");
-        assertThat(numbers(send(HttpMethod.GET, programs(nate), null).get(0), 0)).containsExactly("5 sets 145.0 x 4-6");
+        JsonNode natesNow = send(HttpMethod.GET, programs(nate), null).get(0);
+        assertThat(numbers(natesNow, 0)).containsExactly("5 sets 145.0 x 4-6");
+        // Sam isn't the one planning it.
+        assertThat(natesNow.get("workouts").get(0).get("plan").get(0).get("setCount").asInt()).isEqualTo(5);
 
         send(HttpMethod.DELETE, "/api/people/" + sam, null);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM program_workout_targets WHERE person_id = ?", Integer.class, sam)).isZero();

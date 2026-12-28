@@ -241,6 +241,11 @@ public class Program {
         return weeks;
     }
 
+    /** Only its plan's sets and reps changed (Routine#markPlanChanged, which says why a copy isn't edited). */
+    void markPlanChanged() {
+        this.version++;
+    }
+
     void setWeeks(Map<Integer, ProgramWeek> next) {
         weeks.keySet().retainAll(next.keySet());
         weeks.putAll(next);

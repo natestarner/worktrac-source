@@ -4,6 +4,7 @@ import { FIELD_LIMITS } from './fieldLimits';
 import { formatSetSpaced, sameTarget } from './formatSet';
 import { formatDateLabel, toLocalDateStr } from './datetime';
 import { isWorkingSet, lbE7 } from './formulas';
+import { withPlan } from './planTargets';
 import { carriedTarget, writtenStep } from './stepAlternatives';
 import { DAY_MS, LONG_BREAK_DAYS, suggestTarget } from './suggestedTarget';
 import { editLine, shownReps, shownWeight } from './timedReview';
@@ -48,7 +49,7 @@ const asValue = ({ targetWeight, targetReps, targetRepsMax, targetUnit }) => ({
 export function targetAtLine(routine, line, keeps = null) {
   const step = writtenStep(routine?.exercises?.find((s) => s.id != null && sameId(s.id, line.stepId)));
   if (!step || step.weekTarget) return null;
-  if (sameId(step.exerciseId, line.exerciseId)) return step.ownTarget === false ? NONE : fieldsOf(step);
+  if (sameId(step.exerciseId, line.exerciseId)) return { ...(step.ownTarget === false ? NONE : fieldsOf(step)), ...(withPlan(step).planTarget ? { plan: true } : {}) };
   const theirs = step.alternativeTargets?.find((t) => sameId(t.exerciseId, line.exerciseId));
   if (theirs) return fieldsOf(theirs);
   const again = [...(step.alternatives ?? []), step.chosen, keeps?.[line.stepId]].some((e) => sameId(e?.exerciseId, line.exerciseId));
@@ -60,7 +61,7 @@ function fieldsOf(t) {
   return t.targetSets?.length > 0 ? { ...value, sets: t.targetSets } : value;
 }
 
-const withoutCarried = ({ carried: _carried, ...target }) => target;
+const withoutCarried = ({ carried: _carried, plan: _plan, ...target }) => target;
 
 // The same target with the weights used in it, or null when that changes nothing. A round with no weight of its own
 // (skipped, or left blank) is planned as it was, or like the others where they all agree.
@@ -118,9 +119,10 @@ export function easyEnough(target, line, { weightStep, loadType }) {
 
 const plannedReps = (target) => target.reps ?? target.carried?.targetReps ?? null;
 
-// Every round done, at one weight, with its reps in: what either offer goes by. `heavier` is one step up.
+// Every round done, at one weight, with its reps in: what either offer goes by. `heavier` is one step up. Null where
+// the reps are the plan's (planTargets.js): the plan says what comes next.
 function atOneWeight(target, { rounds, timed }, { weightStep, loadType }) {
-  if (!target || target.sets || timed || isAssistedLoad(loadType) || !(weightStep > 0) || !rounds.every(isOn)) return null;
+  if (!target || target.sets || target.plan || timed || isAssistedLoad(loadType) || !(weightStep > 0) || !rounds.every(isOn)) return null;
   const weights = new Set(rounds.map((row) => Number(shownWeight(row))));
   const [weight] = weights;
   const reps = rounds.map(shownReps);

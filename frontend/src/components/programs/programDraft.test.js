@@ -160,21 +160,26 @@ it('never reads a draft another build kept in a shape it does not know', () => {
 
 describe('week names and targets of their own', () => {
   const TARGETS = [{ stepId: 5, targetReps: 5, targetSetCount: 5 }];
+  const PLAN = [{ stepId: 5, setCount: 5, sets: [{ reps: 5, repsMax: null }] }]; // the same numbers, as the plan has them
   const NAMED = {
     ...PROGRAM,
     weeks: [{ week: 2, name: 'Easy week', note: null }],
-    workouts: [{ ...PROGRAM.workouts[0], targets: TARGETS, ownTargets: true }, { ...PROGRAM.workouts[1], targets: TARGETS, ownTargets: false }, PROGRAM.workouts[2]],
+    workouts: [{ ...PROGRAM.workouts[0], targets: TARGETS, plan: PLAN }, { ...PROGRAM.workouts[1], targets: null, plan: PLAN }, PROGRAM.workouts[2]],
   };
 
   it('saves back what it was opened with, and never somebody else’s targets', () => {
     const draft = draftFromProgram(NAMED);
     expect(isProgramDraftDirty(draft)).toBe(false);
-    expect(draft.weeks[0].rows[1].planned).toEqual(TARGETS);
+    expect(draft.weeks[0].rows[0]).not.toHaveProperty('planned');
+    expect(draft.weeks[0].rows[1].planned).toEqual(PLAN);
     expect(programRequest(draft)).toMatchObject({
       weeks: [{ week: 2, name: 'Easy week', note: null }],
       workouts: [{ id: 11, week: 1, routineId: 1, targets: TARGETS }, { id: 12, week: 1, routineId: 2 }, { id: 13, week: 2, routineId: 1 }],
     });
     expect(programRequest(draft).workouts[1]).not.toHaveProperty('targets');
+    // A copy of the week is new to the server, so it brings the plan along.
+    const twice = programRequest(duplicateWeek(draft, draft.weeks[0].key)).workouts;
+    expect(twice.map((w) => w.plan)).toEqual([undefined, undefined, undefined, PLAN, undefined]);
   });
 
   it('says nothing of names a list from before them knew nothing of, until one is given', () => {

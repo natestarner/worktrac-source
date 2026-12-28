@@ -732,7 +732,12 @@ export default function HelpTab() {
           when you get to it, and everyone doing the routine sees it.
         </p>
         <p>
-          Targets belong to one person. Someone else in the same routine sets their own, from its{' '}
+          The sets and reps you plan are part of the routine. Anyone else doing it, on a family routine or a
+          copy they added from your link, sees them as their Target until they set reps of their own. Log still
+          starts at what they did last time, or at the planned reps the first time. Weights are never shared.
+        </p>
+        <p>
+          Targets you set belong to you alone. Someone else in the same routine sets their own, from its{' '}
           <T>&#8943;</T> menu, and never sees yours. <ChipWait />
         </p>
 
@@ -849,9 +854,10 @@ export default function HelpTab() {
           and its card is marked <strong>Shared</strong> while the link is on. The share sheet shows
           exactly what the link shows, step notes included, before you send it.{' '}
           <T>Copy link</T> copies it, and <T>Share</T> (on a phone) opens your phone&rsquo;s share sheet.
-          Anyone with the link sees the routine&rsquo;s name, what kind of workout it is, its exercises, their times and step notes,
+          Anyone with the link sees the routine&rsquo;s name, what kind of workout it is, its exercises, their sets, reps, times and step notes,
           and &ldquo;Shared by&rdquo; with your first name and last initial. Nothing else of yours: not
-          your history, your targets, your own tags or anyone else in your household. <ChipWait />
+          your history, your weights, your own tags or anyone else in your household. A link you made before
+          links showed sets and reps goes on without them; stop sharing and share again for one that does. <ChipWait />
         </p>
         <p>
           Someone without Huddle taps <T>Add this routine</T>, which signs them up and brings them back
@@ -960,8 +966,8 @@ export default function HelpTab() {
           <p>
             Each step also has your own targets: the weight and reps you&rsquo;re aiming for (just a weight, on
             a timed exercise you hold a weight for). On a family routine everyone sets their own, and whoever
-            manages it sets the times. With no targets of your own you see a dash, never anyone else&rsquo;s
-            numbers.
+            manages it sets the times. With no reps of your own you see the ones planned in the routine, or a dash
+            where none are, and never anyone else&rsquo;s weight. The review still asks for the reps you did.
           </p>
           <p>
             Going heavier as you go? In a circuit with two or more rounds, open a step and turn on{' '}
@@ -2841,7 +2847,8 @@ function ProgramsHelp() {
       <p>
         A week can have a name and a short note, such as &ldquo;Easy week&rdquo;: tap <T>&#8943;</T> beside it. To go
         lighter or heavier in one week only, tap a workout there and then <T>Targets for week 4</T>. Exercises you
-        leave alone keep the routine&rsquo;s usual targets, and other weeks don&rsquo;t change.
+        leave alone keep the routine&rsquo;s usual targets, and other weeks don&rsquo;t change. Whoever else does the program
+        sees that week&rsquo;s sets and reps too, never your weights.
       </p>
       <p>
         <T>Start program</T> asks who&rsquo;s doing it and which week to start at. Everyone keeps their own place.{' '}

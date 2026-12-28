@@ -86,6 +86,7 @@ import {
 import {
   addRowAlternative,
   appendExercises,
+  aimedRow,
   checkedExerciseId,
   chooseRowExercise,
   clearRowTarget,
@@ -1033,7 +1034,8 @@ function StepRow({ row, index, total, rounds, exercise, doing, orLine, name, loc
   // Two rows for one exercise are otherwise the same to a screen reader: the position tells them apart.
   const position = `${name} (${index + 1} of ${total})`;
   const setTime = timed && needsTime(row);
-  const summary = [timed ? stepSummary(row, doing, rounds) : stepTargetText(row, doing, rounds), row.note?.trim() ?? ''].filter(Boolean).join(' · ');
+  const aimed = aimedRow(row);
+  const summary = [timed ? stepSummary(aimed, doing, rounds) : stepTargetText(aimed, doing, rounds), row.note?.trim() ?? ''].filter(Boolean).join(' · ');
   const rest = timed && !lastInSection && row.restAfterSeconds > 0 ? `Rest ${formatRestTime(row.restAfterSeconds)}` : null;
 
   function handleKeyDown(event) {

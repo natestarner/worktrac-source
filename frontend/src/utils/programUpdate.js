@@ -12,6 +12,7 @@ export function programUpdateGroups(update) {
     ...update.routines.map((r) => ({ kind: 'changed', name: r.name, details: [countsText(r.changes), r.edited && EDITED].filter(Boolean) })),
     ...merged(update.workouts),
     ...(update.weeks ?? []).map((w) => ({ kind: 'changed', name: `Week ${w.week}`, details: [weekWords(w)] })),
+    (update.targetWeeks ?? []).length > 0 && { kind: 'changed', name: 'Sets and reps', details: [weeksText(update.targetWeeks)] },
     ...update.reorderedWeeks.map((week) => ({ kind: 'moved', name: `Week ${week}`, details: ['In a new order'] })),
   ].filter(Boolean);
   return UPDATE_GROUPS.map((group) => ({ ...group, rows: rows.filter((row) => row.kind === group.kind) })).filter(

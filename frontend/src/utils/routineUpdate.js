@@ -1,5 +1,5 @@
 import { formatRestTime } from './datetime';
-import { SECTION_NAMES, circuitName, countsSets, repeatsText, restAfterCircuit, restText as restWords, roundRestOf } from './timedSteps';
+import { SECTION_NAMES, circuitName, countsSets, repeatsText, restAfterCircuit, restText as restWords, roundRestOf, setsLabel } from './timedSteps';
 
 // The words for "Pat S. updated this routine": what changed on the routine a copy was made from
 // (RoutineUpdateDto, GET .../update). The server sends facts (a field, its value before and after); the
@@ -49,10 +49,10 @@ function typeText(type) {
   return type === 'timed' ? 'Timed' : 'Self-paced';
 }
 
-// Its settings on one line ("0:45 · Rest 0:15"), and a note, which can be long, and each alternative on
-// lines of their own.
+// Its settings on one line ("0:45 · Rest 0:15"), and its sets and reps, a note, which can be long, and each
+// alternative on lines of their own.
 function stepLines(details, circuits) {
-  const alone = (d) => d.field === 'note' || d.field.startsWith('alternative');
+  const alone = (d) => d.field === 'note' || d.field === 'targets' || d.field.startsWith('alternative');
   const settings = details.filter((d) => !alone(d)).map((d) => (d.field === 'circuit' ? circuitDetail(d, circuits) : stepDetail(d))).filter(Boolean).join(' · ');
   return [settings, ...details.filter(alone).map(stepDetail)].filter(Boolean);
 }
@@ -60,6 +60,7 @@ function stepLines(details, circuits) {
 function stepDetail({ field, from, to }) {
   if (field === 'time') return from == null ? timeText(to) : change(timeText(from), timeText(to));
   if (field === 'rest') return from == null ? `Rest ${restText(to)}` : `Rest ${change(restText(from), restText(to))}`;
+  if (field === 'targets') return to == null ? 'No sets or reps now' : from == null ? targetsText(to) : change(targetsText(from), targetsText(to));
   if (field === 'section') return `In the ${(SECTION_NAMES[to] ?? SECTION_NAMES.main).toLowerCase()}`;
   if (field === 'position') return `Now step ${to}`;
   if (field === 'note') return to == null ? 'Note removed' : `Note: ${to}`;
@@ -132,6 +133,13 @@ function circuitDetail({ from, to }, { now, then }) {
   if (isLoose(after)) return now[Number(from)]?.name ? `Not in ${now[Number(from)].name} now` : null;
   if (after.exercises === 1 && !after.circuit.name?.trim()) return 'On its own now';
   return after.name ? `In ${after.name}` : null;
+}
+
+// The server's "4x6-8", "3x12,10,8", "3x" or "x10" (PlanTarget#text) as the Target says it: "4 sets · 6–8 reps".
+function targetsText(text) {
+  const [sets, reps] = text.split('x');
+  const words = [Number(sets) > 0 && setsLabel(Number(sets)), reps && `${reps.split(',').map((r) => r.replace('-', '–') || '–').join(', ')} ${reps === '1' ? 'rep' : 'reps'}`];
+  return words.filter(Boolean).join(' · ');
 }
 
 function timeText(time) {

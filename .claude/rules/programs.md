@@ -39,13 +39,14 @@ Story, words and reasons: `docs/architecture/programs.md`. Behind `EarlyAccessFe
 
 - **`utils/programNumbers.js#routineForSlot` is the one place a week's targets go over the routine's.** Log, the
   player, its review, the Watch and the routine's page all read the routine through it.
-- **Someone else's numbers are never a person's target**: `ownTargets` false only shows them in the plan. The server
-  holds a run to the person's own too (`ProgramTargets.forRun`).
+- **A week's `targets` are the person's own, its `plan` (V227) everybody's**, sets and reps only. The plan is the Target
+  where they have no reps of their own, in the week or the routine (`planTargets.js`). The server holds a run to the
+  person's own (`ProgramTargets.forRun`).
 - A step with `weekTarget` never offers "Try …", never asks for "1 more rep for a PR", and keeps no weights from the
   review: a light week's numbers must not become the routine's.
 - Swapping a routine out drops the targets its weeks had (they are for its exercises); the row that does it says so.
 - **Null `weeks` or `targets` in a save keeps them** (older apps); `[]` clears them. Only who may edit the program sets
-  them. Names and notes travel by link and update; targets never do, as with any routine.
+  them. Names, notes and the plan travel by link and update; nobody's own targets or weights do.
 
 ## Sharing, Explore, updates
 

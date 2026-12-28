@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
 
 /**
@@ -148,18 +149,32 @@ public class RoutineTargets {
         return Own.of(targetRepository.findByPersonId(personId));
     }
 
+    /** The sets and reps this person aims for at each step, by step: what {@link #writePlan} compares. */
+    public Map<Long, PlanTarget> setsAndReps(Person person, Routine routine) {
+        Map<Long, PlanTarget> theirs = new HashMap<>();
+        Own.of(targetRepository.findForRoutine(person.getId(), routine.getId())).byStep().forEach((stepId, target) -> {
+            if (target.plan() != null) {
+                theirs.put(stepId, target.plan());
+            }
+        });
+        return theirs;
+    }
+
     /**
-     * The reps a family routine shows anyone with no target of their own
-     * ({@link RoutineExercise#getSharedReps}) become the ones just written for {@code person}. Never the
-     * weight. Called when they are the maker's own ({@code all}: the routine was just made or shared, or
-     * it is the maker who saved), and otherwise only for steps nobody has planned yet ({@code added}).
+     * The routine's own sets and reps ({@link RoutineExercise#getPlan}) become the ones just written for
+     * {@code person}, at the steps that are theirs to plan. Never the weight.
+     *
+     * <p>⚠️ Only ever called by a save of the routine itself, or by sharing it. "Your targets" and a suggestion
+     * taken on Log move one person's own and nothing here: until V226 "Try one more rep" quietly moved what the whole
+     * family was shown.
+     *
+     * @param before {@link #setsAndReps} from before the save ({@link PlanTarget#after})
      */
-    public void shareReps(Person person, Routine routine, boolean all, Set<Long> added) {
-        Map<Long, RoutineStepTarget> theirs = Own.of(targetRepository.findForRoutine(person.getId(), routine.getId())).byStep();
+    public void writePlan(Person person, Routine routine, Map<Long, PlanTarget> before, Predicate<RoutineExercise> plans) {
+        Map<Long, PlanTarget> now = setsAndReps(person, routine);
         for (RoutineExercise step : routine.getExercises()) {
-            if (all || added.contains(step.getId())) {
-                RoutineStepTarget target = theirs.get(step.getId());
-                step.setSharedReps(target == null ? null : target.getTargetReps(), target == null ? null : target.firstSet().repsMax());
+            if (plans.test(step)) {
+                step.setPlan(PlanTarget.after(step.getPlan(), before.get(step.getId()), now.get(step.getId())));
             }
         }
     }
@@ -377,8 +392,13 @@ public class RoutineTargets {
                 values.add(new StepValues(mine.firstSet(), mine.everySet(), noNumberAsZero(mine.getSetCount())));
             } else if (i < sourceSteps.size()) {
                 RoutineExerciseDto step = sourceSteps.get(i);
-                values.add(StepValues.of(TargetValues.of(step.targetWeight(), step.targetReps(), step.targetRepsMax(), step.targetUnit()),
-                        step.targetSets(), noNumberAsZero(step.targetSetCount())));
+                // With none of their own, the original's person saw the plan's.
+                PlanTarget plan = step.ownTarget() ? null : step.plan();
+                values.add(plan == null
+                        ? StepValues.of(TargetValues.of(step.targetWeight(), step.targetReps(), step.targetRepsMax(), step.targetUnit()),
+                                step.targetSets(), noNumberAsZero(step.targetSetCount()))
+                        : new StepValues(plan.sets().isEmpty() ? TargetValues.NONE : plan.values().getFirst(), plan.values(),
+                                noNumberAsZero(plan.setCount())));
             } else {
                 values.add(StepValues.UNNAMED);
             }
