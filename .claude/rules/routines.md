@@ -131,7 +131,7 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **A target is per exercise** (`routine_step_targets.exercise_id`, V184; null: the step's own). With none for a
   chosen exercise, sets and reps carry, **weight never**, reps never between a hold and reps.
 - **`utils/stepAlternatives.js` is the only place that puts a choice on a step.** Screens that run a routine read
-  `stepAsDone` / `routineAsDone`; the builder reads `writtenStep`. The DTO's old fields stay the step's own.
+  `stepAsDone` / `routineAsDone`; the builder reads `writtenStep`. An alternative's note replaces the step's (`noteFor`). The DTO's old fields stay the step's own.
 - The DTO shows a person's own target, else on a family routine `sharedReps` (its maker's), never a weight.
 - Sharing places a row on every other list; unsharing deletes them. `person_id` is a soft reference, so
   `PersonService.remove` cleans up targets and positions. `created_by_user_id` is cleared before a

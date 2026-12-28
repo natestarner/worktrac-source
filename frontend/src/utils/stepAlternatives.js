@@ -28,6 +28,15 @@ export const asInstead = ({ exerciseId, exerciseName, trackingType }) => ({ exer
 
 export const hasAlternatives = (step) => (writtenStep(step)?.alternatives?.length ?? 0) > 0;
 
+/**
+ * The tip for an exercise done at a step: its own, where the routine gives it one, else the step's. "Hands on the
+ * floor" is wrong under an incline push-up. A step's tip can be its sets and reps, so it stays where there is no other.
+ */
+export function noteFor(step, exerciseId) {
+  const other = step?.alternatives?.find((a) => same(a.exerciseId, exerciseId));
+  return other?.note?.trim() || step?.note || null;
+}
+
 /** What the person does at a step when they don't swap: their choice, else the routine's exercise. */
 export function standingChoice(step) {
   const written = writtenStep(step);
@@ -44,6 +53,7 @@ export function stepAsDone(step, today = null) {
     ...asInstead(instead),
     ...targetInstead(written, instead),
     insteadOf: { exerciseId: written.exerciseId, exerciseName: written.exerciseName },
+    note: noteFor(written, instead.exerciseId),
     written,
   };
 }
@@ -155,7 +165,8 @@ export function shownStep(run, index, personIds) {
     if (doing[personId].target) targets[personId] = doing[personId].target;
     else delete targets[personId];
   }
-  return { ...step, ...most, insteadOf: same(most.exerciseId, step.exerciseId) ? null : step.exerciseName, targets, doing };
+  const note = noteFor(step, most.exerciseId);
+  return { ...step, ...most, note, insteadOf: same(most.exerciseId, step.exerciseId) ? null : step.exerciseName, targets, doing };
 }
 
 /** The run with one person doing `instead` at these steps. */
