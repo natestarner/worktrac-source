@@ -451,7 +451,7 @@ describe('LogTab routine nav button placement', () => {
           routineMovedFrom: { key: 'r', index: 0, path: '/app/log/exercise/1' }, ...over,
         });
       const open = (state) => {
-        useRoutines.mockReturnValue({ routines: [targeted], loading: false, isFetching: false, fetchedAfterMount: true });
+        useRoutines.mockReturnValue(routinesAnswer({ routines: [targeted], loading: false, isFetching: false, fetchedAfterMount: true }));
         useAppState.mockReturnValue(state);
         return render(logRoutesFor());
       };
