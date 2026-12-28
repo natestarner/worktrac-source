@@ -417,7 +417,7 @@ class MemberPermissionsTest extends AbstractIntegrationTest {
         }
 
         @Test
-        void theOwnersTagsStayVisibleToAPrivateMember() throws Exception {
+        void theOwnersTagsAreListedForAPrivateMemberOnceTheyAreOnTheirThings() throws Exception {
             setVisibility(false);
 
             mockMvc.perform(post("/api/tags")
@@ -426,7 +426,33 @@ class MemberPermissionsTest extends AbstractIntegrationTest {
                             .content(objectMapper.writeValueAsString(Map.of("name", "Week 1 block"))))
                     .andExpect(status().isOk());
 
-            assertThat(tagNames(memberToken)).contains("Week 1 block");
+            assertThat(tagNames(ownerToken)).contains("Week 1 block");
+            assertThat(tagNames(memberToken)).doesNotContain("Week 1 block");
+
+            // Typed by the member themselves: saved like any other, and theirs to see from then on.
+            long exerciseId = json(mockMvc.perform(get("/api/exercises").header("Authorization", bearer(memberToken))))
+                    .get(0).get("id").asLong();
+            JsonNode saved = json(mockMvc.perform(put("/api/people/" + memberPersonId + "/exercises/" + exerciseId + "/tags")
+                            .header("Authorization", bearer(memberToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("tags", List.of("week 1 block", "Mine")))))
+                    .andExpect(status().isOk()));
+            assertThat(saved.get("tags")).hasSize(2);
+            saved.get("tags").forEach(tag -> assertThat(tag.get("deletable").asBoolean()).isFalse());
+            assertThat(tagNames(memberToken)).containsExactlyInAnyOrder("Mine", "Week 1 block");
+            assertThat(tagNames(memberTokenForNewPerson("Imogen"))).isEmpty();
+        }
+
+        // Where everyone sees everyone the list is the household's, as it always was.
+        @Test
+        void aFamilysTagListIsShared() throws Exception {
+            setVisibility(true);
+            mockMvc.perform(post("/api/tags")
+                            .header("Authorization", bearer(ownerToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("name", "Garage days"))))
+                    .andExpect(status().isOk());
+            assertThat(tagNames(memberToken)).contains("Garage days");
         }
 
         private List<String> tagNames(String token) throws Exception {

@@ -89,6 +89,30 @@ test.describe('Numbers typed on Log', () => {
     await expect(page.getByText('140 lb × 8').first()).toBeVisible();
   });
 
+  // The placeholders above the button went away when the summary answered, on an exercise never logged, and
+  // the button moved up 97px under the tap (nightly, 2026-12-27).
+  test('Log set stays put while a new exercise finishes loading, and a tap on it counts', async ({ page, request }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(/\/api\/people\/.*\/summary\b/, async (route) => { await held; await route.fallback(); });
+    await registerHousehold(page, request, 'Casey', { throughScreens: true });
+    await pickExercise(page, 'Push-up');
+    // Filled in from this device's History, so the set can be logged before the summary answers.
+    await expect(page.getByRole('textbox', { name: 'Reps' })).toHaveValue('8');
+    const before = (await logSetButton(page).boundingBox())!;
+    await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+    await page.mouse.down();
+    const answered = page.waitForResponse(/\/summary\b/);
+    release();
+    await answered;
+    await expect(page.locator('.log-entry-card[data-ready="true"]')).toBeVisible();
+    // Within 5px: a pressed button shrinks a little.
+    expect((await logSetButton(page).boundingBox())!.y).toBeCloseTo(before.y, -1);
+    await page.mouse.up();
+    await dismissPrCelebration(page);
+    await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
+  });
+
   test('typing over a number that was just tapped replaces it', async ({ page, request }) => {
     await registerHousehold(page, request, 'Casey');
     await pickExercise(page, 'Barbell Bench Press');

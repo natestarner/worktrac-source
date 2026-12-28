@@ -23,7 +23,7 @@ import { useAuth } from '../context/AuthContext';
 // The cost of being wrong is bounded and small -- a member briefly sees a control that then
 // returns 403 -- because the server, not this hook, is what actually refuses.
 export function useAccountAccess() {
-  const { membership, people } = useAuth();
+  const { membership, people, account } = useAuth();
 
   const isMember = membership?.accountRole === 'MEMBER';
   // A household's "trusted member" (Pro calls it an assistant). Sees everyone and writes everyone
@@ -46,9 +46,17 @@ export function useAccountAccess() {
   // than printing "null".
   const ownerName = membership?.ownerName ?? null;
 
+  // A trainer's account where clients don't see each other (AccountDto.membersSeeEveryone). Only an explicit
+  // false: an older snapshot without the field reads as a family.
+  const isPrivate = account?.membersSeeEveryone === false;
+
   return {
     isMember,
     isManager,
+    /** A client who sees only their own training: their tag list is the tags on their own things. */
+    isPrivateClient: isPrivate && isMember,
+    /** The trainer, or an assistant, of clients who don't see each other. */
+    hasPrivateClients: isPrivate && !isMember,
     /**
      * This login owns the ACCOUNT — billing, deletion, household settings.
      *

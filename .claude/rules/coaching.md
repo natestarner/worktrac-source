@@ -56,6 +56,8 @@ section before changing what a rule protects.**
 - **Filter the READ, never refuse the write**: a 403 on a create discards every set behind it.
 - Scope the dedup lookup the same way. `seesWholeCatalogue(access)` is the one predicate.
 - **Every route taking an exercise id applies `ExerciseVisibility`** (404).
+- **A private client's tag list is the tags they made, those on their own exercises and routines, and the
+  workout types** (`TagRepository.findVisibleToMember`), never a staff member's for being staff's.
 - **Any new account-wide collection must answer first: can a private client's own text reach a sibling
   through this?** It needs its own test; person-level privacy tests don't cover it.
 
