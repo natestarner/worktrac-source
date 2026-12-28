@@ -470,6 +470,11 @@ and the Log picker's quick-start block, and their current program at the bottom.
   couldn't see it; it doubled the list's database time in 2.5, and
   `theSearchForThePersonsRoutinesRunsOnce` fails if it comes back. The ids are bounded by the
   routines-per-person limit, far below SQL Server's 2,100 parameters.
+  **The search itself is three, joined by UNION**: the person's own, the household's Family routines,
+  and (where people can't see each other) the Family routines they made. As ORs of one WHERE, no index
+  answers it, and once the tables grew SQL Server scanned `routines`, `routine_exercises` and `people`
+  whole for every list (measured with 12,000 routines: 13 ms of database time for a list of six, under
+  3 ms since). `theSearchSeeksThePersonsOwnRows` fills the tables and fails on a scan.
 - **The order is `sort_order`, then `id`** (`findListedFor`). The `id` tiebreak is defensive, and
   it is also a **test hazard**: while a list is still in creation order, `id` ascends in the same
   direction as `sort_order`, so an assertion over a freshly-created list passes just as happily

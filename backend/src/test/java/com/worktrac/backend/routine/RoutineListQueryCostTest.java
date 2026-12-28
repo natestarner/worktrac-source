@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.worktrac.backend.email.EmailService;
 import com.worktrac.backend.support.AbstractIntegrationTest;
+import com.worktrac.backend.support.QueryPlans;
 import com.worktrac.backend.support.RegistrationTestSupport;
 import com.worktrac.backend.user.TestCodeCache;
 import jakarta.persistence.EntityManagerFactory;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -25,6 +27,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -59,6 +62,7 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private TestCodeCache testCodeCache;
     @Autowired private EntityManagerFactory entityManagerFactory;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     @MockitoBean private EmailService emailService;
 
@@ -132,6 +136,49 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
         json(mockMvc.perform(get(listUrl(manyPersonId)).header("Authorization", bearer())));
         List<String> searches = Statements.SEEN.stream().filter(sql -> sql.contains("is_family=1")).toList();
         assertEquals(1, searches.size(), "statements that search for the person's routines: " + searches);
+    }
+
+    // The list must cost what the person has, not what every household has. Written as one WHERE with ORs the
+    // search scanned these tables; small ones are always scanned, so other households fill them first.
+    @Test
+    void theSearchSeeksThePersonsOwnRows() throws Exception {
+        seedOtherHouseholds();
+        jdbcTemplate.execute("ALTER DATABASE SCOPED CONFIGURATION CLEAR PROCEDURE_CACHE");
+        json(mockMvc.perform(get(listUrl(manyPersonId)).header("Authorization", bearer())));
+
+        List<String> plans = jdbcTemplate.queryForList("""
+                SELECT CAST(p.query_plan AS NVARCHAR(MAX)) FROM sys.dm_exec_cached_plans c
+                CROSS APPLY sys.dm_exec_sql_text(c.plan_handle) t CROSS APPLY sys.dm_exec_query_plan(c.plan_handle) p
+                WHERE p.dbid = DB_ID() AND t.text LIKE '%from routines%is[_]family=1%' AND t.text NOT LIKE '%dm[_]exec%'""",
+                String.class);
+        assertEquals(1, plans.size(), "plans for the search");
+        List<QueryPlans.Access> read = QueryPlans.accesses(plans.get(0));
+        assertTrue(read.stream().anyMatch(a -> a.table().equals("routine_exercises")), "the plan reads the steps: " + read);
+        List<QueryPlans.Access> scans = read.stream()
+                .filter(a -> Set.of("routines", "routine_exercises", "people").contains(a.table()))
+                .filter(a -> !a.physicalOp().endsWith("Seek")).toList();
+        assertTrue(scans.isEmpty(), "the search reads every household's rows: " + scans);
+    }
+
+    // 3,000 households with a person, two routines each and three steps in each.
+    private void seedOtherHouseholds() {
+        jdbcTemplate.execute("""
+                SET NOCOUNT ON;
+                DECLARE @n TABLE (n INT);
+                INSERT INTO @n SELECT TOP 3000 ROW_NUMBER() OVER (ORDER BY (SELECT 1)) FROM sys.all_columns a, sys.all_columns b;
+                DECLARE @accounts TABLE (id BIGINT);
+                INSERT INTO accounts (name) OUTPUT inserted.id INTO @accounts SELECT CONCAT('Other ', n) FROM @n;
+                DECLARE @people TABLE (id BIGINT);
+                INSERT INTO people (account_id, name) OUTPUT inserted.id INTO @people SELECT id, 'Other' FROM @accounts;
+                DECLARE @routines TABLE (id BIGINT);
+                INSERT INTO routines (person_id, name, sort_order) OUTPUT inserted.id INTO @routines
+                SELECT p.id, 'Other', k.n FROM @people p CROSS JOIN (VALUES (0), (1)) k(n);
+                INSERT INTO routine_exercises (routine_id, exercise_id, sort_order)
+                SELECT r.id, e.id, e.n FROM @routines r CROSS JOIN
+                    (SELECT TOP 3 id, ROW_NUMBER() OVER (ORDER BY id) - 1 AS n FROM exercises ORDER BY id) e;""");
+        for (String table : List.of("people", "routines", "routine_exercises")) {
+            jdbcTemplate.execute("UPDATE STATISTICS " + table);
+        }
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
