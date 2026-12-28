@@ -71,6 +71,8 @@ export default function ExercisePicker({
   // (useJoinableGroups). Each is offered above the list, by name.
   joinableGroups = NO_GROUPS,
   personId = null,
+  // The ready-made workouts are above (ReadyMadeShelf): one exercise is then the other way to begin.
+  hasShelf = false,
 }) {
   // Plain local state, not AppStateContext: LogTab mounts this component with
   // key={activePersonId}, so a person switch remounts it and these reset -- the same isolation
@@ -216,7 +218,7 @@ export default function ExercisePicker({
           search. Below what they have already, never above it. */}
       {!loading && (starters.length > 0 || startersPending) && (
         <div>
-          <SectionLabel style={sectionLabelSpacing}>{hasList ? 'Try one of these' : 'Start with one of these'}</SectionLabel>
+          <SectionLabel style={sectionLabelSpacing}>{hasList ? 'Try one of these' : hasShelf ? 'Or start with one exercise' : 'Start with one of these'}</SectionLabel>
           {startersPending ? (
             // 56px is .exercise-thumb, so the placeholders are the rows that replace them.
             // --radius-md is that tile's corner.

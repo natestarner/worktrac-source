@@ -5,6 +5,7 @@
 // The server keeps its own allowlist (PagePaths.java) and drops anything not on it, so a page added
 // here without being added there is simply not counted. Keep the two lists together.
 const COUNTED = new Set([
+  '/welcome',
   '/login',
   '/register',
   '/confirm-email',

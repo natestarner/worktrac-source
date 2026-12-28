@@ -45,7 +45,8 @@ const TITLES = {
 // Checked BEFORE the fallback below, or `/app/help` would resolve to the generic 'Huddle' and
 // render a second <h1> regardless.
 // A shared routine's page (Duet loop 2) draws the routine's name as its <h1> and names the tab after it.
-const OWN_HEADING = ['/app/help', '/app/shared'];
+// "Do it again" draws a workout as a routine, the same way.
+const OWN_HEADING = ['/app/help', '/app/shared', '/app/log/again'];
 
 // Screens whose title is on screen (shared/PageTitle.jsx), which is then their <h1>: the shell adds no hidden
 // one, and still names the browser tab. Exact addresses only: a setting's own page shows the setting's.

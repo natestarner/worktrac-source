@@ -17,5 +17,5 @@ export function useGallery(enabled = true) {
     staleTime: 0,
   });
   const routines = query.data?.routines ?? [];
-  return { creator: query.data?.creator ?? null, routines };
+  return { creator: query.data?.creator ?? null, routines, loading: query.isLoading };
 }

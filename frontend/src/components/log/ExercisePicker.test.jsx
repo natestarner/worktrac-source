@@ -123,6 +123,11 @@ describe('ExercisePicker empty state', () => {
     expect(onSelectExercise).not.toHaveBeenCalled();
   });
 
+  it('says it is the other way to begin when the ready-made workouts are above', () => {
+    renderPicker({ personExercises: [], catalog: STARTER_CATALOG, hasShelf: true });
+    expect(screen.getByText('Or start with one exercise')).toBeInTheDocument();
+  });
+
   it('keeps the starter heading while the catalog is still loading', () => {
     renderPicker({ personExercises: [], catalog: [], catalogLoading: true });
 

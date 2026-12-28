@@ -50,6 +50,11 @@ function freeName(type, routines) {
   return name;
 }
 
+// What to say about the exercises left out of it.
+export function leftOutText(names) {
+  return `${names.join(' and ')} ${names.length === 1 ? "isn't" : "aren't"} in your library any more, so not in this routine.`;
+}
+
 // Whether any of a workout was done in a routine: by History's word, or by a set's own while it is queued.
 export function usedRoutine(entries) {
   return entries.some((entry) => entry.routineName || entry.sets.some((set) => set.routineRun?.key));

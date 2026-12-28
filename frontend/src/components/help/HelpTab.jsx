@@ -235,29 +235,34 @@ export default function HelpTab() {
         </p>
         <ol className="help-steps">
           <li>
-            Tap <T>Sign up</T> and enter your name, your email and a password of at least 8
-            characters. The household name is optional. Leave it blank and it becomes
-            &ldquo;Your Name&rsquo;s Household&rdquo;. Then tap <T>Create household</T>
+            The first time you open Huddle, tap <T>Continue with email</T> (or <T>Sign up</T> on the
+            Sign in screen). Enter your name, your email and a password of at least 8 characters,
+            then tap <T>Create account</T>
           </li>
           <li>Check your email for a six-digit code and enter it on the confirmation screen.</li>
           <li>Add the people you train with, and start logging.</li>
         </ol>
         {signInNames && (
           <p>
-            Or tap <T>Continue with {signInNames}</T> on the Sign up or Sign in screen instead. There
-            is no password to choose and no code to type: Huddle asks your name and creates the
-            household. If you already have a Huddle login with that email, sign in with your password
+            Or tap <T>Continue with {signInNames}</T> on the first screen, or on Sign up or Sign
+            in, instead. There is no password to choose and no code to type: Huddle asks your name
+            and creates your account. If you already have a Huddle login with that email, sign in with your password
             first and connect {signInNames} from <T>Profile</T>. Huddle never joins two logins just
             because their emails match. Use the same way in each time: a different one is a
             different login, with its own household. Under the button this device used last,
             Huddle says <T>You last signed in with …</T>, and before a sign-in creates a new
-            household it asks <T>Already have a household?</T> so you can go back and use the other
+            account it asks <T>Already have an account?</T> so you can go back and use the other
             way.
           </p>
         )}
         <p>
           That&rsquo;s the whole setup. There is nothing to configure before your first set. Units,
           rest timers and routines all have working defaults, and can wait until you want them.
+        </p>
+        <p>
+          Huddle calls the household after you, such as &ldquo;Alex&rsquo;s Household&rdquo;. To call
+          it something else, the account holder taps <T>Change</T> beside its name on{' '}
+          <T>Profile</T>. That needs a connection.
         </p>
 
         {/* The one place the handbook's WORDS depend on where it is being read: it describes how
@@ -388,7 +393,15 @@ export default function HelpTab() {
           <T>View all</T> beside the heading.
         </p>
         <p>
-          Before you&rsquo;ve starred or logged anything, that spot says <T>Start with one of these</T> and offers a
+          While you have no routine yet, the top of the page suggests workouts instead. From the day
+          after your last workout, the first card is that workout: tap it to look it over, then{' '}
+          <T>Start</T> saves it to your routines and begins it (saving needs a connection), or{' '}
+          <T>Edit</T> to change it first. After it come Huddle&rsquo;s ready-made workouts, when there
+          are some; they&rsquo;re also under <T>Explore</T> on the <T>Routines</T> tab. The &times; puts
+          the suggestions away.
+        </p>
+        <p>
+          Before you&rsquo;ve starred or logged anything, the page also offers a
           few common exercises, each with its picture. Tap one to open it. Logging a set is what puts it
           on your list. The ideas stay below your own, under <T>Try one of these</T>, until you have five.
         </p>
@@ -1452,16 +1465,16 @@ export default function HelpTab() {
           you&rsquo;ve come. It draws from your History, so on the Free plan it covers the last 90 days.
         </p>
         <p>
-          The <strong>very first set you log of an exercise</strong> is your starting mark, not a
-          record &mdash; there&rsquo;s nothing to beat yet. Instead of &ldquo;New PR!&rdquo; it gets a
-          quieter card (&ldquo;First Bench Press&rdquo;) with no confetti. It still shows in History
-          as your best, because it is. Any set after it that beats it is a new PR, even later in the
-          same workout.
+          Your <strong>very first set in Huddle</strong> gets a card of its own, to say you&rsquo;ve
+          begun. After that, the <strong>first workout you do an exercise in</strong> sets your
+          starting marks, so it stays quiet: when a set beats the ones before it, a line above the button says{' '}
+          <strong>Best so far today</strong> instead. Your best still shows on the exercise and in
+          History, and from the next workout on, beating it is a new PR.
         </p>
         <p>
-          The quieter card only shows when Huddle can check with the server that you really
-          haven&rsquo;t logged that exercise before. With no signal it can&rsquo;t check, so a first
-          set gets the full &ldquo;New PR!&rdquo; instead &mdash; it would rather celebrate twice than
+          Huddle stays quiet only once it has checked with the server that you really
+          haven&rsquo;t done that exercise before. With no signal it can&rsquo;t check, so a set that
+          might be a record gets the full &ldquo;New PR!&rdquo; &mdash; it would rather celebrate twice than
           miss a real record.
         </p>
         <p>

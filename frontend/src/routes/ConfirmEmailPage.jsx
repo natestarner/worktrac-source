@@ -38,6 +38,7 @@ export default function ConfirmEmailPage() {
     navigate(`/register${plan}`, {
       replace: true,
       state: {
+        fromWelcome: location.state?.fromWelcome === true,
         startOver: {
           email,
           personName: location.state?.personName ?? '',
@@ -166,11 +167,7 @@ export default function ConfirmEmailPage() {
     >
       <AuthScene />
       {submitting && (
-        // A Pro arrival's account is an "Account", like RegisterPage's and SocialSignIn's wording.
-        <SigningInOverlay
-          label={wantsPlan === 'PRO' ? 'Creating your account…' : 'Creating your household…'}
-          onAbandon={abandon}
-        />
+        <SigningInOverlay label="Creating your account…" onAbandon={abandon} />
       )}
       <form
         ref={formRef}

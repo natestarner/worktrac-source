@@ -198,6 +198,9 @@ const PERSON_DEFAULTS = {
   // numbers persisted before kinds existed are read as pounds by sessionVolume.js#latchedVolume,
   // which is exactly what they were, so this needs no SCHEMA_VERSION bump.
   volumePrCelebrated: {},
+  // Whether this person has logged a set on this device: "Your first set in Huddle!" shows once, and
+  // History can still be on its way when the second exercise's first set is logged.
+  hasLogged: false,
 };
 
 const initialState = {
@@ -386,6 +389,8 @@ export function reducer(state, action) {
       delete next[action.exerciseId];
       return updateActive(state, { volumePrCelebrated: next });
     }
+    case 'RECORD_HAS_LOGGED':
+      return state.byPerson[state.activePersonId]?.hasLogged ? state : updateActive(state, { hasLogged: true });
     // Merges rather than replaces -- one exercise's latch must never clear another's, and a
     // person can move between exercises freely within one workout.
     case 'RECORD_VOLUME_PR_CELEBRATED': {
@@ -821,6 +826,7 @@ export function AppStateProvider({ children }) {
       setRoutineSort: (sort) => dispatch({ type: 'SET_ROUTINE_SORT', sort }),
       setPrsMeasure: (measure) => dispatch({ type: 'SET_PRS_MEASURE', measure }),
       setBodyFigure: (figure) => dispatch({ type: 'SET_BODY_FIGURE', figure }),
+      recordHasLogged: () => dispatch({ type: 'RECORD_HAS_LOGGED' }),
       recordVolumePrCelebrated: (exerciseId, latch) =>
         dispatch({ type: 'RECORD_VOLUME_PR_CELEBRATED', exerciseId, latch }),
       clearVolumePrCelebrated: (exerciseId) =>

@@ -4,10 +4,9 @@ import { useGallery } from '../../hooks/useGallery';
 import { useSideScroll } from '../../hooks/useSideScroll';
 import { routineFacts } from '../../utils/routineCard';
 import { routineTags } from '../../utils/workoutType';
-import { hasExercisePicture } from '../../utils/exerciseImage';
-import ExerciseThumb from '../shared/ExerciseThumb';
 import HuddleMark from '../shared/HuddleMark';
 import ScrollArrows from '../shared/ScrollArrows';
+import CoverCard from './CoverCard';
 import TypeLine from './TypeLine';
 import { isCopyOf, routineFromShared } from './sharedRoutine';
 import { sharedRoutinePath } from './routineRoutes';
@@ -70,37 +69,19 @@ function CreatorLine({ creator }) {
   );
 }
 
-// A card on the dark brand cover (Duet loop 5, N12, option 3): three cream drawing tiles, what kind of workout
-// it is, the name and
-// a plain facts line with the length (or size) in amber, Timed or Self-paced, and the equipment. No
-// Start or ⋯: it isn't the person's routine until they add it.
-//
-// A tap or click ANYWHERE on it opens the routine's page (N9). The handler is on the card, and the
-// name's button (the keyboard's and a screen reader's way in) has none of its own, so its click
-// bubbles to the card once. The card holds no other control, so nothing else can be swallowed.
-function ExploreCard({ shared, added, onOpen }) {
+// One of Explore's cards: what kind of workout it is, the name, then the length (or size) in amber, Timed or
+// Self-paced, and the equipment. No Start or ⋯: it isn't the person's routine until they add it. The Log page's
+// shelf shows the same ones (log/ReadyMadeShelf.jsx).
+export function ExploreCard({ shared, added = false, onOpen }) {
   const { routine, exerciseById } = routineFromShared(shared);
-  const exercises = [...exerciseById.values()];
-  const tiles = [...exercises.filter((e) => hasExercisePicture(e)), ...exercises.filter((e) => !hasExercisePicture(e))].slice(0, 3);
-  const facts = routineFacts(routine, exerciseById);
   return (
-    <div className="explore-card pressable" data-testid="explore-card" onClick={onOpen}>
-      <div className="explore-card-pictures" aria-hidden="true">
-        {tiles.map((exercise) => (
-          <ExerciseThumb key={exercise.id} exercise={exercise} />
-        ))}
-      </div>
-      <TypeLine fit className="type-line--cover type-line--explore" tags={routineTags(routine, (id) => exerciseById.get(id))} />
-      <h3 className="explore-card-name">
-        <button type="button" className="explore-card-open">
-          {routine.name}
-        </button>
-      </h3>
-      <p className="explore-card-facts">
-        <span className="explore-card-lead">{facts.lead}</span>
-        {facts.rest.map((fact) => ` · ${fact}`).join('')}
-      </p>
-      {added && <div className="explore-card-added">In your routines</div>}
-    </div>
+    <CoverCard
+      exercises={[...exerciseById.values()]}
+      line={<TypeLine fit className="type-line--cover type-line--explore" tags={routineTags(routine, (id) => exerciseById.get(id))} />}
+      name={routine.name}
+      facts={routineFacts(routine, exerciseById)}
+      foot={added ? 'In your routines' : null}
+      onOpen={onOpen}
+    />
   );
 }

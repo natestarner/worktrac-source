@@ -4,6 +4,11 @@ export function updateDefaultUnit(defaultUnit) {
   return apiClient.put('/api/account/default-unit', { defaultUnit });
 }
 
+// What the household (or a trainer's practice) is called. Owner only.
+export function renameAccount(name) {
+  return apiClient.put('/api/account/name', { name });
+}
+
 // Whether members of this account see everyone in it, or only themselves.
 //
 // Tier-3 gated, never the durable outbox: it is an account-wide privacy setting, and queueing it

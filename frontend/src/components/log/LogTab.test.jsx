@@ -57,6 +57,9 @@ vi.mock('../../context/TimedPlayContext', async (importOriginal) => {
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn() }));
 vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
 vi.mock('../../hooks/useSessionEntries', () => ({ useSessionEntries: vi.fn() }));
+// Explore's routines, for the shelf: none unless a test says so.
+let mockGallery = { creator: null, routines: [], loading: false };
+vi.mock('../../hooks/useGallery', () => ({ useGallery: () => mockGallery }));
 vi.mock('../../api/sessions', () => ({ endWorkout: vi.fn().mockResolvedValue(), editSession: vi.fn() }));
 vi.mock('./ExercisePicker', () => ({
   default: ({ onAddExercise, onOpenSearch, onSelectExercise, routines, onStartRoutine }) => (
@@ -169,6 +172,7 @@ function baseAppState(overrides = {}) {
 }
 
 afterEach(() => {
+  mockGallery = { creator: null, routines: [], loading: false };
   mockTimedRun = null;
 });
 
@@ -752,6 +756,88 @@ describe('LogTab "create a routine" banner', () => {
   });
 });
 
+// The shelf (Nate, 2026-12-27): ready-made workouts at the top of Log until the person has a routine, led by their
+// own last workout from the day after it.
+describe('the ready-made shelf', () => {
+  const starter = { code: 'StArT12345', name: 'Full Body Starter', routineType: 'timed', rounds: 1, exercises: [] };
+  const bench = { id: 1, name: 'Bench Press', primaryMuscles: ['chest'] };
+  const daysAgo = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
+  const workout = (startedAt) => ({ id: 40, startedAt, endedAt: startedAt, entries: [{ exerciseId: 1, exerciseName: 'Bench Press', sets: [{ weight: 100, reps: 8 }] }] });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    mockGallery = { creator: { name: 'Huddle' }, routines: [starter], loading: false };
+    useAppState.mockReturnValue(baseAppState({ activeRoutineId: null }));
+    useUI.mockReturnValue({ ...SEARCH_UI, showToast: vi.fn() });
+    useExercises.mockReturnValue({ exercises: [bench], loading: false });
+    usePersonExercises.mockReturnValue({ exercises: [], loading: false, refetch: vi.fn().mockResolvedValue() });
+    useTags.mockReturnValue({ tags: [], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue({ routines: [], loading: false });
+    useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
+    useHistory.mockReturnValue({ history: [], loading: false, refetch: vi.fn() });
+    useSessionEntries.mockReturnValue([]);
+  });
+
+  afterEach(() => {
+    mockCanWrite = true;
+  });
+
+  const cards = () => screen.queryAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+
+  it('shows Explore\u2019s workouts and the way to make your own, in place of the one line', () => {
+    render(logRoutesFor());
+
+    expect(screen.getByRole('heading', { name: 'Try a ready-made workout' })).toBeInTheDocument();
+    expect(cards()).toEqual(['Full Body Starter']);
+    expect(screen.getByRole('button', { name: 'make your own routine' })).toBeInTheDocument();
+    expect(screen.queryByText(/For faster exercise logging/)).not.toBeInTheDocument();
+  });
+
+  it('leads with their last workout from the day after it', () => {
+    useHistory.mockReturnValue({ history: [workout(daysAgo(1))], loading: false, refetch: vi.fn() });
+    render(logRoutesFor());
+
+    expect(screen.getByRole('heading', { name: 'Do it again, or try another' })).toBeInTheDocument();
+    expect(cards()).toEqual(['Upper push', 'Full Body Starter']);
+    expect(screen.getByText('Your workout yesterday')).toBeInTheDocument();
+  });
+
+  it('still offers their last workout where Explore has nothing', () => {
+    mockGallery = { creator: null, routines: [], loading: false };
+    useHistory.mockReturnValue({ history: [workout(daysAgo(3))], loading: false, refetch: vi.fn() });
+    render(logRoutesFor());
+
+    expect(screen.getByRole('heading', { name: 'Do it again' })).toBeInTheDocument();
+    expect(cards()).toEqual(['Upper push']);
+  });
+
+  it('is gone once they have a routine, while a workout is under way, and for a login that may only look', () => {
+    const gone = () => {
+      const { unmount } = render(logRoutesFor());
+      expect(screen.queryByText('Try a ready-made workout')).not.toBeInTheDocument();
+      unmount();
+    };
+    useRoutines.mockReturnValue({ routines: [routine], loading: false });
+    gone();
+    useRoutines.mockReturnValue({ routines: [], loading: false });
+    useLiveSession.mockReturnValue({ session: { id: null }, refetch: vi.fn() });
+    gone();
+    useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
+    mockCanWrite = false;
+    gone();
+  });
+
+  it('stays closed once closed', () => {
+    const { unmount } = render(logRoutesFor());
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText('Try a ready-made workout')).not.toBeInTheDocument();
+    unmount();
+
+    render(logRoutesFor());
+    expect(screen.queryByText('Try a ready-made workout')).not.toBeInTheDocument();
+  });
+});
 
 // Creating an exercise stopped opening its detail screen while ONLINE: handleExerciseCreated
 // awaited an invalidation of queryKeys.exercises()/personExercises() -- the exact two keys
