@@ -124,6 +124,18 @@ const pwaPlugin = (mode) => VitePWA({
           cacheableResponse: { statuses: [200] },
         },
       },
+      {
+        // Creators' cover photos (components/covers), from Azure's storage: kept as they are seen, like the
+        // drawings above, and with the same register entry. A changed photo or framing has a new address, so one
+        // kept is never out of date.
+        urlPattern: ({ url }) => /^huddlephotos[a-z]+\.blob\.core\.windows\.net$/.test(url.hostname),
+        handler: 'CacheFirst',
+        options: {
+          cacheName: 'cover-photos',
+          expiration: { maxEntries: 60, maxAgeSeconds: 90 * 24 * 60 * 60, purgeOnQuotaError: true },
+          cacheableResponse: { statuses: [200] },
+        },
+      },
     ],
     // Do NOT cache /api responses -- the TanStack Query cache owns data; a second SW cache would
     // fight invalidation and serve stale reads.

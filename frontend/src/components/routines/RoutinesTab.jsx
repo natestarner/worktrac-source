@@ -50,6 +50,8 @@ import SortSheet, { SortButton } from '../shared/SortControl';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { IconArrowUpDown, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
 import { TOUR_ANCHORS, TOUR_STEPS } from '../onboarding/tourSteps';
+import CoverSheet from '../covers/CoverSheet';
+import { RoutineExploreCard } from './ExploreCard';
 import SiriTip from './SiriTip';
 import { useRoutineStart } from './useRoutineStart';
 import { useTimedPlay } from '../../context/TimedPlayContext';
@@ -108,6 +110,7 @@ export default function RoutinesTab() {
   const [copyRoutine, setCopyRoutine] = useState(null); // null = closed, object = routine being copied
   const [menuRoutine, setMenuRoutine] = useState(null); // the card whose ⋯ is open
   const [shareFor, setShareFor] = useState(null); // the routine whose share sheet is open
+  const [coverFor, setCoverFor] = useState(null);
   const [sortOpen, setSortOpen] = useState(false);
   const [query, setQuery] = useState('');
   // 'mine' | 'explore': the person's choice, or the landing decided below; null = not decided yet.
@@ -608,6 +611,17 @@ export default function RoutinesTab() {
           onSeeOriginal={(r) => navigate(sharedRoutinePath(r.sourceShareCode))}
           onShare={setShareFor}
           onStopSharing={handleStopSharing}
+          onCover={setCoverFor}
+        />
+      )}
+      {coverFor && (
+        <CoverSheet
+          kind="routines"
+          id={coverFor.id}
+          personId={activePersonId}
+          cover={coverFor.cover}
+          card={(photo) => <RoutineExploreCard routine={coverFor} exerciseById={exerciseById} photo={photo} />}
+          onClose={() => setCoverFor(null)}
         />
       )}
       {shareFor && (

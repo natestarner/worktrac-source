@@ -109,6 +109,7 @@ function Overview({ shared, opened, signedIn, weekNumber, onWeek, onLeave }) {
     <>
       <SharedCover
         logo={signedIn ? null : <CoverLogo />}
+        cover={program.cover}
         drawings={<RoutineDrawings routine={programPicture(routines, 4)} exerciseById={exerciseById} limit={4} />}
         tags={['Program']}
         sharedBy={shared.sharedBy}

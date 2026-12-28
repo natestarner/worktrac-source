@@ -28,6 +28,7 @@ import Skeleton from '../shared/Skeleton';
 import { IconClipboardList, IconLock, IconPlay, IconShare } from '../shared/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { keepStepChoice } from '../../lib/stepChoice';
+import CoverPicture from '../covers/CoverPicture';
 import RoutineDrawings from './RoutineDrawings';
 import RoutineSteps from './RoutineSteps';
 import RoutineUpdateLine from './RoutineUpdate';
@@ -216,6 +217,7 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
       <>
         <SharedCover
           logo={coverLogo}
+          cover={routine.cover}
           drawings={routine.exercises.length > 0 && <RoutineDrawings routine={routine} exerciseById={exerciseById} limit={4} />}
           tags={tags}
           sharedBy={sharedBy}
@@ -231,12 +233,16 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
   return (
     <>
       {/* The card's drawings, the first four (initials for your own exercises, as on the card; Duet,
-          round 1). Hidden from a screen reader: the steps below name every exercise. */}
-      {routine.exercises.length > 0 && (
-        <div className="routine-page-strip" aria-hidden="true">
-          <RoutineDrawings routine={routine} exerciseById={exerciseById} limit={4} />
-        </div>
-      )}
+          round 1), or its creator's photo. Hidden from a screen reader: the steps below name every exercise. */}
+      <CoverPicture
+        cover={routine.cover}
+        className="routine-page-photo"
+        fallback={routine.exercises.length > 0 && (
+          <div className="routine-page-strip" aria-hidden="true">
+            <RoutineDrawings routine={routine} exerciseById={exerciseById} limit={4} />
+          </div>
+        )}
+      />
       <TypeLine
         className="type-line--page"
         tags={tags}

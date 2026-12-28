@@ -37,6 +37,17 @@ describe('programUpdateGroups', () => {
     });
   });
 
+  it('says a new cover photo, on the program and on a routine', () => {
+    const { changed } = said({
+      coverChanged: true,
+      routines: [
+        { name: 'Legs', edited: false, changes: { ...NOTHING, cover: true } },
+        { name: 'Push', edited: false, changes: { ...NOTHING, changed: 1, cover: true } },
+      ],
+    });
+    expect(changed).toEqual(['Cover photo: A new one.', 'Legs: A new cover photo', 'Push: 1 exercise changed, a new cover photo']);
+  });
+
   it("counts a routine's changes, and says when they replace the person's own", () => {
     const { changed } = said({
       routines: [

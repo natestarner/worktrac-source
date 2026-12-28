@@ -56,6 +56,7 @@ export function routineFromShared(shared) {
     family: false,
     tags: shared?.tags,
     suggestedTagOff: shared?.suggestedTagOff,
+    cover: shared?.cover ?? null, // absent from a server before covers
     exercises,
   };
   return { routine, exerciseById };

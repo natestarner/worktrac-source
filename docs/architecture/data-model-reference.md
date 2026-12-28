@@ -1201,3 +1201,29 @@ Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
   10,000 an hour overall, IP from `ClientIpResolver`), and Add 30 per login per hour. Both answer 429.
   The per-IP number is `app.rate-limit.shared-routine-views-per-ip-per10-min`, raised in the local
   profile (every phone on a home network is one address there).
+
+## Cover photos (V232-V234, Dec 28, 2026)
+
+A creator's photo across the top of a routine's or program's Explore card and page. Plan:
+https://claude.ai/artifact/Dr8TR9o4TLCf5SkWdmcm78.
+
+- **Who:** only a login a `creators` row names (`Covers#mayAdd`, sent as `canAddCover`), on its own routines and
+  programs. Today that is Huddle's. Outside creators wait for the terms, Report and the upload confirmation. The
+  editor is on the web only (`coverMenu.js` says why); everyone sees the photos, on the web and in the app.
+- **Framed once, room for more.** Nate, Dec 28: "go with your recommendation on the cover photos, and for you to
+  build it in a way that would make it easy to change to multiple different framings if we needed that flexibility in the
+  future". So the uploaded photo is never cropped, `creator_photo_framings` holds a row per photo and place, and every
+  place reads its own or `ALL`. To give a place its own framing: name it (`<CoverPicture place="…">`), and let the
+  editor save it. No migration, no new upload. Every place is 16:9 now, so the editor's card is exactly what shows.
+- **What is stored:** `CoverImages` opens the JPEG (at most 3000 px a side, one at a time: production has half a CPU)
+  and writes two files of its own, 2000 and 600 wide, with nothing of the original but its pixels, so no location or
+  camera details. `AzurePhotoStore` puts them in the environment's storage account (`app.photos`, made by
+  `worktrac-deploy`'s `infra/backend.bicep`); locally they are in `backend/target/photos`. No storage set up means
+  `canAddCover` is false and no cover is sent.
+- **A photo row never changes.** A new photo or framing is a new row with files of its own, because a copy points at
+  the row it was given. `UnusedPhotos` deletes, daily, what nothing has pointed at for a day.
+- **Copies** hold the photo in a gallery row of their own with `shown = 0`, which Explore never reads. Add and "Update
+  my copy" set it; "Keep mine" leaves it; the creator deleting, stopping or removing takes it from nobody. Only the
+  creator's own routine gives its photo out by link: a copy shared on shows drawings.
+- **Older apps** ignore the new fields. When only the photo changed, they open an update that lists nothing and can
+  still take it.

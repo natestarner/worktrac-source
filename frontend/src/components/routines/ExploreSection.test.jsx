@@ -61,6 +61,20 @@ describe('ExploreSection', () => {
     expect(screen.getByText('HIIT')).toBeInTheDocument();
   });
 
+  it("has its creator's photo in place of the drawings, and the drawings back when the photo can't be shown", () => {
+    const cover = { small: '/s.jpg', large: '/l.jpg', width: 1600, height: 900, framings: { ALL: { x: 0.5, y: 0.5, zoom: 1 } } };
+    useGallery.mockReturnValue({ creator: { key: 'huddle', name: 'Huddle' }, routines: [{ ...CORE, cover }, START] });
+    renderExplore([]);
+    const [withPhoto, without] = screen.getAllByTestId('explore-card');
+    expect(without.querySelector('.explore-card-pictures')).not.toBeNull();
+    const image = withPhoto.querySelector('.cover-picture img');
+    expect(image).toHaveAttribute('src', '/s.jpg');
+    expect(withPhoto.querySelector('.explore-card-pictures')).toBeNull();
+    fireEvent.error(image);
+    expect(withPhoto.querySelector('.cover-picture')).toBeNull();
+    expect(withPhoto.querySelector('.explore-card-pictures')).not.toBeNull();
+  });
+
   it('marks a routine the person already added', () => {
     renderExplore([{ id: 4, name: 'Huddle 10-Minute Core', sourceName: 'Huddle' }, { id: 5, name: 'Huddle Quick Start' }]);
     const cards = screen.getAllByTestId('explore-card');

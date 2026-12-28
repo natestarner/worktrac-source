@@ -9,6 +9,7 @@ export function programUpdateGroups(update) {
     update.nameTo && { kind: 'changed', name: 'Name', details: [`Now ${update.nameTo}`] },
     update.timesTo && { kind: 'changed', name: 'Times around', details: [change(timesText(update.timesFrom), timesText(update.timesTo))] },
     update.noteChanged && { kind: 'changed', name: 'Note', details: ['A new one.'] },
+    update.coverChanged && { kind: 'changed', name: 'Cover photo', details: ['A new one.'] },
     ...update.routines.map((r) => ({ kind: 'changed', name: r.name, details: [countsText(r.changes), r.edited && EDITED].filter(Boolean) })),
     ...merged(update.workouts),
     ...(update.weeks ?? []).map((w) => ({ kind: 'changed', name: `Week ${w.week}`, details: [weekWords(w)] })),
@@ -33,10 +34,12 @@ function timesText(times) {
 }
 
 // "2 exercises changed, 1 added".
-function countsText({ added, removed, changed, moved, other }) {
+function countsText({ added, removed, changed, moved, other, cover }) {
   const parts = [[changed, 'changed'], [added, 'added'], [removed, 'removed'], [moved, 'moved']].filter(([n]) => n > 0);
-  if (parts.length === 0) return other ? 'How it plays' : 'Its settings';
-  return parts.map(([n, what], i) => (i === 0 ? `${count(n, 'exercise')} ${what}` : `${n} ${what}`)).join(', ');
+  const words = parts.map(([n, what], i) => (i === 0 ? `${count(n, 'exercise')} ${what}` : `${n} ${what}`));
+  if (words.length === 0 && other) words.push('How it plays');
+  if (cover) words.push(words.length > 0 ? 'a new cover photo' : 'A new cover photo');
+  return words.join(', ') || 'Its settings';
 }
 
 // The same thing happening to the same routine in several weeks is one row: "Core", "Weeks 1, 2 and 3".

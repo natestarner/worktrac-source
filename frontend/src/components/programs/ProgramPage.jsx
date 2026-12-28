@@ -27,6 +27,9 @@ import { routinePagePath } from '../routines/routineRoutes';
 import TypeLine from '../routines/TypeLine';
 import { useRoutineStart } from '../routines/useRoutineStart';
 import { ROUTINES_PATH } from '../routines/routineRoutes';
+import CoverPicture from '../covers/CoverPicture';
+import CoverSheet from '../covers/CoverSheet';
+import { ProgramExploreCard } from '../routines/ExploreCard';
 import ProgramBar from './ProgramBar';
 import ProgramWeeks, { SlotRow } from './ProgramWeeks';
 import ShareProgramSheet from './ShareProgramSheet';
@@ -142,6 +145,7 @@ function Program({ program, programs, fromLog, goBack, notices }) {
       </BackLink>
       {notices}
 
+      <CoverPicture cover={program.cover} className="routine-page-photo" />
       <TypeLine
         className="type-line--page"
         tags={['Program']}
@@ -222,6 +226,7 @@ function Program({ program, programs, fromLog, goBack, notices }) {
           }
           onStop={() => actions.stop(`${program.name} stopped. Your place is kept.`)}
           onShare={program.canShare === true ? () => setOpen('share') : null}
+          onCover={program.canAddCover === true ? () => setOpen('cover') : null}
           onEdit={canChange ? () => openProgramBuilder(program.id) : null}
           onDelete={
             canChange
@@ -238,6 +243,16 @@ function Program({ program, programs, fromLog, goBack, notices }) {
             close();
             if (how === 'stopped') showToast('Link turned off');
           }}
+        />
+      )}
+      {open === 'cover' && (
+        <CoverSheet
+          kind="programs"
+          id={program.id}
+          personId={activePersonId}
+          cover={program.cover}
+          card={(photo) => <ProgramExploreCard opened={{ program, routines: everyRoutine.filter((r) => program.workouts.some((w) => w.routineId === r.id)), exerciseById }} photo={photo} />}
+          onClose={close}
         />
       )}
       {open === 'days' && (
