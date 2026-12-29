@@ -31,8 +31,10 @@ export function useJoinableGroups({ enabled, personId }) {
     // which showed Join for a run that had since ended (Duet, Dec 17).
     if (!enabled || liveGroups.fetchStatus === 'paused' || liveGroups.isError) return map;
     for (const g of liveGroups.data ?? []) {
-      if (g.startedByYou || String(g.routineId) === playingRoutineId) continue;
-      map.set(String(g.routineId), g);
+      const id = String(g.routineId);
+      // One run for each routine, the newest, which the server lists first: an older one can be a phone closed mid-routine.
+      if (g.startedByYou || id === playingRoutineId || map.has(id)) continue;
+      map.set(id, g);
     }
     return map;
   }, [enabled, liveGroups.data, liveGroups.fetchStatus, liveGroups.isError, playingRoutineId]);
