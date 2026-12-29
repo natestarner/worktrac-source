@@ -34,9 +34,14 @@ async function routineOf(request: Parameters<typeof signedIn>[1], signed: Signed
 
 // From the routines list, or from the routine's own page: both have the same ⋯.
 async function openCoverSheet(page: Page, from = '/app/routines') {
-  await page.goto(from);
-  await page.getByRole('button', { name: new RegExp(`More.*${NAME}`) }).click();
-  await page.getByRole('button', { name: /^Cover photo/ }).click();
+  const item = page.getByRole('button', { name: /^Cover photo/ });
+  // The list kept from before they were a creator can draw first, and an open menu keeps what it opened with.
+  await expect(async () => {
+    await page.goto(from);
+    await page.getByRole('button', { name: new RegExp(`More.*${NAME}`) }).click();
+    await expect(item).toBeVisible({ timeout: 3000 });
+  }).toPass();
+  await item.click();
   return page.getByRole('dialog', { name: 'Cover photo' });
 }
 
