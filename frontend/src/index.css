@@ -6929,6 +6929,7 @@ button.person-row {
 }
 
 .activity-bar-fill {
+  transform-origin: 50% 100%;
   border-radius: 5px 5px 2px 2px;
   background: var(--color-muscle-bar);
   transition: height var(--dur-slow) var(--ease-out);
@@ -7634,6 +7635,22 @@ button.person-row {
   border: 2px solid var(--color-surface);
   border-radius: 50%;
   background: var(--color-accent);
+}
+
+/* The ring that leaves the last workout as the line reaches it (chartMotion.js). */
+.exercise-halo {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  margin: -15px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.exercise-halo.is-record {
+  background: var(--color-record-border);
 }
 
 .exercise-dot.is-small {
@@ -11263,6 +11280,90 @@ p.household-plates-note + .household-plates {
   margin-bottom: 0;
 }
 
+.end-sheet-pager {
+  position: relative;
+}
+
+/* A family's cards while they are dealt (finishMotion.js), kept inside the sheet. */
+.deal-table {
+  position: absolute;
+  inset: calc(-1 * var(--space-4)) calc(-1 * var(--space-3)) 0;
+  padding: var(--space-4) var(--space-3) 0;
+  overflow: hidden;
+  font-style: normal;
+  pointer-events: none;
+}
+
+.deal-card {
+  position: absolute;
+  display: block;
+  margin: var(--space-4) var(--space-3);
+}
+
+.deal-card > .brand-card {
+  height: 100%;
+}
+
+.deal-who {
+  position: absolute;
+  top: calc(-1 * var(--space-2));
+  left: calc(-1 * var(--space-2));
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--color-dialog-surface);
+  border-radius: 50%;
+  color: #fff;
+  font-size: var(--text-md);
+  font-style: normal;
+  font-weight: var(--weight-bold);
+}
+
+.deal-who::before {
+  content: attr(data-text);
+}
+
+/* The sheet leaving, and its card on the way into History (finishMotion.js). Over everything, and never touchable. */
+.file-away {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  font-style: normal;
+  pointer-events: none;
+}
+
+.file-away * {
+  pointer-events: none !important;
+}
+
+.file-away-cards,
+.file-away-pile {
+  position: absolute;
+  display: block;
+}
+
+.file-away-pile {
+  inset: 0;
+}
+
+.file-away-pile > .brand-card {
+  position: absolute;
+  inset: 0;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.25);
+}
+
+.file-away-halo {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  margin: -15px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  opacity: 0;
+}
+
 .end-sheet-pager-dots {
   display: flex;
   justify-content: center;
@@ -12117,21 +12218,20 @@ p.household-plates-note + .household-plates {
   }
 }
 
-/* Brief highlight on a newly-logged set row so it visibly registers as "just added"
-   rather than silently appearing at the top of the list. One-shot (not infinite, unlike
-   .shimmer above which is for indefinite loading placeholders) -- the row div gets this
-   class added transiently by ExerciseDetail.jsx, then removed after it plays. */
-@keyframes newSetFlash {
-  0% {
-    background-color: var(--color-highlight-bg);
-  }
-  100% {
-    background-color: transparent;
-  }
+/* The warmth under a set just logged, fading at both ends. It is there only while openSetRow.js says so. */
+.log-set-row {
+  position: relative;
+  isolation: isolate;
 }
 
-.set-row-new {
-  animation: newSetFlash 1.1s var(--ease-out);
+.log-set-row::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, transparent, var(--color-highlight-bg) 18%, var(--color-highlight-bg) 60%, transparent);
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* Continuous (not one-shot) pulse for controls that are waiting on a request they can't
@@ -12336,6 +12436,7 @@ p.household-plates-note + .household-plates {
   background: linear-gradient(180deg, var(--brand-card-top), var(--brand-card-bottom));
   color: var(--brand-card-ink);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  animation: none; /* it arrives in prMotions.js */
 }
 
 .pr-card-pages {
@@ -12818,8 +12919,8 @@ p.household-plates-note + .household-plates {
   }
 }
 
-/* The confetti: the brand's own warms and its cream. A handful rests on the card and stays; the rest falls
-   down the whole screen once. */
+/* The confetti: the brand's own warms and its cream. A handful rests on the card and stays; the rest is thrown
+   across the whole screen once (prMotions.js), and with Reduce Motion there is none of it. */
 .confetti-piece {
   position: absolute;
   display: block;
@@ -12858,29 +12959,303 @@ p.household-plates-note + .household-plates {
 }
 
 .confetti-fall .confetti-piece {
-  top: -24px;
-  animation: prConfettiFall 2.4s cubic-bezier(0.3, 0.1, 0.6, 1) both;
+  top: 0;
+  left: 0;
 }
 
-@keyframes prConfettiFall {
-  0% {
-    transform: translate(0, 0) rotate(var(--turn));
-    opacity: 1;
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--sway), 104vh) rotate(var(--spin));
-    opacity: 0;
-  }
+/* What prMotions.js draws while a New PR card arrives, all of it gone again when it has. Everything sits on the dark
+   card, so its colours are the card's own in both themes: warm grays for what was, the highlight for what is new. */
+.pr-fx {
+  --fx-was: #c9c0b4;
+  --fx-metal: #857d74;
+  --fx-pale: #aba195;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
-/* Reduce Motion: nothing falls. What rests on the card is the whole of it. */
-@media (prefers-reduced-motion: reduce) {
-  .confetti-fall {
-    display: none;
-  }
+.pr-fx--over {
+  z-index: 2;
+}
+
+.pr-fx > * {
+  position: absolute;
+  display: block;
+}
+
+.pr-fx > svg {
+  overflow: visible;
+  fill: none;
+}
+
+/* Cream until it passes the old best. */
+.pr-card-number.pr-fx-before {
+  color: var(--brand-card-ink);
+}
+
+/* The number drawn a second time: the old best, or the light crossing the new one. */
+.pr-fx > .pr-fx-again {
+  margin: 0;
+  font-style: normal;
+  text-align: center;
+}
+
+.pr-fx-again i {
+  font-style: normal;
+}
+
+.pr-fx-again i::before {
+  content: attr(data-text);
+  white-space: pre;
+}
+
+.pr-fx-old {
+  color: var(--brand-card-muted);
+}
+
+.pr-fx-glint {
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 246, 228, 0.95) 50%, transparent 58%) 130% 0 / 250% 100% no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.pr-fx-bloom {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(242, 166, 90, 0.5) 0, rgba(242, 166, 90, 0.2) 38%, rgba(242, 166, 90, 0) 68%);
+}
+
+.pr-fx-lid {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--brand-card-muted);
+}
+
+.pr-fx-climb path {
+  stroke: var(--brand-card-highlight);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.pr-fx-climb circle {
+  fill: #3a3734;
+  stroke: var(--brand-card-highlight);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pr-fx-climb :is(.is-new, .is-halo) {
+  fill: var(--brand-card-highlight);
+}
+
+.pr-fx-climb .is-halo {
+  opacity: 0;
+}
+
+.pr-fx-step {
+  border-radius: 5px 5px 2px 2px;
+  background: var(--fx-metal);
+  transform-origin: 50% 100%;
+}
+
+.pr-fx-slab {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--fx-metal);
+}
+
+.pr-fx-slab.is-light {
+  background: var(--fx-pale);
+}
+
+:is(.pr-fx-step, .pr-fx-slab).is-new {
+  background: var(--brand-card-highlight);
+}
+
+.pr-fx-bar {
+  left: -6px;
+  right: -6px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--fx-metal);
+}
+
+.pr-fx-plate {
+  width: 10px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #7b746c, #5c5650);
+  box-shadow: inset 0 0 0 1px rgba(242, 237, 225, 0.22);
+}
+
+.pr-fx-plate::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 1px;
+  background: #e59d7b;
+}
+
+.pr-fx-chip {
+  padding: 3px 10px;
+  border-radius: 14px;
+  background: #5b554f;
+  color: var(--brand-card-ink);
+  font-size: 15px;
+  font-style: normal;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.pr-fx-chip::before {
+  content: attr(data-text);
+}
+
+.pr-fx-tick {
+  width: 4px;
+  height: 10px;
+  margin: -5px -2px;
+  border-radius: 2px;
+  background: var(--fx-was);
+}
+
+.pr-fx-tick.is-new {
+  width: 6px;
+  height: 16px;
+  margin: -8px -3px;
+  background: var(--brand-card-highlight);
+}
+
+.pr-fx-ring circle {
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.pr-fx-ring .is-track {
+  stroke: rgba(242, 237, 225, 0.14);
+}
+
+.pr-fx-ring .is-old {
+  stroke: var(--fx-was);
+}
+
+.pr-fx-ring :is(.is-new, .is-past) {
+  stroke: var(--brand-card-highlight);
+}
+
+.pr-fx-pad {
+  width: 92px;
+  height: 9px;
+  border-radius: 5px;
+  background: var(--fx-pale);
+}
+
+.pr-fx-block {
+  height: 12px;
+  border-radius: 4px;
+  background: var(--fx-pale);
+}
+
+.pr-fx-route path {
+  stroke-linecap: round;
+}
+
+.pr-fx-route .is-track {
+  stroke: rgba(242, 237, 225, 0.12);
+  stroke-width: 9;
+}
+
+.pr-fx-route .is-done {
+  stroke: var(--fx-was);
+  stroke-width: 5;
+  stroke-dasharray: 1 1;
+}
+
+.pr-fx-route .is-flag path {
+  stroke: var(--fx-was);
+  stroke-width: 2;
+}
+
+.pr-fx-route .is-flag path + path {
+  fill: var(--fx-was);
+  stroke: none;
+}
+
+.pr-fx-route circle {
+  fill: var(--brand-card-ink);
+  stroke: #3e3b37;
+  stroke-width: 3;
+}
+
+.pr-fx-route.is-past .is-done {
+  stroke: var(--brand-card-highlight);
+}
+
+.pr-fx-route.is-past circle {
+  fill: var(--brand-card-highlight);
+}
+
+.pr-fx-road {
+  left: 0;
+  right: 0;
+  height: 16px;
+  overflow: hidden;
+  border-block: 1.5px solid rgba(242, 237, 225, 0.3);
+}
+
+.pr-fx-road i {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  width: 2200px;
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--fx-was) 0 26px, transparent 26px 50px);
+}
+
+.pr-fx-streak {
+  left: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--brand-card-highlight));
+}
+
+.pr-fx-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(242, 237, 225, 0.2);
+}
+
+/* The finish line. */
+.pr-fx-track::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  right: -2px;
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--brand-card-ink);
+}
+
+.pr-fx-racer {
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border-radius: 50%;
+  background: var(--brand-card-ink);
+  box-shadow: 0 0 0 3px #3e3b37;
+}
+
+.pr-fx-racer.is-past {
+  background: var(--brand-card-highlight);
+}
+
+.pr-fx-racer.is-old {
+  background: var(--fx-pale);
+}
+
+.pr-fx-dot {
+  border-radius: 50%;
 }
 
 @keyframes celebPop {

@@ -130,6 +130,6 @@ describe('your climb', () => {
 
   it('is left out, with the card kept, when History can’t be read', () => {
     const out = withGains(rows(), { set: lift(185, 5), unit: 'lb', history: 'nonsense', exerciseId: 7, current: { sets: [] }, priors: {} });
-    expect(out).toEqual({ prs: rows(), climb: null });
+    expect(out).toEqual({ prs: rows(), climb: null, arrival: null });
   });
 });

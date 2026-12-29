@@ -37,6 +37,7 @@ import ProgramBar from './ProgramBar';
 import ProgramNote from './ProgramNote';
 import ProgramProgress from './ProgramProgress';
 import ProgramWeeks, { SlotRow } from './ProgramWeeks';
+import { freshlyDone } from './tickMotion';
 import ShareProgramSheet from './ShareProgramSheet';
 import ProgramUpdateLine from './ProgramUpdate';
 import StartFor from './StartFor';
@@ -110,6 +111,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
   const doing = program.mine != null && program.mine.endedAt == null;
   const plan = planOf(program);
   const week = plan.weeks.find((w) => w.number === shownWeek) ?? plan.current ?? plan.weeks[0];
+  const justDone = freshlyDone(week);
   const day = doing ? nextDay(program) : null;
   const finish = doing ? finishText(program, plan) : null;
   const name = (id) => (people ?? []).find((p) => p.id === id)?.name;
@@ -193,6 +195,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
             routine={routineOf(slot)}
             exerciseById={exerciseById}
             isNext={doing && slot === plan.next}
+            justDone={slot === justDone}
             text={slot.state ? slotStateText(slot, week) : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
             onOpen={() => (slot.state === DONE || (doing && canWrite) ? setOpen(slot) : see(slot))}
             onStart={doing && canWrite && slot === plan.next && routineOf(slot) ? () => start(slot) : null}

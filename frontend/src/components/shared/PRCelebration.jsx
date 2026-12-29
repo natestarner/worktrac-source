@@ -1,9 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useUI } from '../../context/UIContext';
 import { installFocusTrap } from '../../lib/focusTrap';
+import { playMotion } from '../../lib/motion';
+import { leadRecord } from '../../utils/prCard';
 import HuddleMark from './HuddleMark';
 import Button from './Button';
-import NewPrCard, { FallingConfetti } from './NewPrCard';
+import NewPrCard from './NewPrCard';
+import { PR_PACE, composePr } from './prMotions';
 
 // ## This overlay PERSISTS until it is dismissed
 //
@@ -38,6 +41,7 @@ import NewPrCard, { FallingConfetti } from './NewPrCard';
 export default function PRCelebration() {
   const { celebration, dismissCelebration } = useUI();
   const panelRef = useRef(null);
+  const scrimRef = useRef(null);
   const dismissRef = useRef(dismissCelebration);
   dismissRef.current = dismissCelebration;
   const open = !!celebration;
@@ -70,12 +74,21 @@ export default function PRCelebration() {
     };
   }, [open]);
 
+  // How the record arrives (prMotions.js), measured and set up before the first paint. Decoration only: a card with
+  // nothing to draw it from, or a device that can't, shows the finished card at once.
+  useLayoutEffect(() => {
+    const type = leadRecord(celebration?.prs ?? [])?.type;
+    const { arrival, climb, firstTime } = celebration ?? {};
+    if (!type || !arrival || firstTime) return undefined;
+    return playMotion((play) => composePr(play, scrimRef.current, { type, arrival, climb }), { slower: PR_PACE });
+  }, [celebration]);
+
   if (!celebration) return null;
 
   const firstTime = !!celebration.firstTime;
 
   return (
-    <div className="celebration-scrim" onClick={dismissCelebration}>
+    <div ref={scrimRef} className="celebration-scrim" onClick={dismissCelebration}>
       <div
         ref={panelRef}
         role="dialog"
@@ -113,8 +126,9 @@ export default function PRCelebration() {
           </button>
         )}
       </div>
-      {/* Over the card and the scrim alike, and never in the way of a tap. None for a first-ever set. */}
-      {!firstTime && <FallingConfetti />}
+      {/* Where the confetti is thrown: over the card and the scrim alike, and never in the way of a tap. None for a
+          first-ever set. */}
+      {!firstTime && <div className="confetti-fall" aria-hidden="true" />}
     </div>
   );
 }

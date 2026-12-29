@@ -18,6 +18,8 @@ import { IconChevronLeft, IconChevronRight } from './icons';
 //   - The climb page swallows its taps: someone reading a graph is not leaving. Nice, Escape and the scrim
 //     still close it from there.
 //   - A swipe turns the page and never closes the card.
+//
+// How it arrives is prMotions.js, which draws in the two empty .pr-fx layers and leaves the card as it is here.
 
 const COLORS = ['amber', 'orange', 'rust', 'cream'];
 
@@ -30,51 +32,8 @@ const STILL = [
   [90, 148, 50, 2, 0.9, true], [71, 156, 70, 1, 0.75],
 ];
 
-// The ones that fall down the whole screen. Fixed numbers from a small generator, so a re-render never
-// throws them again and two devices look alike.
-const FALLING = (() => {
-  let seed = 7;
-  const random = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-  return Array.from({ length: 64 }, (_, i) => ({
-    left: (i * 61.8) % 100,
-    delay: random() * 0.5,
-    size: 0.7 + random() * 0.75,
-    turn: random() * 360,
-    spin: 300 + random() * 500,
-    sway: -34 + random() * 68,
-    duration: 1.9 + random() * 1.1,
-    color: i % 4,
-    round: i % 5 === 0,
-  }));
-})();
-
 function pieceClass(color, round) {
   return `confetti-piece confetti-piece--${COLORS[color]}${round ? ' confetti-piece--round' : ''}`;
-}
-
-export function FallingConfetti() {
-  return (
-    <div className="confetti-fall" aria-hidden="true">
-      {FALLING.map((p, i) => (
-        <span
-          key={i}
-          className={pieceClass(p.color, p.round)}
-          style={{
-            left: `${p.left}%`,
-            '--size': p.size,
-            '--sway': `${p.sway}px`,
-            '--turn': `${p.turn}deg`,
-            '--spin': `${p.turn + p.spin}deg`,
-            animationDuration: `${p.duration}s`,
-            animationDelay: `${p.delay}s`,
-          }}
-        />
-      ))}
-    </div>
-  );
 }
 
 function StillConfetti() {
@@ -167,6 +126,7 @@ export default function NewPrCard({ celebration, titleId }) {
         <div className="pr-card-page" aria-hidden={page !== 0 || undefined}>
           <StillConfetti />
           <div className="pr-card-front">
+            <div className="pr-fx" aria-hidden="true" />
             <div className="pr-card-top">
               <div className="pr-card-picture">
                 <ExerciseThumb exercise={celebration.picture ?? { name: celebration.exerciseName }} large />
@@ -196,6 +156,7 @@ export default function NewPrCard({ celebration, titleId }) {
                 </ul>
               )}
             </div>
+            <div className="pr-fx pr-fx--over" aria-hidden="true" />
           </div>
         </div>
         {climb && (
