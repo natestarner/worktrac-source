@@ -278,7 +278,8 @@ What each scene does:
 
 **The clock.** The app's workout bar says when the workout started, and the page draws 9:41 on every
 phone. Set `TIMEZONE` to a zone where it is about 9:35 AM as the script runs (for both the shots and
-the clip), so the two agree: `TIMEZONE=Asia/Dubai` at 05:35 UTC, for example.
+the clip), so the two agree: `TIMEZONE=Asia/Dubai` at 05:35 UTC, for example. `GMT-08:09` works too, so any
+moment can be 9:41.
 
 Trends' last bar is the week in progress, so on a Tuesday it is nearly empty. `NOW=2026-12-27T20:00:00Z` with
 `SCENES=trends,muscles` starts the browser's clock on the Sunday that ends the household's last week.

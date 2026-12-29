@@ -131,6 +131,11 @@ const setsBefore = new Set(liveBefore ? (await call('GET', `/api/sessions/${live
 // clip starts.
 await person('Sam').click(); await settle();
 await openExercise(EXERCISE);
+// The same body as app-muscles.jpg: her Trends scrolls past it. Kept on this browser only, never sent.
+await page.getByRole('button', { name: /^About this exercise/ }).click();
+await page.getByRole('button', { name: 'Show a female body' }).click();
+await page.keyboard.press('Escape');
+await settle();
 await person('Alex').click(); await settle();
 await openExercise(EXERCISE);
 await page.evaluate(() => window.scrollTo(0, 0));

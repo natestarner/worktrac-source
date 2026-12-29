@@ -482,7 +482,7 @@ async function plan() {
     name: NAME, family: false, routineType: 'standard',
     exercises: [
       { exerciseId: id('Barbell Bench Press'), ...target(172.5, 5, 4), alternatives: [
-        { exerciseId: id('Dumbbell Bench Press'), note: 'No bench free' },
+        { exerciseId: id('Dumbbell Bench Press'), note: 'Barbell taken' },
         { exerciseId: id('Push-up'), note: 'An easier day, or no equipment' },
       ] },
       { exerciseId: id('Barbell Overhead Press'), ...target(110, 6, 4) },
