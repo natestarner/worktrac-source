@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addedWeightField, addOwnTimedExercise, dismissPrCelebration, logHoldAt, logSetAt, pickExercise, prCelebration, setHoldSeconds, tapLogSet, searchFor } from './support/exercises';
+import { addedWeightField, addOwnTimedExercise, dismissPrCelebration, intoNextWorkout, logHoldAt, logSetAt, pickExercise, prCelebration, setHoldSeconds, tapLogSet, searchFor } from './support/exercises';
 import { goHardOffline, goOnline, waitForOutboxDrain } from './support/offline';
 import { exerciseMetric, exerciseRecord, openExerciseTrends } from './support/trends';
 
@@ -65,12 +65,13 @@ test.describe('endurance exercises', () => {
     await pickExercise(page, 'Wall Sit');
 
     await logHoldAt(page, 40);
-    await logHoldAt(page, 55);
+    await intoNextWorkout(page, 'Wall Sit', '0:40');
+    await logHoldAt(page, 55, { expectPr: true });
 
     // Shorter, so no celebration however much load is added.
     await setHoldSeconds(page, 20);
     await tapLogSet(page);
-    await expect(page.getByText('Set 3')).toBeVisible();
+    await expect(page.getByText('Set 2')).toBeVisible();
     await expect(prCelebration(page)).toHaveCount(0);
   });
 

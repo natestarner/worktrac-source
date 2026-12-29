@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { namesText, stepNumberAt } from '../../utils/groupRun';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,20 +9,24 @@ import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { usePrograms } from '../../hooks/usePrograms';
+import { useRoutines } from '../../hooks/useRoutines';
+import { useHistoryWithLive } from '../../hooks/useStatsFromHistory';
+import { useStepperIncrements } from '../../hooks/useStepperIncrements';
+import { useSuggestedWeights } from '../../hooks/useSuggestedWeights';
 import { dispatchDurableWrite, LOG_SET_MUTATION_KEY } from '../../lib/queryClient';
 import { isSessionEnded } from '../../lib/endedSessions';
+import { flattenHistory } from '../../lib/historySync';
 import { queryKeys } from '../../api/queryKeys';
 import {
   askText,
   editRows,
-  isStructured,
   keepInstead,
   lineNeeds,
   lineText,
   needsNumbers,
   needsReps,
   needsWeight,
-  exercisesIn,
   reviewLines,
   reviewRows,
   reviewWrites,
@@ -38,13 +42,18 @@ import {
 } from '../../utils/timedReview';
 import { stepOptions, targetFor } from '../../utils/stepAlternatives';
 import { keepStepChoice } from '../../lib/stepChoice';
+import { raiseTargets } from '../../lib/raiseTarget';
+import { madeBefore, noteMade } from '../../lib/outsideOffers';
+import { easyEnough, liftedElsewhere, nextTarget, offerReason, offerTaken, offerText, rememberedWeights, remembers, setRemembers, takeOffer, targetAtLine } from '../../utils/nextWeights';
+import { routineForSlot } from '../../utils/programNumbers';
+import { planIncludes } from '../../utils/planFeatures';
 import SwapSheet from '../swap/SwapSheet';
 import { LOAD_BODYWEIGHT, loadTypeOf, weightLabel as nameOfWeight } from '../../utils/exerciseLoad';
-import { MAIN, SECTIONS, SECTION_NAMES } from '../../utils/timedSteps';
+import { MAIN, SECTIONS, SECTION_NAMES, isLoose, joinLoose, namesSections } from '../../utils/timedSteps';
 import { formatRestTime } from '../../utils/datetime';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import { LOG_PATH } from '../log/searchRoute';
-import { RoundWord, reviewState, roundWord, targetText } from './playText';
+import { RoundWord, circuitTitle, reviewState, roundWord, targetText } from './playText';
 import { usePutAwayRun } from './usePutAwayRun';
 import { followPath } from './playRoutes';
 import { capitalize } from '../../utils/accountVocab';
@@ -53,10 +62,12 @@ import IconButton from '../shared/IconButton';
 import Modal from '../shared/Modal';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { RoundHeadings, RoundLine, RoundSwitch } from '../routines/RoundLines';
+import { finishProgramWorkout } from '../../lib/programEntries';
 import TargetField from '../routines/TargetField';
 import { PersonPillButton } from '../layout/PersonPillBar';
 import PersonCircle from '../shared/PersonCircle';
-import { IconChevronRight, IconMinimize, IconSwap } from '../shared/icons';
+import Switch from '../shared/Switch';
+import { IconArrowUp, IconChevronRight, IconMinimize, IconSwap } from '../shared/icons';
 import { RoutineSection, StepSheetHead } from '../routines/RoutineParts';
 
 // The review of a timed routine (phase 5, rebuilt from the review hand-off, Dec 11): each person's
@@ -158,6 +169,9 @@ export default function TimedReview() {
   const savedRef = useRef(false);
   const shown = reviewPeople.find((p) => String(p.personId) === String(tab)) ?? reviewPeople[0] ?? null;
 
+  // Next time (utils/nextWeights.js). On a trainer's account a planned weight is the trainer's to change.
+  const keepPlanned = planIncludes(account?.plan, 'ROSTER');
+
   const alone = reviewPeople.length <= 1;
   const nameOf = (personId) => names[String(personId)] ?? 'Someone';
   const missingFor = (personId) => linesOf(personId).filter(lineNeeds).length;
@@ -198,10 +212,33 @@ export default function TimedReview() {
         for (const vars of reviewWrites(run, person.personId, rows)) {
           dispatchDurableWrite(queryClient, LOG_SET_MUTATION_KEY, vars);
         }
+        // Not on whether anything is left to send: a run can have saved every set as it went.
+        if (person.program && savedSummary(reviewLines(rows)).done > 0) {
+          finishProgramWorkout(
+            queryClient,
+            person.personId,
+            { key: person.runKey, routineName: run.routineName, program: person.program },
+            run.endedAt ? new Date(run.endedAt).toISOString() : null,
+          );
+        }
         // "Keep for next time", which only a saved review keeps.
         for (const [stepId, exercise] of Object.entries(run.keep?.[person.personId] ?? {})) {
           keepStepChoice(queryClient, { personId: person.personId, routineId: run.routineId, stepId: Number(stepId), exercise });
         }
+        // Their weights for next time, after the sets: the workout keeps what they were aiming for in it.
+        const held = queryClient.getQueryData(queryKeys.routines(person.personId))?.find((r) => String(r.id) === String(run.routineId));
+        const routine = routineForSlot(held, person.program, queryClient.getQueryData(queryKeys.programs(person.personId)));
+        const moves = reviewLines(rows).map((line) => ({ line, next: nextTarget(run, person.personId, line, routine, { keepPlanned }) }));
+        raiseTargets(
+          queryClient,
+          moves.filter(({ next }) => next).map(({ line, next }) => ({
+            personId: person.personId,
+            routineId: run.routineId,
+            stepId: line.stepId,
+            exercise: { exerciseId: line.exerciseId, exerciseName: line.exerciseName },
+            ...next,
+          })),
+        );
       }
       if (writable && runInLiveWorkout(queryClient, person)) live.push({ person, rows });
       // Over the moment it is saved, for everyone, whatever the end question is answered: the question
@@ -222,6 +259,9 @@ export default function TimedReview() {
       const counted = savedSummary(reviewLines(rows));
       others.push({
         personId: person.personId,
+        key: person.runKey,
+        routineName: run.routineName,
+        program: person.program ?? null,
         freshWorkout: !!person.freshWorkout,
         startedAt: run.startedAt,
         endedAt: run.endedAt ?? null,
@@ -264,6 +304,8 @@ export default function TimedReview() {
           run: {
             key: you.person.runKey,
             routineId: run.routineId,
+            routineName: run.routineName,
+            program: you.person.program ?? null,
             freshWorkout: !!you.person.freshWorkout,
             startedAt: run.startedAt,
             endedAt: run.endedAt ?? null,
@@ -375,12 +417,17 @@ export default function TimedReview() {
           </div>
         )}
         {shown && (
-          <ReviewList
+          <PersonReview
+            key={shown.personId}
+            run={run}
+            personId={shown.personId}
             lines={linesOf(shown.personId)}
             rounds={rounds}
             byId={byId}
             who={alone ? null : nameOf(shown.personId)}
+            keepPlanned={keepPlanned}
             onOpen={(key) => setOpen({ personId: shown.personId, key })}
+            onChange={(edit) => play.replace((current) => current && edit(current))}
           />
         )}
         <Button variant="ghost" size="sm" onClick={discard} className="review-discard">
@@ -425,8 +472,8 @@ export default function TimedReview() {
           line={openLine}
           exercise={byId.get(String(openLine.exerciseId)) ?? { id: openLine.exerciseId }}
           context={[
-            isStructured(linesOf(openPerson.personId)) || rounds > 1 ? (openLine.circuit?.name ?? SECTION_NAMES[openLine.section]) : null,
-            openLine.rounds.length > 1 ? `${openLine.rounds.length} ${roundWord(openLine.circuit)}s` : null,
+            circuitTitle(openLine.circuit) || (namesSections(linesOf(openPerson.personId)) ? SECTION_NAMES[openLine.section] : null),
+            openLine.rounds.length > 1 ? `${openLine.rounds.length} ${roundWord(openLine)}s` : null,
             openLine.note,
           ]
             .filter(Boolean)
@@ -445,23 +492,86 @@ export default function TimedReview() {
   );
 }
 
-// The lines under the builder's headings and containers: one list under "Exercises" for a routine
-// with no sections, else Warm-up / Workout / Cool-down, with the repeat box around a Workout that
-// plays two or more rounds, and a box for each circuit of one that has them.
-function ReviewList({ lines, rounds, byId, who, onOpen }) {
-  const structured = isStructured(lines) || rounds > 1;
+// One person's lines, and what they leave for next time: a little more on the ones that were easy, and a switch
+// that keeps the weights. The switch is there only when keeping them would change something.
+function PersonReview({ run, personId, lines, rounds, byId, who, keepPlanned, onOpen, onChange }) {
+  const { everyRoutine } = useRoutines(personId);
+  const { weightIncrement } = useStepperIncrements(personId);
+  const suggests = useSuggestedWeights(personId);
+  const { programs } = usePrograms(personId);
+  const { program, runKey } = run.people.find((p) => String(p.personId) === String(personId)) ?? {};
+  const routine = routineForSlot(everyRoutine.find((r) => String(r.id) === String(run.routineId)), program, programs);
+  const targets = new Map(lines.map((line) => [line.key, targetAtLine(routine, line, run.keep?.[personId])]));
+
+  // What they have lifted, the sets still waiting to sync included, for the offer that goes by it.
+  const { history, live } = useHistoryWithLive(personId);
+  const lifted = useMemo(() => {
+    const sessions = flattenHistory(history.history);
+    return live ? [live, ...sessions.filter((s) => s.id !== live.id)] : sessions;
+  }, [history.history, live]);
+  const offers = new Map(suggests ? lines.map((line) => [line.key, offerFor(line)]) : []);
+
+  function offerFor(line) {
+    const target = targets.get(line.key);
+    const how = { weightStep: weightIncrement, loadType: loadTypeOf(byId.get(String(line.exerciseId))) };
+    const easy = easyEnough(target, line, how);
+    if (easy) return easy;
+    const elsewhere = liftedElsewhere(target, line, { ...how, sessions: lifted, keepPlanned });
+    return elsewhere && !madeBefore({ personId, runKey, line }, elsewhere) ? elsewhere : null;
+  }
+
+  // Once on screen it has been made, whatever they do with it.
+  useEffect(() => {
+    noteMade(lines.filter((line) => offers.get(line.key)?.saw).map((line) => ({ personId, runKey, line, offer: offers.get(line.key) })));
+  });
+
+  function nextOf(line) {
+    const offer = offers.get(line.key);
+    if (!offer) return null;
+    const take = (value) => onChange((current) => takeOffer(current, personId, line, value));
+    return {
+      text: offerText(offer),
+      why: offerReason(offer),
+      taken: offerTaken(run, personId, line) != null,
+      onTake: () => take(offer),
+      onUndo: () => take(null),
+    };
+  }
+
+  const remember = remembers(run, personId);
+  return (
+    <>
+      <ReviewList lines={lines} rounds={rounds} byId={byId} who={who} nextOf={nextOf} onOpen={onOpen} />
+      {lines.some((line) => rememberedWeights(targets.get(line.key), line, { keepPlanned })) && (
+        <div className="review-remember">
+          <span>
+            <strong>Remember these weights</strong>
+            <small>They&rsquo;re filled in the next time you do this routine.</small>
+          </span>
+          <Switch
+            label="Remember these weights"
+            checked={remember}
+            onChange={(on) => onChange((current) => setRemembers(current, personId, on))}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+// The lines under the builder's headings and containers: Warm-up, Workout and Cool-down, those it has, with a box
+// for each circuit. Exercises on their own are plain rows, several sets of one too: their numbers say how many.
+function ReviewList({ lines, rounds, byId, who, nextOf, onOpen }) {
   return (
     <div className="review-sections">
-      {groupsIn(lines).map(({ section, circuit, lines: inGroup }) => {
-        const plays = circuit?.rounds ?? (section === MAIN ? rounds : 1);
+      {groupsIn(lines, rounds).map(({ section, circuit, loose, plays, lines: inGroup }) => {
         return (
           <RoutineSection
             key={circuit ? `circuit-${circuit.index}` : section}
-            heading={circuit?.index > 0 ? null : structured ? SECTION_NAMES[section] : 'Exercises'}
-            name={circuit?.name}
-            repeats={plays > 1}
+            heading={circuit?.index > 0 ? null : SECTION_NAMES[section]}
+            name={loose ? null : circuit?.name}
+            repeats={plays > 1 && !loose}
             rounds={plays}
-            count={exercisesIn(inGroup)}
             status={circuit ? (plays > 1 ? `${plays} ${roundWord(circuit)}s` : 'Plays once') : undefined}
           >
             {inGroup.map((line) => (
@@ -470,6 +580,7 @@ function ReviewList({ lines, rounds, byId, who, onOpen }) {
                 line={line}
                 exercise={byId.get(String(line.exerciseId)) ?? { id: line.exerciseId }}
                 who={who}
+                next={nextOf(line)}
                 onOpen={() => onOpen(line.key)}
               />
             ))}
@@ -481,12 +592,17 @@ function ReviewList({ lines, rounds, byId, who, onOpen }) {
 }
 
 // The lines in the order they played, together by section, and by circuit where the workout has them.
-function groupsIn(lines) {
-  return SECTIONS.flatMap((section) => {
+function groupsIn(lines, rounds) {
+  const groups = SECTIONS.flatMap((section) => {
     const inSection = lines.filter((l) => l.section === section);
     const circuits = new Map(inSection.map((l) => [l.circuit?.index, l.circuit ?? null]));
-    return [...circuits].map(([index, circuit]) => ({ section, circuit, lines: inSection.filter((l) => l.circuit?.index === index) }));
+    return [...circuits].map(([index, circuit]) => {
+      const plays = circuit?.rounds ?? (section === MAIN ? rounds : 1);
+      const here = inSection.filter((l) => l.circuit?.index === index);
+      return { section, circuit, plays, loose: circuit ? circuit.loose === true : section === MAIN && isLoose({ rounds: plays }, here.length), lines: here };
+    });
   });
+  return joinLoose(groups, (list, group) => ({ ...list, lines: [...list.lines, ...group.lines] }));
 }
 
 // A line's numbers, with an empty box for each one nobody knows ("?" in lineText). Blanks side by side
@@ -503,7 +619,8 @@ function LineNumbers({ text }) {
     ));
 }
 
-function ReviewLine({ line, exercise, who, onOpen }) {
+// `next`: a little more next time ({ text, why, taken, onTake, onUndo }), under the line and never in its button.
+function ReviewLine({ line, exercise, who, next, onOpen }) {
   const { text, state } = lineText(line);
   const need = state === 'need';
   const ask = askText(line.rounds);
@@ -533,6 +650,28 @@ function ReviewLine({ line, exercise, who, onOpen }) {
           <IconChevronRight size={18} className="routine-step-chevron" />
         )}
       </button>
+      {next && (
+        <div className="review-next">
+          {next.taken ? (
+            <>
+              <span className="review-next-taken" role="status">
+                {next.text}
+              </span>
+              <button type="button" className="target-offer target-offer--undo pressable" aria-label={`Undo ${line.exerciseName}, ${next.text}`} onClick={next.onUndo}>
+                Undo
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="target-offer pressable" aria-label={`${line.exerciseName}: try ${next.text}`} onClick={next.onTake}>
+                <IconArrowUp size={14} />
+                Try {next.text}
+              </button>
+              {next.why && <small className="review-next-why">{next.why}</small>}
+            </>
+          )}
+        </div>
+      )}
     </li>
   );
 }
@@ -562,8 +701,8 @@ function ReviewSwap({ run, line, personId, who, byId, catalog, onDone, onClose }
       onDone={() => onDone(on, picked, keep && !isUsual ? picked : null)}
     >
       {rounds.length > 1 && (
-        <div className="swap-rounds" role="group" aria-label={`Which ${roundWord(line.circuit)}s`}>
-          <span className="review-field-label">{RoundWord(line.circuit)}s</span>
+        <div className="swap-rounds" role="group" aria-label={`Which ${roundWord(line)}s`}>
+          <span className="review-field-label">{RoundWord(line)}s</span>
           <span className="swap-rounds-list">
             {rounds.map(({ row, n }) => (
               <button
@@ -576,7 +715,7 @@ function ReviewSwap({ run, line, personId, who, byId, catalog, onDone, onClose }
                   setOn((list) => (!list.includes(row.index) ? [...list, row.index].sort((a, b) => a - b) : list.length > 1 ? list.filter((i) => i !== row.index) : list))
                 }
               >
-                {RoundWord(line.circuit)} {n}
+                {RoundWord(line)} {n}
               </button>
             ))}
           </span>
@@ -688,15 +827,15 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
       )}
 
       {line.showsWeight && !line.timed && open.length > 1 && (
-        <RoundSwitch label={`Different weight each ${roundWord(line.circuit)}`} checked={split} onChange={onSplit} />
+        <RoundSwitch label={`Different weight each ${roundWord(line)}`} checked={split} onChange={onSplit} />
       )}
       {line.showsWeight && !split && open.length > 0 && (
         <div className="review-field-row">
           <span className="review-field-label">
             {weightLabel}
-            {many && <small>Every {roundWord(line.circuit)}</small>}
+            {many && <small>Every {roundWord(line)}</small>}
           </span>
-          {weightField(null, many ? `${weightLabel}, every ${roundWord(line.circuit)}` : weightLabel)}
+          {weightField(null, many ? `${weightLabel}, every ${roundWord(line)}` : weightLabel)}
         </div>
       )}
 
@@ -710,7 +849,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
       {split && <RoundHeadings weight={weightLabel} checks />}
       {rounds.map((row, i) => {
         // Its own number: a swap can leave a line with rounds 2 and 3.
-        const label = many ? `${RoundWord(line.circuit)} ${row.round ?? i + 1}` : line.timed ? 'Time' : 'Reps';
+        const label = many ? `${RoundWord(line)} ${row.round ?? i + 1}` : line.timed ? 'Time' : 'Reps';
         if (row.saved) {
           return (
             <div key={row.index} className="review-field-row">
@@ -775,7 +914,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
             </Button>
           ) : (
             <Button variant="secondary" onClick={() => onChange(openIndexes, { ticked: false })}>
-              {many ? `Don’t save any ${roundWord(line.circuit)}s` : 'Don’t save this'}
+              {many ? `Don’t save any ${roundWord(line)}s` : 'Don’t save this'}
             </Button>
           ))}
         <Button variant="primary" onClick={onClose} className="step-editor-done">

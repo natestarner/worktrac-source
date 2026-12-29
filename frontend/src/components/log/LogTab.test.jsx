@@ -13,10 +13,12 @@ import { useExercises } from '../../hooks/useExercises';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useTags } from '../../hooks/useTags';
 import { useRoutines } from '../../hooks/useRoutines';
+import { routinesAnswer } from '../../test/mockRoutines';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useHistory } from '../../hooks/useHistory';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { endWorkout } from '../../api/sessions';
+import { selfPacedCircuits } from '../../test/circuitRoutine';
 
 // LogTab's own job here is placement: the Next Exercise / Finish Routine button lives in
 // the routine progress card (rendered by LogTab itself, near the top of the page) rather
@@ -43,6 +45,9 @@ vi.mock('../../api/exercises', () => ({
   listPersonExercises: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
+// No programs unless a test says so.
+let mockPrograms = { programs: [], active: null };
+vi.mock('../../hooks/usePrograms', () => ({ usePrograms: () => mockPrograms }));
 // The live list of family routines to join is a server read with its own tests (useJoinableGroups.test.jsx).
 vi.mock('../routines/useJoinableGroups', () => ({ useJoinableGroups: () => new Map() }));
 // An owner unless a test says otherwise (a member looking at someone else).
@@ -57,11 +62,16 @@ vi.mock('../../context/TimedPlayContext', async (importOriginal) => {
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn() }));
 vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
 vi.mock('../../hooks/useSessionEntries', () => ({ useSessionEntries: vi.fn() }));
+// Explore's routines, for the shelf: none unless a test says so.
+let mockGallery = { creator: null, routines: [], loading: false };
+vi.mock('../../hooks/useGallery', () => ({ useGallery: () => mockGallery }));
 vi.mock('../../api/sessions', () => ({ endWorkout: vi.fn().mockResolvedValue(), editSession: vi.fn() }));
 vi.mock('./ExercisePicker', () => ({
-  default: ({ onAddExercise, onOpenSearch, onSelectExercise, routines, onStartRoutine }) => (
+  default: ({ onAddExercise, onOpenSearch, onSelectExercise, routines, onStartRoutine, programCard, programRoutineId }) => (
     <div>
       exercise-picker
+      {programCard && <span>{`program shows routine ${programRoutineId}`}</span>}
+      {!programCard && programRoutineId != null && 'left out with no card for it'}
       {routines?.map((r) => (
         <button key={r.id} onClick={() => onStartRoutine(r)}>{`mock-start ${r.name}`}</button>
       ))}
@@ -73,11 +83,12 @@ vi.mock('./ExercisePicker', () => ({
 }));
 // Exposes onSetLogged as a button, so the routine-step wiring can be driven without the real screen.
 vi.mock('./ExerciseDetail', () => ({
-  default: ({ exercise, onSetLogged, onBack, swap, routineRun }) => (
-    <div data-exercise-id={exercise.id} data-step-id={routineRun?.stepId ?? ''}>
+  default: ({ exercise, onSetLogged, onBack, swap, routineRun, warmingUp, restsAfterSet }) => (
+    <div data-exercise-id={exercise.id} data-step-id={routineRun?.stepId ?? ''} data-warming={warmingUp || undefined}>
       exercise-detail
       {swap && <button onClick={swap.onOpen}>mock-swap</button>}
       {swap?.insteadOf && <p>{`instead of ${swap.insteadOf}`}</p>}
+      <p>{restsAfterSet ? 'rest after this set' : 'no rest after this set'}</p>
       <button onClick={() => onSetLogged({ tempId: 'optimistic-1', exerciseId: exercise.id })}>mock-log-set</button>
       <button onClick={onBack}>mock-deleted</button>
     </div>
@@ -169,6 +180,7 @@ function baseAppState(overrides = {}) {
 }
 
 afterEach(() => {
+  mockGallery = { creator: null, routines: [], loading: false };
   mockTimedRun = null;
 });
 
@@ -179,7 +191,7 @@ describe('LogTab routine nav button placement', () => {
     useExercises.mockReturnValue({ exercises: [{ id: 1, name: 'Bench Press' }, { id: 2, name: 'Overhead Press' }], loading: false });
     usePersonExercises.mockReturnValue({ exercises: [], loading: false, refetch: vi.fn().mockResolvedValue() });
     useTags.mockReturnValue({ tags: [], loading: false, refetch: vi.fn().mockResolvedValue() });
-    useRoutines.mockReturnValue({ routines: [routine], loading: false, isFetching: false, fetchedAfterMount: true });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [routine], loading: false, isFetching: false, fetchedAfterMount: true }));
     useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
     useHistory.mockReturnValue({ history: [], loading: false, refetch: vi.fn() });
     useSessionEntries.mockReturnValue([]);
@@ -217,6 +229,20 @@ describe('LogTab routine nav button placement', () => {
     expect(screen.queryByRole('button', { name: /^mock-start/ })).not.toBeInTheDocument();
   });
 
+  it('rests in a superset only once it has come around, after its last exercise', () => {
+    const superset = selfPacedCircuits(); // Bench and Row, three rounds
+    useExercises.mockReturnValue({ exercises: [{ id: 1, name: 'Bench' }, { id: 2, name: 'Row' }], loading: false });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [superset], loading: false, isFetching: false, fetchedAfterMount: true }));
+    useAppState.mockReturnValue(baseAppState({ activeRoutineId: superset.id, selectedExerciseId: 1 }));
+    const { unmount } = render(logRoutesFor());
+    expect(screen.getByText('no rest after this set')).toBeInTheDocument();
+    unmount();
+
+    useAppState.mockReturnValue(baseAppState({ activeRoutineId: superset.id, selectedExerciseId: 2, routineIndex: 1, routineLoggedSteps: [0] }));
+    render(logRoutesFor());
+    expect(screen.getByText('rest after this set')).toBeInTheDocument();
+  });
+
   describe('Swap', () => {
     const KNEE = { exerciseId: 3, exerciseName: 'Incline Press', trackingType: 'strength' };
     const withIds = {
@@ -230,7 +256,24 @@ describe('LogTab routine nav button placement', () => {
       baseAppState({ selectedExerciseId: id, swapRoutineStep: vi.fn(), routineRun: { key: 'r', startedAt: '2026-12-26T10:00:00Z' }, routineSets: [], ...over });
     beforeEach(() => {
       useExercises.mockReturnValue({ exercises: [{ id: 1, name: 'Bench Press' }, { id: 2, name: 'Overhead Press' }, { id: 3, name: 'Incline Press' }], loading: false });
-      useRoutines.mockReturnValue({ routines: [withIds], loading: false, isFetching: false, fetchedAfterMount: true });
+      useRoutines.mockReturnValue(routinesAnswer({ routines: [withIds], loading: false, isFetching: false, fetchedAfterMount: true }));
+    });
+
+    // Nate, 2026-12-28: what is logged at a step in the warm-up is saved as a warm-up, an alternative too.
+    it('warms up at the steps in the warm-up, and nowhere else', () => {
+      const [first, second] = withIds.exercises;
+      useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...withIds, exercises: [{ ...first, section: 'warmup' }, second] }], loading: false, isFetching: false, fetchedAfterMount: true }));
+      const warms = (id, over) => {
+        useAppState.mockReturnValue(at(id, over));
+        const { container, unmount } = renderWithQuery(logRoutesFor());
+        const here = container.querySelector('[data-warming]') != null;
+        unmount();
+        return here;
+      };
+      expect(warms(1)).toBe(true);
+      expect(warms(3)).toBe(true);
+      expect(warms(2, { routineIndex: 1 })).toBe(false);
+      expect(warms(2)).toBe(false); // opened from the list
     });
 
     it('swaps the step for today and moves to the new exercise, in place', () => {
@@ -252,6 +295,34 @@ describe('LogTab routine nav button placement', () => {
       expect(within(screen.getByTestId('routine-pills')).getByRole('button', { name: /^Incline Press/ })).toBeInTheDocument();
       fireEvent.click(screen.getByText('mock-log-set'));
       expect(state.recordRoutineStepLogged).toHaveBeenCalledWith(0, { id: 'optimistic-1', stepId: 31, exerciseId: 3 });
+    });
+
+    describe('made on the Watch', () => {
+      const swappedThere = (id, over) =>
+        at(id, { routineSwaps: { 0: KNEE }, routineMovedFrom: { key: 'r', index: 0, path: '/app/log/exercise/1', exerciseId: 1 }, ...over });
+
+      it('opens the new exercise here', () => {
+        useAppState.mockReturnValue(swappedThere(1));
+        renderWithQuery(logRoutesFor());
+        expect(routed.pathname).toBe('/app/log/exercise/3');
+      });
+
+      it('leaves a set being entered alone, which counts at the step and swaps nothing back', () => {
+        const state = swappedThere(1, { draftSource: 'user', draftExerciseId: 1 });
+        useAppState.mockReturnValue(state);
+        const { container } = renderWithQuery(logRoutesFor());
+        expect(routed.pathname).toBe('/app/log/exercise/1');
+        expect(container.querySelector('[data-step-id="31"]')).not.toBeNull();
+        fireEvent.click(screen.getByText('mock-log-set'));
+        expect(state.swapRoutineStep).not.toHaveBeenCalled();
+        expect(state.recordRoutineStepLogged).toHaveBeenCalledWith(0, { id: 'optimistic-1', stepId: 31, exerciseId: 1 });
+      });
+
+      it('leaves another exercise opened here alone', () => {
+        useAppState.mockReturnValue(swappedThere(2, { routineMovedFrom: { key: 'r', index: 0, path: '/app/log/exercise/2', exerciseId: 1 } }));
+        renderWithQuery(logRoutesFor());
+        expect(routed.pathname).toBe('/app/log/exercise/2');
+      });
     });
 
     it('counts an alternative opened from the exercise list for the step once a set is logged', () => {
@@ -416,6 +487,70 @@ describe('LogTab routine nav button placement', () => {
       expect(appState.recordRoutineStepLogged.mock.calls[0][0]).toBe(1);
     });
 
+    describe('when Next is tapped on the Watch', () => {
+      const targeted = { ...routine, exercises: routine.exercises.map((e, i) => ({ ...e, id: 31 + i, targetSetCount: 3 })) };
+      const RUN = { key: 'r', startedAt: '2026-12-28T12:00:00Z' };
+      const moved = (over = {}) =>
+        baseAppState({
+          selectedExerciseId: 1, routineIndex: 1, routineSets: [], routineRun: RUN,
+          routineMovedFrom: { key: 'r', index: 0, path: '/app/log/exercise/1' }, ...over,
+        });
+      const open = (state) => {
+        useRoutines.mockReturnValue(routinesAnswer({ routines: [targeted], loading: false, isFetching: false, fetchedAfterMount: true }));
+        useAppState.mockReturnValue(state);
+        return render(logRoutesFor());
+      };
+
+      it('opens the exercise the routine moved to', () => {
+        const state = moved();
+        open(state);
+        expect(routed.pathname).toBe('/app/log/exercise/2');
+        expect(state.jumpToRoutineIndex).toHaveBeenCalledWith(1);
+      });
+
+      it('stays while numbers are typed, and the set still counts where it was done', () => {
+        const state = moved({ draftSource: 'user', draftExerciseId: 1 });
+        const { container, rerender } = open(state);
+        expect(routed.pathname).toBe('/app/log/exercise/1');
+        expect(container.querySelector('[data-step-id]').dataset.stepId).toBe('31');
+        fireEvent.click(screen.getByText('mock-log-set'));
+        expect(state.recordRoutineStepLogged).toHaveBeenCalledWith(0, { id: 'optimistic-1', stepId: 31, exerciseId: 1 });
+
+        // Logged: it doesn't jump then, only at the next move.
+        const logged = { ...state, draftSource: 'prefill' };
+        useAppState.mockReturnValue(logged);
+        rerender(logRoutesFor());
+        expect(routed.pathname).toBe('/app/log/exercise/1');
+      });
+
+      it('stays while a hold runs or a sheet is open', () => {
+        open(moved({ holdStartedAt: 1 })).unmount();
+        expect(routed.pathname).toBe('/app/log/exercise/1');
+        const sheet = document.body.appendChild(document.createElement('div'));
+        sheet.setAttribute('aria-modal', 'true');
+        try {
+          open(moved());
+          expect(routed.pathname).toBe('/app/log/exercise/1');
+        } finally {
+          sheet.remove();
+        }
+      });
+
+      it('leaves another exercise opened here alone, and counts its sets as before', () => {
+        // Overhead Press was open when the Watch moved on; Bench Press opened from the list since.
+        const state = moved({ routineMovedFrom: { key: 'r', index: 0, path: '/app/log/exercise/2' } });
+        open(state);
+        expect(routed.pathname).toBe('/app/log/exercise/1');
+        fireEvent.click(screen.getByText('mock-log-set'));
+        expect(state.recordRoutineStepLogged).not.toHaveBeenCalled();
+      });
+
+      it('has nothing to do with a run since ended', () => {
+        open(moved({ routineRun: { ...RUN, key: 'next' } }));
+        expect(routed.pathname).toBe('/app/log/exercise/1');
+      });
+    });
+
     // Nate, 2026-12-26: "Yes, fresh". Done earlier in the same workout, by hand or in another routine.
     it('starts fresh: an exercise already in the workout is not a step done', () => {
       useAppState.mockReturnValue(baseAppState({ selectedExerciseId: null, routineRun: { key: 'r', startedAt: '2026-07-15T12:30:00Z' } }));
@@ -540,7 +675,7 @@ describe('LogTab routine nav button placement', () => {
   it('does not end the routine before the routines query has ever completed a real fetch, even if routines reads empty', () => {
     const appState = baseAppState({ selectedExerciseId: 1, routineIndex: 0 });
     useAppState.mockReturnValue(appState);
-    useRoutines.mockReturnValue({ routines: [], loading: false, isFetching: false, fetchedAfterMount: false });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: false, fetchedAfterMount: false }));
 
     render(logRoutesFor());
 
@@ -559,7 +694,7 @@ describe('LogTab routine nav button placement', () => {
     useAppState.mockReturnValue(appState);
     // Exactly what a hydrated entry looks like: present, settled, nothing in flight -- and never
     // fetched by this observer.
-    useRoutines.mockReturnValue({ routines: [], loading: false, isFetching: false, fetchedAfterMount: false });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: false, fetchedAfterMount: false }));
 
     render(logRoutesFor());
 
@@ -571,7 +706,7 @@ describe('LogTab routine nav button placement', () => {
   it('does not end the routine while the routines query is still fetching in the background', () => {
     const appState = baseAppState({ selectedExerciseId: 1, routineIndex: 0 });
     useAppState.mockReturnValue(appState);
-    useRoutines.mockReturnValue({ routines: [], loading: false, isFetching: true, fetchedAfterMount: true });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: true, fetchedAfterMount: true }));
 
     render(logRoutesFor());
 
@@ -584,7 +719,7 @@ describe('LogTab routine nav button placement', () => {
   it('still ends the routine once a real fetch has completed and it is genuinely gone', () => {
     const appState = baseAppState({ selectedExerciseId: 1, routineIndex: 0 });
     useAppState.mockReturnValue(appState);
-    useRoutines.mockReturnValue({ routines: [], loading: false, isFetching: false, fetchedAfterMount: true });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: false, fetchedAfterMount: true }));
 
     render(logRoutesFor());
 
@@ -638,7 +773,7 @@ describe('LogTab exercise-screen links', () => {
     useExercises.mockReturnValue({ exercises: [{ id: 1, name: 'Bench Press' }, { id: 2, name: 'Overhead Press' }], loading: false });
     usePersonExercises.mockReturnValue({ exercises: [], loading: false, refetch: vi.fn().mockResolvedValue() });
     useTags.mockReturnValue({ tags: [], loading: false, refetch: vi.fn().mockResolvedValue() });
-    useRoutines.mockReturnValue({ routines: [routine], loading: false, isFetching: false, fetchedAfterMount: true });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [routine], loading: false, isFetching: false, fetchedAfterMount: true }));
     useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
     useHistory.mockReturnValue({ history: [], loading: false, refetch: vi.fn() });
     useSessionEntries.mockReturnValue([]);
@@ -708,7 +843,7 @@ describe('LogTab "create a routine" banner', () => {
   const bannerText = 'For faster exercise logging,';
 
   it('shows the banner when the person has no routines', () => {
-    useRoutines.mockReturnValue({ routines: [], loading: false });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false }));
     render(logRoutesFor());
 
     expect(screen.getByText(bannerText, { exact: false })).toBeInTheDocument();
@@ -717,7 +852,7 @@ describe('LogTab "create a routine" banner', () => {
   // Never loaded on this device, and no way to load them now: "create a routine" would say there
   // are none (resilience.md's register; keyed on the read, never on useOnlineStatus).
   it('says routines need a connection when they were never loaded here', () => {
-    useRoutines.mockReturnValue({ routines: [], loading: false, unavailable: true });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, unavailable: true }));
     render(logRoutesFor());
 
     expect(screen.getByText('Routines need a connection the first time.')).toBeInTheDocument();
@@ -725,21 +860,21 @@ describe('LogTab "create a routine" banner', () => {
   });
 
   it('hides the banner while routines are still loading', () => {
-    useRoutines.mockReturnValue({ routines: [], loading: true });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: true }));
     render(logRoutesFor());
 
     expect(screen.queryByText(bannerText, { exact: false })).not.toBeInTheDocument();
   });
 
   it('hides the banner once the person has at least one routine', () => {
-    useRoutines.mockReturnValue({ routines: [routine], loading: false });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [routine], loading: false }));
     render(logRoutesFor());
 
     expect(screen.queryByText(bannerText, { exact: false })).not.toBeInTheDocument();
   });
 
   it('dismissing the banner hides it and keeps it hidden across remounts for that person', () => {
-    useRoutines.mockReturnValue({ routines: [], loading: false });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false }));
     const { unmount } = render(logRoutesFor());
 
     expect(screen.getByText(bannerText, { exact: false })).toBeInTheDocument();
@@ -752,6 +887,124 @@ describe('LogTab "create a routine" banner', () => {
   });
 });
 
+// The shelf (Nate, 2026-12-27): ready-made workouts at the top of Log until the person has a routine, led by their
+// own last workout from the day after it.
+describe('the ready-made shelf', () => {
+  const starter = { code: 'StArT12345', name: 'Full Body Starter', routineType: 'timed', rounds: 1, exercises: [] };
+  const bench = { id: 1, name: 'Bench Press', primaryMuscles: ['chest'] };
+  const daysAgo = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
+  const workout = (startedAt) => ({ id: 40, startedAt, endedAt: startedAt, entries: [{ exerciseId: 1, exerciseName: 'Bench Press', sets: [{ weight: 100, reps: 8 }] }] });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    mockGallery = { creator: { name: 'Huddle' }, routines: [starter], loading: false };
+    useAppState.mockReturnValue(baseAppState({ activeRoutineId: null }));
+    useUI.mockReturnValue({ ...SEARCH_UI, showToast: vi.fn() });
+    useExercises.mockReturnValue({ exercises: [bench], loading: false });
+    usePersonExercises.mockReturnValue({ exercises: [], loading: false, refetch: vi.fn().mockResolvedValue() });
+    useTags.mockReturnValue({ tags: [], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue({ routines: [], loading: false });
+    useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
+    useHistory.mockReturnValue({ history: [], loading: false, refetch: vi.fn() });
+    useSessionEntries.mockReturnValue([]);
+  });
+
+  afterEach(() => {
+    mockCanWrite = true;
+  });
+
+  const cards = () => screen.queryAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+
+  it('shows Explore\u2019s workouts and the way to make your own, in place of the one line', () => {
+    render(logRoutesFor());
+
+    expect(screen.getByRole('heading', { name: 'Try a ready-made workout' })).toBeInTheDocument();
+    expect(cards()).toEqual(['Full Body Starter']);
+    expect(screen.getByRole('button', { name: 'make your own routine' })).toBeInTheDocument();
+    expect(screen.queryByText(/For faster exercise logging/)).not.toBeInTheDocument();
+  });
+
+  it('leads with their last workout from the day after it', () => {
+    useHistory.mockReturnValue({ history: [workout(daysAgo(1))], loading: false, refetch: vi.fn() });
+    render(logRoutesFor());
+
+    expect(screen.getByRole('heading', { name: 'Do it again, or try another' })).toBeInTheDocument();
+    expect(cards()).toEqual(['Upper push', 'Full Body Starter']);
+    expect(screen.getByText('Your workout yesterday')).toBeInTheDocument();
+  });
+
+  it('still offers their last workout where Explore has nothing', () => {
+    mockGallery = { creator: null, routines: [], loading: false };
+    useHistory.mockReturnValue({ history: [workout(daysAgo(3))], loading: false, refetch: vi.fn() });
+    render(logRoutesFor());
+
+    expect(screen.getByRole('heading', { name: 'Do it again' })).toBeInTheDocument();
+    expect(cards()).toEqual(['Upper push']);
+  });
+
+  it('is gone once they have a routine, while a workout is under way, and for a login that may only look', () => {
+    const gone = () => {
+      const { unmount } = render(logRoutesFor());
+      expect(screen.queryByText('Try a ready-made workout')).not.toBeInTheDocument();
+      unmount();
+    };
+    useRoutines.mockReturnValue({ routines: [routine], loading: false });
+    gone();
+    useRoutines.mockReturnValue({ routines: [], loading: false });
+    useLiveSession.mockReturnValue({ session: { id: null }, refetch: vi.fn() });
+    gone();
+    useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
+    mockCanWrite = false;
+    gone();
+  });
+
+  // A program's own routines aren't on the Routines list, so somebody doing one can have no routine: its next workout
+  // leads the page, not other workouts to try.
+  it('is not offered to somebody doing a program, nor before it is known whether they are', () => {
+    const doing = { id: 5, name: 'Strong Start', workouts: [], weeks: [], timesAround: 1 };
+    try {
+      for (const state of [{ programs: [doing], active: doing }, { programs: [], active: null, loading: true }]) {
+        mockPrograms = state;
+        const { unmount } = render(logRoutesFor());
+        expect(screen.queryByText('Try a ready-made workout')).not.toBeInTheDocument();
+        expect(screen.queryByText(/For faster exercise logging/)).not.toBeInTheDocument();
+        unmount();
+      }
+    } finally {
+      mockPrograms = { programs: [], active: null };
+    }
+  });
+
+  // Decided by Nate, 2026-12-28: a program's next workout is on Log once.
+  it('says which routine the program’s card starts, only while the card is there', () => {
+    const doing = {
+      id: 5, name: 'Strong Start', timesAround: 1, people: [1], mine: { entries: [] },
+      workouts: [{ id: 11, week: 1, routineId: 40, name: 'Legs' }, { id: 12, week: 1, routineId: 41, name: 'Push' }],
+    };
+    mockPrograms = { programs: [doing], active: doing };
+    try {
+      const { unmount } = render(logRoutesFor());
+      expect(screen.getByText('program shows routine 40')).toBeInTheDocument();
+      unmount();
+      mockCanWrite = false;
+      render(logRoutesFor());
+      expect(screen.queryByText(/program shows routine|left out with no card/)).not.toBeInTheDocument();
+    } finally {
+      mockPrograms = { programs: [], active: null };
+    }
+  });
+
+  it('stays closed once closed', () => {
+    const { unmount } = render(logRoutesFor());
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText('Try a ready-made workout')).not.toBeInTheDocument();
+    unmount();
+
+    render(logRoutesFor());
+    expect(screen.queryByText('Try a ready-made workout')).not.toBeInTheDocument();
+  });
+});
 
 // Creating an exercise stopped opening its detail screen while ONLINE: handleExerciseCreated
 // awaited an invalidation of queryKeys.exercises()/personExercises() -- the exact two keys
@@ -773,7 +1026,7 @@ describe('opening a newly created exercise', () => {
     useExercises.mockReturnValue({ exercises: [], loading: false, refetch: neverSettles() });
     usePersonExercises.mockReturnValue({ exercises: [], loading: false, refetch: neverSettles() });
     useTags.mockReturnValue({ tags: [], loading: false, refetch: neverSettles() });
-    useRoutines.mockReturnValue({ routines: [], loading: false, isFetching: false, fetchedAfterMount: true });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: false, fetchedAfterMount: true }));
     useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
     useHistory.mockReturnValue({ history: [], loading: false, refetch: vi.fn() });
     useSessionEntries.mockReturnValue([]);
@@ -886,7 +1139,7 @@ describe('LogTab exercise search screen', () => {
     useExercises.mockReturnValue({ exercises: [{ id: 1, name: 'Bench Press' }], loading: false });
     usePersonExercises.mockReturnValue({ exercises: [], loading: false, refetch: vi.fn().mockResolvedValue() });
     useTags.mockReturnValue({ tags: [], loading: false, refetch: vi.fn().mockResolvedValue() });
-    useRoutines.mockReturnValue({ routines: [routine], loading: false, isFetching: false, fetchedAfterMount: true });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [routine], loading: false, isFetching: false, fetchedAfterMount: true }));
     useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
     useHistory.mockReturnValue({ history: [], loading: false, refetch: vi.fn() });
     useSessionEntries.mockReturnValue([]);

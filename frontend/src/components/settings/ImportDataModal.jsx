@@ -92,6 +92,7 @@ export default function ImportDataModal({ onClose }) {
     {
       offlineMessage: 'You need a connection to import data.',
       errorMessage: "Couldn't read that file.",
+      showServerMessage: true, // it says what's wrong with the file, such as a missing column
     },
   );
 
@@ -115,6 +116,7 @@ export default function ImportDataModal({ onClose }) {
       offlineMessage: 'You need a connection to import data.',
       // The modal stays open on failure with everything still selected, so this costs a tap.
       errorMessage: "Couldn't import that file.",
+      showServerMessage: true,
     },
   );
 

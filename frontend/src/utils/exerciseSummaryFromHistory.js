@@ -1,4 +1,4 @@
-import { comparableValue, distanceMeasure, epley, isAssisted, isBodyweightReps, isWorkingSet, outranks, ranksOnValue, ranksOnWeight, setHasNumbers, speedMeasure, weightLb } from './formulas';
+import { comparableValue, distanceMeasure, epley, isAssisted, isBodyweightReps, isWorkingSet, outranks, ranksOnValue, ranksOnWeight, setHasNumbers, speedMeasure, warmupsAsSets, weightLb } from './formulas';
 import { sessionVolume, volumeKindOf } from './sessionVolume';
 
 // Client-side mirror of StatsService#getLastSession / #getBest
@@ -78,6 +78,55 @@ export function deriveLastSession(history, exerciseId, excludeSessionId, pastSta
     withoutNumbers ??= last;
   }
   return withoutNumbers;
+}
+
+// Whether a set was played to a timed routine's clock, which is on the set: the seconds a rep step took, or a
+// Countdown's time. A hold timed until done carries neither, and reads like any other.
+export const isFromTimedRoutine = (set) => set?.elapsedSeconds != null || set?.clockTimed === true;
+
+// The workout Log's numbers start from: the last one with sets of this exercise done OUTSIDE a timed routine, cut
+// down to those. A timed routine keeps its own weights (utils/nextWeights.js) and they are lighter, since the
+// clock sets the rest, so they were the wrong place to start a set done on its own: 25 lb after a circuit, for
+// somebody who presses 45. `lastSession` is "Last time" whatever it was, and stands when there is nothing else.
+//
+// Not a second "Last time": every set still counts there, in the records and in Trends.
+export function startingSession(history, exerciseId, lastSession, excludeSessionId, pastStartedAt = null) {
+  const own = outsideTimed(lastSession);
+  if (own) return own;
+  for (const session of history || []) {
+    if (excludeSessionId && session.id === excludeSessionId) continue;
+    if (!isBeforePast(session.startedAt, pastStartedAt)) continue;
+    const found = outsideTimed({ sessionId: session.id, startedAt: session.startedAt, sets: findEntry(session, exerciseId)?.sets ?? [] });
+    if (found) return found;
+  }
+  return lastSession;
+}
+
+function outsideTimed(session) {
+  if (!session) return null;
+  const sets = session.sets.filter((set) => !isFromTimedRoutine(set));
+  if (!sets.some(setHasNumbers)) return null;
+  return sets.length === session.sets.length ? session : { ...session, sets };
+}
+
+// Today's sets, by the same rule: a timed routine's give way to any other, today's or `start`'s.
+export function startingSets(todaysSets, start) {
+  const own = todaysSets.filter((set) => !isFromTimedRoutine(set));
+  return own.length > 0 || outsideTimed(start) ? own : todaysSets;
+}
+
+// The latest other workout they warmed up with this exercise in, all its sets, or null: what "Last time" is at
+// a step in a routine's warm-up, where last time's heaviest sets are nothing to start from.
+export function lastWarmup(history, exerciseId, excludeSessionId, pastStartedAt = null) {
+  for (const session of history || []) {
+    if (excludeSessionId && session.id === excludeSessionId) continue;
+    if (!isBeforePast(session.startedAt, pastStartedAt)) continue;
+    const entry = findEntry(session, exerciseId);
+    if (entry && warmupsAsSets(entry.sets).some(setHasNumbers)) {
+      return { sessionId: session.id, startedAt: session.startedAt, sets: entry.sets, note: entry.note ?? null };
+    }
+  }
+  return null;
 }
 
 // The latest set with its weight recorded and the latest with its reps recorded, from any workout

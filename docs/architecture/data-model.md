@@ -184,12 +184,13 @@ depends on which channel a video comes from.
   library exercises by exact name and **throws if any name matched nothing**. V93's name matching
   failed silently on a typo; this one fails every backend test instead. Proven against a local
   database with a deliberately misspelt row (2026-11-06).
-- **An id, never a URL.** `ExerciseVideoDto` is `{ provider, videoId, startSeconds, sourceLabel }`,
+- **An id, never a URL.** `ExerciseVideoDto` is `{ provider, videoId, startSeconds, sourceLabel, tall, shared }`,
   the table checks `LEN(video_id) = 11`, and the client builds the only two URLs it ever uses: its
   own `/embed/youtube.html` page and a plain YouTube watch link. The embed page validates the id
   again, so nothing in a row can point the player anywhere but YouTube.
-- **Library only.** Custom exercises get muscles, not videos (decided 2026-11-06). Every read joins
-  the exercise and requires `account_id IS NULL`.
+- **A household's own exercises too, since 2026-12-28.** "Library only" (2026-11-06) ended with creators, whose
+  exercises are their own. A link is pasted, never a row by migration: `data-model-reference.md`, "A household's own
+  how-to videos".
 - **Only `active` rows are sent.** `ExerciseVideoChecker` asks YouTube's oEmbed endpoint about each
   video once a day (04:30 UTC, ShedLock'd to one replica): 200 means embeddable, 400 means no such
   video (measured: a well-formed id that does not exist answers 400, not 404), and 401/403/404
@@ -583,8 +584,8 @@ person's targets on every routine, the creator's and trainer programs' included.
 old per-step targets in as the routine's own person's, so
 assigning a program, the builder and the Log screen's Target line all read one place. The DTO sends
 each person their own target; on a family routine somebody hasn't set targets on, it sends the
-reps kept on the step (`sharedReps`, its maker's) and never a weight, because a parent's weight is the wrong number for a
-child. An older build reads the same three fields it always did, so it already shows each person
+plan's reps (its maker's, kept on the step) and never a weight, because a parent's weight is the wrong number for a
+child. The whole plan, sets and ranges too, is beside them (`plan`, V226). An older build reads the same three fields it always did, so it already shows each person
 their own.
 
 **A different target each round (V176; Nate, Dec 25).** "95×12, 115×10, 135×8": rounds 2 and up are rows
@@ -860,8 +861,10 @@ Huddle" line (`NATIVE_MIN_SUPPORTED_BUILD`) goes on when this ships.
 **An older app's save keeps the circuits.** It sends no `circuits`, so the server puts them back: a step it kept
 stays where it was, and a new one joins the step before it (`RoutineCircuits.complete`).
 
-**One at a time** is straight sets: all rounds of an exercise, then the next. The words say "sets" there and
-"rounds" everywhere else. A circuit of one exercise goes by that exercise's name.
+**A circuit always goes around.** It could also be "One at a time", every set of one exercise and then the next, until
+exercises could stand on their own with sets of their own (Nate, 2026-12-28). `one_at_a_time` is still read and played, for
+a routine saved while it was there; the builder opens one as separate exercises with the same sets and rests, and
+saves it so. A circuit of one exercise goes by that exercise's name.
 
 **A superset is a circuit in a self-paced routine**, with no times or rests of its own: the person's rest
 timer starts after its last exercise. Huddle never moves them on ("Are you sure you want to automatically move

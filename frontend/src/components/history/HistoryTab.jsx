@@ -23,6 +23,7 @@ import PullToRefresh from './PullToRefresh';
 import { jumpAndSettle } from '../../lib/jumpAndSettle';
 import { useGrowingList } from './useGrowingList';
 import { DEFAULT_ROW_WIDTH, estimatedSessionBlockHeight } from './blockHeightEstimate';
+import { useSaveAsRoutine } from '../routines/useSaveAsRoutine';
 import { formatRunLength, groupByRoutine, secondsBetween } from '../../utils/routineRuns';
 import BackLink from '../shared/BackLink';
 import ChartHelp from '../shared/ChartHelp';
@@ -174,6 +175,8 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
   // The workout to scroll to, { sessionId, top }, handed over by whoever opened this (HistoryTab above); the
   // jump effect below draws it first when it is past the first page. `top` puts it back where it stood.
   const [reveal, setReveal] = useState(initialReveal);
+  // The workout whose own ··· menu is open, or null.
+  const [workoutMenu, setWorkoutMenu] = useState(null);
   const sessionRefs = useRef({});
 
   // The whole History again, for the person on screen, when they ask for it: a reload of this tab,
@@ -610,6 +613,7 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
             prSessionMarks={prSessionMarks}
             onEdit={handleEdit}
             onExercise={openExercise}
+            onMenu={canWritePerson(activePersonId) ? setWorkoutMenu : null}
             setSessionRef={setSessionRef}
             rowWidth={rowWidth}
           />
@@ -631,7 +635,12 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
         <HistoryWindowEnding plan={account?.plan} historyWindow={historyWindow} />
       )}
 
-      {showPastSessionModal && <PastSessionModal onClose={() => setShowPastSessionModal(false)} />}
+      {showPastSessionModal && (
+        <PastSessionModal
+          day={filter.dateRange?.from === filter.dateRange?.to ? filter.dateRange?.from : null}
+          onClose={() => setShowPastSessionModal(false)}
+        />
+      )}
 
       {/* The ··· menu (Duet loop 4): the two actions that were buttons over the list. */}
       {/* Offline both rows are greyed out by OfflineDisabledWrap, whose reason is only a title tooltip a
@@ -699,7 +708,34 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
         </Modal>
       )}
 
+      {workoutMenu && <WorkoutMenu session={workoutMenu} personId={activePersonId} onClose={() => setWorkoutMenu(null)} />}
     </div>
+  );
+}
+
+// A workout's own ··· menu. Not greyed out offline: it only opens the builder (useSaveAsRoutine).
+function WorkoutMenu({ session, personId, onClose }) {
+  const saveAsRoutine = useSaveAsRoutine(personId);
+  return (
+    <Modal title={formatDayHeading(toLocalDateStr(session.startedAt))} onClose={onClose} align="bottom" width={480}>
+      <div className="routine-menu">
+        <button
+          type="button"
+          className="routine-menu-item pressable"
+          onClick={() => {
+            onClose();
+            // The whole workout's, never `entries`, which a search has cut down.
+            saveAsRoutine(session.entries);
+          }}
+        >
+          <span>
+            <IconClipboardList size={18} />
+            Save as a routine
+          </span>
+          <small>Its exercises, in this order, to start again any time.</small>
+        </button>
+      </div>
+    </Modal>
   );
 }
 
@@ -718,10 +754,12 @@ const SessionBlock = memo(function SessionBlock({
   prSessionMarks,
   onEdit,
   onExercise,
+  onMenu,
   setSessionRef,
   rowWidth,
 }) {
   const groups = groupByRoutine(session, entries);
+  const day = formatDayHeading(toLocalDateStr(session.startedAt));
   return (
     <div
       ref={(el) => setSessionRef(session.id, el)}
@@ -737,7 +775,7 @@ const SessionBlock = memo(function SessionBlock({
       <div className="history-card">
         <div className="history-card-head">
           <div className="history-block-heading">
-            <h2 className="history-block-label">{formatDayHeading(toLocalDateStr(session.startedAt))}</h2>
+            <h2 className="history-block-label">{day}</h2>
             <div className="history-block-time">{sessionTimeLabel(session)}</div>
           </div>
           <ReadOnlyWrap personId={activePersonId}>
@@ -745,9 +783,17 @@ const SessionBlock = memo(function SessionBlock({
               Edit
             </button>
           </ReadOnlyWrap>
+          {onMenu && (
+            <button type="button" onClick={() => onMenu(session)} className="history-more pressable" aria-label={`More: ${day}`} aria-haspopup="dialog">
+              <IconEllipsis size={18} aria-hidden="true" />
+            </button>
+          )}
         </div>
         {groups.map((group) => (
-          <div key={`${group.kind}-${group.name}`} className="history-group">
+          <div
+            key={`${group.kind}-${group.name}`}
+            className={isRoutine(group) ? 'history-group history-group--routine' : 'history-group'}
+          >
             {hasLabel(group) && <GroupLabel group={group} />}
             {group.entries.map((entry) => {
               const entryTags = tagsByExerciseId.get(entry.exerciseId);
@@ -875,6 +921,10 @@ const SessionBlock = memo(function SessionBlock({
 });
 
 const hasLabel = (group) => group.kind === 'added' || !!group.name;
+
+// Whether a group was done in a routine: only these carry its name and the line beside them. History cached
+// before the server said which exercises were added is one group under the routine's name, so it counts.
+const isRoutine = (group) => group.kind !== 'added' && !!group.name;
 
 // What a group of exercises is: the routine they were done in, or the ones added on the day.
 function GroupLabel({ group }) {

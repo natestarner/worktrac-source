@@ -8,25 +8,29 @@ import { useUI } from '../../context/UIContext';
 import { useAuth } from '../../context/AuthContext';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { useRoutines } from '../../hooks/useRoutines';
+import { usePrograms } from '../../hooks/usePrograms';
+import ProgramsSection from '../programs/ProgramsSection';
+import { MenuRow } from '../programs/ProgramSheets';
+import { programBuilderPath } from '../programs/programRoutes';
+import { useOpenProgramBuilder } from '../programs/useOpenProgramBuilder';
+import Modal from '../shared/Modal';
+import SectionLabel from '../shared/SectionLabel';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
-import { removeRoutine, reorderRoutines } from '../../api/routines';
-import { stopSharingRoutine } from '../../api/shared';
-import ShareSheet from './ShareSheet';
+import { reorderRoutines } from '../../api/routines';
 import ExploreSection from './ExploreSection';
 import { useJoinableGroups } from './useJoinableGroups';
 import JoinRow from './JoinRow';
-import CopyRoutineModal from './CopyRoutineModal';
 import { isTimedRoutine } from '../../utils/timedSteps';
-import { builderPath, routineReportPath, sharedRoutinePath } from './routineRoutes';
+import { builderPath } from './routineRoutes';
 import { ROUTINE_SORTS, filterRoutines, routineSortLabel, sortRoutines } from '../../utils/routineCard';
 import { useGallery } from '../../hooks/useGallery';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import { useExercises } from '../../hooks/useExercises';
 import { exerciseImageSrc } from '../../utils/exerciseImage';
 import RoutineCard from './RoutineCard';
-import RoutineMenuSheet from './RoutineMenuSheet';
 import { useOpenBuilder } from './useOpenBuilder';
 import { useOpenRoutinePage } from './routinePageNav';
+import { useRoutineMenu } from './useRoutineMenu';
 import { useRestoreListScroll } from '../../hooks/useListScroll';
 import Skeleton from '../shared/Skeleton';
 import RefreshIndicator from '../shared/RefreshIndicator';
@@ -37,6 +41,7 @@ import EmptyState from '../shared/EmptyState';
 import Card from '../shared/Card';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
+import { POINTER_SENSOR_OPTIONS, dragInstructions } from '../shared/dragRows';
 import SearchInput from '../shared/SearchInput';
 import SortSheet, { SortButton } from '../shared/SortControl';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -74,7 +79,7 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 //
 // The cards themselves are RoutineCard (the routines list hand-off, phase 1): tapping one opens the
 // routine's page, Start starts it, and Copy to... / Edit / View progress / Delete live in its ⋯
-// (RoutineMenuSheet). Above them: search (which also matches the tag words and a trainer's name, since
+// (useRoutineMenu, which the page has too). Above them: search (which also matches the tag words and a trainer's name, since
 // Duet loop 5's N6 took the filter chips away) and the sort menu (Your order, Recently done, Name A–Z,
 // and Reorder routines, which opens the mode below).
 //
@@ -84,10 +89,10 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 // routines": it opens on My routines, which says it needs a connection.
 export default function RoutinesTab() {
   const navigate = useNavigate();
-  const { activePersonId, clearRoutineDraft, routineDraft, routineSort, setRoutineSort } = useAppState();
+  const { activePersonId, clearRoutineDraft, routineSort, setRoutineSort } = useAppState();
   // Start routine, and "Who's doing this?" for a family routine (phase 2b).
   const { startRoutine: handleStart, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
-  const { openConfirm, showToast, tour } = useUI();
+  const { openConfirm, tour } = useUI();
   // Where the focus goes after a delete: the deleted card's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
   const newRoutineRef = useRef(null);
@@ -97,14 +102,12 @@ export default function RoutinesTab() {
   const exerciseById = useMemo(() => new Map((catalog ?? []).map((e) => [e.id, e])), [catalog]);
   const { openBuilder, unsaved, unsavedName, discardMessage } = useOpenBuilder(routines);
   const openPage = useOpenRoutinePage('routines');
-  const [copyRoutine, setCopyRoutine] = useState(null); // null = closed, object = routine being copied
-  const [menuRoutine, setMenuRoutine] = useState(null); // the card whose ⋯ is open
-  const [shareFor, setShareFor] = useState(null); // the routine whose share sheet is open
+  const { openMenu, sheets } = useRoutineMenu({ openBuilder, exerciseById, from: 'routines', onDeleted: () => newRoutineRef.current?.focus() });
   const [sortOpen, setSortOpen] = useState(false);
   const [query, setQuery] = useState('');
   // 'mine' | 'explore': the person's choice, or the landing decided below; null = not decided yet.
   const [view, setView] = useState(null);
-  const { routines: galleryRoutines } = useGallery();
+  const gallery = useGallery();
   // Under 375px "Search 15 routines" no longer fits beside the two buttons, and a hint cut to "Search
   // 15 rou" reads as broken; the plain word does (Duet loop 4 round 2).
   const narrow = useMediaQuery('(max-width: 374px)');
@@ -121,6 +124,9 @@ export default function RoutinesTab() {
 
   const { account } = useAuth();
   const { canWritePerson } = useAccountAccess();
+  const { programs, active: activeProgram, allowed: programsOn } = usePrograms(activePersonId);
+  const { openProgramBuilder, discardUnsavedProgram, unsavedProgram, unsavedProgramName } = useOpenProgramBuilder(programs);
+  const [makingNew, setMakingNew] = useState(false); // "Make something new": a routine, or a program
   const familyAccess = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
   const familyWord = capitalize(accountVocab(account?.vocab).group);
 
@@ -141,8 +147,9 @@ export default function RoutinesTab() {
   const rows = reordering ? draftOrder : routines;
   const shown = filterRoutines(sortRoutines(routines, routineSort), { query, familyWord, exerciseOf: (id) => exerciseById.get(id) });
   const filtering = query.trim() !== '';
-  const hasExplore = galleryRoutines.length > 0;
+  const hasExplore = gallery.routines.length > 0 || gallery.programs?.length > 0;
   const noneOfTheirOwn = !loading && !unavailable && routines.length === 0;
+  const showsPrograms = programs.length > 0 && !reordering && !filtering;
   // The landing (N7): someone with none of their own opens on Explore. A routine waiting in the
   // builder is theirs too: Cancel keeps it for the Unsaved changes card here (N20). The landing is
   // HELD so the screen never swaps under a tap. With no gallery on the device yet (it is warmed at
@@ -155,7 +162,7 @@ export default function RoutinesTab() {
   // app starts, the list is the copy restored from the device (or not restored yet), nothing is in
   // flight, and an empty one held somebody with a routine on Explore (Dec 2026). Offline that answer
   // never comes, and Explore shows without being held. A person switch clears it (the effect below).
-  const landing = hasExplore && noneOfTheirOwn && !unsaved ? 'explore' : 'mine';
+  const landing = hasExplore && noneOfTheirOwn && programs.length === 0 && !unsaved && !unsavedProgram ? 'explore' : 'mine';
   const settled = !loading && !isFetching && (landing === 'mine' || fetchedAfterMount);
   if (view === null && (!hasExplore || settled)) setView(landing);
   // The tour's "New routine" step spotlights the button, which is My routines' (N7 landed a new
@@ -178,52 +185,12 @@ export default function RoutinesTab() {
     setLiveMessage('');
     setQuery('');
     setView(null);
-    setMenuRoutine(null);
   }, [activePersonId]);
 
   function discardUnsaved() {
     openConfirm(discardMessage, clearRoutineDraft, {
       title: 'Discard changes?',
       confirmLabel: 'Discard',
-    });
-  }
-
-  // Had no try/catch at all: a failed delete rejected into nothing, the card stayed on screen, and
-  // the person had no idea it hadn't happened.
-  const handleDelete = run(
-    async (routine) => {
-      await removeRoutine(activePersonId, routine.id);
-      // Unsaved changes to a routine that no longer exists have nowhere to go.
-      if (routineDraft?.routineId === routine.id) clearRoutineDraft();
-      refetch();
-      // Said out loud, as Copy to... already is (1.5 test pass: delete and save were silent).
-      showToast('Routine deleted');
-      newRoutineRef.current?.focus();
-    },
-    {
-      offlineMessage: 'Deleting a routine needs a connection.',
-      errorMessage: "Couldn't delete that routine.",
-    },
-  );
-
-  // Stop sharing from the ⋯ menu (the share sheet has its own): the link goes off at once, and a
-  // second Share makes a new one.
-  const handleStopSharing = run(
-    async (routine) => {
-      await stopSharingRoutine(activePersonId, routine.id);
-      refetch();
-      showToast('Link turned off');
-    },
-    {
-      offlineMessage: 'Stopping sharing needs a connection.',
-      errorMessage: "Couldn't stop sharing. Try again.",
-      showServerMessage: true,
-    },
-  );
-
-  function confirmDelete(routine) {
-    openConfirm("This routine will be permanently deleted. This can't be undone.", () => handleDelete(routine), {
-      title: `Delete "${routine.name}"?`,
     });
   }
 
@@ -312,7 +279,7 @@ export default function RoutinesTab() {
       <ReadOnlyWrap personId={activePersonId}>
         <Button
           ref={newRoutineRef}
-          onClick={() => openBuilder(null)}
+          onClick={() => (programsOn ? setMakingNew(true) : openBuilder(null))}
           data-tour-anchor={TOUR_ANCHORS.NEW_ROUTINE}
           style={style}
           variant={compact || filled ? 'primary' : undefined}
@@ -366,24 +333,31 @@ export default function RoutinesTab() {
       {/* Continue is NOT gated: going back to the builder is not a write, and the work is on this
           device. Its Save is what needs a connection. */}
       {mine && unsaved && !reordering && (
-        <Card as="section" size="dense" className="routine-draft-card" aria-label="Unsaved routine">
-          <div className="routine-draft-text">
-            <div className="routine-draft-label">Unsaved changes</div>
-            <div className="routine-draft-name">{unsavedTitle}</div>
-          </div>
-          <div className="routine-draft-actions">
-            <Button variant="ghost" size="sm" onClick={discardUnsaved}>
-              Discard
-            </Button>
-            <Button size="sm" onClick={() => navigate(builderPath(unsaved.routineId))} aria-label={`Continue: ${unsavedTitle}`}>
-              Continue
-            </Button>
-          </div>
-        </Card>
+        <UnsavedCard
+          label="Unsaved routine"
+          title={unsavedTitle}
+          onDiscard={discardUnsaved}
+          onContinue={() => navigate(builderPath(unsaved.routineId))}
+        />
+      )}
+      {mine && unsavedProgram && !reordering && (
+        <UnsavedCard
+          label="Unsaved program"
+          title={unsavedProgramName ?? 'New program'}
+          onDiscard={() => discardUnsavedProgram()}
+          onContinue={() => navigate(programBuilderPath(unsavedProgram.programId))}
+        />
       )}
 
       {/* Explore (Duet loop 2, A): Huddle's own routines, the switch's second view (N7). */}
-      {!mine && <ExploreSection owned={routines} />}
+      {!mine && <ExploreSection owned={routines} ownedPrograms={programs} />}
+
+      {mine && showsPrograms && (
+        <>
+          <ProgramsSection programs={programs} active={activeProgram} />
+          <SectionLabel className="routines-heading">Routines</SectionLabel>
+        </>
+      )}
 
       {hasList && !reordering && (
         <div className="routines-controls">
@@ -516,7 +490,7 @@ export default function RoutinesTab() {
               exerciseById={exerciseById}
               onOpen={() => openPage(r.id)}
               onStart={inPlayer(r) ? null : () => handleStart(r)}
-              onMenu={() => setMenuRoutine(r)}
+              onMenu={() => openMenu(r)}
               showUpdate
             >
               {/* The routine this phone's player holds (started here, or joined on this phone): the
@@ -530,6 +504,29 @@ export default function RoutinesTab() {
             </RoutineCard>
           ))}
         </div>
+      )}
+
+      {makingNew && (
+        <Modal title="Make something new" onClose={() => setMakingNew(false)} align="bottom" width={480}>
+          <div className="routine-menu" role="group" aria-label="Make something new">
+            <MenuRow
+              label="Routine"
+              hint="One workout, ready to start."
+              onClick={() => {
+                setMakingNew(false);
+                openBuilder(null);
+              }}
+            />
+            <MenuRow
+              label="Program"
+              hint="Routines in order, over a few weeks."
+              onClick={() => {
+                setMakingNew(false);
+                openProgramBuilder(null);
+              }}
+            />
+          </div>
+        </Modal>
       )}
 
       {sortOpen && (
@@ -553,34 +550,7 @@ export default function RoutinesTab() {
         </SortSheet>
       )}
 
-      {menuRoutine && (
-        <RoutineMenuSheet
-          routine={menuRoutine}
-          personId={activePersonId}
-          familyAccess={familyAccess}
-          onClose={() => setMenuRoutine(null)}
-          onCopy={setCopyRoutine}
-          onEdit={(r) => openBuilder(r.id)}
-          onReport={(r) => navigate(routineReportPath(r.id))}
-          onDelete={confirmDelete}
-          onSeeOriginal={(r) => navigate(sharedRoutinePath(r.sourceShareCode))}
-          onShare={setShareFor}
-          onStopSharing={handleStopSharing}
-        />
-      )}
-      {shareFor && (
-        <ShareSheet
-          routine={shareFor}
-          personId={activePersonId}
-          onClose={(how) => {
-            setShareFor(null);
-            if (how === 'stopped') showToast('Link turned off');
-          }}
-        />
-      )}
-      {copyRoutine && (
-        <CopyRoutineModal routine={copyRoutine} personId={activePersonId} onClose={() => setCopyRoutine(null)} />
-      )}
+      {sheets}
       {whoSheet}
     </div>
   );
@@ -609,19 +579,27 @@ function ReorderItem({ onClick, disabled, title, style }) {
   );
 }
 
-// Hoisted rather than a literal at the useSensor call: useSensor keys its memoization off this
-// object's IDENTITY, so a fresh literal every render rebuilds the sensor and with it tears down
-// and reattaches dnd-kit's document-level pointer listeners. Same reasoning as RoutineBuilder.
-const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 4 } };
+// Work left on a builder, one tap from where it was.
+function UnsavedCard({ label, title, onDiscard, onContinue }) {
+  return (
+    <Card as="section" size="dense" className="routine-draft-card" aria-label={label}>
+      <div className="routine-draft-text">
+        <div className="routine-draft-label">Unsaved changes</div>
+        <div className="routine-draft-name">{title}</div>
+      </div>
+      <div className="routine-draft-actions">
+        <Button variant="ghost" size="sm" onClick={onDiscard}>
+          Discard
+        </Button>
+        <Button size="sm" onClick={onContinue} aria-label={`Continue: ${title}`}>
+          Continue
+        </Button>
+      </div>
+    </Card>
+  );
+}
 
-// dnd-kit's default instructions describe ITS OWN keyboard sensor's pick-up/move/drop model, and
-// that sensor is deliberately not registered here -- so the default text would describe a
-// space-bar interaction that doesn't exist.
-const screenReaderInstructions = {
-  draggable:
-    'To reorder this routine, press and drag its grip handle with a mouse or touch. Or, with the handle focused, press the up or down arrow key to move it one position at a time.',
-};
-const dndAccessibility = { screenReaderInstructions };
+const dndAccessibility = dragInstructions('routine');
 
 // `setNodeRef`/`transform`/`transition` position the whole row as dnd-kit reorders the list;
 // `attributes`/`listeners` (the drag activators) go on the HANDLE alone via setActivatorNodeRef.

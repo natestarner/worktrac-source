@@ -6,8 +6,9 @@ import { TimedPlayProvider, useTimedPlay } from './TimedPlayContext';
 import { useAuth } from './AuthContext';
 import { useAppState } from './AppStateContext';
 import { loadTimedRun, saveTimedRun } from '../lib/timedPlayPersistence';
-import { cancelStepAlerts, scheduleStepAlerts } from '../lib/native';
-import { playCue } from '../lib/cues';
+import { cancelStepAlerts, isSpeaking, prepareSpeech, scheduleStepAlerts, speak, stopSpeaking } from '../lib/native';
+import { resetSpokenStepsForTests, setSpeaksSteps } from '../lib/spokenSteps';
+import { playCue, resetCuesForTests } from '../lib/cues';
 import { dispatchDurableWrite } from '../lib/queryClient';
 import { queryKeys } from '../api/queryKeys';
 import { GET_READY_SECONDS, IDLE_END_MS, REVIEW } from '../utils/timedPlay';
@@ -19,22 +20,30 @@ import { GET_READY_SECONDS, IDLE_END_MS, REVIEW } from '../utils/timedPlay';
 vi.mock('./AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('./AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../lib/native', () => ({
+  isSpeaking: vi.fn(() => false),
+  prepareSpeech: vi.fn(),
+  primeSpeech: vi.fn(),
+  speak: vi.fn(),
+  stopSpeaking: vi.fn(),
   scheduleStepAlerts: vi.fn(),
   cancelStepAlerts: vi.fn(),
   ensureRestNotificationPermission: vi.fn(),
   syncPushRegistration: vi.fn(),
 }));
-let interrupted = null;
-vi.mock('../lib/cues', () => ({
-  primeCues: vi.fn(),
-  playCue: vi.fn(),
-  onInterrupted: (fn) => {
-    interrupted = fn;
-    return () => {
-      interrupted = null;
-    };
-  },
-}));
+// The real interruption rule, over a stand-in for the browser's sound: only the beeps are mocked.
+let sound = null;
+class FakeSound {
+  state = 'running';
+  resume = async () => {};
+  constructor() {
+    sound = this;
+  }
+  become(state) {
+    this.state = state;
+    this.onstatechange?.();
+  }
+}
+vi.mock('../lib/cues', async (original) => ({ ...(await original()), playCue: vi.fn() }));
 vi.mock('../lib/haptics', () => ({ tryHaptic: vi.fn() }));
 vi.mock('../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), START_WORKOUT_MUTATION_KEY: ['startWorkout'] }));
 // The transport (phase 6): each test drives the exchange by hand through what was handed to it.
@@ -110,7 +119,10 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] });
   vi.setSystemTime(new Date('2026-12-07T18:00:00Z'));
   localStorage.clear();
+  resetSpokenStepsForTests();
   vi.clearAllMocks();
+  resetCuesForTests();
+  vi.stubGlobal('AudioContext', FakeSound);
   appState = { startRoutine: vi.fn(), startRoutineTogether: vi.fn(), stampRoutineRunEnded: vi.fn(), handOffRoutineRun: vi.fn() };
   sync.publish = null;
   sync.watch = null;
@@ -122,6 +134,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 function startOne() {
@@ -230,6 +243,51 @@ describe('TimedPlayProvider', () => {
     view.unmount();
   });
 
+  it('says nothing aloud until that is turned on', () => {
+    mount();
+    startOne();
+    act(() => vi.advanceTimersByTime((GET_READY_SECONDS + 62) * 1000));
+    expect(speak).not.toHaveBeenCalled();
+    expect(prepareSpeech).not.toHaveBeenCalled();
+    act(() => setVisibility('hidden'));
+    expect(scheduleStepAlerts.mock.calls[0][0].some((a) => 'say' in a)).toBe(false);
+  });
+
+  it('turned on, says what is next, hushes on pause, and leaves a hidden phone to the alerts', () => {
+    setSpeaksSteps(true);
+    mount();
+    startOne();
+    act(() => vi.advanceTimersByTime(300));
+    expect(prepareSpeech.mock.calls[0][0]).toContain('Rest. Next: Plank');
+    act(() => vi.advanceTimersByTime((GET_READY_SECONDS + 62) * 1000));
+    expect(speak.mock.calls.map(([words]) => words)).toEqual(['Get ready. Next: Row', 'Rest. Next: Plank']);
+
+    stopSpeaking.mockClear();
+    act(() => play.pause());
+    expect(stopSpeaking).toHaveBeenCalled();
+    act(() => play.resume());
+
+    act(() => setVisibility('hidden'));
+    expect(scheduleStepAlerts).toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(speak).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not take its own voice for a phone call', () => {
+    mount();
+    startOne();
+    const takeTheSound = () => {
+      act(() => sound.become('interrupted'));
+      act(() => vi.advanceTimersByTime(1500));
+    };
+    isSpeaking.mockReturnValueOnce(true);
+    takeTheSound();
+    expect(play.run.pausedAt).toBe(null);
+    act(() => sound.become('running'));
+    takeTheSound();
+    expect(play.run.pausedAt).not.toBe(null);
+  });
+
   it('tells the device each step change while in the background, and takes it back on return', () => {
     mount();
     startOne();
@@ -248,8 +306,55 @@ describe('TimedPlayProvider', () => {
     mount();
     startOne();
 
-    act(() => interrupted());
+    act(() => sound.become('interrupted'));
+    act(() => vi.advanceTimersByTime(1500));
     expect(play.run.pausedAt).not.toBeNull();
+  });
+
+  // iOS says "interrupted" for a lock too, and sometimes before the page hears that it is hidden (Nate, 2026-12-29).
+  it('keeps going when the phone locks, whichever the page hears of first', () => {
+    mount();
+    startOne();
+
+    act(() => sound.become('interrupted'));
+    act(() => setVisibility('hidden'));
+    act(() => vi.advanceTimersByTime(5000));
+    expect(play.run.pausedAt).toBeNull();
+    expect(scheduleStepAlerts.mock.calls[0][0]).toHaveLength(3);
+
+    act(() => setVisibility('visible'));
+    act(() => vi.advanceTimersByTime(1500));
+    expect(play.run.pausedAt).toBeNull();
+  });
+
+  // The page wakes for the Watch's tap with its own clock far behind. Its first tick must not put its old place
+  // back over it (Nate, 2026-12-29: Start on the Watch jumped back to the rest).
+  it('keeps a tap from the Watch when the page wakes up behind', () => {
+    mount();
+    startOne();
+    const { key, people } = play.run;
+    const startedAt = play.run.startedAt;
+    const tappedAt = startedAt + (GET_READY_SECONDS + 65) * 1000; // five seconds into the rest
+    const plankFrom = { seg: 3, segStartedAt: tappedAt, pausedAt: null, extra: 0, startedAt, pausedMs: 0, lastActionAt: tappedAt, over: false, endedAt: null, results: { 0: { seconds: 60, skipped: false, endedAt: tappedAt - 5000, clockTimed: true } }, undone: {} };
+
+    vi.setSystemTime(tappedAt + 500);
+    act(() => {
+      play.takeFromWatch({ personId: 7, run: { key: people[0].runKey, routineId: 6, startedAt }, state: plankFrom });
+      vi.advanceTimersByTime(300);
+    });
+
+    expect(play.run).toMatchObject({ key, seg: 3, segStartedAt: tappedAt });
+    expect(play.run.results[0][7].seconds).toBe(60);
+  });
+
+  it('keeps going when the lock froze the page before it heard that it was hidden', () => {
+    mount();
+    startOne();
+
+    act(() => sound.become('interrupted'));
+    vi.setSystemTime(Date.now() + 60_000); // no time passes for a frozen page's timers
+    act(() => vi.advanceTimersByTime(1500));
+    expect(play.run.pausedAt).toBeNull();
   });
 
   it('beeps the last three seconds of the get-ready, then the go', () => {

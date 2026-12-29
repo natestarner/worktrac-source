@@ -14,7 +14,7 @@ Style: Java, 4-space indentation, Spring Boot conventions.
 ## Each person's data stays separate
 
 - **Every workout query filters by the active person**, and account scoping goes through
-  `CurrentUser.accountId()`. The only cross-account reads are the admin portal and routines shared by
+  `CurrentUser.accountId()`. The only cross-account reads are the admin portal and routines and programs shared by
   link or Explore, which return `SharedRoutineDto` and nothing else. Anything else is a bug.
 - **Being in the account isn't enough.** Services take an `AccountAccess` parameter:
   `requireVisiblePerson` for reads, `requireWritablePerson` for writes. Not visible is **404**; visible

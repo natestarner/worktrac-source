@@ -96,6 +96,25 @@ export function setEarlyAccess(accountId, feature, enabled) {
   return apiClient.put(`/api/admin/accounts/${accountId}/early-access/${encodeURIComponent(feature)}`, { enabled });
 }
 
+// The YouTube videos nobody can use in Huddle (V230), newest first, and the two ways one gets on and off the list.
+export function getTurnedOffVideos() {
+  return apiClient.get('/api/admin/turned-off-videos');
+}
+
+// `video`: a YouTube link, or a video's id.
+export function turnOffVideo(video) {
+  return apiClient.post('/api/admin/turned-off-videos', { video });
+}
+
+export function turnOnVideo(videoId) {
+  return apiClient.delete(`/api/admin/turned-off-videos/${encodeURIComponent(videoId)}`);
+}
+
+// Whether a household can share by link (V231). Off, its links stop opening and it can make no new ones.
+export function setSharingOff(accountId, off) {
+  return apiClient.put(`/api/admin/accounts/${accountId}/sharing`, { off });
+}
+
 // Explore (Duet loop 2): which login is this environment's Huddle login, and which of its routines
 // show in Explore (AdminExplore). Each write answers with the page's new state.
 export function getAdminExplore() {
@@ -108,4 +127,8 @@ export function setAdminExploreLogin(email) {
 
 export function setAdminExploreShown(routineId, shown) {
   return apiClient.put(`/api/admin/explore/${routineId}`, { shown });
+}
+
+export function setAdminExploreProgramShown(programId, shown) {
+  return apiClient.put(`/api/admin/explore/programs/${programId}`, { shown });
 }

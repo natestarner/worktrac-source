@@ -71,7 +71,8 @@ After a clean round:
    sharing links or the AI connector change. Fix what affects correctness or security, and record
    what you rejected and why in the notes file. If a fix changes what a user sees, Duet retests it.
 2. Add tests to the repo's bar (`CLAUDE.md`: any new endpoint or user-facing feature needs
-   coverage, including Playwright e2e; `.claude/rules/*-tests.md`).
+   coverage, including Playwright e2e; `.claude/rules/*-tests.md`). Each decision Nate made along the way
+   gets a test that fails when it is undone, or a row in `docs/brand/standard.md`; list them in the PR.
 3. Run the local e2e (`cd e2e && bash ../scripts/e2e.sh`) and get CI green on the PR.
 4. **Only if Duet's brief for this feature allows a lower deploy:** run `/deploy-to-lower`, which
    squash-merges the PR and watches the lower deploy to green.

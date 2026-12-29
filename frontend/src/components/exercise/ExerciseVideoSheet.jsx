@@ -12,22 +12,20 @@ import PlateBar from './PlateBar';
 // unmounts the player, which is what stops the video. The card's offline sentence is its one
 // connectivity branch (resilience.md's register).
 //
-// With no video, the strip shows play struck through and this sheet says so instead of the
-// player: videos come with Huddle's library exercises, so one of your own never has one, and a
-// library exercise may not have one YET. Not a connectivity branch: `video` comes from the cached
-// catalog, so the same exercise says the same thing in every mode.
+// With no video this sheet says so instead of the player. Not a connectivity branch: `video` comes
+// from the cached catalog, so the same exercise says the same thing in every mode.
 //
 // `load` ({ title, text, plates, unit }, utils/plates.js#platesForWeight) is what goes on the bar for the weight on
 // the Log screen, under the video. The video is then one line until it plays, so both fit a phone. Worked
 // out on the device: with no signal only the video is missing. `showsPlates` is
 // whether the exercise has them at all, so one with no video says what is coming while the weight is under the bar's.
-export default function ExerciseVideoSheet({ exerciseName, video, ownExercise = false, showsPlates = false, load = null, onClose }) {
+export default function ExerciseVideoSheet({ exerciseName, video, showsPlates = false, load = null, onClose }) {
   return (
     <Modal align="bottom" width={560} title={exerciseName} onClose={onClose} initialFocus="dialog">
       {video ? (
         <ExerciseVideoCard video={video} exerciseName={exerciseName} compact={!!load} />
       ) : (
-        !load && <p className="exercise-video-none">{noVideoText(showsPlates, ownExercise)}</p>
+        !load && <p className="exercise-video-none">{noVideoText(showsPlates)}</p>
       )}
       {load && (
         <section className="load-bar" aria-label={load.title}>
@@ -42,9 +40,6 @@ export default function ExerciseVideoSheet({ exerciseName, video, ownExercise = 
   );
 }
 
-function noVideoText(showsPlates, ownExercise) {
-  if (showsPlates) return 'Set a heavier weight to see its plates for each side.';
-  return ownExercise
-    ? 'How-to videos come with exercises from Huddle’s library. This one is your own, so it doesn’t have one.'
-    : 'There’s no how-to video for this exercise yet.';
+function noVideoText(showsPlates) {
+  return showsPlates ? 'Set a heavier weight to see its plates for each side.' : 'There’s no how-to video for this exercise yet.';
 }

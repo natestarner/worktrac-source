@@ -12,8 +12,13 @@ import java.util.List;
 //
 // `parts` is which sets were done in it, and is left out when they were all of the workout's, as they are
 // in nearly every workout. `sets` are positions in that exercise's HistoryEntryDto.sets.
+//
+// `groupKey` is shared by the runs of everyone who started the routine together (V141), and left out for a
+// run started alone. The Family page matches it across the people a device holds; it says nothing about
+// anyone whose History that login can't already read.
 public record HistoryRunDto(Long routineId, String routineName, @JsonInclude(JsonInclude.Include.NON_NULL) Long seconds,
-                            @JsonInclude(JsonInclude.Include.NON_NULL) List<Part> parts) {
+                            @JsonInclude(JsonInclude.Include.NON_NULL) List<Part> parts,
+                            @JsonInclude(JsonInclude.Include.NON_NULL) String groupKey) {
 
     public record Part(Long exerciseId, List<Integer> sets) {
     }

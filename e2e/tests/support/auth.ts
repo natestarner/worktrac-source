@@ -160,7 +160,7 @@ async function signUpThroughScreens(
   await page.getByPlaceholder('e.g. Alex').fill(personName);
   await page.getByPlaceholder('you@example.com').fill(email);
   await page.getByPlaceholder('At least 8 characters').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Create household' }).click();
+  await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL(/\/confirm-email/);
 
   const configResponse = await request.get('/config.json');
@@ -397,4 +397,14 @@ export async function setEarlyAccess(
     headers: { 'X-E2E-Test-Key': process.env.E2E_TEST_SUPPORT_KEY ?? '' },
   });
   expect(response.status(), `setEarlyAccess failed -- check E2E_TEST_SUPPORT_KEY and that ${ownerEmail} owns a household`).toBe(204);
+}
+
+// Makes this login a creator, who may put cover photos on their own routines and programs. Not Huddle's own, so
+// nothing changes in anybody's Explore.
+export async function makeCreator(request: APIRequestContext, email: string): Promise<void> {
+  const { apiUrl } = await (await request.get('/config.json')).json();
+  const response = await request.post(`${apiUrl}/api/auth/test/creator?${new URLSearchParams({ email })}`, {
+    headers: { 'X-E2E-Test-Key': process.env.E2E_TEST_SUPPORT_KEY ?? '' },
+  });
+  expect(response.status(), `makeCreator failed for ${email}`).toBe(204);
 }

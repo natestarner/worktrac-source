@@ -154,9 +154,8 @@ struct RootView: View {
                 health.follow(phone.workout)
             }
         case .deleteSet(let set):
-            let sets = phone.workout.step(person.id).map { phone.workout.today(person.id, $0.exerciseId) } ?? []
-            let number = sets.firstIndex(of: set).map { "set \($0 + 1)" } ?? "this set"
-            AskView(title: "Delete \(number)?", yes: "Delete", no: "Keep it", isLoss: true) { delete(set, person) }
+            let name = phone.workout.step(person.id).map { phone.workout.name(of: set, person.id, $0.exerciseId).lowercased() } ?? "this set"
+            AskView(title: "Delete \(name)?", yes: "Delete", no: "Keep it", isLoss: true) { delete(set, person) }
         }
     }
 
@@ -343,7 +342,12 @@ struct StartView: View {
         } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(routine.name).font(.headline).lineLimit(2)
-                Text(Self.detail(routine)).font(.footnote).foregroundStyle(Color.muted).lineLimit(1)
+                if let program = routine.nextIn {
+                    // While a workout runs, "Now" is the one line in color.
+                    Text("Next in \(program)").font(.footnote).foregroundStyle(training ? Color.muted : Color.ready).lineLimit(2)
+                } else {
+                    Text(Self.detail(routine)).font(.footnote).foregroundStyle(Color.muted).lineLimit(1)
+                }
             }
         }
         .buttonStyle(Card())
@@ -465,8 +469,9 @@ struct SummaryView: View {
 
 /// The one card at the end of a workout, timed or not. All of it shows at once, down to the button.
 struct FinishCard<Actions: View>: View {
+    var title = "Nice work"
     let seconds: Int
-    let line: String
+    let line: String?
     let beats: Int?
     @ViewBuilder let actions: () -> Actions
     @State private var shown = 0
@@ -484,14 +489,14 @@ struct FinishCard<Actions: View>: View {
 
     private var card: some View {
         VStack(spacing: 3) {
-            Text("Nice work").font(.headline).foregroundStyle(Color.title).accessibilityAddTraits(.isHeader)
+            Text(title).font(.headline).foregroundStyle(Color.title).accessibilityAddTraits(.isHeader)
             Text(Say.clock(shown))
                 .font(.system(size: Fit.isSmall ? 36 : 42, weight: .bold, design: .rounded).monospacedDigit())
                 .contentTransition(.numericText(value: Double(shown)))
                 .minimumScaleFactor(0.6)
                 .padding(.vertical, -4)
                 .accessibilityLabel("Time \(Say.clock(seconds))")
-            Text(line).font(.footnote).foregroundStyle(Color.muted)
+            if let line = line { Text(line).font(.footnote).foregroundStyle(Color.muted) }
             if let beats = beats {
                 Label { Text("\(beats) average") } icon: { Image(systemName: "heart.fill").foregroundStyle(Color.heart) }
                     .labelStyle(Tight())

@@ -73,13 +73,22 @@ public record RoutineExerciseRequest(
         List<@NotNull @Valid ExerciseTarget> alternativeTargets,
         // Which of the request's circuits it is in (V206), from 0. Read only when the request has any, and
         // only on a Workout step (RoutineRequest#inPlayOrder).
-        @Min(value = 0, message = "must be 0 or more") Integer circuit) {
+        @Min(value = 0, message = "must be 0 or more") Integer circuit,
+        // The top of a rep range (V221): null is a build from before them, 0 no range (TargetValues).
+        @Min(value = 0, message = "must be 0 or more") Integer targetRepsMax) {
 
     /** This row in another place in the routine. */
     RoutineExerciseRequest at(String newSection, Integer newCircuit) {
         return new RoutineExerciseRequest(exerciseId, targetWeight, targetReps, targetUnit, id, stepMode,
                 durationSeconds, restAfterSeconds, note, newSection, targetSets, targetSetCount, alternatives,
-                chosenExerciseId, alternativeTargets, newCircuit);
+                chosenExerciseId, alternativeTargets, newCircuit, targetRepsMax);
+    }
+
+    /** This row saying nothing about each round's target, which leaves the ones there are. */
+    RoutineExerciseRequest withoutTargetSets() {
+        return new RoutineExerciseRequest(exerciseId, targetWeight, targetReps, targetUnit, id, stepMode,
+                durationSeconds, restAfterSeconds, note, section, null, targetSetCount, alternatives,
+                chosenExerciseId, alternativeTargets, circuit, targetRepsMax);
     }
 
     /** The settings this row carries, normalized (a blank note is none, a rest of 0 is none). */

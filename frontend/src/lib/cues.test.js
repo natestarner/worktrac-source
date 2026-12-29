@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { playCue, primeCues, resetCuesForTests } from './cues';
+import { playCue, playSoundFile, primeCues, resetCuesForTests } from './cues';
 
 let context;
 class FakeContext {
@@ -35,7 +35,27 @@ it('beeps again after a locked phone put the sound to sleep', () => {
   expect(context.started).toBe(2);
 });
 
+// Nate, 2026-12-07: over music, never instead of it, and silent on a phone that is on silent.
+it('beeps as ambient sound, which mixes with music and obeys silent mode', () => {
+  const audioSession = { type: 'auto' };
+  vi.stubGlobal('navigator', { audioSession });
+  primeCues();
+  expect(audioSession.type).toBe('ambient');
+});
+
 it('starts by itself for a routine picked up after a relaunch', () => {
   playCue('tick');
   expect(playCue('go')).toBe(true);
+});
+
+it('plays a sound file through the beeps\u2019 own context, and can stop it', async () => {
+  primeCues();
+  const source = { connect: vi.fn(), start: vi.fn(), stop: vi.fn() };
+  context.decodeAudioData = vi.fn(async () => 'sound');
+  context.createBufferSource = () => source;
+  const stop = await playSoundFile(new ArrayBuffer(4), 0.4);
+  expect(source).toMatchObject({ buffer: 'sound' });
+  expect(source.start).toHaveBeenCalledWith(0.4);
+  stop();
+  expect(source.stop).toHaveBeenCalled();
 });

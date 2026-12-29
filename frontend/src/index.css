@@ -750,6 +750,13 @@ textarea {
   font-family: inherit;
 }
 
+/* A box that sets no ground of its own gets the app's. Without one the browser fills it, and in dark mode
+   that is a cold gray beside the app's warm one. :where(), so any class or inline style wins. */
+:where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), textarea) {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
 button {
   -webkit-tap-highlight-color: transparent;
   /* Kills the ~300ms wait Safari spends deciding whether a tap is the first half of a double-tap
@@ -1790,35 +1797,6 @@ span.routine-step-grip {
   margin-left: calc(-1 * var(--space-3));
 }
 
-
-/* The Family switch: the same shape as the People sheet's Trusted toggle, the word plus what it means. */
-.routine-builder-toggle {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  min-height: 44px;
-  margin: var(--space-3) 0 0;
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-subtle-bg);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-  color: var(--color-muted);
-  cursor: pointer;
-}
-
-.routine-builder-toggle input {
-  width: 18px;
-  height: 18px;
-  margin: 1px 0 0;
-  flex-shrink: 0;
-  accent-color: var(--color-accent-strong);
-}
-
-.routine-builder-toggle strong {
-  color: var(--color-text);
-}
-
 .routine-builder-managed {
   margin: 0;
   font-size: var(--text-base);
@@ -1964,7 +1942,8 @@ button.routine-step-rest {
 }
 
 /* A self-paced routine's optional targets: one quiet row until they are wanted, then the sets. */
-.routine-targets-add {
+.routine-targets-add,
+.routine-step-place {
   margin: var(--space-1) 0 var(--space-3);
 }
 
@@ -2046,6 +2025,11 @@ button.routine-step-rest {
   border-style: dashed;
 }
 
+/* After the last circuit, with the way to another one right under it. */
+.routine-builder-add--after {
+  margin: var(--space-4) 0 0;
+}
+
 /* --- Rounds and sections (the builder hand-off, Dec 2026) ---------------------------------- */
 .routine-list {
   overflow: hidden;
@@ -2088,7 +2072,7 @@ button.routine-step-rest {
 }
 
 .routine-section + .routine-section,
-.routine-builder-add-circuit + .routine-section {
+.routine-builder-add--after + .routine-section {
   margin-top: var(--space-5);
 }
 
@@ -2106,6 +2090,58 @@ button.routine-step-rest {
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
+}
+
+/* Between two boxes, where an exercise can be dropped on its own. Nothing moves to make room: every place was
+   measured when the drag began, so the space itself lights up. */
+.drop-between {
+  position: relative;
+  min-height: var(--space-4);
+}
+
+.drop-between.circuit-between {
+  margin: 0;
+  padding: var(--space-3) 0;
+}
+
+/* A circuit with nothing in it yet: where its first exercise can be dropped. */
+.circuit-empty {
+  display: grid;
+  place-items: center;
+  min-height: 72px;
+  padding: var(--space-2) var(--space-3);
+}
+
+.circuit-empty p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* Before a circuit that comes first: over the space under the heading, so it takes none of its own. */
+.drop-between--first {
+  margin: calc(-1 * var(--space-3)) 0 calc(-1 * var(--space-1));
+}
+
+.drop-between::before {
+  content: '';
+  position: absolute;
+  inset: 2px 0;
+  border: 1.5px dashed var(--color-accent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.drop-between--over::before {
+  opacity: 1;
+}
+
+.drop-between + .routine-section--next {
+  margin-top: 0;
 }
 
 .circuit-between-button {
@@ -2204,6 +2240,10 @@ button.circuit-head-text {
   cursor: pointer;
 }
 
+.circuit-add:first-child {
+  border-top: none;
+}
+
 /* Every time in the box, in words: a phrase is never broken in the middle (circuitTiming.js). */
 .circuit-timing {
   display: flex;
@@ -2243,10 +2283,6 @@ button.circuit-timing {
   color: var(--color-muted);
 }
 
-.routine-builder-add-circuit {
-  margin-top: var(--space-2);
-}
-
 /* A box's sheet. */
 /* A box's sheet: its title is the way to rename it, as big to tap as any button without taking more room. */
 .circuit-sheet-title {
@@ -2280,23 +2316,16 @@ h2:has(> .circuit-sheet-title-field) {
   margin: -8px 0;
 }
 
-.circuit-sheet-order,
-.circuit-sheet-times {
-  margin-bottom: var(--space-4);
-}
-
-.circuit-sheet-order .routine-step-setting-hint {
-  margin-top: var(--space-2);
-}
-
 .circuit-sheet-times {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  margin-bottom: var(--space-4);
 }
 
 .circuit-sheet-move {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
@@ -2321,10 +2350,9 @@ h2:has(> .circuit-sheet-title-field) {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   gap: var(--space-1);
-  width: 100%;
-  min-height: 48px;
-  margin: var(--space-1) 0 0;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
@@ -2480,7 +2508,7 @@ p.routine-round-rest .routine-round-rest-value {
   text-align: center;
 }
 
-/* The bar at the foot: the total and Save, always in reach. Sticky at the end of the page, so it
+/* The bar at the foot: the total and More options, always in reach. Sticky at the end of the page, so it
    reserves its own space and covers nothing past the end of the steps. */
 .routine-builder-bar {
   position: sticky;
@@ -2493,6 +2521,12 @@ p.routine-round-rest .routine-round-rest-value {
   padding: var(--space-3) 0 calc(var(--space-3) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-border);
   background: var(--color-bg);
+}
+
+/* With no total (self-paced) there is nothing to keep in reach. */
+.routine-builder-bar--end {
+  position: static;
+  justify-content: center;
 }
 
 .routine-builder-total {
@@ -2586,6 +2620,11 @@ p.routine-round-rest .routine-round-rest-value {
   color: var(--color-accent-contrast);
 }
 
+.routine-step-sets {
+  padding-block: 0;
+  cursor: default;
+}
+
 .routine-rest-after {
   display: flex;
   align-items: center;
@@ -2608,7 +2647,10 @@ p.routine-round-rest .routine-round-rest-value {
   margin-top: var(--space-2);
 }
 
-.routine-round-ready {
+/* Countdown / Until done above a box's time wheel, spaced like the switch on an exercise's own sheet. */
+.circuit-time-kind {
+  display: grid;
+  gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
 
@@ -3590,6 +3632,20 @@ p.routine-round-rest .routine-round-rest-value {
   margin: 0 auto;
 }
 
+/* Share and ⋯ at the far end of the back link's row. The ⋯ takes no height from the row, as .nav-link
+   doesn't, and its dots line up with the page's edge. */
+.routine-page-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.routine-page-tools .icon-btn {
+  margin-block: -12px;
+  margin-right: calc(-1 * var(--space-3));
+}
+
 .routine-page-strip {
   margin: var(--space-4) 0 var(--space-3);
 }
@@ -3680,6 +3736,13 @@ p.routine-round-rest .routine-round-rest-value {
 
 .routine-page-bar .btn {
   min-height: 52px;
+}
+
+/* "Do it again": the same bar, with a line of words under its two buttons. */
+.routine-page-bar--again {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
 }
 
 .routine-page-viewonly {
@@ -3784,6 +3847,212 @@ p.routine-round-rest .routine-round-rest-value {
   font-weight: var(--weight-bold);
 }
 
+/* ── Cover photos (components/covers) ─────────────────────────────────────────────────────────────
+   Always 16:9, wherever one is shown: a creator frames it once, so what they saw in the editor is what every
+   screen shows. The photo is placed in percentages of the shape (utils/coverPhoto.js). */
+.cover-picture {
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  aspect-ratio: 16 / 9;
+  background: var(--brand-card-top); /* while it loads */
+}
+
+.cover-picture img {
+  position: absolute;
+  max-width: none;
+}
+
+/* Across the top of a card and of a page, to its edges. */
+.explore-card-photo {
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+
+.shared-cover-photo {
+  align-self: stretch;
+  margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-4)) var(--space-1);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+
+/* Signed out, Huddle's name is above it. */
+.shared-cover-logo + .shared-cover-photo {
+  margin-top: 0;
+  border-radius: 0;
+}
+
+.routine-page-photo {
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-xl);
+}
+
+/* With room for both, the words are beside the photo rather than a screen under it. */
+@media (min-width: 700px) {
+  .shared-cover:has(> .shared-cover-photo) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr auto auto 1fr;
+    row-gap: 0;
+    column-gap: var(--space-6);
+    padding: var(--space-4);
+  }
+
+  .shared-cover:has(> .shared-cover-photo) .shared-cover-logo {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: center;
+    margin-bottom: var(--space-4);
+  }
+
+  .shared-cover > .shared-cover-photo {
+    grid-column: 1;
+    grid-row: 2 / -1;
+    align-self: center;
+    margin: 0;
+    border-radius: var(--radius-lg);
+  }
+
+  .shared-cover:has(> .shared-cover-photo) .shared-cover-head {
+    grid-column: 2;
+    grid-row: 3;
+    margin-bottom: var(--space-3);
+  }
+
+  .shared-cover:has(> .shared-cover-photo) .shared-cover-facts {
+    grid-column: 2;
+    grid-row: 4;
+  }
+}
+
+/* The editor: the card itself, its photo to move about. */
+/* Smaller in a short window, so the photo, the slider and Save are in view together: 409px is the rest of the sheet
+   (.modal-panel is 80% of the screen) with the card's words. */
+.explore-card--preview {
+  width: 100%;
+  max-width: max(230px, calc((80vh - 409px) * 16 / 9));
+  max-width: max(230px, calc((80dvh - 409px) * 16 / 9));
+  margin: 0 auto;
+  cursor: default;
+}
+
+.cover-framer {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cover-framer:active {
+  cursor: grabbing;
+}
+
+.cover-framer:focus-visible {
+  outline: 3px solid var(--color-accent-strong);
+  outline-offset: -3px;
+}
+
+.cover-framer img {
+  pointer-events: none;
+}
+
+.cover-framer-hint {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  background: rgb(40 36 33 / 72%);
+  color: #fff;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.cover-framer-hint--gone {
+  opacity: 0;
+}
+
+.cover-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  color: var(--color-muted);
+}
+
+.cover-zoom input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  background: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.cover-zoom input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(var(--color-accent-strong), var(--color-accent-strong)) 0 / var(--zoomed) 100% no-repeat var(--color-border);
+}
+
+.cover-zoom input::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(var(--color-accent-strong), var(--color-accent-strong)) 0 / var(--zoomed) 100% no-repeat var(--color-border);
+}
+
+.cover-zoom input::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  margin-top: -12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 30%);
+  -webkit-appearance: none;
+}
+
+.cover-zoom input::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 30%);
+}
+
+.cover-sheet-actions {
+  display: flex;
+  justify-content: space-between;
+}
+
+.cover-sheet-note,
+.cover-sheet-error {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.cover-sheet-error {
+  margin: 0 0 var(--space-3);
+  color: var(--color-danger);
+}
+
+/* Save, held in view while the rest scrolls under it: the sheet is taller than a laptop's window or a phone on its
+   side has room for. It covers the dialog's own padding (Modal.jsx), as .when-foot does. */
+.cover-sheet-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 calc(-1 * var(--space-6)) calc(-1 * var(--modal-pad-bottom));
+  padding: var(--space-4) var(--space-6) var(--modal-pad-bottom);
+  background: var(--color-dialog-surface);
+}
+
 /* "What is Huddle?" for someone arriving signed out, with the App Store badge at Apple's 40px
    minimum and its clear space (a quarter of its height) all round. */
 .shared-what {
@@ -3854,6 +4123,33 @@ p.routine-round-rest .routine-round-rest-value {
 
 .share-preview-meta {
   color: var(--color-muted);
+}
+
+.share-preview-note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.share-preview-routines {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-preview-routines li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.share-preview-routines .share-preview-meta {
+  flex-shrink: 0;
 }
 
 .share-preview .routine-page-steps {
@@ -3969,6 +4265,15 @@ p.routine-round-rest .routine-round-rest-value {
   margin-top: var(--space-3);
 }
 
+/* A shelf of programs over a shelf of routines: each head stands clear of the row above it. */
+.explore-from + .explore-shelf {
+  margin-top: var(--space-4);
+}
+
+.explore-shelf + .explore-shelf {
+  margin-top: var(--space-6);
+}
+
 .explore-row {
   display: flex;
   gap: var(--space-3);
@@ -3993,12 +4298,69 @@ p.routine-round-rest .routine-round-rest-value {
   pointer-events: none;
 }
 
+/* The Log page's shelf (log/ReadyMadeShelf.jsx): Explore's cards under a heading of their own, with a way to close
+   it, and the quieter way to a routine beneath. */
+.log-shelf {
+  margin-bottom: var(--space-5);
+}
+
+.log-shelf-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.log-shelf-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+/* A narrow window with a mouse has the row's arrows here as well: smaller, so the heading stays on one line and
+   nothing beneath moves when they appear. */
+@media (hover: hover) and (pointer: fine) and (max-width: 480px) {
+  .log-shelf-title {
+    font-size: var(--text-base);
+  }
+}
+
+/* The ✕ is as large to touch as any, and sits level with the row's right edge without making the heading taller. */
+.log-shelf-head > .icon-btn {
+  margin: -8px -12px -8px 0;
+}
+
+/* As tall as a card with no photo, a two-line name and two lines of facts: the least any row is. */
+.log-shelf .explore-row {
+  min-height: 211px;
+}
+
+.log-shelf-own {
+  margin: var(--space-3) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.log-shelf-link {
+  /* 44px to touch, one line to look at. */
+  margin: -12px 0;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
 /* An Explore card on the brand cover (Duet loop 5, N12 option 3): dark in both themes, cream tiles,
    cream name, the first fact in amber. The whole card opens the routine (N9). */
 .explore-card {
   display: flex;
   flex-direction: column;
   flex: 0 0 min(250px, 78%);
+  min-width: 0; /* or a long line of equipment makes one card wider, and its photo taller, than its row */
   padding: var(--space-4);
   border-radius: var(--radius-xl);
   background: linear-gradient(180deg, var(--brand-card-top), var(--brand-card-bottom));
@@ -4296,7 +4658,8 @@ p.routine-round-rest .routine-round-rest-value {
 }
 
 .routine-draft-text {
-  flex: 1;
+  /* Under this the buttons take a line of their own: at 320px the words broke in the middle. */
+  flex: 1 1 120px;
   min-width: 0;
 }
 
@@ -4317,6 +4680,7 @@ p.routine-round-rest .routine-round-rest-value {
 
 .routine-draft-actions {
   display: flex;
+  margin-left: auto;
   gap: var(--space-2);
 }
 
@@ -4459,6 +4823,93 @@ button.search-trigger:active {
 
 .auth-logo--sign-in {
   margin-bottom: var(--space-10);
+}
+
+/* A form's title, the line under it, and the way back above it. */
+.auth-form-title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+}
+
+.auth-form-sub {
+  margin: 0 0 var(--space-6);
+  color: var(--color-muted);
+  font-size: var(--text-base);
+}
+
+.auth-form {
+  text-align: left;
+}
+
+.auth-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 0 var(--space-1) -12px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent-text);
+  cursor: pointer;
+}
+
+.auth-foot {
+  margin: var(--space-4) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.auth-foot p {
+  margin: 0 0 var(--space-2);
+}
+
+.auth-foot p:last-child {
+  margin-bottom: 0;
+}
+
+.auth-foot a {
+  color: var(--color-accent-text);
+  font-weight: var(--weight-semibold);
+}
+
+.auth-foot--ruled {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.auth-welcome-line {
+  margin: 0 0 var(--space-5);
+  color: var(--color-text);
+  font-size: var(--text-lg);
+}
+
+.auth-scene-logo {
+  display: none;
+}
+
+/* The sign-up form on a phone, one step in from the welcome: the page itself, with no card and no logo. */
+@media (max-width: 599px) {
+  .auth-page--plain {
+    align-items: flex-start;
+    padding: var(--space-4) var(--space-6) var(--space-8);
+  }
+
+  .auth-page--plain .auth-card {
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+  }
+
+  .auth-page--plain .auth-logo {
+    display: none;
+  }
 }
 
 .auth-scene {
@@ -4681,6 +5132,200 @@ button.search-trigger:active {
 @media (min-width: 2200px) and (min-height: 1200px) {
   .auth-card {
     zoom: 1.6;
+  }
+}
+
+/* The welcome (routes/WelcomePage.jsx). From 600px it is one of the screens above. On a phone the scene is the
+   page and the buttons are a sheet at the foot of it: the scene takes what the sheet leaves, so a bigger text
+   size or an error costs the picture, never a button. */
+@media (max-width: 599px), (orientation: landscape) and (max-height: 500px) {
+  html:has(.auth-page--welcome),
+  body:has(.auth-page--welcome),
+  .auth-page--welcome {
+    background: var(--auth-scene-bg);
+  }
+
+  .auth-page--welcome {
+    align-items: stretch;
+    min-height: calc(100svh - var(--safe-top));
+    padding: 0;
+  }
+
+  .auth-page--welcome .auth-scene {
+    position: relative;
+    inset: auto;
+    display: block;
+    overflow: hidden;
+    pointer-events: none;
+    background: none;
+    container-type: size;
+  }
+
+  .auth-page--welcome .auth-scene-logo {
+    display: block;
+    /* The mark's own space in the file, so the logo starts where the line does. */
+    margin: 0 0 0 -8px;
+  }
+
+  .auth-page--welcome .auth-scene-logo img {
+    display: block;
+    height: 100%;
+  }
+
+  .auth-page--welcome .auth-scene-line {
+    align-self: flex-start;
+    max-width: 6em;
+    margin: 0;
+    color: var(--auth-scene-ink);
+    font-family: 'Barlow Tagline', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+
+  .auth-page--welcome .auth-scene-line em {
+    color: var(--auth-scene-accent);
+    font-style: normal;
+  }
+
+  .auth-page--welcome .auth-card {
+    width: auto;
+    border: none;
+    box-shadow: 0 -10px 34px rgba(60, 40, 20, 0.12);
+    zoom: 1;
+  }
+
+  .auth-page--welcome .auth-logo,
+  .auth-page--welcome .auth-orb--rust {
+    display: none;
+  }
+}
+
+@media (max-width: 599px) {
+  .auth-page--welcome {
+    flex-direction: column;
+  }
+
+  .auth-page--welcome .auth-scene {
+    flex: 1 1 0;
+    min-height: 210px;
+  }
+
+  .auth-page--welcome .auth-scene-content {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: clamp(10px, 4cqh, 28px) 28px 0;
+  }
+
+  .auth-page--welcome .auth-scene-logo {
+    align-self: flex-start;
+    height: clamp(30px, 8cqh, 42px);
+    margin-bottom: clamp(8px, 3.4cqh, 20px);
+  }
+
+  .auth-page--welcome .auth-scene-line {
+    font-size: clamp(32px, min(13.2cqw, 11cqh), 56px);
+  }
+
+  .auth-page--welcome .auth-phone-stage {
+    --phone-w: min(57cqw, 240px);
+    flex: none;
+    width: var(--phone-w);
+    margin-top: clamp(12px, 5cqh, 28px);
+    perspective: calc(var(--phone-w) * 6);
+  }
+
+  .auth-page--welcome .auth-orb--orange {
+    top: 56cqh;
+    right: -34cqw;
+    left: auto;
+    width: 88cqw;
+    height: 88cqw;
+  }
+
+  .auth-page--welcome .auth-orb--amber {
+    top: 80cqh;
+    left: -24cqw;
+    width: 52cqw;
+    height: 52cqw;
+  }
+
+  .auth-page--welcome .auth-card {
+    flex: none;
+    padding: var(--space-6) var(--space-6) calc(env(safe-area-inset-bottom) + var(--space-5));
+    border-radius: 28px 28px 0 0;
+  }
+}
+
+/* A phone on its side: the line on one side, the buttons on the other, and no picture (there is no height
+   for one). After the wide layouts, because a big phone on its side is also wider than 900px. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .auth-page--plain .auth-logo {
+    display: none;
+  }
+
+  .auth-page--welcome {
+    flex-direction: row;
+  }
+
+  .auth-page--welcome .auth-scene {
+    flex: 1 1 0;
+    width: auto;
+    min-height: 0;
+  }
+
+  .auth-page--welcome .auth-scene-content {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0 var(--space-4) 0 calc(env(safe-area-inset-left) + var(--space-8));
+  }
+
+  .auth-page--welcome .auth-scene-logo {
+    height: 34px;
+    margin-bottom: var(--space-4);
+  }
+
+  .auth-page--welcome .auth-scene-line {
+    font-size: min(13cqw, 56px);
+  }
+
+  .auth-page--welcome .auth-phone-stage {
+    display: none;
+  }
+
+  .auth-page--welcome .auth-orb--orange {
+    top: -26cqh;
+    right: 4cqw;
+    left: auto;
+    width: 46cqh;
+    height: 46cqh;
+  }
+
+  .auth-page--welcome .auth-orb--amber {
+    top: 74cqh;
+    left: -8cqw;
+    width: 60cqh;
+    height: 60cqh;
+  }
+
+  .auth-page--welcome .auth-card {
+    display: flex;
+    flex: 0 0 min(400px, 54%);
+    flex-direction: column;
+    justify-content: center;
+    max-width: none;
+    padding: var(--space-4) calc(env(safe-area-inset-right) + var(--space-8)) var(--space-4) var(--space-8);
+    border-radius: 28px 0 0 28px;
   }
 }
 
@@ -5977,8 +6622,18 @@ button.person-row {
   color: var(--color-success);
 }
 
-/* The number a card is about. */
+/* A fact that stays whole when its line has to break (components/trends/Dotted.jsx). */
+.unbroken {
+  white-space: nowrap;
+}
+
+/* The number a card is about, with its unit. One line, whatever is measured: a second one moves the chart under it. Its
+   words are kept short for that (exerciseMetrics.js), and past any real number they drop below it whole. */
 .trends-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
   font-size: 40px;
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
@@ -5992,12 +6647,29 @@ button.person-row {
   font-size: var(--text-xl);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-tight);
+  white-space: nowrap;
 }
 
-@media (max-width: 359px) {
-  .trends-figure {
-    font-size: var(--text-3xl);
-  }
+/* Every measure's figure lies in one cell and only the picked one shows, so in a wide font or with large text the
+   chart below still doesn't move when another is picked. */
+.trends-figure-room {
+  display: grid;
+}
+
+.trends-figure-room > .trends-figure {
+  grid-area: 1 / 1;
+  align-content: start;
+  min-width: 0;
+}
+
+.trends-figure[aria-hidden] {
+  visibility: hidden;
+  animation: none;
+}
+
+.trends-figure[aria-hidden]::before,
+.trends-figure[aria-hidden] small::before {
+  content: attr(data-value);
 }
 
 .trends-page .activity-comparison {
@@ -6153,15 +6825,22 @@ button.person-row {
   white-space: nowrap;
 }
 
+/* Under the middle of their bar too, but wider than a narrow one, the first and last date grow inward from
+   the card's edge instead of past it. */
+.activity-bar-date.is-first,
+.activity-bar-date.is-last {
+  min-width: 100%;
+  text-align: center;
+  transform: none;
+}
+
 .activity-bar-date.is-first {
   left: 0;
-  transform: none;
 }
 
 .activity-bar-date.is-last {
   left: auto;
   right: 0;
-  transform: none;
 }
 
 /* Small counts as blocks, one for each: as tall as the busiest week needs, and no axis to read them by. */
@@ -6287,7 +6966,18 @@ button.person-row {
 @container (max-width: 290px) {
   .seg-fill.metric-tiles {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .seg-fill.metric-tiles .seg-item {
+    grid-column: span 2;
+  }
+
+  /* Two in a row fill it: the last two of five, and the only two of a bodyweight exercise. */
+  .seg-fill.metric-tiles .seg-item:nth-child(n + 4),
+  .seg-fill.metric-tiles .seg-item:first-child:nth-last-child(2),
+  .seg-fill.metric-tiles .seg-item:nth-child(2):last-child {
+    grid-column: span 3;
   }
 
   .activity-card .trends-card-head {
@@ -6297,6 +6987,26 @@ button.person-row {
   .activity-card .streak-pill {
     order: 1;
     margin-left: 0;
+  }
+}
+
+@container (max-width: 280px) {
+  .trends-figure {
+    font-size: var(--text-3xl);
+  }
+
+  .trends-figure small {
+    font-size: var(--text-lg);
+  }
+}
+
+@container (max-width: 250px) {
+  .trends-figure small {
+    font-size: var(--text-base);
+  }
+
+  .activity-comparison.has-two-lines {
+    min-height: calc(2em * var(--leading-normal));
   }
 }
 
@@ -6429,12 +7139,14 @@ button.person-row {
   stroke-width: 2;
 }
 
-/* The name matters more than its picture of a line: with large text, or on a 320px phone, the line gives way. */
-@container (max-width: 300px) {
+/* The name matters more than its picture of a line: with large text, or on a small phone, the line gives way. */
+@container (max-width: 330px) {
   .trends-row .sparkline {
     width: 60px;
   }
+}
 
+@container (max-width: 300px) {
   /* A routine's row has three lines to fit, and says how many times in one of them. */
   .trends-row .week-marks {
     display: none;
@@ -7791,6 +8503,9 @@ button.person-row {
 .log-set-logged {
   position: absolute;
   inset: 0;
+  /* Never what a press lands on: it goes after a second, and Safari sends no click for a press whose
+     element is gone by the time it lifts, so that set was not logged. */
+  pointer-events: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -8152,9 +8867,110 @@ button.person-row {
   }
 }
 
+/* The how-to video of one of your own exercises, as a row (ExerciseAboutSheet.jsx's VideoRow). */
+.exercise-about-video {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  margin: var(--space-5) 0 0;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.exercise-about-video > svg {
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+
+.exercise-about-video-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.exercise-about-video-which {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-normal);
+}
+
+.exercise-about-video-action {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--color-accent-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.exercise-about-video[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.exercise-about-video[aria-disabled='true'] .exercise-about-video-action {
+  color: var(--color-faint);
+}
+
+/* Adding or changing it (OwnExerciseVideoForm.jsx). */
+.video-form:focus {
+  outline: none;
+}
+
+.video-form-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.video-form-help {
+  margin: var(--space-2) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.video-form .exercise-video {
+  margin-top: var(--space-4);
+}
+
+.video-form-save {
+  margin-top: var(--space-5);
+}
+
+.video-form-remove {
+  margin-top: var(--space-2);
+}
+
+/* "Report this video", quiet under what it is about (ReportLink.jsx). */
+.report-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* The how-to video in the About sheet (ExerciseVideoCard.jsx). A 16:9 box that holds the play
    button, the player, or the offline line -- always the same size, so loading the player never
-   moves the credit line or anything below it. */
+   moves the credit line or anything below it. Only a video made to be watched upright grows, once
+   it plays. */
 .exercise-video {
   margin-top: var(--space-5);
 }
@@ -8209,6 +9025,13 @@ button.person-row {
   padding: var(--space-4);
   color: var(--color-muted);
   text-align: center;
+}
+
+.exercise-video-frame--tall {
+  width: auto;
+  height: min(460px, 60vh);
+  aspect-ratio: 9 / 16;
+  margin-inline: auto;
 }
 
 /* One line until it plays, where the plates are under it. */
@@ -8408,6 +9231,463 @@ button.person-row {
   padding: var(--space-3) 0 var(--space-2);
 }
 
+/* The Family page (components/family/): Trends' cards and figures, History's rows-in-a-card, one column on a
+   phone. Soft throughout: the only orange is this month's bar. Rules: .claude/rules/family-page.md. */
+.family {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  padding-bottom: var(--space-8);
+}
+
+.family > .page-title {
+  margin-bottom: 0;
+}
+
+.family p,
+.family h2,
+.family h3 {
+  margin: 0;
+}
+
+.family-columns,
+.family-cards,
+.family-journal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.family-journal > .section-label {
+  margin: var(--space-2) var(--space-1) calc(-1 * var(--space-2));
+}
+
+/* An iPad, or a wide window: the three cards stay beside the journal as it is read. */
+@media (min-width: 900px) {
+  .family-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-5);
+  }
+
+  .family-cards {
+    position: sticky;
+    top: calc(var(--sticky-chrome-clearance, 0px) + var(--space-4));
+  }
+
+  .family-journal > .section-label {
+    margin-top: 0;
+  }
+}
+
+.family-card .activity-comparison {
+  margin-top: var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.family-card .trends-figure {
+  margin-top: var(--space-2);
+}
+
+.family-period {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.family-note,
+.family-quiet {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.family-note {
+  padding: 0 var(--space-1);
+}
+
+.family-quiet {
+  margin-top: var(--space-2) !important;
+  text-wrap: pretty;
+}
+
+.family-fresh {
+  margin-top: var(--space-2) !important;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-tight);
+}
+
+/* Time together: a bar a month (a week on Free), the current one the page's one orange thing. */
+.family-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 92px;
+  margin-top: var(--space-4);
+}
+
+.family-bars > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+}
+
+.family-bars i {
+  width: 100%;
+  min-height: 3px;
+  border-radius: 5px 5px 2px 2px;
+  background: var(--color-subtle-bg);
+}
+
+.family-bars i[style] {
+  background: var(--color-muscle-bar);
+}
+
+.family-bars .is-now i[style] {
+  background: var(--color-accent);
+}
+
+.family-bars b {
+  height: 14px;
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.family-bars .is-now b {
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
+}
+
+/* A week's bars are thin, and a month's name is wider than one: it starts at its bar and runs on. */
+.family-bars--weekly {
+  gap: 4px;
+}
+
+.family-bars--weekly > span {
+  align-items: flex-start;
+}
+
+.family-bars--weekly b {
+  overflow: visible;
+}
+
+/* This week: a row a person, a mark a day. */
+.family-pager {
+  display: flex;
+  gap: var(--space-1);
+  margin: -8px -8px -8px auto;
+}
+
+.family-board {
+  --family-day: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(7, var(--family-day));
+  column-gap: 5px;
+  row-gap: var(--space-3);
+  align-items: center;
+  margin-top: var(--space-4);
+}
+
+.family-board-day {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-label);
+  text-align: center;
+}
+
+.family-board-day.is-today {
+  color: var(--color-accent-text);
+  font-weight: var(--weight-bold);
+}
+
+.family-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.family-who > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.family-mark {
+  position: relative;
+  z-index: 1;
+  width: var(--family-day);
+  height: var(--family-day);
+  border-radius: var(--radius-full);
+  background: var(--color-subtle-bg);
+}
+
+/* Their own color, as their circle is (PersonCircle): the mark is theirs, not a score. */
+.family-mark.is-on {
+  background: var(--family-person);
+}
+
+/* Trained together: one soft shape round the marks of everyone who was in it. */
+.family-band {
+  justify-self: center;
+  align-self: stretch;
+  width: calc(var(--family-day) + 10px);
+  margin: -5px 0;
+  border: 1px solid var(--color-highlight-border);
+  border-radius: var(--radius-full);
+  background: var(--color-highlight-bg);
+}
+
+.family-key {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4) !important;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.family-key i {
+  flex: none;
+  width: 22px;
+  height: 14px;
+  border: 1px solid var(--color-highlight-border);
+  border-radius: var(--radius-full);
+  background: var(--color-highlight-bg);
+}
+
+@media (min-width: 600px) {
+  .family-board {
+    --family-day: 26px;
+    column-gap: 6px;
+  }
+}
+
+@media (max-width: 359px) {
+  .family-board {
+    --family-day: 22px;
+    column-gap: 4px;
+  }
+
+  .family-who .person-circle {
+    display: none;
+  }
+}
+
+/* Rows in one card under hairlines, as History, PRs and Routines draw a list. */
+.family-list {
+  overflow: hidden;
+}
+
+.family-list > .trends-card-head {
+  padding: var(--space-4) var(--space-5) var(--space-1);
+}
+
+.family-day {
+  padding: var(--space-4) var(--space-5) var(--space-1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+
+.family-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 60px;
+  padding: var(--space-3) var(--space-5);
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+}
+
+button.family-row {
+  cursor: pointer;
+}
+
+.family-day + .family-row,
+.family-list > .trends-card-head + .family-row {
+  border-top: 0;
+}
+
+.family-row > svg {
+  flex: none;
+  color: var(--color-muted);
+}
+
+/* Every row's first thing sits in the same 44px column, so names line up down the page. */
+.family-row-lead {
+  flex: none;
+  margin: 0 6px;
+}
+
+.family-faces.family-row-lead,
+.family-tile.family-row-lead {
+  margin: 0;
+}
+
+.family-row-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.family-row-words > b {
+  display: block;
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.family-row-words > small {
+  display: block;
+  text-wrap: pretty;
+  margin-top: 1px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.family-row-value {
+  flex: none;
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.family-row-value > small {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+.family-to {
+  color: var(--color-muted);
+  font-weight: var(--weight-medium);
+}
+
+/* The narrowest phones have no room for the numbers beside the name: they go under it. */
+@media (max-width: 359px) {
+  .family-row--since {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .family-row--since .family-row-value {
+    order: 1;
+    flex-basis: 100%;
+    padding-left: 56px;
+    text-align: left;
+    white-space: normal;
+  }
+}
+
+.family-faces {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+}
+
+.family-faces .person-circle {
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+
+.family-faces .person-circle + .person-circle,
+.family-faces-more {
+  margin-left: -10px;
+}
+
+.family-faces-more {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 2px var(--color-surface);
+  background: var(--color-subtle-bg);
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-bold);
+}
+
+.family-tile {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--color-subtle-bg);
+  color: var(--color-muted);
+}
+
+.family-tile--record {
+  background: var(--color-record-bg);
+  color: var(--color-record-text);
+}
+
+.family-pr {
+  display: inline-block;
+  margin-left: var(--space-1);
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-record-border);
+  border-radius: var(--radius-full);
+  background: var(--color-record-bg);
+  color: var(--color-record-text);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+  vertical-align: 1px;
+}
+
+.family-pictures {
+  display: flex;
+  gap: 6px;
+  margin-top: var(--space-2);
+}
+
+.family-pictures .exercise-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.family-more {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
 /* The household's plates: how many pairs of each (HouseholdPlates.jsx). */
 .household-plates {
   display: flex;
@@ -8521,20 +9801,6 @@ p.household-plates-note + .household-plates {
 
 /* The Trends muscle map (MuscleMapCard.jsx): two bodies, then one row per worked muscle whose bar
    carries the same shade as the muscle on the body, so the list and the bodies read as one chart. */
-.muscle-map-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.muscle-map-title {
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--color-muted);
-}
-
 .muscle-map-layout {
   container-type: inline-size;
 }
@@ -8561,7 +9827,7 @@ p.household-plates-note + .household-plates {
 
 .muscle-map-row {
   display: grid;
-  grid-template-columns: minmax(0, 6.5rem) 1fr 2.5rem 14px;
+  grid-template-columns: minmax(0, 6.5rem) 1fr max(2.5rem, calc(var(--digits) * 1ch)) 14px;
   align-items: center;
   gap: var(--space-3);
   position: relative;
@@ -9094,6 +10360,12 @@ p.household-plates-note + .household-plates {
   color: var(--color-muted);
 }
 
+/* The keyboard ring stays inside the box: outside it, it ran through the "lb" under the number. */
+.stepper-value:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--radius-md);
+}
+
 /* A first set of an exercise that expects a weight, with none yet (ExerciseDetail's needsWeight).
    A ring in the accent and a soft accent fill: "this is the one to fill in". The em dash stays as
    the placeholder. Rounded like the steppers' own buttons. */
@@ -9101,6 +10373,11 @@ p.household-plates-note + .household-plates {
   border-radius: var(--radius-md);
   box-shadow: 0 0 0 2px var(--color-accent);
   background: var(--color-record-bg);
+}
+
+/* Typed in, one ring rather than two. */
+.stepper-value--needed:focus-visible {
+  outline-offset: 0;
 }
 
 /* "No weight, just bodyweight", between the steppers and Log set -- only while a first set's weight
@@ -10372,6 +11649,12 @@ p.household-plates-note + .household-plates {
    =========================================================================== */
 /* The agreement under the name step's "Create my household" (SocialSignIn's SignUpDetails): the
    same size, colour and wording as Register's own line, so the two read as one sentence. */
+.rename-account-note {
+  margin: var(--space-2) 0 var(--space-5);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
 .signup-consent {
   margin: var(--space-3) 0 0;
   font-size: var(--text-xs);
@@ -10795,6 +12078,7 @@ p.household-plates-note + .household-plates {
 
 .celebration-title {
   margin-bottom: 18px;
+  text-wrap: balance;
   font-size: 24px;
   font-weight: var(--weight-bold);
   letter-spacing: -0.01em;
@@ -10813,7 +12097,11 @@ p.household-plates-note + .household-plates {
 }
 
 .celebration-note--last {
-  margin-top: var(--space-3);
+  margin: var(--space-3) auto 0;
+  max-width: 17em;
+  font-size: var(--text-base);
+  line-height: 1.45;
+  text-wrap: balance;
   font-weight: var(--weight-normal);
 }
 
@@ -12121,7 +13409,7 @@ p.household-plates-note + .household-plates {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: 14px 20px;
   background: var(--color-bg);
   border-bottom: 1px solid var(--color-border);
@@ -12130,6 +13418,7 @@ p.household-plates-note + .household-plates {
 }
 
 .history-block-heading {
+  flex: 1;
   min-width: 0;
 }
 
@@ -12148,12 +13437,33 @@ p.household-plates-note + .household-plates {
 }
 
 .history-group {
+  position: relative;
   padding: 0 20px;
 }
 
+/* Edge to edge, so it reads as the end of a group; the rules between exercises stop at the text. */
+.history-group + .history-group {
+  border-top: 1px solid var(--color-border);
+}
+
+/* The line beside everything done in a routine, from its name to its last exercise, so which ones were
+   part of it still shows halfway down a long workout (Nate, 2026-12-28). It hangs in the card's own
+   padding and takes no room, so no height in blockHeightEstimate.js knows about it. Half the accent: a
+   marker, never the screen's one strong orange thing, and it shows on a dark card too. */
+.history-group--routine::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: 8px;
+  width: 3px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-accent) 50%, var(--color-surface));
+}
+
 /* Over a group of exercises: the routine they were done in, or "Also in this workout" for the ones
-   added on the day. Quieter than the exercise names it heads. One line; its height is GROUP_LABEL_PX /
-   ADDED_LABEL_PX in blockHeightEstimate.js. */
+   added on the day. Smaller than the exercise names it heads. One line; its height is GROUP_LABEL_PX /
+   NEXT_LABEL_PX in blockHeightEstimate.js. */
 .history-group-label {
   display: flex;
   align-items: center;
@@ -12169,9 +13479,17 @@ p.household-plates-note + .household-plates {
   flex: none;
 }
 
+/* A routine's name is in ink with its icon in the accent; "Also in this workout" stays quiet. */
+.history-block-routine {
+  color: var(--color-text);
+}
+
+.history-block-routine svg {
+  color: var(--color-accent-text);
+}
+
 .history-group + .history-group .history-group-label {
   padding-top: 14px;
-  border-top: 1px solid var(--color-border);
 }
 
 .history-group-name {
@@ -12192,6 +13510,23 @@ p.household-plates-note + .household-plates {
   color: var(--color-accent-text);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+/* The workout's ··· beside Edit, no taller than it, so the header keeps its height. */
+.history-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 40px;
+  margin: -10px -10px -10px -8px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
   cursor: pointer;
 }
 
@@ -13397,8 +14732,10 @@ p.household-plates-note + .household-plates {
 }
 
 /* The review (components/timed/TimedReview.jsx; rebuilt from the review hand-off, Dec 11): the
-   player's own screen and header, the builder's sections and lines in a list that scrolls, and the
-   builder's bottom bar with Save where a thumb is. A number nobody knows is an empty box
+   player's own screen and header, the builder's sections and lines, and the builder's bottom bar with
+   Save where a thumb is. The PAGE scrolls, as in the builder and the player, and the bar stays at its foot:
+   the list used to be a scroll area that never had a height to scroll in, and with `overscroll-behavior`
+   on it Chrome 144 and later let nothing over it scroll the page either, so Save could not be reached. A number nobody knows is an empty box
    with "Add" beside it, in the ordinary colors: it is a blank, not a warning (Nate, Dec 25). A line that
    won't be saved is muted, never hidden. */
 .player--review {
@@ -13407,14 +14744,10 @@ p.household-plates-note + .household-plates {
 
 .review-body {
   flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin: 0 calc(-1 * var(--space-2));
-  padding: 0 var(--space-2) var(--space-2);
+  padding-bottom: var(--space-2);
 }
 
 .review-intro {
@@ -13522,16 +14855,77 @@ p.household-plates-note + .household-plates {
   font-weight: var(--weight-semibold);
 }
 
+/* A little more next time (utils/nextWeights.js), under its line and level with its name. */
+.review-next {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 0 var(--space-3) var(--space-3) calc(var(--space-3) + 38px + var(--space-3));
+}
+
+.review-next .target-offer {
+  margin-top: 0;
+}
+
+.review-next:has(.review-next-why) {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.review-next-why {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.review-next-taken {
+  color: var(--color-success);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.review-remember {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.review-remember strong,
+.review-remember small {
+  display: block;
+}
+
+.review-remember strong {
+  font-weight: var(--weight-semibold);
+}
+
+.review-remember small {
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
 .review-discard {
   align-self: center;
   color: var(--color-danger);
 }
 
 /* The builder's bottom bar, inside the player's column rather than stuck to the page. */
+/* The page ends above the home indicator already (.player), so the bar leaves that room to it. */
 .review-bar {
   flex: none;
-  position: static;
+  bottom: env(safe-area-inset-bottom);
   margin-top: 0;
+  padding-bottom: var(--space-3);
+  box-shadow: 0 env(safe-area-inset-bottom) 0 var(--color-bg);
 }
 
 /* The sheet: one exercise for one person. */
@@ -13750,6 +15144,19 @@ p.household-plates-note + .household-plates {
   width: 72px;
 }
 
+/* "6 to 8": two boxes where the reps are one. */
+.round-lines--range .round-line-reps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 132px;
+}
+
+.round-lines--range .round-line-reps > span {
+  color: var(--color-muted);
+}
+
 .round-line .review-num {
   display: block;
   width: 100%;
@@ -13776,6 +15183,11 @@ p.household-plates-note + .household-plates {
 
   .round-line-reps {
     width: 56px;
+  }
+
+  .round-lines--range .round-line-reps {
+    gap: var(--space-1);
+    width: 116px;
   }
 }
 
@@ -14205,6 +15617,16 @@ p.household-plates-note + .household-plates {
 
 .player--crowd .player-lane-value {
   font-size: var(--text-base);
+  white-space: nowrap;
+}
+
+/* A weight with a rep range, on a tile too narrow for both: "40lb×" over "12–15", never cut off. */
+.player--crowd .player-lane-value--parts {
+  white-space: normal;
+}
+
+.player-lane-value--parts > span {
+  display: inline-block;
   white-space: nowrap;
 }
 
@@ -15064,6 +16486,17 @@ p.household-plates-note + .household-plates {
 .settings-switch-label {
   font-size: 15px;
   font-weight: var(--weight-semibold);
+}
+
+/* Voice cues: a line under the name, and room before what follows (the routine's list, in the player). */
+.spoken-switch {
+  margin-bottom: var(--space-4);
+}
+
+.spoken-switch-line {
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: 14px;
 }
 
 /* A label beside its own pills (App settings' stepper sizes). Five Time pills and their label are
@@ -15944,9 +17377,9 @@ p.household-plates-note + .household-plates {
   }
 }
 
-/* "Round 1 of 3" is longer than "3 of 8": on the narrowest phones it left the routine's name three letters. The
-   checks and counts on the pictures say it too. */
-@media (max-width: 359px) {
+/* "Round 1 of 3" is longer than "3 of 8": on the narrowest phones, and in a narrow window with the mouse's arrows
+   beside it, it left the routine's name a letter or three. The checks and counts on the pictures say it too. */
+@media (max-width: 359px), (max-width: 599px) and (hover: hover) and (pointer: fine) {
   .routine-run-place--round {
     display: none;
   }
@@ -16785,10 +18218,14 @@ button.player-lane-open:active,
   }
 }
 
+/* One line where both fit: a second one under a swapped exercise took the big picture's room, so it
+   shrank to a thumbnail the moment somebody swapped. */
 .player-now-under {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
+  column-gap: var(--space-1);
   max-width: 100%;
   text-align: center;
 }
@@ -16885,4 +18322,487 @@ button.player-lane-open:active,
 .swap-round[aria-pressed='true'] {
   border-color: var(--color-accent);
   color: var(--color-accent-text);
+}
+
+/* ── Programs (components/programs) ───────────────────────────────────────── */
+
+/* The Log page's first card: the ordinary routine card under the program's name. */
+.program-next {
+  margin-bottom: var(--space-6);
+}
+
+.program-next-head {
+  margin-bottom: var(--space-3);
+}
+
+.program-next-head .section-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Not one of their training days: Start still works, and doesn't ask to be tapped. */
+.routine-card-start--quiet {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-accent-text);
+}
+
+.program-away {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.program-away .picker-all-link {
+  margin: 0;
+}
+
+.program-over {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.program-over-title {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+.program-over-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* The program's page. */
+.program-bar {
+  height: 6px;
+  margin: var(--space-3) 0 0;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.program-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+}
+
+.program-note {
+  margin: var(--space-3) 0 0;
+  color: var(--color-muted);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.program-note + .routine-update-line {
+  margin-top: var(--space-4);
+}
+
+.program-week-head {
+  margin: var(--space-6) 0 var(--space-3);
+}
+
+/* What a week is for, right under its heading. */
+.program-week-note {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* Jumped to when another week is opened. */
+.shared-program-weeks {
+  scroll-margin-top: var(--sticky-chrome-clearance);
+}
+
+.card.program-list {
+  padding: 0 var(--space-4);
+}
+
+.program-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 60px;
+  padding: var(--space-3) 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+}
+
+.program-row + .program-row {
+  border-top: 1px solid var(--color-border);
+}
+
+button.program-row {
+  cursor: pointer;
+}
+
+.program-row > svg {
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+
+.program-row .exercise-thumb {
+  width: 44px;
+  height: 44px;
+}
+
+.program-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.program-row-name,
+.program-row-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.program-row-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.program-row-open:focus-visible {
+  outline: none;
+}
+
+.program-row:has(.program-row-open:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.program-row .routine-card-start {
+  z-index: 1;
+}
+
+.program-row-sub {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* Done, skipped, next, or still to come. */
+.program-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-full);
+}
+
+.program-mark--next {
+  border-width: 2px;
+  border-color: var(--color-accent);
+}
+
+.program-mark--done {
+  border-color: transparent;
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.program-mark-skipped {
+  width: 10px;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--color-muted);
+}
+
+/* What a workout aims for only this week, among those it takes from its routine. */
+.program-numbers-own {
+  color: var(--color-text);
+}
+
+/* Its sheets. */
+.program-sheet-sub {
+  /* Under the title, not under the gap the sheet leaves after it. */
+  margin: calc(-1 * var(--space-3)) 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* Lined up with the title above it. */
+.program-sheet-sub + .routine-menu .routine-menu-item {
+  padding-inline: 0;
+}
+
+.routine-menu-item > .program-menu-checked,
+.routine-menu-item > .program-menu-opens {
+  justify-content: space-between;
+}
+
+.program-menu-opens svg {
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+
+.program-menu-checked svg {
+  color: var(--color-accent-text);
+}
+
+.program-people {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.program-choices {
+  margin: var(--space-2) 0 var(--space-5);
+}
+
+.program-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  text-align: left;
+  cursor: pointer;
+}
+
+.program-choice small {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-normal);
+}
+
+.program-choice-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-muted);
+  font-weight: var(--weight-normal);
+  text-align: right;
+}
+
+.program-days {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-1);
+  max-width: 400px;
+  margin: var(--space-4) auto;
+}
+
+.program-day {
+  flex: 0 1 44px;
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.program-day[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--color-accent-strong);
+  color: var(--color-accent-contrast);
+}
+
+.program-meaning {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-subtle-bg);
+  font-size: var(--text-sm);
+}
+
+.program-meaning strong {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.program-meaning span {
+  color: var(--color-muted);
+}
+
+/* The switch's own 44px target gives the row its height. */
+.program-remind {
+  margin-bottom: var(--space-5);
+}
+
+.program-remind .when-label small {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-normal);
+}
+
+/* The Routines tab. */
+.routines-heading {
+  margin-bottom: var(--space-3);
+}
+
+.programs-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+.program-card .program-bar {
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+/* The card a program ends on (ProgramFinishedCard.jsx), on the workout card's ground. */
+.program-builder-week {
+  margin-top: var(--space-5);
+}
+.program-builder-week-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.program-builder-week .circuit-add:first-child {
+  border-top: 0;
+}
+.program-builder-add-week {
+  margin-top: var(--space-3);
+}
+.program-builder-times {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.program-builder-times strong {
+  display: block;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+.program-builder-times > div:first-child span {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+.program-builder-none,
+.program-pick-none {
+  margin: var(--space-5) 0;
+  color: var(--color-muted);
+  font-size: var(--text-base);
+}
+.routine-builder .program-pick-new {
+  margin: var(--space-2) 0 var(--space-2) calc(-1 * var(--space-4));
+}
+.search-input + .routine-list {
+  margin-top: var(--space-3);
+}
+.program-pick-label {
+  margin: var(--space-2) 0 var(--space-3);
+}
+.routine-list .exercise-result {
+  padding: 0 var(--space-4);
+}
+.program-finished {
+  margin-bottom: var(--space-5);
+}
+
+.program-finished-kicker {
+  color: var(--brand-card-highlight);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.program-finished-name {
+  margin-top: var(--space-1);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.program-finished-facts {
+  margin: var(--space-3) 0 0;
+  color: var(--brand-card-muted);
+  font-size: var(--text-base);
+}
+
+.program-finished-facts strong {
+  color: var(--brand-card-highlight);
+  font-weight: var(--weight-semibold);
+}
+
+.program-finished-label {
+  margin-top: var(--space-4);
+  color: var(--brand-card-muted);
+  font-size: var(--text-xs);
+}
+
+.program-finished-lifts {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.program-finished-lifts li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--brand-card-rule);
+}
+
+.program-finished-lifts strong {
+  flex-shrink: 0;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
 }

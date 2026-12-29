@@ -33,7 +33,7 @@ A device trusts a month for as long as its fingerprint matches.
   changing**: a new DTO field, a backfill, ordering, rounding.
 - **⚠️ A new column or table History reads goes into BOTH computations** (`HistoryFingerprints` and
   `HistoryMonths`). `routine_runs` is the one exception: only what never changes
-  is read (name, routine, start), never its end.
+  is read (name, routine, start, group key), never its end. Its index carries them all (V225).
 - **Changed months are built in ONE statement**, their fingerprint from exactly those rows. Don't split
   it.
 - Kept months are re-checked after the load; a mismatch is a 503, not a backend retry.

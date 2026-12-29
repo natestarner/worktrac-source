@@ -12,6 +12,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useRoutines } from '../../hooks/useRoutines';
+import { routinesAnswer } from '../../test/mockRoutines';
 import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 
 // Everything below the History this device holds is real: the numbers, the cards and the charts, which are plain DOM.
@@ -58,7 +59,7 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   onlineManager.setOnline(true);
   useAuth.mockReturnValue({ account: { defaultUnit: 'lb' } });
-  useRoutines.mockReturnValue({ routines: [] });
+  useRoutines.mockReturnValue(routinesAnswer({ routines: [] }));
   setState();
 });
 afterEach(() => {
@@ -223,7 +224,7 @@ describe('the routines', () => {
   });
 
   it('says how often, when last and what is up, and opens its page', () => {
-    useRoutines.mockReturnValue({ routines: [PUSH] });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [PUSH] }));
     renderTrends(twiceAWeek, { runs: { 1: push, 5: push, 8: push } });
     expect(routines().getByRole('heading', { name: 'Your routines · last 12 weeks' })).toBeInTheDocument();
     fireEvent.click(routines().getByRole('button', { name: /^Push Day 3 times · last .* 1 of 1 exercise up$/ }));

@@ -1,3 +1,4 @@
+import { takeBack } from './outboxPersistence';
 import { dispatchDurableWrite, isDeadWrite, isUnsyncedWrite, DELETE_SET_MUTATION_KEY } from './queryClient';
 import { resolveSetId } from './setIdMap';
 import { queryKeys } from '../api/queryKeys';
@@ -70,15 +71,15 @@ function findPendingLogSet(queryClient, tempId) {
 // driven by an explicit delete, never by a retry outcome. queryClient.js's dependency check is the
 // backstop for every other way a create can go missing.
 export function cancelQueuedWritesForSet(queryClient, tempId) {
-  const cache = queryClient.getMutationCache();
-  const doomed = cache
+  const doomed = queryClient
+    .getMutationCache()
     .getAll()
     .filter(
       (m) =>
         (m.options.mutationKey?.[0] === 'logSet' && m.state.variables?.tempId === tempId) ||
         (m.options.mutationKey?.[0] === 'editSet' && m.state.variables?.setId === tempId),
     );
-  doomed.forEach((m) => cache.remove(m));
+  takeBack(queryClient, doomed);
 }
 
 // "Could this create's request have reached the server?" -- asked before cancelling it, because

@@ -10,6 +10,7 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useSharedRoutine } from '../../hooks/useSharedRoutine';
 import { useRoutines } from '../../hooks/useRoutines';
+import { routinesAnswer } from '../../test/mockRoutines';
 import { addSharedRoutine } from '../../api/shared';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
@@ -77,7 +78,7 @@ describe('SharedRoutinePage', () => {
     useAccountAccess.mockReturnValue({ selfPersonId: 7, canWritePerson: () => true });
     useOnlineStatus.mockReturnValue(true);
     useSharedRoutine.mockReturnValue(read());
-    useRoutines.mockReturnValue({ routines: [] });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [] }));
   });
 
   describe('signed out', () => {
@@ -91,6 +92,13 @@ describe('SharedRoutinePage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add this routine' }));
       expect(screen.getByTestId('where')).toHaveTextContent('/register');
       expect(sessionStorage.getItem('huddle-after-sign-in')).toBe('/r/AbCdE12345');
+    });
+
+    it('can be reported by email, naming the link', () => {
+      renderAt('/r/AbCdE12345');
+      const href = decodeURIComponent(screen.getByRole('link', { name: 'Report this routine' }).getAttribute('href'));
+      expect(href).toContain('mailto:support@huddle.fitness?subject=Reporting a shared routine');
+      expect(href).toContain('Link: /r/AbCdE12345');
     });
 
     it("says an off link isn't active", () => {
@@ -169,17 +177,36 @@ describe('SharedRoutinePage', () => {
     expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Sam's routines");
   });
 
+  it('signed in, reporting it opens Contact us', () => {
+    renderAt('/app/shared/AbCdE12345');
+    fireEvent.click(screen.getByRole('button', { name: 'Report this routine' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/contact');
+  });
+
+  it('leaves somebody where they went while it was being added, instead of opening the copy there', async () => {
+    let answer;
+    addSharedRoutine.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const page = renderAt('/app/shared/AbCdE12345');
+    fireEvent.click(screen.getByRole('button', { name: /^Add / }));
+    await waitFor(() => expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 7));
+    page.unmount(); // the next person was tapped, and their last tab opened
+    answer({ routine: { id: 90, name: "Pat's Push Day" }, alreadyHad: false });
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Fran's routines"));
+    expect(selectPerson).not.toHaveBeenCalled();
+  });
+
   it('your own link offers Open, not Add', () => {
-    useRoutines.mockReturnValue({ routines: [{ id: 5, name: "Pat's Push Day", shareCode: 'AbCdE12345' }] });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ id: 5, name: "Pat's Push Day", shareCode: 'AbCdE12345' }] }));
     renderAt('/app/shared/AbCdE12345');
     expect(screen.getByText('This is your routine.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Report this routine' })).toBeNull();
     expect(screen.queryByRole('button', { name: "Add Pat's Push Day" })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/5');
   });
 
   it('a routine already added says In your routines, with Open', () => {
-    useRoutines.mockReturnValue({ routines: [{ id: 22, name: "Pat's Push Day", sourceName: 'Pat' }] });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ id: 22, name: "Pat's Push Day", sourceName: 'Pat' }] }));
     renderAt('/app/shared/AbCdE12345');
     expect(screen.getByText('In your routines.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "Add Pat's Push Day" })).toBeNull();

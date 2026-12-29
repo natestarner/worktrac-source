@@ -324,6 +324,7 @@ class RoutineTagsTest extends AbstractIntegrationTest {
         assertThat(step.get("primaryMuscles")).isEqualTo(exercise.get("primaryMuscles"));
         assertThat(step.get("countsTowardMuscles")).isEqualTo(exercise.get("countsTowardMuscles"));
         assertThat(step.get("distanceStyle")).isEqualTo(exercise.get("distanceStyle"));
+        assertThat(step.get("loadType")).isEqualTo(exercise.get("loadType"));
 
         JsonNode copy = json(send(HttpMethod.POST, fran, "/api/shared/" + code + "/add", Map.of("personId", franPersonId))
                 .andExpect(status().isOk())).get("routine");

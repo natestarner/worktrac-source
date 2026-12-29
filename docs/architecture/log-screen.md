@@ -206,24 +206,22 @@ gym basement was silently never celebrated.
   Losing a rep because the confetti broke is the worst possible trade.
 - **It cannot double-fire.** A replay has no observer, so `handleLogSet` is never reached twice for
   one set.
-- **The quiet "First <exercise>" card needs the SERVER to have confirmed it (2026-11-24).** A
-  first-ever set shows the same card with the Huddle mark, "First Bench Press" ("Sam's first …" with
-  2+ people), one "Your starting mark" row, no confetti and the lighter `'complete'` haptic. It is
-  decided by `prDetection.js#isCertainFirstEver(priorBests, summaryConfirmsNeverLogged(summaryQuery))`:
-  no prior on either measure **and** the summary query settled this visit (`status === 'success'`,
-  `fetchStatus === 'idle'`) with no best and no top weight. **Never relax that to "nothing found"**
-  (`isFirstEver` alone): a Free device holds 90 days of History, and a cached or paused summary may be
-  from another day or another device — either way a real PR would be shown as a "first", and Nate's
-  hard rule is that an actual PR is never missed. Unconfirmed → the full "New PR!", which is what
-  every first set showed before (register row in `resilience.md`).
-  - **Only the very first set is quiet (option (c)).** Set 2 has set 1 folded into `effectiveBest`
-    (`mergeBestWithLocalSets`), so beating it in the same workout is a full "New PR!" by the ordinary
-    rule -- and independently, once set 1 is logged the summary is re-asked under the new session
-    id (unconfirmed while pending) and answers with set 1 in it. Either alone keeps set 2 from
-    reading as "first", which is why `first-time-celebration.spec.ts`'s parity block only goes red
-    when both are broken. There is deliberately no "first workout" state; a "starting-mark day" rule (no pop-ups for
-    improvements on day one) was considered and deferred — add it on top if first workouts still pop
-    too often.
+- **An exercise's first workout is quiet, and a person's very first set gets the one card (Nate, 2026-12-27).** Walked
+  through as a new person, five of the first six sets popped the full "New PR!" when nothing had been beaten yet.
+  Nate asked for one card on the very first set that also says why nothing else will celebrate that day; the words
+  ("Your first set in Huddle!", "Today sets your starting marks. Beat one next time, and you'll get the confetti.")
+  are approved. It replaced "First Bench Press", which every exercise's first set showed.
+  - "First workout" is per EXERCISE, in any week: a new exercise in month three is quiet the first day too.
+  - In place of the card, the line above Log set says "This would be your best today" while the numbers on screen
+    would beat the day, and "Best so far today" once logged (`utils/bestToday.js`).
+  - **It needs the SERVER to have confirmed it**: `prDetection.js#summaryConfirmsNoneEarlier`, the summary query
+    settled this visit (`status === 'success'`, `fetchStatus === 'idle'`) with nothing before this workout. **Never
+    relax that to "nothing found here"**: a Free device holds 90 days of History, and a cached or paused summary may
+    be from another day or device, so a real PR could go unsaid, and Nate's hard rule is that a PR is never missed.
+    Unconfirmed → the full "New PR!", as every first workout showed before (register row in `resilience.md`).
+  - "Very first set" is `hasLogged`, kept per person in `AppStateContext`. A workout logged for another day gets no
+    card: it isn't today's beginning.
+  - Badges, the Best card, History and the ending card are untouched: the set IS the best, it just isn't an event.
   - The "New PR!" literal stays pinned for every other card (`PRCelebration.jsx` header).
 - **The "New PR!" card is a keepsake (Nate chose it 2026-12-26).** `NewPrCard.jsx` draws the exercise's
   picture with the record's own symbol, ONE large number (est. 1RM whenever it fell, else the first
@@ -378,6 +376,12 @@ the set the order below picks, then the nearest set of that workout that has it,
 then the last one recorded in any workout (`lastKnownNumbers`), then blank. "Last time" passes over a
 workout with no numbers at all while an earlier one has some (`deriveLastSession` and
 `StatsService#buildLastSession`, one rule on both sides), and with none anywhere the card isn't drawn.
+
+**A timed routine's sets are passed over while there are any others** (2026-12-27, `startingSession`, `startingSets`). The
+clock sets the rests, so its weights are lighter, and Log opened at a circuit's 25 lb for somebody who squats 45. "Last
+time" still shows the last workout whichever it was, and records and Trends count every set. A timed routine's set is
+known by what is on it (`elapsedSeconds`, or `clockTimed` for a Countdown); a hold timed until done carries neither. The
+suggested weight and the Watch's starting numbers (`watchPlan.js#lastTimes`) go by the same workout.
 
 `utils/formulas.js#computePrefillDraft` resolves in one fixed order — the prior session's set at
 the same index, else **the last set logged today**, else `weight: null`. Three things must hold:
@@ -879,9 +883,19 @@ returns is preserved exactly.
   a bare "Show all" (or "Collapse") is mutually ambiguous. The label is a **direct text-node
   child** beside the icon, never wrapped in a `<span>` — RTL's `getByText` concatenates only direct
   text children.
+- **With no routine, the page opens on a shelf of workouts** (`ReadyMadeShelf.jsx`; Nate, 2026-12-27: "B. Shelf on
+  Log", then "A. First on the shelf"). Few new people found Explore, one tab away. It holds their own last workout
+  from the day AFTER it (on the day itself they have just done it), then Explore's cards, then "Or make your own
+  routine". It goes once they have a routine, while a workout is under way, or when they close it, which is the
+  stored dismissal the one-line "create a routine" prompt had. That line is still what shows where the shelf would
+  be empty: Explore off or never loaded here, and no workout yet.
+  - It reads the gallery and History as this device has them, so it is the same in every mode
+    (`log-shelf.spec.ts`), and its row keeps one height, so the exercises under it don't move when cards arrive.
+  - The row is a new element when their workout arrives after Explore's cards: the browser keeps a snapped row on
+    the card it was at, which left theirs out of sight to the left.
 - **A person is offered starters until they have five exercises of their own** (`starterExercises.js`):
   the same pictured rows and preview button as search (`ExerciseSearchResults`), a fixed list in a fixed
-  order. With nothing on their list it is "Start with one of these" and all five; after that "Try one of
+  order. With nothing on their list it is "Start with one of these" (under the shelf, "Or start with one exercise") and all five; after that "Try one of
   these", below their own and less what they have. They used to go with the first exercise logged, which
   left a page with one chip on it (Nate, 2026-12-26). Opening one adds nothing; logging a set (or a favorite) does. They come from
   the cached library through `allSearchableExercises`, so a household exercise of the same name
@@ -937,6 +951,11 @@ earlier exercise as complete.
   (its exercise opened from the picker while the routine runs) is recorded the same way, at the step
   `stepForOutsideSet` names: where that exercise's work already went, else its first position, and
   never a step with a number of sets.
+- **Next on the Apple Watch moves this page too** (Nate, 2026-12-28), unless the person is mid-set here: numbers
+  typed and not logged, a box in use, a hold running, a sheet open. It then stays until the next move. A page on
+  another exercise, tab or person is left alone; coming back to the step's own page follows then.
+  `routineMovedFrom` is the step it was at, and a set logged for that exercise meanwhile counts there, toward its
+  number of sets.
 - **⚠️ Never derive "done" from the workout's sets** (`useSessionEntries`, History). Two reasons, each a bug
   we shipped or nearly did:
   - **A routine starts fresh** (Nate, 2026-12-26). Off-script sets used to be read from the workout, so a
@@ -982,7 +1001,8 @@ Nate's three rules (2026-12-25), after a first design put a Target line and a se
    was about is a prefill replacing a number somebody TYPED, and that still can't happen, because the
    target is part of `prefill`, which the stamp already guards.
 
-A person sees only their own target, never a family routine's `sharedReps`. A hold has sets only. On an iPad on its side, and
+A person with no reps of their own sees the plan's (`planTargets.js`; Nate, 2026-12-28), and those don't start the set:
+last time does, or the plan's reps the first time. A hold has sets only. On an iPad on its side, and
 a short laptop window, the page loses a little air while a routine runs so Log set clears the bar
 (`index.css`, last block). Pinned by `parity-self-paced-targets.spec.ts` in every mode.
 
@@ -1008,6 +1028,30 @@ belongs to the record, so the button has none.
   alone, and a replay does nothing. The run copies its targets when it opens, on the first set, which is queued behind it.
 - **Who sees it**: `suggestWeights` on each person in `/me`, decided by `PersonService#suggestsWeights`. Missing (a snapshot
   from before V197) is off, because a trainer's client must not see one until the trainer says so.
+
+### A timed routine's weights, kept for next time
+
+Built with programs (2026-12-27): a program done three times asked for every weight three times, because a review fills
+in from targets and never from the last set (Nate, Dec 11). So the review can write the person's target.
+
+- **Weights only** (`utils/nextWeights.js`). The weight is what somebody picks up before a step; the reps are what they
+  then manage, so those are asked each time. Planned reps stay as they are, and none are made up.
+- **"Remember these weights"** shows only when saving would change a target, and starts on. **"Try 32.5 lb next time"** sits
+  under a line that was easy: 12 or more reps in every round where no reps are planned (15 where the step up is over a
+  tenth of the weight), else `suggestTarget`'s own rule. It needs `suggestWeights`; the switch doesn't.
+- **The same step up, once, for lifting heavier outside the routine** (`liftedElsewhere`), with the reason under it: "You did
+  45 lb × 12 on Dec 23". Nate, 2026-12-27, agreed to three points: every set counts wherever it is logged; each routine
+  keeps its own weight; lifting elsewhere can only prompt an offer. So it is one step, never the weight lifted there, and
+  only a tap moves it. It takes 12 reps or more, in the last four weeks, at the weight it offers, and 8 or more in every
+  round here; not where reps are planned, since those already say whether it was easy.
+- **Once for a weight, on this device** (`lib/outsideOffers.js`). Somebody who lifts heavy and also does a circuit has the
+  same reason in every workout. Another weight in the routine makes another offer.
+- **On a trainer's account only blanks are filled**: a weight the trainer planned is never moved by a review.
+- Both live on the run (`run.review[personId]`), so a reload keeps them, and are sent only on Save, behind the sets, as
+  `RAISE_TARGET` with `from` and `to`. A target that was empty starts from `{}`. Rounds at different weights travel as `sets`.
+- **The server makes a first target only for an exercise the step can really be done with** (its own, an alternative, or
+  the one kept): one done there once has nowhere to keep it (`RoutineTargets#raise`).
+- Tests: `nextWeights.test.js`, `TimedReview.test.jsx`, `SuggestedWeightTest`, `parity-timed-weights.spec.ts`.
 
 ### A timed routine's Target line: shown and NEVER prefilled
 
@@ -1082,7 +1126,7 @@ save (phase 5), so in-player logging can later go through the same save path. It
   buttons. Back/Skip move the run.
   It is drawn in the builder's and the review's containers (`RoutineSection`, Nate, 2026-12-26: a line of
   words said the workout repeats, where the other two screens put a box around it). The workout is there
-  once, not once per round: its box carries "Repeats 3 times" and, while it is under way, "Round 2 of 3" in
+  once, not once per round: its box carries "3 rounds" and, while it is under way, "Round 2 of 3" in
   the exercise count's place.
 - **Its pictures count rounds across the whole routine** (`ProgressBadge`, the self-paced card's own; Nate,
   2026-12-26): "×3", "1/3", "2/3", then the check once every round is done. A warm-up, a cool-down and a
@@ -1165,6 +1209,36 @@ save (phase 5), so in-player logging can later go through the same save path. It
   `parity-timed-start.spec.ts`, `parity-player-leave-reopen.spec.ts`, `parity-timed-review.spec.ts`, `parity-follow-along.spec.ts` (all verified red with
   offline modes broken) and `timed-player-resume.spec.ts` (online only: a reload offline needs the
   service worker).
+
+### Saying the next exercise
+
+Off until turned on (Nate liked the idea on 2026-12-27; it came from reviews of other timer apps). For someone whose
+phone is across the room, so the words are about what to do next and nothing else: no targets, no time left.
+
+| The run gets to | It says |
+|---|---|
+| the get-ready | "Get ready. Next: Squat", or "Get ready. Warm-up: Jumping Jack" |
+| a rest | "Rest. Next: Push-up", or "Rest. Round 2: Squat" |
+| the step after either | nothing: it was just named, and the beep starts it |
+| 10 seconds before a step that no rest leads into, on a Countdown of 30 seconds or longer | "Next: Lunge" |
+| that step | "Lunge" |
+| the end | "Routine complete" |
+
+- A note is read with the name up to 40 characters ("left side"). A longer one stays on the screen.
+- `spokenLine` compares the view before with the view after, as `cueBetween` does, so Skip and Back need nothing of
+  their own. It shares `nextParts` with the Next bar, so both name a round or circuit alike.
+- **Per device, not per person**: on a family routine only one phone in the room should talk. The switch is in App
+  settings and on top of the player's routine list. It isn't a mute button on the player: Nate doesn't want one, people
+  use the phone's own controls (2026-12-25).
+- **The built-in voice, to start** (Nate, 2026-12-27, after asking whether it would sound robotic). `SpokenSounds.voice`
+  and `bestVoice` take the most natural English one installed; iOS comes with a basic one, and better ones are the
+  person's own download. Recordings in one natural voice are a possible later step, with this as the fallback. They
+  would slot in where a phrase becomes a file (`SpokenSounds.file(for:)`) and in `speech.js#speak`.
+- Turning it on says a sample at once. That tap is also what unlocks speech in an iPhone's browser.
+- In a browser it is `speechSynthesis`, on screen only. Safari lowers other audio while it speaks (WebKit bug 278598)
+  and may interrupt the page's own audio session, which is how the player recognises a phone call: `isSpeaking` tells
+  the two apart. In the App Store app it is a sound file, on screen and locked: `native-apps-reference.md`, "The Live
+  Activity".
 
 ### The routine card: pictures, with Next in the bar
 
@@ -1461,6 +1535,11 @@ list is showing" must look for `.log-sets-list`, never the heading text. Not a c
 `editableTempIds` is what gives a paused/retrying/errored row its Edit and Delete controls
 immediately instead of an indefinite "Saving…" spinner. "Saving…" is only for a write's first
 in-flight attempt.
+
+**The set's number is live during "Saving…" too** (Nate, 2026-12-28). It wasn't, and with lower's server
+waking up a tap on it did nothing for the 15 seconds until the first attempt gave up. The mark is an
+`EDIT_SET` queued behind the create, so it needs nothing from the save it is waiting on. Pinned by
+`ExerciseDetail.warmup.test.jsx` and `warmup-while-saving.spec.ts`.
 
 ## Editing a past workout
 

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { endWorkoutNow } from '../../lib/endWorkout';
 import { tryHaptic } from '../../lib/haptics';
+import { flattenHistory } from '../../lib/historySync';
 import { noteWorkoutEnded } from '../../lib/reviewPrompt';
 import { declineHouseholdAsk, isHouseholdAskDeclined } from '../../lib/householdAsk';
 import { useAppState } from '../../context/AppStateContext';
@@ -18,6 +19,8 @@ import { localeFormat } from '../../utils/datetime';
 import { runElapsedMs, sessionElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
 import { workoutHeadline, workoutRecords } from '../../utils/workoutHeadline';
 import { nthTimeOf, ordinal } from '../../utils/routineRuns';
+import ProgramFinishedCard, { useProgramFinish } from '../programs/ProgramFinishedCard';
+import { usedRoutine } from '../routines/workoutDraft';
 import lockupOnDark from '../../assets/huddle-lockup-horizontal-ondark.svg';
 import AddPersonModal from './AddPersonModal';
 import Button from './Button';
@@ -25,6 +28,7 @@ import HuddleMark from './HuddleMark';
 import Modal from './Modal';
 import OfflineDisabledWrap from './OfflineDisabledWrap';
 import ReadOnlyWrap from './ReadOnlyWrap';
+import { IconClipboardList } from './icons';
 
 // What "End workout" on the session bar opens: ONE sheet that asks the question and shows the
 // workout as a Huddle card while it asks. It replaced two dialogs in a row -- an "End this
@@ -55,11 +59,20 @@ import ReadOnlyWrap from './ReadOnlyWrap';
 // even when the workout began before the routine: that case used to show a thin card of the
 // routine's steps, and then the workout's own card after the choice, two sheets in a row.
 //
+// The one other card is a program's: the workout that finishes a program shows what the program came to in its
+// place (ProgramFinishedCard.jsx).
+//
 // ## What follows the End
 //
 //   Nothing: the question showed the card, and SessionBar says "Workout saved to History" After
 //   "End routine only" the workout carries on, and its card comes again at End workout. The one
 //   exception is "who else trains with you?", when due, asked on "Workout done".
+//
+// ## "End and save as a routine" (Nate, 2026-12-27)
+//
+// Under the two buttons, for a workout done without a routine. The End above, then the routine builder with this
+// workout in it (useSaveAsRoutine), which SessionBar opens: `onClose({ reviewDue, saveAs })`, `saveAs` being the
+// workout's exercises. The household question waits for the next workout, since one thing was asked for.
 //
 // A workout with nothing in it (a mis-tap, every set deleted) gets no card -- "0 exercises · 0
 // sets" would be worse than nothing -- and SessionBar says the plain sentence after the End.
@@ -222,9 +235,12 @@ function OtherRoutineCard({ facts, personName, date, canEndWorkout }) {
     [facts.hadSets, stats.digests, stats.status, workoutId],
   );
   const tiles = facts.hadSets && canEndWorkout ? routineSheetTiles(recap, facts) : null;
+  const programFinish = useProgramFinish(personId, facts.hadSets ? facts : null, stats);
   return (
     <>
-      {tiles ? (
+      {tiles && programFinish ? (
+        <ProgramFinishedCard result={programFinish} />
+      ) : tiles ? (
         <WorkoutCard personName={personName} date={date} tiles={tiles} headline={null} />
       ) : (
         <p style={{ margin: '0 0 var(--space-3)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
@@ -308,7 +324,7 @@ export default function EndWorkoutSheet({
   // The run being ended (phase 1d) -- the active person's, which is who the routine question is
   // always opened for. After a review it has already ended, and the question carries it (TimedReview).
   const run = routine?.run ?? (routineRun && activePersonId === personId ? routineRun : null);
-  const { routines } = useRoutines(personId);
+  const { everyRoutine: routines } = useRoutines(personId);
   const { people, account } = useAuth();
   const { isMember } = useAccountAccess();
   const compact = useMediaQuery('(max-width: 599px)');
@@ -358,6 +374,8 @@ export default function EndWorkoutSheet({
   // recap would be counting a workout that is not the one on screen.
   const reported = routine?.hadSets && run ? run : null;
   const nth = reported ? nthTimeOf(routines.find((r) => r.id === reported.routineId), reported.key) : null;
+  // The workout that finishes a program: that card stands in for the workout's.
+  const programFinish = useProgramFinish(personId, reported, stats);
   // Every exercise done, and a workout to end: the workout's own sheet (the header).
   const finished = !!routine?.finished && canEndWorkout && hasSets;
   const showsRecords = !!routine && !finished && canEndWorkout && hasSets;
@@ -366,15 +384,21 @@ export default function EndWorkoutSheet({
     [showsRecords, stats.digests, stats.status, workoutId],
   );
 
+  // This workout's exercises, from the same copy the headline is read from, for "End and save as a routine". Left
+  // out for a workout that used a routine, and while this device can't list all of it (its History never loaded):
+  // half a workout would make the wrong routine.
+  const entries = (stats.live ?? flattenHistory(stats.history).find((s) => s.id === sessionId))?.entries ?? [];
+  const canSaveAsRoutine = !routine && hasSets && entries.length >= exerciseCount && !usedRoutine(entries);
+
   // Only while the household is one person, only for whoever can add one (MANAGE_PEOPLE is
   // owner-only, and PersonPillBar hides its button from a member for the same reason), and only
   // until it has been answered. A second person answers it; so does "Just me", which is
   // remembered -- without it, someone who trains alone was asked after every workout, forever.
   const askForPerson = !isMember && (people?.length ?? 0) === 1 && !isHouseholdAskDeclined(account?.id);
 
-  function handleEnd() {
+  function handleEnd({ saveAs = null } = {}) {
     // Captured first, while the workout is still live in every cache it is read from.
-    const captured = { tiles: asking?.tiles ?? tiles, headline };
+    const captured = { tiles: asking?.tiles ?? tiles, headline, programFinish };
     for (const id of [personId, ...alsoEnds]) endWorkoutOf(id);
     // A softer tick than the PR's double tap: finishing is an acknowledgement, not a fanfare.
     tryHaptic('complete');
@@ -384,11 +408,11 @@ export default function EndWorkoutSheet({
     const reviewDue = noteWorkoutEnded({ setCount });
     const hadSets = !!captured.tiles;
     // The question showed the card, so "Workout done" follows only to ask the household question.
-    const staysOpen = hadSets && askForPerson;
+    const staysOpen = hadSets && askForPerson && !saveAs;
     // staysOpen: the card follows, so SessionBar adds no toast ("Workout done" is the confirmation).
     onEnded({ hadSets, staysOpen });
     if (staysOpen) setDone({ ...captured, reviewDue });
-    else onClose({ reviewDue });
+    else onClose(saveAs ? { reviewDue, saveAs } : { reviewDue });
   }
 
   // One person's End, the same for the person on screen and anyone ending with them.
@@ -417,7 +441,14 @@ export default function EndWorkoutSheet({
       ? // A timed run's time stops at its end, not after its review.
         { tiles: routineSheetTiles(recap, run), headline: records.length === 0 ? headline : null }
       : { tiles, headline };
+  const finishedProgram = done ? done.programFinish : programFinish;
   const card = done ?? asking;
+  const cardFor = ({ tiles, headline }) =>
+    finishedProgram ? (
+      <ProgramFinishedCard result={finishedProgram} />
+    ) : (
+      <WorkoutCard personName={personName} date={today} tiles={tiles} headline={headline} />
+    );
   const title = done
     ? 'Workout done'
     : routine && !finished
@@ -452,9 +483,7 @@ export default function EndWorkoutSheet({
           )}
           <PersonPager names={[personName, ...others.map((o) => nameOf(o.personId))]}>
             <>
-              {card?.tiles && (
-                <WorkoutCard personName={personName} date={today} tiles={card.tiles} headline={card.headline} />
-              )}
+              {card?.tiles && cardFor(card)}
               <RoutineRecords records={records} />
             </>
             {others.map((o) => (
@@ -470,9 +499,7 @@ export default function EndWorkoutSheet({
         </>
       )}
 
-      {(done || !routine) && card?.tiles && (
-        <WorkoutCard personName={personName} date={today} tiles={card.tiles} headline={card.headline} />
-      )}
+      {(done || !routine) && card?.tiles && cardFor(card)}
 
       {done && !askingForPerson ? (
         <Button variant="primary" size="lg" onClick={close} style={{ width: '100%' }}>
@@ -493,7 +520,7 @@ export default function EndWorkoutSheet({
               Keep logging
             </Button>
             <ReadOnlyWrap personId={personId}>
-              <Button variant="primary" size="lg" onClick={handleEnd} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
+              <Button variant="primary" size="lg" onClick={() => handleEnd()} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
                 {alsoEnds.length > 0 ? 'End workouts' : 'End workout'}
               </Button>
             </ReadOnlyWrap>
@@ -512,7 +539,7 @@ export default function EndWorkoutSheet({
             personId={personId}
             canEndWorkout={canEndWorkout}
             everyone={alsoEnds.length > 0}
-            onEndBoth={handleEnd}
+            onEndBoth={() => handleEnd()}
             onEndRoutineOnly={onEndRoutineOnly}
             onBack={routine.saved ? null : onCancel}
           />
@@ -543,14 +570,21 @@ export default function EndWorkoutSheet({
           <p style={{ margin: '0 0 var(--space-5)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
             You can keep going any time. Logging another set later will simply start a new workout.
           </p>
+          {/* The slimmer inset for the reason above: End workout ran past the card's edge at 320px. */}
           <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-            <Button variant="quiet" size="lg" onClick={onCancel} style={{ flex: 1 }}>
+            <Button variant="quiet" size="lg" onClick={onCancel} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
               Cancel
             </Button>
-            <Button variant="primary" size="lg" onClick={handleEnd} style={{ flex: 1 }}>
+            <Button variant="primary" size="lg" onClick={() => handleEnd()} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
               End workout
             </Button>
           </div>
+          {canSaveAsRoutine && (
+            <Button variant="secondary" fullWidth onClick={() => handleEnd({ saveAs: entries })} style={{ marginTop: 'var(--space-2)' }}>
+              <IconClipboardList size={18} color="var(--color-accent-text)" />
+              End and save as a routine
+            </Button>
+          )}
         </>
       )}
     </Modal>

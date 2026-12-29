@@ -58,6 +58,7 @@ describe('useOfflineCacheWarming', () => {
       // MAX_WARMED_PEOPLE. Null here because this probe passes neither.
       selfPersonId: null,
       activePersonId: null,
+      programsOn: false,
     });
   });
 
@@ -74,6 +75,7 @@ describe('useOfflineCacheWarming', () => {
     expect(warmOfflineCache).toHaveBeenLastCalledWith(expect.anything(), PEOPLE, {
       selfPersonId: null,
       activePersonId: null,
+      programsOn: false,
     });
   });
 

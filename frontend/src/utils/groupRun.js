@@ -109,6 +109,7 @@ export function snapshotOf(run, offsetMs = 0) {
       ...(p.gaps?.length ? { gaps: p.gaps } : {}),
       freshWorkout: !!p.freshWorkout,
       away: !!p.away,
+      ...(p.program ? { program: p.program } : {}),
     })),
     log,
     undone,
@@ -138,7 +139,7 @@ export function snapshotPerson(snapshot, personId) {
 // the starter's phone named for them when they were picked, else a new one (joined without being
 // picked). Someone picked is there from where the starter's run has them (so a late join still
 // reviews the steps before it, from the log); someone who wasn't, from the step on screen.
-export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey, freshWorkout, timeZone = null, starterName, now }) {
+export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey, freshWorkout, timeZone = null, starterName, now, program = null }) {
   const picked = snapshotPerson(snapshot, personId);
   const run = {
     v: 1,
@@ -161,6 +162,8 @@ export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey
         freshWorkout: !!freshWorkout,
         from: picked ? picked.from : snapshot.seg,
         to: null,
+        // The program workout it counts as for them, which this phone's own review marks as done.
+        ...(program ? { program } : {}),
       },
     ],
     seg: snapshot.seg,
@@ -324,7 +327,8 @@ export function followerLines(view, run, { heardAt, now, nameOf }) {
       if (!m.joinedAt) return { personId: m.personId, name, state: 'invited', text: 'Invited, not here yet' };
       const seg = m.followState === 'following' ? (run?.seg ?? m.seg) : m.seg;
       const step = seg == null || !run ? null : stepNumberAt(run, seg);
-      const at = step ? ` · ${metaText(viewOf({ ...run, seg }, now))}` : '';
+      const place = step ? metaText(viewOf({ ...run, seg }, now)) : '';
+      const at = place ? ` · ${place}` : '';
       let text;
       if (m.followState === 'left') text = m.finishedAt ? 'Finished on their own' : `Left${at}`;
       else if (ageOf(view, m.lastSeenAt, heardAt, now) > NOT_CONNECTED_MS) text = 'Not connected';

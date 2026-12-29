@@ -21,6 +21,7 @@ import { EXERCISE_SEARCH_PATH, LOG_PATH, exerciseIdFromPath, isLogScreenPath, ke
 // Screens a person switch keeps you on rather than taking you to the new person's last tab.
 const STAY_ON_PERSON_SWITCH = ['/app/check-ins', '/app/body-weight'];
 import { builderRouteFromPath } from '../components/routines/routineRoutes';
+import { programBuilderFromPath } from '../components/programs/programRoutes';
 import { isPlayPath, pathOnSwitch } from '../components/timed/playRoutes';
 import { useTimedPlay } from '../context/TimedPlayContext';
 import Toast from '../components/shared/Toast';
@@ -40,6 +41,7 @@ import NoActivePersonScreen from '../components/shared/NoActivePersonScreen';
 import PausedLoginScreen from '../components/shared/PausedLoginScreen';
 import { REFRESH_INDICATOR_SLOT_ID } from '../components/shared/RefreshIndicator';
 import LockedRoutine from '../components/timed/LockedRoutine';
+import ProgramReminders from '../components/programs/ProgramReminders';
 import VoiceStarts from '../components/routines/VoiceStarts';
 import WatchSync from '../components/watch/WatchSync';
 import HealthSync from '../components/health/HealthSync';
@@ -47,6 +49,7 @@ import WidgetSync from '../components/widgets/WidgetSync';
 import WelcomeModal from '../components/onboarding/WelcomeModal';
 import ProductTour from '../components/onboarding/ProductTour';
 import { usePushRegistration } from '../hooks/usePushRegistration';
+import { EARLY_ACCESS, hasEarlyAccess } from '../utils/earlyAccess';
 
 export default function AppShell() {
   const { people, refreshPeople, account } = useAuth();
@@ -110,7 +113,7 @@ export default function AppShell() {
   // the lower test pass (Dec 4), so a phone showed a few steps under the header, person bar, tabs and
   // workout bar. "← Routines" is the way out; with no person bar a person switch can't land here.
   // The timed routine player is one too (phase 4); its chevron is the way out.
-  const searching = exerciseSearchOpen || !!builderRouteFromPath(location.pathname) || isPlayPath(location.pathname);
+  const searching = exerciseSearchOpen || !!builderRouteFromPath(location.pathname) || !!programBuilderFromPath(location.pathname) || isPlayPath(location.pathname);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const prevPersonIdRef = useRef(activePersonId);
@@ -120,7 +123,7 @@ export default function AppShell() {
   // Proactively warms every person's logging-essentials data into the offline cache (not just
   // whichever person/tab is on screen), so a device hand-off mid-outage still has something to
   // render. See useOfflineCacheWarming.js for the full trigger list.
-  useOfflineCacheWarming(people, { selfPersonId, activePersonId });
+  useOfflineCacheWarming(people, { selfPersonId, activePersonId, programsOn: hasEarlyAccess(account, EARLY_ACCESS.PROGRAMS) });
 
   // Which person the app opens on when nothing is persisted for this login yet.
   //
@@ -443,6 +446,8 @@ export default function AppShell() {
       <HealthSync />
       {/* The "This week" widget, in the iPhone and iPad app; nothing on the web. */}
       <WidgetSync />
+      {/* Training days' reminders, in the iPhone and iPad app; nothing on the web. */}
+      <ProgramReminders />
       {/* Keeps the Lock Screen card moving through a routine on a locked iPhone; nothing on the web. */}
       <LockedRoutine />
       <Toast />

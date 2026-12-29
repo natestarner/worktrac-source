@@ -477,6 +477,12 @@ one of those passes or gets a projection/`@Query` aggregate — it does not add 
   dataviz skill's `validateOrdinal` against each mode's surface — not the categorical
   `--chart-cat-*` slots. Re-validate if you restep it; the categorical validator fails a correct
   sequential ramp by design.
+- **The chart never moves when a tile or a point is tapped.** "1,305 lb volume per workout" took two lines on a
+  phone where the other measures took one, so the chart hopped with each tap on Volume (Nate, 2026-12-28). The
+  number over the chart is one line because its words are short (`title`, 10 characters at most), not because it is
+  cut; on a card under 280px it is also smaller. Under 250px the comparison on Trends itself keeps room for two lines
+  whatever it says. Held by `trends.spec.ts` at 320, 375 and 430px. A picked workout's note is under the chart, so it
+  moves the tiles and never the chart.
 - **The heatmap is ONE Tab stop** (roving tabindex: Tab lands on today, arrows move by day and
   week, Home/End to the ends, never past today). Every day was a Tab stop: 182 presses to get past
   the card. Pinned in `ConsistencyHeatmap.test.jsx`.

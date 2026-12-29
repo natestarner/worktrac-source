@@ -24,8 +24,24 @@ export function useHeldDuringTap(value) {
       window.removeEventListener('pointerup', lifted);
       window.removeEventListener('pointercancel', lifted);
     };
-    setHeld({ value });
+    // A second press while the first still holds keeps what is drawn: taking the new value here would move
+    // the button under that press.
+    setHeld((current) => current ?? { value });
   }
 
   return { shown: held ? held.value : value, hold };
+}
+
+// The same for something that moves a button it knows nothing about: held from any press on the page. For
+// what sits above a button and changes on its own time, or as its number box is left.
+export function useHeldDuringAnyTap(value) {
+  const { shown, hold } = useHeldDuringTap(value);
+  const latest = useRef(hold);
+  useEffect(() => { latest.current = hold; });
+  useEffect(() => {
+    const onDown = () => latest.current();
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, []);
+  return shown;
 }

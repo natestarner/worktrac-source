@@ -17,6 +17,30 @@ Gating it on the known-email branch would let an attacker distinguish known from
 which emails eventually 429. Any new error message or "no account found" UI state must preserve
 this indistinguishability.
 
+Codes are limited **per address** as well as per IP: 5 an hour and 10 a day
+(`PasswordResetRateLimiter`), a new request and a resend drawing on the same allowance. It is spent
+for every submitted address, known or not, for the reason above, and after the per-IP check, so a
+caller that check refuses cannot use up somebody else's allowance. Lower keeps production's values;
+only the local profile raises them. `PasswordResetPerEmailLimitTest` pins all of it.
+
+## A sign-up code confirms one form
+
+`pending_registrations` holds one row per email, and sending the form again replaces it: the way back from
+a mistyped name or password. The emailed code proves who owns the address, not which form was sent, so the
+form gets a key too. `register` returns it, the confirm screen carries it in router state beside the
+email, and `confirmEmail` refuses a key that isn't the current row's with "This sign-up was started again
+somewhere else." Nothing is spent or deleted by that refusal, so the newer form still goes through.
+
+The key is a MAC over the row's salted password hash (`SignUpKey`), not a column: it differs for every
+form, survives a resend, and needed no migration. It is recorded as `CONFIRM_NOT_FOUND` with its own
+detail rather than as a new event type, which the previous server could not read after a rollback.
+
+A request without a key confirms on the code alone, because App Store builds older than 2.5 don't send
+one. Require it once `NATIVE_MIN_SUPPORTED_BUILD` is past them.
+
+Tests: `AuthControllerTest.aCodeOnlyConfirmsTheFormItsKeyCameFrom` and `theKeyStillFitsAfterAResend`,
+`AuthControllerRateLimitTest.askingAboutATakenAddressUsesTheIpsAllowance`.
+
 ## The async email pipeline must never silently swallow a task
 
 This whole section exists because a real registration vanished with zero trace. See
@@ -494,37 +518,27 @@ resend cooldown.
   it are different jobs, and this route used to do only the first; see the `TokenAuthenticator`
   section above.
 
-## A blank account name defaults to `personName + "'s Household"` — and the client has its own copy
+## A blank account name defaults to `personName + "'s Household"` — and only a Pro arrival is asked
 
 `RegistrationService`'s account-creation overload (around line 265) is the ONLY place that default
 is written; a blank/null `accountNameRaw` always becomes `"'s Household"`, regardless of which
 plan someone eventually buys — Pro is purchased later via checkout, never chosen at registration,
 so this method genuinely cannot know.
 
-⚠️ **`RegisterPage.jsx` (not covered by this file's `paths:`, so it will NOT auto-load on a backend
-edit here) keeps its own mirrored copy of this default**, for two reasons at once:
+**Sign up doesn't ask for a name** (Nate, 2026-12-27, "Only the shorter form"): name, email and password, and the
+household is called after the person. Renaming it is `PUT /api/account/name` (`AccountService.rename`), for whoever
+may manage the household, from Profile's "Change". An installed app that still sends a name is still honored.
 
-1. Its placeholder text (`"Defaults to '{name}'s Household'"`) must never promise something the
-   backend doesn't do.
-2. For a Pro-intent arrival (`?plan=pro`, from `marketing/for-trainers.html`'s CTAs — see
-   `MARKETING_PLAN_INTENTS`), a blank field submits `"{name}'s Account"` **explicitly** rather than
-   leaving it blank for this method to household-flavor. Without that override, a trainer's
-   default account name bakes in the literal word "household" — which a client then reads back
-   verbatim in their own invite email (`MembershipInviteIssuedEvent.accountNoun` only fixes the
-   *noun* sentence, "owns this household/practice"; the account's own chosen NAME is a separate,
-   free-text field this method alone controls).
-
-**If this default's shape ever changes here, `RegisterPage.jsx`'s `defaultAccountName` /
-`accountNamePlaceholder` must change with it**, or the placeholder becomes a promise the backend
-no longer keeps. There is no shared constant between the two — the string is duplicated
-deliberately (Java `String.format`-shaped vs. a template literal), same tradeoff as
-`historyWindowCopy.js` deriving from a server value rather than hand-duplicating one, except here
-the shapes live in different languages and repos, so a shared constant isn't available at all.
+⚠️ **A Pro arrival (`/register?plan=pro`, from `marketing/for-trainers.html`; see `MARKETING_PLAN_INTENTS`) is still
+asked, and a blank box submits `"{name}'s Account"` explicitly.** Without that, a trainer's default bakes in the
+word "household", which a client then reads back verbatim in their own invite email
+(`MembershipInviteIssuedEvent.accountNoun` only fixes the *noun* sentence; the account's own NAME is this field).
+`RegisterPage.jsx`'s placeholder promises that same default, so the two move together.
 
 ## A mistyped address has a way back ("Use a different email")
 
 `ConfirmEmailPage` offers it under Resend: back to `/register` (with `?plan=` kept) carrying the
-name, household name and email in router state, never the password. Nothing is undone on the
+name, a trainer's account name and email in router state, never the password. Nothing is undone on the
 server: no account exists until a code is confirmed, and the pending sign-up for the wrong
 address expires on its own. Before it, the confirm screen had no exit, and the App Store app has
 no browser Back. **Its label must not contain "Start over"** -- the Signing-you-in overlay's

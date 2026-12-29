@@ -1,14 +1,15 @@
 // The ways a queued write was lost, repeated or shown wrongly, found by the offline review of 2026-12-27.
 import 'fake-indexeddb/auto';
-import { clear, get } from 'idb-keyval';
+import { clear } from 'idb-keyval';
 import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { __resetOutboxScopeForTests, attachOutboxPersistence, awaitNextLoginsOutbox, awaitOutboxRestore, restoreOutbox, setOutboxScope } from './outboxPersistence';
+import { __resetOutboxScopeForTests, attachOutboxPersistence, restoreOutbox, setOutboxScope } from './outboxPersistence';
 import * as queue from './queryClient';
 import { patchPendingLogSetDisplay, withQueuedChanges } from './offlineSetEdits';
 import { setAuthToken } from '../api/client';
 import { editSet, logLiveSet } from '../api/sets';
 import { endWorkout } from '../api/sessions';
+import { savedWrites } from '../test/savedQueue';
 
 vi.mock('../api/sets', () => ({ logLiveSet: vi.fn(), logSetIntoSession: vi.fn(), editSet: vi.fn(), deleteSet: vi.fn(), listSessionSets: vi.fn() }));
 vi.mock('../api/sessions', () => ({ endWorkout: vi.fn(), getHistory: vi.fn(() => new Promise(() => {})), startWorkout: vi.fn() }));
@@ -18,7 +19,7 @@ const SAM = { accountId: '1', userId: 'sam' };
 const refused = (status) => Object.assign(new Error('refused'), { status });
 const settle = (ms = 20) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const names = (mutations) => (mutations ?? []).map((m) => m.state.variables.tempId ?? m.mutationKey?.[0]);
-const onDisk = async (login) => names((await get(`worktrac-outbox:${login.accountId}:${login.userId}`))?.mutations);
+const onDisk = async (login) => names(await savedWrites(login));
 const held = (client) => names(client.getMutationCache().getAll());
 const stops = [];
 
@@ -55,23 +56,33 @@ afterEach(() => {
   setAuthToken(null);
 });
 
-it('never saves a part of the queue while putting it back, when Huddle can be closed at any moment', async () => {
-  await leaveQueued(ALEX, ['a1', 'a2', 'a3']);
-  const saved = [];
-  const { put: realPut } = IDBObjectStore.prototype;
-  const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function record(value, key) {
-    if (String(key).startsWith('worktrac-outbox:')) saved.push(value.mutations.length);
-    return realPut.call(this, value, key);
+// How each record was touched: its write's name, or null when it was removed, one list for each transaction.
+function watchStorage() {
+  const seen = new Map();
+  const note = (store, name) => seen.set(store.transaction, [...(seen.get(store.transaction) ?? []), name]);
+  const { put, delete: del } = IDBObjectStore.prototype;
+  vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function record(value, key) {
+    if (String(key).startsWith('worktrac-write:')) note(this, value.state.variables.tempId);
+    return put.call(this, value, key);
   });
-  const del = vi.spyOn(IDBObjectStore.prototype, 'delete');
+  vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(function record(key) {
+    note(this, null);
+    return del.call(this, key);
+  });
+  return () => {
+    vi.restoreAllMocks();
+    return [...seen.values()];
+  };
+}
+
+it('removes nothing while putting the queue back, when Huddle can be closed at any moment', async () => {
+  await leaveQueued(ALEX, ['a1', 'a2', 'a3']);
+  const storage = watchStorage();
   const { client } = openPage(ALEX);
   await restoreOutbox(client);
   await settle();
-  const deleted = del.mock.calls.length;
-  put.mockRestore();
-  del.mockRestore();
-  expect(new Set(saved)).toEqual(new Set([3]));
-  expect(deleted).toBe(0);
+  expect(storage().flat()).not.toContain(null);
+  expect(await onDisk(ALEX)).toEqual(['a1', 'a2', 'a3']);
 });
 
 it('keeps both queues when one login takes over from another with several sets waiting each', async () => {
@@ -81,7 +92,6 @@ it('keeps both queues when one login takes over from another with several sets w
   await restoreOutbox(client);
   // As AuthContext's adoptOutboxScope does it.
   setOutboxScope(SAM);
-  awaitNextLoginsOutbox();
   queue.clearOutboxMutations(client);
   await restoreOutbox(client);
   await settle();
@@ -154,7 +164,6 @@ it('sends each login’s set when that login is back, and only then', async () =
   await settle();
   const takeOver = async (login) => {
     setOutboxScope(login);
-    awaitNextLoginsOutbox();
     queue.clearOutboxMutations(client);
     await restoreOutbox(client);
     client.resumePausedMutations();
@@ -241,12 +250,31 @@ it('keeps showing a correction when the set it corrects is confirmed first', asy
   expect(client.getQueryData(['session-sets', 3, 5])).toMatchObject([{ id: 9, tempId: 'temp-a', weight: 105, reps: 6 }]);
 });
 
+// Its save had reached the server, the answer was lost, and the list came back with it: deleted from there, the
+// delete names the server's own id. The save's second answer then put an empty row in the list, and the screen
+// went down with it.
+it('leaves a deleted set out when the answer to its save comes after', async () => {
+  const { client } = openPage(ALEX);
+  const at = '2026-12-27T10:00:00.123Z';
+  const row = { id: 9, exerciseId: 5, weight: 100, reps: 5, createdAt: at };
+  logLiveSet.mockResolvedValue({ session: { id: 3, endedAt: null }, set: row });
+  client.setQueryData(['session-sets', 3, 5], []);
+  queue.dispatchDurableWrite(client, queue.LOG_SET_MUTATION_KEY, {
+    mode: 'live', personId: 1, exerciseId: 5, weight: 100, reps: 5, tempId: 'temp-a', idempotencyKey: 'a', clientLoggedAt: at,
+  });
+  queue.dispatchDurableWrite(client, queue.DELETE_SET_MUTATION_KEY, { setId: 9, personId: 1, exerciseId: 5, sessionId: 3 });
+  onlineManager.setOnline(true);
+  client.resumePausedMutations();
+  await vi.waitFor(() => expect(logLiveSet).toHaveBeenCalled());
+  await settle();
+  expect(client.getQueryData(['session-sets', 3, 5])).toEqual([]);
+});
+
 it('keeps a stored set whose number in the queue was given out again, because the counter was cleared', async () => {
   localStorage.removeItem('worktrac-outbox-seq');
   await leaveQueued(ALEX, ['old']);
   localStorage.removeItem('worktrac-outbox-seq');
   const { client } = openPage(ALEX);
-  awaitOutboxRestore();
   log(client, 'new');
   await restoreOutbox(client);
   await settle();
@@ -259,18 +287,13 @@ it('keeps a stored set whose number in the queue was given out again, because th
 it('has everything a review saved on the phone in one save, however much it was', async () => {
   const { client } = openPage(ALEX);
   const sets = Array.from({ length: 40 }, (_, i) => `s${i}`);
-  const saved = [];
-  const { put: realPut } = IDBObjectStore.prototype;
-  const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function record(value, key) {
-    if (String(key).startsWith('worktrac-outbox:')) saved.push(names(value.mutations));
-    return realPut.call(this, value, key);
-  });
+  const storage = watchStorage();
   sets.forEach((name) => log(client, name));
   await vi.waitFor(async () => expect(await onDisk(ALEX)).toEqual(sets));
   await settle();
-  put.mockRestore();
-  expect(saved[0]).toEqual(sets);
-  expect(saved.length).toBeLessThan(5);
+  const [first, ...later] = storage();
+  expect(first).toEqual(sets);
+  expect(later.length).toBeLessThan(4);
 });
 
 it('saves the newest queue at once when the page is going away, without waiting for a save under way', async () => {

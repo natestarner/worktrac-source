@@ -1,0 +1,153 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { listPrograms, recordProgramEntry, startProgram, updateProgram } from '../../api/programs';
+import { listRoutines } from '../../api/routines';
+import { useAppState } from '../../context/AppStateContext';
+import { useAuth } from '../../context/AuthContext';
+import { renderWithQuery } from '../../test/queryWrapper';
+import { useRoutineStart } from '../routines/useRoutineStart';
+import ProgramPage from './ProgramPage';
+
+vi.mock('../../api/programs', () => ({
+  listPrograms: vi.fn(), recordProgramEntry: vi.fn(), startProgram: vi.fn(), stopProgram: vi.fn(), saveTrainingDays: vi.fn(),
+  updateProgram: vi.fn(), deleteProgram: vi.fn(),
+}));
+vi.mock('../../api/routines', async (original) => ({ ...(await original()), listRoutines: vi.fn() }));
+vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: vi.fn(), openConfirm: vi.fn() }) }));
+vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [] }) }));
+let mockCanWrite = true;
+vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => mockCanWrite }) }));
+vi.mock('../routines/useRoutineStart', () => ({ useRoutineStart: vi.fn() }));
+
+const startRoutine = vi.fn();
+const routine = (id, name) => ({ id, name, exercises: [{ id: id * 10, exerciseId: 1, exerciseName: 'Row' }], programId: null });
+const program = (over = {}) => ({
+  id: 3, name: 'Strong at Home', note: null, timesAround: 2, family: false, managedByYou: true, people: [],
+  workouts: [
+    { id: 11, week: 1, routineId: 1, name: 'Legs' },
+    { id: 12, week: 1, routineId: 2, name: 'Push' },
+  ],
+  mine: { startedAt: '2026-12-20T10:00:00Z', endedAt: null, trainingDays: null, entries: [] },
+  ...over,
+});
+
+function open(held) {
+  listPrograms.mockResolvedValue(held);
+  listRoutines.mockResolvedValue([routine(1, 'Legs'), routine(2, 'Push')]);
+  return renderWithQuery(
+    <MemoryRouter initialEntries={['/app/routines/program/3']}>
+      <Routes>
+        <Route path="/app/routines/program/:programId" element={<ProgramPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockCanWrite = true;
+  window.scrollTo = vi.fn();
+  recordProgramEntry.mockReturnValue(new Promise(() => {})); // still sending
+  useAppState.mockReturnValue({ activePersonId: 7 });
+  useAuth.mockReturnValue({ account: { id: 1, earlyAccess: ['programs'] }, people: [{ id: 7, name: 'Nora' }, { id: 8, name: 'Sam' }] });
+  useRoutineStart.mockReturnValue({ startRoutine, whoSheet: null });
+});
+afterEach(() => onlineManager.setOnline(true));
+
+it('starts the next workout as this place in the program', async () => {
+  open([program()]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Start Legs' }));
+  expect(startRoutine).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), {
+    slot: { programId: 3, lap: 1, week: 1, workoutId: 11 }, people: [],
+  });
+});
+
+it('moves on the moment a workout is skipped, before anything has been saved', async () => {
+  open([program()]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Legs' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Skip it/ }));
+  expect(await screen.findByRole('button', { name: 'Start Push' })).toBeInTheDocument();
+  expect(screen.getByText('Skipped')).toBeInTheDocument();
+  expect(recordProgramEntry).toHaveBeenCalledWith(7, 3, expect.objectContaining({ kind: 'SKIPPED', workoutId: 11 }));
+});
+
+it('offers somebody who may only look nothing to change', async () => {
+  mockCanWrite = false;
+  open([program()]);
+  expect(await screen.findByRole('button', { name: 'Legs' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^(Start|More)/ })).toBeNull();
+});
+
+it('starts one from a chosen week for the people picked, naming what each is doing now', async () => {
+  startProgram.mockResolvedValue(program());
+  open([program({ mine: null }), program({ id: 4, name: 'Other Plan' })]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Start program' }));
+  const sheet = () => within(screen.getByRole('dialog'));
+  await waitFor(() => expect(sheet().getAllByText(/^Doing Other Plan now/)).toHaveLength(2));
+  fireEvent.click(sheet().getByRole('checkbox', { name: 'Sam' }));
+  fireEvent.click(sheet().getByRole('button', { name: /^Start at/ }));
+  fireEvent.click(sheet().getByRole('button', { name: /^Week 2/ }));
+  fireEvent.click(sheet().getByRole('button', { name: /^Training days/ }));
+  fireEvent.click(sheet().getByRole('button', { name: 'Monday' }));
+  fireEvent.click(sheet().getByRole('button', { name: 'Done' }));
+  fireEvent.click(sheet().getByRole('button', { name: 'Start program' }));
+  await waitFor(() => expect(startProgram).toHaveBeenCalledWith(7, 3, { personIds: [7, 8], startAt: { lap: 2, week: 1 }, trainingDays: 1 }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+it('says a program needs a connection only where this device never held them', async () => {
+  onlineManager.setOnline(false);
+  open([]);
+  expect(await screen.findByText('Programs need a connection the first time.')).toBeInTheDocument();
+});
+
+it('calls a workout done by what was done, not by what the program holds now', async () => {
+  const entries = [{ key: 'a', kind: 'DONE', lap: 1, workoutId: 11, routineName: 'Kettlebells', happenedAt: '2026-12-21T10:00:00Z' }];
+  open([program({ mine: { ...program().mine, entries } })]);
+  expect(await screen.findByRole('button', { name: 'Kettlebells' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Legs' })).toBeNull();
+});
+
+async function swapLegs(held) {
+  open(held);
+  fireEvent.click(await screen.findByRole('button', { name: 'Legs' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Swap for another routine/ }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Push' }));
+}
+
+it('swaps a workout just this time: starts the other one in its place', async () => {
+  await swapLegs([program()]);
+  fireEvent.click(screen.getByRole('button', { name: /^Just this time/ }));
+  expect(startRoutine).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }), { slot: { programId: 3, lap: 1, week: 1, workoutId: 11 }, people: [] });
+  expect(updateProgram).not.toHaveBeenCalled();
+});
+
+it('swaps it every time by changing the program, for whoever may', async () => {
+  const swapped = program({ editable: true, workouts: [{ id: 11, week: 1, routineId: 2, name: 'Push' }, { id: 12, week: 1, routineId: 2, name: 'Push' }] });
+  updateProgram.mockResolvedValue(swapped);
+  await swapLegs([program({ editable: true })]);
+  listPrograms.mockReturnValue(new Promise(() => {})); // the refetch never comes: the saved answer is enough
+  fireEvent.click(screen.getByRole('button', { name: /^Every time it comes up/ }));
+  await waitFor(() => expect(screen.getAllByRole('button', { name: 'Push' })).toHaveLength(2));
+  expect(updateProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ workouts: [{ id: 11, week: 1, routineId: 2 }, { id: 12, week: 1, routineId: 2 }] }));
+});
+
+it('says first that a week’s own targets go with the routine they were for', async () => {
+  const legs = { week: 1, routineId: 1, name: 'Legs' };
+  await swapLegs([program({ editable: true, workouts: [{ id: 11, ...legs }, { id: 12, ...legs, week: 2, targets: [{ stepId: 9, targetReps: 8 }] }] })]);
+  expect(screen.getByRole('button', { name: /^Every time it comes up/ })).toHaveTextContent('Targets set for one week of Legs are removed.');
+  expect(screen.getByRole('button', { name: /^Just this time/ })).not.toHaveTextContent('Targets');
+});
+
+it('offers changing it only to whoever may', async () => {
+  await swapLegs([program({ family: true, managedByYou: false, managedByName: 'Sam', editable: false })]);
+  expect(screen.queryByRole('button', { name: /^Every time/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  fireEvent.click(screen.getByRole('button', { name: /^More/ }));
+  expect(screen.getByRole('button', { name: /^Start over/ })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^(Edit|Delete) program/ })).toBeNull();
+});

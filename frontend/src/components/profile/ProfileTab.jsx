@@ -6,6 +6,7 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import ChangePasswordSection from './ChangePasswordSection';
 import ChangeEmailModal from './ChangeEmailModal';
+import RenameAccountModal from './RenameAccountModal';
 import { useUI } from '../../context/UIContext';
 import SignInMethodsSection from './SignInMethodsSection';
 import PeopleSection from './PeopleSection';
@@ -35,6 +36,7 @@ export default function ProfileTab() {
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
   const [showChangeEmail, setShowChangeEmail] = useState(false);
   const [editingSelf, setEditingSelf] = useState(false);
+  const [renamingAccount, setRenamingAccount] = useState(false);
   const { showToast } = useUI();
   const personOf = usePlayPeople();
   // Somebody with their own login changes their own name and color here: a plain member never sees the
@@ -83,7 +85,16 @@ export default function ProfileTab() {
             ROLE is named by the account here (the user chose "Trusted" for families and kept Pro's
             own word). Member/Account owner stay literal, per the note above. */}
         <Field label="Role" value={isManager ? capitalize(vocab.manager) : isMember ? 'Member' : 'Account owner'} />
-        <Field label={capitalize(vocab.account)} value={account?.name} />
+        {/* Sign up names the account after its owner without asking, so this is where it gets a name of its own. */}
+        <Field
+          label={capitalize(vocab.account)}
+          value={account?.name}
+          action={isOwner && (
+            <OfflineDisabledWrap message={`Renaming your ${vocab.account} needs a connection.`}>
+              <ChangeButton label={`Rename ${vocab.account}`} onClick={() => setRenamingAccount(true)} />
+            </OfflineDisabledWrap>
+          )}
+        />
         {/* Every role changes its OWN sign-in email (CHANGE_OWN_EMAIL), the way every role changes
             its own password. Online-only: confirming mints a session. The visible word is "Change"
             and the name is "Change email", so the password card's "Change" stays unique to exact
@@ -190,6 +201,9 @@ export default function ProfileTab() {
 
       {showDeleteAccount && <DeleteAccountModal onClose={() => setShowDeleteAccount(false)} />}
       {editingSelf && canEditSelf && <OwnPersonSheet person={self} onClose={() => setEditingSelf(false)} />}
+      {renamingAccount && isOwner && (
+        <RenameAccountModal noun={vocab.account} name={account?.name ?? ''} onClose={() => setRenamingAccount(false)} />
+      )}
       {showChangeEmail && (
         <ChangeEmailModal
           isNotOwner={isNotOwner}

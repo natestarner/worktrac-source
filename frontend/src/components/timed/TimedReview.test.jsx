@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +10,7 @@ import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
 import { dispatchDurableWrite } from '../../lib/queryClient';
 import { endWorkoutNow } from '../../lib/endWorkout';
+import { getHistory } from '../../api/sessions';
 import { queryKeys } from '../../api/queryKeys';
 import { markSessionEnded } from '../../lib/endedSessions';
 
@@ -23,9 +24,10 @@ vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 let mockCanWrite = () => true;
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: (id) => mockCanWrite(id) }) }));
-vi.mock('../../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), LOG_SET_MUTATION_KEY: ['logSet'], KEEP_STEP_CHOICE_MUTATION_KEY: ['keepStepChoice'] }));
+vi.mock('../../lib/queryClient', () => ({ dispatchDurableWrite: vi.fn(), LOG_SET_MUTATION_KEY: ['logSet'], KEEP_STEP_CHOICE_MUTATION_KEY: ['keepStepChoice'], PROGRAM_ENTRY_MUTATION_KEY: ['programEntry'], RAISE_TARGET_MUTATION_KEY: ['raiseTarget'] }));
 // Ending a workout is lib/endWorkout's (EndWorkoutSheet shares it); here only whether Discard asks.
 let mockHasSets = false;
+vi.mock('../../api/sessions', async (actual) => ({ ...(await actual()), getHistory: vi.fn(), getLiveSession: vi.fn().mockResolvedValue(null) }));
 vi.mock('../../lib/endWorkout', () => ({ endWorkoutNow: vi.fn(), liveWorkoutHasSets: vi.fn(() => mockHasSets) }));
 
 const T0 = Date.parse('2026-12-07T18:00:00.000Z');
@@ -90,6 +92,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockCanWrite = () => true;
   localStorage.clear();
+  getHistory.mockResolvedValue([]);
   client = new QueryClient();
   useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }, { id: 8, name: 'Max' }], account: { defaultUnit: 'lb' } });
   useAppState.mockReturnValue({ endRoutineFor, activePersonId: 7 });
@@ -109,7 +112,7 @@ describe('TimedReview, on your own', () => {
   it('lists each exercise as one line, a skipped one as Skipped, with no person pills', () => {
     setRun([person(7)], results);
     mount();
-    expect(screen.getByRole('group', { name: 'Exercises' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Workout' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Row, 1:00. Edit' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Goblet Squat, 50 lb × 12. Edit' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Plank, Skipped. Edit' })).toBeInTheDocument();
@@ -286,6 +289,29 @@ describe('TimedReview, on your own', () => {
     expect(writes().map((w) => w.exerciseId)).toEqual([21]);
   });
 
+  describe('started from a program', () => {
+    const program = { programId: 3, lap: 1, week: 2, workoutId: 12 };
+    const entries = () => dispatchDurableWrite.mock.calls.filter(([, key]) => key[0] === 'programEntry').map(([, , vars]) => vars);
+
+    it('counts there once saved, named by its run, and tells the end sheet', () => {
+      client.setQueryData(queryKeys.liveSession(7), { id: 40, startedAt: STARTED, endedAt: null });
+      setRun([{ ...person(7), program }], results);
+      mount();
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(entries()).toEqual([
+        { ...program, personId: 7, kind: 'DONE', key: 'k7', routineName: 'Intervals', happenedAt: new Date(T0 + 300_000).toISOString() },
+      ]);
+      expect(setEndSheet.mock.calls[0][0].routine.run).toMatchObject({ key: 'k7', routineName: 'Intervals', program });
+    });
+
+    it('doesn’t count with nothing done in it', () => {
+      setRun([{ ...person(7), program }], { 0: { 7: { seconds: 2, skipped: true, endedAt: T0 + 1000 } } });
+      mount();
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(entries()).toEqual([]);
+    });
+  });
+
   it('Discard ends the routine and saves nothing', () => {
     setRun([person(7)], results);
     mount();
@@ -326,23 +352,24 @@ describe('TimedReview, on your own', () => {
 });
 
 describe('TimedReview, rounds', () => {
-  it('groups rounds into one line in the repeat box, a round not done as "–"', () => {
+  it('groups the sets of the only exercise into one line, one not done as "–"', () => {
     const squat = STEPS[1];
     const steps = [1, 2].map((round) => ({ ...squat, baseIndex: 0, round, section: 'main' }));
     setRun([person(7)], { 0: { 7: did(45, 120_000) } });
     play.run = { ...play.run, steps, rounds: 2 };
     mount();
     expect(screen.getByRole('group', { name: 'Workout' })).toBeInTheDocument();
-    expect(screen.getByText('Repeats 2 times')).toBeInTheDocument();
+    // One exercise is a plain row, its rounds in its numbers.
+    expect(document.querySelector('.routine-list--repeats')).toBeNull();
     const line = screen.getByRole('button', { name: 'Goblet Squat, 50 lb × 12, not done. Edit' });
     fireEvent.click(line);
     // What the rounds' boxes hold (Duet, Dec 11: a lone box said nothing).
     expect(screen.getByRole('dialog').querySelector('.review-rounds-head')).toHaveTextContent('Reps');
-    expect(screen.getByRole('button', { name: 'Round 1 done' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Round 2 done' })).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(screen.getByRole('button', { name: 'Round 2 done' }));
+    expect(screen.getByRole('button', { name: 'Set 1 done' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Set 2 done' })).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Set 2 done' }));
     expect(play.replace.mock.calls.at(-1)[0](play.run).review).toEqual({ 7: { 1: { ticked: true } } });
-    fireEvent.click(screen.getByRole('switch', { name: 'Different weight each round' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Different weight each set' }));
     expect(play.replace.mock.calls.at(-1)[0](play.run).review).toEqual({ 7: { 'line-0': { split: true, weights: null } } });
   });
 
@@ -355,10 +382,10 @@ describe('TimedReview, rounds', () => {
     play.run = { ...play.run, steps, rounds: 2 };
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Goblet Squat, 50×12, 60×10 lb. Edit' }));
-    expect(screen.getByRole('switch', { name: 'Different weight each round' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByLabelText('Weight (lb), Round 1')).toHaveValue('50');
-    expect(screen.getByLabelText('Weight (lb), Round 2')).toHaveValue('60');
-    expect(screen.getByLabelText('Reps, Round 2')).toHaveValue('10');
+    expect(screen.getByRole('switch', { name: 'Different weight each set' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByLabelText('Weight (lb), Set 1')).toHaveValue('50');
+    expect(screen.getByLabelText('Weight (lb), Set 2')).toHaveValue('60');
+    expect(screen.getByLabelText('Reps, Set 2')).toHaveValue('10');
   });
 });
 
@@ -538,7 +565,7 @@ describe('TimedReview, somebody did another exercise', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
     const sheet = within(screen.getByRole('dialog', { name: 'What did Nate do?' }));
     fireEvent.click(sheet.getByRole('button', { name: /^Split Squat/ }));
-    fireEvent.click(sheet.getByRole('button', { name: 'Round 1' }));
+    fireEvent.click(sheet.getByRole('button', { name: 'Set 1' }));
     fireEvent.click(sheet.getByRole('switch', { name: 'Keep for next time' }));
     expect(play.replace).not.toHaveBeenCalled();
     fireEvent.click(sheet.getByRole('button', { name: 'Done' }));
@@ -573,5 +600,97 @@ describe('TimedReview, somebody did another exercise', () => {
       expect(dispatchDurableWrite).toHaveBeenCalledWith(client, ['keepStepChoice'], expect.objectContaining({ personId: 7, routineId: 5, stepId: 2, exerciseId: 24 })),
     );
     expect(writes().filter((w) => w.reps != null).map((w) => w.exerciseId)).toEqual([24, 24, 24]);
+  });
+});
+
+describe('TimedReview, for next time', () => {
+  const rounds = [0, 1].map((round) => ({ ...STEPS[1], stepId: 2, baseIndex: 0, round: round + 1, targets: {} }));
+
+  function open({ reps = [12, 12], planned = {}, plan = 'FREE', suggestWeights = true, runKey = 'k7' } = {}) {
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate', suggestWeights }], account: { defaultUnit: 'lb', plan } });
+    client.setQueryData(queryKeys.routines(7), [
+      { id: 5, exercises: [{ id: 2, exerciseId: STEPS[1].exerciseId, exerciseName: STEPS[1].exerciseName, targetWeight: null, targetReps: null, ...planned }] },
+    ]);
+    setRun([{ ...person(7), runKey }], { 0: { 7: did(40, 60_000) }, 1: { 7: did(40, 120_000) } });
+    play.run = { ...play.run, steps: rounds, rounds: 2, review: { 7: { 0: { weight: 30, reps: reps[0] }, 1: { weight: 30, reps: reps[1] } } } };
+    play.replace = vi.fn((fn) => {
+      play = { ...play, run: fn(play.run) };
+      useTimedPlay.mockReturnValue(play);
+      view.rerender(tree());
+    });
+    useTimedPlay.mockReturnValue(play);
+    const view = mount();
+  }
+  const raised = () => dispatchDurableWrite.mock.calls.filter(([, [key]]) => key === 'raiseTarget').map(([, , vars]) => vars);
+  const save = () => fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+  const remember = () => screen.queryByRole('switch', { name: 'Remember these weights' });
+  const NONE = { weight: null, reps: null, unit: null };
+
+  it('keeps the weights, not the reps, behind the sets it saves', () => {
+    open({ reps: [10, 9] });
+    expect(remember()).toBeChecked();
+    save();
+    expect(raised()).toEqual([expect.objectContaining({ personId: 7, routineId: 5, stepId: 2, from: NONE, to: { weight: 30, reps: null, unit: 'lb' } })]);
+    expect(dispatchDurableWrite.mock.calls.map(([, [key]]) => key)).toEqual(['logSet', 'logSet', 'raiseTarget']);
+  });
+
+  it('keeps nothing with the switch off', () => {
+    open({ reps: [10, 9] });
+    fireEvent.click(remember());
+    expect(remember()).not.toBeChecked();
+    save();
+    expect(raised()).toEqual([]);
+  });
+
+  it('has no switch when these are the weights planned', () => {
+    open({ planned: { targetWeight: 30, targetUnit: 'lb' } });
+    expect(remember()).toBeNull();
+  });
+
+  it('offers a little more when it was easy, and Undo takes it back', () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /: try 32.5 lb next time$/ }));
+    expect(screen.getByRole('status')).toHaveTextContent('32.5 lb next time');
+    fireEvent.click(screen.getByRole('button', { name: /^Undo/ }));
+    fireEvent.click(screen.getByRole('button', { name: /: try 32.5 lb next time$/ }));
+    save();
+    expect(raised().map((v) => v.to)).toEqual([{ weight: 32.5, reps: null, unit: 'lb' }]);
+  });
+
+  it('offers nothing to somebody who has suggestions off', () => {
+    open({ suggestWeights: false });
+    expect(screen.queryByRole('button', { name: /next time/ })).toBeNull();
+    expect(remember()).toBeInTheDocument();
+  });
+
+  // Once for a weight: somebody who lifts heavier on their own has the same reason in every workout.
+  it('offers one step up for what they lift outside the routine, says why, and only the once', async () => {
+    const startedAt = new Date().toISOString();
+    getHistory.mockResolvedValue([{ id: 90, startedAt, entries: [{ exerciseId: 22, sets: [{ weight: 45, reps: 12, unit: 'lb' }] }] }]);
+    const offer = () => screen.queryByRole('button', { name: /: try 32.5 lb next time$/ });
+    open({ reps: [10, 9] });
+    expect(await screen.findByText('You did 45 lb × 12 today')).toBeInTheDocument();
+    fireEvent.click(offer());
+    expect(screen.queryByText('You did 45 lb × 12 today')).toBeNull();
+    save();
+    expect(raised().map((v) => v.to)).toEqual([{ weight: 32.5, reps: null, unit: 'lb' }]);
+    cleanup();
+
+    open({ reps: [10, 9] }); // the same run, opened again after a reload
+    expect(await screen.findByText('You did 45 lb × 12 today')).toBeInTheDocument();
+    cleanup();
+
+    open({ reps: [10, 9], runKey: 'later' });
+    expect(offer()).toBeNull();
+    cleanup();
+    open({ reps: [12, 12], runKey: 'later still' }); // easy in the routine itself is another reason
+    expect(offer()).toBeInTheDocument();
+  });
+
+  it("leaves a trainer's planned weight alone", () => {
+    open({ plan: 'PRO', planned: { targetWeight: 25, targetUnit: 'lb' } });
+    expect(remember()).toBeNull();
+    save();
+    expect(raised()).toEqual([]);
   });
 });

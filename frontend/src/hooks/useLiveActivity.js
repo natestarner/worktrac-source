@@ -4,9 +4,9 @@ import { useAuth } from '../context/AuthContext';
 import { useTimedPlay } from '../context/TimedPlayContext';
 import { useUI } from '../context/UIContext';
 import { LOG_PATH } from '../components/log/searchRoute';
-import { restContent, routineCardsAhead, routineContent } from '../components/timed/liveActivityContent';
+import { restContent, routineCards, routineCardsAhead, routineContent } from '../components/timed/liveActivityContent';
 import { usePlayPeople } from '../components/timed/playPeople';
-import { endLiveActivity, showLiveActivity } from '../lib/native';
+import { endLiveActivity, setLiveActivityCards, showLiveActivity } from '../lib/native';
 import { isRestTimerExpired } from '../utils/restTarget';
 
 // Keeps the Lock Screen card (lib/native/liveActivity.js) saying what the app's bottom bar says.
@@ -59,4 +59,10 @@ export function useLiveActivity() {
   }, [ready, sent]);
 
   useEffect(() => () => void endLiveActivity(), []);
+
+  // The card of every part of the routine, for a tap on the Apple Watch that comes while this page is frozen.
+  // Built only in the iPhone app, and handed over only when it differs (lib/native/liveActivity.js).
+  useEffect(() => {
+    if (ready) setLiveActivityCards(() => routineCards(run, { following }));
+  }, [ready, run, following]);
 }

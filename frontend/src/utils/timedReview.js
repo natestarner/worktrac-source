@@ -1,7 +1,9 @@
 import { isBodyweightLoad, loadTypeOf } from './exerciseLoad';
 import { formatRestTime } from './datetime';
-import { asInstead, doingAt, swapSteps } from './stepAlternatives';
-import { MAIN, sectionOf } from './timedSteps';
+import { programWorkoutOf } from './programPlan';
+import { asInstead, doingAt, noteFor, swapSteps } from './stepAlternatives';
+import { countsSetsIn } from './timedPlay';
+import { WARMUP, sectionOf } from './timedSteps';
 
 // A timed routine's review (phase 5, reworked from the review hand-off, Dec 11): what each person did
 // at each step, ready to save as sets. Pure, so the screen, its tests and the save cannot disagree
@@ -81,11 +83,13 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
       round: step.round ?? null,
       section: sectionOf(step),
       circuit: step.circuit ?? null,
+      // Whether its rounds are sets, in words (playText.js#roundWord).
+      sets: countsSetsIn(run, step.circuit),
       stepId: step.stepId ?? null,
       exerciseId,
       exerciseName: exerciseName ?? exercise?.name ?? 'Exercise',
       insteadOf,
-      note: step.note?.trim() || null,
+      note: noteFor(step, exerciseId)?.trim() || null,
       timed,
       bodyweight,
       // A hold shows a weight only when the person's target for it has some (the hand-off).
@@ -120,6 +124,7 @@ export function reviewLines(rows) {
         insteadOf: row.insteadOf,
         section: row.section,
         circuit: row.circuit,
+        sets: row.sets,
         exerciseId: row.exerciseId,
         exerciseName: row.exerciseName,
         note: row.note,
@@ -243,6 +248,7 @@ export function rowSet(row) {
   if (row.timed && row.clockTimed) set.clockTimed = true;
   if (!weightKnown) set.weightNotRecorded = true;
   if (!repsKnown) set.repsNotRecorded = true;
+  if (row.section === WARMUP) set.warmup = true;
   return set;
 }
 
@@ -280,6 +286,7 @@ export function reviewWrites(run, personId, rows) {
         routineName: run.routineName,
         startedAt: person.startedAt ?? isoOf(run.startedAt),
         groupKey: person.groupKey ?? null,
+        ...programWorkoutOf(person),
         stepId: row.stepId,
       },
     });
@@ -312,10 +319,12 @@ export function editRows(run, personId, indexes, change) {
 }
 
 // "What did Sam do?": these rounds were another exercise. A number typed for the one before was for that
-// one, so it goes; the rounds that are on stay on.
+// one, so it goes; the rounds that are on stay on. A round that already was this exercise keeps its
+// numbers (Done with only "Keep for next time" turned on).
 export function swapRounds(run, personId, indexes, instead) {
   const forPerson = { ...(run.review?.[personId] ?? {}) };
   for (const index of indexes) {
+    if (String(doingAt(run, index, personId)?.exerciseId) === String(instead.exerciseId)) continue;
     const { ticked } = forPerson[index] ?? {};
     if (ticked === undefined) delete forPerson[index];
     else forPerson[index] = { ticked };
@@ -397,9 +406,4 @@ export function doneLines(lines) {
 // How many sets a Save writes for one person's lines.
 export function setsToSave(lines) {
   return lines.reduce((n, line) => n + line.rounds.filter((r) => r.ticked && !r.saved).length, 0);
-}
-
-// Whether the routine has sections to show (Warm-up / Workout / Cool-down), or is one list.
-export function isStructured(lines) {
-  return lines.some((line) => line.section !== MAIN || line.circuit);
 }

@@ -22,9 +22,11 @@ import java.util.List;
 public class ExerciseController {
 
     private final ExerciseService exerciseService;
+    private final OwnExerciseVideos ownVideos;
     private final CurrentUser currentUser;
 
-    public ExerciseController(ExerciseService exerciseService, CurrentUser currentUser) {
+    public ExerciseController(ExerciseService exerciseService, OwnExerciseVideos ownVideos, CurrentUser currentUser) {
+        this.ownVideos = ownVideos;
         this.exerciseService = exerciseService;
         this.currentUser = currentUser;
     }
@@ -74,6 +76,20 @@ public class ExerciseController {
     @RequiresPermission(Permission.EDIT_OWN_SHARED_RESOURCE)
     public ExerciseDto updatePicture(@PathVariable Long exerciseId, @RequestBody ExercisePictureRequest request) {
         return exerciseService.updatePicture(currentUser.access(), exerciseId, request);
+    }
+
+    // A how-to video, on one of the household's own exercises. EDIT_ANY, unlike the three above: everyone who has the
+    // exercise sees the video, so it is for whoever manages them all (OwnExerciseVideos says it again).
+    @PostMapping("/video-lookup")
+    @RequiresPermission(Permission.EDIT_ANY_SHARED_RESOURCE)
+    public ExerciseVideoDto lookUpVideo(@RequestBody ExerciseVideoRequest request) {
+        return ownVideos.lookUp(currentUser.access(), request.link());
+    }
+
+    @PutMapping("/{exerciseId}/video")
+    @RequiresPermission(Permission.EDIT_ANY_SHARED_RESOURCE)
+    public ExerciseDto updateVideo(@PathVariable Long exerciseId, @RequestBody ExerciseVideoRequest request) {
+        return ownVideos.save(currentUser.access(), exerciseId, request.link());
     }
 
     @DeleteMapping("/{exerciseId}")

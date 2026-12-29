@@ -26,7 +26,7 @@ test.describe('a mistyped email at sign-up', () => {
     await page.getByPlaceholder('e.g. Alex').fill('Jordan');
     await page.getByPlaceholder('you@example.com').fill(wrong);
     await page.getByPlaceholder('At least 8 characters').fill('password123');
-    await page.getByRole('button', { name: 'Create household' }).click();
+    await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).toHaveURL(/\/confirm-email/);
     await expect(page.getByText(/Check your spam or junk folder/)).toBeVisible();
 
@@ -38,7 +38,7 @@ test.describe('a mistyped email at sign-up', () => {
 
     await page.getByPlaceholder('you@example.com').fill(right);
     await page.getByPlaceholder('At least 8 characters').fill('password123');
-    await page.getByRole('button', { name: 'Create household' }).click();
+    await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).toHaveURL(/\/confirm-email/);
     await expect(page.getByText(right)).toBeVisible();
 

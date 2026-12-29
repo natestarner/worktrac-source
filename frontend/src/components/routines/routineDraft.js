@@ -1,8 +1,9 @@
+import { isTempExerciseId, resolveExerciseId } from '../../lib/exerciseIdMap';
 import { formatRestTime } from '../../utils/datetime';
-import { arrayMove } from '@dnd-kit/sortable';
+import { FIELD_LIMITS } from '../../utils/fieldLimits';
+import { repRange, sameTarget } from '../../utils/formatSet';
 import {
   MAIN,
-  SECTIONS,
   ROUTINE_STANDARD,
   ROUTINE_TIMED,
   ifDiffering,
@@ -14,16 +15,17 @@ import {
   roundsAt,
   roundsOf,
   sectionOf,
-  sectionRank,
   setCountOf,
   SETS_DEFAULT,
   SETS_MAX,
   targetsFor,
   withStepDefaults,
 } from '../../utils/timedSteps';
+import { overPlan, planBeneath } from '../../utils/planTargets';
 import { carriedTarget, writtenStep } from '../../utils/stepAlternatives';
 import { sameTag } from '../../utils/workoutType';
-import { inPlayOrder, keepingRounds, sameBox, startingTimes, withoutEmpty } from './draftCircuits';
+import { inPlayOrder, keepingRounds, sameBox, startingTimes } from './draftCircuits';
+import { loneSetsAsTargets, setsAsTargets, setsFromTargets, straightSetsApart } from './draftItems';
 
 // The routine builder's draft: everything on the page, kept per person in AppStateContext
 // (PERSON_DEFAULTS.routineDraft), which is written to localStorage synchronously. That is what keeps
@@ -39,7 +41,7 @@ import { inPlayOrder, keepingRounds, sameBox, startingTimes, withoutEmpty } from
 //   timed: boolean,           // the Timed switch (phase 3): its steps' settings and targets show
 //   editable: boolean,        // may this login change the routine itself (RoutineDto.editable)
 //   managedByName: string|null, // who manages a family routine, for the locked page's line
-//   rows: [{ key, stepId, exerciseId, targetWeight, targetReps, targetUnit, inheritedReps,
+//   rows: [{ key, stepId, exerciseId, targetWeight, targetReps, targetUnit, plan,
 //            targetSets, sameTargetSets, targetSetCount,
 //            alternatives, chosenExerciseId, loadedChoice, otherTargets, carriedTargets,
 //            stepMode, durationSeconds, restAfterSeconds, note }],
@@ -59,10 +61,12 @@ import { inPlayOrder, keepingRounds, sameBox, startingTimes, withoutEmpty } from
 // then matches rows by exercise, in order (RoutineService#keepSteps).
 //
 // Targets are the active person's OWN (phase 2a, "Your targets": routine_step_targets), never the
-// routine's: saving writes them as that person's alone. On a family routine somebody hasn't set
-// targets on, the server sends the creator's reps with `ownTarget: false` (never the weight); those
-// are kept as `inheritedReps`, shown as a hint and never saved as the person's own. A step from a
-// build before 2a has no `ownTarget` and reads as the person's own, as it always did.
+// routine's: saving writes them as that person's alone. A step from a build before 2a has no `ownTarget` and
+// reads as the person's own, as it always did.
+//
+// `plan` is the sets and reps somebody else planned for the routine (utils/planTargets.js), and null for whoever
+// plans it. It shows wherever a person has no reps of their own (`aimedRow`) and is never saved as theirs: typing a
+// weight leaves it be, and typing over the reps makes the whole target theirs (`asOwn`).
 //
 // A different target each round (V176): `targetSets` holds one target per round, the first always the
 // same as the row's own three fields. Null: the one target is for every round. The switch going off
@@ -74,6 +78,9 @@ import { inPlayOrder, keepingRounds, sameBox, startingTimes, withoutEmpty } from
 // On a self-paced routine the same list is one target per SET, and `targetSetCount` says how many sets
 // (V180; undefined goes back absent for the same reason). Turning Timed on or off changes neither, so each
 // kind's numbers are still there when it is turned back.
+//
+// A range of reps ("6 to 8", V221): `targetRepsMax` is its top, beside `targetReps`, on the row and in each entry of
+// `targetSets`. Null: one number. Undefined goes back absent, like `targetSets`.
 //
 // Alternatives (V182 to V184, utils/stepAlternatives.js). `alternatives` are the routine's own, in order:
 // [{ exerciseId, note }]. `chosenExerciseId` is the one THIS person does, null for the step's own, and it is
@@ -148,8 +155,8 @@ function countOf(row, draft) {
   return (isTimedRoutine(draft) ? row.targetSetCount : setCountOf(row)) ?? null;
 }
 
-const TARGET_FIELDS = ['targetWeight', 'targetReps', 'targetUnit', 'targetSets', 'sameTargetSets', 'targetSetCount', 'inheritedReps', 'carriedTargets'];
-const NO_TARGET = { targetWeight: null, targetReps: null, targetUnit: null, targetSets: null, sameTargetSets: null, targetSetCount: null };
+const TARGET_FIELDS = ['targetWeight', 'targetReps', 'targetRepsMax', 'targetUnit', 'targetSets', 'sameTargetSets', 'targetSetCount', 'carriedTargets'];
+const NO_TARGET = { targetWeight: null, targetReps: null, targetRepsMax: null, targetUnit: null, targetSets: null, sameTargetSets: null, targetSetCount: null };
 
 const targetFieldsOf = (row) => Object.fromEntries(TARGET_FIELDS.map((field) => [field, row[field]]));
 
@@ -173,6 +180,13 @@ function targetPart(r, draft) {
   return [differingList(r, draft).map((t) => [t.targetWeight ?? null, t.targetReps ?? null]), countOf(r, draft)];
 }
 
+// The tops of its ranges, apart from the numbers above so a base from before ranges still compares.
+function rangePart(r, draft) {
+  const top = (t) => repRange(t).high;
+  return [top(r), differingList(r, draft).map(top)];
+}
+const hasRange = (r) => [r, ...(r.targetSets ?? [])].some((t) => t.targetRepsMax > 0);
+
 function stepsOf(rows, draft) {
   return rows.map((row) => {
     const { own: r, others } = sortedTargets(row);
@@ -187,6 +201,7 @@ function stepsOf(rows, draft) {
       r.chosenExerciseId ?? null,
       others.map(([id, t]) => [id, t.targetWeight ?? null, t.targetReps ?? null, ...targetPart(t, draft)]),
       circuitPlaceOf(r, draft),
+      [rangePart(r, draft), others.filter(([, t]) => hasRange(t)).map(([id, t]) => [id, rangePart(t, draft)])],
     ];
   });
 }
@@ -201,10 +216,11 @@ export function draftFromRoutine(routine) {
       exerciseId: e.exerciseId,
       targetWeight: own ? (e.targetWeight ?? null) : null,
       targetReps: own ? (e.targetReps ?? null) : null,
+      targetRepsMax: own ? e.targetRepsMax : undefined,
       targetUnit: own ? (e.targetUnit ?? null) : null,
       targetSets: own ? e.targetSets : null,
       targetSetCount: own ? e.targetSetCount : null,
-      inheritedReps: own ? null : (e.targetReps ?? null),
+      plan: planBeneath(own ? e : NO_TARGET, e.plan),
       stepMode: e.stepMode ?? null,
       durationSeconds: e.durationSeconds ?? null,
       restAfterSeconds: e.restAfterSeconds ?? null,
@@ -215,46 +231,36 @@ export function draftFromRoutine(routine) {
       chosenExerciseId: null,
       loadedChoice: chosenExerciseId,
       otherTargets: Object.fromEntries(
-        (e.alternativeTargets ?? []).map(({ exerciseId, ...targets }) => [exerciseId, { ...NO_TARGET, inheritedReps: null, ...targets }]),
+        (e.alternativeTargets ?? []).map(({ exerciseId, ...targets }) => [exerciseId, { ...NO_TARGET, ...targets }]),
       ),
     };
     const kinds = { [e.exerciseId]: e.trackingType, [chosenExerciseId]: e.chosen?.trackingType };
     return checked(row, chosenExerciseId, (id) => ({ trackingType: kinds[id] }));
   });
   const circuits = routine?.circuits?.length > 0 ? routine.circuits : routine && routine.circuits === undefined ? undefined : null;
-  const rows = inPlayOrder(loaded, { circuits });
-  const name = routine?.name ?? '';
-  const rounds = roundsOf(routine);
-  const roundRestSeconds = routine?.roundRestSeconds > 0 ? routine.roundRestSeconds : null;
-  const roundRestUntilReady = routine?.roundRestUntilReady === true;
-  const family = routine?.family === true;
   const timed = isTimedRoutine(routine);
+  const own = {
+    name: routine?.name ?? '',
+    family: routine?.family === true,
+    timed,
+    rounds: roundsOf(routine),
+    roundRestSeconds: routine?.roundRestSeconds > 0 ? routine.roundRestSeconds : null,
+    roundRestUntilReady: routine?.roundRestUntilReady === true,
+    ...tagsPartOf(routine),
+  };
+  const { rows, nextKey, circuits: apart } = loneSetsAsTargets(
+    straightSetsApart({ timed, circuits, rows: inPlayOrder(loaded, { circuits }), nextKey: loaded.length + 1 }),
+  );
   return {
     routineId: routine?.id ?? null,
-    name,
-    family,
-    timed,
+    ...own,
     // Absent (a routine cached before 2a) is "yes": the server still refuses, with its own message.
     editable: routine?.editable !== false,
     managedByName: routine?.managedByName ?? null,
-    rounds,
-    roundRestSeconds,
-    roundRestUntilReady,
-    circuits,
-    ...tagsPartOf(routine),
+    circuits: apart,
     rows,
-    nextKey: rows.length + 1,
-    base: {
-      name,
-      family,
-      timed,
-      rounds,
-      roundRestSeconds,
-      roundRestUntilReady,
-      circuits,
-      ...tagsPartOf(routine),
-      steps: stepsOf(rows, { timed, rounds, circuits }),
-    },
+    nextKey,
+    base: { ...own, circuits: apart, steps: stepsOf(rows, { ...own, circuits: apart }) },
   };
 }
 
@@ -271,7 +277,6 @@ function checked(row, chosenExerciseId, exerciseOf) {
     targets = {
       ...NO_TARGET,
       ...carriedTarget(own, repsCarry),
-      inheritedReps: repsCarry ? (own.inheritedReps ?? null) : null,
       carriedTargets: true,
     };
   }
@@ -282,6 +287,33 @@ function checked(row, chosenExerciseId, exerciseOf) {
 /** "The check is only yours": the exercise this person does at a step. */
 export function chooseRowExercise(draft, key, exerciseId, exerciseOf) {
   return { ...draft, rows: draft.rows.map((r) => (r.key === key ? checked(r, exerciseId, exerciseOf) : r)) };
+}
+
+/**
+ * "Replace": another exercise in this one's place. Its time, rest, note, alternatives, circuit and place stay, and the
+ * person's sets and reps carry as they do to an alternative, never the weight. A new step to the server (no
+ * `stepId`), so nobody else's target or choice for the old exercise comes along. Whoever puts it there plans it, as
+ * with a copy (draftItems.js#duplicateRow).
+ */
+export function replaceRowExercise(draft, key, exerciseId, exerciseOf) {
+  return {
+    ...draft,
+    rows: draft.rows.map((r) => {
+      if (r.key !== key || r.exerciseId === exerciseId) return r;
+      const own = checked({ ...asOwn(checked(r, r.exerciseId, exerciseOf)), plan: null }, exerciseId, exerciseOf);
+      return {
+        ...own,
+        exerciseId,
+        chosenExerciseId: null,
+        stepId: null,
+        loadedChoice: null,
+        otherTargets: {},
+        carriedTargets: false,
+        workoutWeights: undefined, // lifted with the old exercise (withWorkoutWeights)
+        alternatives: (r.alternatives ?? []).filter((a) => a.exerciseId !== exerciseId),
+      };
+    }),
+  };
 }
 
 export const ALTERNATIVES_MAX = 10;
@@ -316,7 +348,7 @@ export function setRowAlternativeNote(draft, key, exerciseId, note) {
 }
 
 // A draft persisted by an older build is missing the last fields of its base's steps (a target for each
-// round, then a number of sets, then alternatives, then its circuit): it had none.
+// round, then a number of sets, then alternatives, then its circuit, then its ranges of reps): it had none.
 function baseSteps(draft) {
   return (draft.base?.steps ?? []).map((step) => [...step, ...NO_TARGETS.slice(step.length)]);
 }
@@ -366,9 +398,39 @@ export function toggleDraftTag(draft, name, suggestion) {
 // The Timed switch. On, every step with no settings yet takes its defaults (`exerciseOf(exerciseId)`
 // is the catalog lookup); off, nothing is lost, only hidden (keepingRounds).
 export function setDraftTimed(draft, timed, exerciseOf) {
-  if (!timed) return { ...keepingRounds(draft), timed: false };
-  return { ...draft, timed: true, rows: draft.rows.map((r) => withStepDefaults(r, exerciseOf?.(r.exerciseId))) };
+  const { switched } = draft;
+  const now = workoutOf(draft);
+  // Switched there and back with nothing changed is as it was, the rests between sets too.
+  const back = switched && JSON.stringify(switched.after) === JSON.stringify(now) ? switched.before : null;
+  const next = back ? { ...draft, ...back, timed } : timed ? onTheClock(draft, exerciseOf) : { ...keepingRounds(setsAsTargets({ ...draft, rows: draft.rows.map(withoutWorkoutWeights) })), timed: false };
+  return { ...next, switched: { before: now, after: workoutOf(next) } };
 }
+
+const onTheClock = (draft, exerciseOf) =>
+  setsFromTargets({ ...draft, timed: true, rows: draft.rows.map((r) => withWorkoutWeights(withStepDefaults(r, exerciseOf?.(r.exerciseId)))) });
+
+const workoutOf = ({ rows, circuits, rounds, roundRestSeconds, roundRestUntilReady }) => ({ rows, circuits, rounds, roundRestSeconds, roundRestUntilReady });
+
+// A workout being saved as a routine has the weights lifted in it (workoutDraft.js, `workoutWeights`). They are
+// targets only while it is Timed, where the player has no other weight to show; self-paced, Log fills in last time's,
+// and a target would hold it back. A target somebody set stands, both ways.
+function withWorkoutWeights(row) {
+  if (!row.workoutWeights?.length || row.chosenExerciseId != null || !hasNoNumbers(row)) return row;
+  return { ...row, ...workoutTargets(row) };
+}
+
+function withoutWorkoutWeights(row) {
+  if (!row.workoutWeights?.length || row.chosenExerciseId != null) return row;
+  const filled = workoutTargets(row);
+  const untouched =
+    sameTarget(row, filled) &&
+    row.targetSets?.length === filled.targetSets?.length &&
+    (row.targetSets ?? []).every((t, i) => sameTarget(t, filled.targetSets[i]));
+  return untouched ? { ...row, targetWeight: null, targetUnit: null, targetSets: null } : row;
+}
+
+const workoutTargets = ({ workoutWeights }) => ({ ...workoutWeights[0], targetSets: ifDiffering(workoutWeights) });
+const hasNoNumbers = (row) => row.targetWeight == null && row.targetReps == null && !row.targetSets?.length;
 
 function padded(sets, rounds) {
   return [...sets, ...Array.from({ length: Math.max(0, rounds - sets.length) }, () => ({ ...sets[sets.length - 1] }))];
@@ -399,30 +461,36 @@ export function setRowSettings(draft, key, patch) {
   return { ...draft, rows: draft.rows.map((r) => (r.key === key ? { ...r, ...patch } : r)) };
 }
 
-// Duplicate (Nate, Dec 3: one set per step, so doing an exercise twice is two steps): an exact copy
-// of the step right below it, settings and targets included, as a NEW step (no stepId).
-export function duplicateRow(draft, key) {
-  const index = draft.rows.findIndex((r) => r.key === key);
-  if (index === -1) return draft;
-  const copy = { ...draft.rows[index], key: draft.nextKey, stepId: null, loadedChoice: null };
-  const rows = [...draft.rows.slice(0, index + 1), copy, ...draft.rows.slice(index + 1)];
-  return { ...draft, rows, nextKey: draft.nextKey + 1 };
+/** A row as its person does it: the plan's sets and reps where they have no reps of their own. */
+export function aimedRow(row) {
+  const aimed = row.plan ? overPlan(row, row.plan) : null;
+  return aimed ? { ...row, ...aimed, planTarget: true } : row;
 }
+
+// The same as the person's own, before they type over it.
+export function asOwn(row) {
+  const { planTarget: _planned, ...own } = aimedRow(row);
+  return own;
+}
+const targetFieldsIn = ({ targetWeight = null, targetReps = null, targetRepsMax, targetUnit = null }) => ({ targetWeight, targetReps, targetRepsMax, targetUnit });
+const saysReps = (patch) => patch.targetReps !== undefined || patch.targetRepsMax !== undefined;
 
 // One step's own target, for every round. A weight with no unit takes the one given (the account's
 // default); a cleared weight clears its unit, the server's pairing rule (RoutineStepTarget#set). Typing
 // it is choosing it for every round, so targets the switch had parked are gone.
-export function setRowTarget(draft, key, { targetWeight, targetReps }, defaultUnit) {
+export function setRowTarget(draft, key, { targetWeight, targetReps, targetRepsMax }, defaultUnit) {
   return {
     ...draft,
-    rows: draft.rows.map((r) => {
-      if (r.key !== key) return r;
+    rows: draft.rows.map((row) => {
+      if (row.key !== key) return row;
+      const r = saysReps({ targetReps, targetRepsMax }) ? asOwn(row) : row;
       const weight = targetWeight === undefined ? r.targetWeight : targetWeight;
       const reps = targetReps === undefined ? r.targetReps : targetReps;
       return {
         ...r,
         targetWeight: weight,
         targetReps: reps,
+        targetRepsMax: targetRepsMax === undefined ? r.targetRepsMax : targetRepsMax,
         targetUnit: weight == null ? null : (r.targetUnit ?? defaultUnit ?? 'lb'),
         sameTargetSets: null,
         carriedTargets: false,
@@ -438,6 +506,10 @@ export function targetUnitOf(row, defaultUnit) {
 
 // The targets a step's sheet draws a line each for, or null where one is for all of them.
 export function splitTargets(row, draft) {
+  return splitOf(aimedRow(row), draft);
+}
+
+function splitOf(row, draft) {
   const rounds = roundsAt(draft, row);
   return isTimedRoutine(draft) || rounds > 1 ? roundTargets(row, rounds) : targetsFor(row, setCountOf(row));
 }
@@ -456,6 +528,28 @@ export function setRowSetCount(draft, key, value = SETS_DEFAULT) {
   };
 }
 
+/** Whether a step aims for a range of reps, in any round or set. */
+export const rowHasRange = hasRange;
+
+// "Rep range". On, every number there is becomes the bottom of one, two apart, which is a range to start from. Off,
+// the bottoms stay.
+const RANGE_STEP = 2;
+
+export function setRowRange(draft, key, on) {
+  const ranged = (t) => {
+    const { low } = repRange(t);
+    return { ...t, targetReps: low, targetRepsMax: on && low != null ? Math.min(low + RANGE_STEP, FIELD_LIMITS.maxReps) : null };
+  };
+  return {
+    ...draft,
+    rows: draft.rows.map((r) =>
+      r.key === key ? rangedRow(asOwn(r), ranged) : r,
+    ),
+  };
+}
+
+const rangedRow = (r, ranged) => ({ ...ranged(r), targetSets: r.targetSets?.map(ranged) ?? r.targetSets, sameTargetSets: null, carriedTargets: false });
+
 export function clearRowTarget(draft, key) {
   return { ...draft, rows: draft.rows.map((r) => (r.key === key ? { ...r, ...NO_TARGET, carriedTargets: false } : r)) };
 }
@@ -465,12 +559,12 @@ export function clearRowTarget(draft, key) {
 export function setRowSplit(draft, key, split) {
   return {
     ...draft,
-    rows: draft.rows.map((r) => {
-      if (r.key !== key) return r;
+    rows: draft.rows.map((row) => {
+      if (row.key !== key) return row;
+      const r = split ? row : asOwn(row);
       // Off on a list with no number of sets keeps how many it was (setCountOf).
       if (!split) return { ...r, targetSets: null, sameTargetSets: r.targetSets ?? null, targetSetCount: countOf(r, draft) ?? r.targetSetCount };
-      const { targetWeight = null, targetReps = null, targetUnit = null } = r;
-      return { ...r, targetSets: padded(r.sameTargetSets ?? [{ targetWeight, targetReps, targetUnit }], listLength(r, draft)), sameTargetSets: null };
+      return { ...r, targetSets: padded(r.sameTargetSets ?? [targetFieldsIn(r)], listLength(aimedRow(r), draft)), sameTargetSets: null };
     }),
   };
 }
@@ -479,10 +573,13 @@ export function setRowSplit(draft, key, split) {
 export function setRowRoundTarget(draft, key, index, patch, defaultUnit) {
   return {
     ...draft,
-    rows: draft.rows.map((r) => {
-      if (r.key !== key || !r.targetSets) return r;
+    rows: draft.rows.map((row) => {
+      const aimed = aimedRow(row);
+      if (row.key !== key || !aimed.targetSets) return row;
+      // A weight alone leaves the reps the plan's, though it differs by set and the person's own didn't.
+      const r = saysReps(patch) ? asOwn(row) : { ...row, targetSets: row.targetSets ?? [targetFieldsIn(row)] };
       const unit = targetUnitOf(r, defaultUnit);
-      const targetSets = padded(r.targetSets, listLength(r, draft)).map((t, i) => {
+      const targetSets = padded(r.targetSets, listLength(aimed, draft)).map((t, i) => {
         if (i !== index) return t;
         const next = { ...t, ...patch };
         return { ...next, targetUnit: next.targetWeight == null ? null : unit };
@@ -499,7 +596,8 @@ export function setRowRoundTarget(draft, key, index, patch, defaultUnit) {
 function targetsOf(row, draft, defaultUnit) {
   const written = (t) => ({
     targetWeight: t.targetWeight ?? null,
-    targetReps: t.targetReps ?? null,
+    targetReps: repRange(t).low,
+    ...(t.targetRepsMax === undefined ? {} : { targetRepsMax: repRange(t).high ?? 0 }),
     targetUnit: t.targetWeight == null ? null : (t.targetUnit ?? defaultUnit ?? 'lb'),
   });
   return {
@@ -538,6 +636,7 @@ export function appendExercises(draft, exerciseIds, exerciseOf, section = MAIN, 
       exerciseId,
       targetWeight: null,
       targetReps: null,
+      targetRepsMax: null,
       targetUnit: null,
       targetSets: null,
       targetSetCount: null,
@@ -552,45 +651,6 @@ export function appendExercises(draft, exerciseIds, exerciseOf, section = MAIN, 
     return draft.timed ? withStepDefaults(row, exerciseOf?.(exerciseId)) : row;
   });
   return { ...draft, rows: inPlayOrder([...draft.rows, ...added], draft), nextKey };
-}
-
-export function removeRow(draft, key) {
-  return withoutEmpty({ ...draft, rows: draft.rows.filter((r) => r.key !== key) });
-}
-
-// A drag's drop, from one index to another. The step joins the section, and the circuit, of the step it was
-// dropped on, so dragging a step past a heading moves it into that section (the hand-off: no section control
-// in the step editor).
-export function moveRow(draft, fromIndex, toIndex) {
-  if (toIndex < 0 || toIndex >= draft.rows.length || fromIndex === toIndex) return draft;
-  const { circuitId = null } = draft.rows[toIndex];
-  const section = sectionOf(draft.rows[toIndex]);
-  const moved = arrayMove(draft.rows, fromIndex, toIndex).map((r, i) => (i === toIndex ? { ...r, section, circuitId } : r));
-  return withoutEmpty({ ...draft, rows: inPlayOrder(moved, draft) });
-}
-
-// The grip's arrow keys: one position up or down. At a section's edge the step first crosses the
-// heading into the next section (it becomes that section's first or last step), the keyboard's way
-// of moving between sections. The edge of a circuit is the same.
-//
-// With `sections` (the builder shows its headings), a step at the edge of its section goes to the NEXT
-// section in that direction, empty or not: an empty section has no heading on screen, so there is no
-// neighbour to cross to, and a step moved out of the Warm-up could never be moved back (Duet, Dec 13).
-// Rows stay in section order, so changing the section alone puts it at the boundary.
-export function moveRowByOne(draft, index, dir, { sections = false } = {}) {
-  const row = draft.rows[index];
-  if (!row) return draft;
-  const neighbour = draft.rows[index + dir];
-  const placed = (place) => withoutEmpty({ ...draft, rows: draft.rows.map((r, i) => (i === index ? { ...r, ...place } : r)) });
-  if (neighbour && sectionOf(neighbour) === sectionOf(row)) {
-    if (!sameBox(draft, neighbour, row)) return placed({ circuitId: neighbour.circuitId });
-    return { ...draft, rows: arrayMove(draft.rows, index, index + dir) };
-  }
-  const section = sections ? SECTIONS[sectionRank(sectionOf(row)) + dir] : neighbour && sectionOf(neighbour);
-  if (!section) return draft;
-  // Into the Workout from above is its first circuit, from below its last.
-  const circuit = section === MAIN ? draft.circuits?.[dir > 0 ? 0 : draft.circuits.length - 1] : null;
-  return placed({ section, circuitId: circuit?.id ?? null });
 }
 
 // The draft's circuits for a save, [] for none. The server gives a new one (still "c12" here) its id. An older
@@ -609,6 +669,16 @@ function circuitRequests(draft) {
     restAfterUntilReady: c.restAfterUntilReady === true,
   }));
 }
+
+// The draft with the server's id for every exercise made on this device that has one by now (lib/exerciseIdMap.js),
+// and whether any is still waiting for its own: a workout with a new exercise in it, saved as a routine offline.
+// The same draft where there is nothing to change.
+export function withSavedExercises(draft) {
+  if (!draft.rows.some((r) => resolveExerciseId(r.exerciseId) !== r.exerciseId)) return draft;
+  return { ...draft, rows: draft.rows.map((r) => ({ ...r, exerciseId: resolveExerciseId(r.exerciseId) })) };
+}
+
+export const hasUnsavedExercise = (draft) => withSavedExercises(draft).rows.some((r) => isTempExerciseId(r.exerciseId));
 
 // The create/update request. Duplicates are kept in order: the server stores one row per position.
 // `routineType` is always sent: it is what tells the server this build sends the steps' settings,
@@ -653,6 +723,11 @@ export function targetsRequest(draft, defaultUnit) {
       stepId: row.stepId,
       ...personPart(row, draft, defaultUnit),
     }));
+}
+
+// Each step's targets as `ProgramStepTarget` has them, for one workout of a program (WorkoutNumbers.jsx).
+export function stepTargetsOf(draft, defaultUnit) {
+  return draft.rows.filter((row) => row.stepId != null).map((row) => ({ stepId: row.stepId, ...targetsOf(row, draft, defaultUnit) }));
 }
 
 // A persisted draft from another build, or hand-edited storage: anything not shaped like a draft

@@ -88,7 +88,7 @@ second overlay.
 - **"You last signed in with …"** is a caption UNDER the button and `aria-describedby`, never a badge or
   part of its name. It stores method names only, per device, and survives logout.
   `rememberSignInMethod` reads the list BEFORE moving the last-used key.
-- Forgot password and the name step ("Already have a household?") use that list. Sign up leaves out the
+- Forgot password and the name step ("Already have an account?") use that list. Sign up leaves out the
   general version.
 - **The reset-code screen's Apple / Google hint shows to everyone**, never depending on the email typed.
 - No "trust this device" question and no warning on the other provider's tap, both on purpose.

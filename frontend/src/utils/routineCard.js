@@ -1,7 +1,7 @@
 // The words and order of a routine card (the routines list hand-off, phase 1; Duet's loop 1, Dec 20,
 // 2026). Pure, so the Routines list, the Log page's "Start a routine" and the routine page all say
 // the same thing about a routine.
-import { MAIN, groupsOf, isTimedRoutine, roundsLabel, routineTotalLines } from './timedSteps';
+import { groupsOf, isTimedRoutine, joinLoose, roundsLabel, routineTotalLines } from './timedSteps';
 import { localeFormat } from './datetime';
 import { EQUIPMENT, exerciseEquipment } from './exerciseEquipment';
 import { routineTags } from './workoutType';
@@ -12,17 +12,20 @@ export function exerciseCount(routine) {
   return new Set((routine?.exercises ?? []).map((s) => s.exerciseId)).size;
 }
 
-function exercisesText(n) {
+// Read as self-paced where its type is missing (a cache from before there were two).
+const unclocked = (routine) => ({ ...routine, timed: false });
+
+export function exercisesText(n) {
   return n === 1 ? '1 exercise' : `${n} exercises`;
 }
 
 // The line under the name on the routine's page. Timed: "About 24 min · Timed · 6 exercises · 3 rounds", and a
 // routine with no countdown at all says "All until done". The untimed steps and rests until ready are the
-// second line (routineMetaExtra). Standard: "6 exercises · Self-paced", and never rounds: rounds on a standard routine are not played (Nate, Dec 13,
-// RoutineBuilder.jsx), so a card must not promise them.
+// second line (routineMetaExtra). Self-paced: "6 exercises · Self-paced · 1 superset", and never the routine's own rounds, which
+// aren't played there (Nate, Dec 13): a card must not promise them.
 export function routineMeta(routine) {
   const count = exercisesText(exerciseCount(routine));
-  if (!isTimedRoutine(routine)) return keepNumbersWithWords(`${count} · Self-paced`);
+  if (!isTimedRoutine(routine)) return keepNumbersWithWords([count, 'Self-paced', roundsLabel(unclocked(routine))].filter(Boolean).join(' · '));
   const length = routineTotalLines(routine.exercises, routine).main ?? 'All until done';
   return keepNumbersWithWords([length, 'Timed', count, roundsLabel(routine)].filter(Boolean).join(' · '));
 }
@@ -95,20 +98,21 @@ function timesText(n) {
   return n === 1 ? 'Done once' : `Done ${n} times`;
 }
 
-// The drawings row: every exercise in play order, once each, in groups (warm-up, workout, cool-down, and
-// each circuit) so the card can leave a gap between them. A group carries `repeats` (its rounds) when it
-// plays more than once on a timed routine, for the orange "×3" line. A standard routine is one group: its
-// sections and rounds are not played, and what goes around in it is on its page.
+// The drawings row: every exercise in play order, once each, in the groups its page boxes them in (warm-up,
+// workout, cool-down, and each circuit or superset) so the card can leave a gap between them. A group carries
+// `repeats` (its rounds) when it goes around, for the orange "×3" line; one exercise's own sets don't, as in the
+// lists (Nate, 2026-12-28). A self-paced routine has no sections.
 export function drawingGroups(routine) {
   const seen = new Set();
-  const groups = isTimedRoutine(routine) ? groupsOf(routine) : [{ key: MAIN, steps: (routine?.exercises ?? []).map((step) => ({ step })), rounds: 1 }];
-  return groups
-    .map(({ key, steps, rounds }) => ({
+  const timed = isTimedRoutine(routine);
+  const groups = groupsOf(timed ? routine : unclocked(routine)).map((g) => ({ ...g, loose: g.loose || (!timed && !g.circuit) }));
+  return joinLoose(groups, (list, { steps }) => ({ ...list, steps: [...list.steps, ...steps] }))
+    .map(({ key, steps, rounds, loose }) => ({
       key,
       items: steps
         .filter(({ step }) => !seen.has(step.exerciseId) && seen.add(step.exerciseId))
         .map(({ step }) => ({ exerciseId: step.exerciseId, name: step.exerciseName })),
-      repeats: rounds > 1 ? rounds : null,
+      repeats: !loose && rounds > 1 ? rounds : null,
     }))
     .filter(({ items }) => items.length > 0);
 }

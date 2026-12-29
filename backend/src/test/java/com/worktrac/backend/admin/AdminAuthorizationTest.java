@@ -66,7 +66,7 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
             "/api/admin/contact-messages", "/api/admin/library-videos", "/api/admin/logins",
             "/api/admin/errors", "/api/admin/page-views",
             // Duet loop 2: the Explore page (the Huddle login and which of its routines show).
-            "/api/admin/explore"
+            "/api/admin/explore", "/api/admin/turned-off-videos"
     };
 
     // Real EmailService constructor builds a live Azure EmailClient -- mocked out so
@@ -936,6 +936,58 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
         mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + ownerToken))
                 .andExpect(jsonPath("$.account.earlyAccess[0]").value("family_routines"))
                 .andExpect(jsonPath("$.account.earlyAccess[1]").value("timed_routines"));
+    }
+
+    // What Huddle does when somebody reports what came with a shared routine (Nate, 2026-12-28): both are the admin's
+    // alone, and who did it is the login, never the request.
+    @Test
+    @Order(23)
+    void aReportedVideoIsTurnedOffAndAHouseholdsSharingByAnAdminOnly() throws Exception {
+        String ownerEmail = uniqueEmail("sharing-off");
+        String ownerToken = RegistrationTestSupport
+                .registerAndConfirm(mockMvc, objectMapper, testCodeCache, ownerEmail, "Sharer")
+                .get("token").asText();
+        String sharing = "/api/admin/accounts/" + accountIdForOwner(ownerEmail) + "/sharing";
+        String videos = "/api/admin/turned-off-videos";
+        String link = "{\"video\":\"https://youtu.be/aqz-KE-bpKQ?t=9\",\"turnedOffBy\":\"somebody@example.com\"}";
+        String off = "{\"off\":true}";
+
+        mockMvc.perform(put(sharing).header("Authorization", "Bearer " + ownerToken)
+                .contentType(MediaType.APPLICATION_JSON).content(off)).andExpect(status().isForbidden());
+        mockMvc.perform(post(videos).header("Authorization", "Bearer " + ownerToken)
+                .contentType(MediaType.APPLICATION_JSON).content(link)).andExpect(status().isForbidden());
+        mockMvc.perform(delete(videos + "/aqz-KE-bpKQ").header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post(videos).header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(link)).andExpect(status().isNoContent());
+        mockMvc.perform(get(videos).header("Authorization", "Bearer " + adminToken))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].videoId").value("aqz-KE-bpKQ"))
+                .andExpect(jsonPath("$[0].turnedOffBy").value(ADMIN_EMAIL));
+        mockMvc.perform(post(videos).header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"video\":\"hello\"}")).andExpect(status().isBadRequest());
+        mockMvc.perform(delete(videos + "/aqz-KE-bpKQ").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get(videos).header("Authorization", "Bearer " + adminToken))
+                .andExpect(jsonPath("$.length()").value(0));
+
+        assertFalse(sharingOff(ownerEmail));
+        mockMvc.perform(put(sharing).header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(off)).andExpect(status().isNoContent());
+        assertTrue(sharingOff(ownerEmail));
+        mockMvc.perform(put("/api/admin/accounts/999999999/sharing").header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(off)).andExpect(status().isNotFound());
+    }
+
+    private boolean sharingOff(String ownerEmail) throws Exception {
+        long accountId = accountIdForOwner(ownerEmail);
+        for (var row : objectMapper.readTree(adminAccountsJson())) {
+            if (row.get("id").asLong() == accountId) {
+                return row.get("sharingOff").asBoolean();
+            }
+        }
+        throw new AssertionError("no household " + accountId);
     }
 
     // First workout by sign-up month. March 2020 holds nobody else, so every count here is exact.

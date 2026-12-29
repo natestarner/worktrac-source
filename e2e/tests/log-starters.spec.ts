@@ -1,14 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { backToPicker, dismissPrCelebration, logSetButton, tapLogSet } from './support/exercises';
+import { STARTERS_HEADING, backToPicker, dismissPrCelebration, logSetButton, tapLogSet } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
-// A brand-new person's Log page offers five pictured exercises under "Start with one of these"
+// A brand-new person's Log page offers five pictured exercises under "Or start with one exercise"
 // (components/log/starterExercises.js). Opening one is just looking. Logging a set moves that exercise
 // onto Previously Logged, and the other ideas stay below it ("Try one of these") until the person has
 // five of their own.
 
-const HEADING = 'Start with one of these';
 const MORE_HEADING = 'Try one of these';
 
 // In order, by name. These are LIBRARY names, matched against the real seeded library here and
@@ -20,7 +19,7 @@ function starterRow(page: Page, name: string) {
 }
 
 async function expectAllStarters(page: Page) {
-  await expect(page.getByText(HEADING, { exact: true })).toBeVisible();
+  await expect(page.getByText(STARTERS_HEADING)).toBeVisible();
   const tops: number[] = [];
   for (const name of STARTERS) {
     await expect(starterRow(page, name)).toBeVisible();
@@ -59,7 +58,7 @@ test.describe('Start with one of these', () => {
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await backToPicker(page);
-    await expect(page.getByText(HEADING, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(STARTERS_HEADING)).toHaveCount(0);
     await expect(page.getByText('Previously Logged', { exact: true })).toBeVisible();
     await expect(page.locator('.picker-chip', { hasText: 'Push-up' })).toBeVisible();
     await expect(page.getByText(MORE_HEADING, { exact: true })).toBeVisible();
@@ -99,12 +98,12 @@ test.describe('Start with one of these', () => {
     const listAnswered = page.waitForResponse((r) => /\/api\/people\/\d+\/exercises$/.test(new URL(r.url()).pathname));
     await backToPicker(page);
     await listAnswered; // the refresh on the way back, answered before the set reached the server
-    await expect(page.getByText(HEADING, { exact: true })).toBeVisible();
+    await expect(page.getByText(STARTERS_HEADING)).toBeVisible();
 
     release();
     await expect(page.getByText('Previously Logged', { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('.picker-chip', { hasText: 'Push-up' })).toBeVisible();
-    await expect(page.getByText(HEADING, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(STARTERS_HEADING)).toHaveCount(0);
     await page.unroute('**/live-sets');
   });
 });

@@ -23,6 +23,9 @@ export function refreshRoutineLists(queryClient) {
 
 // The routines as this person DOES them: at a step where they do another exercise, that one, with their
 // target for it (utils/stepAlternatives.js). `writtenStep(step)` is the step as the routine has it.
+//
+// `routines` is the Routines list. `everyRoutine` is that and the routines living inside their programs, which
+// are on no list: anything looking for a routine BY ID (one running, one opened, one finished) reads this.
 export function useRoutines(personId) {
   const queryClient = useQueryClient();
 
@@ -32,7 +35,8 @@ export function useRoutines(personId) {
     enabled: !!personId,
   });
 
-  const routines = useMemo(() => (query.data ?? NO_ROUTINES).map((routine) => routineAsDone(routine)), [query.data]);
+  const everyRoutine = useMemo(() => (query.data ?? NO_ROUTINES).map((routine) => routineAsDone(routine)), [query.data]);
+  const routines = useMemo(() => everyRoutine.filter((routine) => routine.programId == null), [everyRoutine]);
 
   // After a routine is saved, deleted or reordered: refresh EVERY person's list this device holds,
   // fetched now even when nobody is looking at it. A family routine is on everyone's list (phase 2a),
@@ -44,6 +48,7 @@ export function useRoutines(personId) {
 
   return {
     routines,
+    everyRoutine,
     loading: query.isLoading,
     // Never held on this device, and the fetch paused (offline) or failing (lie-fi, a cold or sick
     // backend): there is no list to show, and "No routines yet" would tell somebody with routines

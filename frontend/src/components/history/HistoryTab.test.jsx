@@ -15,6 +15,8 @@ vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
 vi.mock('../../hooks/useHistoryWindow', () => ({ useHistoryWindow: vi.fn() }));
+const mockSaveAsRoutine = vi.fn();
+vi.mock('../routines/useSaveAsRoutine', () => ({ useSaveAsRoutine: () => mockSaveAsRoutine }));
 vi.mock('../../api/exercises', () => ({ listPersonExercises: vi.fn(), listExercises: vi.fn(async () => []) }));
 
 const mockNavigate = vi.fn();
@@ -35,6 +37,45 @@ function renderHistoryTab(routerProps) {
 function openHistoryMenu() {
   fireEvent.click(screen.getByRole('button', { name: 'History actions' }));
 }
+
+describe('HistoryTab: save a workout as a routine', () => {
+  const entry = (id, name) => ({ exerciseId: id, exerciseName: name, sets: [{ id, weight: 50, reps: 8, unit: 'lb' }] });
+  const session = {
+    id: 101,
+    startedAt: '2026-07-01T12:00:00Z',
+    endedAt: '2026-07-01T13:00:00Z',
+    entries: [entry(1, 'Bench Press'), entry(2, 'Barbell Row')],
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAppState.mockReturnValue({ activePersonId: 7, startEditingSession: vi.fn() });
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }] });
+    listPersonExercises.mockResolvedValue([]);
+    useHistoryWindow.mockReturnValue({ historyWindow: null });
+    useHistory.mockReturnValue({ loading: false, history: [session] });
+  });
+
+  // A search shows only the exercises that match; the routine is the whole workout.
+  it('hands over the whole workout, a search or not', async () => {
+    renderHistoryTab({ initialEntries: [{ pathname: '/', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press' } } }] });
+
+    fireEvent.click(await screen.findByRole('button', { name: /^More: / }));
+    expect(screen.queryByText('Barbell Row')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Save as a routine/ }));
+
+    expect(mockSaveAsRoutine).toHaveBeenCalledWith(session.entries);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('is not there for somebody who can only look', async () => {
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }], membership: { accountRole: 'MEMBER', personId: 8 } });
+    renderHistoryTab();
+
+    await screen.findByText('Bench Press');
+    expect(screen.queryByRole('button', { name: /^More: / })).toBeNull();
+  });
+});
 
 describe('HistoryTab session notes', () => {
   beforeEach(() => {
@@ -86,6 +127,8 @@ describe('HistoryTab session notes', () => {
     expect(await screen.findByText('Push Day')).toBeInTheDocument();
     expect(screen.getByText(/ · 52 min$/)).toBeInTheDocument();
     expect(document.querySelectorAll('.history-block-routine')).toHaveLength(1);
+    // The line is only beside the workout that names a routine.
+    expect([...document.querySelectorAll('.history-group')].map((g) => g.classList.contains('history-group--routine'))).toEqual([true, false]);
     expect(screen.queryByText('Also in this workout')).not.toBeInTheDocument();
   });
 
@@ -111,6 +154,11 @@ describe('HistoryTab session notes', () => {
     const order = ['Push Day', 'Bench Press', 'Overhead Press', 'Also in this workout', 'Bicep Curl'].map((t) => card.indexOf(t));
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order[0]).toBeGreaterThan(-1);
+    // Nate, 2026-12-28: a line runs beside the routine's exercises, and never beside the added ones.
+    const [push, added] = document.querySelectorAll('.history-group');
+    expect(push).toHaveClass('history-group--routine');
+    expect(added).toHaveTextContent('Also in this workout');
+    expect(added).not.toHaveClass('history-group--routine');
   });
 
   it('lists an exercise done in two routines under each, its records on the sets that took them', async () => {

@@ -59,6 +59,10 @@ public class HistoryMonths {
     // covers it. Never read its end here: that is stamped later. A seek on
     // IX_routine_runs_person_id_routine_id, which carries them all.
     //
+    // Its group key (who started the routine together, V141) rides in the `note` column, which an 'R' row has
+    // no other use for. It is set when the run is opened and never after (RoutineRun.groupKey), like the rest,
+    // and the index carries it since V225, so reading it costs no lookup.
+    //
     // A set's run is left out only at step 0 (RoutineRunService.NOT_IN_ROUTINE). A null step is one nobody
     // recorded, and stays with its routine.
     //
@@ -112,7 +116,7 @@ public class HistoryMonths {
             SELECT 'R', NULL, NULL,
                    r.started_at, NULL, NULL, NULL,
                    NULL, NULL, NULL, NULL,
-                   NULL, NULL, NULL, NULL, NULL, NULL, r.routine_name, NULL, NULL, NULL, NULL, r.id, NULL, NULL,
+                   NULL, NULL, NULL, NULL, NULL, r.group_key, r.routine_name, NULL, NULL, NULL, NULL, r.id, NULL, NULL,
                    r.routine_id, NULL, NULL
             FROM routine_runs r
             WHERE r.person_id = :personId
@@ -225,7 +229,8 @@ public class HistoryMonths {
         jdbc.query(HistoryPlanSize.forPerson(jdbc, personId).around(sql(range, where)), params, rs -> {
             if ("R".equals(rs.getString("kind"))) {
                 runs.put(rs.getLong("routine_run_id"), new RunRow(rs.getObject("routine_id", Long.class),
-                        rs.getString("routine_name"), instant(rs.getObject("started_at", LocalDateTime.class))));
+                        rs.getString("routine_name"), instant(rs.getObject("started_at", LocalDateTime.class)),
+                        rs.getString("note")));
                 return;
             }
             String month = rs.getString("month");
@@ -370,7 +375,8 @@ public class HistoryMonths {
             int count = entry.getValue().values().stream().mapToInt(List::size).sum();
             return new HistoryRunDto(run.routineId(), run.routineName(), seconds <= 0 ? null : seconds,
                     count == sessionSets.size() ? null : entry.getValue().entrySet().stream()
-                            .map(part -> new HistoryRunDto.Part(part.getKey(), part.getValue())).toList());
+                            .map(part -> new HistoryRunDto.Part(part.getKey(), part.getValue())).toList(),
+                    run.groupKey());
         }).toList();
     }
 
@@ -440,7 +446,7 @@ public class HistoryMonths {
                           Long routineRunId, BigDecimal distance, String distanceUnit, Boolean assisted,
                           Boolean warmup) {}
 
-    private record RunRow(Long routineId, String routineName, Instant startedAt) {}
+    private record RunRow(Long routineId, String routineName, Instant startedAt, String groupKey) {}
 
     private record NoteRow(long sessionId, String month, long exerciseId, String note, BigInteger rv) {}
 }

@@ -1,14 +1,18 @@
 package com.worktrac.backend.routine;
 
 import com.worktrac.backend.exercise.Exercise;
+import com.worktrac.backend.exercise.ExerciseComparison;
 import com.worktrac.backend.routine.RoutineUpdateDto.Detail;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -23,8 +27,13 @@ final class RoutineChanges {
     private final List<RoutineExercise> kept;
     private final RoutineCircuits.Placed copyCircuits;
     private final RoutineCircuits.Placed sourceCircuits;
+    private final boolean targets;
+    private final ExerciseComparison exercises;
 
-    private RoutineChanges(Routine copy, Routine source, List<RoutineExercise> kept) {
+    private RoutineChanges(Routine copy, Routine source, List<RoutineExercise> kept, boolean targets,
+                           ExerciseComparison exercises) {
+        this.exercises = exercises;
+        this.targets = targets;
         this.copy = copy;
         this.source = source;
         this.kept = kept;
@@ -35,9 +44,12 @@ final class RoutineChanges {
     /**
      * A copy's step is matched by the source step it was added from. A source step with none left (the
      * person removed it and added the exercise back, or the creator did) takes a copy step that belongs
-     * to no current source step and has the same exercise by name and measure, so its weights are kept.
+     * to no current source step and has the same exercise, so its weights are kept.
+     *
+     * @param targets   whether the link shows the plan's sets and reps (V226), and so what changed in them
+     * @param exercises both routines' exercises, compared: which is which, and what changed in the person's
      */
-    static RoutineChanges between(Routine copy, Routine source) {
+    static RoutineChanges between(Routine copy, Routine source, boolean targets, ExerciseComparison exercises) {
         Set<Long> sourceStepIds = new HashSet<>();
         source.getExercises().forEach(step -> sourceStepIds.add(step.getId()));
         Map<Long, RoutineExercise> bySourceStep = new HashMap<>();
@@ -53,18 +65,42 @@ final class RoutineChanges {
             RoutineExercise match = bySourceStep.get(sourceStep.getId());
             if (match == null) {
                 match = unclaimed.stream()
-                        .filter(step -> sameExercise(step.getExercise(), sourceStep.getExercise()))
+                        .filter(step -> exercises.same(step.getExercise(), sourceStep.getExercise()))
                         .findFirst().orElse(null);
                 unclaimed.remove(match);
             }
             kept.add(match);
         }
-        return new RoutineChanges(copy, source, kept);
+        return new RoutineChanges(copy, source, kept, targets, exercises);
     }
 
-    static boolean sameExercise(Exercise a, Exercise b) {
-        return a.getName().trim().equalsIgnoreCase(b.getName().trim())
-                && Objects.equals(a.getTrackingType(), b.getTrackingType());
+    /** The person's exercise and the source's it is theirs for. */
+    record SharedExercise(Exercise mine, Exercise theirs) {
+    }
+
+    /** The person's exercise for each of the source's that the copy already has, as a step or as an alternative of one. */
+    Collection<SharedExercise> keptExercises() {
+        Map<Long, SharedExercise> out = new LinkedHashMap<>();
+        for (int i = 0; i < kept.size(); i++) {
+            if (kept.get(i) != null) {
+                Exercise theirs = source.getExercises().get(i).getExercise();
+                out.putIfAbsent(theirs.getId(), new SharedExercise(kept.get(i).getExercise(), theirs));
+            }
+        }
+        for (int i = 0; i < kept.size(); i++) {
+            if (kept.get(i) != null) {
+                for (RoutineStepAlternative alternative : source.getExercises().get(i).getAlternatives()) {
+                    Exercise theirs = alternative.getExercise();
+                    alternativeFor(kept.get(i), theirs).ifPresent(mine ->
+                            out.putIfAbsent(theirs.getId(), new SharedExercise(mine.getExercise(), theirs)));
+                }
+            }
+        }
+        return out.values();
+    }
+
+    private Optional<RoutineStepAlternative> alternativeFor(RoutineExercise step, Exercise theirs) {
+        return step.getAlternatives().stream().filter(mine -> exercises.same(mine.getExercise(), theirs)).findFirst();
     }
 
     /** The copy's step for the source's step at this position, or null when it is new to the copy. */
@@ -156,10 +192,15 @@ final class RoutineChanges {
     List<RoutineUpdateDto.Step> steps(Map<Long, String> imageKeys, Map<Long, Exercise> chosen) {
         List<RoutineUpdateDto.Step> out = new ArrayList<>();
         Set<Integer> moved = moved();
+        // What changed in an exercise is said once, on the first step that has it.
+        Set<Long> told = new HashSet<>();
         for (int i = 0; i < kept.size(); i++) {
             RoutineExercise to = source.getExercises().get(i);
             RoutineExercise from = kept.get(i);
             List<Detail> details = stepDetails(from, to, from == null ? null : chosen.get(from.getId()));
+            if (from != null) {
+                exerciseDetails(details, from, to, told);
+            }
             String kind = from == null ? RoutineUpdateDto.ADDED
                     : !details.isEmpty() ? RoutineUpdateDto.CHANGED
                     : moved.contains(i) ? RoutineUpdateDto.MOVED : null;
@@ -192,6 +233,10 @@ final class RoutineChanges {
             add(out, "time", from == null ? null : time(now), time(then));
             add(out, "rest", number(now.restAfterSeconds()), number(then.restAfterSeconds()));
         }
+        if (targets) {
+            add(out, RoutineUpdateDto.TARGETS, from == null ? null : PlanTarget.text(from.getPlan(), source.isTimed()),
+                    PlanTarget.text(to.getPlan(), source.isTimed()));
+        }
         Integer circuit = sourceCircuits.indexOf(to);
         if (from != null && circuit != null) {
             Integer before = Objects.requireNonNullElse(copyCircuits.indexOf(from), 0);
@@ -207,13 +252,28 @@ final class RoutineChanges {
         return out;
     }
 
+    // The exercise's own video, picture, muscles and type, which follow its creator's (ExerciseComparison), and the
+    // same of each alternative both have. An alternative's says whose it is.
+    private void exerciseDetails(List<Detail> out, RoutineExercise from, RoutineExercise to, Set<Long> told) {
+        if (told.add(to.getExercise().getId())) {
+            exercises.changes(from.getExercise(), to.getExercise())
+                    .forEach(change -> out.add(new Detail(change.part(), change.from(), change.to())));
+        }
+        for (RoutineStepAlternative then : to.getAlternatives()) {
+            alternativeFor(from, then.getExercise()).filter(mine -> told.add(then.getExercise().getId()))
+                    .ifPresent(mine -> exercises.changes(mine.getExercise(), then.getExercise())
+                            .forEach(change -> out.add(new Detail(RoutineUpdateDto.ALTERNATIVE_EXERCISE,
+                                    mine.getExercise().getName(), change.part()))));
+        }
+    }
+
     // One line for each alternative added, taken off, or given another note. One taken off that the person
     // does stays theirs (RoutineChoices), and is a field of its own so the app can say so.
-    private static void alternatives(List<Detail> out, RoutineExercise from, RoutineExercise to, Exercise theirs) {
+    private void alternatives(List<Detail> out, RoutineExercise from, RoutineExercise to, Exercise theirs) {
         List<RoutineStepAlternative> now = from == null ? List.of() : from.getAlternatives();
         for (RoutineStepAlternative then : to.getAlternatives()) {
             RoutineStepAlternative same = now.stream()
-                    .filter(a -> sameExercise(a.getExercise(), then.getExercise())).findFirst().orElse(null);
+                    .filter(a -> exercises.same(a.getExercise(), then.getExercise())).findFirst().orElse(null);
             String name = then.getExercise().getName();
             if (same == null) {
                 out.add(new Detail(RoutineUpdateDto.ALTERNATIVE, null, name));
@@ -222,7 +282,7 @@ final class RoutineChanges {
             }
         }
         for (RoutineStepAlternative gone : now) {
-            if (to.getAlternatives().stream().noneMatch(a -> sameExercise(a.getExercise(), gone.getExercise()))) {
+            if (to.getAlternatives().stream().noneMatch(a -> exercises.same(gone.getExercise(), a.getExercise()))) {
                 boolean kept = theirs != null && theirs.getId().equals(gone.getExercise().getId());
                 out.add(new Detail(kept ? RoutineUpdateDto.ALTERNATIVE_KEPT : RoutineUpdateDto.ALTERNATIVE,
                         gone.getExercise().getName(), null));

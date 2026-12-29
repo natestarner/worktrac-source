@@ -1,0 +1,11 @@
+# From a fresh install to the Sign in form. The app opens on the welcome (nobody has signed in on this device), and
+# Sign in is the link at its foot.
+appId: fitness.huddle.app
+---
+- extendedWaitUntil:
+    visible: 'Continue with email'
+    timeout: 60000
+- tapOn: 'Sign in'
+- extendedWaitUntil:
+    visible: 'Forgot password\?'
+    timeout: 20000

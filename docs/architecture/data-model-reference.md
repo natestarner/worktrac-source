@@ -107,7 +107,7 @@ Tests: `SetDistanceTest`, `SetDistanceFlowTest`, `utils/distance.test.js`,
 ## Warm-ups (`workout_sets.warmup`, V195/V196)
 
 A person logs a warm-up like any set, then taps its number on the Log screen and it becomes a W (Nate,
-2026-12-26). There is no "log a warm-up" button and no question before logging: most people never use this,
+2026-12-26). In a routine's warm-up the set is one from the start (below). There is no "log a warm-up" button and no question before logging: most people never use this,
 and it must cost them nothing.
 
 - **What it counts for.** The workout, the day, streaks, rest and active time are about being there, so a
@@ -119,7 +119,7 @@ and it must cost them nothing.
 - **One predicate on each side**, `SetMeasures#isWorkingSet` and `formulas.js#isWorkingSet`, held together by
   `shared/record-rules/*.json`.
 - **Marking is an ordinary edit** (`lib/warmupMark.js` queues an `EDIT_SET` with the set's own numbers), so it
-  works on a queued set and with no signal. **On an edit absent means "leave it"**, for distance's reason: an
+  works on a queued set, on one still saving and with no signal. **On an edit absent means "leave it"**, for distance's reason: an
   installed app or a Watch corrects a set without knowing it is a warm-up. `false` takes the mark off.
 - **A record already celebrated is taken back by the mark**, since records are worked out from the sets.
 - **Nullable with no backfill, and `HistoryEpoch.FORMAT_VERSION` was not bumped**: every set from before the
@@ -127,11 +127,25 @@ and it must cost them nothing.
 - **V196** adds the column to the two covering indexes the stats reads lean on, so they stay covering.
 - **Known gap, the same one every edit has:** a mark made with no signal on a set that had ALREADY synced
   shows at once on the exercise, and in "This workout", the recap and Trends once it syncs.
-- **Left out for now** (Nate, 2026-12-26): planned warm-up sets in a routine. Someone who wants them adds the
-  exercise to the Warm-up section. A timed routine's Warm-up section is not this: its steps count as they did.
+- **A routine's warm-up saves warm-ups** (Nate, 2026-12-28: "any exercise in a routine in a warm up section should be
+  denoted as a warm up exercise whenever it is logged/saved"). Timed or self-paced, on the phone, the web and the
+  Watch, for each person. Before that they were ordinary sets, so a light warm-up counted toward volume and could
+  be the first number filled in next time. Nate was told what it costs and said yes: a run or a row in the warm-up sets
+  no record and isn't in Trends, and weekly totals dip once, because sets already saved were left as they are.
+  - The app sends `warmup` with the set, so what it showed is what is saved, even if the routine changes before the set
+    syncs. Without it the server reads the step's section, which covers installed apps and Watches. Only for the step
+    the set names: an exercise opened from the list, that the routine also warms up with, may be the real thing.
+  - The mark is where the set starts: a tap on its W takes it off, and it still counts toward the step it was done at.
+  - At such a step the Log screen starts from the last warm-ups with that exercise, shows them as "Last time", and
+    has no record hint, celebration or suggested weight. With none yet it starts like any other set.
+  - The routine's report keeps the numbers of its warm-up steps. Its set count, like every other, leaves them out.
+  - The Watch gets the marked sets only for exercises in a warm-up (`watchPlan.js#numbers`) and starts each step from its own
+    kind.
+- **Left out for now** (Nate, 2026-12-26): planned warm-up sets at an exercise. Someone who wants them adds the
+  exercise to the Warm-up section.
 
 Tests: `WarmupFlowTest`, `HistoryFingerprintTest`, `StatsFromHistoryCasesTest`, `ExerciseDetail.warmup.test.jsx`,
-`lib/warmup.test.js`, `parity-warmup.spec.ts`.
+`lib/warmup.test.js`, `parity-warmup.spec.ts`, `warmup-while-saving.spec.ts`.
 
 ## A workout's time zone (`workout_sessions.time_zone`, V205)
 
@@ -252,10 +266,8 @@ Full narrative: `docs/architecture/data-model.md`, "Muscles worked".
 
 Full narrative: `docs/architecture/data-model.md`, "How-to videos".
 
-- **Library exercises only, and rows arrive by MIGRATION**, generated from a reviewed CSV in
-  `docs/exercise-videos/` by `scripts/video-migration.mjs`. There is no API that writes the table.
-  Every read requires `account_id IS NULL`; `ExerciseVideoTest` fails if a household exercise's row
-  is ever sent. `LibraryExerciseVideosTest` fails if the migrated rows differ from the CSVs, so add a
+- **A library exercise's row arrives by MIGRATION**, generated from a reviewed CSV in
+  `docs/exercise-videos/` by `scripts/video-migration.mjs`. No API changes one. `LibraryExerciseVideosTest` fails if the migrated rows differ from the CSVs, so add a
   CSV and regenerate; never hand-write a video migration. That folder's README records how each
   batch was found and checked.
 - **An id, never a URL**, on the DTO and in the table (`CK_exercise_videos_video_id`). The client
@@ -263,7 +275,40 @@ Full narrative: `docs/architecture/data-model.md`, "How-to videos".
 - **`ExerciseVideoChecker` hides and restores on a DEFINITE answer only** (oEmbed 200 -> active;
   400/401/403/404 -> unavailable). Anything else changes nothing, so a YouTube outage cannot hide
   every video. It never deletes a row.
-- **Resolved once per list call** (`ExerciseVideoRepository.activeByExercise`), like muscles.
+- **Resolved once per list call** (`ExerciseVideoRepository.forAccount`), like muscles.
+
+## A household's own how-to videos, and what travels with a shared exercise (V228 to V231)
+
+Nate, 2026-12-28: a creator makes an exercise with a how-to video, puts it in a routine and a program and shares it, and
+"whenever others add that routine to their account, all of that should function", also after "the creator later updating
+it". Before this, a copy got an exercise's name, picture and muscles once, and never a later change.
+
+- **A pasted link is looked up before it is saved** (`POST /api/exercises/video-lookup`), so it can be played first, and
+  asked about again on the save, outside any transaction. Kept: the id, the start, the channel's name, and `is_tall`
+  (V228). Asked in the `/shorts/` form, because YouTube gives a Short's own shape only there. A members-only video passes
+  the look-up although the player refuses it: that is why it is played before Save.
+- **Who may**: `EDIT_ANY_SHARED_RESOURCE`, because everyone who has the exercise sees it. Narrower than its picture,
+  which whoever added it may change. Free on every plan: YouTube doesn't allow charging to watch.
+- **Links, not uploads**, so nothing of anybody's is stored or copied.
+- **`exercise_sources` (V229) is a table, not a column on `exercises`**: a column would move every `row_version` and make
+  every device read its History again, as for pictures.
+  - `follows`: Add made it. An update brings the creator's picture, muscles, load type and video, a removal included.
+  - `fills`: the person had it already. Only an empty picture or video is filled, and only by someone who may change it.
+    An exercise from before V229 has no row and reads as this.
+  - `own`: the person changed it since, so it is theirs. Any change to it but its name does this.
+- **What an update says and what it does are one answer** (`ExerciseComparison`), as the steps' are (`RoutineChanges`). An
+  exercise's change moves every routine and program that uses it on by one version (`RoutineVersions`), without marking a
+  copy as edited.
+- **A creator's video that can't be played now is no change**: it may be back tomorrow, and an update must not take a
+  working one away.
+- **The shared page shows no video**, and `SharedRoutineDto` is as it was: a stranger with a link gets no player.
+- **Reports**: "Report this video" is under a video whose row says it came with a share (`video_from_share`), and "Report
+  this routine" on the shared page. Both open Contact us filled in. The answers are `turned_off_videos` (V230) and
+  `accounts.sharing_off` (V231), both in the admin portal.
+- **The AI connector never gets a household's video**, only the library's (`HuddleMcpTools.exerciseInfo`).
+- **Left out: YouTube's made-for-kids status.** YouTube asks an app that embeds to look it up and switch tracking off for
+  those videos. It needs a Google API key and a stored value; the player is already the no-cookie one, and Huddle keeps
+  no record of who played what.
 
 ## Search aliases (`exercise_aliases`, V95/V96)
 
@@ -470,11 +515,21 @@ and the Log picker's quick-start block, and their current program at the bottom.
   couldn't see it; it doubled the list's database time in 2.5, and
   `theSearchForThePersonsRoutinesRunsOnce` fails if it comes back. The ids are bounded by the
   routines-per-person limit, far below SQL Server's 2,100 parameters.
-  **The search itself is three, joined by UNION**: the person's own, the household's Family routines,
-  and (where people can't see each other) the Family routines they made. As ORs of one WHERE, no index
-  answers it, and once the tables grew SQL Server scanned `routines`, `routine_exercises` and `people`
-  whole for every list (measured with 12,000 routines: 13 ms of database time for a list of six, under
-  3 ms since). `theSearchSeeksThePersonsOwnRows` fills the tables and fails on a scan.
+  **The search itself is two, joined by UNION**: the person's own, and either the household's Family
+  routines or (where people can't see each other) the Family routines they made. As ORs of one WHERE, no
+  index answers it, and once the tables grew SQL Server scanned `routines`, `routine_exercises` and
+  `people` whole for every list (measured with 12,000 routines: 13 ms of database time for a list of six,
+  under 3 ms since). The two kinds of household have a statement each: as one with a switch, whichever
+  asked first left the other a plan that scanned.
+  **Each statement says how to join** (`LOOP JOIN`, and `FORCESEEK` on the table joined to). SQL Server
+  keeps the plan it made for whoever asked first, and both mistakes were seen on 2026-12-28. For somebody
+  with next to no targets it expected one row and read `routine_step_target_sets` whole; the same plan then
+  read it whole 240 times for a list of 30 routines. In lower's Query Store that one statement took 748
+  seconds in an hour, and eight phones opening the list waited 21 seconds each. For a long list it went the
+  other way and read everybody's alternatives or targets once. The runs count (`tallyByRoutine`) read every
+  set the person had ever logged, runs or not, so it seeks by run now.
+  `everyStatementReadsOnlyWhatIsInTheList` fills the tables, asks for a short list first and then a long
+  one, and fails on any scan.
 - **The order is `sort_order`, then `id`** (`findListedFor`). The `id` tiebreak is defensive, and
   it is also a **test hazard**: while a list is still in creation order, `id` ascends in the same
   direction as `sort_order`, so an assertion over a freshly-created list passes just as happily
@@ -576,6 +631,29 @@ dialog that held the routine, the search and its results in one scrolling panel 
 - **New routine over an unsaved NEW routine asks** ("Discard changes?"), like Edit on another
   routine; Cancel keeps it for the Unsaved changes card's Continue. The Log tab's "Start a routine"
   list marks a routine with unsaved edits ("Unsaved edits"), because starting it runs the saved one.
+- **"Save as a routine"** (Nate, 2026-12-27: "I like this ... In the end workout card?") opens the builder with a
+  workout already in it. `workoutDraft.js#draftFromWorkout` makes the draft: each exercise once, in the order it
+  was first logged, with how many sets were done, named after `suggestedType` ("Lower body", then "Lower body 2").
+  - Self-paced, not the weights and reps. A target stays put, so Log would keep opening at that day's numbers after
+    the person had passed them; a step without one fills in last time's.
+  - Timed, the weights come along as the person's own targets, one a round where the sets differed: the timed player
+    fills in nothing, so the first time through would show no weight that Huddle knows. Never the reps. They sit
+    beside the draft's rows (`workoutWeights`), so the Timed switch puts them on and takes them off again, and a
+    target somebody typed stands (`routineDraft.js#setDraftTimed`). Nobody else in the household gets them.
+  - From the end-workout card ("End and save as a routine") only where no set was logged in a routine, and only
+    when the device can list the whole workout (its History loaded). It ends the workout like any End, then
+    `SessionBar` opens the builder in place of the household question, the rating ask and the forced update.
+  - **"Do it again"** (Nate, 2026-12-27) is the same draft from the Log page's shelf: `DoItAgainPage` draws the last
+    workout as the routine it would be, self-paced, with Start and Edit. Start saves it, then starts the saved one, and
+    replaces its own page in the history so Back can't save it twice. Edit opens the builder, in every mode.
+  - From History, a workout's ⋯, on every workout for whoever may write that person: one done in a routine can
+    have had more in it. Always the whole workout, a search or not.
+  - An unsaved routine is asked about first (`useOpenBuilder#openDraft`). Cancel keeps the draft, as for any new
+    routine: with no signal, saving later is the point.
+  - An exercise made offline is in the draft under its device id. The builder swaps in the real one when it
+    lands, and Save waits for it (`withSavedExercises`).
+  - An exercise deleted since is left out, and a toast names it.
+  - `parity-save-as-routine.spec.ts`.
 - **Each step shows the exercise's picture** (`ExerciseThumb` at 38px since the compact rows, between grip and
   name, so the row is no taller; Nate, 2026-12-04). **Look exercises up with the CATALOG row
   winning** over the person's own list: a `PersonExerciseDto` carries no `imageKey` and no muscles,
@@ -704,15 +782,33 @@ timed and cardio steps in routines", Phase 2.
 - **`routine_step_targets` is the ONE home for targets, on every routine, and `RoutineTargets` the
   one class that writes them (`PersonService.remove`'s cleanup aside)** (creator's, trainer
   programs' and everyone else's). `routine_exercises`' old target columns were copied in once by
-  V139. Only `target_reps` is in use again, as `RoutineExercise.sharedReps`; don't read the others. `person_id` is a soft reference
+  V139. Only `target_reps` is in use again, as the first set of the plan (below); don't read the others. `person_id` is a soft reference
   (no FK: the step cascades, and `people` already reaches routines another way), so
   `PersonService.remove` deletes a removed person's targets itself.
-- **The DTO's target is the requesting person's effective target**: their own (`ownTarget: true`),
-  else on a family routine the step's `sharedReps` and never a weight (the plan's "Targets
-  someone hasn't set"). `sharedReps` follows its maker's own saves (`RoutineTargets#shareReps`); on a
-  step somebody else adds, they start as that person's. On the step because the maker may be a login
-  with no targets of its own, or be gone. The Log screen's Target line reads it unchanged, so every build shows each
-  person their own.
+- **The DTO's target is the requesting person's own** (`ownTarget: true`), else on a family routine the first reps of
+  the plan and never a weight, which is all a build from before plans reads.
+- **A plan's sets and reps (V226, V227; Nate, 2026-12-28: "Yes, show them as the target").** A family member, and
+  whoever added a routine or program from a link or Explore, aims for what its maker planned. Before, somebody with no
+  targets saw none, and a creator wrote "3 x 8" in the step note.
+  - **Where.** `PlanTarget` (a number of sets, and each set's reps or range, one entry where they are alike) on the
+    step: `routine_exercises.target_set_count`, `target_reps` and `target_reps_max` for the first set,
+    `routine_exercise_sets` for the later ones. A program's week: `program_workout_plan`. On the step, not the maker's
+    rows, because the maker may be a login with no targets, or be gone. **No weight column, on purpose.**
+  - **What moves it.** Saving the routine, or program, by whoever plans it (`PlanTarget#after`): numbers they now have
+    are the plan's, ones they took away leave it, ones they never had are left alone. Never `saveTargets`, a suggested
+    weight or "one more rep": those are a person's own progress. A step somebody adds is planned by them.
+  - **A copy keeps its creator's plan** under the person's own numbers, until they pass it on: a copy that is Family,
+    shared or in a shared program is planned by its owner. Builders say whose it is by comparing
+    (`planTargets.js#planBeneath`), so clearing your own shows the creator's again.
+  - **Links.** `routines.share_has_targets` says whether a link shows them. A link from before V226, or made by an app
+    whose sheet says they stay behind, never starts to: its sharer was told so. The app asks with `?targets=true`. The
+    creator can stop sharing and share again, which also offers them to whoever has a copy. A program's link always does.
+  - **Updates.** A change in the numbers alone moves `version` (`markPlanChanged`) without marking a copy as edited.
+  - **In the app** `utils/planTargets.js` puts them on the step with `planTarget`, and everything downstream reads a
+    Target. The exceptions are all about not passing them off as done: Log starts at last time (`openingTarget`), the
+    Watch is sent `reps: null` in `aims` where there is one, the timed player keeps them in `target.plan` so the review
+    asks (an older follower's too), and nothing offers more than them.
+  - A run still records only what was the person's own (`routine_run_targets`).
 - **A different target each round (V176, `routine_step_target_sets`).** One row per later round:
   `step_target_id`, `position` (2 and up; "position", not "round", because a self-paced step's sets can
   use the same rows), and a weight, reps, both or neither. Having any is what "different each round"
@@ -734,6 +830,12 @@ timed and cardio steps in routines", Phase 2.
   save `targetSetCount` null keeps what is there (a build that doesn't know it) and 0 takes it off; the
   limit is 20. A target may be a number of sets alone. Sets that differ are V176's rows, one per set.
   Turning a routine Timed keeps the number unread, so turning it back loses nothing.
+- **A range of reps (V221, `target_reps_max`).** On the four tables that hold a target: `routine_step_targets`,
+  `routine_step_target_sets`, `routine_run_targets` and, for a family routine's shared reps, `routine_exercises`.
+  `program_workout_targets` (V223) was made with it. `target_reps` stays the bottom of
+  it, which is what an older app shows, opens a set at and sends back; it leaves the top as it was unless it changed the
+  reps. A top that isn't above the bottom is no range. "Try 162.5 lb" waits for the TOP in every set, then starts at the
+  bottom again: climbing the range is what it is for.
 - **The target as it was on the day (V181, `routine_run_targets`).** A plan is edited in place, so "did they
   hit it?" can't be asked later without this. `RoutineTargets` copies the person's own targets
   for every step, one row per set planned, once, when the run opens. Written from the start, read by nothing yet: the trainer's
@@ -800,7 +902,8 @@ be kept in step by hand. Three things, each with one owner:
 
 - **The list is the routine's** (`routine_step_alternatives`, V182): exercises in order, each with a short note
   ("No bar needed"). It is content, so it is in `contentOf`, goes with copies and links, and a creator's change to
-  it is offered to copies like any other. Null in a save is a build that doesn't know them, and keeps them.
+  it is offered to copies like any other. Whoever does the alternative sees its note in place of the step's, which
+  describes another exercise; one without a note keeps the step's (`noteFor`). Null in a save is a build that doesn't know them, and keeps them.
 - **The choice is the person's** (`routine_step_choices`, V183), used every time until they change it; no row is the
   step's own exercise. `PUT /api/people/{id}/routines/{id}/steps/{id}/choice` is its only way in and `RoutineChoices` its only
   writer. It may be ANY exercise they can use, not only a listed one. Taking an alternative off the routine leaves whoever does it
@@ -823,11 +926,20 @@ as written. What a person chose is in new fields beside them (`alternatives`, `c
 not the player, where the clock is running) also queues the choice, through the ordinary outbox, so it works with
 no signal. It is queued in the same tap: the page may be gone a moment later.
 
-Not built: swaps from the Watch into a step's record of the day (`routine_run_targets` still holds the step's own
+Not built: a swap in the step's record of the day (`routine_run_targets` still holds the step's own
 target), alternatives over the AI connector, one choice for a whole multi-week program.
 
 Pinned by `parity-step-alternatives.spec.ts` (every mode), `family-step-alternatives.spec.ts`,
 `stepAlternatives.test.js` and `stepChoice.test.js`.
+
+### Replacing an exercise (Nate, 2026-12-28)
+
+"Replace" on an exercise's sheet in the builder puts another one in its place. Before it, changing a move was Remove, Add
+exercises, find it and drag it up from the end, and its time, note and targets were gone. The step's place, circuit, time,
+rest, note and alternatives stay. The person's targets follow the rule for an alternative (`targetInstead`): sets and
+reps carry, the weight never, and only the sets between a hold and reps. It is saved as a NEW step (no id), so in a
+family routine other people's targets and choices for the old exercise go with the old step. Swap is for one day; an
+alternative is a choice for each person; Replace changes the routine.
 
 ## Runs done together (phase 2b, V141)
 
@@ -909,7 +1021,8 @@ timed and cardio steps in routines", Phase 3.
   so the builder, the Routines list, the start and the Log screen can never disagree.
 - **The step note is a FOURTH note concept**, so it is always labelled "Step note", never just
   "Note" (`coaching.md`'s note table): one step of one routine, written by whoever manages it,
-  shown to everyone doing that step.
+  shown to everyone doing that step. In both kinds of routine since 2026-12-28 (Nate): the player's pill, or a
+  box of its own above the numbers on Log (`ExerciseDetail`, `stepNote`).
 
 ## Timed routines: the review and save (phase 5, V144-V146, V148)
 
@@ -957,9 +1070,8 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
   bodyweight or timed exercise, else not recorded. **Never their last set** (Nate, Dec 11, after
   TestFlight: filling numbers in from History "is more hurtful than helpful"; `lastSetOn` was
   removed). Never another person's
-  target, and never the creator's reps a family routine hands someone with none (`ownTarget: false`):
-  `playSteps.js` drops those, so the player shows nothing for that person (Duet run, Dec 8: Max was
-  saved Nate's 10 reps and earned a PR for them).
+  target, and never the plan's reps: `playSteps.js` keeps those apart (`target.plan`), so the player shows
+  them and the review asks (Duet run, Dec 8: Max was saved Nate's 10 reps and earned a PR for them).
 - **An unknown number is MARKED, never required (the review hand-off, Nate, Dec 11).** Save always
   saves: a round left with no weight saves weight 0 + `weightNotRecorded`, with no reps reps 0 +
   `repsNotRecorded` (`timedReview.js#rowSet`). Never a plain 0 for an unknown (a failed set, or
@@ -997,13 +1109,17 @@ Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design
 - **The total is one rule** (`timedSteps.js#routineTotal`): Warm-up + rounds x (Workout steps +
   their rests) + (rounds - 1) x round rest + Cool-down; an untimed step counts every time it plays
   (Nate, Dec 13); until ready adds no time and says "rests until ready". The builder's bar and the Routines list use it.
-- **Rounds and sections show only on a Timed routine** (Nate, Dec 13). A standard routine keeps
-  whatever it already has, hidden, and turning Timed off hides them again without clearing them.
+- **Rounds show only on a Timed routine** (Nate, Dec 13). A standard routine keeps the ones it has,
+  hidden, and turning Timed off hides them again without clearing them. **Its warm-up and cool-down show on
+  both** (Nate, 2026-12-28; hidden with the rounds before that): headings in the builder and on the routine's
+  page, while Log goes through the exercises in the same order as ever.
+  The ways in are the same for both: the choice at the top of Add exercises, and More options (Nate chose
+  this over an "Add" row for each on the page).
 - **The Family switch's absence is explained**: where members can't see each other
   (`membersSeeEveryone === false`), the builder says "Family routines need {Member} privacy set to
   Shared" instead of the switch silently missing.
-- **A family routine's own targets never show the creator's numbers**: no placeholder, and the hint
-  says the player shows a dash until you set your own (matches the player).
+- **The builder's boxes show the plan's sets and reps** where a person has none, with a line saying they are the
+  plan's. A weight typed beside them leaves them so; typing over the reps makes the whole target theirs.
 - **The player expands rounds into one step per round** (`playSteps.js`, the player hand-off), so
   each round is its own row in the review, its own set and its own idempotency key.
 - **`api/routines.js` names every field it sends** (`routineBody`): a new request field must be
@@ -1012,7 +1128,7 @@ Full narrative: `docs/architecture/data-model.md`, "Rounds and sections". Design
 - **Builder UI** (the hand-off, adjusted with Nate on Dec 9): the settings (name with no label,
   Family, Timed, Rounds in matching boxes) sit on the page under a hairline, with no card; compact
   rows (grip, picture, name, summary, chevron), one container per section under a bare heading
-  (no "Plays once"), the repeating Workout in an accent box with "Repeats N times" and the round
+  (no "Plays once"), the repeating Workout in an accent box headed "Circuit" and "N rounds" (exercises on their own are plain rows, `timedSteps.js#isLoose`) and the round
   rest at its foot; the step editor is a bottom sheet holding Remove (with an Undo toast,
   `showToast`'s `action`); the add screen picks Warm-up / Workout / Cool-down and always opens on
   Workout; a step crosses a heading by drag or one grip arrow press (`moveRowByOne`), and with headings
@@ -1178,3 +1294,32 @@ Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
   10,000 an hour overall, IP from `ClientIpResolver`), and Add 30 per login per hour. Both answer 429.
   The per-IP number is `app.rate-limit.shared-routine-views-per-ip-per10-min`, raised in the local
   profile (every phone on a home network is one address there).
+
+## Cover photos (V232-V234, Dec 28, 2026)
+
+A creator's photo across the top of a routine's or program's Explore card and page. Plan:
+https://claude.ai/artifact/Dr8TR9o4TLCf5SkWdmcm78.
+
+- **Who:** only a login a `creators` row names (`Covers#mayAdd`, sent as `canAddCover`), on its own routines and
+  programs. Today that is Huddle's. Outside creators wait for the terms, Report and the upload confirmation. The
+  editor is on the web only (`coverMenu.js` says why); everyone sees the photos, on the web and in the app.
+- **Framed once, room for more.** Nate, Dec 28: "go with your recommendation on the cover photos, and for you to
+  build it in a way that would make it easy to change to multiple different framings if we needed that flexibility in the
+  future". So the uploaded photo is never cropped, `creator_photo_framings` holds a row per photo and place, and every
+  place reads its own or `ALL`. To give a place its own framing: name it (`<CoverPicture place="…">`), and let the
+  editor save it. No migration, no new upload. Every place is 16:9 now, so the editor's card is exactly what shows.
+- **What Huddle's own seven covers taught** (Dec 28, added by hand in a browser, as Nate will): a photo that already
+  has the cover's shape can't be dragged until it's zoomed, so the hint says to zoom first; Save sits in the sheet's
+  foot, because a laptop's window is shorter than the sheet; and nothing moves while saving.
+- **What is stored:** `CoverImages` opens the JPEG (at most 3000 px a side, one at a time: production has half a CPU)
+  and writes two files of its own, 2000 and 600 wide, with nothing of the original but its pixels, so no location or
+  camera details. `AzurePhotoStore` puts them in the environment's storage account (`app.photos`, made by
+  `worktrac-deploy`'s `infra/backend.bicep`); locally they are in `backend/target/photos`. No storage set up means
+  `canAddCover` is false and no cover is sent.
+- **A photo row never changes.** A new photo or framing is a new row with files of its own, because a copy points at
+  the row it was given. `UnusedPhotos` deletes, daily, what nothing has pointed at for a day.
+- **Copies** hold the photo in a gallery row of their own with `shown = 0`, which Explore never reads. Add and "Update
+  my copy" set it; "Keep mine" leaves it; the creator deleting, stopping or removing takes it from nobody. Only the
+  creator's own routine gives its photo out by link: a copy shared on shows drawings.
+- **Older apps** ignore the new fields. When only the photo changed, they open an update that lists nothing and can
+  still take it.

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
-import { returningToSharedRoutine, takeAfterSignIn } from '../lib/afterSignIn';
+import { returningToSharedLink, takeAfterSignIn } from '../lib/afterSignIn';
 import { errorBannerStyle, inputStyle, primaryButtonStyle } from '../components/auth/authStyles';
 import Spinner from '../components/shared/Spinner';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
@@ -38,6 +38,7 @@ export default function ConfirmEmailPage() {
     navigate(`/register${plan}`, {
       replace: true,
       state: {
+        fromWelcome: location.state?.fromWelcome === true,
         startOver: {
           email,
           personName: location.state?.personName ?? '',
@@ -95,7 +96,7 @@ export default function ConfirmEmailPage() {
     const attempt = begin();
     const { isCurrent } = attempt;
     try {
-      await confirmEmail({ email, code: trimmedCode });
+      await confirmEmail({ email, code: trimmedCode, signUpKey: location.state?.signUpKey });
       rememberSignInMethod('password'); // a password registration, now signed in
       if (isCurrent()) await attempt.settled();
       // Even when abandoned from the overlay: the account exists and the session is live, so the
@@ -126,7 +127,7 @@ export default function ConfirmEmailPage() {
     } else {
       // Arrived from a routine shared by link: back to it, with the welcome held until it is added
       // (Duet loop 2, C; AppShell lifts the hold once they leave that page).
-      if (returningToSharedRoutine()) deferOnboarding();
+      if (returningToSharedLink()) deferOnboarding();
       navigate(takeAfterSignIn());
     }
   }
@@ -166,11 +167,7 @@ export default function ConfirmEmailPage() {
     >
       <AuthScene />
       {submitting && (
-        // A Pro arrival's account is an "Account", like RegisterPage's and SocialSignIn's wording.
-        <SigningInOverlay
-          label={wantsPlan === 'PRO' ? 'Creating your account…' : 'Creating your household…'}
-          onAbandon={abandon}
-        />
+        <SigningInOverlay label="Creating your account…" onAbandon={abandon} />
       )}
       <form
         ref={formRef}

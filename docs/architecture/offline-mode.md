@@ -35,8 +35,8 @@
   scope (`OUTBOX_SCOPE_ID`) so queued writes replay strictly serially, in enqueue order, on
   reconnect (an exercise-create replays before a set logged against its temp id, and an edit
   queued against a still-syncing set replays after the create it depends on — see the two
-  Resolved Incidents below for the mechanism this guarantee depends on). Persisted to
-  its own IndexedDB key (`worktrac-outbox:<accountId>`) — deliberately separate from the query
+  Resolved Incidents below for the mechanism this guarantee depends on). Each is persisted in
+  an IndexedDB record of its own (`worktrac-write:<account>:<login>:<writeId>`) — deliberately separate from the query
   cache's persister, so neither the query cache's `maxAge` nor an app-update `buster` bump
   can ever silently drop a queued write. Every write carries a client-generated idempotency key
   so a replay (or a retried/duplicated dispatch) can't double-insert; delete-set treats a replay
