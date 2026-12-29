@@ -1302,7 +1302,7 @@ function StepEditor({
         </Button>
       )}
       <div className="step-editor-buttons">
-        {timed && !locked && (
+        {!locked && (
           <Button variant="secondary" onClick={() => onDuplicate(row.key)} aria-label={`Duplicate: ${position}`}>
             Duplicate
           </Button>

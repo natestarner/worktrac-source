@@ -884,6 +884,16 @@ describe('RoutineBuilder: timed routines', () => {
     expect(original).toMatchObject({ exerciseId: 5, stepMode: 'countdown', durationSeconds: 360, restAfterSeconds: 60, note: 'Easy pace' });
   });
 
+  it('Duplicate is there on a self-paced routine too, the targets copied', async () => {
+    renderAt('/app/routines/9/edit');
+    openStep('Barbell Bench Press (1 of 2)');
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate: Barbell Bench Press (1 of 2)' }));
+    expect(stepNames()).toEqual(['Barbell Bench Press', 'Barbell Bench Press', 'Dumbbell Curl']);
+    const request = await savedRequest();
+    expect(request.exercises[1]).toMatchObject({ exerciseId: 1, targetWeight: 185, targetReps: 5 });
+    expect(request.exercises[1]).not.toHaveProperty('id');
+  });
+
   it('turning Timed off hides the settings and keeps them', async () => {
     withTimedAccess();
     renderAt('/app/routines/20/edit');
@@ -1351,6 +1361,15 @@ describe('RoutineBuilder: circuits', () => {
       { id: 5, name: 'Heavy', rounds: 3 },
       { id: 6, name: null, rounds: 3, oneAtATime: false },
     ]);
+  });
+
+  it('duplicates a circuit in a self-paced routine too, right below it', async () => {
+    open({ ...two, routineType: 'standard' });
+    press('Edit Strength, 3 rounds');
+    press('Duplicate', within(screen.getByRole('dialog', { name: 'Strength' })));
+    const request = await saved();
+    expect(request.circuits.map((c) => [c.name, c.rounds])).toEqual([['Strength', 3], [null, 3], [null, 2]]);
+    expect(request.exercises.map((e) => [e.exerciseId, e.circuit])).toEqual([[1, 0], [2, 0], [1, 1], [2, 1], [3, 2], [4, 2]]);
   });
 
   it('renames a circuit in the sheet’s title, and goes back to its own name when emptied', () => {

@@ -33,6 +33,7 @@ import {
   savedSummary,
   setEveryWeight,
   setsToSave,
+  setsToSaveText,
   shownReps,
   shownSeconds,
   shownWeight,
@@ -276,7 +277,7 @@ export default function TimedReview() {
       setLastTab?.(LOG_PATH);
     }
     navigate(LOG_PATH);
-    const gaps = missing > 0 ? `${plural(missing, 'line was', 'lines were')} saved without all their numbers.` : '';
+    const gaps = missing > 0 ? `${missing === 1 ? '1 line was saved without all its' : `${missing} lines were saved without all their`} numbers.` : '';
     if (you) {
       // Routine complete: the routine's end question (Phase 1's finish), counted on exercises.
       const { done, total, skipped } = savedSummary(you.lines);
@@ -293,7 +294,7 @@ export default function TimedReview() {
           status: [
             `${done} of ${total} done`,
             skipped > 0 ? `${skipped} skipped` : null,
-            missing > 0 ? `${missing} without all their numbers` : null,
+            missing > 0 ? `${missing} without all ${missing === 1 ? 'its' : 'their'} numbers` : null,
           ]
             .filter(Boolean)
             .join(' · '),
@@ -437,7 +438,7 @@ export default function TimedReview() {
 
       <footer className="routine-builder-bar review-bar">
         <div className="routine-builder-total">
-          <strong>{setCount > 0 ? plural(setCount, 'set', 'sets') : 'No sets to save'}</strong>
+          <strong>{setsToSaveText(reviewPeople.flatMap((p) => linesOf(p.personId))) || 'No sets to save'}</strong>
           <span>
             {missing > 0
               ? 'Blanks are fine to leave'

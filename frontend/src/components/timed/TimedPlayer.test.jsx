@@ -530,6 +530,21 @@ describe('TimedPlayer', () => {
     expect([0, 1, 2, 4].map(leftAt)).toEqual(['3 steps left', '3 steps left', '2 steps left', 'Last step']);
   });
 
+  // 40 seconds of plank in a list done at your own pace read "Under 1 min left" with most of it to go.
+  it('counts the steps left when under a minute is timed and others have no time', () => {
+    const untimed = { ...STEPS[1], restAfterSeconds: 0 };
+    const plank = { ...STEPS[0], stepId: 9, durationSeconds: 40, restAfterSeconds: 0 };
+    const leftAt = (steps, seg) => {
+      setRun(runAt(seg, 1_000, { steps }));
+      const { unmount } = mount();
+      const text = document.querySelector('.player-progress-left').textContent;
+      unmount();
+      return text;
+    };
+    expect(leftAt([untimed, { ...untimed, stepId: 3 }, plank], 1)).toBe('3 steps left');
+    expect(leftAt([plank], 1)).toBe('Under 1 min left');
+  });
+
   it('asks once before ending', () => {
     setRun(runAt(1, 6_000));
     mount();

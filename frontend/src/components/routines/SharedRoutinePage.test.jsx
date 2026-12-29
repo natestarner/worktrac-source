@@ -94,6 +94,15 @@ describe('SharedRoutinePage', () => {
       expect(sessionStorage.getItem('huddle-after-sign-in')).toBe('/r/AbCdE12345');
     });
 
+    it('says what Huddle runs by the kind of routine it is', () => {
+      const { unmount } = renderAt('/r/AbCdE12345');
+      expect(screen.getByText(/run routines like this one/)).toBeInTheDocument();
+      unmount();
+      useSharedRoutine.mockReturnValue(read({ routine: { ...PUSH, routineType: 'timed' } }));
+      renderAt('/r/AbCdE12345');
+      expect(screen.getByText(/run timed routines like this one/)).toBeInTheDocument();
+    });
+
     it('can be reported by email, naming the link', () => {
       renderAt('/r/AbCdE12345');
       const href = decodeURIComponent(screen.getByRole('link', { name: 'Report this routine' }).getAttribute('href'));
