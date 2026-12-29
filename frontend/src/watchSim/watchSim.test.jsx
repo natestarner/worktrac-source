@@ -86,7 +86,8 @@ vi.mock('../lib/haptics', () => ({ tryHaptic: () => {} }));
 vi.mock('../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => true }) }));
 vi.mock('../hooks/useRoutines', async () => {
   const { ROUTINES } = await import('./world');
-  const value = { routines: ROUTINES };
+  const { routinesAnswer } = await import('../test/mockRoutines');
+  const value = routinesAnswer({ routines: ROUTINES });
   return { useRoutines: () => value };
 });
 vi.mock('../hooks/useExercises', async () => {
