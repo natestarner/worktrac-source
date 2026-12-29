@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
-import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
+import { addEmptyCircuit, addExercisesToRoutine, dragIntoCircuit, routineBuilder, startNewRoutine } from './support/exercises';
 import { chooseFromRoutineMenu } from './support/routineCards';
 
 // The foot of the Workout's box, whose spaces inside a phrase don't break.
@@ -28,12 +28,13 @@ test.describe('Routine rounds and sections', () => {
     await expect(builder.getByRole('group', { name: 'Warm-up' })).toBeVisible();
     await expect(builder.getByRole('group', { name: 'Cool-down' })).toBeVisible();
 
-    // Three rounds: the Workout becomes a circuit, and its foot opens every time in it, the rest between rounds too.
-    await builder.getByRole('button', { name: 'Repeat as a circuit' }).click();
-    const workout = builder.getByRole('group', { name: 'Circuit', exact: true });
+    // Three rounds: two exercises are a superset, timed too, and its foot opens every time in it, the rest between rounds too.
+    await addEmptyCircuit(page);
+    await dragIntoCircuit(page, 'Plank', 'Run');
+    const workout = builder.getByRole('group', { name: 'Superset', exact: true });
     await expect(workout.getByText('3 rounds')).toBeVisible();
     await workout.getByRole('button', { name: /^Timing/ }).click();
-    const box = page.getByRole('dialog', { name: 'Circuit' });
+    const box = page.getByRole('dialog', { name: 'Superset' });
     await box.getByRole('button', { name: /^Rest between rounds/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Rest between rounds' });
     await sheet.getByRole('button', { name: 'Until ready', exact: true }).click();

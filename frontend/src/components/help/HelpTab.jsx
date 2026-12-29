@@ -751,10 +751,11 @@ export default function HelpTab() {
 
         <h3 className="help-h3">How to do a superset</h3>
         <p>
-          A superset is two exercises back to back, then a rest. A circuit is the same with more exercises. In the
-          builder, open an exercise and tap <T>Superset with</T> the one next to it, or tap{' '}
-          <T>More options</T> and <T>Superset/circuit</T>, then tick the exercises. To add one more later, open it and
-          tap <T>Superset/circuit</T>, or drag it in. The number at the top of the
+          A superset is two exercises back to back, then a rest. A circuit is the same with three or more, and Huddle
+          names yours by how many it has. In the
+          builder, tap <T>More options</T> and <T>Superset/circuit</T>. That puts an empty one in the workout: tap
+          its <T>Add exercises</T>, or drag in exercises you already have. If dragging is awkward, open the exercise and
+          tap <T>Superset/circuit</T> to say where it goes. The number at the top of the
           group is how many times you go around it, so three rounds is three sets of each. Tap the group&rsquo;s
           name to <T>Ungroup</T> it, or to give it a name of your own with the pencil beside its title.
         </p>
@@ -773,7 +774,7 @@ export default function HelpTab() {
         <h3 className="help-h3">Replacing an exercise</h3>
         <p>
           To put a different exercise in a routine for good, open the old one in the builder and tap{' '}
-          <T>Replace</T>. The new one takes its place, in the same circuit, with the same time, rest, note and
+          <T>Replace</T>. The new one takes its place, in the same superset or circuit, with the same time, rest, note and
           alternatives. Your sets and reps stay, but not the weight, and between a hold and reps only the sets
           stay. In a Family routine, everyone else sets their own targets again. To change it for one day only,
           use <T>Swap</T> while you do the routine, below.
@@ -972,16 +973,17 @@ export default function HelpTab() {
             A warm-up and a cool-down play once, before and after the workout, however many rounds it has.
           </p>
           <p>
-            To go around several exercises, tap <T>Repeat as a circuit</T> under the list. A workout can have several{' '}
-            <strong>circuits</strong>, each with its own exercises, rounds and rests, such as three rounds of strength and
-            then two of core: tap <T>Add a circuit</T>, or open an exercise and tap <T>Start a new circuit here</T> to split
-            one. Tap a circuit&rsquo;s name to rename it (the pencil beside its title), move it, duplicate it or remove it,
-            and the line between two circuits to rest there. <T>Ungroup</T>, in the same place, takes the circuit away and
-            keeps its exercises.
+            To go around several exercises, tap <T>More options</T> and <T>Superset/circuit</T>. That puts an empty one in
+            the workout: tap its <T>Add exercises</T>, or drag in exercises you already have. Two exercises are a{' '}
+            <strong>superset</strong>, three or more a <strong>circuit</strong>. A workout can have several, each with its
+            own exercises, rounds and rests, such as three rounds of strength and then two of core: add another the same
+            way. Tap one&rsquo;s name to rename it (the pencil beside its title), move it, duplicate it or remove it, and
+            the line between two of them to rest there. <T>Ungroup</T>, in the same place, takes the group away and keeps
+            its exercises.
           </p>
           <p>
-            An exercise doesn&rsquo;t have to be in a circuit. On its own it is a plain row, before, between or after your
-            circuits: drag it there, open it and tap <T>Circuit</T>, or tap <T>Add exercises</T> under the last circuit. Open it to
+            An exercise doesn&rsquo;t have to be in one. On its own it is a plain row, before, between or after them: drag it
+            there, open it and tap <T>Superset/circuit</T>, or tap <T>Add exercises</T> under the last one. Open it to
             do it for several <T>Sets</T>, with a rest between them: all its sets, then the next exercise.
           </p>
           <p>
@@ -991,7 +993,7 @@ export default function HelpTab() {
             numbers.
           </p>
           <p>
-            Going heavier as you go? In a circuit with two or more rounds, open a step and turn on{' '}
+            Going heavier as you go? In a superset or circuit with two or more rounds, open a step and turn on{' '}
             <T>Different weight and reps each round</T>. Each round gets its own line, and the player shows the right
             one when you get there. Turn it off and every round uses round 1&rsquo;s numbers.
           </p>
@@ -1011,7 +1013,7 @@ export default function HelpTab() {
             pauses it. If a Countdown has no time, starting asks once first and runs that step as Until done.
           </p>
           <p>
-            The bar at the top shows the warm-up, each round (or each circuit, when there are several) and the
+            The bar at the top shows the warm-up, each round (or each superset and circuit, when there are several) and the
             cool-down, filling as you go, with your time so far and what&rsquo;s left. Above it is where you are, such as{' '}
             &ldquo;Circuit 1 &middot; Round 2 of 3&rdquo;. Tap it to see the whole routine; it&rsquo;s there to read, so use{' '}
             <T>Skip</T> or <T>Back</T> to move. When the workout repeats, each picture there counts the rounds
