@@ -41,6 +41,20 @@ export async function showLiveActivity(content, ahead = []) {
   }
 }
 
+/**
+ * Hands over the card of every part of a routine (liveActivityContent.js#routineCards) as text, or null for none: what
+ * the card says after a tap on the Apple Watch while this page is frozen. An app from before this has no such
+ * call, and its card then waits for the page, as it always did.
+ */
+export async function setLiveActivityCards(cards) {
+  if (!available()) return;
+  try {
+    await plugin().cards({ cards: cards ?? '' });
+  } catch (error) {
+    console.warn('[live-activity] could not hand over the cards:', error?.message ?? error);
+  }
+}
+
 /** Takes the card down. Safe when there is none, and clears one an earlier launch left up. */
 export async function endLiveActivity() {
   if (!available()) return;

@@ -5,8 +5,11 @@
 // should happen, so each fails until its fix is in. The random sessions check that neither device goes back a step
 // or a tap without the other having done something later, and that both end in the same place.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PERSON, SIM } from './world';
+import { PERSON, SIM, rng } from './world';
 import { INTERVALS, SELF_PACED, Sim, T0, TIMED, page } from './harness';
+
+import { CARD_TIME, routineCards, routineCardsAhead, routineContent } from '../components/timed/liveActivityContent';
+import { withWatchState } from '../utils/watchTimed';
 
 const hooks = vi.hoisted(() => {
   const listeners = new Set();
@@ -386,3 +389,69 @@ describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
 });
 
 export { hooks, PERSON, T0 };
+
+// The Lock Screen card after a tap on the Watch, with the page frozen: the iPhone's native code sets the tap's
+// times on the card the page left for that part of the routine (WatchCard.swift). Held here to the card the page
+// itself writes once it has taken the same tap, and to every change it would make after it by the clock.
+describe.skipIf(!SIM)('the Lock Screen card after a tap on the Watch, the iPhone locked', () => {
+  const asPage = (run, state) => {
+    const taken = withWatchState(run, PERSON, state);
+    const time = (card) => (card.kind === 'review' ? { ...card, detail: `${taken.status === 'review' ? 'Ended' : 'Finished'} ${CARD_TIME} \u00b7 not saved yet` } : card);
+    return [time(routineContent(taken)), ...routineCardsAhead(taken).map(({ at, content }) => ({ ...time(content), at }))];
+  };
+  let checked = 0;
+  const rounded = (cards) => cards?.map((card) => (card.progress == null ? card : { ...card, progress: Math.round(card.progress * 1e6) / 1e6 }));
+
+  it.each(seeds)('seed %i: it says what the page says once it has taken the same tap', async (seed) => {
+    const s = await world(seed, GOOD);
+    const r = rng(seed * 7919);
+    const routine = seed % 2 ? INTERVALS : TIMED;
+    await s.startTimedOnPhone(routine);
+    await s.advance(2000 + r.int(20_000));
+    if (r.chance(0.3)) await s.phoneTap('pause', (app, play) => play.togglePause());
+    if (r.chance(0.3)) await s.phoneTap('+30', (app, play) => play.addTime());
+    await s.advance(1500);
+    await s.lock();
+    await s.advance(1000);
+    s.freeze();
+    const run = page.play.run;
+    const cards = JSON.stringify(routineCards(run));
+    for (let i = 0; i < 12; i += 1) {
+      const tap = r.pick(['pause', 'pause', 'main', 'main', 'jump', i > 8 ? 'finish' : 'main']);
+      const did = await s.watchTap(tap, tap === 'jump' ? { index: r.int(routine.exercises.length) } : {});
+      await s.advance(r.chance(0.3) ? 200 + r.int(800) : 2000 + r.int(40_000));
+      const state = s.watchView().timed?.stored;
+      // A tap that changed nothing is not sent (WatchWorkout.play), so the iPhone never hears of it.
+      if (!did || !state || state.lastActionAt <= run.lastActionAt) continue;
+      checked += 1;
+      const said = s.swift.one({ op: 'card', cards, state });
+      expect(rounded(said), `${report(s)}\nafter ${tap}: ${JSON.stringify(state)}`).toEqual(rounded(JSON.parse(JSON.stringify(asPage(run, state)))));
+    }
+    clean(s);
+  });
+
+  it('checked a card after most of those taps', () => {
+    expect(checked).toBeGreaterThan(seeds.length * 4);
+  });
+
+  it('a tap from before the iPhone’s own last one, or for a part it never named, changes nothing', async () => {
+    const s = await world(1, GOOD);
+    await s.startTimedOnPhone(INTERVALS);
+    await s.advance(3000);
+    const run = page.play.run;
+    const cards = JSON.stringify(routineCards(run));
+    const state = { seg: run.seg, segStartedAt: run.segStartedAt, extra: 0, startedAt: run.startedAt, pausedMs: 0, over: false, results: {}, undone: {} };
+    expect(s.swift.one({ op: 'card', cards, state: { ...state, lastActionAt: run.lastActionAt - 1, pausedAt: run.lastActionAt - 1 } })).toBeNull();
+    expect(s.swift.one({ op: 'card', cards, state: { ...state, lastActionAt: run.lastActionAt + 1000, seg: 99 } })).toBeNull();
+    expect(s.swift.one({ op: 'card', cards: '', state: { ...state, lastActionAt: run.lastActionAt + 1000 } })).toBeNull();
+    expect(s.swift.one({ op: 'card', cards, state: { ...state, lastActionAt: run.lastActionAt + 1000, pausedAt: run.lastActionAt + 1000 } })).toHaveLength(1);
+    clean(s);
+  });
+
+  it('nobody but the one person whose Watch can move the routine gets these cards', () => {
+    const run = { status: 'playing', people: [{ personId: 7, runKey: 'a', to: null }, { personId: 8, runKey: 'b', to: null }] };
+    expect(routineCards(run)).toBeNull();
+    expect(routineCards({ ...run, people: run.people.slice(0, 1) }, { following: true })).toBeNull();
+    expect(routineCards(null)).toBeNull();
+  });
+});

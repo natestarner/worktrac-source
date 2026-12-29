@@ -1,12 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useAppState } from '../context/AppStateContext';
 import { useAuth } from '../context/AuthContext';
 import { useTimedPlay } from '../context/TimedPlayContext';
 import { useUI } from '../context/UIContext';
 import { LOG_PATH } from '../components/log/searchRoute';
-import { restContent, routineCardsAhead, routineContent } from '../components/timed/liveActivityContent';
+import { restContent, routineCards, routineCardsAhead, routineContent } from '../components/timed/liveActivityContent';
 import { usePlayPeople } from '../components/timed/playPeople';
-import { endLiveActivity, showLiveActivity } from '../lib/native';
+import { endLiveActivity, setLiveActivityCards, showLiveActivity } from '../lib/native';
 import { isRestTimerExpired } from '../utils/restTarget';
 
 // Keeps the Lock Screen card (lib/native/liveActivity.js) saying what the app's bottom bar says.
@@ -59,4 +59,14 @@ export function useLiveActivity() {
   }, [ready, sent]);
 
   useEffect(() => () => void endLiveActivity(), []);
+
+  // The card of every part of the routine, for a tap on the Apple Watch that comes while this page is frozen.
+  // The same text until the routine or this phone's last tap changes, so it crosses over that often.
+  const cards = useMemo(() => {
+    const all = routineCards(run, { following });
+    return all ? JSON.stringify(all) : null;
+  }, [run, following]);
+  useEffect(() => {
+    if (ready) setLiveActivityCards(cards);
+  }, [ready, cards]);
 }

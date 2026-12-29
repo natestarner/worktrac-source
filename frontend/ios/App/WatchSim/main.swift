@@ -30,6 +30,8 @@ struct Op: Decodable {
     var reps: Int?
     var kind: String?
     var since: Double?
+    var cards: String?
+    var state: TimedState?
 }
 
 func object<T: Encodable>(_ value: T) -> Any {
@@ -160,6 +162,10 @@ for op in request.ops {
     case "context":
         let login = op.login ?? ""
         out.append(["have": queue.receipts, "held": queue.heldKeys(login: login), "unsaved": queue.unsavedKeys(login: login)])
+    case "card":
+        // As LiveActivityCard.follow, for a tap the iPhone heard from the Watch. The time of day stays a mark.
+        let faces = op.state.flatMap { state in WatchCards(json: op.cards ?? "")?.faces(after: state) { _ in "{time}" } }
+        out.append(faces ?? NSNull())
     case "replaces":
         out.append(op.item?.replacesAlert(op.kind ?? "", personId: op.person ?? 0, since: op.since ?? 0) ?? false)
     default:

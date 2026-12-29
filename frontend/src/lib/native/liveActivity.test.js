@@ -14,7 +14,7 @@ vi.mock('@capacitor/core', () => ({
   },
 }));
 
-import { endLiveActivity, showLiveActivity } from './liveActivity';
+import { endLiveActivity, setLiveActivityCards, showLiveActivity } from './liveActivity';
 
 beforeEach(() => {
   env.native = true;
@@ -42,6 +42,21 @@ it('hands iOS the card as text, with when it goes stale', async () => {
   });
   await endLiveActivity();
   expect(env.calls.end).toHaveBeenCalled();
+});
+
+it('hands iOS the cards for a tap on the Watch as text, and an app from before them only warns', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  env.calls.cards = vi.fn(async () => {});
+  await setLiveActivityCards('{"runKey":"k"}');
+  await setLiveActivityCards(null);
+  expect(env.calls.cards.mock.calls).toEqual([[{ cards: '{"runKey":"k"}' }], [{ cards: '' }]]);
+  env.calls.cards = vi.fn(async () => Promise.reject(new Error('not implemented')));
+  await expect(setLiveActivityCards('{}')).resolves.toBeUndefined();
+  env.native = false;
+  env.platform = 'web';
+  env.calls.cards = vi.fn();
+  await setLiveActivityCards('{}');
+  expect(env.calls.cards).not.toHaveBeenCalled();
 });
 
 it('never throws when iOS refuses', async () => {

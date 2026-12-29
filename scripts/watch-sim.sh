@@ -11,7 +11,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
-(cd "$root/frontend/ios/App" && swiftc -O -o "$out/watch-sim" Shared/WatchItem.swift App/WatchQueue.swift \
+(cd "$root/frontend/ios/App" && swiftc -O -o "$out/watch-sim" Shared/WatchItem.swift App/WatchQueue.swift App/WatchCard.swift \
   HuddleWatch/{WatchWorkout,TimedRun}.swift WatchSim/main.swift)
 cd "$root/frontend"
 WATCH_SIM="$out/watch-sim" npx vitest run src/watchSim "$@"

@@ -62,7 +62,7 @@ The adapters, each one a function whose web branch is the code it replaced:
 | `sendPageView(page)` (`pageViews.js`) | `navigator.sendBeacon` of `{ source: 'APP', page }` to `/public/page-views` | **Sends nothing**: the App Store privacy label says the app collects no usage data. Sending from the app needs a new label answer and a `PrivacyInfo.xcprivacy` entry first (`admin-portal.md`) | `PageViewBeacon.jsx` (mounted in `App.jsx`) |
 | `syncPushRegistration({ ask })` / `listenForPushTaps(onPath)` / `forgetPushRegistration()` (`push.js`) | no-op: the invitation to follow a family routine comes by email | `@capacitor/push-notifications`: registers only once iOS has said yes, and asks (`ask: true`) only when starting or joining a family routine, never at launch; the address goes to `PUT /api/push-devices`; a tap opens its `data.url` only if it is a follow page (`/app/follow/<group>?person=<id>`, the server's key alphabet, full string); sign-out forgets the address. Needs `aps-environment` (`$(APS_ENVIRONMENT)`: development for Debug, production for Release) and the two `AppDelegate` forwards | `hooks/usePushRegistration.js` (launch, sign-in, return to the app), `TimedPlayContext#start` and `FollowPage` (the ask), `AppLinkRouter` (taps), `AuthContext.logout` |
 | `setVoiceRoutines(list)` / `clearVoiceRoutines()` / `listenForVoiceStarts(onStart)` / `voiceStartAppName()` / `showSiriSetup()` (`shortcuts.js`) | no-op; `voiceStartAppName()` is null, so the Siri tip never shows | `ShortcutsPlugin.swift` and the App Intent in `RoutineShortcuts.swift` (iOS 16+): Siri's list of routine names, and the start it asked for. See "Siri starts a routine" | `VoiceStarts.jsx` (mounted in `AppShell`), `SiriTip.jsx`, `AuthContext` (every sign-out) |
-| `showLiveActivity(content, ahead)` / `endLiveActivity()` (`liveActivity.js`) | no-op | `LiveActivityPlugin.swift` (iOS 16.2+): the one Live Activity, drawn by the `HuddleWidgets` extension. See "The Live Activity" | `hooks/useLiveActivity.js` (mounted in `AppShell`) |
+| `showLiveActivity(content, ahead)` / `endLiveActivity()` / `setLiveActivityCards(cards)` (`liveActivity.js`) | no-op | `LiveActivityPlugin.swift` (iOS 16.2+): the one Live Activity, drawn by the `HuddleWidgets` extension. See "The Live Activity" | `hooks/useLiveActivity.js` (mounted in `AppShell`) |
 | `setWidgetWeeks(people)` / `clearWidgets()` (`widgets.js`) | no-op | `WidgetsPlugin.swift`: the file the "This week" widget reads. See "Home Screen widgets and Control Center buttons" | `components/widgets/WidgetSync.jsx` (mounted in `AppShell`); every sign-out path |
 | `keepWorkoutSession(key, until)` / `askForWorkoutAccess()` / `endWorkoutSession()` (`workoutSession.js`) | no-op; the state is always `'off'`, so nothing asks | `WorkoutSessionPlugin.swift` (iOS 26+): the workout that keeps the app running on a locked phone. See "The Live Activity" | `LockedRoutine.jsx` (mounted in `AppShell`) |
 | `appReviewUrl(storeUrl)` | `null` (so the web menu is unchanged) | The listing (`/me`'s `client.appStoreUrl`) with `?action=write-review`, or `null` while that is unset | `UserMenu`'s "Rate Huddle", opened with `openInBrowser` (the App Store app, not the sheet) |
@@ -225,6 +225,17 @@ the workout bar.
   card on time for as long as the process runs. Without a workout session iOS stops the process too. With one,
   on Nate's phone (2026-12-23, iOS 26+), native code ran every second of an 8.5-minute lock while the page stayed
   frozen. That is why the steps are handed over ahead instead of the page being kept alive.
+- **A tap on the Watch while the page is frozen** (found on build 109, 2026-12-29: paused on the Watch, the locked
+  iPhone's card went on through the steps, and after a Next or Skip there it was on the wrong one). Native code heard
+  the tap but had only the page's list of coming steps, which the tap had made wrong. So the page also hands over its
+  own card for every part of a routine the Watch can move (`routineCards`, sent when the routine or this phone's last
+  tap changes), and `WatchLink.receive` gives each routine item to `LiveActivityCard.follow`. `WatchCard.swift` sets
+  the tap's times on that part's card and walks on by the clock as `routineCardsAhead` does: arithmetic and a clock's
+  text, no other words. It changes only the routine's own card, only while one is up and Huddle is not in front, never
+  for a tap older than the page's own, and whatever the page sends when it runs replaces it. An item that ends the
+  routine takes the card down. `scripts/watch-sim.sh` holds it to the page's card after the same tap; the card on glass
+  has not been seen on a device as of this writing. Not done: the workout that keeps the card moving still ends when
+  the page said it could, so after a long pause on the Watch the last steps can fall back to `after`.
 - **The workout** (`LockedRoutine.jsx`, `WorkoutSessionPlugin.swift`). A plain strength `HKWorkoutSession`, discarded
   at the end: nothing read, nothing saved. The page says when it can end (`workoutUntil`) and a native timer ends
   it, because the page is frozen by then: 3 seconds after a routine that finishes by itself, or 10 minutes into a

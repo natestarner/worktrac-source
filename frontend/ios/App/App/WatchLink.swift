@@ -101,6 +101,10 @@ final class WatchLink: NSObject {
             return false
         }
         Self.removeAlerts(replacedBy: item)
+        // The Lock Screen card of a timed routine, which the frozen page can't change. Nothing but the card.
+        if let routine = item.routine, #available(iOS 16.2, *) {
+            Task { @MainActor in LiveActivityCard.shared.follow(routine) }
+        }
         tellWatch()
         onChange?()
         sendNext()

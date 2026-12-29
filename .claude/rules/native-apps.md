@@ -73,6 +73,8 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
 - **iOS freezes the page while the phone is locked**, so every card must stay right by itself: set
   `staleAt`, and draw what is true then. The widget's only moving parts are iOS's timer text and bars.
 - Swift decides nothing about a workout, and there are no buttons.
+- **After a tap on the Watch the card is still the page's own** (`routineCards` → `WatchCard.swift`, which only sets
+  times). A change to `routineContent` or to how `timedPlay.js` moves on needs `scripts/watch-sim.sh` green.
 - `HuddleWidgets` is its own target and App ID (`<app>.widgets`). **Never pass
   `PRODUCT_BUNDLE_IDENTIFIER` to xcodebuild**: it reaches every target. Use `APP_BUNDLE_ID`.
 - **The workout session is a bonus, never a dependency** (`workoutSession.js`, iOS 26+): leave a notification

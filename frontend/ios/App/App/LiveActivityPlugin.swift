@@ -15,6 +15,7 @@ public class LiveActivityPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "LiveActivity"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cards", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "end", returnType: CAPPluginReturnPromise)
     ]
 
@@ -44,6 +45,19 @@ public class LiveActivityPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         } catch {
             call.reject("Unreadable content: \(error)")
+        }
+    }
+
+    /// The page's card for every part of the routine playing, or none (lib/native/liveActivity.js).
+    @objc func cards(_ call: CAPPluginCall) {
+        guard #available(iOS 16.2, *) else {
+            call.resolve()
+            return
+        }
+        let text = call.getString("cards") ?? ""
+        Task { @MainActor in
+            LiveActivityCard.shared.watchCards = WatchCards(json: text)
+            call.resolve()
         }
     }
 
@@ -86,6 +100,14 @@ final class LiveActivityCard {
             staleDate = staleAt > 0 ? staleAt.asDate : nil
             at = (fields["at"] as? NSNumber)?.doubleValue.asDate
         }
+
+        /// As WatchCards writes it: the card's own fields, `at` among them.
+        init(card: [String: Any]) throws {
+            let data = try JSONSerialization.data(withJSONObject: card)
+            var fields: [AnyHashable: Any] = ["content": String(decoding: data, as: UTF8.self)]
+            for name in ["key", "staleAt", "at"] { fields[AnyHashable(name)] = card[name] }
+            try self.init(fields)
+        }
     }
 
     private var last: Task<Void, Never>?
@@ -99,6 +121,8 @@ final class LiveActivityCard {
     /// (WorkoutSessionPlugin).
     private var ahead: [Face] = []
     private var timer: Timer?
+    /// The page's own card for every part of the routine playing, when the Watch can move it.
+    var watchCards: WatchCards?
 
     private var current: Card? {
         Card.activities.first(where: { $0.activityState == .active || $0.activityState == .stale })
@@ -109,6 +133,24 @@ final class LiveActivityCard {
         self.ahead = ahead
         enqueue { await self.apply(key: face.key, state: face.state, staleDate: face.staleDate) }
         waitForNext()
+    }
+
+    /// A tap on the Watch in that routine, heard while the page is frozen and can't put it on the card
+    /// (WatchLink). Only ever changes the routine's own card, and only while it is up; whatever the page says
+    /// when it next runs replaces this. With Huddle in front the page says it itself.
+    func follow(_ routine: WatchRoutine) {
+        guard let cards = watchCards, cards.runKey == routine.run.key, shownKey == cards.cardKey, current != nil,
+              UIApplication.shared.applicationState != .active else { return }
+        if routine.ended != nil {
+            // Saved or thrown away there: nothing is left to show.
+            watchCards = nil
+            end()
+            return
+        }
+        guard let state = routine.timed,
+              let cardsNow = cards.faces(after: state, time: { $0.asDate.formatted(date: .omitted, time: .shortened) }),
+              let faces = try? cardsNow.map({ try Face(card: $0) }), let first = faces.first else { return }
+        show(first, ahead: Array(faces.dropFirst()))
     }
 
     private func waitForNext() {
