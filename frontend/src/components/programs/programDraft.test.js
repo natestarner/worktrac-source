@@ -4,10 +4,12 @@ import {
   addWeek,
   addWorkouts,
   canDuplicate,
+  carryReplaced,
   draftFromProgram,
   dropRow,
   duplicateWeek,
   filledWeeks,
+  hasOwnTargets,
   isProgramDraftDirty,
   isUsableProgramDraft,
   moveToWeek,
@@ -17,6 +19,7 @@ import {
   putBackWorkout,
   removeWeek,
   removeWorkout,
+  rowOf,
   setTimesAround,
   setWeekWords,
   setWorkoutTargets,
@@ -196,6 +199,37 @@ describe('week names and targets of their own', () => {
     expect(programRequest(duplicateWeek(draft, easy)).weeks.map((w) => w.week)).toEqual([2, 3]);
     expect(programRequest(removeWeek(draft, easy)).weeks).toEqual([]);
     expect(programRequest(duplicateWeek(draft, first)).workouts[2]).toEqual({ week: 2, routineId: 1, targets: TARGETS });
+  });
+
+  it('an exercise replaced in its routine keeps each week’s sets and reps, never the weight', () => {
+    const heavy = { stepId: 5, targetWeight: 185, targetUnit: 'lb', targetReps: 5, targetRepsMax: 8, targetSets: null, targetSetCount: 5 };
+    const weights = { stepId: 5, targetWeight: 95, targetUnit: 'lb', targetReps: null };
+    const other = { stepId: 6, targetReps: 12 };
+    const draft = draftFromProgram({
+      ...PROGRAM,
+      workouts: [{ ...PROGRAM.workouts[0], targets: [heavy, other] }, { ...PROGRAM.workouts[1], targets: [heavy] }, { ...PROGRAM.workouts[2], targets: [weights], plan: PLAN }],
+    });
+    const next = carryReplaced(draft, 1, [{ from: 5, to: 50, repsCarry: true }]);
+    const [first, second, third] = programRequest(next).workouts;
+    expect(first.targets).toEqual([{ ...heavy, stepId: 50, targetWeight: null, targetUnit: null }, other]);
+    expect(second.targets).toEqual([heavy]); // another routine's
+    expect(third.targets).toEqual([]);
+    expect(rowOf(next, keyOf(next, 1, 0)).planned).toEqual([{ ...PLAN[0], stepId: 50 }]);
+    // The server has done the same to what is saved, so there is nothing to save; a change already made still is one.
+    expect(isProgramDraftDirty(next)).toBe(false);
+    expect(isProgramDraftDirty(carryReplaced({ ...draft, name: 'New' }, 1, [{ from: 5, to: 50, repsCarry: true }]))).toBe(true);
+
+    const hold = carryReplaced(draft, 1, [{ from: 5, to: 50, repsCarry: false }]);
+    expect(programRequest(hold).workouts[0].targets[0]).toMatchObject({ stepId: 50, targetReps: null, targetSetCount: 5 });
+    expect(rowOf(hold, keyOf(hold, 1, 0)).planned).toEqual([{ stepId: 50, setCount: 5, sets: [] }]);
+  });
+
+  it('has targets of its own only at steps the routine still has', () => {
+    const row = { targets: TARGETS };
+    expect(hasOwnTargets(row, { exercises: [{ id: 5 }] })).toBe(true);
+    expect(hasOwnTargets(row, { exercises: [{ id: 6 }] })).toBe(false);
+    expect(hasOwnTargets(row, undefined)).toBe(true); // a list not here yet
+    expect(hasOwnTargets({}, { exercises: [{ id: 5 }] })).toBe(false);
   });
 
   it('another routine starts with its own', () => {

@@ -205,6 +205,8 @@ public class RoutineService {
         List<Exercise> exercises = resolveVisibleExercises(access, routine.getPerson().getId(), request.exerciseIds());
         boolean hadRoundsOrSections = usesRoundsOrSections(routine);
         Set<Long> stepsBefore = routine.getExercises().stream().map(RoutineExercise::getId).collect(Collectors.toSet());
+        Map<Long, String> kindsBefore = routine.getExercises().stream()
+                .collect(Collectors.toMap(RoutineExercise::getId, step -> step.getExercise().getTrackingType()));
         Map<Long, Exercise> others = otherExercises(access, routine.getPerson().getId(), request);
         keepSteps(routine, request.exercises(), exercises);
         writeAlternatives(routine, request, others);
@@ -221,6 +223,7 @@ public class RoutineService {
         routineRepository.saveAndFlush(routine);
         writeChoices(person, routine, request, others);
         targets.writeFromRows(person, routine, request.exercises());
+        targets.carryToReplacements(person, routine, request.exercises(), kindsBefore);
         boolean plans = newlyShared || isMaker(person, routine);
         // A copy nobody else sees keeps its creator's: this person's own go over them, and once cleared show them again.
         boolean plansCopied = plans && (routine.isFamily() || routine.getShareCode() != null

@@ -118,6 +118,11 @@ being cut down: "Easy week", and 4 × 6–8 in week 1 where week 4 is 2 × 8 and
 - **In a run together, everybody has the numbers of the workout it is for them** (`playSteps.js#routinesDoing`), since
   two people can be at different weeks. The Watch gets the next workout with its week's numbers, because starting it
   there counts as that workout.
+- **An exercise put in another's place keeps each week's sets and reps, never the weight** (Replace in the routine
+  builder, which says so). It is a new step, so the save names the one it took the place of (`replacesStepId`,
+  `RoutineTargets#carryToReplacements`), and a program open in its builder does the same to its draft
+  (`programDraft.js#carryReplaced`). Before, an easy week quietly went back to the usual sets (found walking eight
+  weeks, 2026-12-29). Somebody who only wants another exercise for themselves has Swap with "Keep for next time".
 - The target of the day is still written down when a run opens (`routine_run_targets`), from the week's numbers.
 - A run says which workout it is (`programWorkoutId`), so the server can tell. An older app doesn't, and does the
   routine with its usual targets.

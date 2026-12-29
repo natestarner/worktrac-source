@@ -294,6 +294,7 @@ export function chooseRowExercise(draft, key, exerciseId, exerciseOf) {
  * person's sets and reps carry as they do to an alternative, never the weight. A new step to the server (no
  * `stepId`), so nobody else's target or choice for the old exercise comes along. Whoever puts it there plans it, as
  * with a copy (draftItems.js#duplicateRow).
+ * `replaces` is the step whose place it takes, so the weeks of a program keep their sets and reps for it.
  */
 export function replaceRowExercise(draft, key, exerciseId, exerciseOf) {
   return {
@@ -306,6 +307,7 @@ export function replaceRowExercise(draft, key, exerciseId, exerciseOf) {
         exerciseId,
         chosenExerciseId: null,
         stepId: null,
+        replaces: r.stepId != null ? { stepId: r.stepId, hold: exerciseOf?.(r.exerciseId)?.trackingType === 'duration' } : r.replaces,
         loadedChoice: null,
         otherTargets: {},
         carriedTargets: false,
@@ -696,7 +698,7 @@ export function routineRequest(draft, defaultUnit, exerciseOf) {
     exercises: inPlayOrder(draft.rows, draft).map((r) => {
       const row = draft.timed ? withStepDefaults(r, exerciseOf?.(r.exerciseId)) : r;
       return {
-        ...(row.stepId != null ? { id: row.stepId } : {}),
+        ...(row.stepId != null ? { id: row.stepId } : row.replaces ? { replacesStepId: row.replaces.stepId } : {}),
         exerciseId: row.exerciseId,
         ...personPart(row, draft, defaultUnit),
         ...(row.alternatives !== undefined
@@ -711,6 +713,19 @@ export function routineRequest(draft, defaultUnit, exerciseOf) {
       };
     }),
   };
+}
+
+/**
+ * What each exercise put in another's place is now called, from the save's own answer: [{ from, to, repsCarry }], for
+ * a program being built with this routine in it (programDraft.js#carryReplaced).
+ */
+export function replacedSteps(draft, saved, exerciseOf) {
+  return inPlayOrder(draft.rows, draft).flatMap((row, i) => {
+    const step = saved?.exercises?.[i];
+    if (row.stepId != null || !row.replaces || step?.exerciseId !== row.exerciseId) return [];
+    const hold = exerciseOf?.(row.exerciseId)?.trackingType === 'duration';
+    return [{ from: row.replaces.stepId, to: step.id, repsCarry: hold === row.replaces.hold }];
+  });
 }
 
 // A family routine somebody else manages saves only this person's targets
