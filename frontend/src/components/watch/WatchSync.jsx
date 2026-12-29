@@ -207,14 +207,33 @@ function WatchPlan({ login, people, account, unit }) {
     people: people.map((p) => parts[p.id] && { ...parts[p.id], resting: restTimersByPerson?.[p.id]?.startedAt ?? null }).filter(Boolean),
   };
   const sent = JSON.stringify([login, plan, !queued]);
+  // What just started here and is to open Huddle on the Watch, until the plan that goes with it has gone.
+  const [opening, setOpening] = useState(null);
+  const holdsIt = !!opening && opening.every((key) => plan.people.some((p) => p.active?.run?.key === key || (p.workout && `workout-${p.id}` === key)));
   const latest = useRef();
-  latest.current = { login, plan, maySend: !queued };
+  latest.current = { login, plan, maySend: !queued, sent, opening };
+  const published = useRef(null);
 
   useEffect(() => {
     const publish = () => {
-      const { plan: current, ...rest } = latest.current;
+      const { plan: current, sent: now, opening: open, ...rest } = latest.current;
       publishToWatch({ ...rest, plan: { ...current, at: Date.now() } });
+      published.current = now;
+      // ⚠️ The plan first, then the Watch. Opened before the plan that holds the routine was sent, the Watch came up
+      // on its list of routines, with nobody training, and showed the routine a few seconds later (Nate, 2026-12-29).
+      // Native takes the two in the order they are called (WatchLink.swift), so neither is waited for.
+      if (open) {
+        openOnWatch();
+        setOpening(null);
+      }
     };
+    // A start is said at once: the wait below is for changes that come in a burst.
+    if (holdsIt) {
+      publish();
+      return undefined;
+    }
+    if (published.current === sent && !opening) return undefined; // said already, by the start above
+    // Not in the plan (a routine the Watch can't run): it opens with the next plan all the same.
     const timer = setTimeout(publish, PUBLISH_AFTER_MS);
     // The page is about to freeze: say it now, not in a moment.
     const onHidden = () => document.visibilityState === 'hidden' && publish();
@@ -223,7 +242,7 @@ function WatchPlan({ login, people, account, unit }) {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onHidden);
     };
-  }, [sent]);
+  }, [sent, opening, holdsIt]);
 
   // A workout started here, with a routine or without one, opens Huddle on the Watch. Only a start: not a
   // relaunch in the middle of one, so nothing counts until everyone's part is in.
@@ -235,7 +254,8 @@ function WatchPlan({ login, people, account, unit }) {
     if (!ready) return;
     const known = seen.current;
     seen.current = new Set(runs.split(','));
-    if (known && runs && runs.split(',').some((key) => !known.has(key))) openOnWatch();
+    const started = known && runs ? runs.split(',').filter((key) => !known.has(key)) : [];
+    if (started.length) setOpening(started);
   }, [ready, runs]);
 
   return people.map((person) => (

@@ -56,6 +56,7 @@ struct RootView: View {
     /// Not observed: with every heartbeat the whole stack, Back included, would be made again under a finger.
     private let health = HealthWorkout.shared
     @StateObject private var nav = Nav()
+    @ObservedObject private var opening = Opening.shared
     @State private var finished: Finished?
 
     /// What the finish screen says, taken the moment before the workout goes.
@@ -68,6 +69,8 @@ struct RootView: View {
         Group {
             if let finished = finished {
                 NavigationStack { SummaryView(finished: finished) { self.finished = nil } }
+            } else if WatchWorkout.waitsForPlan(openedAt: opening.since, now: Date().timeIntervalSince1970 * 1000, training: workoutKey != nil) {
+                WaitingForPlan()
             } else if phone.workout.people.isEmpty {
                 ConnectView()
             } else {
@@ -81,7 +84,7 @@ struct RootView: View {
         // Started, ended or changed to someone else, here or on the iPhone.
         .onChange(of: workoutKey, initial: true) { _, key in
             nav.forgetNumbers()
-            if key == nil { nav.path = [] } else { nav.open() }
+            if key == nil { nav.path = [] } else { nav.open(); opening.over() }
         }
         .onChange(of: person.map { phone.workout.spot($0.id) }) { nav.forgetNumbers() }
         // In the middle of a workout, and only once the exercise is there to go back to.
@@ -273,6 +276,13 @@ struct ConnectView: View {
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 8)
+    }
+}
+
+/// Opened by the iPhone for a workout whose plan is still on its way: a moment, with nothing to read or tap.
+struct WaitingForPlan: View {
+    var body: some View {
+        ProgressView().tint(Color.muted)
     }
 }
 

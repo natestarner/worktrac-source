@@ -68,6 +68,15 @@ small.finishTimed(7, saving: true, now: t0 + 90_000)
 check(tooBig(small).isEmpty, "and after a timed routine \(tooBig(small))")
 check(tooBig(WatchItem(key: "a", rev: Int(t0), login: "")).count == 1, "and this check can see one that doesn't")
 
+// Opened by the iPhone for a workout: the plan that says which lands a moment later (Nate, 2026-12-29: the list of
+// routines showed first).
+print("Watch: opened by the iPhone for a workout")
+check(WatchWorkout.waitsForPlan(openedAt: t0, now: t0 + 700, training: false), "waits for the plan instead of showing the list of routines")
+check(!WatchWorkout.waitsForPlan(openedAt: t0, now: t0 + 700, training: true), "shows the workout the moment it is here")
+check(WatchWorkout.waitsForPlan(openedAt: t0, now: t0 + 4_900, training: false) && !WatchWorkout.waitsForPlan(openedAt: t0, now: t0 + 5_000, training: false), "for five seconds and no longer")
+check(!WatchWorkout.waitsForPlan(openedAt: nil, now: t0, training: false), "never when they opened Huddle themselves")
+check(!WatchWorkout.waitsForPlan(openedAt: t0 + 60_000, now: t0, training: false), "nor on a clock that went backwards")
+
 print("Watch: a routine from start to finish")
 var w = fresh(plan(at: t0))
 check(w.person?.id == 7 && w.training.isEmpty, "opens on the person on the iPhone, nothing running")

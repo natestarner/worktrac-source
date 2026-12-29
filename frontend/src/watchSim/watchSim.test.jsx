@@ -47,7 +47,7 @@ vi.mock('../lib/native', async (real) => ({
   },
   publishToWatch: ({ plan }) => hooks.sim?.onPublish({ plan: JSON.parse(JSON.stringify(plan)) }),
   forgetWatchSets: (keys) => (keys.length ? hooks.sim?.onForget(keys) : undefined),
-  openOnWatch: () => {},
+  openOnWatch: () => hooks.sim?.onOpen(),
   scheduleStepAlerts: (alerts) => {
     hooks.alerts.step = alerts;
   },
@@ -325,6 +325,21 @@ describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
     if (s.context?.at === Infinity) s.context.at = s.now + 100;
     await s.checkSettled();
     clean(s);
+  });
+
+  // Nate, 2026-12-29: a routine started on the iPhone showed on the Watch, went back to the list of routines, and came
+  // back a few seconds later. The Watch was opened at the tap and the plan that holds the routine went 0.4 s after.
+  it.each([
+    ['self-paced', (s) => s.startSelfPacedOnPhone()],
+    ['timed', (s) => s.startTimedOnPhone()],
+  ])('a %s routine started on the iPhone: the Watch is opened once, after the plan that holds the routine has gone', async (_, start) => {
+    const s = await world(1, GOOD);
+    await start(s);
+    await s.advance(3000);
+    expect(s.opened).toEqual([true]); // each opening: whether the plan sent before it held the workout
+    expect(s.watchView().runKey).toBeTruthy();
+    await s.checkSettled();
+    expect(s.problems, report(s)).toEqual([]);
   });
 
   it('a routine started on the Watch: Next on the iPhone holds against a set logged on the Watch just before', async () => {

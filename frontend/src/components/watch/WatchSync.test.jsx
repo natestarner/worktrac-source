@@ -201,10 +201,39 @@ it('opens Huddle on the Watch when a routine starts here, not when one was alrea
   app.routinePlacesByPerson = { 7: { run: { key: 'a' }, index: 0, loggedSteps: [] } };
   const view = render(ui_());
   await held();
+  act(() => vi.advanceTimersByTime(500));
   expect(native.openOnWatch).not.toHaveBeenCalled();
   app.routinePlacesByPerson = { 7: { run: { key: 'b' }, index: 0, loggedSteps: [] } };
   view.rerender(ui_());
+  act(() => vi.advanceTimersByTime(500)); // one the Watch can't run is in no plan: it opens with the next one
   expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+  act(() => vi.advanceTimersByTime(5000));
+  expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+});
+
+// Nate, 2026-12-29: a routine started on the iPhone "launched it on the watch for a moment, then it went away, and
+// then it came back up after a few seconds". The Watch was opened at the tap and the plan went 0.4 s later, so it
+// came up on its list of routines.
+it('sends the plan that holds a routine just started here before it opens the Watch, and without waiting', async () => {
+  const routine = { id: 3, name: 'Push day', exercises: [{ id: 31, exerciseId: 1, sets: 3 }] };
+  work.useRoutines.mockReturnValue({ routines: [routine], everyRoutine: [routine] });
+  const view = render(ui_());
+  await held();
+  act(() => vi.advanceTimersByTime(500));
+  native.publishToWatch.mockClear();
+
+  app.routinePlacesByPerson = { 7: { run: { key: 'b', routineId: 3 }, index: 0, loggedSteps: [] } };
+  view.rerender(ui_());
+  expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+  const [plan] = native.publishToWatch.mock.calls.at(-1);
+  expect(plan.plan.people[0].active.run.key).toBe('b');
+  expect(native.publishToWatch.mock.invocationCallOrder.at(-1)).toBeLessThan(native.openOnWatch.mock.invocationCallOrder[0]);
+  // And it is said once, not again a moment later.
+  const said = native.publishToWatch.mock.calls.length;
+  act(() => vi.advanceTimersByTime(5000));
+  expect(native.publishToWatch).toHaveBeenCalledTimes(said);
+  expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+  work.useRoutines.mockReturnValue({ routines: [], everyRoutine: [] });
 });
 
 it('opens Huddle on the Watch for a workout with no routine, once it starts', async () => {

@@ -420,6 +420,17 @@ struct WatchWorkout: Codable {
     static let daysKept = 0.5
     /// Nothing done for this long: they went home without finishing.
     static let forgottenAfter = 3 * 3_600_000.0
+    /// The iPhone opens Huddle here for a workout it has just started, and the plan that says which follows over the
+    /// air. Until it lands nobody is training, and the list of routines showed for a moment before the routine did
+    /// (Nate, 2026-12-29). For this long the Watch waits instead. After it no plan is coming, and what is here is shown.
+    static let openWait = 5_000.0
+
+    /// Whether to wait for the iPhone's plan rather than show what is here. `openedAt`: when the iPhone opened Huddle
+    /// here for a workout, if it did. Times in milliseconds.
+    static func waitsForPlan(openedAt: Double?, now: Double, training: Bool) -> Bool {
+        guard let openedAt = openedAt, !training else { return false }
+        return now >= openedAt && now - openedAt < openWait
+    }
 
     // MARK: Reading
 
