@@ -60,6 +60,9 @@ class AuthControllerRateLimitTest extends AbstractIntegrationTest {
     @Autowired
     private RegistrationEventRepository registrationEventRepository;
 
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     @MockitoBean
     private EmailService emailService;
 
@@ -123,6 +126,23 @@ class AuthControllerRateLimitTest extends AbstractIntegrationTest {
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerBody(uniqueEmail("noheader2"), "C")))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    // An address that already has an account counts like any other.
+    @Test
+    void askingAboutATakenAddressUsesTheIpsAllowance() throws Exception {
+        String email = uniqueEmail("taken");
+        jdbc.update("INSERT INTO users (email, password_hash) VALUES (?, 'x')", email);
+        mockMvc.perform(post("/api/auth/register")
+                        .header("X-Forwarded-For", "10.0.0.20")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerBody(email, "A")))
+                .andExpect(status().isConflict());
+        mockMvc.perform(post("/api/auth/register")
+                        .header("X-Forwarded-For", "10.0.0.20")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerBody(email, "A")))
                 .andExpect(status().isTooManyRequests());
     }
 

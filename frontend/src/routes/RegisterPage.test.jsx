@@ -25,7 +25,7 @@ describe('RegisterPage validation', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    register = vi.fn().mockResolvedValue({ email: 'alex@example.com' });
+    register = vi.fn().mockResolvedValue({ email: 'alex@example.com', signUpKey: 'key-1' });
     useAuth.mockReturnValue({ register });
   });
 
@@ -66,7 +66,7 @@ describe('RegisterPage validation', () => {
       }),
     );
     expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
-      state: expect.objectContaining({ email: 'alex@example.com', wantsPlan: null }),
+      state: expect.objectContaining({ email: 'alex@example.com', signUpKey: 'key-1', wantsPlan: null }),
     });
   });
 
