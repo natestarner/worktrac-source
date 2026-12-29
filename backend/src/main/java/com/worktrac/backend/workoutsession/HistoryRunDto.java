@@ -16,9 +16,16 @@ import java.util.List;
 // `groupKey` is shared by the runs of everyone who started the routine together (V141), and left out for a
 // run started alone. The Family page matches it across the people a device holds; it says nothing about
 // anyone whose History that login can't already read.
+//
+// `program` is the program it was done in and the week, as they were that day (V235). Left out for a routine done on
+// its own.
 public record HistoryRunDto(Long routineId, String routineName, @JsonInclude(JsonInclude.Include.NON_NULL) Long seconds,
                             @JsonInclude(JsonInclude.Include.NON_NULL) List<Part> parts,
-                            @JsonInclude(JsonInclude.Include.NON_NULL) String groupKey) {
+                            @JsonInclude(JsonInclude.Include.NON_NULL) String groupKey,
+                            @JsonInclude(JsonInclude.Include.NON_NULL) InProgram program) {
+
+    public record InProgram(Long id, String name, Integer week) {
+    }
 
     public record Part(Long exerciseId, List<Integer> sets) {
     }

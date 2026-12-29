@@ -23,7 +23,9 @@ import java.time.Instant;
  *
  * <p>{@code programWorkoutId} is the program workout it was started from (V223), whose own numbers are then what
  * it aimed for; null for a routine started on its own, or by a build from before them.
+ * {@code programWeek} is that workout's week as the device shows it, counting every time around (V235): kept with the
+ * run for History, never checked.
  */
 public record LogSetRoutineRun(String key, Long routineId, String routineName, Instant startedAt, Long stepId,
-                               String groupKey, Long programWorkoutId) {
+                               String groupKey, Long programWorkoutId, Integer programWeek) {
 }

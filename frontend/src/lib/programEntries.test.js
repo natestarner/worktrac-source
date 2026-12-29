@@ -47,12 +47,12 @@ describe('the program workout a routine counts as', () => {
   // Only what is next, never a later one in its place (docs/architecture/programs.md).
   it('is their next one, only when this routine is it', () => {
     client.setQueryData(queryKeys.programs(7), doing());
-    expect(as(4)).toEqual({ programId: 3, lap: 1, week: 1, workoutId: 11 });
+    expect(as(4)).toEqual({ programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 11 });
     expect(as(5)).toBeNull();
     client.setQueryData(queryKeys.programs(7), doing([done(11)]));
     expect(as(4)).toBeNull();
     client.setQueryData(queryKeys.programs(7), doing([done(11), done(12)]));
-    expect(as(4)).toEqual({ programId: 3, lap: 1, week: 2, workoutId: 13 });
+    expect(as(4)).toEqual({ programId: 3, lap: 1, week: 2, weekNumber: 2, workoutId: 13 });
   });
 
   it('is none without a program under way', () => {

@@ -62,7 +62,7 @@ it('starts the next workout as this place in the program', async () => {
   open([program()]);
   fireEvent.click(await screen.findByRole('button', { name: 'Start Legs' }));
   expect(startRoutine).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), {
-    slot: { programId: 3, lap: 1, week: 1, workoutId: 11 }, people: [],
+    slot: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 11 }, people: [],
   });
 });
 
@@ -122,7 +122,7 @@ async function swapLegs(held) {
 it('swaps a workout just this time: starts the other one in its place', async () => {
   await swapLegs([program()]);
   fireEvent.click(screen.getByRole('button', { name: /^Just this time/ }));
-  expect(startRoutine).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }), { slot: { programId: 3, lap: 1, week: 1, workoutId: 11 }, people: [] });
+  expect(startRoutine).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }), { slot: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 11 }, people: [] });
   expect(updateProgram).not.toHaveBeenCalled();
 });
 

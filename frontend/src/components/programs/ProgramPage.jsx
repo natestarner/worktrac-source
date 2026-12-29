@@ -6,6 +6,7 @@ import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
+import { useRestoreListScroll } from '../../hooks/useListScroll';
 import { useProgramReminders } from '../../hooks/useProgramReminders';
 import { usePrograms } from '../../hooks/usePrograms';
 import { setReminder } from '../../lib/programReminders';
@@ -32,6 +33,7 @@ import CoverPicture from '../covers/CoverPicture';
 import CoverSheet from '../covers/CoverSheet';
 import { ProgramExploreCard } from '../routines/ExploreCard';
 import ProgramBar from './ProgramBar';
+import ProgramProgress from './ProgramProgress';
 import ProgramWeeks, { SlotRow } from './ProgramWeeks';
 import ShareProgramSheet from './ShareProgramSheet';
 import ProgramUpdateLine from './ProgramUpdate';
@@ -43,13 +45,14 @@ import { useProgramActions } from './useProgramActions';
 // A program's own page: where this person is in it, this week's workouts, and the other weeks one tap away.
 // Everything is worked out from the lists this device already holds (utils/programPlan.js), so it reads and
 // works the same with no signal; only starting, stopping and choosing days need one (useProgramActions.js).
-const BACK_TO = { log: '← Log', routine: '← Routine' };
+const BACK_TO = { log: '← Log', routine: '← Routine', trends: '← Trends', history: '← History' };
+const BACK_PATH = { log: '/app/log', trends: '/app/trends', history: '/app/history' };
 
 export default function ProgramPage() {
   const { programId } = useParams();
   const { state } = useLocation();
   const backTo = BACK_TO[state?.from] ?? '← Routines';
-  const goBack = useGoBack(state?.from === 'log' ? '/app/log' : ROUTINES_PATH);
+  const goBack = useGoBack(BACK_PATH[state?.from] ?? ROUTINES_PATH);
   const { activePersonId } = useAppState();
   const { programs, loading, unavailable, isFetching, updatedAt } = usePrograms(activePersonId);
   const program = programs.find((p) => String(p.id) === programId) ?? null;
@@ -57,6 +60,7 @@ export default function ProgramPage() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [programId]);
+  useRestoreListScroll(program != null);
 
   return (
     <div className="routine-page">
@@ -132,6 +136,9 @@ function Program({ program, programs, backTo, goBack, notices }) {
     window.scrollTo(0, 0);
   }
 
+  // What went up is the news once it is finished, and comes after this week until then.
+  const progress = <ProgramProgress personId={activePersonId} program={program} exerciseById={exerciseById} />;
+
   return (
     <>
       <BackLink
@@ -168,7 +175,8 @@ function Program({ program, programs, backTo, goBack, notices }) {
       {program.note && <p className="program-note">{program.note}</p>}
       <ProgramUpdateLine program={program} personId={activePersonId} />
 
-      <ProgramWeeks plan={plan} week={week} onWeek={showWeek} aside={doing && (week.left > 0 ? `${week.left} to go` : weekText(week))}>
+      {plan.finished && progress}
+      <ProgramWeeks between={!plan.finished && progress} plan={plan} week={week} onWeek={showWeek} aside={doing && (week.left > 0 ? `${week.left} to go` : weekText(week))}>
         {week.slots.map((slot) => (
           <SlotRow
             key={slot.workout.id}

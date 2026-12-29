@@ -13492,6 +13492,45 @@ p.household-plates-note + .household-plates {
   padding-top: 14px;
 }
 
+/* With the program it was done in on a second line (PROGRAM_LINE_PX). The whole label is the button; its chevron stands
+   under the exercises' own. A long program name gives way, never the week. */
+.history-group-label--program {
+  width: 100%;
+  padding-right: 0;
+  padding-bottom: 0;
+  padding-left: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+}
+
+button.history-group-label--program {
+  cursor: pointer;
+}
+
+.history-group-label--program > svg:first-child {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.history-block-routine .history-program-open {
+  color: var(--color-faint);
+}
+
+.history-program-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.history-program {
+  display: flex;
+  color: var(--color-muted);
+  font-weight: var(--weight-normal);
+}
+
 .history-group-name {
   min-width: 0;
   white-space: nowrap;

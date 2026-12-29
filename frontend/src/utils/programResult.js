@@ -1,7 +1,11 @@
-import { convertWeight, isAssisted, ranksOnValue, weightLb } from './formulas';
+import { formatRestTime } from './datetime';
+import { hasDistance } from './distance';
+import { convertWeight, displayWeight, isAssisted, ranksOnValue, weightLb } from './formulas';
+import { formatDecimal } from './formatSet';
 import { ENTRY, DONE, planOf } from './programPlan';
 
-// What finishing a program came to, for the card that ends its last workout. Read off the History this device
+// What a program has done for somebody: what finishing it came to, for the card that ends its last workout, and what
+// went up since its first week, on its page and on Trends. Read off the History this device
 // holds, so it says the same with no signal. Whatever History can't vouch for is left out, never guessed.
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -45,7 +49,7 @@ function timesOf(plan, routines) {
         })
         .sort((a, b) => Date.parse(b.time.startedAt) - Date.parse(a.time.startedAt))[0]?.time ?? null;
       used.add(found);
-      return { at, time: found };
+      return { slot, at, time: found };
     });
 }
 
@@ -76,6 +80,67 @@ function liftsOf(times) {
       const unit = last.unit || 'lb';
       return { exerciseId, name, from: Number(convertWeight(first.weight, first.unit || 'lb', unit)), to: Number(last.weight), unit };
     });
+}
+
+// The best set of one exercise that day, by weight, then reps; by reps or time where there is no weight. Help from a
+// machine, how far a run went and a hold the routine's own clock ended are left out: more of those isn't better.
+function bestOf(entry) {
+  let best = null;
+  for (const set of entry.sets) {
+    if (!ranksOnValue(set) || isAssisted(set) || hasDistance(set) || set.clockTimed) continue;
+    const lb = weightLb(set);
+    const held = set.durationSeconds ?? 0;
+    const kind = lb > 0 ? 'weight' : held > 0 ? 'time' : 'reps';
+    const value = { weight: lb, time: held, reps: set.reps }[kind];
+    const then = kind === 'weight' ? held || set.reps : 0;
+    if (!best || value > best.value || (value === best.value && then > best.then)) best = { kind, value, then, held };
+  }
+  return best;
+}
+
+// "25 → 40 lb", "25 lb, 8 → 12 reps", "10 → 14 reps", or "25 lb, the same".
+function progressText(first, best, unit) {
+  const said = (b) => (b.kind === 'weight' ? formatDecimal(displayWeight(b.value, unit)) : b.kind === 'time' ? formatRestTime(b.value) : formatDecimal(b.value));
+  const after = { weight: ` ${unit}`, reps: ' reps', time: '' }[first.kind];
+  if (best.value > first.value) return `${said(first)} → ${said(best)}${after}`;
+  if (best.then <= first.then) return `${said(first)}${after}, the same`;
+  return `${said(first)}${after}, ${first.held ? `${formatRestTime(first.then)} → ${formatRestTime(best.then)}` : `${first.then} → ${best.then} reps`}`;
+}
+
+/**
+ * Each exercise done in the program more than once: its best set the first time, and the best since, so an easy week
+ * never looks worse. `week` is the week they began at. The biggest step first, weights before reps and time.
+ * @returns {{ week: number|null, up: number, rows: Array<{ exerciseId, name, up, text, series }> }}
+ */
+export function sinceTheStart(plan, routines, unit) {
+  const done = timesOf(plan, routines ?? new Map()).filter((d) => d.time);
+  const lifts = new Map();
+  for (const { time } of done) {
+    for (const entry of time.entries) {
+      const day = bestOf(entry);
+      const lift = lifts.get(entry.exerciseId);
+      if (!day || (lift && lift.first.kind !== day.kind)) continue;
+      if (!lift) {
+        lifts.set(entry.exerciseId, { exerciseId: entry.exerciseId, name: entry.exerciseName, first: day, best: day, series: [day.value] });
+        continue;
+      }
+      lift.name = entry.exerciseName;
+      lift.series.push(day.value);
+      if (day.value > lift.best.value || (day.value === lift.best.value && day.then > lift.best.then)) lift.best = day;
+    }
+  }
+  const rows = [...lifts.values()]
+    .filter((l) => l.series.length > 1)
+    .map(({ first, best, ...l }) => ({
+      ...l,
+      up: best.value > first.value || best.then > first.then,
+      text: progressText(first, best, unit),
+      weighted: first.kind === 'weight',
+      step: best.value / first.value,
+    }))
+    .sort((a, b) => b.up - a.up || b.weighted - a.weighted || b.step - a.step)
+    .map(({ weighted: _w, step: _s, ...row }) => row);
+  return { week: done[0]?.slot.weekNumber ?? null, up: rows.filter((r) => r.up).length, rows };
 }
 
 // `routines`: routineTrends.js#routinesDone, or null while History isn't here. `seconds` only when every workout
