@@ -155,8 +155,10 @@ export function TimedPlayProvider({ children }) {
       const now = Date.now();
       const current = runRef.current;
       if (!current) return;
-      const next = endIfIdle(catchUp(current, now), now);
-      if (next !== current) update(() => next);
+      const moveOn = (r) => (r ? endIfIdle(catchUp(r, now), now) : r);
+      const next = moveOn(current);
+      // From the run as it is by then, never `next` itself: a tap on the Watch can have come in since this render.
+      if (next !== current) update(moveOn);
       const view = viewOf(next, now);
       const last = lastTickRef.current;
       const cue = cueBetween(last.view, view, last.at ? now - last.at : Infinity);
@@ -195,7 +197,7 @@ export function TimedPlayProvider({ children }) {
   }, []);
 
   // A phone call or Siri while the player is on screen pauses it (the plan's "Phone call or Siri").
-  // Locking the phone is not an interruption (lib/cues.js) and keeps the clock running.
+  // Locking the phone keeps the clock running: lib/cues.js tells the two apart.
   useEffect(
     () =>
       onInterrupted(() => {

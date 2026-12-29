@@ -379,8 +379,11 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
   switch it off because the Watch has a workout: until 2026-12-26 it was, and since a workout started on the iPhone
   opens Huddle on the Watch, one lying on a table or a dead one left Nate with no alert at all.
   - Huddle Lower shows what became of the last rest alerts under App settings > About (`restAlertLog.js`).
-  - With Huddle on screen on the Watch, `WatchDelegate` keeps the iPhone's alert quiet only within 3 seconds of the
-    Watch's own tap. On the watch face both can come. Two are better than none.
+  - With Huddle on screen on the Watch, `WatchDelegate` keeps an alert quiet only when the Watch taps for the same
+    moment itself (`WristTaps`): a step's by the moment it is about (`extra.at`), since the alert can arrive many
+    seconds late or twice, a rest's within 3 seconds of the tap. Until 2026-12-29 steps went by the 3 seconds too, and
+    a routine the Watch only follows had no taps, so the alerts covered Huddle there. On the watch face both can
+    come. Two are better than none.
   - A set, a pause, a skip or a finish on the Watch takes back what the frozen page left (`WatchLink.removeAlerts`).
 - **The card on a locked iPhone is late, and only the alert is on time.** iOS redraws a stale card a minute or two after
   `staleAt` (developers' reports; Nate saw the same with "Ready"), and it runs no animations on an Always On screen, so
@@ -394,6 +397,13 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
   `timedPlay.js` again for one person; `shared/timed-player/cases.json` runs through both. While the Watch runs one,
   the phone sends no step alerts. Saving on the Watch uses the review's own keys (`review-<runKey>-<step>`), so saving
   on both makes one set. The Watch's list can jump to a step, which the page takes over like any other state.
+- **The last tap in a timed routine wins** (`lastActionAt`), on either device: the page drops an older state from the
+  Watch (`isOlder`), and the Watch keeps its own over a plan from before its tap and tells the iPhone again, once for
+  each such plan. On a locked iPhone the page wakes for the Watch's tap with its own place far behind, so its tick
+  must move on the run as it is when React applies it, never the one it last rendered: until 2026-12-29 it put the
+  old place back, and Start on the Watch jumped back to the rest.
+- **Locking the iPhone is an "interrupted" sound too**, like a phone call, and can reach the page before it is told it
+  is hidden. `lib/cues.js` waits a second before it calls it a call. Until 2026-12-29 a lock sometimes paused the run.
 - **With other people in it, the Watch only follows** (`follows`, Nate 2026-12-26): whoever moves a group on uses a
   phone, an iPad or a computer. The Watch counts by itself with the iPhone locked, and says what a step without a
   clock is waiting for. If the run is on someone else's device (`joined`), a pause or skip there reaches the Watch

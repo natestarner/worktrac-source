@@ -674,6 +674,15 @@ w.play(7, now: t0 + 40_000) { $0.done($1) }
 check(w.outbox.last?.routine?.timed?.seg == 2 && w.outbox.count == 1, "the iPhone hears where it is")
 check(w.places[7]!.timed!.changes(after: t0 + 41_000) == [t0 + 60_000, t0 + 90_000], "rest, then the plank, each on time")
 check(timed(t0 + 95_000).step.name == "Bench" && timed(t0 + 95_000).stepsDone == 2, "both run out by themselves")
+var taps = WristTaps()
+taps.coming = [t0 + 60_000, t0 + 90_000]
+check(!taps.say(step: t0 + 60_000, now: t0 + 50_000) && taps.say(step: t0 + 60_000, now: t0 + 59_000), "the iPhone's alert is quiet for a tap about to come")
+check(!taps.say(step: t0 + 60_000, now: t0 + 74_000), "and shown when the Watch never tapped")
+taps.tapped(for: t0 + 60_000, now: t0 + 60_100)
+taps.coming = [t0 + 90_000]
+check(taps.say(step: t0 + 60_000, now: t0 + 74_000), "quiet after the tap too, however late it arrives")
+check(!taps.say(step: t0 + 75_000, now: t0 + 74_000) && !taps.say(step: t0 + 66_000, now: t0 + 61_000), "but never one for another moment")
+check(taps.say(step: nil, now: t0 + 62_000) && !taps.say(step: nil, now: t0 + 74_000), "a rest's says no moment, so only together with the tap")
 w.play(7, now: t0 + 65_000) { $0.togglePause($1) }
 check(timed(t0 + 500_000).remaining(t0 + 500_000) == 25_000, "paused, it stands still")
 w.play(7, now: t0 + 75_000) { $0.togglePause($1) }
@@ -700,6 +709,19 @@ w.play(7, now: t0 + 95_000) { $0.end($1) }
 check(w.places[7]!.timed!.sets(for: 7, run: w.places[7]!.run!).map(\.exerciseId) == [2, 3], "a set already logged on the iPhone isn't saved twice")
 w.finishTimed(7, saving: false, now: t0 + 96_000)
 check(w.waiting == 0 && w.training.isEmpty, "not saving saves nothing")
+w = fresh(plan(at: t0 + 61_000, active: "a", timed: state))
+w.play(7, now: t0 + 70_000) { $0.skip($1) }
+let movedTo = w.places[7]!.timed!.state, jump = w.outbox.last!.receipt
+check(movedTo.seg == 4 && movedTo.segStartedAt == t0 + 70_000, "moved on here")
+w.confirm([jump])
+w.take(plan(at: t0 + 71_000, active: "a", timed: state), login: "1:2", held: [], now: t0 + 71_000)
+check(w.places[7]!.timed!.state.seg == 4 && w.places[7]!.timed!.state.segStartedAt == t0 + 70_000, "an iPhone that hasn't heard of the tap doesn't undo it")
+check(w.outbox.count == 1 && w.outbox.last?.routine?.timed?.lastActionAt == t0 + 70_000, "and is told again")
+w.confirm([w.outbox.last!.receipt])
+w.take(plan(at: t0 + 71_000, active: "a", timed: state), login: "1:2", held: [], now: t0 + 72_000)
+check(w.outbox.isEmpty, "once for each plan")
+w.take(plan(at: t0 + 75_000, active: "a", timed: state.replacingOccurrences(of: "\(Int(t0 + 40_000)),\"over\"", with: "\(Int(t0 + 74_000)),\"over\"")), login: "1:2", held: [], now: t0 + 75_000)
+check(w.places[7]!.timed!.state.seg == 3 && w.outbox.isEmpty, "a later tap on the iPhone wins")
 w = fresh(plan(at: t0 + 61_000, active: "a", timed: String(state.dropLast()) + #","follows":true}"#))
 check(w.training.count == 1 && timed(t0 + 70_000).remaining(t0 + 70_000) == 20_000, "with other people in it, it is shown here too")
 w.play(7, now: t0 + 65_000) { $0.skip($1) }

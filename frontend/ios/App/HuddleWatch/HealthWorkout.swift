@@ -30,9 +30,7 @@ final class HealthWorkout: NSObject, ObservableObject {
     private var openedForWorkout = false
     private var startedAt = 0.0
     private var nudges: [Timer] = []
-    /// When this Watch taps next, for each of `nudges`, and when it last did.
-    private var nudgeTimes: [Double] = []
-    private var nudgedAt = 0.0
+    private var taps = WristTaps()
 
     /// Kept through a crash, like the workout.
     private static var wasWearers: Bool {
@@ -170,12 +168,12 @@ final class HealthWorkout: NSObject, ObservableObject {
     private func scheduleNudges(_ workout: WatchWorkout) {
         nudges.forEach { $0.invalidate() }
         nudges = []
-        nudgeTimes = []
+        taps.coming = []
         let now = nowMs()
         for person in workout.training {
             if let place = workout.places[person.id], let run = place.timed {
-                // One it only follows: the iPhone's own alert for each step is what reaches the wrist.
-                if place.follows != true { run.changes(after: now).forEach { nudge(at: $0) } }
+                // One it only follows too, or every one of the iPhone's alerts would cover it.
+                run.changes(after: now).forEach { nudge(at: $0) }
             } else if let rest = workout.rest(person.id, now: now), !rest.isUp(now) {
                 nudge(at: rest.upAt)
             }
@@ -188,15 +186,15 @@ final class HealthWorkout: NSObject, ObservableObject {
     }
 
     private func nudge(at time: Double) {
-        nudgeTimes.append(time)
+        taps.coming.append(time)
         at(time) {
-            HealthWorkout.shared.nudgedAt = nowMs()
+            HealthWorkout.shared.taps.tapped(for: time, now: nowMs())
             WKInterfaceDevice.current().play(.notification)
         }
     }
 
-    /// The iPhone's own alert for a moment this Watch taps for anyway. Any doubt counts as no.
-    var tapsNow: Bool { (nudgeTimes + [nudgedAt]).contains { abs($0 - nowMs()) < 3000 } }
+    /// Whether one of the iPhone's alerts is for a moment this Watch taps for anyway.
+    func alreadySays(step: Double?) -> Bool { taps.say(step: step, now: nowMs()) }
 
     private func at(_ time: Double, _ act: @escaping @MainActor () -> Void) {
         let timer = Timer(fire: Date(timeIntervalSince1970: time / 1000), interval: 0, repeats: false) { _ in
