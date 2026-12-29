@@ -46,7 +46,8 @@ export function TimedTargets({ row: own, exercise, position, label, rounds, noun
   );
 }
 
-// "Rep range" stays on while the sheet is open, with its boxes empty too.
+// "Rep range" stays on while the sheet is open, with its boxes empty too. The last answer only shows or hides those
+// boxes: changing the draft is what makes a plan's reps this person's own.
 function useRange(row, onRange) {
   const [range, setRange] = useState(() => rowHasRange(row));
   return [
@@ -55,6 +56,7 @@ function useRange(row, onRange) {
       setRange(on);
       onRange(row.key, on);
     },
+    setRange,
   ];
 }
 
@@ -76,7 +78,7 @@ const addLabel = (label, position) => `Add ${label.replace(/^Your/, 'your')}: ${
 export function SetTargets({ row: own, exercise, position, label, rounds, noun, split, onSplitTargets, onRange, onSetCount, onClearTarget = null, ...lines }) {
   const fields = fieldsOf(exercise);
   const row = aimedRow(own);
-  const [range, setRange] = useRange(row, onRange);
+  const [range, setRange, showRange] = useRange(row, onRange);
   // Open while the sheet is, once there is or was a target: emptying the last box must not take the
   // boxes away from under the keyboard.
   const [open, setOpen] = useState(() => stepTarget({ ...row, durationSeconds: null }, exercise, rounds) != null);
@@ -119,7 +121,7 @@ export function SetTargets({ row: own, exercise, position, label, rounds, noun, 
               onClearTarget(row.key);
               // The plan's, where there is one, shows again in their place.
               const plan = aimedRow({ plan: own.plan });
-              setRange(rowHasRange(plan));
+              showRange(rowHasRange(plan));
               if (!plan.planTarget) toggle(false);
             }}
           >
