@@ -924,7 +924,8 @@ export default function HelpTab() {
         <p>
           Someone without Huddle taps <T>Add this routine</T>, which signs them up and brings them back
           to it (someone who already has Huddle taps <T>Sign in</T> under it); then{' '}
-          <T>Add to routines</T> makes their own copy, marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
+          <T>Add to routines</T> makes their own copy (with more people in the account it says whose, like{' '}
+          <T>Add to Sam&rsquo;s routines</T>; pick someone else at the top to add it for them), marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
           are used as they are, and any they don&rsquo;t are added for them, with the picture, muscles and how-to
           video you gave them. Their copy is theirs to
           change; what they log is theirs too, and you never see it. Adding the same link again opens the
@@ -955,7 +956,9 @@ export default function HelpTab() {
           When Huddle has routines to suggest, the <T>Routines</T> tab has a switch at the top:{' '}
           <T>My routines</T> and <T>Explore</T>. It opens on Explore while you have no routines of
           your own, and on My routines once you do. Tap one to see every step, then{' '}
-          <T>Add to routines</T> to make it your own, exactly like a shared link. One you&rsquo;ve already added says <strong>In your routines</strong>. Explore shows as this device last saw it when
+          <T>Add to routines</T> to make it your own, exactly like a shared link. Right after adding it, tap{' '}
+          <T>Share with family</T> on its page to put it on everyone&rsquo;s list; later that is the Family switch in{' '}
+          <T>Edit</T>. One you&rsquo;ve already added says <strong>In your routines</strong>. Explore shows as this device last saw it when
           there&rsquo;s no signal; adding one needs a connection.
         </p>
 

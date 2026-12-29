@@ -127,6 +127,7 @@ import {
   targetsRequest,
   withSavedExercises,
 } from './routineDraft';
+import { canShareWithFamily } from '../../utils/familyRoutines';
 import { suggestedType } from '../../utils/workoutType';
 import { ROUTINES_PATH, addExercisesPath, builderPath, builderRouteFromPath } from './routineRoutes';
 
@@ -462,7 +463,7 @@ export default function RoutineBuilder() {
     selfPersonId == null || String(selfPersonId) === String(activePersonId) || !activePerson
       ? 'Your targets'
       : `${activePerson.name}'s targets`;
-  const canShare = familyRoutines && (people?.length ?? 0) >= 2 && account?.membersSeeEveryone !== false;
+  const canShare = canShareWithFamily(account, people);
   // Where members can't see each other (a Pro practice on Private), Family is not offered; say why,
   // to whoever could change it, rather than leave the switch silently missing (Duet, Dec 11).
   const familyNeedsShared =

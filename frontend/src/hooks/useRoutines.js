@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../api/queryKeys';
+import { refreshLists } from '../lib/refreshLists';
 import { fetchRoutines } from '../lib/routineList';
 import { routineAsDone } from '../utils/stepAlternatives';
 
@@ -18,7 +19,7 @@ const NO_ROUTINES = [];
 // fetch in flight before they write: a cancel here goes back to what was held when the fetch began, theirs included.
 export function refreshRoutineLists(queryClient) {
   const queryKey = queryKeys.routinesForEveryone();
-  return queryClient.cancelQueries({ queryKey }).then(() => queryClient.invalidateQueries({ queryKey, refetchType: 'all' }));
+  return refreshLists(queryClient, queryKey);
 }
 
 // The routines as this person DOES them: at a step where they do another exercise, that one, with their

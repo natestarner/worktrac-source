@@ -3688,6 +3688,48 @@ p.routine-round-rest .routine-round-rest-value {
   color: var(--color-muted);
 }
 
+/* A small soft button at the end of a line: "Share with family", "Join in". Its touch area is the full 44px. */
+.soft-button {
+  position: relative;
+  flex: none;
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.soft-button::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+/* A routine just added, and the family (ShareAfterAdding.jsx). */
+.routine-page-together {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+.routine-page-together > span {
+  flex: 1;
+  min-width: 0;
+}
+
 /* The steps are the builder's sections and containers with the player's list rows (.plan-row). */
 .routine-page-steps {
   margin-top: var(--space-6);

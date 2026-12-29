@@ -99,6 +99,7 @@ function renderShell({ initialPath = '/app/log' } = {}) {
             <Route path="/app/log/exercise/:exerciseId" element={<AppShell />} />
             <Route path="/app/history" element={<AppShell />} />
             <Route path="/app/trends/exercise/:exerciseId" element={<AppShell />} />
+            <Route path="/app/shared/*" element={<AppShell />} />
             {/* The billing route matters here: the onboarding deferral is keyed on being ON it. */}
             <Route path="/app/billing" element={<AppShell />} />
           </Routes>
@@ -198,6 +199,15 @@ describe('AppShell forced-reload triggers', () => {
     expect(where.pathname).toBe('/app/history');
     expect(setLastTab).not.toHaveBeenCalledWith('/app/log/exercise/42');
     expect(setLastTab).toHaveBeenCalledWith('/app/history');
+  });
+
+  // Whoever is picked at the top is who a shared routine is added for (Nate, 2026-12-29), so picking them stays on it.
+  it.each(['/app/shared/AbCdE12345', '/app/shared/program/AbCdE12345'])('switching person stays on %s', (path) => {
+    useAppState.mockReturnValue(baseAppState({ activePersonId: 7 }));
+    const { rerenderApp, where } = renderShell({ initialPath: path });
+    useAppState.mockReturnValue(baseAppState({ activePersonId: 8, lastTab: '/app/history' }));
+    rerenderApp();
+    expect(where.pathname).toBe(path);
   });
 
   it('switching person calls tryForceUpdate with the OUTGOING person, before navigating', () => {

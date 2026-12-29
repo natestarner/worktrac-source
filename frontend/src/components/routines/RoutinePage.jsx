@@ -32,6 +32,7 @@ import CoverPicture from '../covers/CoverPicture';
 import RoutineDrawings from './RoutineDrawings';
 import RoutineSteps from './RoutineSteps';
 import RoutineUpdateLine from './RoutineUpdate';
+import ShareAfterAdding from './ShareAfterAdding';
 import SharedCover from './SharedCover';
 import TypeLine from './TypeLine';
 import { programPath } from '../programs/programRoutes';
@@ -191,6 +192,9 @@ export default function RoutinePage() {
                 )}
                 {week && <p className="routine-page-who">{`${weekTitle(week)}, with its own targets.`}</p>}
                 <RoutineUpdateLine routine={routine} personId={activePersonId} />
+                {location.state?.justAdded && canWritePerson(activePersonId) && (
+                  <ShareAfterAdding routine={plain} personId={activePersonId} exerciseById={exerciseById} />
+                )}
               </>
             }
             onChoose={

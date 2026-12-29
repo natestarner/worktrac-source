@@ -41,8 +41,6 @@ const PUSH = {
 };
 
 let showToast;
-let selectPerson;
-let setLastTab;
 
 function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
@@ -70,10 +68,8 @@ describe('SharedRoutinePage', () => {
     vi.clearAllMocks();
     sessionStorage.clear();
     showToast = vi.fn();
-    selectPerson = vi.fn();
-    setLastTab = vi.fn();
     useAuth.mockReturnValue({ status: 'authenticated', people: [{ id: 7, name: 'Fran' }], account: {} });
-    useAppState.mockReturnValue({ activePersonId: 7, selectPerson, setLastTab });
+    useAppState.mockReturnValue({ activePersonId: 7 });
     useUI.mockReturnValue({ showToast });
     useAccountAccess.mockReturnValue({ selfPersonId: 7, canWritePerson: () => true });
     useOnlineStatus.mockReturnValue(true);
@@ -162,19 +158,29 @@ describe('SharedRoutinePage', () => {
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Already in your routines'));
   });
 
-  it('asks who for when the login can add for several people, and opens that person\'s copy', async () => {
-    useAuth.mockReturnValue({ status: 'authenticated', people: [{ id: 7, name: 'Fran' }, { id: 8, name: 'Sam' }] });
+  // Nate, 2026-12-29: "why do we need a 'who is it for'? Wouldn't it automatically be associated to the person pill
+  // that is selected?"
+  it('goes to whoever is selected at the top, said on the button, with no question', async () => {
+    useAuth.mockReturnValue({ status: 'authenticated', people: [{ id: 7, name: 'Fran' }, { id: 8, name: 'Sam' }], account: {} });
+    useAppState.mockReturnValue({ activePersonId: 8 });
     addSharedRoutine.mockResolvedValue({ alreadyHad: false, routine: { id: 30, name: "Pat's Push Day" } });
     renderAt('/app/shared/AbCdE12345');
-    const add = screen.getByRole('button', { name: "Add Pat's Push Day" });
-    // "Add to routines" in every household; the person is asked after the tap (Duet loop 5, N11).
-    expect(add).toHaveTextContent(/^Add to routines$/);
+    const add = screen.getByRole('button', { name: "Add Pat's Push Day to Sam’s routines" });
+    expect(add).toHaveTextContent(/^Add to Sam’s routines$/);
     fireEvent.click(add);
-    fireEvent.click(screen.getByRole('button', { name: 'Sam' }));
-    await waitFor(() => expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 8));
-    await waitFor(() => expect(selectPerson).toHaveBeenCalledWith(8));
-    expect(setLastTab).toHaveBeenCalledWith('/app/routines/30');
-    expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Sam's routines");
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/30'));
+    expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 8);
+    expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Sam’s routines");
+  });
+
+  it('shows a lock, not Add, for somebody this login can only look at', () => {
+    useAuth.mockReturnValue({ status: 'authenticated', people: [{ id: 7, name: 'Fran' }, { id: 8, name: 'Sam' }], account: {} });
+    useAppState.mockReturnValue({ activePersonId: 8 });
+    useAccountAccess.mockReturnValue({ selfPersonId: 7, canWritePerson: (id) => id === 7 });
+    renderAt('/app/shared/AbCdE12345');
+    expect(screen.getByText('You can only look at Sam’s routines')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
   });
 
   it('signed in, reporting it opens Contact us', () => {
@@ -191,8 +197,7 @@ describe('SharedRoutinePage', () => {
     await waitFor(() => expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 7));
     page.unmount(); // the next person was tapped, and their last tab opened
     answer({ routine: { id: 90, name: "Pat's Push Day" }, alreadyHad: false });
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Fran's routines"));
-    expect(selectPerson).not.toHaveBeenCalled();
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Fran’s routines"));
   });
 
   it('your own link offers Open, not Add', () => {
