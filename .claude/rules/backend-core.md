@@ -63,6 +63,8 @@ Style: Java, 4-space indentation, Spring Boot conventions.
 
 - **`READ_COMMITTED_SNAPSHOT` is ON** in Azure and local dev (`scripts/db.sh`), but NOT in shared
   integration-test databases: a test relying on it turns it on.
+- **A connection is held only for its transaction**, never until the answer is sent (`handling_mode` in
+  `application.yml`, `ConnectionReturnedBeforeAnswerTest`).
 - **No backend retry for deadlocks**: the outbox replays a 500.
 - **Never bind an id list that grows with history** (2,100-parameter limit). Key on the owner.
 - **Lists load associations in their own queries**, never one SELECT per row.
