@@ -1,5 +1,6 @@
 package com.worktrac.backend;
 
+import com.worktrac.backend.email.EmailService;
 import com.worktrac.backend.person.PersonRepository;
 import com.worktrac.backend.support.AbstractIntegrationTest;
 import com.zaxxer.hikari.HikariDataSource;
@@ -13,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.orm.jpa.EntityManagerHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -45,6 +47,9 @@ class ConnectionReturnedBeforeAnswerTest extends AbstractIntegrationTest {
 
     @Autowired
     private HikariDataSource dataSource;
+
+    @MockitoBean
+    private EmailService emailService;
 
     private EntityManager entityManager;
 
