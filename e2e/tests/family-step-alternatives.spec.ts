@@ -161,5 +161,7 @@ test('replacing an exercise in a family routine keeps your own reps and nobody e
   await page.getByRole('link', { name: 'Routines' }).click();
   await chooseFromRoutineMenu(page, NAME, 'Edit');
   await expect(builder.getByRole('button', { name: `Details: ${KNEE} (1 of 2)` })).toBeVisible();
-  await expect(builder.getByText(/\b\d+ reps/)).toHaveCount(0);
+  // Petra's plan for the new exercise shows (utils/planTargets.js); Milo's own 5 was for the old one.
+  await expect(builder.getByText(/\b12 reps/)).toBeVisible();
+  await expect(builder.getByText(/\b5 reps/)).toHaveCount(0);
 });
