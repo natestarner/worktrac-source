@@ -274,6 +274,8 @@ function useAddProgram(code) {
         setHandingOffTo(people.find((p) => p.id === personId)?.name);
         selectPerson(personId);
         setLastTab(path);
+        // The switch alone keeps this page (AppShell.jsx).
+        navigate(path, { replace: true });
         return;
       }
       navigate(path, { replace: true });

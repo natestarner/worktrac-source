@@ -3688,6 +3688,138 @@ p.routine-round-rest .routine-round-rest-value {
   color: var(--color-muted);
 }
 
+/* A small soft button at the end of a line: "Share with family", "Join in". Its touch area is the full 44px. */
+.soft-button {
+  position: relative;
+  flex: none;
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.soft-button::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+/* "Working out now" on the Log page (log/WorkingOutNow.jsx): the exercises the others on this phone have open.
+   The whole row is the button; "Join in" says so. A long name wraps rather than pushing it off a small phone. */
+.working-out-now {
+  margin-bottom: var(--space-6);
+}
+
+.working-out-now__card {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.working-out-now__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.working-out-now__row + .working-out-now__row,
+.working-out-now__all {
+  border-top: 1px solid var(--color-border);
+}
+
+.working-out-now__picture {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  margin-right: var(--space-1);
+}
+
+/* Whose it is, on the picture's corner, clear of it by the card's own color. */
+.working-out-now__people {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  display: inline-flex;
+  gap: 1px;
+}
+
+.working-out-now__people > * {
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+
+.working-out-now__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.working-out-now__name {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+}
+
+.working-out-now__who {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.working-out-now__join {
+  display: inline-flex;
+  align-items: center;
+}
+
+.working-out-now__all {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border-width: 1px 0 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+/* A routine just added, and the family (ShareAfterAdding.jsx). */
+.routine-page-together {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+.routine-page-together > span {
+  flex: 1;
+  min-width: 0;
+}
+
 /* The steps are the builder's sections and containers with the player's list rows (.plan-row). */
 .routine-page-steps {
   margin-top: var(--space-6);
@@ -7720,6 +7852,60 @@ button.person-row {
   color: var(--color-muted);
 }
 
+/* The last workouts of an exercise: the day, its note and its sets. */
+.recent-workouts .trends-rows > li {
+  padding: 6px var(--space-4) 14px;
+}
+
+.recent-workouts .trends-links {
+  border-top: 1px solid var(--color-subtle-bg);
+}
+
+.recent-workout {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recent-workout b {
+  font-weight: var(--weight-semibold);
+}
+
+.recent-workout > svg {
+  margin-left: auto;
+  color: var(--color-muted);
+}
+
+.recent-workout-note {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+.recent-workout-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.recent-workout-note span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .trends-next {
   display: flex;
   align-items: center;
@@ -10608,6 +10794,16 @@ p.household-plates-note + .household-plates {
 .summary-card--record.is-empty .summary-record-value {
   color: var(--color-muted);
   font-size: var(--text-base);
+  line-height: inherit; /* level with "No sets yet" beside it */
+  min-height: calc(var(--text-xl) * 1.3); /* a record's own line, so the first one moves nothing below it */
+}
+
+.summary-card--record.is-empty .best-set {
+  margin-top: calc(var(--text-xl) * 1.3 - var(--text-base) * var(--leading-normal));
+}
+
+.reserved {
+  visibility: hidden;
 }
 
 .best-set {
@@ -14914,6 +15110,12 @@ button.history-group-label--program {
   color: var(--color-accent-text);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
+}
+
+/* Reps somebody may have counted: there to add, nothing missing. */
+.review-line-add--optional {
+  color: var(--color-muted);
+  font-weight: var(--weight-medium);
 }
 
 /* A little more next time (utils/nextWeights.js), under its line and level with its name. */

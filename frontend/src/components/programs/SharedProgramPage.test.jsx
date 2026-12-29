@@ -183,7 +183,7 @@ describe('SharedProgramPage', () => {
     await waitFor(() => expect(selectPerson).toHaveBeenCalledWith(8));
     expect(addSharedProgram).toHaveBeenCalledWith(CODE, 8);
     expect(setLastTab).toHaveBeenCalledWith('/app/routines/program/31');
-    expect(screen.getByRole('status')).toHaveTextContent("Opening Sam's program");
+    await waitFor(() => expect(where()).toBe('/app/routines/program/31'));
   });
 
   it('opens the copy when it was added but would not start, and says why', async () => {

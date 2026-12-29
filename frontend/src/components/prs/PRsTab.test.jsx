@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQuery } from '../../test/queryWrapper';
@@ -36,9 +36,9 @@ function givenBoard(prs, { status = 'ready' } = {}) {
   });
 }
 
-function renderPRsTab() {
+function renderPRsTab(routerProps) {
   return renderWithQuery(
-    <MemoryRouter>
+    <MemoryRouter {...routerProps}>
       <PRsTab />
     </MemoryRouter>,
   );
@@ -109,22 +109,22 @@ describe('PRsTab before History is on this device', () => {
   });
 
   // A new device, or a trainer opening a client for the first time, with no connection: nothing to
-  // build the board from. "No PRs yet" would tell someone with years of records they have none.
-  it('says it needs a connection, never "No PRs yet", when History has not reached this device', () => {
+  // build the board from. An empty board would tell someone with years of records they have none.
+  it('says it needs a connection, never an empty board, when History has not reached this device', () => {
     givenBoard([], { status: 'unavailable' });
     renderPRsTab();
 
     expect(screen.getByText('PRs need a connection')).toBeInTheDocument();
     expect(screen.getByText(/Nate’s workouts haven’t downloaded to this device yet/)).toBeInTheDocument();
     expect(screen.getByText(/You can still log sets/)).toBeInTheDocument();
-    expect(screen.queryByText(/No PRs yet/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/will show up here/)).not.toBeInTheDocument();
   });
 
   it('shows the skeleton, not an empty board, while History is on its way', () => {
     givenBoard([], { status: 'loading' });
     renderPRsTab();
 
-    expect(screen.queryByText(/No PRs yet/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/will show up here/)).not.toBeInTheDocument();
     expect(screen.queryByText('PRs need a connection')).not.toBeInTheDocument();
   });
 });
@@ -187,40 +187,32 @@ describe('PRsTab tags, filtering, and row navigation', () => {
     expect(screen.queryByText(/board starts filling in/)).not.toBeInTheDocument();
   });
 
-  it('tapping a PR row offers both destinations rather than jumping straight to one', async () => {
+  it('tapping a row opens that exercise’s page, with no question in between', async () => {
     renderPRsTab();
     await screen.findByRole('button', { name: 'Push' });
 
     fireEvent.click(screen.getByText('Bench Press'));
 
-    // The chooser names the exercise, so it is obvious which row was tapped.
-    expect(screen.getByRole('dialog')).toHaveTextContent('Bench Press');
-    expect(screen.getByRole('button', { name: 'View this exercise’s history' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'View progress' })).toBeInTheDocument();
-    // Opening the chooser must not navigate by itself.
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mockNavigate).toHaveBeenLastCalledWith('/app/trends/exercise/1', { state: { from: 'prs' } });
   });
 
-  it('"View this exercise’s history" deep-links into History pre-filtered to that exercise', async () => {
+  it('keeps the search in the board’s own history entry before leaving, and opens with it again', async () => {
     renderPRsTab();
     await screen.findByRole('button', { name: 'Push' });
-
+    fireEvent.change(screen.getByLabelText('Search exercises'), { target: { value: 'bench' } });
     fireEvent.click(screen.getByText('Bench Press'));
-    fireEvent.click(screen.getByRole('button', { name: 'View this exercise’s history' }));
 
-    expect(mockNavigate).toHaveBeenCalledWith('/app/history', {
-      state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press' } },
-    });
-  });
+    const [, kept] = mockNavigate.mock.calls.at(-2);
+    expect(kept).toMatchObject({ replace: true, state: { prsFilter: { text: 'bench' } } });
 
-  it('"View progress" opens that exercise’s page on Trends', async () => {
-    renderPRsTab();
-    await screen.findByRole('button', { name: 'Push' });
-
-    fireEvent.click(screen.getByText('Bench Press'));
-    fireEvent.click(screen.getByRole('button', { name: 'View progress' }));
-
-    expect(mockNavigate).toHaveBeenCalledWith('/app/trends/exercise/1', { state: { from: 'prs' } });
+    cleanup();
+    mockNavigate.mockClear();
+    renderPRsTab({ initialEntries: [{ pathname: '/app/prs', state: kept.state }] });
+    expect(await screen.findByLabelText('Search exercises')).toHaveValue('bench');
+    expect(screen.queryByText('Squat')).not.toBeInTheDocument();
+    // Taken once: a reload starts clear, and only the scroll place stays.
+    expect(mockNavigate).toHaveBeenCalledWith('/app/prs', { replace: true, state: { listScrollY: expect.any(Number) } });
   });
 });
 
@@ -306,7 +298,7 @@ describe('PRsTab sorting', () => {
     givenBoard([]);
     renderPRsTab();
 
-    await waitFor(() => expect(screen.getByText('No PRs yet for Nate.')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Nate’s best sets will show up here.')).toBeInTheDocument());
     expect(screen.queryByRole('button', { name: /^Sort: / })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Record')).not.toBeInTheDocument();
   });
@@ -517,7 +509,7 @@ describe('PRsTab and the Free-tier window', () => {
 
     renderPRsTab();
 
-    expect(await screen.findByText('No PRs yet for Nate.')).toBeInTheDocument();
+    expect(await screen.findByText('Nate’s best sets will show up here.')).toBeInTheDocument();
     // Duet loop 5, N21: one line and one button to the Log, no body text.
     expect(screen.getByRole('button', { name: 'Log a set' })).toBeInTheDocument();
   });

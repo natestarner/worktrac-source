@@ -362,6 +362,14 @@ export default function HelpTab() {
           who&rsquo;s ready without asking.
         </p>
 
+        <h3 className="help-h3">Doing the same exercise</h3>
+        <p>
+          Hand the phone to someone who hasn&rsquo;t opened an exercise yet, and their <T>Log</T> page starts with{' '}
+          <T>Working out now</T>: what everyone else on this phone has open. Tap <T>Join in</T> to open their own
+          screen for it. No weights or reps are copied. Someone comes off the list when their workout ends, or an
+          hour after they were last on screen.
+        </p>
+
         <Note title="Everyone keeps their own place">
           <p>
             Switching to your son and back doesn&rsquo;t disturb anything of yours. Each person keeps
@@ -755,8 +763,8 @@ export default function HelpTab() {
         </p>
         <p>
           When you do the routine, each set starts at its target. Leave the weight or reps blank and that
-          number comes from last time, as do any extra sets. Change a number and it stays changed until
-          you log it. The first card above the numbers shows the <strong>Target</strong>; swipe it for{' '}
+          number comes from last time. An extra set starts where your last target was. Change a number and it
+          stays changed until you log it. The first card above the numbers shows the <strong>Target</strong>; swipe it for{' '}
           <T>Last time</T>. Each exercise&rsquo;s picture shows its sets, <T>&times;3</T>, then{' '}
           <T>1/3</T>, then a check once they are all in. <T>Next</T> always works, however many you&rsquo;ve
           done.
@@ -924,7 +932,8 @@ export default function HelpTab() {
         <p>
           Someone without Huddle taps <T>Add this routine</T>, which signs them up and brings them back
           to it (someone who already has Huddle taps <T>Sign in</T> under it); then{' '}
-          <T>Add to routines</T> makes their own copy, marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
+          <T>Add to routines</T> makes their own copy (with more people in the account it says whose, like{' '}
+          <T>Add to Sam&rsquo;s routines</T>; pick someone else at the top to add it for them), marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
           are used as they are, and any they don&rsquo;t are added for them, with the picture, muscles and how-to
           video you gave them. Their copy is theirs to
           change; what they log is theirs too, and you never see it. Adding the same link again opens the
@@ -955,7 +964,9 @@ export default function HelpTab() {
           When Huddle has routines to suggest, the <T>Routines</T> tab has a switch at the top:{' '}
           <T>My routines</T> and <T>Explore</T>. It opens on Explore while you have no routines of
           your own, and on My routines once you do. Tap one to see every step, then{' '}
-          <T>Add to routines</T> to make it your own, exactly like a shared link. One you&rsquo;ve already added says <strong>In your routines</strong>. Explore shows as this device last saw it when
+          <T>Add to routines</T> to make it your own, exactly like a shared link. Right after adding it, tap{' '}
+          <T>Share with family</T> on its page to put it on everyone&rsquo;s list; later that is the Family switch in{' '}
+          <T>Edit</T>. One you&rsquo;ve already added says <strong>In your routines</strong>. Explore shows as this device last saw it when
           there&rsquo;s no signal; adding one needs a connection.
         </p>
 
@@ -1036,7 +1047,7 @@ export default function HelpTab() {
             Each step also has your own targets: the weight and reps you&rsquo;re aiming for (just a weight, on
             a timed exercise you hold a weight for). On a family routine everyone sets their own, and whoever
             manages it sets the times. With no reps of your own you see the ones planned in the routine, or a dash
-            where none are, and never anyone else&rsquo;s weight. The review still asks for the reps you did.
+            where none are, and never anyone else&rsquo;s weight. You can add the reps you did in the review.
           </p>
           <p>
             Going heavier as you go? In a superset or circuit with two or more rounds, open a step and turn on{' '}
@@ -1170,8 +1181,9 @@ export default function HelpTab() {
             Countdown you skipped, or any step left in its first 5 seconds, counts as skipped). Tap a line to change it: the weight
             (or one for each round, with <T>Different weight each round</T>), each round&rsquo;s reps or time, which rounds you did, or not to save it at all. If you did another exercise, tap <T>Swap</T> in there and
             say which, for every round or just some, and turn on <T>Keep for next time</T> to do it from now on. Together, each
-            person has a tab. A number nobody knows is an empty box with <strong>Add</strong> beside it; type it in if
-            you know it, or leave it: it still saves as done, with that number not recorded. Tap{' '}
+            person has a tab. Where nobody counted reps, the line shows the time instead, and <T>Add reps</T> is there if
+            you did. A weight nobody knows is an empty box with <strong>Add</strong> beside it; type it in if you know it,
+            or leave it: it still saves as done, with that number not recorded. Tap{' '}
             <T>Save</T> (<T>Save all</T> together) to save everyone&rsquo;s. A set you logged on the Log page
             during the routine shows as saved and is never logged twice.
           </p>
@@ -1374,8 +1386,9 @@ export default function HelpTab() {
           </li>
           <li><strong>Tag chips</strong> narrow the list to a category you&rsquo;ve defined.</li>
           <li>
-            <strong>Tap an exercise name</strong> inside a workout to choose whether to filter
-            down to just that exercise or open its page in Trends.
+            <strong>Tap an exercise name</strong> inside a workout to open its page, reading that
+            workout. Its recent workouts are there too, with <T>All workouts</T> below them for only the
+            ones it was in, and Back returns you to where you were.
           </li>
         </ul>
 
@@ -1470,7 +1483,7 @@ export default function HelpTab() {
         <p>
           The round button beside the search sorts the board: <strong>Most recent</strong> (the default: what got better
           lately), <strong>Name A&ndash;Z</strong>, or best-first on whichever record you picked.
-          Tap a row and you can jump to that exercise in History or to its page in Trends.
+          Tap a row to open that exercise&rsquo;s page: its chart, its records and its history.
           The same search and tag filters from History work here too.
         </p>
 
@@ -1719,7 +1732,7 @@ export default function HelpTab() {
 
         <h3 className="help-h3">An exercise&rsquo;s own page</h3>
         <p>
-          Tap an exercise anywhere on Trends, or <T>View progress</T> in PRs or History, for its whole story: a
+          Tap an exercise anywhere on Trends, PRs or History for its whole story: a
           chart, its records and the way to its history. Tap or slide along the chart to read any workout, with
           the note you left on that exercise that day, and <T>See workout</T> opens it. Tap the name to switch to
           another exercise.
@@ -1768,10 +1781,14 @@ export default function HelpTab() {
           </ul>
         </Note>
         <p>
-          Below the chart are this exercise&rsquo;s records: <T>all time</T>, or on Free from
+          Below the chart are its last three workouts, set by set; tap one to open it, or <T>All workouts</T> for every
+          one it appears in, filtered for you in History. While you&rsquo;re logging, <T>Progress &amp; history</T> at the
+          top of an exercise opens this page, and <T>Back to logging</T> takes you back to your set.
+        </p>
+        <p>
+          Then come this exercise&rsquo;s records: <T>all time</T>, or on Free from
           the last 90 days. Tap one to open the workout it was set in. A lift you have done for at least three
           different rep counts also shows your <T>Best at each rep count</T>, for when you are choosing a weight.
-          And <T>Exercise history</T> jumps to every workout it appears in, filtered for you in History.
         </p>
       </Section>
 
@@ -1885,7 +1902,7 @@ export default function HelpTab() {
           You can look before you choose. When you search for an exercise, on Log or while building a
           routine, each result shows a drawing of the exercise and the muscles it mainly works, and
           the <T>i</T> button at the end shows its muscles and video without picking it. On History
-          and PRs, tap an exercise and choose <T>About this exercise</T>.
+          and PRs, tap an exercise, then <T>Muscles and video</T> on its page.
         </p>
         <p>
           Exercises you or your household added show the picture chosen for them, or a dumbbell if

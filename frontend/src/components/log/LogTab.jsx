@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { loadTypeOf } from '../../utils/exerciseLoad';
 import { distanceStyleOf } from '../../utils/distance';
@@ -32,6 +32,7 @@ import { progressOfRun, routineQuestion, stepForOutsideSet } from '../../utils/r
 import { restsAfter, targetAt } from '../../utils/routineLoops';
 import { WARMUP, isTimedRoutine, restAfter, sectionOf } from '../../utils/timedSteps';
 import ExercisePicker from './ExercisePicker';
+import WorkingOutNow from './WorkingOutNow';
 import ExerciseDetail from './ExerciseDetail';
 import ReadyMadeShelf from './ReadyMadeShelf';
 import { useReadyMade } from './useReadyMade';
@@ -58,6 +59,7 @@ import { markStepSaved } from '../../utils/timedReview';
 import { viewOf } from '../../utils/timedPlay';
 import { useOpenRoutinePage } from '../routines/routinePageNav';
 import ProgramNext from '../programs/ProgramNext';
+import { trendsExercisePath } from '../trends/trendsRoutes';
 import { useOpenProgram } from '../programs/programRoutes';
 import { useRestoreListScroll } from '../../hooks/useListScroll';
 
@@ -159,6 +161,7 @@ export default function LogTab() {
   const {
     history,
     loading: historyLoading,
+    held: historyHeld,
     refetch: refetchHistory,
   } = useHistory(activePersonId, { fetch: !!activeSessionId || offersRoutines });
   const readyMade = useReadyMade({ enabled: offersRoutines, history, catalog });
@@ -389,6 +392,17 @@ export default function LogTab() {
     sessionId: editingSession?.id,
     liveSessionId: liveSession?.id,
   });
+
+  // Whether the open exercise's own page has anything to say: a set in History, or one just logged. Until History
+  // is on this device nobody knows, and the page says so itself.
+  const inHistory = useMemo(() => {
+    const id = resolveExerciseId(selectedExerciseId);
+    return id != null && history.some((s) => s.entries?.some((e) => resolveExerciseId(e.exerciseId) === id && e.sets?.length > 0));
+  }, [history, selectedExerciseId]);
+  const everLogged =
+    !historyHeld ||
+    inHistory ||
+    sessionEntries.some((e) => resolveExerciseId(e.exerciseId) === resolveExerciseId(selectedExerciseId) && e.sets.length > 0);
 
   // Which routine steps are done / skipped, and where "Next exercise" goes -- see
   // utils/routineProgress.js. Recorded at the tap, so a step logged with no signal turns green at once,
@@ -721,6 +735,18 @@ export default function LogTab() {
       {/* The Log page. Hidden, never unmounted, while the search screen is up: lists keep their
           expanded state and the past-workout wrapper keeps its tree position (log-screen.md). */}
       <div hidden={searchOpen || undefined}>
+      {/* First, because it is about this moment: what the others on this phone have open. Never with an exercise
+          open or a routine under way, so nothing the others do changes a screen being logged on. */}
+      {canWriteActive && !selectedExerciseId && !activeRoutineId && !editingSession && !timedPlay.includes(activePersonId) && (
+        <WorkingOutNow
+          // Not the bare id: the shelf beside it has that one, and two siblings with one key leave the old card behind.
+          key={`now-${activePersonId}`}
+          personId={activePersonId}
+          catalogById={catalogById}
+          logged={sessionEntries.filter((e) => e.sets.length > 0).map((e) => e.exerciseId)}
+          onJoin={openExercise}
+        />
+      )}
       {showShelf && <ReadyMadeShelf key={activePersonId} shelf={readyMade} personId={activePersonId} onDismiss={closeRoutineNudge} />}
       {/* One line instead: with nothing for the shelf (Explore is off or never reached this device, and there is no
           workout to do again), or with the routines themselves never here. */}
@@ -825,32 +851,23 @@ export default function LogTab() {
               exercises" is the search screen's A-Z list, a different place. It always opens the Log
               page (useExerciseScreen's closeExercise), so Back from there returns to this exercise.
               The arrow stays a text entity, like the stepper's +/-, and is part of "← Log"'s
-              accessible name, which e2e specs select by. The history link's visible label is short
-              so the pair fits one line down to a 320px phone at --text-base; its aria-label keeps
-              "View exercise history for <name>", which still contains the visible words (voice
-              control needs that) and is what e2e selects by. It deep-links into History filtered to
-              this exercise; fromLog:true is what makes History show its "Back to {exercise}" link,
-              and its "Back to" steps back to this exercise's own route, so it lands on this exact screen. */}
+              accessible name, which e2e specs select by. "Progress & history" opens the exercise's own page
+              (Nate, 2026-12-29), whose "← Back to logging" steps back to this exercise's own route, so it
+              lands on this exact screen. The pair fits one line down to a 320px phone at --text-base; the
+              aria-label starts with the visible words (voice control needs that). Not there until the
+              first set: the page would say nothing yet. */}
           {selectedExercise && (
             <BackLink
               onClick={closeExercise}
               aside={
-                <ForwardLink
-                  aria-label={`View exercise history for ${selectedExercise.name}`}
-                  onClick={() =>
-                    navigate('/app/history', {
-                      state: {
-                        historyExerciseFilter: {
-                          exerciseId: selectedExercise.id,
-                          exerciseName: selectedExercise.name,
-                          fromLog: true,
-                        },
-                      },
-                    })
-                  }
-                >
-                  Exercise history &rarr;
-                </ForwardLink>
+                everLogged && (
+                  <ForwardLink
+                    aria-label={`Progress & history for ${selectedExercise.name}`}
+                    onClick={() => navigate(trendsExercisePath(selectedExercise.id), { state: { from: 'log' } })}
+                  >
+                    Progress &amp; history &rarr;
+                  </ForwardLink>
+                )
               }
             >
               &larr; Log

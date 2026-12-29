@@ -15,10 +15,8 @@ import { queryKeys } from '../../api/queryKeys';
 import { addSharedRoutine } from '../../api/shared';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
-import Modal from '../shared/Modal';
-import PersonCircle from '../shared/PersonCircle';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
-import { IconPlus } from '../shared/icons';
+import { IconLock, IconPlus } from '../shared/icons';
 import { LOG_PATH } from '../log/searchRoute';
 import { PageBody } from './RoutinePage';
 import { CoverLogo, LinkTrouble, PublicPage, ReportSharedLink, SignUpBar, WhatIsHuddle } from './SharedLink';
@@ -104,18 +102,15 @@ function SharedRoutineBody({ code, signedIn }) {
 // `report` stands over the bar, except on your own.
 // While a list hasn't loaded, Add is offered, and Add on a routine you have opens it anyway ("Already
 // in your routines").
-//
-// Added for someone else, the app switches to them and opens their copy. Until it does, this bar says
-// so (Duet loop 3, S2): the switch makes their list "the person on screen", and the bar read "In your
-// routines." under the adder for a moment before the page changed.
 function SignedInBar({ code, name, sharedBy, report }) {
   const { selfPersonId } = useAccountAccess();
   const { activePersonId } = useAppState();
   const { routines: ownList } = useRoutines(selfPersonId);
   const { routines: activeList } = useRoutines(activePersonId);
   const navigate = useNavigate();
-  const [handingOffTo, setHandingOffTo] = useState(null);
   const [seeingChanges, setSeeingChanges] = useState(false);
+  // Add stays on screen until its copy opens: their list has the copy a second or two before that.
+  const [adding, setAdding] = useState(false);
   // Who is on screen with this page, nobody once it is left: an Add can take seconds. Kept here, not in the
   // Add bar, which goes the moment the copy is in the list.
   const hereFor = useRef(null);
@@ -125,19 +120,10 @@ function SignedInBar({ code, name, sharedBy, report }) {
       hereFor.current = null;
     };
   }, [activePersonId]);
-  if (handingOffTo) {
-    return (
-      <div className="routine-page-bar shared-routine-bar">
-        <p className="shared-routine-bar-hint" role="status">
-          {handingOffTo.who ? `Opening ${handingOffTo.who}'s copy…` : 'Opening their copy…'}
-        </p>
-      </div>
-    );
-  }
   const yours = ownList.find((r) => r.shareCode === code);
   const added = yours ? null : activeList.find((r) => isCopyOf(r, { code, sharedBy, name }));
   const have = yours ?? added;
-  if (have) {
+  if (have && !adding) {
     return (
       <>
         {!yours && report}
@@ -163,29 +149,27 @@ function SignedInBar({ code, name, sharedBy, report }) {
   return (
     <>
       {report}
-      <AddBar code={code} name={name} onHandOff={setHandingOffTo} hereFor={hereFor} />
+      <AddBar code={code} name={name} hereFor={hereFor} onAdding={setAdding} />
     </>
   );
 }
 
-// Signed in: Add, for the person on screen when this login can log for only them, else a choice of
-// everyone it can log for. Online-only (useGatedMutation); the copy opens when it's made.
-function AddBar({ code, name, onHandOff, hereFor }) {
+// Signed in: Add, for the person on screen. The button says whose routines it goes to, so nothing asks (Nate,
+// 2026-12-29: "Wouldn't it automatically be associated to the person pill that is selected?"), and picking somebody
+// else at the top keeps this page (AppShell.jsx). Online-only (useGatedMutation); the copy opens when it's made.
+function AddBar({ code, name, hereFor, onAdding }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { people } = useAuth();
-  const { activePersonId, selectPerson, setLastTab } = useAppState();
+  const { activePersonId } = useAppState();
   const online = useOnlineStatus();
   const { canWritePerson } = useAccountAccess();
   const { showToast } = useUI();
   const { pending, run } = useGatedMutation();
-  const [choosing, setChoosing] = useState(false);
 
-  const writable = (people ?? []).filter((p) => canWritePerson(p.id));
-  // The person on screen first, then everyone else in the household's order.
-  const choices = [...writable].sort((a, b) => (b.id === activePersonId) - (a.id === activePersonId));
-
-  const nameOf = (personId) => (people ?? []).find((p) => p.id === personId)?.name;
+  const who = (people ?? []).find((p) => p.id === activePersonId)?.name;
+  const whose = who ? `${who}’s routines` : 'your routines';
+  const alone = (people ?? []).length < 2;
   const add = run(
     async (personId) => {
       const result = await addSharedRoutine(code, personId);
@@ -196,30 +180,14 @@ function AddBar({ code, name, onHandOff, hereFor }) {
       queryClient.setQueryData(queryKeys.routines(personId), (list) =>
         Array.isArray(list) && !list.some((r) => r.id === result.routine.id) ? [result.routine, ...list] : list,
       );
-      const copyPath = routinePagePath(result.routine.id);
-      if (hereFor.current !== activePersonId) {
-        // They went on to something else, or to someone else, while it was added: say so and leave them there.
-        // Opening the copy showed the next person a routine that isn't in their list.
-        const whose = `${nameOf(personId)}'s routines`;
-        showToast(result.alreadyHad ? `Already in ${whose}` : `Added ${name} to ${whose}`);
-        return;
-      }
-      if (personId !== activePersonId) {
-        // Added for someone else: switch to them and open THEIR copy, naming them (round 1). The
-        // switch itself navigates (AppShell goes to the person's last tab), so the copy's page is
-        // made that person's last tab, in the same batch as the switch, rather than navigated to
-        // here and then overridden.
-        const who = nameOf(personId);
-        onHandOff?.({ who });
-        selectPerson(personId);
-        setLastTab(copyPath);
-        showToast(result.alreadyHad ? `Already in ${who}'s routines` : `Added ${name} to ${who}'s routines`);
-        return;
-      }
-      showToast(result.alreadyHad ? 'Already in your routines' : `Added ${name} to your routines`);
+      // They may have gone on to something else, or to someone else, while it was added: say so and leave them
+      // there. Opening the copy showed the next person a routine that isn't in their list.
+      const here = hereFor.current === personId;
+      const list = here && alone ? 'your routines' : whose;
+      showToast(result.alreadyHad ? `Already in ${list}` : `Added ${name} to ${list}`);
       // A new account that arrived through this link held its welcome until now (Duet, C): opening
       // the copy leaves this page, which is what lifts the hold (AppShell).
-      navigate(copyPath, { replace: true });
+      if (here) navigate(routinePagePath(result.routine.id), { replace: true, state: result.alreadyHad ? null : { justAdded: true } });
     },
     {
       offlineMessage: 'Adding a routine needs a connection.',
@@ -228,18 +196,35 @@ function AddBar({ code, name, onHandOff, hereFor }) {
     },
   );
 
-  // This login can add it for nobody: no bar (Duet loop 5, N23), as on a routine page it can't change.
-  if (choices.length === 0) return null;
-  const onAdd = () => (choices.length > 1 ? setChoosing(true) : add(choices[0].id));
+  async function onAdd() {
+    onAdding(true);
+    await add(activePersonId);
+    onAdding(false);
+  }
+
+  // Somebody this login can't add for: whose list it would be, with a lock, where Add would be, as on a routine's
+  // own page (RoutinePage's PageBar).
+  if (!canWritePerson(activePersonId)) {
+    return who ? (
+      <p className="routine-page-viewonly">
+        <IconLock size={16} />
+        You can only look at {whose}
+      </p>
+    ) : null;
+  }
   return (
     <div className="routine-page-bar">
       <div className="shared-routine-add">
         <OfflineDisabledWrap message="Adding a routine needs a connection.">
-          {/* "Add to routines" in every household (Duet loop 5, N11): with several people it then asks
-              who for. */}
-          <Button variant="primary" onClick={onAdd} disabled={pending} aria-label={`Add ${name}`} style={{ width: '100%' }}>
+          <Button
+            variant="primary"
+            onClick={onAdd}
+            disabled={pending}
+            aria-label={alone ? `Add ${name}` : `Add ${name} to ${whose}`}
+            style={{ width: '100%' }}
+          >
             <IconPlus size={20} />
-            Add to routines
+            {alone ? 'Add to routines' : `Add to ${whose}`}
           </Button>
         </OfflineDisabledWrap>
         {/* The reason the button is off, as words under it rather than OfflineDisabledWrap's hover
@@ -247,29 +232,6 @@ function AddBar({ code, name, onHandOff, hereFor }) {
             (useOnlineStatus), not a second one: resilience.md's register row for shared links. */}
         {!online && <p className="shared-routine-offline">Adding a routine needs a connection.</p>}
       </div>
-      {choosing && (
-        <Modal title="Add it for" onClose={() => setChoosing(false)} align="bottom" width={480}>
-          <div className="routine-menu" role="group" aria-label="Add it for">
-            {choices.map((person) => (
-              <button
-                key={person.id}
-                type="button"
-                className="routine-menu-item pressable"
-                disabled={pending}
-                onClick={() => {
-                  setChoosing(false);
-                  add(person.id);
-                }}
-              >
-                <span>
-                  <PersonCircle personId={person.id} size={30} />
-                  {person.name}
-                </span>
-              </button>
-            ))}
-          </div>
-        </Modal>
-      )}
     </div>
   );
 }

@@ -18,9 +18,7 @@ import SessionBar from '../components/layout/SessionBar';
 import TabsNav from '../components/layout/TabsNav';
 import { EXERCISE_SEARCH_PATH, LOG_PATH, exerciseIdFromPath, isLogScreenPath, keepsPastWorkoutOpen } from '../components/log/searchRoute';
 
-// Screens a person switch keeps you on rather than taking you to the new person's last tab.
-const STAY_ON_PERSON_SWITCH = ['/app/check-ins', '/app/body-weight'];
-import { builderRouteFromPath } from '../components/routines/routineRoutes';
+import { builderRouteFromPath, sharedRoutinePath } from '../components/routines/routineRoutes';
 import { programBuilderFromPath } from '../components/programs/programRoutes';
 import { isPlayPath, pathOnSwitch } from '../components/timed/playRoutes';
 import { useTimedPlay } from '../context/TimedPlayContext';
@@ -50,6 +48,12 @@ import WelcomeModal from '../components/onboarding/WelcomeModal';
 import ProductTour from '../components/onboarding/ProductTour';
 import { usePushRegistration } from '../hooks/usePushRegistration';
 import { EARLY_ACCESS, hasEarlyAccess } from '../utils/earlyAccess';
+
+// Screens a person switch keeps you on rather than taking you to the new person's last tab. A shared routine or
+// program is nobody's yet: whoever is picked at the top is who it is added for.
+const STAY_ON_PERSON_SWITCH = ['/app/check-ins', '/app/body-weight'];
+const SHARED_PAGES = sharedRoutinePath(''); // and, under it, a program's
+const staysOnPersonSwitch = (pathname) => STAY_ON_PERSON_SWITCH.includes(pathname) || pathname.startsWith(SHARED_PAGES);
 
 export default function AppShell() {
   const { people, refreshPeople, account } = useAuth();
@@ -266,7 +270,7 @@ export default function AppShell() {
       // A trainer going down the person bar on Check-ins is checking in on each client in turn, so
       // the screen stays and becomes the new person's last tab. Jumping to each person's own last
       // tab broke that walk (Pro test pass, 2026-12-05).
-      if (STAY_ON_PERSON_SWITCH.includes(location.pathname)) {
+      if (staysOnPersonSwitch(location.pathname)) {
         setLastTab(location.pathname);
       } else {
         navigate(pathOnSwitch(play, activePersonId, lastTab, lastLogPath));

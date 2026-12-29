@@ -205,7 +205,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **Weight and reps come ONLY from the person's OWN target**, never their last set, another person's
   target or the plan's reps, which the player shows (`target.plan`) and the review still asks for.
 - **An unknown number is marked, never required**: `weightNotRecorded` / `repsNotRecorded`, never a
-  plain 0.
+  plain 0. **Only an unknown weight is asked for** (`lineNeeds`): where just reps are missing the line shows the timer's
+  time and an optional "Add reps", and nothing counts it as missing (Nate, 2026-12-29).
 - Each write is keyed `review-<runKey>-<step>`. A review is never saved without the person.
 
 ## Following on your own phone
@@ -229,6 +230,9 @@ A program's sharing is `programs.md`; both use the same parts.
 - **A dead link is always a 404**, never a 403.
 - **Add makes one copy, never a second** (`alreadyHad`). `source_*` ids are not foreign keys. Unknown
   exercises go through `ExerciseService.add`.
+- **Add never asks who for** (Nate, 2026-12-29): it is the person on screen, named on the button, so a shared page
+  STAYS on a person switch (`AppShell.jsx`). "Share with family" (`ShareAfterAdding`) shows only right after adding
+  (`state.justAdded`), by the builder's Family rule (`canShareWithFamily`).
 - `routines.version` moves only when CONTENT changes (`contentOf`).
 - **Updates to a copy are the person's choice, never automatic** (`RoutineUpdateService`). The list and
   the update share one matching (`RoutineChanges`); kept steps keep their rows. `updateAvailable` is

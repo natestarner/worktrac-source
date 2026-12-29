@@ -88,7 +88,7 @@ function TrendsContent() {
   const { account, people } = useAuth();
   const unit = account?.defaultUnit || 'lb';
   const personName = people?.find((p) => String(p.id) === String(activePersonId))?.name;
-  const nothingLogged = personName ? `No workouts logged yet for ${personName}.` : 'No workouts logged yet';
+  const nothingLogged = personName ? `${personName}’s progress will show up here.` : 'Progress will show up here.';
   const muscleMap = useMuscleMap();
   const catalogById = useCatalogById();
   const styles = useDistanceStyles();

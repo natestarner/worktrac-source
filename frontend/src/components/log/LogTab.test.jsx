@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LogTab from './LogTab';
@@ -60,6 +60,10 @@ vi.mock('../../context/TimedPlayContext', async (importOriginal) => {
   return { ...actual, useTimedPlay: () => ({ ...actual.useTimedPlay(), run: mockTimedRun }) };
 });
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn() }));
+// Its rows have their own tests; here only where it is shown, and what it is told.
+vi.mock('./WorkingOutNow', () => ({
+  default: ({ logged, onJoin }) => <button onClick={() => onJoin(2)}>{`working-out-now, done ${logged.join() || 'nothing'}`}</button>,
+}));
 vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
 vi.mock('../../hooks/useSessionEntries', () => ({ useSessionEntries: vi.fn() }));
 // Explore's routines, for the shelf: none unless a test says so.
@@ -743,15 +747,15 @@ describe('LogTab routine nav button placement', () => {
   });
 });
 
-// "← Log" and "Exercise history →" are how you leave the exercise screen, so they lead it
+// "← Log" and "Progress & history →" are how you leave the exercise screen, so they lead it
 // -- above the routine card when a routine is running, not inside ExerciseDetail below it.
 describe('LogTab exercise-screen links', () => {
   const precedes = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-  // Renders what History would receive, so the hand-off can be asserted without a real History tab.
-  function HistoryProbe() {
-    const { state } = useLocation();
-    return <div>history-probe {JSON.stringify(state)}</div>;
+  // Renders what the exercise's page would receive, so the hand-off can be asserted without the real one.
+  function PageProbe() {
+    const { pathname, state } = useLocation();
+    return <div>page-probe {JSON.stringify({ pathname, state })}</div>;
   }
   function renderAt(appState) {
     useAppState.mockReturnValue(appState);
@@ -761,7 +765,7 @@ describe('LogTab exercise-screen links', () => {
         <Routes>
           <Route path="/app/log" element={element} />
           <Route path="/app/log/exercise/:exerciseId" element={element} />
-          <Route path="/app/history" element={<HistoryProbe />} />
+          <Route path="/app/trends/exercise/:exerciseId" element={<PageProbe />} />
         </Routes>
       </MemoryRouter>,
     );
@@ -798,23 +802,45 @@ describe('LogTab exercise-screen links', () => {
     renderAt(baseAppState({ selectedExerciseId: 1, activeRoutineId: null }));
 
     const back = screen.getByRole('button', { name: '← Log' });
-    const history = screen.getByRole('button', { name: 'View exercise history for Bench Press' });
-    expect(history.parentElement).toBe(back.parentElement);
+    const progress = screen.getByRole('button', { name: 'Progress & history for Bench Press' });
+    expect(progress.parentElement).toBe(back.parentElement);
     expect(back).toHaveClass('nav-link');
-    expect(history).toHaveClass('nav-link');
+    expect(progress).toHaveClass('nav-link');
     // The short visible label is what keeps both on one line at 320px; the accessible name above
     // still contains it.
-    expect(history).toHaveTextContent(/^Exercise history →$/);
+    expect(progress).toHaveTextContent(/^Progress & history →$/);
   });
 
-  it('hands the exercise to History with a way back', () => {
+  // Nate, 2026-12-29: "we can just take them right to that".
+  it('opens the exercise’s own page, with a way back', () => {
     const appState = baseAppState({ selectedExerciseId: 1, activeRoutineId: null });
     renderAt(appState);
 
-    fireEvent.click(screen.getByRole('button', { name: 'View exercise history for Bench Press' }));
-    expect(screen.getByText(/history-probe/)).toHaveTextContent(
-      JSON.stringify({ historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromLog: true } }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Progress & history for Bench Press' }));
+    expect(screen.getByText(/page-probe/)).toHaveTextContent(JSON.stringify({ pathname: '/app/trends/exercise/1', state: { from: 'log' } }));
+  });
+
+  it('is not there for an exercise never done, until its first set', () => {
+    const entry = (exerciseId) => ({ exerciseId, exerciseName: 'x', sets: [{ id: 9, weight: 50, reps: 8, unit: 'lb' }] });
+    const link = () => screen.queryByRole('button', { name: /^Progress & history/ });
+    const open = () => renderAt(baseAppState({ selectedExerciseId: 1, activeRoutineId: null }));
+    useHistory.mockReturnValue({ history: [{ id: 4, entries: [entry(2)] }], held: true, loading: false, refetch: vi.fn() });
+    open();
+    expect(link()).toBeNull();
+    cleanup();
+    useSessionEntries.mockReturnValue([entry(1)]);
+    open();
+    expect(link()).toBeInTheDocument();
+    cleanup();
+    useSessionEntries.mockReturnValue([]);
+    useHistory.mockReturnValue({ history: [{ id: 4, entries: [entry(1)] }], held: true, loading: false, refetch: vi.fn() });
+    open();
+    expect(link()).toBeInTheDocument();
+    cleanup();
+    // No History on this device: nobody knows, and the page says so.
+    useHistory.mockReturnValue({ history: [], held: false, loading: true, refetch: vi.fn() });
+    open();
+    expect(link()).toBeInTheDocument();
   });
 
   it('shows neither link on the picker', () => {
@@ -822,7 +848,7 @@ describe('LogTab exercise-screen links', () => {
 
     expect(screen.getByText('exercise-picker')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '← Log' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /View exercise history/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Progress & history/ })).not.toBeInTheDocument();
   });
 });
 
@@ -923,6 +949,16 @@ describe('the ready-made shelf', () => {
     expect(cards()).toEqual(['Full Body Starter']);
     expect(screen.getByRole('button', { name: 'make your own routine' })).toBeInTheDocument();
     expect(screen.queryByText(/For faster exercise logging/)).not.toBeInTheDocument();
+  });
+
+  // The two sit side by side and both start again with each person: with one key between them, React left the last
+  // person's "Working out now" on the page (Maya invited to join Maya).
+  it('leaves one "Working out now" after a switch of person', () => {
+    const { rerender } = render(logRoutesFor());
+    expect(screen.getAllByText(/^working-out-now/)).toHaveLength(1);
+    useAppState.mockReturnValue(baseAppState({ activeRoutineId: null, activePersonId: 8 }));
+    rerender(logRoutesFor());
+    expect(screen.getAllByText(/^working-out-now/)).toHaveLength(1);
   });
 
   it('leads with their last workout from the day after it', () => {
@@ -1428,5 +1464,52 @@ describe('LogTab exercise search screen', () => {
     expect(
       await within(searchScreen()).findByText('The exercise library needs a connection the first time. You can still add your own exercise.'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('"Working out now"', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockCanWrite = true;
+    useUI.mockReturnValue({ ...SEARCH_UI, showToast: vi.fn() });
+    useExercises.mockReturnValue({ exercises: [{ id: 1, name: 'Bench Press' }, { id: 2, name: 'Overhead Press' }], loading: false });
+    usePersonExercises.mockReturnValue({ exercises: [], loading: false, refetch: vi.fn().mockResolvedValue() });
+    useTags.mockReturnValue({ tags: [], loading: false, refetch: vi.fn().mockResolvedValue() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [routine], loading: false, isFetching: false, fetchedAfterMount: true }));
+    useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
+    useHistory.mockReturnValue({ history: [], loading: false, refetch: vi.fn() });
+    useSessionEntries.mockReturnValue([
+      { exerciseId: 1, exerciseName: 'Bench Press', sets: [{ id: 1 }] },
+      { exerciseId: 2, exerciseName: 'Overhead Press', sets: [] },
+    ]);
+  });
+  afterEach(() => {
+    mockCanWrite = true;
+  });
+  const show = (state) => {
+    useAppState.mockReturnValue(baseAppState({ activeRoutineId: null, ...state }));
+    render(logRoutesFor());
+  };
+
+  it('is told what they have done, and Join in opens their own screen for the exercise', () => {
+    show();
+    fireEvent.click(screen.getByText('working-out-now, done 1'));
+    expect(routed.pathname).toBe('/app/log/exercise/2');
+    expect(screen.queryByText(/^working-out-now/)).toBeNull();
+  });
+
+  it.each([
+    ['an exercise is open', { selectedExerciseId: 1 }],
+    ['a routine is under way', { activeRoutineId: 9 }],
+    ['a past workout is open', { editingSession: { id: 55, startedAt: '2026-07-15T12:00:00Z' } }],
+  ])('is not there while %s', (_, state) => {
+    show(state);
+    expect(screen.queryByText(/^working-out-now/)).toBeNull();
+  });
+
+  it('is not there for a login that may only look', () => {
+    mockCanWrite = false;
+    show();
+    expect(screen.queryByText(/^working-out-now/)).toBeNull();
   });
 });

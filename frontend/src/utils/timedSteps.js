@@ -460,10 +460,10 @@ export function holdSeconds(step, exercise) {
   return isTimeExercise(exercise ?? step) && countsDown(step) ? step.durationSeconds : null;
 }
 
-// The target for the next set at a step with `done` sets logged there, or null once every set has been
-// done (what comes after is extra, and starts as it does with no target).
+// The target for the next set at a step with `done` sets logged there. An extra set, past the last one asked
+// for, starts at the last one's (Nate, 2026-12-29): last time's numbers could be far below what was just lifted.
 export function targetForNextSet(target, done) {
-  if (!target || (target.count != null && done >= target.count)) return null;
+  if (!target) return null;
   return target.sets[Math.min(done, target.sets.length - 1)];
 }
 

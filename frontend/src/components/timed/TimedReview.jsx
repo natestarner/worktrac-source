@@ -23,6 +23,7 @@ import {
   editRows,
   keepInstead,
   lineNeeds,
+  lineTakesReps,
   lineText,
   needsNumbers,
   needsReps,
@@ -81,7 +82,8 @@ import { RoutineSection, StepSheetHead } from '../routines/RoutineParts';
 // Sections, the repeat box, the line, the typed fields and the bottom bar are the routine builder's,
 // so the two screens match.
 //
-// A number nobody knows is a BLANK, never required: an empty box where the number goes and "Add" on its
+// Reps nobody counted are not a blank: the line shows the time the timer kept, with a quiet "Add reps".
+// A weight nobody knows is a BLANK, never required: an empty box where the number goes and "Add" on its
 // line, and a gray count on the person's pill. Said once, in the app's ordinary colors: nothing is wrong,
 // so never the warning ones (Nate, Dec 25: "those yellows are really harsh"). Save always saves; a
 // blank is saved as not recorded.
@@ -177,6 +179,7 @@ export default function TimedReview() {
   const nameOf = (personId) => names[String(personId)] ?? 'Someone';
   const missingFor = (personId) => linesOf(personId).filter(lineNeeds).length;
   const missing = reviewPeople.reduce((n, p) => n + missingFor(p.personId), 0);
+  const takesReps = missing === 0 && reviewPeople.some((p) => linesOf(p.personId).some(lineTakesReps));
   const setCount = reviewPeople.reduce((n, p) => n + setsToSave(linesOf(p.personId)), 0);
   // Whose sets those are: someone who logged nothing isn't one of them ("9 sets for 6 people", Duet).
   const savingFor = reviewPeople.filter((p) => setsToSave(linesOf(p.personId)) > 0);
@@ -369,9 +372,11 @@ export default function TimedReview() {
         <p className="review-intro">
           {missing > 0
             ? `${alone ? 'Check what you did.' : 'Check everyone’s sets.'} Fill in any blanks you know.`
-            : alone
-              ? 'Check what you did, then save it. Tap a line to change it.'
-              : 'Check everyone’s sets, then save. Tap a line to change it.'}
+            : takesReps
+              ? 'Add reps if you counted, then save.'
+              : alone
+                ? 'Check what you did, then save it. Tap a line to change it.'
+                : 'Check everyone’s sets, then save. Tap a line to change it.'}
         </p>
         {/* Said as what happens, not as what is happening now: this phone stops hearing the group
             once its review is published, so "is reviewing" stayed up after they had discarded
@@ -624,11 +629,12 @@ function LineNumbers({ text }) {
 function ReviewLine({ line, exercise, who, next, onOpen }) {
   const { text, state } = lineText(line);
   const need = state === 'need';
+  const takesReps = state === 'reps';
   const ask = askText(line.rounds);
   // One button, read as one sentence: "Lily, Dumbbell Goblet Squat, missing lb × 8, 8, 8, no weight
-  // yet. Add" ("?" reads as missing, "–" as not done).
+  // yet. Add" ("?" reads as missing, "–" as not done), or "Lily, Push-up, 0:30, 0:30. Add reps".
   const spoken = text.replace(/\?/g, 'missing').replace(/–/g, 'not done');
-  const label = [who, line.exerciseName, line.insteadOf && `instead of ${line.insteadOf}`, line.note, `${spoken}${need ? `, no ${ask} yet. Add` : '. Edit'}`]
+  const label = [who, line.exerciseName, line.insteadOf && `instead of ${line.insteadOf}`, line.note, `${spoken}${need ? `, no ${ask} yet. Add` : takesReps ? '. Add reps' : '. Edit'}`]
     .filter(Boolean)
     .join(', ');
   return (
@@ -643,9 +649,9 @@ function ReviewLine({ line, exercise, who, next, onOpen }) {
           </span>
           {line.insteadOf && <span className="review-line-instead">Instead of {line.insteadOf}</span>}
         </span>
-        {need ? (
-          <span className="review-line-add" aria-hidden="true">
-            Add
+        {need || takesReps ? (
+          <span className={`review-line-add${takesReps ? ' review-line-add--optional' : ''}`} aria-hidden="true">
+            {takesReps ? 'Add reps' : 'Add'}
           </span>
         ) : (
           <IconChevronRight size={18} className="routine-step-chevron" />
@@ -824,7 +830,9 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
       </StepSheetHead>
 
       {open.some(needsNumbers) && (
-        <p className="review-sheet-hint">Fill in what you know. A blank saves as not recorded.</p>
+        <p className="review-sheet-hint">
+          {lineTakesReps(line) ? 'Add reps if you counted. The time is saved either way.' : 'Fill in what you know. A blank saves as not recorded.'}
+        </p>
       )}
 
       {line.showsWeight && !line.timed && open.length > 1 && (

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useIsRestoring, useQueryClient } from '@tanstack/react-query';
 import { useAppState } from '../../context/AppStateContext';
@@ -10,6 +10,7 @@ import { useExerciseTagMap } from '../../hooks/useExerciseTagMap';
 import { useCatalogById } from '../../hooks/useCatalogById';
 import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { useExerciseFilter } from '../../hooks/useExerciseFilter';
+import { useKeepPlace } from '../../hooks/useListScroll';
 import { usePrograms } from '../../hooks/usePrograms';
 import { downloadPersonCsv } from '../../api/export';
 import { refreshHistory } from '../../lib/queryClient';
@@ -48,14 +49,11 @@ import {
   IconClipboardList,
   IconDownload,
   IconEllipsis,
-  IconInfo,
   IconNote,
   IconPlus,
   IconScroll,
-  IconTrendingUp,
   IconTrophy,
 } from '../shared/icons';
-import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import { programPath } from '../programs/programRoutes';
 import { trendsExercisePath } from '../trends/trendsRoutes';
 import { useGoBack } from '../../hooks/useGoBack';
@@ -111,35 +109,52 @@ export default function HistoryTab() {
   const [revealSeed, setRevealSeed] = useState(() => location.state?.historyRevealSessionId ?? null);
   // A day, week or month tapped on Trends: { from, to, backTo }, `backTo` naming what the back link goes to.
   const [datesSeed, setDatesSeed] = useState(() => location.state?.historyDates ?? null);
+  // History as it was left for an exercise's page, for the way Back: { filter, backTo, sessionId, top }, the
+  // workout that was tapped in and how far down the screen it stood.
+  const [placeSeed, setPlaceSeed] = useState(() => location.state?.historyPlace ?? null);
   useEffect(() => {
     if (
+      !location.state?.historyPlace &&
       !location.state?.historyExerciseFilter &&
       !location.state?.historyRevealSessionId &&
       !location.state?.historyDates
     ) {
       return;
     }
-    navigate(location.pathname, { replace: true, state: null }); // scrub the history entry
+    // Scrub the history entry, but for where the look began (searchRoute.js's keepsPastWorkoutOpen).
+    navigate(location.pathname, { replace: true, state: location.state.from === 'log' ? { from: 'log' } : null });
     setSeed(null); // scrub our own copies
     setRevealSeed(null);
     setDatesSeed(null);
+    setPlaceSeed(null);
     // One-shot consume-on-mount, not a reactive sync against location.state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Opened filtered from a link halfway down another page, with no workout to land on: from its newest, not as
+  // far down as that page was.
+  useLayoutEffect(() => {
+    if ((seed || datesSeed) && revealSeed == null && !placeSeed) window.scrollTo(0, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <HistoryTabContent
       key={activePersonId}
-      initialExerciseFilter={seed}
-      initialRevealSessionId={revealSeed}
-      initialDates={datesSeed}
+      initialFilter={
+        placeSeed?.filter ?? {
+          exerciseFilter: seed,
+          dateRange: datesSeed && { from: datesSeed.from, to: datesSeed.to },
+        }
+      }
+      initialReveal={placeSeed ?? (revealSeed === null ? null : { sessionId: revealSeed })}
+      initialBackTo={placeSeed?.backTo ?? datesSeed?.backTo ?? null}
     />
   );
 }
 
 const NO_ENTRIES = [];
 
-function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = null, initialDates = null }) {
+function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo = null }) {
   const navigate = useNavigate();
   // Back to the exercise screen this came from: its own history entry (LogTab, "Back and the
   // exercise screen"), so Back is Back and the browser's Back afterwards leaves it as usual.
@@ -160,22 +175,17 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   const { tagsByExerciseId } = useExerciseTagMap(activePersonId);
   const distanceStyles = useDistanceStyles();
   const catalogById = useCatalogById();
-  const filter = useExerciseFilter(initialExerciseFilter, initialDates && { from: initialDates.from, to: initialDates.to });
+  const filter = useExerciseFilter(initialFilter);
+  const keepPlace = useKeepPlace();
   // The way back to the Trends screen this came from. Kept once the dates are cleared: it is where they came from.
-  const [backTo] = useState(initialDates?.backTo ?? null);
+  const [backTo] = useState(initialBackTo);
   const [showPastSessionModal, setShowPastSessionModal] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  // The workout to scroll to, { sessionId, top }, handed over by whoever opened this (HistoryTab above); the
+  // jump effect below draws it first when it is past the first page. `top` puts it back where it stood.
+  const [reveal, setReveal] = useState(initialReveal);
   // The workout whose own ··· menu is open, or null.
   const [workoutMenu, setWorkoutMenu] = useState(null);
-  // The row whose destination chooser is open, or null -- one modal for the whole list rather
-  // than one per row, mirroring PRsTab's identical `navTarget` (see its header comment for why a
-  // record/entry now leads two useful places and neither is obviously the default).
-  const [navTarget, setNavTarget] = useState(null);
-  // The exercise whose muscles and video are open (the menu's "About this exercise").
-  const [preview, setPreview] = useState(null);
-  // Starts at the workout handed over by the past workout's Done, if any (HistoryTab above); the jump
-  // effect below draws it first when it is past the first page.
-  const [scrollToSessionId, setScrollToSessionId] = useState(initialRevealSessionId);
   const sessionRefs = useRef({});
 
   // The whole History again, for the person on screen, when they ask for it: a reload of this tab,
@@ -321,7 +331,8 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   const totalWorkoutCount = history.length;
   const matchedWorkoutCount = filteredSessions.length;
 
-  // Scroll the tapped session back into view once the filtered list has re-rendered, so "see what
+  // Scroll the handed-over session into view once the list has rendered: Back from an exercise's page
+  // lands where it left, and "All workouts" there lands on the workout it was reading, so "see what
   // I did before/after this date" (requirement 4) doesn't strand it off-screen. Guarded for jsdom
   // exactly like LogTab.jsx's routine-pill scroll effect.
   //
@@ -342,32 +353,32 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
   // years down a five-year History landed 301px off in WebKit (3/3 locally; 117px under the tab bar
   // on lower, the barrage's long-jump). Re-aiming until it held still landed it exactly (4/4).
   //
-  // The loop's cancel lives in a ref, not this effect's cleanup: clearing scrollToSessionId below
+  // The loop's cancel lives in a ref, not this effect's cleanup: clearing `reveal` below
   // re-runs the effect, and a cleanup would cancel the loop on the very next render.
   const cancelJump = useRef(null);
   useEffect(() => () => cancelJump.current?.(), []);
   useEffect(() => {
-    if (!scrollToSessionId) return;
+    if (!reveal) return;
     // A workout not drawn yet is drawn first; this runs again once it is.
-    const index = filteredSessions.findIndex(({ session }) => session.id === scrollToSessionId);
+    const index = filteredSessions.findIndex(({ session }) => session.id === reveal.sessionId);
     // Not in the list yet: a workout handed over by the past workout's Done can arrive with the
     // refresh that Done set off (a brand-new "Log a past workout"), so wait while History is
     // fetching. With nothing coming, give up quietly and stay where the list is.
     if (index === -1) {
-      if (!loading && !isFetching) setScrollToSessionId(null);
+      if (!loading && !isFetching) setReveal(null);
       return;
     }
     if (index >= shown) {
       showThrough(index);
       return;
     }
-    const el = sessionRefs.current[scrollToSessionId];
+    const el = sessionRefs.current[reveal.sessionId];
     if (el?.scrollIntoView) {
       cancelJump.current?.();
-      cancelJump.current = jumpAndSettle(el);
+      cancelJump.current = jumpAndSettle(el, reveal.top);
     }
-    setScrollToSessionId(null);
-  }, [scrollToSessionId, filteredSessions, shown, showThrough, loading, isFetching]);
+    setReveal(null);
+  }, [reveal, filteredSessions, shown, showThrough, loading, isFetching]);
 
   // Stable across renders (useCallback), like every prop SessionBlock takes -- see its header.
   const handleEdit = useCallback(
@@ -385,32 +396,33 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
     sessionRefs.current[sessionId] = el;
   }, []);
 
-  function handleFilterToExercise(exerciseId, exerciseName, sessionId) {
-    filter.setExerciseFilter({ exerciseId, exerciseName });
-    setScrollToSessionId(sessionId);
-  }
-
-  // The program a routine was done in, on its page. This entry keeps the workout, so Back comes back to it.
+  // Straight to the exercise's own page, reading this workout on its chart (PRsTab opens the same page), or to
+  // the program a routine was done in; either way Back is History as it was left.
+  // Through a ref because SessionBlock needs one function for good, and what to keep changes as they type.
+  const latest = useRef(null);
+  useLayoutEffect(() => {
+    latest.current = { keepPlace, place: { filter: filter.snapshot, backTo } };
+  });
+  const leaveFrom = useCallback((sessionId) => {
+    const top = sessionRefs.current[sessionId]?.getBoundingClientRect().top ?? null;
+    latest.current.keepPlace({ historyPlace: { ...latest.current.place, sessionId, top } });
+  }, []);
+  const openExercise = useCallback(
+    (entry, session) => {
+      leaveFrom(session.id);
+      navigate(trendsExercisePath(entry.exerciseId), { state: { from: 'history', pickedWorkout: session.id } });
+    },
+    [leaveFrom, navigate],
+  );
   const { programs } = usePrograms(activePersonId);
   const programIds = useMemo(() => new Set(programs.map((p) => p.id)), [programs]);
   const openProgram = useCallback(
     (programId, sessionId) => {
-      navigate('/app/history', { replace: true, state: { historyRevealSessionId: sessionId } });
+      leaveFrom(sessionId);
       navigate(programPath(programId), { state: { from: 'history' } });
     },
-    [navigate],
+    [leaveFrom, navigate],
   );
-
-  // The chooser's other destination: the exercise's page on Trends, as PRsTab's "View progress" opens it.
-  function goProgress(exerciseId) {
-    navigate(trendsExercisePath(exerciseId), { state: { from: 'history' } });
-  }
-
-  // Shared by the header line's own button AND the floating chevron hit-zone below -- two
-  // controls, one action, so they can never drift on what they open.
-  const openExerciseOptions = useCallback((entry, session) => {
-    setNavTarget({ exerciseId: entry.exerciseId, exerciseName: entry.exerciseName, sessionId: session.id });
-  }, []);
 
   const showControls = !loading && history.length > 0;
   const nothingToExport = !unavailable && history.length === 0 && hiddenFromView === 0;
@@ -441,7 +453,7 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
           only once History has loaded and holds something, and the way back should not wait on
           either. A BackLink, like every other back link in the app. */}
       {backTo && <BackLink onClick={goBack}>&larr; Back to {backTo}</BackLink>}
-      {(filter.exerciseFilter?.fromLog || filter.exerciseFilter?.fromTrends) && (
+      {filter.exerciseFilter?.fromTrends && (
         <BackLink onClick={goBack}>&larr; Back to {filter.exerciseFilter.exerciseName}</BackLink>
       )}
       {/* With no list to search yet, the ··· menu still has a row of its own when there is
@@ -622,8 +634,8 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
             prSetMarks={prSetMarks}
             prSessionMarks={prSessionMarks}
             onEdit={handleEdit}
+            onExercise={openExercise}
             onMenu={canWritePerson(activePersonId) ? setWorkoutMenu : null}
-            onOptions={openExerciseOptions}
             programIds={programIds}
             onProgram={openProgram}
             setSessionRef={setSessionRef}
@@ -721,45 +733,6 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
       )}
 
       {workoutMenu && <WorkoutMenu session={workoutMenu} personId={activePersonId} onClose={() => setWorkoutMenu(null)} />}
-
-      {/* The destination chooser -- see PRsTab.jsx's identical `navTarget` modal, which this
-          mirrors deliberately: a tapped exercise now leads two useful places (stay here, filtered,
-          or jump to its progress chart) and neither is obviously the default. */}
-      {navTarget && (
-        <Modal title={navTarget.exerciseName} onClose={() => setNavTarget(null)} width={320}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-            <Button
-              variant="primary"
-              fullWidth
-              onClick={() => {
-                handleFilterToExercise(navTarget.exerciseId, navTarget.exerciseName, navTarget.sessionId);
-                setNavTarget(null);
-              }}
-            >
-              <IconScroll size={16} />
-              View this exercise&rsquo;s history
-            </Button>
-            <Button variant="secondary" fullWidth onClick={() => goProgress(navTarget.exerciseId)}>
-              <IconTrendingUp size={16} />
-              View progress
-            </Button>
-            {/* Muscles and the how-to video, the Log screen's "About this exercise" sheet. It
-                replaces this menu rather than stacking on it: one dialog at a time. */}
-            <Button
-              variant="secondary"
-              fullWidth
-              onClick={() => {
-                setPreview({ id: navTarget.exerciseId, name: navTarget.exerciseName });
-                setNavTarget(null);
-              }}
-            >
-              <IconInfo size={16} />
-              About this exercise
-            </Button>
-          </div>
-        </Modal>
-      )}
-      {preview && <ExercisePreviewSheet exerciseId={preview.id} exerciseName={preview.name} onClose={() => setPreview(null)} />}
     </div>
   );
 }
@@ -804,8 +777,8 @@ const SessionBlock = memo(function SessionBlock({
   prSetMarks,
   prSessionMarks,
   onEdit,
+  onExercise,
   onMenu,
-  onOptions,
   programIds,
   onProgram,
   setSessionRef,
@@ -854,13 +827,12 @@ const SessionBlock = memo(function SessionBlock({
               return (
                 <div key={entry.exerciseId} className="history-entry">
                   {/* The header line is the tap target, not the whole entry -- mirroring PRsTab's
-                      row, which offers the identical two destinations (see the `navTarget` modal
-                      below), but scoped to just the name+badge: the note below wants to stay
-                      selectable prose, the sets aren't part of this control, and a scroll gesture
+                      row, which opens the same page, but scoped to just the name+badge: the
+                      note below wants to stay selectable prose, the sets aren't part of this control, and a scroll gesture
                       that terminates on a large row would otherwise fire a tap. */}
                   <button
-                    onClick={() => onOptions(entry, session)}
-                    aria-label={`View options for ${entry.exerciseName}`}
+                    onClick={() => onExercise(entry, session)}
+                    aria-label={`View progress for ${entry.exerciseName}`}
                     className="pressable history-entry-header"
                   >
                     <ExerciseThumb exercise={catalogById.get(entry.exerciseId) ?? { id: entry.exerciseId }} />
@@ -894,13 +866,12 @@ const SessionBlock = memo(function SessionBlock({
                       `aria-hidden` + `tabIndex={-1}` keep it out of the accessibility tree and
                       the keyboard tab order entirely, so a screen reader or keyboard user still
                       finds exactly one thing here -- the header button above, whose accessible
-                      name already says what this leads to. `openExerciseOptions` is the same
-                      function the header button calls, so the two can never open different
-                      chooser targets. 40px (`.icon-btn`) rather than the usual 44px touch
+                      name already says what this leads to. Both call `onExercise`, so the two can never open
+                      different places. 40px (`.icon-btn`) rather than the usual 44px touch
                       target -- the sanctioned dense-row exception, same as every other icon-only
                       control on this list (see frontend-core.md). */}
                   <button
-                    onClick={() => onOptions(entry, session)}
+                    onClick={() => onExercise(entry, session)}
                     aria-hidden="true"
                     tabIndex={-1}
                     className="icon-btn pressable pressable-subtle"

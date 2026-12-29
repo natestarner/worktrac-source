@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../api/queryKeys';
+import { refreshLists } from '../lib/refreshLists';
 import { fetchRoutines, showSavedRoutine } from '../lib/routineList';
 import { routineAsDone } from '../utils/stepAlternatives';
 
@@ -19,10 +20,7 @@ const NO_ROUTINES = [];
 // `saved` ({ personId, routine }) is the server's answer to a save, shown before the lists are fetched again.
 export function refreshRoutineLists(queryClient, saved = null) {
   const queryKey = queryKeys.routinesForEveryone();
-  return queryClient.cancelQueries({ queryKey }).then(() => {
-    if (saved) showSavedRoutine(queryClient, saved.personId, saved.routine);
-    return queryClient.invalidateQueries({ queryKey, refetchType: 'all' });
-  });
+  return refreshLists(queryClient, queryKey, () => saved && showSavedRoutine(queryClient, saved.personId, saved.routine));
 }
 
 // The routines as this person DOES them: at a step where they do another exercise, that one, with their

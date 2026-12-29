@@ -9,7 +9,7 @@ import { holdNetwork } from './support/faults';
 //
 // The hand-off is the dangerous moment: the set leaves the queue the instant its save succeeds, but
 // History only holds it once the refresh that save triggers lands. It was in neither for that round
-// trip, and the screen fell back to "No PRs yet" / "No workouts logged yet" until it did
+// trip, and the screen fell back to its empty screen until it did
 // (lib/confirmedSets.js). Both waits are held open here so that window is as wide as a slow network
 // makes it, and every animation frame is checked -- a retrying matcher would simply wait a blink out.
 //
@@ -68,7 +68,7 @@ test('a set is on the PRs board while it saves, and never drops off as History c
   // Still saving, and already on the board.
   await expect(page.getByTestId('pr-row').first()).toContainText('Barbell Bench Press');
 
-  const stop = await watchForEmpty(page, 'No PRs yet');
+  const stop = await watchForEmpty(page, 'best sets will show up here');
   const heldHistory = await landTheSaveWithHistoryHeld(page, heldSave);
   await expect(page.getByTestId('pr-row').first()).toContainText('Barbell Bench Press');
 
@@ -80,7 +80,7 @@ test('a set is on the PRs board while it saves, and never drops off as History c
 
   const { emptySeen, frames } = await stop();
   expect(frames).toBeGreaterThan(0);
-  expect(emptySeen, 'the board showed "No PRs yet" while the set was saving').toBe(0);
+  expect(emptySeen, 'the board showed its empty screen while the set was saving').toBe(0);
 });
 
 test('a set is in Trends while it saves, and never drops off as History catches up', async ({ page, request }) => {
@@ -99,7 +99,7 @@ test('a set is in Trends while it saves, and never drops off as History catches 
   // Still saving, and already charted: the list only has an exercise with sets.
   await expect(charted).toBeVisible();
 
-  const stop = await watchForEmpty(page, 'No workouts logged yet');
+  const stop = await watchForEmpty(page, 'progress will show up here');
   const heldHistory = await landTheSaveWithHistoryHeld(page, heldSave);
   await expect(charted).toBeVisible();
 
@@ -110,5 +110,5 @@ test('a set is in Trends while it saves, and never drops off as History catches 
 
   const { emptySeen, frames } = await stop();
   expect(frames).toBeGreaterThan(0);
-  expect(emptySeen, 'Trends showed "No workouts logged yet" while the set was saving').toBe(0);
+  expect(emptySeen, 'Trends showed its empty screen while the set was saving').toBe(0);
 });
