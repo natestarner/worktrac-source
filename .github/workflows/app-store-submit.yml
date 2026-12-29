@@ -1,0 +1,97 @@
+name: Submit to the App Store
+run-name: ${{ inputs.mode == 'submit' && 'SUBMIT TO APPLE' || 'Check before submitting' }}, Huddle ${{ inputs.version }} (${{ inputs.build }})
+
+# Sends a version page that app-store-listing.yml filled in to Apple's review. Approving a "submit" run is the
+# yes to submit, so its name says so, and nothing else may start one. It first compares the page with the words here,
+# the build typed in, and the private pictures and notes, and changes nothing on it.
+#
+# Manual only, from main, behind the same approval as a production build. The run log is public: nothing
+# here may print the reviewer's notes or login. Runbook: docs/app-store-listing-automation.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '"check" only reads and says whether it is ready; "submit" sends it to Apple'
+        type: choice
+        options: [check, submit]
+        default: check
+      version:
+        description: The version, e.g. 2.5.0
+        type: string
+        required: true
+      build:
+        description: The build number that was filled in
+        type: string
+        required: true
+      pictures:
+        description: '"replaced" compares them with the private repository; "kept" if this version kept the last one''s'
+        type: choice
+        options: [replaced, kept]
+        default: replaced
+      reviewer_notes:
+        description: '"replaced" compares them with the private repository; "kept" if this version kept the last one''s'
+        type: choice
+        options: [replaced, kept]
+        default: replaced
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store-listing # shared, so the page can't change while it is being submitted
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: ./.github/workflows/app-store-listing-check.yml
+
+  submit:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: mobile-production
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      BUNDLE_FROZEN: 'true'
+      BUNDLE_WITHOUT: test
+      LC_ALL: C.UTF-8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Get the private files
+        if: inputs.pictures == 'replaced' || inputs.reviewer_notes == 'replaced'
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/worktrac-assets
+          sparse-checkout: app-store
+          token: ${{ secrets.LISTING_ASSETS_TOKEN }}
+          path: private
+          persist-credentials: false
+
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.3'
+      - run: bundle install
+
+      - name: ${{ inputs.mode == 'submit' && 'Check the page and submit it' || 'Check the page' }}
+        env:
+          MODE: ${{ inputs.mode }}
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.build }}
+          PICTURES: ${{ inputs.pictures }}
+          REVIEWER_NOTES: ${{ inputs.reviewer_notes }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          args=("mode:$MODE" "version:$VERSION" "build:$BUILD")
+          if [ "$PICTURES" = replaced ]; then args+=("pictures:$GITHUB_WORKSPACE/private/app-store/$VERSION/pictures"); fi
+          if [ "$REVIEWER_NOTES" = replaced ]; then args+=("notes:$GITHUB_WORKSPACE/private/app-store/$VERSION/reviewer-notes.txt"); fi
+          bundle exec fastlane ios submit_version "${args[@]}"

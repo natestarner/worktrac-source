@@ -1,7 +1,7 @@
 ---
 paths:
   - ".github/workflows/mobile-*.yml"
-  - ".github/workflows/app-store-listing*.yml"
+  - ".github/workflows/app-store-*.yml"
   - ".github/actions/ios-simulator-app/**"
   - "frontend/scripts/ios-*"
   - "scripts/select-xcode.sh"
@@ -55,9 +55,11 @@ red run.**
 - Phone jobs use the Mac's own Java, never `setup-java`: it downloads from Adoptium.
 - Commit `Gemfile.lock`; keep decisions out of the Fastfile.
 
-## `app-store-listing.yml`
+## `app-store-listing.yml` and `app-store-submit.yml`
 
-- **Never submits, and never touches a version that is with Apple.** `Listing::WriteGuard` is the allowlist;
-  don't widen it to reach either.
-- Its log is public: never print reviewer notes, contact or login. Don't hand text or notes to `deliver`
+- **Filling in never submits, and never touches a version that is with Apple.** `Listing::WriteGuard` is the allowlist
+  per step; don't widen it to reach either.
+- **Submitting changes nothing on the page**, and needs Nate's own yes, which approving that run is. It sends only
+  what matches the approved files, and puts the page back if Apple refuses.
+- Their logs are public: never print reviewer notes, contact or login. Don't hand text or notes to `deliver`
   (`docs/app-store-listing-automation.md` says what it breaks).

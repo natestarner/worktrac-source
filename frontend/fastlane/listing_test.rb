@@ -7,18 +7,22 @@ require "tmpdir"
 require "zlib"
 require "fastlane"
 require_relative "listing"
+require_relative "submission"
+Listing.define_singleton_method(:sleep) { |_| } # the stand-in answers at once
 Fastlane.load_actions
 Encoding.default_external = Encoding::UTF_8
 
 # Holds versions, text, pictures and review details in memory, and records every request that changes something.
 class FakeAppStoreConnect
-  attr_reader :writes, :versions, :review, :text, :info, :sets
-  attr_accessor :build_state
+  attr_reader :writes, :versions, :review, :text, :info, :sets, :submissions
+  attr_accessor :build_state, :encryption, :refuse, :lose_answer
 
   def initialize
     @writes = []
     @ids = 0
     @build_state = "VALID"
+    @encryption = false
+    @submissions = []
     @versions = []
     @review = {}
     @text = {}
@@ -53,6 +57,8 @@ class FakeAppStoreConnect
 
   def call(verb, path, query, body)
     @writes << [verb, path, body] unless verb == :get
+    refusal = verb != :get && refuse&.find { |start, _| "#{verb} #{path}".start_with?(start) }
+    return refusal.last if refusal
     data = body && JSON.parse(body)["data"]
     attributes = data.is_a?(Hash) ? data["attributes"] || {} : {}
     case [verb, *path.split("/").reject(&:empty?).drop(1)]
@@ -88,6 +94,30 @@ class FakeAppStoreConnect
       number, type = id.delete_prefix("set-").split("~")
       @sets[number].delete(type)
       nil
+    in [:get, "appStoreVersions", id] then one("appStoreVersions", version(id))
+    in [:get, "apps", _, "reviewSubmissions"]
+      states = query["filter[state]"].split(",")
+      submission_list(@submissions.select { |s| states.include?(s["state"]) })
+    in [:get, "reviewSubmissions", id] then one("reviewSubmissions", submission(id).except("items"))
+    in [:post, "reviewSubmissions"]
+      @submissions << { "id" => next_id, "platform" => attributes["platform"], "state" => "READY_FOR_REVIEW", "items" => [] }
+      one("reviewSubmissions", @submissions.last.except("items"))
+    in [:post, "reviewSubmissionItems"]
+      number = data.dig("relationships", "appStoreVersion", "data", "id")
+      submission(data.dig("relationships", "reviewSubmission", "data", "id"))["items"] << number
+      version(number)["appVersionState"] = "READY_FOR_REVIEW"
+      one("reviewSubmissionItems", "id" => "item-#{number}", "state" => "READY_FOR_REVIEW")
+    in [:delete, "reviewSubmissionItems", id]
+      number = id.delete_prefix("item-")
+      @submissions.each { |s| s["items"].delete(number) }
+      version(number)["appVersionState"] = "PREPARE_FOR_SUBMISSION"
+      nil
+    in [:patch, "reviewSubmissions", id]
+      submission(id)["state"] = "WAITING_FOR_REVIEW"
+      submission(id)["items"].each { |number| version(number)["appVersionState"] = "WAITING_FOR_REVIEW" }
+      return [409, "STATE_ERROR", "Lost"] if lose_answer
+
+      one("reviewSubmissions", submission(id).except("items"))
     in [:post, "appScreenshotSets"]
       number = data.dig("relationships", "appStoreVersionLocalization", "data", "id").delete_prefix("text-")
       type = attributes["screenshotDisplayType"]
@@ -111,7 +141,17 @@ class FakeAppStoreConnect
     end
   end
 
+  def submission(id)
+    @submissions.find { |s| s["id"] == id }
+  end
+
   private
+
+  def submission_list(list)
+    { "data" => list.map do |s|
+      resource("reviewSubmissions", s.except("items")).merge("relationships" => { "items" => { "data" => s["items"].map { |i| { "type" => "reviewSubmissionItems", "id" => "item-#{i}" } } } })
+    end, "included" => list.flat_map { |s| s["items"].map { |i| resource("reviewSubmissionItems", "id" => "item-#{i}", "state" => "READY_FOR_REVIEW") } } }
+  end
 
   def one(type, attributes)
     { "data" => attributes && resource(type, attributes) }
@@ -126,7 +166,8 @@ class FakeAppStoreConnect
   end
 
   def builds
-    build = resource("builds", "id" => "build90", "version" => "90", "processingState" => @build_state, "expired" => false)
+    build = resource("builds", "id" => "build90", "version" => "90", "processingState" => @build_state, "expired" => false,
+                               "usesNonExemptEncryption" => @encryption)
     build["relationships"] = { "preReleaseVersion" => { "data" => { "type" => "preReleaseVersions", "id" => "pre" } } }
     { "data" => [build], "included" => [resource("preReleaseVersions", "id" => "pre", "platform" => "IOS", "version" => "2.4.0")] }
   end
@@ -152,7 +193,10 @@ class FakeAdapter < Faraday::Adapter
     raise "Unexpected host #{env.url.host}" unless env.url.host == "api.appstoreconnect.apple.com"
 
     answer = self.class.lock.synchronize { self.class.server.call(env.method, env.url.path, URI.decode_www_form(env.url.query.to_s).to_h, env.request_body) }
-    if answer
+    if answer.is_a?(Array) # an error: status, code and Apple's words
+      status, code, words = answer
+      save_response(env, status, { "errors" => [{ "status" => status.to_s, "code" => code, "title" => words, "detail" => words }] }.to_json, { "Content-Type" => "application/json" })
+    elsif answer
       save_response(env, 200, answer.to_json, { "Content-Type" => "application/json" })
     else
       save_response(env, 204, "", {}) # no body, so no content type either
@@ -196,17 +240,17 @@ class ListingTest < Minitest::Test
     "\x89PNG\r\n\x1a\n".b + chunk.call("IHDR", [width, height, 8, 0, 0, 0, 0].pack("NNCCCCC")) + chunk.call("IDAT", Zlib.deflate(rows)) + chunk.call("IEND", "".b)
   end
 
-  def lane(mode, **options)
+  def lane(mode, name = :listing, **options)
     @log = capture_subprocess_io do
-      Fastlane::FastFile.new(File.join(__dir__, "Fastfile")).runner.execute(:listing, :ios, { mode: mode, version: "2.4.0", build: "90", **options })
+      Fastlane::FastFile.new(File.join(__dir__, "Fastfile")).runner.execute(name, :ios, { mode: mode, version: "2.4.0", build: "90", **options })
     end.join
   end
 
-  def stopped(mode = "fill-in", **options)
+  def stopped(mode = "fill-in", name = :listing, **options)
     error = nil
     @log = capture_subprocess_io do
       error = assert_raises(FastlaneCore::Interface::FastlaneError) do
-        Fastlane::FastFile.new(File.join(__dir__, "Fastfile")).runner.execute(:listing, :ios, { mode: mode, version: "2.4.0", build: "90", **options })
+        Fastlane::FastFile.new(File.join(__dir__, "Fastfile")).runner.execute(name, :ios, { mode: mode, version: "2.4.0", build: "90", **options })
       end
     end.join
     error.message
@@ -304,7 +348,7 @@ class ListingTest < Minitest::Test
   end
 
   def test_submitting_and_releasing_are_refused
-    Listing.guard(writing: true)
+    Listing.guard(may: :fill_in)
     Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.create(key_id: "k", issuer_id: "i", key: ENV.fetch("ASC_KEY_P8"))
     app = Spaceship::ConnectAPI::App.find("fitness.huddle.app")
     version = app.get_live_app_store_version
@@ -312,8 +356,114 @@ class ListingTest < Minitest::Test
     assert_raises(Listing::Problem) { version.create_app_store_version_submission }
     assert_raises(Listing::Problem) { version.create_app_store_version_release_request }
     assert_raises(Listing::Problem) { Spaceship::ConnectAPI.client.tunes_request_client.delete("v1/appStoreVersions/v2.3.0") }
-    Listing.guard(writing: false)
+    Listing.guard(may: :check)
     assert_raises(Listing::Problem) { version.update(attributes: { copyright: "x" }) }
+    assert_empty @apple.writes
+  end
+
+  # A filled-in 2.4.0 with pictures and notes of its own, and the options that compare them.
+  def filled_in
+    [2, 1].each { |n| write("pictures/en-US/iphone63-0#{n}.png", png(1206, 2622, n)) }
+    write("pictures/en-US/ipad-01.png", png(2064, 2752, 1))
+    write("pictures/en-US/watch-01.png", png(416, 496, 1))
+    @private = { pictures: File.join(@folder, "pictures"), notes: write("notes.txt", "PRIVATE-NOTES") }
+    lane("fill-in", **@private)
+    @apple.writes.clear
+    @private
+  end
+
+  def submit = lane("submit", :submit_version, **filled_in)
+  def not_submitted = stopped("submit", :submit_version, **@private)
+
+  def test_submits_the_filled_in_version_and_changes_nothing_on_it
+    submit
+    assert_equal %w[WAITING_FOR_REVIEW], @apple.submissions.map { |s| s["state"] }
+    assert_equal %w[v2.4.0], @apple.submissions.first["items"]
+    assert_equal ["reviewSubmissions", "reviewSubmissionItems", "reviewSubmissions"], @apple.writes.map { |_, path, _| path.split("/")[2] }
+    assert_match(/2.4.0 was SUBMITTED/, @log)
+    assert_match(/goes live by itself/, @log)
+    refute_match(/PRIVATE-NOTES|SECRET|reviewer@/, @log)
+  end
+
+  def test_checking_before_submitting_only_reads
+    lane("check", :submit_version, **filled_in)
+    assert_empty @apple.writes
+    assert_match(/ready to submit. It has NOT/, @log)
+  end
+
+  def test_anything_that_differs_from_what_was_approved_is_not_submitted
+    filled_in
+    @apple.text["v2.4.0"]["description"] = "Edited by hand"
+    assert_match(/description/, not_submitted)
+    @apple.text["v2.4.0"]["description"] = "New words"
+    @apple.sets["v2.4.0"]["APP_IPHONE_61"].reverse!
+    assert_match(/aren't the ones in the private repository/, not_submitted)
+    @apple.sets["v2.4.0"]["APP_IPHONE_61"].reverse!
+    @apple.review["v2.4.0"]["notes"] = "Other"
+    assert_match(/reviewer notes/, not_submitted)
+    @apple.review["v2.4.0"]["notes"] = "PRIVATE-NOTES"
+    @apple.version("v2.4.0")["build"] = nil
+    assert_match(/build/, not_submitted)
+    @apple.version("v2.4.0")["build"] = "build90"
+    @apple.encryption = nil
+    assert_match(/encryption/, not_submitted)
+    assert_empty @apple.writes
+  end
+
+  def test_a_key_that_may_not_submit_leaves_everything_as_it_was
+    filled_in
+    [["post /v1/reviewSubmissions", /open a submission/], ["post /v1/reviewSubmissionItems", /add the version/], ["patch /v1/reviewSubmissions", /Not submitted/]].each do |call, words|
+      @apple.refuse = { call => [403, "FORBIDDEN_ERROR", "No"] }
+      message = not_submitted
+      assert_match(words, message)
+      assert_match(/isn't allowed to submit.* page is as it was.*by hand/, message)
+      assert_equal "PREPARE_FOR_SUBMISSION", @apple.version("v2.4.0")["appVersionState"]
+    end
+    @apple.refuse = nil
+    lane("submit", :submit_version, **@private) # the empty submission left behind is used
+    assert_equal %w[WAITING_FOR_REVIEW], @apple.submissions.map { |s| s["state"] }
+  end
+
+  def test_a_lost_answer_is_not_taken_for_a_failure
+    filled_in
+    @apple.lose_answer = true
+    lane("submit", :submit_version, **@private)
+    assert_match(/was SUBMITTED/, @log)
+    assert_equal "WAITING_FOR_REVIEW", @apple.version("v2.4.0")["appVersionState"]
+  end
+
+  def test_says_so_when_the_page_may_not_be_as_it_was
+    filled_in
+    @apple.refuse = { "delete /v1/reviewSubmissionItems" => [403, "FORBIDDEN_ERROR", "No"], "patch /v1/reviewSubmissions" => [409, "STATE_ERROR", "Missing age rating"] }
+    message = not_submitted
+    assert_match(/Not submitted.*Missing age rating.*still in an unsent submission/, message)
+    refute_match(/as it was/, message)
+  end
+
+  def test_never_touches_a_submission_it_did_not_make
+    filled_in
+    @apple.submissions << { "id" => "theirs", "platform" => "IOS", "state" => "READY_FOR_REVIEW", "items" => ["v2.3.0"] }
+    assert_match(/unsent submission with something in it/, not_submitted)
+    @apple.submissions.first["state"] = "UNRESOLVED_ISSUES"
+    assert_match(/already with Apple/, not_submitted)
+    @apple.submissions.clear
+    @apple.version("v2.4.0")["appVersionState"] = "READY_FOR_REVIEW"
+    assert_match(/never sent/, not_submitted)
+    @apple.version("v2.4.0")["appVersionState"] = "WAITING_FOR_REVIEW"
+    assert_match(/WAITING_FOR_REVIEW/, not_submitted)
+    assert_empty @apple.writes
+  end
+
+  def test_the_submit_step_can_not_change_the_page_or_cancel_a_review
+    Listing.guard(may: :submit)
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.create(key_id: "k", issuer_id: "i", key: ENV.fetch("ASC_KEY_P8"))
+    app = Spaceship::ConnectAPI::App.find("fitness.huddle.app")
+    version = app.get_live_app_store_version
+    submission = app.create_review_submission(platform: "IOS")
+    @apple.writes.clear
+    assert_raises(Listing::Problem) { submission.cancel_submission }
+    assert_raises(Listing::Problem) { version.update(attributes: { copyright: "x" }) }
+    assert_raises(Listing::Problem) { version.create_app_store_version_release_request }
     assert_empty @apple.writes
   end
 end

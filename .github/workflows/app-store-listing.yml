@@ -1,7 +1,7 @@
 name: Fill in the App Store listing
 
 # Fills in Huddle's version page in App Store Connect: the text, the TestFlight build and, when asked, the
-# pictures and the reviewer's notes. It NEVER submits for review; that stays a click by hand.
+# pictures and the reviewer's notes. It NEVER submits for review; that is app-store-submit.yml.
 #
 # Manual only, from main, behind the same approval as a production build: this repo is public and the key
 # can change the App Store page. The run log is public too, so nothing here may print the reviewer's notes
