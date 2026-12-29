@@ -249,6 +249,12 @@ describe.skipIf(!SIM)('the iPhone and the Watch, with the link between them as b
 // second each way, nothing twice, nothing out of order unless the test says so.
 const GOOD = { delay: [300, 301], duplicate: 0 };
 
+//
+// `it.fails` marks the ones left open on purpose, so this file says so and turns red the day one is fixed:
+// - an older version arriving late (two tests). Refusing a lower version on the iPhone is not safe while the Watch
+//   starts a routine's versions again from 1 (a plan without the run and then with it, another sign-in and back):
+//   those taps would be answered and dropped. First the versions must never start again.
+// - a second touch on Start. The guard is screen code that only a device can judge.
 describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
   it('Log set and then Next within a second on the Watch, iPhone open: the Watch stays on the next exercise', async () => {
     const s = await world(1, GOOD);
@@ -279,7 +285,7 @@ describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
     expect(seen.filter((training) => !training), report(s)).toEqual([]);
   });
 
-  it('taps made out of reach, delivered after a newer one: neither device goes back', async () => {
+  it.fails('taps made out of reach, delivered after a newer one: neither device goes back', async () => {
     const s = await world(1, GOOD);
     await s.startSelfPacedOnPhone();
     await s.advance(3000);
@@ -300,7 +306,7 @@ describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
     clean(s);
   });
 
-  it('a set taken back out of reach, its first sending delivered last: it stays taken back', async () => {
+  it.fails('a set taken back out of reach, its first sending delivered last: it stays taken back', async () => {
     const s = await world(1, GOOD);
     await s.startSelfPacedOnPhone();
     await s.advance(3000);
@@ -346,7 +352,7 @@ describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
     expect(s.pageView().place.run.endedAt, report(s)).toBeUndefined();
   });
 
-  it('two touches on Start at a rest that waits, a fifth of a second apart: the step after it is still to do', async () => {
+  it.fails('two touches on Start at a rest that waits, a fifth of a second apart: the step after it is still to do', async () => {
     const s = await world(1, GOOD);
     await s.startTimedOnPhone();
     await s.advance(6000);
