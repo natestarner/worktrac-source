@@ -33,6 +33,8 @@ jobs:
         env:
           REQUEST: ${{ inputs.request }}
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -40,7 +42,7 @@ jobs:
           cache-dependency-path: e2e/package-lock.json
       - name: Install dependencies
         working-directory: e2e
-        run: npm ci
+        run: npm ci --ignore-scripts # no package's own script runs in a job that holds the key
       - name: Make the test people
         working-directory: e2e
         run: node tools/test-windows.mjs make "$RUNNER_TEMP/people.json"

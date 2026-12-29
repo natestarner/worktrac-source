@@ -23,8 +23,9 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
   constants, createCipheriv, createDecipheriv, generateKeyPairSync, privateDecrypt, publicEncrypt, randomBytes,
 } from 'node:crypto';
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import http from 'node:http';
+import {
+  existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +35,7 @@ import { LOWER, localTarget, localTestSupportKey, sleep } from '../barrage/lib/c
 
 const DIR = path.join(os.homedir(), '.worktrac', 'test-windows');
 const STATE = path.join(DIR, 'state.json');
+const ASKS = path.join(DIR, 'asks');
 const CLOUD_CHROMIUM = '/opt/pw-browsers/chromium';
 const ADDRESS = /^huddle\+e2e-windows-[a-z0-9-]+@starner\.co$/;
 
@@ -90,7 +92,8 @@ async function addMember(state, household, who, personName, role) {
 
 async function makeHouseholds(target, state, wanted) {
   const any = (...who) => who.some((w) => wanted.includes(w));
-  await Promise.all([
+  // All of them settle before a failure is reported: whoever cleans up must see every sign-up.
+  const results = await Promise.allSettled([
     any('owner', 'max', 'lily') && (async () => {
       const family = await signUp(target, state, 'owner', 'Nate', 'PLUS');
       await addMember(state, family, 'max', 'Max', 'MANAGER');
@@ -106,6 +109,8 @@ async function makeHouseholds(target, state, wanted) {
     any('plus') && signUp(target, state, 'plus', 'John', 'PLUS'),
     any('free') && signUp(target, state, 'free', 'Solo', 'FREE'),
   ]);
+  const failed = results.find((result) => result.status === 'rejected');
+  if (failed) throw failed.reason;
 }
 
 async function deleteHouseholds(state) {
@@ -194,40 +199,52 @@ async function serve() {
     await page.locator('main#main-content').waitFor();
   }));
 
-  const secret = randomBytes(16).toString('hex');
   const AsyncFunction = (async () => {}).constructor;
-  const server = http.createServer((req, res) => {
-    let body = '';
-    req.on('data', (chunk) => { body += chunk; });
-    req.on('end', async () => {
-      const answer = (status, value) => { res.writeHead(status); res.end(JSON.stringify(value ?? null)); };
-      if (req.headers['x-windows'] !== secret) return answer(403, 'no');
-      const { action, who, steps, file } = JSON.parse(body);
-      try {
-        if (action === 'stop') {
-          await Promise.all(Object.values(windows).map((page) => page.context().close()));
-          answer(200);
-          server.close();
-          process.exit(0);
-        }
-        const page = windows[who];
-        if (!page) return answer(404, `no window for "${who}": ${Object.keys(windows).join(', ')}`);
-        if (action === 'shot') { await page.screenshot({ path: file }); return answer(200, file); }
-        return answer(200, await new AsyncFunction('page', 'windows', steps)(page, windows));
-      } catch (error) { return answer(500, error.message); }
-    });
-  });
-  server.listen(0, '127.0.0.1', () => saveState({ ...readState(), port: server.address().port, secret, pid: process.pid }));
+  const answer = async ({ action, who, steps, file }) => {
+    if (action === 'stop') return Promise.all(Object.values(windows).map((page) => page.context().close())).then(() => null);
+    const page = windows[who];
+    if (!page) throw new Error(`no window for "${who}": ${Object.keys(windows).join(', ')}`);
+    if (action === 'shot') { await page.screenshot({ path: file }); return file; }
+    return (await new AsyncFunction('page', 'windows', steps)(page, windows)) ?? null;
+  };
+  // Commands arrive as files in the run's own folder, which only this user can open. No port, so
+  // nothing else on the machine or the network can drive a signed-in window.
+  mkdirSync(ASKS, { recursive: true, mode: 0o700 });
+  saveState({ ...readState(), pid: process.pid });
+  for (let open = true; open; await sleep(50)) {
+    for (const name of readdirSync(ASKS).filter((n) => n.endsWith('.ask'))) {
+      const file = path.join(ASKS, name);
+      const asked = JSON.parse(readFileSync(file, 'utf8'));
+      rmSync(file);
+      const reply = (value) => put(file.replace(/ask$/, 'answer'), value);
+      const done = answer(asked).then((value) => reply({ value }), (error) => reply({ error: error.message }));
+      if (asked.action === 'stop') { await done; open = false; }
+    }
+  }
+  process.exit(0);
 }
+
+// Renamed into place, so a reader never sees half a file.
+function put(file, value) {
+  writeFileSync(`${file}.part`, JSON.stringify(value), { mode: 0o600 });
+  renameSync(`${file}.part`, file);
+}
+
+const running = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 async function ask(action, more = {}) {
   const state = readState();
-  if (!state?.port) throw new Error('no windows are open: run "start" first');
-  const res = await fetch(`http://127.0.0.1:${state.port}`, {
-    method: 'POST', headers: { 'x-windows': state.secret }, body: JSON.stringify({ action, ...more }),
-  });
-  const value = await res.json();
-  if (!res.ok) throw new Error(value);
+  if (!state?.pid || !running(state.pid)) throw new Error('no windows are open: run "stop", then "start"');
+  const file = path.join(ASKS, `${Date.now()}-${randomBytes(4).toString('hex')}.ask`);
+  put(file, { action, ...more });
+  const answerFile = file.replace(/ask$/, 'answer');
+  while (!existsSync(answerFile)) {
+    if (!running(state.pid)) throw new Error('the windows closed: run "stop", then "start"');
+    await sleep(25);
+  }
+  const { value, error } = JSON.parse(readFileSync(answerFile, 'utf8'));
+  rmSync(answerFile);
+  if (error) throw new Error(error);
   return value;
 }
 
@@ -238,7 +255,8 @@ const commands = {
     if (readState()) throw new Error('windows are already open, or a run was cut off: run "stop" first');
     const target = targetFor(option('--target'));
     const wanted = option('--only')?.split(',') ?? Object.keys(CAST);
-    for (const who of wanted) if (!CAST[who]) throw new Error(`unknown window "${who}": ${Object.keys(CAST).join(', ')}`);
+    const unknown = wanted.find((who) => !Object.hasOwn(CAST, who));
+    if (unknown) throw new Error(`unknown window "${unknown}": ${Object.keys(CAST).join(', ')}`);
     mkdirSync(DIR, { recursive: true, mode: 0o700 });
     const state = { target: target.name, app: target.app, api: target.api, wanted, logins: {} };
     saveState(state);
@@ -252,7 +270,7 @@ const commands = {
     const out = openSync(logFile, 'w');
     const windows = spawn(process.execPath, [fileURLToPath(import.meta.url), 'serve'], { detached: true, stdio: ['ignore', out, out] });
     windows.unref();
-    for (let i = 0; !readState().port; i += 1) {
+    for (let i = 0; !readState().pid; i += 1) {
       if (i > 240 || windows.exitCode !== null) throw new Error(`the windows didn't open: see ${logFile}`);
       await sleep(500);
     }
@@ -264,7 +282,7 @@ const commands = {
   async make() {
     const target = targetFor(option('--target') ?? 'lower');
     const wanted = (process.env.ONLY || Object.keys(CAST).join(',')).split(',');
-    for (const who of wanted) if (!CAST[who]) throw new Error('unknown window asked for');
+    if (wanted.some((who) => !Object.hasOwn(CAST, who))) throw new Error('unknown window asked for');
     mkdirSync(DIR, { recursive: true, mode: 0o700 });
     const state = { target: target.name, app: target.app, api: target.api, wanted, logins: {} };
     try {
@@ -272,7 +290,9 @@ const commands = {
       writeFileSync(args[0], lock(state.logins, process.env.PUBLIC_KEY));
     } catch (error) {
       await deleteHouseholds(state);
-      throw new Error(`making the households failed: ${error.message.replace(/huddle(\+|%2B)\S+/gi, '<address>')}`);
+      // The log is public and a request's address can carry a sign-in, so only its route and status.
+      const route = /^([A-Z]+ \/[\w/-]+)\S* -> (\d+)/.exec(error.message);
+      throw new Error(`making the households failed${route ? `: ${route[1]} answered ${route[2]}` : ''}`);
     } finally {
       rmSync(DIR, { recursive: true, force: true });
     }
@@ -291,7 +311,7 @@ const commands = {
   async stop() {
     const state = readState();
     if (!state) return console.log('nothing is open');
-    if (state.port) await ask('stop').catch(() => {});
+    if (state.pid) await ask('stop').catch(() => {});
     const left = await deleteHouseholds(state);
     if (left.length) throw new Error(`could not delete: ${left.join(', ')}. Run "stop" again.`);
     rmSync(DIR, { recursive: true, force: true });
