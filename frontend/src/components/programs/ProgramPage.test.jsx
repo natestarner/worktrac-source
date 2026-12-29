@@ -6,7 +6,9 @@ import { listPrograms, recordProgramEntry, startProgram, updateProgram } from '.
 import { listRoutines } from '../../api/routines';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
+import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 import { renderWithQuery } from '../../test/queryWrapper';
+import Whereabouts from '../../test/Whereabouts';
 import { useRoutineStart } from '../routines/useRoutineStart';
 import ProgramPage from './ProgramPage';
 
@@ -19,6 +21,7 @@ vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: vi.fn(), openConfirm: vi.fn() }) }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [] }) }));
+vi.mock('../../hooks/useStatsFromHistory', async (original) => ({ ...(await original()), useStatsFromHistory: vi.fn() }));
 let mockCanWrite = true;
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => mockCanWrite }) }));
 vi.mock('../routines/useRoutineStart', () => ({ useRoutineStart: vi.fn() }));
@@ -35,13 +38,14 @@ const program = (over = {}) => ({
   ...over,
 });
 
-function open(held) {
+function open(held, state = null) {
   listPrograms.mockResolvedValue(held);
   listRoutines.mockResolvedValue([routine(1, 'Legs'), routine(2, 'Push')]);
   return renderWithQuery(
-    <MemoryRouter initialEntries={['/app/routines/program/3']}>
+    <MemoryRouter initialEntries={[{ pathname: '/app/routines/program/3', state }]}>
       <Routes>
         <Route path="/app/routines/program/:programId" element={<ProgramPage />} />
+        <Route path="*" element={<Whereabouts />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -50,6 +54,7 @@ function open(held) {
 beforeEach(() => {
   vi.clearAllMocks();
   mockCanWrite = true;
+  useStatsFromHistory.mockReturnValue({ history: [], live: null, status: 'loading' });
   window.scrollTo = vi.fn();
   recordProgramEntry.mockReturnValue(new Promise(() => {})); // still sending
   useAppState.mockReturnValue({ activePersonId: 7 });
@@ -151,3 +156,41 @@ it('offers changing it only to whoever may', async () => {
   expect(screen.getByRole('button', { name: /^Start over/ })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^(Edit|Delete) program/ })).toBeNull();
 });
+
+// Nate, 2026-12-29, version A: "Since week 1", three exercises and the rest on a tap.
+const NAMES = ['Row', 'Squat', 'Press', 'Curl'];
+const twice = {
+  entries: [1, 2].map((lap) => ({ key: `k${lap}`, kind: 'DONE', lap, workoutId: 11, routineName: 'Legs', happenedAt: `2026-12-2${lap}T10:30:00Z` })),
+  history: [2, 1].map((lap) => ({
+    id: lap, startedAt: `2026-12-2${lap}T10:00:00Z`, runs: [{ routineId: 1, routineName: 'Legs', seconds: 1800 }],
+    entries: NAMES.map((exerciseName, i) => ({ exerciseId: i + 1, exerciseName, sets: [{ weight: i === 3 ? 10 : 20 * lap, reps: 8, unit: 'lb' }] })),
+  })),
+};
+
+it('says what went up since week 1, from this device’s own History', async () => {
+  useStatsFromHistory.mockReturnValue({ history: twice.history, live: null, status: 'ready' });
+  open([program({ mine: { ...program().mine, entries: twice.entries } })]);
+  const since = within(await screen.findByRole('region', { name: 'Since week 1' }));
+  expect(screen.getByText('3 of 4 up')).toBeInTheDocument();
+  expect(since.getAllByRole('listitem')).toHaveLength(3);
+  fireEvent.click(since.getByRole('button', { name: /^All 4 exercises/ }));
+  expect(since.getByRole('button', { name: 'Curl 10 lb, the same' })).toBeInTheDocument();
+  fireEvent.click(since.getByRole('button', { name: 'Row 20 → 40 lb' }));
+  expect(JSON.parse(screen.getByTestId('whereabouts').textContent)).toMatchObject({ pathname: '/app/trends/exercise/1', state: { from: 'program' } });
+});
+
+it('says nothing about progress until an exercise has been done twice', async () => {
+  useStatsFromHistory.mockReturnValue({ history: twice.history.slice(1), live: null, status: 'ready' });
+  open([program({ mine: { ...program().mine, entries: twice.entries.slice(0, 1) } })]);
+  await screen.findByRole('button', { name: 'Start Push' });
+  expect(screen.queryByText(/^Since week/)).toBeNull();
+});
+
+it.each([['history', '← History', '/app/history'], ['trends', '← Trends', '/app/trends'], ['log', '← Log', '/app/log']])(
+  'goes back to %s when opened from there',
+  async (from, words, pathname) => {
+    open([program()], { from });
+    fireEvent.click(await screen.findByRole('button', { name: words }));
+    expect(JSON.parse(screen.getByTestId('whereabouts').textContent)).toMatchObject({ pathname });
+  },
+);

@@ -1,6 +1,7 @@
 import { expect, Page } from '@playwright/test';
 import { forEachConnectivityMode } from './support/parity';
 import { call, endFirstWorkout, finishRoutine, householdWithProgram, programOnLog, SeededProgram } from './support/programs';
+import { openTrends } from './support/trends';
 
 // Doing a program (docs/architecture/programs.md): what's next, what counts, and how it ends are worked out on the
 // device, so all of it is the same with no signal, and the server ends up with the same facts.
@@ -143,5 +144,49 @@ forEachConnectivityMode<SeededProgram>('skipping, undoing and repeating a week, 
     expect(await entriesOf(page, seeded)).toEqual(['SKIPPED', 'UNDONE', 'DONE', 'SKIPPED', 'GO_TO']);
     await page.reload();
     await expect(page.getByRole('button', { name: 'Start Push Day' })).toBeVisible();
+  },
+});
+
+// Which program a workout was in (Nate, 2026-12-29): a line in History, a row on Trends, and what went up on the
+// program's page, all from what this device holds.
+forEachConnectivityMode<SeededProgram>('a program shows in History and Trends, in every mode', {
+  setup: async (page, request) => {
+    const seeded = await householdWithProgram(page, request, 'Nora', {
+      name: 'Zorp Strong',
+      routines: { 'Push Day': [BENCH] },
+      weeks: [['Push Day']],
+      timesAround: 3,
+    });
+    await doNext(page, 'Zorp Strong', 'Push Day', 45);
+    await endFirstWorkout(page);
+    const ask = await doNext(page, 'Zorp Strong', 'Push Day', 50);
+    await ask.getByRole('button', { name: 'End workout' }).click();
+    // Both on the device before any mode cuts the network.
+    await openTab(page, 'History', /\/app\/history$/);
+    await expect(page.locator('.history-group-label--program')).toHaveCount(2, { timeout: 15000 });
+    await page.waitForLoadState('networkidle');
+    return seeded;
+  },
+
+  act: async (page) => {
+    // Each names its week, the second time around the second one, and opens the program.
+    await openTab(page, 'History', /\/app\/history$/);
+    const labels = page.locator('.history-group-label--program');
+    await expect(labels).toHaveText([/Push Day.*Zorp Strong.*Week 2/, /Push Day.*Zorp Strong.*Week 1/]);
+    await labels.last().click();
+    await expect(page.getByRole('heading', { name: 'Zorp Strong' })).toBeVisible();
+    await page.getByRole('button', { name: '← History' }).click();
+    await expect(labels.last()).toBeInViewport();
+  },
+
+  assert: async (page) => {
+    await openTrends(page);
+    const row = page.getByTestId('program-card').getByRole('button');
+    await expect(row).toContainText('Week 3 of 3 · 2 of 3 done');
+    await expect(row).toContainText('1 of 1 up since week 1');
+    await row.click();
+    await expect(page.getByRole('region', { name: 'Since week 1' }).getByRole('listitem')).toHaveText(/Barbell Bench Press.*45 → 50 lb/);
+    await page.getByRole('button', { name: '← Trends' }).click();
+    await expect(row).toBeVisible();
   },
 });

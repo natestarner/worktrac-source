@@ -60,6 +60,27 @@ The workout that finishes a program ends on the program's card instead of the wo
 got heavier between the first time and the last. It finds each workout's sets in History by routine and time, because
 History names a run's routine and not its key. Log then says "Program finished" until it is done again or closed.
 
+## In History and on Trends
+
+Nate, 2026-12-29: "For 2.6, could we at least get #2 in?" (which program a workout belongs to), then version A on the card,
+with its database change.
+
+- **History** has a second, quiet line under the routine's name: "Dumbbells at Home · Week 4". The whole label opens the
+  program, and Back returns to that workout. A long name gives way, never the week. A deleted program keeps its words and
+  has nothing to open.
+- **The run holds them** (`routine_runs.program_id`, `program_name`, `program_week`, V235), written once when it opens. Reading
+  them live from `program_entries` was turned down: a rename, a delete or a late entry would not reach a History already on
+  a device, whose fingerprint counts none of those rows. The device sends the workout (`programWorkoutId`) and the week it
+  was showing (`programWeek`, the second time around a two-week program is week 3); the server looks the name up, for
+  somebody doing that program only. An older app sends no week and gets the workout's own. Runs from before have none.
+- **Trends** has one row under the chart: the week, how much is done, "10 of 11 up since week 1". A finished program stays
+  until another is started. Three exercises on that card were turned down: "Your exercises" is right below.
+- **The program's page** has "Since week 1": each exercise done in it twice, its best set the first time against the best
+  since (`programResult.js#sinceTheStart`). The best, not the latest, so an easy week never reads as going backwards; the
+  same weight for more reps counts as up; nothing ever says down. Help from a machine, distance, holds the routine's
+  clock ended and warm-ups are left out. It finds the workouts as the finish card does, so it covers programs begun before
+  V235, and starting over begins it again. A workout ended with no signal joins in once it syncs, as everywhere on Trends.
+
 ## Reminders
 
 In the iPhone and iPad app, under the training days, off until turned on (Nate's plan, 2026-12-27). The device holds them

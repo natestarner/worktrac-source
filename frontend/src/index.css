@@ -7017,6 +7017,11 @@ button.person-row {
   padding-top: 14px;
 }
 
+/* Its heading stands above the card, so the first row starts at the card's edge. */
+.program-progress {
+  padding-top: 0;
+}
+
 .trends-list > .trends-card-head {
   padding: 0 var(--space-4);
 }
@@ -13506,6 +13511,7 @@ p.household-plates-note + .household-plates {
 }
 
 button.history-group-label--program {
+  padding-right: 11px;
   cursor: pointer;
 }
 
