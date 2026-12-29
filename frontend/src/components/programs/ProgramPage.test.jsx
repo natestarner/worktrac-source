@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listPrograms, recordProgramEntry, startProgram, updateProgram } from '../../api/programs';
 import { listRoutines } from '../../api/routines';
 import { useAppState } from '../../context/AppStateContext';
@@ -194,3 +194,55 @@ it.each([['history', '← History', '/app/history'], ['trends', '← Trends', '/
     expect(JSON.parse(screen.getByTestId('whereabouts').textContent)).toMatchObject({ pathname });
   },
 );
+
+// Nate asked for what was done that day (card of 2026-12-29): the sets, right in the sheet.
+describe('a finished workout', () => {
+  const done = (over) => program({ mine: { ...program().mine, entries: twice.entries.slice(0, 1), ...over } });
+  const openLegs = async (held, name = 'Legs') => {
+    open([held]);
+    fireEvent.click(await screen.findByRole('button', { name }));
+    return within(screen.getByRole('dialog'));
+  };
+
+  it('shows the sets done that day, not the routine as it is now, and opens the day in History', async () => {
+    useStatsFromHistory.mockReturnValue({ history: twice.history, live: null, status: 'ready' });
+    const sheet = await openLegs(done());
+    expect(sheet.getByText(/^Week 1, workout 1 · /)).toBeInTheDocument();
+    expect(sheet.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      expect.stringContaining('Row20lb×8'), expect.stringContaining('Squat20lb×8'), expect.stringContaining('Press20lb×8'), expect.stringContaining('Curl10lb×8'),
+    ]);
+    fireEvent.click(sheet.getByRole('button', { name: 'Open in History' }));
+    expect(JSON.parse(screen.getByTestId('whereabouts').textContent)).toMatchObject({
+      pathname: '/app/history', state: { historyDates: { from: '2026-12-21', to: '2026-12-21', backTo: 'Strong at Home' } },
+    });
+  });
+
+  it('has only its other choices when it was marked as done somewhere else', async () => {
+    useStatsFromHistory.mockReturnValue({ history: [], live: null, status: 'ready' });
+    const sheet = await openLegs(done());
+    expect(sheet.queryByRole('listitem')).toBeNull();
+    expect(sheet.queryByRole('button', { name: 'Open in History' })).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: /^Not done after all/ }));
+    await waitFor(() => expect(recordProgramEntry).toHaveBeenCalledWith(7, 3, expect.objectContaining({ kind: 'UNDONE' })));
+  });
+
+  it('is there to read for somebody who may only look, with nothing to undo', async () => {
+    mockCanWrite = false;
+    useStatsFromHistory.mockReturnValue({ history: twice.history, live: null, status: 'ready' });
+    const sheet = await openLegs(done());
+    expect(sheet.getAllByRole('listitem')).toHaveLength(4);
+    expect(sheet.queryByRole('button', { name: /^Not done/ })).toBeNull();
+  });
+
+  it('shows another routine done in its place, and opens that one', async () => {
+    const swapped = [{ ...twice.entries[0], routineName: 'Push' }];
+    const history = [{ ...twice.history[1], runs: [{ routineId: 2, routineName: 'Push', seconds: 1800 }] }];
+    useStatsFromHistory.mockReturnValue({ history, live: null, status: 'ready' });
+    open([done({ entries: swapped })]);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Push' }))[0]);
+    const sheet = within(screen.getByRole('dialog', { name: 'Push' }));
+    expect(sheet.getAllByRole('listitem')).toHaveLength(4);
+    fireEvent.click(sheet.getByRole('button', { name: 'See the routine' }));
+    expect(JSON.parse(screen.getByTestId('whereabouts').textContent)).toMatchObject({ pathname: '/app/routines/2' });
+  });
+});

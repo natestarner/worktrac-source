@@ -186,6 +186,14 @@ forEachConnectivityMode<SeededProgram>('a program shows in History and Trends, i
     await expect(row).toContainText('1 of 1 up since week 1');
     await row.click();
     await expect(page.getByRole('region', { name: 'Since week 1' }).getByRole('listitem')).toHaveText(/Barbell Bench Press.*45 → 50 lb/);
+    // A finished workout has the sets done in it, and its day in History.
+    await page.getByRole('button', { name: /^Week 1/ }).click();
+    await page.getByRole('button', { name: 'Push Day', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Push Day' });
+    await expect(sheet.getByRole('listitem')).toHaveText(/Barbell Bench Press.*45lb×8/);
+    await sheet.getByRole('button', { name: 'Open in History' }).click();
+    await expect(page.locator('.history-group-label--program').last()).toContainText('Week 1');
+    await page.getByRole('button', { name: '← Back to Zorp Strong' }).click();
     await page.getByRole('button', { name: '← Trends' }).click();
     await expect(row).toBeVisible();
   },

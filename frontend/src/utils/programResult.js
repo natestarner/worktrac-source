@@ -53,6 +53,11 @@ function timesOf(plan, routines) {
     });
 }
 
+// The sets done in one finished workout of it: its `time`, or null where History has none.
+export function timeOfSlot(plan, routines, slot) {
+  return timesOf(plan, routines).find((d) => d.slot.workout.id === slot.workout.id && d.slot.lap === slot.lap)?.time ?? null;
+}
+
 function heaviest(entry) {
   return entry.sets
     .filter((s) => ranksOnValue(s) && !isAssisted(s) && Number(s.weight) > 0)

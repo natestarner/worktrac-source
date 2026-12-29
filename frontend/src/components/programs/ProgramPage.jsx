@@ -14,7 +14,7 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { runSlot } from '../../lib/programEntries';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { carriesOwnVideo } from '../../utils/exerciseVideo';
-import { nextDay, planOf } from '../../utils/programPlan';
+import { DONE, nextDay, planOf } from '../../utils/programPlan';
 import { dayAhead, doneText, finishText, lengthText, programWho, slotName, slotStateText, weekText } from '../../utils/programWords';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
@@ -32,6 +32,7 @@ import { ROUTINES_PATH } from '../routines/routineRoutes';
 import CoverPicture from '../covers/CoverPicture';
 import CoverSheet from '../covers/CoverSheet';
 import { ProgramExploreCard } from '../routines/ExploreCard';
+import FinishedWorkoutSheet from './FinishedWorkoutSheet';
 import ProgramBar from './ProgramBar';
 import ProgramProgress from './ProgramProgress';
 import ProgramWeeks, { SlotRow } from './ProgramWeeks';
@@ -131,6 +132,13 @@ function Program({ program, programs, backTo, goBack, notices }) {
   // As it is that week, with the week's own targets.
   const see = (slot) => navigate(routinePagePath(slot.workout.routineId), { state: { slot: runSlot(program.id, slot) } });
 
+  // What was done there: the routine it really was, on its own where it wasn't the program's.
+  function seeDone(slot) {
+    const routine = routineOf(slot);
+    if (routine.id === slot.workout.routineId) see(slot);
+    else navigate(routinePagePath(routine.id));
+  }
+
   function showWeek(number) {
     setShownWeek(number);
     window.scrollTo(0, 0);
@@ -185,7 +193,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
             exerciseById={exerciseById}
             isNext={doing && slot === plan.next}
             text={slot.state ? slotStateText(slot, week) : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
-            onOpen={() => (doing && canWrite ? setOpen(slot) : see(slot))}
+            onOpen={() => (slot.state === DONE || (doing && canWrite) ? setOpen(slot) : see(slot))}
             onStart={doing && canWrite && slot === plan.next && routineOf(slot) ? () => start(slot) : null}
           />
         ))}
@@ -303,7 +311,19 @@ function Program({ program, programs, backTo, goBack, notices }) {
           }}
         />
       )}
-      {open?.workout && (
+      {open?.state === DONE && (
+        <FinishedWorkoutSheet
+          personId={activePersonId}
+          program={program}
+          slot={open}
+          day={slotStateText(open, plan.weeks.find((w) => w.number === open.weekNumber))}
+          exerciseById={exerciseById}
+          onClose={close}
+          onSee={routineOf(open) ? seeDone : null}
+          onUndo={doing && canWrite ? actions.undo : null}
+        />
+      )}
+      {open?.workout && open.state !== DONE && (
         <WorkoutSheet
           slot={open}
           nextName={plan.next && plan.next.workout.id !== open.workout.id ? plan.next.workout.name : null}

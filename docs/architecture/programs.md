@@ -81,6 +81,10 @@ with its database change.
   clock ended and warm-ups are left out. It finds the workouts as the finish card does, so it covers programs begun before
   V235, and starting over begins it again. A workout ended with no signal joins in once it syncs, as everywhere on Trends.
 
+**A finished workout, tapped,** shows the sets done in it that day (`FinishedWorkoutSheet.jsx`), in History's rows with their
+records, to anybody who can see the program. "Open in History" is that day there, "See the routine" the routine really done,
+which can be another than the program's. One marked as done, or not in History yet, has only the choices.
+
 ## Reminders
 
 In the iPhone and iPad app, under the training days, off until turned on (Nate's plan, 2026-12-27). The device holds them

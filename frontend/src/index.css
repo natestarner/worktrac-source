@@ -18601,7 +18601,19 @@ button.program-row {
   font-size: var(--text-sm);
 }
 
+/* What was done in a finished workout, in History's rows (FinishedWorkoutSheet.jsx). */
+.program-done-sets {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.program-done-sets .history-entry {
+  padding-right: 0; /* no chevron to keep clear of */
+}
+
 /* Lined up with the title above it. */
+.program-sheet-rows .routine-menu-item,
 .program-sheet-sub + .routine-menu .routine-menu-item {
   padding-inline: 0;
 }

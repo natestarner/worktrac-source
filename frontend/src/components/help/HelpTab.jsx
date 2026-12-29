@@ -2996,7 +2996,7 @@ function ProgramsHelp() {
         it&rsquo;s an ordinary workout. Doing one together counts for everyone whose next workout it is.
       </p>
       <p>
-        <strong>How it&rsquo;s going:</strong> once you&rsquo;ve done an exercise twice in the program, the program&rsquo;s page lists it under{' '}
+        <strong>How it&rsquo;s going:</strong> tap a workout you&rsquo;ve finished to see the sets you did that day. Once you&rsquo;ve done an exercise twice in the program, the program&rsquo;s page lists it under{' '}
         <T>Since week 1</T>: your best set the first time against your best since, so an easy week never looks like a step
         back. Only the program&rsquo;s own workouts count. <T>Trends</T> has the program under its chart, and{' '}
         <T>History</T> names the program and the week under each workout&rsquo;s routine, as they were that day. Workouts
