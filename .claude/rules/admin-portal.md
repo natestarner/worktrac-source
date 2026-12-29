@@ -111,6 +111,7 @@ The Accounts/People/Logins/Overview usage columns and the Pages and Errors tabs.
   against the old handler).
 - **⚠️ The Exercises tab never sends a name fewer than `WantedExercises.MINIMUM_HOUSEHOLDS` (3) households added, nor
   who added any.** They are words people typed for themselves. The minimum is the server's, after spellings are grouped.
+  The privacy policy's "Why we collect it" names this count ("which exercises people add themselves"); change them together.
   `AdminAuthorizationTest#anExercisePeopleAddedShowsOnlyOnceThreeHouseholdsWantIt`.
 - `login_activity_days` cascades with `users`, like `user_identities` (V103). `server_errors.user_id`
   deliberately has no FK. `UsageDataRetention` (ShedLocked) prunes all three daily.
