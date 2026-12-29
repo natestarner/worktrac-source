@@ -658,6 +658,19 @@ describe('RoutineBuilder: family routines', () => {
     expect(saveRoutineTargets.mock.calls[0][2][0]).toMatchObject({ stepId: 51, targetReps: null, targetSetCount: 3 });
   });
 
+  it('clears your targets in a self-paced routine back to the plan’s, saving none of them as yours', () => {
+    withEarlyAccess();
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [push, { ...familyNight, routineType: 'standard' }], loading: false, refetch: vi.fn() }));
+    renderAt('/app/routines/12/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    const reps = () => screen.getByLabelText('Target reps: Barbell Bench Press (1 of 2)');
+    fireEvent.change(reps(), { target: { value: '6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear targets' }));
+    expect(reps()).toHaveValue('10');
+    expect(screen.queryByRole('button', { name: 'Clear targets' })).not.toBeInTheDocument();
+    expect(__routineStore.draft().rows[0]).toMatchObject({ targetWeight: null, targetReps: null });
+  });
+
   it('shows the plan’s reps as the target, and saves only what the person typed', async () => {
     withEarlyAccess();
     renderAt('/app/routines/12/edit');
