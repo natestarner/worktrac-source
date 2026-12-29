@@ -100,6 +100,47 @@ it('ends the rest of a set taken back there, and no other', async () => {
   app.restTimersByPerson = {};
 });
 
+// watchSim, 2026-12-29: the Watch went back to the rest of the set before, and the iPhone showed none, or went on
+// counting from the set that was taken back.
+it('goes back to the rest of the set before, in the same routine, when the last one is taken back there', async () => {
+  const now = Date.now();
+  const run = { key: 'r' };
+  const first = { key: 'a', personId: 7, loggedAt: now - 30_000, routineRun: run };
+  const second = { key: 'b', personId: 7, loggedAt: now - 10_000, routineRun: run };
+  const { rerender } = render(ui_());
+  await held({ sets: [first] });
+  app.restTimersByPerson = { 7: { startedAt: second.loggedAt, targetSeconds: 90 } };
+  rerender(ui_());
+  ui.startRestTimer.mockClear();
+  // Native has forgotten the first by now: only this page still knows when it was.
+  await held({ sets: [{ ...second, undone: true }] });
+  expect(ui.clearRestTimer).toHaveBeenCalledWith(7);
+  expect(ui.startRestTimer).toHaveBeenCalledWith(7, 90, first.loggedAt);
+  expect(app.setRestTimer).toHaveBeenLastCalledWith({ personId: 7, startedAt: first.loggedAt, targetSeconds: 90 });
+  app.restTimersByPerson = {};
+});
+
+it('ends the rest when the set before was in another routine, went straight on in a superset, or was taken back too', async () => {
+  const now = Date.now();
+  const second = { key: 'b', personId: 7, loggedAt: now - 10_000, routineRun: { key: 'r' }, undone: true };
+  app.restTimersByPerson = { 7: { startedAt: second.loggedAt, targetSeconds: 90 } };
+  render(ui_());
+  for (const before of [
+    { key: 'a', personId: 7, loggedAt: now - 30_000, routineRun: { key: 'other' } },
+    { key: 'a', personId: 7, loggedAt: now - 30_000, routineRun: { key: 'r' }, noRest: true },
+    { key: 'a', personId: 7, loggedAt: now - 30_000, routineRun: { key: 'r' }, undone: true },
+    { key: 'a', personId: 8, loggedAt: now - 30_000, routineRun: { key: 'r' } },
+  ]) {
+    ui.startRestTimer.mockClear();
+    app.setRestTimer.mockClear();
+    await held({ sets: [before, second] });
+    expect(ui.startRestTimer).not.toHaveBeenCalledWith(7, expect.anything(), expect.anything());
+    expect(app.setRestTimer).toHaveBeenCalledWith({ personId: 7 });
+    await held({ sets: [{ ...before, undone: true }] }); // forgotten again for the next one
+  }
+  app.restTimersByPerson = {};
+});
+
 it('starts no rest for a set that goes on to the next of a superset', async () => {
   const now = Date.now();
   render(ui_());

@@ -554,7 +554,12 @@ export function reducer(state, action) {
       if (!run?.key || (slice.handedOffRuns ?? []).includes(run.key)) return state;
       if (slice.routineRun?.key === run.key) {
         const logged = [...new Set([...slice.routineLoggedSteps, ...loggedSteps])];
-        if (slice.routineIndex === index && logged.length === slice.routineLoggedSteps.length && newSwaps.length === 0) return state;
+        // The Watch's own move counts as the last one too. Without it, a tap made out of reach and delivered after a
+        // newer one was taken as news, and both devices went back to where it said (watchSim).
+        const heard = action.movedAt > (slice.routineMovedAt ?? 0);
+        if (slice.routineIndex === index && logged.length === slice.routineLoggedSteps.length && newSwaps.length === 0) {
+          return heard ? updatePerson(state, action.personId, { routineMovedAt: action.movedAt }) : state;
+        }
         const kept = slice.routineMovedFrom?.key === run.key ? slice.routineMovedFrom : null;
         const left = kept ?? { key: run.key, index: slice.routineIndex, path: slice.lastLogPath };
         const swapped = newSwaps.find((s) => s.index === left.index);
@@ -564,6 +569,7 @@ export function reducer(state, action) {
           ...(slice.routineIndex === index && !swapped ? {} : { routineMovedFrom: movedFrom }),
           routineLoggedSteps: logged,
           ...(newSwaps.length > 0 ? { routineSwaps } : {}),
+          ...(heard ? { routineMovedAt: action.movedAt } : {}),
         });
       }
       if (!action.startedOnWatch || (slice.watchRuns ?? []).includes(run.key)) return state;
