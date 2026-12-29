@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { REVIEW, createRun, done, end, viewOf } from './timedPlay';
-import { doneLines, exercisesIn, reviewLines, reviewRows, reviewWrites } from './timedReview';
+import { REVIEW, createRun, done, end, skip, viewOf } from './timedPlay';
+import { doneLines, editRows, exercisesIn, reviewLines, reviewRows, reviewWrites } from './timedReview';
 import { isTheirsAlone, watchPlay, watchSteps, watchTimed, watchTimedFor, withWatchState } from './watchTimed';
 
 const exercises = [{ id: 1, name: 'Push-up', loadType: 'bodyweight' }, { id: 2, name: 'Plank', trackingType: 'duration', loadType: 'bodyweight' }, { id: 3, name: 'Bench', loadType: 'external' }];
@@ -112,4 +112,39 @@ it('leaves a run with someone else in it to the iPhone', () => {
   expect(watchTimedFor(both, 'run', options)).toMatchObject({ follows: true, state: { seg: 0 } });
   expect(watchTimedFor({ ...both, people: [{ ...run.people[0], away: true }, both.people[1]] }, 'run', options)).toBeNull();
   expect(watchTimedFor(null, 'run', options)).toBeNull();
+});
+
+// Nate, 2026-12-29: numbers changed in the iPhone's review were lost when Save was tapped on the Watch, which saved
+// the plan's. The same tap saves the same thing on both.
+it('gives the Watch what the review on the iPhone changed, so Save there saves what the review shows', () => {
+  // Push-up, plank, push-up done; the second plank skipped in its first seconds; the bench done.
+  let run = done(done(start(), T + 40_000), T + 200_000);
+  run = done(skip(run, T + 222_000), T + 260_000);
+  expect(run.status).toBe(REVIEW);
+  const plain = watchTimed(run, options).play;
+  // Nothing changed, or only somebody else's: the plan is the one it always was.
+  expect(watchTimed({ ...run, review: {} }, options).play).toEqual(plain);
+  expect(watchTimed(editRows(run, 8, [0], { weight: 20, reps: 3 }), options).play).toEqual(plain);
+  expect(plain.steps.some((s) => 'off' in s || 'on' in s || 'timeSet' in s)).toBe(false);
+
+  let edited = editRows(run, 7, [0], { weight: 25, reps: 12 });
+  edited = editRows(edited, 7, [1], { seconds: 45 });
+  edited = editRows(edited, 7, [2], { ticked: false });
+  edited = editRows(edited, 7, [3], { ticked: true });
+  edited = editRows(edited, 7, [4], { weight: 135, reps: 8 });
+  const { steps } = watchTimed(edited, options).play;
+  expect(steps[0]).toMatchObject({ weight: 25, reps: 12, weightNotRecorded: false, repsNotRecorded: false });
+  expect(steps[1]).toMatchObject({ seconds: 45, timeSet: true });
+  expect(steps[2]).toMatchObject({ off: true, reps: 15 });
+  expect(steps[3]).toMatchObject({ on: true, seconds: 30 });
+  expect(steps[4]).toMatchObject({ weight: 135, reps: 8, weightNotRecorded: false, repsNotRecorded: false });
+  // The same numbers the iPhone's own Save would send, round for round.
+  const writes = reviewWrites(edited, 7, reviewRows(edited, 7, { exerciseOf }));
+  expect(writes.map((w) => [w.idempotencyKey, w.weight, w.reps, w.durationSeconds])).toEqual([
+    ['review-run-0', 25, 12, null], ['review-run-1', 0, 0, 45], ['review-run-3', 0, 0, 30], ['review-run-4', 135, 8, null],
+  ]);
+  const saves = (i) => !steps[i].off && (steps[i].on || (run.results[i]?.[7] && !run.results[i][7].skipped));
+  expect(steps.map((s, i) => (saves(i) ? [`review-run-${i}`, s.weight, s.reps, s.seconds] : null)).filter(Boolean)).toEqual(
+    writes.map((w) => [w.idempotencyKey, w.weight, w.reps, w.durationSeconds]),
+  );
 });

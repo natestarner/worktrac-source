@@ -10,6 +10,7 @@ import { INTERVALS, SELF_PACED, Sim, T0, TIMED, page } from './harness';
 
 import { CARD_TIME, routineCards, routineCardsAhead, routineContent } from '../components/timed/liveActivityContent';
 import { withWatchState } from '../utils/watchTimed';
+import { editRows } from '../utils/timedReview';
 
 const hooks = vi.hoisted(() => {
   const listeners = new Set();
@@ -354,6 +355,26 @@ describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
     // the end time, which the server would keep.
     expect(page.play.run, report(s)).toMatchObject({ status: 'playing', pausedAt: expect.any(Number) });
     expect(s.pageView().place.run.endedAt, report(s)).toBeUndefined();
+  });
+
+  // Nate, 2026-12-29: the Watch saved the plan's numbers, and the review's went with the run.
+  it('numbers changed in the iPhone’s review, then Save on the Watch: what is saved is what the review shows', async () => {
+    const s = await world(1, GOOD);
+    await s.startTimedOnPhone();
+    await s.advance(40_000); // the warm-up ran out at 30, and the push-ups wait
+    await s.watchTap('main');
+    await s.advance(1000);
+    await s.watchTap('finish');
+    await s.advance(1500);
+    expect(page.play.run, report(s)).toMatchObject({ status: 'review' });
+    const key = s.pageView().place.run.key;
+    await s.phoneTap('change the review', (app, play) => play.replace((run) => editRows(editRows(run, PERSON, [1], { weight: 25, reps: 12 }), PERSON, [0], { ticked: false })));
+    await s.advance(1500);
+    expect(await s.watchTap('save'), report(s)).toBe(true);
+    await s.advance(3000);
+    expect(s.taken.get(`review-${key}-1`), report(s)).toMatchObject({ weight: 25, reps: 12 });
+    expect(s.taken.has(`review-${key}-0`), report(s)).toBe(false);
+    expect(page.play.run, report(s)).toBeNull();
   });
 
   it.fails('two touches on Start at a rest that waits, a fifth of a second apart: the step after it is still to do', async () => {

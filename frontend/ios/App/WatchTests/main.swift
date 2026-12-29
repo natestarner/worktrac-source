@@ -696,6 +696,28 @@ check(saved[0].key.hasPrefix("review-") && saved[0].key.hasSuffix("-0") && saved
 check(saved.allSatisfy { $0.timeZone == "America/New_York" }, "each where the routine was started")
 check(w.training.isEmpty && w.outbox.contains { $0.finish != nil } && w.outbox.contains { $0.routine?.ended != nil }, "and the workout is over")
 
+// Nate, 2026-12-29: numbers changed in the iPhone's review were lost when Save was tapped on the Watch.
+print("Watch: Save after the review was changed on the iPhone")
+do {
+    let edited = circuit
+        .replacingOccurrences(of: #""name":"Push-up","#, with: #""name":"Push-up","off":true,"#)
+        .replacingOccurrences(of: #""name":"Plank","#, with: #""name":"Plank","timeSet":true,"#)
+        .replacingOccurrences(of: #""name":"Bench","#, with: #""name":"Bench","on":true,"#)
+    check(edited != circuit, "the plan in this test has the three steps")
+    let over = #"{"play":\#(edited),"state":{"seg":4,"segStartedAt":\#(Int(t0 + 90_000)),"pausedAt":null,"extra":0,"startedAt":\#(Int(t0)),"pausedMs":0,"lastActionAt":\#(Int(t0 + 95_000)),"over":true,"endedAt":\#(Int(t0 + 95_000)),"results":{"0":{"seconds":30,"skipped":false,"endedAt":\#(Int(t0 + 40_000)),"clockTimed":false,"saved":false},"1":{"seconds":22,"skipped":false,"endedAt":\#(Int(t0 + 90_000)),"clockTimed":true,"saved":false},"2":{"seconds":null,"skipped":true,"endedAt":\#(Int(t0 + 95_000)),"clockTimed":false,"saved":false}},"undone":{}}}"#
+    w = fresh(plan(at: t0 + 96_000, active: "a", timed: over))
+    w.finishTimed(7, saving: true, now: t0 + 100_000)
+    let kept = w.outbox.compactMap(\.set)
+    check(kept.map(\.exerciseId) == [2, 3], "a round turned off isn't saved, and one turned on is")
+    check(kept.first?.durationSeconds == 30 && kept.first?.clockTimed == true, "a hold's time set in the review is the one saved, not the clock's")
+    check(kept.last?.loggedAt == t0 + 95_000 && kept.last?.elapsedSeconds == nil && kept.last?.key.hasSuffix("-2") == true, "one turned on is saved as a round nobody timed")
+    let plain = over.replacingOccurrences(of: edited, with: circuit)
+    w = fresh(plan(at: t0 + 96_000, active: "a", timed: plain))
+    w.finishTimed(7, saving: true, now: t0 + 100_000)
+    let usual = w.outbox.compactMap(\.set)
+    check(usual.map(\.exerciseId) == [9, 2] && usual.last?.durationSeconds == 22, "with nothing changed it saves what was done, as before")
+}
+
 let state = #"{"play":\#(circuit),"state":{"seg":3,"segStartedAt":\#(Int(t0 + 60_000)),"pausedAt":null,"extra":0,"startedAt":\#(Int(t0)),"pausedMs":0,"lastActionAt":\#(Int(t0 + 40_000)),"over":false,"endedAt":null,"results":{"0":{"seconds":30,"skipped":false,"endedAt":\#(Int(t0 + 40_000)),"clockTimed":false,"saved":true}},"undone":{}}}"#
 w = fresh(plan(at: t0 + 61_000, active: "a", timed: state))
 check(timed(t0 + 70_000).remaining(t0 + 70_000) == 20_000 && w.title(7) == "Legs", "started on the iPhone, it runs on here")

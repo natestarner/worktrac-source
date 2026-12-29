@@ -121,6 +121,11 @@ struct WatchPlan: Codable {
             var written: Int?
             /// In the routine's warm-up, as `Step.warmup`.
             var warmup: Bool?
+            /// What their review on the iPhone changed, so Save here saves what it shows: a round turned off or on, and
+            /// a hold whose time was set there (it is `seconds`). An iPhone from before this says none of them.
+            var off: Bool?
+            var on: Bool?
+            var timeSet: Bool?
         }
 
         let segments: [Segment]
