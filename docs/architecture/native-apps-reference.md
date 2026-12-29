@@ -264,7 +264,7 @@ the workout bar.
   (2026-12-24): the card's own alert, a notification with no words, and playing the beep ourselves. That last one
   needs the `audio` background mode, an App Review risk (2.5.4), and beeps on a phone set to silent, which no app can
   detect. Nate prefers no sound on a locked phone to that complexity.
-- **Words instead of the beep** ("Say the next exercise"). A notification's sound can be any file under 30 seconds in the
+- **Words instead of the beep** ("Voice cues"). A notification's sound can be any file under 30 seconds in the
   app's `Library/Sounds`, so `SpokenSounds.swift` writes each phrase there with `AVSpeechSynthesizer.write`, when the
   routine starts. Apple's engineers suggest exactly this (developer.apple.com/forums/thread/764335). It keeps the rule
   above: iOS plays it, it follows silent mode, and no background mode is needed. A phrase with no file yet beeps.

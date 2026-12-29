@@ -73,7 +73,7 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
   is exercises done.
 - Minimized, the SessionBar is the mini player (`frontend-core.md`).
 
-## Said aloud ("Say the next exercise")
+## Said aloud ("Voice cues")
 
 Full story: `docs/architecture/log-screen.md`, "Saying the next exercise".
 

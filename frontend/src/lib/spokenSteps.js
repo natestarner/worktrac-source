@@ -1,4 +1,4 @@
-// "Say the next exercise" (App settings, and the player's routine list): whether this device says it aloud. Off
+// "Voice cues" (App settings, and the player's routine list): whether this device says it aloud. Off
 // until turned on. Kept on the device, not on a person: it is about this phone's speaker, and on a family routine
 // only one phone in the room should be talking.
 import { useSyncExternalStore } from 'react';

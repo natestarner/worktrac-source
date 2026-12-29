@@ -16488,6 +16488,17 @@ p.household-plates-note + .household-plates {
   font-weight: var(--weight-semibold);
 }
 
+/* Voice cues: a line under the name, and room before what follows (the routine's list, in the player). */
+.spoken-switch {
+  margin-bottom: var(--space-4);
+}
+
+.spoken-switch-line {
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
 /* A label beside its own pills (App settings' stepper sizes). Five Time pills and their label are
    wider than the card on a 320px phone, which is also what Android's larger display size gives, so
    there the label goes above and the pills share the full width. The wrap is the net under both: a

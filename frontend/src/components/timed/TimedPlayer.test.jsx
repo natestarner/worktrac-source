@@ -272,8 +272,9 @@ describe('TimedPlayer', () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
     const sheet = screen.getByRole('dialog', { name: 'Intervals' });
-    const spoken = within(sheet).getByRole('switch', { name: 'Say the next exercise' });
+    const spoken = within(sheet).getByRole('switch', { name: 'Voice cues' });
     expect(spoken).not.toBeChecked();
+    expect(within(sheet).getByText('Hear what\u2019s next during timed routines.')).toBeInTheDocument();
     const list = sheet.querySelector('.routine-list');
     expect(spoken.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     vi.unstubAllGlobals();
