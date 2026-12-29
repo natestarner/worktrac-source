@@ -428,5 +428,16 @@ export function doneLines(lines) {
 
 // How many sets a Save writes for one person's lines.
 export function setsToSave(lines) {
-  return lines.reduce((n, line) => n + line.rounds.filter((r) => r.ticked && !r.saved).length, 0);
+  return roundsToSave(lines).length;
 }
+
+// The same as people count them, as everywhere else: a warm-up isn't one of the sets. "7 sets and 1 warm-up".
+export function setsToSaveText(lines) {
+  const rounds = roundsToSave(lines);
+  const warmups = rounds.filter((r) => r.section === WARMUP).length;
+  const sets = rounds.length - warmups;
+  return [sets > 0 && plural(sets, 'set', 'sets'), warmups > 0 && plural(warmups, 'warm-up', 'warm-ups')].filter(Boolean).join(' and ');
+}
+
+const roundsToSave = (lines) => lines.flatMap((line) => line.rounds.filter((r) => r.ticked && !r.saved));
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

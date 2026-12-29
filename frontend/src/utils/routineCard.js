@@ -1,7 +1,7 @@
 // The words and order of a routine card (the routines list hand-off, phase 1; Duet's loop 1, Dec 20,
 // 2026). Pure, so the Routines list, the Log page's "Start a routine" and the routine page all say
 // the same thing about a routine.
-import { groupsOf, isTimedRoutine, joinLoose, roundsLabel, routineTotalLines } from './timedSteps';
+import { COOLDOWN, WARMUP, groupsOf, isTimedRoutine, joinLoose, roundsLabel, routineTotalLines } from './timedSteps';
 import { localeFormat } from './datetime';
 import { EQUIPMENT, exerciseEquipment } from './exerciseEquipment';
 import { routineTags } from './workoutType';
@@ -101,11 +101,11 @@ function timesText(n) {
 // The drawings row: every exercise in play order, once each, in the groups its page boxes them in (warm-up,
 // workout, cool-down, and each circuit or superset) so the card can leave a gap between them. A group carries
 // `repeats` (its rounds) when it goes around, for the orange "×3" line; one exercise's own sets don't, as in the
-// lists (Nate, 2026-12-28). A self-paced routine has no sections.
+// lists (Nate, 2026-12-28). A self-paced routine's own rounds aren't played, so its Workout is a plain list.
 export function drawingGroups(routine) {
   const seen = new Set();
   const timed = isTimedRoutine(routine);
-  const groups = groupsOf(timed ? routine : unclocked(routine)).map((g) => ({ ...g, loose: g.loose || (!timed && !g.circuit) }));
+  const groups = groupsOf(timed ? routine : unclocked(routine)).map((g) => ({ ...g, loose: g.loose || (!timed && !g.circuit && g.key !== WARMUP && g.key !== COOLDOWN) }));
   return joinLoose(groups, (list, { steps }) => ({ ...list, steps: [...list.steps, ...steps] }))
     .map(({ key, steps, rounds, loose }) => ({
       key,

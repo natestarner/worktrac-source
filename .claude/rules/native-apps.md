@@ -122,8 +122,17 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
   cases in `shared/`.
 - **The Watch never moves on a timed routine that other people are in** (`follows`): it only shows it.
 - **The same tap does the same on the Watch and the iPhone**, and the last tap wins, however late it is heard (`movedAt`).
+  The page keeps the Watch's own last move as `routineMovedAt` too, or an older Watch tap delivered after a newer one
+  moves both back. After an Undo on the Watch the iPhone's rest goes back to the set before, in the same routine, as
+  the Watch's does (`WatchSync.jsx`, `restsFrom`).
 - Everything stored on the Watch or in `WatchQueue` must still open after an update: a new field is optional, or the
   sets waiting in it are lost.
+- **The plan that holds a new workout goes before the Watch is opened for it** (`WatchSync.jsx`, at once), and a
+  Watch opened for one it doesn't have yet waits up to `WatchWorkout.openWait` instead of showing its list.
+- **A finish on the Watch is ended by `WatchFinish.jsx`**, which first reads the card an End on the iPhone shows
+  (`useWorkoutCard`) and opens the end sheet on "Workout done". Native keeps the finish until that End is queued.
+  No words of its own, and no rule about how long ago it was (Nate, 2026-12-29).
+- A plan's set may say `noWeight`, `noReps` and `took`: optional, beside the same numbers, so either side may be older.
 - `HuddleWatchFace` is its own target and App ID (`<app>.watchkitapp.face`).
 
 ## WebView and layout

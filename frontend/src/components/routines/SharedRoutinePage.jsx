@@ -23,6 +23,7 @@ import { CoverLogo, LinkTrouble, PublicPage, ReportSharedLink, SignUpBar, WhatIs
 import { RoutineUpdateSheet } from './RoutineUpdate';
 import { routinePagePath, ROUTINES_PATH, sharedRoutinePath } from './routineRoutes';
 import { isCopyOf, routineFromShared } from './sharedRoutine';
+import { isTimedRoutine } from '../../utils/timedSteps';
 
 // A shared routine (Duet loop 2): the routine page's look, "Shared by Pat S.", and the way to get your
 // own copy. One page, two doors:
@@ -79,7 +80,7 @@ function SharedRoutineBody({ code, signedIn }) {
   return (
     <>
       <PageBody routine={routine} exerciseById={exerciseById} sharedBy={shared.sharedBy} cover coverLogo={signedIn ? null : <CoverLogo />} />
-      {!signedIn && <WhatIsHuddle beside="timed routines like this one" />}
+      {!signedIn && <WhatIsHuddle beside={isTimedRoutine(routine) ? 'timed routines like this one' : 'routines like this one'} />}
       {signedIn ? (
         <SignedInBar code={code} name={shared.name} sharedBy={shared.sharedBy} report={report} />
       ) : (

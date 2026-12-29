@@ -21,6 +21,13 @@ struct WatchPlan: Codable {
         /// Not on Huddle's server yet, as far as this Watch has heard: here, or in the iPhone's queue.
         var waiting: Bool?
 
+        /// The 0 in `weight` or `reps` means it wasn't recorded (a timed routine's round), and `took` is how long a
+        /// rep exercise took, in seconds. Only today's have them, and only when they apply: an iPhone app from
+        /// before them sends none, and the set reads as it did.
+        var noWeight: Bool?
+        var noReps: Bool?
+        var took: Int?
+
         var canChange: Bool { id != nil || key != nil }
     }
 
@@ -121,6 +128,11 @@ struct WatchPlan: Codable {
             var written: Int?
             /// In the routine's warm-up, as `Step.warmup`.
             var warmup: Bool?
+            /// What their review on the iPhone changed, so Save here saves what it shows: a round turned off or on, and
+            /// a hold whose time was set there (it is `seconds`). An iPhone from before this says none of them.
+            var off: Bool?
+            var on: Bool?
+            var timeSet: Bool?
         }
 
         let segments: [Segment]
@@ -267,13 +279,21 @@ struct WatchWorkout: Codable {
         private(set) var weight: Double
         private(set) var reps: Int
         private(set) var seconds: Int
+        /// No weight is known for an exercise that is done with one: it was never logged, and has no target. The
+        /// box then shows no number and Log set asks for it, as on the iPhone (log-entry.md, "What blank means").
+        /// Optional: what an app from before it stored has none.
+        private var asksWeight: Bool?
 
-        init(weight: Double, reps: Int, seconds: Int) {
+        init(weight: Double, reps: Int, seconds: Int, needsWeight: Bool = false) {
             // The boxes, and the database, have two decimals.
             self.weight = min(WatchWorkout.maxWeight, max(0, (weight * 100).rounded() / 100))
             self.reps = min(WatchWorkout.maxReps, max(0, reps))
             self.seconds = max(1, seconds)
+            self.asksWeight = needsWeight ? true : nil
         }
+
+        /// Nothing to log yet: the weight has to be given first. A 0 that was turned to or typed is a weight.
+        var needsWeight: Bool { asksWeight == true }
 
         init(_ set: WatchSet) { self.init(weight: set.weight, reps: set.reps, seconds: set.durationSeconds ?? 30) }
         init(_ edit: WatchEdit) { self.init(weight: edit.weight, reps: edit.reps, seconds: edit.durationSeconds ?? 30) }
@@ -288,13 +308,19 @@ struct WatchWorkout: Codable {
             Draft(
                 weight: field == .weight ? weight + Double(clicks) * person.weightStep : weight,
                 reps: field == .reps ? reps + clicks : reps,
-                seconds: field == .seconds ? seconds + clicks * person.secondsStep : seconds)
+                seconds: field == .seconds ? seconds + clicks * person.secondsStep : seconds,
+                needsWeight: field != .weight && needsWeight)
+        }
+
+        /// The set in one line, as the dimmed screen says it.
+        func said(hold: Bool) -> String {
+            needsWeight ? "– × \(reps)" : Say.set(weight: weight, reps: reps, seconds: hold ? seconds : nil)
         }
 
         /// The box's own text.
         func shown(_ field: Field) -> String {
             switch field {
-            case .weight: return Say.weight(weight)
+            case .weight: return needsWeight ? "–" : Say.weight(weight)
             case .reps: return "\(reps)"
             case .seconds: return Say.clock(seconds)
             }
@@ -350,10 +376,10 @@ struct WatchWorkout: Codable {
             guard let typed = typed, !typed.isEmpty else { return from }
             switch field {
             case .weight: return Draft(weight: Double(typed) ?? from.weight, reps: from.reps, seconds: from.seconds)
-            case .reps: return Draft(weight: from.weight, reps: Int(typed) ?? from.reps, seconds: from.seconds)
+            case .reps: return Draft(weight: from.weight, reps: Int(typed) ?? from.reps, seconds: from.seconds, needsWeight: from.needsWeight)
             case .seconds:
                 let (hours, minutes, seconds) = Self.clock(typed), total = hours * 3600 + minutes * 60 + seconds
-                return total > 0 ? Draft(weight: from.weight, reps: from.reps, seconds: total) : nil
+                return total > 0 ? Draft(weight: from.weight, reps: from.reps, seconds: total, needsWeight: from.needsWeight) : nil
             }
         }
 
@@ -418,6 +444,17 @@ struct WatchWorkout: Codable {
     static let daysKept = 0.5
     /// Nothing done for this long: they went home without finishing.
     static let forgottenAfter = 3 * 3_600_000.0
+    /// The iPhone opens Huddle here for a workout it has just started, and the plan that says which follows over the
+    /// air. Until it lands nobody is training, and the list of routines showed for a moment before the routine did
+    /// (Nate, 2026-12-29). For this long the Watch waits instead. After it no plan is coming, and what is here is shown.
+    static let openWait = 5_000.0
+
+    /// Whether to wait for the iPhone's plan rather than show what is here. `openedAt`: when the iPhone opened Huddle
+    /// here for a workout, if it did. Times in milliseconds.
+    static func waitsForPlan(openedAt: Double?, now: Double, training: Bool) -> Bool {
+        guard let openedAt = openedAt, !training else { return false }
+        return now >= openedAt && now - openedAt < openWait
+    }
 
     // MARK: Reading
 
@@ -563,7 +600,9 @@ struct WatchWorkout: Codable {
             let fact = pairs[set.key].map { theirs[$0] }
             return WatchPlan.SetFacts(
                 weight: set.weight, reps: set.reps, seconds: set.durationSeconds, at: set.loggedAt, key: set.key,
-                warmup: fact == nil ? set.warmup : fact?.warmup, waiting: isWaiting(set.key) ? true : fact?.waiting)
+                warmup: fact == nil ? set.warmup : fact?.warmup, waiting: isWaiting(set.key) ? true : fact?.waiting,
+                noWeight: set.weightNotRecorded == true ? true : nil, noReps: set.repsNotRecorded == true ? true : nil,
+                took: set.durationSeconds == nil ? set.elapsedSeconds : nil)
         }).sorted { ($0.at ?? 0) < ($1.at ?? 0) }
     }
 
@@ -639,17 +678,22 @@ struct WatchWorkout: Codable {
         // Never warmed up with it before: from their other sets.
         if step.warmup == true, done.isEmpty, last.isEmpty { (done, last) = (today(id, step.exerciseId), self.last(id, step.exerciseId)) }
         let from = last.isEmpty ? done.last : last[min(done.count, last.count - 1)]
+        // A number that wasn't recorded is unknown, never one to offer: today's latest set that has it, each by itself.
+        let weight = from.flatMap { $0.noWeight == true ? nil : $0.weight } ?? done.last { $0.noWeight != true }?.weight
+        let reps = from.flatMap { $0.noReps == true ? nil : $0.reps } ?? done.last { $0.noReps != true }?.reps
         // A set with a target starts at its target, every time (formulas.js#prefillWithTarget).
         let aim = aim(id)
-        return Draft(weight: aim?.weight ?? from?.weight ?? 0, reps: aim?.reps ?? from?.reps ?? 8, seconds: from?.seconds ?? 30)
+        // Never done, and no target: there is no weight to offer, so it is asked for, as on the iPhone. An exercise
+        // past the plan's limit has no numbers either, and asking is right there too. Reps still start at 8.
+        let asks = aim?.weight == nil && weight == nil && !step.bodyweight && !step.hold
+        return Draft(weight: aim?.weight ?? weight ?? 0, reps: aim?.reps ?? reps ?? 8, seconds: from?.seconds ?? 30, needsWeight: asks)
     }
 
-    /// The next set's own target, or nil past the last of them (timedSteps.js#targetForNextSet).
+    /// The next set's own target. A set past the last of them opens at the last target, as the iPhone's does
+    /// (Nate, 2026-12-29; formulas.js#prefillWithTarget): the half it leaves blank still comes from last time.
     private func aim(_ id: Int) -> WatchPlan.Aim? {
         guard let i = index(id), let step = step(id), let aims = step.aims, !aims.isEmpty else { return nil }
-        let done = doneAt(i, id)
-        if let count = step.sets, done >= count { return nil }
-        return aims[min(done, aims.count - 1)]
+        return aims[min(doneAt(i, id), aims.count - 1)]
     }
 
     /// Sets logged at a step of this run, here or on the iPhone.
@@ -1216,5 +1260,21 @@ enum Say {
     static func set(weight value: Double, reps: Int, seconds: Int?) -> String {
         if let seconds = seconds { return value > 0 ? "\(weight(value)) × \(clock(seconds))" : clock(seconds) }
         return "\(value > 0 ? weight(value) : "BW") × \(reps)"
+    }
+
+    /// One of today's sets. A number that wasn't recorded is left out, never shown as 0: a timed routine's round
+    /// reads "0:40", "35 lb · 0:40" or "12 reps · 0:40" and never "BW × 0" (utils/formatSet.js#formatLift).
+    static func set(_ fact: WatchPlan.SetFacts, unit: String) -> String {
+        guard fact.seconds == nil, fact.noWeight == true || fact.noReps == true else {
+            return set(weight: fact.weight, reps: fact.reps, seconds: fact.seconds)
+        }
+        var parts: [String] = []
+        if fact.noWeight != true {
+            parts.append(fact.weight > 0 ? "\(weight(fact.weight)) \(unit)" : "BW")
+        } else if fact.noReps != true {
+            parts.append("\(fact.reps) \(fact.reps == 1 ? "rep" : "reps")")
+        }
+        if let took = fact.took { parts.append(clock(took)) }
+        return parts.isEmpty ? "–" : parts.joined(separator: " · ")
     }
 }

@@ -79,7 +79,7 @@ function codeFor(exercises, interval) {
 export function suggestedType(routine, exerciseOf) {
   const timed = isTimedRoutine(routine);
   const steps = (routine?.exercises ?? routine?.rows ?? []).map(writtenStep);
-  const main = timed ? steps.filter((step) => sectionOf(step) === MAIN) : steps;
+  const main = steps.filter((step) => sectionOf(step) === MAIN);
   const used = main.length ? main : steps;
   const exercises = [...new Set(used.map((step) => step.exerciseId))].map((id) => exerciseOf(id) ?? {});
   const countdown = timed ? used.find((step) => step.stepMode === COUNTDOWN && step.durationSeconds > 0) : null;

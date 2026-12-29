@@ -15,7 +15,6 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { queryKeys } from '../../api/queryKeys';
 import { listSessionSets } from '../../api/sets';
-import { endWorkoutNow } from '../../lib/endWorkout';
 import { forgetWatchSets, listenForWatch, openOnWatch, publishToWatch } from '../../lib/native';
 import { withQueuedChanges } from '../../lib/offlineSetEdits';
 import { outboxRestored } from '../../lib/outboxPersistence';
@@ -34,6 +33,7 @@ import { WATCH_PLAN_VERSION, watchExercises, watchPerson } from '../../utils/wat
 import { isTheirsAlone, watchTimedFor } from '../../utils/watchTimed';
 import { starterExercises } from '../log/starterExercises';
 import { usePlayPeople } from '../timed/playPeople';
+import WatchFinish from './WatchFinish';
 
 // Keeps the Apple Watch and this page in step (lib/native/watch.js). Mounted once, in AppShell, so only
 // for someone signed in. On the web and on an iPad it renders nothing and reads nothing.
@@ -49,7 +49,12 @@ export default function WatchSync() {
   const { canWritePerson } = useAccountAccess();
   const [installed, setInstalled] = useState(false);
   const login = `${account?.id}:${user?.id}`;
-  const take = useTakeFromWatch(login);
+  // Workouts finished on the Watch, each until it has been ended here (WatchFinish.jsx).
+  const [finishing, setFinishing] = useState([]);
+  const finish = useCallback((ended) => setFinishing((held) => (held.some((f) => f.key === ended.key) ? held : [...held, ended])), []);
+  const finished = useCallback((key) => setFinishing((held) => held.filter((f) => f.key !== key)), []);
+  useEffect(() => () => setFinishing([]), [login]); // another sign-in's are native's to offer again
+  const take = useTakeFromWatch(login, finish);
   const isRestoring = useIsRestoring();
 
   useEffect(() => {
@@ -70,10 +75,15 @@ export default function WatchSync() {
   }, [take, isRestoring]);
 
   if (!installed) return null;
-  return <WatchPlan login={login} people={(people ?? []).filter((p) => canWritePerson(p.id))} account={account} unit={account?.defaultUnit || 'lb'} />;
+  return (
+    <>
+      {finishing.map((ended) => <WatchFinish key={ended.key} finish={ended} onDone={finished} />)}
+      <WatchPlan login={login} people={(people ?? []).filter((p) => canWritePerson(p.id))} account={account} unit={account?.defaultUnit || 'lb'} />
+    </>
+  );
 }
 
-function useTakeFromWatch(login) {
+function useTakeFromWatch(login, onFinish) {
   const queryClient = useQueryClient();
   const { people } = useAuth();
   const { applyWatchRoutine, applyWatchRoutineSets, endRoutineFor, forgetRoutineSet, restTimersByPerson, routinePlacesByPerson, setRestTimer, watchRunsByPerson } = useAppState();
@@ -81,6 +91,10 @@ function useTakeFromWatch(login) {
   const { startRestTimer, clearRestTimer } = useUI();
   const latest = useRef();
   latest.current = { people, applyWatchRoutine, applyWatchRoutineSets, endRoutineFor, forgetRoutineSet, restTimersByPerson, routinePlacesByPerson, setRestTimer, startRestTimer, clearRestTimer, watchRunsByPerson, timedPlay };
+  // When each set logged on the Watch was, for as long as one can still be a rest: native forgets a set once this
+  // page has it, and an Undo there goes back to the rest of the set before (below). In memory only: after a reload
+  // an Undo ends the rest, as it always did.
+  const restsFrom = useRef({ login: null, sets: new Map() });
 
   return useCallback((held) => {
     if (held.login !== login) return; // another sign-in's: native keeps it for them
@@ -94,6 +108,7 @@ function useTakeFromWatch(login) {
 
     // Oldest first: what the first one finished decides what is next in their program for the second.
     const inOrder = [...(held.routines ?? [])].sort((a, b) => Date.parse(a.run.startedAt) - Date.parse(b.run.startedAt) || 0);
+    const endedRuns = {}; // by person: the routine that ended with sets in it, for the card (WatchFinish.jsx)
     for (const routine of inOrder) {
       const { personId, run, ended, timeZone } = routine;
       const own = app.routinePlacesByPerson?.[personId]?.run;
@@ -114,9 +129,13 @@ function useTakeFromWatch(login) {
       dispatchDurableWrite(queryClient, END_ROUTINE_RUN_MUTATION_KEY, {
         personId, key: run.key, routineName: run.routineName ?? null, endedAt: new Date(ended).toISOString(),
       });
-      if (program && sets.some((set) => set.routineRun?.key === run.key && !set.undone)) {
+      const hadSets = sets.some((set) => set.routineRun?.key === run.key && !set.undone);
+      if (program && hadSets) {
         finishProgramWorkout(queryClient, personId, { key: run.key, routineName: run.routineName, program }, new Date(ended).toISOString());
       }
+      // A timed routine started there began its workout too, before the first set this page heard of.
+      const startedBy = run.freshWorkout || (routine.startedOnWatch && routine.timed) ? run.startedAt : null;
+      if (hadSets) endedRuns[personId] = { ...counted, startedBy };
       app.endRoutineFor(personId, run.key);
       // Saved or thrown away on the Watch, so there is nothing left to review here.
       if (isTheirsAlone(app.timedPlay.run, personId, run.key)) app.timedPlay.clear({ ended: true });
@@ -142,11 +161,31 @@ function useTakeFromWatch(login) {
     const lastSet = {};
     const noRest = new Set(sets.filter((set) => set.noRest).map((set) => set.loggedAt));
     for (const set of sets) if (!set.undone && !(set.loggedAt <= lastSet[set.personId])) lastSet[set.personId] = set.loggedAt;
-    // Taken back there, and nothing logged since: the rest it started goes too.
-    for (const { undone, personId, loggedAt } of sets) {
-      if (!undone || lastSet[personId] || Math.abs((app.restTimersByPerson?.[personId]?.startedAt ?? 0) - loggedAt) >= 1000) continue;
+    if (restsFrom.current.login !== login) restsFrom.current = { login, sets: new Map() };
+    const known = restsFrom.current.sets;
+    for (const set of sets) {
+      if (set.undone) known.delete(set.key);
+      else known.set(set.key, { personId: set.personId, at: set.loggedAt, noRest: set.noRest === true, run: set.routineRun?.key ?? null });
+    }
+    const finishedAt = (personId) => Math.max(0, ...(held.finished ?? []).filter((f) => f.personId === personId).map((f) => f.endedAt));
+    for (const [key, { personId, at }] of known) if (isRestTimerExpired(at) || at <= finishedAt(personId)) known.delete(key);
+    // Taken back there, and nothing logged since: the rest it started goes too, and the rest of the set before it is
+    // the one they are in again, as on the Watch (WatchWorkout.rest). The iPhone used to show none, or went on
+    // counting from the set that was taken back when it had arrived late together with the one before (watchSim).
+    // Only a set of the same routine: starting one ends the rest on both.
+    for (const { undone, personId, loggedAt, routineRun } of sets) {
+      if (!undone || lastSet[personId] > loggedAt || Math.abs((app.restTimersByPerson?.[personId]?.startedAt ?? 0) - loggedAt) >= 1000) continue;
+      const before = [...known.values()]
+        .filter((set) => set.personId === personId && set.at < loggedAt && set.run === (routineRun?.key ?? null))
+        .sort((a, b) => b.at - a.at)[0];
       app.clearRestTimer(personId);
-      app.setRestTimer({ personId });
+      if (!before || before.noRest) {
+        app.setRestTimer({ personId });
+        continue;
+      }
+      const targetSeconds = resolveRestTargetSeconds({ person: app.people?.find((p) => p.id === personId) });
+      app.startRestTimer(personId, targetSeconds, before.at);
+      app.setRestTimer({ personId, startedAt: before.at, targetSeconds });
     }
     for (const [id, startedAt] of Object.entries(lastSet)) {
       const personId = Number(id);
@@ -163,23 +202,23 @@ function useTakeFromWatch(login) {
       app.setRestTimer({ personId, startedAt, targetSeconds });
     }
 
-    for (const { personId, endedAt } of held.finished ?? []) {
+    // Ended by WatchFinish, which first reads the card that an End on this iPhone shows. Native keeps each until
+    // then, so one offered again meanwhile is the same one.
+    const ending = [];
+    for (const { key, personId, endedAt } of held.finished ?? []) {
       // They have logged a set since: ending now would end that workout.
       if (lastSet[personId] > endedAt) continue;
-      endWorkoutNow(personId, {
-        clearRestTimer: app.clearRestTimer,
-        clearAppRestTimer: () => app.setRestTimer({ personId }),
-        endedAt: new Date(endedAt).toISOString(),
-      }, queryClient);
+      ending.push(key);
+      onFinish({ key, personId, endedAt, run: endedRuns[personId] ?? null });
     }
     // A routine still going is forgotten only once this page's plan says where it is (PUBLISH_AFTER_MS): native tells
     // the Watch what it holds at each forget, and without the key the Watch takes the plan before this one as news
     // and jumps back (watchSim). Taking one again meanwhile changes nothing.
     const going = (held.routines ?? []).filter((r) => !r.ended).map((r) => r.key);
     if (going.length) setTimeout(() => forgetWatchSets(going), FORGET_AFTER_MS);
-    const others = [...(held.routines ?? []).filter((r) => r.ended), ...(held.finished ?? [])].map((x) => x.key);
+    const others = [...(held.routines ?? []).filter((r) => r.ended), ...(held.finished ?? [])].map((x) => x.key).filter((key) => !ending.includes(key));
     if (others.length) forgetWatchSets(others);
-  }, [login, queryClient]);
+  }, [login, queryClient, onFinish]);
 }
 
 function stepIndexOf(client, personId, stepId) {
@@ -207,14 +246,33 @@ function WatchPlan({ login, people, account, unit }) {
     people: people.map((p) => parts[p.id] && { ...parts[p.id], resting: restTimersByPerson?.[p.id]?.startedAt ?? null }).filter(Boolean),
   };
   const sent = JSON.stringify([login, plan, !queued]);
+  // What just started here and is to open Huddle on the Watch, until the plan that goes with it has gone.
+  const [opening, setOpening] = useState(null);
+  const holdsIt = !!opening && opening.every((key) => plan.people.some((p) => p.active?.run?.key === key || (p.workout && `workout-${p.id}` === key)));
   const latest = useRef();
-  latest.current = { login, plan, maySend: !queued };
+  latest.current = { login, plan, maySend: !queued, sent, opening };
+  const published = useRef(null);
 
   useEffect(() => {
     const publish = () => {
-      const { plan: current, ...rest } = latest.current;
+      const { plan: current, sent: now, opening: open, ...rest } = latest.current;
       publishToWatch({ ...rest, plan: { ...current, at: Date.now() } });
+      published.current = now;
+      // ⚠️ The plan first, then the Watch. Opened before the plan that holds the routine was sent, the Watch came up
+      // on its list of routines, with nobody training, and showed the routine a few seconds later (Nate, 2026-12-29).
+      // Native takes the two in the order they are called (WatchLink.swift), so neither is waited for.
+      if (open) {
+        openOnWatch();
+        setOpening(null);
+      }
     };
+    // A start is said at once: the wait below is for changes that come in a burst.
+    if (holdsIt) {
+      publish();
+      return undefined;
+    }
+    if (published.current === sent && !opening) return undefined; // said already, by the start above
+    // Not in the plan (a routine the Watch can't run): it opens with the next plan all the same.
     const timer = setTimeout(publish, PUBLISH_AFTER_MS);
     // The page is about to freeze: say it now, not in a moment.
     const onHidden = () => document.visibilityState === 'hidden' && publish();
@@ -223,7 +281,7 @@ function WatchPlan({ login, people, account, unit }) {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onHidden);
     };
-  }, [sent]);
+  }, [sent, opening, holdsIt]);
 
   // A workout started here, with a routine or without one, opens Huddle on the Watch. Only a start: not a
   // relaunch in the middle of one, so nothing counts until everyone's part is in.
@@ -235,7 +293,8 @@ function WatchPlan({ login, people, account, unit }) {
     if (!ready) return;
     const known = seen.current;
     seen.current = new Set(runs.split(','));
-    if (known && runs && runs.split(',').some((key) => !known.has(key))) openOnWatch();
+    const started = known && runs ? runs.split(',').filter((key) => !known.has(key)) : [];
+    if (started.length) setOpening(started);
   }, [ready, runs]);
 
   return people.map((person) => (

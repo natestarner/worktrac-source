@@ -140,6 +140,15 @@ describe('drawingGroups and drawingsLabel', () => {
     ]);
   });
 
+  it('sets a warm-up and a cool-down apart on a self-paced routine too', () => {
+    const exercises = [step(1, 'Bike', { section: 'warmup' }), step(2, 'Squat'), step(3, 'Row'), step(4, 'Stretch', { section: 'cooldown' })];
+    expect(drawingGroups({ routineType: 'standard', rounds: 3, exercises }).map((g) => [g.key, g.items.length, g.repeats])).toEqual([
+      ['warmup', 1, null],
+      ['circuit-only', 2, null],
+      ['cooldown', 1, null],
+    ]);
+  });
+
   it('marks what goes around alike in both kinds, and never one exercise for its own sets', () => {
     const circuits = [{ id: 1, rounds: 1 }, { id: 2, rounds: 3 }, { id: 3, rounds: 1 }];
     const exercises = [1, 2, 2, 3].map((circuitId, i) => step(i + 1, `E${i}`, { circuitId }));

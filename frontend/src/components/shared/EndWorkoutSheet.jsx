@@ -11,13 +11,13 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useSessionRecap } from '../../hooks/useSessionRecap';
+import { useWorkoutCard } from '../../hooks/useWorkoutCard';
 import { useRoutines } from '../../hooks/useRoutines';
 import { LIVE_WORKOUT_ID, useStatsFromHistory } from '../../hooks/useStatsFromHistory';
-import { useViewerZone } from '../../hooks/useViewerZone';
 import { accountVocab } from '../../utils/accountVocab';
 import { localeFormat } from '../../utils/datetime';
 import { runElapsedMs, sessionElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
-import { workoutHeadline, workoutRecords } from '../../utils/workoutHeadline';
+import { workoutRecords } from '../../utils/workoutHeadline';
 import { nthTimeOf, ordinal } from '../../utils/routineRuns';
 import ProgramFinishedCard, { useProgramFinish } from '../programs/ProgramFinishedCard';
 import { usedRoutine } from '../routines/workoutDraft';
@@ -314,6 +314,10 @@ export default function EndWorkoutSheet({
   // one device, one family, one End). Each gets exactly the End below; only `personId`'s card shows.
   alsoEnds = [],
   canEndWorkout = true,
+  // Ended already, on the Apple Watch: `{ tiles, headline, programFinish, reviewDue, at }` as captured there the
+  // moment before (components/watch/WatchFinish.jsx). The sheet opens on "Workout done", the state an End here
+  // leaves it in, and everything after is the same.
+  ended = null,
   onCancel,
   onEndRoutineOnly,
   onEnded,
@@ -328,45 +332,21 @@ export default function EndWorkoutSheet({
   const { people, account } = useAuth();
   const { isMember } = useAccountAccess();
   const compact = useMediaQuery('(max-width: 599px)');
-  const recap = useSessionRecap(personId);
-  const { exerciseCount, setCount, startedAt } = recap;
-  // The PRs board's and Trends' own fold, with this workout still live in it.
-  const stats = useStatsFromHistory(personId);
   // `{ tiles, headline, reviewDue }` captured at the End tap while "Workout done" is on screen, or
   // null: the sheet is asking.
-  const [done, setDone] = useState(null);
+  const [done, setDone] = useState(ended);
   const [addingPerson, setAddingPerson] = useState(false);
   // The moment the sheet opened: the card's date, and the "now" its headline is judged against.
   const [openedAt] = useState(() => Date.now());
-  const today = localeFormat(new Date(openedAt), CARD_DATE);
+  // The workout's card, live while it asks (hooks/useWorkoutCard.js).
+  const { recap, stats, tiles, headline, workoutId, hasSets } = useWorkoutCard(personId, { sessionId, now: openedAt });
+  const { exerciseCount, setCount } = recap;
+  const today = localeFormat(new Date(ended?.at ?? openedAt), CARD_DATE);
   const vocab = accountVocab(account?.vocab);
   const nameOf = (id) => people?.find((p) => String(p.id) === String(id))?.name;
   const personName = nameOf(personId);
   // A family timed routine's review hands over everyone else's card too (TimedReview#save).
   const others = routine?.others ?? [];
-
-  const summary = { exerciseCount, setCount, elapsedMs: sessionElapsedMs(startedAt) };
-  // Null whenever there is nothing worth reporting: then there is no card at all.
-  const tiles = sessionRecapTiles(summary);
-  // The workout's trend points carry its id, or LIVE_WORKOUT_ID while it has none -- the same id
-  // the fold gave it.
-  const workoutId = sessionId ?? LIVE_WORKOUT_ID;
-  const hasSets = tiles != null;
-  const zone = useViewerZone();
-  const headline = useMemo(
-    () =>
-      hasSets
-        ? workoutHeadline(stats.digests, {
-            workoutId,
-            ready: stats.status === 'ready',
-            zone,
-            now: openedAt,
-            windowStart: stats.historyWindow?.windowStart ?? null,
-            hiddenSessions: stats.historyWindow?.hiddenSessions ?? 0,
-          })
-        : null,
-    [hasSets, stats.digests, stats.status, stats.historyWindow, workoutId, zone, openedAt],
-  );
 
   // The routine form's report, live while it asks. "Nth time" is only for a run with a set in it (a
   // run the server counts), from the Routines list's count plus this run unless the list already

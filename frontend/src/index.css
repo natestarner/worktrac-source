@@ -8726,7 +8726,8 @@ button.person-row {
   line-height: 16px;
 }
 
-/* Clear of the ring around an empty weight that is needed. */
+/* Clear of the ring around an empty weight that is needed. The box gives up the same height
+   (.stepper-value--needed), so entering the weight doesn't move Log set. */
 .stepper-value-wrap:has(.stepper-value--needed) .stepper-unit {
   margin-top: var(--space-1);
 }
@@ -10542,6 +10543,9 @@ p.household-plates-note + .household-plates {
   font-size: var(--text-3xl);
   font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
+  /* The full-size number's own line, whatever size the one in it is: "172.5" is drawn smaller than "175", and
+     with the box as tall as its text, Log set moved under the thumb between them. */
+  height: var(--stepper-line, calc(var(--text-3xl) * var(--leading-tight)));
   background: none;
   border: none;
   color: var(--color-text);
@@ -10564,6 +10568,8 @@ p.household-plates-note + .household-plates {
   border-radius: var(--radius-md);
   box-shadow: 0 0 0 2px var(--color-accent);
   background: var(--color-record-bg);
+  height: calc(var(--stepper-line, calc(var(--text-3xl) * var(--leading-tight))) - var(--space-1) - 2px);
+  line-height: 1;
 }
 
 /* Typed in, one ring rather than two. */
@@ -10581,6 +10587,7 @@ p.household-plates-note + .household-plates {
 }
 
 .stepper-value-sm {
+  --stepper-line: calc(var(--text-2xl) * var(--leading-tight));
   width: 64px;
   min-width: 64px;
   font-size: var(--text-2xl);
@@ -10872,7 +10879,8 @@ p.household-plates-note + .household-plates {
   display: block;
 }
 
-.check-in-note-more {
+.check-in-note-more,
+.program-note-more {
   min-height: 44px;
   padding: 0 var(--space-4) 0 0;
   border: none;
@@ -11573,6 +11581,10 @@ p.household-plates-note + .household-plates {
       min-width: 0;
       font-size: 28px;
       letter-spacing: var(--tracking-tight);
+    }
+
+    .stepper-pair > .stepper-row:not(:only-child) {
+      --stepper-line: calc(28px * var(--leading-tight));
     }
 
     .stepper-pair > .stepper-row:last-child {
@@ -14444,6 +14456,10 @@ button.history-group-label--program {
   .player-step-own {
     display: block;
   }
+
+  .player-step-count--two {
+    min-height: calc(2em * var(--leading-normal));
+  }
 }
 
 .player-routine-bar {
@@ -16538,6 +16554,7 @@ button.history-group-label--program {
    number mattering less. The phone rules set their own smaller sizes. */
 .stepper-pair--distance {
   --pair-size: 28px;
+  --stepper-line: calc(28px * var(--leading-tight));
 }
 
 .stepper-pair--distance.has-long {
@@ -17306,6 +17323,10 @@ button.history-group-label--program {
       min-width: 0;
       font-size: var(--text-2xl);
       letter-spacing: var(--tracking-tight);
+    }
+
+    .stepper-pair > .stepper-row:not(:only-child) {
+      --stepper-line: calc(var(--text-2xl) * var(--leading-tight));
     }
 
     .stepper-pair > .stepper-row:last-child {
@@ -18651,6 +18672,32 @@ button.player-lane-open:active,
   line-height: 1.5;
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+
+.program-note p {
+  margin: 0;
+}
+
+.program-note p + p,
+.program-tips li + li {
+  margin-top: var(--space-2);
+}
+
+.program-tips {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.program-tips strong {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* The 44px is what a finger needs; most of what is under the word is the space the week's heading keeps anyway. */
+.program-note-more {
+  display: block;
+  margin-bottom: calc(-1 * var(--space-3));
 }
 
 .program-note + .routine-update-line {

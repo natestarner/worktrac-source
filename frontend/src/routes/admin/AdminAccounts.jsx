@@ -137,7 +137,7 @@ export default function AdminAccounts() {
 function buildColumns(onEdit, refetch) {
   return [
     { key: 'name', label: 'Household' },
-    { key: 'primaryPersonName', label: 'Account holder' },
+    { key: 'primaryPersonName', label: 'Account owner' },
     { key: 'userEmail', label: 'Email' },
     {
       key: 'role',

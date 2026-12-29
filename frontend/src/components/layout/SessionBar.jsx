@@ -40,7 +40,8 @@ export default function SessionBar() {
   const saveAsRoutine = useSaveAsRoutine(activePersonId);
   const { session, refetch: refetchLiveSession } = useLiveSession(activePersonId);
   // The end-workout sheet: `{ personId, ended, routine }` while it is open, or null. `ended` flips
-  // at the End tap, after which the sheet outlives the bar it was opened from. In UIContext so the
+  // at the End tap, after which the sheet outlives the bar it was opened from. A workout finished on the
+  // Apple Watch opens it already ended, with the card captured there as `done` (watch/WatchFinish.jsx). In UIContext so the
   // routine card (LogTab) can open the same sheet as its routine question; it is still rendered,
   // and everything after it still handled, here.
   const { restTimers, showToast, endSheet, setEndSheet } = useUI();
@@ -174,6 +175,7 @@ export default function SessionBar() {
       routine={endSheet.routine}
       alsoEnds={endSheet.alsoEnds}
       canEndWorkout={visible || !!endSheet.ended}
+      ended={endSheet.done ?? null}
       onCancel={() => setEndSheet(null)}
       onEndRoutineOnly={handleEndRoutineOnly}
       onEnded={handleEnded}

@@ -159,7 +159,7 @@ struct DetailView: View {
             HStack {
                 Text(name).font(.callout.weight(.semibold))
                 Spacer(minLength: 0)
-                Text(Say.set(weight: set.weight, reps: set.reps, seconds: set.seconds)).font(.callout.monospacedDigit()).foregroundStyle(Color.muted)
+                Text(Say.set(set, unit: phone.workout.plan?.unit ?? "lb")).font(.callout.monospacedDigit()).foregroundStyle(Color.muted)
                 if set.waiting == true {
                     Image(systemName: Self.waiting).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.muted)
                         .accessibilityLabel("Waiting to sync")

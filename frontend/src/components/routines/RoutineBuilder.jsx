@@ -283,20 +283,20 @@ export default function RoutineBuilder() {
 
   const save = run(
     async (request) => {
-      if (draft.routineId == null) {
-        const made = await createRoutine(activePersonId, request);
+      const isNew = draft.routineId == null;
+      const saved = isNew ? await createRoutine(activePersonId, request) : await updateRoutine(activePersonId, draft.routineId, request);
+      if (isNew) {
         // Made for a week of a program: it joins that week.
         const { weekKey } = location.state?.fromProgram ?? {};
-        if (weekKey != null) updateProgramDraft((d) => addWorkouts(d, weekKey, [made]));
+        if (weekKey != null) updateProgramDraft((d) => addWorkouts(d, weekKey, [saved]));
       } else {
-        const saved = await updateRoutine(activePersonId, draft.routineId, request);
         const replaced = replacedSteps(draft, saved, exerciseOf);
         // The program it was opened from may still hold each week's numbers under the old exercise.
         if (replaced.length > 0) updateProgramDraft((d) => carryReplaced(d, draft.routineId, replaced));
       }
       leavingRef.current = true;
       clearRoutineDraft();
-      refetchRoutines();
+      refetchRoutines(saved);
       queryClient.invalidateQueries({ queryKey: queryKeys.tags() }); // a tag made here joins the household's list
       showToast('Routine saved');
       if (onScreenRef.current) leaveForRoutines();
@@ -314,10 +314,10 @@ export default function RoutineBuilder() {
   // A family routine somebody else manages: only this person's own targets are saved.
   const saveTargets = run(
     async (targets) => {
-      await saveRoutineTargets(activePersonId, draft.routineId, targets);
+      const saved = await saveRoutineTargets(activePersonId, draft.routineId, targets);
       leavingRef.current = true;
       clearRoutineDraft();
-      refetchRoutines();
+      refetchRoutines(saved);
       showToast('Targets saved');
       if (onScreenRef.current) leaveForRoutines();
     },
@@ -1308,7 +1308,7 @@ function StepEditor({
         </Button>
       )}
       <div className="step-editor-buttons">
-        {timed && !locked && (
+        {!locked && (
           <Button variant="secondary" onClick={() => onDuplicate(row.key)} aria-label={`Duplicate: ${position}`}>
             Duplicate
           </Button>

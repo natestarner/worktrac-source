@@ -18,6 +18,7 @@ import {
   savedSummary,
   setEveryWeight,
   setsToSave,
+  setsToSaveText,
   splitWeight,
   splitsWeight,
   swapRounds,
@@ -316,6 +317,14 @@ describe('lines', () => {
     expect(lineText(lines[0])).toEqual({ text: '35 lb × 12, 12', state: '' });
     expect(lineText(lines[1]).text).toBe('0:20, 0:15');
     expect(setsToSave(lines)).toBe(4);
+  });
+
+  it('counts warm-ups apart from the sets, as everywhere else', () => {
+    const line = (section, n, over) => ({ rounds: Array.from({ length: n }, () => ({ section, ticked: true, saved: false, ...over })) });
+    expect(setsToSaveText([line('warmup', 1), line('main', 7), line('cooldown', 1), line('main', 2, { saved: true })])).toBe('8 sets and 1 warm-up');
+    expect(setsToSaveText([line('main', 1)])).toBe('1 set');
+    expect(setsToSaveText([line('warmup', 2), line('main', 3, { ticked: false })])).toBe('2 warm-ups');
+    expect(setsToSaveText([line('main', 3, { ticked: false })])).toBe('');
   });
 
   it('a round not done shows "–"; a line with nothing on is Skipped; a split weight lists each', () => {

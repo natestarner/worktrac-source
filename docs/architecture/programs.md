@@ -125,6 +125,13 @@ as a pure function.
   this place, and its entry keeps that name, which is how the page then calls it (`slotName`). Every time changes the
   program, wherever that routine comes up in it.
 
+## The note
+
+In a long note, what follows the first empty line waits behind More, a line to a tip (`ProgramNote.jsx`; Nate, 2026-12-29:
+"Looks great"). Huddle's own programs filled a phone with one block of text. Whoever writes it decides what always
+shows; **Huddle's own keep who it is for and what to do if something hurts above that line.** It is plain text with no
+column or format of its own, so an older app shows the same lines in full. A short note is never cut.
+
 ## Week names and targets
 
 Approved by Nate, 2026-12-27, so that a plan written elsewhere, by a trainer or by somebody's own AI, fits without

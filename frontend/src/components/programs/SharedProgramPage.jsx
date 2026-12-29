@@ -22,6 +22,7 @@ import { PageBody } from '../routines/RoutinePage';
 import SharedCover from '../routines/SharedCover';
 import { CoverLogo, LinkTrouble, PublicPage, ReportSharedLink, SignUpBar, WhatIsHuddle } from '../routines/SharedLink';
 import { ROUTINES_PATH } from '../routines/routineRoutes';
+import ProgramNote from './ProgramNote';
 import ProgramWeeks, { SlotRow } from './ProgramWeeks';
 import { ProgramUpdateSheet } from './ProgramUpdate';
 import StartFor from './StartFor';
@@ -121,7 +122,7 @@ function Overview({ shared, opened, signedIn, weekNumber, onWeek, onLeave }) {
         name={shared.name}
         facts={{ lead: facts.lead, rest: [...facts.rest, facts.equipment].filter(Boolean) }}
       />
-      {shared.note && <p className="program-note">{shared.note}</p>}
+      {shared.note && <ProgramNote note={shared.note} />}
       <div ref={weeks} className="shared-program-weeks">
         <ProgramWeeks
           plan={plan}

@@ -5,8 +5,12 @@
 // `refetchType: 'all'` tried anyway and failed, twice more after a second and two seconds, and Add on a shared link
 // just opened waited those three seconds before its copy came up. Such a list is left marked as old, and is read
 // again by the first screen that asks for it.
-export async function refreshLists(queryClient, queryKey) {
+//
+// `show` puts the server's answer to the write on screen at once: after the cancel, which would take it back, and
+// before the lists are fetched.
+export async function refreshLists(queryClient, queryKey, show = null) {
   await queryClient.cancelQueries({ queryKey });
+  show?.();
   await queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
   await queryClient.refetchQueries({ queryKey, predicate: (query) => typeof query.options.queryFn === 'function' });
 }

@@ -10,6 +10,7 @@ import { INTERVALS, SELF_PACED, Sim, T0, TIMED, page } from './harness';
 
 import { CARD_TIME, routineCards, routineCardsAhead, routineContent } from '../components/timed/liveActivityContent';
 import { withWatchState } from '../utils/watchTimed';
+import { editRows } from '../utils/timedReview';
 
 const hooks = vi.hoisted(() => {
   const listeners = new Set();
@@ -35,7 +36,7 @@ const hooks = vi.hoisted(() => {
 
 vi.mock('../context/AuthContext', () => ({ useAuth: () => hooks.auth }));
 vi.mock('../context/UIContext', () => {
-  const ui = { startRestTimer: () => {}, clearRestTimer: () => {}, restTimers: {} };
+  const ui = { startRestTimer: () => {}, clearRestTimer: () => {}, restTimers: {}, endSheet: null, setEndSheet: (sheet) => hooks.sim?.onCard(sheet) };
   return { useUI: () => ui };
 });
 vi.mock('../lib/native', async (real) => ({
@@ -46,7 +47,7 @@ vi.mock('../lib/native', async (real) => ({
   },
   publishToWatch: ({ plan }) => hooks.sim?.onPublish({ plan: JSON.parse(JSON.stringify(plan)) }),
   forgetWatchSets: (keys) => (keys.length ? hooks.sim?.onForget(keys) : undefined),
-  openOnWatch: () => {},
+  openOnWatch: () => hooks.sim?.onOpen(),
   scheduleStepAlerts: (alerts) => {
     hooks.alerts.step = alerts;
   },
@@ -255,9 +256,10 @@ const GOOD = { delay: [300, 301], duplicate: 0 };
 
 //
 // `it.fails` marks the ones left open on purpose, so this file says so and turns red the day one is fixed:
-// - an older version arriving late (two tests). Refusing a lower version on the iPhone is not safe while the Watch
+// - an older version of a set arriving late. Refusing a lower version on the iPhone is not safe while the Watch
 //   starts a routine's versions again from 1 (a plan without the run and then with it, another sign-in and back):
-//   those taps would be answered and dropped. First the versions must never start again.
+//   those taps would be answered and dropped. First the versions must never start again. (An older MOVE arriving
+//   late is refused by the page since 2026-12-29, by when the Watch says it moved: context/AppStateContext.jsx.)
 // - a second touch on Start. The guard is screen code that only a device can judge.
 describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
   it('Log set and then Next within a second on the Watch, iPhone open: the Watch stays on the next exercise', async () => {
@@ -289,7 +291,7 @@ describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
     expect(seen.filter((training) => !training), report(s)).toEqual([]);
   });
 
-  it.fails('taps made out of reach, delivered after a newer one: neither device goes back', async () => {
+  it('taps made out of reach, delivered after a newer one: neither device goes back', async () => {
     const s = await world(1, GOOD);
     await s.startSelfPacedOnPhone();
     await s.advance(3000);
@@ -326,6 +328,45 @@ describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
     clean(s);
   });
 
+  // The Watch goes back to the rest of the set before. The iPhone showed none, or, where the sets reached it late,
+  // went on counting from the one that was taken back.
+  it.each([
+    ['beside the iPhone', async () => {}, async () => {}],
+    ['out of reach', async (s) => s.setReachable(false), async (s) => s.setReachable(true)],
+    ['out of reach with the iPhone locked', async (s) => { await s.lock(); s.setReachable(false); }, async (s) => { s.setReachable(true); await s.advance(5000); await s.unlock(); }],
+  ])('a second set taken back on the Watch, %s: both rest from the first again', async (name, before, after) => {
+    const s = await world(1, GOOD);
+    await s.startSelfPacedOnPhone();
+    await s.advance(3000);
+    await before(s);
+    await s.watchTap('log');
+    const first = s.now;
+    await s.advance(20_000);
+    await s.watchTap('log');
+    await s.advance(3000);
+    expect(await s.watchTap('undo'), report(s)).toBe(true);
+    await s.advance(500);
+    await after(s);
+    await s.checkSettled();
+    expect([s.pageView().rest?.startedAt, s.watchView().rest?.startedAt], report(s)).toEqual([first, first]);
+    clean(s);
+  });
+
+  // Nate, 2026-12-29: a routine started on the iPhone showed on the Watch, went back to the list of routines, and came
+  // back a few seconds later. The Watch was opened at the tap and the plan that holds the routine went 0.4 s after.
+  it.each([
+    ['self-paced', (s) => s.startSelfPacedOnPhone()],
+    ['timed', (s) => s.startTimedOnPhone()],
+  ])('a %s routine started on the iPhone: the Watch is opened once, after the plan that holds the routine has gone', async (_, start) => {
+    const s = await world(1, GOOD);
+    await start(s);
+    await s.advance(3000);
+    expect(s.opened).toEqual([true]); // each opening: whether the plan sent before it held the workout
+    expect(s.watchView().runKey).toBeTruthy();
+    await s.checkSettled();
+    expect(s.problems, report(s)).toEqual([]);
+  });
+
   it('a routine started on the Watch: Next on the iPhone holds against a set logged on the Watch just before', async () => {
     const s = await world(1, GOOD);
     await s.advance(3000);
@@ -354,6 +395,58 @@ describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
     // the end time, which the server would keep.
     expect(page.play.run, report(s)).toMatchObject({ status: 'playing', pausedAt: expect.any(Number) });
     expect(s.pageView().place.run.endedAt, report(s)).toBeUndefined();
+  });
+
+  // Nate, 2026-12-29: the Watch saved the plan's numbers, and the review's went with the run.
+  it('numbers changed in the iPhone’s review, then Save on the Watch: what is saved is what the review shows', async () => {
+    const s = await world(1, GOOD);
+    await s.startTimedOnPhone();
+    await s.advance(40_000); // the warm-up ran out at 30, and the push-ups wait
+    await s.watchTap('main');
+    await s.advance(1000);
+    await s.watchTap('finish');
+    await s.advance(1500);
+    expect(page.play.run, report(s)).toMatchObject({ status: 'review' });
+    const key = s.pageView().place.run.key;
+    await s.phoneTap('change the review', (app, play) => play.replace((run) => editRows(editRows(run, PERSON, [1], { weight: 25, reps: 12 }), PERSON, [0], { ticked: false })));
+    await s.advance(1500);
+    expect(await s.watchTap('save'), report(s)).toBe(true);
+    await s.advance(3000);
+    expect(s.taken.get(`review-${key}-1`), report(s)).toMatchObject({ weight: 25, reps: 12 });
+    expect(s.taken.has(`review-${key}-0`), report(s)).toBe(false);
+    expect(page.play.run, report(s)).toBeNull();
+  });
+
+  // Nate, 2026-12-29: the iPhone shows the workout's card after a finish on the Watch, "or when Huddle is next
+  // opened". The card is read before the workout is ended here, so the End waits a moment, and native keeps the
+  // finish until then (WatchFinish.jsx). The card's own numbers are in WatchFinish.test.jsx: this page's sets are
+  // stood in for here.
+  it('finished on the Watch with the iPhone locked: the workout ends on the iPhone once, with the Watch’s time, when Huddle is next opened', async () => {
+    const s = await world(1, GOOD);
+    await s.advance(3000);
+    await s.lock();
+    s.freeze();
+    await s.watchTap('start', { routine: SELF_PACED.id });
+    await s.advance(5000);
+    await s.watchTap('log');
+    await s.advance(60_000);
+    const at = s.now;
+    await s.watchTap('finish');
+    await s.advance(20_000);
+    expect(hooks.ended, report(s)).toEqual([]);
+    const held = () => s.swift.one({ op: 'show', login: '1:2' }).finished.length;
+    expect(held(), report(s)).toBe(1);
+
+    await s.unlock();
+    await s.advance(5000);
+    expect(hooks.ended.map((e) => Date.parse(e.endedAt)), report(s)).toEqual([at]);
+    expect(held(), report(s)).toBe(0);
+    await s.lock();
+    await s.unlock(); // read again: nothing ends twice
+    await s.advance(5000);
+    expect(hooks.ended, report(s)).toHaveLength(1);
+    await s.checkSettled();
+    expect(s.problems, report(s)).toEqual([]);
   });
 
   it.fails('two touches on Start at a rest that waits, a fifth of a second apart: the step after it is still to do', async () => {

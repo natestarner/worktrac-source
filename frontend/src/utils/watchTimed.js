@@ -36,10 +36,22 @@ function comingUp(steps, { step, before }) {
   return title ? { circuit: title } : {};
 }
 
+// A round the review turned off or on, and a hold whose time it set: the numbers themselves are in the step already.
+// Optional, so a Watch app from before them saves as it always did (TimedRun.swift#sets).
+function reviewed(edit = {}) {
+  return {
+    ...(edit.ticked === false ? { off: true } : edit.ticked === true ? { on: true } : {}),
+    ...(edit.seconds !== undefined ? { timeSet: true } : {}),
+  };
+}
+
 function playOf(run, { personId, unit, exerciseOf }) {
   // Each step as the review would save it had it been done: the person's own targets, else not recorded
   // (a plan's reps are shown, never saved).
-  const rows = reviewRows({ steps: run.steps, swaps: run.swaps, results: {} }, personId, { exerciseOf, defaultUnit: unit });
+  // With what their review on this iPhone changed, so Save on the Watch saves what the review shows (Nate,
+  // 2026-12-29). Nothing changed: the plan is the one it always was.
+  const rows = reviewRows({ steps: run.steps, swaps: run.swaps, results: {}, review: run.review }, personId, { exerciseOf, defaultUnit: unit });
+  const edits = run.review?.[personId] ?? {};
   return {
     segments: segmentsOf(run.steps, run.roundRest).map((segment) => ({
       kind: segment.kind, step: segment.step, seconds: segment.seconds, ...comingUp(run.steps, segment),
@@ -64,6 +76,7 @@ function playOf(run, { personId, unit, exerciseOf }) {
         weightNotRecorded: set.weightNotRecorded === true,
         repsNotRecorded: set.repsNotRecorded === true,
         ...(set.warmup ? { warmup: true } : {}),
+        ...reviewed(edits[row.index]),
       };
     }),
   };
