@@ -48,7 +48,7 @@ async function expectTrendsAndItsPages(page: Page) {
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByTestId('exercise-progress')).toContainText(NOTE);
 
-  await page.getByRole('button', { name: /See workout$/ }).click();
+  await page.getByTestId('exercise-progress').getByRole('button', { name: /See workout$/ }).click();
   await expect(page).toHaveURL(/\/app\/history/);
   await expect(page.locator('#main-content')).toContainText(NOTE);
   await page.getByRole('button', { name: `← Back to ${EXERCISE}` }).click();
