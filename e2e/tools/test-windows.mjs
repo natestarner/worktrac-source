@@ -11,14 +11,18 @@
  *
  * No password is kept anywhere but the run's own state file, outside the repo. The households need the
  * test-support key (TestSupportController; it does not exist in production). On local it comes from
- * application-local.yml. On lower, E2E_TEST_SUPPORT_KEY, or nothing at all where the network adds the
- * header itself (a cloud session with the key saved as a network secret).
+ * application-local.yml. Lower's stays in GitHub: without E2E_TEST_SUPPORT_KEY here, `start` asks the
+ * "Test people on lower" workflow to make the households, and it sends the sign-ins back locked to a
+ * key made for this one run (`make` below). The repo and its artifacts are public, so nothing readable
+ * may ever go into either.
  *
  * ⚠️ NOTHING HERE MAY REACH A REAL INBOX: every address matches lower's e2e-noop-recipient-pattern,
  * and `stop` refuses to delete anything else.
  */
-import { spawn, spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import {
+  constants, createCipheriv, createDecipheriv, generateKeyPairSync, privateDecrypt, publicEncrypt, randomBytes,
+} from 'node:crypto';
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -120,6 +124,48 @@ async function deleteHouseholds(state) {
   return left;
 }
 
+// ---------------------------------------------------------------- made by GitHub, for lower
+
+const REPO = 'natestarner/worktrac-source';
+const WORKFLOW = 'lower-test-people.yml';
+const padded = (key) => ({ key, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' });
+
+function lock(value, publicKey) {
+  const key = randomBytes(32);
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  const data = Buffer.concat([cipher.update(JSON.stringify(value)), cipher.final()]);
+  const parts = { key: publicEncrypt(padded(publicKey), key), iv, tag: cipher.getAuthTag(), data };
+  return JSON.stringify(Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, part.toString('base64')])));
+}
+
+function unlock(text, privateKey) {
+  const part = Object.fromEntries(Object.entries(JSON.parse(text)).map(([name, b64]) => [name, Buffer.from(b64, 'base64')]));
+  const decipher = createDecipheriv('aes-256-gcm', privateDecrypt(padded(privateKey), part.key), part.iv, { authTagLength: 16 });
+  decipher.setAuthTag(part.tag);
+  return JSON.parse(Buffer.concat([decipher.update(part.data), decipher.final()]).toString());
+}
+
+async function askGitHub(wanted) {
+  const gh = (...parts) => execFileSync('gh', ['api', ...parts], { maxBuffer: 1 << 24 });
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', {
+    modulusLength: 3072, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  });
+  const request = randomBytes(6).toString('hex');
+  gh('-X', 'POST', `repos/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, '-f', 'ref=main',
+    '-f', `inputs[request]=${request}`, '-f', `inputs[only]=${wanted.join(',')}`, '-f', `inputs[public_key]=${publicKey}`);
+  console.log('GitHub is making the test people (a minute or two)...');
+  for (let i = 0; i < 60; i += 1) {
+    await sleep(5000);
+    const { artifacts } = JSON.parse(gh(`repos/${REPO}/actions/artifacts?name=test-people-${request}`));
+    if (!artifacts.length) continue;
+    const zip = path.join(DIR, 'people.zip');
+    writeFileSync(zip, gh(`repos/${REPO}/actions/artifacts/${artifacts[0].id}/zip`));
+    return unlock(execFileSync('unzip', ['-p', zip]).toString(), privateKey);
+  }
+  throw new Error(`no answer after 5 minutes: look at the "Test people on lower" runs in GitHub (request ${request})`);
+}
+
 // ---------------------------------------------------------------- windows (the process that stays)
 
 async function serve() {
@@ -196,7 +242,12 @@ const commands = {
     mkdirSync(DIR, { recursive: true, mode: 0o700 });
     const state = { target: target.name, app: target.app, api: target.api, wanted, logins: {} };
     saveState(state);
-    await makeHouseholds(target, state, wanted);
+    if (target.name === 'lower' && !target.key) {
+      state.logins = await askGitHub(wanted);
+      saveState(state);
+    } else {
+      await makeHouseholds(target, state, wanted);
+    }
     const logFile = path.join(DIR, 'windows.log');
     const out = openSync(logFile, 'w');
     const windows = spawn(process.execPath, [fileURLToPath(import.meta.url), 'serve'], { detached: true, stdio: ['ignore', out, out] });
@@ -208,6 +259,25 @@ const commands = {
     for (const who of wanted) console.log(`${who.padEnd(8)} ${CAST[who].about}`);
   },
   serve,
+  // Run by the workflow, which has lower's key: makes the households and writes their sign-ins to a
+  // file only the asking run can open. Prints no address and no password.
+  async make() {
+    const target = targetFor(option('--target') ?? 'lower');
+    const wanted = (process.env.ONLY || Object.keys(CAST).join(',')).split(',');
+    for (const who of wanted) if (!CAST[who]) throw new Error('unknown window asked for');
+    mkdirSync(DIR, { recursive: true, mode: 0o700 });
+    const state = { target: target.name, app: target.app, api: target.api, wanted, logins: {} };
+    try {
+      await makeHouseholds(target, state, wanted);
+      writeFileSync(args[0], lock(state.logins, process.env.PUBLIC_KEY));
+    } catch (error) {
+      await deleteHouseholds(state);
+      throw new Error(`making the households failed: ${error.message.replace(/huddle(\+|%2B)\S+/gi, '<address>')}`);
+    } finally {
+      rmSync(DIR, { recursive: true, force: true });
+    }
+    console.log(`made ${wanted.length} test people`);
+  },
   async do() {
     const value = await ask('do', { who: args[0], steps: args[1] });
     if (value !== null) console.log(typeof value === 'string' ? value : JSON.stringify(value, null, 1));

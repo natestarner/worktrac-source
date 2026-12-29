@@ -111,4 +111,9 @@ copies. Logging at the prefill without a weight logs a bodyweight set.
 - In mobile WebKit, scroll from inside the page and wait for it to hold still before tapping far down.
 - Before measuring in a Modal, wait for its animations AND the scrim's to finish.
 
+## Looking around by hand
+
+`node e2e/tools/test-windows.mjs start --target lower` opens seven signed-in people (family, trainer and
+client, Plus, Free), each in their own window. Never ask Nate for windows or passwords. Always `stop` it.
+
 Cleanup runs after local runs only; lower deletes test data older than 14 days.

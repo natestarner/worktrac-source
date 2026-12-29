@@ -1,0 +1,55 @@
+name: Test people on lower
+
+# Signs up throwaway households on lower for e2e/tools/test-windows.mjs, which opens each person in their
+# own browser window so somebody can look around by hand. The test-support key stays here. The sign-ins go
+# back encrypted to a public key made for that one request: this repo's logs and artifacts are public, so
+# nothing readable may be printed or uploaded. Manual only, like everything that holds this key.
+on:
+  workflow_dispatch:
+    inputs:
+      request:
+        description: 'Id made by the script (12 hex characters)'
+        required: true
+      only:
+        description: 'Which people, comma separated'
+        required: true
+      public_key:
+        description: 'Public key the answer is locked to'
+        required: true
+
+run-name: Test people on lower (${{ inputs.request }})
+
+permissions:
+  contents: read
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: mobile-e2e
+    steps:
+      - name: Check the request id
+        run: '[[ "$REQUEST" =~ ^[0-9a-f]{12}$ ]]'
+        env:
+          REQUEST: ${{ inputs.request }}
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install dependencies
+        working-directory: e2e
+        run: npm ci
+      - name: Make the test people
+        working-directory: e2e
+        run: node tools/test-windows.mjs make "$RUNNER_TEMP/people.json"
+        env:
+          ONLY: ${{ inputs.only }}
+          PUBLIC_KEY: ${{ inputs.public_key }}
+          E2E_TEST_SUPPORT_KEY: ${{ secrets.E2E_TEST_SUPPORT_KEY_LOWER }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test-people-${{ inputs.request }}
+          path: ${{ runner.temp }}/people.json
+          retention-days: 1
