@@ -51,13 +51,15 @@ public class AdminController {
     private final EarlyAccessService earlyAccessService;
     private final TurnedOffVideoRepository turnedOffVideos;
     private final SharingSwitchService sharingSwitchService;
+    private final WantedExercises wantedExercises;
 
     public AdminController(AdminService adminService, HealthEndpoint healthEndpoint,
                             CompGrantService compGrantService, CurrentUser currentUser,
                             ExerciseVideoRepository exerciseVideoRepository,
                             AdminObservabilityRepository observabilityRepository, Clock clock,
                             EarlyAccessService earlyAccessService, TurnedOffVideoRepository turnedOffVideos,
-                            SharingSwitchService sharingSwitchService) {
+                            SharingSwitchService sharingSwitchService, WantedExercises wantedExercises) {
+        this.wantedExercises = wantedExercises;
         this.turnedOffVideos = turnedOffVideos;
         this.sharingSwitchService = sharingSwitchService;
         this.earlyAccessService = earlyAccessService;
@@ -130,6 +132,13 @@ public class AdminController {
                         row.peopleUsing()))
                 .toList();
         return new AdminLibraryVideosDto(counts[0], counts[1], missing);
+    }
+
+    // The Exercises tab: what people added as their own, by how many households wanted it. Read-only, names no one, and
+    // leaves out any name too few households added (WantedExercises).
+    @GetMapping("/wanted-exercises")
+    public AdminWantedExercisesDto wantedExercises() {
+        return wantedExercises.report();
     }
 
     // The Errors tab: server failures requests were answered with (ServerErrorRecorder). Read-only.

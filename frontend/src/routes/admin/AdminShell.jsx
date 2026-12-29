@@ -13,6 +13,7 @@ const TABS = [
   { path: '/admin/pending', label: 'Pending' },
   { path: '/admin/activity', label: 'Activity' },
   { path: '/admin/contact', label: 'Contact' },
+  { path: '/admin/exercises', label: 'Exercises' },
   { path: '/admin/videos', label: 'Videos' },
   { path: '/admin/explore', label: 'Explore' },
 ];

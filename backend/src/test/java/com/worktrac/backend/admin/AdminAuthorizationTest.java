@@ -66,7 +66,7 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
             "/api/admin/contact-messages", "/api/admin/library-videos", "/api/admin/logins",
             "/api/admin/errors", "/api/admin/page-views",
             // Duet loop 2: the Explore page (the Huddle login and which of its routines show).
-            "/api/admin/explore", "/api/admin/turned-off-videos"
+            "/api/admin/explore", "/api/admin/turned-off-videos", "/api/admin/wanted-exercises"
     };
 
     // Real EmailService constructor builds a live Azure EmailClient -- mocked out so
@@ -1046,6 +1046,75 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
         com.fasterxml.jackson.databind.JsonNode newest = after.get("months").get(0);
         assertTrue(newest.get("tooNew").asLong() >= 1);
         assertEquals(0, newest.get("within7Days").asLong());
+    }
+
+    // What Nate was promised (2026-12-29): a name shows only once three households have added it, and nobody is named.
+    @Test
+    void anExercisePeopleAddedShowsOnlyOnceThreeHouseholdsWantIt() throws Exception {
+        com.fasterxml.jackson.databind.JsonNode before = wantedExercises();
+        long[] homes = new long[4];
+        for (int i = 0; i < homes.length; i++) {
+            homes[i] = household("wanted-" + i + "-" + System.nanoTime() + "@example.com");
+        }
+        long own = household("wanted-own-" + System.nanoTime() + "@starner.co");
+
+        // Three spellings of one exercise are one row, under the spelling most of them used.
+        addExercise(homes[0], "Zorpling Press");
+        addExercise(homes[1], "Zorpling Press");
+        addExercise(homes[2], "zorplng presses");
+        // Two households, however often one of them adds it, however it is deleted, copied or tried by Huddle itself.
+        addExercise(homes[0], "Dr. Quill's knee thing");
+        addExercise(homes[0], "Dr Quills Knee Thing");
+        addExercise(homes[1], "Dr. Quill's knee thing");
+        jdbcTemplate.update("UPDATE exercises SET is_deleted = 1 WHERE id = ?", addExercise(homes[2], "Dr. Quill's knee thing"));
+        addExercise(own, "Dr. Quill's knee thing");
+        long original = jdbcTemplate.queryForObject("SELECT MIN(id) FROM exercises WHERE account_id = ?", Long.class, homes[0]);
+        jdbcTemplate.update("INSERT INTO exercise_sources (exercise_id, source_exercise_id, link) VALUES (?, ?, 'follows')",
+                addExercise(homes[3], "Dr. Quill's knee thing"), original);
+        // The three things there are to do, and nothing to do for a name Huddle already has.
+        for (int i = 0; i < 3; i++) {
+            addExercise(homes[i], "Barbell Squat Back");
+            addExercise(homes[i], "Warm-up");
+            addExercise(homes[i], "Barbell Back Squat");
+        }
+
+        com.fasterxml.jackson.databind.JsonNode after = wantedExercises();
+        assertEquals(3, after.get("minimumHouseholds").asInt());
+        assertEquals(before.get("hiddenNames").asInt() + 1, after.get("hiddenNames").asInt());
+        assertEquals(List.of("Barbell Squat Back 3 OTHER_NAME Barbell Back Squat", "Warm-up 3 IGNORE null",
+                "Zorpling Press 3 MISSING null"), wantedRows(after));
+        assertFalse(after.toString().contains("Quill"), "a name two households added must never leave the server");
+        // Nothing beside a name says who: exactly these fields.
+        List<String> fields = new java.util.ArrayList<>();
+        after.get("exercises").get(0).fieldNames().forEachRemaining(fields::add);
+        assertEquals(List.of("name", "households", "fix", "libraryName"), fields);
+
+        addExercise(homes[2], "Dr. Quill's knee thing");
+        assertTrue(wantedRows(wantedExercises()).contains("Dr. Quill's knee thing 3 MISSING null"));
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode wantedExercises() throws Exception {
+        return objectMapper.readTree(mockMvc.perform(get("/api/admin/wanted-exercises")
+                        .header("Authorization", "Bearer " + login(ADMIN_EMAIL, "password123")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+    }
+
+    private static List<String> wantedRows(com.fasterxml.jackson.databind.JsonNode report) {
+        List<String> rows = new java.util.ArrayList<>();
+        report.get("exercises").forEach(row -> rows.add(row.get("name").asText() + " " + row.get("households").asInt()
+                + " " + row.get("fix").asText() + " " + row.get("libraryName").asText()));
+        return rows;
+    }
+
+    private long household(String ownerEmail) throws Exception {
+        RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, ownerEmail, "Home");
+        return accountIdForOwner(ownerEmail);
+    }
+
+    private long addExercise(long accountId, String name) {
+        jdbcTemplate.update("INSERT INTO exercises (account_id, name) VALUES (?, ?)", accountId, name);
+        return jdbcTemplate.queryForObject("SELECT MAX(id) FROM exercises WHERE account_id = ?", Long.class, accountId);
     }
 
     private com.fasterxml.jackson.databind.JsonNode firstWorkouts() throws Exception {

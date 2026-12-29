@@ -109,6 +109,9 @@ The Accounts/People/Logins/Overview usage columns and the Pages and Errors tabs.
   to `/public/page-views` could fill the Errors tab and bury real failures.
   `AdminAuthorizationTest#aMalformedRequestAnswersItsOwn4xxAndIsNotRecordedAsAServerError` (red
   against the old handler).
+- **⚠️ The Exercises tab never sends a name fewer than `WantedExercises.MINIMUM_HOUSEHOLDS` (3) households added, nor
+  who added any.** They are words people typed for themselves. The minimum is the server's, after spellings are grouped.
+  `AdminAuthorizationTest#anExercisePeopleAddedShowsOnlyOnceThreeHouseholdsWantIt`.
 - `login_activity_days` cascades with `users`, like `user_identities` (V103). `server_errors.user_id`
   deliberately has no FK. `UsageDataRetention` (ShedLocked) prunes all three daily.
 - **`AdminUsageRepository` / `AdminObservabilityRepository` answer each question with one grouped
