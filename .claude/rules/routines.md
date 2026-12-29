@@ -71,19 +71,22 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **Self-paced: `routineLoops.js`.** Nothing moves anybody (Nate). Next goes around, and leaves once nothing was
   logged in the group since last time around; the rest starts after its last exercise. The Watch repeats
   these rules (`WatchWorkout.around`, `rests`): change both.
-- **Timed and self-paced say and place the same things the same way** (Nate, 2026-12-28): a difference comes from the clock, or
-  is the word "superset". The main list is always headed "Workout", with a warm-up or cool-down beside it or not (Nate),
+- **Timed and self-paced say and place the same things the same way** (Nate, 2026-12-28): a difference comes from
+  the clock. **Two exercises are a superset, three or more a circuit, in both** (Nate, 2026-12-29); a typed name wins,
+  and with fewer than two it is "Superset/circuit" (`timedSteps.js#circuitName`, the one place). The main list is always headed "Workout", with a warm-up or cool-down beside it or not (Nate),
   which both kinds of routine have, added the same two ways (Nate, 2026-12-28).
   Switching Timed changes nothing but the clock, through a save too: sets become the target and back, and the rest between
   them stays on its circuit, hidden (`draftItems.js#setsAsTargets`, `draftSwitching.test.js`).
 - **Only a circuit has a box; an exercise on its own is a plain row**, several sets of it too (Nate, 2026-12-28).
+  A new one comes from More options, for both kinds: an empty box last in the Workout, to add to or drag into (Nate).
+  It is `draft.emptyCircuit`, not one of `draft.circuits`, and is never saved.
   `timedSteps.js#isLoose` says which; `joinLoose` makes neighbours one list on every screen. It is still a circuit when
   saved. `boxed` marks one being made with a single exercise, in the draft only.
 - **Moving, sets and removing go through `draftItems.js`**, which keeps every rest and target. Every place an exercise
-  can go has a way in without dragging: each list's Add button, and "Circuit" on its sheet (`placeRow`).
+  can go has a way in without dragging: each list's Add button, and "Superset/circuit" on its sheet (`placeRow`).
 - At most 20 rounds, a 30-character name, and 500 played steps (400 over that).
-- "Superset with …" on a step is one line, meant to be easy to remove: nothing is saved for it. The last exercise
-  offers the one before it (`draftCircuits.js#partnerOf`).
+- **More options is the one place that makes a circuit or superset** (Nate, 2026-12-28). "Superset/circuit" on an
+  exercise's sheet only moves it between the ones there are, and shows only when there is one.
 
 ## Tags and the workout type
 

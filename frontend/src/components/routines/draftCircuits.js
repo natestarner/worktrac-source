@@ -2,20 +2,21 @@ import { arrayMove } from '@dnd-kit/sortable';
 import { timingOf } from '../../utils/circuitTiming';
 import {
   CIRCUIT_ROUNDS_MAX,
+  COOLDOWN,
   MAIN,
   ROUNDS_MAX,
   SETS_DEFAULT,
+  WARMUP,
   circuitIndexOf,
   circuitsOf,
+  groupsOf,
   isLoose,
   isTimedRoutine,
   restAfterCircuit,
   restOf,
   roundRestOf,
-  roundsAt,
   sectionOf,
   sectionRank,
-  setCountOf,
   withStepDefaults,
 } from '../../utils/timedSteps';
 
@@ -129,8 +130,33 @@ function restOfLast(draft, index) {
   return row ? { restAfterSeconds: row.restAfterSeconds ?? null } : {};
 }
 
-/** A new circuit after the others, with nothing in it yet: [draft, id]. It starts like the last one that repeats. */
-export function addCircuit(plain) {
+// ## "Add a circuit" (Nate, 2026-12-28): an empty box at the end of the Workout, to add exercises to or drag them into.
+//
+// It is `draft.emptyCircuit`, what somebody already set on it (a name, rounds), and never one of `draft.circuits`: an
+// empty one there goes. The first exercise makes it a real circuit; until then nothing of it is saved. One at a time.
+
+/** The draft with an empty circuit waiting at the end of the Workout; the one there is, if there is one. */
+export const startCircuit = (draft) => ({ ...draft, emptyCircuit: draft.emptyCircuit ?? {} });
+export const setEmptyCircuit = (draft, patch) => (draft.emptyCircuit ? { ...draft, emptyCircuit: { ...draft.emptyCircuit, ...patch } } : draft);
+export const dropEmptyCircuit = (draft) => ({ ...draft, emptyCircuit: null });
+
+/** What the page draws: every box in order, the empty one last in the Workout, marked `empty`. */
+export function groupsWithEmpty(draft, nameOf) {
+  const groups = groupsOf(draft, draft.rows, nameOf);
+  if (!draft.emptyCircuit) return groups;
+  // As it is with one exercise in it, which is no superset and no circuit yet.
+  const [next, id] = addCircuit(draft);
+  const empty = groupsOf(next, [...next.rows, { key: 'new', section: MAIN, circuitId: id }], nameOf).find((g) => g.circuit?.id === id);
+  const inSection = (section) => groups.filter((g) => g.section === section);
+  const main = inSection(MAIN);
+  return [...inSection(WARMUP), ...main, { ...empty, index: main.length, last: true, steps: [], empty: true }, ...inSection(COOLDOWN)];
+}
+
+/**
+ * A new circuit after the others, with nothing in it yet: [draft, id]. It is the empty one, if there is one, and starts
+ * like the last one that repeats.
+ */
+export function addCircuit({ emptyCircuit, ...plain }) {
   const draft = listed(plain);
   // Not an exercise on its own for several sets: a plank for 5 sets says nothing about a circuit's rounds.
   const isBox = (c, index) => c.rounds > 1 && !isLoose(c, rowsAt(draft, { section: MAIN, index }).length, isTimedRoutine(draft));
@@ -141,6 +167,7 @@ export function addCircuit(plain) {
     boxed: true,
     roundRestSeconds: like?.roundRestSeconds ?? null,
     roundRestUntilReady: like?.roundRestUntilReady ?? false,
+    ...emptyCircuit,
   });
 }
 
@@ -157,13 +184,6 @@ export function endOf(plain, circuitId) {
   if (!looseAt(plain, index) || takesMore(plain, index)) return [plain, circuitId];
   if (index === circuitsOf(plain).length - 1) return plainEnd(plain);
   return inserted(listed(plain), index + 1, PLAIN);
-}
-
-/** "Repeat as a circuit": a list of exercises, now one, resting between rounds as it does between them. */
-export function repeatAll(draft) {
-  const { roundRestSeconds, roundRestUntilReady } = circuitsOf(draft)[0];
-  const rest = restOf(roundRestSeconds, roundRestUntilReady) ? null : { roundRestSeconds: draft.rows.find(isMain)?.restAfterSeconds ?? null };
-  return setCircuit(draft, 0, { ...rest, rounds: SETS_DEFAULT });
 }
 
 /** One circuit's name, rounds or rests. The only one becomes a list when it is more than plain rounds. */
@@ -229,20 +249,6 @@ export function duplicateCircuit(plain, index) {
   return { ...next, rows: inPlayOrder([...next.rows, ...copies], next), nextKey: next.nextKey + copies.length };
 }
 
-/** "Start a new circuit here": this exercise and the ones after it in its box become one of their own. */
-export function splitCircuit(plain, key) {
-  const draft = listed(plain);
-  const index = circuitIndexOf(draft.rows.find((row) => row.key === key), draft.circuits);
-  const from = draft.circuits[index];
-  const box = rowsAt(draft, { section: MAIN, index });
-  const moving = new Set(box.slice(box.findIndex((row) => row.key === key)));
-  // The rest the exercise before it had is the one between them now; the rest that followed goes on following. One
-  // left on its own is a plain row at once, as it is when the routine is opened again.
-  const before = box[box.length - moving.size - 1]?.restAfterSeconds ?? null;
-  const [next, circuitId] = inserted(patched(draft, index, { restAfterSeconds: before, restAfterUntilReady: false, boxed: false }), index + 1, { ...from, name: null, boxed: true });
-  return { ...next, rows: next.rows.map((row) => (moving.has(row) ? { ...row, circuitId } : row)) };
-}
-
 /**
  * One time or rest for a whole box (rowsAt). A first rest goes between a circuit's rounds too while nobody has
  * set one there: "40 on, 20 off" rests after the last exercise as well.
@@ -253,51 +259,6 @@ export function setEvery(draft, at, patch) {
   if (at.section !== MAIN || !(patch.restAfterSeconds > 0)) return next;
   const { roundRestSeconds, roundRestUntilReady } = circuitsOf(draft)[at.index];
   return restOf(roundRestSeconds, roundRestUntilReady) ? next : setCircuit(next, at.index, { roundRestSeconds: patch.restAfterSeconds });
-}
-
-// ## Supersets in a self-paced routine: "Superset with Barbell Row" on an exercise's sheet, and Ungroup.
-
-/** The exercise after this one, when the two could go around together; null when they do, or it does already. */
-export function nextToPair(draft, key) {
-  const at = draft.rows.findIndex((row) => row.key === key);
-  const [row, next] = [draft.rows[at], draft.rows[at + 1]];
-  if (!row || !next || !isMain(row) || !isMain(next)) return null;
-  const circuits = circuitsOf(draft);
-  return circuits[circuitIndexOf(next, circuits)].rounds > 1 ? null : next;
-}
-
-/**
- * Who this exercise can go around with, from its sheet: the next one, or the one before it where there is no next one
- * on its own (the last exercise had nobody; Nate, 2026-12-28). { first, partner }, `first` the earlier one's key.
- */
-export function partnerOf(draft, key) {
-  const next = nextToPair(draft, key);
-  if (next) return { first: key, partner: next };
-  const at = draft.rows.findIndex((row) => row.key === key);
-  const before = draft.rows[at - 1];
-  if (!before || nextToPair(draft, before.key) == null) return null;
-  return roundsAt(draft, before) > 1 ? null : { first: before.key, partner: before };
-}
-
-/** This exercise and the next become a superset, or the next one joins the superset this one ends. */
-export function pairWithNext(plain, key) {
-  const next = nextToPair(plain, key);
-  if (!next) return plain;
-  const draft = listed(plain);
-  const row = draft.rows.find((r) => r.key === key);
-  const index = circuitIndexOf(row, draft.circuits);
-  if (draft.circuits[index].rounds > 1) {
-    const { circuitId } = row;
-    return withoutEmpty({ ...draft, rows: draft.rows.map((r) => (r.key === next.key ? { ...r, circuitId } : r)) });
-  }
-  // The plain exercises around them stay plain, before it and after it.
-  const box = rowsAt(draft, { section: MAIN, index });
-  const after = new Set(box.slice(box.findIndex((r) => r.key === next.key) + 1).map((r) => r.key));
-  const sets = Math.max(...[row, next].map((r) => setCountOf(r) ?? 0));
-  const [paired, pairId] = inserted(draft, index + 1, { ...PLAIN, rounds: sets > 1 ? sets : SETS_DEFAULT });
-  const [whole, afterId] = inserted(paired, index + 2, PLAIN);
-  const placeOf = (r) => (r.key === key || r.key === next.key ? pairId : after.has(r.key) ? afterId : r.circuitId);
-  return withoutEmpty({ ...whole, rows: whole.rows.map((r) => ({ ...r, circuitId: placeOf(r) })) });
 }
 
 /**

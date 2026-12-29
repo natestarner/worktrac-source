@@ -33,11 +33,11 @@ describe('routineMeta', () => {
     expect(routineMeta({ exercises: [step(1, 'Bench')] })).toBe(`1${NBSP}exercise · Self-paced`);
   });
 
-  it('counts the supersets of a self-paced routine, as a timed one counts its circuits', () => {
+  it('counts supersets and circuits in the same words, self-paced or timed (Nate, 2026-12-29)', () => {
     const circuits = [{ id: 1, rounds: 1 }, { id: 2, rounds: 3 }, { id: 3, rounds: 2 }];
     const exercises = [1, 2, 2, 3, 3, 3].map((circuitId, i) => step(i + 1, `E${i}`, { circuitId }));
     expect(routineMeta({ routineType: 'standard', circuits, exercises })).toBe(`6${NBSP}exercises · Self-paced · 1${NBSP}superset · 1${NBSP}circuit`);
-    expect(routineMeta({ routineType: 'timed', circuits, exercises })).toContain(`2${NBSP}circuits`);
+    expect(routineMeta({ routineType: 'timed', circuits, exercises })).toContain(`1${NBSP}superset · 1${NBSP}circuit`);
   });
 
   it('leads a timed routine with its length, then Timed, the count and the rounds', () => {

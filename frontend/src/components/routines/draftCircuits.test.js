@@ -2,15 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { circuitRoutine, selfPacedCircuits } from '../../test/circuitRoutine';
 import { groupsOf } from '../../utils/timedSteps';
 import {
+  NEW_CIRCUIT,
   addCircuit,
   duplicateCircuit,
   moveCircuit,
-  nextToPair,
-  pairWithNext,
   removeCircuit,
   setCircuit,
   setEvery,
-  splitCircuit,
+  startCircuit,
 } from './draftCircuits';
 import {
   appendExercises,
@@ -23,7 +22,7 @@ import {
   setRowSplit,
   splitTargets,
 } from './routineDraft';
-import { duplicateRow, moveRow, removeRow, ungroupCircuit } from './draftItems';
+import { duplicateRow, moveRow, placeRow, removeRow, ungroupCircuit } from './draftItems';
 
 const NAMES = { 1: 'Jacks', 2: 'Squat', 3: 'Row', 4: 'Plank', 5: 'Crunch', 6: 'Run', 7: 'Stretch', 21: 'Lunge', 22: 'Dip' };
 const step = (id, more) => ({ id, exerciseId: id, stepMode: 'countdown', durationSeconds: 40, section: 'main', ...more });
@@ -44,7 +43,7 @@ describe('a routine with circuits, opened and saved', () => {
   it('is unchanged until something changes', () => {
     const draft = several();
     expect(isDraftDirty(draft)).toBe(false);
-    expect(boxes(draft)).toEqual(['Warm-up ×1: Jacks', 'Superset ×2: Squat Row', 'Circuit 2 ×2: Plank Crunch', 'Run ×1: Run', 'Cool-down ×1: Stretch']);
+    expect(boxes(draft)).toEqual(['Warm-up ×1: Jacks', 'Superset ×2: Squat Row', 'Superset 2 ×2: Plank Crunch', 'Run ×1: Run', 'Cool-down ×1: Stretch']);
     expect(isDraftDirty(setCircuit(draft, 1, { rounds: 4 }))).toBe(true);
     expect(isDraftDirty(setCircuit(draft, 1, { name: 'Core' }))).toBe(true);
     // The last one's rest after is never played, so it changes nothing.
@@ -119,9 +118,9 @@ describe('changing a circuit', () => {
   });
 
   it('moves, duplicates and removes one with its exercises', () => {
-    expect(boxes(moveCircuit(several(), 1, -1)).slice(1, 3)).toEqual(['Circuit 1 ×2: Plank Crunch', 'Superset ×2: Squat Row']);
+    expect(boxes(moveCircuit(several(), 1, -1)).slice(1, 3)).toEqual(['Superset 1 ×2: Plank Crunch', 'Superset ×2: Squat Row']);
     const copy = duplicateCircuit(several(), 0);
-    expect(boxes(copy).slice(1, 4)).toEqual(['Superset ×2: Squat Row', 'Circuit 2 ×2: Squat Row', 'Circuit 3 ×2: Plank Crunch']);
+    expect(boxes(copy).slice(1, 4)).toEqual(['Superset ×2: Squat Row', 'Superset 2 ×2: Squat Row', 'Superset 3 ×2: Plank Crunch']);
     expect(copy.rows.filter((r) => r.circuitId === copy.circuits[1].id).every((r) => r.stepId === null)).toBe(true);
     expect(new Set(copy.rows.map((r) => r.key)).size).toBe(copy.rows.length);
     expect(boxes(removeCircuit(several(), 1))).toEqual(['Warm-up ×1: Jacks', 'Superset ×2: Squat Row', 'Run ×1: Run', 'Cool-down ×1: Stretch']);
@@ -131,13 +130,6 @@ describe('changing a circuit', () => {
     const copy = duplicateCircuit(plain({ roundRestSeconds: 45 }), 0);
     expect(boxes(copy)).toEqual(['Circuit 1 ×3: Squat Row Plank', 'Circuit 2 ×3: Squat Row Plank']);
     expect(copy.circuits[0].restAfterSeconds).toBe(45);
-  });
-
-  it('starts a new one from an exercise, with the same rounds, and the rest that was between them before it', () => {
-    const draft = several();
-    const split = splitCircuit(draft, keyOf(draft, 3));
-    expect(boxes(split).slice(1, 3)).toEqual(['Superset ×2: Squat', 'Circuit 2 ×2: Row']);
-    expect(split.circuits.slice(0, 2).map((c) => c.restAfterSeconds)).toEqual([20, 120]);
   });
 });
 
@@ -162,7 +154,7 @@ describe('one time or rest for a whole box', () => {
 
 describe('moving exercises among circuits', () => {
   it('joins the circuit of the exercise it is dropped on', () => {
-    expect(boxes(moveRow(several(), 1, 3)).slice(1, 3)).toEqual(['Superset ×2: Row', 'Circuit 2 ×2: Plank Squat Crunch']);
+    expect(boxes(moveRow(several(), 1, 3)).slice(1, 3)).toEqual(['Superset ×2: Row', 'Circuit ×2: Plank Squat Crunch']);
   });
 
   it('takes an emptied circuit away, and keeps the last', () => {
@@ -192,23 +184,13 @@ describe('a target for each round', () => {
 describe('supersets in a self-paced routine', () => {
   const list = (patch) => draftFromRoutine({ id: 9, name: 'Upper', routineType: 'standard', circuits: [], exercises: [2, 3, 4, 5].map((id) => ({ id, exerciseId: id })), ...patch });
 
-  it('pairs an exercise with the next one, and leaves the others as they were', () => {
-    const draft = list();
-    expect(nextToPair(draft, keyOf(draft, 3)).exerciseId).toBe(4);
-    const paired = pairWithNext(draft, keyOf(draft, 3));
-    expect(boxes(paired)).toEqual(['- ×1: Squat', 'Superset ×3: Row Plank', '- ×1: Crunch']);
-    expect(nextToPair(paired, keyOf(paired, 2))).toBeNull();
-    expect(boxes(pairWithNext(paired, keyOf(paired, 4)))).toEqual(['- ×1: Squat', 'Circuit ×3: Row Plank Crunch']);
-  });
-
-  it('starts with the number of sets they already had', () => {
-    const draft = list({ exercises: [{ id: 2, exerciseId: 2, targetSetCount: 4, ownTarget: true }, { id: 3, exerciseId: 3 }] });
-    expect(boxes(pairWithNext(draft, keyOf(draft, 2)))).toEqual(['Superset ×4: Squat Row']);
-  });
-
   it('is back to one plain list when ungrouped, and nothing to save', () => {
     const draft = list();
-    const back = ungroupCircuit(pairWithNext(draft, keyOf(draft, 3)), 1);
+    // The last two into an empty one, which leaves them where they were.
+    const one = placeRow(startCircuit(draft), keyOf(draft, 4), NEW_CIRCUIT);
+    const both = placeRow(one, keyOf(one, 5), one.rows.find((r) => r.exerciseId === 4).circuitId);
+    expect(boxes(both)).toEqual(['- ×1: Squat Row', 'Superset ×3: Plank Crunch']);
+    const back = ungroupCircuit(both, 1);
     expect(boxes(back)).toEqual(['- ×1: Squat Row Plank Crunch']);
     expect(isDraftDirty(back)).toBe(false);
   });

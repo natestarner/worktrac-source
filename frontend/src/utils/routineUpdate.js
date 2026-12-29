@@ -1,5 +1,5 @@
 import { formatRestTime } from './datetime';
-import { SECTION_NAMES, circuitName, countsSets, isLoose as onItsOwn, repeatsText, restAfterCircuit, restText as restWords, roundRestOf } from './timedSteps';
+import { LoopWord, SECTION_NAMES, circuitName, countsSets, isLoose as onItsOwn, repeatsText, restAfterCircuit, restText as restWords, roundRestOf } from './timedSteps';
 
 // The words for "Pat S. updated this routine": what changed on the routine a copy was made from
 // (RoutineUpdateDto, GET .../update). The server sends facts (a field, its value before and after); the
@@ -90,7 +90,7 @@ function circuitsIn(update, timedNow) {
 
 // Exercises on their own are no circuit to anybody, several sets of one neither.
 const isLoose = (c) => onItsOwn(c.circuit, c.exercises, c.timed);
-const nameOf = (c) => c.name ?? (isLoose(c) ? SECTION_NAMES.main : 'Circuit');
+const nameOf = (c) => c.name ?? (isLoose(c) ? SECTION_NAMES.main : LoopWord(c.exercises, c.circuit.oneAtATime));
 
 function circuitRows({ now, then }) {
   const rows = then.map((after, i) => {

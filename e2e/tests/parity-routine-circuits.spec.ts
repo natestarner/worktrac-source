@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
-import { addExercisesToRoutine, dismissPrCelebration, routineBuilder, routinePicker, startNewRoutine, tapLogSet } from './support/exercises';
+import { addEmptyCircuit, addExercisesToRoutine, dismissPrCelebration, dragIntoCircuit, routineBuilder, routinePicker, startNewRoutine, tapLogSet } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 import { chooseFromRoutineMenu } from './support/routineCards';
 
@@ -30,16 +30,18 @@ async function newRoutine(page: Page, name: string, exercises: string[], { timed
 
 // More options, then the exercises of a group of their own.
 async function addSuperset(page: Page, names: string[]) {
-  await routineBuilder(page).getByRole('button', { name: 'More options' }).click();
-  await page.getByRole('dialog', { name: 'More options' }).getByRole('button', { name: /^Superset\/circuit/ }).click();
+  await addEmptyCircuit(page);
+  await box(page, 'Superset/circuit').getByRole('button', { name: /^Add exercises/ }).click();
   await pickAndAdd(page, names);
 }
 
-// The list so far goes around three times, then a second circuit after it.
+// The list so far, dragged into a circuit, then a second circuit after it with new exercises.
 async function addSecondCircuit(page: Page, names: string[]) {
-  await routineBuilder(page).getByRole('button', { name: 'Repeat as a circuit' }).click();
-  await expect(box(page, 'Circuit').getByText('3 rounds')).toBeVisible();
-  await routineBuilder(page).getByRole('button', { name: 'Add a circuit' }).click();
+  await addEmptyCircuit(page);
+  await dragIntoCircuit(page, 'Push-up', 'Air Squat');
+  await expect(box(page, 'Superset').getByText('3 rounds')).toBeVisible();
+  await addEmptyCircuit(page);
+  await box(page, 'Superset/circuit').getByRole('button', { name: /^Add exercises/ }).click();
   await pickAndAdd(page, names);
 }
 
@@ -77,8 +79,8 @@ const MIX = 'Zorp Mix';
 async function expectCircuits(page: Page) {
   await expect(box(page, 'Strength').getByText('3 rounds')).toBeVisible();
   await expect(box(page, 'Strength').getByRole('button', { name: /^Reorder: / })).toHaveCount(2);
-  await expect(box(page, 'Circuit 2').getByText('2 rounds')).toBeVisible();
-  await expect(box(page, 'Circuit 2').getByRole('button', { name: /^Reorder: / })).toHaveCount(2);
+  await expect(box(page, 'Superset 2').getByText('2 rounds')).toBeVisible();
+  await expect(box(page, 'Superset 2').getByRole('button', { name: /^Reorder: / })).toHaveCount(2);
   await expectOnItsOwn(page, 'Hammer Curl', '3 sets · Until done');
 }
 
@@ -102,14 +104,14 @@ forEachConnectivityMode<void>('several circuits are built the same in every mode
 
   async act(page) {
     await addSecondCircuit(page, ['Plank', 'Burpee']);
-    await box(page, 'Circuit 1').getByRole('button', { name: /^Edit Circuit 1/ }).click();
-    const first = page.getByRole('dialog', { name: 'Circuit 1' });
-    await first.getByRole('button', { name: 'Rename Circuit 1' }).click();
+    await box(page, 'Superset 1').getByRole('button', { name: /^Edit Superset 1/ }).click();
+    const first = page.getByRole('dialog', { name: 'Superset 1' });
+    await first.getByRole('button', { name: 'Rename Superset 1' }).click();
     await first.getByRole('textbox', { name: 'Name', exact: true }).fill('Strength');
     await done(page.getByRole('dialog', { name: 'Strength' }));
 
-    const rounds = box(page, 'Circuit 2').locator('.routine-rounds-value');
-    while (Number(await rounds.textContent()) > 2) await box(page, 'Circuit 2').getByRole('button', { name: 'Fewer rounds' }).click();
+    const rounds = box(page, 'Superset 2').locator('.routine-rounds-value');
+    while (Number(await rounds.textContent()) > 2) await box(page, 'Superset 2').getByRole('button', { name: 'Fewer rounds' }).click();
 
     // One on its own after them both, for three sets.
     await routineBuilder(page).getByRole('button', { name: 'Add exercises', exact: true }).click();
@@ -193,7 +195,7 @@ forEachConnectivityMode<void>('the player goes through one circuit and then the 
     await page.reload();
     await newRoutine(page, PLAYED, ['Push-up', 'Air Squat'], { timed: true });
     await addSecondCircuit(page, ['Dumbbell Lateral Raise', 'Hammer Curl']);
-    await box(page, 'Circuit 1').getByRole('button', { name: 'Fewer rounds' }).click();
+    await box(page, 'Superset 1').getByRole('button', { name: 'Fewer rounds' }).click();
     await save(page);
   },
 
@@ -211,11 +213,11 @@ forEachConnectivityMode<void>('the player goes through one circuit and then the 
     const step = player(page).locator('.player-step-count');
     const next = player(page).getByRole('button', { name: /^Done, continue to/ });
     // Reps wait for a tap, so each of these is a step the player moved on by itself.
-    for (const place of [/Circuit.1.·.Round.1.of.2.*Step.1.of.2/, /Round.1.of.2.*Step.2.of.2/, /Round.2.of.2.*Step.1.of.2/, /Round.2.of.2.*Step.2.of.2/]) {
+    for (const place of [/Superset.1.·.Round.1.of.2.*Step.1.of.2/, /Round.1.of.2.*Step.2.of.2/, /Round.2.of.2.*Step.1.of.2/, /Round.2.of.2.*Step.2.of.2/]) {
       await expect(step).toHaveText(place);
       await next.click();
     }
-    await expect(step).toHaveText(/Circuit.2/);
+    await expect(step).toHaveText(/Superset.2/);
     await expect(player(page).getByRole('heading', { name: 'Dumbbell Lateral Raise' })).toBeVisible();
     await player(page).getByRole('button', { name: 'Minimize player' }).click();
     await expect(page.getByRole('region', { name: 'Routine playing' })).toBeVisible();

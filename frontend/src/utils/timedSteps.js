@@ -46,7 +46,7 @@ export function sectionRank(section) {
 // A Workout that is one plain group has no `circuits`: the routine's own rounds and rest say it, as before
 // circuits. So nothing asks for `routine.circuits`; everything asks `circuitsOf`, `groupsOf` or `roundsAt`.
 //
-// In a self-paced routine a circuit that repeats is a superset (two exercises) or a circuit to go around by
+// In a self-paced routine a circuit that repeats is to go around by
 // hand, and one that doesn't is only the exercises between them (`routineLoops.js`). Its rests are kept, hidden,
 // for when Timed goes on. The routine's own rounds have never shown there and still don't.
 export const CIRCUIT_ROUNDS_MAX = 20;
@@ -98,28 +98,25 @@ export function isLoose(circuit, count, timed = true) {
   return timed ? !circuit.name?.trim() && (circuit.rounds < 2 || count === 1) : circuit.rounds < 2;
 }
 
-// What a circuit is called: its own name, or "Circuit", numbered among several. One exercise on its own (`only`,
-// its name) goes by that. Null where nothing needs telling apart: a timed routine's only circuit, and several
-// exercises on their own. `counts` is how many exercises each circuit has.
+// Two exercises to go around are what lifters call a superset, three or more a circuit, with a clock or without one
+// (Nate, 2026-12-29). `sets` is every set of one before the next, which older routines could have.
+export const loopWord = (count, sets = false) => (count === 2 && !sets ? 'superset' : 'circuit');
+export const LoopWord = (count, sets) => (loopWord(count, sets) === 'superset' ? 'Superset' : 'Circuit');
+
+// One being made in the builder isn't one or the other yet, until it has two exercises.
+export const SUPERSET_OR_CIRCUIT = 'Superset/circuit';
+
+// What a circuit is called: its own name, or "Superset" or "Circuit", numbered where there are several of the same. One
+// exercise on its own (`only`, its name) goes by that, and several on their own by nothing. `counts` is how many
+// exercises each circuit has.
 export function circuitName(circuits, i, counts, only, timed = true) {
-  const own = circuits[i].name?.trim();
-  if (own) return own;
-  if (!timed) return loopName(circuits, i, counts, only);
-  if (circuits.length < 2) return null;
-  if (isLoose(circuits[i], counts[i])) return counts[i] === 1 ? (only ?? null) : null;
-  const boxes = circuits.map((_, n) => n).filter((n) => !isLoose(circuits[n], counts[n]));
-  return boxes.length > 1 ? `Circuit ${boxes.indexOf(i) + 1}` : 'Circuit';
-}
-
-// Two exercises to go around by hand are what lifters call a superset.
-export const loopWord = (circuit, count) => (count === 2 && !circuit.oneAtATime ? 'superset' : 'circuit');
-
-// Numbered only where there are several of the same.
-function loopName(circuits, i, counts, only) {
-  if (circuits[i].rounds < 2) return null;
-  if (counts[i] === 1) return only;
-  const word = (n) => (loopWord(circuits[n], counts[n]) === 'superset' ? 'Superset' : 'Circuit');
-  const same = circuits.map((_, n) => n).filter((n) => circuits[n].rounds > 1 && counts[n] > 1 && word(n) === word(i));
+  const { name, boxed } = circuits[i];
+  if (name?.trim()) return name.trim();
+  const loose = (n) => isLoose(circuits[n], counts[n], timed);
+  if (loose(i)) return timed && circuits.length > 1 && counts[i] === 1 ? (only ?? null) : null;
+  if (counts[i] < 2) return boxed ? SUPERSET_OR_CIRCUIT : (only ?? null);
+  const word = (n) => LoopWord(counts[n], circuits[n].oneAtATime);
+  const same = circuits.map((_, n) => n).filter((n) => !loose(n) && counts[n] > 1 && word(n) === word(i));
   return same.length > 1 ? `${word(i)} ${same.indexOf(i) + 1}` : word(i);
 }
 
@@ -202,10 +199,10 @@ export function roundsOf(routine) {
 // repeat. A walk between two circuits isn't one, nor is a plank for three sets.
 export const isCircuit = ({ circuit, rounds, steps }) => !!circuit && (!!circuit.name?.trim() || (rounds > 1 && steps.length > 1));
 
-// "2 circuits" or "1 superset", or "3 rounds" for a routine that is one, else null (the Routines card, Duet, Dec 11).
+// "2 circuits" or "1 superset · 1 circuit", or "3 rounds" for a routine that is one, else null (the Routines card, Duet, Dec 11).
 export function roundsLabel(routine) {
   if (routine?.circuits?.length > 1) {
-    const words = groupsOf(routine).filter(isCircuit).map((g) => (isTimedRoutine(routine) ? 'circuit' : loopWord(g.circuit, g.steps.length)));
+    const words = groupsOf(routine).filter(isCircuit).map((g) => loopWord(g.steps.length, g.circuit.oneAtATime));
     const counted = ['superset', 'circuit'].map((word) => [words.filter((w) => w === word).length, word]).filter(([n]) => n > 0);
     return counted.map(([n, word]) => `${n} ${word}${n === 1 ? '' : 's'}`).join(' · ') || null;
   }

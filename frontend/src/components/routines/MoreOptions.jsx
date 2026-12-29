@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { COOLDOWN, WARMUP } from '../../utils/timedSteps';
+import { COOLDOWN, SUPERSET_OR_CIRCUIT, WARMUP } from '../../utils/timedSteps';
 import Modal from '../shared/Modal';
 import { IconChevronRight, IconPlus } from '../shared/icons';
 
-// Everything a routine can have and this one doesn't, behind one quiet button at the foot (Nate, Dec 27).
-// Once used, a thing shows on the page and leaves this list; with nothing left the button goes too.
-export default function MoreOptions({ timed, unused, tagsHint, onAddCircuit, onAddTo, onTags }) {
+// Everything a routine can have and this one doesn't, behind one quiet button at the foot (Nate, Dec 27), in the order
+// it comes on the page. Once used, a thing shows on the page and leaves this list, but for a circuit: there can always
+// be another. That puts an empty one on the page (Nate, 2026-12-28).
+export default function MoreOptions({ unused, tagsHint, onAddCircuit, onAddTo, onTags }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -16,8 +17,17 @@ export default function MoreOptions({ timed, unused, tagsHint, onAddCircuit, onA
       {open && (
         <Modal align="bottom" width={480} title="More options" initialFocus="dialog" onClose={() => setOpen(false)}>
           <div className="builder-more-list">
-            {unused.circuit && <Option title={timed ? 'Circuit' : 'Superset/circuit'} hint="Go around two or more exercises" onClick={onAddCircuit} />}
             {unused.warmup && <Option title="Warm-up" hint="Once, before the workout" onClick={() => onAddTo(WARMUP)} />}
+            {unused.circuit && (
+              <Option
+                title={SUPERSET_OR_CIRCUIT}
+                hint="Go around two or more exercises"
+                onClick={() => {
+                  setOpen(false);
+                  onAddCircuit();
+                }}
+              />
+            )}
             {unused.cooldown && <Option title="Cool-down" hint="Once, after the workout" onClick={() => onAddTo(COOLDOWN)} />}
             {unused.tags && (
               <Option

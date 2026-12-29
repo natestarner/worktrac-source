@@ -252,6 +252,9 @@ function ExercisePage({ personId, exerciseId }) {
 
 const RECORD_GLYPH = { distance: 'longestDistance', time: 'longestTime' };
 
+// What stands beside the number: its unit, then the measure unless the unit already says it.
+const figureWords = (view, unit) => `${unit ? ` ${unit}` : ''}${view.title === unit ? '' : ` ${view.title}`}`;
+
 // The line with its reading: the workout picked, how it compares with the first in view, its note, and the way to it.
 function ExerciseChart({ points, at, view, views, kind, unit, weeks, onPick, onView, onOpenDates }) {
   const point = points[at];
@@ -287,13 +290,23 @@ function ExerciseChart({ points, at, view, views, kind, unit, weeks, onPick, onV
         )}
         <ChartHelp help={exerciseTrendHelp(view.value)} />
       </div>
-      <p className="trends-figure" data-testid="exercise-figure">
-        {value}
-        <small>
-          {said && ` ${said}`}
-          {view.title !== said && ` ${view.title}`}
-        </small>
-      </p>
+      <div className="trends-figure-room">
+        <p className="trends-figure" data-testid="exercise-figure">
+          {value}
+          <small>{figureWords(view, said)}</small>
+        </p>
+        {/* The other measures, unseen: they hold the room the tallest needs, so the chart stays put whichever is picked. */}
+        {views.map((v) => {
+          const n = v.plot(point);
+          if (v.value === view.value || n == null) return null;
+          const other = v.say(n);
+          return (
+            <p key={v.value} className="trends-figure" aria-hidden="true" data-value={other.value}>
+              <small data-value={figureWords(v, other.unit)} />
+            </p>
+          );
+        })}
+      </div>
       <p className="activity-comparison">{comparison}</p>
       <ExerciseLine key={`${view.value} ${weeks}`} points={points} view={view} picked={at} onPick={onPick} />
       {point.note && <LastWorkoutNote key={point.sessionId} note={point.note} about="note from this workout" />}
