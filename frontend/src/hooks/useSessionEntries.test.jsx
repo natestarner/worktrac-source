@@ -8,8 +8,9 @@ import {
   LOG_SET_MUTATION_KEY,
   registerOfflineMutationDefaults,
 } from '../lib/queryClient';
-import { logLiveSet } from '../api/sets';
+import { deleteSet, logLiveSet } from '../api/sets';
 import { addExercise } from '../api/exercises';
+import { queryKeys } from '../api/queryKeys';
 
 vi.mock('../api/sets', () => ({
   logLiveSet: vi.fn(),
@@ -60,6 +61,48 @@ describe('useSessionEntries', () => {
     const serverEntries = [{ exerciseId: 1, exerciseName: 'Bench Press', sets: [{ id: 55, weight: 135, reps: 5, unit: 'lb' }] }];
     const { result } = renderWithClient(newClient(), { personId: 7, serverEntries, exercises });
     expect(result.current).toEqual(serverEntries);
+  });
+
+  // On a slow connection the row stood there until every delete had landed and History had been read again
+  // (2.5's last full run).
+  describe('an exercise taken out of the workout with Remove', () => {
+    const bench = { exerciseId: 1, exerciseName: 'Bench Press', sets: [{ weight: 135, reps: 5, unit: 'lb' }, { weight: 135, reps: 5, unit: 'lb' }] };
+    const squat = { exerciseId: 2, exerciseName: 'Squat', sets: [{ weight: 225, reps: 3, unit: 'lb' }] };
+    const props = { personId: 7, serverEntries: [bench, squat], exercises, liveOnly: true, liveSessionId: 101 };
+    const names = ({ current }) => current.map((e) => e.exerciseName);
+    const remove = (client, over) =>
+      dispatch(client, DELETE_SET_MUTATION_KEY, { setId: 55, personId: 7, exerciseId: 1, sessionId: 101, removesExercise: true, ...over });
+
+    it('is off the list while its deletes wait, and until History has been read after them', async () => {
+      const client = newClient();
+      client.setQueryData(queryKeys.history(7), [], { updatedAt: Date.now() - 5000 });
+      let land;
+      deleteSet.mockImplementation(() => new Promise((resolve) => { land = resolve; }));
+      const { result, rerender } = renderWithClient(client, props);
+      expect(names(result)).toEqual(['Bench Press', 'Squat']);
+
+      remove(client);
+      await vi.waitFor(() => expect(names(result)).toEqual(['Squat']));
+
+      await vi.waitFor(() => expect(land).toBeTypeOf('function'));
+      land(null);
+      await vi.waitFor(() => expect(client.isMutating()).toBe(0));
+      rerender({ ...props });
+      expect(names(result)).toEqual(['Squat']); // History still has the old answer
+
+      client.setQueryData(queryKeys.history(7), [], { updatedAt: Date.now() + 5000 });
+      rerender({ ...props }); // logged again since, so a History read after it lists it
+      expect(names(result)).toEqual(['Bench Press', 'Squat']);
+    });
+
+    it('stays in another workout, and one set deleted on its own leaves the rest', async () => {
+      const client = newClient();
+      onlineManager.setOnline(false);
+      remove(client, { sessionId: 88 });
+      remove(client, { setId: 56, removesExercise: undefined });
+      const { result } = renderWithClient(client, props);
+      expect(names(result)).toEqual(['Bench Press', 'Squat']);
+    });
   });
 
   it('adds a new entry (with a resolved name) for an offline-logged set against an exercise not yet in server history', async () => {

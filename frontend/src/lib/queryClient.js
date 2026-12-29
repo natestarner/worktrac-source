@@ -362,7 +362,7 @@ export function hasUnsyncedWrites(client, personId) {
 // The session a set's create landed in, read off that create's own response -- for a write that
 // targeted the set by tempId before any session existed. Null if the create never landed or has been
 // collected, which leaves the caller no worse off than not asking.
-function landedSessionOf(client, tempId) {
+export function landedSessionOf(client, tempId) {
   const create = client
     .getMutationCache()
     .getAll()

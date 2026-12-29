@@ -5,6 +5,7 @@ import AppShellSkeleton from '../components/shared/AppShellSkeleton';
 import CriticalErrorFallback from '../components/shared/CriticalErrorFallback';
 import { rememberAfterSignIn } from '../lib/afterSignIn';
 import { usedSignInMethods } from '../lib/lastSignInMethod';
+import { useHeldDuringAnyTap } from '../hooks/useHeldDuringTap';
 
 export default function ProtectedRoute() {
   const { status, bootStalled } = useAuth();
@@ -20,7 +21,11 @@ export default function ProtectedRoute() {
   // hydrated, so with a plain boolean the very first render after `status` flipped to
   // 'authenticated' still read `true`, this gate let <Outlet/> through a frame early, and AppShell
   // rendered with no active person yet -- which was a literally empty #root.
-  if (status === 'loading' || (status === 'authenticated' && !hydrated)) {
+  const waiting = status === 'loading' || (status === 'authenticated' && !hydrated);
+  // ...and until a tap in progress is over. The skeleton's tabs are replaced by the app's own, so a tab pressed
+  // before the swap and let go after it was no longer the tab being clicked, and the tap did nothing.
+  const heldForATap = useHeldDuringAnyTap(waiting);
+  if (waiting || heldForATap) {
     // ...unless boot has been trying and failing to reach the server for long enough that a
     // skeleton is no longer an honest description of what is happening. There is nothing cached to
     // show in this state (it is reached only when there is no auth snapshot), so the honest

@@ -67,7 +67,7 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
     // (docs/incidents/2026-09-23-remove-mid-save-deleted-nothing.md).
     const optimisticIds = entry.sets.filter((s) => s.optimistic).map((s) => s.id);
     optimisticIds.forEach((tempId) => {
-      deleteQueuedSet(queryClient, tempId, { personId, exerciseId: entry.exerciseId, sessionId });
+      deleteQueuedSet(queryClient, tempId, { personId, exerciseId: entry.exerciseId, sessionId, removesExercise: true });
       if (sessionId) {
         patchSessionSets(queryClient, sessionId, entry.exerciseId, (rows) => rows.filter((s) => s.id !== tempId));
       }
@@ -91,6 +91,8 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
           personId,
           exerciseId: entry.exerciseId,
           sessionId,
+          // The whole exercise is going, so the list drops its row now (useSessionEntries.js).
+          removesExercise: true,
         }),
       );
     }
