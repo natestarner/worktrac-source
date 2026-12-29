@@ -2972,9 +2972,9 @@ function ProgramsHelp() {
         changing one changes it everywhere it comes up. <ChipWait />
       </p>
       <p>
-        A week can have a name and a short note, such as &ldquo;Easy week&rdquo;: tap <T>&#8943;</T> beside it. To go
-        lighter or heavier in one week only, tap a workout there and then <T>Targets for week 4</T>. Exercises you
-        leave alone keep the routine&rsquo;s usual targets, and other weeks don&rsquo;t change. Whoever else does the program
+        A week can have a name and a short note, such as &ldquo;Easy week&rdquo;: tap <T>&#8943;</T> beside it. In a long
+        program note, what you write after an empty line waits behind <T>More</T>. To go lighter or heavier in one week
+        only, tap a workout there and then <T>Targets for week 4</T>. Exercises you leave alone keep the routine&rsquo;s usual targets, and other weeks don&rsquo;t change. Whoever else does the program
         sees that week&rsquo;s sets and reps too, never your weights.
       </p>
       <p>
