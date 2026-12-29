@@ -67,12 +67,16 @@ class FirstOpenWarmupTest extends AbstractIntegrationTest {
         JsonNode registered = RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, email, "Nate");
         token = registered.get("token").asText();
         nate = registered.get("person").get("id").asLong();
+        jdbc.update("UPDATE a SET early_access = 'programs' FROM accounts a JOIN people p ON p.account_id = a.id WHERE p.id = ?", nate);
         sam = send(post("/api/people"), Map.of("name", "Sam")).get("id").asLong();
         long exercise = send(get("/api/exercises"), null).get(0).get("id").asLong();
         for (long person : List.of(nate, sam)) {
             send(put("/api/people/" + person + "/body-weight-tracking"), Map.of("enabled", true, "adult", true));
-            send(post("/api/people/" + person + "/routines"), Map.of("name", "Push", "exercises", List.of(Map.of(
-                    "exerciseId", exercise))));
+            long routine = send(post("/api/people/" + person + "/routines"), Map.of("name", "Push", "exercises",
+                    List.of(Map.of("exerciseId", exercise)))).get("id").asLong();
+            long program = send(post("/api/people/" + person + "/programs"), Map.of("name", "Strong Start", "timesAround", 1,
+                    "workouts", List.of(Map.of("routineId", routine, "week", 1)))).get("id").asLong();
+            send(post("/api/people/" + person + "/programs/" + program + "/start"), Map.of("trainingDays", 0));
             send(post("/api/people/" + person + "/live-sets"), Map.of("exerciseId", exercise, "weight", 100, "reps", 5,
                     "unit", "lb", "idempotencyKey", UUID.randomUUID().toString()));
         }
@@ -114,7 +118,7 @@ class FirstOpenWarmupTest extends AbstractIntegrationTest {
         send(get("/api/auth/me"), null);
         for (String path : List.of("people", "exercises", "tags", "gallery", "account/roster")) send(get("/api/" + path), null);
         for (long person : List.of(nate, sam)) {
-            for (String path : List.of("sessions/live", "exercises", "routines", "history-window", "body-weights")) {
+            for (String path : List.of("sessions/live", "exercises", "routines", "programs", "history-window", "body-weights")) {
                 send(get("/api/people/" + person + "/" + path), null);
             }
             JsonNode all = sync(person, Map.of("have", Map.of()));

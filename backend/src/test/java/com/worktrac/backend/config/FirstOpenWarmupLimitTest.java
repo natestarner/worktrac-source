@@ -13,6 +13,7 @@ import com.worktrac.backend.membership.AccountMembership;
 import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.AccountRole;
 import com.worktrac.backend.person.PersonService;
+import com.worktrac.backend.program.ProgramService;
 import com.worktrac.backend.routine.RoutineService;
 import com.worktrac.backend.tag.TagService;
 import com.worktrac.backend.user.AuthService;
@@ -136,7 +137,7 @@ class FirstOpenWarmupLimitTest {
         return new FirstOpenWarmup(limit, jdbc, transactions, memberships, accessService, authService,
                 mock(PersonService.class), exerciseService, mock(PersonExerciseService.class), tagService,
                 mock(ExploreService.class), mock(RosterService.class), mock(BodyWeightService.class),
-                mock(RoutineService.class), workouts, mock(SubscriptionService.class),
+                mock(RoutineService.class), mock(ProgramService.class), workouts, mock(SubscriptionService.class),
                 Clock.systemUTC());
     }
 

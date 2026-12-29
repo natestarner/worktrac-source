@@ -11,6 +11,7 @@ import com.worktrac.backend.membership.AccountAccessService;
 import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.person.PersonDto;
 import com.worktrac.backend.person.PersonService;
+import com.worktrac.backend.program.ProgramService;
 import com.worktrac.backend.routine.RoutineService;
 import com.worktrac.backend.tag.TagService;
 import com.worktrac.backend.user.AuthService;
@@ -99,6 +100,7 @@ public class FirstOpenWarmup implements HealthIndicator {
     private final RosterService rosterService;
     private final BodyWeightService bodyWeightService;
     private final RoutineService routineService;
+    private final ProgramService programService;
     private final WorkoutSessionService workoutSessionService;
     private final SubscriptionService subscriptionService;
     private final Clock clock;
@@ -114,8 +116,8 @@ public class FirstOpenWarmup implements HealthIndicator {
                            ExerciseService exerciseService, PersonExerciseService personExerciseService,
                            TagService tagService, ExploreService exploreService, RosterService rosterService,
                            BodyWeightService bodyWeightService, RoutineService routineService,
-                           WorkoutSessionService workoutSessionService, SubscriptionService subscriptionService,
-                           Clock clock) {
+                           ProgramService programService, WorkoutSessionService workoutSessionService,
+                           SubscriptionService subscriptionService, Clock clock) {
         this.limit = limit;
         this.jdbc = jdbc;
         this.readAndForget = new TransactionTemplate(transactionManager);
@@ -131,6 +133,7 @@ public class FirstOpenWarmup implements HealthIndicator {
         this.rosterService = rosterService;
         this.bodyWeightService = bodyWeightService;
         this.routineService = routineService;
+        this.programService = programService;
         this.workoutSessionService = workoutSessionService;
         this.subscriptionService = subscriptionService;
         this.clock = clock;
@@ -183,6 +186,7 @@ public class FirstOpenWarmup implements HealthIndicator {
                 step("live workout", () -> workoutSessionService.getLiveSessionDto(family, person.id()));
                 step("person's exercises", () -> personExerciseService.listForPerson(family, person.id()));
                 step("routines", () -> routineService.list(family, person.id()));
+                step("programs", () -> programService.list(family, person.id()));
                 step("history window", () -> workoutSessionService.getHistoryWindow(family, person.id()));
                 if (person.bodyWeightOn()) step("body weights", () -> bodyWeightService.list(family, person.id()));
             }
