@@ -48,4 +48,17 @@ for (const width of [320, 360, 390]) {
       await expect.poll(top, { message: `at ${typed}` }).toBe(empty);
     }
   });
+  test(`Log set doesn't move when the numbers of a new exercise arrive late, at ${width}px`, async ({ page, request }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await registerHousehold(page, request, 'Lena');
+    const summary = await holdNetwork(page, /\/exercises\/\d+\/summary/);
+    await pickExercise(page, 'Barbell Bench Press');
+    await expect.poll(() => summary.held()).toBeGreaterThan(0);
+    const top = () => logSetButton(page).evaluate((button) => Math.round(button.getBoundingClientRect().top + window.scrollY));
+    await expect(page.getByText('No sets yet')).toHaveCount(0);
+    const waiting = await top();
+    summary.release();
+    await expect(page.getByText('No sets yet')).toBeVisible();
+    expect(await top()).toBe(waiting);
+  });
 }

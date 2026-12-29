@@ -12078,6 +12078,11 @@ p.household-plates-note + .household-plates {
   }
 }
 
+.skeleton-text::before {
+  content: attr(data-text);
+  visibility: hidden;
+}
+
 @keyframes shimmer {
   0% {
     background-position: 200% 0;

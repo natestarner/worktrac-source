@@ -2000,21 +2000,24 @@ export default function ExerciseDetail({
           )}
 
           {!above.ready && !above.noCards && (
-            // minmax(0, ...): a plain 1fr can't shrink below the placeholders' fixed widths, which made
-            // the whole page wider than a 320px screen until the numbers loaded.
+            // The lines an exercise with nothing logged shows, as big as their words. Bars of a fixed height were
+            // 34px taller on a 320px screen, so Log set jumped up under the thumb when the numbers loaded.
             <div className="summary-card-frame">
               <div className="summary-cards-grid">
                 <div className="summary-card">
-                  <Skeleton width={70} height={11} style={{ marginBottom: 8 }} />
-                  <Skeleton width="85%" height={22} style={{ marginBottom: 6 }} />
-                  <Skeleton width="60%" height={12} />
+                  <div style={cardLabelStyle}><Skeleton text="Last time" /></div>
+                  <div className="summary-card-value" style={{ fontWeight: 'var(--weight-bold)' }}><Skeleton text="No sets yet" /></div>
                 </div>
-                <div className="summary-card summary-card--record">
-                  {/* As wide as the label it stands in for ("Est. 1RM · Sep 12"), or the hairline
-                      moves when the numbers load. */}
-                  <Skeleton width={110} height={11} style={{ marginBottom: 8 }} />
-                  <Skeleton width={74} height={22} style={{ marginBottom: 6 }} />
-                  <Skeleton width={90} height={12} />
+                <div className="summary-card summary-card--record is-empty">
+                  {/* With room for a date, or the hairline moves when the numbers load. */}
+                  <div className="summary-record-label" style={cardLabelStyle}>
+                    <span><Skeleton text={bestCardLabel} /><Reserved> ·</Reserved></span>
+                    <Reserved> Today</Reserved>
+                  </div>
+                  <div className="summary-card-value summary-record-value">
+                    <Skeleton text="No PR yet" />
+                    {!isDuration && !bodyweightLoad && <Reserved className="best-set"> 0</Reserved>}
+                  </div>
                 </div>
               </div>
             </div>
