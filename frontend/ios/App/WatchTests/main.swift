@@ -674,15 +674,8 @@ w.play(7, now: t0 + 40_000) { $0.done($1) }
 check(w.outbox.last?.routine?.timed?.seg == 2 && w.outbox.count == 1, "the iPhone hears where it is")
 check(w.places[7]!.timed!.changes(after: t0 + 41_000) == [t0 + 60_000, t0 + 90_000], "rest, then the plank, each on time")
 check(timed(t0 + 95_000).step.name == "Bench" && timed(t0 + 95_000).stepsDone == 2, "both run out by themselves")
-var taps = WristTaps()
-taps.coming = [t0 + 60_000, t0 + 90_000]
-check(!taps.say(step: t0 + 60_000, now: t0 + 50_000) && taps.say(step: t0 + 60_000, now: t0 + 59_000), "the iPhone's alert is quiet for a tap about to come")
-check(!taps.say(step: t0 + 60_000, now: t0 + 74_000), "and shown when the Watch never tapped")
-taps.tapped(for: t0 + 60_000, now: t0 + 60_100)
-taps.coming = [t0 + 90_000]
-check(taps.say(step: t0 + 60_000, now: t0 + 74_000), "quiet after the tap too, however late it arrives")
-check(!taps.say(step: t0 + 75_000, now: t0 + 74_000) && !taps.say(step: t0 + 66_000, now: t0 + 61_000), "but never one for another moment")
-check(taps.say(step: nil, now: t0 + 62_000) && !taps.say(step: nil, now: t0 + 74_000), "a rest's says no moment, so only together with the tap")
+check(w.plays("step", personId: 7) && w.plays("rest", personId: 7), "the iPhone's alerts for it stay off the Watch playing it")
+check(!w.plays("step", personId: 8) && !w.plays("step", personId: nil) && !w.plays("reminder", personId: 7) && !w.plays(nil, personId: 7), "but not someone else's, a group's or any other")
 w.play(7, now: t0 + 65_000) { $0.togglePause($1) }
 check(timed(t0 + 500_000).remaining(t0 + 500_000) == 25_000, "paused, it stands still")
 w.play(7, now: t0 + 75_000) { $0.togglePause($1) }
@@ -724,11 +717,13 @@ w.take(plan(at: t0 + 75_000, active: "a", timed: state.replacingOccurrences(of: 
 check(w.places[7]!.timed!.state.seg == 3 && w.outbox.isEmpty, "a later tap on the iPhone wins")
 w = fresh(plan(at: t0 + 61_000, active: "a", timed: String(state.dropLast()) + #","follows":true}"#))
 check(w.training.count == 1 && timed(t0 + 70_000).remaining(t0 + 70_000) == 20_000, "with other people in it, it is shown here too")
+check(w.plays("step", personId: nil), "and a group's alerts stay off it")
 w.play(7, now: t0 + 65_000) { $0.skip($1) }
 w.finishTimed(7, saving: true, now: t0 + 66_000)
 check(timed(t0 + 70_000).remaining(t0 + 70_000) == 20_000 && w.outbox.isEmpty, "but only the iPhone moves it on, or saves it")
 w.finish(7, now: t0 + 67_000)
 check(w.training.isEmpty && w.outbox.isEmpty, "put away here, it carries on there")
+check(!w.plays("step", personId: nil) && !w.plays("step", personId: 7), "and its alerts come again")
 w.take(plan(at: t0 + 68_000, active: "a", timed: String(state.dropLast()) + #","follows":true}"#), login: "1:2", held: [], now: t0 + 68_000)
 check(w.training.isEmpty, "and doesn't come back")
 w = fresh(plan(at: t0))

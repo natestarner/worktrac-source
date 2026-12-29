@@ -379,11 +379,13 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
   switch it off because the Watch has a workout: until 2026-12-26 it was, and since a workout started on the iPhone
   opens Huddle on the Watch, one lying on a table or a dead one left Nate with no alert at all.
   - Huddle Lower shows what became of the last rest alerts under App settings > About (`restAlertLog.js`).
-  - With Huddle on screen on the Watch, `WatchDelegate` keeps an alert quiet only when the Watch taps for the same
-    moment itself (`WristTaps`): a step's by the moment it is about (`extra.at`), since the alert can arrive many
-    seconds late or twice, a rest's within 3 seconds of the tap. Until 2026-12-29 steps went by the 3 seconds too, and
-    a routine the Watch only follows had no taps, so the alerts covered Huddle there. On the watch face both can
-    come. Two are better than none.
+  - With Huddle on screen on the Watch, `WatchDelegate` keeps every step and rest alert of a timed routine quiet for as
+    long as the Watch has that person's routine (`plays`; Nate, 2026-12-29: "just hide notifications whenever the watch
+    has a routine playing"). It taps for each change itself, also in one it only follows. The exception is a Watch that
+    is asleep, with Health refused and the wrist down: it can't tap, so the alert shows. Any other rest's alert is quiet
+    only within 3 seconds of the Watch's own tap. On the watch face both can come. Two are better than none.
+  - iOS picks the device. With Huddle's notifications turned off in the iPhone's Watch app, the locked iPhone shows and
+    sounds them instead (Nate, 2026-12-29); an app can't choose that itself.
   - A set, a pause, a skip or a finish on the Watch takes back what the frozen page left (`WatchLink.removeAlerts`).
 - **The card on a locked iPhone is late, and only the alert is on time.** iOS redraws a stale card a minute or two after
   `staleAt` (developers' reports; Nate saw the same with "Ready"), and it runs no animations on an Always On screen, so

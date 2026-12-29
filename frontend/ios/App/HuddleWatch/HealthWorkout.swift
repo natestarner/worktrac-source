@@ -30,7 +30,9 @@ final class HealthWorkout: NSObject, ObservableObject {
     private var openedForWorkout = false
     private var startedAt = 0.0
     private var nudges: [Timer] = []
-    private var taps = WristTaps()
+    /// When this Watch taps next, for each of `nudges`, and when it last did.
+    private var nudgeTimes: [Double] = []
+    private var nudgedAt = 0.0
 
     /// Kept through a crash, like the workout.
     private static var wasWearers: Bool {
@@ -168,7 +170,7 @@ final class HealthWorkout: NSObject, ObservableObject {
     private func scheduleNudges(_ workout: WatchWorkout) {
         nudges.forEach { $0.invalidate() }
         nudges = []
-        taps.coming = []
+        nudgeTimes = []
         let now = nowMs()
         for person in workout.training {
             if let place = workout.places[person.id], let run = place.timed {
@@ -186,15 +188,20 @@ final class HealthWorkout: NSObject, ObservableObject {
     }
 
     private func nudge(at time: Double) {
-        taps.coming.append(time)
+        nudgeTimes.append(time)
         at(time) {
-            HealthWorkout.shared.taps.tapped(for: time, now: nowMs())
+            HealthWorkout.shared.nudgedAt = nowMs()
             WKInterfaceDevice.current().play(.notification)
         }
     }
 
-    /// Whether one of the iPhone's alerts is for a moment this Watch taps for anyway.
-    func alreadySays(step: Double?) -> Bool { taps.say(step: step, now: nowMs()) }
+    /// Whether one of the iPhone's alerts would only cover Huddle with what the wrist is told anyway. Asleep, this
+    /// Watch taps for nothing: with the wrist down that is without a workout running, so with Health refused.
+    func alreadySays(_ kind: String?, personId: Int?) -> Bool {
+        let isAwake = isRunning || WKApplication.shared().applicationState == .active
+        if isAwake, PhoneLink.shared.workout.plays(kind, personId: personId) { return true }
+        return (nudgeTimes + [nudgedAt]).contains { abs($0 - nowMs()) < 3000 }
+    }
 
     private func at(_ time: Double, _ act: @escaping @MainActor () -> Void) {
         let timer = Timer(fire: Date(timeIntervalSince1970: time / 1000), interval: 0, repeats: false) { _ in
