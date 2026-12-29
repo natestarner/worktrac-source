@@ -8,7 +8,7 @@ require "zlib"
 require "fastlane"
 require_relative "listing"
 require_relative "submission"
-Listing.define_singleton_method(:sleep) { |_| } # the stand-in answers at once
+Listing.define_singleton_method(:pause) { |_| } # the stand-in answers at once
 Fastlane.load_actions
 Encoding.default_external = Encoding::UTF_8
 
@@ -123,6 +123,9 @@ class FakeAppStoreConnect
       type = attributes["screenshotDisplayType"]
       @sets[number][type] = []
       one("appScreenshotSets", "id" => "set-#{number}~#{type}", "screenshotDisplayType" => type)
+    in [:delete, "appScreenshots", id]
+      @sets.values.flat_map(&:values).each { |list| list.reject! { |p| p["id"] == id } }
+      nil
     in [:post, "appScreenshots"]
       number, type = data.dig("relationships", "appScreenshotSet", "data", "id").delete_prefix("set-").split("~")
       picture = attributes.merge("id" => next_id, "uploadOperations" => [], "assetDeliveryState" => { "state" => "AWAITING_UPLOAD" })
@@ -394,6 +397,21 @@ class ListingTest < Minitest::Test
     assert_match(/HELD until/, @log)
     lane("fill-in") # an existing page is changed back
     assert_equal "AFTER_APPROVAL", @apple.version("v2.4.0")["releaseType"]
+  end
+
+  # 2.5.0: nine iPad pictures right after the upload, ten a few minutes later.
+  def test_a_copy_that_turns_up_after_the_upload_is_taken_out
+    looks = 0
+    apple = @apple
+    Listing.define_singleton_method(:pause) do |_|
+      list = apple.sets["v2.4.0"]["APP_IPAD_PRO_3GEN_129"]
+      list << list.first.merge("id" => "copy") if (looks += 1) == 4
+    end
+    filled_in
+    assert_equal 1, @apple.sets["v2.4.0"]["APP_IPAD_PRO_3GEN_129"].size
+    assert_match(/Took out an extra copy of ipad-01.png/, @log)
+  ensure
+    Listing.define_singleton_method(:pause) { |_| }
   end
 
   def test_checking_before_submitting_only_reads

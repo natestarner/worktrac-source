@@ -34,6 +34,11 @@ Apple or approved but not live, when a different version is open, when the build
 is missing or too long. After filling in, it reads the page back and fails if anything is off, including a
 reviewer sign-in that is not required or not filled in.
 
+After uploading pictures it watches the page for five quiet minutes: with 2.5.0 a second copy of an iPad picture
+turned up minutes after the upload. Copies are taken out.
+
+Apple lists a new build some 15 to 40 minutes after the upload, so don't start a run before that.
+
 ## Submitting
 
 The run first compares the whole page with what was approved: the words, the build, every picture and its order,

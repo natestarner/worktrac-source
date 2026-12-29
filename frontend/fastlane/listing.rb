@@ -145,6 +145,24 @@ module Listing
       write_notes(page) if @notes
     end
 
+    # Right after the upload, 2.5.0 had the 9 iPad pictures it should; minutes later a tenth had appeared. So
+    # keep looking until the page has shown exactly the folder's pictures for five minutes, and take out copies.
+    def settle_pictures(looks: 40, quiet: 10, wait: 30)
+      good = 0
+      looks.times do
+        extra_pictures.each do |picture|
+          picture.delete!
+          @log.call("Took out an extra copy of #{picture.file_name}.")
+        end
+        # Counts every picture, also one that is still arriving and has no checksum yet.
+        good = uploaded_pictures(open_version) == picture_files ? good + 1 : 0
+        return if good == quiet
+
+        Listing.pause(wait)
+      end
+      raise Problem, "The pictures on the #{@number} page never settled. Look at them in App Store Connect."
+    end
+
     # Reads the page back. Raises unless it is complete and still asks the reviewer to sign in.
     def confirm
       finished_page
@@ -284,6 +302,13 @@ module Listing
       end.reject { |_, list| list.empty? }
     end
 
+    # Second copies of a picture. Anything else that doesn't belong is left for a person to look at.
+    def extra_pictures
+      localization(open_version).get_app_screenshot_sets.flat_map do |set|
+        (set.app_screenshots || []).select(&:source_file_checksum).group_by(&:source_file_checksum).values.flat_map { |copies| copies.sort_by { |p| p.complete? ? 0 : 1 }.drop(1) }
+      end
+    end
+
     # Only the notes are sent, so the login, the contact and "sign-in required" stay as they are.
     def write_notes(version)
       detail = review_detail(version) or raise Problem, "The page has no review information to add the notes to."
@@ -323,13 +348,15 @@ module Listing
     end
   end
 
+  def self.pause(seconds) = sleep(seconds)
+
   # App Store Connect can take a moment to show what it was just asked to make.
   def self.patiently(what, tries: 6, wait: 10)
     tries.times do |attempt|
       found = yield
       return found if found
 
-      sleep(wait) unless attempt == tries - 1
+      pause(wait) unless attempt == tries - 1
     end
     raise Problem, "App Store Connect never showed #{what}."
   end
