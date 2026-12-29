@@ -1098,7 +1098,10 @@ struct WatchWorkout: Codable {
     /// A tap in a timed routine.
     mutating func play(_ id: Int, now: Double, _ tap: (inout TimedRun, Double) -> Void) {
         guard var run = places[id]?.timed, places[id]?.follows != true else { return }
+        let before = run.state
         tap(&run, now)
+        // The step that is playing, tapped in the list: nothing to say, and nothing newer than the iPhone's last tap.
+        guard run.state != before else { return }
         places[id]?.timed = run
         places[id]?.changedAt = now
         tell(id)
