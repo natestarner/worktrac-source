@@ -458,8 +458,9 @@ export function reducer(state, action) {
     // ever onto the run it names.
     case 'STAMP_ROUTINE_RUN_ENDED': {
       const slice = state.byPerson[action.personId];
-      if (!slice?.routineRun || slice.routineRun.key !== action.key || slice.routineRun.endedAt) return state;
-      return updatePerson(state, action.personId, { routineRun: { ...slice.routineRun, endedAt: action.endedAt } });
+      // The first stamp stays. Without a time the stamp is taken back: the run plays again (TimedPlayContext).
+      if (!slice?.routineRun || slice.routineRun.key !== action.key || !slice.routineRun.endedAt === !action.endedAt) return state;
+      return updatePerson(state, action.personId, { routineRun: { ...slice.routineRun, endedAt: action.endedAt ?? undefined } });
     }
     // Ends one named person's routine, whoever is on screen (the player's review ends everyone's).
     // Only the run it names: a person who has since started something else keeps it.
