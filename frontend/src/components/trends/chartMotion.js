@@ -1,4 +1,4 @@
-import { OUT, SOFT, countIn, easeInOut, node, swell } from '../../lib/motion';
+import { OUT, SOFT, countIn, node, swell } from '../../lib/motion';
 
 // The charts on Trends draw themselves in once, when their page opens (docs/architecture/motion.md). Choosing another
 // measure or period afterwards keeps the quick fade it had: by then the chart is being read, not met.
@@ -33,11 +33,11 @@ export function drawLine(play, card, from) {
     play.move(halo, [{ transform: 'scale(.4)', opacity: 0.55 }, { transform: 'scale(2.2)', opacity: 0 }], { at, d: 520, fill: 'forwards' });
   });
   play.move(plot.querySelector('.exercise-line-cursor'), [{ transform: 'scaleY(0)' }, { transform: 'none' }], { at: START + DRAW - 40, d: 260 });
-  countIn(play, figure, { at: START, d: DRAW, from, ease: easeInOut });
+  countIn(play, figure, { at: START, d: DRAW, from, ease: along });
   swell(play, figure, START + DRAW, 1.045, 320);
 }
 
-// The weeks grow from the ground one after another, and the total above counts with them. Small counts are blocks,
+// The weeks grow from the ground one after another, while the total above counts ahead of them. Small counts are blocks,
 // and arrive as blocks.
 export function growBars(play, card) {
   const bars = [...card.querySelectorAll('.activity-bar:not([aria-hidden])')];
@@ -51,7 +51,6 @@ export function growBars(play, card) {
       play.move(block, [{ transform: 'scale(0)' }, { transform: 'none' }], { at: at + n * 60, d: 260, ease: SOFT }));
   });
   const figure = card.querySelector('.trends-figure');
-  const d = each * (bars.length - 1) + 380;
-  countIn(play, figure, { at: 140, d, ease: easeInOut });
-  swell(play, figure, 140 + d, 1.045, 320);
+  countIn(play, figure, { at: 0, d: 460, least: 5 });
+  swell(play, figure, 460, 1.045, 320);
 }

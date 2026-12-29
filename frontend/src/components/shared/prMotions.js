@@ -46,7 +46,7 @@ function measure(play, scrim, { arrival, climb }) {
   const n = boxIn(num, front);
   const s = boxIn(front, sky);
   const c = {
-    front, num, digits, pic, sky, under, over, was, to, climb, totals, text, past, lowerIsBetter,
+    front, num, digits, pic, sky, under, over, final, was, to, counted: 0, climb, totals, text, past, lowerIsBetter,
     card: $('.pr-card'),
     symbol: front.querySelector('.pr-card-symbol--lead'),
     unit: num.querySelector('.pr-card-unit')?.textContent ?? '',
@@ -64,7 +64,10 @@ function measure(play, scrim, { arrival, climb }) {
     num.classList.toggle('pr-fx-before', !isPast);
   };
   c.set = (v) => c.show(v === to ? final : text(v), past(v));
-  c.count = (a, b, at, d, ease = easeOut) => play.tween(at, d, (q) => c.set(q === 1 ? b : a + (b - a) * q), ease);
+  c.count = (a, b, at, d, ease = easeOut) => {
+    c.counted = Math.max(c.counted, at + d);
+    play.tween(at, d, (q) => c.set(q === 1 ? b : a + (b - a) * q), ease);
+  };
   c.last = () => c.show(final, true);
   play.undo(c.last);
   // The number drawn again over the card: the old best, or the light that crosses the new one. Drawn by CSS from
@@ -84,7 +87,10 @@ function measure(play, scrim, { arrival, climb }) {
 // Fixed "random" numbers, so two devices look alike.
 const dice = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-// Pieces thrown from where `aim` says: each flies, slows in the air, turns, and falls past the bottom of the screen.
+// Pieces thrown from where `aim` says: each flies, slows in the air, turns, and fades on its way down. They never
+// outstay the moment, or lie over the words once it is time to read them.
+const HOLD = 1;
+const FADE = 0.7;
 function toss(play, c, at, count, aim, { seed = 7, g = 1500, drag = 1.9 } = {}) {
   const random = dice(seed);
   const height = c.sky.offsetHeight;
@@ -103,13 +109,13 @@ function toss(play, c, at, count, aim, { seed = 7, g = 1500, drag = 1.9 } = {}) 
     const flown = (t) => (1 - Math.exp(-drag * t)) / drag;
     const down = (t) => y + (vy * lift - fall) * flown(t) + fall * t;
     let end = 1.2;
-    while (down(end) < height + 30 && end < 4) end += 0.05;
+    while (down(end) < height + 30 && end < HOLD + FADE) end += 0.05;
     const frames = Array.from({ length: 17 }, (_, k) => {
       const t = (k / 16) * end;
       const flip = 0.35 + 0.65 * Math.abs(Math.cos(t * (3 + (i % 5))));
       return {
         offset: 0.001 + (k / 16) * 0.999,
-        opacity: 1,
+        opacity: Math.min(1, Math.max(0, (HOLD + FADE - t) / FADE)).toFixed(2),
         transform: `translate(${(x + vx * reach * flown(t)).toFixed(1)}px,${down(t).toFixed(1)}px) rotate(${(turn + spin * t).toFixed(0)}deg) scaleX(${flip.toFixed(2)})`,
       };
     });
@@ -125,7 +131,7 @@ const THROW = {
     toss(play, c, at, count, (i, r) => ({ x, y, vx: (r() - 0.5) * 1150, vy: -350 - r() * 950 }));
   },
   dust: (play, c, at) =>
-    toss(play, c, at, 56, (i, r) => {
+    toss(play, c, at, 44, (i, r) => {
       const side = i % 2 ? 1 : -1;
       const [x, y] = c.onSky(side > 0 ? c.W + 6 : -6, c.n.b + 96);
       return { x, y, vx: -side * (r() * 520 - 120), vy: -500 - r() * 1150 };
@@ -140,10 +146,10 @@ const THROW = {
   },
   along: (play, c, at) => {
     const [, y] = c.onSky(0, c.n.cy);
-    toss(play, c, at, 56, (i, r) => ({ x: -14, y: y + 60 - r() * 120, vx: 350 + r() * 1300, vy: -900 * r() - 250 }));
+    toss(play, c, at, 44, (i, r) => ({ x: -14, y: y + 60 - r() * 120, vx: 350 + r() * 1300, vy: -900 * r() - 250 }));
   },
-  tip: (play, c, at) => {
-    const [x, y] = c.onSky(c.W - 26, c.n.y + 8);
+  tip: (play, c, at, top) => {
+    const [x, y] = c.onSky(c.W - 26, top);
     toss(play, c, at, 56, (i, r) => ({ x, y, vx: -r() * 1300 + 180, vy: -300 - r() * 950 }));
   },
 };
@@ -171,9 +177,11 @@ function beat(play, c, at) {
   play.add(under, bloom);
   play.move(bloom, [{ opacity: 0, transform: 'scale(.45)' }, { opacity: 1, transform: 'scale(.85)', offset: 0.28 }, { opacity: 0, transform: 'scale(1.15)' }], { at: at - 60, d: 900, fill: 'both' });
   swell(play, c.pic, at - 40, 1.045, 420);
-  play.at(at + 170, () => {
-    const glint = c.again(c.digits.textContent, 'pr-fx-again pr-fx-glint');
-    play.move(glint, [{ backgroundPosition: '130% 0' }, { backgroundPosition: '-30% 0' }], { at: at + 170, d: 620, ease: 'cubic-bezier(.4,0,.4,1)', fill: 'both' });
+  // Once the number has settled: over one still counting, the light would show a second number.
+  const lit = Math.max(at + 170, c.counted + 20);
+  play.at(lit, () => {
+    const glint = c.again(c.final, 'pr-fx-again pr-fx-glint');
+    play.move(glint, [{ backgroundPosition: '130% 0' }, { backgroundPosition: '-30% 0' }], { at: lit, d: 620, ease: 'cubic-bezier(.4,0,.4,1)', fill: 'both' });
   });
   const wide = c.sky.offsetWidth;
   toss(play, c, at + 260, 16, (i, r) => ({ x: r() * wide, y: -16 - r() * 40, vx: (r() - 0.5) * 90, vy: 30 + r() * 80 }), { seed: 23, g: 900, drag: 2.4 });
@@ -238,9 +246,11 @@ const yourClimb = {
     const base = c.n.b + 84;
     const low = steps[0].value;
     const span = steps[last - 1].value - low || 1;
-    // Up through the empty part of the card, then today's jump past the number.
+    // Up through the empty part of the card, and today's step on the same scale: a small gain is drawn small, but
+    // never so flat that it can't be seen, and a huge one stops beside the number.
+    const today = Math.min(base - 50 - c.n.y - 8, Math.max(28, ((steps[last].value - steps[last - 1].value) / span) * 50));
     const x = (i) => (i === last ? c.W - 26 : 8 + ((c.W - 82) * i) / Math.max(1, last - 1));
-    const y = (i) => (i === last ? c.n.y + 8 : base - ((steps[i].value - low) / span) * 50);
+    const y = (i) => (i === last ? base - 50 - today : base - ((steps[i].value - low) / span) * 50);
     const d = steps.map((_, i) => `${i ? 'L' : 'M'}${x(i)} ${y(i)}`).join('');
     const dots = steps.map((_, i) => `<circle class="${i === last ? 'is-new' : ''}" cx="${x(i)}" cy="${y(i)}" r="${i === last ? 6 : 3.5}"/>`).join('');
     const line = drawing(play, c, 'pr-fx-climb', { x: 0, y: 0, w: c.W, h: 400 },
@@ -258,7 +268,7 @@ const yourClimb = {
     });
     play.move(line.querySelector('.is-halo'), [{ transform: 'none', opacity: 0.6 }, { transform: 'scale(6)', opacity: 0 }], { at: start + gap * last, d: 520, fill: 'forwards' });
     leave(play, line, start + gap * last + 60, 420);
-    THROW.tip(play, c, start + gap * last);
+    THROW.tip(play, c, start + gap * last, y(last));
     beat(play, c, start + gap * last + 120);
   },
 };
@@ -299,26 +309,28 @@ const lands = {
     const hit = 470;
     const old = c.again(c.text(c.was), 'pr-fx-again pr-fx-old');
     play.move(old, [{ opacity: 0 }, { opacity: 1 }], { at: 80, d: 180 });
-    leave(play, old, hit - 10, 130, { transform: 'translateY(26px) scale(1.15,.25)' });
+    old.style.transformOrigin = '50% 100%';
+    // Pressed flat before the new one is there to be read: two numbers are never on top of each other.
+    leave(play, old, hit - 150, 110, { transform: 'scale(1.1,.12)' });
     c.num.style.transformOrigin = '50% 100%';
     play.undo(() => { c.num.style.transformOrigin = ''; });
     play.move(c.num, [
-      { opacity: 0, transform: 'translateY(-24px) scale(1.3)', easing: IN },
-      { opacity: 1, offset: 0.25, transform: 'translateY(-20px) scale(1.26)', easing: IN },
-      { opacity: 1, offset: 0.52, transform: 'translateY(0) scale(1)', easing: 'ease-out' },
-      { offset: 0.64, transform: 'scale(1.1,.82)', easing: 'ease-out' },
-      { offset: 0.82, transform: 'scale(.98,1.04)' },
+      { opacity: 0, transform: 'translateY(-14px) scale(1.14)', easing: IN },
+      { opacity: 1, offset: 0.26, transform: 'translateY(-9px) scale(1.1)', easing: IN },
+      { opacity: 1, offset: 0.38, transform: 'translateY(0) scale(1)', easing: 'ease-out' },
+      { offset: 0.54, transform: 'scale(1.1,.82)', easing: 'ease-out' },
+      { offset: 0.78, transform: 'scale(.98,1.04)' },
       { transform: 'none' },
-    ], { at: 210, d: 500 });
+    ], { at: hit - 150, d: 395 });
     jolt(play, c, hit, 11);
     THROW.dust(play, c, hit + 40);
     beat(play, c, hit + 60);
   },
 };
 
-// It rises, sticks halfway, then locks out and pushes the old best off the top. Both numbers are seen through the same
+// It rises, sticks for a moment with the old best still whole enough to read, then locks out and pushes the old best off the top. Both numbers are seen through the same
 // window: the clip moves against each one exactly as far as the number moves.
-const PRESS = [[0, 100], [0.3, 56], [0.62, 44], [0.86, -5], [1, 0]];
+const PRESS = [[0, 100], [0.28, 80], [0.46, 74], [0.8, -5], [1, 0]];
 const PRESS_EASE = ['cubic-bezier(.3,0,.7,1)', 'linear', 'cubic-bezier(.5,0,.3,1)', 'ease-out', 'linear'];
 const through = (offset, y, i) => ({
   offset,
@@ -333,9 +345,9 @@ const pressedUp = {
     const old = c.again(c.text(c.was), 'pr-fx-again pr-fx-old');
     play.move(c.num, PRESS.map(([offset, y], i) => through(offset, y, i)), { at: 180, d: 760 });
     play.move(old, PRESS.map(([offset, y], i) => through(offset, Math.min(0, y - 100), i)), { at: 180, d: 760, fill: 'both' });
-    play.move(c.card, [0, 1, -1, 1.4, -1.4, 1, 0].map((x) => ({ transform: `translateX(${x}px)` })), { at: 430, d: 240, ease: 'linear', fill: 'none' });
-    THROW.up(play, c, 820);
-    beat(play, c, 830);
+    play.move(c.card, [0, 1, -1, 1.4, -1.4, 1, 0].map((x) => ({ transform: `translateX(${x}px)` })), { at: 380, d: 170, ease: 'linear', fill: 'none' });
+    THROW.up(play, c, 760);
+    beat(play, c, 780);
   },
 };
 
@@ -432,9 +444,9 @@ const oneByOne = {
   play(play, c) {
     const times = repTimes(c.was, c.to);
     const end = times[times.length - 1];
-    c.set(1);
+    c.set(Math.min(2, c.to));
     times.forEach((at, i) => {
-      play.at(at, () => c.set(i + 1));
+      play.at(at, () => c.set(Math.max(i + 1, Math.min(2, c.to))));
       const fresh = i + 5 - c.to;
       if (at < 516 || fresh < 1) return;
       play.move(c.num, [{ transform: 'none' }, { transform: `translateY(${-6 - fresh * 3}px) scale(${1.05 + fresh * 0.05})`, offset: 0.4 }, { transform: 'none' }], { at: at - 20, d: 210, ease: 'ease-out', fill: 'none' });
@@ -453,14 +465,14 @@ const tally = {
     const times = repTimes(c.was, c.to);
     const end = times[times.length - 1];
     const radius = c.p.w / 2 + 12;
-    c.set(1);
+    c.set(Math.min(2, c.to));
     times.forEach((at, i) => {
       const turn = ((i + 0.5) / c.to) * Math.PI * 2 - Math.PI / 2;
       const fresh = i + 1 > c.was;
       const mark = c.draw(`pr-fx-tick${fresh ? ' is-new' : ''}`, {
         left: `${c.p.cx + Math.cos(turn) * radius}px`, top: `${c.p.cy + Math.sin(turn) * radius}px`, rotate: `${(turn * 180) / Math.PI + 90}deg`,
       });
-      play.at(at, () => c.set(i + 1));
+      play.at(at, () => c.set(Math.max(i + 1, Math.min(2, c.to))));
       play.move(mark, [{ transform: 'scale(0)' }, { transform: 'none' }], { at, d: fresh ? 260 : 140, ease: SPRING });
       leave(play, mark, end + 280 + (200 * i) / c.to, 260, { transform: 'scale(1.3)' });
       if (at >= 516) swell(play, c.num, at, 1.1, 190);
@@ -680,7 +692,8 @@ const overtakes = {
 
 // ── The big one: a best that stood for months ───────────────────────
 
-const CIRCLES = [['orange', 74, -96, -70], ['amber', 58, 104, -58], ['cream', 50, 92, 74], ['rust', 54, -88, 82]];
+// Kept off the title under the drawing.
+const CIRCLES = [['orange', 74, -96, -70], ['amber', 58, 104, -58], ['cream', 42, 96, 26], ['rust', 46, -94, 30]];
 
 // Huddle's four circles gather around the drawing, then burst.
 const gathersAndBursts = {
@@ -691,12 +704,12 @@ const gathersAndBursts = {
       const dot = c.draw(`pr-fx-dot confetti-piece--${hue}`, { left: `${c.p.cx - r}px`, top: `${c.p.cy - r}px`, width: `${r * 2}px`, height: `${r * 2}px` });
       const close = `translate(${x * 0.16}px,${y * 0.16}px) scale(.92)`;
       play.move(dot, [
-        { transform: `translate(${x * 2.6}px,${y * 2.2}px) scale(.5)`, opacity: 0 },
-        { opacity: 0.95, offset: 0.2 },
-        { transform: `translate(${x * 0.5}px,${y * 0.5}px)`, opacity: 0.95, offset: 0.72, easing: 'ease-in' },
-        { transform: close, opacity: 0.95 },
+        { transform: `translate(${x * 2.6}px,${y < 0 ? y * 2.2 : y}px) scale(.5)`, opacity: 0 },
+        { opacity: 0.75, offset: 0.2 },
+        { transform: `translate(${x * 0.5}px,${y * 0.5}px)`, opacity: 0.75, offset: 0.72, easing: 'ease-in' },
+        { transform: close, opacity: 0.75 },
       ], { at: 60 + i * 50, d: 840 - i * 50, fill: 'both' });
-      play.move(dot, [{ transform: close, opacity: 0.7 }, { transform: `translate(${x * 1.5}px,${y * 1.5}px) scale(1.7)`, opacity: 0 }], { at: 960, d: 340, fill: 'forwards' });
+      play.move(dot, [{ transform: close, opacity: 0.6 }, { transform: `translate(${x * 1.5}px,${y * 1.5}px) scale(1.7)`, opacity: 0 }], { at: 960, d: 340, fill: 'forwards' });
     });
     const start = c.was * (c.lowerIsBetter ? 1.2 : 0.8);
     c.set(start);
@@ -761,10 +774,31 @@ export function pickMotion(type, { arrival, ...card }) {
   return picked;
 }
 
+// Turning to "Your climb" ends the moment there and then: what is in the air fades, and nothing new is thrown over it.
+function endsOnTurn(play, c) {
+  const pages = c.front.closest('.pr-card-pages');
+  const turned = () => {
+    if (pages.scrollLeft < 4) return;
+    const last = c.sky.cloneNode();
+    for (const piece of c.sky.children) {
+      const { transform, opacity } = getComputedStyle(piece);
+      const copy = piece.cloneNode();
+      Object.assign(copy.style, { transform, opacity });
+      last.append(copy);
+    }
+    c.sky.after(last);
+    play.stop();
+    last.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).onfinish = () => last.remove();
+  };
+  pages.addEventListener('scroll', turned);
+  play.undo(() => pages.removeEventListener('scroll', turned));
+}
+
 // Draws one onto the card in `scrim`. NewPrCard and PRCelebration give it the empty layers it draws in.
 export function composePr(play, scrim, { type, arrival, climb }) {
   const c = measure(play, scrim, { arrival, climb });
   const motion = pickMotion(type, { ...c, arrival });
   scrim.dataset.motion = motion.name;
+  endsOnTurn(play, c);
   motion.play(play, c);
 }

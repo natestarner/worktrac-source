@@ -119,10 +119,16 @@ export class Play {
   }
 }
 
+// Whatever is playing, so a moment that takes a picture of the page can have it as it will end.
+const playing = new Set();
+export const settle = () => playing.forEach((play) => play.stop());
+
 // Play a moment, and return the way to stop it. `compose(play)` sets it up; if it can't, the page is simply as drawn.
 export function playMotion(compose, { slower = 1 } = {}) {
   if (!canMove()) return () => {};
   const play = new Play(slower);
+  playing.add(play);
+  play.undo(() => playing.delete(play));
   try {
     compose(play);
     play.run();
@@ -156,16 +162,18 @@ export function swell(play, el, at, scale = 1.08, d = 200) {
 
 // A number at the start of some text counts up to itself: "18", "12 workouts", "1,818.6". Anything else ("1:12", a
 // number written another way in this language) stays as it is. If the page changes the text meanwhile, the page wins.
+// A step smaller than `least` isn't worth counting: "0 exercise" reads as a mistake before it reads as a start.
 const NUMBER = /^(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?![\d.,:])/;
 const isPlain = () => new Intl.NumberFormat().format(1000.5) === '1,000.5';
 
-export function countIn(play, el, { at = 0, d = 400, from = 0, ease = easeOut } = {}) {
+export function countIn(play, el, { at = 0, d = 400, from = 0, least = 0, ease = easeOut } = {}) {
   const text = el && [...el.childNodes].find((n) => n.nodeType === 3 && NUMBER.test(n.data));
   if (!text || !isPlain()) return;
   const final = text.data;
   const [whole] = final.match(NUMBER);
   const rest = final.slice(whole.length);
   const to = Number(whole.replaceAll(',', ''));
+  if (Math.abs(to - from) < least) return;
   const places = (whole.split('.')[1] ?? '').length;
   const format = new Intl.NumberFormat('en-US', { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: whole.includes(',') });
   let shown = final;

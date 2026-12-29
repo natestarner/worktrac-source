@@ -1,4 +1,4 @@
-import { SOFT, boxIn, countIn, easeOut, node, playMotion } from '../../lib/motion';
+import { SOFT, boxIn, countIn, easeOut, node, playMotion, settle } from '../../lib/motion';
 
 // Finishing a workout (EndWorkoutSheet.jsx): the card's numbers count in as the sheet comes up, a family's cards are
 // dealt out, and on End the card flies into the History tab, which is where the workout went. The sheet's buttons work
@@ -11,11 +11,11 @@ const APART = [[-9, -9], [10, -8], [12, 9], [-10, 10]];
 
 export function buildCard(play, card) {
   card.querySelectorAll('.brand-card__stat').forEach((stat, i) => {
-    const at = 220 + i * 110;
+    const at = 130 + i * 110;
     const value = stat.querySelector('.brand-card__value');
     play.from(value, { opacity: 0, transform: 'translateY(12px)' }, { at, d: 300 });
     play.from(stat.querySelector('.brand-card__label'), { opacity: 0 }, { at: at + 40, d: 260 });
-    countIn(play, value, { at, d: 380 });
+    countIn(play, value, { at, d: 380, least: 5 });
   });
   // The words that carry the news light up last.
   card.querySelectorAll('.brand-card__headline em').forEach((words, i) => {
@@ -66,9 +66,9 @@ export function dealCards(play, pager, who) {
     const badge = node('deal-who', { background: who[i]?.color }, { text: who[i]?.initial ?? '' });
     held.append(badge);
     table.append(held);
-    const rest = `translate(${i * 6}px,${-i * 6}px) rotate(${[0, 1.8, -2.2, 2.6][i]}deg)`;
-    play.move(held, [{ transform: 'translateY(64px) rotate(5deg) scale(.95)', opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: rest, opacity: 1 }], { at, d: 300, fill: 'both' });
-    if (i) play.move(held, [{ transform: rest }, { transform: `translateX(${i * (first.w + 12)}px)` }], { at: 800, d: 320, ease: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+    const rest = `translate(${i * 6}px,${-i * 6}px) rotate(${[0, 1, -1.2, 1.5][i]}deg)`;
+    play.move(held, [{ transform: 'translateY(36px) rotate(2.5deg) scale(.97)', opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: rest, opacity: 1 }], { at, d: 300, fill: 'both' });
+    if (i) play.move(held, [{ transform: rest, opacity: 1 }, { transform: `translateX(${Math.min(i, 1.5) * first.w * 0.5}px)`, opacity: 0 }], { at: 800, d: 320, ease: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
     play.move(badge, [{ opacity: 1 }, { opacity: 0 }], { at: 940, d: 200, fill: 'forwards' });
   });
   play.move(strip, [{ opacity: 0 }, { opacity: 0, offset: 0.99 }, { opacity: 1 }], { d: 800, ease: 'linear' });
@@ -100,6 +100,8 @@ export function fileAway(sheet) {
   const panel = sheet?.closest('.modal-panel');
   const cards = [...(sheet?.querySelectorAll('.brand-card') ?? [])];
   if (!panel || cards.length === 0) return;
+  // An early End finds the numbers still counting: what flies is the finished card.
+  settle();
   playMotion((play) => {
     const tab = historyTab();
     const layer = node('file-away');
