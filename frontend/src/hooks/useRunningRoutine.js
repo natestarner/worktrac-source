@@ -1,7 +1,9 @@
 import { useAppState } from '../context/AppStateContext';
 import { progressOfRun } from '../utils/routineProgress';
 import { routineAsDone } from '../utils/stepAlternatives';
+import { routineForSlot } from '../utils/programNumbers';
 import { useExercises } from './useExercises';
+import { usePrograms } from './usePrograms';
 import { useRoutines } from './useRoutines';
 
 // The active person's running self-paced routine, or null when none is running: the routine, the step
@@ -15,9 +17,10 @@ import { useRoutines } from './useRoutines';
 export function useRunningRoutine(personId) {
   const place = useAppState();
   const { activeRoutineId, routineIndex } = place;
-  const { routines } = useRoutines(personId);
+  const { everyRoutine } = useRoutines(personId);
+  const { programs } = usePrograms(personId);
   const { exercises: catalog } = useExercises();
-  const routine = activeRoutineId != null ? routineAsDone(routines.find((r) => r.id === activeRoutineId), place.routineSwaps) : null;
+  const routine = activeRoutineId != null ? routineAsDone(routineForSlot(everyRoutine.find((r) => r.id === activeRoutineId), place.routineRun?.program, programs), place.routineSwaps) : null;
   if (!routine) return null;
   return {
     routine,

@@ -32,7 +32,7 @@ beforeEach(() => {
 describe('HelpTab and Sign in with Apple / Google', () => {
   it('says nothing about Apple or Google where no provider is configured', () => {
     renderHelp();
-    expect(screen.queryByText(/Continue with/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Continue with (?!email)/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Sign in with/)).not.toBeInTheDocument();
     expect(screen.getByText(/enter your password, so a device someone left signed in/)).toBeInTheDocument();
     // Backend AccountDeletedEvent: every login with a way in is emailed, on every configuration.
@@ -51,7 +51,7 @@ describe('HelpTab and Sign in with Apple / Google', () => {
     // The mistake the Last used mark guards against, said where people read about signing in.
     expect(screen.getByText(/Use the same way in each time: a different one is a\s+different login/)).toBeInTheDocument();
     expect(screen.getByText('You last signed in with …')).toBeInTheDocument();
-    expect(screen.getByText('Already have a household?')).toBeInTheDocument();
+    expect(screen.getByText('Already have an account?')).toBeInTheDocument();
     expect(screen.getByText(/deleting also\s+disconnects Huddle from your Apple ID/)).toBeInTheDocument();
     expect(screen.getByText(/You already have a Huddle login for this email/)).toBeInTheDocument();
     // The security notice's remedy: a connection must be disconnected, not just reset around.
@@ -73,6 +73,6 @@ describe('HelpTab and Sign in with Apple / Google', () => {
     window.__huddleTestIdentityProvider = vi.fn();
     renderHelp();
     expect(screen.queryByText(/Test provider/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Continue with/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Continue with (?!email)/)).not.toBeInTheDocument();
   });
 });

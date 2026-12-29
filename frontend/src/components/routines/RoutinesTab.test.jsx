@@ -12,6 +12,7 @@ import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useRoutines } from '../../hooks/useRoutines';
+import { routinesAnswer } from '../../test/mockRoutines';
 import { useGallery } from '../../hooks/useGallery';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { reorderRoutines } from '../../api/routines';
@@ -80,13 +81,13 @@ describe('RoutinesTab offline', () => {
     useUI.mockReturnValue({ openConfirm: vi.fn() });
     useExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
     usePersonExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
-    useRoutines.mockReturnValue({
+    useRoutines.mockReturnValue(routinesAnswer({
       routines: [routine],
       loading: false,
       isFetching: false,
       refetch: vi.fn(),
       updatedAt: new Date('2026-07-22T15:00:00').getTime(),
-    });
+    }));
   });
   afterEach(() => onlineManager.setOnline(true));
 
@@ -116,7 +117,7 @@ describe('RoutinesTab offline', () => {
       rounds: 3,
       exercises: [{ exerciseId: 1, exerciseName: 'Run', stepMode: 'countdown', durationSeconds: 60 }],
     };
-    useRoutines.mockReturnValue({ routines: [circuit, routine], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [circuit, routine], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 }));
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
     // Its length never splits inside a phrase ("3" at a line's end, "min" on the next). The rounds are the ×3 on
     // the drawings, and the routine's page.
@@ -167,7 +168,7 @@ describe('RoutinesTab offline', () => {
   });
 
   it('says routines need a connection when they were never loaded here, never "No routines yet"', () => {
-    useRoutines.mockReturnValue({ routines: [], loading: false, unavailable: true, isFetching: false, refetch: vi.fn(), updatedAt: 0 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, unavailable: true, isFetching: false, refetch: vi.fn(), updatedAt: 0 }));
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
 
     expect(screen.getByText('Routines need a connection the first time.')).toBeInTheDocument();
@@ -175,7 +176,7 @@ describe('RoutinesTab offline', () => {
   });
 
   it('still says "No routines yet" for a person who has none', () => {
-    useRoutines.mockReturnValue({ routines: [], loading: false, unavailable: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, unavailable: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 }));
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
 
     expect(screen.getByText('No routines yet.')).toBeInTheDocument();
@@ -184,13 +185,13 @@ describe('RoutinesTab offline', () => {
 
   // Phase 1d: how often each routine has been done, and the way into its report.
   it('shows how often a routine has been done and opens its report', () => {
-    useRoutines.mockReturnValue({
+    useRoutines.mockReturnValue(routinesAnswer({
       routines: [{ ...routine, timesDone: 6, lastDoneAt: '2026-12-03T18:00:00Z' }],
       loading: false,
       isFetching: false,
       refetch: vi.fn(),
       updatedAt: 1,
-    });
+    }));
     renderWithQuery(
       <MemoryRouter initialEntries={['/app/routines']}>
         <Routes>
@@ -233,13 +234,13 @@ describe('RoutinesTab reordering', () => {
   let refetch;
 
   function setRoutines(list) {
-    useRoutines.mockReturnValue({
+    useRoutines.mockReturnValue(routinesAnswer({
       routines: list,
       loading: false,
       isFetching: false,
       refetch,
       updatedAt: new Date('2026-07-22T15:00:00').getTime(),
-    });
+    }));
   }
 
   function enterReorderMode() {
@@ -436,7 +437,7 @@ describe('RoutinesTab and the routine builder', () => {
     useUI.mockReturnValue({ openConfirm, showToast: vi.fn() });
     useExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
     usePersonExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
-    useRoutines.mockReturnValue({ routines: [push, pull], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [push, pull], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null }));
   });
   afterEach(() => onlineManager.setOnline(true));
 
@@ -453,12 +454,12 @@ describe('RoutinesTab and the routine builder', () => {
     }
 
     it('opens on Explore with none of their own, and on My routines with one', () => {
-      useRoutines.mockReturnValue({ routines: [], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null });
+      useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null }));
       const { unmount } = renderTab();
       expect(shown()).toBe('Explore');
       unmount();
 
-      useRoutines.mockReturnValue({ routines: [push], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null });
+      useRoutines.mockReturnValue(routinesAnswer({ routines: [push], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null }));
       renderTab();
       expect(shown()).toBe('My routines');
     });
@@ -467,7 +468,7 @@ describe('RoutinesTab and the routine builder', () => {
     it("shows My routines during the tour's New routine step", () => {
       const stepIndex = TOUR_STEPS.findIndex((s) => s.anchor === TOUR_ANCHORS.NEW_ROUTINE);
       useUI.mockReturnValue({ openConfirm, showToast: vi.fn(), tour: { stepIndex } });
-      useRoutines.mockReturnValue({ routines: [], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null });
+      useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null }));
       renderTab();
       expect(shown()).toBe('My routines');
       expect(document.querySelector(`[data-tour-anchor="${TOUR_ANCHORS.NEW_ROUTINE}"]`)).not.toBeNull();
@@ -476,11 +477,11 @@ describe('RoutinesTab and the routine builder', () => {
     // The same while their list is still loading: New routine is on screen from the first frame.
     it('stays on My routines when the gallery arrives while their list is still loading', () => {
       useGallery.mockReturnValue({ creator: null, routines: [] });
-      useRoutines.mockReturnValue({ routines: [], loading: true, isFetching: true, refetch: vi.fn(), updatedAt: null });
+      useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: true, isFetching: true, refetch: vi.fn(), updatedAt: null }));
       const view = renderTab();
 
       useGallery.mockReturnValue({ creator: null, routines: [gallery] });
-      useRoutines.mockReturnValue({ routines: [], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null });
+      useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null }));
       view.rerender(
         <QueryClientProvider client={view.queryClient}>
           <MemoryRouter initialEntries={['/app/routines']}>
@@ -495,11 +496,11 @@ describe('RoutinesTab and the routine builder', () => {
     // Back from saving a first routine, the list held is the empty one from before the save until
     // its refetch lands. The landing must wait for that, not settle on Explore beside the new routine.
     it('opens on My routines once a refetch brings their first routine', () => {
-      useRoutines.mockReturnValue({ routines: [], loading: false, isFetching: true, refetch: vi.fn(), updatedAt: null });
+      useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: true, refetch: vi.fn(), updatedAt: null }));
       const view = renderTab();
       expect(shown()).toBe('Explore');
 
-      useRoutines.mockReturnValue({ routines: [push], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null });
+      useRoutines.mockReturnValue(routinesAnswer({ routines: [push], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null }));
       view.rerender(
         <QueryClientProvider client={view.queryClient}>
           <MemoryRouter initialEntries={['/app/routines']}>
@@ -523,10 +524,10 @@ describe('RoutinesTab and the routine builder', () => {
         </QueryClientProvider>
       );
       const idle = { loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null };
-      useRoutines.mockReturnValue({ ...idle, routines: [], fetchedAfterMount: false });
+      useRoutines.mockReturnValue(routinesAnswer({ ...idle, routines: [], fetchedAfterMount: false }));
       const view = renderTab();
 
-      useRoutines.mockReturnValue({ ...idle, routines: [push], fetchedAfterMount: true });
+      useRoutines.mockReturnValue(routinesAnswer({ ...idle, routines: [push], fetchedAfterMount: true }));
       view.rerender(tab(view.queryClient));
       expect(shown()).toBe('My routines');
     });
@@ -534,11 +535,11 @@ describe('RoutinesTab and the routine builder', () => {
     // Once the server has said they have none, Explore stays put when a routine turns up.
     it('stays on Explore once the server has said they have none', () => {
       const idle = { loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null, fetchedAfterMount: true };
-      useRoutines.mockReturnValue({ ...idle, routines: [] });
+      useRoutines.mockReturnValue(routinesAnswer({ ...idle, routines: [] }));
       const view = renderTab();
       expect(shown()).toBe('Explore');
 
-      useRoutines.mockReturnValue({ ...idle, routines: [push] });
+      useRoutines.mockReturnValue(routinesAnswer({ ...idle, routines: [push] }));
       view.rerender(
         <QueryClientProvider client={view.queryClient}>
           <MemoryRouter initialEntries={['/app/routines']}>
@@ -555,7 +556,7 @@ describe('RoutinesTab and the routine builder', () => {
     it('stays on My routines when the gallery arrives after the list was shown', () => {
       // Their list is restored and still being asked again when the gallery lands (a reload).
       useGallery.mockReturnValue({ creator: null, routines: [] });
-      useRoutines.mockReturnValue({ routines: [], loading: false, isFetching: true, refetch: vi.fn(), updatedAt: null });
+      useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: true, refetch: vi.fn(), updatedAt: null }));
       const view = renderTab();
       expect(screen.getByRole('button', { name: 'New routine' })).toBeInTheDocument();
 
@@ -575,7 +576,7 @@ describe('RoutinesTab and the routine builder', () => {
     // Cancel keeps a new routine as a draft for this list (N20). With none of their own yet, landing
     // on Explore hid the very card that offers it back.
     it('opens on My routines while a new routine is waiting, with its Unsaved changes card', () => {
-      useRoutines.mockReturnValue({ routines: [], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null });
+      useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null }));
       const draft = setDraftName(draftFromRoutine(null), 'Leg day');
       renderTab(draft);
       expect(shown()).toBe('My routines');
@@ -696,23 +697,23 @@ describe('RoutinesTab family routines', () => {
     useUI.mockReturnValue({ openConfirm: vi.fn() });
     useExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
     usePersonExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
-    useRoutines.mockReturnValue({
+    useRoutines.mockReturnValue(routinesAnswer({
       routines: [familyNight, routine, legs],
       loading: false,
       isFetching: false,
       refetch: vi.fn(),
       updatedAt: 1,
-    });
+    }));
   });
 
   it('lists everything in the server order, marking the family routine with a tag and no group headers', () => {
-    useRoutines.mockReturnValue({
+    useRoutines.mockReturnValue(routinesAnswer({
       routines: [routine, familyNight, legs],
       loading: false,
       isFetching: false,
       refetch: vi.fn(),
       updatedAt: 1,
-    });
+    }));
     renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
     const text = document.body.textContent;
     expect(text.indexOf('Push day')).toBeLessThan(text.indexOf('Family Night'));
@@ -796,7 +797,7 @@ describe('RoutinesTab Join', () => {
     useUI.mockReturnValue({ openConfirm: vi.fn() });
     useExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
     usePersonExercises.mockReturnValue({ exercises: [], refetch: vi.fn() });
-    useRoutines.mockReturnValue({ routines: [familyNight, routine], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [familyNight, routine], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 }));
   });
 
   function Where() {

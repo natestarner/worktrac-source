@@ -207,8 +207,8 @@ export function prefillWithTarget(usual, target, defaultUnit) {
   return {
     ...usual, // a run's distance, which has no target
     weight: target.targetWeight != null ? convertWeight(Number(target.targetWeight), target.targetUnit || 'lb', defaultUnit) : weight,
-    reps: target.targetReps ?? reps,
-    durationSeconds,
+    reps: target.targetReps ?? reps, // a range opens at its lower end
+    durationSeconds: target.targetSeconds ?? durationSeconds,
   };
 }
 

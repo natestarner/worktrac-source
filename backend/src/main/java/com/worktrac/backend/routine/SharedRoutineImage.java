@@ -115,9 +115,33 @@ public class SharedRoutineImage {
         private static Integer shown(Integer n) {
             return n != null && n >= 1 && n <= 999 ? n : null;
         }
+
+        // The length, or the number of exercises when nothing in the routine is timed, and what is left in one
+        // line under it.
+        Words words() {
+            List<String> under = new ArrayList<>();
+            if (minutes != null && exercises != null) {
+                under.add(counted(exercises, "exercise"));
+            }
+            if (rounds != null) {
+                under.add(counted(rounds, "round"));
+            }
+            Integer number = minutes != null ? minutes : exercises;
+            return number == null ? null : new Words(String.valueOf(number),
+                    minutes != null ? "min" : number == 1 ? "exercise" : "exercises", String.join(" · ", under));
+        }
     }
 
-    private record Picture(List<String> drawings, Facts facts) {
+    /** What the picture says: one large number with its unit, and a line under it ("" for none). */
+    public record Words(String number, String unit, String under) {
+
+        /** A program's: how many weeks it is, and how many workouts. */
+        public static Words ofProgram(int weeks, int workouts) {
+            return new Words(String.valueOf(weeks), weeks == 1 ? "week" : "weeks", counted(workouts, "workout"));
+        }
+    }
+
+    private record Picture(List<String> drawings, Words words) {
     }
 
     private final RoutineLinks links;
@@ -134,8 +158,13 @@ public class SharedRoutineImage {
 
     /** The routine's picture as a JPEG, or empty when it can't be made just now: use {@link #plain()}. */
     public Optional<byte[]> of(SharedRoutineDto routine, Facts facts) {
-        List<String> keys = drawingKeys(routine);
-        Picture picture = new Picture(keys, facts);
+        return of(List.of(routine), facts.words());
+    }
+
+    /** The same with the first drawings of several routines, a program's, in their order. */
+    public Optional<byte[]> of(List<SharedRoutineDto> routines, Words words) {
+        List<String> keys = drawingKeys(routines);
+        Picture picture = new Picture(keys, words);
         byte[] cached = made.getIfPresent(picture);
         if (cached != null) {
             return Optional.of(cached);
@@ -148,7 +177,7 @@ public class SharedRoutineImage {
             if (drawings.isEmpty() && !keys.isEmpty()) {
                 log.warn("No drawing could be read from {} for a shared routine's preview", links.webOrigin());
             }
-            byte[] jpeg = jpeg(draw(drawings, facts));
+            byte[] jpeg = jpeg(draw(drawings, words));
             // Kept only when whole, so one slow file doesn't leave a routine short a drawing all day.
             if (drawings.size() == keys.size()) {
                 made.put(picture, jpeg);
@@ -167,8 +196,9 @@ public class SharedRoutineImage {
         return URI.create(links.webOrigin() + "/og-image.png");
     }
 
-    static List<String> drawingKeys(SharedRoutineDto routine) {
-        return routine.exercises().stream()
+    static List<String> drawingKeys(List<SharedRoutineDto> routines) {
+        return routines.stream()
+                .flatMap(routine -> routine.exercises().stream())
                 .map(SharedRoutineDto.Step::imageKey)
                 .filter(key -> key != null && key.length() <= 100 && DRAWING_KEY.matcher(key).matches())
                 .distinct()
@@ -216,7 +246,7 @@ public class SharedRoutineImage {
         }
     }
 
-    static BufferedImage draw(List<BufferedImage> drawings, Facts facts) {
+    static BufferedImage draw(List<BufferedImage> drawings, Words words) {
         BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
         try {
@@ -229,7 +259,7 @@ public class SharedRoutineImage {
             double scale = (HEIGHT - 2.0 * MARGIN) / MARK_HEIGHT;
             double left = WIDTH - MARGIN - MARK_WIDTH * scale;
             mark(g, drawings, left, MARGIN, scale);
-            words(g, facts, left - 24);
+            words(g, words, left - 24);
         } finally {
             g.dispose();
         }
@@ -334,40 +364,23 @@ public class SharedRoutineImage {
         g.draw(name);
     }
 
-    // Left of the mark: the logo at the top, then the length, or the number of exercises when nothing in
-    // the routine is timed, and what is left in one line under it.
-    private static void words(Graphics2D g, Facts facts, double right) {
+    // Left of the mark: the logo at the top, then the number and the line under it.
+    private static void words(Graphics2D g, Words words, double right) {
         double left = 64;
         logo(g, left, 56);
-
-        List<String> under = new ArrayList<>();
-        String number;
-        String unit;
-        if (facts.minutes() != null) {
-            number = String.valueOf(facts.minutes());
-            unit = "min";
-            if (facts.exercises() != null) {
-                under.add(counted(facts.exercises(), "exercise"));
-            }
-        } else if (facts.exercises() != null) {
-            number = String.valueOf(facts.exercises());
-            unit = facts.exercises() == 1 ? "exercise" : "exercises";
-        } else {
+        if (words == null) {
             return;
-        }
-        if (facts.rounds() != null) {
-            under.add(counted(facts.rounds(), "round"));
         }
 
         double baseline = HEIGHT - 66;
-        if (!under.isEmpty()) {
-            Path2D line = CardText.of(CardText.BOLD, String.join(" · ", under), 43, -0.01);
+        if (!words.under().isEmpty()) {
+            Path2D line = CardText.of(CardText.BOLD, words.under(), 43, -0.01);
             shrinkTo(line, right - left);
             fill(g, line, left, baseline, INK);
             baseline -= 78;
         }
-        Path2D big = CardText.of(CardText.HEAVY, number, 210, -0.04);
-        Path2D small = CardText.of(CardText.BOLD, unit, 64, -0.02);
+        Path2D big = CardText.of(CardText.HEAVY, words.number(), 210, -0.04);
+        Path2D small = CardText.of(CardText.BOLD, words.unit(), 64, -0.02);
         double numberWidth = big.getBounds2D().getMaxX();
         small.transform(AffineTransform.getTranslateInstance(numberWidth + 14, 0));
         // "12 exercises" is wider than the space beside the mark, so the pair shrinks together.
@@ -394,7 +407,8 @@ public class SharedRoutineImage {
         g.fill(AffineTransform.getTranslateInstance(x, y).createTransformedShape(shape));
     }
 
-    static byte[] jpeg(BufferedImage image) throws IOException {
+    /** A picture as a JPEG with nothing in it but its pixels. */
+    public static byte[] jpeg(BufferedImage image) throws IOException {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("jpeg").next();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (ImageOutputStream stream = ImageIO.createImageOutputStream(out)) {

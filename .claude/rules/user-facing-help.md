@@ -6,14 +6,21 @@ paths:
   - "backend/src/main/java/com/worktrac/backend/export/**"
   - "frontend/src/components/trends/**"
   - "frontend/src/components/help/**"
+  - "frontend/src/components/family/**"
+  - "frontend/src/utils/familyPage.js"
   # Routine runs: what the handbook says about times done, a routine's page and the Free window.
   - "backend/src/main/java/com/worktrac/backend/routine/RoutineRunService.java"
   # What the handbook says about updates to a copy.
   - "backend/src/main/java/com/worktrac/backend/routine/RoutineUpdateService.java"
   - "frontend/src/components/routines/RoutineUpdate.jsx"
+  # A how-to video on your own exercise: who may add one, and what travels when it is shared.
+  - "backend/src/main/java/com/worktrac/backend/exercise/OwnExerciseVideos.java"
+  - "backend/src/main/java/com/worktrac/backend/exercise/ExerciseComparison.java"
   - "frontend/src/utils/timedSteps.js"
   - "frontend/src/utils/timedPlay.js"
   - "frontend/src/components/timed/**"
+  - "frontend/src/components/programs/**"
+  - "frontend/src/utils/programPlan.js"
   - "frontend/src/utils/formulas.js"
   - "frontend/src/utils/prSort.js"
   - "frontend/src/utils/statsFromHistory.js"
@@ -75,10 +82,13 @@ matching row there when you change one of these files.**
 | suggested weights: when one is offered, by how much, who has them on | `suggestedTarget.js`, `PersonService#suggestsWeights` |
 | plates in How-to: which exercises, what a bar weighs, the household's list, the closest weight | `utils/plates.js`, `HouseholdPlates.jsx`, `AccountController#setPlates` |
 | body weight: adults only, who sees it, one a day, turning it off deletes it | `bodyweight/**`, `BodyWeightPage.jsx`, `AppSettingsTab.jsx` |
+| the Family page: what counts as together, each part, who has it, what never shows, Free | `utils/familyPage.js`, `familyAccess.js`, `FamilyPage.jsx` |
 | targets in a self-paced routine: optional, where each set starts, how sets are counted | `timedSteps.js`, `formulas.js`, `routineProgress.js` |
 | family routines: who changes, starts and copies; "Who's doing this?" | `RoutineService`, `RoutinesTab.jsx`, `useRoutineStart.jsx` |
 | a routine you added from a link: updates from its creator, and what they keep | `RoutineUpdateService`, `RoutineUpdate.jsx` |
 | timed routines and the player: defaults, rounds, cues, skip, idle end | `timedSteps.js`, `timedPlay.js`, `TimedPlayContext.jsx`, `components/timed/**` |
+| how-to videos on your own exercises: who adds one, what a share and an update bring, Report | `OwnExerciseVideos`, `ExerciseComparison`, `ReportLink.jsx` |
+| programs: making one, what counts, training days, reminders, sharing and updates | `programPlan.js`, `components/programs/**`, `utils/reminders.js`, `ProgramUpdateService` |
 | following on your own phone: invites, Join, rejoin, connection lost | `routinegroup/**`, `push/**`, `groupRun.js`, `FollowPage.jsx`, `JoinRow.jsx` |
 | what works offline and what needs a connection | `useRequireOnline.js`, `useGatedMutation.js`, `useStatsFromHistory.js` |
 | import's required columns and defaults | `csvimport/**`, `export/**` |

@@ -20,10 +20,13 @@ public record RoutineUpdateDto(int version, String name, String sourceName, bool
     public static final String CHANGED = "changed";
     public static final String MOVED = "moved";
 
+    static final String COVER = "cover";
+    static final String TARGETS = "targets";
     static final String CIRCUIT = "circuit";
     static final String ALTERNATIVE = "alternative";
     static final String ALTERNATIVE_KEPT = "alternativeKept";
     static final String ALTERNATIVE_NOTE = "alternativeNote";
+    static final String ALTERNATIVE_EXERCISE = "alternativeExercise";
 
     /**
      * One exercise's change. An added step's details are its own settings (each {@code from} null).
@@ -42,12 +45,16 @@ public record RoutineUpdateDto(int version, String name, String sourceName, bool
     }
 
     /**
-     * One changed setting. {@code field}: name, type, rounds or roundRest on the routine; section, time,
+     * One changed setting. {@code field}: name, type, rounds, roundRest or cover (another photo, with nothing before
+     * or after) on the routine; section, time,
      * rest, note or position (it moved too) on a step. A time is its seconds or "until_done", a rest its seconds (null for none)
      * or, between rounds, "until_ready". An alternative (V182) is its exercise's name, in {@code to} when
      * added and in {@code from} when taken off: alternativeKept when the person does that one, which stays
      * theirs. alternativeNote is the exercise and its new note. circuit is which of circuitsNow it was in and which
-     * of circuitsThen it is in now, from 0, when that isn't the same circuit.
+     * of circuitsThen it is in now, from 0, when that isn't the same circuit. targets is the plan's sets and reps
+     * (V226) as {@link PlanTarget#text} writes them, null for none.
+     * video (whose it is), picture (its key), muscles and loadType are the exercise's own (ExerciseComparison), null for
+     * none; alternativeExercise is one of those four, in {@code to}, of the alternative named in {@code from}.
      */
     public record Detail(String field, String from, String to) {
     }

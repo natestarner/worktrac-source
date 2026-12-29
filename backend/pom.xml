@@ -44,6 +44,7 @@
         <caffeine.version>3.3.1</caffeine.version>
         <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
         <shedlock.version>7.11.0</shedlock.version>
+        <azure-storage-blob.version>12.37.3</azure-storage-blob.version>
         <azure-communication-email.version>1.2.1</azure-communication-email.version>
         <!-- Latest STABLE at time of writing; 33.5.0-beta.1 exists and is deliberately not used.
              The Stripe API version itself is pinned separately via app.stripe.api-version, so an
@@ -186,6 +187,14 @@
             <groupId>net.javacrumbs.shedlock</groupId>
             <artifactId>shedlock-provider-jdbc-template</artifactId>
             <version>${shedlock.version}</version>
+        </dependency>
+
+        <!-- Creators' cover photos (AzurePhotoStore). Ahead of the email library, which asks for an older
+             azure-core: Maven takes the first of the two. -->
+        <dependency>
+            <groupId>com.azure</groupId>
+            <artifactId>azure-storage-blob</artifactId>
+            <version>${azure-storage-blob.version}</version>
         </dependency>
 
         <!-- Azure Communication Services Email (registration verification codes) -->

@@ -22,6 +22,7 @@ Full story, measurements and tests: `docs/architecture/frontend-reference.md` (s
   transparent, never `visibility: hidden`: otherwise focus drops out of the dialog and Escape dies.
 - **A child never sets `visibility: visible`**: it shows through a hidden ancestor.
 - **A page no tab names has a `PageTitle`** (add it to `showsItsTitle`). Cancel buttons are `quiet`.
+- **A new device opens on `/welcome`; everything else signed out goes to Sign in** (`ProtectedRoute`).
 - **Signed-out screens use `.auth-page`, `<AuthScene />` and `.auth-card`.** The scene is decoration: the form
   never depends on it. Its picture must stay the website's (`design-system.md`, "The signed-out screens").
 - **"← Back" is `BackLink` with `useGoBack()`**, never a bare `navigate(-1)`.
@@ -87,6 +88,8 @@ resting box only. The lockup SVGs have a cropped `viewBox`: read `docs/brand/REA
 - **"End workout" opens ONE sheet (`EndWorkoutSheet`)**; open state is UIContext's `endSheet`, shared
   with the routine form (`log-screen.md`).
   - The card and its headline are live while asking and **CAPTURED at the End tap, never recounted**.
+    One reading for it, `useWorkoutCard`: a finish on the Apple Watch captures the same card before it
+    ends the workout here, and opens the sheet already on "Workout done" (`watch/WatchFinish.jsx`).
   - The rating ask and `tryForceUpdate` run when the sheet CLOSES after the End; the rating COUNT is
     at the tap. Every exit after the End is `onClose`, every one before it `onCancel`.
   - The sheet keeps one position in SessionBar's tree, or ending remounts it.

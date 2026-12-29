@@ -12,11 +12,13 @@ import { useGoPlus } from '../billing/PlanBadge';
 import HuddleMark from '../shared/HuddleMark';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
+import { showsFamily } from '../family/familyAccess';
 import { appReviewUrl, openInBrowser } from '../../lib/native';
 import {
   IconClipboardList,
   IconCreditCard,
   IconHelp,
+  IconHouse,
   IconLock,
   IconLogOut,
   IconMail,
@@ -217,6 +219,9 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
               Checked against every other label in this menu for the substring rule: it shares none
               with Profile / App Settings / Plan & billing / Help / Contact Us / Admin Portal /
               Sign out / Sign out anyway / Cancel, and none of them contains it. */}
+          {/* First, and a menu item only (Nate, 2026-12-27): no tab, no card elsewhere. Who gets it is
+              familyAccess.js, which the page asks too. A house, never a cluster of circles. */}
+          {showsFamily(account, people) && <MenuItem icon={IconHouse} label="Family" onClick={() => go('/app/family')} />}
           {!isMember && planIncludes(account?.plan, 'ROSTER') && (
             <MenuItem icon={IconUsers} label={`${capitalize(vocab.member)}s`} onClick={() => go('/app/roster')} />
           )}

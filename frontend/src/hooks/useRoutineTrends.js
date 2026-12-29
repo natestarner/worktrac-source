@@ -17,7 +17,7 @@ import { trendsPeriod } from '../utils/trendsPeriod';
 export function useRoutineTrends(personId, routineId, weeks) {
   const stats = useStatsFromHistory(personId);
   const styles = useDistanceStyles();
-  const { routines: mine, loading: listing, unavailable: unlisted } = useRoutines(personId);
+  const { everyRoutine: mine, loading: listing, unavailable: unlisted } = useRoutines(personId);
   const zone = useViewerZone();
   const { digests, history, live } = stats;
   const ready = stats.status === 'ready';

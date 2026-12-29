@@ -1,5 +1,7 @@
 package com.worktrac.backend.exercise;
 
+import com.worktrac.backend.membership.AccountAccess;
+import com.worktrac.backend.membership.Permission;
 import java.util.List;
 
 // The catalog/search shape used for exercise search. Tagging/favoriting is per-person (see
@@ -18,8 +20,11 @@ import java.util.List;
 // these fields ignores them, and a cached catalog that predates them simply lacks them, so the
 // client must treat absent as empty (resilience.md, axis D).
 //
-// video is a library exercise's how-to video (V94), or null: no video, a video the checker found
-// unavailable, or a household's own exercise. Never a URL (ExerciseVideoDto).
+// video is the exercise's how-to video (V94), the library's or one the household added, or null: no video, one the
+// checker found unavailable, or one Huddle turned off. Never a URL (ExerciseVideoDto).
+//
+// videoUnavailable: the household's own exercise has a video that can't be played any more, said only to a login that
+// may change it (OwnExerciseVideos). Everyone else just sees no video.
 //
 // loadType is 'external' or 'bodyweight' (V107): whether a weight is expected on a set. A catalog
 // cached before it lacks the field, and a newer server may send a value this build doesn't know;
@@ -55,10 +60,11 @@ public record ExerciseDto(
         String loadType,
         String imageKey,
         boolean countsTowardMuscles,
-        String distanceStyle
+        String distanceStyle,
+        boolean videoUnavailable
 ) {
-    public static ExerciseDto from(Exercise exercise, ExerciseAttribution attribution, ExerciseMuscles muscles,
-                                   ExerciseVideoDto video, List<String> aliases, String imageKey) {
+    static ExerciseDto from(AccountAccess access, Exercise exercise, ExerciseAttribution attribution, ExerciseMuscles muscles,
+                            ExerciseVideo video, List<String> aliases, String imageKey) {
         return new ExerciseDto(
                 exercise.getId(),
                 exercise.getName(),
@@ -69,11 +75,13 @@ public record ExerciseDto(
                 attribution.renamable(),
                 muscles.primary(),
                 muscles.secondary(),
-                video,
+                ExerciseVideo.shown(video),
                 aliases,
                 exercise.getLoadType(),
                 imageKey,
                 exercise.countsTowardMuscles(),
-                exercise.getDistanceStyle());
+                exercise.getDistanceStyle(),
+                video != null && !video.playable() && !exercise.isGlobal()
+                        && access.has(Permission.EDIT_ANY_SHARED_RESOURCE));
     }
 }

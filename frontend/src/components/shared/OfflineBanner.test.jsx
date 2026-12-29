@@ -109,7 +109,7 @@ describe('OfflineBanner', () => {
   });
 
   // The escape hatch, end to end -- the modal is presentational, so this is the only place the
-  // wiring (confirm -> clearOutboxMutations + clearOutbox) is actually exercised.
+  // wiring (confirm -> takeBackEverything) is actually exercised.
   describe('clearing the sync list', () => {
     async function openOutboxWithOneQueuedSet() {
       onlineManager.setOnline(false);

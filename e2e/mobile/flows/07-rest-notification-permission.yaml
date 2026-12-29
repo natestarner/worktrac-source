@@ -45,7 +45,7 @@ name: The first rest timer asks to send notifications
 # no alert left for this flow to see), so the alert is not the check. The check is the symptom
 # from TestFlight: does Settings offer Notifications for Huddle at all? An app that never called
 # requestAuthorization has no such row.
-# A first set raises its "First Barbell Bench Press" card, and the app never asks over a
+# A person's very first set raises the "Your first set in Huddle!" card, and the app never asks over a
 # celebration, nor when it is dismissed (TestFlight 1.4 build 34: the alert crowded out a person's
 # very first set). Dismiss it, then log the same set again: it beats nothing, so no card, and THAT
 # rest is the one that asks.

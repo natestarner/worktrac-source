@@ -47,7 +47,7 @@ export default function ForgotPasswordPage() {
       await requestPasswordReset({ email: trimmedEmail });
       navigate('/reset-password', { state: { email: trimmedEmail } });
     } catch (err) {
-      setError(err.message || 'Could not send a reset code');
+      setError(err.message || "Couldn't send a reset code");
     } finally {
       setSubmitting(false);
     }

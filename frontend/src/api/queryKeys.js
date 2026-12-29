@@ -41,6 +41,8 @@ export const queryKeys = {
   aiConnectRequest: (request) => ['ai-connect-request', request],
   // Following a family routine on your own phone (phase 6): one running group (the Follow page's
   // live read, never kept once the page is gone), and the household's running groups (Join).
+  // What a pasted YouTube link would play (OwnExerciseVideoForm). Kept only while the form is open.
+  videoLookup: (link) => ['video-lookup', link],
   routineGroup: (groupKey) => ['routine-group', groupKey],
   liveRoutineGroups: () => ['routine-groups', 'live'],
 
@@ -60,11 +62,16 @@ export const queryKeys = {
   // Every person's list at once: a family routine is on everyone's list, so saving, deleting or
   // reordering a routine refreshes all of them (useRoutines' refetch).
   routinesForEveryone: () => ['routines'],
+  // A person's programs and what they did in each. The routines in them are in `routines`.
+  programs: (personId) => ['programs', personId],
+  programsForEveryone: () => ['programs'],
   // What the creator changed since this person's copy was made (the "updated this routine" sheet).
   routineUpdate: (personId, routineId) => ['routine-update', personId, routineId],
+  programUpdate: (personId, programId) => ['program-update', personId, programId],
   // A shared routine by its link's code (Duet loop 2): the same for everyone who opens it, so no
   // person or household in the key. Cached like any read, so a link opened once opens offline.
   sharedRoutine: (code) => ['shared-routine', code],
+  sharedProgram: (code) => ['shared-program', code],
   // Explore: the same for every signed-in login on every plan. Warmed for offline (offlineCacheWarm).
   gallery: () => ['gallery'],
   // One routine's report (phase 1d): times done, who, average length, each step over time. The

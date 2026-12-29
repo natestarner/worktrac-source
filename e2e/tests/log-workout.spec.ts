@@ -1,18 +1,18 @@
 import { Page, test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addWeightButton, dismissPrCelebration, logSetAt, pickExercise, prCelebration, setStepper, tapLogSet, logSetButton, searchFor, searchScreen, searchTrigger, searchField, showMyRoutines, workoutBar } from './support/exercises';
+import { STARTERS_HEADING, addWeightButton, intoNextWorkout, dismissPrCelebration, logSetAt, pickExercise, prCelebration, setStepper, tapLogSet, logSetButton, searchFor, searchScreen, searchTrigger, searchField, showMyRoutines, workoutBar } from './support/exercises';
 
 // Full golden-path smoke: register a new household, log the first-ever set (always celebrated),
 // confirm the celebration fires, then check every tab renders without error.
 test.describe('Log workout', () => {
   test('register, log a set, see PR celebration, browse all tabs', { tag: '@critical' }, async ({ page, request }) => {
     // Through the real sign-up screens: this is the @critical proof, on every lower deploy, that a
-    // new person can get from Create household into the app.
+    // new person can get from sign-up into the app.
     await registerHousehold(page, request, 'Nate', { throughScreens: true });
 
     // A fresh person's picker offers a few pictured starters, and search still reaches the rest.
     await expect(searchTrigger(page)).toBeVisible();
-    await expect(page.getByText('Start with one of these')).toBeVisible();
+    await expect(page.getByText(STARTERS_HEADING)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Push-up', exact: true })).toBeVisible();
     await pickExercise(page, 'Barbell Bench Press');
     await expect(logSetButton(page)).toBeVisible();
@@ -26,8 +26,8 @@ test.describe('Log workout', () => {
 
     await tapLogSet(page);
 
-    // A first-ever set always gets a card: the quiet "First Barbell Bench Press" once the server
-    // has confirmed it, or "New PR!" if the tap beat the summary (first-time-celebration.spec.ts).
+    // A person's very first set always gets a card: "Your first set in Huddle!" once the server has
+    // confirmed it, or "New PR!" if the tap beat the summary (first-time-celebration.spec.ts).
     await expect(prCelebration(page)).toBeVisible();
     await page.screenshot({ path: 'test-results/pr-celebration.png' });
     await prCelebration(page).click({ force: true }); // dismiss (scrim click)
@@ -126,19 +126,21 @@ test.describe('Log workout', () => {
   test('nudges a routine-less person to create one, opens New routine, and stays dismissed', async ({ page, request }) => {
     await registerHousehold(page, request, 'Nate');
 
-    await expect(page.getByText('create a routine')).toBeVisible();
-    await page.getByText('create a routine').click();
+    // Under the ready-made workouts, or in one line where Explore has none (log-shelf.spec.ts).
+    const ownRoutine = page.getByRole('button', { name: /^(make your own|create a) routine$/ });
+    await expect(ownRoutine).toBeVisible();
+    await ownRoutine.click();
     // Straight to New routine (#684), a full page with no tab bar, so it is left by browser Back.
     await expect(page).toHaveURL(/\/app\/routines\/new$/);
     await expect(page.getByPlaceholder('Routine name (e.g. Push Day)')).toBeVisible();
 
     await page.goBack();
-    await expect(page.getByText('create a routine')).toBeVisible();
+    await expect(ownRoutine).toBeVisible();
     await page.getByRole('button', { name: 'Dismiss' }).click();
-    await expect(page.getByText('create a routine')).not.toBeVisible();
+    await expect(ownRoutine).not.toBeVisible();
 
     await page.reload();
-    await expect(page.getByText('create a routine')).not.toBeVisible();
+    await expect(ownRoutine).not.toBeVisible();
   });
 
   test('shows reps instead of a weight/1RM calc for a bodyweight PR', async ({ page, request }) => {
@@ -155,10 +157,10 @@ test.describe('Log workout', () => {
     await expect(page.getByRole('textbox', { name: 'Added (lb)' })).toHaveCount(0);
 
     await tapLogSet(page);
-    // The first-ever set gets a card of its own (first-time-celebration.spec.ts); the record this
-    // test is about is the NEXT one, which beats it.
+    // The record this test is about is the next workout's, which beats it: a first workout is quiet.
     await expect(page.getByText(/^Set 1$/)).toBeVisible();
     await dismissPrCelebration(page);
+    await intoNextWorkout(page, 'Pull-up', 'BW×8');
 
     // A real bodyweight record -- Epley's 1RM collapses to a meaningless 0 at weight 0, so the
     // celebration shows the rep count instead. Scoped to the overlay: the Best card behind it names
@@ -167,7 +169,7 @@ test.describe('Log workout', () => {
     await page.getByRole('button', { name: 'Log set' }).click();
     await expect(page.getByText('New PR!')).toBeVisible();
     const celebration = page.getByRole('dialog');
-    await expect(celebration.getByText('10 reps')).toBeVisible();
+    await expect(celebration.locator('.pr-card-number')).toHaveText('10 reps');
     await expect(celebration.getByText('Bodyweight')).toBeVisible();
     await page.getByText('New PR!').click({ force: true }); // dismiss (scrim click)
 

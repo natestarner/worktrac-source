@@ -109,6 +109,7 @@ export function snapshotOf(run, offsetMs = 0) {
       ...(p.gaps?.length ? { gaps: p.gaps } : {}),
       freshWorkout: !!p.freshWorkout,
       away: !!p.away,
+      ...(p.program ? { program: p.program } : {}),
     })),
     log,
     undone,
@@ -138,7 +139,7 @@ export function snapshotPerson(snapshot, personId) {
 // the starter's phone named for them when they were picked, else a new one (joined without being
 // picked). Someone picked is there from where the starter's run has them (so a late join still
 // reviews the steps before it, from the log); someone who wasn't, from the step on screen.
-export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey, freshWorkout, timeZone = null, starterName, now }) {
+export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey, freshWorkout, timeZone = null, starterName, now, program = null }) {
   const picked = snapshotPerson(snapshot, personId);
   const run = {
     v: 1,
@@ -161,6 +162,8 @@ export function followerRunFrom({ snapshot, offsetMs, groupKey, personId, runKey
         freshWorkout: !!freshWorkout,
         from: picked ? picked.from : snapshot.seg,
         to: null,
+        // The program workout it counts as for them, which this phone's own review marks as done.
+        ...(program ? { program } : {}),
       },
     ],
     seg: snapshot.seg,

@@ -1,5 +1,5 @@
 import { formatRestTime } from './datetime';
-import { LoopWord, SECTION_NAMES, circuitName, countsSets, isLoose as onItsOwn, repeatsText, restAfterCircuit, restText as restWords, roundRestOf } from './timedSteps';
+import { LoopWord, SECTION_NAMES, circuitName, countsSets, isLoose as onItsOwn, repeatsText, restAfterCircuit, restText as restWords, roundRestOf, setsLabel } from './timedSteps';
 
 // The words for "Pat S. updated this routine": what changed on the routine a copy was made from
 // (RoutineUpdateDto, GET .../update). The server sends facts (a field, its value before and after); the
@@ -37,9 +37,10 @@ export function updateGroups(update, timed = true) {
   );
 }
 
-const ROUTINE_FIELDS = { name: 'Name', type: 'How it plays', rounds: 'Rounds', roundRest: 'Rest between rounds' };
+const ROUTINE_FIELDS = { name: 'Name', type: 'How it plays', rounds: 'Rounds', roundRest: 'Rest between rounds', cover: 'Cover photo' };
 
 function routineDetail({ field, from, to }) {
+  if (field === 'cover') return 'A new one.';
   if (field === 'type') return change(typeText(from), typeText(to));
   if (field === 'roundRest') return change(restText(from), restText(to));
   return change(from, to);
@@ -49,10 +50,10 @@ function typeText(type) {
   return type === 'timed' ? 'Timed' : 'Self-paced';
 }
 
-// Its settings on one line ("0:45 · Rest 0:15"), and a note, which can be long, and each alternative on
-// lines of their own.
+// Its settings on one line ("0:45 · Rest 0:15"), and its sets and reps, a note, which can be long, each
+// alternative and what is the exercise's own on lines of their own.
 function stepLines(details, circuits) {
-  const alone = (d) => d.field === 'note' || d.field.startsWith('alternative');
+  const alone = (d) => d.field === 'note' || d.field === 'targets' || d.field.startsWith('alternative') || d.field in EXERCISE_PARTS;
   const settings = details.filter((d) => !alone(d)).map((d) => (d.field === 'circuit' ? circuitDetail(d, circuits) : stepDetail(d))).filter(Boolean).join(' · ');
   return [settings, ...details.filter(alone).map(stepDetail)].filter(Boolean);
 }
@@ -60,14 +61,26 @@ function stepLines(details, circuits) {
 function stepDetail({ field, from, to }) {
   if (field === 'time') return from == null ? timeText(to) : change(timeText(from), timeText(to));
   if (field === 'rest') return from == null ? `Rest ${restText(to)}` : `Rest ${change(restText(from), restText(to))}`;
+  if (field === 'targets') return to == null ? 'No sets or reps now' : from == null ? targetsText(to) : change(targetsText(from), targetsText(to));
   if (field === 'section') return `In the ${(SECTION_NAMES[to] ?? SECTION_NAMES.main).toLowerCase()}`;
   if (field === 'position') return `Now step ${to}`;
   if (field === 'note') return to == null ? 'Note removed' : `Note: ${to}`;
   if (field === 'alternative') return to == null ? `Not an alternative now: ${from}` : `New alternative: ${to}`;
   if (field === 'alternativeKept') return `Not an alternative now: ${from}. You do this one, so it stays yours.`;
   if (field === 'alternativeNote') return to == null ? `${from}: note removed` : `${from}: ${to}`;
+  if (field === 'alternativeExercise') return EXERCISE_PARTS[to] && `${from}: ${EXERCISE_PARTS[to].changed.toLowerCase()}`;
+  if (field in EXERCISE_PARTS) return EXERCISE_PARTS[field][to == null ? 'gone' : from == null ? 'added' : 'changed'];
   return null;
 }
+
+// The exercise's own, which an update brings to one that came with the routine (ExerciseComparison.java). Its muscles
+// and how it is weighed are never none.
+const EXERCISE_PARTS = {
+  video: { added: 'New how-to video', changed: 'New how-to video', gone: 'How-to video removed' },
+  picture: { added: 'New picture', changed: 'New picture', gone: 'Picture removed' },
+  muscles: { changed: 'Muscles worked changed' },
+  loadType: { changed: 'How its weight is entered changed' },
+};
 
 // ## Circuits: { now, then }, the copy's and its original's, each { was, circuit, exercises, name, timed }
 
@@ -138,6 +151,13 @@ function circuitDetail({ from, to }, { now, then }) {
   return `In ${nameOf(after)}`;
 }
 
+// The server's "4x6-8", "3x12,10,8", "3x" or "x10" (PlanTarget#text) as the Target says it: "4 sets · 6–8 reps".
+function targetsText(text) {
+  const [sets, reps] = text.split('x');
+  const words = [Number(sets) > 0 && setsLabel(Number(sets)), reps && `${reps.split(',').map((r) => r.replace('-', '–') || '–').join(', ')} ${reps === '1' ? 'rep' : 'reps'}`];
+  return words.filter(Boolean).join(' · ');
+}
+
 function timeText(time) {
   return time === 'until_done' ? 'Until done' : formatRestTime(Number(time));
 }
@@ -147,6 +167,10 @@ function restText(rest) {
   return rest == null ? 'none' : formatRestTime(Number(rest));
 }
 
-function change(from, to) {
+export function change(from, to) {
   return `${from} \u2192 ${to}`;
+}
+
+export function possessive(name) {
+  return `${name}\u2019s`;
 }

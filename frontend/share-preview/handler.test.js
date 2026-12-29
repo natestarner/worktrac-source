@@ -62,6 +62,26 @@ describe('a shared link', () => {
     expect(meta(body, 'og:image')).toMatch(/preview\.jpg\?exercises=2&v=\w+$/);
   });
 
+  it('answers a program the same way, from its own address', async () => {
+    const routine = timed({ rounds: 10 });
+    const program = {
+      code: 'AbCdE12345',
+      name: 'Strong at Home',
+      timesAround: 3,
+      sharedBy: 'Huddle',
+      creator: { key: 'huddle', name: 'Huddle' },
+      workouts: [{ week: 1, routine: 0 }, { week: 2, routine: 0 }],
+      routines: [routine],
+    };
+    const fetch = answering(program);
+    const { body } = await createHandler(site, { fetch })('https://app.dev.huddle.fitness/p/AbCdE12345');
+    expect(fetch.mock.calls[0][0]).toBe('https://api.dev.huddle.fitness/api/shared-programs/AbCdE12345/preview');
+    expect(meta(body, 'og:title')).toBe('Strong at Home');
+    expect(meta(body, 'og:description')).toBe('6 weeks · 1 workout a week · About 20 min · By Huddle');
+    expect(meta(body, 'og:url')).toBe('https://app.dev.huddle.fitness/p/AbCdE12345');
+    expect(meta(body, 'og:image')).toMatch(/^https:\/\/api\.dev\.huddle\.fitness\/api\/shared-programs\/AbCdE12345\/preview\.jpg\?v=\w+$/);
+  });
+
   it('keeps a hostile name inside its tag', async () => {
     const name = `"><script>alert(1)</script> $& 'x'`;
     const { body } = await createHandler(site, { fetch: answering(timed({ name })) })(LINK);
@@ -88,7 +108,7 @@ describe('a shared link', () => {
 
   it("asks the API nothing for a path that isn't a link", async () => {
     const fetch = answering(timed());
-    for (const path of ['/r/', '/r/short', '/r/AbCdE12345/more', '/r/%E0', 'http://[', undefined]) {
+    for (const path of ['/r/', '/r/short', '/r/AbCdE12345/more', '/q/AbCdE12345', '/p/short', '/r/%E0', 'http://[', undefined]) {
       expect((await createHandler(site, { fetch })(path)).body).toBe(html);
     }
     expect(fetch).not.toHaveBeenCalled();

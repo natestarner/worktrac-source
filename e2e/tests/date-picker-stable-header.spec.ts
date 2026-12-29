@@ -46,7 +46,7 @@ test('paging months in the date picker never moves its header', async ({ page, r
   await pickExercise(page, 'Barbell Deadlift');
   await logSetAt(page, 315, 3);
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('button', { name: 'View options for Barbell Deadlift' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View progress for Barbell Deadlift' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Search by date' }).click();
   const picker = page.getByRole('dialog', { name: 'Choose a date' });

@@ -21,7 +21,7 @@ func plan(at: Double, active: String = "null", today: String = "[]", resting: St
       {"id":7,"name":"Sam","color":"#111111","weightStep":2.5,"secondsStep":5,"rest":true,"restTarget":90,"resting":\#(resting),"active":\#(activeJson),
        "workout":\#(workout),"lists":[{"title":"Recent","ids":[1,5]}],
        "numbers":{"1":{"last":[{"weight":95,"reps":5,"seconds":null,"at":null},{"weight":100,"reps":4,"seconds":null}],"today":\#(today),"then":5}},
-       "routines":[{"id":3,"name":"Legs","lastDone":null,"play":null,"steps":[
+       "routines":[{"id":3,"name":"Legs","lastDone":null,"nextIn":"Strong Start","programWorkoutId":41,"programWeek":5,"play":null,"steps":[
          {"stepId":11,"exerciseId":1,"name":"Squat","hold":false,"bodyweight":false,"target":null},
          {"stepId":12,"exerciseId":2,"name":"Plank","hold":true,"bodyweight":true,"target":"0:45"}]},
          {"id":4,"name":"Circuit","lastDone":null,"steps":[],"play":\#(circuit)}]},
@@ -68,9 +68,19 @@ small.finishTimed(7, saving: true, now: t0 + 90_000)
 check(tooBig(small).isEmpty, "and after a timed routine \(tooBig(small))")
 check(tooBig(WatchItem(key: "a", rev: Int(t0), login: "")).count == 1, "and this check can see one that doesn't")
 
+// Opened by the iPhone for a workout: the plan that says which lands a moment later (Nate, 2026-12-29: the list of
+// routines showed first).
+print("Watch: opened by the iPhone for a workout")
+check(WatchWorkout.waitsForPlan(openedAt: t0, now: t0 + 700, training: false), "waits for the plan instead of showing the list of routines")
+check(!WatchWorkout.waitsForPlan(openedAt: t0, now: t0 + 700, training: true), "shows the workout the moment it is here")
+check(WatchWorkout.waitsForPlan(openedAt: t0, now: t0 + 4_900, training: false) && !WatchWorkout.waitsForPlan(openedAt: t0, now: t0 + 5_000, training: false), "for five seconds and no longer")
+check(!WatchWorkout.waitsForPlan(openedAt: nil, now: t0, training: false), "never when they opened Huddle themselves")
+check(!WatchWorkout.waitsForPlan(openedAt: t0 + 60_000, now: t0, training: false), "nor on a clock that went backwards")
+
 print("Watch: a routine from start to finish")
 var w = fresh(plan(at: t0))
 check(w.person?.id == 7 && w.training.isEmpty, "opens on the person on the iPhone, nothing running")
+check(w.person?.routines.map(\.nextIn) == ["Strong Start", nil], "knows which routine is next in their program, and an older iPhone's plan has none")
 w.start(w.person!.routines[0], for: 7, now: t0 + 1000)
 check(w.draft(7) == .init(weight: 95, reps: 5, seconds: 30) && w.setNumber(7) == 1, "first set from last time's first")
 w.log(w.draft(7), for: 7, now: t0 + 2000)
@@ -80,6 +90,7 @@ check(w.rest(7, now: t0 + 93_000)!.isUp(t0 + 93_000), "and is up at the target")
 check(w.rest(7, now: t0 + 700_000) == nil, "and is forgotten after ten minutes")
 let logged = w.outbox.first { $0.set != nil }!
 check(logged.set?.routineRun?.stepId == 11 && logged.login == "1:2" && w.waiting == 1, "the set carries its step and sign-in")
+check(logged.set?.routineRun?.programWorkoutId == 41 && logged.set?.routineRun?.programWeek == 5, "and the program workout and week it was next as")
 w.undo(7)
 let undone = w.outbox.first { $0.set != nil }!
 check(undone.key == logged.key && undone.rev > logged.rev && undone.set!.undone && w.waiting == 0, "Undo is the same item, newer")
@@ -122,14 +133,15 @@ check(w.draft(7) == .init(weight: 100, reps: 10, seconds: 30), "a blank half com
 check(!w.isDone(7) && w.nextIndex(7) == 1, "one of two is not done, and Next still works")
 w.log(w.draft(7), for: 7, now: t0 + 2000)
 check(w.isDone(7), "two of two is")
-check(w.draft(7) == .init(weight: 100, reps: 4, seconds: 30), "a set past the target starts from last time")
+// Nate, 2026-12-29 ("Yep"): an extra set past the targets opens at the last target, as the iPhone's does.
+check(w.draft(7) == .init(weight: 100, reps: 10, seconds: 30), "a set past the targets opens at the last target, and its blank half still comes from last time")
 w.undo(7)
 check(!w.isDone(7) && w.draft(7).reps == 10, "Undo takes it back")
 w = fresh(aimed(sets: #"[{"id":"optimistic-x","stepId":11},{"id":"optimistic-y","stepId":12}]"#, active: "a"))
 check(w.draft(7).reps == 10, "a set logged on the iPhone counts, at its own step")
 let key = w.sets.last?.key ?? { w.log(w.draft(7), for: 7, now: t0 + 1000); return w.sets.last!.key }()
 w.take(aimed(sets: #"[{"id":"optimistic-x","stepId":11},{"id":"optimistic-\#(key)","stepId":11}]"#, active: "a"), login: "1:2", held: [], now: t0 + 2000)
-check(w.isDone(7) && w.draft(7).reps == 4, "and one logged here that the iPhone has taken counts once")
+check(w.isDone(7) && w.draft(7).reps == 10, "and one logged here that the iPhone has taken counts once")
 
 w = fresh(aimed(sets: "[]"))
 w.start(w.person!.routines[0], for: 7, now: t0)
@@ -143,7 +155,7 @@ w.go(to: 0, for: 7, now: t0 + 4000)
 w.undo(7)
 w.swap(to: 5, for: 7, now: t0 + 5000)
 check(w.setNumber(7) == 2 && w.goal(7) == 2 && w.rows(7)[0].sets == 1, "a set done before a swap still counts")
-check(w.draft(7) == .init(weight: 0, reps: 10, seconds: 30), "with the reps planned, never the weight")
+check(w.draft(7) == .init(weight: 0, reps: 10, seconds: 30, needsWeight: true), "with the reps planned, and its weight asked for: never the other exercise's")
 w.log(w.draft(7), for: 7, now: t0 + 6000)
 check(w.isDone(7) && w.rows(7)[0].isDone && w.nextIndex(7) == 1, "one of each is two of two")
 check(w.today(7, 1).count == 1 && w.today(7, 5).count == 1 && w.sets.last?.routineRun?.stepId == 11, "each under its own name, at the same step")
@@ -611,6 +623,65 @@ w.log(w.draft(7), for: 7, now: t0 + 4000)
 check(w.step(7)?.exerciseId == 1 && w.sets.last?.routineRun?.stepId == 11 && w.rows(7)[0].sets == 2 && w.outbox.contains { $0.routine?.swaps?.first?.exerciseId == 1 },
       "a set of it does, and counts at the step")
 
+// Nate, 2026-12-29 ("Yep"): a first-ever exercise on the Watch leaves the weight blank and asks, like the iPhone.
+// It used to open at 0, and "BW × 8" was one tap from being saved for a lat pulldown.
+print("Watch: an exercise never done before")
+w = fresh(plan(at: t0))
+w.pick(5, for: 7, now: t0 + 1000)
+var first = w.draft(7)
+check(first.needsWeight && first.shown(.weight) == "–" && first.reps == 8, "no weight is offered: it is asked for, and reps still start at 8")
+check(w.numbers(7, nil).needsWeight, "so Log set has nothing to log yet")
+check(first.said(hold: false) == "– × 8" && WatchWorkout.Draft(weight: 0, reps: 8, seconds: 30).said(hold: false) == "BW × 8", "and the dimmed screen never says BW for it")
+check(first.turned(.reps, by: 2, for: w.person!).needsWeight && first.turned(.reps, by: 2, for: w.person!).reps == 10, "setting the reps first still leaves the weight to give")
+check(!first.turned(.weight, by: 4, for: w.person!).needsWeight && first.turned(.weight, by: 4, for: w.person!).weight == 10, "the crown gives one, from 0")
+check(!first.turned(.weight, by: -1, for: w.person!).needsWeight && first.turned(.weight, by: -1, for: w.person!).weight == 0, "and a 0 turned to is a weight: bodyweight")
+var asked = WatchWorkout.Pad(.weight, from: first)
+check(asked.shown == "–" && asked.draft?.needsWeight == true, "the number pad opens on no number, and Done with nothing typed changes nothing")
+asked.press("0")
+check(asked.draft == .init(weight: 0, reps: 8, seconds: 30), "a typed 0 counts")
+var repsFirst = WatchWorkout.Pad(.reps, from: first)
+repsFirst.press("6")
+check(repsFirst.draft == .init(weight: 0, reps: 6, seconds: 30, needsWeight: true), "typed reps leave the weight to give")
+w.pick(2, for: 7, now: t0 + 2000)
+check(!w.draft(7).needsWeight, "a hold, or a bodyweight move, asks for none")
+w.pick(1, for: 7, now: t0 + 3000)
+check(!w.draft(7).needsWeight && w.draft(7).weight == 95, "and one done before starts from last time, as it did")
+first = try! JSONDecoder().decode(WatchWorkout.Draft.self, from: Data(#"{"weight":50,"reps":5,"seconds":30}"#.utf8))
+check(!first.needsWeight && first.weight == 50, "numbers stored by the app before this one still open")
+
+// Today's sets of a timed routine's round: what wasn't recorded is left out, as on the iPhone (formatSet.js). The
+// list said "BW × 0".
+print("Watch: a set with a number that wasn't recorded")
+func facts(_ json: String) -> WatchPlan.SetFacts { try! JSONDecoder().decode(WatchPlan.SetFacts.self, from: Data(json.utf8)) }
+check(Say.set(facts(#"{"weight":0,"reps":0,"seconds":null,"noWeight":true,"noReps":true,"took":40}"#), unit: "lb") == "0:40", "only the time it took")
+check(Say.set(facts(#"{"weight":35,"reps":0,"seconds":null,"noReps":true,"took":40}"#), unit: "lb") == "35 lb · 0:40", "the weight and the time")
+check(Say.set(facts(#"{"weight":0,"reps":12,"seconds":null,"noWeight":true,"took":40}"#), unit: "kg") == "12 reps · 0:40", "the reps and the time, and no BW for a weight nobody knows")
+check(Say.set(facts(#"{"weight":0,"reps":1,"seconds":null,"noWeight":true}"#), unit: "lb") == "1 rep", "one rep is one rep")
+check(Say.set(facts(#"{"weight":0,"reps":0,"seconds":null,"noWeight":true,"noReps":true}"#), unit: "lb") == "–", "nothing at all is a dash, never BW × 0")
+check(Say.set(facts(#"{"weight":95,"reps":5,"seconds":null}"#), unit: "lb") == "95 × 5" && Say.set(facts(#"{"weight":0,"reps":12,"seconds":null}"#), unit: "lb") == "BW × 12"
+    && Say.set(facts(#"{"weight":0,"reps":0,"seconds":45}"#), unit: "lb") == "0:45", "every other set reads as it did, and so does all of an older iPhone app's plan")
+// And such a set is never what the next one starts from: each number from today's latest set that has it.
+func neverDone(today: String) -> WatchWorkout {
+    let json = String(data: try! JSONEncoder().encode(plan(at: t0, today: today)), encoding: .utf8)!
+    var tree = try! JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any]
+    var people = tree["people"] as! [[String: Any]]
+    var numbers = people[0]["numbers"] as! [String: [String: Any]]
+    numbers["1"]!["last"] = [[String: Any]]()
+    people[0]["numbers"] = numbers
+    tree["people"] = people
+    var workout = fresh(try! JSONDecoder().decode(WatchPlan.self, from: JSONSerialization.data(withJSONObject: tree)))
+    workout.pick(1, for: 7, now: t0 + 60_000)
+    return workout
+}
+w = neverDone(today: #"[{"weight":95,"reps":5,"seconds":null,"at":\#(t0 + 1000)},{"weight":0,"reps":0,"seconds":null,"at":\#(t0 + 2000),"noWeight":true,"noReps":true,"took":40}]"#)
+check(w.draft(7) == .init(weight: 95, reps: 5, seconds: 30), "the next set starts from today's latest set that has numbers")
+w = neverDone(today: #"[{"weight":0,"reps":12,"seconds":null,"at":\#(t0 + 1000),"noWeight":true,"took":40}]"#)
+check(w.draft(7) == .init(weight: 0, reps: 12, seconds: 30, needsWeight: true), "its reps if those were recorded, and the weight is asked for")
+w = neverDone(today: #"[{"weight":0,"reps":0,"seconds":null,"at":\#(t0 + 1000),"noWeight":true,"noReps":true,"took":40}]"#)
+check(w.draft(7) == .init(weight: 0, reps: 8, seconds: 30, needsWeight: true), "with none recorded, reps are 8 and the weight is asked for")
+w = neverDone(today: #"[{"weight":0,"reps":0,"seconds":null,"at":\#(t0 + 1000)}]"#)
+check(w.draft(7) == .init(weight: 0, reps: 0, seconds: 30), "an older iPhone app marks none, and the set starts as it did")
+
 print("Watch: no routine")
 w = fresh(plan(at: t0))
 w.pick(1, for: 7, now: t0 + 1000)
@@ -694,6 +765,28 @@ check(saved[1].clockTimed == true && saved[2].repsNotRecorded == true && saved[2
 check(saved[0].key.hasPrefix("review-") && saved[0].key.hasSuffix("-0") && saved[0].loggedAt == t0 + 40_000 && saved[0].routineRun?.stepId == 21, "each under the review's key, when it ended")
 check(saved.allSatisfy { $0.timeZone == "America/New_York" }, "each where the routine was started")
 check(w.training.isEmpty && w.outbox.contains { $0.finish != nil } && w.outbox.contains { $0.routine?.ended != nil }, "and the workout is over")
+
+// Nate, 2026-12-29: numbers changed in the iPhone's review were lost when Save was tapped on the Watch.
+print("Watch: Save after the review was changed on the iPhone")
+do {
+    let edited = circuit
+        .replacingOccurrences(of: #""name":"Push-up","#, with: #""name":"Push-up","off":true,"#)
+        .replacingOccurrences(of: #""name":"Plank","#, with: #""name":"Plank","timeSet":true,"#)
+        .replacingOccurrences(of: #""name":"Bench","#, with: #""name":"Bench","on":true,"#)
+    check(edited != circuit, "the plan in this test has the three steps")
+    let over = #"{"play":\#(edited),"state":{"seg":4,"segStartedAt":\#(Int(t0 + 90_000)),"pausedAt":null,"extra":0,"startedAt":\#(Int(t0)),"pausedMs":0,"lastActionAt":\#(Int(t0 + 95_000)),"over":true,"endedAt":\#(Int(t0 + 95_000)),"results":{"0":{"seconds":30,"skipped":false,"endedAt":\#(Int(t0 + 40_000)),"clockTimed":false,"saved":false},"1":{"seconds":22,"skipped":false,"endedAt":\#(Int(t0 + 90_000)),"clockTimed":true,"saved":false},"2":{"seconds":null,"skipped":true,"endedAt":\#(Int(t0 + 95_000)),"clockTimed":false,"saved":false}},"undone":{}}}"#
+    w = fresh(plan(at: t0 + 96_000, active: "a", timed: over))
+    w.finishTimed(7, saving: true, now: t0 + 100_000)
+    let kept = w.outbox.compactMap(\.set)
+    check(kept.map(\.exerciseId) == [2, 3], "a round turned off isn't saved, and one turned on is")
+    check(kept.first?.durationSeconds == 30 && kept.first?.clockTimed == true, "a hold's time set in the review is the one saved, not the clock's")
+    check(kept.last?.loggedAt == t0 + 95_000 && kept.last?.elapsedSeconds == nil && kept.last?.key.hasSuffix("-2") == true, "one turned on is saved as a round nobody timed")
+    let plain = over.replacingOccurrences(of: edited, with: circuit)
+    w = fresh(plan(at: t0 + 96_000, active: "a", timed: plain))
+    w.finishTimed(7, saving: true, now: t0 + 100_000)
+    let usual = w.outbox.compactMap(\.set)
+    check(usual.map(\.exerciseId) == [9, 2] && usual.last?.durationSeconds == 22, "with nothing changed it saves what was done, as before")
+}
 
 let state = #"{"play":\#(circuit),"state":{"seg":3,"segStartedAt":\#(Int(t0 + 60_000)),"pausedAt":null,"extra":0,"startedAt":\#(Int(t0)),"pausedMs":0,"lastActionAt":\#(Int(t0 + 40_000)),"over":false,"endedAt":null,"results":{"0":{"seconds":30,"skipped":false,"endedAt":\#(Int(t0 + 40_000)),"clockTimed":false,"saved":true}},"undone":{}}}"#
 w = fresh(plan(at: t0 + 61_000, active: "a", timed: state))

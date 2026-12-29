@@ -166,6 +166,7 @@ a rule section you can't find in the rule means that file too.
 | **Degraded-conditions contract (all code)** | `resilience.md` | `resilience.md` |
 | Backend-wide (person scoping, `Clock`, error handling), who may do what | `backend-core.md`, `backend-access.md` | `backend-reference.md` |
 | Workout data model, exercise library, routines | `workout-data-model.md`, `exercise-library.md`, `routines.md` | `data-model.md`, `data-model-reference.md` |
+| Programs: routines over several weeks (what's next, what counts) | `programs.md` | `programs.md` |
 | CSV/Excel import & export (round trip, dedup, undo) | `workout-data-model.md` | `import-export.md` |
 | Registration, email, tokens, invites | `registration-and-email.md`, `auth-sessions.md` | `registration-reference.md` |
 | Member logins, Apple / Google sign-in | `member-access.md`, `social-sign-in.md` | `member-access-reference.md`, `social-sign-in-reference.md` |
@@ -178,6 +179,7 @@ a rule section you can't find in the rule means that file too.
 | Offline mode & the durable outbox | `offline-internals.md` | `offline-mode.md`, `offline-reference.md` |
 | Log screen, records, picker, timed player | `log-screen.md`, `log-entry.md`, `log-records.md`, `exercise-picker.md`, `timed-player.md` | `log-screen.md` |
 | Trends & stats (bodyweight lifts, ranges, chart rules) | `trends.md` | `trends.md`, `trends-reference.md` |
+| The Family page (what counts as together, nobody ranked, who gets it) | `family-page.md` | `family-page.md` |
 | Billing, plans & entitlement (Stripe, App Store, the four tiers) | `billing.md` | `billing.md`, `billing-reference.md` |
 | AI connector (Claude/ChatGPT over MCP, its OAuth, the sharing rule) | `ai-connector.md` | `ai-connector.md` |
 | Coaching tiers (Pro now, Team next): roles, client privacy, vocabulary | `coaching.md` | `coaching-reference.md` |
@@ -201,6 +203,7 @@ Route new documentation to the **narrowest** place that fits:
 | An invariant a future change must not break | One or two lines in the matching `.claude/rules/*.md`, with `paths:` frontmatter; the story goes in its `*-reference.md` |
 | Narrative, rationale, or design discussion | `docs/architecture/` |
 | A post-mortem for a bug that was hard to find | A new `docs/incidents/YYYY-MM-DD-slug.md` + a row in its `README.md` |
+| Something Nate decided | A test, in the PR that builds it, that fails when the decision is undone: break it once to see. A look or a tone no test can judge is a row in `docs/brand/standard.md`, "Decided" |
 | A rule that genuinely applies to **every** task | Here — and only then |
 
 **Never paste subsystem detail back into this file.** Every rule file must carry `paths:` frontmatter,

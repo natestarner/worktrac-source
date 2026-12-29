@@ -59,30 +59,29 @@ forEachConnectivityMode<void>('previewing a search result shows its muscles with
 });
 
 test.describe('previewing an exercise from elsewhere', () => {
-  test('History’s per-exercise menu opens its muscles', async ({ page, request }) => {
+  test('an exercise on History leads to its muscles', async ({ page, request }) => {
     await registerHousehold(page, request, 'Dingle');
     await pickExercise(page, EXERCISE);
     await logSetAt(page, 135, 5);
     await page.getByRole('link', { name: 'History' }).click();
 
-    await page.getByRole('button', { name: `View options for ${EXERCISE}` }).first().click();
-    await page.getByRole('button', { name: 'About this exercise' }).click();
+    await page.getByRole('button', { name: `View progress for ${EXERCISE}` }).first().click();
+    await page.getByRole('button', { name: 'Muscles and video' }).click();
 
-    // The menu gives way to the sheet: one dialog at a time.
     const sheet = page.getByRole('dialog', { name: EXERCISE });
     await expect(sheet).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await expectBenchMuscles(sheet);
   });
 
-  test('PRs’ per-exercise menu opens its muscles', async ({ page, request }) => {
+  test('an exercise on PRs leads to its muscles', async ({ page, request }) => {
     await registerHousehold(page, request, 'Cobh');
     await pickExercise(page, EXERCISE);
     await logSetAt(page, 135, 5);
     await page.getByRole('link', { name: 'PRs' }).click();
 
     await page.getByTestId('pr-row').filter({ hasText: EXERCISE }).first().click();
-    await page.getByRole('button', { name: 'About this exercise' }).click();
+    await page.getByRole('button', { name: 'Muscles and video' }).click();
 
     const sheet = page.getByRole('dialog', { name: EXERCISE });
     await expect(sheet).toBeVisible();

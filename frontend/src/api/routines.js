@@ -1,7 +1,10 @@
 import { apiClient } from './client';
 
+// The routines that live inside this person's programs come too, after the list (`programId` set), so
+// everything that finds a routine by id finds those. What draws a LIST reads useRoutines' `routines`, which
+// leaves them out.
 export function listRoutines(personId) {
-  return apiClient.get(`/api/people/${personId}/routines`);
+  return apiClient.get(`/api/people/${personId}/routines?programs=true`);
 }
 
 // ⚠️ `exercises` is the WHOLE TRUTH about the routine, targets included. The server rebuilds the
@@ -11,6 +14,8 @@ export function listRoutines(personId) {
 //
 // Each entry: { id?, exerciseId, targetWeight?, targetReps?, targetUnit?, targetSets?, targetSetCount? }. `targetSets` (V176) is
 // every round's target where they differ, [] where they don't; left out, the server keeps what it has.
+// `targetRepsMax` (V221), on an entry and on each of its sets, is the top of a range of reps, 0 for one number; left
+// out, the server keeps the range it has unless the reps under it changed.
 // `targetSetCount` (V180) is a self-paced routine's number of sets, 0 for none; left out, the same.
 // `id` (phase 1d) is the step's own id when
 // it already exists, so a reorder keeps each step's identity; omit it for a new step.

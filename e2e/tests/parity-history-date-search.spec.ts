@@ -37,7 +37,7 @@ function longDay(d: Date) {
   return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 }
 
-const rowFor = (page: Page, exercise: string) => page.getByRole('button', { name: `View options for ${exercise}` });
+const rowFor = (page: Page, exercise: string) => page.getByRole('button', { name: `View progress for ${exercise}` });
 
 forEachConnectivityMode<{ day: Date }>('History can be searched by date', {
   setup: async (page, request) => {

@@ -2,6 +2,8 @@
 paths:
   - "backend/src/main/java/com/worktrac/backend/routine/**"
   - "backend/src/main/java/com/worktrac/backend/explore/**"
+  - "backend/src/main/java/com/worktrac/backend/cover/**"
+  - "frontend/src/components/covers/**"
   - "frontend/src/components/routines/**"
   - "frontend/share-preview/**"
   - "frontend/src/utils/timedSteps*"
@@ -44,11 +46,18 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **Rows are occurrences with their own keys**, never exercise ids; keys are never reused.
 - **Targets ride along on every save**, or a rename wipes them. On a self-paced routine they are one
   quiet "Your targets: Add" row until asked for (`splitTargets`, `listLength`).
+- **A range of reps** (V221, `target_reps_max`, "6 to 8") is the reps plus a top, null for one number. A save without
+  the field keeps it while the reps stay the same (`TargetValues#over`). `StepTargets.jsx` is the one set of boxes.
+- A step's note and hold time show on Log in a self-paced routine too, not only in the player.
 - **Look exercises up with the CATALOG row winning** over the person's list, which has no picture or
   muscles.
 - The add screen adds in the order ticked and doesn't take focus. Builder screens hide the chrome.
 - `api/routines.js#routineBody` names every field sent: add new ones there.
 - Equipment is read from the name (`utils/exerciseEquipment.js`).
+- **"Save as a routine" only fills the draft** (`workoutDraft.js`, `useSaveAsRoutine`; the end-workout card and a
+  workout's ⋯ in History). Sets are kept; the weights only while the draft is Timed; reps never. It opens in every mode: Save is the gated part.
+- **"Do it again"** (`lastWorkout.js`, `DoItAgainPage.jsx`, `/app/log/again/<session>`) is the same draft, drawn as a
+  routine that isn't saved yet. Start saves it online (`createRoutine` can't replay), then starts the saved one.
 - **Replace** puts another exercise in a step's place (`routineDraft.js#replaceRowExercise`): a new step to the server, so
   nobody else's target or choice comes along; the person's own carry as to an alternative.
 - Toasts drop in at the top (`.toast`), clear of the bar. Feedback inside a sheet is a line, never a toast.
@@ -124,15 +133,14 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **Null in a request means "leave it"** (`family`, `routineType`, rounds, sections): older builds
   don't send them. With no type sent, never write step settings.
 - **`RoutineTargets` is the one writer of `routine_step_targets`**, the one home for targets. Of the
-  old `routine_exercises` columns only `target_reps` lives, as a family step's `sharedReps`. Nothing
+  old `routine_exercises` columns only `target_reps` lives, as the first set of the plan (below). Nothing
   touches another person's row.
 - **A different target per round: `routine_step_target_sets` (V176) holds rounds 2 and up**, round 1 stays
   on the target row. `targetSets` null in a save keeps them (older apps), unless that step's one target
   changed; `[]` clears them. Read `data-model-reference.md`, "A different target each round".
 - **A self-paced target has a number of sets: `routine_step_targets.set_count` (V180), 1 to 20.** In a save,
   `targetSetCount` null keeps it (older apps) and 0 clears it. Sets 2 and up use the V176 rows. A set is a
-  goal, never a step: Next works at any count. **`timedSteps.js#stepTarget` is the one reader**, own
-  targets only.
+  goal, never a step: Next works at any count. **`timedSteps.js#stepTarget` is the one reader.**
 - **Two routine writes queue offline: `KEEP_STEP_CHOICE` and `RAISE_TARGET`** (a suggested weight taken, or its Undo). Both
   answer 204 for a step that has gone. A raise moves a target only if it still reads `from`, and never makes one.
 - **`people.suggest_weights` (V197) null means nobody chose**: on, except for a trainer's client. `PersonService#suggestsWeights`
@@ -151,8 +159,14 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **A target is per exercise** (`routine_step_targets.exercise_id`, V184; null: the step's own). With none for a
   chosen exercise, sets and reps carry, **weight never**, reps never between a hold and reps.
 - **`utils/stepAlternatives.js` is the only place that puts a choice on a step.** Screens that run a routine read
-  `stepAsDone` / `routineAsDone`; the builder reads `writtenStep`. The DTO's old fields stay the step's own.
-- The DTO shows a person's own target, else on a family routine `sharedReps` (its maker's), never a weight.
+  `stepAsDone` / `routineAsDone`; the builder reads `writtenStep`. An alternative's note replaces the step's (`noteFor`).
+  The DTO's old fields stay the step's own.
+- **The routine's own sets and reps are its PLAN** (`PlanTarget`, V226; a program week's, V227), never a weight. They
+  follow the maker's targets at a SAVE of the routine, never a raise or `saveTargets`. Read "A plan's sets and reps" in
+  `data-model-reference.md` before touching them.
+- **`utils/planTargets.js` is the only place a plan becomes a Target.** Own reps win whole; Log opens at last time, or
+  at the plan's reps the first time; the review never fills them in; nothing raises them (Nate, 2026-12-28).
+- The DTO's old target fields are the person's own, else on a family routine the plan's first reps, for older apps.
 - Sharing places a row on every other list; unsharing deletes them. `person_id` is a soft reference, so
   `PersonService.remove` cleans up targets and positions. `created_by_user_id` is cleared before a
   login is deleted.
@@ -189,9 +203,10 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - Starting a timed routine starts or joins the workout (`START_WORKOUT`). Discard ends it only if the
   routine opened it and nothing is in it.
 - **Weight and reps come ONLY from the person's OWN target**, never their last set, another person's
-  target or the creator's reps.
+  target or the plan's reps, which the player shows (`target.plan`) and the review still asks for.
 - **An unknown number is marked, never required**: `weightNotRecorded` / `repsNotRecorded`, never a
-  plain 0.
+  plain 0. **Only an unknown weight is asked for** (`lineNeeds`): where just reps are missing the line shows the timer's
+  time and an optional "Add reps", and nothing counts it as missing (Nate, 2026-12-29).
 - Each write is keyed `review-<runKey>-<step>`. A review is never saved without the person.
 
 ## Following on your own phone
@@ -205,6 +220,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 
 ## Sharing by link and Explore
 
+A program's sharing is `programs.md`; both use the same parts.
+
 - A link is `share_code`: 10 random characters from `SecureRandom`. Stopping clears it; sharing again
   makes a new one. The URL comes from the server.
 - **Who may share: `RoutineService#mayShare`** (`canShare`), enforced server-side. Not a routine a
@@ -213,12 +230,24 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **A dead link is always a 404**, never a 403.
 - **Add makes one copy, never a second** (`alreadyHad`). `source_*` ids are not foreign keys. Unknown
   exercises go through `ExerciseService.add`.
+- **Add never asks who for** (Nate, 2026-12-29): it is the person on screen, named on the button, so a shared page
+  STAYS on a person switch (`AppShell.jsx`). "Share with family" (`ShareAfterAdding`) shows only right after adding
+  (`state.justAdded`), by the builder's Family rule (`canShareWithFamily`).
 - `routines.version` moves only when CONTENT changes (`contentOf`).
 - **Updates to a copy are the person's choice, never automatic** (`RoutineUpdateService`). The list and
   the update share one matching (`RoutineChanges`); kept steps keep their rows. `updateAvailable` is
   filled only by the list, and `RoutineLinks` is the one "is it live" rule.
 - **`/r/*` is routed to the preview function only by the deploy step** (`frontend/share-preview/`),
   never in `staticwebapp.config.json`: without the function every shared link would 404.
+- **An exercise's picture, muscles, load type and video travel too**, at Add and by update (`SharedExercises`;
+  `exercise-library.md`). The shared page shows no video: it comes with adding it.
+- **Sharing off for a household** (`accounts.sharing_off`, V231, set by an admin) is part of `RoutineLinks`, `mayShare` and
+  `ProgramService.canShare`. Copies stay. "Report this routine" is on every shared page but your own (`ReportLink`).
 - Explore shows only live routines the configured Huddle login made and an admin switched on; unset
   hides it.
+- **Cover photos** (`cover/`, V232-V234; Nate, Dec 28): framed ONCE for card and page. The photo is kept whole and
+  `Framing` is a point and a zoom, one row per place, falling back to `ALL`: a place's own framing needs no new upload,
+  column or crop. Always 16:9 (`utils/coverPhoto.js`). A `creator_photos` row never changes: a new photo or framing is
+  a new row, so a copy keeps its own until "Update my copy". A copy's gallery row is never `shown`, and its link gives out
+  no photo. Removing one takes it from nobody. Story: `data-model-reference.md`, "Cover photos".
 - Public reads, previews and Add are rate-limited (429), each with its own budget.

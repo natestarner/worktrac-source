@@ -340,7 +340,7 @@ type below is **Linked to the user**, purpose **App Functionality** unless noted
 |---|---|---|
 | Contact Info | Email Address | Sign-in, confirmation codes, invitations |
 | Contact Info | Name | The names of the people in a household |
-| Health & Fitness | Fitness | Workouts: exercises, sets, reps, weights, times |
+| Health & Fitness | Fitness | Workouts: exercises, sets, reps, weights, times. Purposes: App Functionality, **Analytics** from 2.6 (the admin portal's count of exercises people add themselves; Apple's word for "plan new features") |
 | Health & Fitness | Health | Bodyweight check-ins |
 | User Content | Other User Content | Workout and check-in notes |
 | User Content | Customer Support | Contact Us messages |

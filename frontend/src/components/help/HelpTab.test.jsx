@@ -40,6 +40,7 @@ const SECTION_IDS = [
   'history',
   'prs',
   'trends',
+  'family',
   'personal',
   'body-weight',
   'settings',
@@ -224,7 +225,7 @@ describe('HelpTab timed routines', () => {
     renderHelp('#routines');
     expect(screen.getByRole('heading', { name: 'Timed routines' })).toBeInTheDocument();
     expect(screen.getByText(/There is no rest after the last step/)).toBeInTheDocument();
-    expect(screen.getByText(/you see a dash, never anyone\s+else.s\s+numbers/)).toBeInTheDocument();
+    expect(screen.getByText(/you see the ones planned in the routine, or a dash\s+where none are, and never anyone else.s weight/)).toBeInTheDocument();
     expect(screen.getByText(/one clock runs for everyone/)).toBeInTheDocument();
     expect(screen.getByText(/keeps going in the mini player at the bottom of every page/)).toBeInTheDocument();
     expect(screen.getByText(/Countdown you skipped, or any step left in its first 5 seconds, counts as skipped/)).toBeInTheDocument();
@@ -246,6 +247,19 @@ describe('HelpTab timed routines', () => {
 // Duet loop 5 (N18, round 2): the sections fold, so a deep link has to OPEN its section, not just
 // scroll -- including a router link followed while Help is already on screen (a chart's "?" sheet
 // linking to /app/help#trends), which mounts nothing new.
+describe('HelpTab programs', () => {
+  it('explains them only to a household that has them, and reminders only in the app', () => {
+    authState.value = { client: null, account: {} };
+    const { unmount } = renderHelp();
+    expect(screen.queryByRole('heading', { name: 'Programs' })).toBeNull();
+    unmount();
+    authState.value = { client: null, account: { earlyAccess: ['programs'] } };
+    renderHelp();
+    expect(screen.getByRole('heading', { name: 'Programs', hidden: true })).toBeInTheDocument();
+    expect(screen.queryByText('Reminders:')).toBeNull();
+  });
+});
+
 describe('HelpTab deep links open their section', () => {
   beforeEach(() => {
     useUI.mockReturnValue({ startTour: vi.fn() });

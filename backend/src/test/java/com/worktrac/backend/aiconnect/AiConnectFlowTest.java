@@ -545,6 +545,26 @@ class AiConnectFlowTest extends AbstractIntegrationTest {
                 Map.of("person", samPersonId, "exercise_id", exerciseId)).at("/result/isError").asBoolean()).isTrue();
     }
 
+    // Kept out while the Claude directory's review is open (2026-12-28): what a household links to is not Huddle's.
+    @Test
+    void aHouseholdsOwnHowToVideoIsNeverSent() throws Exception {
+        long own = createExercise("Zorp Lunge");
+        long library = jdbcTemplate.queryForObject("SELECT TOP(1) id FROM exercises WHERE account_id IS NULL ORDER BY id", Long.class);
+        jdbcTemplate.update("DELETE FROM exercise_videos WHERE exercise_id IN (?, ?)", own, library);
+        for (long exerciseId : List.of(own, library)) {
+            jdbcTemplate.update("INSERT INTO exercise_videos (exercise_id, provider, video_id, source_label) VALUES (?, 'youtube', 'aqz-KE-bpKQ', 'Jess Moreno')",
+                    exerciseId);
+        }
+        Tokens tokens = connect(ownerToken, List.of(natePersonId));
+
+        String theirs = callTool(tokens.access, "get_exercise_detail", Map.of("person", natePersonId, "exercise_id", own)).toString();
+        assertThat(theirs).contains("Zorp Lunge").doesNotContain("aqz-KE-bpKQ", "Jess Moreno");
+        assertThat(callTool(tokens.access, "search_exercises", Map.of("text", "Zorp Lunge")).toString())
+                .contains("Zorp Lunge").doesNotContain("aqz-KE-bpKQ");
+        assertThat(callTool(tokens.access, "get_exercise_detail", Map.of("person", natePersonId, "exercise_id", library)).toString())
+                .contains("aqz-KE-bpKQ");
+    }
+
     @Test
     void searchFindsByNameAndNarrowsToAPersonsFavourites() throws Exception {
         long liked = createExercise("Zorp Fly");

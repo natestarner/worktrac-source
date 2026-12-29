@@ -150,34 +150,33 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
 
     boolean existsByExercise_Id(Long exerciseId);
 
-    // "Has anyone OTHER than this person logged against this exercise?" -- the question that
-    // decides whether a rename would relabel somebody else's history.
-    //
-    // Derived rather than a @Query so the person comparison stays visible in the name. `Not` on a
-    // nested path is exactly `person_id <> ?`, and person_id is NOT NULL, so there is no
-    // three-valued-logic surprise here.
-    boolean existsByExercise_IdAndPerson_IdNot(Long exerciseId, Long personId);
-
     /**
-     * The same question as {@link #existsByExercise_IdAndPerson_IdNot}, asked about MANY exercises
-     * at once: which of these has somebody OTHER than this person logged against?
+     * "Has anyone OTHER than this person logged against this exercise?" -- the question that decides
+     * whether a rename would relabel somebody else's history. Asked about MANY exercises at once: which of
+     * these has somebody else logged against?
      *
-     * <p>⚠️ ONE QUERY PER LIST CALL, NEVER PER ROW. The single-row form above is right on the
+     * <p>⚠️ ONE QUERY PER LIST CALL, NEVER PER ROW. {@link #isUsedByAnotherPerson} is right on the
      * rename write path, where there is exactly one exercise to ask about. Calling it while mapping
      * a list is an N+1 across the whole catalog, which is why this exists.
      *
-     * <p>Callers pass only the household's OWN exercise ids — a global (preloaded) exercise is
-     * never renamable by anyone, so including the ~200 of them would grow the IN clause for
-     * answers nothing reads. Callers must also short-circuit on an empty collection rather than
-     * issuing an empty IN.
+     * <p>⚠️ It looks only at the people of the exercise's own household, the only ones who can log it.
+     * Without that the answer is the same, but no index leads with exercise_id, so it read every household's
+     * sets, each time a member opened their exercise list (0.6 s on lower). Held by StatsCostTest.
      *
-     * <p>{@code person_id} is NOT NULL, so {@code <>} has no three-valued-logic surprise here —
-     * same note as the single-row form.
+     * <p>Callers pass only the household's OWN exercise ids — a global (preloaded) exercise is
+     * never renamable by anyone, belongs to no household, and is never in the answer. Callers must also
+     * short-circuit on an empty collection rather than issuing an empty IN.
+     *
+     * <p>{@code person_id} is NOT NULL, so {@code <>} has no three-valued-logic surprise here.
      */
-    @Query("SELECT DISTINCT ws.exercise.id FROM WorkoutSet ws "
-            + "WHERE ws.exercise.id IN :exerciseIds AND ws.person.id <> :personId")
+    @Query("SELECT e.id FROM Exercise e WHERE e.id IN :exerciseIds AND EXISTS (SELECT 1 FROM WorkoutSet ws "
+            + "WHERE ws.exercise = e AND ws.person.id <> :personId AND ws.person.account = e.account)")
     List<Long> findIdsUsedByAnotherPerson(@Param("exerciseIds") Collection<Long> exerciseIds,
                                           @Param("personId") Long personId);
+
+    default boolean isUsedByAnotherPerson(Long exerciseId, Long personId) {
+        return !findIdsUsedByAnotherPerson(List.of(exerciseId), personId).isEmpty();
+    }
 
     // Admin-only: [accountId, count] pairs across ALL accounts, consumed only by AdminService.
     @Query("SELECT ws.session.person.account.id, COUNT(ws) FROM WorkoutSet ws GROUP BY ws.session.person.account.id")

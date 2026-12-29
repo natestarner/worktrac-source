@@ -8,6 +8,7 @@ import com.worktrac.backend.identity.UserIdentityRepository;
 import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.MembershipInviteRepository;
 import com.worktrac.backend.registrationaudit.RegistrationEventRepository;
+import com.worktrac.backend.program.ProgramRepository;
 import com.worktrac.backend.routine.RoutineRepository;
 import com.worktrac.backend.user.User;
 import com.worktrac.backend.user.UserRepository;
@@ -50,6 +51,7 @@ public class LoginDeletionService {
     private final AccountMembershipRepository membershipRepository;
     private final MembershipInviteRepository inviteRepository;
     private final RoutineRepository routineRepository;
+    private final ProgramRepository programRepository;
     private final ContactMessageRepository contactMessageRepository;
     private final ImportBatchRepository importBatchRepository;
     private final UserIdentityRepository identityRepository;
@@ -62,7 +64,7 @@ public class LoginDeletionService {
     public LoginDeletionService(UserRepository userRepository,
                                 AccountMembershipRepository membershipRepository,
                                 MembershipInviteRepository inviteRepository,
-                                RoutineRepository routineRepository,
+                                RoutineRepository routineRepository, ProgramRepository programRepository,
                                 ContactMessageRepository contactMessageRepository,
                                 ImportBatchRepository importBatchRepository,
                                 UserIdentityRepository identityRepository,
@@ -75,6 +77,7 @@ public class LoginDeletionService {
         this.membershipRepository = membershipRepository;
         this.inviteRepository = inviteRepository;
         this.routineRepository = routineRepository;
+        this.programRepository = programRepository;
         this.contactMessageRepository = contactMessageRepository;
         this.importBatchRepository = importBatchRepository;
         this.identityRepository = identityRepository;
@@ -135,6 +138,7 @@ public class LoginDeletionService {
         aiConnectStore.deleteForUser(userId);
         inviteRepository.clearInvitedByForUsers(List.of(userId));
         routineRepository.clearCreatorForUsers(List.of(userId));
+        programRepository.clearCreatorForUsers(List.of(userId));
         contactMessageRepository.detachUser(userId);
         importBatchRepository.detachCreator(userId);
         // Explicitly, though the FK cascades: a managed identity row loaded earlier in the same

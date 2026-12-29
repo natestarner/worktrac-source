@@ -4,10 +4,12 @@ import { renderWithQuery } from '../../test/queryWrapper';
 import ShareSheet from './ShareSheet';
 import { shareRoutine, stopSharingRoutine } from '../../api/shared';
 import { useSharedRoutine } from '../../hooks/useSharedRoutine';
+import { useExercises } from '../../hooks/useExercises';
 import { copyText } from '../../lib/copyText';
 
 vi.mock('../../api/shared', () => ({ shareRoutine: vi.fn(), stopSharingRoutine: vi.fn() }));
 vi.mock('../../hooks/useSharedRoutine', () => ({ useSharedRoutine: vi.fn() }));
+vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 vi.mock('../../lib/copyText', () => ({ copyText: vi.fn() }));
 vi.mock('../../lib/native', async (importOriginal) => ({ ...(await importOriginal()), canShareLink: () => false }));
 vi.mock('../../hooks/useGatedMutation', () => ({
@@ -26,7 +28,7 @@ vi.mock('../../hooks/useGatedMutation', () => ({
 // The share sheet (Duet loop 2): opening it turns the link on; Copy link always works or says how;
 // the preview is what the link itself shows; Stop sharing turns it off.
 
-const ROUTINE = { id: 5, name: "Pat's Push Day" };
+const ROUTINE = { id: 5, name: "Pat's Push Day", exercises: [{ exerciseId: 40 }] };
 const LINK = { code: 'AbCdE12345', url: 'http://nate-alienware:3014/r/AbCdE12345' };
 
 function open(onClose = vi.fn()) {
@@ -40,13 +42,31 @@ describe('ShareSheet', () => {
     shareRoutine.mockResolvedValue(LINK);
     stopSharingRoutine.mockResolvedValue(undefined);
     useSharedRoutine.mockReturnValue({ routine: null });
+    useExercises.mockReturnValue({ exercises: [{ id: 40, isGlobal: false, video: null }] });
   });
 
   it('turns the link on when it opens and shows the server\'s URL', async () => {
     open();
     expect(await screen.findByLabelText('Routine link')).toHaveTextContent(LINK.url);
     expect(shareRoutine).toHaveBeenCalledWith(7, 5);
-    expect(screen.getByText(/Not your history or\s+targets/)).toBeInTheDocument();
+    expect(screen.getByText(/sets and reps, times and step notes\. Not your history or weights\./)).toBeInTheDocument();
+  });
+
+  it('says your how-to videos go with it, when it has one', async () => {
+    const said = /People who add it get your how-to videos too\./;
+    const { unmount } = renderWithQuery(<ShareSheet routine={ROUTINE} personId={7} onClose={vi.fn()} />);
+    await screen.findByLabelText('Routine link');
+    expect(screen.queryByText(said)).toBeNull();
+    unmount();
+    useExercises.mockReturnValue({ exercises: [{ id: 40, isGlobal: false, video: { provider: 'youtube', videoId: 'kX3sQm8LpZw' } }] });
+    open();
+    expect(await screen.findByText(said)).toBeInTheDocument();
+  });
+
+  it('says an older link does not show sets and reps, and how to get one that does', async () => {
+    shareRoutine.mockResolvedValue({ ...LINK, targets: false });
+    open();
+    expect(await screen.findByText(/it doesn’t show your sets and reps\. For one that does, stop sharing, then share it again\./)).toBeInTheDocument();
   });
 
   it('says the link is not ready, with Try again, when turning it on fails', async () => {

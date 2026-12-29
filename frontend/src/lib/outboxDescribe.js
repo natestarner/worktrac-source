@@ -1,6 +1,7 @@
-import { formatSetSpaced } from '../utils/formatSet';
+import { formatSetSpaced, targetSetsText } from '../utils/formatSet';
 import { formatRestTime } from '../utils/datetime';
 import { hasDistance } from '../utils/distance';
+import { ENTRY } from '../utils/programPlan';
 import { isTempExerciseId } from './exerciseIdMap';
 
 // Turns one queued (paused, durable-outbox) mutation into human-readable text for the "waiting to
@@ -52,10 +53,12 @@ export function describeOutboxMutation({ mutationKey, variables = {} } = {}, { p
     case 'keepStepChoice':
       return { kind, personName, exerciseName, detail: 'chose this exercise in a routine' };
     case 'raiseTarget':
-      return { kind, personName, exerciseName, detail: `changed the target to ${variables.to.weight} ${variables.to.unit} × ${variables.to.reps}` };
+      return { kind, personName, exerciseName, detail: targetDetail(variables.to) };
     case 'saveBodyWeight':
       // No number: this list is read by whoever holds the phone.
       return { kind, personName, exerciseName: null, detail: variables.weight == null ? 'removed a body weight' : 'saved a body weight' };
+    case 'programEntry':
+      return { kind, personName, exerciseName: null, detail: programDetail(variables) };
     case 'endWorkout':
       return { kind, personName, exerciseName: null, detail: 'ended the workout' };
     case 'favorite':
@@ -63,6 +66,18 @@ export function describeOutboxMutation({ mutationKey, variables = {} } = {}, { p
     default:
       return { kind, personName, exerciseName, detail: 'a change' };
   }
+}
+
+// The weight a review kept for next time may come with no reps, or be a different one each round.
+function targetDetail(to) {
+  const sets = to.sets ?? [{ targetWeight: to.weight, targetReps: to.reps, targetUnit: to.unit }];
+  return `changed the target to ${targetSetsText(sets)}`;
+}
+
+function programDetail({ kind, routineName }) {
+  if (kind === ENTRY.GO_TO) return 'moved to another week of a program';
+  const what = { [ENTRY.DONE]: 'finished', [ENTRY.SKIPPED]: 'skipped' }[kind] ?? 'took back';
+  return `${what} ${routineName || 'a workout'} in a program`;
 }
 
 function resolveExerciseName(exerciseId, exercisesById, tempExerciseNames) {

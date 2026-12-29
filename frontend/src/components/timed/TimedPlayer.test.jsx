@@ -265,6 +265,21 @@ describe('TimedPlayer', () => {
     expect(workout).toHaveTextContent('2 sets · rest until ready between');
   });
 
+  // One of its two places (Nate, 2026-12-27); the other is App settings (AppSettingsTab.test.jsx).
+  it('has the switch that says the next exercise on top of the routine list', () => {
+    vi.stubGlobal('speechSynthesis', {});
+    setRun(runAt(0, 3_000));
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Intervals' });
+    const spoken = within(sheet).getByRole('switch', { name: 'Voice cues' });
+    expect(spoken).not.toBeChecked();
+    expect(within(sheet).getByText('Hear what\u2019s next during timed routines.')).toBeInTheDocument();
+    const list = sheet.querySelector('.routine-list');
+    expect(spoken.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
   it('names the round and the step of a circuit', () => {
     const steps = [1, 2].flatMap((round) => [0, 1].map((i) => ({ ...STEPS[i], baseIndex: i, section: 'main', round, restAfterSeconds: 0 })));
     setRun(runAt(3, 3_000, { steps, rounds: 2, roundRest: { seconds: null, untilReady: true } }));
@@ -513,6 +528,21 @@ describe('TimedPlayer', () => {
     };
     // Get ready, the first step, its rest, and the rest before the last.
     expect([0, 1, 2, 4].map(leftAt)).toEqual(['3 steps left', '3 steps left', '2 steps left', 'Last step']);
+  });
+
+  // 40 seconds of plank in a list done at your own pace read "Under 1 min left" with most of it to go.
+  it('counts the steps left when under a minute is timed and others have no time', () => {
+    const untimed = { ...STEPS[1], restAfterSeconds: 0 };
+    const plank = { ...STEPS[0], stepId: 9, durationSeconds: 40, restAfterSeconds: 0 };
+    const leftAt = (steps, seg) => {
+      setRun(runAt(seg, 1_000, { steps }));
+      const { unmount } = mount();
+      const text = document.querySelector('.player-progress-left').textContent;
+      unmount();
+      return text;
+    };
+    expect(leftAt([untimed, { ...untimed, stepId: 3 }, plank], 1)).toBe('3 steps left');
+    expect(leftAt([plank], 1)).toBe('Under 1 min left');
   });
 
   it('asks once before ending', () => {

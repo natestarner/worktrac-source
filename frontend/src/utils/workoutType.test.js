@@ -65,15 +65,15 @@ describe('suggestedType', () => {
     expect(suggest(['Barbell Bench Press', 'Barbell Row', 'Leg Press'], { routineType: 'timed' }, bursts)).toBe('Full body');
   });
 
-  it('reads the Workout part of a timed routine, and all of it when there is no Workout part', () => {
+  it.each(['timed', 'standard'])('reads the Workout part of a %s routine, and all of it when there is no Workout part', (routineType) => {
     const exercises = [
       step('Pigeon Stretch', { section: 'warmup' }),
       step('Cat-Cow', { section: 'warmup' }),
       step('Barbell Bench Press', { section: 'main' }),
       step('Tricep Dip', { section: 'main' }),
     ];
-    expect(suggestedType({ routineType: 'timed', exercises }, exerciseOf)).toBe('Upper push');
-    expect(suggestedType({ routineType: 'timed', exercises: exercises.slice(0, 2) }, exerciseOf)).toBe('Mobility');
+    expect(suggestedType({ routineType, exercises }, exerciseOf)).toBe('Upper push');
+    expect(suggestedType({ routineType, exercises: exercises.slice(0, 2) }, exerciseOf)).toBe('Mobility');
   });
 
   it('counts an exercise once, and reads the step as it is written, whatever somebody does instead', () => {

@@ -11,12 +11,15 @@
 // could not be scheduled is a missing nudge, the same order of loss as a missing haptic.
 import { isNativeApp } from './platform';
 import { logRestAlert } from './restAlertLog';
+import { speechFile } from './speech';
 
 // Marks our notifications so cancelling never touches anything else the app might schedule later.
 const REST_KIND = 'rest';
 // The timed routine player's step alerts (phase 4): their own kind, so scheduling or cancelling
 // one never touches a rest alert, or the other way round.
 const STEP_KIND = 'step';
+// A program's training days (utils/reminders.js).
+const PROGRAM_KIND = 'program';
 
 // The player's "go" beep, as a file in the app (ios/App/App/step.wav). ⚠️ A notification scheduled
 // without `sound` arrives in silence, as every one here did until 2026-12-24. The silent switch still
@@ -136,7 +139,7 @@ export async function noteRestAlerts(when) {
 }
 
 // The timed routine player's step alerts: one at each step change still to come while Huddle is in
-// the background (phase 4), the way "Rest's up" is. items: [{ at: epoch ms, title, body }].
+// the background (phase 4), the way "Rest's up" is. items: [{ at: epoch ms, title, body, say? }].
 // `personId` is whose routine it is when they do it alone. Replaces whatever step alerts were pending, so pause, skip and +30s simply schedule again.
 // Failures lose nothing: the player is wall-clock and right the moment it is looked at.
 export async function scheduleStepAlerts(items, personId = null) {
@@ -152,7 +155,8 @@ export async function scheduleStepAlerts(items, personId = null) {
         id: stepAlertId(index),
         title: item.title,
         body: item.body,
-        sound: BEEP,
+        // The words themselves, when it has any and they were made in time (speech.js).
+        sound: (item.say && speechFile(item.say)) || BEEP,
         schedule: { at: new Date(item.at), allowWhileIdle: true },
         // `at` lets the native side clear each one as the next arrives (LiveActivityPlugin.swift).
         extra: { kind: STEP_KIND, at: item.at, ...(personId == null ? {} : { personId: Number(personId), since }) },
@@ -178,6 +182,86 @@ export async function cancelStepAlerts() {
   } catch (error) {
     note('failed cancelling step alerts:', error);
   }
+}
+
+// Training days' reminders: whether this device can have them at all.
+export const hasReminders = () => isNativeApp();
+
+// Asked when somebody turns reminders on, never before. True once iOS allows them; false also when they were
+// turned off in Settings, which only the person can change back.
+export async function askForReminders() {
+  return remindersAllowed({ ask: true });
+}
+
+export async function remindersAllowed({ ask = false } = {}) {
+  if (!isNativeApp()) return false;
+  try {
+    const { LocalNotifications: notifications } = await plugin();
+    let { display } = await notifications.checkPermissions();
+    if (ask && (display === 'prompt' || display === 'prompt-with-rationale')) {
+      ({ display } = await notifications.requestPermissions());
+      note(`permission answered: ${display}`);
+    }
+    return display === 'granted';
+  } catch (error) {
+    note('failed asking about reminders:', error);
+    return false;
+  }
+}
+
+let reminderWork = Promise.resolve();
+
+// items: utils/reminders.js#remindersFor. Replaces every reminder waiting; [] takes them all back. The new ones go in
+// first, for scheduleRestNotifications' reason.
+export function scheduleProgramReminders(items) {
+  if (!isNativeApp()) return Promise.resolve();
+  reminderWork = reminderWork.then(async () => {
+    try {
+      const { LocalNotifications: notifications } = await plugin();
+      const allowed = items.length > 0 && (await notifications.checkPermissions()).display === 'granted';
+      const ours = (allowed ? items : []).map((item, index) => ({
+        id: 680_000_000 + index, // a band of its own, below the step alerts'
+        title: item.title,
+        body: item.body,
+        sound: 'default', // no such file, so iOS plays its own: the step beep means "go"
+        foreground: false,
+        schedule: { at: new Date(item.at), allowWhileIdle: true },
+        extra: { kind: PROGRAM_KIND, personId: Number(item.personId) },
+      }));
+      if (ours.length > 0) await notifications.schedule({ notifications: ours });
+      await cancelPending(notifications, PROGRAM_KIND, ours.map((n) => n.id));
+      note(`scheduled ${ours.length} reminders`);
+    } catch (error) {
+      note('failed scheduling reminders:', error);
+    }
+  });
+  return reminderWork;
+}
+
+/** Signing out or switching household. The setting stays for that sign-in, so signing back in sets them again. */
+export const clearProgramReminders = () => scheduleProgramReminders([]);
+
+// Calls onTap(personId) when a reminder is tapped, the tap that opened Huddle included (iOS holds it until this
+// listens). Returns a function that stops listening.
+export function listenForReminderTaps(onTap) {
+  if (!isNativeApp()) return () => {};
+  let stopped = false;
+  let handle = null;
+  plugin()
+    .then(({ LocalNotifications: notifications }) =>
+      notifications.addListener('localNotificationActionPerformed', ({ notification }) => {
+        if (!stopped && notification?.extra?.kind === PROGRAM_KIND) onTap(notification.extra.personId);
+      }),
+    )
+    .then((added) => {
+      if (stopped) added?.remove();
+      else handle = added;
+    })
+    .catch((error) => note('failed listening for taps:', error));
+  return () => {
+    stopped = true;
+    handle?.remove();
+  };
 }
 
 async function cancelPending(notifications, kind, keep = []) {

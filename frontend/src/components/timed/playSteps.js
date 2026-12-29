@@ -11,25 +11,38 @@
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { countsSets, isCircuit, groupsOf, hasCircuits, needsTime, restAfterCircuit, restOf, roundRestOf, roundTargets, roundsAt, sectionOf } from '../../utils/timedSteps';
+import { repRange } from '../../utils/formatSet';
+import { routineForSlot } from '../../utils/programNumbers';
 import { isBodyweightLoad, loadTypeOf } from '../../utils/exerciseLoad';
-import { asInstead, writtenStep } from '../../utils/stepAlternatives';
+import { withPlan } from '../../utils/planTargets';
+import { asInstead, stepAsDone, writtenStep } from '../../utils/stepAlternatives';
 
-// The creator's reps a family routine hands someone with no targets of their own (`ownTarget: false`,
-// shown in the builder as a hint: routineDraft.js) are not that person's target: the player shows
-// nothing for them and the review falls back to their own last time, never someone else's reps
-// (Duet run, Dec 8: Max was shown, then saved, Nate's 10 reps and earned a PR for them).
+// The reps the routine itself asks for (utils/planTargets.js) are shown to someone with none of their own, and
+// kept apart, as `plan`: the review still asks them for theirs, and never saves somebody else's reps (Duet run,
+// Dec 8: Max was shown, then saved, Nate's 10 reps and earned a PR for them).
 //
 // A 0 is read the way the review reads it (timedReview.js#reviewRows): 0 reps is no reps, and 0 on an
 // exercise that takes a weight is no weight (nobody aims for "0 lb" on a bench). The player showed "0
 // lb" for a 0 x 0 bench target that the review then asked numbers for (Duet, Dec 13).
-function targetOf(step, exercise) {
+function targetOf(step, exercise, planned = step?.planTarget === true) {
   if (!step || step.ownTarget === false) return null;
   const weightless = exercise?.trackingType === 'duration' || isBodyweightLoad(loadTypeOf(exercise));
   const rawWeight = step.targetWeight ?? null;
   const weight = rawWeight != null && (Number(rawWeight) > 0 || weightless) ? rawWeight : null;
-  const reps = step.targetReps > 0 ? step.targetReps : null;
+  const { low, high } = repRange(step);
+  const reps = low > 0 ? { reps: low, ...(high != null ? { repsMax: high } : {}) } : null;
   if (weight == null && reps == null) return null;
-  return { weight, unit: weight == null ? null : (step.targetUnit ?? null), reps };
+  const load = { weight, unit: weight == null ? null : (step.targetUnit ?? null) };
+  return planned && reps ? { ...load, reps: null, plan: reps } : { ...load, reps: null, ...reps };
+}
+
+/** `routinesOf` below where the run counts in somebody's program: `slotOf(personId)` is the workout it is for them, or nothing. That week's numbers go over their targets. */
+export function routinesDoing(slotOf) {
+  return (personId) => {
+    const slot = slotOf(personId);
+    const programs = queryClient.getQueryData(queryKeys.programs(personId));
+    return queryClient.getQueryData(queryKeys.routines(personId))?.map((routine) => routineForSlot(routine, slot, programs));
+  };
 }
 
 // `routine` is the starter's copy (the active person's list); `personIds` everyone in the run.
@@ -61,17 +74,19 @@ export function buildPlaySteps(
         (step.id == null ? copy?.exercises?.[index] : null);
       const own = writtenStep(theirs);
       if (own?.chosen) chosen[personId] = asInstead(own.chosen);
-      for (const other of own?.alternativeTargets ?? []) {
-        const exercise = exerciseOf(other.exerciseId);
+      for (const { exerciseId } of own?.alternativeTargets ?? []) {
+        const exercise = exerciseOf(exerciseId);
+        const other = { ...stepAsDone(own, { exerciseId, trackingType: exercise?.trackingType }), exerciseId };
         const target = targetOf(other, exercise);
-        const sets = roundTargets({ ...other, section: step.section }, rounds)?.map((set) => targetOf(set, exercise)) ?? null;
+        const sets = roundTargets({ ...other, section: step.section }, rounds)?.map((set) => targetOf(set, exercise, other.planTarget === true)) ?? null;
         if (target || sets) (otherTargets[personId] ??= {})[other.exerciseId] = { target, sets };
       }
       const exercise = exerciseOf(step.exerciseId);
-      const target = targetOf(own, exercise);
+      const aimed = withPlan(own);
+      const target = targetOf(aimed, exercise);
       if (target) targets[personId] = target;
-      const sets = own?.ownTarget === false ? null : roundTargets(own, rounds);
-      if (sets) byRound[personId] = sets.map((set) => targetOf(set, exercise));
+      const sets = aimed?.ownTarget === false ? null : roundTargets(aimed, rounds);
+      if (sets) byRound[personId] = sets.map((set) => targetOf(set, exercise, aimed.planTarget === true));
     }
     return {
       stepId: step.id ?? null,

@@ -49,9 +49,13 @@ export default function ContactTab() {
   const [subjectError, setSubjectError] = useState('');
   const [messageError, setMessageError] = useState('');
 
-  const category = contactDraft?.category ?? 'SUGGESTION';
-  const subject = contactDraft?.subject ?? '';
-  const message = contactDraft?.message ?? '';
+  // A report of something somebody shared (ReportLink) comes filled in. It is a form of its own: a message
+  // half-written before it is still the draft, here again once the report is sent.
+  const [report, setReport] = useState(() => (location.state?.report ? { category: 'OTHER', ...location.state.report } : null));
+  const draft = report ?? contactDraft;
+  const category = draft?.category ?? 'SUGGESTION';
+  const subject = draft?.subject ?? '';
+  const message = draft?.message ?? '';
 
   // Read once per mount: the person is looking at a snapshot of what will be sent, and it must not
   // change under them while they type.
@@ -65,7 +69,7 @@ export default function ContactTab() {
   const screen = location.state?.from ?? location.pathname;
 
   function patchDraft(patch) {
-    setContactDraft({ category, subject, message, ...patch });
+    (report ? setReport : setContactDraft)({ category, subject, message, ...patch });
   }
 
   const handleSend = run(
@@ -107,7 +111,8 @@ export default function ContactTab() {
 
       // Only on success. A failed send leaves the draft exactly where it was -- useGatedMutation
       // has already shown the error toast, and the person can retry without retyping.
-      clearContactDraft();
+      if (report) setReport(null);
+      else clearContactDraft();
       clearClientError();
       clearBootFailure();
       // The "Message sent" panel is the confirmation (a status region, so it is announced too). A toast

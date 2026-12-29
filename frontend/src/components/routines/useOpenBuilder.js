@@ -11,29 +11,40 @@ import { NEW_ROUTINE_PATH, editRoutinePath } from './routineRoutes';
 // reopened a days-old draft). Cancel keeps it, and the Unsaved changes card is how to continue it.
 export function useOpenBuilder(routines) {
   const navigate = useNavigate();
-  const { routineDraft, clearRoutineDraft } = useAppState();
+  const { routineDraft, setRoutineDraft, clearRoutineDraft } = useAppState();
   const { openConfirm } = useUI();
   const unsaved = isDraftDirty(routineDraft) ? routineDraft : null;
   const unsavedName = unsaved ? draftName(unsaved, routines ?? []) : null;
   const discardMessage = `Your unsaved changes${unsavedName ? ` to ${unsavedName}` : ''} will be lost.`;
 
-  function openBuilder(routineId) {
-    const go = () => navigate(routineId == null ? NEW_ROUTINE_PATH : editRoutinePath(routineId));
-    if (!unsaved || (routineId != null && unsaved.routineId === routineId)) {
-      go();
-      return;
-    }
-    openConfirm(
-      discardMessage,
-      () => {
-        clearRoutineDraft();
+  // `options` are navigate's, for the program builder, which is come back to; `onGo` runs only once it opens.
+  function openBuilder(routineId, options, onGo) {
+    const go = () => {
+      onGo?.();
+      navigate(routineId == null ? NEW_ROUTINE_PATH : editRoutinePath(routineId), options);
+    };
+    if (routineId != null && unsaved?.routineId === routineId) go();
+    else
+      overUnsaved(() => {
+        if (unsaved) clearRoutineDraft();
         go();
-      },
-      { title: 'Discard changes?', confirmLabel: 'Discard' },
-    );
+      });
   }
 
-  return { openBuilder, unsaved, unsavedName, discardMessage };
+  // A new routine that already has something in it: a workout being saved as one (useSaveAsRoutine).
+  function openDraft(draft) {
+    overUnsaved(() => {
+      setRoutineDraft(draft);
+      navigate(NEW_ROUTINE_PATH);
+    });
+  }
+
+  function overUnsaved(go) {
+    if (unsaved) openConfirm(discardMessage, go, { title: 'Discard changes?', confirmLabel: 'Discard' });
+    else go();
+  }
+
+  return { openBuilder, openDraft, unsaved, unsavedName, discardMessage };
 }
 
 // What to call a draft on its card and in "Discard changes?": what was typed, else the routine's

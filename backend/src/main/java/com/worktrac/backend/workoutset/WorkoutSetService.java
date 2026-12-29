@@ -105,7 +105,8 @@ public class WorkoutSetService {
         WorkoutSession session = request.routineRun() == null
                 ? workoutSessionService.getOrCreateLiveSession(person, loggedAt, request.timeZone())
                 : workoutSessionService.sessionForRoutineSet(person,
-                        routineRunService.workoutOf(person, request.routineRun()), loggedAt, request.timeZone());
+                        routineRunService.workoutOf(person, request.routineRun()), loggedAt, request.timeZone(),
+                        () -> routineRunService.timedStart(person, request.routineRun()));
         // rest_seconds is the gap from the prior set to THIS time, so it stays honest either way
         // (no separate "null on replay" special-case needed).
         Integer restSeconds = computeRestSeconds(session, exercise, loggedAt);

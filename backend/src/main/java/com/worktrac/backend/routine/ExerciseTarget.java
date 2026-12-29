@@ -25,6 +25,7 @@ public record ExerciseTarget(
         @DecimalMin(value = "0", message = "must be 0 or greater")
         @DecimalMax(value = WeightLimits.MAX, message = WeightLimits.MESSAGE) BigDecimal targetWeight,
         @Min(value = 1, message = "must be 1 or greater") Integer targetReps,
+        @Min(value = 0, message = "must be 0 or more") Integer targetRepsMax,
         @Pattern(regexp = "lb|kg", message = "must be lb or kg") String targetUnit,
         @Size(max = TargetSet.MAX, message = TargetSet.MAX_MESSAGE) List<@NotNull @Valid TargetSet> targetSets,
         @Min(value = 0, message = "must be 0 or more")
@@ -33,12 +34,12 @@ public record ExerciseTarget(
     static ExerciseTarget from(RoutineStepTarget target) {
         List<TargetValues> every = target.everySet();
         return new ExerciseTarget(target.getExerciseId(), target.getTargetWeight(), target.getTargetReps(),
-                target.getTargetUnit(), every.isEmpty() ? null : every.stream().map(TargetSet::from).toList(),
+                target.firstSet().repsMax(), target.getTargetUnit(), every.isEmpty() ? null : every.stream().map(TargetSet::from).toList(),
                 target.getSetCount());
     }
 
     @JsonIgnore
     TargetValues values() {
-        return TargetValues.of(targetWeight, targetReps, targetUnit);
+        return TargetValues.of(targetWeight, targetReps, targetRepsMax, targetUnit);
     }
 }

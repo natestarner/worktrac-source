@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ROW_WIDTH, GROUP_LABEL_PX, NEXT_LABEL_PX, estimatedSessionBlockHeight, pillsPerRow } from './blockHeightEstimate';
+import { DEFAULT_ROW_WIDTH, GROUP_LABEL_PX, NEXT_LABEL_PX, PROGRAM_LINE_PX, estimatedSessionBlockHeight, pillsPerRow } from './blockHeightEstimate';
 
 const sets = (n) => Array.from({ length: n }, (_, i) => ({ id: i }));
 const NOTE = 'Felt strong, pause reps next week';
@@ -56,6 +56,12 @@ describe('estimatedSessionBlockHeight', () => {
     const at = (labels) => estimatedSessionBlockHeight(entries, DEFAULT_ROW_WIDTH, () => false, labels);
     expect(Math.abs(at(1) - at(0) - GROUP_LABEL_PX)).toBeLessThanOrEqual(1);
     expect(Math.abs(at(2) - at(1) - NEXT_LABEL_PX)).toBeLessThanOrEqual(1);
+  });
+
+  it('counts the line naming the program a routine was done in', () => {
+    const entries = [{ exerciseId: 1, sets: sets(3) }];
+    const at = (programs) => estimatedSessionBlockHeight(entries, DEFAULT_ROW_WIDTH, () => false, 2, programs);
+    expect(at(1) - at(0)).toBe(PROGRAM_LINE_PX);
   });
 
   it('counts a line of tags', () => {

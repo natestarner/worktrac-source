@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { notifyManager, useQueryClient } from '@tanstack/react-query';
 import { useUI } from '../context/UIContext';
+import { takeBack } from '../lib/outboxPersistence';
 import { DELETE_SET_MUTATION_KEY, EDIT_SET_MUTATION_KEY, READ_ONLY_PERSON } from '../lib/queryClient';
 
 // Long enough to read after looking back at the device: it says something is not as it was left.
@@ -38,7 +39,7 @@ export function useLostEditNotice() {
           const { mutation } = event;
           const { message } = event.action.error;
           notifyManager.schedule(() => {
-            queryClient.getMutationCache().remove(mutation);
+            takeBack(queryClient, [mutation]);
             showToast(`${message} That change wasn’t saved.`, { tone: 'info', durationMs: NOTICE_MS });
           });
           return;

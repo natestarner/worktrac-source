@@ -14,7 +14,7 @@ import {
   setHoldSeconds,
   startNewRoutine,
 } from './support/exercises';
-import { waitForOutboxDrain, watchWrites } from './support/offline';
+import { waitForOutboxDrain } from './support/offline';
 
 // What was keyed is what the server holds (Nate, 2026-12-27). number-boxes.spec.ts compares each box with the
 // request it sends; this reads the numbers back from the server once everything has synced, in kilos and
@@ -33,7 +33,6 @@ async function type(box: Locator, text: string) {
 
 // Puts the household in this unit, and answers a reader of what the server holds.
 async function household(page: Page, unit: 'lb' | 'kg') {
-  watchWrites(page);
   const { apiUrl } = await (await page.request.get('/config.json')).json();
   const token = await page.evaluate(() => localStorage.getItem('workout-tracker-token'));
   const headers = { Authorization: `Bearer ${token}` };

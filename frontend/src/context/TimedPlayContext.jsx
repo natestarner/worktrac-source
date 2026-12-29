@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../api/queryKeys';
+import { nextWorkoutAs } from '../lib/programEntries';
 import { dispatchDurableWrite, START_WORKOUT_MUTATION_KEY } from '../lib/queryClient';
 import { isSessionEnded } from '../lib/endedSessions';
 import { useAuth } from './AuthContext';
@@ -9,11 +10,23 @@ import { useAppState } from './AppStateContext';
 import { loadTimedRun, saveTimedRun } from '../lib/timedPlayPersistence';
 import { onInterrupted, playCue, primeCues } from '../lib/cues';
 import { tryHaptic } from '../lib/haptics';
-import { cancelStepAlerts, ensureRestNotificationPermission, scheduleStepAlerts, syncPushRegistration } from '../lib/native';
+import {
+  cancelStepAlerts,
+  ensureRestNotificationPermission,
+  isSpeaking,
+  prepareSpeech,
+  primeSpeech,
+  scheduleStepAlerts,
+  speak,
+  stopSpeaking,
+  syncPushRegistration,
+} from '../lib/native';
+import { speaksSteps, useSpeaksSteps } from '../lib/spokenSteps';
 import { newId } from '../utils/id';
 import {
   PLAYING,
   REVIEW,
+  SEGMENT,
   addPerson as addPersonTo,
   addTime as addTimeTo,
   back as backIn,
@@ -34,8 +47,11 @@ import {
   skip as skipIn,
   stepAlertsFrom,
   viewOf,
+  warningBetween,
 } from '../utils/timedPlay';
 import { PLAY_PATH, isPlayPath } from '../components/timed/playRoutes';
+import { programWorkoutOf } from '../utils/programPlan';
+import { SPOKEN_FINISH, spokenAhead, spokenLine, spokenWarning } from '../components/timed/playText';
 import { roundsOf } from '../utils/timedSteps';
 import { isOlder, isTheirsAlone, watchSteps, withWatchState } from '../utils/watchTimed';
 import { deviceTimeZone } from '../utils/datetime';
@@ -97,6 +113,21 @@ const publishBodyOf = (run, { version, offset }) => ({
 const TimedPlayContext = createContext(null);
 
 const TICK_MS = 250;
+
+// The words come after the "go" beep, not over it.
+const AFTER_BEEP_MS = 400;
+// A run seen getting ready this soon has only just been started.
+const JUST_STARTED_MS = 1500;
+
+// What to say at this tick (playText.js), or null.
+function wordsAt(run, before, view, gapMs, cue) {
+  if (run.status === REVIEW) return before && run.finished ? SPOKEN_FINISH : null;
+  if (cue === 'go') return spokenLine(before, view);
+  if (!before) return view.kind === SEGMENT.READY && view.elapsedMs < JUST_STARTED_MS && !view.paused ? spokenLine(null, view) : null;
+  return warningBetween(run, before, view, gapMs) ? spokenWarning(view) : null;
+}
+
+const sayAlert = (before, after) => (after ? spokenLine(before, after) : SPOKEN_FINISH);
 
 export function TimedPlayProvider({ children }) {
   const { status, account, user } = useAuth();
@@ -171,17 +202,30 @@ export function TimedPlayProvider({ children }) {
       if (next !== current) update(moveOn);
       const view = viewOf(next, now);
       const last = lastTickRef.current;
-      const cue = cueBetween(last.view, view, last.at ? now - last.at : Infinity);
+      const gap = last.at ? now - last.at : Infinity;
+      const cue = cueBetween(last.view, view, gap);
       lastTickRef.current = { at: now, view };
-      if (cue && document.visibilityState === 'visible') {
-        playCue(cue);
-        if (cue === 'go') tryHaptic('cue');
-      }
+      if (document.visibilityState !== 'visible') return;
+      if (cue) playCue(cue);
+      if (cue === 'go') tryHaptic('cue');
+      const words = speaksSteps() ? wordsAt(next, last.view, view, gap, cue) : null;
+      if (words) speak(words, { delayMs: cue === 'go' ? AFTER_BEEP_MS : 0 });
     };
     tick();
     const id = setInterval(tick, TICK_MS);
     return () => clearInterval(id);
   }, [playing, update]);
+
+  // "Voice cues" (lib/spokenSteps.js). The App Store app needs its words made before the phone is
+  // locked, so all of them are asked for at the start. Pausing hushes it mid-word.
+  const speaks = useSpeaksSteps();
+  const paused = run?.pausedAt != null;
+  useEffect(() => {
+    if (speaks && playing) prepareSpeech(spokenAhead({ ...runRef.current, seg: 0 }));
+  }, [speaks, playing, run?.key, run?.swaps]);
+  useEffect(() => {
+    if (paused || !speaks) stopSpeaking();
+  }, [paused, speaks]);
 
   // Step alerts while Huddle is in the background; cancelled when it is looked at again. Scheduled from
   // the run as it is at that moment, so a pause, skip or +30s before leaving is already in them.
@@ -190,12 +234,16 @@ export function TimedPlayProvider({ children }) {
     const onVisibility = () => {
       const current = runRef.current;
       if (document.visibilityState === 'hidden') {
+        stopSpeaking(); // From here on the alerts say it.
         if (current?.status !== PLAYING) return;
         const names = Object.fromEntries(current.steps.map((s) => [s.exerciseId, s.exerciseName]));
         // Whatever the Watch is doing, for the reason in useRestNotifications. Pausing or skipping there takes
         // these back (WatchLink.swift#removeAlerts), which only someone training alone can do.
         const playing = currentPeople(current);
-        scheduleStepAlerts(stepAlertsFrom(current, Date.now(), (id) => names[id] ?? null), playing.length === 1 ? playing[0] : null);
+        scheduleStepAlerts(
+          stepAlertsFrom(current, Date.now(), (id) => names[id] ?? null, speaksSteps() ? sayAlert : undefined),
+          playing.length === 1 ? playing[0] : null,
+        );
       } else {
         cancelStepAlerts();
         lastTickRef.current = { at: 0, view: null };
@@ -211,7 +259,8 @@ export function TimedPlayProvider({ children }) {
   useEffect(
     () =>
       onInterrupted(() => {
-        if (document.visibilityState !== 'visible') return;
+        // Safari can take the sound from the page for the page's own voice, which is no phone call.
+        if (document.visibilityState !== 'visible' || isSpeaking()) return;
         update((current) => (current?.status === PLAYING ? pauseIn(current, Date.now()) : current));
       }),
     [update],
@@ -242,6 +291,7 @@ export function TimedPlayProvider({ children }) {
   const act = useCallback(
     (fn) => {
       primeCues();
+      if (speaksSteps()) primeSpeech();
       update((current) => (current && !isFollowing(current) ? fn(current, Date.now()) : current));
     },
     [update],
@@ -422,6 +472,7 @@ export function TimedPlayProvider({ children }) {
   const start = useCallback(
     ({ routine, steps, people, activePersonId }) => {
       primeCues();
+      if (speaksSteps()) primeSpeech();
       ensureRestNotificationPermission();
       const now = Date.now();
       const startedAt = new Date(now).toISOString();
@@ -469,7 +520,7 @@ export function TimedPlayProvider({ children }) {
           tempId: `start-${p.runKey}`,
           startedAt,
           timeZone,
-          routineRun: { key: p.runKey, routineId: routine.id, routineName: routine.name, startedAt, groupKey },
+          routineRun: { key: p.runKey, routineId: routine.id, routineName: routine.name, startedAt, groupKey, ...programWorkoutOf(p) },
         });
       }
       update(() => {
@@ -497,7 +548,7 @@ export function TimedPlayProvider({ children }) {
   // WatchSync.jsx). Taken as it is there: both run on the same wall clock. Never over another run on this
   // device, and `isNew` only for one this device hasn't seen, so a late answer can't bring back a saved one.
   const takeFromWatch = useCallback(
-    ({ personId, run: { key, routineId, routineName, startedAt, groupKey }, state, timeZone, isNew }) =>
+    ({ personId, run: { key, routineId, routineName, startedAt, groupKey, program }, state, timeZone, isNew }) =>
       update((current) => {
         if (current) {
           if (!isTheirsAlone(current, personId, key) || isFollowing(current) || isOlder(state, current)) return current;
@@ -512,7 +563,7 @@ export function TimedPlayProvider({ children }) {
           routineId,
           routineName: routineName ?? routine.name,
           steps: watchSteps(routine, personId),
-          people: [{ personId, runKey: key, groupKey: groupKey ?? null, startedAt, timeZone, freshWorkout: false }],
+          people: [{ personId, runKey: key, groupKey: groupKey ?? null, startedAt, timeZone, freshWorkout: false, ...(program ? { program } : {}) }],
           now: state.startedAt,
           rounds: roundsOf(routine),
           roundRest: { seconds: routine.roundRestSeconds ?? null, untilReady: routine.roundRestUntilReady === true },
@@ -543,6 +594,7 @@ export function TimedPlayProvider({ children }) {
       }
       if (existing) return 'busy';
       primeCues();
+      if (speaksSteps()) primeSpeech();
       ensureRestNotificationPermission();
       const now = Date.now();
       offsetRef.current = offset;
@@ -582,6 +634,7 @@ export function TimedPlayProvider({ children }) {
           freshWorkout,
           timeZone,
           starterName: view.starterName,
+          program: picked ? picked.program : nextWorkoutAs(queryClient, personId, snapshot.routineId),
           now,
         }),
       );

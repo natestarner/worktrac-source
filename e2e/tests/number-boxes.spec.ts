@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { registerHousehold, setBillingPlan, setEarlyAccess } from './support/auth';
 import { openBodyWeight, turnOnBodyWeight } from './support/bodyWeight';
+import { householdWithProgram } from './support/programs';
 import {
   addedWeightField,
   addExercisesToRoutine,
@@ -240,6 +241,48 @@ test.describe('What a number box shows is what is saved', () => {
     const saved = page.waitForRequest((r) => /\/live-sets$/.test(r.url()) && r.postDataJSON()?.weight === screen.weight);
     await review.getByRole('button', { name: 'Save', exact: true }).click();
     expect((await saved).postDataJSON()).toMatchObject(screen);
+  });
+
+  test('a range of reps, in a routine and in one week of a program', async ({ page, request }) => {
+    await householdWithProgram(page, request, 'Casey', {
+      name: 'Zorp Weeks', routines: { 'Zorp Push': ['Barbell Bench Press'] }, weeks: [['Zorp Push'], ['Zorp Push']], started: false,
+    });
+    const fill = async (sheet: Locator, weight: string, reps: string, most: string) => {
+      await sheet.getByRole('switch', { name: 'Rep range' }).check();
+      await type(sheet.getByLabel(/^Target weight/), weight);
+      await type(sheet.getByLabel(/^Target reps from/), reps);
+      await type(sheet.getByLabel(/^Target reps up to/), most);
+      const numbers = {
+        targetWeight: await shown(sheet.getByLabel(/^Target weight/)),
+        targetReps: await shown(sheet.getByLabel(/^Target reps from/)),
+        targetRepsMax: await shown(sheet.getByLabel(/^Target reps up to/)),
+      };
+      await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+      return numbers;
+    };
+    await page.getByRole('link', { name: 'Routines' }).click();
+    await page.getByText('Zorp Push', { exact: true }).click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await routineBuilder(page).getByRole('button', { name: /^Details: Barbell Bench Press/ }).click();
+    const step = page.getByRole('dialog', { name: 'Barbell Bench Press' });
+    await step.getByRole('button', { name: /^Add your targets/ }).click();
+    const usual = await fill(step, '95', '10', '12');
+    expect(usual).toEqual({ targetWeight: 95, targetReps: 10, targetRepsMax: 12 });
+    const routine = await sent(page, 'PUT', /\/routines\/\d+$/, () => routineBuilder(page).getByRole('button', { name: 'Save', exact: true }).click());
+    expect(routine.exercises[0]).toMatchObject({ ...usual, targetSetCount: 3 });
+
+    await page.getByRole('button', { name: 'Zorp Weeks', exact: true }).click();
+    await page.getByRole('button', { name: 'More: Zorp Weeks' }).click();
+    await page.getByRole('button', { name: /^Edit program/ }).click();
+    await page.getByRole('button', { name: /^Details: Zorp Push \(week 2/ }).click();
+    await page.getByRole('button', { name: /^Targets for week 2/ }).click();
+    await page.getByRole('button', { name: /^Barbell Bench Press.*95 lb × 10–12/ }).click();
+    const week = await fill(page.getByRole('dialog', { name: 'Barbell Bench Press' }), '62,5', '6', '8');
+    expect(week).toEqual({ targetWeight: 62.5, targetReps: 6, targetRepsMax: 8 });
+    await page.getByRole('dialog', { name: 'Zorp Push' }).getByRole('button', { name: 'Done' }).click();
+    const program = await sent(page, 'PUT', /\/programs\/\d+$/, () => page.getByRole('button', { name: 'Save', exact: true }).click());
+    expect(program.workouts[0]).not.toHaveProperty('targets');
+    expect(program.workouts[1].targets).toEqual([expect.objectContaining({ ...week, targetSetCount: 3 })]);
   });
 
   test('body weight, on its own page', async ({ page, request }) => {
