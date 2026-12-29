@@ -133,7 +133,7 @@ export function playMotion(compose, { slower = 1 } = {}) {
 }
 
 export function node(className, style = {}, dataset = {}) {
-  const el = document.createElement('i');
+  const el = document.createElement('span');
   el.className = className;
   Object.assign(el.style, style);
   Object.assign(el.dataset, dataset);

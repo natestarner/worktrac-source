@@ -60,7 +60,7 @@ export function dealCards(play, pager, who) {
   play.add(pager, table);
   const dealt = cards.map((card, i) => ({ card, i })).filter(({ card }) => card).slice(0, 4).reverse();
   dealt.forEach(({ card, i }, k) => {
-    const at = 180 + k * 120;
+    const at = 110 + k * 120;
     const held = node('deal-card', { left: `${first.x}px`, top: `${first.y}px`, width: `${first.w}px`, height: `${first.h}px` });
     held.append(picture(card));
     const badge = node('deal-who', { background: who[i]?.color }, { text: who[i]?.initial ?? '' });
@@ -68,10 +68,10 @@ export function dealCards(play, pager, who) {
     table.append(held);
     const rest = `translate(${i * 6}px,${-i * 6}px) rotate(${[0, 1.8, -2.2, 2.6][i]}deg)`;
     play.move(held, [{ transform: 'translateY(64px) rotate(5deg) scale(.95)', opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: rest, opacity: 1 }], { at, d: 300, fill: 'both' });
-    if (i) play.move(held, [{ transform: rest }, { transform: `translateX(${i * (first.w + 12)}px)` }], { at: 860, d: 320, ease: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
-    play.move(badge, [{ opacity: 1 }, { opacity: 0 }], { at: 1000, d: 200, fill: 'forwards' });
+    if (i) play.move(held, [{ transform: rest }, { transform: `translateX(${i * (first.w + 12)}px)` }], { at: 800, d: 320, ease: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+    play.move(badge, [{ opacity: 1 }, { opacity: 0 }], { at: 940, d: 200, fill: 'forwards' });
   });
-  play.move(strip, [{ opacity: 0 }, { opacity: 0, offset: 0.99 }, { opacity: 1 }], { d: 860, ease: 'linear' });
+  play.move(strip, [{ opacity: 0 }, { opacity: 0, offset: 0.99 }, { opacity: 1 }], { d: 800, ease: 'linear' });
 }
 
 // The tab on screen now: along the bottom of a phone, across the top elsewhere, or none.
@@ -89,6 +89,7 @@ function leavingSheet(panel) {
   for (const el of [scrim, ...scrim.querySelectorAll('*')]) for (const name of UNIQUE) el.removeAttribute(name);
   const copy = scrim.querySelector('.modal-panel');
   scrim.style.animation = copy.style.animation = 'none';
+  scrim.style.zIndex = 0;
   copy.querySelectorAll('.brand-card').forEach((card) => { card.style.visibility = 'hidden'; });
   return { scrim, panel: copy };
 }

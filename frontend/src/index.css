@@ -11289,8 +11289,8 @@ p.household-plates-note + .household-plates {
   position: absolute;
   inset: calc(-1 * var(--space-4)) calc(-1 * var(--space-3)) 0;
   padding: var(--space-4) var(--space-3) 0;
-  overflow: hidden;
-  font-style: normal;
+  /* The pile may stand above its place, never beside the sheet. */
+  clip-path: inset(-48px 0 0);
   pointer-events: none;
 }
 
@@ -11330,7 +11330,6 @@ p.household-plates-note + .household-plates {
   inset: 0;
   z-index: 100;
   overflow: hidden;
-  font-style: normal;
   pointer-events: none;
 }
 
@@ -11344,6 +11343,12 @@ p.household-plates-note + .household-plates {
   display: block;
 }
 
+/* Over the leaving sheet, which brings the stacking order of a real one. */
+.file-away-cards,
+.file-away-halo {
+  z-index: 1;
+}
+
 .file-away-pile {
   inset: 0;
 }
@@ -11352,6 +11357,10 @@ p.household-plates-note + .household-plates {
   position: absolute;
   inset: 0;
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.25);
+}
+
+.file-away-pile > .brand-card:not(:last-child) {
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
 }
 
 .file-away-halo {
@@ -13000,11 +13009,11 @@ p.household-plates-note + .household-plates {
   text-align: center;
 }
 
-.pr-fx-again i {
+.pr-fx-again span {
   font-style: normal;
 }
 
-.pr-fx-again i::before {
+.pr-fx-again span::before {
   content: attr(data-text);
   white-space: pre;
 }
@@ -13203,7 +13212,7 @@ p.household-plates-note + .household-plates {
   border-block: 1.5px solid rgba(242, 237, 225, 0.3);
 }
 
-.pr-fx-road i {
+.pr-fx-road span {
   position: absolute;
   top: 5px;
   left: 0;
