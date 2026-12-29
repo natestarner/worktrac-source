@@ -24,3 +24,11 @@ spring:
     enabled: true
     baseline-on-migrate: true
     clean-disabled: true    # never allow clean in production, no exceptions
+
+app:
+  # The longest a new version waits, before it takes traffic, for what the app asks on opening to be
+  # planned by the database (FirstOpenWarmup). It goes live at this limit whatever happened. The old
+  # version keeps serving meanwhile, so the wait costs a release a minute at most. After a crash there
+  # is no old version: then the plans are still there, and it takes a few seconds.
+  first-open-warmup:
+    limit: ${FIRST_OPEN_WARMUP_LIMIT:PT60S}
