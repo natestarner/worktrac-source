@@ -28,10 +28,18 @@ test('a program is edited with a routine made on the way, swapped, and deleted',
   await addExercisesToRoutine(page, ['Dumbbell Bicep Curl']);
   await routineBuilder(page).getByRole('button', { name: 'Save routine' }).click();
   await expect(builder.locator('.routine-step-name')).toHaveText(['Push Day', 'Leg Day', 'Arm Day']);
+  // In a long note, what follows an empty line waits behind More on the program's page.
+  const safety = `${'Three short workouts a week, with a day between. '.repeat(4)}If something hurts, stop and swap it.`;
+  await builder.getByRole('button', { name: 'Add a note' }).click();
+  await builder.getByRole('textbox', { name: 'Note' }).fill(`${safety}\n\nToo heavy: Do fewer and build up.`);
   // The grip's arrow keys, then Save: back on the program's page.
   await builder.getByRole('button', { name: /^Reorder: Arm Day/ }).press('ArrowUp');
   await builder.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.program-row-open')).toHaveText(['Push Day', 'Arm Day', 'Leg Day']);
+  await expect(page.getByText(safety)).toBeVisible();
+  await expect(page.getByText('Do fewer and build up.')).toHaveCount(0);
+  await page.getByRole('button', { name: 'More: about this program' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Too heavy: Do fewer and build up.' })).toBeVisible();
 
   // Every time: the program changes.
   const swap = async (workout: string, routine: string, how: RegExp) => {

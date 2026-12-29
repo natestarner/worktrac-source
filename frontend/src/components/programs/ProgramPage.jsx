@@ -34,6 +34,7 @@ import CoverSheet from '../covers/CoverSheet';
 import { ProgramExploreCard } from '../routines/ExploreCard';
 import FinishedWorkoutSheet from './FinishedWorkoutSheet';
 import ProgramBar from './ProgramBar';
+import ProgramNote from './ProgramNote';
 import ProgramProgress from './ProgramProgress';
 import ProgramWeeks, { SlotRow } from './ProgramWeeks';
 import ShareProgramSheet from './ShareProgramSheet';
@@ -180,7 +181,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
       ) : (
         <div className="routine-page-meta">{lengthText(program)}</div>
       )}
-      {program.note && <p className="program-note">{program.note}</p>}
+      {program.note && <ProgramNote note={program.note} />}
       <ProgramUpdateLine program={program} personId={activePersonId} />
 
       {plan.finished && progress}

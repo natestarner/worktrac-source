@@ -10676,7 +10676,8 @@ p.household-plates-note + .household-plates {
   display: block;
 }
 
-.check-in-note-more {
+.check-in-note-more,
+.program-note-more {
   min-height: 44px;
   padding: 0 var(--space-4) 0 0;
   border: none;
@@ -18449,6 +18450,32 @@ button.player-lane-open:active,
   line-height: 1.5;
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+
+.program-note p {
+  margin: 0;
+}
+
+.program-note p + p,
+.program-tips li + li {
+  margin-top: var(--space-2);
+}
+
+.program-tips {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.program-tips strong {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* The 44px is what a finger needs; most of what is under the word is the space the week's heading keeps anyway. */
+.program-note-more {
+  display: block;
+  margin-bottom: calc(-1 * var(--space-3));
 }
 
 .program-note + .routine-update-line {
