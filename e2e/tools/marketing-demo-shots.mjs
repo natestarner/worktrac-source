@@ -48,9 +48,11 @@
  * CSS bezel takes its shape from the image (.claude/rules/marketing.md). Each is captured at the
  * scale that makes the file exactly the size index.html declares, so nothing is resampled.
  *
- * TIMEZONE=<zone> is the browser's time zone, this machine's if left out. Pick one where it is a Sunday for
- * the trends scenes, so this week's bar is full, and about 9:41 AM for the workout ones: the workout bar
- * says when the workout began, beside the clock drawn on the phone frame.
+ * TIMEZONE=<zone> is the browser's time zone, this machine's if left out. Pick one where it is about 9:41 AM
+ * for the workout scenes: the workout bar says when the workout began, beside the clock drawn on the phone frame.
+ *
+ * NOW=2026-12-27T20:00:00Z starts the browser's clock there instead of today. For the trends and muscles
+ * scenes, which write nothing: pick the Sunday that ends the household's last week, or this week's bar is empty.
  *
  * FRONTEND_DIST=../frontend/dist serves the app's own files from a local build at FRONTEND's
  * origin, so a frontend fix can be captured before it is deployed. config.json and the API stay
@@ -179,6 +181,7 @@ async function open(device, colorScheme = 'light') {
       return route.fulfill({ body: readFileSync(served), contentType: types[extname(served)] ?? 'application/octet-stream' });
     });
   }
+  if (process.env.NOW) await ctx.clock.setSystemTime(process.env.NOW);
   const page = await ctx.newPage();
   const helpers = drive(page);
   await page.goto(`${FRONTEND}/login`);

@@ -280,6 +280,10 @@ What each scene does:
 phone. Set `TIMEZONE` to a zone where it is about 9:35 AM as the script runs (for both the shots and
 the clip), so the two agree: `TIMEZONE=Asia/Dubai` at 05:35 UTC, for example.
 
+Trends' last bar is the week in progress, so on a Tuesday it is nearly empty. `NOW=2026-12-27T20:00:00Z` with
+`SCENES=trends,muscles` starts the browser's clock on the Sunday that ends the household's last week.
+Leave it out of every scene that logs a set: the set would be saved at that time.
+
 **Phone-width captures.** Phones are where most visitors arrive from, and a 1000px-wide capture shrunk
 into a phone's column left 5px text. So the Trends, muscles, plates, target and warm-ups cards are
 taken at 440px wide and shown at about that size everywhere. Only the log card still has two versions:
