@@ -44,19 +44,26 @@ it('hands iOS the card as text, with when it goes stale', async () => {
   expect(env.calls.end).toHaveBeenCalled();
 });
 
-it('hands iOS the cards for a tap on the Watch as text, and an app from before them only warns', async () => {
+it('hands iOS the cards for a tap on the Watch as text, once while they stay the same', async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   env.calls.cards = vi.fn(async () => {});
-  await setLiveActivityCards('{"runKey":"k"}');
-  await setLiveActivityCards(null);
-  expect(env.calls.cards.mock.calls).toEqual([[{ cards: '{"runKey":"k"}' }], [{ cards: '' }]]);
+  await setLiveActivityCards(() => null); // the first word, even "none": the app may hold a reloaded page's
+  await setLiveActivityCards(() => ({ runKey: 'k' }));
+  await setLiveActivityCards(() => ({ runKey: 'k' }));
+  await setLiveActivityCards(() => null);
+  expect(env.calls.cards.mock.calls).toEqual([[{ cards: '' }], [{ cards: '{"runKey":"k"}' }], [{ cards: '' }]]);
+  // An app from before these cards, or cards that can't be built: a warning, and the card waits for the page.
   env.calls.cards = vi.fn(async () => Promise.reject(new Error('not implemented')));
-  await expect(setLiveActivityCards('{}')).resolves.toBeUndefined();
+  await expect(setLiveActivityCards(() => ({ runKey: 'j' }))).resolves.toBeUndefined();
+  await expect(setLiveActivityCards(() => { throw new Error('unreadable run'); })).resolves.toBeUndefined();
+});
+
+it('builds no cards at all on the web', async () => {
   env.native = false;
   env.platform = 'web';
-  env.calls.cards = vi.fn();
-  await setLiveActivityCards('{}');
-  expect(env.calls.cards).not.toHaveBeenCalled();
+  const build = vi.fn();
+  await setLiveActivityCards(build);
+  expect(build).not.toHaveBeenCalled();
 });
 
 it('never throws when iOS refuses', async () => {

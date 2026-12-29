@@ -76,18 +76,18 @@ it('signing out takes it down', () => {
   expect(endLiveActivity).toHaveBeenCalledTimes(1);
 });
 
-it('hands over the card of every part of a routine the Watch can move, once, and none without one', () => {
+it('offers the cards for a tap on the Watch whenever the routine changes, for the iPhone app to build', () => {
   const { rerender } = renderHook(() => useLiveActivity());
-  expect(setLiveActivityCards).toHaveBeenLastCalledWith(null);
+  expect(setLiveActivityCards.mock.lastCall[0]()).toBeNull();
   ctx.run = createRun({ key: 'k', routineId: 1, routineName: 'R', steps: STEPS, people: [{ personId: 1, runKey: 'mine' }], now: Date.now() });
   rerender();
   expect(setLiveActivityCards).toHaveBeenCalledTimes(2);
-  expect(JSON.parse(setLiveActivityCards.mock.lastCall[0])).toMatchObject({ runKey: 'mine', parts: expect.any(Array) });
-  // The clock moving it on changes no card.
-  ctx.run = { ...ctx.run, seg: 1, segStartedAt: ctx.run.segStartedAt + 3000 };
-  rerender();
-  expect(setLiveActivityCards).toHaveBeenCalledTimes(2);
+  expect(setLiveActivityCards.mock.lastCall[0]()).toMatchObject({ runKey: 'mine', parts: expect.any(Array) });
   ctx.run = { ...ctx.run, people: [...ctx.run.people, { personId: 2, runKey: 'b', from: 0, to: null }] };
   rerender();
-  expect(setLiveActivityCards).toHaveBeenLastCalledWith(null);
+  expect(setLiveActivityCards.mock.lastCall[0]()).toBeNull();
+  ctx.ready = false;
+  ctx.run = null;
+  rerender();
+  expect(setLiveActivityCards).toHaveBeenCalledTimes(3);
 });

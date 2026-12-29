@@ -41,15 +41,24 @@ export async function showLiveActivity(content, ahead = []) {
   }
 }
 
+// What was last handed over, so the same cards cross once. Unknown until the first call: the app may still hold
+// those of the page before a reload.
+let handedOver = null;
+
 /**
- * Hands over the card of every part of a routine (liveActivityContent.js#routineCards) as text, or null for none: what
- * the card says after a tap on the Apple Watch while this page is frozen. An app from before this has no such
- * call, and its card then waits for the page, as it always did.
+ * Hands over the card of every part of a routine, for a tap on the Apple Watch while this page is frozen.
+ * `build` is liveActivityContent.js#routineCards for the run as it is, answering null for none. It is only ever
+ * called in the iPhone app: a browser builds nothing. An app from before this has no such call, and its card then
+ * waits for the page, as it always did.
  */
-export async function setLiveActivityCards(cards) {
+export async function setLiveActivityCards(build) {
   if (!available()) return;
   try {
-    await plugin().cards({ cards: cards ?? '' });
+    const cards = build();
+    const text = cards ? JSON.stringify(cards) : '';
+    if (text === handedOver) return;
+    handedOver = text;
+    await plugin().cards({ cards: text });
   } catch (error) {
     console.warn('[live-activity] could not hand over the cards:', error?.message ?? error);
   }
