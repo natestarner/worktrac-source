@@ -254,10 +254,10 @@ but succeeded server-side is safe to retry — the retry sees everything as a du
 direct answer to `docs/incidents/2026-08-01-email-blind-spots-and-delete-timeout.md`, where a client
 giving up did not stop the transaction behind it.
 
-**What it does not cover:** two commits of the same file racing each other. Under RCSI both read a
-clean slate and both insert. The guard is the UI disabling the button while a commit is in flight;
-the recovery is undo. An all-or-nothing transaction does not make concurrent commits safe — it only
-makes each one atomic.
+**Two commits at once take turns.** The app stops waiting after 60 seconds (`IMPORT_TIMEOUT_MS`) while
+the server carries on, so "try again" can arrive with the first still running. Under RCSI both would
+read a clean slate and both insert, so `commit` takes the person's lock before it reads anything, and
+the second finds every row already there (`BigImportTest`).
 
 ### Partial duplicates rejoin their workout
 
@@ -296,8 +296,12 @@ A bad row is reported with its line number and the rest still import.
 
 ### Performance
 
-Sets are built directly and `saveAll`ed in chunks of 500, **not** routed through
-`WorkoutSetService`. `insertSetAndDetectPr` runs two `StatsService` queries per set for an `isPR`
+Workouts, sets and session notes go to the database many rows to a trip (`ImportRowWriter`, sets in
+chunks of 500), **not** through `saveAll`: Hibernate can't batch rows with an IDENTITY id. A nightly run
+on lower (2026-12-27) spent over 60 seconds on 1,200 sets that way. With 20 ms added to each trip, that
+file went from 28 seconds to about 1, and the largest file allowed takes about 7.
+
+They are also **not** routed through `WorkoutSetService`. `insertSetAndDetectPr` runs two `StatsService` queries per set for an `isPR`
 flag used only by the celebration overlay — History, PRs and Trends all derive records on read.
 Skipping it removes most of the query volume and avoids the read-then-write pattern on
 `workout_sets` that deadlocked under load (`docs/incidents/2026-08-13-e2e-parallel-flakiness.md`).

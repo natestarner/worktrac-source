@@ -29,6 +29,7 @@ import RefreshIndicator from '../shared/RefreshIndicator';
 import Skeleton from '../shared/Skeleton';
 import { windowHeading, windowLabel } from '../shared/historyWindowCopy';
 import { IconChevronRight, IconClock, IconInfo, IconTrendingUp } from '../shared/icons';
+import Dotted from './Dotted';
 import ExerciseLine from './ExerciseLine';
 import ExerciseRecords from './ExerciseRecords';
 import MetricTiles from './MetricTiles';
@@ -61,17 +62,17 @@ function PageSkeleton() {
   );
 }
 
-// "3 sets · best 135 lb × 8": what was done that day, beside the way to all of it.
-function workoutText({ sets, ...point }, kind, unit) {
+// "3 sets" and "best 135 lb × 8": what was done that day, beside the way to all of it.
+function workoutParts({ sets, ...point }, kind, unit) {
   const count = `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`;
   if (kind === 'distance') {
     const far = sets.filter(hasDistance).sort((a, b) => distanceMeasure(b) - distanceMeasure(a) || a.durationSeconds - b.durationSeconds)[0];
-    if (far) return `${count} · ${formatDistance(far.distance, far.distanceUnit)} in ${formatRestTime(far.durationSeconds)}`;
+    if (far) return [count, `${formatDistance(far.distance, far.distanceUnit)} in ${formatRestTime(far.durationSeconds)}`];
   }
-  if (kind === 'time' || kind === 'distance') return `${count} · best ${formatRestTime(point.bestHoldSeconds ?? 0)}`;
-  if (kind === 'assisted' && point.weightLb > 0) return `${count} · best ${setWeight(point.weightLb, unit)} of help × ${point.reps}`;
-  if (point.weightLb > 0) return `${count} · best ${setWeight(point.weightLb, unit)} × ${point.reps}`;
-  return `${count} · best ${point.reps} ${point.reps === 1 ? 'rep' : 'reps'}`;
+  if (kind === 'time' || kind === 'distance') return [count, `best ${formatRestTime(point.bestHoldSeconds ?? 0)}`];
+  if (kind === 'assisted' && point.weightLb > 0) return [count, `${setWeight(point.weightLb, unit)} help × ${point.reps}`];
+  if (point.weightLb > 0) return [count, `best ${setWeight(point.weightLb, unit)} × ${point.reps}`];
+  return [count, `best ${point.reps} ${point.reps === 1 ? 'rep' : 'reps'}`];
 }
 
 function ExercisePage({ personId, exerciseId }) {
@@ -251,6 +252,9 @@ function ExercisePage({ personId, exerciseId }) {
 
 const RECORD_GLYPH = { distance: 'longestDistance', time: 'longestTime' };
 
+// What stands beside the number: its unit, then the measure unless the unit already says it.
+const figureWords = (view, unit) => `${unit ? ` ${unit}` : ''}${view.title === unit ? '' : ` ${view.title}`}`;
+
 // The line with its reading: the workout picked, how it compares with the first in view, its note, and the way to it.
 function ExerciseChart({ points, at, view, views, kind, unit, weeks, onPick, onView, onOpenDates }) {
   const point = points[at];
@@ -286,18 +290,28 @@ function ExerciseChart({ points, at, view, views, kind, unit, weeks, onPick, onV
         )}
         <ChartHelp help={exerciseTrendHelp(view.value)} />
       </div>
-      <p className="trends-figure" data-testid="exercise-figure">
-        {value}
-        <small>
-          {said && ` ${said}`}
-          {view.title !== said && ` ${view.title}`}
-        </small>
-      </p>
+      <div className="trends-figure-room">
+        <p className="trends-figure" data-testid="exercise-figure">
+          {value}
+          <small>{figureWords(view, said)}</small>
+        </p>
+        {/* The other measures, unseen: they hold the room the tallest needs, so the chart stays put whichever is picked. */}
+        {views.map((v) => {
+          const n = v.plot(point);
+          if (v.value === view.value || n == null) return null;
+          const other = v.say(n);
+          return (
+            <p key={v.value} className="trends-figure" aria-hidden="true" data-value={other.value}>
+              <small data-value={figureWords(v, other.unit)} />
+            </p>
+          );
+        })}
+      </div>
       <p className="activity-comparison">{comparison}</p>
       <ExerciseLine key={`${view.value} ${weeks}`} points={points} view={view} picked={at} onPick={onPick} />
       {point.note && <LastWorkoutNote key={point.sessionId} note={point.note} about="note from this workout" />}
       <button type="button" className="chart-reading" onClick={() => onOpenDates({ from: point.date, to: point.date })}>
-        <span className="chart-reading-more">{workoutText(point, kind, unit)}</span>{' '}
+        <span className="chart-reading-more"><Dotted parts={workoutParts(point, kind, unit)} /></span>{' '}
         <b className="chart-link">See workout</b>
         <IconChevronRight size={16} />
       </button>
@@ -307,7 +321,7 @@ function ExerciseChart({ points, at, view, views, kind, unit, weeks, onPick, onV
         onChange={onView}
         options={views.map((v) => {
           const n = v.plot(point);
-          return { value: v.value, label: v.label, number: n == null ? '–' : v.say(n).value, empty: n == null };
+          return { value: v.value, label: v.label, number: n == null ? '–' : (v.brief?.(n) ?? v.say(n).value), empty: n == null };
         })}
       />
     </>

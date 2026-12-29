@@ -5,6 +5,7 @@
 # Both lanes first ran green on 2026-10-24 (certificates, then beta for Huddle Lower).
 
 require_relative "listing"
+require_relative "submission"
 
 default_platform(:ios)
 
@@ -133,15 +134,20 @@ platform :ios do
       ].join(" "),
     )
 
+    # Before anything leaves this Mac: the right SDK in all four bundles, and a Watch app that older Watches
+    # can open too. fastlane runs this from fastlane/.
+    sh("bash", "../../scripts/check-ios-upload.sh", lane_context[SharedValues::IPA_OUTPUT_PATH])
+
     # Promotion from TestFlight to the App Store stays a manual click in App Store Connect.
     upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: true)
   end
 
   # app-store-listing.yml. Never submits for review: listing.rb refuses it, and so does the call below.
+  # Submitting is the lane after this one, with an approval of its own.
   desc "Fill in Huddle's App Store version page, or only check it"
   lane :listing do |options|
     writing = options.fetch(:mode) == "fill-in"
-    Listing.guard(writing: writing)
+    Listing.guard(may: writing ? :fill_in : :check)
     asc_api_key # fastlane keeps it for every call below
     identifier = VARIANTS["production"][:bundle_id]
     begin
@@ -172,6 +178,29 @@ platform :ios do
       else
         page.check
       end
+    rescue Listing::Problem => e
+      UI.user_error!(e.message)
+    end
+  end
+
+  # app-store-submit.yml. Sends a filled-in page to App Review, and changes nothing on it.
+  desc "Submit Huddle's App Store version for review, or only check that it is ready"
+  lane :submit_version do |options|
+    submitting = options.fetch(:mode) == "submit"
+    Listing.guard(may: submitting ? :submit : :check)
+    asc_api_key
+    begin
+      app = Spaceship::ConnectAPI::App.find(VARIANTS["production"][:bundle_id])
+      log = ->(line) { UI.message(line) }
+      page = Listing::Page.new(
+        app: app,
+        version: options.fetch(:version).to_s,
+        build: options.fetch(:build),
+        notes_file: options[:notes],
+        pictures: options[:pictures],
+        log: log,
+      )
+      Listing::Submission.new(app: app, page: page, log: log).run(submit: submitting)
     rescue Listing::Problem => e
       UI.user_error!(e.message)
     end

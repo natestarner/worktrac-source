@@ -1,7 +1,7 @@
 ---
 paths:
   - ".github/workflows/mobile-*.yml"
-  - ".github/workflows/app-store-listing*.yml"
+  - ".github/workflows/app-store-*.yml"
   - ".github/actions/ios-simulator-app/**"
   - "frontend/scripts/ios-*"
   - "scripts/select-xcode.sh"
@@ -47,12 +47,19 @@ red run.**
 - A production build runs as three copies under one approval, because GitHub often has no free Mac; only
   the first to start builds. The run can be red with the build uploaded.
 - **One Xcode major everywhere**: bump the runner label and the `select-xcode.sh` argument in all three
-  places. It is 26 for now because GitHub drops Xcode 27 jobs; Apple needs 27 from April 2027.
+  places. Apple needs 27 from April 2027. It is **27.0, not later**: from 27.1 the pages run under iPhone
+  Duo's side clock. GitHub can drop an Xcode 27 job that waits 15 minutes for a Mac:
+  "cancelled" with no steps means re-run it, not that the app broke.
+- `scripts/check-ios-upload.sh` runs before every upload: each bundle's SDK, and both Watch chips
+  (`arm64_32` is every Watch before Series 9). Don't drop it.
+- Phone jobs use the Mac's own Java, never `setup-java`: it downloads from Adoptium.
 - Commit `Gemfile.lock`; keep decisions out of the Fastfile.
 
-## `app-store-listing.yml`
+## `app-store-listing.yml` and `app-store-submit.yml`
 
-- **Never submits, and never touches a version that is with Apple.** `Listing::WriteGuard` is the allowlist;
-  don't widen it to reach either.
-- Its log is public: never print reviewer notes, contact or login. Don't hand text or notes to `deliver`
+- **Filling in never submits, and never touches a version that is with Apple.** `Listing::WriteGuard` is the allowlist
+  per step; don't widen it to reach either.
+- **Submitting changes nothing on the page**, and needs Nate's own yes, which approving that run is. It sends only
+  what matches the approved files, and puts the page back if Apple refuses.
+- Their logs are public: never print reviewer notes, contact or login. Don't hand text or notes to `deliver`
   (`docs/app-store-listing-automation.md` says what it breaks).

@@ -486,6 +486,18 @@ describe('AppSettingsTab as a member', () => {
     expect(await screen.findByText('Push')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete tag Push' })).toBeInTheDocument();
   });
+
+  it('leaves adding a tag to the exercise or routine for a trainer’s client', async () => {
+    useTags.mockReturnValue({ tags: [{ id: 1, name: 'Push', deletable: true }], isLoading: false });
+    renderTab('tags');
+    expect(await screen.findByPlaceholderText('New tag name')).toBeInTheDocument();
+    cleanup();
+    useAuth.mockReturnValue({ ...useAuth(), account: { id: 1, defaultUnit: 'lb', plan: 'PRO', membersSeeEveryone: false } });
+    renderTab('tags');
+    expect(await screen.findByText(/^The tags on your exercises and routines\./)).toBeInTheDocument();
+    expect(screen.getByText('Push')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('New tag name')).not.toBeInTheDocument();
+  });
 });
 
 // Pro's member-visibility toggle. The privacy claim on the pricing page is only as good as who is

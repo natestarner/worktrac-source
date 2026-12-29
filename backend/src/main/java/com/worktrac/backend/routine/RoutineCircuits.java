@@ -89,7 +89,8 @@ final class RoutineCircuits {
      * are given the circuits their steps are in: a step it moved stays in its circuit, one it added joins the
      * circuit of the step before it, and a circuit it left with no steps goes. It can still change the rounds
      * of a routine's only circuit, which {@code routines.rounds} showed it. Several circuits it could not see,
-     * so the rounds it sends for them are not about anything.
+     * so the rounds it sends for them are not about anything, and neither is its list of each round's target
+     * ({@link #showOldAppsOneRound}).
      */
     static RoutineRequest complete(Routine routine, RoutineRequest sent) {
         Placed placed = of(routine);
@@ -98,18 +99,31 @@ final class RoutineCircuits {
         }
         List<RoutineExerciseRequest> rows = sent.exercises();
         RoutineExercise[] steps = match(routine.getExercises(), rows);
+        boolean timed = sent.routineType() == null ? routine.isTimed() : Routine.TIMED.equals(sent.routineType());
         List<RoutineExerciseRequest> filled = new ArrayList<>();
         for (int i = 0; i < rows.size(); i++) {
             RoutineExerciseRequest row = rows.get(i);
             String section = row.section() != null ? row.section()
                     : steps[i] != null ? steps[i].getSection() : RoutineExercise.MAIN;
-            filled.add(row.at(section, steps[i] == null ? null : placed.indexOf(steps[i])));
+            RoutineExerciseRequest at = row.at(section, steps[i] == null ? null : placed.indexOf(steps[i]));
+            boolean oneRoundShown = steps[i] != null && showOldAppsOneRound(timed, placed, steps[i]);
+            filled.add(oneRoundShown ? at.withoutTargetSets() : at);
         }
         List<CircuitDto> circuits = placed.toDtos();
         if (circuits.size() == 1) {
             circuits = List.of(withRoundsOf(routine, circuits.get(0), sent));
         }
         return sent.with(filled, circuits).inPlayOrder();
+    }
+
+    /**
+     * Whether an app from before circuits is shown one round of a step that plays more: a timed routine's step
+     * in one of several circuits, for which {@code routines.rounds} is 1. That app cuts the step's targets to
+     * the round it sees, so what it sends says nothing about the later ones and they are left as they are, as
+     * for an app from before each round had its own (V176). A self-paced routine's it sends back whole.
+     */
+    static boolean showOldAppsOneRound(boolean timed, Placed placed, RoutineExercise step) {
+        return timed && placed.circuits().size() > 1 && placed.of(step) != null;
     }
 
     // What an older app changed about the routine's one circuit, if anything: it was shown routines.rounds

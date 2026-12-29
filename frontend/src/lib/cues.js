@@ -24,14 +24,38 @@
 //
 // A phone call or Siri takes the audio session away from the page: WebKit then reports the context's
 // state as "interrupted" (a WebKit-only value). `onInterrupted` is how the player pauses itself for
-// one (the plan's "Phone call or Siri"). Locking the phone also suspends audio, as "suspended" rather
-// than "interrupted", and must NOT pause the run: a locked phone keeps the clock and the step alerts
-// going.
+// one (the plan's "Phone call or Siri").
+//
+// ⚠️ Locking the phone is "interrupted" too, and must NOT pause the run: a locked phone keeps the clock
+// and the step alerts going. The two look the same at first, and iOS doesn't always tell the page that it
+// is hidden before it takes the sound, so a lock sometimes paused the routine (Nate, 2026-12-29). So the
+// player is told only when the sound is still gone a moment later with Huddle still on screen.
 //
 // Everything here is decoration: every failure is silence, and nothing may depend on a beep.
 
 let context = null;
 const interruptListeners = new Set();
+const CONFIRM_MS = 1000;
+// A timer this late slept through a lock.
+const LATE_MS = 2000;
+let confirming = null;
+
+const forgetInterruption = () => {
+  clearTimeout(confirming);
+  confirming = null;
+};
+
+function confirmInterruption() {
+  forgetInterruption();
+  if (document.visibilityState !== 'visible') return;
+  const since = Date.now();
+  document.addEventListener('visibilitychange', forgetInterruption, { once: true });
+  confirming = setTimeout(() => {
+    document.removeEventListener('visibilitychange', forgetInterruption);
+    if (Date.now() - since > LATE_MS || context?.state !== 'interrupted') return;
+    interruptListeners.forEach((fn) => fn());
+  }, CONFIRM_MS);
+}
 
 function AudioContextClass() {
   if (typeof window === 'undefined') return null;
@@ -55,7 +79,7 @@ export function primeCues() {
     if (!context) {
       context = new Ctor();
       context.onstatechange = () => {
-        if (context?.state === 'interrupted') interruptListeners.forEach((fn) => fn());
+        if (context?.state === 'interrupted') confirmInterruption();
       };
     }
     // A resume the browser refuses (no gesture yet) leaves the context suspended; playCue then
@@ -67,7 +91,7 @@ export function primeCues() {
   }
 }
 
-// Subscribes to "the audio session was taken away" (a call, Siri). Returns the unsubscribe.
+// Subscribes to "the audio session was taken away" (a call, Siri; never a lock). Returns the unsubscribe.
 export function onInterrupted(fn) {
   interruptListeners.add(fn);
   return () => interruptListeners.delete(fn);
@@ -116,7 +140,8 @@ export function playCue(kind) {
   }
 }
 
-const LATE_MS = 1000;
+// Words that had to wait this long for the sound to wake are old news.
+const OLD_WORDS_MS = 1000;
 
 // Plays a sound file's bytes through the same context as the beeps, so it follows silent mode and mixes with
 // music as they do. Answers how to stop it, or null when nothing plays.
@@ -126,7 +151,7 @@ export async function playSoundFile(bytes, delaySeconds = 0) {
     if (!context) return null;
     const asked = Date.now();
     await context.resume();
-    if (Date.now() - asked > LATE_MS) return null; // It woke much later: those words are old news.
+    if (Date.now() - asked > OLD_WORDS_MS) return null;
   }
   const buffer = await context.decodeAudioData(bytes);
   const source = context.createBufferSource();
@@ -138,6 +163,7 @@ export async function playSoundFile(bytes, delaySeconds = 0) {
 
 // Test seam: forget the context between tests.
 export function resetCuesForTests() {
+  forgetInterruption();
   context = null;
   interruptListeners.clear();
 }

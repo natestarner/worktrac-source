@@ -18,12 +18,18 @@ export async function keepStepChoice(client, { personId, routineId, stepId, exer
     stepId,
     exerciseId: exercise.exerciseId,
     exerciseName: exercise.exerciseName,
+    trackingType: exercise.trackingType,
   });
   const queryKey = queryKeys.routines(personId);
   await client.cancelQueries({ queryKey });
-  client.setQueryData(queryKey, (list) =>
-    Array.isArray(list) ? list.map((routine) => (String(routine.id) === String(routineId) ? withChoice(routine, stepId, exercise) : routine)) : list,
-  );
+  client.setQueryData(queryKey, (list) => showStepChoice(list, { routineId, stepId, ...exercise }));
+}
+
+/** The list with this choice on it: at the tap above, and again on any answer while it is queued (routineList.js). */
+export function showStepChoice(list, { routineId, stepId, exerciseId, exerciseName, trackingType }) {
+  if (!Array.isArray(list)) return list;
+  const exercise = { exerciseId, exerciseName, trackingType };
+  return list.map((routine) => (String(routine.id) === String(routineId) ? withChoice(routine, stepId, exercise) : routine));
 }
 
 function withChoice(routine, stepId, exercise) {

@@ -1,6 +1,6 @@
 import { isWorkingSet } from './formulas';
 import { loopAt, nextAround } from './routineLoops';
-import { isTimedRoutine, stepSetCount } from './timedSteps';
+import { WARMUP, isTimedRoutine, sectionOf, stepSetCount } from './timedSteps';
 
 // Which steps of a running routine are done, which were skipped, and where "Next exercise" goes.
 // One derivation, so the picture strip, the Next/Finish panel, the bottom bar and the finish question cannot disagree.
@@ -31,13 +31,13 @@ import { isTimedRoutine, stepSetCount } from './timedSteps';
 // how far along each step is: { logged, of }, `of` null where the first set does it. A step with some of
 // its sets is neither done nor skipped, wherever it is: stopping early is the person's call.
 //
-// A set marked as a warm-up (`warmup` in `loggedSets`) counts for nothing here: a step whose only sets are
-// warm-ups is not done.
+// A set marked as a warm-up (`warmup` in `loggedSets`) counts for nothing here, except at a step in the
+// warm-up, which is what those sets are for (countsAt).
 export function routineProgress(routineExercises, currentIndex, loggedSteps, loggedSets = [], setCounts = []) {
   const setsAt = routineExercises.map((step) => (step.id == null ? [] : loggedSets.filter((s) => s.stepId === step.id)));
-  const recorded = new Set(loggedSteps.filter((idx) => !setsAt[idx]?.length || setsAt[idx].some(isWorkingSet)));
-  const sets = routineExercises.map((_, idx) => {
-    const here = setsAt[idx].filter(isWorkingSet).length;
+  const recorded = new Set(loggedSteps.filter((idx) => !setsAt[idx]?.length || setsAt[idx].some((set) => countsAt(routineExercises[idx], set))));
+  const sets = routineExercises.map((step, idx) => {
+    const here = setsAt[idx].filter((set) => countsAt(step, set)).length;
     // Recorded by a build that kept no sets: at least the one.
     return { logged: Math.max(here, recorded.has(idx) ? 1 : 0), of: setCounts[idx] ?? null };
   });
@@ -60,6 +60,12 @@ export function routineProgress(routineExercises, currentIndex, loggedSteps, log
   }
 
   return { done, skipped, nextIndex, sets };
+}
+
+// Whether a set logged at a step counts toward doing it. At one in the routine's warm-up every set does,
+// marked or not: they are all saved as warm-ups (Nate, 2026-12-28).
+export function countsAt(step, set) {
+  return isWorkingSet(set) || sectionOf(step) === WARMUP;
 }
 
 // A running routine's progress from what a screen holds: the routine, and AppState's routineIndex,

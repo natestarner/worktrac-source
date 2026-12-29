@@ -21,6 +21,17 @@ describe('markWarmup', () => {
     expect(client.getQueryData(key).map((s) => s.warmup)).toEqual([true, undefined]);
     await vi.waitFor(() => expect(editSet).toHaveBeenCalledWith(3, expect.objectContaining({ weight: 95, reps: 10, warmup: true })));
   });
+
+  it('finds the row by the id it was tapped under when the save landed first', () => {
+    const client = new QueryClient();
+    registerOfflineMutationDefaults(client, { retry: false });
+    editSet.mockResolvedValue({});
+    const key = queryKeys.sessionSets(55, 1);
+    client.setQueryData(key, [{ id: 4, weight: 45, reps: 10 }, { id: 9, tempId: 'optimistic-a', weight: 95, reps: 10 }]);
+
+    markWarmup(client, { id: 'optimistic-a', weight: 95, reps: 10, optimistic: true }, true, { personId: 7, sessionId: 55, exerciseId: 1, exerciseName: 'Bench' });
+    expect(client.getQueryData(key).map((s) => s.warmup)).toEqual([undefined, true]);
+  });
 });
 
 describe('the warm-up hint', () => {

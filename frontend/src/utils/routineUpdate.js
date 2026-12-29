@@ -1,5 +1,5 @@
 import { formatRestTime } from './datetime';
-import { SECTION_NAMES, circuitName, countsSets, repeatsText, restAfterCircuit, restText as restWords, roundRestOf } from './timedSteps';
+import { LoopWord, SECTION_NAMES, circuitName, countsSets, isLoose as onItsOwn, repeatsText, restAfterCircuit, restText as restWords, roundRestOf } from './timedSteps';
 
 // The words for "Pat S. updated this routine": what changed on the routine a copy was made from
 // (RoutineUpdateDto, GET .../update). The server sends facts (a field, its value before and after); the
@@ -88,22 +88,23 @@ function circuitsIn(update, timedNow) {
   return { now: named(update?.circuitsNow, timedNow), then: named(update?.circuitsThen, type ? type === 'timed' : timedNow) };
 }
 
-// Self-paced, exercises that go around nothing are no circuit to anybody.
-const isLoose = (c) => !c.timed && c.circuit.rounds < 2;
+// Exercises on their own are no circuit to anybody, several sets of one neither.
+const isLoose = (c) => onItsOwn(c.circuit, c.exercises, c.timed);
+const nameOf = (c) => c.name ?? (isLoose(c) ? SECTION_NAMES.main : LoopWord(c.exercises, c.circuit.oneAtATime));
 
 function circuitRows({ now, then }) {
   const rows = then.map((after, i) => {
     const before = after.was == null ? null : now[after.was];
     const last = i === then.length - 1;
-    if (isLoose(after)) {
-      return before && !isLoose(before) ? { kind: 'removed', name: before.name, details: ['Its exercises stay, on their own.'] } : null;
-    }
-    const details = circuitLines(before && !isLoose(before) ? before : null, after, last);
+    const loose = isLoose(after);
+    if (loose && before && !isLoose(before)) return { kind: 'removed', name: nameOf(before), details: ['Its exercises stay, on their own.'] };
+    if (loose && !before && after.circuit.rounds < 2) return null;
+    const details = circuitLines(before && loose === isLoose(before) ? before : null, after, last);
     if (before && details.length === 0) return null;
-    return { kind: before ? 'changed' : 'added', name: after.name ?? SECTION_NAMES.main, details };
+    return { kind: before ? 'changed' : 'added', name: nameOf(after), details };
   });
   const gone = now.filter((c, i) => !isLoose(c) && !then.some((after) => after.was === i));
-  return [...rows.filter(Boolean), ...gone.map((c) => ({ kind: 'removed', name: c.name ?? SECTION_NAMES.main, details: [] }))].map((row) => ({ ...row, circuit: true }));
+  return [...rows.filter(Boolean), ...gone.map((c) => ({ kind: 'removed', name: nameOf(c), details: [] }))].map((row) => ({ ...row, circuit: true }));
 }
 
 // What one circuit is, or with `before` only what is different about it.
@@ -120,7 +121,7 @@ function circuitLines(before, after, last) {
   const line = (what, value) => value && (value.to === undefined ? `${what} ${value}` : `${what} ${change(value.from || 'none', value.to || 'none')}`);
   const own = (c) => c.circuit.name?.trim() || null;
   return [
-    before && own(before) !== own(after) ? change(before.name ?? SECTION_NAMES.main, after.name ?? SECTION_NAMES.main) : null,
+    before && own(before) !== own(after) ? change(nameOf(before), nameOf(after)) : null,
     [repeats && (repeats.to === undefined ? repeats : change(repeats.from, repeats.to)), line(`Rest between ${round}`, between), line('Rest after it', onwards)].filter(Boolean).join(' · '),
   ].filter(Boolean);
 }
@@ -129,9 +130,12 @@ function circuitLines(before, after, last) {
 function circuitDetail({ from, to }, { now, then }) {
   const after = then[Number(to)];
   if (!after) return null;
-  if (isLoose(after)) return now[Number(from)]?.name ? `Not in ${now[Number(from)].name} now` : null;
-  if (after.exercises === 1 && !after.circuit.name?.trim()) return 'On its own now';
-  return after.name ? `In ${after.name}` : null;
+  if (isLoose(after)) {
+    const before = now[Number(from)];
+    if (!before || isLoose(before)) return null;
+    return after.exercises === 1 ? 'On its own now' : `Not in ${nameOf(before)} now`;
+  }
+  return `In ${nameOf(after)}`;
 }
 
 function timeText(time) {

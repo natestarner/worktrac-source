@@ -1,5 +1,6 @@
 # Fills in Huddle's App Store version page: the text, the build and, when asked, the pictures and the
-# reviewer's notes. It NEVER submits for review. Runbook: docs/app-store-listing-automation.md.
+# reviewer's notes. Filling in never submits: that is submission.rb, a step of its own.
+# Runbook: docs/app-store-listing-automation.md.
 #
 # Why this writes the text itself instead of calling fastlane's `deliver` for everything. deliver 2.240.1:
 #   - renames a version that is WAITING FOR REVIEW to the new number instead of making a new one;
@@ -10,6 +11,7 @@
 
 require "spaceship"
 require "deliver"
+require "digest"
 
 module Listing
   class Problem < StandardError; end
@@ -27,28 +29,34 @@ module Listing
                    "support_url" => 255, "marketing_url" => 255 }.freeze
   APP_TEXT = { "name" => 30, "subtitle" => 30, "privacy_policy_url" => 255 }.freeze
   NOTES_LIMIT = 4000
-  PICTURE_SETS = %w[APP_IPHONE_61 APP_IPAD_PRO_3GEN_129].freeze
+  PICTURE_SETS = %w[APP_IPHONE_61 APP_IPAD_PRO_3GEN_129 APP_WATCH_SERIES_10].freeze
 
-  # Everything this step may change in App Store Connect. Submitting, releasing and cancelling a review
-  # live under other addresses, so they are refused here whatever this code (or deliver) tries. It is put in
-  # place by `Listing.guard`, never on load: the signing and TestFlight lanes share this process's Fastfile.
+  # Everything a step may change in App Store Connect. Filling in can't submit, submitting can't change the
+  # page, and neither can release a version or cancel a review, whatever this code (or deliver) tries. It is put
+  # in place by `Listing.guard`, never on load: the signing and TestFlight lanes share this process's Fastfile.
   module WriteGuard
     ALLOWED = {
-      post: %w[appStoreVersions appScreenshotSets appScreenshots],
-      patch: %w[appStoreVersions appStoreVersionLocalizations appInfoLocalizations appStoreReviewDetails
-                appScreenshotSets appScreenshots],
-      delete: %w[appScreenshotSets appScreenshots],
+      check: { post: [], patch: [], delete: [] },
+      fill_in: {
+        post: %w[appStoreVersions appScreenshotSets appScreenshots],
+        patch: %w[appStoreVersions appStoreVersionLocalizations appInfoLocalizations appStoreReviewDetails
+                  appScreenshotSets appScreenshots],
+        delete: %w[appScreenshotSets appScreenshots],
+      },
+      submit: { post: %w[reviewSubmissions reviewSubmissionItems], patch: %w[reviewSubmissions], delete: %w[reviewSubmissionItems] },
     }.freeze
 
     class << self
-      attr_accessor :writing
+      attr_accessor :may
     end
 
-    def self.check!(verb, path)
+    def self.check!(verb, path, body = nil)
       resource = path.to_s.sub(%r{\A/?v\d+/}, "").split("/").first
-      return if writing && ALLOWED.fetch(verb).include?(resource)
+      # The same address cancels a review, so what is sent counts too.
+      cancels = resource == "reviewSubmissions" && verb == :patch && body&.dig(:data, :attributes) != { submitted: true }
+      return if ALLOWED.fetch(may).fetch(verb).include?(resource) && !cancels
 
-      raise Problem, "Refused to #{verb} #{resource}: #{writing ? 'the listing step may not change that' : 'this is only a check'}."
+      raise Problem, "Refused to #{verb} #{resource}: #{may == :check ? 'this is only a check' : "the #{may} step may not change that"}."
     end
 
     def post(path, *args, **options)
@@ -57,7 +65,7 @@ module Listing
     end
 
     def patch(path, *args)
-      WriteGuard.check!(:patch, path)
+      WriteGuard.check!(:patch, path, args.first)
       super
     end
 
@@ -67,8 +75,8 @@ module Listing
     end
   end
 
-  def self.guard(writing:)
-    WriteGuard.writing = writing
+  def self.guard(may:)
+    WriteGuard.may = may
     Spaceship::ConnectAPI::APIClient.prepend(WriteGuard)
   end
 
@@ -134,6 +142,26 @@ module Listing
 
     # Reads the page back. Raises unless it is complete and still asks the reviewer to sign in.
     def confirm
+      finished_page
+      @log.call("#{@number} is filled in and checked. It has NOT been submitted for review.")
+    end
+
+    # The page to send to Apple. Only reads, and raises unless everything on it is what was approved.
+    def ready_to_submit
+      page = finished_page
+      # Apple would ask about it while submitting. The app answers in its Info.plist.
+      raise Problem, "Build #{@build_number} doesn't say whether it uses encryption." if build.uses_non_exempt_encryption.nil?
+      if @pictures && uploaded_pictures(page) != picture_files
+        raise Problem, "The pictures on the #{@number} page aren't the ones in the private repository, or are in another order."
+      end
+
+      @log.call("Once Apple approves: #{page.release_type == 'AFTER_APPROVAL' ? 'goes live by itself' : "waits (#{page.release_type})"}.")
+      page
+    end
+
+    private
+
+    def finished_page
       page = open_version or raise Problem, "#{@number} has no page to check."
       wrong = differences(VERSION_TEXT, localization(page)) + differences(APP_TEXT, app_localization(editable: true))
       wrong << "build" unless page.get_build&.version == @build_number
@@ -142,10 +170,8 @@ module Listing
       wrong.concat(describe_pictures(page))
       raise Problem, "Not right on the #{@number} page: #{wrong.join(', ')}. Nothing was submitted." unless wrong.empty?
 
-      @log.call("#{@number} is filled in and checked. It has NOT been submitted for review.")
+      page
     end
-
-    private
 
     def versions
       @app.get_app_store_versions(filter: { platform: "IOS" })
@@ -156,6 +182,8 @@ module Listing
     def open_version
       all = versions
       busy = all.reject { |v| (EDITABLE + FINISHED).include?(v.app_version_state) }
+      unsent = busy.find { |v| v.app_version_state == State::READY_FOR_REVIEW }
+      raise Problem, "#{unsent.version_string} is in a submission that was never sent. Send it or take it out in App Store Connect." if unsent
       unless busy.empty?
         raise Problem, "#{busy.map { |v| "#{v.version_string} is #{v.app_version_state}" }.join(', ')}. Wait until it is live, then run this again."
       end
@@ -226,15 +254,28 @@ module Listing
     end
 
     # How many pictures the folder holds for each screen size. The folder replaces every picture on the page,
-    # so one without both required sizes stops here, before anything is changed.
+    # so one without every required size stops here, before anything is changed.
     def count_pictures(path)
       return unless path
 
+      @pictures_folder = path
       counts = Deliver::Loader.load_app_screenshots(path, false).map(&:display_type).tally
       missing = PICTURE_SETS - counts.keys
       raise Problem, "The pictures folder has none for #{missing.join(', ')}." unless missing.empty?
 
       counts
+    end
+
+    # Each screen size with its pictures' checksums in order: in the folder, and as Apple got them.
+    def picture_files
+      Deliver::Loader.load_app_screenshots(@pictures_folder, false).sort_by { |p| File.basename(p.path) }
+                     .group_by(&:display_type).transform_values { |list| list.map { |p| Digest::MD5.file(p.path).hexdigest } }
+    end
+
+    def uploaded_pictures(version)
+      localization(version).get_app_screenshot_sets.to_h do |set|
+        [set.screenshot_display_type, (set.app_screenshots || []).map(&:source_file_checksum)]
+      end.reject { |_, list| list.empty? }
     end
 
     # Only the notes are sent, so the login, the contact and "sign-in required" stay as they are.

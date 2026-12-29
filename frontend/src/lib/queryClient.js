@@ -568,6 +568,14 @@ export function invalidateAfterImport(client, personId) {
   return refreshed;
 }
 
+// One person's routine list after a choice or target of theirs landed: CANCEL, then ask again, whoever is on
+// screen. An answer asked for before the write is on its way without it, and an invalidation alone leaves that
+// one running for a list nobody is looking at, which is whose turn is next (routineList.js).
+function refreshRoutinesOf(client, personId) {
+  const queryKey = queryKeys.routines(personId);
+  client.cancelQueries({ queryKey }).then(() => client.invalidateQueries({ queryKey, refetchType: 'all' }));
+}
+
 export function registerOfflineMutationDefaults(client, { retry } = {}) {
   // ⚠️ A write taken out of the queue (another login took over the device, or somebody discarded it) stops
   // here. TanStack leaves its retry loop running, so its next try still went out: up to 30 seconds later,
@@ -629,6 +637,9 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
       if (vars.clockTimed) payload.clockTimed = true;
       if (vars.weightNotRecorded) payload.weightNotRecorded = true;
       if (vars.repsNotRecorded) payload.repsNotRecorded = true;
+      // A set done in a routine's warm-up, or marked while it waited to send (lib/warmupMark.js). False when the
+      // mark was taken off by then, or the server would read it off the step.
+      if (vars.warmup != null) payload.warmup = vars.warmup;
       // Where the device was at the tap, however late this is sent (V205). Never read here: by now it may be
       // somewhere else. Absent on a set an older build queued, whose workout then doesn't say.
       if (vars.mode !== 'session' && vars.timeZone) payload.timeZone = vars.timeZone;
@@ -730,6 +741,8 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
           if (rows.some((r) => r.id === data.set.id)) return rows;
           // A correction queued behind it stands: the first number came back until that was sent too.
           const [confirmed] = withQueuedChanges(client, [{ ...data.set, tempId: vars.tempId }]);
+          // Deleted by the server's own id: the list had come back with it before this answer did.
+          if (!confirmed) return rows.filter((r) => r.id !== vars.tempId);
           const idx = rows.findIndex((r) => r.id === vars.tempId);
           if (idx === -1) return [...rows, confirmed];
           const next = rows.slice();
@@ -1055,7 +1068,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     mutationFn: (vars) =>
       chooseStepExercise(vars.personId, vars.routineId, vars.stepId, requireResolvedExerciseId(client, vars.exerciseId)),
     onSettled: (_d, _e, vars) => {
-      client.invalidateQueries({ queryKey: queryKeys.routines(vars.personId) });
+      refreshRoutinesOf(client, vars.personId);
     },
   }));
 
@@ -1075,7 +1088,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     onSettled: (_d, _e, vars) => {
       // Not while an Undo is waiting behind it: the list would show the higher target again until it lands.
       if (client.isMutating({ mutationKey: RAISE_TARGET_MUTATION_KEY }) > 1) return;
-      client.invalidateQueries({ queryKey: queryKeys.routines(vars.personId) });
+      refreshRoutinesOf(client, vars.personId);
     },
   }));
 

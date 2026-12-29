@@ -2,11 +2,11 @@ import { onlineManager } from '@tanstack/react-query';
 import { queryKeys } from '../api/queryKeys';
 import { listExercises, listPersonExercises } from '../api/exercises';
 import { listTags } from '../api/tags';
-import { listRoutines } from '../api/routines';
 import { getGallery } from '../api/shared';
 import { getHistory, getHistoryWindow } from '../api/sessions';
 import { refreshHistory, scopedHistoryRefreshInFlight } from './queryClient';
 import { fetchLiveSession } from './liveSession';
+import { fetchRoutines } from './routineList';
 import { listRoster } from '../api/roster';
 import { listBodyWeights } from '../api/bodyWeights';
 
@@ -57,7 +57,7 @@ function personWarmTargets(queryClient, { id: personId, bodyWeightOn }) {
   return [
     { queryKey: queryKeys.liveSession(personId), queryFn: () => fetchLiveSession(queryClient, personId) },
     { queryKey: queryKeys.personExercises(personId), queryFn: () => listPersonExercises(personId) },
-    { queryKey: queryKeys.routines(personId), queryFn: () => listRoutines(personId), refreshAfterRestore: true },
+    { queryKey: queryKeys.routines(personId), queryFn: () => fetchRoutines(queryClient, personId), refreshAfterRestore: true },
     // Refreshed through refreshHistory, like every other History refresh, never a bare prefetch --
     // see warmOfflineCache below.
     { queryKey: queryKeys.history(personId), historyOf: personId, refreshAfterRestore: true },

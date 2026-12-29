@@ -122,7 +122,7 @@ struct DetailView: View {
             if let exerciseId = exerciseId {
                 Text(step?.name ?? workout.exercise(exerciseId)?.name ?? timed?.step.name ?? "").font(.headline).padding(.horizontal, 6)
                 // First: a set to put right is what they mostly come here for.
-                if let step = step { sets(workout.today(person.id, step.exerciseId)) }
+                if let step = step { sets(workout.today(person.id, step.exerciseId), of: step.exerciseId) }
                 if let image = workout.exercise(exerciseId)?.image {
                     Thumb(image: image, size: Fit.isSmall ? 92 : 110, radius: 22).frame(maxWidth: .infinity).padding(.vertical, 2)
                 }
@@ -138,10 +138,10 @@ struct DetailView: View {
     }
 
     @ViewBuilder
-    private func sets(_ sets: [WatchPlan.SetFacts]) -> some View {
+    private func sets(_ sets: [WatchPlan.SetFacts], of exerciseId: Int) -> some View {
         if !sets.isEmpty {
             Heading(sets.contains(where: \.canChange) ? "Tap a set to change it" : "Today")
-            ForEach(sets.indices, id: \.self) { i in row(i, sets[i]) }
+            ForEach(sets.indices, id: \.self) { i in row(sets[i], phone.workout.name(of: sets[i], person.id, exerciseId)) }
             if sets.contains(where: { $0.waiting == true }) {
                 Label("Waiting to sync", systemImage: Self.waiting).labelStyle(Tight())
                     .font(.footnote)
@@ -154,10 +154,10 @@ struct DetailView: View {
 
     private static let waiting = "icloud.and.arrow.up"
 
-    private func row(_ i: Int, _ set: WatchPlan.SetFacts) -> some View {
+    private func row(_ set: WatchPlan.SetFacts, _ name: String) -> some View {
         Button { nav.edit(set) } label: {
             HStack {
-                Text("Set \(i + 1)").font(.callout.weight(.semibold))
+                Text(name).font(.callout.weight(.semibold))
                 Spacer(minLength: 0)
                 Text(Say.set(weight: set.weight, reps: set.reps, seconds: set.seconds)).font(.callout.monospacedDigit()).foregroundStyle(Color.muted)
                 if set.waiting == true {
@@ -195,10 +195,9 @@ struct EditSetView: View {
     var body: some View {
         if let step = step, let fact = fact {
             let held = WatchWorkout.Draft(fact)
-            let number = (phone.workout.today(person.id, step.exerciseId).firstIndex(of: fact) ?? 0) + 1
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("Set \(number)").font(.headline).foregroundStyle(Color.title).layoutPriority(1)
+                    Text(phone.workout.name(of: fact, person.id, step.exerciseId)).font(.headline).foregroundStyle(Color.title).layoutPriority(1)
                     Text(step.name).font(.footnote).foregroundStyle(Color.muted)
                 }
                 .lineLimit(1)

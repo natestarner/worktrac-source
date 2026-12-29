@@ -68,7 +68,7 @@ export const EXERCISE_METRICS = {
     label: 'Top weight',
     dataKey: 'heaviestWeightLb',
     isWeight: true,
-    title: 'heaviest weight',
+    title: 'top weight',
     sortLabel: 'Heaviest weight',
     pr: { scope: 'set', celebrates: true, badgeLabel: 'Top weight' },
     dotMeaning:
@@ -88,7 +88,7 @@ export const EXERCISE_METRICS = {
     label: 'Volume',
     dataKey: 'sessionVolume',
     isWeight: true,
-    title: 'volume per workout',
+    title: 'volume',
     sortLabel: 'Most volume',
     pr: { scope: 'session', celebrates: true, badgeLabel: 'Volume' },
     dotMeaning:
@@ -106,7 +106,7 @@ export const EXERCISE_METRICS = {
     label: 'Best set',
     dataKey: 'bestSetVolumeLb',
     isWeight: true,
-    title: 'best set volume',
+    title: 'best set',
     sortLabel: 'Best set volume',
     pr: { scope: 'set', celebrates: false, badgeLabel: 'Best set' },
     dotMeaning: 'Each dot is your single best set that workout, scored by weight × reps.',
@@ -118,7 +118,7 @@ export const EXERCISE_METRICS = {
     label: 'Reps',
     dataKey: 'totalReps',
     isWeight: false,
-    title: 'total reps',
+    title: 'in total',
     sortLabel: 'Most reps',
     pr: { scope: 'session', celebrates: false, badgeLabel: 'Reps' },
     recordMeaning:
@@ -141,7 +141,7 @@ export const TIME_METRICS = {
     dataKey: 'bestHoldSeconds',
     isWeight: false,
     seconds: true,
-    title: 'longest time',
+    title: 'longest',
     dotMeaning: 'Each dot is your longest single hold in that workout.',
   },
   totalTime: {
@@ -149,7 +149,7 @@ export const TIME_METRICS = {
     dataKey: 'totalHoldSeconds',
     isWeight: false,
     seconds: true,
-    title: 'total time',
+    title: 'in total',
     dotMeaning: 'Each dot is all your time on this exercise in that workout, added up.',
   },
 };
@@ -237,12 +237,14 @@ const METRICS_BY_KIND = {
   distance: ['longestDistance', 'bestPace', 'totalTime'],
 };
 const LABELS_BY_KIND = {
-  reps: { est1rm: { label: 'Most reps', title: 'in one set' }, totalReps: { label: 'Total reps', title: 'in the workout' } },
-  assisted: { est1rm: { label: 'Least help', title: 'of help' }, totalReps: { label: 'Total reps', title: 'in the workout' } },
-  distance: { longestDistance: { title: 'farthest' }, totalTime: { label: 'Time', title: 'total time' } },
+  reps: { est1rm: { label: 'Most reps', title: 'in one set' }, totalReps: { label: 'Total reps', title: 'in total' } },
+  assisted: { est1rm: { label: 'Least help', title: 'of help' }, totalReps: { label: 'Total reps', title: 'in total' } },
+  distance: { longestDistance: { title: 'farthest' }, totalTime: { label: 'Time', title: 'in total' } },
 };
 
-// [{ value, label, title }]: `label` for the pill, `title` for after the number ("134 lb est. 1RM").
+// [{ value, label, title }]: `label` for the pill, `title` for after the number ("134 lb est. 1RM"). A title is a word
+// or two: number, unit and title share one line on a phone, or the chart under them moves as the tiles are tapped
+// (Nate, 2026-12-28). The date above says it is one workout's, and the "?" says the rest.
 export function metricOptions(kind) {
   return (METRICS_BY_KIND[kind] ?? METRICS_BY_KIND.weight).map((value) => ({
     value,

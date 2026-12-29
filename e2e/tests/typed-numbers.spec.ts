@@ -1,4 +1,4 @@
-import { test, expect, type Locator } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
 import {
   addExercisesToRoutine,
@@ -12,6 +12,14 @@ import {
   startNewRoutine,
 } from './support/exercises';
 import { waitForOutboxDrain } from './support/offline';
+
+// A press on Log set at `y` from its top, wherever the button is as the finger goes down.
+async function pressLogSet(page: Page, y: (height: number) => number) {
+  const button = (await logSetButton(page).boundingBox())!;
+  await page.mouse.move(button.x + button.width / 2, button.y + y(button.height));
+  await page.mouse.down();
+  await page.mouse.up();
+}
 
 // Duet's Round 2, 2026-12-25: numbers typed on Log were changed without a word (1,250 was saved as 1),
 // and a missed lift got "New PR!". Real keystrokes, because a refused one never reaches `change`.
@@ -87,6 +95,78 @@ test.describe('Numbers typed on Log', () => {
     await logSetButton(page).click();
     await dismissPrCelebration(page);
     await expect(page.getByText('140 lb × 8').first()).toBeVisible();
+  });
+
+  // The placeholders above the button went away when the summary answered, on an exercise never logged, and
+  // the button moved up 97px under the tap (nightly, 2026-12-27).
+  test('Log set stays put while a new exercise finishes loading, and a tap on it counts', async ({ page, request }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(/\/api\/people\/.*\/summary\b/, async (route) => { await held; await route.fallback(); });
+    await registerHousehold(page, request, 'Casey', { throughScreens: true });
+    await pickExercise(page, 'Push-up');
+    // Filled in from this device's History, so the set can be logged before the summary answers.
+    await expect(page.getByRole('textbox', { name: 'Reps' })).toHaveValue('8');
+    const before = (await logSetButton(page).boundingBox())!;
+    await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+    await page.mouse.down();
+    const answered = page.waitForResponse(/\/summary\b/);
+    release();
+    await answered;
+    await expect(page.locator('.log-entry-card[data-ready="true"]')).toBeVisible();
+    // Within 5px: a pressed button shrinks a little.
+    expect((await logSetButton(page).boundingBox())!.y).toBeCloseTo(before.y, -1);
+    await page.mouse.up();
+    await dismissPrCelebration(page);
+    await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
+  });
+
+  // "Whole numbers only" goes as the box is left, and "Up to 9,999.99" comes: either moved Log set 25px
+  // between the finger's down and up, and a tap near its edge did nothing (2026-12-28).
+  test('a note under a number neither comes nor goes during the tap on Log set', async ({ page, request }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await registerHousehold(page, request, 'Casey');
+    await pickExercise(page, 'Barbell Bench Press');
+    const weight = page.getByRole('textbox', { name: 'Weight (lb)' });
+    const reps = page.getByRole('textbox', { name: 'Reps' });
+    await expect(reps).toHaveValue('8');
+    await weight.fill('40');
+    await reps.click();
+    await page.keyboard.type('5.');
+    await expect(page.getByText('Whole numbers only')).toBeVisible();
+    await pressLogSet(page, (height) => height - 8);
+    await dismissPrCelebration(page);
+    await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
+    await expect(page.getByText('Whole numbers only')).toHaveCount(0);
+
+    await weight.click();
+    await page.keyboard.type('12000');
+    await pressLogSet(page, () => 8);
+    await dismissPrCelebration(page);
+    await expect(page.getByText('Set 2', { exact: true })).toBeVisible();
+    await expect(page.getByText('Up to 9,999.99')).toBeVisible();
+  });
+
+  // Safari sends no click when what was pressed is gone by the time the finger lifts, and the button's own
+  // "Set 2 logged" goes after a second (saved-numbers.spec.ts, once in WebKit, 2026-12-28).
+  test('a tap as the button stops saying the last set was logged counts', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Casey');
+    await pickExercise(page, 'Barbell Bench Press');
+    await logSetAt(page, 40, 5);
+    await dismissPrCelebration(page);
+    await logSetButton(page).click();
+    const said = page.locator('[data-words="Set 2 logged"]');
+    await expect(said).toBeAttached();
+    await logSetButton(page).click({ trial: true });
+    const button = (await logSetButton(page).boundingBox())!;
+    await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
+    await page.mouse.down();
+    expect(await said.count(), 'pressed while it still said so').toBe(1);
+    await expect(said).toHaveCount(0);
+    await page.mouse.up();
+    await expect(page.getByText('Set 3', { exact: true })).toBeVisible();
+    await waitForOutboxDrain(page);
+    await expect(page.getByText('Set 4', { exact: true })).toHaveCount(0);
   });
 
   test('typing over a number that was just tapped replaces it', async ({ page, request }) => {

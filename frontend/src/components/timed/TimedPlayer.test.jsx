@@ -7,6 +7,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
+import { circuitRoutine } from '../../test/circuitRoutine';
+import { buildPlaySteps } from './playSteps';
+import { segmentsOf } from '../../utils/timedPlay';
 
 // The player screen (phase 4): what it draws for each moment of a run, and which control does what.
 // The run's own rules are timedPlay.test.js's; the provider's TimedPlayContext.test.jsx's.
@@ -136,7 +139,7 @@ describe('TimedPlayer', () => {
     mount();
 
     // The next step's note rides on its name (the player hand-off).
-    fireEvent.click(screen.getByRole('button', { name: 'Done, continue to Row, Easy pace' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done, continue to Row · Easy pace' }));
     expect(play.done).toHaveBeenCalled();
   });
 
@@ -149,7 +152,7 @@ describe('TimedPlayer', () => {
     expect(screen.getByRole('heading', { name: 'Get ready' })).toBeInTheDocument();
     expect(screen.getByText('Up first: Row')).toBeInTheDocument();
     expect(screen.getByText('50 lb × 10')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Start now Row, Easy pace' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start now Row · Easy pace' }));
     expect(play.skip).toHaveBeenCalled();
   });
 
@@ -239,7 +242,7 @@ describe('TimedPlayer', () => {
     expect(play.toggleCheck).not.toHaveBeenCalled();
   });
 
-  it('names the round, waits on a round rest for Start, and shows the routine once with its repeats', () => {
+  it('names the set of a single exercise, waits on the rest between sets for Start, and shows it once with its sets', () => {
     const steps = [
       { ...STEPS[0], section: 'main', round: 1, restAfterSeconds: 0 },
       { ...STEPS[0], section: 'main', round: 2, restAfterSeconds: 0 },
@@ -247,24 +250,19 @@ describe('TimedPlayer', () => {
     // Segments: get-ready, round 1's Row, the rest before round 2 (until ready), round 2's Row.
     setRun(runAt(2, 3_000, { steps, rounds: 2, roundRest: { seconds: null, untilReady: true } }));
     mount();
-    expect(screen.getByRole('heading', { name: 'Rest before round 2' })).toBeInTheDocument();
-    // It may wrap only AFTER the dot: every space but the one following it is unbreakable, so a
-    // second line never starts "\u00b7 Step" (Duet, Dec 14).
-    expect(screen.getByText('Round 2 of 2 \u00b7 Step 1 of 1').textContent).toBe(
-      'Round\u00a02\u00a0of\u00a02\u00a0\u00b7 Step\u00a01\u00a0of\u00a01',
-    );
+    expect(screen.getByRole('heading', { name: 'Rest before set 2' })).toBeInTheDocument();
+    expect(screen.getByText('Set 2 of 2')).toBeInTheDocument();
     expect(screen.getByText('Tap Start when you\u2019re ready')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Ready? Start Round 2: Row, Easy pace' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ready? Start Row · Easy pace' }));
     expect(play.skip).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
     const sheet = screen.getByRole('dialog', { name: 'Intervals' });
-    // The builder's and the review's container, saying which round its checks are for.
+    // One exercise is a plain row, with its sets and the rest between them (Duet, Dec 11: the list left the rest out).
     const workout = within(sheet).getByRole('group', { name: 'Workout' });
-    expect(workout.querySelector('.routine-list--repeats')).toHaveTextContent('Repeats 2 timesRound 2 of 2');
+    expect(workout.querySelector('.routine-list--repeats')).toBeNull();
     expect(within(workout).getAllByText('Row')).toHaveLength(1);
-    // The rest between rounds is part of the plan (Duet, Dec 11: the list left it out).
-    expect(workout).toHaveTextContent('Rest between roundsUntil ready');
+    expect(workout).toHaveTextContent('2 sets · rest until ready between');
   });
 
   // One of its two places (Nate, 2026-12-27); the other is App settings (AppSettingsTab.test.jsx).
@@ -281,22 +279,37 @@ describe('TimedPlayer', () => {
     vi.unstubAllGlobals();
   });
 
-  it('lists a warm-up and a cool-down in plain boxes beside the repeating workout', () => {
+  it('names the round and the step of a circuit', () => {
+    const steps = [1, 2].flatMap((round) => [0, 1].map((i) => ({ ...STEPS[i], baseIndex: i, section: 'main', round, restAfterSeconds: 0 })));
+    setRun(runAt(3, 3_000, { steps, rounds: 2, roundRest: { seconds: null, untilReady: true } }));
+    mount();
+    expect(screen.getByRole('heading', { name: 'Rest before round 2' })).toBeInTheDocument();
+    // It may wrap only AFTER the dot: every space but the one following it is unbreakable, so a
+    // second line never starts "\u00b7 Step" (Duet, Dec 14).
+    expect(screen.getByText('Round 2 of 2 \u00b7 Step 1 of 2').textContent).toBe(
+      'Round\u00a02\u00a0of\u00a02\u00a0\u00b7 Step\u00a01\u00a0of\u00a02',
+    );
+    expect(screen.getByRole('button', { name: 'Ready? Start Round 2: Row · Easy pace' })).toBeInTheDocument();
+  });
+
+  it('lists a warm-up and a cool-down in plain boxes beside the circuit', () => {
     const steps = [
       { ...STEPS[1], exerciseName: 'March', section: 'warmup' },
-      { ...STEPS[0], section: 'main', round: 1, restAfterSeconds: 0 },
-      { ...STEPS[0], section: 'main', round: 2, restAfterSeconds: 0 },
-      { ...STEPS[1], exerciseName: 'Stretch', section: 'cooldown' },
+      ...[1, 2].flatMap((round) => [
+        { ...STEPS[0], baseIndex: 1, section: 'main', round, restAfterSeconds: 0 },
+        { ...STEPS[1], baseIndex: 2, section: 'main', round, restAfterSeconds: 0 },
+      ]),
+      { ...STEPS[1], baseIndex: 3, exerciseName: 'Stretch', section: 'cooldown' },
     ];
     // Still getting ready for the warm-up, so no round is under way.
     setRun(runAt(0, 3_000, { steps, rounds: 2 }));
     mount();
     fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
     const sheet = screen.getByRole('dialog', { name: 'Intervals' });
-    expect(within(sheet).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Warm-up', 'Workout', 'Cool-down']);
+    expect(within(sheet).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Warm-up', 'Superset', 'Cool-down']);
     expect(sheet.querySelectorAll('.routine-list')).toHaveLength(3);
     expect(sheet.querySelectorAll('.routine-list--repeats')).toHaveLength(1);
-    expect(within(sheet).getByRole('group', { name: 'Workout' })).toHaveTextContent('Repeats 2 times1 exercise');
+    expect(within(sheet).getByRole('group', { name: 'Superset' })).toHaveTextContent('Superset2 rounds');
   });
 
   it('counts each repeating exercise\u2019s rounds on its picture, and says a skipped step was skipped', () => {
@@ -345,7 +358,7 @@ describe('TimedPlayer', () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
     const sheet = screen.getByRole('dialog', { name: 'Intervals' });
-    expect(within(sheet).getByRole('group', { name: 'Exercises' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('group', { name: 'Workout' })).toBeInTheDocument();
     expect(sheet.querySelector('.routine-list--repeats')).toBeNull();
     expect(sheet.querySelector('[aria-current="step"]')).toHaveTextContent('Row');
   });
@@ -363,6 +376,31 @@ describe('TimedPlayer', () => {
     setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true, celebrated: true }));
     mount();
     expect(screen.getByRole('region', { name: 'Routine review' })).toBeInTheDocument();
+  });
+
+  // Jacks, a superset, two exercises one at a time, a run on its own, a stretch: two circuits, as the card says.
+  it('counts the circuits at the end without an exercise on its own', () => {
+    const finish = (routine) => {
+      const steps = buildPlaySteps(routine, [7], () => []);
+      setRun(runAt(0, 0, { status: 'review', endedAt: Date.now(), finished: true, steps }));
+      const { container, unmount } = mount();
+      const stats = [...container.querySelectorAll('.finish-stats div')].map((d) => d.textContent).slice(2);
+      unmount();
+      return stats;
+    };
+    expect(finish(circuitRoutine())).toEqual(['Supersets1', 'Circuits1']);
+    // One circuit and a run after it: its rounds.
+    const one = circuitRoutine();
+    expect(finish({ ...one, circuits: [one.circuits[0], one.circuits[2]], exercises: one.exercises.filter((e) => e.circuitId !== 102) })).toEqual(['Rounds2']);
+  });
+
+  it('says only the time left on an exercise on its own, which has no place to say', () => {
+    const steps = buildPlaySteps(circuitRoutine(), [7], () => []);
+    const run = steps.findIndex((s) => s.exerciseName === 'Run');
+    const at = segmentsOf(steps).findIndex((s) => s.kind === 'step' && s.step === run);
+    setRun(runAt(at, 0, { steps }));
+    mount();
+    expect(screen.getByRole('button', { name: /Show the whole routine\.$/ }).getAttribute('aria-label')).toMatch(/^(About|Under) \d+ min left\. Show/);
   });
 
   // Every step skipped: no check, no ticks, nothing that reads as a success (Duet loop 6).

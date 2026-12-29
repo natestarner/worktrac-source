@@ -26,7 +26,7 @@ public class RoutineTags {
      * that name. The app holds the same list and suggests one of them (utils/workoutType.js);
      * RoutineTagsTest checks the two agree.
      */
-    static final List<String> WORKOUT_TYPES = List.of("Full body", "Upper body", "Upper push", "Upper pull",
+    public static final List<String> WORKOUT_TYPES = List.of("Full body", "Upper body", "Upper push", "Upper pull",
             "Lower body", "Core", "HIIT", "Cardio", "Mobility");
 
     private final TagService tagService;

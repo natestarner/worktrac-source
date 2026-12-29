@@ -32,12 +32,16 @@ export default function MuscleMapCard({ muscleSets, period, onOpenMuscle, gender
   if (!muscleSets) return null;
   const { worked, notWorked, conditioning, unlisted } = muscleSets;
   const maxSets = worked[0]?.sets ?? 0;
+  // The numbers' column is as wide as the longest of them, or "1,252.5" breaks at its point.
+  const digits = Math.max(0, ...worked.map((m) => m.sets.toLocaleString('en-US').length));
   const levels = Object.fromEntries(worked.map((m) => [m.code, shadeFor(m.sets, maxSets)]));
 
   return (
     <Card size="dense" data-testid="muscle-map">
-      <div className="muscle-map-head">
-        <div className="muscle-map-title">Muscles worked &middot; {period}</div>
+      <div className="trends-card-head" style={{ marginBottom: 12 }}>
+        <h2 className="trends-card-title">
+          Muscles worked &middot; <span className="unbroken">{period}</span>
+        </h2>
         <ChartHelp help={MUSCLE_MAP_HELP} />
       </div>
 
@@ -57,7 +61,7 @@ export default function MuscleMapCard({ muscleSets, period, onOpenMuscle, gender
           {worked.length > 0 && (
             <div className="muscle-map-readout">
               <SectionLabel as="h3">Sets per muscle</SectionLabel>
-              <ol className="muscle-map-list" aria-label="Sets per muscle">
+              <ol className="muscle-map-list" aria-label="Sets per muscle" style={{ '--digits': digits }}>
                 {worked.map((m) => (
                   <li key={m.code} className="muscle-map-row pressable pressable-subtle">
                     {/* The button is the name, stretched over its whole row (index.css), so the row stays one

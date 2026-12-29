@@ -55,9 +55,13 @@ stricter**; don't align the two.
 - **Counts as a workout, a day and active time, and as nothing else**: not a set, reps, volume, a record, a
   target, a suggestion or a prefill. One predicate: `SetMeasures#isWorkingSet` / `formulas.js#isWorkingSet`.
   Anything new that counts or ranks sets asks it.
-- Set only by an edit. **Absent on an edit keeps the mark**, `false` takes it off: older apps and the Watch
-  don't know of it.
-- Not part of a set's import identity. Huddle never marks a set, or moves a step, by itself.
+- Set by an edit, **and on every set logged at a step in a routine's warm-up** (Nate, 2026-12-28): the app shows it at
+  the tap, and `RoutineRunService#attach` reads it off the step for a Watch or an app that doesn't say. Not a
+  cool-down's, not one opened from the exercise list, and never a set saved before. Nothing else marks a set by itself.
+- **Absent on an edit keeps the mark**, `false` takes it off: older apps and the Watch don't know of it.
+- At a warm-up step the warm-ups do the step (`routineProgress.js#countsAt`) and are what the next one starts from
+  (`exerciseSummaryFromHistory.js#lastWarmup`).
+- Not part of a set's import identity. Huddle never moves a step by itself.
 
 ## A workout's time zone (`workout_sessions.time_zone`)
 
@@ -126,6 +130,8 @@ insert.** Mirrored by `utils/exerciseDuplicates.js`.
 
 - **Only a session the import CREATED is stamped**, or undo would delete an existing workout.
 - **Every undo query is scoped by person AND batch** (`ImportUndoTest`).
+- An import writes through `ImportRowWriter`, never `saveAll` (one trip a row), and holds the person's lock.
+  A new column on a set or workout that a file carries goes in its INSERT too.
 - The foreign keys stay `NO ACTION`. Deletion order is circular, so `AccountDeletionService` **and**
   `TestDataCleanupService` go through `ImportBatchCleanup`.
 

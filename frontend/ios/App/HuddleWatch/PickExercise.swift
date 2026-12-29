@@ -46,7 +46,9 @@ struct PickExercise: View {
             if !term.isEmpty {
                 matches(workout)
             } else if reason == .swap {
-                let same = workout.alternatives(person.id)
+                let routines = workout.options(person.id), same = workout.alternatives(person.id)
+                if !routines.isEmpty { Heading("In this routine") }
+                ForEach(routines) { ExerciseChoice(person: person, reason: reason, exercise: $0) }
                 if !same.isEmpty { Heading("Same muscles") }
                 ForEach(same) { ExerciseChoice(person: person, reason: reason, exercise: $0) }
             } else {

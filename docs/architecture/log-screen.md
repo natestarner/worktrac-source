@@ -937,6 +937,11 @@ earlier exercise as complete.
   (its exercise opened from the picker while the routine runs) is recorded the same way, at the step
   `stepForOutsideSet` names: where that exercise's work already went, else its first position, and
   never a step with a number of sets.
+- **Next on the Apple Watch moves this page too** (Nate, 2026-12-28), unless the person is mid-set here: numbers
+  typed and not logged, a box in use, a hold running, a sheet open. It then stays until the next move. A page on
+  another exercise, tab or person is left alone; coming back to the step's own page follows then.
+  `routineMovedFrom` is the step it was at, and a set logged for that exercise meanwhile counts there, toward its
+  number of sets.
 - **⚠️ Never derive "done" from the workout's sets** (`useSessionEntries`, History). Two reasons, each a bug
   we shipped or nearly did:
   - **A routine starts fresh** (Nate, 2026-12-26). Off-script sets used to be read from the workout, so a
@@ -1082,7 +1087,7 @@ save (phase 5), so in-player logging can later go through the same save path. It
   buttons. Back/Skip move the run.
   It is drawn in the builder's and the review's containers (`RoutineSection`, Nate, 2026-12-26: a line of
   words said the workout repeats, where the other two screens put a box around it). The workout is there
-  once, not once per round: its box carries "Repeats 3 times" and, while it is under way, "Round 2 of 3" in
+  once, not once per round: its box carries "3 rounds" and, while it is under way, "Round 2 of 3" in
   the exercise count's place.
 - **Its pictures count rounds across the whole routine** (`ProgressBadge`, the self-paced card's own; Nate,
   2026-12-26): "×3", "1/3", "2/3", then the check once every round is done. A warm-up, a cool-down and a
@@ -1491,6 +1496,11 @@ list is showing" must look for `.log-sets-list`, never the heading text. Not a c
 `editableTempIds` is what gives a paused/retrying/errored row its Edit and Delete controls
 immediately instead of an indefinite "Saving…" spinner. "Saving…" is only for a write's first
 in-flight attempt.
+
+**The set's number is live during "Saving…" too** (Nate, 2026-12-28). It wasn't, and with lower's server
+waking up a tap on it did nothing for the 15 seconds until the first attempt gave up. The mark is an
+`EDIT_SET` queued behind the create, so it needs nothing from the save it is waiting on. Pinned by
+`ExerciseDetail.warmup.test.jsx` and `warmup-while-saving.spec.ts`.
 
 ## Editing a past workout
 

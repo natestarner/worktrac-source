@@ -51,7 +51,7 @@ import {
 import { PLAY_PATH, isPlayPath } from '../components/timed/playRoutes';
 import { SPOKEN_FINISH, spokenAhead, spokenLine, spokenWarning } from '../components/timed/playText';
 import { roundsOf } from '../utils/timedSteps';
-import { isTheirsAlone, watchSteps, withWatchState } from '../utils/watchTimed';
+import { isOlder, isTheirsAlone, watchSteps, withWatchState } from '../utils/watchTimed';
 import { deviceTimeZone } from '../utils/datetime';
 import { closeRun, publishRun, watchRun } from '../lib/groupRunSync';
 import {
@@ -171,6 +171,16 @@ export function TimedPlayProvider({ children }) {
     const endedAt = new Date(run.endedAt).toISOString();
     for (const p of run.people) stampRoutineRunEnded(p.personId, p.runKey, endedAt);
   }, [run, stampRoutineRunEnded]);
+  // Back from its review by a tap on the Watch: that moment was not its end. A page that wakes on a locked iPhone
+  // runs its own clock before it reads the Watch, so a pause there longer than the routine had left looks
+  // finished until it does (watchSim). Only that way back: nothing here changes without a Watch.
+  const revivedRef = useRef(null);
+  useEffect(() => {
+    if (run?.status !== PLAYING || revivedRef.current !== run.key) return;
+    revivedRef.current = null;
+    stampedRef.current = null;
+    for (const p of run.people) stampRoutineRunEnded(p.personId, p.runKey, null);
+  }, [run, stampRoutineRunEnded]);
 
   // The heartbeat: moves the run on, ends an idle one, and plays the cues. Only while something plays.
   const playing = run?.status === PLAYING;
@@ -184,8 +194,10 @@ export function TimedPlayProvider({ children }) {
       const now = Date.now();
       const current = runRef.current;
       if (!current) return;
-      const next = endIfIdle(catchUp(current, now), now);
-      if (next !== current) update(() => next);
+      const moveOn = (r) => (r ? endIfIdle(catchUp(r, now), now) : r);
+      const next = moveOn(current);
+      // From the run as it is by then, never `next` itself: a tap on the Watch can have come in since this render.
+      if (next !== current) update(moveOn);
       const view = viewOf(next, now);
       const last = lastTickRef.current;
       const gap = last.at ? now - last.at : Infinity;
@@ -241,7 +253,7 @@ export function TimedPlayProvider({ children }) {
   }, []);
 
   // A phone call or Siri while the player is on screen pauses it (the plan's "Phone call or Siri").
-  // Locking the phone is not an interruption (lib/cues.js) and keeps the clock running.
+  // Locking the phone keeps the clock running: lib/cues.js tells the two apart.
   useEffect(
     () =>
       onInterrupted(() => {
@@ -536,7 +548,12 @@ export function TimedPlayProvider({ children }) {
   const takeFromWatch = useCallback(
     ({ personId, run: { key, routineId, routineName, startedAt, groupKey }, state, timeZone, isNew }) =>
       update((current) => {
-        if (current) return isTheirsAlone(current, personId, key) && !isFollowing(current) ? withWatchState(current, personId, state) : current;
+        if (current) {
+          if (!isTheirsAlone(current, personId, key) || isFollowing(current) || isOlder(state, current)) return current;
+          const next = withWatchState(current, personId, state);
+          if (current.status === REVIEW && next.status === PLAYING) revivedRef.current = current.key;
+          return next;
+        }
         const routine = isNew && (queryClient.getQueryData(queryKeys.routines(personId)) ?? []).find((r) => String(r.id) === String(routineId));
         if (!routine) return current;
         const created = createRun({

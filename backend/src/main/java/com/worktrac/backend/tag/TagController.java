@@ -17,7 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-// The household's shared tag vocabulary. Everyone in the account sees the same tags; these
+// The household's shared tag vocabulary. Everyone in a household sees the same tags, and a
+// trainer's client the ones on their own things (TagService.list); these
 // endpoints power tag autocomplete and the Tags manager in Settings. Assigning tags to a
 // person's exercise lives on PersonExerciseController (PUT .../exercises/{id}/tags).
 @RestController

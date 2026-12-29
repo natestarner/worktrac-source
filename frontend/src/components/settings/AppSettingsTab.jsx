@@ -19,6 +19,7 @@ import { listImports, undoImport } from '../../api/dataImport';
 import { formatDateLabel, toLocalDateStr } from '../../utils/datetime';
 import { useOfflinePin } from '../../hooks/useOfflinePin';
 import { householdPairs } from '../../utils/plates';
+import { CLIENTS_SEE_TAGS } from '../../utils/tagWords';
 import HouseholdPlates from './HouseholdPlates';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { DEFAULT_DURATION_INCREMENT_SECONDS, DEFAULT_WEIGHT_INCREMENT } from '../../hooks/useStepperIncrements';
@@ -71,7 +72,7 @@ export default function AppSettingsTab() {
   const canImport = planIncludes(plan, 'DATA_IMPORT');
   // canWritePerson filters the per-person rows below: a member sees only their own, a trusted
   // member (MANAGER) everyone but the owner -- whose settings PersonService refuses them.
-  const { isMember, isOwner, canWritePerson, selfPersonId } = useAccountAccess();
+  const { isMember, isOwner, isPrivateClient, hasPrivateClients, canWritePerson, selfPersonId } = useAccountAccess();
   // Anyone a trainer can remind: not the owner, and only a login that is a person, on a plan with it.
   const hearsFromTrainer = !isOwner && selfPersonId != null && planIncludes(plan, 'CLIENT_REMINDERS');
   const { data: trainerMessages } = useTrainerMessages(hearsFromTrainer);
@@ -339,6 +340,14 @@ export default function AppSettingsTab() {
   // The ids are addresses (Help and other screens may link to one), so don't rename them.
   const writablePeople = people.filter((person) => canWritePerson(person.id));
   const restOn = writablePeople.filter((person) => person.restTimerEnabled ?? true).length;
+  // A client's list is the tags on their own things (TagService.list), so they add one there, not here: a tag
+  // that is on nothing yet may not be listed.
+  let tagsIntro = 'Shared tags anyone on this account can apply to exercises, from an exercise\u2019s Customize screen, and to routines, from a routine\u2019s Edit screen.';
+  if (isPrivateClient) {
+    tagsIntro = 'The tags on your exercises and routines. Add one from an exercise\u2019s Customize screen or a routine\u2019s Edit screen.';
+  } else if (hasPrivateClients) {
+    tagsIntro = `Put these on an exercise from its Customize screen, or on a routine from its Edit screen. ${CLIENTS_SEE_TAGS}`;
+  }
   const trainersCall = isMember && planIncludes(account?.plan, 'ROSTER');
   const bodyWeightPeople = writablePeople.filter((person) => person.bodyWeightOn || !isMember);
   const bodyWeightCount = bodyWeightPeople.filter((person) => person.bodyWeightOn).length;
@@ -679,14 +688,13 @@ export default function AppSettingsTab() {
       body: (
         <Card size="dense">
           <div style={explainStyle}>
-            Shared tags anyone on this account can apply to exercises, from an exercise&rsquo;s Customize screen, and to
-            routines, from a routine&rsquo;s Edit screen.
+            {tagsIntro}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', marginBottom: 'var(--space-4)' }}>
             {tagsLoading && [88, 64, 104, 72].map((w, i) => <Skeleton key={i} width={w} height={34} radius={999} />)}
             {!tagsLoading &&
               tags.map((t) => (
-                <div key={t.id} style={categoryChipStyle}>
+                <div key={t.id} style={!isMember || t.deletable ? categoryChipStyle : { ...categoryChipStyle, paddingRight: 14 }}>
                   <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{t.name}</span>
                   {/* An owner may always delete any tag. A member may delete only one they created
                       AND that nobody else has applied yet; the server decides it: `t.deletable` is
@@ -710,41 +718,45 @@ export default function AppSettingsTab() {
             )}
           </div>
 
-          {/* A form, so Enter adds the tag the way it does in any form (1.5 test pass: only the Add
-              button did). The guarded handler is the one path either way, offline refusal included. */}
-          <form
-            style={{ display: 'flex', gap: 'var(--space-2)' }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              guardedAddTag();
-            }}
-          >
-            <input
-              value={newTagName}
-              onChange={(e) => {
-                setNewTagName(e.target.value);
-                if (tagNameError) setTagNameError(false);
-              }}
-              placeholder="New tag name"
-              // 16px avoids iOS Safari's input-zoom. minWidth 0: a text field's default minimum
-              // (about 20 characters) pushed Add 6px off a 320px screen (Duet, Dec 13).
-              style={{
-                flex: 1,
-                minWidth: 0,
-                padding: '12px 14px',
-                border: `1px solid ${tagNameError ? 'var(--color-danger)' : 'var(--color-border)'}`,
-                borderRadius: 'var(--radius-md)',
-                fontSize: 16,
-              }}
-            />
-            <OfflineDisabledWrap message="Adding a tag needs a connection.">
-              <Button variant="dark" type="submit">
-                Add
-              </Button>
-            </OfflineDisabledWrap>
-          </form>
-          {tagNameError && (
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-danger)', marginTop: 6 }}>Enter a tag name.</div>
+          {!isPrivateClient && (
+            <>
+              {/* A form, so Enter adds the tag the way it does in any form (1.5 test pass: only the Add
+                  button did). The guarded handler is the one path either way, offline refusal included. */}
+              <form
+                style={{ display: 'flex', gap: 'var(--space-2)' }}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  guardedAddTag();
+                }}
+              >
+                <input
+                  value={newTagName}
+                  onChange={(e) => {
+                    setNewTagName(e.target.value);
+                    if (tagNameError) setTagNameError(false);
+                  }}
+                  placeholder="New tag name"
+                  // 16px avoids iOS Safari's input-zoom. minWidth 0: a text field's default minimum
+                  // (about 20 characters) pushed Add 6px off a 320px screen (Duet, Dec 13).
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    padding: '12px 14px',
+                    border: `1px solid ${tagNameError ? 'var(--color-danger)' : 'var(--color-border)'}`,
+                    borderRadius: 'var(--radius-md)',
+                    fontSize: 16,
+                  }}
+                />
+                <OfflineDisabledWrap message="Adding a tag needs a connection.">
+                  <Button variant="dark" type="submit">
+                    Add
+                  </Button>
+                </OfflineDisabledWrap>
+              </form>
+              {tagNameError && (
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-danger)', marginTop: 6 }}>Enter a tag name.</div>
+              )}
+            </>
           )}
         </Card>
       ),

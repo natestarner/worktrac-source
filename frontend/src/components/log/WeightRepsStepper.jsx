@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useHeldDuringAnyTap } from '../../hooks/useHeldDuringTap';
 import useHoldRepeat from '../../hooks/useHoldRepeat';
 import useSelectOnFocus from '../../hooks/useSelectOnFocus';
 import { refusedReason, textAfter, typedNumber } from '../../utils/typedNumber';
@@ -103,6 +104,8 @@ export default function WeightRepsStepper({
   // The log screen's entry card labels each value once, by the caption under its number (Duet loop 5,
   // N32): no row label, and the controls centre. `label` stays the field's accessible name.
   hideLabel = false,
+  // Ready to type into as its dialog opens (shared/Modal.jsx reads the mark).
+  startHere = false,
 }) {
   // The unit shows once, by the number (Duet loop 4 round 2): "Weight (lb)" reads as "Weight" here,
   // and stays the field's name for screen readers and tests.
@@ -120,6 +123,9 @@ export default function WeightRepsStepper({
   // Why the last keystroke, commit or + didn't go through as asked; cleared the next time the field
   // is touched.
   const [note, setNote] = useState(null);
+  // Leaving the box puts the line up or takes it away, and the tap that leaves it is often on Log set,
+  // just below: it moved 25px mid-tap and the set was not logged.
+  const shownNote = useHeldDuringAnyTap(note);
   const isLarge = size === 'lg';
   // Base class always present -- the landscape rules and the e2e helpers both key off it.
   const btnClass = `stepper-circle-btn${isLarge ? '' : ' stepper-circle-btn-sm'} pressable`;
@@ -242,6 +248,7 @@ export default function WeightRepsStepper({
             value={draft ?? displayValue ?? value ?? ''}
             placeholder="—"
             aria-label={label}
+            data-autofocus={startHere ? '' : undefined}
             // Select-all on focus is the whole trick -- see the header comment. The first
             // keystroke replaces the selection, which is exactly the "replace, don't
             // append" behaviour the keypad used to fake with a manual "fresh buffer" flag.
@@ -290,9 +297,9 @@ export default function WeightRepsStepper({
           +
         </button>
       </div>
-      {note && (
+      {shownNote && (
         <p className="stepper-cap-note" role="status">
-          {note}
+          {shownNote}
         </p>
       )}
     </div>

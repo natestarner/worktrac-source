@@ -30,6 +30,7 @@ import { IconChevronDown, IconChevronRight, IconClipboardList, IconTrendingUp } 
 import ActivityBars, { barName } from './ActivityBars';
 import { Comparison } from './ActivityCard';
 import { Change, ExerciseRow } from './ExerciseList';
+import Dotted from './Dotted';
 import PeriodToggle from './PeriodToggle';
 import RoutineTile from './RoutineTile';
 import { RoutinesSheet } from './RoutinesCard';
@@ -153,9 +154,7 @@ function RoutineOverTime({ personId, routineId }) {
         )}
         <p>
           {routine
-            ? [isTimedRoutine(routine) ? 'Timed' : 'Self-paced', plural(exerciseTotal, 'exercise'), length && `about ${length}`]
-                .filter(Boolean)
-                .join(' · ')
+            ? <Dotted parts={[isTimedRoutine(routine) ? 'Timed' : 'Self-paced', plural(exerciseTotal, 'exercise'), length && `about ${length}`]} />
             : 'No longer in your routines'}
         </p>
       </div>
@@ -373,9 +372,9 @@ function EachTime({ times, showingAll, onShowAll, onOpen }) {
               <span className="trends-row-text">
                 <span className="trends-row-name">{weekdayOf(time)}</span>{' '}
                 <span className="trends-row-detail">
-                  {[plural(time.entries.length, 'exercise'), plural(setCount(time), 'set'), formatRunLength(time.seconds)]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  <Dotted
+                    parts={[plural(time.entries.length, 'exercise'), plural(setCount(time), 'set'), formatRunLength(time.seconds)]}
+                  />
                 </span>
               </span>
               <IconChevronRight size={16} />

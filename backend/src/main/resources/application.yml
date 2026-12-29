@@ -226,6 +226,10 @@ app:
     contact-global-per-hour: ${APP_RATE_LIMIT_CONTACT_GLOBAL_PER_HOUR:20}
     # Changing a login's email (EmailChangeLimiter): per login, after the password.
     email-change-per-user-per-hour: ${APP_RATE_LIMIT_EMAIL_CHANGE_PER_USER_PER_HOUR:5}
+    # Password-reset codes per submitted address, known or not (PasswordResetRateLimiter). Lower keeps
+    # these values on purpose: its tests never ask for more than a couple of codes for one address.
+    password-reset-per-email-per-hour: ${APP_RATE_LIMIT_PASSWORD_RESET_PER_EMAIL_PER_HOUR:5}
+    password-reset-per-email-per-day: ${APP_RATE_LIMIT_PASSWORD_RESET_PER_EMAIL_PER_DAY:10}
   outbox:
     # Emails sent per minute across all replicas (OutboxDispatcher paces to it). Match the
     # per-minute quota Azure Communication Services has granted: a burst then waits a minute or

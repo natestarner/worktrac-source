@@ -92,7 +92,7 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
     await expect(player.getByText('Step 1 of 2', { exact: true })).toBeVisible();
     // The next step carries its note as typed (the player hand-off; Duet loop 5, P1), and the
     // get-ready shows its target lane.
-    await expect(player.locator('.player-next-name')).toHaveText('Run, Easy pace');
+    await expect(player.locator('.player-next-name')).toHaveText('Run · Easy pace');
     // Said aloud too, with no signal needed.
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { said: string[] }).said.filter(Boolean)))
@@ -106,6 +106,6 @@ forEachConnectivityMode<void>('a timed routine opens the player and counts its f
     await expect(player.locator('.player-next-name')).toHaveText('Barbell Bench Press');
     // Minimized, the run keeps going in the bar (and the tab bar is back for the History check).
     await player.getByRole('button', { name: 'Minimize player' }).click();
-    await expect(page.getByRole('region', { name: 'Routine playing' }).getByText('Run, Easy pace', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Routine playing' }).getByText('Run · Easy pace', { exact: true })).toBeVisible();
   },
 });

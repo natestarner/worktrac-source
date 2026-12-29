@@ -98,6 +98,22 @@ describe('CheckInsTab', () => {
     expect(screen.getByRole('heading', { name: /check-ins$/ })).toBeInTheDocument();
   });
 
+  // A list asked for before the save, answering after it, left "No check-ins yet" on screen (lower, 2026-12-27).
+  it('shows the entry just saved when the first list was still loading', async () => {
+    let answerFirst;
+    listCheckIns
+      .mockImplementationOnce(() => new Promise((resolve) => { answerFirst = resolve; }))
+      .mockResolvedValue([entry({ note: 'Legs were heavy' })]);
+    renderTab();
+
+    fireEvent.change(screen.getByLabelText(/How did it go/), { target: { value: 'Legs were heavy' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
+    await waitFor(() => expect(clearCheckInDraft).toHaveBeenCalled());
+    answerFirst([]);
+
+    expect(await screen.findByText('Legs were heavy')).toBeInTheDocument();
+  });
+
   it('sends a weigh-in with the unit the account is set to', async () => {
     renderTab();
 
