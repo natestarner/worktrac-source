@@ -557,8 +557,8 @@ export function AuthProvider({ children }) {
     return apiRegister(payload);
   }, []);
 
-  const confirmEmail = useCallback(async ({ email, code }) => {
-    const { token } = await apiConfirmEmail({ email, code });
+  const confirmEmail = useCallback(async ({ email, code, signUpKey }) => {
+    const { token } = await apiConfirmEmail({ email, code, signUpKey });
     // Same sequence as every other way into a session -- see establishSession. A brand-new account
     // has no queued writes of its own, but a PREVIOUS household's outbox may still be sitting in
     // memory on this shared device, which is why the re-scoping matters here too.

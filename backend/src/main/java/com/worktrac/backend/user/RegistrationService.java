@@ -71,6 +71,7 @@ public class RegistrationService {
     private final RegistrationAuditService auditService;
     private final SubscriptionService subscriptionService;
     private final AccountMembershipRepository membershipRepository;
+    private final SignUpKey signUpKey;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public RegistrationService(AccountRepository accountRepository, UserRepository userRepository,
@@ -81,7 +82,7 @@ public class RegistrationService {
                                 RegistrationRateLimiter rateLimiter, Optional<TestCodeCache> testCodeCache,
                                 Clock clock, RegistrationAuditService auditService,
                                 SubscriptionService subscriptionService,
-                                AccountMembershipRepository membershipRepository) {
+                                AccountMembershipRepository membershipRepository, SignUpKey signUpKey) {
         this.accountRepository = accountRepository;
         this.userRepository = userRepository;
         this.personRepository = personRepository;
@@ -96,18 +97,21 @@ public class RegistrationService {
         this.auditService = auditService;
         this.subscriptionService = subscriptionService;
         this.membershipRepository = membershipRepository;
+        this.signUpKey = signUpKey;
     }
 
     @Transactional
     public RegisterStartedResponse register(RegisterRequest request, String ipAddress) {
         String email = request.email().trim().toLowerCase();
+        // Before the lookup, so asking about addresses is limited too, not only sending to them.
+        checkIpAllowed(email, ipAddress, RegistrationEventType.REGISTER_RATE_LIMITED);
         if (userRepository.existsByEmail(email)) {
             log.warn("Registration rejected for {} from ip {}: account already exists", email, ipAddress);
             auditService.record(email, RegistrationEventType.REGISTER_DUPLICATE_EMAIL,
                     "Account already exists", ipAddress);
             throw new ConflictException("An account with that email already exists");
         }
-        checkSendAllowed(email, ipAddress, RegistrationEventType.REGISTER_RATE_LIMITED);
+        checkGlobalAllowed(email, ipAddress, RegistrationEventType.REGISTER_RATE_LIMITED);
 
         String code = generateCode();
         Instant now = clock.instant();
@@ -130,7 +134,7 @@ public class RegistrationService {
         sendCode(email, code);
         log.info("Registration started for {} from ip {}", email, ipAddress);
         auditService.record(email, RegistrationEventType.REGISTER_STARTED, null, ipAddress);
-        return new RegisterStartedResponse(email);
+        return new RegisterStartedResponse(email, signUpKey.of(pending));
     }
 
     // noRollbackFor is required here: the wrong-code branch below saves an incremented
@@ -171,6 +175,15 @@ public class RegistrationService {
             auditService.record(email, RegistrationEventType.CONFIRM_WRONG_CODE,
                     "Incorrect code (attempt " + pending.getAttemptCount() + " of " + MAX_ATTEMPTS + ")");
             throw new UnauthorizedException("Incorrect code");
+        }
+
+        // After the code, so this is only ever told to somebody who can read the email.
+        if (request.signUpKey() != null && !signUpKey.matches(pending, request.signUpKey())) {
+            log.warn("Confirm-email failed for {}: the sign-up form was sent again since", email);
+            auditService.record(email, RegistrationEventType.CONFIRM_NOT_FOUND,
+                    "The sign-up form was sent again for this email after this one");
+            throw new ConflictException(
+                    "This sign-up was started again somewhere else. Please go back and sign up again.");
         }
 
         // Race guard: another confirm/register could have taken this email between when this
@@ -216,7 +229,8 @@ public class RegistrationService {
                             + " min)", ipAddress);
             throw new TooManyRequestsException("Too many code requests -- please try again later");
         }
-        checkSendAllowed(email, ipAddress, RegistrationEventType.REGISTER_RATE_LIMITED);
+        checkIpAllowed(email, ipAddress, RegistrationEventType.REGISTER_RATE_LIMITED);
+        checkGlobalAllowed(email, ipAddress, RegistrationEventType.REGISTER_RATE_LIMITED);
 
         String code = generateCode();
         pending.setCodeHash(passwordEncoder.encode(code));
@@ -238,13 +252,16 @@ public class RegistrationService {
 
     // eventType lets the two call sites (register vs resendCode) record under the same rate-
     // limit event category while the detail string still says which check tripped.
-    private void checkSendAllowed(String email, String ipAddress, RegistrationEventType eventType) {
+    private void checkGlobalAllowed(String email, String ipAddress, RegistrationEventType eventType) {
         if (!rateLimiter.tryConsumeGlobal()) {
             log.warn("Registration email send blocked by global rate limit for {} from ip {}", email, ipAddress);
             auditService.record(email, eventType, "Global email send rate limit exceeded", ipAddress);
             throw new TooManyRequestsException(
                     "Too many verification emails sent recently -- please try again later");
         }
+    }
+
+    private void checkIpAllowed(String email, String ipAddress, RegistrationEventType eventType) {
         if (!rateLimiter.tryConsumePerIp(ipAddress)) {
             log.warn("Registration email send blocked by per-IP rate limit for {} from ip {}", email, ipAddress);
             auditService.record(email, eventType, "Per-IP rate limit exceeded (ip " + ipAddress + ")", ipAddress);

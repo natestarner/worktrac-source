@@ -20,7 +20,15 @@ protects.** Tokens, login shapes and invites: `auth-sessions.md`.
 ## Password reset is deliberately non-enumerating
 
 An email with no account gets the same 200, body and **rate-limit use** as a real one:
-`checkSendAllowed` runs before `existsByEmail`. No new message may tell them apart.
+`checkSendAllowed` runs before `existsByEmail`. No new message may tell them apart. Codes per
+address are limited too (`PasswordResetRateLimiter`), counted for unknown addresses as well.
+
+## A sign-up code confirms one form
+
+- `register` answers with a `signUpKey` and `confirm-email` takes it back (`SignUpKey`): a key from an
+  earlier form for the same address is a 409, told only after the right code. A missing key is an app
+  build older than 2.5 and still confirms.
+- The per-IP check runs before `existsByEmail`, so asking counts like sending.
 
 ## The email pipeline never silently swallows a task
 

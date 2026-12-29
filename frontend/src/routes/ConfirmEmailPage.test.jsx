@@ -72,6 +72,14 @@ describe('ConfirmEmailPage', () => {
     expect(confirmEmail).toHaveBeenCalledTimes(1);
   });
 
+  it('sends back the key the sign-up form was given', async () => {
+    renderWithEmail('alex@example.com', { signUpKey: 'key-1' });
+    fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
+    await waitFor(() => expect(confirmEmail).toHaveBeenCalledWith({
+      email: 'alex@example.com', code: '123456', signUpKey: 'key-1',
+    }));
+  });
+
   it('has no placeholder that reads like a real code', () => {
     renderWithEmail();
     expect(screen.getByLabelText('Verification code')).not.toHaveAttribute('placeholder');

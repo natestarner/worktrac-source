@@ -199,11 +199,12 @@ public class RoutineRunService {
 
     private RoutineRun open(Person person, String key, LogSetRoutineRun ref, Instant loggedAt) {
         // Only a routine on the person's list is recorded -- their own, or a Family routine of their
-        // household (phase 2a); a routine since deleted (or never theirs) leaves the run naming no
+        // household (phase 2a) where people see each other, the rule the Routines list reads by; a routine since deleted (or never theirs) leaves the run naming no
         // routine, but still named for History.
         Routine routine = ref.routineId() == null
                 ? null
-                : routineRepository.findVisibleTo(ref.routineId(), person.getId(), person.getAccount().getId(), true)
+                : routineRepository.findVisibleTo(ref.routineId(), person.getId(), person.getAccount().getId(),
+                                person.getAccount().isMembersSeeEveryone())
                         .orElse(null);
         String name = cleanName(ref.routineName());
         if (name == null) {
