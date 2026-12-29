@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { backToPicker, logSetAt, logSetButton, pickExercise } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
@@ -46,4 +46,22 @@ forEachConnectivityMode<void>('Join in opens the exercise somebody else has open
     await expect(now.getByRole('button')).toHaveCount(1);
     await expect(now.getByRole('button', { name: `Join in: ${SQUAT}, Maya` })).toBeVisible();
   },
+});
+
+// Maya scrolls to reach Log set, then hands the phone over: Chris's Log page starts at its top, where the card is.
+test.describe('on a small phone', () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test('the card is on screen when the phone is handed over from further down', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Maya');
+    await addPerson(page, 'Chris');
+    await switchToPerson(page, 'Maya');
+    await pickExercise(page, BENCH);
+    await logSetAt(page, 135, 5);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(60);
+    await switchToPerson(page, 'Chris');
+    await expect(page.getByRole('button', { name: `Join in: ${BENCH}, Maya` })).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
 });

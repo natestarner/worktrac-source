@@ -273,7 +273,12 @@ export default function AppShell() {
       if (staysOnPersonSwitch(location.pathname)) {
         setLastTab(location.pathname);
       } else {
-        navigate(pathOnSwitch(play, activePersonId, lastTab, lastLogPath));
+        const path = pathOnSwitch(play, activePersonId, lastTab, lastLogPath);
+        navigate(path);
+        // Somebody with nothing open starts at the top of their Log page, where "Working out now" is: it kept the
+        // last person's scroll, and on a small phone the card was above the screen. An exercise keeps the scroll,
+        // so Log set stays under the thumb when two people take turns.
+        if (path === LOG_PATH) window.scrollTo(0, 0);
       }
     }
     prevPersonIdRef.current = activePersonId;

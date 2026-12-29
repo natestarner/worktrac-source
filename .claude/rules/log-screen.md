@@ -196,6 +196,7 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
   exercise, a routine or a past workout open**: two people taking turns must not see their own screen change.
 - **No numbers cross over**: "Join in" opens their own screen. Not said where people can't see each other
   (`membersSeeEveryone`), for a timed routine (`JoinRow` has those), or an hour after somebody was last on screen.
+- Switching to somebody with nothing open starts at the top of the page (`AppShell`), where the card is.
 - Its `key` differs from the shelf's beside it: two siblings with one key left the last person's card up.
 
 ## Editing a past workout

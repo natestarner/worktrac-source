@@ -210,6 +210,21 @@ describe('AppShell forced-reload triggers', () => {
     expect(where.pathname).toBe(path);
   });
 
+  // On a small phone "Working out now" was above the screen: the Log page kept the last person's scroll.
+  it.each([
+    ['starts at the top of their Log page', '/app/log', true],
+    ['leaves the scroll alone on their open exercise', '/app/log/exercise/42', false],
+  ])('switching to somebody %s', (_, theirs, toTop) => {
+    useAppState.mockReturnValue(baseAppState({ activePersonId: 7 }));
+    const { rerenderApp, where } = renderShell({ initialPath: '/app/log/exercise/42' });
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    useAppState.mockReturnValue(baseAppState({ activePersonId: 8, lastTab: theirs }));
+    rerenderApp();
+    expect(where.pathname).toBe(theirs);
+    expect(scrollTo.mock.calls).toEqual(toTop ? [[0, 0]] : []);
+    scrollTo.mockRestore();
+  });
+
   it('switching person calls tryForceUpdate with the OUTGOING person, before navigating', () => {
     useAppState.mockReturnValue(baseAppState({ activePersonId: 7 }));
     const { rerenderApp, queryClient } = renderShell();
