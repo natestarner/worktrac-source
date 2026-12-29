@@ -54,6 +54,8 @@ Style: Java, 4-space indentation, Spring Boot conventions.
 
 ## Several replicas
 
+- **A read the app makes on opening is also in `FirstOpenWarmup`**, which runs them before a new version takes
+  traffic. Real people only, never a made-up one; `FirstOpenWarmupTest` fails on a missing one.
 - **Every `@Scheduled` method has `@SchedulerLock`**, or `@RunsOnEveryReplica("why")`.
   `lockAtLeastFor` ≤ `lockAtMostFor`. Never delete a `shedlock` row; expire it.
 - **Access changes go through `AccountAccessService.invalidate*`**, which tells the other replicas. A

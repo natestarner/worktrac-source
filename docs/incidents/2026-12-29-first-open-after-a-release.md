@@ -37,12 +37,28 @@ eleventh request got a 503. Whether Azure's ingress hides this by buffering is n
 `ConnectionReturnedBeforeAnswerTest`). It takes away that failure. **It does not prevent the one above**,
 because a statement being planned is inside its transaction.
 
+## Fix: the new version opens the app itself first
+
+`FirstOpenWarmup` runs the app-open reads once, for the busiest household active lately, before readiness lets
+traffic in. It only reads, and stops waiting after 60 s whatever happened. How it behaves and what to keep:
+`docs/architecture/backend-reference.md`, "A new version opens the app itself before it takes traffic".
+
+Four pairs, same build, database at 0.035 CPU with its plans dropped, a new server at 0.5 CPU, then one family
+of five opening the app the moment it was ready, with all five Histories to download again:
+
+| | Failed, of 31 requests | Whole app loaded | The warm-up itself |
+|---|---|---|---|
+| Without | 7, 6, 5, 5 | not within 15 s | |
+| With | 0, 0, 0, 0 | 11.4 to 12.4 s | 19 to 26 s |
+
+The statements ran no slower with the warm-up's plans than with those the app's own open made. It does
+nothing for a plan the database drops on an ordinary day.
+
 ## Takeaways
 
 - The first open after a release that rebuilds indexes or changes a statement's text pays for every plan.
   A database restart does the same. Release at a quiet hour.
-- Not built: running the app-open reads once, for a real household, before the new version takes traffic.
-  Never for a made-up person: the plan would be made for somebody with no data and then kept for everyone.
+- A pool that runs dry while the database sits idle points at planning. Query Store has the compile times.
 - A 503 here is safe. In 2.4.0 and 2.5.0, with every request refused once, all five Histories were up to
   date in 5 s. Refused for 30 s: still signed in, History still shown, and a set logged meanwhile arrived
   once, 5 s after the end. Another device's changes came with the next five-minute refresh.
