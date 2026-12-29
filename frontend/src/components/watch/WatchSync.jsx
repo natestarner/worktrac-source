@@ -134,6 +134,8 @@ function useTakeFromWatch(login) {
     for (const [id, startedAt] of Object.entries(lastSet)) {
       const personId = Number(id);
       if (isRestTimerExpired(startedAt) || (held.finished ?? []).some((f) => f.personId === personId)) continue;
+      // A set from before the one they are resting from, which the Watch logged out of reach and sent late.
+      if (app.restTimersByPerson?.[personId]?.startedAt > startedAt) continue;
       if (noRest.has(startedAt)) {
         app.clearRestTimer(personId);
         app.setRestTimer({ personId });
