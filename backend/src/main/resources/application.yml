@@ -61,6 +61,13 @@ spring:
         # consistently regardless of the JVM's local timezone.
         jdbc:
           time_zone: UTC
+        # A database connection goes back to the pool when its transaction ends, not when the whole
+        # request does. Spring's default keeps it until the answer has been written to the phone, so ten
+        # slow phones reading their History held all ten connections while the database sat idle, and
+        # everyone else waited 10s for a 503 (docs/incidents/2026-12-29-first-open-after-a-release.md).
+        # Lazy loading after the transaction still works: it borrows a connection for that read.
+        connection:
+          handling_mode: DELAYED_ACQUISITION_AND_RELEASE_AFTER_TRANSACTION
   flyway:
     enabled: true
     baseline-on-migrate: true
@@ -138,8 +145,11 @@ management:
         # so the first sign-in on a fresh replica isn't the slow one). NOT the database: it is shared,
         # so a DB outage would pull every replica out of rotation at once and turn honest 503s into no
         # answer at all -- the contract (resilience.md) is that the server keeps answering.
+        #
+        # firstOpenWarmup READS the database but never reports on it: it turns UP when its time limit
+        # passes even if nothing answered (FirstOpenWarmup).
         readiness:
-          include: readinessState,authWarmup
+          include: readinessState,authWarmup,firstOpenWarmup
 
 app:
   # The AI connector: Claude and ChatGPT reading a Plus household's training over MCP

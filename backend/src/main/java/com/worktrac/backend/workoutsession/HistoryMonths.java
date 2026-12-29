@@ -8,6 +8,8 @@ import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -61,7 +63,8 @@ public class HistoryMonths {
     //
     // Its group key (who started the routine together, V141) rides in the `note` column, which an 'R' row has
     // no other use for. It is set when the run is opened and never after (RoutineRun.groupKey), like the rest,
-    // and the index carries it since V225, so reading it costs no lookup.
+    // and the index carries it since V225, so reading it costs no lookup. The program it was done in (V235, V236) is
+    // the same, in `exercise_id`, `exercise_name` and `reps`.
     //
     // A set's run is left out only at step 0 (RoutineRunService.NOT_IN_ROUTINE). A null step is one nobody
     // recorded, and stays with its routine.
@@ -115,8 +118,8 @@ public class HistoryMonths {
             UNION ALL
             SELECT 'R', NULL, NULL,
                    r.started_at, NULL, NULL, NULL,
-                   NULL, NULL, NULL, NULL,
-                   NULL, NULL, NULL, NULL, NULL, r.group_key, r.routine_name, NULL, NULL, NULL, NULL, r.id, NULL, NULL,
+                   NULL, r.program_id, r.program_name, NULL,
+                   NULL, r.program_week, NULL, NULL, NULL, r.group_key, r.routine_name, NULL, NULL, NULL, NULL, r.id, NULL, NULL,
                    r.routine_id, NULL, NULL
             FROM routine_runs r
             WHERE r.person_id = :personId
@@ -230,7 +233,7 @@ public class HistoryMonths {
             if ("R".equals(rs.getString("kind"))) {
                 runs.put(rs.getLong("routine_run_id"), new RunRow(rs.getObject("routine_id", Long.class),
                         rs.getString("routine_name"), instant(rs.getObject("started_at", LocalDateTime.class)),
-                        rs.getString("note")));
+                        rs.getString("note"), programOf(rs)));
                 return;
             }
             String month = rs.getString("month");
@@ -261,6 +264,11 @@ public class HistoryMonths {
             }
         });
         return build(epoch.current(), sessions, sets, notes, runs);
+    }
+
+    private static HistoryRunDto.InProgram programOf(ResultSet run) throws SQLException {
+        Long id = run.getObject("exercise_id", Long.class);
+        return id == null ? null : new HistoryRunDto.InProgram(id, run.getString("exercise_name"), run.getObject("reps", Integer.class));
     }
 
     private static Map<String, Month> build(String epoch, Map<Long, SessionRow> sessions,
@@ -376,7 +384,7 @@ public class HistoryMonths {
             return new HistoryRunDto(run.routineId(), run.routineName(), seconds <= 0 ? null : seconds,
                     count == sessionSets.size() ? null : entry.getValue().entrySet().stream()
                             .map(part -> new HistoryRunDto.Part(part.getKey(), part.getValue())).toList(),
-                    run.groupKey());
+                    run.groupKey(), run.program());
         }).toList();
     }
 
@@ -446,7 +454,8 @@ public class HistoryMonths {
                           Long routineRunId, BigDecimal distance, String distanceUnit, Boolean assisted,
                           Boolean warmup) {}
 
-    private record RunRow(Long routineId, String routineName, Instant startedAt, String groupKey) {}
+    private record RunRow(Long routineId, String routineName, Instant startedAt, String groupKey,
+                          HistoryRunDto.InProgram program) {}
 
     private record NoteRow(long sessionId, String month, long exerciseId, String note, BigInteger rv) {}
 }

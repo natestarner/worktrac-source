@@ -33,7 +33,7 @@ export function MenuRow({ label, hint, onClick, disabled, title, danger = false,
   );
 }
 
-// One workout: do it now, or say it is done, or leave it. `nextName` is what stays next when this one is done early.
+// One workout still to do, or skipped: do it now, or say it is done, or leave it. `nextName` is what stays next when this one is done early.
 export function WorkoutSheet({ slot, nextName, onStart, onMarkDone, onSkip, onSwap, onUndo, onSee, onClose }) {
   const pick = (action) => () => {
     onClose();
@@ -52,11 +52,7 @@ export function WorkoutSheet({ slot, nextName, onStart, onMarkDone, onSkip, onSw
           </>
         )}
         {slot.state && (
-          <MenuRow
-            label={slot.state === 'done' ? 'Not done after all' : 'Undo skip'}
-            hint={slot.state === 'done' ? 'Anything you logged stays in History.' : 'Puts it back in the week.'}
-            onClick={pick(onUndo)}
-          />
+          <MenuRow label="Undo skip" hint="Puts it back in the week." onClick={pick(onUndo)} />
         )}
         <MenuRow label="See the workout" onClick={pick(onSee)} />
       </div>

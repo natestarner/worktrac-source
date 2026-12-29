@@ -395,7 +395,79 @@ class ProgramTest extends AbstractIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    // ── In History ──────────────────────────────────────────────────────────────────────────
+
+    // Nate, 2026-12-29: which program a workout belongs to shows in History, with its database change (V235).
+    @Test
+    @DisplayName("a workout keeps the program's name and week as they were that day, through a rename and a delete")
+    void inHistory() throws Exception {
+        JsonNode made = make("Plan");
+        start(nate, natePersonId, made, Map.of());
+        long second = made.get("workouts").get(1).get("id").asLong();
+        String key = key();
+        doRoutine(nate, natePersonId, key, push, second, 6); // the third time around: week 6 of its page
+        Map<String, Object> was = Map.of("id", made.get("id").asLong(), "name", "Plan", "week", 6);
+        assertThat(runs(nate, natePersonId)).containsExactly(was);
+
+        ok(send(HttpMethod.PUT, nate, program(natePersonId, made),
+                program("Renamed", 1, row(1, legs), row(2, push, second))));
+        doRoutine(nate, natePersonId, key, push, second, 9); // a later set of the same workout changes nothing
+        assertThat(runs(nate, natePersonId)).containsExactly(was);
+
+        send(HttpMethod.DELETE, nate, program(natePersonId, made), null).andExpect(status().isNoContent());
+        assertThat(runs(nate, natePersonId)).containsExactly(was);
+    }
+
+    @Test
+    @DisplayName("an app that sends no week gets the workout's own, and a routine done on its own names no program")
+    void inHistoryWithoutAWeek() throws Exception {
+        JsonNode made = make("Plan");
+        start(nate, natePersonId, made, Map.of());
+        doRoutine(nate, natePersonId, key(), push, made.get("workouts").get(1).get("id").asLong(), null);
+        assertThat(runs(nate, natePersonId)).containsExactly(Map.of("id", made.get("id").asLong(), "name", "Plan", "week", 2));
+        doRoutine(nate, natePersonId, key(), legs, null, null);
+        assertThat(runs(nate, natePersonId)).hasSize(2).contains(Map.of());
+    }
+
+    @Test
+    @DisplayName("somebody not doing the program gets its name from nowhere: the set is kept, without it")
+    void inHistoryOnlyYourOwn() throws Exception {
+        JsonNode made = make("Plan");
+        start(nate, natePersonId, made, Map.of());
+        long workout = made.get("workouts").get(0).get("id").asLong();
+        doRoutine(fran, franPersonId, key(), routine(fran, franPersonId, "Legs"), workout, 1);
+        doRoutine(sam, samPersonId, key(), routine(sam, samPersonId, "Legs"), workout, 1);
+        assertThat(runs(fran, franPersonId)).containsExactly(Map.of());
+        assertThat(runs(sam, samPersonId)).containsExactly(Map.of());
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
+
+    // One set of a routine, as a place in a program when `workoutId` is given.
+    private void doRoutine(String token, long personId, String key, Long routineId, Long workoutId, Integer week) throws Exception {
+        Map<String, Object> run = new HashMap<>();
+        run.put("key", key);
+        run.put("routineId", routineId);
+        run.put("routineName", "Legs");
+        run.put("programWorkoutId", workoutId);
+        run.put("programWeek", week);
+        long exerciseId = json(send(HttpMethod.GET, nate, "/api/exercises", null)).get(0).get("id").asLong();
+        ok(send(HttpMethod.POST, token, "/api/people/" + personId + "/live-sets", Map.of("exerciseId", exerciseId,
+                "weight", 50, "reps", 8, "idempotencyKey", key(), "routineRun", run)));
+    }
+
+    // The program each run in History was done in, as the app gets it; an empty one names none.
+    private List<Map<String, Object>> runs(String token, long personId) throws Exception {
+        List<Map<String, Object>> programs = new ArrayList<>();
+        for (JsonNode session : ok(send(HttpMethod.GET, token, "/api/people/" + personId + "/history", null))) {
+            for (JsonNode run : session.get("runs")) {
+                JsonNode program = run.path("program");
+                programs.add(program.isMissingNode() ? Map.of()
+                        : Map.of("id", program.get("id").asLong(), "name", program.get("name").asText(), "week", program.get("week").asInt()));
+            }
+        }
+        return programs;
+    }
 
     private JsonNode make(String name) throws Exception {
         return ok(send(HttpMethod.POST, nate, programs(natePersonId), program(name, 1, row(1, legs), row(2, push))));

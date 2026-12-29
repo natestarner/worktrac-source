@@ -92,6 +92,8 @@ struct RoutineRun: Codable, Equatable {
     var stepId: Int?
     /// The program workout it was started from, sent back with its sets: they aim for that week's own numbers.
     var programWorkoutId: Int?
+    /// Its week there, counting every time around, for History.
+    var programWeek: Int?
 }
 
 struct WatchRoutine: Codable, Equatable {

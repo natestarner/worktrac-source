@@ -43,7 +43,7 @@ export function finishProgramWorkout(client, personId, run, endedAt) {
 
 // What a routine run remembers of the program it was started from.
 export function runSlot(programId, slot) {
-  return { programId, lap: slot.lap, week: slot.week, workoutId: slot.workout.id };
+  return { programId, lap: slot.lap, week: slot.week, weekNumber: slot.weekNumber, workoutId: slot.workout.id };
 }
 
 // The entries still waiting to sync, for either cache's filters: the hook watches them, `nextWorkoutAs` asks once.

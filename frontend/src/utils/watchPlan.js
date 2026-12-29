@@ -230,7 +230,10 @@ function watchRoutine(routine, { person, unit, exercisesById, playsTimed, isNew,
     name: routine.name,
     lastDone: Date.parse(routine.lastDoneAt) || null,
     // The program it is next in, which its row says in place of when it was last done.
-    ...(nextIn && String(nextIn.routineId) === String(routine.id) ? { nextIn: nextIn.name } : {}),
+    // Which workout and week it is there goes with a run started from the row (programPlan.js#programWorkoutOf).
+    ...(nextIn && String(nextIn.routineId) === String(routine.id)
+      ? { nextIn: nextIn.name, programWorkoutId: nextIn.programWorkoutId, programWeek: nextIn.programWeek }
+      : {}),
     // Started on the Watch, any of them is for one person. A family starts one together on a bigger screen.
     steps: timed ? [] : steps,
     play: timed ? watchPlay(routine, { personId: person.id, unit, exerciseOf: (id) => exercisesById[resolveExerciseId(id)] }) : null,
@@ -241,7 +244,8 @@ function watchRoutine(routine, { person, unit, exercisesById, playsTimed, isNew,
  * One person's part of the plan. `active` is their routine on this device ({ run, index, loggedSteps,
  * sets }), or null; `timed` the player's run when they are in it (watchTimed.js#watchTimedFor); `routines`
  * the ones they could start; `notes` their own words, by exercise; `playsTimed` whether this household has the timed player;
- * `peopleCount` how many people the plan is for; `nextIn` their program's next workout, { routineId, name: the program's }.
+ * `peopleCount` how many people the plan is for; `nextIn` their program's next workout, { routineId, name: the program's,
+ * programWorkoutId, programWeek }.
  */
 export function watchPerson({
   person, color, unit, active, timed = null, routines, history, session = null, entries = [], exercises = [],

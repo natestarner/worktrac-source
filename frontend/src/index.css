@@ -7017,6 +7017,11 @@ button.person-row {
   padding-top: 14px;
 }
 
+/* Its heading stands above the card, so the first row starts at the card's edge. */
+.program-progress {
+  padding-top: 0;
+}
+
 .trends-list > .trends-card-head {
   padding: 0 var(--space-4);
 }
@@ -13492,6 +13497,46 @@ p.household-plates-note + .household-plates {
   padding-top: 14px;
 }
 
+/* With the program it was done in on a second line (PROGRAM_LINE_PX). The whole label is the button; its chevron stands
+   under the exercises' own. A long program name gives way, never the week. */
+.history-group-label--program {
+  width: 100%;
+  padding-right: 0;
+  padding-bottom: 0;
+  padding-left: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+}
+
+button.history-group-label--program {
+  padding-right: 11px;
+  cursor: pointer;
+}
+
+.history-group-label--program > svg:first-child {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.history-block-routine .history-program-open {
+  color: var(--color-faint);
+}
+
+.history-program-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.history-program {
+  display: flex;
+  color: var(--color-muted);
+  font-weight: var(--weight-normal);
+}
+
 .history-group-name {
   min-width: 0;
   white-space: nowrap;
@@ -18556,7 +18601,19 @@ button.program-row {
   font-size: var(--text-sm);
 }
 
+/* What was done in a finished workout, in History's rows (FinishedWorkoutSheet.jsx). */
+.program-done-sets {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.program-done-sets .history-entry {
+  padding-right: 0; /* no chevron to keep clear of */
+}
+
 /* Lined up with the title above it. */
+.program-sheet-rows .routine-menu-item,
 .program-sheet-sub + .routine-menu .routine-menu-item {
   padding-inline: 0;
 }

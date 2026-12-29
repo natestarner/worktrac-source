@@ -15,6 +15,7 @@
 // is one. A week's `name` and `note` are '' for none, and undefined in the same way.
 
 import { planBeneath } from '../../utils/planTargets';
+import { carriedTarget } from '../../utils/stepAlternatives';
 
 export const MAX_PROGRAM_WORKOUTS = 100;
 export const MAX_PROGRAM_WEEKS = 52;
@@ -124,8 +125,42 @@ const withWeeks = (draft, weeks) => ({ ...draft, weeks });
 export const setWeekWords = (draft, weekKey, patch) =>
   withWeeks(draft, draft.weeks.map((w) => (w.key === weekKey ? { ...w, name: w.name ?? '', note: w.note ?? '', ...patch } : w)));
 
-/** Whether a workout has numbers of its own that week, whoever's. */
-export const hasOwnTargets = (row) => row.targets?.length > 0 || row.planned?.length > 0;
+/** Whether a workout has numbers of its own that week, whoever's, at a step its routine still has. */
+export function hasOwnTargets(row, routine) {
+  const steps = routine?.exercises && new Set(routine.exercises.map((step) => step.id));
+  return [...(row.targets ?? []), ...(row.planned ?? [])].some((t) => !steps || steps.has(t.stepId));
+}
+
+/**
+ * An exercise put in another's place in a routine keeps each week's sets and reps, never its weight, as the server
+ * has just done for what is saved (RoutineTargets#carryToReplacements). `replaced`: routineDraft.js#replacedSteps.
+ * A draft with nothing else changed still has nothing to save.
+ */
+export function carryReplaced(draft, routineId, replaced) {
+  const by = new Map(replaced.map((r) => [r.from, r]));
+  const move = (list, carry) =>
+    list?.flatMap((t) => {
+      const r = by.get(t.stepId);
+      return r ? carry(t, r) : [t];
+    });
+  const own = (t, r) => {
+    const kept = carriedTarget(t, r.repsCarry);
+    const empty = [kept, ...(kept.targetSets ?? [])].every((set) => set.targetReps == null) && kept.targetSetCount == null;
+    return empty ? [] : [{ stepId: r.to, ...kept }];
+  };
+  const plan = (p, r) => (r.repsCarry ? [{ ...p, stepId: r.to }] : p.setCount == null ? [] : [{ stepId: r.to, setCount: p.setCount, sets: [] }]);
+  const next = withWeeks(
+    draft,
+    draft.weeks.map((w) => ({
+      ...w,
+      rows: w.rows.map((r) => {
+        if (r.routineId !== routineId || !(r.targets || r.planned)) return r;
+        return { ...r, ...(r.targets ? { targets: move(r.targets, own) } : {}), ...(r.planned ? { planned: move(r.planned, plan) } : {}) };
+      }),
+    })),
+  );
+  return isProgramDraftDirty(draft) ? next : { ...next, base: contentOf(next) };
+}
 
 /** This person's own targets for one workout; empty for the routine's. */
 export const setWorkoutTargets = (draft, key, targets) =>

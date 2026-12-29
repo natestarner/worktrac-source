@@ -19,6 +19,23 @@ public interface RoutineRunRepository extends JpaRepository<RoutineRun, Long> {
 
     Optional<RoutineRun> findByClientKeyAndPersonId(String clientKey, Long personId);
 
+    interface ProgramOfRun {
+        Long getProgramId();
+
+        String getProgramName();
+
+        int getWeek();
+    }
+
+    // The program a workout belongs to, for somebody doing it. Nothing for anyone else's.
+    @Query(value = """
+            SELECT p.id AS programId, p.name AS programName, w.week AS week
+            FROM program_workouts w JOIN programs p ON p.id = w.program_id
+            WHERE w.id = :workoutId
+              AND EXISTS (SELECT 1 FROM program_people d WHERE d.program_id = p.id AND d.person_id = :personId)
+            """, nativeQuery = true)
+    Optional<ProgramOfRun> findProgramOf(@Param("workoutId") Long workoutId, @Param("personId") Long personId);
+
     // One person's runs of one routine that have at least one set -- a routine started and ended with
     // nothing logged was not done. Oldest first.
     @Query("""

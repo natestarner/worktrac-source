@@ -234,6 +234,56 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("an exercise put in another's place keeps each week's sets and reps, for everyone doing it, and no weight")
+    void replaced() throws Exception {
+        Map<String, Object> ladder = target("135", 8, 10, 2);
+        ladder.put("targetSets", List.of(target("135", 8, 10, null), target("155", 6, null, null)));
+        JsonNode made = send(HttpMethod.POST, programs(nate), program(List.of(
+                workout(1, List.of(at(bench, ladder), at(row, target("95", 8, null, 3)))),
+                workout(2, List.of(at(bench, target("95", 5, null, 2)))),
+                workout(3, List.of(at(bench, target("150", null, null, null))))), null));
+        send(HttpMethod.POST, program(nate, made) + "/start", Map.of("personIds", List.of(nate, sam)));
+
+        long incline = replace(bench, another("="));
+        JsonNode now = send(HttpMethod.GET, programs(nate), null).get(0);
+        assertThat(numbers(now, 0)).containsExactly("2 sets null x 8-10", "3 sets 95.0 x 8-null");
+        assertThat(texts(now.get("workouts").get(0).get("targets").get(0).get("targetSets"), "targetReps")).containsExactly("8", "6");
+        assertThat(numbers(now, 1)).containsExactly("2 sets null x 5-null");
+        assertThat(now.get("workouts").get(1).get("targets").get(0).get("stepId").asLong()).isEqualTo(incline);
+        // Only a weight, for the exercise that is gone.
+        assertThat(now.get("workouts").get(2).get("targets").isNull()).isTrue();
+        // The easy week is still the easy week for Sam.
+        assertThat(send(HttpMethod.GET, programs(sam), null).get(0).get("workouts").get(1).get("plan").toString())
+                .isEqualTo("[{\"stepId\":" + incline + ",\"setCount\":2,\"sets\":[{\"reps\":5,\"repsMax\":null}]}]");
+
+        // Counted in something else, reps or seconds: how many sets is what's left.
+        replace(incline, another("<>"));
+        JsonNode held = send(HttpMethod.GET, programs(nate), null).get(0);
+        assertThat(numbers(held, 0)).containsExactly("2 sets null x null-null", "3 sets 95.0 x 8-null");
+        assertThat(numbers(held, 1)).containsExactly("2 sets null x null-null");
+    }
+
+    /** One of Huddle's exercises that counts as the routine's first does ("="), or doesn't ("<>"). */
+    private long another(String sameKind) {
+        return jdbc.queryForObject("SELECT TOP (1) o.id FROM exercises o JOIN exercises e ON e.id = ? AND o.tracking_type " + sameKind
+                + " e.tracking_type WHERE o.account_id IS NULL AND o.id NOT IN (e.id, ?) ORDER BY o.id",
+                Long.class, exercises.get(0), exercises.get(1));
+    }
+
+    /** The builder's Replace on the first exercise. Answers the new step's id. */
+    private long replace(long stepId, long exerciseId) throws Exception {
+        Map<String, Object> first = target(null, 8, null, 3);
+        first.put("exerciseId", exerciseId);
+        first.put("replacesStepId", stepId);
+        Map<String, Object> second = target("95", 10, null, 3);
+        second.put("exerciseId", exercises.get(1));
+        second.put("id", row);
+        return send(HttpMethod.PUT, routines(nate) + "/" + upper,
+                Map.of("name", "Upper", "routineType", "standard", "exercises", List.of(first, second)))
+                .get("exercises").get(0).get("id").asLong();
+    }
+
+    @Test
     @DisplayName("numbers for a routine swapped out, or a step taken out of it, are gone")
     void leftOver() throws Exception {
         JsonNode made = send(HttpMethod.POST, programs(nate), program(List.of(

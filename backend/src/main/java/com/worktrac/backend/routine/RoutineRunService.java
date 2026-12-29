@@ -230,8 +230,16 @@ public class RoutineRunService {
         // The device's start, unless it is missing or after the set itself (a skewed clock): a run
         // cannot start after its own first set.
         Instant startedAt = ref.startedAt() == null || ref.startedAt().isAfter(loggedAt) ? loggedAt : ref.startedAt();
+        RoutineRunRepository.ProgramOfRun program = ref.programWorkoutId() == null ? null
+                : runRepository.findProgramOf(ref.programWorkoutId(), person.getId()).orElse(null);
         return new RoutineRun(person.getId(), key, routine == null ? null : routine.getId(), name, startedAt,
-                cleanKey(ref.groupKey()), routine == null ? null : plans.keep(person.getId(), routine));
+                cleanKey(ref.groupKey()), routine == null ? null : plans.keep(person.getId(), routine),
+                program, program == null ? null : weekOf(ref, program));
+    }
+
+    // The week the device was showing, which counts the times around; else the workout's own.
+    private static int weekOf(LogSetRoutineRun ref, RoutineRunRepository.ProgramOfRun program) {
+        return ref.programWeek() == null || ref.programWeek() < 1 ? program.getWeek() : ref.programWeek();
     }
 
     /**

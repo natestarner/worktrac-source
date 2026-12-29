@@ -144,6 +144,9 @@ struct WatchPlan: Codable {
         let lastDone: Double?
         /// The program it is next in. An iPhone from before programs doesn't say.
         var nextIn: String?
+        /// The workout and week it is next as, which a run started here says with its sets, as one started on the iPhone does.
+        var programWorkoutId: Int?
+        var programWeek: Int?
         /// Empty on a timed one, which has `play`.
         let steps: [Step]
         let play: Play?
@@ -961,7 +964,8 @@ struct WatchWorkout: Codable {
         endRoutine(id, now: now)
         endRest(id, now: now)
         let run = RoutineRun(
-            key: UUID().uuidString.lowercased(), routineId: routine.id, routineName: routine.name, startedAt: Self.iso(now), groupKey: nil)
+            key: UUID().uuidString.lowercased(), routineId: routine.id, routineName: routine.name, startedAt: Self.iso(now), groupKey: nil,
+            programWorkoutId: routine.programWorkoutId, programWeek: routine.programWeek)
         places[id] = Place(
             run: run, startedAt: now, timed: routine.play.map { TimedRun($0, at: now) }, startedOnWatch: true,
             timeZone: timeZone, changedAt: now)

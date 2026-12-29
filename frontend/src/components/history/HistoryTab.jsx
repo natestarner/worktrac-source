@@ -10,6 +10,7 @@ import { useExerciseTagMap } from '../../hooks/useExerciseTagMap';
 import { useCatalogById } from '../../hooks/useCatalogById';
 import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { useExerciseFilter } from '../../hooks/useExerciseFilter';
+import { usePrograms } from '../../hooks/usePrograms';
 import { downloadPersonCsv } from '../../api/export';
 import { refreshHistory } from '../../lib/queryClient';
 import { takeHistoryReload } from '../../lib/historyReload';
@@ -23,7 +24,7 @@ import { jumpAndSettle } from '../../lib/jumpAndSettle';
 import { useGrowingList } from './useGrowingList';
 import { DEFAULT_ROW_WIDTH, estimatedSessionBlockHeight } from './blockHeightEstimate';
 import { useSaveAsRoutine } from '../routines/useSaveAsRoutine';
-import { formatRunLength, groupByRoutine, secondsBetween } from '../../utils/routineRuns';
+import { formatRunLength, groupByRoutine, programOf, secondsBetween } from '../../utils/routineRuns';
 import BackLink from '../shared/BackLink';
 import ChartHelp from '../shared/ChartHelp';
 import { RECORD_BADGES_HELP } from './historyHelp';
@@ -55,6 +56,7 @@ import {
   IconTrophy,
 } from '../shared/icons';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
+import { programPath } from '../programs/programRoutes';
 import { trendsExercisePath } from '../trends/trendsRoutes';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
@@ -388,6 +390,17 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
     setScrollToSessionId(sessionId);
   }
 
+  // The program a routine was done in, on its page. This entry keeps the workout, so Back comes back to it.
+  const { programs } = usePrograms(activePersonId);
+  const programIds = useMemo(() => new Set(programs.map((p) => p.id)), [programs]);
+  const openProgram = useCallback(
+    (programId, sessionId) => {
+      navigate('/app/history', { replace: true, state: { historyRevealSessionId: sessionId } });
+      navigate(programPath(programId), { state: { from: 'history' } });
+    },
+    [navigate],
+  );
+
   // The chooser's other destination: the exercise's page on Trends, as PRsTab's "View progress" opens it.
   function goProgress(exerciseId) {
     navigate(trendsExercisePath(exerciseId), { state: { from: 'history' } });
@@ -611,6 +624,8 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
             onEdit={handleEdit}
             onMenu={canWritePerson(activePersonId) ? setWorkoutMenu : null}
             onOptions={openExerciseOptions}
+            programIds={programIds}
+            onProgram={openProgram}
             setSessionRef={setSessionRef}
             rowWidth={rowWidth}
           />
@@ -791,6 +806,8 @@ const SessionBlock = memo(function SessionBlock({
   onEdit,
   onMenu,
   onOptions,
+  programIds,
+  onProgram,
   setSessionRef,
   rowWidth,
 }) {
@@ -802,7 +819,7 @@ const SessionBlock = memo(function SessionBlock({
       className="history-block"
       // The one per-block style left inline: it differs per workout. See .history-block.
       style={{
-        containIntrinsicSize: `auto ${estimatedSessionBlockHeight(groups.flatMap((group) => group.entries), rowWidth, (entry) => tagsByExerciseId.get(entry.exerciseId)?.length > 0, groups.filter(hasLabel).length)}px`,
+        containIntrinsicSize: `auto ${estimatedSessionBlockHeight(groups.flatMap((group) => group.entries), rowWidth, (entry) => tagsByExerciseId.get(entry.exerciseId)?.length > 0, groups.filter(hasLabel).length, groups.filter((group) => programOf(session, group)).length)}px`,
       }}
     >
       {/* One card per workout, headed by its DATE: the page is read by day, and a routine's name as the
@@ -830,7 +847,7 @@ const SessionBlock = memo(function SessionBlock({
             key={`${group.kind}-${group.name}`}
             className={isRoutine(group) ? 'history-group history-group--routine' : 'history-group'}
           >
-            {hasLabel(group) && <GroupLabel group={group} />}
+            {hasLabel(group) && <GroupLabel group={group} program={programOf(session, group)} programIds={programIds} onProgram={(id) => onProgram(id, session.id)} />}
             {group.entries.map((entry) => {
               const entryTags = tagsByExerciseId.get(entry.exerciseId);
               const setMarks = prSetMarks.get(historyPrFlagKey(session.id, entry.exerciseId));
@@ -965,8 +982,32 @@ const hasLabel = (group) => group.kind === 'added' || !!group.name;
 const isRoutine = (group) => group.kind !== 'added' && !!group.name;
 
 // What a group of exercises is: the routine they were done in, or the ones added on the day.
-function GroupLabel({ group }) {
+// A routine done in a program names it and the week under its own name, and opens it. One deleted since, or not on this
+// device yet, still says so and leads nowhere.
+function GroupLabel({ group, program, programIds, onProgram }) {
   const added = group.kind === 'added';
+  if (program) {
+    const words = (
+      <>
+        <IconClipboardList size={16} strokeWidth={1.75} />
+        <span className="history-program-text">
+          <span className="history-group-name">{group.name}</span>{' '}
+          <span className="history-program">
+            <span className="history-group-name">{program.name}</span>
+            <span className="unbroken">&nbsp;&middot; Week {program.week}</span>
+          </span>
+        </span>
+      </>
+    );
+    const className = 'history-group-label history-block-routine history-group-label--program';
+    if (!programIds.has(program.id)) return <div className={className}>{words}</div>;
+    return (
+      <button type="button" className={`${className} pressable`} onClick={() => onProgram(program.id)}>
+        {words}
+        <IconChevronRight size={18} className="history-program-open" aria-hidden="true" />
+      </button>
+    );
+  }
   return (
     <div className={added ? 'history-group-label' : 'history-group-label history-block-routine'}>
       {added ? <IconPlus size={14} /> : <IconClipboardList size={16} strokeWidth={1.75} />}
