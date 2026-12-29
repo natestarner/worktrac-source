@@ -35,7 +35,7 @@ async function pickTime(page: Page, button: string, title: string, digits: strin
 
 forEachConnectivityMode<void>('a timed routine opens the player and counts its first step, in every mode', {
   async setup(page, request) {
-    // "Say the next exercise" is on, with the browser's voice replaced by a list of what it was given.
+    // "Voice cues" is on, with the browser's voice replaced by a list of what it was given.
     await page.addInitScript(() => {
       localStorage.setItem('worktrac-say-next', '1');
       const said: string[] = [];

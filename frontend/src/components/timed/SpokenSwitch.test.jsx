@@ -14,7 +14,7 @@ beforeEach(() => {
 
 it('starts off, speaks as it is turned on, and is remembered on this device', () => {
   render(<SpokenSwitch sample="Next: Lunge" />);
-  const control = screen.getByRole('switch', { name: 'Say the next exercise' });
+  const control = screen.getByRole('switch', { name: 'Voice cues' });
   expect(control).toHaveAttribute('aria-checked', 'false');
 
   fireEvent.click(control);

@@ -212,15 +212,19 @@ describe('AppSettingsTab rest timer toggle', () => {
   // One of its two places (Nate, 2026-12-27); the other is the player's routine list (TimedPlayer.test.jsx).
   it('has the switch that says the next exercise, off to start, only where the device can speak', () => {
     renderTab();
-    expect(screen.queryByText('Say the next exercise')).toBeNull();
+    expect(screen.queryByText('Voice cues')).toBeNull();
     cleanup();
 
     vi.stubGlobal('speechSynthesis', {});
     renderTab();
-    expect(screen.getByText('Say the next exercise')).toBeInTheDocument();
+    expect(screen.getByText('Voice cues')).toBeInTheDocument();
     cleanup();
     renderTab('voice');
-    expect(screen.getByRole('switch', { name: 'Say the next exercise' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Voice cues' })).not.toBeChecked();
+    // Clear to somebody new (Nate, 2026-12-29): what it is, whose phone, how to stop it, why it may be quiet.
+    expect(screen.getByText('Hear what\u2019s next during timed routines.')).toBeInTheDocument();
+    expect(screen.getByText(/Only this device speaks\. To turn it on or off during a routine, tap Routine/)).toBeInTheDocument();
+    expect(screen.getByText(/only while it\u2019s open on screen/)).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
 });

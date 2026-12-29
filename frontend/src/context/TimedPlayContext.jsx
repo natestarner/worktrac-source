@@ -214,7 +214,7 @@ export function TimedPlayProvider({ children }) {
     return () => clearInterval(id);
   }, [playing, update]);
 
-  // "Say the next exercise" (lib/spokenSteps.js). The App Store app needs its words made before the phone is
+  // "Voice cues" (lib/spokenSteps.js). The App Store app needs its words made before the phone is
   // locked, so all of them are asked for at the start. Pausing hushes it mid-word.
   const speaks = useSpeaksSteps();
   const paused = run?.pausedAt != null;

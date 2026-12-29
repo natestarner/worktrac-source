@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes the spoken files "Say what's next" uses, in the simulator, and checks they can be an alert's sound.
+# Makes the spoken files "Voice cues" uses, in the simulator, and checks they can be an alert's sound.
 #
 #   bash scripts/test-speech-files.sh <out dir>
 set -euo pipefail

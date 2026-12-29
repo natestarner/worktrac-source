@@ -767,7 +767,7 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
 
   return (
     <Modal title={run.routineName ?? 'Routine'} onClose={onClose} align="bottom" width={480} initialFocus="dialog">
-      {canSpeak() && <SpokenSwitch sample={spokenWarning(view) ?? undefined} />}
+      {canSpeak() && <SpokenSwitch sample={spokenWarning(view) ?? 'Voice cues on'} />}
       {planGroups(run, view).map((group) => {
         const { circuit, rounds, loose } = group;
         const repeats = rounds > 1;
