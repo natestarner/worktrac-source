@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
+import { allWorkouts } from './support/history';
 
 // The workout block around a date header: its nearest `.history-block` ancestor.
 const BLOCK = 'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " history-block ")][1]';
@@ -146,7 +147,7 @@ test('a long History skips off-screen workouts and still lands a long jump on ta
   }).toPass({ timeout: 15000 });
 
   await options.click();
-  await page.getByRole('button', { name: 'Exercise history' }).click();
+  await allWorkouts(page).click();
   await expect(page.getByRole('button', { name: 'Stop filtering to Barbell Row' })).toBeVisible();
 
   // Wait for the smooth scroll to settle, then the workout must be on screen, near the top.

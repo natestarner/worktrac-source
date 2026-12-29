@@ -1375,8 +1375,8 @@ export default function HelpTab() {
           <li><strong>Tag chips</strong> narrow the list to a category you&rsquo;ve defined.</li>
           <li>
             <strong>Tap an exercise name</strong> inside a workout to open its page, reading that
-            workout. <T>Exercise history</T> there shows only the workouts it was in, and Back
-            returns you to where you were.
+            workout. Its recent workouts are there too, with <T>All workouts</T> below them for only the
+            ones it was in, and Back returns you to where you were.
           </li>
         </ul>
 
@@ -1769,10 +1769,14 @@ export default function HelpTab() {
           </ul>
         </Note>
         <p>
-          Below the chart are this exercise&rsquo;s records: <T>all time</T>, or on Free from
+          Below the chart are its last three workouts, set by set; tap one to open it, or <T>All workouts</T> for every
+          one it appears in, filtered for you in History. While you&rsquo;re logging, <T>Progress &amp; history</T> at the
+          top of an exercise opens this page, and <T>Back to logging</T> takes you back to your set.
+        </p>
+        <p>
+          Then come this exercise&rsquo;s records: <T>all time</T>, or on Free from
           the last 90 days. Tap one to open the workout it was set in. A lift you have done for at least three
           different rep counts also shows your <T>Best at each rep count</T>, for when you are choosing a weight.
-          And <T>Exercise history</T> jumps to every workout it appears in, filtered for you in History.
         </p>
       </Section>
 

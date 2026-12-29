@@ -7715,6 +7715,60 @@ button.person-row {
   color: var(--color-muted);
 }
 
+/* The last workouts of an exercise: the day, its note and its sets. */
+.recent-workouts .trends-rows > li {
+  padding: 6px var(--space-4) 14px;
+}
+
+.recent-workouts .trends-links {
+  border-top: 1px solid var(--color-subtle-bg);
+}
+
+.recent-workout {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recent-workout b {
+  font-weight: var(--weight-semibold);
+}
+
+.recent-workout > svg {
+  margin-left: auto;
+  color: var(--color-muted);
+}
+
+.recent-workout-note {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+.recent-workout-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.recent-workout-note span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .trends-next {
   display: flex;
   align-items: center;

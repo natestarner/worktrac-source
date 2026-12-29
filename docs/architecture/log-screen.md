@@ -1355,7 +1355,7 @@ None of this is a connectivity branch — routine position is pure client state 
 belong on `resilience.md`'s register.
 
 **The exercise screen's two links sit ABOVE the routine card, and are `LogTab`'s, not
-`ExerciseDetail`'s.** "← Log" and "Exercise history →" are how you leave the screen, so
+`ExerciseDetail`'s.** "← Log" and "Progress & history →" are how you leave the screen, so
 they lead it, and the routine card is part of what they leave. Rendered inside `ExerciseDetail` they
 could only ever sit below the card. `ExerciseDetail` still takes `onBack`, for the one place it
 navigates by itself: after deleting the exercise.

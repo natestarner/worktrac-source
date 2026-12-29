@@ -127,6 +127,12 @@ export default function HistoryTab() {
     // One-shot consume-on-mount, not a reactive sync against location.state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Opened filtered from a link halfway down another page, with no workout to land on: from its newest, not as
+  // far down as that page was.
+  useLayoutEffect(() => {
+    if ((seed || datesSeed) && revealSeed == null && !placeSeed) window.scrollTo(0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <HistoryTabContent
@@ -323,7 +329,7 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
   const matchedWorkoutCount = filteredSessions.length;
 
   // Scroll the handed-over session into view once the list has rendered: Back from an exercise's page
-  // lands where it left, and "Exercise history" there lands on the workout it was reading, so "see what
+  // lands where it left, and "All workouts" there lands on the workout it was reading, so "see what
   // I did before/after this date" (requirement 4) doesn't strand it off-screen. Guarded for jsdom
   // exactly like LogTab.jsx's routine-pill scroll effect.
   //
@@ -431,7 +437,7 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
           only once History has loaded and holds something, and the way back should not wait on
           either. A BackLink, like every other back link in the app. */}
       {backTo && <BackLink onClick={goBack}>&larr; Back to {backTo}</BackLink>}
-      {(filter.exerciseFilter?.fromLog || filter.exerciseFilter?.fromTrends) && (
+      {filter.exerciseFilter?.fromTrends && (
         <BackLink onClick={goBack}>&larr; Back to {filter.exerciseFilter.exerciseName}</BackLink>
       )}
       {/* With no list to search yet, the ··· menu still has a row of its own when there is

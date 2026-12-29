@@ -523,10 +523,10 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     expect(mockNavigate).toHaveBeenCalledWith('/app/history', { replace: true, state: null });
   });
 
-  it('shows a "Back to" link only when the seeded filter came from the Log tab, and it returns there', async () => {
+  it('shows a "Back to" link when the seeded filter came from the exercise’s page, and it returns there', async () => {
     renderHistoryTab({
       initialEntries: [
-        { pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromLog: true } } },
+        { pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromTrends: true } } },
       ],
     });
     const backLink = await screen.findByText(/Back to Bench Press/);
@@ -538,7 +538,7 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
   it('puts the "Back to" link above the History actions, first on the page', async () => {
     renderHistoryTab({
       initialEntries: [
-        { pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromLog: true } } },
+        { pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromTrends: true } } },
       ],
     });
     const backLink = await screen.findByRole('button', { name: '← Back to Bench Press' });
@@ -546,7 +546,24 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     expect(backLink.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('does not show a "Back to" link for a filter that came from neither Log nor Trends', async () => {
+  it('opens at the newest of them, however far down the page it came from was, unless a workout is to be landed on', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const open = (more) =>
+      renderHistoryTab({
+        initialEntries: [
+          { pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromTrends: true }, ...more } },
+        ],
+      });
+    const { unmount } = open();
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    unmount();
+    scrollTo.mockClear();
+    open({ historyRevealSessionId: 1 });
+    expect(scrollTo).not.toHaveBeenCalledWith(0, 0);
+    scrollTo.mockRestore();
+  });
+
+  it('does not show a "Back to" link for a filter that came from anywhere else', async () => {
     renderHistoryTab({
       initialEntries: [{ pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press' } } }],
     });

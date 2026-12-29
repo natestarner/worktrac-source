@@ -24,13 +24,13 @@ describe('BackLink', () => {
   it('puts an aside link at the far end of the same row', () => {
     const onForward = vi.fn();
     render(
-      <BackLink onClick={() => {}} aside={<ForwardLink onClick={onForward} aria-label="View exercise history for Squat">Exercise history &rarr;</ForwardLink>}>
+      <BackLink onClick={() => {}} aside={<ForwardLink onClick={onForward} aria-label="Progress & history for Squat">Progress &amp; history &rarr;</ForwardLink>}>
         &larr; Log
       </BackLink>,
     );
 
     const back = screen.getByRole('button', { name: '← Log' });
-    const forward = screen.getByRole('button', { name: 'View exercise history for Squat' });
+    const forward = screen.getByRole('button', { name: 'Progress & history for Squat' });
     expect(forward.parentElement).toBe(back.parentElement);
     expect(forward).toHaveClass('nav-link', 'nav-link--end');
     fireEvent.click(forward);

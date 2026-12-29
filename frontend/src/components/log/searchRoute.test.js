@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exerciseIdFromPath, exercisePath, isLogScreenPath } from './searchRoute';
+import { exerciseIdFromPath, exercisePath, isLogScreenPath, keepsPastWorkoutOpen } from './searchRoute';
 
 // The open exercise is a route; these are the two directions of its path.
 describe('the exercise route', () => {
@@ -33,5 +33,13 @@ describe('the exercise route', () => {
     expect(isLogScreenPath('/app/log/exercise/42')).toBe(true);
     expect(isLogScreenPath('/app/log/search')).toBe(false);
     expect(isLogScreenPath('/app/history')).toBe(false);
+  });
+
+  it('keeps a past workout being edited open on the way to an exercise’s own page and back, and nowhere else', () => {
+    const page = '/app/trends/exercise/42';
+    expect(keepsPastWorkoutOpen({ pathname: '/app/log/search', state: null })).toBe(true);
+    expect(keepsPastWorkoutOpen({ pathname: page, state: { from: 'log' } })).toBe(true);
+    expect(keepsPastWorkoutOpen({ pathname: page, state: { from: 'prs' } })).toBe(false);
+    expect(keepsPastWorkoutOpen({ pathname: '/app/routines/r', state: { from: 'log' } })).toBe(false);
   });
 });

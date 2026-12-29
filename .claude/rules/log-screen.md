@@ -137,7 +137,8 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
   SessionBar doesn't auto-close the sheet.
 - On Finish, "skipped" counts every step not done; on an early End, the card's own count.
 - Labels contain each other ("End routine" ⊂ "End routine only"): scope test selectors to the dialog.
-- "← Log" and "Exercise history →" sit ABOVE the card and belong to `LogTab`, not `ExerciseDetail`.
+- "← Log" and "Progress & history →" sit ABOVE the card and belong to `LogTab`, not `ExerciseDetail`. The second
+  opens the exercise's page on Trends (Nate, 2026-12-29), and isn't there until the exercise has a set.
 
 ## Creating an exercise selects it SYNCHRONOUSLY
 

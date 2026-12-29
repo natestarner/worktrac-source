@@ -9,12 +9,13 @@ import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useKeepPlace, useOpensAtTop } from '../../hooks/useListScroll';
 import { resolveExerciseId } from '../../lib/exerciseIdMap';
 import { formatDay } from '../../utils/dateRange';
-import { formatRestTime } from '../../utils/datetime';
+import { formatDateLabel, formatRestTime } from '../../utils/datetime';
 import { formatDistance, hasDistance } from '../../utils/distance';
 import { distanceMeasure } from '../../utils/formulas';
 import { exerciseMuscles, muscleName } from '../../utils/muscles';
 import { ALL_WEEKS } from '../../utils/trendsPeriod';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
+import CappedSetPills from '../log/CappedSetPills';
 import LastWorkoutNote from '../log/LastWorkoutNote';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
@@ -28,7 +29,7 @@ import PrBadge from '../shared/PrBadge';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import Skeleton from '../shared/Skeleton';
 import { windowHeading, windowLabel } from '../shared/historyWindowCopy';
-import { IconChevronRight, IconClock, IconInfo, IconTrendingUp } from '../shared/icons';
+import { IconChevronRight, IconClock, IconInfo, IconNote, IconTrendingUp } from '../shared/icons';
 import Dotted from './Dotted';
 import ExerciseLine from './ExerciseLine';
 import ExerciseRecords from './ExerciseRecords';
@@ -88,7 +89,7 @@ function ExercisePage({ personId, exerciseId }) {
   const { historyWindow } = useHistoryWindow(personId);
   const windowStart = historyWindow?.windowStart ?? null;
   const freePeriod = windowStart ? windowHeading(windowStart).toLowerCase() : null;
-  const { progress, records, repBests, all, next, style, loading, unavailable, isFetching, updatedAt } = useExerciseProgress(
+  const { progress, recent, records, repBests, all, next, style, loading, unavailable, isFetching, updatedAt } = useExerciseProgress(
     personId,
     exerciseId,
     weeks,
@@ -207,6 +208,21 @@ function ExercisePage({ personId, exerciseId }) {
             )}
           </Card>
           <div className="trends-column">
+            <RecentWorkouts
+              workouts={recent}
+              count={progress.workoutCount}
+              kind={kind}
+              style={style}
+              period={freePeriod}
+              onOpenDates={openDates}
+              // At the workout read on the chart, if one was picked: what came before and after it.
+              onOpenAll={() =>
+                openHistory({
+                  historyExerciseFilter: { exerciseId, exerciseName: name, fromTrends: true },
+                  ...(picked != null && { historyRevealSessionId: picked }),
+                })
+              }
+            />
             <ExerciseRecords
               progress={progress}
               records={records}
@@ -217,21 +233,6 @@ function ExercisePage({ personId, exerciseId }) {
             />
             <RepBests bests={repBests} unit={unit} period={freePeriod} onOpenDates={openDates} />
             <Card as="section" flush className="trends-links">
-              <button
-                type="button"
-                className="pressable pressable-subtle"
-                // At the workout read on the chart, if one was picked: what came before and after it.
-                onClick={() =>
-                  openHistory({
-                    historyExerciseFilter: { exerciseId, exerciseName: name, fromTrends: true },
-                    ...(picked != null && { historyRevealSessionId: picked }),
-                  })
-                }
-              >
-                <IconClock size={20} />
-                <span>Exercise history</span>
-                <IconChevronRight size={16} />
-              </button>
               <button type="button" className="pressable pressable-subtle" aria-haspopup="dialog" onClick={() => setShowingAbout(true)}>
                 <IconInfo size={20} />
                 <span>Muscles and video</span>
@@ -253,6 +254,51 @@ function ExercisePage({ personId, exerciseId }) {
       </div>
       {showingAbout && <ExercisePreviewSheet exerciseId={exerciseId} exerciseName={name} onClose={() => setShowingAbout(false)} />}
     </div>
+  );
+}
+
+// The last few times it was done, set by set, each opening its workout, then the way to all of them. Under the chart
+// (Nate, 2026-12-29: "lead with the chart"), over the records.
+function RecentWorkouts({ workouts, count, kind, style, period, onOpenDates, onOpenAll }) {
+  if (workouts.length === 0) return null;
+  return (
+    <Card as="section" flush className="trends-list recent-workouts" data-testid="recent-workouts">
+      <div className="trends-card-head">
+        <h2 className="trends-card-title">Recent workouts</h2>
+      </div>
+      <ul className="trends-rows">
+        {workouts.map(({ sessionId, date, isPr, note, sets }) => (
+          <li key={sessionId}>
+            <button type="button" className="recent-workout pressable pressable-subtle" onClick={() => onOpenDates({ from: date, to: date })}>
+              <b>{dayLabel(date)}</b>
+              {isPr && (
+                <span role="img" aria-label="New PR">
+                  <PrBadge glyph={RECORD_GLYPH[kind] ?? 'est1rm'} size={12} pill />
+                </span>
+              )}
+              <span className="sr-only">See workout</span>
+              <IconChevronRight size={16} />
+            </button>
+            {note && (
+              <p className="recent-workout-note">
+                <IconNote size={13} />
+                <span>{note}</span>
+              </p>
+            )}
+            <CappedSetPills sets={sets} distanceStyle={style} />
+          </li>
+        ))}
+      </ul>
+      {count > workouts.length && (
+        <div className="trends-links">
+          <button type="button" className="pressable pressable-subtle" onClick={onOpenAll}>
+            <IconClock size={20} />
+            <span>{period ? `All ${count} from the ${period}` : `All ${count} workouts`}</span>
+            <IconChevronRight size={16} />
+          </button>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -332,6 +378,12 @@ function ExerciseChart({ points, at, view, views, kind, unit, weeks, onPick, onV
       />
     </>
   );
+}
+
+// "Today" and "Yesterday", else the day as the chart says it.
+function dayLabel(date) {
+  const label = formatDateLabel(date);
+  return label === 'Today' || label === 'Yesterday' ? label : formatDay(date, dayWords(date));
 }
 
 const dayWords = (date) => ({

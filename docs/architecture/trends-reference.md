@@ -373,7 +373,8 @@ limit because by then it is a choice, and repeating it is a nag. The card isn't 
 
 ### An exercise has a page
 
-`/app/trends/exercise/:id`, from Trends, a muscle, "Worth a look", and an exercise on PRs or in a workout on History. A page
+`/app/trends/exercise/:id`, from Trends, a muscle, "Worth a look", an exercise on PRs or in a workout on History, and
+"Progress & history" on the Log screen. A page
 and not a sheet, so Back leaves it as anywhere else; `state.from` names where that goes (`PROGRESS_FROM`). It
 works for an exercise with a temporary id and follows it once synced. `pageNames.js` counts it as `/app/trends`,
 so no exercise id reaches the page-view counts. `hooks/useListScroll.js` puts the scroll place, the bar and the
@@ -381,13 +382,18 @@ workout picked into the history entry before leaving, so coming Back from Histor
 between exercises: sideways reads the line, and is Back at the edge of an iPhone.
 
 **PRs and History open it with no question first.** Both used to ask "View this exercise's history / View progress /
-About this exercise", from before the page held all three (its records, "Exercise history" and "Muscles and video").
+About this exercise", from before the page held all three (its records, its workouts and "Muscles and video").
 What the question's first answer did still works, from the page: opened on a workout in History, the page reads that
-workout (`pickedWorkout`), and "Exercise history" lands on it, so what came before and after it is right there.
+workout (`pickedWorkout`), and "All N workouts" lands on it, so what came before and after it is right there.
 Because leaving is now the only thing a tap does, Back has to be the same place: PRs and History keep their whole
 filter (`useExerciseFilter`'s `snapshot`) in their own history entry, PRs its scroll, and History the tapped workout
 and how far down the screen it stood (`jumpAndSettle`'s `top`; its blocks have only estimated heights until drawn, so
 a scroll position alone would miss). Each is taken once, so a reload still starts clear.
+
+**Chart, recent workouts, records, in that order** (Nate, 2026-12-29). Log's link used to open History filtered to the
+exercise, which showed the last sets at once; the page leads with the chart, so its last three workouts come straight
+after it, set by set (`useExerciseProgress`'s `recent`, whatever the range). "All N workouts" is there only when there
+are more. Opened from Log, Back says "Back to logging", and a past workout being edited stays open (`keepsPastWorkoutOpen`).
 
 Everything below the hooks takes History **digests**, so the same rows, lines and bars can be fed a narrowed
 History (one routine's sets, say).

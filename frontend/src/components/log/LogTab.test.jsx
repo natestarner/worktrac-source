@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LogTab from './LogTab';
@@ -743,15 +743,15 @@ describe('LogTab routine nav button placement', () => {
   });
 });
 
-// "← Log" and "Exercise history →" are how you leave the exercise screen, so they lead it
+// "← Log" and "Progress & history →" are how you leave the exercise screen, so they lead it
 // -- above the routine card when a routine is running, not inside ExerciseDetail below it.
 describe('LogTab exercise-screen links', () => {
   const precedes = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-  // Renders what History would receive, so the hand-off can be asserted without a real History tab.
-  function HistoryProbe() {
-    const { state } = useLocation();
-    return <div>history-probe {JSON.stringify(state)}</div>;
+  // Renders what the exercise's page would receive, so the hand-off can be asserted without the real one.
+  function PageProbe() {
+    const { pathname, state } = useLocation();
+    return <div>page-probe {JSON.stringify({ pathname, state })}</div>;
   }
   function renderAt(appState) {
     useAppState.mockReturnValue(appState);
@@ -761,7 +761,7 @@ describe('LogTab exercise-screen links', () => {
         <Routes>
           <Route path="/app/log" element={element} />
           <Route path="/app/log/exercise/:exerciseId" element={element} />
-          <Route path="/app/history" element={<HistoryProbe />} />
+          <Route path="/app/trends/exercise/:exerciseId" element={<PageProbe />} />
         </Routes>
       </MemoryRouter>,
     );
@@ -798,23 +798,45 @@ describe('LogTab exercise-screen links', () => {
     renderAt(baseAppState({ selectedExerciseId: 1, activeRoutineId: null }));
 
     const back = screen.getByRole('button', { name: '← Log' });
-    const history = screen.getByRole('button', { name: 'View exercise history for Bench Press' });
-    expect(history.parentElement).toBe(back.parentElement);
+    const progress = screen.getByRole('button', { name: 'Progress & history for Bench Press' });
+    expect(progress.parentElement).toBe(back.parentElement);
     expect(back).toHaveClass('nav-link');
-    expect(history).toHaveClass('nav-link');
+    expect(progress).toHaveClass('nav-link');
     // The short visible label is what keeps both on one line at 320px; the accessible name above
     // still contains it.
-    expect(history).toHaveTextContent(/^Exercise history →$/);
+    expect(progress).toHaveTextContent(/^Progress & history →$/);
   });
 
-  it('hands the exercise to History with a way back', () => {
+  // Nate, 2026-12-29: "we can just take them right to that".
+  it('opens the exercise’s own page, with a way back', () => {
     const appState = baseAppState({ selectedExerciseId: 1, activeRoutineId: null });
     renderAt(appState);
 
-    fireEvent.click(screen.getByRole('button', { name: 'View exercise history for Bench Press' }));
-    expect(screen.getByText(/history-probe/)).toHaveTextContent(
-      JSON.stringify({ historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromLog: true } }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Progress & history for Bench Press' }));
+    expect(screen.getByText(/page-probe/)).toHaveTextContent(JSON.stringify({ pathname: '/app/trends/exercise/1', state: { from: 'log' } }));
+  });
+
+  it('is not there for an exercise never done, until its first set', () => {
+    const entry = (exerciseId) => ({ exerciseId, exerciseName: 'x', sets: [{ id: 9, weight: 50, reps: 8, unit: 'lb' }] });
+    const link = () => screen.queryByRole('button', { name: /^Progress & history/ });
+    const open = () => renderAt(baseAppState({ selectedExerciseId: 1, activeRoutineId: null }));
+    useHistory.mockReturnValue({ history: [{ id: 4, entries: [entry(2)] }], held: true, loading: false, refetch: vi.fn() });
+    open();
+    expect(link()).toBeNull();
+    cleanup();
+    useSessionEntries.mockReturnValue([entry(1)]);
+    open();
+    expect(link()).toBeInTheDocument();
+    cleanup();
+    useSessionEntries.mockReturnValue([]);
+    useHistory.mockReturnValue({ history: [{ id: 4, entries: [entry(1)] }], held: true, loading: false, refetch: vi.fn() });
+    open();
+    expect(link()).toBeInTheDocument();
+    cleanup();
+    // No History on this device: nobody knows, and the page says so.
+    useHistory.mockReturnValue({ history: [], held: false, loading: true, refetch: vi.fn() });
+    open();
+    expect(link()).toBeInTheDocument();
   });
 
   it('shows neither link on the picker', () => {
@@ -822,7 +844,7 @@ describe('LogTab exercise-screen links', () => {
 
     expect(screen.getByText('exercise-picker')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '← Log' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /View exercise history/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Progress & history/ })).not.toBeInTheDocument();
   });
 });
 

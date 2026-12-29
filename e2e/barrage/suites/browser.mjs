@@ -366,7 +366,7 @@ export async function browserMatrix(ctx) {
     await options.scrollIntoViewIfNeeded();
     await options.click();
     await page.waitForURL(/\/app\/trends\/exercise\//);
-    // History is drawn afresh behind "Exercise history", so the target is found by its words each time.
+    // History is drawn afresh behind "All workouts", so the target is found by its words each time.
     // What the target does after the jump, every 100ms for 4s, in the page itself: where it is, whether
     // it is still the element on screen, and whether the page scrolled or the layout moved under it.
     // WebKit missed by 117px once on lower (2026-09-26) and not in 3/3 local WebKit runs; this is what
@@ -382,7 +382,7 @@ export async function browserMatrix(ctx) {
         if (performance.now() - t0 > 4000) clearInterval(id);
       }, 100);
     }, label);
-    await page.getByRole('button', { name: 'Exercise history' }).click();
+    await page.getByRole('button', { name: /^All \d+ (workouts|from the last)/ }).click();
     let last = -1;
     for (let i = 0; i < 40; i += 1) { const y = await page.evaluate(() => window.scrollY); if (y === last) break; last = y; await sleep(300); }
     await sleep(4200);
@@ -396,7 +396,7 @@ export async function browserMatrix(ctx) {
     });
     return [
       ['History blocks skip off-screen rendering (content-visibility: auto)', { ok: cv === 'auto', detail: `computed: ${cv}` }],
-      ['"Exercise history" from a workout two years down lands it visible, clear of the tab bar', { ok: pos.inView && !pos.covered,
+      ['"All workouts" from a workout two years down lands it visible, clear of the tab bar', { ok: pos.inView && !pos.covered,
         detail: `${label} at top=${pos.top}px covered=${pos.covered}; changes [ms, top, attached, scrollY, pageHeight]: ${JSON.stringify(trace)}` }],
     ];
   });
