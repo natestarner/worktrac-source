@@ -238,25 +238,3 @@ struct TimedRun: Codable {
         }
     }
 }
-
-/// The taps this Watch gives by itself, to tell which of the iPhone's alerts would only cover Huddle with something
-/// the wrist already said. Any doubt counts as no: an alert too many is better than one missed.
-struct WristTaps {
-    /// The moments still to tap for.
-    var coming: [Double] = []
-    private var done: [Double] = []
-    private var last = 0.0
-
-    mutating func tapped(for moment: Double, now: Double) {
-        done = done.suffix(20) + [moment]
-        last = now
-    }
-
-    /// `step`: the moment a timed routine's alert is about, which both devices count from the same start. The alert
-    /// itself can arrive many seconds late, or twice. Without it (a rest), only one that arrives with the tap.
-    func say(step: Double?, now: Double) -> Bool {
-        let isNow = { (time: Double) in abs(time - now) < 3000 }
-        guard let step = step else { return (coming + [last]).contains(where: isNow) }
-        return (coming.filter(isNow) + done).contains { abs($0 - step) < 1000 }
-    }
-}

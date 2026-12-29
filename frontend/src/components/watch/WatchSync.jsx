@@ -134,6 +134,8 @@ function useTakeFromWatch(login) {
     for (const [id, startedAt] of Object.entries(lastSet)) {
       const personId = Number(id);
       if (isRestTimerExpired(startedAt) || (held.finished ?? []).some((f) => f.personId === personId)) continue;
+      // A set from before the one they are resting from, which the Watch logged out of reach and sent late.
+      if (app.restTimersByPerson?.[personId]?.startedAt > startedAt) continue;
       if (noRest.has(startedAt)) {
         app.clearRestTimer(personId);
         app.setRestTimer({ personId });
@@ -153,7 +155,12 @@ function useTakeFromWatch(login) {
         endedAt: new Date(endedAt).toISOString(),
       }, queryClient);
     }
-    const others = [...(held.routines ?? []), ...(held.finished ?? [])].map((x) => x.key);
+    // A routine still going is forgotten only once this page's plan says where it is (PUBLISH_AFTER_MS): native tells
+    // the Watch what it holds at each forget, and without the key the Watch takes the plan before this one as news
+    // and jumps back (watchSim). Taking one again meanwhile changes nothing.
+    const going = (held.routines ?? []).filter((r) => !r.ended).map((r) => r.key);
+    if (going.length) setTimeout(() => forgetWatchSets(going), FORGET_AFTER_MS);
+    const others = [...(held.routines ?? []).filter((r) => r.ended), ...(held.finished ?? [])].map((x) => x.key);
     if (others.length) forgetWatchSets(others);
   }, [login, queryClient]);
 }

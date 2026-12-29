@@ -142,6 +142,16 @@ export function TimedPlayProvider({ children }) {
     const endedAt = new Date(run.endedAt).toISOString();
     for (const p of run.people) stampRoutineRunEnded(p.personId, p.runKey, endedAt);
   }, [run, stampRoutineRunEnded]);
+  // Back from its review by a tap on the Watch: that moment was not its end. A page that wakes on a locked iPhone
+  // runs its own clock before it reads the Watch, so a pause there longer than the routine had left looks
+  // finished until it does (watchSim). Only that way back: nothing here changes without a Watch.
+  const revivedRef = useRef(null);
+  useEffect(() => {
+    if (run?.status !== PLAYING || revivedRef.current !== run.key) return;
+    revivedRef.current = null;
+    stampedRef.current = null;
+    for (const p of run.people) stampRoutineRunEnded(p.personId, p.runKey, null);
+  }, [run, stampRoutineRunEnded]);
 
   // The heartbeat: moves the run on, ends an idle one, and plays the cues. Only while something plays.
   const playing = run?.status === PLAYING;
@@ -489,7 +499,12 @@ export function TimedPlayProvider({ children }) {
   const takeFromWatch = useCallback(
     ({ personId, run: { key, routineId, routineName, startedAt, groupKey }, state, timeZone, isNew }) =>
       update((current) => {
-        if (current) return isTheirsAlone(current, personId, key) && !isFollowing(current) && !isOlder(state, current) ? withWatchState(current, personId, state) : current;
+        if (current) {
+          if (!isTheirsAlone(current, personId, key) || isFollowing(current) || isOlder(state, current)) return current;
+          const next = withWatchState(current, personId, state);
+          if (current.status === REVIEW && next.status === PLAYING) revivedRef.current = current.key;
+          return next;
+        }
         const routine = isNew && (queryClient.getQueryData(queryKeys.routines(personId)) ?? []).find((r) => String(r.id) === String(routineId));
         if (!routine) return current;
         const created = createRun({

@@ -47,8 +47,8 @@ final class WatchDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCe
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         // What the page put in it (lib/native/notifications.js).
         let extra = notification.request.content.userInfo["cap_extra"] as? [String: Any]
-        let step = extra?["kind"] as? String == "step" ? (extra?["at"] as? NSNumber)?.doubleValue : nil
-        Task { @MainActor in completionHandler(HealthWorkout.shared.alreadySays(step: step) ? [] : [.banner, .sound]) }
+        let kind = extra?["kind"] as? String, personId = (extra?["personId"] as? NSNumber)?.intValue
+        Task { @MainActor in completionHandler(HealthWorkout.shared.alreadySays(kind, personId: personId) ? [] : [.banner, .sound]) }
     }
 
     func handleActiveWorkoutRecovery() {

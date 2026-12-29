@@ -527,6 +527,15 @@ struct WatchWorkout: Codable {
     func isTraining(_ id: Int) -> Bool { step(id) != nil || places[id]?.timed != nil }
     var training: [WatchPlan.Person] { people.filter { isTraining($0.id) } }
 
+    /// Whether one of the iPhone's alerts is about a timed routine this Watch has on screen, whose changes it taps for
+    /// itself (Nate, 2026-12-29). `kind` and `personId` are what the page put in it (lib/native/notifications.js): a step's
+    /// names nobody when several people are in the routine, and then the Watch only follows it.
+    func plays(_ kind: String?, personId: Int?) -> Bool {
+        guard kind == "step" || kind == "rest" else { return false }
+        guard let id = personId else { return kind == "step" && places.values.contains { $0.timed != nil && $0.follows == true } }
+        return places[id]?.timed != nil
+    }
+
     func last(_ id: Int, _ exerciseId: Int) -> [WatchPlan.SetFacts] { person(id)?.numbers[exerciseId]?.last ?? [] }
 
     /// Today's sets of an exercise: the plan's, plus those logged here that it doesn't have yet.
@@ -938,6 +947,8 @@ struct WatchWorkout: Codable {
         places[id] = Place(
             run: run, startedAt: now, timed: routine.play.map { TimedRun($0, at: now) }, startedOnWatch: true,
             timeZone: timeZone, changedAt: now)
+        // From the start, or the iPhone takes every word from here as newer than its own Next (watchSim).
+        places[id]?.movedAt = now
         tell(id)
     }
 
@@ -1087,7 +1098,10 @@ struct WatchWorkout: Codable {
     /// A tap in a timed routine.
     mutating func play(_ id: Int, now: Double, _ tap: (inout TimedRun, Double) -> Void) {
         guard var run = places[id]?.timed, places[id]?.follows != true else { return }
+        let before = run.state
         tap(&run, now)
+        // The step that is playing, tapped in the list: nothing to say, and nothing newer than the iPhone's last tap.
+        guard run.state != before else { return }
         places[id]?.timed = run
         places[id]?.changedAt = now
         tell(id)
