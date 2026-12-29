@@ -1,10 +1,10 @@
-# Workout Tracker
+# Huddle (Workout Tracker)
 
 ## Project Overview
-React frontend + Java Spring Boot microservices backend, deployed to Azure via GitHub Actions.
-Tracks workouts (exercises, sets, reps) for multiple people (Nate and his sons) from one
-household, with **each person's data kept fully separate**. Optimized for iPad and iPhone use
-during workouts.
+Huddle is a premium workout app for families, training partners, and trainers with their clients, on
+web, iPhone, iPad and Apple Watch. Several people log workouts and follow routines in one account,
+often on one device, with **each person's data kept fully separate**. It is used mid-workout.
+React frontend + Java Spring Boot backend, deployed to Azure via GitHub Actions.
 
 ## Tech Stack
 - Frontend: React (JavaScript), Vite, TanStack Query
@@ -95,13 +95,13 @@ Checklist + register: `.claude/rules/resilience.md` (auto-loads). Reasoning:
 - **All code changes are made in a git worktree, never edited directly on `main` in the primary
   working directory.** Create it under `.claude/worktrees/<branch>` (the `EnterWorktree` tooling
   does this) on a new branch; keep the primary working directory on a clean `main`.
-- One worktree = one branch = one logical change = one PR. Don't pile unrelated changes together.
+- **Combine related changes into one PR per repo**: CI is slow. Keep unrelated changes apart. One
+  worktree = one branch = one PR.
 - When a change is ready to ship, use the **`/deploy-to-lower`** slash command
   (`.claude/skills/deploy-to-lower/SKILL.md`). It is **user-triggered only — never invoke it
-  yourself**, with one exception: in the Duet build loop (below) you may run it for a feature
-  after a clean Duet round with CI green, **only if Duet's brief for that feature says so**.
-  ⚠️ Merging to `main` IS a lower deploy (`promote-to-lower` runs on every merge), so without that
-  permission in the brief you don't merge either: stop at green CI and ask Nate.
+  yourself**, whatever Duet's brief says.
+  ⚠️ Merging to `main` IS a lower deploy (`promote-to-lower` runs on every merge), so every merge needs
+  Nate's own yes: stop at green CI and ask.
 
 ### Build loop with Claude Duet
 **Claude Duet** sends feature plans and end-user test reports; a standing Claude Code session

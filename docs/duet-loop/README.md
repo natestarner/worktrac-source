@@ -14,8 +14,8 @@ builder pushes back wherever it knows the code better.
   industry best practice, performance and scalability.
 - **Healthy distrust, both ways.** The builder pushes back on any plan item that fights the
   codebase, security or performance; Duet pushes back on anything that hurts the user.
-- **Nate decides** whatever the two don't settle, and says yes to every migration and anything
-  headed to prod.
+- **Nate decides** whatever the two don't settle, and says yes to every migration, every merge and
+  anything headed to prod.
 
 ## Per feature
 
@@ -73,12 +73,13 @@ After a clean round:
 2. Add tests to the repo's bar (`CLAUDE.md`: any new endpoint or user-facing feature needs
    coverage, including Playwright e2e; `.claude/rules/*-tests.md`).
 3. Run the local e2e (`cd e2e && bash ../scripts/e2e.sh`) and get CI green on the PR.
-4. **Only if Duet's brief for this feature allows a lower deploy:** run `/deploy-to-lower`, which
-   squash-merges the PR and watches the lower deploy to green.
+   Note the commit the e2e passed on in the notes file: `/deploy-to-lower` uses that result if nothing
+   changed since.
+4. **Stop and ask Nate.** Nate runs `/deploy-to-lower`, which squash-merges the PR and watches the lower
+   deploy to green. A yes in Duet's brief is not Nate's yes.
 
 ⚠️ **Merging to `main` is itself a lower deploy** -- `ci.yml`'s `promote-to-lower` runs on every
-merge. So "merge, but don't deploy" does not exist. Without the brief's permission, stop at green
-CI with the PR ready and ask Nate.
+merge. So "merge, but don't deploy" does not exist.
 
 ## Local test accounts
 
@@ -93,7 +94,7 @@ by `DevLoginProfileGateTest`. Lower and production are unchanged by it.
 # <Feature>
 
 Branch: `<branch>` · PR: <link> · Worktree: `.claude/worktrees/<name>`
-Brief allows /deploy-to-lower after a clean round: yes | no
+Merge approved by Nate: yes (<where>) | not yet
 Migration approved by Nate: yes (<where>) | none needed
 
 ## Plan (as received)
