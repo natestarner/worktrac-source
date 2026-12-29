@@ -123,6 +123,13 @@ describe('TimedReview, on your own', () => {
     expect(screen.queryByRole('note')).toBeNull();
   });
 
+  it('counts a warm-up apart from the sets in the bar', () => {
+    setRun([person(7)], results);
+    play.run = { ...play.run, steps: STEPS.map((s) => (s.stepId === 1 ? { ...s, section: 'warmup' } : s)) };
+    mount();
+    expect(screen.getByText('1 set and 1 warm-up')).toBeInTheDocument();
+  });
+
   // The name alone in the title (a long one is cut off), and whether it finished on its own line
   // (Duet, Dec 11: "complete" after End read as a run that reached its end).
   it('says Ended under the name for a run stopped early, Complete for one that finished', () => {
@@ -161,7 +168,7 @@ describe('TimedReview, on your own', () => {
     expect(writes().find((w) => w.exerciseId === 22)).toMatchObject({
       weight: 0, reps: 0, weightNotRecorded: true, repsNotRecorded: true,
     });
-    expect(showToast).toHaveBeenCalledWith('Routine saved to History. 1 line was saved without all their numbers.');
+    expect(showToast).toHaveBeenCalledWith('Routine saved to History. 1 line was saved without all its numbers.');
   });
 
   it('Save logs the ticked steps at their own times and opens Routine complete', () => {

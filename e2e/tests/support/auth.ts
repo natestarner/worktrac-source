@@ -1,5 +1,6 @@
 import { APIRequestContext, Page, Request as PlaywrightRequest, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { watchWrites } from './offline';
 
 // randomUUID, not Math.random(): these addresses are typed into a real login form, so CodeQL traces
 // the value into a credential context and reports js/insecure-randomness as HIGH severity -- which
@@ -73,6 +74,7 @@ export async function registerHousehold(
   options: RegisterHouseholdOptions = {},
 ): Promise<string> {
   const { emailOverride, keepWelcome = false, throughScreens = false } = options;
+  watchWrites(page);
   const email = emailOverride ?? `huddle+e2e-${Date.now()}-${uniqueSuffix()}@starner.co`;
 
   if (throughScreens || keepWelcome || emailOverride || !(await isUnusedBrowser(page))) {
@@ -328,6 +330,7 @@ export async function setMemberVisibility(
 
 // Signs in through the real login form, so a spec exercises the same path a member actually uses.
 export async function loginAs(page: Page, email: string, password: string): Promise<void> {
+  watchWrites(page);
   await page.goto('/login');
   // LoginPage's placeholders are "Email"/"Password"; RegisterPage's are the you@example.com /
   // "At least 8 characters" pair registerHousehold uses. They are different screens.

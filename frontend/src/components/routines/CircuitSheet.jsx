@@ -60,7 +60,7 @@ export default function CircuitSheet({ group, several, timed, nameOf, onChange, 
         </div>
       )}
       <div className="step-editor-buttons">
-        {circuit && timed && !empty && (several || repeats) && (
+        {circuit && !empty && (several || repeats) && (
           <Button variant="secondary" onClick={act(() => onDuplicate(index))}>
             Duplicate
           </Button>

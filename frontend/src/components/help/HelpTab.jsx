@@ -51,7 +51,7 @@ const SECTIONS = [
   { id: 'body-weight', title: 'Body weight', group: 'Making it yours' },
   { id: 'settings', title: 'Settings', group: 'Making it yours' },
   { id: 'logins', title: 'Giving someone their own login', group: 'Making it yours' },
-  { id: 'visibility', title: 'What the account holder can see', group: 'Making it yours' },
+  { id: 'visibility', title: 'What the account owner can see', group: 'Making it yours' },
   { id: 'coaching', title: 'Training clients', group: 'Making it yours' },
   { id: 'plan', title: 'Plans', group: 'Making it yours' },
   { id: 'data', title: 'Import and export', group: 'Making it yours' },
@@ -262,7 +262,7 @@ export default function HelpTab() {
         </p>
         <p>
           Huddle calls the household after you, such as &ldquo;Alex&rsquo;s Household&rdquo;. To call
-          it something else, the account holder taps <T>Change</T> beside its name on{' '}
+          it something else, the account owner taps <T>Change</T> beside its name on{' '}
           <T>Profile</T>. That needs a connection.
         </p>
 
@@ -966,9 +966,9 @@ export default function HelpTab() {
             <T>{groupWord}</T> switch under its name: turn it on and the routine shows on everyone&rsquo;s{' '}
             <T>Routines</T> tab, at the top of each list, marked <strong>{groupWord}</strong>. Everyone can
             move it wherever they like in their own list with <T>Reorder routines</T>; that moves it for
-            nobody else. Whoever made it, the account holder and trusted members change its steps and
+            nobody else. Whoever made it, the account owner and trusted members change its steps and
             their order. Everyone else sees who manages it and can start it, but not change it. It stays when
-            whoever made it is removed, because it belongs to the account holder. Turning{' '}
+            whoever made it is removed, because it belongs to the account owner. Turning{' '}
             <T>{groupWord}</T> off makes it an ordinary routine of the person whose list you turned it off
             in.
           </p>
@@ -1941,7 +1941,7 @@ export default function HelpTab() {
         <ul>
           <li>
             <strong>Turn it on</strong> in <T>App settings</T> &rarr; <T>Body weight</T>, for each person 18 or
-            older. Someone with their own login can&rsquo;t turn it on for themselves: the account holder, somebody
+            older. Someone with their own login can&rsquo;t turn it on for themselves: the account owner, somebody
             they trust or a trainer does. The page is then in the account menu, under your name.
           </li>
           <li>
@@ -1950,7 +1950,7 @@ export default function HelpTab() {
             <ChipGo short />
           </li>
           <li>
-            <strong>Who can see it:</strong> you, and anyone who logs for you, such as the account holder or
+            <strong>Who can see it:</strong> you, and anyone who logs for you, such as the account owner or
             your trainer. The rest of the household can&rsquo;t, and connected AI apps can&rsquo;t read it.
           </li>
           <li>
@@ -2180,7 +2180,7 @@ export default function HelpTab() {
           there is no CHANGE_ANY_PASSWORD permission and no screen anywhere that sets somebody
           else's password. If that ever changes, all four change in the same commit
           (.claude/rules/member-access.md). */}
-      <Section id="visibility" title="What the account holder can see">
+      <Section id="visibility" title="What the account owner can see">
         <p className="help-lede">
           If somebody gave you a login on their account &mdash; a parent, or a trainer &mdash; this
           is exactly what they can and cannot do. It is short on purpose.
@@ -2201,7 +2201,7 @@ export default function HelpTab() {
         <Note title="They cannot see or set your password">
           <p>
             There is no screen anywhere in Huddle that lets one person set another&rsquo;s
-            password &mdash; not the account holder, not us. If you forget it, you reset it
+            password &mdash; not the account owner, not us. If you forget it, you reset it
             yourself from the sign-in screen using your own email.
           </p>
           <p>
@@ -2228,7 +2228,7 @@ export default function HelpTab() {
           <p>
             On a family account, everyone on it can see everyone else. On a trainer&rsquo;s account
             it usually works the other way: each client sees only their own training, and only the
-            trainer and their assistants see everyone. The account holder chooses which, for the
+            trainer and their assistants see everyone. The account owner chooses which, for the
             whole account.
           </p>
         </Note>
@@ -2570,8 +2570,8 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Who you can share</h3>
         <p>
-          The people you log workouts for. The account holder can share anyone, a trusted login
-          anyone but the account holder, and anyone else only themselves. On Pro, an AI app reads only
+          The people you log workouts for. The account owner can share anyone, a trusted login
+          anyone but the account owner, and anyone else only themselves. On Pro, an AI app reads only
           your own training. Anyone who is included sees it in their own <T>App settings</T>.
         </p>
 
@@ -2579,7 +2579,7 @@ export default function HelpTab() {
         <p>
           <T>App settings</T> &rarr; <T>Connected AI apps</T> lists each connection, whose training
           it reads and how much it has been used. <T>Disconnect</T> ends it straight away. The
-          account holder sees every connection in the household and can disconnect any of them.
+          account owner sees every connection in the household and can disconnect any of them.
           Changing your password ends your connections too. If the household leaves Plus, its
           connections pause, and they work again when Plus comes back.
         </p>
