@@ -136,6 +136,9 @@ export async function dragIntoCircuit(page: Page, first: string, ...others: stri
   await expect(place).toHaveClass(/drop-between--over/);
   await page.mouse.up();
   await expect(place).toHaveCount(0);
+  // dnd-kit drops any click in the first 50 ms after a drop, so that letting go isn't a tap too. No finger is that
+  // quick; a test on lower was, on nine first tries (2026-12-29).
+  await page.waitForTimeout(100);
   for (const name of others) {
     await builder.getByRole('button', { name: `Details: ${name} (` }).click();
     await page.getByRole('button', { name: `Add to a superset or circuit: ${name}` }).click();
