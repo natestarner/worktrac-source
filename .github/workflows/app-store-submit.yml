@@ -1,5 +1,5 @@
 name: Submit to the App Store
-run-name: ${{ inputs.mode == 'submit' && 'SUBMIT TO APPLE' || 'Check before submitting' }}, Huddle ${{ inputs.version }} (${{ inputs.build }})
+run-name: ${{ inputs.mode == 'submit' && 'SUBMIT TO APPLE' || 'Check before submitting' }}, Huddle ${{ inputs.version }} (${{ inputs.build }}), ${{ inputs.release == 'hold' && 'held after approval' || 'live once approved' }}
 
 # Sends a version page that app-store-listing.yml filled in to Apple's review. Approving a "submit" run is the
 # yes to submit, so its name says so, and nothing else may start one. It first compares the page with the words here,
@@ -24,6 +24,11 @@ on:
         description: The build number that was filled in
         type: string
         required: true
+      release:
+        description: 'Once Apple approves: "hold" waits until someone releases it; "automatic" goes live by itself'
+        type: choice
+        options: [hold, automatic]
+        default: hold
       pictures:
         description: '"replaced" compares them with the private repository; "kept" if this version kept the last one''s'
         type: choice
@@ -84,6 +89,7 @@ jobs:
           MODE: ${{ inputs.mode }}
           VERSION: ${{ inputs.version }}
           BUILD: ${{ inputs.build }}
+          RELEASE: ${{ inputs.release }}
           PICTURES: ${{ inputs.pictures }}
           REVIEWER_NOTES: ${{ inputs.reviewer_notes }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -91,7 +97,7 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           set -euo pipefail
-          args=("mode:$MODE" "version:$VERSION" "build:$BUILD")
+          args=("mode:$MODE" "version:$VERSION" "build:$BUILD" "release:$RELEASE")
           if [ "$PICTURES" = replaced ]; then args+=("pictures:$GITHUB_WORKSPACE/private/app-store/$VERSION/pictures"); fi
           if [ "$REVIEWER_NOTES" = replaced ]; then args+=("notes:$GITHUB_WORKSPACE/private/app-store/$VERSION/reviewer-notes.txt"); fi
           bundle exec fastlane ios submit_version "${args[@]}"

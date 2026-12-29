@@ -242,7 +242,7 @@ class ListingTest < Minitest::Test
 
   def lane(mode, name = :listing, **options)
     @log = capture_subprocess_io do
-      Fastlane::FastFile.new(File.join(__dir__, "Fastfile")).runner.execute(name, :ios, { mode: mode, version: "2.4.0", build: "90", **options })
+      Fastlane::FastFile.new(File.join(__dir__, "Fastfile")).runner.execute(name, :ios, { mode: mode, version: "2.4.0", build: "90", release: "automatic", **options })
     end.join
   end
 
@@ -250,7 +250,7 @@ class ListingTest < Minitest::Test
     error = nil
     @log = capture_subprocess_io do
       error = assert_raises(FastlaneCore::Interface::FastlaneError) do
-        Fastlane::FastFile.new(File.join(__dir__, "Fastfile")).runner.execute(name, :ios, { mode: mode, version: "2.4.0", build: "90", **options })
+        Fastlane::FastFile.new(File.join(__dir__, "Fastfile")).runner.execute(name, :ios, { mode: mode, version: "2.4.0", build: "90", release: "automatic", **options })
       end
     end.join
     error.message
@@ -383,6 +383,17 @@ class ListingTest < Minitest::Test
     assert_match(/2.4.0 was SUBMITTED/, @log)
     assert_match(/goes live by itself/, @log)
     refute_match(/PRIVATE-NOTES|SECRET|reviewer@/, @log)
+  end
+
+  def test_a_held_release_is_set_kept_and_compared
+    lane("fill-in", release: "hold")
+    assert_equal "MANUAL", @apple.version("v2.4.0")["releaseType"]
+    @private = {}
+    assert_match(/after approval/, not_submitted) # the submit run says automatic
+    lane("check", :submit_version, release: "hold")
+    assert_match(/HELD until/, @log)
+    lane("fill-in") # an existing page is changed back
+    assert_equal "AFTER_APPROVAL", @apple.version("v2.4.0")["releaseType"]
   end
 
   def test_checking_before_submitting_only_reads

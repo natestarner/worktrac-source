@@ -23,6 +23,11 @@ on:
         description: The TestFlight build number that was tested
         type: string
         required: true
+      release:
+        description: 'Once Apple approves: "hold" waits until someone releases it; "automatic" goes live by itself'
+        type: choice
+        options: [hold, automatic]
+        default: hold
       pictures:
         description: '"keep" leaves the last version''s pictures; "replace" uploads the set in the private repository'
         type: choice
@@ -85,6 +90,7 @@ jobs:
           MODE: ${{ inputs.mode }}
           VERSION: ${{ inputs.version }}
           BUILD: ${{ inputs.build }}
+          RELEASE: ${{ inputs.release }}
           PICTURES: ${{ inputs.pictures }}
           REVIEWER_NOTES: ${{ inputs.reviewer_notes }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -92,7 +98,7 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           set -euo pipefail
-          args=("mode:$MODE" "version:$VERSION" "build:$BUILD")
+          args=("mode:$MODE" "version:$VERSION" "build:$BUILD" "release:$RELEASE")
           if [ "$PICTURES" = replace ]; then args+=("pictures:$GITHUB_WORKSPACE/private/app-store/$VERSION/pictures"); fi
           if [ "$REVIEWER_NOTES" = replace ]; then args+=("notes:$GITHUB_WORKSPACE/private/app-store/$VERSION/reviewer-notes.txt"); fi
           bundle exec fastlane ios listing "${args[@]}"
