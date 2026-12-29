@@ -111,6 +111,10 @@ insert.** Mirrored by `utils/exerciseDuplicates.js`.
   (`WorkoutSessionService#sessionForRoutineSet`): the run's workout if within AUTOCLOSE; else the live
   one unless the set is from before it began; else a new one at the set's time. A run's set outside
   that window stays outside the run. `TimedRoutineSaveTest` pins each branch.
+- **A workout that a TIMED routine's set opens starts at the routine's start**, which the set names
+  (`startOfNew`): the Watch sends no start, and its workouts were saved short. Only a start before the set,
+  within AUTOCLOSE of it and after the workout before it. A workout that exists never moves, and a
+  self-paced routine's still starts at its first set.
 - **`routineRun` on a set can never refuse the set**: drop the bad part, keep the set. Live sets only.
 - **Set columns, each with one meaning:** `elapsed_seconds` (time a REP step took, never a hold's),
   `clock_timed` (a Countdown ended the hold; ranks normally), `weight_not_recorded` and

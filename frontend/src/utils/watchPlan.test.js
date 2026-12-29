@@ -85,6 +85,28 @@ it('leaves out a routine with an exercise the server doesn’t know yet, and an 
   expect(runsOnWatch({ exercises: [] })).toBe(false);
 });
 
+// A timed routine's round, saved without the numbers nobody gave: the Watch's list said "BW × 0", and the next set
+// started from that 0.
+it('says which of today’s numbers were not recorded, and the time a rep exercise took, and nothing new about any other set', () => {
+  const at = Date.parse('2026-12-24T12:00:00Z');
+  const set = (over) => ({ id: 1, weight: 0, reps: 0, unit: 'lb', createdAt: '2026-12-24T12:00:00Z', ...over });
+  const entries = [{ exerciseId: 1, sets: [
+    set({ weightNotRecorded: true, repsNotRecorded: true, elapsedSeconds: 40 }),
+    set({ id: 2, weight: 35, repsNotRecorded: true, elapsedSeconds: 40 }),
+    set({ id: 3, reps: 12, weightNotRecorded: true }),
+    set({ id: 4, weight: 100, reps: 5 }),
+    set({ id: 5, durationSeconds: 30, elapsedSeconds: 30 }),
+  ] }];
+  expect(build({ entries }).numbers[1].today).toEqual([
+    { weight: 0, reps: 0, seconds: null, at, id: 1, noWeight: true, noReps: true, took: 40 },
+    { weight: 35, reps: 0, seconds: null, at, id: 2, noReps: true, took: 40 },
+    { weight: 0, reps: 12, seconds: null, at, id: 3, noWeight: true },
+    // As before, to the letter: a Watch app from before these reads the same plan.
+    { weight: 100, reps: 5, seconds: null, at, id: 4 },
+    { weight: 0, reps: 0, seconds: 30, at, id: 5 },
+  ]);
+});
+
 it('carries each exercise’s drawing, their own note and the routine’s, and the ids of today’s sets', () => {
   const drawn = [{ ...exercises[0], imageKey: 'barbell-back-squat' }, { ...exercises[1], imageKey: 'icon-dumbbell' }];
   expect(watchExercises(drawn)[0].image).toBe('barbell-back-squat');

@@ -47,10 +47,19 @@ const setFacts = (unit) => (set) => ({
 });
 // Today's can be corrected on the Watch, by their id, where this page has it. Not one in another unit: the
 // Watch works in this one.
+// A number that wasn't recorded (a timed routine's round) is said so, with the time a rep exercise took: the Watch's
+// list read "BW × 0", and the next set started from that 0. Sent only when they apply, beside the same weight and
+// reps as before, so a Watch app from before them reads the plan as it always did.
+const unrecorded = (set) => ({
+  ...(set.weightNotRecorded ? { noWeight: true } : {}),
+  ...(set.repsNotRecorded ? { noReps: true } : {}),
+  ...(set.elapsedSeconds != null && set.durationSeconds == null ? { took: set.elapsedSeconds } : {}),
+});
 const todayFacts = (unit) => (set) => {
   const id = resolveSetId(set.id);
-  if (isTempSetId(id)) return { ...setFacts(unit)(set), waiting: true }; // still in this phone's queue
-  return { ...setFacts(unit)(set), ...(id != null && (set.unit || 'lb') === unit ? { id } : {}) };
+  const facts = { ...setFacts(unit)(set), ...unrecorded(set) };
+  if (isTempSetId(id)) return { ...facts, waiting: true }; // still in this phone's queue
+  return { ...facts, ...(id != null && (set.unit || 'lb') === unit ? { id } : {}) };
 };
 // With the server's id where there is one, so the Watch knows it when it deletes that set.
 const stepSet = ({ id, stepId }) => {

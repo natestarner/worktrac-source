@@ -24,7 +24,9 @@ lighter and the routine keeps them itself. "Last time" still shows them.
 
 **A set with a target in a self-paced routine starts at its target, always** (Nate, 2026-12-25), laid over
 the rule below by `formulas.js#prefillWithTarget`: a blank half, and sets past the last, fall through to
-it. It feeds `prefill`, so a typed number still wins. The Watch has the same rule (`WatchWorkout.draft`).
+it. It feeds `prefill`, so a typed number still wins. The Watch has the same rule (`WatchWorkout.draft`), and
+there a set past the last target opens at the last target. The Watch also asks for a weight nothing can fill in
+(`Draft.needsWeight`): no number, Log set off and reading "Enter a weight".
 
 `utils/formulas.js#computePrefillDraft`. The carry-forward never overrides the set-index walk.
 
