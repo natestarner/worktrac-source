@@ -91,6 +91,10 @@ function useTakeFromWatch(login, onFinish) {
   const { startRestTimer, clearRestTimer } = useUI();
   const latest = useRef();
   latest.current = { people, applyWatchRoutine, applyWatchRoutineSets, endRoutineFor, forgetRoutineSet, restTimersByPerson, routinePlacesByPerson, setRestTimer, startRestTimer, clearRestTimer, watchRunsByPerson, timedPlay };
+  // When each set logged on the Watch was, for as long as one can still be a rest: native forgets a set once this
+  // page has it, and an Undo there goes back to the rest of the set before (below). In memory only: after a reload
+  // an Undo ends the rest, as it always did.
+  const restsFrom = useRef({ login: null, sets: new Map() });
 
   return useCallback((held) => {
     if (held.login !== login) return; // another sign-in's: native keeps it for them
@@ -157,11 +161,31 @@ function useTakeFromWatch(login, onFinish) {
     const lastSet = {};
     const noRest = new Set(sets.filter((set) => set.noRest).map((set) => set.loggedAt));
     for (const set of sets) if (!set.undone && !(set.loggedAt <= lastSet[set.personId])) lastSet[set.personId] = set.loggedAt;
-    // Taken back there, and nothing logged since: the rest it started goes too.
-    for (const { undone, personId, loggedAt } of sets) {
-      if (!undone || lastSet[personId] || Math.abs((app.restTimersByPerson?.[personId]?.startedAt ?? 0) - loggedAt) >= 1000) continue;
+    if (restsFrom.current.login !== login) restsFrom.current = { login, sets: new Map() };
+    const known = restsFrom.current.sets;
+    for (const set of sets) {
+      if (set.undone) known.delete(set.key);
+      else known.set(set.key, { personId: set.personId, at: set.loggedAt, noRest: set.noRest === true, run: set.routineRun?.key ?? null });
+    }
+    const finishedAt = (personId) => Math.max(0, ...(held.finished ?? []).filter((f) => f.personId === personId).map((f) => f.endedAt));
+    for (const [key, { personId, at }] of known) if (isRestTimerExpired(at) || at <= finishedAt(personId)) known.delete(key);
+    // Taken back there, and nothing logged since: the rest it started goes too, and the rest of the set before it is
+    // the one they are in again, as on the Watch (WatchWorkout.rest). The iPhone used to show none, or went on
+    // counting from the set that was taken back when it had arrived late together with the one before (watchSim).
+    // Only a set of the same routine: starting one ends the rest on both.
+    for (const { undone, personId, loggedAt, routineRun } of sets) {
+      if (!undone || lastSet[personId] > loggedAt || Math.abs((app.restTimersByPerson?.[personId]?.startedAt ?? 0) - loggedAt) >= 1000) continue;
+      const before = [...known.values()]
+        .filter((set) => set.personId === personId && set.at < loggedAt && set.run === (routineRun?.key ?? null))
+        .sort((a, b) => b.at - a.at)[0];
       app.clearRestTimer(personId);
-      app.setRestTimer({ personId });
+      if (!before || before.noRest) {
+        app.setRestTimer({ personId });
+        continue;
+      }
+      const targetSeconds = resolveRestTargetSeconds({ person: app.people?.find((p) => p.id === personId) });
+      app.startRestTimer(personId, targetSeconds, before.at);
+      app.setRestTimer({ personId, startedAt: before.at, targetSeconds });
     }
     for (const [id, startedAt] of Object.entries(lastSet)) {
       const personId = Number(id);

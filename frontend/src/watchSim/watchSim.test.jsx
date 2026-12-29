@@ -256,9 +256,10 @@ const GOOD = { delay: [300, 301], duplicate: 0 };
 
 //
 // `it.fails` marks the ones left open on purpose, so this file says so and turns red the day one is fixed:
-// - an older version arriving late (two tests). Refusing a lower version on the iPhone is not safe while the Watch
+// - an older version of a set arriving late. Refusing a lower version on the iPhone is not safe while the Watch
 //   starts a routine's versions again from 1 (a plan without the run and then with it, another sign-in and back):
-//   those taps would be answered and dropped. First the versions must never start again.
+//   those taps would be answered and dropped. First the versions must never start again. (An older MOVE arriving
+//   late is refused by the page since 2026-12-29, by when the Watch says it moved: context/AppStateContext.jsx.)
 // - a second touch on Start. The guard is screen code that only a device can judge.
 describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
   it('Log set and then Next within a second on the Watch, iPhone open: the Watch stays on the next exercise', async () => {
@@ -290,7 +291,7 @@ describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
     expect(seen.filter((training) => !training), report(s)).toEqual([]);
   });
 
-  it.fails('taps made out of reach, delivered after a newer one: neither device goes back', async () => {
+  it('taps made out of reach, delivered after a newer one: neither device goes back', async () => {
     const s = await world(1, GOOD);
     await s.startSelfPacedOnPhone();
     await s.advance(3000);
@@ -324,6 +325,30 @@ describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
     for (const message of s.wire) if (message.at === Infinity) message.at = s.now + 200;
     if (s.context?.at === Infinity) s.context.at = s.now + 100;
     await s.checkSettled();
+    clean(s);
+  });
+
+  // The Watch goes back to the rest of the set before. The iPhone showed none, or, where the sets reached it late,
+  // went on counting from the one that was taken back.
+  it.each([
+    ['beside the iPhone', async () => {}, async () => {}],
+    ['out of reach', async (s) => s.setReachable(false), async (s) => s.setReachable(true)],
+    ['out of reach with the iPhone locked', async (s) => { await s.lock(); s.setReachable(false); }, async (s) => { s.setReachable(true); await s.advance(5000); await s.unlock(); }],
+  ])('a second set taken back on the Watch, %s: both rest from the first again', async (name, before, after) => {
+    const s = await world(1, GOOD);
+    await s.startSelfPacedOnPhone();
+    await s.advance(3000);
+    await before(s);
+    await s.watchTap('log');
+    const first = s.now;
+    await s.advance(20_000);
+    await s.watchTap('log');
+    await s.advance(3000);
+    expect(await s.watchTap('undo'), report(s)).toBe(true);
+    await s.advance(500);
+    await after(s);
+    await s.checkSettled();
+    expect([s.pageView().rest?.startedAt, s.watchView().rest?.startedAt], report(s)).toEqual([first, first]);
     clean(s);
   });
 
