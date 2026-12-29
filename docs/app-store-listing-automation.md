@@ -1,7 +1,7 @@
 # Filling in the App Store listing automatically
 
 `app-store-listing.yml` fills in Huddle's version page in App Store Connect. It **never submits for
-review**: that is a separate click, with Nate's yes each time.
+review**: `app-store-submit.yml` does, as a run of its own that Nate approves each time.
 
 ## What it does
 
@@ -16,7 +16,7 @@ review**: that is a separate click, with Nate's yes each time.
 **The files win.** Each run overwrites the text in App Store Connect, so change the words here, not there.
 The files are public as soon as they are pushed, before the version is live.
 
-By hand still: submitting, the header picture (fastlane can't upload it), the category, the age rating,
+By hand still: the header picture (fastlane can't upload it), the category, the age rating,
 the privacy answers, and the reviewer's login and contact.
 
 ## For each release
@@ -26,16 +26,28 @@ the privacy answers, and the reviewer's login and contact.
 3. Once the TestFlight build is tested, run **Fill in the App Store listing** from `main` with mode
    `check`. It only reads, and lists what would change.
 4. Run it again with `fill-in`. Both ask for the `mobile-production` approval.
-5. Look at the page in App Store Connect, then submit by hand.
+5. Run **Submit to the App Store** with the same version and build, first with mode `check`, then `submit`.
+   Approving the `submit` run is the yes to submit. Say `kept` for pictures or notes that weren't replaced.
 
 A run can be repeated: it updates the same page. It stops without changing anything when a version is with
 Apple or approved but not live, when a different version is open, when the build isn't ready, or when text
 is missing or too long. After filling in, it reads the page back and fails if anything is off, including a
 reviewer sign-in that is not required or not filled in.
 
+## Submitting
+
+The run first compares the whole page with what was approved: the words, the build, every picture and its order,
+the reviewer's notes, and that the sign-in is filled in. It stops if anything differs, or if App Store Connect
+holds another submission. Then it does what fastlane's `deliver` does, through Apple's review submission API:
+opens a submission, adds the version, and submits it. A new version goes live by itself once Apple approves.
+
+If Apple refuses, the run fails, says why, and takes the version out of the submission again, so the page can
+be edited. Submit by hand then: https://appstoreconnect.apple.com also opens in a phone's browser. It can't cancel
+a review; that is by hand too.
+
 ## The private repository
 
-`natestarner/worktrac-assets` is the home for what can't be public. This step reads only its `app-store` folder:
+`natestarner/worktrac-assets` is the home for what can't be public. These steps read only its `app-store` folder:
 
 ```
 app-store/2.4.0/pictures/en-US/iphone63-01-one-screen.png   number order is store order
@@ -47,7 +59,7 @@ app-store/2.4.0/reviewer-notes.txt
 sign-in stays in App Store Connect.
 
 `replace` swaps **every** picture on the page for that folder, so it must hold the whole set: iPhone 6.3"
-(1206 x 2622), iPad 13" (2064 x 2752), and Apple Watch once the app has one. The secret
+(1206 x 2622), iPad 13" (2064 x 2752), and Apple Watch (416 x 496). The secret
 `LISTING_ASSETS_TOKEN`, in the `mobile-production` environment, is a fine-grained token with read-only
 Contents access to that repository alone. With `keep` for both, neither is needed.
 
@@ -61,11 +73,10 @@ and the notes itself and leaves only the pictures to `deliver`:
 - It deletes any file attached for the reviewer.
 - It attaches a build only while submitting.
 
-`Listing::WriteGuard` is the backstop: a short list of what may be changed, and everything else (submitting,
-releasing, cancelling a review) is refused before it leaves the runner. `listing_test.rb` runs the real lane
+`Listing::WriteGuard` is the backstop: a short list of what each step may change, and everything else (submitting
+while filling in, releasing, cancelling a review) is refused before it leaves the runner. `listing_test.rb` runs the real lanes
 against a stand-in and covers each of these. Run it with `bundle exec ruby fastlane/listing_test.rb` in
 `frontend/`.
 
-**Not yet proven against Apple** (2026-12-25): that the key's role may edit a listing, and that a version
-made this way carries over the last one's pictures and reviewer details. `check` tests the reading half; the
-first `fill-in` tests the rest, and its read-back says so if something is missing.
+Filling in was proven against Apple with 2.4.0. **Not yet proven** (2026-12-29): that the key may submit. Apple
+lets Account Holder, Admin and App Manager keys do it. If ours can't, the run says so and changes nothing.
