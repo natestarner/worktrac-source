@@ -947,6 +947,8 @@ struct WatchWorkout: Codable {
         places[id] = Place(
             run: run, startedAt: now, timed: routine.play.map { TimedRun($0, at: now) }, startedOnWatch: true,
             timeZone: timeZone, changedAt: now)
+        // From the start, or the iPhone takes every word from here as newer than its own Next (watchSim).
+        places[id]?.movedAt = now
         tell(id)
     }
 
