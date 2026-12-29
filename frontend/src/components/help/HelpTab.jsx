@@ -362,6 +362,14 @@ export default function HelpTab() {
           who&rsquo;s ready without asking.
         </p>
 
+        <h3 className="help-h3">Doing the same exercise</h3>
+        <p>
+          Hand the phone to someone who hasn&rsquo;t opened an exercise yet, and their <T>Log</T> page starts with{' '}
+          <T>Working out now</T>: what everyone else on this phone has open. Tap <T>Join in</T> to open their own
+          screen for it. No weights or reps are copied. Someone comes off the list when their workout ends, or an
+          hour after they were last on screen.
+        </p>
+
         <Note title="Everyone keeps their own place">
           <p>
             Switching to your son and back doesn&rsquo;t disturb anything of yours. Each person keeps

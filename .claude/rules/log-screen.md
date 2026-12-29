@@ -190,6 +190,14 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
 - The empty sets column (`.log-sets-empty`) shows only in that layout and not while loading. A test
   for "the list is showing" looks for `.log-sets-list`, not the "This workout" heading.
 
+## "Working out now" (`WorkingOutNow.jsx`, `utils/workingOutNow.js`; Nate, 2026-12-29)
+
+- What the others on THIS phone have open, first on the Log page of somebody with nothing open. **Never with an
+  exercise, a routine or a past workout open**: two people taking turns must not see their own screen change.
+- **No numbers cross over**: "Join in" opens their own screen. Not said where people can't see each other
+  (`membersSeeEveryone`), for a timed routine (`JoinRow` has those), or an hour after somebody was last on screen.
+- Its `key` differs from the shelf's beside it: two siblings with one key left the last person's card up.
+
 ## Editing a past workout
 
 - **The wrapper `<section>` and body `<div>` always render; only classes toggle**, or the picker and

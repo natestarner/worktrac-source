@@ -60,6 +60,10 @@ vi.mock('../../context/TimedPlayContext', async (importOriginal) => {
   return { ...actual, useTimedPlay: () => ({ ...actual.useTimedPlay(), run: mockTimedRun }) };
 });
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn() }));
+// Its rows have their own tests; here only where it is shown, and what it is told.
+vi.mock('./WorkingOutNow', () => ({
+  default: ({ logged, onJoin }) => <button onClick={() => onJoin(2)}>{`working-out-now, done ${logged.join() || 'nothing'}`}</button>,
+}));
 vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
 vi.mock('../../hooks/useSessionEntries', () => ({ useSessionEntries: vi.fn() }));
 // Explore's routines, for the shelf: none unless a test says so.
@@ -947,6 +951,16 @@ describe('the ready-made shelf', () => {
     expect(screen.queryByText(/For faster exercise logging/)).not.toBeInTheDocument();
   });
 
+  // The two sit side by side and both start again with each person: with one key between them, React left the last
+  // person's "Working out now" on the page (Maya invited to join Maya).
+  it('leaves one "Working out now" after a switch of person', () => {
+    const { rerender } = render(logRoutesFor());
+    expect(screen.getAllByText(/^working-out-now/)).toHaveLength(1);
+    useAppState.mockReturnValue(baseAppState({ activeRoutineId: null, activePersonId: 8 }));
+    rerender(logRoutesFor());
+    expect(screen.getAllByText(/^working-out-now/)).toHaveLength(1);
+  });
+
   it('leads with their last workout from the day after it', () => {
     useHistory.mockReturnValue({ history: [workout(daysAgo(1))], loading: false, refetch: vi.fn() });
     render(logRoutesFor());
@@ -1450,5 +1464,52 @@ describe('LogTab exercise search screen', () => {
     expect(
       await within(searchScreen()).findByText('The exercise library needs a connection the first time. You can still add your own exercise.'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('"Working out now"', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockCanWrite = true;
+    useUI.mockReturnValue({ ...SEARCH_UI, showToast: vi.fn() });
+    useExercises.mockReturnValue({ exercises: [{ id: 1, name: 'Bench Press' }, { id: 2, name: 'Overhead Press' }], loading: false });
+    usePersonExercises.mockReturnValue({ exercises: [], loading: false, refetch: vi.fn().mockResolvedValue() });
+    useTags.mockReturnValue({ tags: [], loading: false, refetch: vi.fn().mockResolvedValue() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [routine], loading: false, isFetching: false, fetchedAfterMount: true }));
+    useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
+    useHistory.mockReturnValue({ history: [], loading: false, refetch: vi.fn() });
+    useSessionEntries.mockReturnValue([
+      { exerciseId: 1, exerciseName: 'Bench Press', sets: [{ id: 1 }] },
+      { exerciseId: 2, exerciseName: 'Overhead Press', sets: [] },
+    ]);
+  });
+  afterEach(() => {
+    mockCanWrite = true;
+  });
+  const show = (state) => {
+    useAppState.mockReturnValue(baseAppState({ activeRoutineId: null, ...state }));
+    render(logRoutesFor());
+  };
+
+  it('is told what they have done, and Join in opens their own screen for the exercise', () => {
+    show();
+    fireEvent.click(screen.getByText('working-out-now, done 1'));
+    expect(routed.pathname).toBe('/app/log/exercise/2');
+    expect(screen.queryByText(/^working-out-now/)).toBeNull();
+  });
+
+  it.each([
+    ['an exercise is open', { selectedExerciseId: 1 }],
+    ['a routine is under way', { activeRoutineId: 9 }],
+    ['a past workout is open', { editingSession: { id: 55, startedAt: '2026-07-15T12:00:00Z' } }],
+  ])('is not there while %s', (_, state) => {
+    show(state);
+    expect(screen.queryByText(/^working-out-now/)).toBeNull();
+  });
+
+  it('is not there for a login that may only look', () => {
+    mockCanWrite = false;
+    show();
+    expect(screen.queryByText(/^working-out-now/)).toBeNull();
   });
 });

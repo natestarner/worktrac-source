@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { initialState, reducer, selectRestTimersByPerson, PERSON_DEFAULTS } from './AppStateContext';
+import { initialState, reducer, selectOpenExercisesByPerson, selectRestTimersByPerson, PERSON_DEFAULTS } from './AppStateContext';
 import { addWeek, draftFromProgram } from '../components/programs/programDraft';
 import { appendExercises, draftFromRoutine, setDraftName } from '../components/routines/routineDraft';
 
@@ -819,5 +819,37 @@ describe('programDraft', () => {
     expect(active(s).programDraft).toBeNull();
     const odd = reducer(held(), { type: 'SET_PROGRAM_DRAFT', draft: { name: 'x' } });
     expect(reducer(odd, { type: 'UPDATE_PROGRAM_DRAFT', fn: addWeek })).toBe(odd);
+  });
+});
+
+describe('the exercise each person left open, for "Working out now"', () => {
+  const NOW = 1_800_000_000_000;
+  const path = '/app/log/exercise/10';
+
+  it('is known, with the time, once somebody else is on screen, and says nothing of their numbers', () => {
+    let state = reducer(withPerson(1), { type: 'SET_LAST_TAB', path });
+    expect(selectOpenExercisesByPerson(state.byPerson)).toEqual({});
+    state = reducer(state, { type: 'SELECT_PERSON', personId: 2, at: NOW });
+    expect(selectOpenExercisesByPerson(state.byPerson)).toEqual({ 1: { exerciseId: 10, leftScreenAt: NOW } });
+  });
+
+  it('goes with "← Log", and with a past workout, whose exercise is not being done now', () => {
+    const back = reducer(reducer(withPerson(1), { type: 'SET_LAST_TAB', path }), { type: 'SET_LAST_TAB', path: '/app/log' });
+    expect(selectOpenExercisesByPerson(reducer(back, { type: 'SELECT_PERSON', personId: 2, at: NOW }).byPerson)).toEqual({});
+    let editing = reducer(withPerson(1), { type: 'START_EDITING_SESSION', session: { id: 5, startedAt: '2026-12-01T10:00:00Z' } });
+    editing = reducer(editing, { type: 'SET_LAST_TAB', path });
+    expect(selectOpenExercisesByPerson(reducer(editing, { type: 'SELECT_PERSON', personId: 2, at: NOW }).byPerson)).toEqual({});
+  });
+
+  it('leaves the person switched to exactly where they were', () => {
+    let state = reducer(withPerson(1), { type: 'SET_LAST_TAB', path });
+    state = reducer(state, { type: 'SELECT_PERSON', personId: 2, at: NOW });
+    state = reducer(state, { type: 'SET_LAST_TAB', path });
+    const chris = state.byPerson[2];
+    state = reducer(state, { type: 'SELECT_PERSON', personId: 1, at: NOW + 1 });
+    state = reducer(state, { type: 'SET_LAST_TAB', path: '/app/log/exercise/11' });
+    state = reducer(state, { type: 'SELECT_PERSON', personId: 2, at: NOW + 2 });
+    expect(state.byPerson[2]).toEqual({ ...chris, leftScreenAt: NOW + 1 });
+    expect(active(state).lastLogPath).toBe(path);
   });
 });

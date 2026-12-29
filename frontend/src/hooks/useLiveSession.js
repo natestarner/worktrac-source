@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../api/queryKeys';
 import { isSessionEnded } from '../lib/endedSessions';
 import { fetchLiveSession } from '../lib/liveSession';
@@ -9,16 +9,9 @@ import { fetchLiveSession } from '../lib/liveSession';
 // restored entry on the far side of it.
 export const PAGE_LOADED_AT = Date.now();
 
-// Backed by a single shared query keyed on personId, so EVERY consumer of a person's live
-// session -- the green dot on that person's pill AND the "Session in progress" banner in the Log
-// tab -- reads the exact same cache entry and stays in lockstep. Previously each person pill held
-// its own fetched-once-never-refreshed copy while the banner refreshed independently, which is why
-// the dot drifted out of sync. Now a mutation (log a set / end a workout) invalidates this key and
-// both update together.
-export function useLiveSession(personId) {
-  const queryClient = useQueryClient();
-
-  const query = useQuery({
+// The one query of a person's live workout, whether one person's is read or several people's at once.
+function liveSessionQuery(queryClient, personId) {
+  return {
     queryKey: queryKeys.liveSession(personId),
     queryFn: () => fetchLiveSession(queryClient, personId),
     enabled: !!personId,
@@ -60,7 +53,19 @@ export function useLiveSession(personId) {
       if (data === null && q.state.dataUpdatedAt < PAGE_LOADED_AT) return 0;
       return 10 * 1000;
     },
-  });
+  };
+}
+
+// Backed by a single shared query keyed on personId, so EVERY consumer of a person's live
+// session -- the green dot on that person's pill AND the "Session in progress" banner in the Log
+// tab -- reads the exact same cache entry and stays in lockstep. Previously each person pill held
+// its own fetched-once-never-refreshed copy while the banner refreshed independently, which is why
+// the dot drifted out of sync. Now a mutation (log a set / end a workout) invalidates this key and
+// both update together.
+export function useLiveSession(personId) {
+  const queryClient = useQueryClient();
+
+  const query = useQuery(liveSessionQuery(queryClient, personId));
 
   // Invalidates the shared key so all observers (every pill + the banner) refetch together, not
   // just this one caller's copy.
@@ -84,4 +89,11 @@ export function useLiveSession(personId) {
     isFetching: query.isFetching,
     refetch,
   };
+}
+
+// Which of these people have a workout going, by the same entries and the same rule as each one's green dot.
+export function useLivePeople(personIds) {
+  const queryClient = useQueryClient();
+  const queries = useQueries({ queries: personIds.map((id) => liveSessionQuery(queryClient, id)) });
+  return new Set(personIds.filter((id, i) => queries[i].data && !isSessionEnded(id, queries[i].data.id)));
 }

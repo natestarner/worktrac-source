@@ -32,6 +32,7 @@ import { progressOfRun, routineQuestion, stepForOutsideSet } from '../../utils/r
 import { restsAfter, targetAt } from '../../utils/routineLoops';
 import { WARMUP, isTimedRoutine, restAfter, sectionOf } from '../../utils/timedSteps';
 import ExercisePicker from './ExercisePicker';
+import WorkingOutNow from './WorkingOutNow';
 import ExerciseDetail from './ExerciseDetail';
 import ReadyMadeShelf from './ReadyMadeShelf';
 import { useReadyMade } from './useReadyMade';
@@ -734,6 +735,18 @@ export default function LogTab() {
       {/* The Log page. Hidden, never unmounted, while the search screen is up: lists keep their
           expanded state and the past-workout wrapper keeps its tree position (log-screen.md). */}
       <div hidden={searchOpen || undefined}>
+      {/* First, because it is about this moment: what the others on this phone have open. Never with an exercise
+          open or a routine under way, so nothing the others do changes a screen being logged on. */}
+      {canWriteActive && !selectedExerciseId && !activeRoutineId && !editingSession && !timedPlay.includes(activePersonId) && (
+        <WorkingOutNow
+          // Not the bare id: the shelf beside it has that one, and two siblings with one key leave the old card behind.
+          key={`now-${activePersonId}`}
+          personId={activePersonId}
+          catalogById={catalogById}
+          logged={sessionEntries.filter((e) => e.sets.length > 0).map((e) => e.exerciseId)}
+          onJoin={openExercise}
+        />
+      )}
       {showShelf && <ReadyMadeShelf key={activePersonId} shelf={readyMade} personId={activePersonId} onDismiss={closeRoutineNudge} />}
       {/* One line instead: with nothing for the shelf (Explore is off or never reached this device, and there is no
           workout to do again), or with the routines themselves never here. */}

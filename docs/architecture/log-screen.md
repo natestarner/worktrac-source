@@ -1530,6 +1530,30 @@ list is `.log-sets-list`; the placeholder repeats its "This workout" heading, so
 list is showing" must look for `.log-sets-list`, never the heading text. Not a connectivity branch:
 `displaySets` already folds in queued sets, so the swap to the list is the same in every mode.
 
+## "Working out now": handing the phone over (2026-12-29)
+
+A family that shares a phone usually shares the bench too. Maya logs a set, hands the phone to Chris, and Chris
+had to find the same exercise in the search. The card at the top of Chris's Log page lists what the others have
+open; "Join in" opens Chris's own screen for it. Nate chose the heading (more than one person can be on it) and
+the button ("Join in"), 2026-12-29.
+
+- **Where it comes from.** `AppStateContext` already keeps each person's place (`lastLogPath`);
+  `openExercisesByPerson` is a narrow projection of it with `leftScreenAt`, stamped when somebody else is put on
+  screen. Whether their workout is still going is `useLivePeople`: the green dots' own cache entries and rule.
+  Nothing is asked of the server for it, so it is the same in every connectivity mode
+  (`parity-working-out-now.spec.ts`).
+- **One row per exercise**, newest first, with everybody on it named. Two rows, then "Show all N".
+- **It never appears on a screen being logged on.** Not with an exercise open, a routine under way or a past
+  workout open. Maya moving to the squat while Chris is on the bench changes nothing for Chris; "← Log" then says
+  where Maya went. An exercise the person has already done in this workout is left out.
+- **Somebody drops off** when their workout ends, when they go back to "← Log", or an hour after they were last on
+  screen: an exercise left open is then a phone put down, not a set under way.
+- **Left out:** other phones (the live workout says a set was logged, not which exercise is open), timed routines
+  (one clock for everybody, joined from `JoinRow`), a login that can't log for this person, and accounts where
+  people can't see each other.
+- **The key.** `ReadyMadeShelf` sits beside it with the bare person id as its key. With the same key on both, React
+  kept the last person's card on the page after a switch, inviting Maya to join Maya. Found by the browser test.
+
 ## Editable temp rows
 
 `editableTempIds` is what gives a paused/retrying/errored row its Edit and Delete controls
