@@ -370,7 +370,7 @@ describe('useRoutineStart', () => {
     queryClient.setQueryData(queryKeys.programs(7), at([]));
     queryClient.setQueryData(queryKeys.programs(8), at([21, 22]));
     queryClient.setQueryData(queryKeys.programs(9), at([21]));
-    const slot = (week, workoutId) => ({ programId: 3, lap: 1, week, workoutId });
+    const slot = (week, workoutId) => ({ programId: 3, lap: 1, week, weekNumber: week, workoutId });
     const counts = () => appState.startRoutineTogether.mock.lastCall[1].people.map((p) => [p.personId, p.program]);
     mount();
 
@@ -407,6 +407,6 @@ describe('useRoutineStart', () => {
     queryClient.setQueryData(queryKeys.programs(7), [{ id: 3, timesAround: 1, workouts: [{ id: 21, week: 1, routineId: 5 }], mine: { startedAt: '2026-12-20T10:00:00Z', entries: [] } }]);
     mount();
     act(() => start(PLAIN));
-    expect(appState.startRoutine.mock.lastCall[1].program).toEqual({ programId: 3, lap: 1, week: 1, workoutId: 21 });
+    expect(appState.startRoutine.mock.lastCall[1].program).toEqual({ programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 21 });
   });
 });

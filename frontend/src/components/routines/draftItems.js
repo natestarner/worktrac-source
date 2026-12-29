@@ -313,7 +313,7 @@ function forSets(item, rounds) {
 export function duplicateRow(draft, key) {
   const row = draft.rows.find(sameKey(key));
   if (!row) return draft;
-  const copy = { ...asOwn(row), plan: null, key: draft.nextKey, stepId: null, loadedChoice: null };
+  const copy = { ...asOwn(row), plan: null, key: draft.nextKey, stepId: null, replaces: undefined, loadedChoice: null };
   const parts = partsOf(draft);
   const own = parts.main.find((item) => !item.circuit && item.row === row);
   return draftOf({ ...draft, nextKey: draft.nextKey + 1 }, putBeside(parts, { ...(own ?? onItsOwn(row)), row: copy }, key, true));

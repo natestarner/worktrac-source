@@ -34,6 +34,10 @@ Story, words and reasons: `docs/architecture/programs.md`. Behind `EarlyAccessFe
   being Family while somebody else's program needs it. The server's refusal names every program; `useDeleteRoutine` says it first.
 - **Reminders belong to the device** (`lib/programReminders.js`), are set only by `ProgramReminders.jsx`, and name what `planOf` says
   is next. iPhone and iPad app only, off until turned on.
+- **A run keeps its program, name and week from when it opens** (V235), never updated: a rename, an edit or a delete
+  leaves History as it was. The week is what the device showed (`weekNumber`, every time around counted).
+- **What went up is `programResult.js#sinceTheStart` everywhere** (Trends' row, the program's page): the best set the first
+  time against the best since, never the latest, from the program's own workouts.
 - The card that ends a program leaves out what History can't vouch for (`programResult.js`).
 - **Making one is a draft** (`programDraft` in `AppStateContext`, changed only by `programDraft.js`), as a routine's is:
   a refused save loses nothing. A row keeps its workout's `id` wherever it moves, or what people did in it is lost.

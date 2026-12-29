@@ -12,6 +12,7 @@ import com.worktrac.backend.support.QueryPlans;
 import com.worktrac.backend.support.QueryPlans.Access;
 import com.worktrac.backend.support.RegistrationTestSupport;
 import com.worktrac.backend.user.TestCodeCache;
+import com.worktrac.backend.workoutset.WorkoutSetRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,6 +71,7 @@ class StatsCostTest extends AbstractIntegrationTest {
     @Autowired private TestCodeCache testCodeCache;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private SubscriptionRepository subscriptionRepository;
+    @Autowired private WorkoutSetRepository workoutSetRepository;
 
     @MockitoBean private EmailService emailService;
 
@@ -112,11 +114,17 @@ class StatsCostTest extends AbstractIntegrationTest {
 
         // The tiny household first: a plan cached from it is what the big person meets on lower.
         for (Household h : List.of(tiny, big, tiny, big)) callEveryStatsEndpoint(h);
+        // And the exercise list's question: which of the household's own exercises has somebody else logged?
+        for (Household h : List.of(tiny, big)) {
+            List<Long> own = ownExercisesLoggedByAnother(h);
+            assertEquals(Set.copyOf(own), Set.copyOf(workoutSetRepository.findIdsUsedByAnotherPerson(own, h.personId())));
+        }
 
         List<String> violations = new ArrayList<>();
         Set<String> tablesRead = new TreeSet<>();
         int plans = 0;
         int exercisePlans = 0;
+        int ownExercisePlans = 0;
         for (Map<String, Object> plan : jdbcTemplate.queryForList("""
                 SELECT CAST(p.query_plan AS NVARCHAR(MAX)) AS query_plan,
                        t.query_sql_text AS text
@@ -131,14 +139,17 @@ class StatsCostTest extends AbstractIntegrationTest {
             // the exercise too. Otherwise SQL Server seeks the person's WHOLE set range and filters, or
             // walks every one of their workouts: still the person's rows, but all of them, to answer
             // for one exercise.
-            boolean oneExercise = where.contains("ws1_0.exercise_id=");
+            boolean ownExercises = text.contains("from exercises");
+            boolean oneExercise = ownExercises || where.contains("ws1_0.exercise_id=");
             plans++;
+            if (ownExercises) ownExercisePlans++;
             if (oneExercise) exercisePlans++;
             // No SQL sort, in any of them. A sort's memory grant is sized from whoever compiled the
             // plan first -- a one-workout household, on lower -- and a five-year person's rows then
             // spill to tempdb: ~4s of database time per overview/export call on lower (2026-09-29).
-            // WorkoutSetRepository sorts in Java instead.
-            if (((String) plan.get("query_plan")).contains("PhysicalOp=\"Sort\"")) {
+            // WorkoutSetRepository sorts in Java instead. (The exercise list's question sorts only the few
+            // values it was asked with, never a set.)
+            if (!ownExercises && ((String) plan.get("query_plan")).contains("PhysicalOp=\"Sort\"")) {
                 violations.add("a Sort (its memory grant is sized for whoever compiled first) in: "
                         + text.substring(0, 60) + " ..." + where);
             }
@@ -158,6 +169,7 @@ class StatsCostTest extends AbstractIntegrationTest {
         // Non-vacuous: the stats loads were captured and both tables were actually read.
         assertTrue(plans >= 2, "expected the per-exercise and whole-person loads; saw " + plans);
         assertTrue(exercisePlans >= 1, "the per-exercise load was not captured");
+        assertTrue(ownExercisePlans >= 1, "the exercise list's question was not captured");
         assertEquals(new TreeSet<>(SET_TABLES), tablesRead);
         assertTrue(violations.isEmpty(),
                 "a stats load reads workout_sets/workout_sessions other than by seeking on the person "
@@ -175,6 +187,20 @@ class StatsCostTest extends AbstractIntegrationTest {
                 p + "/trends/exercises/" + h.exerciseId() + "?weeks=260")) {
             mockMvc.perform(get(path).header("Authorization", "Bearer " + h.token())).andExpect(status().isOk());
         }
+    }
+
+    // Three exercises of the household's own, each with a set by a second person in it.
+    private List<Long> ownExercisesLoggedByAnother(Household h) {
+        jdbcTemplate.update("INSERT INTO people (account_id, name) VALUES (?, 'Second')", h.accountId());
+        jdbcTemplate.update("INSERT INTO workout_sessions (person_id, started_at, last_activity_at) "
+                + "SELECT id, '2026-06-01', '2026-06-01' FROM people WHERE account_id = ? AND name = 'Second'", h.accountId());
+        jdbcTemplate.update("INSERT INTO exercises (account_id, name) "
+                + "SELECT ?, v.name FROM (VALUES ('Own 1'), ('Own 2'), ('Own 3')) v(name)", h.accountId());
+        jdbcTemplate.update("""
+                INSERT INTO workout_sets (session_id, person_id, exercise_id, weight, reps, unit)
+                SELECT s.id, s.person_id, e.id, 100, 5, 'lb' FROM people p JOIN workout_sessions s ON s.person_id = p.id
+                JOIN exercises e ON e.account_id = p.account_id WHERE p.account_id = ? AND p.name = 'Second'""", h.accountId());
+        return jdbcTemplate.queryForList("SELECT id FROM exercises WHERE account_id = ?", Long.class, h.accountId());
     }
 
     private Household register(String name, long exerciseId) throws Exception {

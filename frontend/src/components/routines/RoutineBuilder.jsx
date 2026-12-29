@@ -73,7 +73,7 @@ import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import StepAlternatives from './StepAlternatives';
 import { SetTargets, TimedTargets } from './StepTargets';
 import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
-import { addWorkouts } from '../programs/programDraft';
+import { addWorkouts, carryReplaced } from '../programs/programDraft';
 import RoutineExercisePicker from './RoutineExercisePicker';
 import { duplicateRow, moveRow, moveRowBetween, moveRowByOne, placeRow, removeRow, setRowSets, ungroupCircuit } from './draftItems';
 import {
@@ -107,6 +107,7 @@ import {
   copyRestToSection,
   draftFromRoutine,
   replaceRowExercise,
+  replacedSteps,
   hasUnsavedExercise,
   isDraftDirty,
   isUsableDraft,
@@ -287,6 +288,10 @@ export default function RoutineBuilder() {
         // Made for a week of a program: it joins that week.
         const { weekKey } = location.state?.fromProgram ?? {};
         if (weekKey != null) updateProgramDraft((d) => addWorkouts(d, weekKey, [saved]));
+      } else {
+        const replaced = replacedSteps(draft, saved, exerciseOf);
+        // The program it was opened from may still hold each week's numbers under the old exercise.
+        if (replaced.length > 0) updateProgramDraft((d) => carryReplaced(d, draft.routineId, replaced));
       }
       leavingRef.current = true;
       clearRoutineDraft();

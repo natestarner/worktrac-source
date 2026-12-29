@@ -21,7 +21,7 @@ func plan(at: Double, active: String = "null", today: String = "[]", resting: St
       {"id":7,"name":"Sam","color":"#111111","weightStep":2.5,"secondsStep":5,"rest":true,"restTarget":90,"resting":\#(resting),"active":\#(activeJson),
        "workout":\#(workout),"lists":[{"title":"Recent","ids":[1,5]}],
        "numbers":{"1":{"last":[{"weight":95,"reps":5,"seconds":null,"at":null},{"weight":100,"reps":4,"seconds":null}],"today":\#(today),"then":5}},
-       "routines":[{"id":3,"name":"Legs","lastDone":null,"nextIn":"Strong Start","play":null,"steps":[
+       "routines":[{"id":3,"name":"Legs","lastDone":null,"nextIn":"Strong Start","programWorkoutId":41,"programWeek":5,"play":null,"steps":[
          {"stepId":11,"exerciseId":1,"name":"Squat","hold":false,"bodyweight":false,"target":null},
          {"stepId":12,"exerciseId":2,"name":"Plank","hold":true,"bodyweight":true,"target":"0:45"}]},
          {"id":4,"name":"Circuit","lastDone":null,"steps":[],"play":\#(circuit)}]},
@@ -81,6 +81,7 @@ check(w.rest(7, now: t0 + 93_000)!.isUp(t0 + 93_000), "and is up at the target")
 check(w.rest(7, now: t0 + 700_000) == nil, "and is forgotten after ten minutes")
 let logged = w.outbox.first { $0.set != nil }!
 check(logged.set?.routineRun?.stepId == 11 && logged.login == "1:2" && w.waiting == 1, "the set carries its step and sign-in")
+check(logged.set?.routineRun?.programWorkoutId == 41 && logged.set?.routineRun?.programWeek == 5, "and the program workout and week it was next as")
 w.undo(7)
 let undone = w.outbox.first { $0.set != nil }!
 check(undone.key == logged.key && undone.rev > logged.rev && undone.set!.undone && w.waiting == 0, "Undo is the same item, newer")

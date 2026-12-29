@@ -86,6 +86,12 @@ export function groupByRoutine(session, entries) {
   return groups;
 }
 
+// The program a group's routine was done in, { id, name, week } as they were that day (HistoryRunDto), or null.
+export function programOf(session, group) {
+  if (group.kind !== 'routine') return null;
+  return session.runs?.find((run) => run.routineName === group.name && run.program)?.program ?? null;
+}
+
 function splitByPart(parts, entries) {
   const byExercise = new Map(entries.map((entry) => [entry.exerciseId, entry]));
   const listed = new Set();

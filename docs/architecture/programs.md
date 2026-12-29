@@ -60,6 +60,31 @@ The workout that finishes a program ends on the program's card instead of the wo
 got heavier between the first time and the last. It finds each workout's sets in History by routine and time, because
 History names a run's routine and not its key. Log then says "Program finished" until it is done again or closed.
 
+## In History and on Trends
+
+Nate, 2026-12-29: "For 2.6, could we at least get #2 in?" (which program a workout belongs to), then version A on the card,
+with its database change.
+
+- **History** has a second, quiet line under the routine's name: "Dumbbells at Home · Week 4". The whole label opens the
+  program, and Back returns to that workout. A long name gives way, never the week. A deleted program keeps its words and
+  has nothing to open.
+- **The run holds them** (`routine_runs.program_id`, `program_name`, `program_week`, V235), written once when it opens. Reading
+  them live from `program_entries` was turned down: a rename, a delete or a late entry would not reach a History already on
+  a device, whose fingerprint counts none of those rows. The device sends the workout (`programWorkoutId`) and the week it
+  was showing (`programWeek`, the second time around a two-week program is week 3); the server looks the name up, for
+  somebody doing that program only. An older app sends no week and gets the workout's own. Runs from before have none.
+- **Trends** has one row under the chart: the week, how much is done, "10 of 11 up since week 1". A finished program stays
+  until another is started. Three exercises on that card were turned down: "Your exercises" is right below.
+- **The program's page** has "Since week 1": each exercise done in it twice, its best set the first time against the best
+  since (`programResult.js#sinceTheStart`). The best, not the latest, so an easy week never reads as going backwards; the
+  same weight for more reps counts as up; nothing ever says down. Help from a machine, distance, holds the routine's
+  clock ended and warm-ups are left out. It finds the workouts as the finish card does, so it covers programs begun before
+  V235, and starting over begins it again. A workout ended with no signal joins in once it syncs, as everywhere on Trends.
+
+**A finished workout, tapped,** shows the sets done in it that day (`FinishedWorkoutSheet.jsx`), in History's rows with their
+records, to anybody who can see the program. "Open in History" is that day there, "See the routine" the routine really done,
+which can be another than the program's. One marked as done, or not in History yet, has only the choices.
+
 ## Reminders
 
 In the iPhone and iPad app, under the training days, off until turned on (Nate's plan, 2026-12-27). The device holds them
@@ -118,6 +143,11 @@ being cut down: "Easy week", and 4 × 6–8 in week 1 where week 4 is 2 × 8 and
 - **In a run together, everybody has the numbers of the workout it is for them** (`playSteps.js#routinesDoing`), since
   two people can be at different weeks. The Watch gets the next workout with its week's numbers, because starting it
   there counts as that workout.
+- **An exercise put in another's place keeps each week's sets and reps, never the weight** (Replace in the routine
+  builder, which says so). It is a new step, so the save names the one it took the place of (`replacesStepId`,
+  `RoutineTargets#carryToReplacements`), and a program open in its builder does the same to its draft
+  (`programDraft.js#carryReplaced`). Before, an easy week quietly went back to the usual sets (found walking eight
+  weeks, 2026-12-29). Somebody who only wants another exercise for themselves has Swap with "Keep for next time".
 - The target of the day is still written down when a run opens (`routine_run_targets`), from the week's numbers.
 - A run says which workout it is (`programWorkoutId`), so the server can tell. An older app doesn't, and does the
   routine with its usual targets.

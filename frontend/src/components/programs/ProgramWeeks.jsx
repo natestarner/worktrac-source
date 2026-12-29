@@ -7,8 +7,8 @@ import SectionLabel from '../shared/SectionLabel';
 import { IconCheck, IconChevronRight, IconPlay } from '../shared/icons';
 
 // One week of a program open, its workouts (SlotRow) as `children`, and the others one tap away. `aside`: what is
-// left of it, for somebody doing it.
-export default function ProgramWeeks({ plan, week, onWeek, aside, children }) {
+// left of it, for somebody doing it. `between`: what comes after that week and before the others.
+export default function ProgramWeeks({ plan, week, onWeek, aside, between = null, children }) {
   return (
     <>
       <div className="picker-section-head program-week-head">
@@ -17,6 +17,7 @@ export default function ProgramWeeks({ plan, week, onWeek, aside, children }) {
       </div>
       {week.note && <p className="program-week-note">{week.note}</p>}
       <Card className="program-list">{children}</Card>
+      {between}
 
       {plan.weeks.length > 1 && (
         <>

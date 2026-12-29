@@ -26,7 +26,7 @@ import { isTempExerciseId } from '../../lib/exerciseIdMap';
 import { resolveSetId } from '../../lib/setIdMap';
 import { isBehind, takeWatchEdits, takeWatchSets, watchTempId, withSavedSets } from '../../lib/watchSets';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
-import { planOf } from '../../utils/programPlan';
+import { planOf, programWorkoutOf } from '../../utils/programPlan';
 import { isRestTimerExpired, resolveRestTargetSeconds } from '../../utils/restTarget';
 import { routineForSlot } from '../../utils/programNumbers';
 import { routineAsDone } from '../../utils/stepAlternatives';
@@ -297,7 +297,7 @@ function WatchPersonPart({ person, unit, playsTimed, place, peopleCount, onPart 
     notes: Object.fromEntries(theirs.filter((e) => e.note).map((e) => [e.id, e.note])),
     exercises: exercises ?? [], favorites: theirs.filter((e) => e.isFavorite).map((e) => e.id),
     starters: starterExercises(exercises).map((e) => e.id), playsTimed, peopleCount,
-    nextIn: next ? { routineId: next.id, name: program.name } : null,
+    nextIn: next ? { routineId: next.id, name: program.name, ...programWorkoutOf({ program: runSlot(program.id, upNext) }) } : null,
   }));
   useEffect(() => onPart(person.id, JSON.parse(part)), [onPart, person.id, part]);
   return null;

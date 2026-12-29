@@ -53,6 +53,7 @@ describe("a week's own targets", () => {
 
   it('are named to the server by the workout', () => {
     expect(programWorkoutOf({ key: 'k', program: slot })).toEqual({ programWorkoutId: 32 });
+    expect(programWorkoutOf({ key: 'k', program: { ...slot, lap: 2, weekNumber: 12 } })).toEqual({ programWorkoutId: 32, programWeek: 12 });
     expect(programWorkoutOf({ key: 'k' })).toEqual({});
   });
 });

@@ -43,9 +43,11 @@ export function withQueuedEntries(entries, queued) {
     .map(({ e }) => e);
 }
 
-// For the server, with a run's sets: which workout it was started from, whose own numbers it then aims for.
-// `run.program` is lib/programEntries.js#runSlot.
-export const programWorkoutOf = (run) => (run?.program ? { programWorkoutId: run.program.workoutId } : {});
+// For the server, with a run's sets: which workout it was started from, whose own numbers it then aims for, and the
+// week it is there, which History keeps. `run.program` is lib/programEntries.js#runSlot; one kept on this device
+// from before it knew the week says none, and the server takes the workout's own.
+export const programWorkoutOf = (run) =>
+  run?.program ? { programWorkoutId: run.program.workoutId, ...(run.program.weekNumber ? { programWeek: run.program.weekNumber } : {}) } : {};
 
 // How many weeks the program has written down (each is done `timesAround` times).
 export function weeksIn(program) {

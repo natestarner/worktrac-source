@@ -21,6 +21,7 @@ import {
   aimedRow,
   chooseRowExercise,
   replaceRowExercise,
+  replacedSteps,
   removeRowAlternative,
   setRowAlternativeNote,
   toggleDraftTag,
@@ -516,6 +517,19 @@ describe('replacing an exercise in place', () => {
     // The reps are saved with it: they are this step's now, not another's shown here.
     expect(routineRequest(next, 'lb').exercises[0]).toMatchObject({ exerciseId: 5, targetReps: 8 });
     expect(isDraftDirty(next)).toBe(true);
+  });
+
+  it('says whose place it takes, so a program\u2019s weeks keep their sets and reps for it', () => {
+    const twice = replaceRowExercise(replaceRowExercise(planned, key, 5, exerciseOf), key, 9, exerciseOf);
+    const [first, second] = routineRequest(twice, 'lb').exercises;
+    expect(first).toMatchObject({ exerciseId: 9, replacesStepId: 31 });
+    expect(first).not.toHaveProperty('id');
+    expect(second).not.toHaveProperty('replacesStepId');
+    const saved = { exercises: [{ id: 40, exerciseId: 9 }, { id: 32, exerciseId: 2 }] };
+    expect(replacedSteps(twice, saved, exerciseOf)).toEqual([{ from: 31, to: 40, repsCarry: false }]);
+    expect(replacedSteps(planned, saved, exerciseOf)).toEqual([]);
+    // A copy of it is a new exercise, in nobody's place.
+    expect(routineRequest(duplicateRow(twice, key), 'lb').exercises.map((e) => e.replacesStepId)).toEqual([31, undefined, undefined]);
   });
 
   it('starts from the routine\u2019s own targets while an alternative is checked, and leaves reps behind for a hold', () => {

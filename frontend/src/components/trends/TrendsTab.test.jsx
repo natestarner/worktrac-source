@@ -8,6 +8,7 @@ import { renderWithQuery } from '../../test/queryWrapper';
 import { CATALOG, NOW, dayAgo, every, hold, lift, routineRun, run, statsReady } from '../../test/trendsHistory';
 import Whereabouts from '../../test/Whereabouts';
 import TrendsTab from './TrendsTab';
+import { listPrograms } from '../../api/programs';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
@@ -19,6 +20,7 @@ import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useHistoryWindow', () => ({ useHistoryWindow: vi.fn() }));
+vi.mock('../../api/programs', () => ({ listPrograms: vi.fn(async () => []) }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: CATALOG }) }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
 vi.mock('../../hooks/useStatsFromHistory', async (original) => ({ ...(await original()), useStatsFromHistory: vi.fn() }));
@@ -298,5 +300,42 @@ describe('TrendsTab and the Free-tier window', () => {
     expect(screen.getByText('No workouts in the last 90 days')).toBeInTheDocument();
     expect(screen.getByText(/Earlier training is part of your full history/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /See / })).not.toBeInTheDocument();
+  });
+});
+
+// Nate, 2026-12-29, version A: the program being done, in one row under the chart.
+describe('the program they are doing', () => {
+  const at = (day) => new Date(`${dayAgo(day)}T13:00:00`).toISOString();
+  const done = (day, lap) => ({ key: `k${day}`, kind: 'DONE', lap, workoutId: 11, routineName: 'Push Day', happenedAt: at(day) });
+  const program = (entries, over) => ({
+    id: 4, name: 'Home Strength', timesAround: 3, workouts: [{ id: 11, week: 1, routineId: 3, name: 'Push Day' }],
+    mine: { startedAt: at(20), endedAt: null, trainingDays: null, entries, ...over },
+  });
+  const log = { 15: { 1: [lift(100, 5)] }, 8: { 1: [lift(110, 5)] }, 1: { 1: [lift(120, 5)] } };
+  const runs = Object.fromEntries(Object.keys(log).map((day) => [day, [routineRun(3, 'Push Day')]]));
+  const show = (programs) => {
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb', earlyAccess: ['programs'] } });
+    listPrograms.mockResolvedValue(programs);
+    renderTrends(log, { runs });
+  };
+  const card = () => screen.findByTestId('program-card');
+
+  it('says the week, what is done and what went up, and opens its page', async () => {
+    show([program([done(15, 1), done(8, 2)])]);
+    expect(await card()).toHaveTextContent(/Your program.*Home Strength.*Week 3 of 3 · 2 of 3 done.*1 of 1 up since week 1/);
+    fireEvent.click(within(await card()).getByRole('button'));
+    expect(whereabouts()).toMatchObject({ pathname: '/app/routines/program/4', state: { from: 'trends' } });
+  });
+
+  it('stays once it is finished', async () => {
+    show([program([done(15, 1), done(8, 2), done(1, 3)])]);
+    expect(await card()).toHaveTextContent(/Finished Dec 25 · 3 workouts/);
+  });
+
+  it('is not there for one never started or stopped', async () => {
+    show([program([], { endedAt: at(2) }), { ...program([]), id: 5, mine: null }]);
+    await act(async () => {});
+    expect(listPrograms).toHaveBeenCalled();
+    expect(screen.queryByTestId('program-card')).toBeNull();
   });
 });
