@@ -881,12 +881,20 @@ struct WatchWorkout: Codable {
             place.logged = active.logged.sorted()
             // Every swap made here is in its steps, and one made there since.
             if active.swaps == true { (place.swaps, place.swappedAt) = (nil, nil) }
+            var isBehind = false
             if let timed = active.timed {
-                place.timed = TimedRun(timed.play, state: timed.state)
+                // The last tap wins, on either device (page side: watchTimed.js#isOlder). A plan written after a tap
+                // here can still be from before the iPhone heard of it.
+                let mine = held?.run?.key == active.run.key && timed.follows != true ? held?.timed?.state : nil
+                isBehind = (mine?.lastActionAt ?? 0) > timed.state.lastActionAt
+                place.timed = TimedRun(timed.play, state: isBehind ? mine! : timed.state)
                 (place.follows, place.with, place.joined) = (timed.follows, timed.with, timed.joined)
             }
             place.known = true
+            // Told again, once for each plan like that, in case the tap was lost there.
+            if isBehind { place.changedAt = max(now, at + 1) }
             places[id] = place
+            if isBehind { tell(id) }
             return
         }
         guard let workout = person.workout, workout.at > finished, now - workout.at < Self.forgottenAfter else {
