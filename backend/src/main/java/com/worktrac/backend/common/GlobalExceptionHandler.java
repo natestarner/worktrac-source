@@ -6,6 +6,7 @@ import com.worktrac.backend.registrationaudit.RegistrationAuditService;
 import com.worktrac.backend.registrationaudit.RegistrationEventType;
 import com.worktrac.backend.security.ClientIpResolver;
 import jakarta.servlet.http.HttpServletRequest;
+import org.apache.catalina.connector.ClientAbortException;
 import org.hibernate.exception.JDBCConnectionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +18,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.util.ContentCachingRequestWrapper;
 import org.springframework.web.util.WebUtils;
@@ -227,10 +229,32 @@ public class GlobalExceptionHandler {
                             ? "That page doesn't exist."
                             : "That request didn't come through correctly. Please try again."));
         }
+        // The browser closed the connection while the answer was being sent: someone left the page. The
+        // work was done and nobody is there to answer, so there is no error to keep. These filled the
+        // Errors tab and hid real ones (Claude's regression, 2026-12-26). null writes nothing, and still
+        // counts as handled, so nothing escapes to /error.
+        if (isClientGone(ex)) {
+            log.debug("{} {}: the client closed the connection", request.getMethod(), request.getRequestURI());
+            return null;
+        }
         log.error("Unhandled exception", ex);
         recordIfRegistrationRoute(request, ex.getClass().getSimpleName() + ": " + ex.getMessage());
         serverErrorRecorder.record(ServerErrorRecorder.Kind.SERVER, 500, request, ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ApiError.of(500, "Something went wrong on our end. Try again in a moment."));
+    }
+
+    // By type, never by message: Tomcat and Spring use these two only for a failed write to the CLIENT. A
+    // "Connection reset" from Stripe or the mail service is ours to know about, and says the same words.
+    private static boolean isClientGone(Throwable ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ClientAbortException || cause instanceof AsyncRequestNotUsableException) {
+                return true;
+            }
+            if (cause.getCause() == cause) {
+                return false;
+            }
+        }
+        return false;
     }
 
     // Records UNEXPECTED_ERROR for a request to one of the three registration endpoints that

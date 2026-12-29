@@ -66,7 +66,7 @@ class LiveSessionConcurrencyTest extends AbstractIntegrationTest {
                 for (int i = 0; i < perPerson; i++) {
                     results.add(pool.submit(() -> {
                         start.await();
-                        return sessions.getOrCreateLiveSession(person).getId();
+                        return sessions.getOrCreateLiveSession(person, null).getId();
                     }));
                 }
             }

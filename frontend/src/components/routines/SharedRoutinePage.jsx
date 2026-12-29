@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
@@ -19,6 +19,7 @@ import Button from '../shared/Button';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
 import Modal from '../shared/Modal';
+import PersonCircle from '../shared/PersonCircle';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import Skeleton from '../shared/Skeleton';
 import { IconClipboardList, IconPlus } from '../shared/icons';
@@ -87,6 +88,7 @@ function SharedRoutine({ code, signedIn }) {
 
 function SharedRoutineBody({ code, signedIn }) {
   const { routine: shared, loading, inactive, busy, unavailable, refetch } = useSharedRoutine(code);
+  const navigate = useNavigate();
 
   // Signed out, the page stands on its own: Huddle's name sits at the top of the cover (Duet loop 4).
   // The cover is dark in both themes, so the lockup is the one drawn for a dark ground.
@@ -110,8 +112,11 @@ function SharedRoutineBody({ code, signedIn }) {
       <EmptyState
         icon={IconClipboardList}
         title="This link isn't active"
-        body="Whoever shared it may have stopped sharing it, or the routine is gone."
+        body="Whoever shared it may have stopped sharing it. Ask them for a new link."
+        action={signedIn && <Button onClick={() => navigate(ROUTINES_PATH)}>Go to your routines</Button>}
       />
+      {!signedIn && <WhatIsHuddle />}
+      {!signedIn && <StartBar />}
       </>
     );
   }
@@ -146,7 +151,7 @@ function SharedRoutineBody({ code, signedIn }) {
   return (
     <>
       <PageBody routine={routine} exerciseById={exerciseById} sharedBy={shared.sharedBy} cover coverLogo={logo} />
-      {!signedIn && <WhatIsHuddle />}
+      {!signedIn && <WhatIsHuddle besideRoutine />}
       {signedIn ? <SignedInBar code={code} name={shared.name} sharedBy={shared.sharedBy} /> : <SignUpBar code={code} name={shared.name} />}
     </>
   );
@@ -167,12 +172,12 @@ function PublicLogo() {
 // which is already Huddle: there it would link to itself. Decided by platform, through lib/native.
 const APP_STORE_URL = 'https://apps.apple.com/us/app/huddle-workout-tracker/id6826555272';
 
-function WhatIsHuddle() {
+function WhatIsHuddle({ besideRoutine = false }) {
   return (
     <section className="shared-what" aria-labelledby="shared-what-title">
       <h2 id="shared-what-title" className="shared-what-title">What is Huddle?</h2>
       <p className="shared-what-body">
-        A workout tracker for the whole family: log sets, run timed routines like this one, and keep
+        A workout tracker for the whole family: log sets, run timed routines{besideRoutine && ' like this one'}, and keep
         everyone&rsquo;s training in one place.
       </p>
       {!isNativeApp() && (
@@ -203,6 +208,15 @@ function SignedInBar({ code, name, sharedBy }) {
   const navigate = useNavigate();
   const [handingOffTo, setHandingOffTo] = useState(null);
   const [seeingChanges, setSeeingChanges] = useState(false);
+  // Who is on screen with this page, nobody once it is left: an Add can take seconds. Kept here, not in the
+  // Add bar, which goes the moment the copy is in the list.
+  const hereFor = useRef(null);
+  useEffect(() => {
+    hereFor.current = activePersonId;
+    return () => {
+      hereFor.current = null;
+    };
+  }, [activePersonId]);
   if (handingOffTo) {
     return (
       <div className="routine-page-bar shared-routine-bar">
@@ -235,7 +249,7 @@ function SignedInBar({ code, name, sharedBy }) {
       </div>
     );
   }
-  return <AddBar code={code} name={name} onHandOff={setHandingOffTo} />;
+  return <AddBar code={code} name={name} onHandOff={setHandingOffTo} hereFor={hereFor} />;
 }
 
 // Signed out: both buttons bring the person back to this link once they're in (afterSignIn.js). A new
@@ -248,18 +262,31 @@ function SignUpBar({ code, name }) {
     // this tab's history state: nothing about the link is stored.
     navigate(path, { state: { sharedRoutineName: name } });
   };
+  // Adding it is what someone arriving here came to do, and it starts with signing up.
+  return <SignedOutBar label="Add this routine" onStart={go('/register')} onSignIn={go('/login')} />;
+}
+
+// Signed out on a link that isn't active: a way into Huddle all the same (Nate, 2026-12-26). Nothing to come
+// back to, so unlike SignUpBar it doesn't remember this link.
+function StartBar() {
+  const navigate = useNavigate();
   return (
-    // One main button (Duet loop 4): adding it is what someone arriving here came to do, and it starts
-    // with signing up. Someone who already has Huddle signs in instead.
+    <SignedOutBar label="Start free" onStart={() => navigate('/register')} onSignIn={() => navigate('/login')} />
+  );
+}
+
+// One main button (Duet loop 4), and for someone who already has Huddle, signing in instead.
+function SignedOutBar({ label, onStart, onSignIn }) {
+  return (
     <div className="routine-page-bar shared-routine-bar">
       <div className="shared-routine-bar-buttons">
-        <Button variant="primary" onClick={go('/register')} style={{ flex: 1 }}>
-          Add this routine
+        <Button variant="primary" onClick={onStart} style={{ flex: 1 }}>
+          {label}
         </Button>
       </div>
       <p className="shared-routine-bar-hint">
         Already have Huddle?{' '}
-        <button type="button" className="shared-routine-signin pressable" onClick={go('/login')}>
+        <button type="button" className="shared-routine-signin pressable" onClick={onSignIn}>
           Sign in
         </button>
       </p>
@@ -269,7 +296,7 @@ function SignUpBar({ code, name }) {
 
 // Signed in: Add, for the person on screen when this login can log for only them, else a choice of
 // everyone it can log for. Online-only (useGatedMutation); the copy opens when it's made.
-function AddBar({ code, name, onHandOff }) {
+function AddBar({ code, name, onHandOff, hereFor }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { people } = useAuth();
@@ -296,6 +323,13 @@ function AddBar({ code, name, onHandOff }) {
         Array.isArray(list) && !list.some((r) => r.id === result.routine.id) ? [result.routine, ...list] : list,
       );
       const copyPath = routinePagePath(result.routine.id);
+      if (hereFor.current !== activePersonId) {
+        // They went on to something else, or to someone else, while it was added: say so and leave them there.
+        // Opening the copy showed the next person a routine that isn't in their list.
+        const whose = `${nameOf(personId)}'s routines`;
+        showToast(result.alreadyHad ? `Already in ${whose}` : `Added ${name} to ${whose}`);
+        return;
+      }
       if (personId !== activePersonId) {
         // Added for someone else: switch to them and open THEIR copy, naming them (round 1). The
         // switch itself navigates (AppShell goes to the person's last tab), so the copy's page is
@@ -305,10 +339,10 @@ function AddBar({ code, name, onHandOff }) {
         onHandOff?.({ who });
         selectPerson(personId);
         setLastTab(copyPath);
-        showToast(result.alreadyHad ? `Already in ${who}'s routines.` : `Added ${name} to ${who}'s routines.`);
+        showToast(result.alreadyHad ? `Already in ${who}'s routines` : `Added ${name} to ${who}'s routines`);
         return;
       }
-      showToast(result.alreadyHad ? 'Already in your routines.' : `Added ${name} to your routines.`);
+      showToast(result.alreadyHad ? 'Already in your routines' : `Added ${name} to your routines`);
       // A new account that arrived through this link held its welcome until now (Duet, C): opening
       // the copy leaves this page, which is what lifts the hold (AppShell).
       navigate(copyPath, { replace: true });
@@ -353,7 +387,10 @@ function AddBar({ code, name, onHandOff }) {
                   add(person.id);
                 }}
               >
-                <span>{person.name}</span>
+                <span>
+                  <PersonCircle personId={person.id} size={30} />
+                  {person.name}
+                </span>
               </button>
             ))}
           </div>

@@ -294,7 +294,7 @@ describe('UserMenu', () => {
     expect(screen.getByText(/synced yet/i)).toBeInTheDocument();
     expect(logout).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('menuitem', { name: /Log out anyway/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Sign out anyway/i }));
     expect(logout).toHaveBeenCalledOnce();
   });
 

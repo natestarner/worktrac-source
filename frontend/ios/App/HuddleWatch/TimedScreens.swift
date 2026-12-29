@@ -81,9 +81,10 @@ struct TimedView: View {
     private var seconds: Int { run.remaining(now).map { Int(($0 / 1000).rounded(.up)) } ?? Int(run.elapsed(now) / 1000) }
 
     private var detail: String {
-        let round = run.rounds > 1 && isWork ? run.step.round.map { "Round \($0) of \(run.rounds)" } : nil
         if run.waits, !isWork, !follows { return "Start when you’re ready" }
-        return [isWork ? run.step.target : nil, round].compactMap { $0 }.joined(separator: " · ")
+        guard isWork else { return run.segment.circuit ?? "" }
+        let round = run.step.turn ?? (run.rounds > 1 ? run.step.round.map { "Round \($0) of \(run.rounds)" } : nil)
+        return [run.step.target, round].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var next: String? {
@@ -147,7 +148,12 @@ struct TimedDoneView: View {
     @EnvironmentObject private var nav: Nav
 
     var body: some View {
-        FinishCard(seconds: Int(run.worked(nowMs()) / 1000), line: "\(run.stepsDone) \(run.stepsDone == 1 ? "exercise" : "exercises") done", beats: health.averageHeartRate) {
+        let count = run.exercisesDone
+        // The iPhone's words when every step was skipped.
+        FinishCard(
+            title: count == 0 ? "Nothing logged this time" : "Nice work", seconds: Int(run.worked(nowMs()) / 1000),
+            line: count == 0 ? nil : "\(count) \(count == 1 ? "exercise" : "exercises") done", beats: health.averageHeartRate
+        ) {
             if follows {
                 Text("Save it where it was started.").font(.footnote).foregroundStyle(Color.muted)
                 Button("Done") { leave() }.buttonStyle(Pill(primary: true)).doubleTap().padding(.top, 4)

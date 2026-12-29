@@ -20,11 +20,17 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { isTempExerciseId, resolveExerciseId } from '../../lib/exerciseIdMap';
 import { resolveSetId } from '../../lib/setIdMap';
+import { raiseTarget } from '../../lib/raiseTarget';
+import { keepStepChoice } from '../../lib/stepChoice';
+import { asInstead, doingAt, routineAsDone, stepAsDone, stepOptions } from '../../utils/stepAlternatives';
 import { formatTime } from '../../utils/datetime';
-import { progressOfRun, routineQuestion } from '../../utils/routineProgress';
-import { isTimedRoutine, restAfter, stepTarget } from '../../utils/timedSteps';
+import { isHeaviestStep } from '../../utils/suggestedTarget';
+import { progressOfRun, routineQuestion, stepForOutsideSet } from '../../utils/routineProgress';
+import { restsAfter, targetAt } from '../../utils/routineLoops';
+import { WARMUP, isTimedRoutine, restAfter, sectionOf } from '../../utils/timedSteps';
 import ExercisePicker from './ExercisePicker';
 import ExerciseDetail from './ExerciseDetail';
+import LogSwapSheet from './LogSwapSheet';
 import SessionSummary from './SessionSummary';
 import PastWorkoutHeader, { dayWithinSentence } from './PastWorkoutHeader';
 import AddEditExerciseModal from '../settings/AddEditExerciseModal';
@@ -45,7 +51,8 @@ import { exerciseVideo } from '../../utils/exerciseVideo';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { markStepSaved } from '../../utils/timedReview';
 import { viewOf } from '../../utils/timedPlay';
-import { useOpenRoutinePage, useRestoreListScroll } from '../routines/routinePageNav';
+import { useOpenRoutinePage } from '../routines/routinePageNav';
+import { useRestoreListScroll } from '../../hooks/useListScroll';
 
 function routineBannerDismissKey(personId) {
   return `workout-tracker-routine-banner-dismissed-${personId}`;
@@ -65,14 +72,22 @@ export default function LogTab() {
     routineIndex,
     routineLoggedSteps,
     routineSets,
+    routineLeftAt,
+    routineMovedFrom,
+    draftExerciseId,
+    draftSource,
+    holdStartedAt,
+    routineSwaps,
     routineRun,
     editingSession,
     jumpToRoutineIndex,
     nextExerciseInRoutine,
     endRoutine,
     recordRoutineStepLogged,
+    swapRoutineStep,
     forgetRoutineStepsLogged,
     forgetRoutineSet,
+    markRoutineSet,
     doneEditingSession,
     updateEditingSession,
     clearVolumePrCelebrated,
@@ -125,6 +140,7 @@ export default function LogTab() {
     refetch: refetchHistory,
   } = useHistory(activePersonId, { fetch: !!activeSessionId });
   const [addExerciseName, setAddExerciseName] = useState(null); // null = closed; string = create modal prefilled with this name
+  const [swapping, setSwapping] = useState(false);
   const [routineBannerDismissed, setRoutineBannerDismissed] = useState(false);
 
   // ---- The exercise search screen (ExerciseSearchScreen.jsx) ------------------------------------
@@ -139,7 +155,7 @@ export default function LogTab() {
   const { exerciseSearchOpen: searchOpen, setExerciseSearchOpen } = useUI();
   const location = useLocation();
   // A routine card on the picker opens the routine's page; Back comes back to the same place here
-  // (routinePageNav.js).
+  // (useListScroll.js).
   const openRoutinePage = useOpenRoutinePage('log');
   useRestoreListScroll(routines.length > 0);
   const onSearchRoute = location.pathname === EXERCISE_SEARCH_PATH;
@@ -288,7 +304,13 @@ export default function LogTab() {
 
   // While a past workout is open, today's routine waits out of sight: its card, targets and ticks are
   // today's, and a set added to that day must not count as one of its steps. Done brings it back.
-  const activeRoutine = activeRoutineId && !editingSession ? routines.find((r) => r.id === activeRoutineId) : null;
+  // As they do it today, swaps included.
+  const activeRoutine = useMemo(
+    () => (activeRoutineId && !editingSession ? routineAsDone(routines.find((r) => r.id === activeRoutineId) ?? null, routineSwaps) : null),
+    // `catalog`: a swap to an exercise made offline takes its real id once the list has it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeRoutineId, editingSession, routines, routineSwaps, catalog],
+  );
   // A timed routine in the player (phase 4) is the player's: its card, pills and Target line are the
   // player and the playing bar, so this screen draws none of them. A set logged here meanwhile still
   // joins the run, at the step the player is on when it is for that step's exercise.
@@ -345,14 +367,57 @@ export default function LogTab() {
   });
 
   // Which routine steps are done / skipped, and where "Next exercise" goes -- see
-  // utils/routineProgress.js. sessionEntries already includes still-queued sets, so a step logged
-  // with no signal turns green at once, by the same path as online.
-  const progress = activeRoutine ? progressOfRun(activeRoutine, { routineIndex, routineLoggedSteps, routineSets }, sessionEntries) : null;
+  // utils/routineProgress.js. Recorded at the tap, so a step logged with no signal turns green at once,
+  // by the same path as online.
+  const progress = activeRoutine ? progressOfRun(activeRoutine, { routineIndex, routineLoggedSteps, routineSets, routineLeftAt }) : null;
 
   // The step the routine is on, when its own exercise is the one open and this screen (not the player)
   // is running it; and that exercise's catalog row, which knows more than the person's own.
   const currentStep = inPlayer ? null : (activeRoutine?.exercises[routineIndex] ?? null);
   const onStep = currentStep != null && currentStep.exerciseId === selectedExercise?.id;
+  // Or the step this page was at when it was moved on, or swapped, on the Watch, its exercise still open.
+  const movedFrom = !inPlayer && routineRun?.key != null && routineMovedFrom?.key === routineRun.key ? routineMovedFrom : null;
+  const stillOpen = movedFrom != null && exerciseIdFromPath(movedFrom.path ?? '') === selectedExerciseId;
+  const swappedAway = stillOpen && movedFrom.exerciseId != null && movedFrom.exerciseId === resolveExerciseId(selectedExerciseId);
+  // Or the step with the open exercise standing in: one of the routine's other choices there, opened from the
+  // exercise list. Logging it is doing the step, so it counts there (and swaps it, handleSetLogged), unless
+  // the step is done or the routine has that exercise as a step of its own. Never the one just swapped away on
+  // the Watch: that would swap it back.
+  const standIn =
+    currentStep?.id != null && !onStep && !swappedAway && selectedExercise && !progress.done[routineIndex] &&
+    !activeRoutine.exercises.some((e) => e.exerciseId === selectedExercise.id)
+      ? (stepOptions(currentStep).find((o) => o.exerciseId === selectedExercise.id) ?? null)
+      : null;
+  const openStep = onStep ? currentStep : standIn ? stepAsDone(currentStep, standIn) : null;
+  const stepLeft = movedFrom && !openStep ? (activeRoutine?.exercises[movedFrom.index] ?? null) : null;
+  const leftIndex = stepLeft != null && stillOpen && (swappedAway || stepLeft.exerciseId === selectedExerciseId) ? movedFrom.index : null;
+  // The step a set logged here is saved at, or null.
+  const stepIdHere = inPlayer
+    ? (selectedExercise && playerStepIdFor(timedPlay.run, activePersonId, selectedExercise.id))
+    : ((openStep ?? (leftIndex != null ? stepLeft : null))?.id ?? null);
+
+  // Next, or Swap, on the Watch moves this page along too (Nate, 2026-12-28), as it does here. Not in the middle of a
+  // set: numbers typed and not logged, a box being typed in, a hold running, or a sheet open. Then it stays until
+  // the next move, and doesn't jump the moment that set is logged. `location.key` because a person switch brings
+  // their Log screen a render after their routine.
+  const stayedFor = useRef(null);
+  useEffect(() => {
+    if (!movedFrom) return;
+    if (onStep) {
+      jumpToRoutineIndex(routineIndex); // Here already: nothing left to follow.
+      return;
+    }
+    const move = `${activePersonId}-${movedFrom.key}-${routineIndex}-${currentStep?.exerciseId}`;
+    if (leftIndex == null || currentStep == null || stayedFor.current === move) return;
+    const midSet =
+      (draftSource === 'user' && resolveExerciseId(draftExerciseId) === resolveExerciseId(selectedExerciseId)) ||
+      holdStartedAt != null ||
+      document.activeElement?.matches('input:not([readonly]), textarea') ||
+      document.querySelector('[aria-modal="true"]') != null;
+    if (midSet) stayedFor.current = move;
+    else switchExercise(currentStep.exerciseId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a move is judged once, not again as the set is entered
+  }, [movedFrom, routineIndex, activePersonId, leftIndex, onStep, location.key]);
   const selectedRow = selectedExercise && (catalog.find((e) => e.id === selectedExercise.id) ?? selectedExercise);
 
   // Record marks for the workout in progress, from the SAME fold History uses -- so an exercise
@@ -521,7 +586,8 @@ export default function LogTab() {
     if (editingSessionId != null) window.scrollTo(0, 0);
   }, [editingSessionId]);
 
-  const exerciseScreenRef = useStepSlide(routineIndex, `${activePersonId}-${activeRoutineId}`);
+  // The step on screen: a move on the Watch slides it when it is followed, not before.
+  const exerciseScreenRef = useStepSlide(movedFrom?.index ?? routineIndex, `${activePersonId}-${activeRoutineId}`);
 
   // "Finish routine" (Next with nothing left ahead) and "End routine" open the SAME question --
   // the end-workout sheet in its routine form, rendered by SessionBar (EndWorkoutSheet's
@@ -539,14 +605,15 @@ export default function LogTab() {
     showRoutineStep(activeRoutine.exercises[progress.nextIndex]?.exerciseId);
   }
 
-  // Marks the current step as logged -- but only when the set is for the current step's exercise.
-  // A set logged off-script from the picker leaves routineIndex where it was, and must not be
-  // credited to a step it has nothing to do with.
+  // Marks the step the set was for as logged: the current one when its exercise is open. A set logged
+  // off-script from the picker leaves routineIndex where it was, and counts at its own exercise's step
+  // when the routine has one (stepForOutsideSet), never at a step it has nothing to do with. One for the
+  // exercise the Watch has just moved on from counts there, toward its number of sets too.
   function handleSetLogged(logged) {
     if (inPlayer) {
       // A set logged here while the player runs this person's routine is that step's set: the review
       // shows it as saved and never logs it a second time (phase 5).
-      const index = playerStepIndexFor(timedPlay.run, logged?.exerciseId);
+      const index = playerStepIndexFor(timedPlay.run, activePersonId, logged?.exerciseId);
       if (index != null && logged?.routineRun?.key) {
         // What was logged rides along, so the review's sheet can show it ("Saved during the workout").
         const set = {
@@ -560,15 +627,61 @@ export default function LogTab() {
       }
       return;
     }
-    if (onStep) {
-      recordRoutineStepLogged(routineIndex, currentStep.id == null ? null : { id: logged.tempId, stepId: currentStep.id });
-    }
+    if (!activeRoutine) return;
+    if (standIn) swapRoutineStep(routineIndex, asInstead(standIn));
+    const index = openStep ? routineIndex : leftIndex ?? stepForOutsideSet(activeRoutine, progress, logged?.exerciseId);
+    const step = openStep ?? activeRoutine.exercises[index];
+    const { exerciseId } = openStep ?? logged;
+    if (step) recordRoutineStepLogged(index, step.id == null ? null : { id: logged.tempId, stepId: step.id, exerciseId });
+  }
+
+  // Swap at the step on screen. The screen moves to the new exercise as a step does (Back still leaves the
+  // routine), and the sets already logged keep counting for the step.
+  function handleSwap(exercise, keep) {
+    setSwapping(false);
+    swapRoutineStep(routineIndex, exercise);
+    showRoutineStep(exercise.exerciseId);
+    if (keep) keepStepChoice(queryClient, { personId: activePersonId, routineId: activeRoutine.id, stepId: openStep.id, exercise });
+  }
+
+  // A suggested weight taken at the step on screen, or its Undo: their own target there moves.
+  function handleRaiseTarget(from, to) {
+    raiseTarget(queryClient, {
+      personId: activePersonId,
+      routineId: activeRoutine.id,
+      stepId: openStep.id,
+      exercise: { exerciseId: openStep.exerciseId, exerciseName: openStep.exerciseName },
+      from,
+      to,
+    });
+  }
+
+  // An exercise taken out of the workout: its sets stop counting at every step they were logged at, which
+  // after a swap may be a step now on another exercise. A step left with none is not done.
+  function forgetExerciseSets(removedExerciseId) {
+    const removed = resolveExerciseId(removedExerciseId);
+    const steps = activeRoutine.exercises.map((e, index) => ({ index, stepId: e.id, itsOwn: resolveExerciseId(e.exerciseId) === removed }));
+    const isGone = (set) =>
+      set.exerciseId != null ? resolveExerciseId(set.exerciseId) === removed : steps.some((s) => s.itsOwn && s.stepId === set.stepId);
+    const sets = routineSets ?? [];
+    for (const set of sets.filter(isGone)) forgetRoutineSet(set.id, steps.find((s) => s.stepId === set.stepId)?.index);
+    const empty = steps.filter((s) => s.itsOwn && !sets.some((set) => set.stepId === s.stepId && !isGone(set)));
+    forgetRoutineStepsLogged(empty.map((s) => s.index), empty.map((s) => s.stepId));
   }
 
   // A deleted set no longer counts toward the step it was logged at, which may not be the one on screen.
+  const routineSetOf = (set) =>
+    (routineSets ?? []).find((s) => s.id === set.tempId || s.id === set.id || resolveSetId(s.id) === set.id);
+
   function handleSetDeleted(set) {
-    const held = (routineSets ?? []).find((s) => s.id === set.tempId || s.id === set.id || resolveSetId(s.id) === set.id);
+    const held = routineSetOf(set);
     if (held) forgetRoutineSet(held.id, activeRoutine?.exercises.findIndex((e) => e.id === held.stepId));
+  }
+
+  // Nor does a warm-up, until the mark is taken off it again.
+  function handleSetMarked(set, warmup) {
+    const held = routineSetOf(set);
+    if (held) markRoutineSet(held.id, warmup);
   }
 
   // Bailing out of a routine partway through asks the same question as finishing it. It was a bare
@@ -655,7 +768,7 @@ export default function LogTab() {
           />
         )}
 
-        <div className={editingSession ? 'past-workout-body' : undefined}>
+        <div className={[editingSession && 'past-workout-body', selectedExercise && 'log-exercise-open'].filter(Boolean).join(' ') || undefined}>
           {/* A timed routine waiting for its review (phase 5): it is never saved without the person,
               and only one waits at a time (useRoutineStart refuses another timed start). Shown on the
               Log page of everyone in it; Review opens the player's review. */}
@@ -754,6 +867,7 @@ export default function LogTab() {
               // `undefined`, nothing refetches, and a removed exercise stays on screen forever even
               // though its sets were really deleted server-side.
               personId={activePersonId}
+              inPlayer={inPlayer}
               onSelectExercise={(id) => openExercise(id)}
               onChanged={(removedExerciseId) => {
                 // See PERSON_DEFAULTS.volumePrCelebrated: removing an entry's sets lowers that
@@ -762,12 +876,7 @@ export default function LogTab() {
                 if (removedExerciseId != null) clearVolumePrCelebrated(removedExerciseId);
                 // Removing an exercise from the session is saying it wasn't done, so its routine
                 // steps stop reading as done -- see utils/routineProgress.js for why this is explicit.
-                if (removedExerciseId != null && activeRoutine) {
-                  const removed = activeRoutine.exercises
-                    .map((e, index) => ({ index, stepId: e.id, exerciseId: e.exerciseId }))
-                    .filter((e) => e.exerciseId === removedExerciseId);
-                  forgetRoutineStepsLogged(removed.map((e) => e.index), removed.map((e) => e.stepId));
-                }
+                if (removedExerciseId != null && activeRoutine) forgetExerciseSets(removedExerciseId);
                 refetchHistory();
               }}
             />
@@ -826,6 +935,7 @@ export default function LogTab() {
               tags={tags}
               onPersonalizationChanged={refreshPersonalization}
               editingSessionId={editingSession?.id || null}
+              editingStartedAt={editingSession?.startedAt ?? null}
               goesInto={editingSession ? dayWithinSentence(editingSession.startedAt) : null}
               liveSession={liveSession}
               refetchLiveSession={refetchLiveSession}
@@ -838,10 +948,12 @@ export default function LogTab() {
               // showing none, because it is confidently wrong.
               //
               // Null whenever no routine is running, which is most of the time.
-              prescribed={currentStep}
+              prescribed={openStep ?? currentStep}
               // A timed routine's step also shows its time, the rest after it and its step note on the
               // Target line (phase 3). The rest is as it is RUN: none after the last step.
               prescribedTimed={isTimedRoutine(activeRoutine)}
+              // A self-paced one has no such line: its note has a box of its own.
+              stepNote={openStep && !isTimedRoutine(activeRoutine) ? openStep.note : null}
               prescribedRestSeconds={
                 activeRoutine
                   ? restAfter(
@@ -853,27 +965,26 @@ export default function LogTab() {
                   : 0
               }
               // The run this set joins (phase 1d). The step only when the set is for the current
-              // step's exercise -- an off-script set is in the run but at no step, the same rule
-              // handleSetLogged applies to the pills.
+              // step's exercise, or the one the Watch just left -- an off-script set is in the run but at no
+              // step, the same rule handleSetLogged applies to the pills.
               routineRun={
                 routineRun?.key && activeRoutineId != null && !editingSession
-                  ? {
-                      ...routineRun,
-                      stepId: inPlayer
-                        ? playerStepIdFor(timedPlay.run, selectedExercise.id)
-                        : activeRoutine?.exercises?.[routineIndex]?.exerciseId === selectedExercise.id
-                          ? (activeRoutine.exercises[routineIndex].id ?? null)
-                          : null,
-                    }
+                  ? { ...routineRun, stepId: stepIdHere }
                   : null
               }
+              warmingUp={stepIdHere != null && !editingSession && sectionOf(activeRoutine?.exercises.find((e) => e.id === stepIdHere)) === WARMUP}
               onSetLogged={handleSetLogged}
+              // Not between the exercises of a superset or circuit: the rest comes once around.
+              restsAfterSet={!openStep || restsAfter(activeRoutine, routineIndex, setsWithOneMore(progress, routineIndex))}
+              swap={openStep?.id != null && canWriteActive ? { insteadOf: openStep.insteadOf?.exerciseName ?? null, onOpen: () => setSwapping(true) } : null}
               onSetDeleted={handleSetDeleted}
+              onSetMarked={handleSetMarked}
               // What this person aims for at this step of a self-paced routine, and the sets they have
               // logged at it in this run. Only while the step's own exercise is open: one opened from
               // the picker has no target.
-              target={onStep && !isTimedRoutine(activeRoutine) ? stepTarget(currentStep, selectedRow) : null}
+              target={openStep && !isTimedRoutine(activeRoutine) ? targetAt(activeRoutine, routineIndex, openStep, selectedRow) : null}
               targetSetsLogged={progress?.sets[routineIndex]?.logged ?? 0}
+              onRaiseTarget={openStep?.id != null && canWriteActive && isHeaviestStep(activeRoutine, routineIndex, openStep) ? handleRaiseTarget : null}
             />
             </div>
           )}
@@ -910,6 +1021,17 @@ export default function LogTab() {
           onSaved={handleExerciseCreated}
         />
       )}
+      {swapping && openStep && (
+        <LogSwapSheet
+          step={openStep}
+          exercises={catalog}
+          history={history}
+          liveSessionId={liveSession?.id ?? null}
+          setsToday={sessionEntries.find((e) => e.exerciseId === openStep.exerciseId)?.sets.length ?? 0}
+          onDone={handleSwap}
+          onClose={() => setSwapping(false)}
+        />
+      )}
       {whoSheet}
     </div>
   );
@@ -939,18 +1061,24 @@ function useStepSlide(index, run) {
 }
 
 // The player's step a set logged on this screen belongs to: the one under way (or, getting ready or
-// resting, the one coming) when it is for that step's exercise; otherwise none (an off-script set is
+// resting, the one coming) when it is for the exercise this
+// person does there; otherwise none (an off-script set is
 // in the run but at no step, as on any routine).
-function playerStepIndexFor(run, exerciseId) {
+function playerStepIndexFor(run, personId, exerciseId) {
   // Only while it plays: a run waiting for its review has no step on screen.
   if (run?.status !== 'playing') return null;
   const view = viewOf(run, Date.now());
   const index = view?.kind === 'step' ? view.stepIndex : view?.nextStepIndex;
-  const step = index == null ? null : run.steps[index];
-  return step && String(step.exerciseId) === String(exerciseId) ? index : null;
+  const doing = index == null ? null : doingAt(run, index, personId);
+  return doing && String(doing.exerciseId) === String(exerciseId) ? index : null;
 }
 
-function playerStepIdFor(run, exerciseId) {
-  const index = playerStepIndexFor(run, exerciseId);
+function playerStepIdFor(run, personId, exerciseId) {
+  const index = playerStepIndexFor(run, personId, exerciseId);
   return index == null ? null : (run.steps[index].stepId ?? null);
+}
+
+// How many sets are logged at each step, once the next one here is.
+function setsWithOneMore(progress, index) {
+  return progress.sets.map((s, i) => s.logged + (i === index ? 1 : 0));
 }

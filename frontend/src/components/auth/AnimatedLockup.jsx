@@ -92,7 +92,7 @@ function circleAt({ cx, cy, r }, m, t) {
   };
 }
 
-export default function AnimatedLockup({ width, style }) {
+export default function AnimatedLockup({ width, className, style }) {
   const { viewBox, width: vbWidth, height: vbHeight, markTransform, wordTransform, wordPaths } =
     readLockup();
   // useId's output carries characters a url(#…) reference can trip on.
@@ -146,6 +146,7 @@ export default function AnimatedLockup({ width, style }) {
 
   return (
     <svg
+      className={className}
       viewBox={viewBox}
       width={width}
       height={(width * vbHeight) / vbWidth}

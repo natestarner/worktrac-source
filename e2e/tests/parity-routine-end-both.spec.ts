@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine, workoutBar } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 const BENCH = 'Barbell Bench Press';
@@ -16,7 +16,7 @@ async function openTab(page: Page, name: string, url: RegExp) {
 
 // Ending a routine and the workout together, when the workout was the routine and nothing else
 // (Nate, 2026-12-06): ONE sheet. With every exercise done it is the workout's own (Nate, 2026-12-26),
-// and "End workout" closes it with "Workout saved to History." -- no second screen. Whether the workout was only the routine is decided on the device at the Start
+// and "End workout" closes it with "Workout saved to History" -- no second screen. Whether the workout was only the routine is decided on the device at the Start
 // tap (the run's freshWorkout), so it must read the same with no signal as online.
 //
 // A two-person household, so "who else trains with you?" is not asked.
@@ -62,8 +62,8 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
 
     // Nothing follows: the routine's card was the workout's.
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('Workout saved to History.', { exact: true })).toBeVisible();
-    await expect(page.getByText('Session in progress')).toHaveCount(0);
+    await expect(page.getByText('Workout saved to History', { exact: true })).toBeVisible();
+    await expect(workoutBar(page)).toHaveCount(0);
 
     // Started again straight away, it is a fresh run: the ended workout's set is not in it. With no
     // signal neither workout has a server id, and the new one listed the old one's queued set as its

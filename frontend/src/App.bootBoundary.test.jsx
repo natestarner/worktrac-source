@@ -86,7 +86,7 @@ describe('App boot boundary', () => {
   it('offers a real link to /login as the primary way out, not just Try again', async () => {
     await renderApp();
 
-    const login = screen.getByRole('link', { name: 'Go to login' });
+    const login = screen.getByRole('link', { name: 'Go to sign in' });
     expect(login).toHaveAttribute('href', '/login');
   });
 

@@ -630,7 +630,7 @@ describe('AppShell never renders an empty #root', () => {
     expect(container).not.toBeEmptyDOMElement();
     expect(screen.getByText('No one to log for yet')).toBeInTheDocument();
     // A real navigation, like CriticalErrorFallback's -- signing back in re-reads the people list.
-    expect(screen.getByRole('link', { name: 'Go to login' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/login');
     expect(screen.getByRole('button', { name: 'Add a person' })).toBeInTheDocument();
   });
 });

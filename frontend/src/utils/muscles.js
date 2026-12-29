@@ -79,3 +79,21 @@ export function exerciseMuscles(exercise) {
     secondary: known(exercise?.secondaryMuscles),
   };
 }
+
+// What else works an exercise's muscles, for "Same muscles" where one is swapped for another: the most of
+// its main muscles first, then the ones tracked the same way (reps for reps), then A to Z. Never the
+// exercise itself. Empty for one with no muscles listed.
+export function sameMuscles(exercise, candidates) {
+  const main = exerciseMuscles(exercise).primary;
+  if (main.length === 0) return [];
+  return candidates
+    .filter((ex) => ex.id !== exercise.id)
+    .map((ex) => {
+      const theirs = exerciseMuscles(ex).primary;
+      const shared = main.filter((code) => theirs.includes(code)).length;
+      return { ex, shared, extra: theirs.length - shared, kind: ex.trackingType === exercise.trackingType ? 0 : 1 };
+    })
+    .filter(({ shared }) => shared > 0)
+    .sort((a, b) => b.shared - a.shared || a.kind - b.kind || a.extra - b.extra || a.ex.name.localeCompare(b.ex.name))
+    .map(({ ex }) => ex);
+}

@@ -28,9 +28,19 @@ vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast, openConfi
 
 // The gate's own offline/error behaviour has its own tests; here it is a pass-through so these
 // cases are about what the section renders and sends.
-vi.mock('../../hooks/useGatedMutation', () => ({
-  useGatedMutation: () => ({ online: true, pending: false, run: (fn) => fn }),
-}));
+vi.mock('../../hooks/useGatedMutation', async () => {
+  const { useState } = await import('react');
+  return {
+    useGatedMutation: () => {
+      const [pending, setPending] = useState(false);
+      const run = (fn) => async (...args) => {
+        setPending(true);
+        try { return await fn(...args); } finally { setPending(false); }
+      };
+      return { online: true, pending, run };
+    },
+  };
+});
 
 vi.mock('../shared/OfflineDisabledWrap', () => ({ default: ({ children }) => children }));
 vi.mock('../shared/Modal', () => ({
@@ -264,7 +274,7 @@ describe('PeopleSection', () => {
     expect(message).toMatch(/workouts stay/i);
     expect(message).toMatch(/haven't synced/i);
     await waitFor(() => expect(revokeLogin).toHaveBeenCalledWith(4));
-    expect(showToast).toHaveBeenCalledWith('Login removed.');
+    expect(showToast).toHaveBeenCalledWith('Login removed');
     await waitFor(() => expect(listLogins).toHaveBeenCalledTimes(2));
   });
 
@@ -292,7 +302,7 @@ describe('PeopleSection', () => {
     expect(options.title).toBe("Withdraw Alex's invite?");
     expect(message).toMatch(/link in their email will stop working/i);
     expect(message).not.toMatch(/haven't synced/i);
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Invite withdrawn.'));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('Invite withdrawn'));
   });
 
   // ── A locked-out member ─────────────────────────────────────────────────────────────────────
@@ -371,6 +381,29 @@ describe('PeopleSection', () => {
     await waitFor(() => expect(removePerson).toHaveBeenCalledWith(4));
     expect(refreshPeople).toHaveBeenCalled();
     expect(screen.queryByRole('dialog', { name: 'Robin' })).not.toBeInTheDocument();
+  });
+
+  // A slow server took 12 to 24 seconds, with nothing on screen saying so (lower, 2026-12-27).
+  it('says it is removing them until the server answers', async () => {
+    let answer;
+    removePerson.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    renderSection();
+    const sheet = await openSheet('Robin');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Remove Robin' }));
+
+    expect(await within(sheet).findByRole('button', { name: 'Removing Robin…' })).toBeDisabled();
+    answer();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Robin' })).not.toBeInTheDocument());
+  });
+
+  it('says their login goes too, when they have one', async () => {
+    const said = async (name) => {
+      fireEvent.click(within(await openSheet(name)).getByRole('button', { name: `Remove ${name}` }));
+      return openConfirm.mock.calls[openConfirm.mock.calls.length - 1][0];
+    };
+    renderSection();
+    expect(await said('Sam')).not.toMatch(/login|invite/i);
+    expect(await said('Robin')).toMatch(/setup values\. Their login goes too\. This can't be undone\.$/);
   });
 
   // Removing whoever made one used to delete it for everyone (Duet, 2026-12-25).

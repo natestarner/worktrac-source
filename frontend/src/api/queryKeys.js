@@ -75,6 +75,8 @@ export const queryKeys = {
   // this key depends on who they are -- a trainer's private notes are filtered out server-side
   // for the client they are about -- so it must be reset on an auth change like everything else.
   checkIns: (personId) => ['check-ins', personId],
+  // An adult's body weight, on its own page. Only this person and whoever may log for them can ask for it.
+  bodyWeights: (personId) => ['body-weights', personId],
   // No keys for the PRs board or Trends: both are derived on the device from `history`
   // (hooks/useStatsFromHistory.js). A persisted cache written before that still holds entries under
   // the old 'prs' / 'trends-overview' / 'exercise-trend' / 'exercise-records' keys; nothing reads

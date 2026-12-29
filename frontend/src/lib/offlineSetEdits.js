@@ -1,4 +1,4 @@
-import { dispatchDurableWrite, isDeadWrite, DELETE_SET_MUTATION_KEY } from './queryClient';
+import { dispatchDurableWrite, isDeadWrite, isUnsyncedWrite, DELETE_SET_MUTATION_KEY } from './queryClient';
 import { resolveSetId } from './setIdMap';
 import { queryKeys } from '../api/queryKeys';
 
@@ -144,6 +144,40 @@ export function patchSessionSets(queryClient, sessionId, exerciseId, change) {
   if (rows === undefined) return;
   queryClient.cancelQueries({ queryKey, exact: true });
   queryClient.setQueryData(queryKey, change(rows));
+}
+
+const EDITED_FIELDS = ['weight', 'reps', 'durationSeconds', 'warmup'];
+
+// The server's rows for a set list, with what is still waiting on this phone put back. Every read of that
+// list goes through it (offline review, 2026-12-27):
+//  - A set the server has while its save still waits here (the answer was lost) is that same set, known by
+//    the moment it was logged. Unmatched, it was listed twice until the save was answered.
+//  - A correction or a delete still waiting stands. Huddle opened again showed the old number.
+export function withQueuedChanges(queryClient, rows) {
+  if (!Array.isArray(rows)) return rows;
+  const waiting = queryClient
+    .getMutationCache()
+    .getAll()
+    .filter((m) => ['logSet', 'editSet', 'deleteSet'].includes(m.options.mutationKey?.[0]))
+    .filter((m) => isUnsyncedWrite({ status: m.state.status, errorStatus: m.state.error?.status }))
+    .map((m) => ({ kind: m.options.mutationKey[0], ...m.state.variables }));
+  return waiting.reduce((shown, change) => {
+    if (change.kind === 'logSet') {
+      const at = Date.parse(change.clientLoggedAt);
+      return shown.map((row) => (row.tempId == null && row.exerciseId === change.exerciseId && Date.parse(row.createdAt) === at ? { ...row, tempId: change.tempId } : row));
+    }
+    const isIt = (row) => [String(row.id), String(row.tempId)].includes(String(change.setId)) || String(row.id) === String(resolveSetId(change.setId));
+    if (change.kind === 'deleteSet') return shown.filter((row) => !isIt(row));
+    const numbers = Object.fromEntries(EDITED_FIELDS.filter((f) => change[f] !== undefined).map((f) => [f, change[f]]));
+    // 0 is "take it off" on the wire (EditSetModal).
+    if (change.distance != null) Object.assign(numbers, change.distance === 0 ? { distance: null, distanceUnit: null } : { distance: change.distance, distanceUnit: change.distanceUnit });
+    return shown.map((row) => (isIt(row) ? { ...row, ...numbers } : row));
+  }, rows);
+}
+
+// The same for the lists this device kept, once the queue is back: they can be older than it.
+export function showQueuedChanges(queryClient) {
+  queryClient.setQueriesData({ queryKey: ['session-sets'] }, (rows) => withQueuedChanges(queryClient, rows));
 }
 
 // Display-only: patches the pending create's own `state.variables` so a screen reading straight

@@ -48,26 +48,23 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
   async act(page) {
     await page.getByRole('button', { name: /^Start / }).click();
     const player = page.getByRole('region', { name: 'Routine player' });
-    await expect(player.getByRole('heading', { name: 'Get ready' })).toBeVisible();
+    // Past the hold's first five seconds: a step left sooner counts as skipped.
+    await expect(player.getByRole('heading', { name: 'Plank' })).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(6_000);
     await player.getByRole('button', { name: 'End', exact: true }).click();
     await page.getByRole('dialog', { name: `End ${NAME}?` }).getByRole('button', { name: 'End' }).click();
 
-    // Ended before the step began: it waits, every line Skipped. Minimizing leaves it on the device.
-    await expect(review(page).getByRole('button', { name: 'Plank, Skipped. Edit' })).toBeVisible();
+    // It waits, the hold with the time it ran. Minimizing leaves it on the device.
+    await expect(review(page).getByRole('button', { name: /^Plank, \d+:\d\d\. Edit$/ })).toBeVisible();
     await review(page).getByRole('button', { name: 'Minimize player' }).click();
     await openTab(page, 'Log', /\/app\/log$/);
     const banner = page.getByRole('region', { name: 'Routine to review' });
     await expect(banner.getByText(/^Unsaved routine from /)).toBeVisible();
     await banner.getByRole('button', { name: 'Review' }).click();
 
-    // Each line opens its sheet; turned back on, the hold takes its step's time.
+    // Each line opens its sheet, where a skipped one can be turned back on. Nobody knows the bench's
+    // numbers: marked, never required. The reps typed, the weight left empty.
     const sheet = (name: string) => page.getByRole('dialog', { name });
-    await review(page).getByRole('button', { name: 'Plank, Skipped. Edit' }).click();
-    await sheet('Plank').getByRole('button', { name: 'Save this after all' }).click();
-    await sheet('Plank').getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(review(page).getByRole('button', { name: /^Plank, \d+:\d\d\. Edit$/ })).toBeVisible();
-
-    // Nobody knows the bench's numbers: marked, never required. The reps typed, the weight left empty.
     await review(page).getByRole('button', { name: 'Barbell Bench Press, Skipped. Edit' }).click();
     const bench = sheet('Barbell Bench Press');
     await bench.getByRole('button', { name: 'Save this after all' }).click();

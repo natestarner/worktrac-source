@@ -87,6 +87,40 @@ test.describe('your own exercise\'s load type', () => {
       .toBe('bodyweight');
   });
 
+  // The create's own refresh of the catalog, asked for before the switch and answered after it, put the
+  // old row back: the screen went on asking for a weight (nightly on lower, 2026-12-26). Held here so
+  // it always lands last.
+  test('stays switched when an older catalog read answers after the switch', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Odile');
+    let release!: () => void;
+    const switched = new Promise<void>((resolve) => (release = resolve));
+    let held = false;
+    await page.route(/\/api\/exercises(\?|$)/, async (route) => {
+      if (route.request().method() !== 'GET' || held) return route.fallback();
+      held = true;
+      const answer = await route.fetch();
+      await switched;
+      await route.fulfill({ response: answer }).catch(() => {}); // the app may have dropped it by now
+    });
+
+    await addOwnExercise(page, 'Zorp Row');
+    const customize = page.getByRole('button', { name: 'Customize this exercise' });
+    await expect(customize).toBeEnabled();
+    await expect.poll(() => held).toBe(true);
+    await customize.click();
+    const sheet = page.getByRole('dialog');
+    const saved = page.waitForResponse((r) => r.url().endsWith('/load-type') && r.request().method() === 'PUT');
+    await sheet.getByRole('button', { name: 'Bodyweight', exact: true }).click();
+    await (await saved).finished();
+    release();
+    await sheet.getByRole('button', { name: 'Close' }).click();
+
+    await expect(addWeightButton(page)).toBeVisible();
+    // Long enough for the held answer to be read and drawn, had it been kept.
+    await page.waitForTimeout(1000);
+    await expect(addWeightButton(page)).toBeVisible();
+  });
+
   // iPhone SE width. "Measured in" was one segmented row whose three labels wrapped and ran together
   // at this size; now each choice is its own row. Asserted as STRUCTURE (three stacked boxes, none
   // overlapping, all inside the dialog), never as "this label fits" -- that depends on the font.

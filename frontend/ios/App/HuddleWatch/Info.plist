@@ -38,9 +38,12 @@
 	<array>
 		<string>workout-processing</string>
 	</array>
-	<!-- A tap on the iPhone's Live Activity opens Huddle here. Empty means every kind of ours. -->
+	<!-- A tap on the iPhone's Live Activity opens Huddle here. Empty should mean every kind of ours, but Nate's Watch
+	     then offered only "Open on iPhone". On trial: keep it only if the tap opens Huddle on a real Watch. -->
 	<key>WKSupportsLiveActivityLaunchAttributeTypes</key>
-	<array/>
+	<array>
+		<string>HuddleActivityAttributes</string>
+	</array>
 	<key>WKCompanionAppBundleIdentifier</key>
 	<string>$(APP_BUNDLE_ID)</string>
 </dict>

@@ -280,6 +280,48 @@ duplicates and one bad drawing listed in `docs/exercise-library-expansion.md`. B
 - **"BOSU" and "Suspension" are other names**, so either brand or plain word finds the exercise.
 - Both web picture caches went from 600 entries to 900, above the library's new size.
 
+## The 2026-12-27 review (V190-V194)
+
+Batch 4: 34 exercises (716 to 750) from a review of the whole library Nate asked for, plus 200 or so other
+names and small corrections:
+
+- **Versions that shared one exercise are split** where lifters track them apart: Seated Dumbbell Overhead
+  Press (Nate's example), Seated Overhead Dumbbell Tricep Extension, Seated Smith Machine Shoulder Press,
+  Wide-Grip Pull-up, Leg Press Calf Raise, Incline Treadmill Walk. **Sets already logged stay where they
+  were**: nothing says which version an old set was. Their other names moved with them.
+- **Swim, Hike and Sprint take a distance** (`distance_style`, V177): Swim per 500 m, the others as pace. They have no how-to video on purpose.
+- **High Knees and Butt Kicks stop counting toward muscles**, like Jump Rope.
+- **Tibialis Raise says calves**, as the kettlebell one does: there is no shin muscle to name.
+- Sixteen drawings and four corrected ones were pieced together by code from Huddle's own.
+- Waiting for RepDB to release their drawings: Figure 4 Stretch, and the quad, hamstring, glute and IT band
+  foam rolls. (Marching in Place came with V210, drawn by code.)
+
+## The 2026-12-27 everyday names (V202)
+
+97 more other names for 51 exercises, after Nate asked about names like "lawnmower pulls". They come from trying the
+exercise names in 621 YouTube workouts in the app's search. Names that mean different things to different people
+(Commandos, Toe Touches, Around the World, Knee Hugs) were left out on purpose.
+
+"Alternating", "left", "tempo" and the like are not other names: search leaves them out when what was typed finds
+nothing (`data-model-reference.md`).
+
+## The 2026-12-27 home workout moves (V210-V214)
+
+Batch 5: 36 exercises (750 to 786), the moves Nourish Move Love and other workout creators use most that the
+library lacked:
+
+- **Footwork is timed cardio that counts toward no muscle**, like High Knees: Lateral Shuffle, Fast Feet,
+  Heisman, Line Hops, Step Jack, Marching in Place, Standing Punches. Jumps done for reps (Squat Jack, Pop
+  Squat, Pogo Jump, Single-Leg Hop) count, like Squat Jump.
+- **Step Jack and Lying Hip Raise are named apart from near neighbors**: "Side Step" alone reads as a step-up
+  or the banded walk, and "Hip Raise" is another name of Glute Bridge.
+- V202's "Step-Out Jack" moved from Jumping Jack to Step Jack. "Low-Impact Jack" went: search finds Step Jack without it.
+- Left out: Inner Thigh Lift (already there), High Row (it is Wide Dumbbell Row), and B-Stance Squat and
+  Reverse-Grip Chest Press, whose drawings didn't show what makes them different (the stance, the palms).
+- Every move was checked against a written guide, its own video and a blind reading of the drawing. Other names
+  that mean a different move were left off ("Side Step", "Running in Place", "Suitcase March").
+- All 36 drawings were pieced together by code from Huddle's own.
+
 ## The 2026-11-30 library expansion and video backfill (V115-V120)
 
 103 exercises joined the library (213 to 316), reviewed with Nate. After this every library
@@ -344,8 +386,8 @@ renamed by migration before (V16, V34). A key survives a rename, and an installe
 keeps finding the file it shipped with. Why a table rather than a column: see the rule
 (`workout-data-model.md`), it is History's fingerprint.
 
-**The row.** A 56px tile on the drawings' cream ground (`--exercise-art-ground`, the same in dark
-mode, since the drawings need a light ground), the name, and one muted line: why it matched when the
+**The row.** A 56px tile on the drawings' cream ground (`--exercise-art-ground`, a dimmer cream in
+dark mode, never a dark one, since the drawings need a light ground), the name, and one muted line: why it matched when the
 name is not the reason, otherwise its main muscles (at most three), plus "Timed" for an exercise
 held for time. A household's own exercise shows the picture chosen for it, or the app's dumbbell when
 nobody chose one (an initial nobody asked for would read as a person, since the person switcher draws
@@ -468,11 +510,8 @@ CHECK-widening migration plus nullable columns plus a third arm on the same `isD
 RPE, tempo and per-side disambiguation are out of scope for a different reason — they are
 *annotations on a set*, not measures, so they never interact with `tracking_type` at all.
 
-### Two adjacent gaps found while building this (each its own change)
+### An adjacent gap found while building this (its own change)
 
-- **Assisted lifts are ranked backwards.** `Assisted Pull-up Machine` and `Assisted Dip Machine`
-  are in the library, but `comparableLb` treats weight as more-is-stronger — so logging *more*
-  assistance registers as a bigger lift.
 - **Bodyweight tracking** would retire the hold-ranking limitation above and make bodyweight-lift
   progression honest generally.
 
@@ -481,7 +520,7 @@ RPE, tempo and per-side disambiguation are out of scope for a different reason �
 
 Phase 1d of the timed and family routines plan: each time someone does a routine is a **run**, and
 the workout and each set point back to it. That gives History its routine line ("Push Day · 52
-min"), each routine a report, and the end of a routine its "Push Day complete" screen.
+min"), each routine a page of its own on Trends (`trends.md`), and the end of a routine its "Push Day complete" screen.
 
 **Why the device names the run.** Starting a routine has always worked offline, because it is
 pure client state. A run created by a server call would have made it an online-only write, or
@@ -495,7 +534,9 @@ ends the run without each path having to remember.
 
 **Why a run counts only once it has a set.** A routine started and abandoned before a set was
 logged leaves no row at all (the server never saw its key), and one opened by a set is "done".
-`timesDone` and the report read the same rule (`findDoneRuns`), so the two never disagree.
+`timesDone` and the report read the same rule (`findDoneRuns`), so the two never disagree. (The report's
+screen became the routine's page on Trends on 2026-12-26, read off History, where a run with no set isn't either.
+The endpoint stays for installed apps, and for `others`.)
 
 **Why Free clamps the report's runs but not the count.** The Free-tier window (`billing.md`) is
 applied to what the report SHOWS: its recent runs, their lengths and average, and each step's
@@ -505,8 +546,7 @@ report and on the Routines list. The routine's end sheet's "Nth time" is counted
 clamped count would tell somebody their 20th run was their first: the same false claim as a PR
 against the visible window, which is why PR detection reads full history on Free. A clamped count
 would also read "Not done yet" for a routine last done four months ago, the "looks complete"
-failure. The report says what its runs cover with `HistoryWindowNotice`, and shows its summary
-alone when every run is before the window. `RoutineRunFreeWindowTest` pins both halves and the
+failure. A routine whose runs are all before the window says that, going by the list's count. `RoutineRunFreeWindowTest` pins both halves and the
 downgrade-then-upgrade round trip.
 
 **Why steps needed stable ids first.** The routine edit used to clear its steps and rebuild them,
@@ -606,7 +646,7 @@ index). Who took part is "the runs with this group key that have a set", read wi
 |---|---|
 | The run | One per person, as before. Each person ends their own on the one end sheet (2a's design), so ending never touches several people at once (#688 is not made worse) |
 | "Nth time" | Per person: a run counts for whoever logged a set in it |
-| The report's Who | The person first, then everyone who did it with them across the report's runs, by name (`RoutineRunService#who`) |
+| The report endpoint's `people` (no longer on screen since 2026-12-26; "Who has it" is) | The person first, then everyone who did it with them across the report's runs, by name (`RoutineRunService#who`) |
 | History's routine line | Unchanged. "with Sam" would need another person's data in History's fingerprint |
 | Preselection | `RoutineDto.lastTogether`: the people in the person's latest done run's group (just the person for a run started alone, empty for a routine never done) |
 
@@ -681,7 +721,7 @@ another. A Countdown counts down and moves on; an Until done step shows the targ
 waits for Done. Cues: beeps on the last three seconds (with a haptic), a halfway cue, and a get-ready
 cue ten seconds before work, mixed over music. Controls: Back, Pause, Skip, +30s, End (asks once) and
 a lock that has to be held to undo. A family run is ONE clock for everyone, each person's own target
-under their name; Who's in it lets someone drop out or join (a joiner has no targets in the step
+under their name; tapping a name opens that person's sheet, to swap an exercise, drop out or add someone (a joiner has no targets in the step
 snapshot, so phase 5 falls back to their own last weight).
 
 **Why a wall clock and a device run, not a server one.** The run is a few timestamps
@@ -800,6 +840,35 @@ over 4 rounds are "plus 12 untimed steps"), and an until-ready
 round rest adds nothing, so the bar says "plus N untimed steps and rests until ready" rather than
 pretending to know.
 
-**Not yet:** the player plays a routine's steps once (its own hand-off adds rounds), and the AI
-connector's routine listing does not describe sections.
+**Not yet:** the AI connector's routine listing does not describe sections, rounds or circuits.
+
+## Several circuits, and supersets (V206, V207)
+
+Nate, Dec 27 2026: three rounds of strength and then two of core is one workout, and it took two routines.
+Rounds were a fact about the routine, so there could be only one group to repeat.
+
+**Now a table, for the reason there wasn't one.** V147 kept rounds on the routine because one group needed no
+order and no ids. Several do: `routine_circuits` has a name, rounds, order, the rest between rounds and the
+rest before the next one, and `routine_exercises.circuit_id` says which one a step is in. A warm-up and a
+cool-down stay sections: they play once.
+
+**Nothing was converted.** A Workout that is one plain group has no row, and `routines.rounds` still says how
+often it plays. So every routine from before reads and saves as it did, and a phone that isn't updated is right
+about nearly all of them. One that has several plays each once and says nothing, which is why the "Update
+Huddle" line (`NATIVE_MIN_SUPPORTED_BUILD`) goes on when this ships.
+
+**An older app's save keeps the circuits.** It sends no `circuits`, so the server puts them back: a step it kept
+stays where it was, and a new one joins the step before it (`RoutineCircuits.complete`).
+
+**A circuit always goes around.** It could also be "One at a time", every set of one exercise and then the next, until
+exercises could stand on their own with sets of their own (Nate, 2026-12-28). `one_at_a_time` is still read and played, for
+a routine saved while it was there; the builder opens one as separate exercises with the same sets and rests, and
+saves it so. A circuit of one exercise goes by that exercise's name.
+
+**A superset is a circuit in a self-paced routine**, with no times or rests of its own: the person's rest
+timer starts after its last exercise. Huddle never moves them on ("Are you sure you want to automatically move
+someone to the next exercise?"), so Next is what goes around.
+
+**As many reps as possible** in a set time was left out for now, and fits later as another way for a circuit to
+end. There is no unused column waiting for it.
 

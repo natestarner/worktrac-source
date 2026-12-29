@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useOfflinePin } from '../../hooks/useOfflinePin';
@@ -36,13 +36,25 @@ export default function OfflineBanner() {
   const [showOutbox, setShowOutbox] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
 
+  // The heartbeat reaching the server after a failed check is the newer answer.
+  useEffect(() => {
+    if (reachableAgain) setCheckFailed(false);
+  }, [reachableAgain]);
+
   if (online && queued === 0 && !justSynced) return null;
 
   // Every other state in this banner is an ongoing condition; this one is a completed event, so it
   // takes the check rather than the pulseless status dot.
   const caughtUp = online && queued === 0;
 
-  const queuedLabel = queued === 1 ? '1 change waiting to sync' : `${queued} changes waiting to sync`;
+  // One word or three for the state. While pinned it is also where the two answers about the connection
+  // go, in place of "Offline": the heartbeat's "it's back", and a failed "Go back online".
+  let state = 'Offline';
+  if (caughtUp) state = 'All caught up';
+  else if (online) state = <>Syncing&hellip;</>;
+  else if (pinned && checkFailed) state = 'Still no signal';
+  else if (pinned && reachableAgain) state = <>Signal&rsquo;s back</>;
+  const tone = caughtUp || (pinned && reachableAgain && !checkFailed) ? ' status-bar-dot--good' : '';
 
   // Only leaves offline mode once the server actually answers -- never on a hopeful guess. Every
   // queued write is durable regardless of mode (see outboxPersistence.js), so there is no adverse
@@ -58,91 +70,35 @@ export default function OfflineBanner() {
 
   return (
     <>
-      <div
-        role="status"
-        aria-live="polite"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'center',
-          textAlign: 'center',
-          gap: 8,
-          padding: '8px 16px',
-          background: 'var(--color-subtle-bg)',
-          color: 'var(--color-muted)',
-          fontSize: 13,
-          fontWeight: 700,
-          borderBottom: '1px solid var(--color-faint)',
-        }}
-      >
-        {/* The indicator and the whole message are one inline run, so they wrap as a sentence. As
-            separate flex items the row's gap opened before the full stop ("waiting to sync . They'll
-            sync"), and on a phone the items wrapped as blocks, leaving the dot, or "Offline:", alone
-            on a line of its own. */}
-        <span>
-          <span aria-hidden="true" style={{ display: 'inline-block', verticalAlign: 'middle', marginRight: 8, lineHeight: 0 }}>
-            {caughtUp ? (
-              <IconCheck size={14} />
-            ) : (
-              <span
-                style={{
-                  display: 'inline-block',
-                  width: 8,
-                  height: 8,
-                  borderRadius: '50%',
-                  background: 'var(--color-muted)',
-                }}
-              />
-            )}
-          </span>
-          {caughtUp && 'All caught up.'}
-          {!online && queued === 0 && 'Offline. Your changes are saved on this device and will sync when you reconnect.'}
+      {/* ⚠️ ALWAYS ONE LINE, the same height in every state (Nate, 2026-12-26): it was up to three on a
+          phone, and grew and shrank as its message changed, moving everything under it and "Go back online"
+          itself just as it was tapped. So no state may add a line, and the longer sentence ("they'll send
+          once you're back online") is in the list the count opens (OutboxModal). */}
+      <div role="status" aria-live="polite" className="status-bar">
+        {caughtUp ? (
+          <IconCheck size={14} className="status-bar-check" aria-hidden="true" />
+        ) : (
+          <span className={`status-bar-dot${tone}`} aria-hidden="true" />
+        )}
+        <span className="status-bar-text">
+          <b>{state}</b>
+          {!online && queued === 0 && state === 'Offline' && <span className="status-bar-more">Saved on this device</span>}
           {queued > 0 && (
-            <>
-              {online ? <>Syncing&hellip; </> : 'Offline: '}
-              <button
-                onClick={() => setShowOutbox(true)}
-                aria-haspopup="dialog"
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  color: 'inherit',
-                  font: 'inherit',
-                  fontWeight: 700,
-                  textDecoration: 'underline',
-                  cursor: 'pointer',
-                }}
-              >
-                {queuedLabel}
-              </button>
-              {!online && (queued === 1 ? <>. It&rsquo;ll sync when you reconnect.</> : <>. They&rsquo;ll sync when you reconnect.</>)}
-            </>
+            <button
+              type="button"
+              className={`status-bar-count${online ? '' : ' status-bar-count--dot'}`}
+              onClick={() => setShowOutbox(true)}
+              aria-haspopup="dialog"
+              aria-label={queued === 1 ? '1 change waiting to sync' : `${queued} changes waiting to sync`}
+            >
+              {queued} waiting
+            </button>
           )}
         </span>
         {pinned && (
-          <Button
-            onClick={handleGoBackOnline}
-            style={{
-              background: 'none',
-              border: '1px solid var(--color-faint)',
-              borderRadius: 999,
-              padding: '3px 10px',
-              color: 'inherit',
-              font: 'inherit',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
+          <Button onClick={handleGoBackOnline} className="status-bar-action">
             Go back online
           </Button>
-        )}
-        {/* A line of its own under the button. Beside it, either one moved the button sideways just as it
-            was being tapped (regression, 2026-12-26). */}
-        {pinned && reachableAgain && !checkFailed && <span style={{ flexBasis: '100%' }}>Your connection is back.</span>}
-        {pinned && checkFailed && (
-          <span style={{ flexBasis: '100%' }}>Still can&rsquo;t reach the server: staying offline.</span>
         )}
       </div>
       {showOutbox && <OutboxModalContainer online={online} onClose={() => setShowOutbox(false)} />}
@@ -166,7 +122,7 @@ function OutboxModalContainer({ online, onClose }) {
   function handleDiscard(item) {
     onClose();
     openConfirm(
-      `${item.personName}${item.exerciseName ? ` — ${item.exerciseName}` : ''}: ${item.detail}. It won't be sent, and it can't be recovered.`,
+      `${item.personName}${item.exerciseName ? `, ${item.exerciseName}` : ''}: ${item.detail}. It won't be sent, and it can't be recovered.`,
       () => discardOutboxItem(queryClient, item.id),
       { title: 'Discard this change?', confirmLabel: 'Discard' },
     );

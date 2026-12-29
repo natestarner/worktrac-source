@@ -31,6 +31,16 @@ export function localeFormat(date, options) {
   return formatter.format(date);
 }
 
+// The IANA zone this device is in right now ("America/New_York"), or null when it won't say. Asked each time
+// and never kept: a phone changes zone with the app open.
+export function deviceTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null; // a device set to a zone its browser doesn't know: never a reason to stop anything
+  }
+}
+
 const MONTH_DAY = { month: 'short', day: 'numeric' };
 const MONTH_DAY_YEAR = { month: 'short', day: 'numeric', year: 'numeric' };
 const WEEKDAY_MONTH_DAY = { weekday: 'long', month: 'short', day: 'numeric' };
@@ -80,6 +90,13 @@ export function formatDateLabel(localDateStr) {
   const [yy, mm, dd] = localDateStr.split('-').map(Number);
   const d = new Date(yy, mm - 1, dd);
   return localeFormat(d, MONTH_DAY);
+}
+
+// A day in a sentence or under a chart, "Oct 1", with the year once it isn't this one. Never "Today" or
+// "Yesterday", which read wrongly after "since".
+export function formatShortDay(iso) {
+  const date = new Date(iso);
+  return localeFormat(date, date.getFullYear() === new Date().getFullYear() ? MONTH_DAY : MONTH_DAY_YEAR);
 }
 
 // A day as a heading: "Today", "Yesterday", "Sunday, Dec 20", and with the year once it isn't this one.

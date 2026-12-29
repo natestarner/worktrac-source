@@ -13,6 +13,9 @@ import { exerciseMuscles, MUSCLE_GROUPS } from '../../utils/muscles';
 import { EQUIPMENT, exerciseEquipment } from '../../utils/exerciseEquipment';
 import { recentExerciseIds } from '../../utils/recentExercises';
 import { useHistory } from '../../hooks/useHistory';
+import { useUI } from '../../context/UIContext';
+import { NEW_CIRCUIT } from './draftCircuits';
+import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
 
 // The routine builder's add screen: tick several exercises, then "Add N" puts them on the routine
 // in the order they were ticked (Nate, Dec 3). The field and the chips are pinned at the top; the
@@ -34,17 +37,31 @@ import { useHistory } from '../../hooks/useHistory';
 // - Muscle / Equipment: a second row picks a muscle group or a kind of equipment
 //   (utils/exerciseEquipment.js reads that from the name).
 // Typing searches within whatever the chip shows, ranked as the Log's search ranks.
-export default function RoutineExercisePicker({ personId, routineName = '', showSections = false, rounds = 1, catalog, loading = false, unavailable = false, personExercises, onAdd, onCancel, onExerciseCreated = null }) {
+//
+// `startIn` ({ section, circuitId }) is where the builder was asked for exercises, and `circuits` ([{ id, name }])
+// where in the Workout they can go, one marked `own` for exercises in no circuit, and NEW_CIRCUIT for one that Add makes.
+export default function RoutineExercisePicker({ personId, routineName = '', rowCount = 0, showSections = false, rounds = 1, startIn = null, circuits = null, catalog, loading = false, unavailable = false, personExercises, onAdd, onCancel, onExerciseCreated = null }) {
   const [term, setTerm] = useState('');
   const [chip, setChip] = useState(null);
   const [muscleGroup, setMuscleGroup] = useState(null);
   const [equipment, setEquipment] = useState(null);
   const [selected, setSelected] = useState([]);
-  // Which section the ticked exercises go into (the builder hand-off). The screen's own state: it
-  // always opens on Workout (Nate's pick), so nothing remembers it.
-  const [section, setSection] = useState(MAIN);
+  // Which section the ticked exercises go into (the builder hand-off), and which circuit of the Workout. The
+  // screen's own state: it opens where its button was, else on Workout (Nate's pick), so nothing remembers it.
+  const [section, setSection] = useState(startIn?.section ?? MAIN);
+  const [circuitId, setCircuitId] = useState(
+    circuits && !circuits.some((c) => c.id === startIn?.circuitId) ? circuits[circuits.length - 1].id : (startIn?.circuitId ?? null),
+  );
+  const circuit = section === MAIN ? circuits?.find((c) => c.id === circuitId) : null;
+  // The empty circuit the builder has. Asked for at its own button, there is nowhere else to choose.
+  const makesGroup = section === MAIN && circuitId === NEW_CIRCUIT;
+  const onlyHere = makesGroup && startIn?.circuitId === NEW_CIRCUIT;
+  const into = !circuit || circuit.own ? '' : !makesGroup ? ` to ${circuit.name}` : ['', '', ' as a superset'][selected.length] ?? ' as a circuit';
   const [creating, setCreating] = useState(false);
   const [preview, setPreview] = useState(null);
+  const { showToast } = useUI();
+  // Counted here, where it can still be helped: ticking past the limit was only refused at Save (Duet).
+  const full = rowCount + selected.length >= MAX_ROUTINE_EXERCISES;
   // History is already on the device for anyone who has logged here (offlineCacheWarm). Not
   // fetched from this screen: a Recent list is a convenience, never worth a request.
   const { history } = useHistory(personId, { fetch: false });
@@ -86,6 +103,10 @@ export default function RoutineExercisePicker({ personId, routineName = '', show
   }
 
   function toggle(id) {
+    if (full && !selected.includes(id)) {
+      showToast(routineFullMessage());
+      return;
+    }
     setSelected((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
   }
 
@@ -103,7 +124,8 @@ export default function RoutineExercisePicker({ personId, routineName = '', show
 
   async function handleCreated(created) {
     setCreating(false);
-    setSelected((list) => [...list, created.id]);
+    if (full) showToast(routineFullMessage());
+    else setSelected((list) => [...list, created.id]);
     if (onExerciseCreated) await onExerciseCreated(created);
   }
 
@@ -114,12 +136,28 @@ export default function RoutineExercisePicker({ personId, routineName = '', show
     onPreview: (ex) => setPreview({ id: ex.id, name: ex.name }),
   };
 
+  const pills = section === MAIN && circuits && (
+    <div className="routine-picker-chips routine-picker-circuits" role="group" aria-label="Add to superset or circuit">
+      {circuits.map(({ id, name }) => (
+        <button
+          key={id}
+          type="button"
+          className={`filter-chip filter-chip--sub pressable${id === circuitId ? ' filter-chip--on' : ''}`}
+          aria-pressed={id === circuitId}
+          onClick={() => setCircuitId(id)}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <section className="exercise-search-screen routine-picker" aria-label="Add exercises">
       <div className="exercise-search-bar routine-picker-bar">
         {/* Says which routine these go into (lower test pass, Dec 4: the screen named nothing). */}
         <h2 className="routine-picker-title">{routineName.trim() ? `Add to ${routineName.trim()}` : 'Add to new routine'}</h2>
-        {showSections && (
+        {showSections && !onlyHere && (
           <div className="routine-picker-sections">
             <SegmentedToggle
               fill
@@ -128,9 +166,12 @@ export default function RoutineExercisePicker({ personId, routineName = '', show
               onChange={setSection}
               options={SECTIONS.map((value) => ({ label: SECTION_NAMES[value], value }))}
             />
-            <p className="routine-picker-section-hint">{sectionHint(section, rounds)}</p>
+            {!pills && <p className="routine-picker-section-hint">{sectionHint(section, rounds)}</p>}
+            {pills}
           </div>
         )}
+        {!showSections && !onlyHere && pills && <div className="routine-picker-sections">{pills}</div>}
+        {makesGroup && <p className="routine-picker-section-hint">Tick two exercises for a superset, or more for a circuit.</p>}
         <div className="routine-picker-field">
           <SearchInput
             value={term}
@@ -243,10 +284,10 @@ export default function RoutineExercisePicker({ personId, routineName = '', show
           <Button
             variant="primary"
             fullWidth
-            onClick={() => onAdd(selected, section)}
-            aria-label={section === MAIN ? `Add ${selected.length} to the routine` : `Add ${selected.length} to the ${SECTION_NAMES[section].toLowerCase()}`}
+            onClick={() => onAdd(selected, section, circuitId)}
+            aria-label={section !== MAIN ? `Add ${selected.length} to the ${SECTION_NAMES[section].toLowerCase()}` : into ? undefined : `Add ${selected.length} to the routine`}
           >
-            {section === MAIN ? `Add ${selected.length}` : `Add ${selected.length} to ${SECTION_NAMES[section].toLowerCase()}`}
+            {`Add ${selected.length}${section === MAIN ? into : ` to ${SECTION_NAMES[section].toLowerCase()}`}`}
           </Button>
         </div>
       )}
@@ -287,7 +328,7 @@ const sectionSpacing = { marginBottom: 'var(--space-5)' };
 
 // The hint under the section buttons: what that section does when the routine plays.
 function sectionHint(section, rounds) {
-  if (section === WARMUP) return 'Plays once, before the workout';
-  if (section === COOLDOWN) return 'Plays once, after the workout';
+  if (section === WARMUP) return 'Once, before the workout';
+  if (section === COOLDOWN) return 'Once, after the workout';
   return rounds > 1 ? `Repeats with the workout, ${rounds} rounds` : 'The main part of the routine';
 }

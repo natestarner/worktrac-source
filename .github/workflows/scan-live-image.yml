@@ -1,0 +1,54 @@
+name: Scan Live Image — Known flaws in what production runs
+
+# ci.yml scans an image when it is built. A flaw published after that is found by the next change that
+# happens to be merged, which fails for something it didn't do, while production has been running it. This
+# looks at production's own image every week. A red run means production has a known HIGH or CRITICAL flaw:
+# GitHub emails the owner, and the log names it and the version that fixes it.
+#
+# .trivyignore.yaml applies here too, so a flaw allowed there stays allowed until its date.
+on:
+  schedule:
+    - cron: '0 11 * * 1'   # Mondays 11:00 UTC, beside Dependabot's own weekly round
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The tag production was last deployed with. The deploy repo is public, so no token of its own.
+      - name: Which image does production run?
+        id: live
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/${{ github.repository_owner }}/worktrac-deploy/contents/manifests/image-tag.txt?ref=production" | tr -d '[:space:]')
+          [[ "$tag" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::'$tag' isn't an image tag"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Production runs $tag." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The same settings as ci.yml's scan of a pull request's image.
+      - name: Scan it
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/worktrac-backend:${{ steps.live.outputs.tag }}
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
+          trivyignores: '.trivyignore.yaml'
+          version: 'v0.72.0'

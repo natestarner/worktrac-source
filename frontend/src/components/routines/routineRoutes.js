@@ -10,7 +10,7 @@ export function editRoutinePath(routineId) {
   return `${ROUTINES_PATH}/${encodeURIComponent(routineId)}/edit`;
 }
 
-// A routine's report (phase 1d): times done, who, average length, each step over time.
+// A routine over time: TrendsRoutinePage, opened from the Routines tab.
 export function routineReportPath(routineId) {
   return `${ROUTINES_PATH}/${encodeURIComponent(routineId)}/report`;
 }

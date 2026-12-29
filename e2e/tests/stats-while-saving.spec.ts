@@ -95,17 +95,18 @@ test('a set is in Trends while it saves, and never drops off as History catches 
 
   await page.getByRole('link', { name: 'Trends' }).click();
   await expect(page).toHaveURL(/\/app\/trends/);
-  // Still saving, and already charted: the records table only renders for an exercise with sets.
-  await expect(page.getByText('Records · bodyweight')).toBeVisible();
+  const charted = page.locator('.trends-list').getByRole('button', { name: /^Chin-up/ });
+  // Still saving, and already charted: the list only has an exercise with sets.
+  await expect(charted).toBeVisible();
 
   const stop = await watchForEmpty(page, 'No workouts logged yet');
   const heldHistory = await landTheSaveWithHistoryHeld(page, heldSave);
-  await expect(page.getByText('Records · bodyweight')).toBeVisible();
+  await expect(charted).toBeVisible();
 
   const historyLanded = page.waitForResponse((r) => HISTORY_SYNC.test(r.url()) && r.ok());
   heldHistory.release();
   await historyLanded;
-  await expect(page.getByText('Records · bodyweight')).toBeVisible();
+  await expect(charted).toBeVisible();
 
   const { emptySeen, frames } = await stop();
   expect(frames).toBeGreaterThan(0);

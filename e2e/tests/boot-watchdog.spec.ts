@@ -52,9 +52,9 @@ test.describe('Boot watchdog', () => {
 
     // A real navigation, not a React Router one -- proven by following it through to the actual
     // login screen rather than just asserting the href.
-    await page.getByRole('link', { name: 'Go to login' }).click();
+    await page.getByRole('link', { name: 'Go to sign in' }).click();
     await expect(page).toHaveURL(/\/login/);
-    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   });
 
   // The guarantee that matters more than the diagnostic itself: capture is subordinate to the
@@ -75,6 +75,6 @@ test.describe('Boot watchdog', () => {
 
     await expect(page.getByRole('alert')).toBeVisible({ timeout: 10000 });
     await expect(page.getByText("Huddle couldn't load")).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Go to login' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Go to sign in' })).toBeVisible();
   });
 });

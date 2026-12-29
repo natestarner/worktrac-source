@@ -30,6 +30,8 @@ Narrative: `docs/marketing-site.md`. Guards: `scripts/check-marketing.sh` and `e
 | A FAQ answer or price | the page's JSON-LD (and `pricing.html`) |
 | `support.html`'s answers | Terms §5-6; its URL is in Stripe and the App Store listing |
 | `family-safety.html` | `privacy.html`'s Children section and the role ladder. **Never "only you" about sign-ins** |
+| `assets/shots/device-iphone.jpg` | `frontend/src/assets/device-iphone.jpg`, the sign-in page's phone (same file; the script saves both) |
+| `.device--iphone` in `styles.css` | `.auth-phone` in the app's `index.css` |
 | ™ to ® when it registers | the footers, Terms §14 and the email footers |
 | A CTA's `?plan=` value | `MARKETING_PLAN_INTENTS` in `RegisterPage.jsx`, or it is silently ignored |
 

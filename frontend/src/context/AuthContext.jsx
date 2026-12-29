@@ -21,9 +21,10 @@ import {
   signInWithIdToken as apiSignInWithIdToken,
 } from '../api/socialSignIn';
 import { getAuthToken, isOfflineError, setAuthToken, setUnauthorizedHandler } from '../api/client';
-import { clearVoiceRoutines, clearWatch, forgetPushRegistration } from '../lib/native';
+import { clearVoiceRoutines, clearWatch, clearWidgets, forgetPushRegistration } from '../lib/native';
 import { queryClient, resetQueryCache, clearOutboxMutations, flushOutbox } from '../lib/queryClient';
-import { clearOutbox, getOutboxScope, restoreOutbox, setOutboxScope } from '../lib/outboxPersistence';
+import { awaitNextLoginsOutbox, clearOutbox, getOutboxScope, restoreOutbox, setOutboxScope } from '../lib/outboxPersistence';
+import { showQueuedChanges } from '../lib/offlineSetEdits';
 import { clearAuthSnapshot, loadAuthSnapshot, saveAuthSnapshot } from '../lib/authSnapshot';
 import { requestPersistentStorage } from '../lib/durableStorage';
 import { markOnboardingPending } from '../lib/onboardingPending';
@@ -101,8 +102,23 @@ function adoptOutboxScope(accountId, userId) {
       // one would evict the writes the migration exists to preserve.
       || (prior.userId != null && userId != null && String(prior.userId) !== String(userId)));
   setOutboxScope({ accountId, userId });
-  if (switched) clearOutboxMutations();
+  if (switched) {
+    // They leave one at a time, and the pointer already names the new login: with two or more waiting, the
+    // ones not gone yet were saved over the new login's own queue.
+    awaitNextLoginsOutbox();
+    clearOutboxMutations();
+  }
   return switched;
+}
+
+// After adoptOutboxScope, always: also on a switch found while opening, where the new login's queue was
+// never read and their next write was saved over it.
+async function bringBackOutbox(switched) {
+  if (switched) {
+    await restoreOutbox(queryClient);
+    showQueuedChanges(queryClient);
+  }
+  flushOutbox();
 }
 
 // Turns a freshly-issued token into a verified identity, or leaves the device exactly as it was.
@@ -161,6 +177,7 @@ async function verifyNewSession(token) {
   resetQueryCache();
   clearVoiceRoutines();
   clearWatch();
+  clearWidgets();
   clearAuthSnapshot();
   return data;
 }
@@ -179,6 +196,7 @@ export function AuthProvider({ children }) {
       resetQueryCache();
       clearVoiceRoutines();
       clearWatch();
+      clearWidgets();
       clearAuthSnapshot();
       // Deliberately does NOT clear the outbox (hardening #4): a token can expire mid-offline, and a
       // queued write must survive the forced logout so it replays after the user logs back in as the
@@ -226,7 +244,7 @@ export function AuthProvider({ children }) {
           // evicted.
           identityConfirmedAtRef.current = Date.now();
           saveAuthSnapshot(data);
-          adoptOutboxScope(data.account?.id, data.user?.id);
+          bringBackOutbox(adoptOutboxScope(data.account?.id, data.user?.id));
           requestPersistentStorage();
           setState({ status: 'authenticated', offline: false, ...data });
         })
@@ -239,7 +257,7 @@ export function AuthProvider({ children }) {
           // /login.
           const snapshot = loadAuthSnapshot();
           if (isOfflineError(error) && snapshot) {
-            adoptOutboxScope(snapshot.account?.id, snapshot.user?.id);
+            bringBackOutbox(adoptOutboxScope(snapshot.account?.id, snapshot.user?.id));
             requestPersistentStorage();
             setState({ status: 'authenticated', offline: true, ...snapshot });
           } else if (isOfflineError(error)) {
@@ -357,8 +375,7 @@ export function AuthProvider({ children }) {
     // On a household SWITCH this is the whole story: the outgoing household's queued writes stay
     // on their own IndexedDB key (adoptOutboxScope flips the pointer before evicting), so they are
     // suspended rather than lost, and switching back restores them here.
-    if (switchedAccount) await restoreOutbox(queryClient);
-    flushOutbox();
+    await bringBackOutbox(switchedAccount);
     requestPersistentStorage();
     // freshLogin distinguishes an explicit, credentials-based sign-in from a silent boot/reconnect
     // reconciliation -- AppStateContext reads it to reset every person's last-open tab back to Log,
@@ -582,6 +599,7 @@ export function AuthProvider({ children }) {
     // Siri stops offering this household's routines. A no-op on the web.
     clearVoiceRoutines();
     clearWatch();
+    clearWidgets();
     clearAuthSnapshot();
     // Explicit logout DISCARDS queued writes (a different household may log in next). UserMenu warns
     // first when the outbox is non-empty, so this is a confirmed choice, not silent data loss. Both

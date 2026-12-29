@@ -1,3 +1,4 @@
+import { deviceTimeZone } from '../utils/datetime';
 import { apiClient } from './client';
 
 /**
@@ -12,7 +13,7 @@ import { apiClient } from './client';
  * opening the app and opening this screen, and the cost is one Intl lookup.
  */
 export function listRoster(weeks) {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = deviceTimeZone();
   const params = new URLSearchParams({ zone });
   if (weeks != null) params.set('weeks', String(weeks));
   return apiClient.get(`/api/account/roster?${params.toString()}`);

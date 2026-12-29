@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useAuth } from '../../context/AuthContext';
-import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
@@ -12,27 +11,31 @@ import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { routineFacts, routineMeta, routineMetaExtra, routineWho } from '../../utils/routineCard';
 import { isTimedRoutine } from '../../utils/timedSteps';
+import { routineTags } from '../../utils/workoutType';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
-import HuddleMark from '../shared/HuddleMark';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import Skeleton from '../shared/Skeleton';
-import { IconClipboardList, IconLock, IconPlay, IconShare } from '../shared/icons';
+import IconButton from '../shared/IconButton';
+import { IconClipboardList, IconEllipsis, IconLock, IconPlay, IconShare } from '../shared/icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { keepStepChoice } from '../../lib/stepChoice';
 import RoutineDrawings from './RoutineDrawings';
 import RoutineSteps from './RoutineSteps';
 import RoutineUpdateLine from './RoutineUpdate';
-import ShareSheet from './ShareSheet';
+import TypeLine from './TypeLine';
 import { ROUTINES_PATH } from './routineRoutes';
 import { useOpenBuilder } from './useOpenBuilder';
+import { useRoutineMenu } from './useRoutineMenu';
 import { useRoutineStart } from './useRoutineStart';
 
-// A routine's own page (the routines list hand-off, phase 1): up to four drawings, the name, the meta
-// line, who it comes from, then the steps as Warm-up, Workout (boxed, "Repeats 3 times") and Cool-down,
+// A routine's own page (the routines list hand-off, phase 1): up to four drawings, a line with every tag and
+// who it comes from, the name, the meta line, then the steps as Warm-up, Workout (its circuits boxed) and Cool-down,
 // in the builder's and the player's own containers.
 // A bar at the bottom holds Start and Edit (Your targets for someone following a family routine
 // somebody else manages, on a timed routine only). Someone who can only look gets no bar at all (Duet
@@ -44,28 +47,40 @@ import { useRoutineStart } from './useRoutineStart';
 // (resilience.md's register: keyed on the read's state, never on connectivity).
 //
 // Share sits at the top, for the same routines and with the same sheet as the card's ⋯ menu
-// (RoutineDto.canShare; Stop sharing is in the sheet). Nate, Dec 23.
+// (RoutineDto.canShare; Stop sharing is in the sheet). Nate, Dec 23. Beside it is that ⋯ itself, the card's
+// own menu (useRoutineMenu), so Delete is here too (Nate, 2026-12-28).
 //
-// Opened from a card on the Routines tab or the Log page; `location.state.from` names which, for the
-// back link. Back is the browser's (useGoBack), so the list comes back where it was left
+// Opened from a card on the Routines tab or the Log page, or from the routine's progress; `location.state.from`
+// names which, for the back link. Back is the browser's (useGoBack), so the list comes back where it was left
 // (routinePageNav.js).
+const BACK_TO = { log: '← Log', progress: '← Progress' };
+
 export default function RoutinePage() {
   const { routineId: idParam } = useParams();
   const location = useLocation();
-  const fromLog = location.state?.from === 'log';
-  const goBack = useGoBack(fromLog ? '/app/log' : ROUTINES_PATH);
+  const from = location.state?.from;
+  const goBack = useGoBack(from === 'log' ? '/app/log' : ROUTINES_PATH);
   const { activePersonId } = useAppState();
   const { account, people } = useAuth();
-  const { canWritePerson } = useAccountAccess();
+  const { canWritePerson, isMember } = useAccountAccess();
   const { routines, loading, unavailable, isFetching, updatedAt } = useRoutines(activePersonId);
   const { exercises: catalog } = useExercises();
   const exerciseById = useMemo(() => new Map((catalog ?? []).map((e) => [e.id, e])), [catalog]);
   const { openBuilder } = useOpenBuilder(routines);
   const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const timedPlay = useTimedPlay();
-  const { showToast } = useUI();
-  const [sharing, setSharing] = useState(false);
+  const queryClient = useQueryClient();
   const routine = routines.find((r) => String(r.id) === String(idParam)) ?? null;
+  const vocab = accountVocab(account?.vocab);
+  // A routine marked for the group that asks nobody who is doing it: with privacy on Private it starts
+  // for the person on screen alone, and nothing said why the tag was there (Duet, 2026-12-25). Only for
+  // the account holder, whose setting it is.
+  const startsForOne =
+    routine?.family === true &&
+    !isMember &&
+    account?.membersSeeEveryone === false &&
+    (people?.length ?? 0) > 1 &&
+    hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
   // The routine this phone's player already holds: the page opens it, as the card's row does, and
   // never starts it over (Duet, Dec 16).
   const inPlayer =
@@ -73,6 +88,24 @@ export default function RoutinePage() {
     timedPlay.run != null &&
     String(timedPlay.run.routineId) === String(routine.id) &&
     timedPlay.includes(activePersonId);
+
+  // Once it is deleted there is no page to stay on: back to the list it was opened from, in its place.
+  // Opened from anywhere else (its progress, a shared link), Back is another page about the same routine,
+  // so it goes to Routines. Whoever left while it was being deleted stays where they went.
+  const navigate = useNavigate();
+  const onScreen = useRef(true);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
+  function leaveDeleted() {
+    if (!onScreen.current) return;
+    if (from === 'routines' || from === 'log') goBack();
+    else navigate(ROUTINES_PATH, { replace: true });
+  }
+  const { openMenu, openShare, sheets } = useRoutineMenu({ openBuilder, onDeleted: leaveDeleted });
 
   // A list scrolled down would otherwise open this page part way down it.
   useEffect(() => {
@@ -84,17 +117,22 @@ export default function RoutinePage() {
       <BackLink
         onClick={goBack}
         aside={
-          routine?.canShare === true && (
-            <OfflineDisabledWrap message="Sharing a routine needs a connection.">
-              <ForwardLink onClick={() => setSharing(true)}>
-                <IconShare size={18} />
-                {routine.shareCode ? 'Share link' : 'Share'}
-              </ForwardLink>
-            </OfflineDisabledWrap>
+          routine && (
+            <div className="routine-page-tools">
+              {routine.canShare === true && (
+                <OfflineDisabledWrap message="Sharing a routine needs a connection.">
+                  <ForwardLink onClick={() => openShare(routine)}>
+                    <IconShare size={18} />
+                    {routine.shareCode ? 'Share link' : 'Share'}
+                  </ForwardLink>
+                </OfflineDisabledWrap>
+              )}
+              <IconButton icon={IconEllipsis} label={`More: ${routine.name}`} onClick={() => openMenu(routine)} />
+            </div>
           )
         }
       >
-        {fromLog ? '← Log' : '← Routines'}
+        {BACK_TO[from] ?? '← Routines'}
       </BackLink>
       <RefreshIndicator show={isFetching && !loading} />
       <OfflineDataNotice updatedAt={updatedAt} />
@@ -124,8 +162,23 @@ export default function RoutinePage() {
           <PageBody
             routine={routine}
             exerciseById={exerciseById}
-            familyWord={capitalize(accountVocab(account?.vocab).group)}
-            notice={<RoutineUpdateLine routine={routine} personId={activePersonId} />}
+            familyWord={capitalize(vocab.group)}
+            notice={
+              <>
+                {startsForOne && (
+                  <p className="routine-page-who">
+                    Starts for one person at a time while{' '}
+                    <Link to="/app/settings/privacy" className="help-inline-link">{capitalize(vocab.member)} privacy</Link> is Private.
+                  </p>
+                )}
+                <RoutineUpdateLine routine={routine} personId={activePersonId} />
+              </>
+            }
+            onChoose={
+              canWritePerson(activePersonId)
+                ? (step, exercise) => keepStepChoice(queryClient, { personId: activePersonId, routineId: routine.id, stepId: step.id, exercise })
+                : null
+            }
           />
           <PageBar
             routine={routine}
@@ -139,16 +192,7 @@ export default function RoutinePage() {
           />
         </>
       )}
-      {sharing && routine && (
-        <ShareSheet
-          routine={routine}
-          personId={activePersonId}
-          onClose={(how) => {
-            setSharing(false);
-            if (how === 'stopped') showToast('Link turned off.');
-          }}
-        />
-      )}
+      {sheets}
       {whoSheet}
     </div>
   );
@@ -156,14 +200,14 @@ export default function RoutinePage() {
 
 // Exported for the shared routine page (SharedRoutinePage), which draws the same body with "Shared by
 // Pat S." in the who line.
-export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null }) {
-  const timed = isTimedRoutine(routine);
+export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null, onChoose = null }) {
+  const tags = routineTags(routine, (id) => exerciseById?.get(id));
   const who = sharedBy ? `Shared by ${sharedBy}` : routineWho(routine);
 
   if (cover) {
     // A shared link's page (Duet loop 4), on the dark brand cover (Duet loop 5, N12, option 3): cream
-    // drawing tiles, the name, who it is by (Huddle's own mark for Huddle's routines), and one plain
-    // facts line with the length in amber, no pill shapes. The steps are the routine page's own.
+    // drawing tiles, what kind of workout it is and who it is by, the name, and one plain facts line with
+    // the length in amber, no pill shapes. The steps are the routine page's own.
     const facts = routineFacts(routine, exerciseById, { full: true });
     const byHuddle = (sharedBy ?? '').trim().toLowerCase() === 'huddle';
     return (
@@ -175,24 +219,16 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
               <RoutineDrawings routine={routine} exerciseById={exerciseById} limit={4} />
             </div>
           )}
-          <h1 className="routine-page-title shared-cover-title">{routine.name}</h1>
-          {who && (
-            <div className="shared-by">
-              {byHuddle ? (
-                <HuddleMark size={18} hairline="transparent" />
-              ) : (
-                <span className="shared-by-initial" aria-hidden="true">{(sharedBy ?? '?').charAt(0)}</span>
-              )}
-              {/* Its own element, so the words are one text ("Shared by Pat"), not "PShared by Pat". */}
-              <span>{byHuddle ? 'By Huddle' : who}</span>
-            </div>
-          )}
+          <div className="shared-cover-head">
+            <TypeLine className="type-line--cover" tags={tags} others={[byHuddle ? 'By Huddle' : who]} />
+            <h1 className="routine-page-title shared-cover-title">{routine.name}</h1>
+          </div>
           <p className="shared-cover-facts">
             <span className="shared-cover-lead">{facts.lead}</span>
             {facts.rest.map((fact) => ` · ${fact}`).join('')}
           </p>
         </div>
-        <RoutineSteps routine={routine} exerciseById={exerciseById} />
+        <RoutineSteps routine={routine} exerciseById={exerciseById} shared />
       </>
     );
   }
@@ -207,17 +243,17 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
           <RoutineDrawings routine={routine} exerciseById={exerciseById} limit={4} />
         </div>
       )}
+      <TypeLine
+        className="type-line--page"
+        tags={tags}
+        others={[routine.family === true && familyWord, ...(who?.split(' · ') ?? []), routine.shareCode && 'Shared']}
+      />
       <h1 className="routine-page-title">{routine.name}</h1>
-      <div className="routine-card-tags">
-        {routine.family === true && <span className="routine-tag">{familyWord}</span>}
-        <span className="routine-tag">{timed ? 'Timed' : 'Self-paced'}</span>
-      </div>
       <div className="routine-page-meta">{routineMeta(routine)}</div>
       {/* The untimed steps and rests until ready, on a smaller second line (N22). */}
       {extra && <div className="routine-page-meta-extra">{extra}</div>}
-      {who && <div className="routine-page-who">{who}</div>}
       {notice}
-      <RoutineSteps routine={routine} exerciseById={exerciseById} />
+      <RoutineSteps routine={routine} exerciseById={exerciseById} onChoose={onChoose} />
     </>
   );
 }

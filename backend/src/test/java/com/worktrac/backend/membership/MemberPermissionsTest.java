@@ -342,6 +342,40 @@ class MemberPermissionsTest extends AbstractIntegrationTest {
             assertThat(catalogueNames(memberToken)).contains("Rehab -- post-op shoulder");
         }
 
+        // A trainer gives Marcus a routine holding another client's exercise. His catalogue leaves it out,
+        // so the person's own list is the only thing that can tell the app what the step is: without the
+        // row, tapping the step opens nothing. It is marked, not starred, so the Log page doesn't show it.
+        @Test
+        void aRoutinesExerciseFromAnotherClientStillReachesThem() throws Exception {
+            setVisibility(false);
+            long theirs = json(mockMvc.perform(post("/api/exercises")
+                    .header("Authorization", bearer(memberToken))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("name", "Band Walk")))))
+                    .get("id").asLong();
+            String marcusToken = memberTokenForNewPerson("Marcus");
+            long marcus = json(mockMvc.perform(get("/api/auth/me").header("Authorization", bearer(marcusToken))))
+                    .get("people").get(0).get("id").asLong();
+            mockMvc.perform(post("/api/people/" + marcus + "/routines")
+                            .header("Authorization", bearer(ownerToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(
+                                    Map.of("name", "Hips", "exercises", List.of(Map.of("exerciseId", theirs))))))
+                    .andExpect(status().isOk());
+
+            assertThat(catalogueNames(marcusToken)).doesNotContain("Band Walk");
+            JsonNode his = json(mockMvc.perform(get("/api/people/" + marcus + "/exercises")
+                    .header("Authorization", bearer(marcusToken))));
+            assertThat(his).hasSize(1);
+            assertThat(his.get(0).get("id").asLong()).isEqualTo(theirs);
+            assertThat(his.get(0).get("onlyInRoutines").asBoolean()).isTrue();
+            assertThat(his.get(0).get("isFavorite").asBoolean()).isFalse();
+
+            // The trainer has the whole catalogue, so their view of him needs no such row.
+            assertThat(json(mockMvc.perform(get("/api/people/" + marcus + "/exercises")
+                    .header("Authorization", bearer(ownerToken))))).isEmpty();
+        }
+
         // With visibility ON -- every family account, by construction -- nothing changes. The
         // shared catalogue is the whole point of a household, and this is what stops the Pro filter
         // leaking into the tier it was never meant to touch.
@@ -383,7 +417,7 @@ class MemberPermissionsTest extends AbstractIntegrationTest {
         }
 
         @Test
-        void theOwnersTagsStayVisibleToAPrivateMember() throws Exception {
+        void theOwnersTagsAreListedForAPrivateMemberOnceTheyAreOnTheirThings() throws Exception {
             setVisibility(false);
 
             mockMvc.perform(post("/api/tags")
@@ -392,7 +426,33 @@ class MemberPermissionsTest extends AbstractIntegrationTest {
                             .content(objectMapper.writeValueAsString(Map.of("name", "Week 1 block"))))
                     .andExpect(status().isOk());
 
-            assertThat(tagNames(memberToken)).contains("Week 1 block");
+            assertThat(tagNames(ownerToken)).contains("Week 1 block");
+            assertThat(tagNames(memberToken)).doesNotContain("Week 1 block");
+
+            // Typed by the member themselves: saved like any other, and theirs to see from then on.
+            long exerciseId = json(mockMvc.perform(get("/api/exercises").header("Authorization", bearer(memberToken))))
+                    .get(0).get("id").asLong();
+            JsonNode saved = json(mockMvc.perform(put("/api/people/" + memberPersonId + "/exercises/" + exerciseId + "/tags")
+                            .header("Authorization", bearer(memberToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("tags", List.of("week 1 block", "Mine")))))
+                    .andExpect(status().isOk()));
+            assertThat(saved.get("tags")).hasSize(2);
+            saved.get("tags").forEach(tag -> assertThat(tag.get("deletable").asBoolean()).isFalse());
+            assertThat(tagNames(memberToken)).containsExactlyInAnyOrder("Mine", "Week 1 block");
+            assertThat(tagNames(memberTokenForNewPerson("Imogen"))).isEmpty();
+        }
+
+        // Where everyone sees everyone the list is the household's, as it always was.
+        @Test
+        void aFamilysTagListIsShared() throws Exception {
+            setVisibility(true);
+            mockMvc.perform(post("/api/tags")
+                            .header("Authorization", bearer(ownerToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("name", "Garage days"))))
+                    .andExpect(status().isOk());
+            assertThat(tagNames(memberToken)).contains("Garage days");
         }
 
         private List<String> tagNames(String token) throws Exception {

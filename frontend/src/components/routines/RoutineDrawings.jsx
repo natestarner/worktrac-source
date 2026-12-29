@@ -6,7 +6,7 @@ import { IconRepeat } from '../shared/icons';
 import { drawingGroups, drawingsLabel, initialsOf } from '../../utils/routineCard';
 
 // A routine's exercises as drawings, in play order, once each (the routines list hand-off). Warm-up and
-// cool-down sit apart with a gap; a Workout that repeats has the builder's orange line under it, broken
+// cool-down sit apart with a gap; what goes around has the builder's orange line under it, broken
 // in the middle by a repeat icon and the count (Duet loop 5, N3). More than fit scroll sideways and fade at the right edge, never "+N" (Nate).
 //
 // Every square is cream in both themes (--exercise-art-ground, like ExerciseThumb), so a drawing never
@@ -68,7 +68,7 @@ export default function RoutineDrawings({ routine, exerciseById, onOpen, limit =
       <div ref={scrollRef} className={`routine-drawings-scroll${repeats ? ' routine-drawings-scroll--repeats' : ''}`}>
         {groups.map((group) => (
           <span
-            key={group.section}
+            key={group.key}
             ref={group.repeats ? repeatsRef : undefined}
             className={`routine-drawings-group${group.repeats ? ' routine-drawings-group--repeats' : ''}`}
             aria-hidden="true"
@@ -78,8 +78,7 @@ export default function RoutineDrawings({ routine, exerciseById, onOpen, limit =
             ))}
             {group.repeats && (
               <b className="routine-drawings-times">
-                <IconRepeat size={12} />
-                {group.repeats}
+                <IconRepeat size={12} />×{group.repeats}
               </b>
             )}
           </span>

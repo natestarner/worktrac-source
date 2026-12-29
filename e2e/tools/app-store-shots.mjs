@@ -142,7 +142,7 @@ async function capture(device) {
   // By label, as tests/support/auth.ts#loginAs signs in: the fields lost their placeholders.
   await page.getByLabel('Email', { exact: true }).fill(EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.waitForURL(/\/app\//, { timeout: 60_000 });
   await settle();
 
@@ -156,26 +156,22 @@ async function capture(device) {
   await page.getByRole('button', { name: 'Show a female body' }).click();
   await page.keyboard.press('Escape');
   await tab('Trends');
-  await page.locator('select').last().selectOption({ label: 'Barbell Back Squat' });
-  if (device.startsWith('iphone')) {
-    await park(page.getByText(/^Exercise progress/).first(), 12, { card: true });
-    await shot('03-progress-chart');
-    await page.evaluate(() => window.scrollTo(0, 0));
-    // Below the summary cards: a Tuesday-morning "0 workouts, -4 vs last week" is no pitch, and
-    // neither is the Volume card once the seeded weeks age (2026-11-09: "-20% vs last month").
-    await park(page.getByText(/^Consistency/).first(), 12, { card: true });
-  } else {
-    // The iPad lays Streak, This week and Volume out as one row, and the page is too short to park
-    // the progress chart at the top -- so one Trends shot, from the heatmap down: the weekly bars
-    // and the squat chart both fit under it.
-    await park(page.getByText(/^Consistency/).first(), 12, { card: true });
-  }
+  // Trends opens on its chart, so the shot is the top of the page: the number, the bars and the tiles.
   await shot('04-trends-overview');
+  if (device.startsWith('iphone')) {
+    await page.locator('.trends-list').getByRole('button', { name: /^Barbell Back Squat/ }).click();
+    await settle();
+    await shot('03-progress-chart');
+    await page.goBack();
+    await settle();
+  }
 
   // The muscle map: the bodies shaded by sets, with the per-muscle readout beside or under them.
   // Shows the drawings only while the account's muscle highlighter is on (off by default; the
   // demo household has it on since 2026-11-09) -- off, the card holds a "turned off" note instead.
-  await park(page.getByText(/^Muscles worked/).first(), 12, { card: true });
+  // Below the period control too, which stays in view under the header on Trends.
+  const period = await page.locator('.period-toggle').evaluate((el) => el.getBoundingClientRect().height);
+  await park(page.getByText(/^Muscles worked/).first(), period + 12, { card: true });
   await shot('08-muscles');
 
   await person('Alex');

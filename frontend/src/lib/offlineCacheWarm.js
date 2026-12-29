@@ -2,12 +2,13 @@ import { onlineManager } from '@tanstack/react-query';
 import { queryKeys } from '../api/queryKeys';
 import { listExercises, listPersonExercises } from '../api/exercises';
 import { listTags } from '../api/tags';
-import { listRoutines } from '../api/routines';
 import { getGallery } from '../api/shared';
 import { getHistory, getHistoryWindow } from '../api/sessions';
 import { refreshHistory, scopedHistoryRefreshInFlight } from './queryClient';
 import { fetchLiveSession } from './liveSession';
+import { fetchRoutines } from './routineList';
 import { listRoster } from '../api/roster';
+import { listBodyWeights } from '../api/bodyWeights';
 
 // How fresh a warmed entry needs to be before prefetchQuery bothers refetching it -- kept short
 // (not the global 60s default) so the periodic re-run in useOfflineCacheWarming.js actually
@@ -52,15 +53,17 @@ const WARM_STALE_TIME = 30 * 1000;
 //   - exercises, personExercises -- insertOptimisticExercise (AddEditExerciseModal) puts a temp
 //                       exercise in both while its create is still queued in the outbox.
 //   - liveSession    -- EndWorkoutSheet optimistically nulls it on end-workout.
-function personWarmTargets(queryClient, personId) {
+function personWarmTargets(queryClient, { id: personId, bodyWeightOn }) {
   return [
     { queryKey: queryKeys.liveSession(personId), queryFn: () => fetchLiveSession(queryClient, personId) },
     { queryKey: queryKeys.personExercises(personId), queryFn: () => listPersonExercises(personId) },
-    { queryKey: queryKeys.routines(personId), queryFn: () => listRoutines(personId), refreshAfterRestore: true },
+    { queryKey: queryKeys.routines(personId), queryFn: () => fetchRoutines(queryClient, personId), refreshAfterRestore: true },
     // Refreshed through refreshHistory, like every other History refresh, never a bare prefetch --
     // see warmOfflineCache below.
     { queryKey: queryKeys.history(personId), historyOf: personId, refreshAfterRestore: true },
     { queryKey: queryKeys.historyWindow(personId), queryFn: () => getHistoryWindow(personId), refreshAfterRestore: true },
+    // Never holds an unsent weight: the page reads those from the queue (lib/bodyWeights.js).
+    ...(bodyWeightOn ? [{ queryKey: queryKeys.bodyWeights(personId), queryFn: () => listBodyWeights(personId), refreshAfterRestore: true }] : []),
   ];
 }
 
@@ -155,7 +158,7 @@ export async function warmOfflineCache(
     // reads rather than a sibling key nothing observes.
     { queryKey: queryKeys.roster(undefined), queryFn: () => listRoster() },
     ...peopleToWarm(people, { selfPersonId, activePersonId })
-      .flatMap((person) => personWarmTargets(queryClient, person.id)),
+      .flatMap((person) => personWarmTargets(queryClient, person)),
   ];
 
   await Promise.allSettled(

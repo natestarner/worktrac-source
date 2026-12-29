@@ -14,10 +14,10 @@
 
 import { REST_CEILING_SECONDS } from '../../utils/restTarget';
 import { formatRestTime } from '../../utils/datetime';
-import { REVIEW, SEGMENT, catchUp, idleSince, IDLE_END_MS, partsOf, viewOf } from '../../utils/timedPlay';
+import { REVIEW, SEGMENT, catchUp, currentPeople, idleSince, IDLE_END_MS, partsOf, viewOf } from '../../utils/timedPlay';
 import { formatTime } from '../../utils/datetime';
 import { PLAY_PATH } from './playRoutes';
-import { clockText, nowTitle, placeText, stepLengthText, stepLine, targetText } from './playText';
+import { clockText, nowTitle, placeShort, stepLengthText, stepLine, targetText } from './playText';
 
 // The page moves the run on up to a quarter second after a step ends, and the card hears of it a moment
 // later. Going stale at the exact end would flash "Open Huddle" on every step change on an awake phone.
@@ -50,13 +50,13 @@ function partsBar(run) {
   ]);
 }
 
-function reviewContent(run) {
+function reviewContent(run, time = formatTime(new Date(run.endedAt).toISOString())) {
   return {
     key: `run-${run.key}`,
     kind: 'review',
     path: PLAY_PATH,
     title: cut(run.routineName ?? 'Routine'),
-    detail: `${run.finished ? 'Finished' : 'Ended'} ${formatTime(new Date(run.endedAt).toISOString())} \u00b7 not saved yet`,
+    detail: `${run.finished ? 'Finished' : 'Ended'} ${time} \u00b7 not saved yet`,
   };
 }
 
@@ -98,7 +98,7 @@ export function routineContent(run, { nameOf = () => null, following = false } =
     kind: 'routine',
     path: PLAY_PATH,
     title: cut(title),
-    detail: line(lead, who || placeText(view), next),
+    detail: line(lead, who || placeShort(view), next),
     parts: partsBar(run),
     startAt,
     ...(endAt == null ? {} : { endAt }),
@@ -123,6 +123,34 @@ export function routineCardsAhead(run, options) {
     ahead.push({ at, content: routineContent(current, options) });
   }
   return ahead;
+}
+
+// Where the native side writes the time of day a routine ended (routineCards).
+export const CARD_TIME = '{time}';
+
+/**
+ * This file's card for every part of the routine, for a tap that comes from the Apple Watch while this page is
+ * frozen. The tap says which part, when it began and whether it is paused; the native side sets those times on
+ * that part's card (ios/App/App/WatchCard.swift) and walks on from there, as routineCardsAhead does here. So the
+ * Lock Screen says after a tap on the Watch what it says after the same tap on this phone, in the same words.
+ * `base` is the moment every card here is written for.
+ *
+ * Null when the Watch can't move the run (utils/watchTimed.js#isTheirsAlone): several people, a phone following
+ * someone else's, or its review.
+ */
+export function routineCards(run, { following = false } = {}) {
+  if (!run || run.status === REVIEW || following || run.people.length !== 1 || currentPeople(run).length !== 1) return null;
+  const base = run.startedAt;
+  const card = (seg, more) => routineContent({ ...run, seg, segStartedAt: base, lastActionAt: base, extra: 0, pausedAt: null, ...more });
+  return {
+    runKey: run.people[0].runKey,
+    // A tap from before this one is not news (isOlder).
+    actedAt: run.lastActionAt ?? run.startedAt,
+    base,
+    parts: Array.from({ length: viewOf(run, base).segmentCount }, (_, seg) => ({ run: card(seg), paused: card(seg, { pausedAt: base }) })),
+    finished: reviewContent({ ...run, finished: true }, CARD_TIME),
+    ended: reviewContent({ ...run, finished: false }, CARD_TIME),
+  };
 }
 
 // How long a workout outlives the last thing it was needed for. After the routine's end, long enough to

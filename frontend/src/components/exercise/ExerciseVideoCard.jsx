@@ -18,15 +18,18 @@ import SectionLabel from '../shared/SectionLabel';
 // offline there is nothing to show but its error screen, and a play button that leads there reads
 // as broken. useOnlineStatus (never lie-fi) is the deliberate signal: under lie-fi YouTube itself
 // may still answer, so the button stays. The attribution and the YouTube link are shown either way.
-export default function ExerciseVideoCard({ video, exerciseName }) {
+//
+// `compact` is one line until it plays, for the sheet that has the plates under it.
+export default function ExerciseVideoCard({ video, exerciseName, compact = false }) {
   const online = useOnlineStatus();
   const [playing, setPlaying] = useState(false);
   if (!video) return null;
 
+  const line = compact && !(online && playing);
   return (
     <section className="exercise-video" aria-label="How-to video">
       <SectionLabel as="h3">How to do it</SectionLabel>
-      <div className="exercise-video-frame">
+      <div className={`exercise-video-frame${line ? ' exercise-video-frame--line' : ''}`}>
         {!online ? (
           <p className="exercise-video-offline">The video needs a connection.</p>
         ) : playing ? (
@@ -39,7 +42,7 @@ export default function ExerciseVideoCard({ video, exerciseName }) {
         ) : (
           <button type="button" className="exercise-video-play pressable" onClick={() => setPlaying(true)}>
             <span className="exercise-video-play-icon">
-              <IconPlay size={28} />
+              <IconPlay size={line ? 18 : 28} />
             </span>
             Play the video
           </button>

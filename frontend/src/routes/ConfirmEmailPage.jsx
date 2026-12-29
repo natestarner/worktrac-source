@@ -8,8 +8,9 @@ import Spinner from '../components/shared/Spinner';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
 import SigningInOverlay from '../components/auth/SigningInOverlay';
 import { useSigningIn } from '../components/auth/useSigningIn';
-import { CODE_LENGTH, codeFromInput } from '../utils/verificationCode';
-import PasteCodeButton from '../components/auth/PasteCodeButton';
+import { CODE_LENGTH } from '../utils/verificationCode';
+import CodeInput from '../components/auth/CodeInput';
+import AuthScene from '../components/auth/AuthScene';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -57,8 +58,8 @@ export default function ConfirmEmailPage() {
   const [justSent, setJustSent] = useState(false);
   const codeInputRef = useRef(null);
   const formRef = useRef(null);
-  // The sixth digit submits, however it arrived: typed, iOS's one-time-code suggestion, or Paste
-  // code (1.5 test pass: nothing happened until Confirm was tapped). Only on REACHING six -- an edit
+  // The sixth digit submits, however it arrived: typed, iOS's one-time-code suggestion, or
+  // pasted (1.5 test pass: nothing happened until Confirm was tapped). Only on REACHING six -- an edit
   // inside a full code does not re-submit -- and never while a confirm is already running.
   // requestSubmit() is the form's own submit, so handleSubmit and its validation run as for a tap.
   const previousCodeLength = useRef(code.length);
@@ -161,15 +162,9 @@ export default function ConfirmEmailPage() {
     <main
       // .code-screen: centred on a desktop, held at the top on a phone, so the keyboard opening
       // cannot move the box being typed into (index.css).
-      className="code-screen"
-      style={{
-        minHeight: 'var(--viewport-min-height)',
-        display: 'flex',
-        justifyContent: 'center',
-        background: 'var(--color-bg)',
-        padding: 'var(--space-6)',
-      }}
+      className="auth-page code-screen"
     >
+      <AuthScene />
       {submitting && (
         // A Pro arrival's account is an "Account", like RegisterPage's and SocialSignIn's wording.
         <SigningInOverlay
@@ -180,15 +175,7 @@ export default function ConfirmEmailPage() {
       <form
         ref={formRef}
         onSubmit={handleSubmit}
-        style={{
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-xl)',
-          padding: 'var(--space-10) var(--space-8)',
-          width: 380,
-          maxWidth: '100%',
-          boxShadow: 'var(--shadow-2), var(--elevation-hairline)',
-        }}
+        className="auth-card auth-card--narrow"
       >
         <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 'var(--weight-bold)', margin: '0 0 var(--space-1)', textAlign: 'center' }}>Check your email</h1>
         <title>Check your email · Huddle</title>
@@ -203,39 +190,19 @@ export default function ConfirmEmailPage() {
         )}
 
         <label htmlFor="verification-code" style={labelStyle}>Verification code</label>
-        <input
+        <CodeInput
           autoFocus
           ref={codeInputRef}
           id="verification-code"
-          name="one-time-code"
-          autoComplete="one-time-code"
-          inputMode="numeric"
-          // No maxLength: it would cut a paste before the digits are pulled out (utils/verificationCode.js).
-          // No placeholder: "123456" read as a real code (1.5 test pass), and the label names the field.
           value={code}
-          onChange={(e) => {
-            setCode(codeFromInput(e.target.value));
+          onChange={(next) => {
+            setCode(next);
             if (codeError) setCodeError(false);
           }}
-          className={`input ${codeError ? 'input-invalid' : ''}`}
-          style={{
-            ...inputStyle,
-            textAlign: 'center',
-            // Deliberate one-off, outside the type scale: a 6-digit code read back off a
-            // phone is the whole job of this screen, and the tracking below only works at
-            // a display size. --text-2xl would overflow the 380px card at this tracking.
-            fontSize: 24,
-            letterSpacing: '0.3em',
-          }}
+          invalid={codeError}
+          style={inputStyle}
         />
         {codeError && <div style={fieldErrorStyle}>Enter the 6-digit code.</div>}
-        <PasteCodeButton
-          disabled={submitting}
-          onCode={(pasted) => {
-            setCode(pasted);
-            setCodeError(false);
-          }}
-        />
 
         {/* No spinner of its own: the overlay covers the screen while this is disabled. */}
         <button type="submit" disabled={submitting} className="btn btn-primary btn-lg btn-full pressable" style={primaryButtonStyle}>

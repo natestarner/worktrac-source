@@ -31,9 +31,9 @@ function routinesTab(page: Page) {
   return page.getByLabel('Sections').getByRole('link', { name: 'Routines' });
 }
 
-// The Family tag on one routine's card.
+// The word Family on one routine's card.
 function familyTagOn(page: Page, name: string) {
-  return routineCard(page, name).locator('.routine-tag', { hasText: 'Family' });
+  return routineCard(page, name).locator('.type-line-other', { hasText: 'Family' });
 }
 
 // The routine cards' names, in the order drawn. Polled by callers: a saved order refetches, so the
@@ -105,10 +105,10 @@ test.describe('Family routines', () => {
     await expect(page.getByText('Family Night', { exact: true })).toBeVisible();
     await expect(familyTagOn(page, 'Family Night')).toBeVisible();
     await expect(page.getByText('Managed by Nate', { exact: true })).toBeVisible();
-    // Its ⋯ offers Copy to… and See report, never Edit or Delete. Sam's targets are
+    // Its ⋯ offers Copy to… and View progress, never Edit or Delete. Sam's targets are
     // Sam's own, so Set targets is there.
     const menu = await openRoutineMenu(page, 'Family Night');
-    await expect(routineMenuItem(menu, 'See report')).toBeVisible();
+    await expect(routineMenuItem(menu, 'View progress')).toBeVisible();
     await expect(routineMenuItem(menu, 'Edit')).toHaveCount(0);
     await expect(routineMenuItem(menu, 'Delete')).toHaveCount(0);
     await expect(routineMenuItem(menu, 'Set targets')).toBeVisible();
@@ -212,14 +212,21 @@ test.describe('Family routines', () => {
     await expect(ask.getByRole('checkbox', { name: 'Nate' })).toBeChecked();
     await expect(ask.getByRole('checkbox', { name: 'Lily' })).toBeChecked();
     await expect(ask.getByRole('checkbox', { name: 'Sam' })).not.toBeChecked();
+    // Everyone is the rows' own state: a dash for some of them, and one tap ticks the rest.
+    const all = ask.getByRole('checkbox', { name: 'Everyone' });
+    await expect(all).toBeChecked({ indeterminate: true });
+    await all.click();
+    await expect(ask.getByRole('checkbox', { name: 'Sam' })).toBeChecked();
+    await expect(ask.getByRole('button', { name: 'Start for 3' })).toBeVisible();
+    await ask.getByRole('checkbox', { name: 'Sam' }).uncheck();
     // Both are still partway through it, and starting begins it again for them.
     await expect(ask.getByText('Partway through this one. Starting begins it again.', { exact: true })).toHaveCount(2);
     await page.keyboard.press('Escape');
     await expect(ask).toBeHidden();
 
-    // Its report says who else did it and who hasn't: "Not done yet" used to be all a trainer saw
+    // Its page says who else did it and who hasn't: "Not done yet" used to be all a trainer saw
     // about a routine a client had done (Duet, 2026-12-25).
-    await routineMenuItem(await openRoutineMenu(page, 'Family Night'), 'See report').click();
+    await routineMenuItem(await openRoutineMenu(page, 'Family Night'), 'View progress').click();
     const others = page.getByRole('region', { name: 'Who has it' });
     await expect(others.getByRole('listitem').filter({ hasText: 'Lily' })).toContainText(/Today · 1 of 1 exercise/);
     await expect(others.getByRole('listitem').filter({ hasText: 'Sam' })).toContainText('Not done yet');

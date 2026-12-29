@@ -58,11 +58,9 @@ jobs:
   ios-simulator:
     needs: [changed]
     if: needs.changed.outputs.run == 'true'
-    # Intel: slower (43 minutes, against about 25), but it starts within a minute. On 2026-12-24 the Apple chip
-    # ones went to other people for hours, and GitHub drops a job that waits 15 minutes.
-    # It also carries its own Java, which the Apple chip image downloads from Adoptium (offline that day after
-    # a security incident).
-    runs-on: macos-26-intel
+    # The only standard GitHub Mac with Xcode 27 (it doesn't run on Intel). GitHub can run short of them and
+    # drops a job that waits 15 minutes: "cancelled" with no steps is that, not the app. Re-run it.
+    runs-on: xcode-27
     timeout-minutes: 75
     defaults:
       run:
@@ -77,6 +75,12 @@ jobs:
       - name: iPad -- boot, launch, screenshot
         run: bash scripts/ios-simulator-smoke.sh build/Build/Products/Debug-iphonesimulator/App.app mobile-ci-out iPad
 
+      # On the iPad just used: an iPhone's first boot took 7 of its 8 minutes, and it drew nothing (2026-12-27).
+      - name: Widgets -- a picture of each
+        continue-on-error: true
+        timeout-minutes: 8
+        run: bash ../scripts/widget-pictures.sh build/Build/Products/Debug-iphonesimulator/App.app mobile-ci-out/widgets
+
       # The iPhone's screenshots are taken here too, in the same boot, rather than in one of their own.
       - name: iPhone -- screenshot, and the app starts (reaches the login screen)
         env:
@@ -86,8 +90,23 @@ jobs:
       # Pictures to look at, not a check: a runner with no Watch simulator must not hold the iPhone app back.
       - name: Apple Watch -- a picture of every screen
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 12
         run: bash ../scripts/watch-screens.sh build/Build/Products/Debug-iphonesimulator/App.app/Watch/HuddleWatch.app mobile-ci-out/Watch
+
+      # Every drawing was the dumbbell on the Watch through 2.4: the line above said so, and nothing read it.
+      - name: Apple Watch -- every exercise drawing opens
+        run: |
+          said="$(grep -h '^DRAWINGS' mobile-ci-out/Watch/drawings.txt 2>/dev/null || true)"
+          [ -n "$said" ] || { echo "::warning::No Watch simulator said whether the drawings open."; exit 0; }
+          echo "$said" | cut -c1-300
+          [[ "$said" =~ ^DRAWINGS\ [1-9][0-9]*\ in\ the\ app,\ 0\ don ]] || { echo "::error::The Watch can't open its exercise drawings."; exit 1; }
+
+      # A picture too. How the app fits the folding iPhone depends on the SDK it was built with.
+      - name: iPhone Duo -- a picture of the app, folded
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: bash scripts/ios-duo-pictures.sh build/Build/Products/Debug-iphonesimulator/App.app mobile-ci-out/iPhoneDuo
 
       # Pictures and a record, not checks: a release must not stop because GitHub couldn't store them
       # (2026-12-25, after everything had passed).

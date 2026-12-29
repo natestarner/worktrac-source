@@ -1,5 +1,5 @@
 import { DISTANCE_METRICS, EXERCISE_METRICS, metricSpec } from '../trends/exerciseMetrics';
-import { comparableValue, displayWeight, distanceMeasure, speedMeasure, weightLb } from '../../utils/formulas';
+import { comparableValue, displayWeight, distanceMeasure, isAssisted, speedMeasure, weightLb } from '../../utils/formulas';
 import { formatDistance, formatPace } from '../../utils/distance';
 import { bestInUnit } from '../../utils/distancePrHint';
 import { formatRestTime } from '../../utils/datetime';
@@ -65,8 +65,8 @@ function est1rmEntry(row) {
     reps: best.reps,
     durationSeconds: isHold ? best.durationSeconds : null,
     sessionStartedAt: best.sessionStartedAt,
-    // Seconds, reps or pounds, whichever `value` is (utils/formulas.js#comparableValue).
-    volumeKind: volumeKindOf([best]),
+    // Seconds, reps, pounds or pounds of help, whichever `value` is (utils/formulas.js#comparableValue).
+    volumeKind: isAssisted(best) ? ASSISTED_KIND : volumeKindOf([best]),
   };
 }
 
@@ -84,6 +84,8 @@ function distanceEntry(row, key) {
 
 // A distance is no more or less than a number of pounds, so it ranks among its own (prSort.js).
 export const DISTANCE_KIND = 'distance';
+// Nor is help from an assisted machine, where less is better.
+export const ASSISTED_KIND = 'assisted';
 
 // The one normalized shape the row renders and the sort ranks, whichever measure is selected.
 // Returns null when the measure means nothing for this exercise -- never a zero. A null here is
@@ -97,6 +99,8 @@ export function measureEntry(row, measure) {
   const key = resolvePrMeasure(measure);
   if (key === 'est1rm') return est1rmEntry(row);
   if (DISTANCE_VALUE[key]) return distanceEntry(row, key);
+  // More help makes more reps easy, so its total is no record (utils/sessionVolume.js#canTakeVolumeRecord).
+  if (key === 'sessionVolume' && isAssisted(row?.best)) return null;
   const entry = row?.measures?.[key];
   if (!entry || entry.value == null) return null;
   return {
@@ -108,7 +112,7 @@ export function measureEntry(row, measure) {
     // The work behind a SESSION-level record, collapsed into runs server-side. Absent on a
     // set-level measure (which names its own set) and absent on any row restored from a query
     // cache written before this shipped -- hence the same optional chaining as everything else
-    // here, and the 'One session' fallback in formatPrMeasure.
+    // here, and the 'One workout' fallback in formatPrMeasure.
     sets: entry.sets ?? null,
     setCount: entry.setCount ?? 0,
     // Session volume is in the exercise's own unit (utils/sessionVolume.js), so the value is only
@@ -172,6 +176,7 @@ export function formatPrBreakdown(entry, defaultUnit, { limit = Infinity } = {})
 // hover-only text: this app is used on an iPad mid-workout, where hover does not exist.
 export function measureUnavailableCaption(row) {
   if (row?.durationTracked) return 'Time exercise';
+  if (isAssisted(row?.best)) return 'Assisted';
   if (row?.bodyweightOnly) return 'Bodyweight';
   return 'Not recorded';
 }
@@ -200,6 +205,7 @@ export function measureFallback(row, defaultUnit, distanceStyle) {
 export function measureUnavailableTitle(row, measure) {
   const spec = prMeasureSpec(measure);
   if (row?.durationTracked) return `A Time exercise has no ${spec.label.toLowerCase()}.`;
+  if (isAssisted(row?.best)) return `An assisted exercise has no ${spec.label.toLowerCase()}.`;
   if (row?.bodyweightOnly) return `A bodyweight exercise has no ${spec.label.toLowerCase()}.`;
   return `No ${spec.label.toLowerCase()} recorded for this exercise.`;
 }
@@ -239,6 +245,11 @@ export function formatPrMeasure(entry, measure, row, defaultUnit, distanceStyle)
         caption: entry.weightLb > 0 ? `Longest time at ${w(entry.weightLb)} ${defaultUnit}` : 'Longest time',
       };
     }
+    if (entry.volumeKind === ASSISTED_KIND) {
+      return entry.weightLb === 0
+        ? { value: `${entry.reps} reps`, caption: 'No help' }
+        : { value: `${w(entry.weightLb)} ${defaultUnit}`, caption: `of help × ${entry.reps}` };
+    }
     if (entry.weightLb === 0) {
       return { value: `${entry.reps} reps`, caption: 'Bodyweight' };
     }
@@ -248,13 +259,13 @@ export function formatPrMeasure(entry, measure, row, defaultUnit, distanceStyle)
     };
   }
 
-  // 'One session' is the FALLBACK, not the answer. It is what a row restored from a query cache
+  // 'One workout' is the FALLBACK, not the answer. It is what a row restored from a query cache
   // written before the breakdown shipped degrades to (resilience.md axis D), and what an
   // impossible empty session would produce. When the work is known, showing it is the point: a
   // volume record with no detail is unreadable, and unreadable is what let ten junk sets of an
   // empty bar look identical to a genuine heavy day.
   if (key === 'totalReps') {
-    return { value: `${entry.value} reps`, caption: formatPrBreakdown(entry, defaultUnit) ?? 'One session' };
+    return { value: `${entry.value} reps`, caption: formatPrBreakdown(entry, defaultUnit) ?? 'One workout' };
   }
 
   // In the exercise's own unit -- pounds, total reps for an unloaded exercise, total time for a
@@ -263,7 +274,7 @@ export function formatPrMeasure(entry, measure, row, defaultUnit, distanceStyle)
   if (key === 'sessionVolume') {
     return {
       value: formatVolume(entry.value, entry.volumeKind ?? dtoVolumeKind(row), defaultUnit),
-      caption: formatPrBreakdown(entry, defaultUnit) ?? 'One session',
+      caption: formatPrBreakdown(entry, defaultUnit) ?? 'One workout',
     };
   }
 

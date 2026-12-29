@@ -82,6 +82,10 @@ forEachConnectivityMode<void>('History groups the routine and what was added to 
     await expect(groups.nth(0)).toContainText(PRESS);
     await expect(groups.nth(1)).toContainText('Also in this workout');
     await expect(groups.nth(1)).toContainText(SQUAT);
+    // The line beside the routine's exercises (Nate, 2026-12-28), and none beside the added one.
+    const hasLine = (el: Element) => getComputedStyle(el, '::before').width === '3px';
+    expect(await groups.nth(0).evaluate(hasLine)).toBe(true);
+    expect(await groups.nth(1).evaluate(hasLine)).toBe(false);
   },
 });
 
@@ -145,7 +149,7 @@ forEachConnectivityMode<void>('an exercise done in two routines is listed under 
   },
 });
 
-forEachConnectivityMode<void>('a discarded routine leaves no name on the workout, in every mode', {
+forEachConnectivityMode<void>('a routine ended before anything was done has no review and leaves no name on the workout, in every mode', {
   setup: async (page, request) => {
     const email = await registerHousehold(page, request, 'Hugo');
     await setEarlyAccess(request, email, 'timed_routines');
@@ -170,9 +174,9 @@ forEachConnectivityMode<void>('a discarded routine leaves no name on the workout
     const player = page.getByRole('region', { name: 'Routine player' });
     await player.getByRole('button', { name: 'End', exact: true }).click();
     await page.getByRole('dialog', { name: `End ${TIMED}?` }).getByRole('button', { name: 'End' }).click();
-    await page.getByRole('region', { name: 'Routine review' }).getByRole('button', { name: 'Discard this routine' }).click();
-    await page.getByRole('dialog', { name: 'Discard this routine?' }).getByRole('button', { name: 'Discard' }).click();
+    // Nothing to look over, so nothing to discard either.
     await expect(page).toHaveURL(/\/app\/log$/);
+    await expect(page.getByRole('region', { name: 'Routine to review' })).toHaveCount(0);
   },
 
   assert: async (page) => {

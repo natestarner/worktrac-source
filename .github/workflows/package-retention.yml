@@ -14,12 +14,31 @@ name: Package Retention — Prune old backend images
 on:
   schedule:
     - cron: '0 3 * * 0'   # Sundays 03:00 UTC -- low-traffic, well clear of any deploy window
-  workflow_dispatch: {}    # manual "run it now" from the Actions tab
+  workflow_dispatch:       # manual "run it now" from the Actions tab
+    inputs:
+      dry_run:
+        description: 'Only list what would be deleted'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
 
 jobs:
   prune-old-images:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Check the rules for what may be deleted
+        run: node --test scripts/prune-backend-images.test.mjs
+
       # ⚠️ GITHUB_TOKEN cannot delete versions of a package owned by a personal (non-org)
       # account, no matter what `permissions:` this job requests -- GitHub scopes that token to
       # the repository, and a personal account's packages are not repository-owned the way an
@@ -35,14 +54,14 @@ jobs:
       # Until that secret exists this job fails harmlessly on its own schedule -- it cannot
       # affect docker-build, promote-to-lower, or anything deploy-related, which is the whole
       # point of keeping it a separate workflow.
-      - name: Delete old worktrac-backend image versions
-        uses: actions/delete-package-versions@v5
-        with:
-          owner: ${{ github.repository_owner }}
-          package-name: 'worktrac-backend'
-          package-type: 'container'
-          min-versions-to-keep: 30
-          # Belt-and-suspenders alongside min-versions-to-keep's own recency ordering -- never
-          # let a clock skew or an unusual sort make "latest" itself the one pruned.
-          ignore-versions: '^latest$'
-          token: ${{ secrets.PACKAGE_CLEANUP_PAT }}
+      #
+      # Keeps the newest 30 releases, and whatever age they are, the images production and lower run and
+      # the one production ran before. Until 2026-12-27 this was actions/delete-package-versions, which
+      # counts every stored version (a release can be three) and knows nothing of what is deployed.
+      - name: Delete old worktrac-backend images
+        env:
+          GH_TOKEN: ${{ secrets.PACKAGE_CLEANUP_PAT }}
+          OWNER: ${{ github.repository_owner }}
+          KEEP: 30
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: node scripts/prune-backend-images.mjs

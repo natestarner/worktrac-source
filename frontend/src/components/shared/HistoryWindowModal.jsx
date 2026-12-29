@@ -64,7 +64,7 @@ export default function HistoryWindowModal({ historyWindow, onClose }) {
 
       <p style={footnoteStyle}>
         Two things that don&rsquo;t change on Free: your records are detected against your whole
-        history, so a PR you were congratulated for was a real one — and exporting all of your data
+        history, so a PR you were congratulated for was a real one, and exporting all of your data
         is free on both plans.
       </p>
 

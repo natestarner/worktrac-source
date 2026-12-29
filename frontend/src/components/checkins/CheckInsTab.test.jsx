@@ -95,7 +95,23 @@ describe('CheckInsTab', () => {
     renderTab();
 
     expect(screen.queryByText(/^note/i)).toBeNull();
-    expect(screen.getByText(/Check-ins/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /check-ins$/ })).toBeInTheDocument();
+  });
+
+  // A list asked for before the save, answering after it, left "No check-ins yet" on screen (lower, 2026-12-27).
+  it('shows the entry just saved when the first list was still loading', async () => {
+    let answerFirst;
+    listCheckIns
+      .mockImplementationOnce(() => new Promise((resolve) => { answerFirst = resolve; }))
+      .mockResolvedValue([entry({ note: 'Legs were heavy' })]);
+    renderTab();
+
+    fireEvent.change(screen.getByLabelText(/How did it go/), { target: { value: 'Legs were heavy' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
+    await waitFor(() => expect(clearCheckInDraft).toHaveBeenCalled());
+    answerFirst([]);
+
+    expect(await screen.findByText('Legs were heavy')).toBeInTheDocument();
   });
 
   it('sends a weigh-in with the unit the account is set to', async () => {
@@ -133,6 +149,8 @@ describe('CheckInsTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save check-in' }));
 
     await waitFor(() => expect(clearCheckInDraft).toHaveBeenCalled());
+    // The entry can land below the screen, so the toast is what says it worked.
+    await waitFor(() => expect(useUI().showToast).toHaveBeenCalledWith('Check-in saved'));
   });
 
   // An empty check-in records nothing, and the server refuses it with a 400 rather than letting the
@@ -181,7 +199,22 @@ describe('CheckInsTab', () => {
     expect(await screen.findByText(/only you/)).toBeInTheDocument();
   });
 
-  // Duet, 2026-12-18: the × removed a check-in on the first tap, with no undo.
+  // jsdom lays nothing out, so how tall the note is against its six lines is stated here.
+  it('cuts a long one with More, which opens it in place', async () => {
+    const heights = [
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(400),
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(120),
+    ];
+    listCheckIns.mockResolvedValue([entry({ note: 'Eight long lines about a knee' })]);
+    renderTab();
+
+    fireEvent.click(await screen.findByRole('button', { name: /^More: check-in from/ }));
+    expect(screen.getByRole('button', { name: /^Less: check-in from/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Eight long lines about a knee')).toHaveClass('is-open');
+    heights.forEach((spy) => spy.mockRestore());
+  });
+
+  // Duet, 2026-12-18: the × (now a trash) removed a check-in on the first tap, with no undo.
   it('asks before removing a check-in, and removes it only on Remove', async () => {
     const openConfirm = vi.fn();
     useUI.mockReturnValue({ showToast: vi.fn(), openConfirm });

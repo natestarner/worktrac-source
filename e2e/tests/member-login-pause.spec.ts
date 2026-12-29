@@ -210,7 +210,7 @@ test.describe('A paused member is not stuck', () => {
     await page.goto('/login');
     await page.getByLabel('Email', { exact: true }).fill(sharedEmail);
     await page.getByLabel('Password', { exact: true }).fill('password123');
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByRole('button', { name: /you.re a member/ }).click();
     await expect(page.getByText(/Your login is paused/i)).toBeVisible();
   }

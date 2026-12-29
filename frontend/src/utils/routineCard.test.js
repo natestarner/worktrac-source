@@ -28,23 +28,30 @@ describe('exerciseCount', () => {
 });
 
 describe('routineMeta', () => {
-  it('says only the count on a standard routine, never rounds (they are not played there)', () => {
-    expect(routineMeta({ rounds: 3, exercises: [step(1, 'Bench'), step(2, 'Row')] })).toBe(`2${NBSP}exercises`);
-    expect(routineMeta({ exercises: [step(1, 'Bench')] })).toBe(`1${NBSP}exercise`);
+  it('says the count and Self-paced on a standard routine, never rounds (they are not played there)', () => {
+    expect(routineMeta({ rounds: 3, exercises: [step(1, 'Bench'), step(2, 'Row')] })).toBe(`2${NBSP}exercises · Self-paced`);
+    expect(routineMeta({ exercises: [step(1, 'Bench')] })).toBe(`1${NBSP}exercise · Self-paced`);
   });
 
-  it('leads a timed routine with its length, then the count and the rounds', () => {
+  it('counts supersets and circuits in the same words, self-paced or timed (Nate, 2026-12-29)', () => {
+    const circuits = [{ id: 1, rounds: 1 }, { id: 2, rounds: 3 }, { id: 3, rounds: 2 }];
+    const exercises = [1, 2, 2, 3, 3, 3].map((circuitId, i) => step(i + 1, `E${i}`, { circuitId }));
+    expect(routineMeta({ routineType: 'standard', circuits, exercises })).toBe(`6${NBSP}exercises · Self-paced · 1${NBSP}superset · 1${NBSP}circuit`);
+    expect(routineMeta({ routineType: 'timed', circuits, exercises })).toContain(`1${NBSP}superset · 1${NBSP}circuit`);
+  });
+
+  it('leads a timed routine with its length, then Timed, the count and the rounds', () => {
     const timed = {
       routineType: 'timed',
       rounds: 3,
       exercises: [step(1, 'Run', { stepMode: 'countdown', durationSeconds: 60 })],
     };
-    expect(routineMeta(timed)).toBe(`About${NBSP}3${NBSP}min · 1${NBSP}exercise · 3${NBSP}rounds`);
+    expect(routineMeta(timed)).toBe(`About${NBSP}3${NBSP}min · Timed · 1${NBSP}exercise · 3${NBSP}rounds`);
   });
 
   it('says "All until done" when nothing counts down', () => {
     const timed = { routineType: 'timed', exercises: [step(1, 'Plank', { stepMode: 'until_done' })] };
-    expect(routineMeta(timed)).toBe(`All until done · 1${NBSP}exercise`);
+    expect(routineMeta(timed)).toBe(`All until done · Timed · 1${NBSP}exercise`);
   });
 });
 
@@ -63,6 +70,14 @@ describe('routineWho', () => {
     expect(routineWho({ family: true, managedByName: 'Nate', managedByYou: true })).toBeNull();
     // A list cached before managedByYou existed shows the name it always showed.
     expect(routineWho({ family: true, managedByName: 'Nate' })).toBe('Managed by Nate');
+  });
+
+  it('still says where a routine came from once it is a family one', () => {
+    const added = { sourceName: 'Huddle', managedByName: 'Nate' };
+    expect(routineWho(added)).toBe('From Huddle · your copy');
+    expect(routineWho({ ...added, family: true, managedByYou: true })).toBe('From Huddle');
+    expect(routineWho({ ...added, family: true, managedByYou: false })).toBe('From Huddle · Managed by Nate');
+    expect(routineWho({ ...added, family: true, managedByName: null })).toBe('From Huddle');
   });
 
   it('names the trainer who assigned it, and nobody for a name the server could not resolve', () => {
@@ -101,7 +116,7 @@ describe('drawingGroups and drawingsLabel', () => {
   it('shows each exercise once, in play order, in one group on a standard routine', () => {
     const routine = { rounds: 3, exercises: [step(1, 'Run'), step(2, 'Plank'), step(1, 'Run')] };
     expect(drawingGroups(routine)).toEqual([
-      { section: 'main', items: [{ exerciseId: 1, name: 'Run' }, { exerciseId: 2, name: 'Plank' }], repeats: null },
+      { key: 'circuit-only', items: [{ exerciseId: 1, name: 'Run' }, { exerciseId: 2, name: 'Plank' }], repeats: null },
     ]);
     expect(drawingsLabel(routine)).toBe('2 exercises: Run, Plank');
   });
@@ -118,11 +133,20 @@ describe('drawingGroups and drawingsLabel', () => {
       ],
     };
     const groups = drawingGroups(routine);
-    expect(groups.map((g) => [g.section, g.items.length, g.repeats])).toEqual([
+    expect(groups.map((g) => [g.key, g.items.length, g.repeats])).toEqual([
       ['warmup', 1, null],
-      ['main', 2, 3],
+      ['circuit-only', 2, 3],
       ['cooldown', 1, null],
     ]);
+  });
+
+  it('marks what goes around alike in both kinds, and never one exercise for its own sets', () => {
+    const circuits = [{ id: 1, rounds: 1 }, { id: 2, rounds: 3 }, { id: 3, rounds: 1 }];
+    const exercises = [1, 2, 2, 3].map((circuitId, i) => step(i + 1, `E${i}`, { circuitId }));
+    const shown = (routine) => drawingGroups(routine).map((g) => [g.items.length, g.repeats]);
+    expect(shown({ routineType: 'standard', circuits, exercises })).toEqual([[1, null], [2, 3], [1, null]]);
+    const ownSets = circuits.map((c) => ({ ...c, rounds: 3 }));
+    expect(shown({ routineType: 'timed', circuits: ownSets, exercises })).toEqual([[1, null], [2, 3], [1, null]]);
   });
 
   it('marks no repeats on one round', () => {
@@ -182,5 +206,17 @@ describe('search', () => {
     expect(filterRoutines(routines, { query: 'group', familyWord: 'Group' }).map((r) => r.id)).toEqual([1]);
     expect(filterRoutines(routines, { query: 'family', familyWord: 'Group' }).map((r) => r.id)).toEqual([1]);
     expect(filterRoutines(routines, { query: 'riley' }).map((r) => r.id)).toEqual([3]);
+  });
+
+  it("matches the household's tags and Huddle's suggestion, unless it was taken off", () => {
+    const plank = [{ exerciseId: 9 }];
+    const tagged = [
+      { id: 1, name: 'A', tags: ['Hotel room'], exercises: plank },
+      { id: 2, name: 'B', exercises: plank },
+      { id: 3, name: 'C', suggestedTagOff: true, exercises: plank },
+    ];
+    const exerciseOf = () => ({ id: 9, name: 'Plank', primaryMuscles: ['abs'] });
+    expect(filterRoutines(tagged, { query: 'hotel', exerciseOf }).map((r) => r.id)).toEqual([1]);
+    expect(filterRoutines(tagged, { query: 'core', exerciseOf }).map((r) => r.id)).toEqual([1, 2]);
   });
 });

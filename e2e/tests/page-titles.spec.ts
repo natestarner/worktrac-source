@@ -7,7 +7,7 @@ import { registerHousehold } from './support/auth';
 
 test('the sign-in screens name themselves', async ({ page }) => {
   await page.goto('/login');
-  await expect(page).toHaveTitle('Log in · Huddle');
+  await expect(page).toHaveTitle('Sign in · Huddle');
   await page.goto('/register');
   await expect(page).toHaveTitle('Create your household · Huddle');
   await page.goto('/forgot-password');

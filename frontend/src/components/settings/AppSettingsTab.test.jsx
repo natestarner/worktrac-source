@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppSettingsTab from './AppSettingsTab';
 import { createTag } from '../../api/tags';
 import { setMemberVisibility, setMuscleMap, updateDefaultUnit } from '../../api/account';
-import { setRestTimerPreference, setStepperIncrements } from '../../api/people';
+import { setRestTimerPreference, setStepperIncrements, setSuggestWeights } from '../../api/people';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useTags } from '../../hooks/useTags';
@@ -12,6 +12,8 @@ import { __resetOfflineModeForTests, isOfflinePinned } from '../../lib/offlineMo
 import { getTrainerMessages, setTrainerMessages } from '../../api/reminders';
 import { listImports } from '../../api/dataImport';
 import { getHistory, getHistoryWindow } from '../../api/sessions';
+import { getSubscription } from '../../api/billing';
+import { queryKeys } from '../../api/queryKeys';
 
 // Every setting here is household-wide -- no dependence on which person is active. The rest timer
 // is per-person but shown for everyone at once, persisted account-side (not localStorage).
@@ -36,10 +38,11 @@ vi.mock('../../api/tags', () => ({
   listTags: vi.fn(),
 }));
 vi.mock('../../api/account', () => ({ updateDefaultUnit: vi.fn(), setMemberVisibility: vi.fn(), setMuscleMap: vi.fn() }));
+vi.mock('../../api/billing', () => ({ getSubscription: vi.fn() }));
 vi.mock('../../api/export', () => ({ downloadAllPeopleZip: vi.fn() }));
 vi.mock('../../api/dataImport', () => ({ listImports: vi.fn(), undoImport: vi.fn() }));
 vi.mock('../../api/sessions', () => ({ getHistory: vi.fn(), getHistoryWindow: vi.fn() }));
-vi.mock('../../api/people', () => ({ setRestTimerPreference: vi.fn(), setStepperIncrements: vi.fn() }));
+vi.mock('../../api/people', () => ({ setRestTimerPreference: vi.fn(), setStepperIncrements: vi.fn(), setSuggestWeights: vi.fn() }));
 vi.mock('../../api/reminders', () => ({ getTrainerMessages: vi.fn(), setTrainerMessages: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
@@ -188,6 +191,21 @@ describe('AppSettingsTab rest timer toggle', () => {
 
     await waitFor(() => expect(setRestTimerPreference).toHaveBeenCalledWith(7, false));
     expect(setRestTimerPreference).not.toHaveBeenCalledWith(8, expect.anything());
+    expect(refreshPeople).toHaveBeenCalled();
+  });
+
+  it('turns suggested weights on and off for each person', async () => {
+    useAuth.mockReturnValue({
+      ...useAuth(),
+      people: [{ id: 7, name: 'Nate', suggestWeights: true }, { id: 8, name: 'Sam', suggestWeights: false }],
+    });
+    renderTab();
+    expect(await screen.findByRole('link', { name: /Suggested weights\s*1 of 2 on/ })).toBeInTheDocument();
+    cleanup();
+    renderTab('suggestions');
+    expect(screen.getByRole('switch', { name: 'Suggested weights for Nate' })).toBeChecked();
+    fireEvent.click(screen.getByRole('switch', { name: 'Suggested weights for Sam' }));
+    await waitFor(() => expect(setSuggestWeights).toHaveBeenCalledWith(8, true));
     expect(refreshPeople).toHaveBeenCalled();
   });
 });
@@ -354,7 +372,7 @@ describe('AppSettingsTab as a member', () => {
   // On the list, two rows say so: Units and the muscle highlighter (Duet loop 5, N14).
   it('shows the household unit as a value, not a toggle', async () => {
     renderTab();
-    expect(await screen.findAllByText('Set by the household owner')).toHaveLength(2);
+    expect(await screen.findAllByText('Set by the household owner')).toHaveLength(3);
     cleanup();
     renderTab('units');
     expect(await screen.findByText('Set by the household owner.')).toBeInTheDocument();
@@ -406,6 +424,17 @@ describe('AppSettingsTab as a member', () => {
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Reminders' })).not.toBeChecked());
   });
 
+  it('leaves suggested weights to a client’s trainer, and to a family member themselves', async () => {
+    renderTab();
+    expect(await screen.findByRole('link', { name: /^Suggested weights/ })).toBeInTheDocument();
+    cleanup();
+    useAuth.mockReturnValue({ ...useAuth(), account: { id: 1, defaultUnit: 'lb', plan: 'PRO' } });
+    getTrainerMessages.mockResolvedValue({ on: true });
+    renderTab();
+    expect(await screen.findByRole('link', { name: /^Units/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Suggested weights/ })).not.toBeInTheDocument();
+  });
+
   it('shows only their own rest-timer row, still interactive', async () => {
     renderTab('rest');
     await screen.findAllByText('Samuel');
@@ -441,6 +470,18 @@ describe('AppSettingsTab as a member', () => {
     renderTab('tags');
     expect(await screen.findByText('Push')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete tag Push' })).toBeInTheDocument();
+  });
+
+  it('leaves adding a tag to the exercise or routine for a trainer’s client', async () => {
+    useTags.mockReturnValue({ tags: [{ id: 1, name: 'Push', deletable: true }], isLoading: false });
+    renderTab('tags');
+    expect(await screen.findByPlaceholderText('New tag name')).toBeInTheDocument();
+    cleanup();
+    useAuth.mockReturnValue({ ...useAuth(), account: { id: 1, defaultUnit: 'lb', plan: 'PRO', membersSeeEveryone: false } });
+    renderTab('tags');
+    expect(await screen.findByText(/^The tags on your exercises and routines\./)).toBeInTheDocument();
+    expect(screen.getByText('Push')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('New tag name')).not.toBeInTheDocument();
   });
 });
 
@@ -479,13 +520,48 @@ describe('AppSettingsTab member visibility', () => {
     expect(screen.getByRole('button', { name: 'Client privacy Shared' })).toBeInTheDocument();
   });
 
-  it('sends the new value when the owner switches to Shared', async () => {
+  // One tap used to show every client to the others (Nate, 2026-12-26).
+  it('asks before Shared, naming how many clients, and changes nothing until Share', async () => {
+    const openConfirm = vi.fn();
+    useUI.mockReturnValue({ openConfirm, showToast: vi.fn() });
+    getSubscription.mockResolvedValue({ plan: 'PRO', clientCount: 6 });
+    signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PRO', membersSeeEveryone: false, vocab: PRO_VOCAB });
+    const client = new QueryClient();
+    renderTab('privacy', client);
+    await waitFor(() => expect(client.getQueryData(queryKeys.subscription())).toBeTruthy());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Client privacy Shared' }));
+
+    expect(setMemberVisibility).not.toHaveBeenCalled();
+    const [message, share, options] = openConfirm.mock.calls[0];
+    expect(options).toMatchObject({ title: 'Let all 6 clients see each other’s workouts?', confirmLabel: 'Share' });
+    expect(message).toMatch(/yours included/);
+    await act(() => share());
+    expect(setMemberVisibility).toHaveBeenCalledWith(true);
+  });
+
+  it('leaves the number out when it does not know it', () => {
+    const openConfirm = vi.fn();
+    useUI.mockReturnValue({ openConfirm, showToast: vi.fn() });
+    getSubscription.mockReturnValue(new Promise(() => {}));
     signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PRO', membersSeeEveryone: false, vocab: PRO_VOCAB });
     renderTab('privacy');
 
     fireEvent.click(screen.getByRole('button', { name: 'Client privacy Shared' }));
 
-    await waitFor(() => expect(setMemberVisibility).toHaveBeenCalledWith(true));
+    expect(openConfirm.mock.calls[0][2].title).toBe('Let clients see each other’s workouts?');
+  });
+
+  it('goes back to Private without asking', async () => {
+    const openConfirm = vi.fn();
+    useUI.mockReturnValue({ openConfirm, showToast: vi.fn() });
+    signedInAs('OWNER', { defaultUnit: 'lb', plan: 'PRO', membersSeeEveryone: true, vocab: PRO_VOCAB });
+    renderTab('privacy');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Client privacy Private' }));
+
+    await waitFor(() => expect(setMemberVisibility).toHaveBeenCalledWith(false));
+    expect(openConfirm).not.toHaveBeenCalled();
   });
 
   // Clicking the state you are already in is a no-op rather than a redundant round trip -- the
@@ -716,7 +792,7 @@ describe('AppSettingsTab muscle highlighter', () => {
     // manager -- a family's trusted member -- does not hold either, so it shows the value).
     cleanup();
     renderTab();
-    expect(screen.getAllByText('Set by the household owner')).toHaveLength(2);
+    expect(screen.getAllByText('Set by the household owner')).toHaveLength(3);
   });
 
   it('needs a connection to change', () => {

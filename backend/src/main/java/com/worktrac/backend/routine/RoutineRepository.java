@@ -1,8 +1,11 @@
 package com.worktrac.backend.routine;
 
+import jakarta.persistence.QueryHint;
+import org.hibernate.jpa.HibernateHints;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
@@ -20,6 +23,13 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     Optional<Routine> findFirstByPerson_IdOrderBySortOrderAsc(Long personId);
 
     Optional<Routine> findByIdAndPerson_Id(Long id, Long personId);
+
+    // LOOP_JOIN, for every statement the Routines list is made of: walk from the person's own rows to the
+    // next table's by its index. Left to choose, SQL Server reads a small table whole instead once a person
+    // has some thirty routines, and that is everybody's steps, alternatives or targets, on every open. The
+    // FORCESEEK beside it is for the opposite mistake, a table read whole once per row
+    // (RoutineStepTargetRepository.SEEK has what that cost, and where the names come from).
+    String LOOP_JOIN = "LOOP JOIN";
 
     // ── Family routines (phase 2a) ─────────────────────────────────────────────────────────────
     //
@@ -43,13 +53,42 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     String MADE_BY_THEM = "OR (:family = false AND r.family = true AND r.person.account.id = :accountId "
             + "AND r.createdByUserId IN (SELECT m.user.id FROM AccountMembership m WHERE m.person.id = :personId)) ";
 
-    @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.exercises re LEFT JOIN FETCH re.exercise "
-            + "WHERE r.person.id = :personId "
-            + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId) "
-            + MADE_BY_THEM
+    //
+    // ⚠️ Two searches in one, never the two as ORs of one WHERE: no index answers an OR across a person, an
+    // account and a login, so SQL Server read every household's routines, steps and people to find one
+    // person's. And a statement each for households that share and those that don't, never one with a
+    // :family switch: whichever kind asked first left a plan for the other that did the same.
+    // LOOP_JOIN: see there. RoutineListQueryCostTest pins all three.
+    default List<Routine> findListedFor(Long personId, Long accountId, boolean family) {
+        return family ? findOwnAndShared(personId, accountId) : findOwnAndMade(personId, accountId);
+    }
+
+    @QueryHints(@QueryHint(name = HibernateHints.HINT_QUERY_DATABASE, value = LOOP_JOIN + ", TABLE HINT(e1_0, FORCESEEK)"))
+    @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.exercises re LEFT JOIN FETCH re.exercise WHERE r.id IN ("
+            + "SELECT own.id FROM Routine own WHERE own.person.id = :personId "
+            + "UNION SELECT shared.id FROM Routine shared WHERE shared.family = true "
+            + "AND shared.person.account.id = :accountId) "
             + "ORDER BY r.sortOrder ASC, r.id ASC")
-    List<Routine> findListedFor(@Param("personId") Long personId, @Param("accountId") Long accountId,
-                                @Param("family") boolean family);
+    List<Routine> findOwnAndShared(@Param("personId") Long personId, @Param("accountId") Long accountId);
+
+    @QueryHints(@QueryHint(name = HibernateHints.HINT_QUERY_DATABASE, value = LOOP_JOIN + ", TABLE HINT(e1_0, FORCESEEK)"))
+    @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.exercises re LEFT JOIN FETCH re.exercise WHERE r.id IN ("
+            + "SELECT own.id FROM Routine own WHERE own.person.id = :personId "
+            + "UNION SELECT made.id FROM Routine made WHERE made.family = true "
+            + "AND made.person.account.id = :accountId AND made.createdByUserId IN "
+            + "(SELECT m.user.id FROM AccountMembership m WHERE m.account.id = :accountId AND m.person.id = :personId)) "
+            + "ORDER BY r.sortOrder ASC, r.id ASC")
+    List<Routine> findOwnAndMade(@Param("personId") Long personId, @Param("accountId") Long accountId);
+
+    /** Fills in the circuits of routines already read, for a list of them (RoutineListOrder). */
+    @QueryHints(@QueryHint(name = HibernateHints.HINT_QUERY_DATABASE, value = LOOP_JOIN + ", TABLE HINT(c1_0, FORCESEEK)"))
+    @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.circuits WHERE r.id IN :ids")
+    List<Routine> fetchCircuitsOf(@Param("ids") Collection<Long> ids);
+
+    /** The same for their tags. */
+    @QueryHints(@QueryHint(name = HibernateHints.HINT_QUERY_DATABASE, value = LOOP_JOIN + ", TABLE HINT(t1_0, FORCESEEK)"))
+    @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.tags WHERE r.id IN :ids")
+    List<Routine> fetchTagsOf(@Param("ids") Collection<Long> ids);
 
     @Query("SELECT r FROM Routine r WHERE r.id = :id AND (r.person.id = :personId "
             + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId) "
@@ -70,6 +109,15 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     List<Routine> findCopiesHeldByOthers(@Param("accountId") Long accountId, @Param("personId") Long personId,
                                          @Param("routineId") Long routineId, @Param("userId") Long userId,
                                          @Param("name") String name, @Param("since") java.time.Instant since);
+
+    /**
+     * "Is this tag on a routine that somebody other than this person has?", for who may rename or delete it
+     * (TagService), beside PersonExerciseRepository#isTagAppliedByAnotherPerson. A Family routine always
+     * counts: everyone in the household has it, whoever made it.
+     */
+    @Query("SELECT CASE WHEN COUNT(r) > 0 THEN true ELSE false END FROM Routine r JOIN r.tags t "
+            + "WHERE t.id = :tagId AND (r.person.id <> :personId OR r.family = true)")
+    boolean isTagOnAnotherPersonsRoutine(@Param("tagId") Long tagId, @Param("personId") Long personId);
 
     // Before a login is deleted (its last household gone), the routines it made elsewhere stop naming
     // it: FK_routines_created_by is NO ACTION (V138). Like clearing membership_invites.invited_by.

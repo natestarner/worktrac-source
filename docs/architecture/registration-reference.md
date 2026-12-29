@@ -145,7 +145,7 @@ explanation of why the app stopped letting them in.
   beside this one); an **App Store subscription is still billing** and only the subscriber can stop
   it, so the email says where to cancel. Members never paid.
 - **No "Open Huddle" for a login that no longer exists**: it would open a sign-in that can only
-  fail. `simple-notice.html`'s button sits between `<!--CTA-->` markers for this. The only address
+  fail. `EmailService.noticeHtml` drops `simple-notice.html`'s button (between `<!--CTA-->` markers) for this. The only address
   offered is support's (`support@huddle.fitness`, what the marketing site publishes), never a link
   that signs in.
 - `ACCOUNT_DELETED_EMAIL_FAILED` is in `ALERTABLE`.
@@ -530,3 +530,28 @@ address expires on its own. Before it, the confirm screen had no exit, and the A
 no browser Back. **Its label must not contain "Start over"** -- the Signing-you-in overlay's
 escape on the same screen is selected by that substring. Pinned in `ConfirmEmailPage.test.jsx`,
 `RegisterPage.test.jsx` and `new-user-polish.spec.ts`.
+
+## Templates: one frame, and none scrolls sideways
+
+Nate chose the look on 2026-12-26 (screen 9, round 2) and asked that no email scroll sideways on a phone:
+"some of the emails were fixed, but others weren't". Six of the seven templates had a card fixed at 600px;
+the fix of 2026-12-03 reached only `simple-notice.html`, the one that had been reported.
+
+- **`frame.html` is the page, the band and the footer; a body goes in its `{{CONTENT}}`.** `code.html` is all
+  three codes, `simple-notice.html` everything that is a heading, some sentences and at most one button, and
+  `membership-invite.html` the invite. A second copy of the frame is how the fix missed six of them.
+- **The card is `width:100%; max-width:560px`, in a fixed-layout table**, so what is inside can never widen it.
+  Outlook for Windows ignores `max-width`, so it gets its own 560px table in an `<!--[if mso]>` comment.
+- **Long text wraps anywhere** (`word-break:break-word` for Gmail, `overflow-wrap:anywhere` for the rest).
+  Names, households and addresses are what people typed, and the invite's button carries a household's name.
+  Only each half of a code is `nowrap`; with very large text the halves go on two lines.
+- **The layout is in `style` attributes.** Some mail apps drop `<style>`, which holds only dark mode's colors.
+- **The band's `bgcolor` comes first, then the gradient**, which Outlook ignores. The logo's `alt` is styled
+  light and large, because mail apps block pictures until asked.
+- **The button is `#B8552F`, not the brand orange**: white on `#E8734A` is 3:1, too faint to read.
+
+`EveryEmailTest` builds every email `EmailService` can send, with 100-character names and addresses, checks
+these rules, and fails when a `send…` method isn't in its list. `EMAIL_SAMPLES_DIR=/some/dir` writes each
+one out as a page to look at. `e2e/tests/emails-fit-a-phone.spec.ts` measures every template in a browser at
+320 and 402px, with large text and with `<style>` dropped. Neither is a real mail app: after changing the
+frame, send one to Gmail and Apple Mail on a phone.

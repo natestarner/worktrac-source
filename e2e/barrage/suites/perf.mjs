@@ -1,7 +1,7 @@
 // What a person with years of History actually waits for, in a phone-sized Chromium with the CPU
 // throttled 4x (roughly a mid-range phone): first load, reload, logging a set, and where paint time
 // goes. Plus the cold start: the app opened while the backend is scaled to zero.
-import { converge, dismiss, goTab, login, logSetButton, openProfile, playwright, searchTrigger, tapLogSet, toExercise, traceSyncs, waitSynced } from '../lib/browser.mjs';
+import { converge, dismiss, goTab, login, logSetButton, openProfile, playwright, searchTrigger, tapLogSet, toExercise, traceSyncs, trendsRange, trendsShown, TWELVE_WEEKS, waitSynced } from '../lib/browser.mjs';
 import { log, sleep } from '../lib/config.mjs';
 import { replicaCount } from '../lib/ops.mjs';
 
@@ -82,6 +82,8 @@ export async function perf(ctx, runs = 3) {
   const m = (k) => median(results.map((r) => r[k]));
   const s = (x) => (x == null ? '?' : `${(x / 1000).toFixed(1)} s`);
   const kb = (x) => (x == null ? '?' : `${(x / 1024).toFixed(1)} KB`);
+  ctx.report.measure('perf.firstLoad', m('firstLoad'));
+  ctx.report.measure('perf.reload', m('reloadPaint'));
   ctx.report.table(`Phone-sized Chromium, CPU throttled 4x (median of ${live})`, ['Measure', 'Value'], [
     ['History first load on a fresh device (tap -> first set shown)', s(m('firstLoad'))],
     ['Reload on History: cached content painted', s(m('reloadPaint'))],
@@ -142,21 +144,19 @@ async function oneStatsRun(ctx) {
     const prs = await step(async () => { await goTab(page, 'PRs'); await page.getByTestId('pr-row').first().waitFor(); });
     const trends = await step(async () => {
       await goTab(page, 'Trends');
-      await page.getByTestId('consistency-grid').waitFor();
-      await page.getByText(/^Exercise progress ·/).first().waitFor();
+      await trendsShown(page);
     });
     await page.waitForLoadState('networkidle');
-    const range = page.getByRole('group', { name: 'Time range' });
     // Waits on what is RENDERED, not on a request: since Trends is derived from History on the
     // device (prs-trends-from-history.md) there is no overview request to wait for, and a build from
     // before that still makes one -- networkidle covers both, so either build can be measured.
     const all = await step(async () => {
-      await range.getByRole('button', { name: 'All', exact: true }).click();
+      await trendsRange(page, 'All').click();
       await page.waitForLoadState('networkidle');
-      await page.getByText(/^Exercise progress ·/).first().waitFor();
+      await trendsShown(page);
     });
     const back = await step(async () => {
-      await range.getByRole('button', { name: '12wk', exact: true }).click();
+      await trendsRange(page, TWELVE_WEEKS).click();
       await page.waitForLoadState('networkidle');
     });
     // The app opened straight onto each screen (a reload, or the installed app restored there):
@@ -172,8 +172,7 @@ async function oneStatsRun(ctx) {
     };
     const reloadPrs = await reloadOnto('prs', () => page.getByTestId('pr-row').first().waitFor());
     const reloadTrends = await reloadOnto('trends', async () => {
-      await page.getByTestId('consistency-grid').waitFor();
-      await page.getByText(/^Exercise progress ·/).first().waitFor();
+      await trendsShown(page);
     });
     return { prs, trends, all, back, reloadPrs, reloadTrends, responses };
   } finally {
@@ -190,12 +189,15 @@ export async function statsPerf(ctx, runs = 3) {
   if (!results.length) return ctx.report.record(S, 'PRs / Trends timings', 'fail', 'no run completed');
   const s = (x) => (x == null ? '?' : `${(x / 1000).toFixed(2)} s`);
   const m = (f) => median(results.map(f));
+  for (const [key, step] of [['perf.prs', 'prs'], ['perf.trends', 'trends'], ['perf.trendsAll', 'all'], ['perf.reloadTrends', 'reloadTrends']]) {
+    ctx.report.measure(key, m((r) => r[step].ms));
+  }
   ctx.report.table(`PRs and Trends, phone-sized Chromium, CPU throttled 4x, History already held (median of ${results.length})`,
     ['Step', 'tap -> shown', 'main-thread script'], [
       ['open PRs', s(m((r) => r.prs.ms)), s(m((r) => r.prs.script))],
-      ['open Trends (grid + exercise chart)', s(m((r) => r.trends.ms)), s(m((r) => r.trends.script))],
+      ['open Trends (chart + grid)', s(m((r) => r.trends.ms)), s(m((r) => r.trends.script))],
       ['Trends range -> All', s(m((r) => r.all.ms)), s(m((r) => r.all.script))],
-      ['Trends range -> back to 12wk (cached)', s(m((r) => r.back.ms)), s(m((r) => r.back.script))],
+      ['Trends range -> back to 12 weeks (cached)', s(m((r) => r.back.ms)), s(m((r) => r.back.script))],
       ['reload straight onto PRs', s(m((r) => r.reloadPrs.ms)), s(m((r) => r.reloadPrs.script))],
       ['reload straight onto Trends', s(m((r) => r.reloadTrends.ms)), s(m((r) => r.reloadTrends.script))],
     ]);

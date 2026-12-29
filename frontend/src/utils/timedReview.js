@@ -1,6 +1,8 @@
 import { isBodyweightLoad, loadTypeOf } from './exerciseLoad';
 import { formatRestTime } from './datetime';
-import { MAIN, sectionOf } from './timedSteps';
+import { asInstead, doingAt, swapSteps } from './stepAlternatives';
+import { countsSetsIn } from './timedPlay';
+import { WARMUP, sectionOf } from './timedSteps';
 
 // A timed routine's review (phase 5, reworked from the review hand-off, Dec 11): what each person did
 // at each step, ready to save as sets. Pure, so the screen, its tests and the save cannot disagree
@@ -37,21 +39,24 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
   const edits = run.review?.[personId] ?? {};
   // A round with no weight planned is in the unit its exercise's other rounds are in: a line has one.
   const units = {};
-  for (const [index, step] of (run.steps ?? []).entries()) {
-    const key = step.baseIndex ?? index;
-    units[key] ??= step.targets?.[personId]?.unit;
-  }
+  const doing = (run.steps ?? []).map((_, index) => doingAt(run, index, personId));
+  // One line per exercise at a step: two rounds of push-ups and one of knee push-ups are two lines.
+  const keyOf = (step, index) => {
+    const base = step.baseIndex ?? index;
+    return doing[index].insteadOf == null ? base : `${base}:${doing[index].exerciseId}`;
+  };
+  for (const [index, step] of (run.steps ?? []).entries()) units[keyOf(step, index)] ??= doing[index].target?.unit;
   return (run.steps ?? []).map((step, index) => {
     const result = run.results?.[index]?.[personId] ?? null;
-    const exercise = exerciseOf(step.exerciseId);
-    const timed = exercise?.trackingType === 'duration';
+    const { exerciseId, exerciseName, trackingType, target, insteadOf } = doing[index];
+    const exercise = exerciseOf(exerciseId);
+    const timed = (exercise?.trackingType ?? trackingType) === 'duration';
     const bodyweight = isBodyweightLoad(loadTypeOf(exercise));
     const did = result != null && !result.skipped;
-    const target = step.targets?.[personId] ?? null;
     const edit = edits[index] ?? {};
 
     let weight = null;
-    let unit = units[step.baseIndex ?? index] || defaultUnit;
+    let unit = units[keyOf(step, index)] || defaultUnit;
     // A target of 0 on an exercise that takes a weight is no weight at all, so it is asked for like a
     // missing one rather than saved as bodyweight (Duet, Dec 11: a 0 lb x 0 bench target saved "BW x —").
     if (target?.weight != null && (Number(target.weight) > 0 || bodyweight || timed)) {
@@ -71,12 +76,18 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
     const seconds = edit.seconds !== undefined ? edit.seconds : did ? result.seconds : null;
     return {
       index,
-      key: step.baseIndex ?? index,
+      key: keyOf(step, index),
+      base: step.baseIndex ?? index,
+      writtenId: step.exerciseId, // the routine's own exercise here, whatever was done instead
       round: step.round ?? null,
       section: sectionOf(step),
+      circuit: step.circuit ?? null,
+      // Whether its rounds are sets, in words (playText.js#roundWord).
+      sets: countsSetsIn(run, step.circuit),
       stepId: step.stepId ?? null,
-      exerciseId: step.exerciseId,
-      exerciseName: step.exerciseName ?? exercise?.name ?? 'Exercise',
+      exerciseId,
+      exerciseName: exerciseName ?? exercise?.name ?? 'Exercise',
+      insteadOf,
       note: step.note?.trim() || null,
       timed,
       bodyweight,
@@ -106,7 +117,13 @@ export function reviewLines(rows) {
     if (!line) {
       line = {
         key: row.key,
+        base: row.base,
+        writtenId: row.writtenId,
+        stepId: row.stepId,
+        insteadOf: row.insteadOf,
         section: row.section,
+        circuit: row.circuit,
+        sets: row.sets,
         exerciseId: row.exerciseId,
         exerciseName: row.exerciseName,
         note: row.note,
@@ -230,6 +247,7 @@ export function rowSet(row) {
   if (row.timed && row.clockTimed) set.clockTimed = true;
   if (!weightKnown) set.weightNotRecorded = true;
   if (!repsKnown) set.repsNotRecorded = true;
+  if (row.section === WARMUP) set.warmup = true;
   return set;
 }
 
@@ -259,6 +277,8 @@ export function reviewWrites(run, personId, rows) {
       tempId: `optimistic-${key}`,
       idempotencyKey: key,
       clientLoggedAt: isoOf(row.endedAt ?? run.endedAt ?? run.startedAt),
+      // Where it was done, not where it is saved: a review can wait days on the device.
+      ...(person.timeZone ? { timeZone: person.timeZone } : {}),
       routineRun: {
         key: person.runKey,
         routineId: run.routineId,
@@ -294,6 +314,27 @@ export function editRows(run, personId, indexes, change) {
   const forPerson = { ...(run.review?.[personId] ?? {}) };
   for (const index of indexes) forPerson[index] = { ...(forPerson[index] ?? {}), ...change };
   return { ...run, review: { ...(run.review ?? {}), [personId]: forPerson } };
+}
+
+// "What did Sam do?": these rounds were another exercise. A number typed for the one before was for that
+// one, so it goes; the rounds that are on stay on. A round that already was this exercise keeps its
+// numbers (Done with only "Keep for next time" turned on).
+export function swapRounds(run, personId, indexes, instead) {
+  const forPerson = { ...(run.review?.[personId] ?? {}) };
+  for (const index of indexes) {
+    if (String(doingAt(run, index, personId)?.exerciseId) === String(instead.exerciseId)) continue;
+    const { ticked } = forPerson[index] ?? {};
+    if (ticked === undefined) delete forPerson[index];
+    else forPerson[index] = { ticked };
+  }
+  return swapSteps({ ...run, review: { ...(run.review ?? {}), [personId]: forPerson } }, personId, indexes, instead);
+}
+
+// "Keep for next time": the exercise this person does at a step from now on, sent when the review is saved
+// (null: not kept). Discarding the routine keeps nothing.
+export function keepInstead(run, personId, stepId, instead) {
+  const { [stepId]: _before, ...rest } = run.keep?.[personId] ?? {};
+  return { ...run, keep: { ...(run.keep ?? {}), [personId]: instead ? { ...rest, [stepId]: asInstead(instead) } : rest } };
 }
 
 // A line's own setting (its weight split by round), kept beside its rounds' edits.
@@ -336,19 +377,31 @@ export function splitsWeight(run, personId, line) {
   return new Set(line.rounds.filter((r) => !r.saved).map((r) => r.weight)).size > 1;
 }
 
-// "3 of 5 done · 1 skipped" for the routine's end sheet, counted on EXERCISES, as the player's finish
-// counts them (the hand-off): an exercise is done when any round of it is saved.
+// How many of the routine's exercises are in these lines, each once however many steps it has: the card's
+// count (routineCard.js#exerciseCount). A step two exercises were done at is one of them.
+export function exercisesIn(lines) {
+  return new Set(lines.map((line) => line.writtenId)).size;
+}
+
+// "3 of 5 done · 1 skipped" for the routine's end sheet, counted on the routine's STEPS, so a skipped one
+// shows even when its exercise was done at another step. A step is done when any round of it is saved.
 export function savedSummary(lines) {
-  const done = lines.filter((line) => line.rounds.some((r) => r.ticked || r.saved)).length;
-  return { done, total: lines.length, skipped: lines.length - done };
+  const steps = new Set(lines.map((line) => line.base));
+  const done = doneSteps(lines).size;
+  return { done, total: steps.size, skipped: steps.size - done };
+}
+
+// The steps with a round of anything saved, by place in the routine: a step two exercises were done at is
+// one step, done.
+export function doneSteps(lines) {
+  return new Set(doneLines(lines).map((line) => line.base));
+}
+
+export function doneLines(lines) {
+  return lines.filter((line) => line.rounds.some((r) => r.ticked || r.saved));
 }
 
 // How many sets a Save writes for one person's lines.
 export function setsToSave(lines) {
   return lines.reduce((n, line) => n + line.rounds.filter((r) => r.ticked && !r.saved).length, 0);
-}
-
-// Whether the routine has sections to show (Warm-up / Workout / Cool-down), or is one list.
-export function isStructured(lines) {
-  return lines.some((line) => line.section !== MAIN);
 }

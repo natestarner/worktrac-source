@@ -8,7 +8,6 @@ import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.exercise.Exercise;
 import com.worktrac.backend.exercise.ExerciseVisibility;
-import com.worktrac.backend.exercise.PersonExerciseService;
 import com.worktrac.backend.membership.AccountAccess;
 import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.MemberPersonName;
@@ -38,11 +37,12 @@ public class RoutineService {
     private final RoutineRepository routineRepository;
     private final ExerciseVisibility exerciseVisibility;
     private final PersonService personService;
-    private final PersonExerciseService personExerciseService;
     private final QuotaService quotaService;
     private final AccountMembershipRepository membershipRepository;
     private final RoutineRunService routineRunService;
     private final RoutineTargets targets;
+    private final RoutineTags tags;
+    private final RoutineChoices choices;
     private final AccountRepository accountRepository;
     private final RoutineListOrder listOrder;
     private final RoutineLinks links;
@@ -51,21 +51,23 @@ public class RoutineService {
     private final Clock clock;
 
     public RoutineService(RoutineRepository routineRepository, ExerciseVisibility exerciseVisibility,
-                           PersonService personService, PersonExerciseService personExerciseService,
+                           PersonService personService,
                            QuotaService quotaService, AccountMembershipRepository membershipRepository,
                            RoutineRunService routineRunService, RoutineTargets targets,
                            AccountRepository accountRepository, RoutineListOrder listOrder, RoutineLinks links,
-                           ClientReminderService clientReminders, FamilyRoutines familyRoutines, Clock clock) {
+                           ClientReminderService clientReminders, FamilyRoutines familyRoutines, RoutineChoices choices,
+                           RoutineTags tags, Clock clock) {
+        this.choices = choices;
         this.familyRoutines = familyRoutines;
         this.clientReminders = clientReminders;
         this.links = links;
         this.listOrder = listOrder;
         this.targets = targets;
+        this.tags = tags;
         this.accountRepository = accountRepository;
         this.routineRepository = routineRepository;
         this.exerciseVisibility = exerciseVisibility;
         this.personService = personService;
-        this.personExerciseService = personExerciseService;
         this.quotaService = quotaService;
         this.membershipRepository = membershipRepository;
         this.routineRunService = routineRunService;
@@ -109,7 +111,7 @@ public class RoutineService {
 
     @Transactional
     public RoutineDto create(AccountAccess access, Long personId, RoutineRequest sent) {
-        RoutineRequest request = sent.inSectionOrder();
+        RoutineRequest request = sent.inPlayOrder();
         Person person = personService.requireWritablePerson(personId, access);
         // Counted against whoever it will belong to.
         Person owner = Boolean.TRUE.equals(request.family()) ? familyRoutines.primaryPersonOf(person) : person;
@@ -127,16 +129,19 @@ public class RoutineService {
         }
         List<Exercise> exercises = resolveVisibleExercises(access, person.getId(), request.exerciseIds());
         attachExercises(routine, exercises);
+        Map<Long, Exercise> others = otherExercises(access, person.getId(), request);
+        writeAlternatives(routine, request, others);
         writeStepSettings(routine, request);
         writeRoundsAndSections(access, routine, request);
-        favorite(person, exercises);
         // Saved first: a target names its step by id, which IDENTITY assigns on insert.
         routineRepository.saveAndFlush(routine);
+        writeChoices(person, routine, request, others);
         targets.writeFromRows(person, routine, request.exercises());
         if (family) {
             familyRoutines.share(routine);
             targets.shareReps(person, routine, true, Set.of());
         }
+        tags.write(access, routine, request);
         return single(access, person, routine);
     }
 
@@ -147,10 +152,10 @@ public class RoutineService {
      */
     @Transactional
     public RoutineDto update(AccountAccess access, Long personId, Long routineId, RoutineRequest sent) {
-        RoutineRequest request = sent.inSectionOrder();
         Person person = personService.requireWritablePerson(personId, access);
         Routine routine = requireVisibleRoutine(access, person, routineId);
         requireMayChange(access, routine, true);
+        RoutineRequest request = RoutineCircuits.complete(routine, sent);
         String contentBefore = contentOf(routine);
         boolean newlyShared = false;
         if (request.family() != null && request.family() != routine.isFamily()) {
@@ -175,41 +180,50 @@ public class RoutineService {
         List<Exercise> exercises = resolveVisibleExercises(access, routine.getPerson().getId(), request.exerciseIds());
         boolean hadRoundsOrSections = usesRoundsOrSections(routine);
         Set<Long> stepsBefore = routine.getExercises().stream().map(RoutineExercise::getId).collect(Collectors.toSet());
+        Map<Long, Exercise> others = otherExercises(access, routine.getPerson().getId(), request);
         keepSteps(routine, request.exercises(), exercises);
+        writeAlternatives(routine, request, others);
         writeStepSettings(routine, request);
         writeRoundsAndSections(access, routine, request, hadRoundsOrSections);
-        favorite(person, exercises);
         // A new version only when what a copy would show changed (V153): not the Family switch,
         // not targets. A save that changed nothing is not an update for anyone who added it.
         if (!contentBefore.equals(contentOf(routine))) {
             routine.markContentChanged();
         }
         routineRepository.saveAndFlush(routine);
+        writeChoices(person, routine, request, others);
         targets.writeFromRows(person, routine, request.exercises());
         if (routine.isFamily()) {
             Set<Long> added = routine.getExercises().stream().map(RoutineExercise::getId)
                     .filter(id -> !stepsBefore.contains(id)).collect(Collectors.toSet());
             targets.shareReps(person, routine, newlyShared || isMaker(person, routine), added);
         }
+        tags.write(access, routine, request);
         return single(access, person, routine);
     }
 
     /**
      * What a copy of this routine carries, as one comparable string: name, type, rounds and the rest
-     * between them, and each step's exercise, section and settings, in order. Never targets (each
-     * person's own) and never the Family switch (a copy is never Family).
+     * between them, its circuits, and each step's circuit, exercise, section, settings and alternatives, in
+     * order. Never targets or which alternative somebody does (each person's own), and never the Family switch
+     * (a copy is never Family) or tags (a label, nothing anyone trains by: not an update to offer).
      */
     static String contentOf(Routine routine) {
         StringBuilder out = new StringBuilder()
                 .append(routine.getName()).append('|').append(routine.getRoutineType()).append('|')
                 .append(routine.getRounds()).append('|').append(routine.getRoundRestSeconds()).append('|')
                 .append(routine.isRoundRestUntilReady());
+        RoutineCircuits.Placed placed = RoutineCircuits.of(routine);
+        placed.toDtos().forEach(circuit -> out.append('|').append(circuit));
         for (RoutineExercise step : routine.getExercises()) {
             StepSettings settings = step.getSettings();
-            out.append("|").append(step.getId()).append(':').append(step.getExercise().getId())
+            out.append("|").append(placed.indexOf(step)).append(':').append(step.getId()).append(':').append(step.getExercise().getId())
                     .append(':').append(step.getSection()).append(':').append(settings.stepMode())
                     .append(':').append(settings.durationSeconds()).append(':').append(settings.restAfterSeconds())
                     .append(':').append(settings.note());
+            for (RoutineStepAlternative other : step.getAlternatives()) {
+                out.append('/').append(other.getExercise().getId()).append(':').append(other.getNote());
+            }
         }
         return out.toString();
     }
@@ -223,11 +237,60 @@ public class RoutineService {
     public RoutineDto saveTargets(AccountAccess access, Long personId, Long routineId, RoutineTargetsRequest request) {
         Person person = personService.requireWritablePerson(personId, access);
         Routine routine = requireVisibleRoutine(access, person, routineId);
+        Map<Long, RoutineExercise> steps = routine.getExercises().stream()
+                .collect(Collectors.toMap(RoutineExercise::getId, step -> step));
+        Map<RoutineExercise, Exercise> chosen = new HashMap<>();
+        for (RoutineTargetsRequest.StepTarget target : request.targets()) {
+            RoutineExercise step = steps.get(target.stepId());
+            if (step != null && target.chosenExerciseId() != null) {
+                chosen.put(step, exerciseVisibility.requireUsable(access, person.getId(), target.chosenExerciseId()));
+            }
+        }
+        choices.write(person, routine, chosen);
         targets.writeFromRequest(person, routine, request);
         if (routine.isFamily() && isMaker(person, routine)) {
             targets.shareReps(person, routine, true, Set.of());
         }
         return single(access, person, routine);
+    }
+
+    /**
+     * The exercise this person does at a step from now on ("Which one will you do?" on the routine's page,
+     * and "Keep for next time"). Theirs alone, so anyone who can log for them may set it, on a routine they
+     * can't change too, and it never counts as changing the routine.
+     *
+     * <p>Queued offline, so it refuses only what can never be right: a step taken out of the routine since
+     * is nothing to choose for, not an error.
+     */
+    @Transactional
+    public void choose(AccountAccess access, Long personId, Long routineId, Long stepId, Long exerciseId) {
+        Person person = personService.requireWritablePerson(personId, access);
+        Routine routine = requireVisibleRoutine(access, person, routineId);
+        RoutineExercise step = routine.getExercises().stream().filter(s -> s.getId().equals(stepId)).findFirst().orElse(null);
+        if (step == null) {
+            return;
+        }
+        choices.write(person, routine, Map.of(step, exerciseVisibility.requireUsable(access, person.getId(), exerciseId)));
+    }
+
+    /**
+     * A suggested weight taken on the Log screen (or its Undo): this person's target at one step moves up.
+     * Theirs alone, so anyone who can log for them may do it, on a routine they can't change too.
+     *
+     * <p>Queued offline like {@link #choose}, so what has gone or changed since is nothing to do, not an error.
+     */
+    @Transactional
+    public void raiseTarget(AccountAccess access, Long personId, Long routineId, Long stepId, RaiseTargetRequest request) {
+        Person person = personService.requireWritablePerson(personId, access);
+        Routine routine = requireVisibleRoutine(access, person, routineId);
+        RoutineExercise step = routine.getExercises().stream().filter(s -> s.getId().equals(stepId)).findFirst().orElse(null);
+        if (step == null) {
+            return;
+        }
+        targets.raise(person, routine, step, request);
+        if (routine.isFamily() && isMaker(person, routine)) {
+            targets.shareReps(person, routine, true, Set.of());
+        }
     }
 
     private boolean isMaker(Person person, Routine routine) {
@@ -284,10 +347,10 @@ public class RoutineService {
             for (int i = 0; i < copy.getExercises().size() && i < source.getExercises().size(); i++) {
                 copy.getExercises().get(i).setSettings(source.getExercises().get(i).getSettings());
                 copy.getExercises().get(i).setSection(source.getExercises().get(i).getSection());
+                copy.getExercises().get(i).setAlternatives(source.getExercises().get(i).getAlternatives().stream()
+                        .map(RoutineStepAlternative::values).toList());
             }
-            copy.setRounds(source.getRounds());
-            copy.setRoundRestSeconds(source.getRoundRestSeconds());
-            copy.setRoundRestUntilReady(source.isRoundRestUntilReady());
+            RoutineCircuits.copyOnto(source, copy, false);
 
             // ⚠️ PROVENANCE, RATHER THAN A SECOND "assign" OPERATION. Copying a routine onto
             // somebody else and assigning a program to a client are the same act; only the
@@ -303,10 +366,11 @@ public class RoutineService {
                 copy.markCopyOf(source.getId());
             }
             routineRepository.saveAndFlush(copy);
+            choices.copyOnto(source, target, copy);
             targets.copyOnto(source, sourceSteps, target, copy);
+            tags.copyWithin(access, source, copy);
 
             copies.add(single(access, target, copy));
-            favorite(target, exercises);
             if (Boolean.TRUE.equals(request.letThemKnow())) {
                 clientReminders.routineAssigned(access, target, copy.getName());
             }
@@ -349,12 +413,6 @@ public class RoutineService {
         return arranged.stream().map(r -> toDto(r, view, null, null, null)).toList();
     }
 
-    // An exercise placed in a routine auto-favorites for that routine's person, so it shows in
-    // their Log picker without a separate favoriting step (matches the V24 backfill).
-    void favorite(Person person, List<Exercise> exercises) {
-        exercises.forEach(exercise -> personExerciseService.ensureFavorite(person, exercise));
-    }
-
     // The id routes' one rule (ExerciseVisibility, Duet loop 3 P1), for the routine's own person: a
     // private client may save a step only with an exercise from their catalogue or already in their
     // own sets or routines -- so editing a routine a trainer assigned, with another client's exercise
@@ -382,43 +440,17 @@ public class RoutineService {
      * onto the steps it leaves ({@link RoutineTargets#writeFromRows}).
      */
     private void keepSteps(Routine routine, List<RoutineExerciseRequest> requested, List<Exercise> exercises) {
-        List<RoutineExercise> existing = new ArrayList<>(routine.getExercises());
-        Map<Long, RoutineExercise> unclaimedById = new HashMap<>();
-        for (RoutineExercise step : existing) {
-            unclaimedById.put(step.getId(), step);
-        }
-
+        RoutineExercise[] kept = RoutineCircuits.match(routine.getExercises(), requested);
         List<RoutineExercise> ordered = new ArrayList<>();
-        // Ids first, so a row that names its step is never beaten to it by an id-less row of the same
-        // exercise earlier in the list.
-        RoutineExercise[] chosen = new RoutineExercise[requested.size()];
         for (int i = 0; i < requested.size(); i++) {
-            Long id = requested.get(i).id();
-            RoutineExercise step = id == null ? null : unclaimedById.get(id);
-            if (step != null && step.getExercise().getId().equals(exercises.get(i).getId())) {
-                chosen[i] = step;
-                unclaimedById.remove(id);
-            }
-        }
-        for (int i = 0; i < requested.size(); i++) {
-            if (chosen[i] == null && requested.get(i).id() == null) {
-                Long exerciseId = exercises.get(i).getId();
-                for (RoutineExercise step : existing) {
-                    if (unclaimedById.containsKey(step.getId()) && step.getExercise().getId().equals(exerciseId)) {
-                        chosen[i] = step;
-                        unclaimedById.remove(step.getId());
-                        break;
-                    }
-                }
-            }
-            RoutineExercise step = chosen[i] != null ? chosen[i] : new RoutineExercise(routine, exercises.get(i), i);
+            RoutineExercise step = kept[i] != null ? kept[i] : new RoutineExercise(routine, exercises.get(i), i);
             step.setSortOrder(i);
             ordered.add(step);
         }
 
         // Remove only what nobody claimed, and add only what is new: taking a kept step out of the
         // collection and putting it back would let orphanRemoval delete it.
-        routine.getExercises().removeIf(step -> unclaimedById.containsKey(step.getId()));
+        routine.getExercises().removeIf(step -> !ordered.contains(step));
         for (RoutineExercise step : ordered) {
             if (step.getId() == null) {
                 routine.getExercises().add(step);
@@ -448,11 +480,53 @@ public class RoutineService {
         }
     }
 
+    // The exercises a save names besides its steps' own: alternatives and the person's choices. Under the
+    // same rule as the steps, in one query.
+    private Map<Long, Exercise> otherExercises(AccountAccess access, Long personId, RoutineRequest request) {
+        Set<Long> ids = new java.util.LinkedHashSet<>();
+        for (RoutineExerciseRequest row : request.exercises()) {
+            if (row.alternatives() != null) {
+                row.alternatives().forEach(a -> ids.add(a.exerciseId()));
+            }
+            if (row.chosenExerciseId() != null) {
+                ids.add(row.chosenExerciseId());
+            }
+        }
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return resolveVisibleExercises(access, personId, List.copyOf(ids)).stream()
+                .collect(Collectors.toMap(Exercise::getId, exercise -> exercise));
+    }
+
+    /** Each step's alternatives, by position like the settings. A row that names none (an older build) keeps them. */
+    private void writeAlternatives(Routine routine, RoutineRequest request, Map<Long, Exercise> others) {
+        List<RoutineExercise> steps = routine.getExercises();
+        for (int i = 0; i < steps.size() && i < request.exercises().size(); i++) {
+            List<StepAlternativeRequest> sent = request.exercises().get(i).alternatives();
+            if (sent != null) {
+                steps.get(i).setAlternatives(sent.stream()
+                        .map(a -> new RoutineStepAlternative.Values(others.get(a.exerciseId()), a.note())).toList());
+            }
+        }
+    }
+
+    private void writeChoices(Person person, Routine routine, RoutineRequest request, Map<Long, Exercise> others) {
+        Map<RoutineExercise, Exercise> chosen = new HashMap<>();
+        for (int i = 0; i < routine.getExercises().size() && i < request.exercises().size(); i++) {
+            Long exerciseId = request.exercises().get(i).chosenExerciseId();
+            if (exerciseId != null) {
+                chosen.put(routine.getExercises().get(i), others.get(exerciseId));
+            }
+        }
+        choices.write(person, routine, chosen);
+    }
+
     /**
      * Rounds, the rest between them and each step's section (V147), from a create or save. Each part a
      * request leaves out (a build from before rounds) keeps what the routine and its kept steps have.
-     * Sections are by POSITION, like the settings: {@link RoutineRequest#inSectionOrder} has already put
-     * the rows, and so the steps, in section order.
+     * Sections are by POSITION, like the settings: {@link RoutineRequest#inPlayOrder} has already put
+     * the rows, and so the steps, in that order. The circuits (V206) are written last.
      *
      * <p>Starting to use rounds or sections is gated on early access to timed routines (the hand-off:
      * no new flag), for standard and timed routines alike; a routine that already uses them keeps them
@@ -479,13 +553,14 @@ public class RoutineService {
                 steps.get(i).setSection(request.exercises().get(i).section());
             }
         }
+        RoutineCircuits.write(routine, request);
         if (!hadRoundsOrSections && usesRoundsOrSections(routine)) {
             requireRoundsAllowed(access);
         }
     }
 
     private static boolean usesRoundsOrSections(Routine routine) {
-        return routine.getRounds() > 1
+        return routine.getRounds() > 1 || !routine.getCircuits().isEmpty()
                 || routine.getExercises().stream().anyMatch(step -> !RoutineExercise.MAIN.equals(step.getSection()));
     }
 
@@ -508,15 +583,17 @@ public class RoutineService {
 
     /**
      * What one person's view of some routines needs, loaded up front in a fixed number of statements:
-     * their own targets, the household's logins by the name of their person (who assigned or made a
+     * their own targets and choices, the household's logins by the name of their person (who assigned or made a
      * routine; empty when nothing needs one), and whether this login may write the person at all.
      */
     private record View(Person person, AccountAccess access, boolean mayWritePerson,
-                        Map<Long, RoutineStepTarget> own, Map<Long, String> nameByUserId) {
+                        RoutineTargets.Own own, Map<Long, Exercise> chosen,
+                        Map<Long, String> nameByUserId) {
     }
 
     private View viewFor(AccountAccess access, Person person, Collection<Routine> routines) {
-        Map<Long, RoutineStepTarget> own = routines.isEmpty() ? Map.of() : targets.ownByStep(person.getId());
+        RoutineTargets.Own own = routines.isEmpty() ? RoutineTargets.Own.NONE : targets.ownOf(person.getId());
+        Map<Long, Exercise> chosen = routines.isEmpty() ? Map.of() : choices.ownByStep(person.getId());
         // ⚠️ ONE lookup for every assigner's and creator's name, resolved BEFORE the mapping loop. Asking
         // per routine would be an N+1 on a list a client opens constantly -- the same rule
         // ExerciseAttributionResolver follows for the catalogue.
@@ -528,12 +605,15 @@ public class RoutineService {
                         .collect(Collectors.toMap(MemberPersonName::userId, MemberPersonName::personName,
                                 (first, second) -> first))
                 : Map.of();
-        return new View(person, access, personService.mayWrite(person, access), own, nameByUserId);
+        return new View(person, access, personService.mayWrite(person, access), own, chosen, nameByUserId);
     }
 
     private List<RoutineExerciseDto> steps(Routine routine, View view) {
+        RoutineCircuits.Placed placed = RoutineCircuits.of(routine);
         return routine.getExercises().stream()
-                .map(step -> RoutineExerciseDto.from(step, view.own().get(step.getId()), routine.isFamily()))
+                .map(step -> RoutineExerciseDto.from(step, view.own().byStep().get(step.getId()),
+                        view.own().othersAt(step.getId()), view.chosen().get(step.getId()), routine.isFamily(),
+                        placed.of(step)))
                 .toList();
     }
 

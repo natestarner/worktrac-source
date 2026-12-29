@@ -75,16 +75,29 @@ final class HealthWorkout: NSObject, ObservableObject {
         starting = true
         openedForWorkout = false
         defer { starting = false }
-        try? await store.requestAuthorization(toShare: [HKQuantityType.workoutType()], read: [HKQuantityType(.heartRate)])
-        let allowed = store.authorizationStatus(for: HKQuantityType.workoutType()) == .sharingAuthorized
-        shouldSayItIsOff = !allowed && !UserDefaults.standard.bool(forKey: Self.saidItIsOff)
-        guard allowed, !PhoneLink.shared.workout.training.isEmpty else { return }
+        let allowed = await isAllowed()
+        shouldSayItIsOff = allowed == false && !UserDefaults.standard.bool(forKey: Self.saidItIsOff)
+        guard allowed == true, !PhoneLink.shared.workout.training.isEmpty else { return }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = .traditionalStrengthTraining
         configuration.locationType = .indoor
         guard let session = try? HKWorkoutSession(healthStore: store, configuration: configuration) else { return }
         let source = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: configuration)
         await run(session, source: source)
+    }
+
+    /// Nil when it isn't known: the question failed, or has no answer yet. Then nothing is said, and the next set or
+    /// the next opening asks again. Someone who had just allowed everything was told it was off (Nate, 2026-12-27), so
+    /// anything but a yes is looked at again before it counts.
+    private func isAllowed() async -> Bool? {
+        let asked: Void? = try? await store.requestAuthorization(
+            toShare: [HKQuantityType.workoutType()], read: [HKQuantityType(.heartRate)])
+        for wait in [0, 1, 2] {
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            if store.authorizationStatus(for: HKQuantityType.workoutType()) == .sharingAuthorized { return true }
+        }
+        let isNo = store.authorizationStatus(for: HKQuantityType.workoutType()) == .sharingDenied
+        return asked != nil && isNo ? false : nil
     }
 
     /// One left running by a crash: carried on, not started twice.
@@ -161,8 +174,8 @@ final class HealthWorkout: NSObject, ObservableObject {
         let now = nowMs()
         for person in workout.training {
             if let place = workout.places[person.id], let run = place.timed {
-                // One it only follows: the iPhone's own alert for each step is what reaches the wrist.
-                if place.follows != true { run.changes(after: now).forEach { nudge(at: $0) } }
+                // One it only follows too, or every one of the iPhone's alerts would cover it.
+                run.changes(after: now).forEach { nudge(at: $0) }
             } else if let rest = workout.rest(person.id, now: now), !rest.isUp(now) {
                 nudge(at: rest.upAt)
             }
@@ -182,8 +195,13 @@ final class HealthWorkout: NSObject, ObservableObject {
         }
     }
 
-    /// The iPhone's own alert for a moment this Watch taps for anyway. Any doubt counts as no.
-    var tapsNow: Bool { (nudgeTimes + [nudgedAt]).contains { abs($0 - nowMs()) < 3000 } }
+    /// Whether one of the iPhone's alerts would only cover Huddle with what the wrist is told anyway. Asleep, this
+    /// Watch taps for nothing: with the wrist down that is without a workout running, so with Health refused.
+    func alreadySays(_ kind: String?, personId: Int?) -> Bool {
+        let isAwake = isRunning || WKApplication.shared().applicationState == .active
+        if isAwake, PhoneLink.shared.workout.plays(kind, personId: personId) { return true }
+        return (nudgeTimes + [nudgedAt]).contains { abs($0 - nowMs()) < 3000 }
+    }
 
     private func at(_ time: Double, _ act: @escaping @MainActor () -> Void) {
         let timer = Timer(fire: Date(timeIntervalSince1970: time / 1000), interval: 0, repeats: false) { _ in

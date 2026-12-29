@@ -1,4 +1,5 @@
-import { fromLb, lbE7, ranksOnWeight } from './formulas';
+import { fromLb, isAssisted, lbE7, ranksOnWeight } from './formulas';
+import { hasDistance } from './distance';
 import { formatRestTime } from './datetime';
 import { formatWhole } from './formatSet';
 
@@ -19,7 +20,8 @@ import { formatWhole } from './formatSet';
 //              a load-adjusted hold needs the person's bodyweight, which the app doesn't store.
 //   'reps'     a rep exercise where EVERY set considered is at weight 0 (pull-ups, push-ups):
 //              total reps. weight x reps is 0 for every one of those sets, so a pounds volume
-//              was a flat zero and the record could never fire at all.
+//              was a flat zero and the record could never fire at all. An assisted machine too: its
+//              number is help, never weight lifted. It takes no volume record (canTakeVolumeRecord).
 //   'load'     anything else: weight x reps in pounds, summed.
 //
 // The kind is decided over the exercise's WHOLE set list, never per session and never per set.
@@ -35,7 +37,7 @@ function isHold(set) {
 }
 
 function isUnloaded(set) {
-  return (Number(set?.weight) || 0) === 0;
+  return isAssisted(set) || (Number(set?.weight) || 0) === 0;
 }
 
 // The kind of a set list, or null for an empty one (nothing logged yet has no measure).
@@ -82,6 +84,7 @@ export function setVolumeScaled(set, kind) {
   const reps = Number(set.reps);
   if (!Number.isFinite(reps)) return 0;
   if (kind === 'reps') return reps;
+  if (isAssisted(set)) return 0;
   const weight = Number(set.weight);
   if (!Number.isFinite(weight)) return 0;
   return lbE7(weight, set.unit || 'lb') * reps;
@@ -111,6 +114,12 @@ export function sessionVolume(sets, kind = volumeKindOf(sets)) {
   let total = 0;
   for (const set of sets || []) if (ranksOnWeight(set)) total += setVolumeScaled(set, kind);
   return volumeIsWeight(kind) ? total / LOAD_SCALE : total;
+}
+
+// Whether these sets' total can be a record. Not a run's, which is judged on its distance and pace
+// (prDetection.js#isRecordMark), nor an assisted machine's: more help makes more reps easy.
+export function canTakeVolumeRecord(sets) {
+  return !sets.some((set) => hasDistance(set) || isAssisted(set));
 }
 
 // Does a session with this volume take the record from `priorBest` (the best of every EARLIER

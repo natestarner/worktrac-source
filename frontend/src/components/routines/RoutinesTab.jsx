@@ -9,24 +9,22 @@ import { useAuth } from '../../context/AuthContext';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { useRoutines } from '../../hooks/useRoutines';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
-import { removeRoutine, reorderRoutines } from '../../api/routines';
-import { stopSharingRoutine } from '../../api/shared';
-import ShareSheet from './ShareSheet';
+import { reorderRoutines } from '../../api/routines';
 import ExploreSection from './ExploreSection';
 import { useJoinableGroups } from './useJoinableGroups';
 import JoinRow from './JoinRow';
-import CopyRoutineModal from './CopyRoutineModal';
 import { isTimedRoutine } from '../../utils/timedSteps';
-import { builderPath, routineReportPath, sharedRoutinePath } from './routineRoutes';
+import { builderPath } from './routineRoutes';
 import { ROUTINE_SORTS, filterRoutines, routineSortLabel, sortRoutines } from '../../utils/routineCard';
 import { useGallery } from '../../hooks/useGallery';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import { useExercises } from '../../hooks/useExercises';
 import { exerciseImageSrc } from '../../utils/exerciseImage';
 import RoutineCard from './RoutineCard';
-import RoutineMenuSheet from './RoutineMenuSheet';
 import { useOpenBuilder } from './useOpenBuilder';
-import { useOpenRoutinePage, useRestoreListScroll } from './routinePageNav';
+import { useOpenRoutinePage } from './routinePageNav';
+import { useRoutineMenu } from './useRoutineMenu';
+import { useRestoreListScroll } from '../../hooks/useListScroll';
 import Skeleton from '../shared/Skeleton';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
@@ -36,10 +34,10 @@ import EmptyState from '../shared/EmptyState';
 import Card from '../shared/Card';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
-import Modal from '../shared/Modal';
 import SearchInput from '../shared/SearchInput';
+import SortSheet, { SortButton } from '../shared/SortControl';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { IconArrowUpDown, IconCheck, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
+import { IconArrowUpDown, IconClipboardList, IconGripVertical, IconPlus } from '../shared/icons';
 import { TOUR_ANCHORS, TOUR_STEPS } from '../onboarding/tourSteps';
 import SiriTip from './SiriTip';
 import { useRoutineStart } from './useRoutineStart';
@@ -72,8 +70,8 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 // offline, a tab switch, a reload -- is one tap from where it was.
 //
 // The cards themselves are RoutineCard (the routines list hand-off, phase 1): tapping one opens the
-// routine's page, Start starts it, and Copy to... / Edit / See report / Delete live in its ⋯
-// (RoutineMenuSheet). Above them: search (which also matches the tag words and a trainer's name, since
+// routine's page, Start starts it, and Copy to... / Edit / View progress / Delete live in its ⋯
+// (useRoutineMenu, which the page has too). Above them: search (which also matches the tag words and a trainer's name, since
 // Duet loop 5's N6 took the filter chips away) and the sort menu (Your order, Recently done, Name A–Z,
 // and Reorder routines, which opens the mode below).
 //
@@ -83,10 +81,10 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 // routines": it opens on My routines, which says it needs a connection.
 export default function RoutinesTab() {
   const navigate = useNavigate();
-  const { activePersonId, clearRoutineDraft, routineDraft, routineSort, setRoutineSort } = useAppState();
+  const { activePersonId, clearRoutineDraft, routineSort, setRoutineSort } = useAppState();
   // Start routine, and "Who's doing this?" for a family routine (phase 2b).
   const { startRoutine: handleStart, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
-  const { openConfirm, showToast, tour } = useUI();
+  const { openConfirm, tour } = useUI();
   // Where the focus goes after a delete: the deleted card's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
   const newRoutineRef = useRef(null);
@@ -96,9 +94,7 @@ export default function RoutinesTab() {
   const exerciseById = useMemo(() => new Map((catalog ?? []).map((e) => [e.id, e])), [catalog]);
   const { openBuilder, unsaved, unsavedName, discardMessage } = useOpenBuilder(routines);
   const openPage = useOpenRoutinePage('routines');
-  const [copyRoutine, setCopyRoutine] = useState(null); // null = closed, object = routine being copied
-  const [menuRoutine, setMenuRoutine] = useState(null); // the card whose ⋯ is open
-  const [shareFor, setShareFor] = useState(null); // the routine whose share sheet is open
+  const { openMenu, sheets } = useRoutineMenu({ openBuilder, onDeleted: () => newRoutineRef.current?.focus() });
   const [sortOpen, setSortOpen] = useState(false);
   const [query, setQuery] = useState('');
   // 'mine' | 'explore': the person's choice, or the landing decided below; null = not decided yet.
@@ -138,7 +134,7 @@ export default function RoutinesTab() {
   // shows it (per person, PERSON_DEFAULTS.routineSort).
   const reordering = draftOrder !== null;
   const rows = reordering ? draftOrder : routines;
-  const shown = filterRoutines(sortRoutines(routines, routineSort), { query, familyWord });
+  const shown = filterRoutines(sortRoutines(routines, routineSort), { query, familyWord, exerciseOf: (id) => exerciseById.get(id) });
   const filtering = query.trim() !== '';
   const hasExplore = galleryRoutines.length > 0;
   const noneOfTheirOwn = !loading && !unavailable && routines.length === 0;
@@ -177,52 +173,12 @@ export default function RoutinesTab() {
     setLiveMessage('');
     setQuery('');
     setView(null);
-    setMenuRoutine(null);
   }, [activePersonId]);
 
   function discardUnsaved() {
     openConfirm(discardMessage, clearRoutineDraft, {
       title: 'Discard changes?',
       confirmLabel: 'Discard',
-    });
-  }
-
-  // Had no try/catch at all: a failed delete rejected into nothing, the card stayed on screen, and
-  // the person had no idea it hadn't happened.
-  const handleDelete = run(
-    async (routine) => {
-      await removeRoutine(activePersonId, routine.id);
-      // Unsaved changes to a routine that no longer exists have nowhere to go.
-      if (routineDraft?.routineId === routine.id) clearRoutineDraft();
-      refetch();
-      // Said out loud, as Copy to... already is (1.5 test pass: delete and save were silent).
-      showToast('Routine deleted');
-      newRoutineRef.current?.focus();
-    },
-    {
-      offlineMessage: 'Deleting a routine needs a connection.',
-      errorMessage: "Couldn't delete that routine.",
-    },
-  );
-
-  // Stop sharing from the ⋯ menu (the share sheet has its own): the link goes off at once, and a
-  // second Share makes a new one.
-  const handleStopSharing = run(
-    async (routine) => {
-      await stopSharingRoutine(activePersonId, routine.id);
-      refetch();
-      showToast('Link turned off.');
-    },
-    {
-      offlineMessage: 'Stopping sharing needs a connection.',
-      errorMessage: "Couldn't stop sharing. Try again.",
-      showServerMessage: true,
-    },
-  );
-
-  function confirmDelete(routine) {
-    openConfirm("This routine will be permanently deleted. This can't be undone.", () => handleDelete(routine), {
-      title: `Delete "${routine.name}"?`,
     });
   }
 
@@ -307,7 +263,7 @@ export default function RoutinesTab() {
   // exactly as the full button is, so e2e and the tour find it either way.
   // `filled`: the empty state's one button is the screen's primary (Duet loop 5, N21).
   const newRoutineButton = (style, { compact = false, filled = false } = {}) => (
-    <OfflineDisabledWrap message="Creating a routine needs a connection.">
+    <OfflineDisabledWrap explain message="Creating a routine needs a connection.">
       <ReadOnlyWrap personId={activePersonId}>
         <Button
           ref={newRoutineRef}
@@ -386,7 +342,7 @@ export default function RoutinesTab() {
 
       {hasList && !reordering && (
         <div className="routines-controls">
-          <div className="routines-search-row">
+          <div className="routines-search-row tool-row">
             <SearchInput
               type="search"
               value={query}
@@ -398,15 +354,7 @@ export default function RoutinesTab() {
             />
             {/* Icon only (Duet round 1: as text it cut the search hint to "Search 15 rou" at 390px);
                 the sort it names is in its name, and checked in its menu (N6: no label beside it). */}
-            <button
-              type="button"
-              className="routines-sort-button pressable"
-              onClick={() => setSortOpen(true)}
-              aria-haspopup="dialog"
-              aria-label={`Sort: ${routineSortLabel(routineSort)}`}
-            >
-              <IconArrowUpDown size={18} aria-hidden="true" />
-            </button>
+            <SortButton label={routineSortLabel(routineSort)} onClick={() => setSortOpen(true)} />
             {newRoutineButton(undefined, { compact: true })}
           </div>
           {/* The count is in the search hint; "3 of 14" only while a search narrows it. The
@@ -523,7 +471,7 @@ export default function RoutinesTab() {
               exerciseById={exerciseById}
               onOpen={() => openPage(r.id)}
               onStart={inPlayer(r) ? null : () => handleStart(r)}
-              onMenu={() => setMenuRoutine(r)}
+              onMenu={() => openMenu(r)}
               showUpdate
             >
               {/* The routine this phone's player holds (started here, or joined on this phone): the
@@ -540,67 +488,27 @@ export default function RoutinesTab() {
       )}
 
       {sortOpen && (
-        <Modal title="Sort routines" onClose={() => setSortOpen(false)} align="bottom" width={480}>
-          <div className="routine-menu" role="group" aria-label="Sort routines">
-            {ROUTINE_SORTS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                className="routine-menu-item routine-menu-item--choice pressable"
-                aria-pressed={routineSort === option.id}
-                onClick={() => {
-                  setRoutineSort(option.id);
-                  setSortOpen(false);
-                }}
-              >
-                <span>{option.label}</span>
-                {/* A check on the right, as a sort sheet shows one; aria-pressed says it to a screen
-                    reader (Duet, round 1: no "Selected" line). */}
-                {routineSort === option.id && <IconCheck size={18} className="routine-menu-check" />}
-              </button>
-            ))}
-            {/* One routine can't be reordered, so the item only earns its place at two or more.
-                "Reorder routines", not "Reorder": every grip handle is labelled "Reorder: <name>",
-                and Playwright matches accessible names by substring. */}
-            {routines.length > 1 && (
-              <OfflineDisabledWrap message="Reordering routines needs a connection.">
-                <ReadOnlyWrap personId={activePersonId}>
-                  <ReorderItem onClick={startReordering} />
-                </ReadOnlyWrap>
-              </OfflineDisabledWrap>
-            )}
-          </div>
-        </Modal>
+        <SortSheet
+          title="Sort routines"
+          options={ROUTINE_SORTS}
+          value={routineSort}
+          onChange={setRoutineSort}
+          onClose={() => setSortOpen(false)}
+        >
+          {/* One routine can't be reordered, so the item only earns its place at two or more.
+              "Reorder routines", not "Reorder": every grip handle is labelled "Reorder: <name>",
+              and Playwright matches accessible names by substring. */}
+          {routines.length > 1 && (
+            <OfflineDisabledWrap message="Reordering routines needs a connection.">
+              <ReadOnlyWrap personId={activePersonId}>
+                <ReorderItem onClick={startReordering} />
+              </ReadOnlyWrap>
+            </OfflineDisabledWrap>
+          )}
+        </SortSheet>
       )}
 
-      {menuRoutine && (
-        <RoutineMenuSheet
-          routine={menuRoutine}
-          personId={activePersonId}
-          familyAccess={familyAccess}
-          onClose={() => setMenuRoutine(null)}
-          onCopy={setCopyRoutine}
-          onEdit={(r) => openBuilder(r.id)}
-          onReport={(r) => navigate(routineReportPath(r.id))}
-          onDelete={confirmDelete}
-          onSeeOriginal={(r) => navigate(sharedRoutinePath(r.sourceShareCode))}
-          onShare={setShareFor}
-          onStopSharing={handleStopSharing}
-        />
-      )}
-      {shareFor && (
-        <ShareSheet
-          routine={shareFor}
-          personId={activePersonId}
-          onClose={(how) => {
-            setShareFor(null);
-            if (how === 'stopped') showToast('Link turned off.');
-          }}
-        />
-      )}
-      {copyRoutine && (
-        <CopyRoutineModal routine={copyRoutine} personId={activePersonId} onClose={() => setCopyRoutine(null)} />
-      )}
+      {sheets}
       {whoSheet}
     </div>
   );

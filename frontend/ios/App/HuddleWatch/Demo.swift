@@ -7,8 +7,6 @@ enum Demo {
     /// What was said in the search.
     static var term: String? { ["search": "incline press", "nomatch": "jazzercise"][screen ?? ""] }
     static let screen = ProcessInfo.processInfo.environment["HUDDLE_DEMO"]
-    /// The household in the App Store pictures, so the Watch shows the same person and numbers as the iPhone's.
-    private static let isStore = ProcessInfo.processInfo.environment["HUDDLE_DEMO_STORE"] != nil
 
     static func workout() -> WatchWorkout {
         var workout = WatchWorkout()
@@ -16,10 +14,6 @@ enum Demo {
         let now = nowMs()
         workout.take(plan(now), login: "demo", held: [], now: now)
         let routines = workout.person?.routines ?? []
-        if isStore, let screen = screen, ["set", "resting", "workout", "summary", "everyone"].contains(screen) {
-            storeSets(&workout, routines[0], now)
-            return workout
-        }
         switch screen {
         case "start", "noroutine", "search", "nomatch", "find", "everyone":
             return workout
@@ -56,29 +50,9 @@ enum Demo {
         return workout
     }
 
-    /// Alex on the third set of squats, or further on. Sam rests too where everybody is listed.
-    private static func storeSets(_ workout: inout WatchWorkout, _ routine: WatchPlan.Routine, _ now: Double) {
-        workout.start(routine, for: 1, now: now - 2_292_000)
-        let isFurther = screen == "workout" || screen == "summary"
-        for ago in isFurther ? [2100.0, 1900, 1700, 1500] : [220, 41] { workout.log(workout.draft(1), for: 1, now: now - ago * 1000) }
-        if isFurther {
-            workout.go(to: 1, for: 1, now: now - 1_300_000)
-            for ago in [1200.0, 1000, 800] { workout.log(workout.draft(1), for: 1, now: now - ago * 1000) }
-        }
-        if screen == "summary" {
-            workout.go(to: 2, for: 1, now: now - 700_000)
-            for ago in [600.0, 400, 200] { workout.log(workout.draft(1), for: 1, now: now - ago * 1000) }
-        }
-        if screen == "everyone" {
-            workout.start(routine, for: 2, now: now - 1_800_000)
-            for ago in [200.0, 24] { workout.log(workout.draft(2), for: 2, now: now - ago * 1000) }
-        }
-        workout.confirm(Set(workout.outbox.map(\.receipt)))
-    }
-
     /// Opens every exercise drawing the way Thumb does, names the ones watchOS can't, and quits.
     private static func tryDrawings() {
-        let paths = Bundle.main.paths(forResourcesOfType: "webp", inDirectory: "exercise-images")
+        let paths = Bundle.main.paths(forResourcesOfType: "png", inDirectory: "exercise-images")
         let broken = paths.filter { UIImage(contentsOfFile: $0)?.cgImage?.dataProvider?.data == nil }
         print("DRAWINGS \(paths.count) in the app, \(broken.count) don't open: \(broken.map { ($0 as NSString).lastPathComponent }.sorted().joined(separator: " "))")
         exit(0)
@@ -133,10 +107,11 @@ enum Demo {
         func before(_ last: [WatchPlan.SetFacts], today: [WatchPlan.SetFacts] = [], then: Int? = nil, note: String? = nil) -> WatchPlan.Numbers {
             WatchPlan.Numbers(last: last, today: today, then: then, note: note)
         }
-        let first: (String, String, Bool, String?) = isStore ? ("Barbell Back Squat", "Glutes", false, "barbell-back-squat") : ("Barbell Bench Press", "Chest", false, "barbell-bench-press")
-        let third: (String, String, Bool, String?) = isStore ? ("Leg Press", "Quads", false, "leg-press") : ("Lateral Raise", "Shoulders", false, "dumbbell-lateral-raise")
+        var waiting = facts(140, 5)
+        waiting.waiting = true
         let exercises = [
-            first, ("Plank", "Abs", true, "plank"), third, ("Lat Pulldown", "Back", false, "lat-pulldown"),
+            ("Barbell Bench Press", "Chest", false, "barbell-bench-press"), ("Plank", "Abs", true, "plank"),
+            ("Lateral Raise", "Shoulders", false, "dumbbell-lateral-raise"), ("Lat Pulldown", "Back", false, "lat-pulldown"),
             ("Incline Bench Press", "Chest", false, "incline-barbell-bench-press"), ("Dumbbell Bench Press", "Chest", false, "dumbbell-bench-press"),
             ("Machine Chest Press", "Chest", false, "machine-chest-press"), ("Push-up", "Chest", false, "push-up"), ("Air Squat", "Quads", false, "air-squat"),
             ("Single-Arm Dumbbell Bulgarian Split Squat", "Quads", false, nil as String?)
@@ -146,7 +121,8 @@ enum Demo {
         }
         let steps = exercises.prefix(3).map {
             WatchPlan.Step(stepId: $0.id, exerciseId: $0.id, name: $0.name, hold: $0.hold, bodyweight: $0.bodyweight, target: nil,
-                           sets: $0.id == 3 ? 3 : nil, aims: $0.id == 3 ? [.init(weight: isStore ? 400 : 15, reps: 12)] : nil)
+                           sets: $0.id == 3 ? 3 : nil, aims: $0.id == 3 ? [.init(weight: 15, reps: 12)] : nil,
+                           others: $0.id == 1 ? [.init(exerciseId: 6)] : nil)
         }
         func timed(_ i: Int, _ target: String?, _ seconds: Int?) -> WatchPlan.Play.Step {
             WatchPlan.Play.Step(
@@ -158,19 +134,17 @@ enum Demo {
                        .init(kind: .step, step: 1, seconds: nil), .init(kind: .step, step: 2, seconds: nil)],
             steps: [timed(2, nil, 30), timed(8, "15 reps", nil), timed(9, "20 reps", nil)])
         let routines = [
-            WatchPlan.Routine(id: 1, name: isStore ? "Squat Day" : "Upper Push", lastDone: now - 3 * 86_400_000, steps: steps, play: nil),
+            WatchPlan.Routine(id: 1, name: "Upper Push", lastDone: now - 3 * 86_400_000, steps: steps, play: nil),
             WatchPlan.Routine(id: 2, name: "Morning Circuit", lastDone: nil, steps: [], play: play),
-            WatchPlan.Routine(id: 3, name: isStore ? "Bench Day" : "Legs", lastDone: nil, steps: steps, play: nil)
+            WatchPlan.Routine(id: 3, name: "Legs", lastDone: nil, steps: steps, play: nil)
         ]
         let noRoutine = ["noroutine", "next", "first", "long"].contains(screen)
-        let names = isStore ? ["Alex", "Sam", "Jordan"] : ["Nate", "Max", "Lily"]
-        let bests = isStore ? [facts(225, 5), facts(225, 5), facts(225, 5), facts(225, 7)] : [facts(130, 8), facts(135, 8), facts(135, 8), facts(137.5, 6)]
-        let people = [(names[0], "#b8552f"), (names[1], "#3f6fb5"), (names[2], "#7a58b3")].enumerated().map {
+        let people = [("Nate", "#b8552f"), ("Max", "#3f6fb5"), ("Lily", "#7a58b3")].enumerated().map {
             WatchPlan.Person(
-                id: $0.offset + 1, name: $0.element.0, color: $0.element.1, weightStep: 2.5, secondsStep: 5, rest: !(isStore && screen == "set"),
+                id: $0.offset + 1, name: $0.element.0, color: $0.element.1, weightStep: 2.5, secondsStep: 5, rest: true,
                 restTarget: 90, resting: nil, active: nil, workout: nil,
                 lists: [WatchPlan.Choice(title: "Recent", ids: [1, 4, 3]), WatchPlan.Choice(title: "Favorites", ids: [2])],
-                numbers: [1: before(bests, today: screen == "saving" ? [facts(140, 5)] : [], then: 4, note: "Elbows in. Grip one thumb from the smooth part."), 2: before([facts(0, 0, 45)]),
+                numbers: [1: before([facts(130, 8), facts(135, 8), facts(135, 8), facts(137.5, 6)], today: screen == "saving" ? [waiting] : [], then: 4, note: "Elbows in. Grip one thumb from the smooth part."), 2: before([facts(0, 0, 45)]),
                           4: before([facts(110, 10)]), 5: before([facts(115, 8)]), 10: before([facts(1002.5, 12)])],
                 routines: noRoutine ? [] : routines)
         }

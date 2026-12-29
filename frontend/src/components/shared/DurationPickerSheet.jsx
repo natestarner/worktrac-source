@@ -39,25 +39,23 @@ const SHEET_MAX_WIDTH = 420;
 // `title` names what is being set: "Set duration" on the Log screen, and the routine builder's step
 // time and rest (phase 3 of the timed routines plan), which reuse this sheet rather than a second wheel.
 // `clearable` false drops Clear (a Countdown step always has a time; Done then fills the row), and
-// `children` go above the wheel (the builder's "Until ready" switch for the rest between rounds), and
-// `onDraftChange` hears the wheel as it turns, so that switch can follow it before Done (Duet, Dec 11:
-// it stayed ticked under a picked time until Done). It decides nothing: Done still does.
+// `children` go above the wheel (the builder's Countdown / Until done switch), and `wheel` false puts the wheel
+// and Clear away while no time is asked for. What the wheel said is still there when it comes back, and Done
+// still hands it over.
 export default function DurationPickerSheet({
   valueSeconds,
   onChange,
   onClose,
   title = 'Set duration',
   clearable = true,
-  onDraftChange,
+  wheel = true,
   // The Hours column, for cardio with a distance (DurationWheel).
   hours = false,
+  // What Done says, where it does more than set one value ("Use for all 4", the builder's circuit sheet).
+  doneLabel = 'Done',
   children,
 }) {
-  const [draft, setDraftValue] = useState(() => Math.max(0, Math.round(valueSeconds || 0)));
-  const setDraft = (seconds) => {
-    setDraftValue(seconds);
-    onDraftChange?.(seconds);
-  };
+  const [draft, setDraft] = useState(() => Math.max(0, Math.round(valueSeconds || 0)));
 
   function handleDone() {
     onChange(draft === 0 ? null : draft);
@@ -67,7 +65,7 @@ export default function DurationPickerSheet({
   return (
     <Modal align="bottom" width={SHEET_MAX_WIDTH} title={title} onClose={onClose}>
       {children}
-      <DurationWheel valueSeconds={draft} onChange={setDraft} hours={hours} />
+      {wheel && <DurationWheel valueSeconds={draft} onChange={setDraft} hours={hours} />}
       {/* THERE IS NO CANCEL, unlike the thirteen modals that carry a Cancel/submit pair. The
           header's X is already that button -- same callback, same meaning, a thumb-width away on
           a sheet this short -- and a second control that does exactly what the first one does
@@ -98,13 +96,13 @@ export default function DurationPickerSheet({
           the point: the Log set button it nominally competes with is behind a scrim and
           untappable. */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', marginTop: 'var(--space-5)' }}>
-        {clearable && (
+        {clearable && wheel && (
           <Button variant="ghost" onClick={() => setDraft(0)} style={{ flex: 1 }}>
             Clear
           </Button>
         )}
         <Button variant="primary" onClick={handleDone} style={{ flex: 1 }}>
-          Done
+          {doneLabel}
         </Button>
       </div>
     </Modal>

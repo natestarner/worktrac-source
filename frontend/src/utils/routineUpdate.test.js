@@ -43,3 +43,54 @@ describe('updateGroups', () => {
     expect(updateGroups(null)).toEqual([]);
   });
 });
+
+describe('updateGroups: circuits', () => {
+  const circuit = (exercises, firstExercise, rounds, more = {}, was = null) => ({
+    was,
+    exercises,
+    firstExercise,
+    circuit: { id: null, name: null, rounds, oneAtATime: false, roundRestSeconds: null, roundRestUntilReady: false, restAfterSeconds: null, restAfterUntilReady: false, ...more },
+  });
+  const words = (circuitsNow, circuitsThen, steps = [], timed = true, routine = []) => updateGroups({ circuitsNow, circuitsThen, steps, routine }, timed).map((g) => [g.label, ...g.rows.map((r) => [r.name, ...r.details])]);
+
+  it('says what a new circuit is, and only what changed on one that was there', () => {
+    expect(
+      words(
+        [circuit(3, 'Squat', 3, { roundRestSeconds: 60 })],
+        [circuit(3, 'Squat', 4, { name: 'Strength', roundRestSeconds: 60, restAfterSeconds: 90 }, 0), circuit(2, 'Burpee', 2, { roundRestUntilReady: true })],
+      ),
+    ).toEqual([
+      ['Added', ['Superset', '2 rounds · Rest between rounds until ready']],
+      ['Changed', ['Strength', 'Circuit → Strength', '3 rounds → 4 rounds · Rest after it none → 1:30']],
+    ]);
+  });
+
+  it('says a circuit is gone, and nothing about one that is as it was', () => {
+    const kept = [2, 'Squat', 3];
+    expect(words([circuit(...kept), circuit(2, 'Burpee', 2)], [circuit(...kept, {}, 0)])).toEqual([['Removed', ['Superset 2']]]);
+  });
+
+  it('says the order by its sets', () => {
+    expect(words([circuit(2, 'Squat', 3)], [circuit(2, 'Squat', 3, { oneAtATime: true, roundRestSeconds: 45 }, 0)])).toEqual([
+      ['Changed', ['Circuit', '3 rounds → 3 sets of each · Rest between sets none → 0:45']],
+    ]);
+  });
+
+  it('says which circuit an exercise is in now', () => {
+    const now = [circuit(2, 'Squat', 3), circuit(2, 'Burpee', 3)];
+    const then = [circuit(1, 'Squat', 3, {}, 0), circuit(3, 'Lunge', 3, { name: 'Finisher' }, 1)];
+    const [group] = words(now, then, [step('changed', 'Lunge', [detail('circuit', '0', '1')]), step('changed', 'Squat', [detail('circuit', '1', '0')])]).filter(([label]) => label === 'Changed');
+    expect(group).toContainEqual(['Lunge', 'In Finisher']);
+    expect(group).toContainEqual(['Squat', 'On its own now']);
+  });
+
+  it('calls a self-paced one a superset, and has no rests to say', () => {
+    const plain = circuit(4, 'Squat', 1);
+    const split = [circuit(2, 'Squat', 3, { roundRestSeconds: 60 }), circuit(2, 'Lunge', 1, {}, 0)];
+    expect(words([plain], split, [], false)).toEqual([['Added', ['Superset', '3 rounds']]]);
+    expect(words(split.map((c) => ({ ...c, was: null })), [{ ...plain, was: 0 }], [step('changed', 'Lunge', [detail('circuit', '0', '0')])], false)).toEqual([
+      ['Changed', ['Lunge', 'Not in Superset now']],
+      ['Removed', ['Superset', 'Its exercises stay, on their own.']],
+    ]);
+  });
+});

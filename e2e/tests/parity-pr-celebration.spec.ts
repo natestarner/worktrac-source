@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { endWorkout, pickExercise, prCelebration, setStepperPair, tapLogSet } from './support/exercises';
+import { endWorkout, logSetAt, pickExercise, prCelebration, setStepperPair, tapLogSet } from './support/exercises';
 import { waitForOutboxDrain } from './support/offline';
 import { forEachConnectivityMode } from './support/parity';
 
@@ -56,7 +56,7 @@ forEachConnectivityMode<{ personName: string }>('a PR is celebrated the moment i
     // The Best card, which is what proves exerciseSummary actually landed with the baseline in it.
     // Not the "Last time" card: this workout is still live, so getLastSession excludes it and
     // there is no previous session to show. 135 x (1 + 5/30) = 157.5.
-    await expect(page.getByText(/\(135 lb × 5\)/)).toBeVisible();
+    await expect(page.locator('.best-set', { hasText: '135 lb × 5' })).toBeVisible();
     await page.getByRole('button', { name: '← Log' }).click();
     return { personName };
   },
@@ -251,5 +251,62 @@ forEachConnectivityMode<{ personName: string }>('a bodyweight volume record coun
     await expect(dialog).toContainText('12 reps');
     await page.getByText('New PR!').click({ force: true });
     await expect(page.getByText('New PR!')).toBeHidden();
+  },
+});
+
+// The rest of the card: what the record beat, and "Your climb", the bests that led to it. Both are read
+// from what the device already holds (utils/prCard.js), so they are there in a basement gym too -- which is
+// the claim here. Red if the climb is ever read from the server instead of History.
+forEachConnectivityMode<{ personName: string }>('a PR says what it beat, and draws the climb to it', {
+  setup: async (page, request) => {
+    const personName = 'Climb';
+    await registerHousehold(page, request, personName);
+    // Two workouts that each raise the best, so today's record is the third point of the line.
+    for (const weight of [100, 110]) {
+      await pickExercise(page, 'Barbell Bench Press');
+      await logSetAt(page, weight, 5);
+      await endWorkout(page);
+      await expect(page.getByRole('button', { name: 'End workout' })).toHaveCount(0);
+      await waitForOutboxDrain(page);
+      const back = page.getByRole('button', { name: '← Log' });
+      if (await back.isVisible()) await back.click();
+    }
+    await pickExercise(page, 'Barbell Bench Press');
+    // From the server's own answer: see the bodyweight spec above.
+    await expect(page.getByText('110lb×5', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: '← Log' }).click();
+    return { personName };
+  },
+
+  navigate: async (page) => {
+    await pickExercise(page, 'Barbell Bench Press');
+  },
+
+  act: async (page) => {
+    await setStepperPair(page, 120, 5);
+    await tapLogSet(page);
+  },
+
+  assert: async (page) => {
+    const card = prCelebration(page);
+    await expect(card).toBeVisible();
+    // 110 x 5 is 128.3 and 120 x 5 is 140: 11.7 more, and 10 lb more on the bar.
+    await expect(card).toContainText('Beat your best by 11.7 lb');
+    await expect(card).toContainText('+10 lb');
+
+    await card.getByRole('button', { name: 'See your climb' }).click();
+    const back = card.getByRole('button', { name: 'Back to the record' });
+    await expect(back).toBeVisible();
+    // 100 x 5 is 116.7, so 23.3 over the climb: two records, since the first set of all beat nothing.
+    await expect(card).toContainText('+23.3 lb');
+    await expect(card).toContainText('over 2 PRs');
+    // Reading the graph is not leaving: a tap on it keeps the card.
+    await card.getByText('+23.3 lb').click();
+    await expect(back).toBeVisible();
+    await back.click();
+    await expect(card.getByRole('button', { name: 'See your climb' })).toBeVisible();
+    // And the record's page still closes on a tap.
+    await page.getByText('New PR!').click();
+    await expect(prCelebration(page)).toBeHidden();
   },
 });

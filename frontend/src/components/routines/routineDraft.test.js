@@ -4,18 +4,11 @@ import {
   copyRestSummary,
   copyRestToSection,
   draftFromRoutine,
-  duplicateRow,
   isDraftDirty,
   isUsableDraft,
-  moveRow,
-  moveRowByOne,
-  removeRow,
-  restoreRow,
   routineRequest,
   setDraftFamily,
   setDraftName,
-  setDraftRoundRest,
-  setDraftRounds,
   setRowRoundTarget,
   setRowSplit,
   setRowTarget,
@@ -24,7 +17,15 @@ import {
   splitTargets,
   targetsRequest,
   setDraftTimed,
+  addRowAlternative,
+  chooseRowExercise,
+  replaceRowExercise,
+  removeRowAlternative,
+  setRowAlternativeNote,
+  toggleDraftTag,
 } from './routineDraft';
+import { duplicateRow, moveRow, moveRowByOne, removeRow } from './draftItems';
+import { putBack, setCircuit } from './draftCircuits';
 
 const routine = {
   id: 7,
@@ -271,16 +272,16 @@ describe('routineDraft: rounds and sections', () => {
   });
 
   it('keeps rounds between 1 and 10, and counts a change as unsaved', () => {
-    expect(setDraftRounds(sectioned(), 0).rounds).toBe(1);
-    expect(setDraftRounds(sectioned(), 14).rounds).toBe(10);
-    expect(isDraftDirty(setDraftRounds(sectioned(), 4))).toBe(true);
-    expect(isDraftDirty(setDraftRounds(sectioned(), 3))).toBe(false);
+    expect(setCircuit(sectioned(), 0, { rounds: 0 }).rounds).toBe(1);
+    expect(setCircuit(sectioned(), 0, { rounds: 10 }).rounds).toBe(10);
+    expect(isDraftDirty(setCircuit(sectioned(), 0, { rounds: 4 }))).toBe(true);
+    expect(isDraftDirty(setCircuit(sectioned(), 0, { rounds: 3 }))).toBe(false);
   });
 
   it('keeps the round rest time when Until ready is switched on, and picking a time clears it', () => {
-    const ready = setDraftRoundRest(sectioned(), { untilReady: true });
+    const ready = setCircuit(sectioned(), 0, { roundRestUntilReady: true });
     expect(ready).toMatchObject({ roundRestSeconds: 60, roundRestUntilReady: true });
-    expect(setDraftRoundRest(ready, { seconds: 90, untilReady: false })).toMatchObject({ roundRestSeconds: 90, roundRestUntilReady: false });
+    expect(setCircuit(ready, 0, { roundRestSeconds: 90, roundRestUntilReady: false })).toMatchObject({ roundRestSeconds: 90, roundRestUntilReady: false });
   });
 
   it('adds to the section asked for, at that section’s end', () => {
@@ -325,11 +326,12 @@ describe('routineDraft: rounds and sections', () => {
   it('Undo puts a removed step back where it was', () => {
     const d = sectioned();
     const row = d.rows[2];
-    expect(restoreRow(removeRow(d, row.key), row, 2).rows).toEqual(d.rows);
+    const after = removeRow(d, row.key);
+    expect(putBack(after, d, [row], after).rows).toEqual(d.rows);
   });
 
   it('sends the rounds, the round rest and each step’s section', () => {
-    const request = routineRequest(setDraftRoundRest(sectioned(), { untilReady: true }), 'lb');
+    const request = routineRequest(setCircuit(sectioned(), 0, { roundRestUntilReady: true }), 'lb');
     expect(request).toMatchObject({ rounds: 3, roundRestSeconds: 60, roundRestUntilReady: true });
     expect(request.exercises.map((e) => e.section)).toEqual(['warmup', 'main', 'main', 'cooldown']);
   });
@@ -399,11 +401,11 @@ describe('a different target each round', () => {
 
   it('a new round copies the last; one taken away comes back before saving, and is not saved', () => {
     const draft = draftFromRoutine(routineWith(PYRAMID));
-    expect(sent(setDraftRounds(draft, 4)).sets.at(-1)).toEqual([135, 8]);
-    const two = setDraftRounds(draft, 2);
+    expect(sent(setCircuit(draft, 0, { rounds: 4 })).sets.at(-1)).toEqual([135, 8]);
+    const two = setCircuit(draft, 0, { rounds: 2 });
     expect(sent(two).sets).toEqual([[95, 12], [115, 10]]);
-    expect(sent(setDraftRounds(two, 3)).sets).toEqual([[95, 12], [115, 10], [135, 8]]);
-    expect(sent(setDraftRounds(draft, 1))).toEqual({ single: [95, 12], sets: [] });
+    expect(sent(setCircuit(two, 0, { rounds: 3 })).sets).toEqual([[95, 12], [115, 10], [135, 8]]);
+    expect(sent(setCircuit(draft, 0, { rounds: 1 }))).toEqual({ single: [95, 12], sets: [] });
   });
 
   it('a duplicate copies the rounds, and a warm-up step has one target', () => {
@@ -425,5 +427,123 @@ describe('a different target each round', () => {
     const draft = setRowSplit(draftFromRoutine(routineWith(null, set(null, null))), 1, true);
     const typed = setRowRoundTarget(draft, 1, 1, { targetWeight: 40 }, 'kg');
     expect(routineRequest(typed, 'lb').exercises[0].targetSets.map((t) => t.targetUnit)).toEqual([null, 'kg', null]);
+  });
+});
+
+describe('alternatives', () => {
+  const catalog = { 1: { trackingType: 'strength' }, 5: { trackingType: 'strength' } };
+  const exerciseOf = (id) => catalog[id];
+  const pressUps = { id: 7, name: 'Push', exercises: [{ id: 31, exerciseId: 1, trackingType: 'strength', targetWeight: 40, targetReps: 8, targetUnit: 'lb', alternatives: [], chosen: null, alternativeTargets: [] }] };
+
+  it('go with the routine, in order, a blank note as none', () => {
+    let draft = draftFromRoutine(pressUps);
+    const { key } = draft.rows[0];
+    draft = addRowAlternative(addRowAlternative(draft, key, 5), key, 6);
+    draft = setRowAlternativeNote(setRowAlternativeNote(draft, key, 5, ' No bar needed '), key, 6, '  ');
+    expect(routineRequest(draft).exercises[0].alternatives).toEqual([{ exerciseId: 5, note: 'No bar needed' }, { exerciseId: 6, note: null }]);
+    expect(isDraftDirty(draft)).toBe(true);
+    // One already there, or the step's own, is nothing new.
+    expect(addRowAlternative(draft, key, 5).rows[0].alternatives).toHaveLength(2);
+    expect(addRowAlternative(draft, key, 1).rows[0].alternatives).toHaveLength(2);
+    expect(removeRowAlternative(draft, key, 5).rows[0].alternatives.map((a) => a.exerciseId)).toEqual([6]);
+  });
+
+  it('are left out for a routine this device cached before they existed', () => {
+    const { alternatives: _a, chosen: _c, alternativeTargets: _t, ...older } = pressUps.exercises[0];
+    expect(routineRequest(draftFromRoutine({ ...pressUps, exercises: [older] })).exercises[0]).not.toHaveProperty('alternatives');
+  });
+
+  it('keep each exercise its own numbers as the check moves', () => {
+    let draft = draftFromRoutine({ ...pressUps, exercises: [{ ...pressUps.exercises[0], alternatives: [{ exerciseId: 5, note: null }] }] });
+    const { key } = draft.rows[0];
+    draft = chooseRowExercise(draft, key, 5, exerciseOf);
+    expect(draft.rows[0]).toMatchObject({ targetWeight: null, targetReps: 8, carriedTargets: true });
+    expect(chooseRowExercise(draft, key, 1, exerciseOf).rows[0]).toMatchObject({ targetWeight: 40, targetReps: 8 });
+  });
+});
+
+describe('replacing an exercise in place', () => {
+  const exerciseOf = (id) => ({ id, trackingType: id === 9 ? 'duration' : 'weight_reps' });
+  const planned = draftFromRoutine({
+    ...routine,
+    routineType: 'timed',
+    rounds: 3,
+    exercises: [
+      { id: 31, exerciseId: 1, stepMode: 'countdown', durationSeconds: 40, restAfterSeconds: 20, note: 'Slow', targetWeight: 135, targetReps: 8, targetUnit: 'lb', alternatives: [{ exerciseId: 5, note: 'No bar' }, { exerciseId: 6, note: null }] },
+      { id: 32, exerciseId: 2, stepMode: 'until_done' },
+    ],
+  });
+  const { key } = planned.rows[0];
+
+  it('keeps its place, times, note and reps, never the weight, as a new step', () => {
+    const next = replaceRowExercise(planned, key, 5, exerciseOf);
+    expect(next.rows[0]).toMatchObject({ key, exerciseId: 5, stepId: null, durationSeconds: 40, restAfterSeconds: 20, note: 'Slow', targetReps: 8, targetWeight: null });
+    expect(next.rows[0].alternatives).toEqual([{ exerciseId: 6, note: null }]);
+    expect(next.rows[1]).toBe(planned.rows[1]);
+    // The reps are saved with it: they are this step's now, not another's shown here.
+    expect(routineRequest(next, 'lb').exercises[0]).toMatchObject({ exerciseId: 5, targetReps: 8 });
+    expect(isDraftDirty(next)).toBe(true);
+  });
+
+  it('starts from the routine\u2019s own targets while an alternative is checked, and leaves reps behind for a hold', () => {
+    expect(replaceRowExercise(chooseRowExercise(planned, key, 6, exerciseOf), key, 7, exerciseOf).rows[0]).toMatchObject({ exerciseId: 7, chosenExerciseId: null, targetReps: 8 });
+    expect(replaceRowExercise(planned, key, 9, exerciseOf).rows[0].targetReps ?? null).toBeNull();
+  });
+
+  it('keeps the reps of each round, without their weights', () => {
+    const each = draftFromRoutine({ ...routine, routineType: 'timed', rounds: 3, exercises: [{ id: 31, exerciseId: 1, stepMode: 'until_done', targetWeight: 95, targetReps: 21, targetUnit: 'lb', targetSets: [21, 15, 9].map((targetReps) => ({ targetWeight: 95, targetUnit: 'lb', targetReps })) }] });
+    const [saved] = routineRequest(replaceRowExercise(each, each.rows[0].key, 5, exerciseOf), 'lb').exercises;
+    expect(saved).toMatchObject({ exerciseId: 5, targetReps: 21, targetWeight: null });
+    expect(saved.targetSets.map((t) => [t.targetReps, t.targetWeight])).toEqual([[21, null], [15, null], [9, null]]);
+  });
+
+  it('keeps the number of sets of a self-paced one, for a hold too', () => {
+    const plain = draftFromRoutine({ ...routine, exercises: [{ id: 31, exerciseId: 1, targetWeight: 135, targetReps: 5, targetUnit: 'lb', targetSetCount: 4 }] });
+    expect(replaceRowExercise(plain, plain.rows[0].key, 9, exerciseOf).rows[0]).toMatchObject({ targetSetCount: 4, targetReps: null, targetWeight: null });
+  });
+
+  it('takes the person\u2019s own target for the alternative they already do, and there is no swap left', () => {
+    const own = draftFromRoutine({
+      ...routine,
+      exercises: [{ id: 31, exerciseId: 1, targetWeight: 135, targetReps: 5, targetUnit: 'lb', alternatives: [{ exerciseId: 5, note: null }], chosenExerciseId: 5, alternativeTargets: [{ exerciseId: 5, targetWeight: 50, targetReps: 12, targetUnit: 'lb' }] }],
+    });
+    const next = replaceRowExercise(own, own.rows[0].key, 5, exerciseOf);
+    expect(next.rows[0]).toMatchObject({ exerciseId: 5, targetWeight: 50, targetReps: 12, alternatives: [], chosenExerciseId: null });
+  });
+});
+
+describe('tags', () => {
+  const tagged = { ...routine, tags: ['Leg day', 'HIIT'], suggestedTagOff: false };
+
+  it('come from the routine and go back whole, whatever else changed', () => {
+    const draft = draftFromRoutine(tagged);
+    expect(isDraftDirty(draft)).toBe(false);
+    expect(routineRequest(setDraftName(draft, 'New name'), 'lb')).toMatchObject({ tags: ['HIIT', 'Leg day'], suggestedTagOff: false });
+  });
+
+  it('are left out of a save when this device never read them, so the server keeps what it has', () => {
+    const request = routineRequest(setDraftName(draftFromRoutine(routine), 'New name'), 'lb');
+    expect(request).not.toHaveProperty('tags');
+    expect(request).not.toHaveProperty('suggestedTagOff');
+  });
+
+  it('go on and off, in any case, and putting one back is no change', () => {
+    let draft = toggleDraftTag(draftFromRoutine(tagged), 'leg day', null);
+    expect(draft.tags).toEqual(['HIIT']);
+    expect(isDraftDirty(draft)).toBe(true);
+    draft = toggleDraftTag(draft, 'Leg day', null);
+    expect(isDraftDirty(draft)).toBe(false);
+  });
+
+  it("Huddle's suggestion is on without being saved: a tap takes it off, and another puts it back", () => {
+    const off = toggleDraftTag(draftFromRoutine(null), 'Core', 'Core');
+    expect(off).toMatchObject({ tags: [], suggestedTagOff: true });
+    expect(isDraftDirty(off)).toBe(true);
+    expect(toggleDraftTag(off, 'Core', 'Core')).toMatchObject({ tags: [], suggestedTagOff: false });
+  });
+
+  it('a type added by hand that Huddle now suggests too comes off with one tap', () => {
+    const draft = draftFromRoutine({ ...routine, tags: ['Core'], suggestedTagOff: false });
+    expect(toggleDraftTag(draft, 'Core', 'Core')).toMatchObject({ tags: [], suggestedTagOff: true });
   });
 });

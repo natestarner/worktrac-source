@@ -121,7 +121,7 @@ function DeleteWorkoutButton({ session, personId }) {
     await invalidateAfterImport(queryClient, personId);
     doneEditingSession();
     navigate('/app/history');
-    showToast('Workout deleted.');
+    showToast('Workout deleted');
   });
 
   return (

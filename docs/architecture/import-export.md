@@ -183,7 +183,7 @@ fall before the start.
 > takes the person's first session with a null `endedAt`, so an imported 2019 workout with an open
 > end would become their live session and quietly swallow the next set they logged.
 
-### `Distance` and `Distance Unit` (the last two columns)
+### `Distance` and `Distance Unit`
 
 After `Session End`, so no earlier column moves. Written only where a set has a distance; the unit is
 `mi`, `km` or `m`. An import reads a file without them as before.
@@ -191,6 +191,24 @@ After `Session End`, so no earlier column moves. Written only where a set has a 
 - **Not part of a set's identity.** A file exported before the columns existed must still match the
   sets it came from, so a re-import skips the set rather than adding it twice (and doesn't fill in a
   distance on a set that is already there).
+
+### `Warm-up`
+
+`Yes` on a set marked as a warm-up (V195), else blank, after `Distance Unit` so no earlier column moves.
+Not part of a set's identity, as with distance: a file from before the column matches the same sets, and
+neither adds them again nor takes a mark off. A file without it imports every set as an ordinary one.
+
+### `Time Zone` (the last column)
+
+The zone the device was in when the workout started (V205), as its IANA name (`America/New_York`); blank on a
+workout that doesn't say, which is every one from before 2.5. `data-model-reference.md`, "A workout's time zone".
+
+- **It describes the workout and converts nothing.** Every date and time in the file is still UTC, in both
+  directions: a file that names a zone reads exactly as it did without the column.
+- **One zone a workout.** An import takes the first one named among the workout's rows. A name we don't know is
+  read as blank and never rejects a row.
+- **Not part of a set's identity**: a file from before the column still matches the same sets. An import never
+  fills in a zone on a workout that is already there.
 
 ### `Set #` is advisory, never structural
 
@@ -236,10 +254,10 @@ but succeeded server-side is safe to retry — the retry sees everything as a du
 direct answer to `docs/incidents/2026-08-01-email-blind-spots-and-delete-timeout.md`, where a client
 giving up did not stop the transaction behind it.
 
-**What it does not cover:** two commits of the same file racing each other. Under RCSI both read a
-clean slate and both insert. The guard is the UI disabling the button while a commit is in flight;
-the recovery is undo. An all-or-nothing transaction does not make concurrent commits safe — it only
-makes each one atomic.
+**Two commits at once take turns.** The app stops waiting after 60 seconds (`IMPORT_TIMEOUT_MS`) while
+the server carries on, so "try again" can arrive with the first still running. Under RCSI both would
+read a clean slate and both insert, so `commit` takes the person's lock before it reads anything, and
+the second finds every row already there (`BigImportTest`).
 
 ### Partial duplicates rejoin their workout
 
@@ -278,8 +296,12 @@ A bad row is reported with its line number and the rest still import.
 
 ### Performance
 
-Sets are built directly and `saveAll`ed in chunks of 500, **not** routed through
-`WorkoutSetService`. `insertSetAndDetectPr` runs two `StatsService` queries per set for an `isPR`
+Workouts, sets and session notes go to the database many rows to a trip (`ImportRowWriter`, sets in
+chunks of 500), **not** through `saveAll`: Hibernate can't batch rows with an IDENTITY id. A nightly run
+on lower (2026-12-27) spent over 60 seconds on 1,200 sets that way. With 20 ms added to each trip, that
+file went from 28 seconds to about 1, and the largest file allowed takes about 7.
+
+They are also **not** routed through `WorkoutSetService`. `insertSetAndDetectPr` runs two `StatsService` queries per set for an `isPR`
 flag used only by the celebration overlay — History, PRs and Trends all derive records on read.
 Skipping it removes most of the query volume and avoids the read-then-write pattern on
 `workout_sets` that deadlocked under load (`docs/incidents/2026-08-13-e2e-parallel-flakiness.md`).

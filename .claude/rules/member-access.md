@@ -36,6 +36,8 @@ protects.**
 
 ## ⚠️ A login is removable; a person and their training are not
 
+- **Removing a PERSON takes their login too** (`PersonRemovalService`), and the confirm and the email say so. A new
+  table that points at `people` without a cascade is cleared there, or removal fails with a 503.
 - Revoking deletes the membership only. The UI, handbook and privacy policy all promise it.
 - **A login left in no household, with no invitation waiting, IS deleted** (`LoginDeletionService`): the
   credential only. Admins never are. `RemovedLoginSweep` catches the rest;

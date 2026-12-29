@@ -28,6 +28,8 @@ import {
   endIfIdle,
   pause as pauseIn,
   removePerson as removePersonFrom,
+  swap as swapIn,
+  withPersonSteps,
   resume as resumeIn,
   skip as skipIn,
   stepAlertsFrom,
@@ -35,7 +37,8 @@ import {
 } from '../utils/timedPlay';
 import { PLAY_PATH, isPlayPath } from '../components/timed/playRoutes';
 import { roundsOf } from '../utils/timedSteps';
-import { isTheirsAlone, watchSteps, withWatchState } from '../utils/watchTimed';
+import { isOlder, isTheirsAlone, watchSteps, withWatchState } from '../utils/watchTimed';
+import { deviceTimeZone } from '../utils/datetime';
 import { closeRun, publishRun, watchRun } from '../lib/groupRunSync';
 import {
   applySnapshot,
@@ -139,6 +142,16 @@ export function TimedPlayProvider({ children }) {
     const endedAt = new Date(run.endedAt).toISOString();
     for (const p of run.people) stampRoutineRunEnded(p.personId, p.runKey, endedAt);
   }, [run, stampRoutineRunEnded]);
+  // Back from its review by a tap on the Watch: that moment was not its end. A page that wakes on a locked iPhone
+  // runs its own clock before it reads the Watch, so a pause there longer than the routine had left looks
+  // finished until it does (watchSim). Only that way back: nothing here changes without a Watch.
+  const revivedRef = useRef(null);
+  useEffect(() => {
+    if (run?.status !== PLAYING || revivedRef.current !== run.key) return;
+    revivedRef.current = null;
+    stampedRef.current = null;
+    for (const p of run.people) stampRoutineRunEnded(p.personId, p.runKey, null);
+  }, [run, stampRoutineRunEnded]);
 
   // The heartbeat: moves the run on, ends an idle one, and plays the cues. Only while something plays.
   const playing = run?.status === PLAYING;
@@ -152,8 +165,10 @@ export function TimedPlayProvider({ children }) {
       const now = Date.now();
       const current = runRef.current;
       if (!current) return;
-      const next = endIfIdle(catchUp(current, now), now);
-      if (next !== current) update(() => next);
+      const moveOn = (r) => (r ? endIfIdle(catchUp(r, now), now) : r);
+      const next = moveOn(current);
+      // From the run as it is by then, never `next` itself: a tap on the Watch can have come in since this render.
+      if (next !== current) update(moveOn);
       const view = viewOf(next, now);
       const last = lastTickRef.current;
       const cue = cueBetween(last.view, view, last.at ? now - last.at : Infinity);
@@ -192,7 +207,7 @@ export function TimedPlayProvider({ children }) {
   }, []);
 
   // A phone call or Siri while the player is on screen pauses it (the plan's "Phone call or Siri").
-  // Locking the phone is not an interruption (lib/cues.js) and keeps the clock running.
+  // Locking the phone keeps the clock running: lib/cues.js tells the two apart.
   useEffect(
     () =>
       onInterrupted(() => {
@@ -410,6 +425,7 @@ export function TimedPlayProvider({ children }) {
       ensureRestNotificationPermission();
       const now = Date.now();
       const startedAt = new Date(now).toISOString();
+      const timeZone = deviceTimeZone();
       const together = people.length > 1;
       // A family routine always has a group (phase 6), so someone can join it on their own phone even
       // when it was started for one person.
@@ -417,7 +433,7 @@ export function TimedPlayProvider({ children }) {
       // The next invitation to follow along reaches this login as a push once iOS says yes; this is
       // the first moment the question is about something (lib/native/push.js). A no-op on the web.
       if (groupKey) syncPushRegistration({ ask: true });
-      const withKeys = people.map((p) => ({ ...p, runKey: newId(), groupKey, startedAt }));
+      const withKeys = people.map((p) => ({ ...p, runKey: newId(), groupKey, startedAt, timeZone }));
       if (together) {
         startRoutineTogether(routine.id, {
           routineName: routine.name,
@@ -452,6 +468,7 @@ export function TimedPlayProvider({ children }) {
           personId: p.personId,
           tempId: `start-${p.runKey}`,
           startedAt,
+          timeZone,
           routineRun: { key: p.runKey, routineId: routine.id, routineName: routine.name, startedAt, groupKey },
         });
       }
@@ -480,9 +497,14 @@ export function TimedPlayProvider({ children }) {
   // WatchSync.jsx). Taken as it is there: both run on the same wall clock. Never over another run on this
   // device, and `isNew` only for one this device hasn't seen, so a late answer can't bring back a saved one.
   const takeFromWatch = useCallback(
-    ({ personId, run: { key, routineId, routineName, startedAt, groupKey }, state, isNew }) =>
+    ({ personId, run: { key, routineId, routineName, startedAt, groupKey }, state, timeZone, isNew }) =>
       update((current) => {
-        if (current) return isTheirsAlone(current, personId, key) && !isFollowing(current) ? withWatchState(current, personId, state) : current;
+        if (current) {
+          if (!isTheirsAlone(current, personId, key) || isFollowing(current) || isOlder(state, current)) return current;
+          const next = withWatchState(current, personId, state);
+          if (current.status === REVIEW && next.status === PLAYING) revivedRef.current = current.key;
+          return next;
+        }
         const routine = isNew && (queryClient.getQueryData(queryKeys.routines(personId)) ?? []).find((r) => String(r.id) === String(routineId));
         if (!routine) return current;
         const created = createRun({
@@ -490,7 +512,7 @@ export function TimedPlayProvider({ children }) {
           routineId,
           routineName: routineName ?? routine.name,
           steps: watchSteps(routine, personId),
-          people: [{ personId, runKey: key, groupKey: groupKey ?? null, startedAt, freshWorkout: false }],
+          people: [{ personId, runKey: key, groupKey: groupKey ?? null, startedAt, timeZone, freshWorkout: false }],
           now: state.startedAt,
           rounds: roundsOf(routine),
           roundRest: { seconds: routine.roundRestSeconds ?? null, untilReady: routine.roundRestUntilReady === true },
@@ -528,6 +550,7 @@ export function TimedPlayProvider({ children }) {
       const runKey = picked?.runKey ?? newId();
       const started = snapshot.startedAt != null ? snapshot.startedAt - offset : now;
       const startedAt = new Date(started).toISOString();
+      const timeZone = deviceTimeZone();
       const live = queryClient.getQueryData(queryKeys.liveSession(personId));
       const freshWorkout = picked ? !!picked.freshWorkout : !(live && !isSessionEnded(personId, live.id));
       startRoutine(snapshot.routineId, {
@@ -546,6 +569,7 @@ export function TimedPlayProvider({ children }) {
         personId,
         tempId: `start-${runKey}`,
         startedAt,
+        timeZone,
         routineRun: { key: runKey, routineId: snapshot.routineId, routineName: snapshot.routineName, startedAt, groupKey: key },
       });
       update(() =>
@@ -556,6 +580,7 @@ export function TimedPlayProvider({ children }) {
           personId,
           runKey,
           freshWorkout,
+          timeZone,
           starterName: view.starterName,
           now,
         }),
@@ -581,7 +606,11 @@ export function TimedPlayProvider({ children }) {
       back: () => act(backIn),
       addTime: () => act((r, now) => addTimeTo(r, now)),
       end: () => act(endIn),
-      addPerson: (person) => act((r, now) => addPersonTo(r, person, now)),
+      // `steps`: buildPlaySteps for someone new alone, with their targets and the exercises they do.
+      addPerson: (person, steps = null) =>
+        act((r, now) => addPersonTo(steps ? withPersonSteps(r, person.personId, steps) : r, person, now)),
+      // Not `act`: on a phone following somebody else's run, what its own person does is still theirs.
+      swap: (personId, index, instead) => update((r) => (r?.status === PLAYING ? swapIn(r, personId, index, instead, Date.now()) : r)),
       removePerson: (personId) => act((r, now) => removePersonFrom(r, personId, now)),
       // Replaces the run wholesale: the review's edits and saves (phase 5).
       replace: (fn) => update(fn),
@@ -653,6 +682,7 @@ const NOTHING = {
   end: () => {},
   addPerson: () => {},
   removePerson: () => {},
+  swap: () => {},
   replace: () => {},
   clear: () => {},
 };

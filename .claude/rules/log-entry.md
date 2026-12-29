@@ -53,6 +53,13 @@ it. It feeds `prefill`, so a typed number still wins. The Watch has the same rul
 - **One `SET_DRAFT` writes both numbers and the whole stamp.** No partial writes.
 - **Only an exercise change or an added set may re-seed over `source: 'user'`**; never a refetch.
 - **A temp→real id swap is NOT an exercise change**: compare through `resolveExerciseId` both sides.
+- **Nothing above Log set may come or go during a tap on it** (`useHeldDuringTap`): leaving the box commits the
+  number, and a line that brought in moved the button before the click landed, so nothing was logged.
+  The summary cards and their placeholders are held too, and the placeholders don't wait for the summary
+  once History says the exercise was never logged.
+  A stepper's note waits for any press to end (`useHeldDuringAnyTap`), and the button's
+  "Set 2 logged" takes no pointer events: Safari sends no click when the pressed element is gone by the lift
+  (`docs/incidents/2026-12-28-log-set-missed-taps.md`).
 - **Never log a number that isn't on screen.** Log set is disabled while weight, reps or time is blank
   (`missing`), saying which to enter once it is known that nothing can fill it in. `weightValue`,
   `repsValue` and `durationValue`'s defaults are only where stepping starts. A bodyweight move without
@@ -77,7 +84,7 @@ request; `numberBoxes.test.js` fails when a box is added that isn't in it. On th
 ## Reps or Time: `isDuration = exercise.trackingType === 'duration'`
 
 - `handleLogSet` sends exactly one measure: `reps: 0` + `durationSeconds`, or `reps` + `null`.
-- Best-set ranking goes through **`comparableValue`**, not `comparableLb` (0 for every hold).
+- Best-set ranking goes through **`formulas.js#outranks`**, never `comparableLb` (0 for every hold).
 - **Time opens a picker (`onPick`, `DurationPickerSheet`); Weight and Reps don't.** A keypad can't
   type `m:ss`. The field stays an `<input readonly>`: a button would lose its "Time" name.
   `onPick` is off while `holdRunning`.

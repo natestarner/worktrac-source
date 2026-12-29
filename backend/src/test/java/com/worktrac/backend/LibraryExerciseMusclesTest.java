@@ -101,24 +101,25 @@ class LibraryExerciseMusclesTest extends AbstractIntegrationTest {
     @Test
     void theLibraryIsDescribedInFull() {
         // Every one of the 163 library exercises V93 lists, the 50 V98 added (V99) the 103 V115
-        // added (V116) and the 144 V128 added (V129) matched a row: a lower count means a name in a seed no longer matches the library (a rename since),
+        // added (V116), the 144 V128 added (V129) and so on to the 34 V190 added (V191) and the 36 V210 added (V211) matched a row: a lower count means a name in a seed no longer matches the library (a rename since),
         // and that row did nothing. Adding library exercises raises this number in the same change.
         Integer described = jdbcTemplate.queryForObject(
                 "SELECT COUNT(DISTINCT em.exercise_id) FROM exercise_muscles em "
                         + "JOIN exercises e ON e.id = em.exercise_id WHERE e.account_id IS NULL",
                 Integer.class);
-        assertEquals(716, described);
+        assertEquals(786, described);
     }
 
     // V127/V128: stretches and cardio keep their muscles but do not count toward them on Trends'
     // muscle map (utils/muscleSets.js). 76 new (64 stretches, 12 cardio) plus the two cardio
     // exercises the library already had, the 3 Downward Dog flows V164 added, and the 28 stretches,
-    // balance holds and resting poses V169 added. Everything else, household exercises included, counts.
+    // balance holds and resting poses V169 added. V190 added 8 cardio and mobility ones, and took High Knees
+    // and Butt Kicks out of the count like Jump Rope. V210 added 7 of footwork. Everything else, household exercises included, counts.
     @Test
     void stretchesAndCardioDoNotCountTowardTheirMuscles() {
         Integer notCounted = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM exercises WHERE counts_toward_muscles = 0", Integer.class);
-        assertEquals(109, notCounted);
+        assertEquals(126, notCounted);
         List<String> spot = jdbcTemplate.queryForList(
                 "SELECT name FROM exercises WHERE account_id IS NULL AND counts_toward_muscles = 0 "
                         + "AND name IN (N'Jump Rope', N'Battle Ropes', N'Run', N'Butterfly Stretch', "

@@ -1,9 +1,10 @@
 // The words and order of a routine card (the routines list hand-off, phase 1; Duet's loop 1, Dec 20,
 // 2026). Pure, so the Routines list, the Log page's "Start a routine" and the routine page all say
 // the same thing about a routine.
-import { COOLDOWN, MAIN, WARMUP, isTimedRoutine, roundsLabel, roundsOf, routineTotalLines, sectionOf } from './timedSteps';
+import { groupsOf, isTimedRoutine, joinLoose, roundsLabel, routineTotalLines } from './timedSteps';
 import { localeFormat } from './datetime';
 import { EQUIPMENT, exerciseEquipment } from './exerciseEquipment';
+import { routineTags } from './workoutType';
 
 // Exercises in a routine, each counted once however often it plays ("An exercise used twice counts
 // once").
@@ -11,20 +12,22 @@ export function exerciseCount(routine) {
   return new Set((routine?.exercises ?? []).map((s) => s.exerciseId)).size;
 }
 
+// Read as self-paced where its type is missing (a cache from before there were two).
+const unclocked = (routine) => ({ ...routine, timed: false });
+
 function exercisesText(n) {
   return n === 1 ? '1 exercise' : `${n} exercises`;
 }
 
-// The line under the name, one line on a card (Duet loop 5, N22). Timed: "About 24 min · 6 exercises ·
-// 3 rounds", and a routine with no countdown at all says "All until done". The untimed steps and rests
-// until ready are the routine page's second line (routineMetaExtra), not the card's. Standard:
-// "6 exercises", and never rounds: rounds on a standard routine are not played (Nate, Dec 13,
-// RoutineBuilder.jsx), so a card must not promise them.
+// The line under the name on the routine's page. Timed: "About 24 min · Timed · 6 exercises · 3 rounds", and a
+// routine with no countdown at all says "All until done". The untimed steps and rests until ready are the
+// second line (routineMetaExtra). Self-paced: "6 exercises · Self-paced · 1 superset", and never the routine's own rounds, which
+// aren't played there (Nate, Dec 13): a card must not promise them.
 export function routineMeta(routine) {
   const count = exercisesText(exerciseCount(routine));
-  if (!isTimedRoutine(routine)) return keepNumbersWithWords(count);
+  if (!isTimedRoutine(routine)) return keepNumbersWithWords([count, 'Self-paced', roundsLabel(unclocked(routine))].filter(Boolean).join(' · '));
   const length = routineTotalLines(routine.exercises, routine).main ?? 'All until done';
-  return keepNumbersWithWords([length, count, roundsLabel(routine)].filter(Boolean).join(' · '));
+  return keepNumbersWithWords([length, 'Timed', count, roundsLabel(routine)].filter(Boolean).join(' · '));
 }
 
 // The routine page's smaller second line on a timed routine: "Plus 1 untimed step and rests until
@@ -46,12 +49,15 @@ export function keepNumbersWithWords(text) {
 
 // Who the routine comes from, or null. "Managed by Nate" only on a family routine someone ELSE
 // manages (`managedByYou`; a cache from before the field reads as not yours, which shows the name it
-// always showed). "From Riley" on a routine a trainer assigned. A name the server could not resolve (a
-// removed login) names nobody: never "null".
+// always showed). One added from a link or Explore still says so once it is a family one, "From Huddle ·
+// Managed by Nate" (turning Family on lost it; Nate, 2026-12-27), without "your copy": it is everyone's.
+// "From Riley" on a routine a trainer assigned. A name the server could not resolve (a removed login)
+// names nobody: never "null".
 export function routineWho(routine) {
   if (routine?.family) {
-    if (routine.managedByYou === true || !routine.managedByName) return null;
-    return `Managed by ${routine.managedByName}`;
+    const from = routine.sourceName ? `From ${routine.sourceName}` : null;
+    const managed = routine.managedByYou === true || !routine.managedByName ? null : `Managed by ${routine.managedByName}`;
+    return [from, managed].filter(Boolean).join(' · ') || null;
   }
   if (routine?.assignedByName) return `From ${routine.assignedByName}`;
   // A routine added from someone's link or Explore (Duet loop 2): "From Nate S. · your copy".
@@ -66,7 +72,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 // When it was last done, in a few words: "Mon" within the week, "Dec 3" this year, "Dec 3, 2025"
 // before it. Today is said by the caller ("Done today").
-function lastDoneWhen(lastDoneAt, now) {
+export function lastDoneWhen(lastDoneAt, now = new Date()) {
   const then = new Date(lastDoneAt);
   const days = Math.round((localDay(now) - localDay(then)) / DAY_MS);
   if (days >= 1 && days <= 6) return localeFormat(then, { weekday: 'short' });
@@ -92,28 +98,23 @@ function timesText(n) {
   return n === 1 ? 'Done once' : `Done ${n} times`;
 }
 
-// The drawings row: every exercise in play order, once each, in up to three groups (warm-up, workout,
-// cool-down) so the card can leave a gap between them. The workout group carries `repeats` (its
-// rounds) when it plays more than once on a timed routine, for the orange "×3" line. A standard
-// routine is one group: its sections and rounds are not played.
+// The drawings row: every exercise in play order, once each, in the groups its page boxes them in (warm-up,
+// workout, cool-down, and each circuit or superset) so the card can leave a gap between them. A group carries
+// `repeats` (its rounds) when it goes around, for the orange "×3" line; one exercise's own sets don't, as in the
+// lists (Nate, 2026-12-28). A self-paced routine has no sections.
 export function drawingGroups(routine) {
-  const steps = routine?.exercises ?? [];
-  const timed = isTimedRoutine(routine);
   const seen = new Set();
-  const groups = [];
-  for (const section of timed ? [WARMUP, MAIN, COOLDOWN] : [MAIN]) {
-    const items = [];
-    for (const step of steps) {
-      if (timed && sectionOf(step) !== section) continue;
-      if (seen.has(step.exerciseId)) continue;
-      seen.add(step.exerciseId);
-      items.push({ exerciseId: step.exerciseId, name: step.exerciseName });
-    }
-    if (items.length === 0) continue;
-    const rounds = timed && section === MAIN ? roundsOf(routine) : 1;
-    groups.push({ section, items, repeats: rounds > 1 ? rounds : null });
-  }
-  return groups;
+  const timed = isTimedRoutine(routine);
+  const groups = groupsOf(timed ? routine : unclocked(routine)).map((g) => ({ ...g, loose: g.loose || (!timed && !g.circuit) }));
+  return joinLoose(groups, (list, { steps }) => ({ ...list, steps: [...list.steps, ...steps] }))
+    .map(({ key, steps, rounds, loose }) => ({
+      key,
+      items: steps
+        .filter(({ step }) => !seen.has(step.exerciseId) && seen.add(step.exerciseId))
+        .map(({ step }) => ({ exerciseId: step.exerciseId, name: step.exerciseName })),
+      repeats: !loose && rounds > 1 ? rounds : null,
+    }))
+    .filter(({ items }) => items.length > 0);
 }
 
 // What a screen reader hears for the drawings row, as one item: "6 exercises: Push-up, Squat, …".
@@ -137,13 +138,13 @@ export function initialsOf(name) {
 
 // The sort menu. 'own' is the person's own order (the server's), the default.
 export const ROUTINE_SORTS = [
-  { id: 'own', label: 'Your order' },
-  { id: 'recent', label: 'Recently done' },
-  { id: 'name', label: 'Name A–Z' },
+  { value: 'own', label: 'Your order' },
+  { value: 'recent', label: 'Recently done' },
+  { value: 'name', label: 'Name A–Z' },
 ];
 
-export function routineSortLabel(id) {
-  return (ROUTINE_SORTS.find((s) => s.id === id) ?? ROUTINE_SORTS[0]).label;
+export function routineSortLabel(sort) {
+  return (ROUTINE_SORTS.find((s) => s.value === sort) ?? ROUTINE_SORTS[0]).label;
 }
 
 const byName = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
@@ -163,8 +164,9 @@ export function sortRoutines(routines, sort) {
 // The search (Duet loop 5, N6: it replaced the Family / Timed / From a trainer chips). It matches the
 // name and the words on a card's tags, ignoring case and accents: "timed", "self-paced", the
 // household's word for a family routine ("Family", or "Group" on Pro, passed in) and "family" itself,
-// and a trainer's name on a routine they assigned.
-export function filterRoutines(routines, { query = '', familyWord = 'Family' } = {}) {
+// a trainer's name on a routine they assigned, and its tags, Huddle's suggested type included where the caller
+// has the exercises (`exerciseOf`).
+export function filterRoutines(routines, { query = '', familyWord = 'Family', exerciseOf = () => undefined } = {}) {
   const fold = (s) =>
     String(s ?? '')
       .normalize('NFD')
@@ -173,7 +175,7 @@ export function filterRoutines(routines, { query = '', familyWord = 'Family' } =
   const needle = fold(query.trim());
   if (!needle) return [...(routines ?? [])];
   return (routines ?? []).filter((r) => {
-    const words = [r.name, isTimedRoutine(r) ? 'timed' : 'self-paced self paced'];
+    const words = [r.name, isTimedRoutine(r) ? 'timed' : 'self-paced self paced', ...routineTags(r, exerciseOf)];
     if (r.family === true) words.push(familyWord, 'family');
     if (!r.family && r.assignedByName) words.push(r.assignedByName);
     return words.some((w) => fold(w).includes(needle));

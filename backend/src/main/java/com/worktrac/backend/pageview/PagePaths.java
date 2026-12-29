@@ -20,7 +20,7 @@ final class PagePaths {
             "/login", "/register", "/confirm-email", "/forgot-password", "/reset-password", "/join", "/secure-account",
             "/checkout-complete", "/billing-done",
             "/app/log", "/app/log/search", "/app/log/exercise", "/app/history", "/app/prs", "/app/routines",
-            "/app/trends", "/app/settings", "/app/profile", "/app/roster", "/app/check-ins", "/app/billing",
+            "/app/trends", "/app/settings", "/app/profile", "/app/roster", "/app/check-ins", "/app/body-weight", "/app/billing",
             "/app/help", "/app/contact");
 
     private PagePaths() {

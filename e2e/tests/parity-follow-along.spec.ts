@@ -17,6 +17,7 @@ import { forEachConnectivityMode } from './support/parity';
 const NAME = 'Zorp Follow';
 const BENCH = 'Barbell Bench Press';
 const PRESS = 'Dumbbell Overhead Press';
+const ROW = 'Barbell Row';
 
 interface State {
   nate: BrowserContext;
@@ -57,7 +58,10 @@ forEachConnectivityMode<State>('a routine followed on your own phone carries on,
     const builder = routineBuilder(natePage);
     await builder.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
     // Two steps that wait for Done, so nothing moves on by itself while Sam's phone is degraded.
-    await addExercisesToRoutine(natePage, [BENCH, PRESS]);
+    // The row is never reached, so Sam always leaves a routine that isn't finished. With two, a slow
+    // connection kept him on the press past its first 5 seconds, which counts it as done, and the end
+    // question was then rightly the finished one ("End this workout?").
+    await addExercisesToRoutine(natePage, [BENCH, PRESS, ROW]);
     await builder.getByRole('switch', { name: 'Timed' }).check();
     await builder.getByRole('switch', { name: 'Family' }).check();
     await builder.getByRole('button', { name: 'Save routine' }).click();

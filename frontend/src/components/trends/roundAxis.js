@@ -1,11 +1,9 @@
 // The weekly chart's value axis (Duet loop 5, N25): round ticks with the top rounded up, 0, 10, 20,
-// 30, 40 rather than whatever recharts derives from the tallest bar.
+// 30, 40 rather than fractions of the tallest bar.
 //
 // At most FOUR steps (five labels), each 1, 2, 2.5 or 5 times a power of ten, and a whole number:
 // - 2.5 only from 25 up, so a count of workouts never reads 0, 2.5, 5, 7.5, 10 (round 1);
-// - four steps, not five, because the plot is ~100px tall: six labels there were too close for
-//   recharts, which silently dropped one (0, 2, 4, 6, 10 at 390; round 2). The chart also draws every
-//   tick (`interval={0}`), so a crowded axis would show, never hide a number.
+// - four steps, not five, because the plot is ~100px tall and six labels there crowd each other (round 2).
 // An empty range keeps a 0-4 axis so the chart still has a scale.
 export const MAX_AXIS_STEPS = 4;
 

@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,6 +45,15 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
             + "WHERE em.exercise_id = :exerciseId "
             + "ORDER BY m.sort_order", nativeQuery = true)
     List<ExerciseMuscleRow> findMuscleRowsByExerciseId(@Param("exerciseId") Long exerciseId);
+
+    // The same for a shared routine's exercises, whoever's they are (ExerciseMuscleResolver#forExercises,
+    // which keeps the list inside SQL Server's parameter limit).
+    @Query(value = "SELECT em.exercise_id AS exerciseId, em.muscle_code AS muscleCode, em.role AS role "
+            + "FROM exercise_muscles em "
+            + "JOIN muscles m ON m.code = em.muscle_code "
+            + "WHERE em.exercise_id IN (:exerciseIds) "
+            + "ORDER BY em.exercise_id, m.sort_order", nativeQuery = true)
+    List<ExerciseMuscleRow> findMuscleRowsByExerciseIdIn(@Param("exerciseIds") Collection<Long> exerciseIds);
 
     // Account-scoped idempotency lookup for exercise creation, so a replayed offline create returns
     // the already-committed exercise instead of inserting a duplicate.
@@ -101,7 +111,7 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
 
     // The exercises among :ids that a private member may USE by id (Duet loop 3, P1): what
     // findVisibleToMember shows them, PLUS anything already in their own data -- a set on their
-    // person, or a step of one of their routines. That second half is how a trainer-assigned
+    // person, a step of one of their routines, an alternative there (V182), or the one they do instead (V183). That second half is how a trainer-assigned
     // exercise stays usable: a trainer may log a set for client B with client A's exercise, or Copy
     // A's routine to B, and B must be able to keep logging it (a 404 on a set is terminal for the
     // outbox). A probe cannot create that link, because every path that attaches an exercise to a
@@ -116,12 +126,21 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
             + "OR e.createdByUserId IN (SELECT m.user.id FROM AccountMembership m "
             + "WHERE m.account.id = :accountId AND m.accountRole <> com.worktrac.backend.membership.AccountRole.MEMBER) "
             + "OR EXISTS (SELECT 1 FROM WorkoutSet s WHERE s.exercise = e AND s.person.id = :personId) "
-            + "OR EXISTS (SELECT 1 FROM RoutineExercise re WHERE re.exercise = e AND re.routine.person.id = :personId)"
+            + "OR EXISTS (SELECT 1 FROM RoutineExercise re WHERE re.exercise = e AND re.routine.person.id = :personId) "
+            + "OR EXISTS (SELECT 1 FROM RoutineStepAlternative ra WHERE ra.exercise = e AND ra.step.routine.person.id = :personId) "
+            + "OR EXISTS (SELECT 1 FROM RoutineStepChoice rc WHERE rc.exercise = e AND rc.personId = :personId)"
             + ")))")
     List<Exercise> findUsableByMember(@Param("ids") java.util.Collection<Long> ids,
                                       @Param("accountId") Long accountId,
                                       @Param("viewerUserId") Long viewerUserId,
                                       @Param("personId") Long personId);
+
+    // Every exercise a person's own routines name: a step, an alternative there, or the one they do instead.
+    @Query("SELECT e.id FROM Exercise e WHERE "
+            + "EXISTS (SELECT 1 FROM RoutineExercise re WHERE re.exercise = e AND re.routine.person.id = :personId) "
+            + "OR EXISTS (SELECT 1 FROM RoutineStepAlternative ra WHERE ra.exercise = e AND ra.step.routine.person.id = :personId) "
+            + "OR EXISTS (SELECT 1 FROM RoutineStepChoice rc WHERE rc.exercise = e AND rc.personId = :personId)")
+    List<Long> findIdsInRoutinesOf(@Param("personId") Long personId);
 
     // The dedup lookup, scoped the same way. ⚠️ MUST mirror findVisibleToMember exactly: resolving
     // a create against a row the caller cannot see tells them "you already have this" about

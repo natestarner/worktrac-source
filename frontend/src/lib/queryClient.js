@@ -1,12 +1,13 @@
-import { QueryClient, MutationObserver, onlineManager } from '@tanstack/react-query';
+import { QueryClient, MutationObserver, dehydrate, onlineManager } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { get, set, del } from 'idb-keyval';
 import { queryKeys } from '../api/queryKeys';
+import { withQueuedChanges } from './offlineSetEdits';
 import { logLiveSet, logSetIntoSession, editSet, deleteSet } from '../api/sets';
 import { addExercise, favoriteExercise, unfavoriteExercise } from '../api/exercises';
 import { saveLiveExerciseNote, saveSessionExerciseNote } from '../api/notes';
 import { endWorkout, getHistory, startWorkout } from '../api/sessions';
-import { endRoutineRun } from '../api/routines';
+import { chooseStepExercise, endRoutineRun, raiseStepTarget } from '../api/routines';
 import { getAuthToken } from '../api/client';
 import { OUTBOX_SCOPE_ID } from './outboxPersistence';
 import { resolveExerciseId, setExerciseIdMapping, isTempExerciseId } from './exerciseIdMap';
@@ -14,7 +15,9 @@ import { resolveSetId, setSetIdMapping, isTempSetId } from './setIdMap';
 import { isCreateInEndedWorkout, isSessionEnded, markSessionEnded } from './endedSessions';
 import { byEnqueueOrder, withEnqueueSeq } from './outboxSequence';
 import { flattenHistory } from './historySync';
-import { KEEP_SAVED_WRITES_MS, markSetConfirmed } from './confirmedSets';
+import { putBodyWeight, removeBodyWeight } from '../api/bodyWeights';
+import { withWrites } from '../utils/bodyWeight';
+import { KEEP_SAVED_WRITES_MS, markSetConfirmed, markSetDeleted } from './confirmedSets';
 
 // Bump when the shape of anything we cache changes incompatibly -- the persister discards a
 // restored cache whose buster doesn't match instead of hydrating stale/incompatible data.
@@ -110,6 +113,12 @@ export const END_WORKOUT_MUTATION_KEY = ['endWorkout'];
 export const FAVORITE_MUTATION_KEY = ['favorite'];
 // Phase 1d: ends a routine run. The run was opened server-side by the first set carrying its key.
 export const END_ROUTINE_RUN_MUTATION_KEY = ['endRoutineRun'];
+// The exercise somebody does at a routine's step from now on (V183): lib/stepChoice.js sends it.
+export const KEEP_STEP_CHOICE_MUTATION_KEY = ['keepStepChoice'];
+// A suggested weight taken, or its Undo (V197): lib/raiseTarget.js sends it.
+export const RAISE_TARGET_MUTATION_KEY = ['raiseTarget'];
+// A day's body weight, saved or removed (V200): lib/bodyWeights.js sends it.
+export const SAVE_BODY_WEIGHT_MUTATION_KEY = ['saveBodyWeight'];
 // Phase 5: starts (or joins) the live workout when a timed routine starts, for each person in it.
 export const START_WORKOUT_MUTATION_KEY = ['startWorkout'];
 
@@ -559,8 +568,41 @@ export function invalidateAfterImport(client, personId) {
   return refreshed;
 }
 
+// One person's routine list after a choice or target of theirs landed: CANCEL, then ask again, whoever is on
+// screen. An answer asked for before the write is on its way without it, and an invalidation alone leaves that
+// one running for a list nobody is looking at, which is whose turn is next (routineList.js).
+function refreshRoutinesOf(client, personId) {
+  const queryKey = queryKeys.routines(personId);
+  client.cancelQueries({ queryKey }).then(() => client.invalidateQueries({ queryKey, refetchType: 'all' }));
+}
+
 export function registerOfflineMutationDefaults(client, { retry } = {}) {
-  client.setMutationDefaults(LOG_SET_MUTATION_KEY, {
+  // ⚠️ A write taken out of the queue (another login took over the device, or somebody discarded it) stops
+  // here. TanStack leaves its retry loop running, so its next try still went out: up to 30 seconds later,
+  // and with the NEW login's token.
+  //
+  // Known by its variables, the object itself, and by every one it has had: an edit of a waiting set gives
+  // it new ones, while its retries go on with the first. Not by enqueueSeq: two logins on one device can
+  // each have a write numbered 1. And one read back got its number too late to be seen (TanStack announces
+  // it before it has variables), so a set waiting for its household never sent after a switch away and back.
+  const takenOut = new WeakSet();
+  const allItHad = new WeakMap();
+  client.getMutationCache().subscribe(({ type, mutation }) => {
+    const vars = mutation?.state.variables;
+    if (!vars) return;
+    if (!allItHad.has(mutation)) allItHad.set(mutation, new Set());
+    const had = allItHad.get(mutation).add(vars);
+    if (type === 'removed') had.forEach((v) => takenOut.add(v));
+  });
+  const define = (key, options) => client.setMutationDefaults(key, {
+    ...options,
+    mutationFn: (vars) => {
+      if (takenOut.has(vars)) throw Object.assign(new Error('No longer queued'), { terminal: true });
+      return options.mutationFn(vars);
+    },
+  });
+
+  define(LOG_SET_MUTATION_KEY, {
     // Kept for the visit, not TanStack's 5 minutes: until History catches up, a saved set (and any
     // edit or delete of it, below) is read from here (hooks/useHistoryWithSavedSets.js).
     gcTime: KEEP_SAVED_WRITES_MS,
@@ -595,6 +637,12 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
       if (vars.clockTimed) payload.clockTimed = true;
       if (vars.weightNotRecorded) payload.weightNotRecorded = true;
       if (vars.repsNotRecorded) payload.repsNotRecorded = true;
+      // A set done in a routine's warm-up, or marked while it waited to send (lib/warmupMark.js). False when the
+      // mark was taken off by then, or the server would read it off the step.
+      if (vars.warmup != null) payload.warmup = vars.warmup;
+      // Where the device was at the tap, however late this is sent (V205). Never read here: by now it may be
+      // somewhere else. Absent on a set an older build queued, whose workout then doesn't say.
+      if (vars.mode !== 'session' && vars.timeZone) payload.timeZone = vars.timeZone;
       return vars.mode === 'session'
         ? logSetIntoSession(vars.sessionId, payload)
         : logLiveSet(vars.personId, payload);
@@ -691,7 +739,10 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
           const rows = old ?? [];
           if (isDeleteQueuedFor(client, vars.tempId)) return rows;
           if (rows.some((r) => r.id === data.set.id)) return rows;
-          const confirmed = { ...data.set, tempId: vars.tempId };
+          // A correction queued behind it stands: the first number came back until that was sent too.
+          const [confirmed] = withQueuedChanges(client, [{ ...data.set, tempId: vars.tempId }]);
+          // Deleted by the server's own id: the list had come back with it before this answer did.
+          if (!confirmed) return rows.filter((r) => r.id !== vars.tempId);
           const idx = rows.findIndex((r) => r.id === vars.tempId);
           if (idx === -1) return [...rows, confirmed];
           const next = rows.slice();
@@ -723,6 +774,12 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
       }
       client.invalidateQueries({ queryKey: queryKeys.sessionSets(sessionId, exerciseId) });
       client.invalidateQueries({ queryKey: queryKeys.exerciseSummary(vars.personId, exerciseId, sessionId) });
+      // A set of a workout already ended counts for the screen between workouts too. A summary fetched there
+      // just before it landed has that workout without it, and "Last time" kept that copy until the
+      // exercise was opened again (2026-12-27).
+      if (vars.mode !== 'session' && isCreateInEndedWorkout(vars.personId, vars.tempId)) {
+        client.invalidateQueries({ queryKey: queryKeys.exerciseSummary(vars.personId, exerciseId, null) });
+      }
       if (vars.mode !== 'session') {
         client.invalidateQueries({ queryKey: queryKeys.liveSession(vars.personId) });
       }
@@ -774,7 +831,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
   // favorite is an idempotent PUT), so a replay can't duplicate. On success it records the temp->real
   // id mapping so any set-logs queued against the temp id resolve correctly, and refreshes the
   // catalog/picker so the real exercise takes the optimistic temp one's place.
-  client.setMutationDefaults(CREATE_EXERCISE_MUTATION_KEY, {
+  define(CREATE_EXERCISE_MUTATION_KEY, {
     scope: { id: OUTBOX_SCOPE_ID },
     mutationFn: async (vars) => {
       const created = await addExercise({
@@ -888,7 +945,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
   // throws instead of sending the server a string it can't parse as a Long -- see requireResolvedSetId
   // -- and the shared serial outbox scope guarantees the create replays first, exactly like
   // requireResolvedExerciseId above. Idempotent (same value re-applied).
-  client.setMutationDefaults(EDIT_SET_MUTATION_KEY, durable({
+  define(EDIT_SET_MUTATION_KEY, durable({
     gcTime: KEEP_SAVED_WRITES_MS,
     // A 404 is treated as done, exactly as DELETE_SET below does, and for the same reason: the row
     // is gone, so there is nothing left for this edit to apply to. Reachable whenever another
@@ -911,6 +968,8 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
           durationSeconds: vars.durationSeconds,
           // Only when the edit was about one (0 takes it off); absent, the server keeps the set's own.
           ...(vars.distance != null ? { distance: vars.distance, distanceUnit: vars.distanceUnit } : {}),
+          // Only from a tap on the set's number (lib/warmupMark.js).
+          ...(vars.warmup != null ? { warmup: vars.warmup } : {}),
         });
       } catch (error) {
         if (error?.status === 404) return null;
@@ -935,7 +994,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
   // (docs/incidents/2026-09-23-remove-mid-save-deleted-nothing.md). The shared serial scope runs
   // the create first; this resolves its id once it has, and a create that can never land ends this
   // write's retries through the same dependencyIsGone check an orphaned edit gets.
-  client.setMutationDefaults(DELETE_SET_MUTATION_KEY, durable({
+  define(DELETE_SET_MUTATION_KEY, durable({
     gcTime: KEEP_SAVED_WRITES_MS,
     mutationFn: async (vars) => {
       const setId = requireResolvedSetId(client, vars.setId);
@@ -952,18 +1011,21 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     // serial scope ran it first) and carries the session in its response. Without that, this
     // invalidates the null-keyed entry while the create's own refetch of the REAL key may already
     // hold the deleted row, and it stays on screen.
-    onSettled: (_d, _e, vars) => reconcileSetChange(vars, vars.sessionId ?? landedSessionOf(client, vars.setId)),
+    onSettled: (_d, error, vars) => {
+      if (!error) markSetDeleted(vars.setId);
+      reconcileSetChange(vars, vars.sessionId ?? landedSessionOf(client, vars.setId));
+    },
   }));
 
   // Save/clear a note (blank clears it server-side). Natural idempotent upsert. A live note may
   // materialize the session, so refresh liveSession too. exerciseId resolves through the id map so a
   // note on an offline-created exercise lands on the real one.
-  client.setMutationDefaults(SAVE_NOTE_MUTATION_KEY, durable({
+  define(SAVE_NOTE_MUTATION_KEY, durable({
     mutationFn: (vars) => {
       const exerciseId = requireResolvedExerciseId(client, vars.exerciseId);
       return vars.mode === 'session'
         ? saveSessionExerciseNote(vars.sessionId, exerciseId, vars.note)
-        : saveLiveExerciseNote(vars.personId, { exerciseId, note: vars.note });
+        : saveLiveExerciseNote(vars.personId, { exerciseId, note: vars.note, timeZone: vars.timeZone });
     },
     onSettled: (data, _e, vars) => {
       // A live note may have just materialized the session -- use the returned session id.
@@ -978,7 +1040,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
   }));
 
   // End the live workout. Idempotent (ending an already-ended/absent session is a no-op server-side).
-  client.setMutationDefaults(END_WORKOUT_MUTATION_KEY, durable({
+  define(END_WORKOUT_MUTATION_KEY, durable({
     mutationFn: (vars) => endWorkout(vars.personId, vars.endedAt),
     onSettled: (_d, _e, vars) => {
       client.invalidateQueries({ queryKey: queryKeys.liveSession(vars.personId) });
@@ -989,7 +1051,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
   // End a routine run (phase 1d). Idempotent: the first end wins and a key the server never saw (a
   // routine ended before any set was logged in it) is a 204 no-op. Queued like every other durable
   // write, so ending a routine with no signal is the same as with one.
-  client.setMutationDefaults(END_ROUTINE_RUN_MUTATION_KEY, durable({
+  define(END_ROUTINE_RUN_MUTATION_KEY, durable({
     mutationFn: (vars) => endRoutineRun(vars.personId, vars.key, vars.endedAt),
     onSettled: (_d, _e, vars) => {
       client.invalidateQueries({ queryKey: queryKeys.routines(vars.personId) });
@@ -999,12 +1061,56 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     },
   }));
 
+  // Which exercise somebody does at a step from now on. Idempotent (the last one stands), and the server
+  // answers 204 for a step that has gone since. The list on this device already shows it
+  // (lib/stepChoice.js), so a queued one looks and plays like a sent one.
+  define(KEEP_STEP_CHOICE_MUTATION_KEY, durable({
+    mutationFn: (vars) =>
+      chooseStepExercise(vars.personId, vars.routineId, vars.stepId, requireResolvedExerciseId(client, vars.exerciseId)),
+    onSettled: (_d, _e, vars) => {
+      refreshRoutinesOf(client, vars.personId);
+    },
+  }));
+
+  // A suggested weight taken, or its Undo. It says what the target was as well as what it is now, so a
+  // replay, or one that waited while the target was changed elsewhere, does nothing. 204 for a step that has
+  // gone; a routine that has gone is a 404, which is as done as it can be (EDIT_SET above says why).
+  define(RAISE_TARGET_MUTATION_KEY, durable({
+    mutationFn: async (vars) => {
+      const exerciseId = requireResolvedExerciseId(client, vars.exerciseId);
+      try {
+        return await raiseStepTarget(vars.personId, vars.routineId, vars.stepId, { exerciseId, from: vars.from, to: vars.to });
+      } catch (error) {
+        if (error?.status === 404) return null;
+        throw error;
+      }
+    },
+    onSettled: (_d, _e, vars) => {
+      // Not while an Undo is waiting behind it: the list would show the higher target again until it lands.
+      if (client.isMutating({ mutationKey: RAISE_TARGET_MUTATION_KEY }) > 1) return;
+      refreshRoutinesOf(client, vars.personId);
+    },
+  }));
+
+  // A day's body weight, or its removal (no weight). Idempotent: a day holds one weight, and the last write
+  // stands. The page shows it from the queue until it lands, then from the list this patches.
+  define(SAVE_BODY_WEIGHT_MUTATION_KEY, durable({
+    mutationFn: ({ personId, date, weight, unit }) =>
+      weight == null ? removeBodyWeight(personId, date) : putBodyWeight(personId, date, { weight, unit }),
+    onSuccess: (_d, vars) => {
+      client.setQueryData(queryKeys.bodyWeights(vars.personId), (list) => (Array.isArray(list) ? withWrites(list, [vars]) : list));
+    },
+    onSettled: (_d, _e, vars) => {
+      client.invalidateQueries({ queryKey: queryKeys.bodyWeights(vars.personId) });
+    },
+  }));
+
   // Start (or join) the live workout as a timed routine starts (phase 5). Idempotent server-side: the
   // routine run's key finds the run, and the run names its workout. Queued like every other durable
   // write, so starting a timed routine with no signal is the same as with one. `tempId` is how an End
   // tapped before this lands finds it (pendingLiveSetCreates / markCreatesEnded).
-  client.setMutationDefaults(START_WORKOUT_MUTATION_KEY, durable({
-    mutationFn: (vars) => startWorkout(vars.personId, { startedAt: vars.startedAt, routineRun: vars.routineRun }),
+  define(START_WORKOUT_MUTATION_KEY, durable({
+    mutationFn: (vars) => startWorkout(vars.personId, { startedAt: vars.startedAt, routineRun: vars.routineRun, timeZone: vars.timeZone }),
     onSettled: (data, _e, vars) => {
       if (data?.id != null) {
         // The same three cases as LOG_SET's response: a workout ended before this landed is marked
@@ -1021,7 +1127,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
   }));
 
   // Favorite / unfavorite. Idempotent booleans; exerciseId resolves through the id map.
-  client.setMutationDefaults(FAVORITE_MUTATION_KEY, durable({
+  define(FAVORITE_MUTATION_KEY, durable({
     mutationFn: (vars) => {
       const exerciseId = requireResolvedExerciseId(client, vars.exerciseId);
       return vars.favorite ? favoriteExercise(vars.personId, exerciseId) : unfavoriteExercise(vars.personId, exerciseId);
@@ -1101,7 +1207,6 @@ export function enqueueOutboxWrite(mutationKey, variables) {
 // deliberately parked, which is how a queued write can burn its retries against nothing.
 export function flushOutbox() {
   if (!getAuthToken() || !onlineManager.isOnline()) return [];
-  const resumed = queryClient.resumePausedMutations();
   const cache = queryClient.getMutationCache();
   const stuck = cache
     .getAll()
@@ -1110,7 +1215,9 @@ export function flushOutbox() {
   stuck.forEach((m) => {
     m.execute(m.state.variables).catch(() => {});
   });
-  return resumed;
+  // ⚠️ After the refused ones, never before. A paused write resumed first is on the wire already when an
+  // older refused one starts, so two went out at once, the newer ahead of the one it depends on.
+  return queryClient.resumePausedMutations();
 }
 
 // Evicts every outbox-scoped mutation from the LIVE in-memory cache only -- does NOT touch the
@@ -1142,11 +1249,23 @@ const idbStorage = {
   removeItem: (key) => (idbAvailable ? del(key) : Promise.resolve()),
 };
 
+const SCREENS_KEY = 'worktrac-query-cache';
 export const queryPersister = createAsyncStoragePersister({
   storage: idbStorage,
-  key: 'worktrac-query-cache',
+  key: SCREENS_KEY,
   throttleTime: 1000,
 });
+
+// The app is being put away: save the screens now, not within the persister's second. A set that had
+// just saved is gone from the queue and was not in the saved screens yet, so when iOS dropped the app and
+// it opened again with no signal, the set was missing and got logged twice by hand.
+export function saveScreensNow() {
+  return idbStorage.setItem(SCREENS_KEY, JSON.stringify({
+    buster: QUERY_CACHE_BUSTER,
+    timestamp: Date.now(),
+    clientState: dehydrate(queryClient, persistOptions.dehydrateOptions),
+  })).catch(() => {});
+}
 
 // TanStack's own default (`query.state.status === 'success'`) drops a query the instant its most
 // recent fetch attempt fails -- even if it's still holding perfectly good data from an earlier

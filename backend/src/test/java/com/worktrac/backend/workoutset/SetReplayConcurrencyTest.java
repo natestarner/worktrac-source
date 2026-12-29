@@ -118,7 +118,7 @@ class SetReplayConcurrencyTest extends AbstractIntegrationTest {
     @Test
     void concurrentCopiesOfOneSetIntoAnExplicitSessionAllAnswerWithTheSameSet() throws Exception {
         Household h = newHousehold();
-        Long sessionId = sessions.getOrCreateLiveSession(h.person()).getId();
+        Long sessionId = sessions.getOrCreateLiveSession(h.person(), null).getId();
         String key = UUID.randomUUID().toString();
         LogSetRequest request = new LogSetRequest(h.exercise().getId(), new BigDecimal("95"), 8, key, null);
 

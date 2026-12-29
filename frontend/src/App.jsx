@@ -2,8 +2,9 @@ import { useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { onlineManager } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { queryClient, persistOptions, flushOutbox } from './lib/queryClient';
-import { attachOutboxPersistence, restoreOutbox } from './lib/outboxPersistence';
+import { queryClient, persistOptions, flushOutbox, saveScreensNow } from './lib/queryClient';
+import { attachOutboxPersistence, awaitOutboxRestore, restoreOutbox } from './lib/outboxPersistence';
+import { showQueuedChanges } from './lib/offlineSetEdits';
 // Side-effect import: applies a manually-pinned offline mode (see offlineMode.js) at module load,
 // before the persist provider or any query/mutation fires -- so a device that was pinned offline
 // stays pinned across a reload instead of racing the boot sequence back online for a moment.
@@ -42,14 +43,16 @@ import HistoryTab from './components/history/HistoryTab';
 import PRsTab from './components/prs/PRsTab';
 import RoutinesTab from './components/routines/RoutinesTab';
 import RoutineBuilder from './components/routines/RoutineBuilder';
-import RoutineReport from './components/routines/RoutineReport';
 import RoutinePage from './components/routines/RoutinePage';
 import SharedRoutinePage from './components/routines/SharedRoutinePage';
 import TrendsTab from './components/trends/TrendsTab';
+import TrendsExercisePage from './components/trends/TrendsExercisePage';
+import TrendsRoutinePage from './components/trends/TrendsRoutinePage';
 import AppSettingsTab from './components/settings/AppSettingsTab';
 import ProfileTab from './components/profile/ProfileTab';
 import RosterTab from './components/roster/RosterTab';
 import CheckInsTab from './components/checkins/CheckInsTab';
+import BodyWeightPage from './components/bodyweight/BodyWeightPage';
 import ContactTab from './components/contact/ContactTab';
 // Eagerly imported like every other route. React.lazy would trim ~6KB gzipped and add the app's
 // only Suspense boundary plus a second route-loading mechanism -- and in an app whose whole point
@@ -72,11 +75,25 @@ import AdminContact from './routes/admin/AdminContact';
 import AdminVideos from './routes/admin/AdminVideos';
 import AdminExplore from './routes/admin/AdminExplore';
 
+// Until then there is nothing worth saving, and saving it would replace what is stored.
+let screensAreBack = false;
+
+async function bringBackOutbox() {
+  screensAreBack = true;
+  await Promise.all([loadExerciseIdMap(), loadSetIdMap()]);
+  await restoreOutbox(queryClient);
+  showQueuedChanges(queryClient);
+  // Read again, however recent: a set that saved as the app closed is on the server and not in these.
+  queryClient.invalidateQueries({ queryKey: ['session-sets'] });
+  flushOutbox();
+}
+
 export default function App() {
   useEffect(() => {
     // Start capturing queued writes to the durable outbox, and replay them the moment connectivity
     // returns. (Boot-time restore+flush happens in the persist provider's onSuccess below, after
     // the query cache -- and thus the optimistic rows -- has been rehydrated.)
+    awaitOutboxRestore();
     const detach = attachOutboxPersistence(queryClient);
     // No `if (online)` here -- flushOutbox self-gates on connectivity (and on the auth token).
     const unsubscribeOnline = onlineManager.subscribe(() => flushOutbox());
@@ -87,12 +104,18 @@ export default function App() {
     // so a write doesn't sit silently stuck until the next explicit reconnect or login.
     function onVisible() {
       if (document.visibilityState === 'visible') flushOutbox();
+      else onAway();
     }
+    function onAway() {
+      if (screensAreBack) saveScreensNow();
+    }
+    window.addEventListener('pagehide', onAway);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       detach();
       unsubscribeOnline();
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pagehide', onAway);
     };
   }, []);
 
@@ -146,10 +169,10 @@ export default function App() {
         // Losing that race would therefore fail a write that has a perfectly good mapping sitting
         // in IndexedDB. Awaiting the maps first removes the race rather than relying on retries to
         // paper over it.
-        await Promise.all([loadExerciseIdMap(), loadSetIdMap()]);
-        await restoreOutbox(queryClient);
-        flushOutbox();
+        await bringBackOutbox();
       }}
+      // The saved screens couldn't be read. The queued writes are stored apart and still come back.
+      onError={bringBackOutbox}
     >
       <AuthProvider>
         <AppStateProvider>
@@ -219,7 +242,9 @@ export default function App() {
                 <Route path="routines/new/add" element={<RoutineBuilder />} />
                 <Route path="routines/:routineId/edit" element={<RoutineBuilder />} />
                 <Route path="routines/:routineId/edit/add" element={<RoutineBuilder />} />
-                <Route path="routines/:routineId/report" element={<RoutineReport />} />
+                {/* One page at two addresses, so the tab it was opened from stays the one lit. */}
+                <Route path="routines/:routineId/report" element={<TrendsRoutinePage />} />
+                <Route path="trends/routine/:routineId" element={<TrendsRoutinePage />} />
                 {/* A routine's own page (the routines list hand-off): read from the routine list this
                     device holds, so it opens offline and after a reload. */}
                 <Route path="routines/:routineId" element={<RoutinePage />} />
@@ -230,6 +255,7 @@ export default function App() {
                     email, and a routine's Join, open the player in step from here. */}
                 <Route path="follow/:groupKey" element={<FollowPage />} />
                 <Route path="trends" element={<TrendsTab />} />
+                <Route path="trends/exercise/:exerciseId" element={<TrendsExercisePage />} />
                 <Route path="settings" element={<AppSettingsTab />} />
                 {/* A setting's own page (Duet loop 5, N14). */}
                 <Route path="settings/:section" element={<AppSettingsTab />} />
@@ -239,6 +265,7 @@ export default function App() {
                     than one that cannot, even when the chunk is precached. */}
                 <Route path="roster" element={<RoleGate who="staff"><RosterTab /></RoleGate>} />
                 <Route path="check-ins" element={<CheckInsTab />} />
+                <Route path="body-weight" element={<BodyWeightPage />} />
                 <Route path="billing" element={<RoleGate who="owner"><BillingTab /></RoleGate>} />
                 <Route path="help" element={<HelpTab />} />
                 <Route path="contact" element={<ContactTab />} />

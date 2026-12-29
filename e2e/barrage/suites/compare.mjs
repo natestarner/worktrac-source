@@ -9,7 +9,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Api } from '../lib/api.mjs';
-import { dismiss, goTab, logSetButton, playwright, tapLogSet, toExercise as openExercise } from '../lib/browser.mjs';
+import { dismiss, goTab, logSetButton, playwright, tapLogSet, toExercise as openExercise, submitSignIn, trendsRange, TWELVE_WEEKS } from '../lib/browser.mjs';
 import { REPO_ROOT, localTestSupportKey, log, sleep } from '../lib/config.mjs';
 
 const EXERCISES = ['Barbell Bench Press', 'Barbell Back Squat', 'Barbell Row', 'Pull-up'];
@@ -120,10 +120,7 @@ async function capture(target, creds, { offline }) {
   });
   const main = () => page.evaluate(() => (document.querySelector('main') || document.body).innerText.replace(/\s+/g, ' ').trim());
   try {
-    await page.goto(`${target.app}/login`);
-    await page.getByPlaceholder('Email', { exact: true }).fill(creds.email);
-    await page.getByPlaceholder('Password', { exact: true }).fill(creds.password);
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await submitSignIn(page, target.app, creds);
     await page.waitForURL(/\/app\//);
     await sleep(3000);
     await dismiss(page);
@@ -241,10 +238,7 @@ async function countFlows(target, creds) {
   const logSet = async () => { await tapLogSet(page); await sleep(400); await dismiss(page); };
   try {
     await count('sign in on a new device', async () => {
-      await page.goto(`${target.app}/login`);
-      await page.getByPlaceholder('Email', { exact: true }).fill(creds.email);
-      await page.getByPlaceholder('Password', { exact: true }).fill(creds.password);
-      await page.getByRole('button', { name: 'Log in' }).click();
+      await submitSignIn(page, target.app, creds);
       await page.waitForURL(/\/app\//); await sleep(2500); await dismiss(page);
     }, 6000);
     await count('open History', () => goTab(page, 'History'));
@@ -270,10 +264,10 @@ async function countFlows(target, creds) {
     await count('open PRs', async () => { await goTab(page, 'PRs'); await page.getByTestId('pr-row').first().waitFor(); });
     await count('open Trends', async () => { await goTab(page, 'Trends'); await page.getByTestId('consistency-grid').waitFor(); });
     await count('Trends: range to All', async () => {
-      await page.getByRole('group', { name: 'Time range' }).getByRole('button', { name: 'All', exact: true }).click();
+      await trendsRange(page, 'All').click();
     });
-    await count('Trends: range back to 12wk', async () => {
-      await page.getByRole('group', { name: 'Time range' }).getByRole('button', { name: '12wk', exact: true }).click();
+    await count('Trends: range back to 12 weeks', async () => {
+      await trendsRange(page, TWELVE_WEEKS).click();
     });
     await count('a set logged, then PRs opened', async () => {
       await goTab(page, 'Log'); await toExercise('Barbell Bench Press'); await logSet();

@@ -24,7 +24,7 @@ export const watchTempId = (key) => `optimistic-${key}`;
 /**
  * Takes the sets native holds, oldest first, and returns the keys it may now forget. `sets`:
  * [{ key, personId, exerciseId, exerciseName, unit, weight, reps, durationSeconds, loggedAt, routineRun,
- *    elapsedSeconds, clockTimed, weightNotRecorded, repsNotRecorded, sent, savedId, sessionId, undone, deleted }]
+ *    elapsedSeconds, clockTimed, weightNotRecorded, repsNotRecorded, warmup, timeZone, sent, savedId, sessionId, undone, deleted }]
  * `sent`: native has tried to send it, so the server may hold it. `savedId`: the server's answer.
  * `edited`: corrected on the Watch since, and the server hasn't heard. `undone`: Undo was tapped on the Watch. `deleted`: the server has confirmed that too.
  */
@@ -151,9 +151,11 @@ function take(client, set, changed) {
       ...(set.clockTimed ? { clockTimed: true } : {}),
       ...(set.weightNotRecorded ? { weightNotRecorded: true } : {}),
       ...(set.repsNotRecorded ? { repsNotRecorded: true } : {}),
+      ...(set.warmup ? { warmup: true } : {}),
       tempId,
       idempotencyKey: set.key,
       clientLoggedAt: iso(set.loggedAt),
+      ...(set.timeZone ? { timeZone: set.timeZone } : {}), // the Watch's, at the tap
       routineRun: set.routineRun ?? null,
       // Native's own send may have landed, so deleting it must be a real delete (offlineSetEdits.js).
       ...(set.sent ? { mayHaveBeenSent: true } : {}),

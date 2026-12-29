@@ -101,6 +101,10 @@ final class WatchLink: NSObject {
             return false
         }
         Self.removeAlerts(replacedBy: item)
+        // The Lock Screen card of a timed routine, which the frozen page can't change. Nothing but the card.
+        if let routine = item.routine, #available(iOS 16.2, *) {
+            Task { @MainActor in LiveActivityCard.shared.follow(routine) }
+        }
         tellWatch()
         onChange?()
         sendNext()
@@ -128,6 +132,7 @@ final class WatchLink: NSObject {
             context[PhoneContext.login] = settings.login
             context[PhoneContext.plan] = plan
             context[PhoneContext.held] = queue.heldKeys(login: settings.login)
+            context[PhoneContext.unsaved] = queue.unsavedKeys(login: settings.login)
         }
         do {
             try WCSession.default.updateApplicationContext(context)
@@ -217,6 +222,7 @@ final class WatchLink: NSObject {
                 switch self.queue.answer(key, send, status: (response as? HTTPURLResponse)?.statusCode, body: data) {
                 case .settled:
                     self.store()
+                    self.tellWatch()
                     self.onChange?()
                     self.sendNext()
                 case .tryLater:
@@ -283,6 +289,7 @@ final class WatchLink: NSObject {
             let exerciseId: Int, weight: Double, reps: Int, durationSeconds: Int?
             let idempotencyKey: String, clientLoggedAt: String, routineRun: RoutineRun?
             let elapsedSeconds: Int?, clockTimed: Bool?, weightNotRecorded: Bool?, repsNotRecorded: Bool?
+            let timeZone: String?, warmup: Bool?
         }
         let time = ISO8601DateFormatter()
         time.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -290,7 +297,8 @@ final class WatchLink: NSObject {
             exerciseId: set.exerciseId, weight: set.weight, reps: set.reps, durationSeconds: set.durationSeconds,
             idempotencyKey: set.key, clientLoggedAt: time.string(from: Date(timeIntervalSince1970: set.loggedAt / 1000)),
             routineRun: set.routineRun, elapsedSeconds: set.elapsedSeconds, clockTimed: set.clockTimed,
-            weightNotRecorded: set.weightNotRecorded, repsNotRecorded: set.repsNotRecorded))
+            weightNotRecorded: set.weightNotRecorded, repsNotRecorded: set.repsNotRecorded,
+            timeZone: set.timeZone, warmup: set.warmup))
     }
 
     func finishBackgroundEvents(_ done: @escaping () -> Void) { backgroundDone = done }
@@ -389,6 +397,7 @@ extension WatchLink: URLSessionDataDelegate {
         switch queue.answer(key, .save(set), status: status, body: body) {
         case .settled:
             store()
+            tellWatch()
             onChange?()
             sendNext()
         case .signedOut:

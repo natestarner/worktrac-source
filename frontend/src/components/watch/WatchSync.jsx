@@ -16,6 +16,8 @@ import { queryKeys } from '../../api/queryKeys';
 import { listSessionSets } from '../../api/sets';
 import { endWorkoutNow } from '../../lib/endWorkout';
 import { forgetWatchSets, listenForWatch, openOnWatch, publishToWatch } from '../../lib/native';
+import { withQueuedChanges } from '../../lib/offlineSetEdits';
+import { outboxRestored } from '../../lib/outboxPersistence';
 import { END_ROUTINE_RUN_MUTATION_KEY, dispatchDurableWrite } from '../../lib/queryClient';
 import { onHealthSavingChange, readHealthSaving } from '../../lib/healthSaving';
 import { isTempExerciseId } from '../../lib/exerciseIdMap';
@@ -23,6 +25,7 @@ import { resolveSetId } from '../../lib/setIdMap';
 import { isBehind, takeWatchEdits, takeWatchSets, watchTempId, withSavedSets } from '../../lib/watchSets';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { isRestTimerExpired, resolveRestTargetSeconds } from '../../utils/restTarget';
+import { routineAsDone } from '../../utils/stepAlternatives';
 import { WATCH_PLAN_VERSION, watchExercises, watchPerson } from '../../utils/watchPlan';
 import { isTheirsAlone, watchTimedFor } from '../../utils/watchTimed';
 import { starterExercises } from '../log/starterExercises';
@@ -44,10 +47,21 @@ export default function WatchSync() {
   const login = `${account?.id}:${user?.id}`;
   const take = useTakeFromWatch(login);
 
-  useEffect(() => listenForWatch((held) => {
-    setInstalled(held.installed === true);
-    take(held);
-  }), [take]);
+  useEffect(() => {
+    let stopped = false;
+    const stopListening = listenForWatch((held) => {
+      setInstalled(held.installed === true);
+      // ⚠️ Never before this page has its own queue back, or the Watch's sets are saved over the ones
+      // still waiting on this phone (outboxPersistence.js). Native keeps them until then.
+      outboxRestored().then(() => {
+        if (!stopped) take(held); // signed out while it waited: native keeps them for this login
+      });
+    });
+    return () => {
+      stopped = true;
+      stopListening();
+    };
+  }, [take]);
 
   if (!installed) return null;
   return <WatchPlan login={login} people={(people ?? []).filter((p) => canWritePerson(p.id))} account={account} unit={account?.defaultUnit || 'lb'} />;
@@ -56,11 +70,11 @@ export default function WatchSync() {
 function useTakeFromWatch(login) {
   const queryClient = useQueryClient();
   const { people } = useAuth();
-  const { applyWatchRoutine, applyWatchRoutineSets, endRoutineFor, forgetRoutineSet, routinePlacesByPerson, setRestTimer, watchRunsByPerson } = useAppState();
+  const { applyWatchRoutine, applyWatchRoutineSets, endRoutineFor, forgetRoutineSet, restTimersByPerson, routinePlacesByPerson, setRestTimer, watchRunsByPerson } = useAppState();
   const timedPlay = useTimedPlay();
   const { startRestTimer, clearRestTimer } = useUI();
   const latest = useRef();
-  latest.current = { people, applyWatchRoutine, applyWatchRoutineSets, endRoutineFor, forgetRoutineSet, routinePlacesByPerson, setRestTimer, startRestTimer, clearRestTimer, watchRunsByPerson, timedPlay };
+  latest.current = { people, applyWatchRoutine, applyWatchRoutineSets, endRoutineFor, forgetRoutineSet, restTimersByPerson, routinePlacesByPerson, setRestTimer, startRestTimer, clearRestTimer, watchRunsByPerson, timedPlay };
 
   return useCallback((held) => {
     if (held.login !== login) return; // another sign-in's: native keeps it for them
@@ -73,12 +87,12 @@ function useTakeFromWatch(login) {
     if (taken.length) setTimeout(() => forgetWatchSets(taken), FORGET_AFTER_MS);
 
     for (const routine of held.routines ?? []) {
-      const { personId, run, ended } = routine;
+      const { personId, run, ended, timeZone } = routine;
       if (!ended) {
         // A run this page has had before and no longer has was ended here: only a new one opens the player.
         const isNew = routine.startedOnWatch && !(app.watchRunsByPerson?.[personId] ?? []).includes(run.key);
         app.applyWatchRoutine(routine);
-        if (routine.timed) app.timedPlay.takeFromWatch({ personId, run, state: routine.timed, isNew });
+        if (routine.timed) app.timedPlay.takeFromWatch({ personId, run, state: routine.timed, timeZone, isNew });
         continue;
       }
       // With the time it ended on the Watch. AppStateContext's own watcher queues a second end when the
@@ -102,16 +116,31 @@ function useTakeFromWatch(login) {
     // Which step each set was for, once the run it names is here.
     for (const personId of new Set(sets.map((set) => set.personId))) {
       app.applyWatchRoutineSets(personId, sets.filter((set) => set.personId === personId).map((set) => ({
-        id: watchTempId(set.key), runKey: set.routineRun?.key ?? null, stepId: set.routineRun?.stepId ?? null, undone: set.undone === true,
+        id: watchTempId(set.key), runKey: set.routineRun?.key ?? null, stepId: set.routineRun?.stepId ?? null, exerciseId: set.exerciseId, undone: set.undone === true,
       })));
     }
 
-    // The rest that is still running, for whoever last logged on the Watch.
+    // The rest that is still running, for whoever last logged on the Watch. In a superset a set can start none
+    // (utils/routineLoops.js#restsAfter), which the Watch says itself.
     const lastSet = {};
+    const noRest = new Set(sets.filter((set) => set.noRest).map((set) => set.loggedAt));
     for (const set of sets) if (!set.undone && !(set.loggedAt <= lastSet[set.personId])) lastSet[set.personId] = set.loggedAt;
+    // Taken back there, and nothing logged since: the rest it started goes too.
+    for (const { undone, personId, loggedAt } of sets) {
+      if (!undone || lastSet[personId] || Math.abs((app.restTimersByPerson?.[personId]?.startedAt ?? 0) - loggedAt) >= 1000) continue;
+      app.clearRestTimer(personId);
+      app.setRestTimer({ personId });
+    }
     for (const [id, startedAt] of Object.entries(lastSet)) {
       const personId = Number(id);
       if (isRestTimerExpired(startedAt) || (held.finished ?? []).some((f) => f.personId === personId)) continue;
+      // A set from before the one they are resting from, which the Watch logged out of reach and sent late.
+      if (app.restTimersByPerson?.[personId]?.startedAt > startedAt) continue;
+      if (noRest.has(startedAt)) {
+        app.clearRestTimer(personId);
+        app.setRestTimer({ personId });
+        continue;
+      }
       const targetSeconds = resolveRestTargetSeconds({ person: app.people?.find((p) => p.id === personId) });
       app.startRestTimer(personId, targetSeconds, startedAt);
       app.setRestTimer({ personId, startedAt, targetSeconds });
@@ -126,7 +155,12 @@ function useTakeFromWatch(login) {
         endedAt: new Date(endedAt).toISOString(),
       }, queryClient);
     }
-    const others = [...(held.routines ?? []), ...(held.finished ?? [])].map((x) => x.key);
+    // A routine still going is forgotten only once this page's plan says where it is (PUBLISH_AFTER_MS): native tells
+    // the Watch what it holds at each forget, and without the key the Watch takes the plan before this one as news
+    // and jumps back (watchSim). Taking one again meanwhile changes nothing.
+    const going = (held.routines ?? []).filter((r) => !r.ended).map((r) => r.key);
+    if (going.length) setTimeout(() => forgetWatchSets(going), FORGET_AFTER_MS);
+    const others = [...(held.routines ?? []).filter((r) => r.ended), ...(held.finished ?? [])].map((x) => x.key);
     if (others.length) forgetWatchSets(others);
   }, [login, queryClient]);
 }
@@ -209,25 +243,27 @@ function WatchPersonPart({ person, unit, playsTimed, place, peopleCount, onPart 
     liveOnly: true,
     confirmedAfter: updatedAt ?? 0,
   });
+  const queryClient = useQueryClient();
   // The exercise screen's own query, for each exercise of the workout.
   const rows = useQueries({
     queries: entries.map(({ exerciseId }) => ({
       queryKey: queryKeys.sessionSets(session?.id, exerciseId),
-      queryFn: () => listSessionSets(session.id, exerciseId),
+      queryFn: async () => withQueuedChanges(queryClient, await listSessionSets(session.id, exerciseId)),
       enabled: !!session?.id && !isTempExerciseId(exerciseId),
     })),
   });
   const saved = new Map(entries.map((entry, i) => [entry.exerciseId, { rows: rows[i].data, at: rows[i].dataUpdatedAt }]));
   // Logged or changed on another device: read those again, once for each time History was.
   const behind = entries.filter((entry) => isBehind(entry, saved.get(entry.exerciseId), updatedAt)).map((e) => e.exerciseId).join();
-  const queryClient = useQueryClient();
   useEffect(() => {
     for (const id of behind ? behind.split(',') : []) queryClient.invalidateQueries({ queryKey: queryKeys.sessionSets(session?.id, Number(id)) });
   }, [queryClient, behind, session?.id, updatedAt]);
   const exerciseOf = (id) => (exercises ?? []).find((e) => String(e.id) === String(id));
   const timed = watchTimedFor(played, place?.run?.key, { personId: person.id, unit, exerciseOf, following, nameOf: (id) => (people ?? []).find((p) => p.id === id)?.name });
+  // The routine under way as they do it today, swaps included.
+  const asDone = place ? routines.map((r) => (String(r.id) === String(place.run?.routineId) ? routineAsDone(r, place.swaps) : r)) : routines;
   const part = JSON.stringify(watchPerson({
-    person, unit, color: colorOf(person.id).color, active: place, timed, routines, history, session,
+    person, unit, color: colorOf(person.id).color, active: place, timed, routines: asDone, history, session,
     entries: withSavedSets(entries, saved, updatedAt),
     notes: Object.fromEntries(theirs.filter((e) => e.note).map((e) => [e.id, e.note])),
     exercises: exercises ?? [], favorites: theirs.filter((e) => e.isFavorite).map((e) => e.id),

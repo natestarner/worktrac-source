@@ -1,8 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useHistoryWithSavedSets } from './useHistoryWithSavedSets';
-import { DELETE_SET_MUTATION_KEY, EDIT_SET_MUTATION_KEY, registerOfflineMutationDefaults } from '../lib/queryClient';
+import {
+  DELETE_SET_MUTATION_KEY,
+  EDIT_SET_MUTATION_KEY,
+  END_WORKOUT_MUTATION_KEY,
+  LOG_SET_MUTATION_KEY,
+  registerOfflineMutationDefaults,
+} from '../lib/queryClient';
+import { markCreatesEnded, markSessionEnded } from '../lib/endedSessions';
+import { setExerciseIdMapping } from '../lib/exerciseIdMap';
 import { markSetConfirmed } from '../lib/confirmedSets';
 import { queryKeys } from '../api/queryKeys';
 
@@ -108,5 +116,136 @@ describe('useHistoryWithSavedSets', () => {
     add(client, DELETE_SET_MUTATION_KEY, { ...pending, variables: { setId: 2 } });
     add(client, DELETE_SET_MUTATION_KEY, { status: 'error', error: { status: 400 }, variables: { setId: 'h' } });
     expect(repsShown(client)).toEqual([[30, [9, 10]], [20, [10]]]);
+  });
+
+  it('keeps a warm-up mark through a later edit that says nothing of it, and drops it when it is taken off', () => {
+    const client = newClient();
+    const pending = { status: 'pending' };
+    const shown = () => {
+      const { result } = renderHook(() => useHistoryWithSavedSets(PERSON, BENCH, null), {
+        wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+      });
+      return result.current.historyWithSaved[0].entries[0].sets.map((s) => [s.reps, s.warmup ?? false]);
+    };
+    saved(client, 'a', 1, 12);
+    add(client, EDIT_SET_MUTATION_KEY, { ...pending, variables: { setId: 1, weight: 0, reps: 12, warmup: true } });
+    add(client, EDIT_SET_MUTATION_KEY, { ...pending, variables: { setId: 1, weight: 0, reps: 9 } });
+    expect(shown()).toEqual([[9, true]]);
+    add(client, EDIT_SET_MUTATION_KEY, { ...pending, variables: { setId: 1, weight: 0, reps: 9, warmup: false } });
+    expect(shown()).toEqual([[9, false]]);
+  });
+});
+
+// A workout done and ended with no signal: its sets and its End are all still in the queue.
+describe('useHistoryWithSavedSets, sets still queued', () => {
+  beforeEach(() => localStorage.clear());
+
+  const pending = { status: 'pending', isPaused: true };
+  const at = (minute) => `2026-08-12T17:0${minute}:00Z`;
+
+  function queued(client, tempId, reps, seq, { ended = true, exerciseId = BENCH, state = pending, ...extra } = {}) {
+    if (ended) markCreatesEnded(PERSON, [tempId]);
+    return add(client, LOG_SET_MUTATION_KEY, {
+      ...state,
+      variables: { tempId, personId: PERSON, exerciseId, weight: 0, reps, unit: 'lb', enqueueSeq: seq, clientLoggedAt: at(seq), ...extra },
+    });
+  }
+  const end = (client, seq) =>
+    add(client, END_WORKOUT_MUTATION_KEY, { ...pending, variables: { personId: PERSON, endedAt: at(seq), enqueueSeq: seq } });
+  const reps = (client, except) => repsShown(client, except).map(([, r]) => r);
+
+  it('adds each ended workout as its own, newest first', () => {
+    const client = newClient();
+    queued(client, 'a', 12, 1);
+    queued(client, 'b', 11, 2);
+    end(client, 3);
+    queued(client, 'c', 9, 4);
+    end(client, 5);
+    expect(reps(client)).toEqual([[9], [12, 11], [10]]);
+  });
+
+  it('leaves out the workout in progress, a refused set, a deleted one, and another exercise', () => {
+    const client = newClient();
+    queued(client, 'refused', 14, 1, { state: { status: 'error', error: { status: 400 } } });
+    queued(client, 'deleted', 13, 2);
+    add(client, DELETE_SET_MUTATION_KEY, { ...pending, variables: { setId: 'deleted' } });
+    queued(client, 'other', 12, 3, { exerciseId: 99 });
+    end(client, 4);
+    queued(client, 'now', 11, 5, { ended: false });
+    expect(reps(client)).toEqual([[10]]);
+  });
+
+  it('keeps a set whose retries ran out, which is still waiting', () => {
+    const client = newClient();
+    queued(client, 'a', 12, 1, { state: { status: 'error', error: { status: 503 } } });
+    end(client, 2);
+    expect(reps(client)).toEqual([[12], [10]]);
+  });
+
+  it('shows a queued edit, and keeps the warm-up mark', () => {
+    const client = newClient();
+    queued(client, 'a', 12, 1, { warmup: true });
+    end(client, 2);
+    add(client, EDIT_SET_MUTATION_KEY, { ...pending, variables: { setId: 'a', weight: 0, reps: 8 } });
+    const { result } = renderHook(() => useHistoryWithSavedSets(PERSON, BENCH, null), {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    expect(result.current.historyWithSaved[0].entries[0].sets).toMatchObject([{ reps: 8, warmup: true }]);
+  });
+
+  it('finds the sets of a new exercise by its temporary id, once it has a real one too', () => {
+    const client = newClient();
+    queued(client, 'a', 12, 1, { exerciseId: 'temp-exercise-x' });
+    end(client, 2);
+    expect(reps(client)).toEqual([[10]]);
+    setExerciseIdMapping('temp-exercise-x', BENCH);
+    expect(reps(client)).toEqual([[12], [10]]);
+  });
+
+  // The queue drains one write at a time, so for a while half of the workout is saved.
+  it('counts each set once, in one workout, at every step of being saved', () => {
+    const client = newClient();
+    const first = queued(client, 'a', 12, 1);
+    const second = queued(client, 'b', 11, 2);
+    const ending = end(client, 3);
+    const session = { id: 30, startedAt: at(1), endedAt: null };
+    const land = (m, tempId, id, r) => {
+      markSetConfirmed(tempId, FETCHED + 1);
+      markSessionEnded(PERSON, session.id);
+      m.state = { ...m.state, status: 'success', isPaused: false, data: { set: set(r, { id }), session } };
+    };
+    expect(reps(client)).toEqual([[12, 11], [10]]);
+    land(first, 'a', 1, 12);
+    expect(repsShown(client)).toEqual([[30, [12, 11]], [20, [10]]]);
+    land(second, 'b', 2, 11);
+    expect(repsShown(client)).toEqual([[30, [12, 11]], [20, [10]]]);
+    ending.state = { ...ending.state, status: 'success' };
+    expect(repsShown(client)).toEqual([[30, [12, 11]], [20, [10]]]);
+  });
+
+  // The save reached the server and its answer didn't come back; History was fetched since.
+  it('does not count a set again that History already has', () => {
+    const client = newClient();
+    const session = { id: 30, startedAt: at(1), endedAt: null, entries: [{ exerciseId: BENCH, sets: [set(12)] }] };
+    client.setQueryData(
+      queryKeys.history(PERSON),
+      { format: 2, months: { '2026-08': { fp: 'b', sessions: [session, past] } }, checked: {} },
+      { updatedAt: FETCHED },
+    );
+    queued(client, 'a', 12, 1);
+    end(client, 2);
+    expect(reps(client)).toEqual([[12], [10]]);
+  });
+
+  // The signal went halfway: the server has the workout and its first set.
+  it('joins the open workout the server knows, not the one after it', () => {
+    const client = newClient();
+    saved(client, 'a', 1, 12, { session: { id: 30, startedAt: at(0), endedAt: null } });
+    markSessionEnded(PERSON, 30);
+    queued(client, 'b', 11, 1);
+    end(client, 2);
+    queued(client, 'c', 9, 3);
+    end(client, 4);
+    expect(reps(client)).toEqual([[9], [12, 11], [10]]);
   });
 });

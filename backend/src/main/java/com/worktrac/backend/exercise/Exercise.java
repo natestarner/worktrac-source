@@ -37,18 +37,22 @@ public class Exercise {
     // How weight applies to a set of this exercise (V107). A second axis BESIDE tracking_type, never
     // folded into it: tracking_type answers "what do you count" (reps, seconds, and one day
     // distance), load_type answers "is a weight expected". Kept separate so a future value on either
-    // axis (distance; 'none' for a run, 'assisted' for a counterweight machine) is one constant and
-    // one CHECK, not a rework of the other.
+    // axis (distance; 'none' for a run) is one constant and one CHECK, not a rework of the other.
     //
     // 'external'   -- a weight is expected every set (barbell, dumbbell, machine, weighted dips).
     //                 The default, and what any unrecognised value is read as.
     // 'bodyweight' -- usually just you; the number is weight ADDED on top (a vest, a belt).
+    // 'assisted'   -- a machine that lifts part of you; the number is HELP, and less is better (V188).
+    //                 Library rows only, set by migration.
     //
-    // Unlike tracking_type this HAS a setter: it changes only how the Log screen asks for the first
-    // set's weight and what the weight box is called. Every logged set keeps its own weight, and
-    // records read that weight, never this column -- so changing it reinterprets nothing.
+    // Unlike tracking_type this HAS a setter: between the first two it changes only how the Log screen
+    // asks for the first set's weight and what the weight box is called. Every logged set keeps its own
+    // weight, and records read that weight -- so changing it reinterprets nothing. 'assisted' does
+    // change what every logged set means (SetMeasures), which is why neither a create nor the setter
+    // takes it.
     public static final String LOAD_TYPE_EXTERNAL = "external";
     public static final String LOAD_TYPE_BODYWEIGHT = "bodyweight";
+    public static final String LOAD_TYPE_ASSISTED = "assisted";
 
     // Lenient on purpose: a create is a DURABLE write, and a 400 would discard it (and every set
     // queued behind its temp id) for good. An unknown value -- a newer client's, or a typo -- is
@@ -179,6 +183,10 @@ public class Exercise {
 
     public String getLoadType() {
         return loadType;
+    }
+
+    public boolean isAssisted() {
+        return LOAD_TYPE_ASSISTED.equals(loadType);
     }
 
     public void setLoadType(String loadType) {

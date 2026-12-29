@@ -195,7 +195,7 @@
     // failed to start, there is no router to hand a client-side navigation to.
     var login = document.createElement('a');
     login.href = '/login';
-    login.textContent = 'Go to login';
+    login.textContent = 'Go to sign in';
     styleEl(login, {
       background: accent,
       color: '#ffffff',

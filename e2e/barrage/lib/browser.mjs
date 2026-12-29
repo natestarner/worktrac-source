@@ -53,11 +53,17 @@ export function watchErrors(page, errors) {
   });
 }
 
-export async function login(page, app, { email, password }) {
+// The fields by what they are, not by their words: compare.mjs signs in to older builds too, which named
+// them another way (a run on 2026-12-28 lost every browser check to a placeholder that had changed).
+export async function submitSignIn(page, app, { email, password }) {
   await page.goto(`${app}/login`);
-  await page.getByPlaceholder('Email', { exact: true }).fill(email);
-  await page.getByPlaceholder('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.locator('input[type="email"]').fill(email);
+  await page.locator('input[type="password"]').fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+}
+
+export async function login(page, app, creds) {
+  await submitSignIn(page, app, creds);
   await page.waitForURL(/\/app\//, { timeout: 180000 });
   await sleep(2500);
   await dismiss(page);
@@ -74,12 +80,22 @@ export async function dismiss(page) {
 
 export const goTab = (page, name) => page.getByLabel('Sections').getByRole('link', { name, exact: true }).click();
 
+// Trends led with "Exercise progress" and said "12wk" until the redesign after 2.5. Both are matched, because
+// compare.mjs and a run against an older build still meet the old screen.
+export const trendsShown = async (page) => {
+  await page.getByTestId('consistency-grid').waitFor();
+  await page.getByTestId('activity-card').or(page.getByText(/^Exercise progress ·/)).first().waitFor();
+};
+export const trendsRange = (page, name) =>
+  page.getByRole('group', { name: 'Time range' }).getByRole('button', { name, exact: typeof name === 'string' });
+export const TWELVE_WEEKS = /^12 ?(wk|weeks)$/;
+
 // The Log picker's search "field" is a button that opens the search screen (ExerciseSearchScreen),
 // whose own field takes the typing. Same as e2e/tests/support/exercises.ts's searchFor.
 export const searchTrigger = (page) => page.getByRole('button', { name: 'Search all exercises', exact: true });
 
 export async function toExercise(page, name) {
-  const back = page.getByRole('button', { name: /All exercises/ });
+  const back = page.getByRole('button', { name: /^← (Log|All exercises)/ });
   await searchTrigger(page).or(back).first().waitFor();
   if (!(await searchTrigger(page).isVisible())) {
     await back.first().click();
@@ -134,13 +150,14 @@ export async function logSet(page) {
 // year, so "Aug 30" matches one block per year of History).
 export const editButtons = (page) => page.getByRole('button', { name: 'Edit', exact: true });
 export const headerOf = (page, index) => editButtons(page).nth(index).locator('xpath=..').locator('xpath=./*[1]');
-export const blockOf = (page, index) => editButtons(page).nth(index).locator('xpath=../..');
+export const blockOf = (page, index) => editButtons(page).nth(index).locator('xpath=ancestor::*[contains(@class, "history-block")][last()]');
 
 // Opens History and waits until it has actually replaced the previous screen and drawn its first
 // page: one block per workout the device holds for `personId`, up to the first page (History draws
 // its newest workouts first and more as the list scrolls -- frontend useGrowingList.js). Clicking
 // the tab returns before the route changes, and in WebKit (slower) an "Edit" lookup right after the
-// click found an element of the Log screen.
+// click found an element of the Log screen. More than a page is drawn after Done on an older workout,
+// because History comes back to that one.
 export const HISTORY_FIRST_PAGE = 40;
 const drawnBlocks = (page) => page.evaluate(() => [...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Edit').length);
 
@@ -151,7 +168,7 @@ export async function showHistory(page, personId, timeoutMs = 180000) {
   while (Date.now() - t0 < timeoutMs) {
     const want = (await persistedHistories(page))[personId]?.flat?.length ?? -1;
     const have = await drawnBlocks(page);
-    if (want > 0 && have === Math.min(want, HISTORY_FIRST_PAGE)) return have;
+    if (want > 0 && have >= Math.min(want, HISTORY_FIRST_PAGE)) return have;
     await sleep(500);
   }
   throw new Error('History never finished drawing its first page of workouts');
@@ -173,7 +190,7 @@ export async function openPastWorkout(page, index) {
   const edit = editButtons(page).nth(index);
   await edit.scrollIntoViewIfNeeded();
   await edit.click();
-  await page.getByRole('heading', { name: /^Editing / }).waitFor();
+  await page.locator('.past-workout').or(page.getByRole('heading', { name: /^Editing / })).first().waitFor();
 }
 
 // ── The app's persisted state (IndexedDB, idb-keyval's store) ────────────────────────────────

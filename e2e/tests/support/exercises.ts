@@ -73,6 +73,14 @@ export function routineBuilder(page: Page) {
   return page.getByRole('region', { name: 'Routine builder' });
 }
 
+// The builder's Tags sheet: under More options until the person has picked something, then a row on the page.
+export async function openRoutineTags(page: Page) {
+  const row = routineBuilder(page).getByRole('button', { name: /^Tags / });
+  if (!(await row.isVisible())) await routineBuilder(page).getByRole('button', { name: 'More options' }).click();
+  await row.or(page.getByRole('dialog', { name: 'More options' }).getByRole('button', { name: /^Tags/ })).click();
+  return page.getByRole('dialog', { name: 'Tags' });
+}
+
 // The builder's add screen: a region named "Add exercises".
 export function routinePicker(page: Page) {
   return page.getByRole('region', { name: 'Add exercises' });
@@ -80,11 +88,14 @@ export function routinePicker(page: Page) {
 
 // Adds exercises to the routine on the builder page, in this order, in ONE trip to the add screen:
 // search each name, tick it, then "Add N". Starts and ends on the builder.
-// `section` picks Warm-up or Cool-down first (a timed routine with early access offers the choice).
+// `section` picks Warm-up or Cool-down first (offered with the timed routines' early access).
 export async function addExercisesToRoutine(page: Page, names: string[], section?: 'Warm-up' | 'Cool-down') {
-  await routineBuilder(page).getByRole('button', { name: 'Add exercises' }).click();
+  // Every box of a routine with sections has its own, "Add exercises to Warm-up".
+  await routineBuilder(page).getByRole('button', { name: /^Add exercises/ }).first().click();
   const picker = routinePicker(page);
-  if (section) await picker.getByRole('group', { name: 'Add to section' }).getByRole('button', { name: section }).click();
+  await expect(picker).toBeVisible();
+  const sections = picker.getByRole('group', { name: 'Add to section' });
+  if (section || (await sections.isVisible())) await sections.getByRole('button', { name: section ?? 'Workout' }).click();
   const field = picker.getByPlaceholder('Search all exercises');
   for (const name of names) {
     await field.fill(name);
@@ -95,6 +106,46 @@ export async function addExercisesToRoutine(page: Page, names: string[], section
   const where = section ? `the ${section.toLowerCase()}` : 'the routine';
   await picker.getByRole('button', { name: `Add ${names.length} to ${where}` }).click();
   await expect(routineBuilder(page)).toBeVisible();
+}
+
+// An empty circuit at the end of the Workout, from More options, for either kind of routine.
+export async function addEmptyCircuit(page: Page) {
+  await routineBuilder(page).getByRole('button', { name: 'More options' }).click();
+  await page.getByRole('dialog', { name: 'More options' }).getByRole('button', { name: /^Superset\/circuit/ }).click();
+  await expect(page.locator('[data-empty-circuit]')).toBeVisible();
+}
+
+// Exercises of a timed routine into the empty circuit: the first by a real drag, the others from their own sheet.
+export async function dragIntoCircuit(page: Page, first: string, ...others: string[]) {
+  const builder = routineBuilder(page);
+  const place = page.locator('.circuit-empty');
+  const center = async (of: Locator) => {
+    const at = (await of.boundingBox())!;
+    return [at.x + at.width / 2, at.y + at.height / 2] as const;
+  };
+  // The grip just below the sticky top bar, which leaves the circuit under it on screen too.
+  const grip = builder.getByRole('button', { name: `Reorder: ${first} (` });
+  await grip.evaluate((el) => {
+    el.style.scrollMarginTop = '100px';
+    el.scrollIntoView({ block: 'start', behavior: 'instant' });
+  });
+  await expect(place).toBeInViewport({ ratio: 0.5 });
+  await page.mouse.move(...(await center(grip)));
+  await page.mouse.down();
+  await page.mouse.move(...(await center(place)), { steps: 12 });
+  await expect(place).toHaveClass(/drop-between--over/);
+  await page.mouse.up();
+  await expect(place).toHaveCount(0);
+  // dnd-kit drops any click in the first 50 ms after a drop, so that letting go isn't a tap too. No finger is that
+  // quick; a test on lower was, on nine first tries (2026-12-29).
+  await page.waitForTimeout(100);
+  for (const name of others) {
+    await builder.getByRole('button', { name: `Details: ${name} (` }).click();
+    await page.getByRole('button', { name: `Add to a superset or circuit: ${name}` }).click();
+    await page.getByRole('dialog', { name: `Where ${name} goes` }).getByRole('button', { name: /^Superset\/circuit/ }).click();
+    const sheet = page.getByRole('dialog', { name, exact: true });
+    if (await sheet.isVisible()) await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+  }
 }
 
 // One exercise, one trip: the shape every spec used with the old dialog.
@@ -170,12 +221,12 @@ export type StepperLabel = 'Weight' | 'Reps' | 'Time';
 // expect.poll because ExerciseDetail's computePrefillDraft effect re-seeds the draft when the
 // summary / session-sets queries settle, which can land after this and stomp the value -- the
 // same race offline-reads.spec.ts's setWeight documents.
-// The weight row is "Weight (lb)" on a Weight & reps exercise and "Added (lb)" on a bodyweight one
-// (utils/exerciseLoad.js#weightLabel); both are the Weight stepper.
+// The weight row is "Weight (lb)" on a Weight & reps exercise, "Added (lb)" on a bodyweight one and "Help (lb)"
+// on an assisted machine (utils/exerciseLoad.js#weightLabel); all three are the Weight stepper.
 function stepperRow(page: Page, label: StepperLabel) {
   // Found by the field's own name: the Log screen's rows carry no visible label since Duet loop 5
   // (N32), only a caption under each number.
-  const input = label === 'Weight' ? 'input[aria-label^="Weight"], input[aria-label^="Added"]' : `input[aria-label="${label}"]`;
+  const input = label === 'Weight' ? 'input[aria-label^="Weight"], input[aria-label^="Added"], input[aria-label^="Help ("]' : `input[aria-label="${label}"]`;
   return page.locator(`.stepper-row:has(${input})`);
 }
 
@@ -310,6 +361,13 @@ export async function endWorkout(page: Page) {
     await done.getByRole('button', { name: 'Close' }).click();
     await expect(done).toBeHidden();
   }
+}
+
+// The bar at the bottom while a workout runs WITHOUT a routine: the exercise logged last and "2 sets · since
+// 8:54 AM", or "Workout in progress" before the first set. A routine's bar has the same region name and does
+// not match, so "the workout's bar is gone" stays true while a routine runs.
+export function workoutBar(page: Page) {
+  return page.getByRole('region', { name: 'Workout in progress' }).filter({ hasText: /\bsince\b|Workout in progress/ });
 }
 
 // Logs one set at an exact weight/reps. Every caller so far logs strictly increasing bests, so a

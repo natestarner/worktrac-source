@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { REVIEW, createRun, done, end, viewOf } from './timedPlay';
-import { reviewRows, reviewWrites } from './timedReview';
+import { doneLines, exercisesIn, reviewLines, reviewRows, reviewWrites } from './timedReview';
 import { isTheirsAlone, watchPlay, watchSteps, watchTimed, watchTimedFor, withWatchState } from './watchTimed';
 
 const exercises = [{ id: 1, name: 'Push-up', loadType: 'bodyweight' }, { id: 2, name: 'Plank', trackingType: 'duration', loadType: 'bodyweight' }, { id: 3, name: 'Bench', loadType: 'external' }];
@@ -28,6 +28,59 @@ it('gives the Watch the player’s own segments, and what each step saves', () =
   expect(play.steps[0]).toMatchObject({ stepId: 21, round: 1, target: '15 reps', reps: 15, weight: 0, hold: false, weightNotRecorded: false, repsNotRecorded: false });
   expect(play.steps[1]).toMatchObject({ hold: true, seconds: 30, reps: 0 });
   expect(play.steps[4]).toMatchObject({ name: 'Bench', target: null, weightNotRecorded: true, repsNotRecorded: true });
+});
+
+it('says where a step is in its own circuit, and which one is coming', () => {
+  const several = {
+    ...routine,
+    circuits: [{ id: 1, name: null, rounds: 2, restAfterSeconds: 90 }, { id: 2, name: 'Core', rounds: 3, oneAtATime: true, roundRestSeconds: 15 }],
+    exercises: routine.exercises.slice(0, 2).map((step, i) => ({ ...step, circuitId: i + 1 })).concat(
+      { ...routine.exercises[1], id: 24, circuitId: 2 }, routine.exercises[2]),
+  };
+  const play = watchPlay(several, options);
+  expect(play.steps.map((s) => s.turn)).toEqual([
+    'Set 1 of 2', 'Set 2 of 2', 'Set 1 of 3', 'Set 2 of 3', 'Set 3 of 3', 'Set 1 of 3', 'Set 2 of 3', 'Set 3 of 3', undefined,
+  ]);
+  // The Watch's own "Round 2 of 3" counts one circuit's rounds, so it is given none to count.
+  expect(play.steps.every((s) => s.round == null)).toBe(true);
+  expect(play.segments.filter((s) => s.circuit)).toEqual([{ kind: 'rest', step: 1, seconds: 90, circuit: 'Core' }]);
+});
+
+it('counts the sets of a routine’s only exercise as sets', () => {
+  const plank = { ...routine, exercises: [routine.exercises[1], routine.exercises[2]] };
+  expect(watchPlay(plank, options).steps.map((s) => s.turn)).toEqual(['Set 1 of 2', 'Set 2 of 2', undefined]);
+});
+
+it('gives the Watch what it needs to count the exercises done as the player’s finish does', () => {
+  // A warm-up, a circuit, sets of one exercise and a cool-down: 5 exercises in 10 steps, one twice in the routine, one done instead.
+  const step = (id, exerciseId, over) => ({ id, exerciseId, exerciseName: `E${exerciseId}`, stepMode: 'until_done', ...over });
+  const whole = {
+    id: 9, name: 'Whole', routineType: 'timed',
+    circuits: [{ id: 1, rounds: 2 }, { id: 2, rounds: 3, oneAtATime: true }],
+    exercises: [
+      step(1, 1, { section: 'warmup' }), step(2, 2, { circuitId: 1 }), step(3, 3, { circuitId: 1, chosen: { exerciseId: 2, exerciseName: 'E2' } }),
+      step(4, 4, { circuitId: 2 }), step(5, 1, { section: 'cooldown' }), step(6, 5, { section: 'cooldown' }),
+    ],
+  };
+  let run = createRun({ key: 'k', routineId: 9, steps: watchSteps(whole, 7, exerciseOf), now: T, people: [{ personId: 7, runKey: 'k' }] });
+  const counts = () => {
+    const { play, state } = watchTimed(run, options);
+    // TimedRun.swift#exercisesDone
+    const watch = new Set(Object.entries(state.results).filter(([, r]) => !r.skipped || r.saved).map(([i]) => play.steps[i].written ?? play.steps[i].exerciseId)).size;
+    return [watch, exercisesIn(doneLines(reviewLines(reviewRows(run, 7))))];
+  };
+  expect(run.steps).toHaveLength(10);
+  const seen = [];
+  for (let i = 1; run.status !== REVIEW; i += 1) {
+    run = done(run, T + i * 20_000);
+    const [watch, player] = counts();
+    expect(watch).toBe(player);
+    seen.push(player);
+  }
+  expect(seen.at(-1)).toBe(5);
+  // The last exercise and the warm-up's skipped: the warm-up's exercise was still done in the cool-down.
+  run = { ...run, results: { ...run.results, 0: { 7: { skipped: true } }, 9: { 7: { skipped: true } } } };
+  expect(counts()).toEqual([4, 4]);
 });
 
 it('hands a run to the Watch and takes it back exactly where it was', () => {

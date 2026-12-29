@@ -166,7 +166,7 @@ export const PLANS = {
     id: 'PRO',
     name: 'Pro',
     tagline: 'Private coaching, full control',
-    blurb: "Everything trainers need — individual client logins, with your clients' training kept private from each other.",
+    blurb: "Everything trainers need: individual client logins, with your clients' training kept private from each other.",
     benefits: PRO_ADDITIONS,
     // The whole list a Pro practice has (BillingTab's "What Pro includes"); see PRO_INCLUDED.
     included: PRO_INCLUDED,

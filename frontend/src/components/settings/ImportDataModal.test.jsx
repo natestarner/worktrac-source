@@ -11,7 +11,8 @@ vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
 vi.mock('../../api/dataImport', () => ({ previewImport: vi.fn(), commitImport: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
-vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: vi.fn(), openConfirm: vi.fn() }) }));
+const showToast = vi.hoisted(() => vi.fn());
+vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast, openConfirm: vi.fn() }) }));
 
 function renderModal(onClose = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -66,6 +67,13 @@ describe('ImportDataModal', () => {
 
   // The contract has to be readable BEFORE a file is picked -- discovering it from an error is
   // the failure this disclosure exists to prevent.
+  it("says why the server refused the file, not only that it did", async () => {
+    previewImport.mockRejectedValue(Object.assign(new Error('That file has no Exercise column.'), { status: 400 }));
+    renderModal();
+    chooseFile();
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('That file has no Exercise column.', expect.anything()));
+  });
+
   it('states which columns are required before any file is chosen', () => {
     renderModal();
 
@@ -121,6 +129,36 @@ describe('ImportDataModal', () => {
     expect(screen.getByText('Line 3:', { exact: false })).toBeInTheDocument();
   });
 
+  // Duet, 2026-12-25: 3,021 sets went in behind a spinner on the button, with no word of how long.
+  it('says how many sets are going in while they are written, and holds the file and person still', async () => {
+    previewImport.mockResolvedValue(preview({ setCount: 3021, sessionCount: 1200 }));
+    let finish;
+    commitImport.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    renderModal();
+    chooseFile();
+    expect(await screen.findByText('3,021')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import 3,021 sets into Nate' }));
+
+    expect(await screen.findByText(/Importing 3,021 sets….*This can take a minute\./)).toBeInTheDocument();
+    expect(screen.getByLabelText('Choose a file')).toBeDisabled();
+    expect(screen.getByLabelText('Import into')).toBeDisabled();
+
+    finish(preview({ setCount: 3021, sessionCount: 1200, batchId: 5 }));
+    expect(await screen.findByText('Import complete')).toBeInTheDocument();
+  });
+
+  it('takes a file dropped on the box, and shows which one it has', async () => {
+    previewImport.mockResolvedValue(preview());
+    renderModal();
+    const file = new File(['Exercise,Date,Reps\nBench,2026-08-20,8\n'], 'old-log.csv', { type: 'text/csv' });
+
+    fireEvent.drop(screen.getByText('CSV or Excel', { exact: false }), { dataTransfer: { files: [file] } });
+
+    expect(await screen.findByText('old-log.csv')).toBeInTheDocument();
+    await waitFor(() => expect(previewImport).toHaveBeenCalledWith(1, expect.any(String), 'old-log.csv'));
+  });
+
   // Offering a button that would do nothing is worse than not offering one.
   it('disables importing when every row is already there, and says so', async () => {
     previewImport.mockResolvedValue(preview({ setCount: 0, sessionCount: 0, skippedDuplicateCount: 42 }));
@@ -155,7 +193,7 @@ describe('ImportDataModal', () => {
 
   it('reports the defaults it applied before anything is committed', async () => {
     previewImport.mockResolvedValue(
-      preview({ appliedDefaults: ['No Weight column: every set is imported as bodyweight (0).'] }),
+      preview({ appliedDefaults: ['No weights, so every set is imported as bodyweight.'] }),
     );
     renderModal();
     chooseFile();

@@ -2,8 +2,9 @@ package com.worktrac.backend.person;
 
 import com.worktrac.backend.account.Account;
 import com.worktrac.backend.account.AccountRepository;
+import com.worktrac.backend.billing.PlanFeature;
+import com.worktrac.backend.bodyweight.BodyWeightConsentRepository;
 import com.worktrac.backend.common.ConflictException;
-import com.worktrac.backend.csvimport.ImportBatchCleanup;
 import com.worktrac.backend.common.ForbiddenException;
 import com.worktrac.backend.common.NotFoundException;
 import com.worktrac.backend.membership.AccountAccess;
@@ -11,9 +12,6 @@ import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.AccountRole;
 import com.worktrac.backend.membership.Permission;
 import com.worktrac.backend.quota.QuotaService;
-import com.worktrac.backend.routine.FamilyRoutines;
-import com.worktrac.backend.routine.RoutineListPositionRepository;
-import com.worktrac.backend.routine.RoutineStepTargetRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,24 +39,16 @@ public class PersonService {
 
     static final String OWNER_ONLY = "Only the account owner can change their own workouts.";
 
-    private final RoutineStepTargetRepository routineStepTargetRepository;
-    private final RoutineListPositionRepository routineListPositionRepository;
     private final PersonRepository personRepository;
     private final AccountRepository accountRepository;
     private final QuotaService quotaService;
     private final AccountMembershipRepository membershipRepository;
-    private final ImportBatchCleanup importBatchCleanup;
-    private final FamilyRoutines familyRoutines;
+    private final BodyWeightConsentRepository bodyWeightConsentRepository;
 
     public PersonService(PersonRepository personRepository, AccountRepository accountRepository,
                           QuotaService quotaService, AccountMembershipRepository membershipRepository,
-                          RoutineStepTargetRepository routineStepTargetRepository,
-                          RoutineListPositionRepository routineListPositionRepository,
-                          ImportBatchCleanup importBatchCleanup, FamilyRoutines familyRoutines) {
-        this.familyRoutines = familyRoutines;
-        this.importBatchCleanup = importBatchCleanup;
-        this.routineStepTargetRepository = routineStepTargetRepository;
-        this.routineListPositionRepository = routineListPositionRepository;
+                          BodyWeightConsentRepository bodyWeightConsentRepository) {
+        this.bodyWeightConsentRepository = bodyWeightConsentRepository;
         this.personRepository = personRepository;
         this.accountRepository = accountRepository;
         this.quotaService = quotaService;
@@ -190,9 +180,11 @@ public class PersonService {
                 .filter(m -> m.getPerson() != null && !m.getUser().getId().equals(access.userId()))
                 .map(m -> m.getPerson().getId())
                 .collect(Collectors.toSet());
+        Set<Long> withBodyWeight = bodyWeightConsentRepository.findPersonIdsByAccount(access.accountId());
         return personRepository.findByAccount_IdOrderByCreatedAtAscIdAsc(access.accountId()).stream()
                 .filter(person -> access.has(Permission.VIEW_OTHER_PEOPLE) || access.isSelf(person.getId()))
-                .map(person -> PersonDto.from(person, withLogins.contains(person.getId())))
+                .map(person -> PersonDto.from(person, withLogins.contains(person.getId()), suggestsWeights(access, person),
+                        withBodyWeight.contains(person.getId()) && mayWrite(person, access)))
                 .toList();
     }
 
@@ -210,7 +202,7 @@ public class PersonService {
                 ? PersonColor.fromKey(color)
                 : PersonColor.nextFor(personRepository.findByAccount_IdOrderByCreatedAtAscIdAsc(accountId)));
         personRepository.save(person);
-        return PersonDto.from(person);
+        return dto(access, person);
     }
 
     // Writable, not MANAGE_PEOPLE: renaming yourself is something a member may do. Renaming
@@ -220,7 +212,7 @@ public class PersonService {
     public PersonDto rename(AccountAccess access, Long personId, String name) {
         Person person = requireWritablePerson(personId, access);
         person.setName(name.trim());
-        return PersonDto.from(person);
+        return dto(access, person);
     }
 
     // Rename's guard: the color is part of how the person shows up, like their name.
@@ -228,7 +220,7 @@ public class PersonService {
     public PersonDto setColor(AccountAccess access, Long personId, String color) {
         Person person = requireWritablePerson(personId, access);
         person.setColor(PersonColor.fromKey(color));
-        return PersonDto.from(person);
+        return dto(access, person);
     }
 
     // Same reasoning as rename: the rest timer is a per-person training preference, and a member
@@ -237,7 +229,7 @@ public class PersonService {
     public PersonDto setRestTimerEnabled(AccountAccess access, Long personId, boolean enabled) {
         Person person = requireWritablePerson(personId, access);
         person.setRestTimerEnabled(enabled);
-        return PersonDto.from(person);
+        return dto(access, person);
     }
 
     // Both increments are written together because the Settings screen configures them together,
@@ -249,30 +241,39 @@ public class PersonService {
         Person person = requireWritablePerson(personId, access);
         person.setWeightIncrement(weightIncrement);
         person.setDurationIncrementSeconds(durationIncrementSeconds);
-        return PersonDto.from(person);
+        return dto(access, person);
     }
 
-    // Visible rather than writable: removing a person deletes their entire training history, so it
-    // is gated by REMOVE_PEOPLE at the controller (owner only) rather than by write access to that
-    // person. A member must not be able to delete themselves and take their own history with them.
+    // Suggested weights (V197). A training preference like the two above, with one difference: a trainer
+    // decides it for their clients, so a client can't turn it on for themselves.
     @Transactional
-    public void remove(AccountAccess access, Long personId) {
-        Person person = requireVisiblePerson(personId, access);
-        if (person.isPrimary()) {
-            throw new ConflictException("Cannot remove the primary person on an account");
+    public PersonDto setSuggestWeights(AccountAccess access, Long personId, boolean enabled) {
+        Person person = requireWritablePerson(personId, access);
+        requireNotTheTrainersCall(access);
+        person.setSuggestWeights(enabled);
+        return dto(access, person);
+    }
+
+    private void requireNotTheTrainersCall(AccountAccess access) {
+        if (hasClients(access) && !access.has(Permission.WRITE_OTHER_PEOPLE)) {
+            throw new ForbiddenException("Only your trainer can change this.");
         }
-        // A Family routine is the household's, never deleted along with one person (FamilyRoutines).
-        familyRoutines.keepBeforeRemoving(person);
-        // Their own targets on other people's family routines go with them: routine_step_targets has
-        // no FK to people (V139), so nothing else would. Their own routines' targets go with the steps.
-        routineStepTargetRepository.deleteByPersonId(person.getId());
-        // And where they had placed other people's family routines in their list (V140), for the
-        // same reason.
-        routineListPositionRepository.deleteByPersonId(person.getId());
-        // Their imports' records (import_batches), even undone ones, which undo keeps: that table's
-        // FK to people does not cascade, and can't (ImportBatchCleanup), so without this a person
-        // who had ever imported could not be removed (a 503).
-        importBatchCleanup.deleteForPerson(person.getId());
-        personRepository.delete(person);
+    }
+
+    /** On until someone turns it off, except for a trainer's client: off until the trainer turns it on. */
+    private static boolean suggestsWeights(AccountAccess access, Person person) {
+        return person.getSuggestWeights() != null
+                ? person.getSuggestWeights()
+                : person.isPrimary() || !hasClients(access);
+    }
+
+    private static boolean hasClients(AccountAccess access) {
+        return access.accountPlan() != null && access.accountPlan().has(PlanFeature.ROSTER);
+    }
+
+    // Only ever a person this login may write.
+    private PersonDto dto(AccountAccess access, Person person) {
+        return PersonDto.from(person, false, suggestsWeights(access, person),
+                bodyWeightConsentRepository.existsById(person.getId()));
     }
 }

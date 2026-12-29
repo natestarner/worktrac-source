@@ -50,11 +50,32 @@ stricter**; don't align the two.
 - Stored in the unit entered, never converted. Pace is worked out, never stored.
 - Not part of a set's import identity.
 
+## Warm-ups (`workout_sets.warmup`)
+
+- **Counts as a workout, a day and active time, and as nothing else**: not a set, reps, volume, a record, a
+  target, a suggestion or a prefill. One predicate: `SetMeasures#isWorkingSet` / `formulas.js#isWorkingSet`.
+  Anything new that counts or ranks sets asks it.
+- Set by an edit, **and on every set logged at a step in a routine's warm-up** (Nate, 2026-12-28): the app shows it at
+  the tap, and `RoutineRunService#attach` reads it off the step for a Watch or an app that doesn't say. Not a
+  cool-down's, not one opened from the exercise list, and never a set saved before. Nothing else marks a set by itself.
+- **Absent on an edit keeps the mark**, `false` takes it off: older apps and the Watch don't know of it.
+- At a warm-up step the warm-ups do the step (`routineProgress.js#countsAt`) and are what the next one starts from
+  (`exerciseSummaryFromHistory.js#lastWarmup`).
+- Not part of a set's import identity. Huddle never moves a step by itself.
+
+## A workout's time zone (`workout_sessions.time_zone`)
+
+- `started_at` stays UTC; beside it, the device's IANA name **read at the tap and queued with the write**, never at
+  replay. Set once at creation. Missing or unknown is null, never a refusal, never a guess or a backfill.
+- **Nothing is worked out from it.** Which day a workout counts for is still the viewer's zone (`useViewerZone`).
+
 ## Load type (`exercises.load_type`)
 
-A second axis beside `tracking_type`: `external` (default) or `bodyweight`.
+A second axis beside `tracking_type`: `external` (default), `bodyweight` or `assisted`.
 
-- It decides only the Log screen's first set and weight label (`log-entry.md`); records never read it.
+- `external` / `bodyweight` decide only the Log screen's first set and weight label (`log-entry.md`).
+- **`assisted`: the number is HELP, and less is better.** Never weight lifted, never an est. 1RM or a volume record.
+  Read it off the set (`isAssisted(set)`), never the exercise's name. Library machines only.
 - It HAS a setter (`PUT /api/exercises/{id}/load-type`, gated; library rows refuse).
 - Lenient on write: absent or unknown is `external`, never a 400. A create resolving to an existing
   row leaves its load type alone.
@@ -77,6 +98,12 @@ insert.** Mirrored by `utils/exerciseDuplicates.js`.
 - The lookup returns a `List` (duplicates exist): own account first, then lowest id. Case-insensitive.
   Global rows count; other accounts never do.
 - Same name with a different measure is a different exercise. Never rename the existing one.
+
+## Which workout a set or an End belongs to
+
+- **By the time it was DONE, never by when it arrived** (`WorkoutSessionService#getOrCreateLiveSession`,
+  `#endWorkout`): a phone that was offline sends both late, and an End twice when its answer was lost. Judged
+  by arrival, one late workout became five, and an End closed the next workout. `LateSetsTest`.
 
 ## Sets and workouts from a timed routine
 
@@ -103,6 +130,8 @@ insert.** Mirrored by `utils/exerciseDuplicates.js`.
 
 - **Only a session the import CREATED is stamped**, or undo would delete an existing workout.
 - **Every undo query is scoped by person AND batch** (`ImportUndoTest`).
+- An import writes through `ImportRowWriter`, never `saveAll` (one trip a row), and holds the person's lock.
+  A new column on a set or workout that a file carries goes in its INSERT too.
 - The foreign keys stay `NO ACTION`. Deletion order is circular, so `AccountDeletionService` **and**
   `TestDataCleanupService` go through `ImportBatchCleanup`.
 

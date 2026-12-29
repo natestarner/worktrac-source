@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Huddle's four circles as a symbol: Control Center draws nothing else. Xcode refuses it without Regular-M. -->
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="3300" height="2200">
+ <g id="Notes">
+  <rect id="artboard" x="0" y="0" width="3300" height="2200" style="fill:white;opacity:1"/>
+  <text id="template-version" style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:end;" transform="matrix(1 0 0 1 3036 1933)">Template v.3.0</text>
+  <text id="descriptive-name" style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:end;" transform="matrix(1 0 0 1 3036 1951)">Generated from huddle.mark</text>
+ </g>
+ <g id="Guides">
+  <line id="Baseline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="696" y2="696"/>
+  <line id="Capline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="625.541" y2="625.541"/>
+  <line id="Baseline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1126" y2="1126"/>
+  <line id="Capline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1055.54" y2="1055.54"/>
+  <line id="Baseline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1556" y2="1556"/>
+  <line id="Capline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1485.54" y2="1485.54"/>
+  <line id="left-margin-Regular-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1391.30" x2="1391.30" y1="600.80" y2="720.10"/>
+  <line id="right-margin-Regular-S" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1503.30" x2="1503.30" y1="600.80" y2="720.10"/>
+  <line id="left-margin-Regular-M" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1391.30" x2="1391.30" y1="1030.80" y2="1150.10"/>
+  <line id="right-margin-Regular-M" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1534.10" x2="1534.10" y1="1030.80" y2="1150.10"/>
+ </g>
+ <g id="Symbols">
+  <g id="Regular-S" transform="matrix(1 0 0 1 1391.3 696)">
+   <path d="M64.400 -50.430C64.400 -37.396 53.834 -26.830 40.800 -26.830C27.766 -26.830 17.200 -37.396 17.200 -50.430C17.200 -63.464 27.766 -74.030 40.800 -74.030C53.834 -74.030 64.400 -63.464 64.400 -50.430ZM98.000 -54.030C98.000 -45.414 91.016 -38.430 82.400 -38.430C73.784 -38.430 66.800 -45.414 66.800 -54.030C66.800 -62.646 73.784 -69.630 82.400 -69.630C91.016 -69.630 98.000 -62.646 98.000 -54.030ZM57.200 -7.630C57.200 0.986 50.216 7.970 41.600 7.970C32.984 7.970 26.000 0.986 26.000 -7.630C26.000 -16.246 32.984 -23.230 41.600 -23.230C50.216 -23.230 57.200 -16.246 57.200 -7.630ZM89.200 -13.630C89.200 -6.119 83.111 -0.030 75.600 -0.030C68.089 -0.030 62.000 -6.119 62.000 -13.630C62.000 -21.141 68.089 -27.230 75.600 -27.230C83.111 -27.230 89.200 -21.141 89.200 -13.630Z"/>
+  </g>
+  <g id="Regular-M" transform="matrix(1 0 0 1 1391.3 1126)">
+   <path d="M82.110 -54.610C82.110 -37.992 68.638 -24.520 52.020 -24.520C35.402 -24.520 21.930 -37.992 21.930 -54.610C21.930 -71.228 35.402 -84.700 52.020 -84.700C68.638 -84.700 82.110 -71.228 82.110 -54.610ZM124.950 -59.200C124.950 -48.215 116.045 -39.310 105.060 -39.310C94.075 -39.310 85.170 -48.215 85.170 -59.200C85.170 -70.185 94.075 -79.090 105.060 -79.090C116.045 -79.090 124.950 -70.185 124.950 -59.200ZM72.930 -0.040C72.930 10.945 64.025 19.850 53.040 19.850C42.055 19.850 33.150 10.945 33.150 -0.040C33.150 -11.025 42.055 -19.930 53.040 -19.930C64.025 -19.930 72.930 -11.025 72.930 -0.040ZM113.730 -7.690C113.730 1.887 105.967 9.650 96.390 9.650C86.813 9.650 79.050 1.887 79.050 -7.690C79.050 -17.267 86.813 -25.030 96.390 -25.030C105.967 -25.030 113.730 -17.267 113.730 -7.690Z"/>
+  </g>
+ </g>
+</svg>

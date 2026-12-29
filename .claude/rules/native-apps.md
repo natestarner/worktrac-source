@@ -73,12 +73,25 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
 - **iOS freezes the page while the phone is locked**, so every card must stay right by itself: set
   `staleAt`, and draw what is true then. The widget's only moving parts are iOS's timer text and bars.
 - Swift decides nothing about a workout, and there are no buttons.
+- **After a tap on the Watch the card is still the page's own** (`routineCards` → `WatchCard.swift`, which only sets
+  times). A change to `routineContent` or to how `timedPlay.js` moves on needs `scripts/watch-sim.sh` green.
 - `HuddleWidgets` is its own target and App ID (`<app>.widgets`). **Never pass
   `PRODUCT_BUNDLE_IDENTIFIER` to xcodebuild**: it reaches every target. Use `APP_BUNDLE_ID`.
 - **The workout session is a bonus, never a dependency** (`workoutSession.js`, iOS 26+): leave a notification
   with words and a sound for every coming step. Never play a sound ourselves on a locked phone. Save and read nothing in Health.
 - Never add `workout-processing` (Apple refuses the upload) or `audio` (App Review 2.5.4) to `UIBackgroundModes`.
 - The `certificates` lane touches only the chosen app.
+
+## Home Screen widgets and Control Center buttons
+
+- **A widget opens a page and never starts a routine**: it is a link (see Siri, above).
+- **A Control Center button's intent belongs to the app AND `HuddleWidgets`** (`Shared/OpenHuddle.swift`), or the
+  button does nothing. It opens a universal link, never the app's scheme.
+- Tinted and clear Home Screens keep only transparency: no solid fill behind a drawing there.
+- **"This week" is given dates, never "today" or "this week"**: days pass with Huddle closed, and `WeekRules.swift`
+  decides what still holds. No weights on any widget, no names on the Lock Screen, never a zero.
+- Every sign-out path calls `clearWidgets`. **The App Group is made by hand in Nate's Apple account**: until it is, no
+  build can be signed.
 
 ## Saving workouts to Apple Health
 
@@ -105,6 +118,7 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
 - `TimedRun.swift` and `ExerciseSearch.swift` repeat `timedPlay.js` and `exerciseSearch.js`: change both, and the
   cases in `shared/`.
 - **The Watch never moves on a timed routine that other people are in** (`follows`): it only shows it.
+- **The same tap does the same on the Watch and the iPhone**, and the last tap wins, however late it is heard (`movedAt`).
 - Everything stored on the Watch or in `WatchQueue` must still open after an update: a new field is optional, or the
   sets waiting in it are lost.
 - `HuddleWatchFace` is its own target and App ID (`<app>.watchkitapp.face`).
