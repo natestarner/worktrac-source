@@ -40,7 +40,7 @@ import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
 //
 // `startIn` ({ section, circuitId }) is where the builder was asked for exercises, and `circuits` ([{ id, name }])
 // where in the Workout they can go, one marked `own` for exercises in no circuit, and NEW_CIRCUIT for one that Add makes.
-export default function RoutineExercisePicker({ personId, routineName = '', rowCount = 0, timed = true, showSections = false, rounds = 1, startIn = null, circuits = null, catalog, loading = false, unavailable = false, personExercises, onAdd, onCancel, onExerciseCreated = null }) {
+export default function RoutineExercisePicker({ personId, routineName = '', rowCount = 0, showSections = false, rounds = 1, startIn = null, circuits = null, catalog, loading = false, unavailable = false, personExercises, onAdd, onCancel, onExerciseCreated = null }) {
   const [term, setTerm] = useState('');
   const [chip, setChip] = useState(null);
   const [muscleGroup, setMuscleGroup] = useState(null);
@@ -53,7 +53,9 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
     circuits && !circuits.some((c) => c.id === startIn?.circuitId) ? circuits[circuits.length - 1].id : (startIn?.circuitId ?? null),
   );
   const circuit = section === MAIN ? circuits?.find((c) => c.id === circuitId) : null;
-  const makesGroup = !timed && section === MAIN && circuitId === NEW_CIRCUIT;
+  // The empty circuit the builder has. Asked for at its own button, there is nowhere else to choose.
+  const makesGroup = section === MAIN && circuitId === NEW_CIRCUIT;
+  const onlyHere = makesGroup && startIn?.circuitId === NEW_CIRCUIT;
   const into = !circuit || circuit.own ? '' : !makesGroup ? ` to ${circuit.name}` : ['', '', ' as a superset'][selected.length] ?? ' as a circuit';
   const [creating, setCreating] = useState(false);
   const [preview, setPreview] = useState(null);
@@ -135,7 +137,7 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
   };
 
   const pills = section === MAIN && circuits && (
-    <div className="routine-picker-chips routine-picker-circuits" role="group" aria-label={`Add to ${timed ? 'circuit' : 'superset or circuit'}`}>
+    <div className="routine-picker-chips routine-picker-circuits" role="group" aria-label="Add to superset or circuit">
       {circuits.map(({ id, name }) => (
         <button
           key={id}
@@ -155,7 +157,7 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
       <div className="exercise-search-bar routine-picker-bar">
         {/* Says which routine these go into (lower test pass, Dec 4: the screen named nothing). */}
         <h2 className="routine-picker-title">{routineName.trim() ? `Add to ${routineName.trim()}` : 'Add to new routine'}</h2>
-        {showSections && !makesGroup && (
+        {showSections && !onlyHere && (
           <div className="routine-picker-sections">
             <SegmentedToggle
               fill
@@ -168,7 +170,7 @@ export default function RoutineExercisePicker({ personId, routineName = '', rowC
             {pills}
           </div>
         )}
-        {!showSections && !makesGroup && pills && <div className="routine-picker-sections">{pills}</div>}
+        {!showSections && !onlyHere && pills && <div className="routine-picker-sections">{pills}</div>}
         {makesGroup && <p className="routine-picker-section-hint">Tick two exercises for a superset, or more for a circuit.</p>}
         <div className="routine-picker-field">
           <SearchInput

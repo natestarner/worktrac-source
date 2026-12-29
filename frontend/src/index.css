@@ -2072,7 +2072,7 @@ button.routine-step-rest {
 }
 
 .routine-section + .routine-section,
-.routine-builder-add-circuit + .routine-section {
+.routine-builder-add--after + .routine-section {
   margin-top: var(--space-5);
 }
 
@@ -2102,6 +2102,21 @@ button.routine-step-rest {
 .drop-between.circuit-between {
   margin: 0;
   padding: var(--space-3) 0;
+}
+
+/* A circuit with nothing in it yet: where its first exercise can be dropped. */
+.circuit-empty {
+  display: grid;
+  place-items: center;
+  min-height: 72px;
+  padding: var(--space-2) var(--space-3);
+}
+
+.circuit-empty p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-align: center;
 }
 
 /* Before a circuit that comes first: over the space under the heading, so it takes none of its own. */
@@ -2266,10 +2281,6 @@ button.circuit-timing {
 .circuit-timing svg {
   flex-shrink: 0;
   color: var(--color-muted);
-}
-
-.routine-builder-add-circuit {
-  margin-top: var(--space-2);
 }
 
 /* A box's sheet. */

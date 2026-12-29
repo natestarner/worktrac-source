@@ -292,10 +292,10 @@ describe('TimedPlayer', () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: /Show the whole routine\.$/ }));
     const sheet = screen.getByRole('dialog', { name: 'Intervals' });
-    expect(within(sheet).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Warm-up', 'Circuit', 'Cool-down']);
+    expect(within(sheet).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Warm-up', 'Superset', 'Cool-down']);
     expect(sheet.querySelectorAll('.routine-list')).toHaveLength(3);
     expect(sheet.querySelectorAll('.routine-list--repeats')).toHaveLength(1);
-    expect(within(sheet).getByRole('group', { name: 'Circuit' })).toHaveTextContent('Circuit2 rounds');
+    expect(within(sheet).getByRole('group', { name: 'Superset' })).toHaveTextContent('Superset2 rounds');
   });
 
   it('counts each repeating exercise\u2019s rounds on its picture, and says a skipped step was skipped', () => {
@@ -374,7 +374,7 @@ describe('TimedPlayer', () => {
       unmount();
       return stats;
     };
-    expect(finish(circuitRoutine())).toEqual(['Circuits2']);
+    expect(finish(circuitRoutine())).toEqual(['Supersets1', 'Circuits1']);
     // One circuit and a run after it: its rounds.
     const one = circuitRoutine();
     expect(finish({ ...one, circuits: [one.circuits[0], one.circuits[2]], exercises: one.exercises.filter((e) => e.circuitId !== 102) })).toEqual(['Rounds2']);

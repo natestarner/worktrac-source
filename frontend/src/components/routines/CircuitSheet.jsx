@@ -20,12 +20,12 @@ import SettingButton from './SettingButton';
 
 // Everything about one box of the builder (BuilderBoxes.jsx) in one sheet: its name, every time in
 // it, and what can be done with it. The timed builder's and the self-paced one's, whose boxes have no times.
-// Exercises on their own have the same sheet for their times; naming them makes them a circuit that plays once.
+// An empty circuit has a name and Remove. Exercises on their own have the same sheet for their times; naming them makes them a circuit that plays once.
 export default function CircuitSheet({ group, several, timed, nameOf, onChange, onPickTime, onMove, onDuplicate, onUngroup, onRemove, onClose }) {
   const titleId = useId();
-  const { circuit, index, loose, rounds, steps } = group;
+  const { circuit, index, loose, rounds, empty } = group;
   const repeats = rounds > 1;
-  const ungroup = circuit && !loose;
+  const ungroup = circuit && !loose && !empty;
   const act = (action) => () => {
     onClose();
     action();
@@ -40,7 +40,7 @@ export default function CircuitSheet({ group, several, timed, nameOf, onChange, 
       initialFocus="dialog"
       onClose={onClose}
     >
-      {timed && <Times group={group} nameOf={nameOf} onPick={onPickTime} />}
+      {timed && !empty && <Times group={group} nameOf={nameOf} onPick={onPickTime} />}
       {(several || ungroup) && (
         <div className="circuit-sheet-move">
           {several && (
@@ -61,12 +61,12 @@ export default function CircuitSheet({ group, several, timed, nameOf, onChange, 
         </div>
       )}
       <div className="step-editor-buttons">
-        {circuit && timed && (several || repeats) && (
+        {circuit && timed && !empty && (several || repeats) && (
           <Button variant="secondary" onClick={act(() => onDuplicate(index))}>
             Duplicate
           </Button>
         )}
-        {several && (
+        {(several || empty) && (
           <Button variant="secondary" className="step-editor-remove" onClick={act(() => onRemove(index, title))}>
             Remove
           </Button>

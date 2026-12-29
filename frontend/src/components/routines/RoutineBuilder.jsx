@@ -32,6 +32,7 @@ import {
   SECTION_NAMES,
   SETS_MAX,
   STEP_NOTE_MAX,
+  SUPERSET_OR_CIRCUIT,
   UNTIL_DONE,
   countsSets,
   groupsOf,
@@ -68,7 +69,7 @@ import { OtherExercises } from '../swap/ExerciseOptions';
 import { IconCheck, IconChevronRight, IconGripVertical, IconInfo, IconMinus, IconPlus, IconSwap } from '../shared/icons';
 import { RoundHeadings, RoundLine, RoundSwitch } from './RoundLines';
 import { StepSheetHead } from './RoutineParts';
-import { SelfPacedBoxes, TimedBoxes, boxOf, droppedBetween, nextName, titleOf, unusedExtras } from './BuilderBoxes';
+import { EMPTY_CIRCUIT, SelfPacedBoxes, TimedBoxes, boxOf, droppedBetween, nextName, titleOf, unusedExtras } from './BuilderBoxes';
 import CircuitSheet, { CircuitTimeSheet } from './CircuitSheet';
 import MoreOptions from './MoreOptions';
 import SettingButton, { AddRow } from './SettingButton';
@@ -81,20 +82,21 @@ import {
   NEW_CIRCUIT,
   OWN,
   addCircuit,
+  dropEmptyCircuit,
   duplicateCircuit,
   endOf,
+  groupsWithEmpty,
   moveCircuit,
-  pairWithNext,
-  partnerOf,
   plainEnd,
   putBack,
   removeCircuit,
-  repeatAll,
   rowsInCircuit,
   sameBox,
   setCircuit,
+  setEmptyCircuit,
   setEvery,
-  splitCircuit,
+  startCircuit,
+  withoutEmpty,
 } from './draftCircuits';
 import {
   addRowAlternative,
@@ -335,7 +337,7 @@ export default function RoutineBuilder() {
     updateRoutineDraft((d) => {
       const own = into === OWN || (into == null && !d.timed);
       const [next, circuitId] = section !== MAIN ? [d, null] : into === NEW_CIRCUIT ? addCircuit(d) : own ? plainEnd(d) : endOf(d, into);
-      return appendExercises(next, exerciseIds, exerciseOf, section, circuitId);
+      return withoutEmpty(appendExercises(next, exerciseIds, exerciseOf, section, circuitId));
     });
     setExercisesError(null);
     closeAddScreen();
@@ -412,7 +414,6 @@ export default function RoutineBuilder() {
         personId={activePersonId}
         routineName={draft.name}
         rowCount={draft.rows.length}
-        timed={!!draft.timed}
         showSections={hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES) || hasSections(draft)}
         rounds={draft.timed ? roundsOf(draft) : 1}
         startIn={location.state}
@@ -464,9 +465,8 @@ export default function RoutineBuilder() {
       onMoveCircuit={(index, dir) => updateRoutineDraft((d) => moveCircuit(d, index, dir))}
       onDuplicateCircuit={(index) => updateRoutineDraft((d) => duplicateCircuit(d, index))}
       onRemoveCircuit={handleRemoveCircuit}
-      onSplitCircuit={(key) => updateRoutineDraft((d) => splitCircuit(d, key))}
-      onPair={(key) => updateRoutineDraft((d) => pairWithNext(d, key))}
-      onRepeat={() => updateRoutineDraft(repeatAll)}
+      onStartCircuit={() => updateRoutineDraft(startCircuit)}
+      onEmptyCircuit={(patch) => updateRoutineDraft((d) => (patch ? setEmptyCircuit(d, patch) : dropEmptyCircuit(d)))}
       onSets={(key, sets) => updateRoutineDraft((d) => setRowSets(d, key, sets))}
       onPlace={(key, to) => updateRoutineDraft((d) => placeRow(d, key, to))}
       onUngroup={(index) => updateRoutineDraft((d) => ungroupCircuit(d, index))}
@@ -528,10 +528,9 @@ function BuilderPage({
   onMoveCircuit,
   onDuplicateCircuit,
   onRemoveCircuit,
-  onSplitCircuit,
-  onPair,
   onUngroup,
-  onRepeat,
+  onStartCircuit,
+  onEmptyCircuit,
   onSets,
   onPlace,
   onSettings,
@@ -654,6 +653,12 @@ function BuilderPage({
       onMoveBetween(active.id, between);
       return;
     }
+    if (from !== -1 && over.id === EMPTY_CIRCUIT) {
+      const after = placeRow({ ...draft, rows }, active.id, NEW_CIRCUIT);
+      announce(rows[from], after.rows.findIndex((r) => r.key === active.id), after);
+      onPlace(active.id, NEW_CIRCUIT);
+      return;
+    }
     const to = rows.findIndex((r) => r.key === over.id);
     if (from === -1 || to === -1) return;
     const after = moveRow({ ...draft, rows }, from, to);
@@ -664,21 +669,36 @@ function BuilderPage({
   const activeRow = rows.find((r) => r.key === activeKey);
   const editingIndex = rows.findIndex((r) => r.key === editingKey);
   const editingRow = editingIndex === -1 ? null : rows[editingIndex];
-  const editingGroup = editingRow && groups.find((g) => g.steps.some(({ step }) => step.key === editingRow.key));
-  const pair = editingRow && !timed && !locked ? partnerOf(draft, editingRow.key) : null;
-  const sheetGroup = openBox == null ? null : groupAt(openBox);
+  // The same boxes, and the empty circuit where one waits.
+  const shown = groupsWithEmpty({ ...draft, rows }, nameOf);
+  const editingGroup = editingRow && shown.find((g) => g.steps.some(({ step }) => step.key === editingRow.key));
+  const empty = shown.find((g) => g.empty);
+  const sheetGroup = openBox == null ? null : shown.find((g) => boxOf(g) === openBox);
+  const isEmpty = (index) => empty != null && index === empty.index;
+  const changeCircuit = (index, patch) => (isEmpty(index) ? onEmptyCircuit(patch) : onCircuit(index, patch));
   const totals = timed && rows.length > 0 ? routineTotalLines(rows, draft) : null;
 
   // What this kind of routine has in use: circuits, or a superset. Its way in is then on the page.
   const grouped = groups.some((g) => g.circuit && !g.loose);
-  const addCircuitHere = () => onAdd({ circuitId: NEW_CIRCUIT });
+  const [revealed, setRevealed] = useState(0);
+  useEffect(() => {
+    if (revealed === 0) return;
+    const box = document.querySelector('[data-empty-circuit]');
+    box?.scrollIntoView?.({ block: 'center' });
+    box?.querySelector('.circuit-add')?.focus({ preventScroll: true });
+  }, [revealed]);
+  function addCircuitHere() {
+    onStartCircuit();
+    setRevealed((n) => n + 1);
+    setLiveMessage('Added an empty superset or circuit.');
+  }
   const addAfter = () => onAdd({ circuitId: OWN });
   const addTo = (section, circuitId = null) => onAdd({ section, circuitId });
   const canAdd = !locked && (!timed || canSection);
 
   const hasTotal = !!(totals?.main || totals?.sub);
-  const unused = { ...(canAdd && unusedExtras(groups, { circuits: grouped, sections: canSection })), tags: !ownTags };
-  const hasMore = !locked && rows.length > 0 && Object.values(unused).some(Boolean);
+  const unused = { ...(canAdd && unusedExtras(groups, { sections: canSection })), tags: !ownTags && rows.length > 0 };
+  const hasMore = !locked && Object.values(unused).some(Boolean);
 
   function stepRow(row, index, lastInBox) {
     const group = groups.find((g) => g.steps.some(({ step }) => step.key === row.key));
@@ -805,7 +825,8 @@ function BuilderPage({
         {liveMessage}
       </div>
 
-      {rows.length === 0 ? (
+      {empty && exercisesError && <p className="field-error">{exercisesError}</p>}
+      {rows.length === 0 && !empty ? (
         <>
           <SectionLabel className="routine-builder-section">{SECTION_NAMES[MAIN]}</SectionLabel>
           <p className={exercisesError ? 'field-error' : 'routine-builder-empty'}>
@@ -825,17 +846,15 @@ function BuilderPage({
             {timed ? (
               <TimedBoxes
                 nameOf={nameOf}
-                groups={groups}
+                groups={shown}
                 locked={locked}
                 canRepeat={canSection}
                 stepRow={stepRow}
-                onRounds={(index, rounds) => onCircuit(index, { rounds })}
+                onRounds={(index, rounds) => changeCircuit(index, { rounds })}
                 onOpen={setOpenBox}
                 onRestAfter={(box) => setTimeSheet({ box, field: 'after' })}
                 onAddTo={addTo}
-                onRepeat={canAdd ? onRepeat : null}
                 onAddAfter={canAdd ? addAfter : null}
-                onAddCircuit={canAdd && grouped ? addCircuitHere : null}
               />
             ) : (
               <>
@@ -845,14 +864,13 @@ function BuilderPage({
                   Targets are optional. Without them, Log fills in the weight and reps from last time.
                 </p>
                 <SelfPacedBoxes
-                  groups={groups}
+                  groups={shown}
                   locked={locked}
                   stepRow={stepRow}
-                  onRounds={(index, rounds) => onCircuit(index, { rounds })}
+                  onRounds={(index, rounds) => changeCircuit(index, { rounds })}
                   onOpen={setOpenBox}
                   onAddTo={addTo}
                   onAddAfter={canAdd ? addAfter : null}
-                  onAddCircuit={canAdd && grouped ? addCircuitHere : null}
                 />
               </>
             )}
@@ -873,7 +891,7 @@ function BuilderPage({
       )}
 
       {/* Lists have their own, so this is for the first exercise. */}
-      {!locked && rows.length === 0 && (
+      {!locked && rows.length === 0 && !empty && (
         <Button variant="secondary" fullWidth onClick={() => onAdd()} className="routine-builder-add">
           <IconPlus size={16} />
           Add exercises
@@ -892,7 +910,6 @@ function BuilderPage({
           )}
           {hasMore && (
             <MoreOptions
-              timed={timed}
               unused={unused}
               tagsHint={tagsLine(draft, suggestion)}
               onAddCircuit={addCircuitHere}
@@ -910,7 +927,7 @@ function BuilderPage({
           row={editingRow}
           exercise={exerciseById.get(editingRow.exerciseId)}
           name={nameOf(editingRow)}
-          context={stepContext(editingRow, editingIndex, groups, rows.length)}
+          context={stepContext(editingRow, editingIndex, shown, rows.length)}
           position={`${nameOf(editingRow)} (${editingIndex + 1} of ${rows.length})`}
           locked={locked}
           timed={timed}
@@ -935,26 +952,12 @@ function BuilderPage({
           rounds={roundsAt(draft, editingRow)}
           perSet={editingGroup.circuit != null && countsSets(editingGroup.circuit, editingGroup.steps.length)}
           onPickTime={(key, field) => setTimeSheet({ key, field })}
-          // "Superset with Barbell Row": one line, for now (Nate, Dec 27). Nothing else depends on it.
           own={timed && editingGroup.loose ? editingGroup : null}
           onSets={canAdd ? onSets : null}
           onPickAfter={() => setTimeSheet({ box: editingGroup.index, field: 'after' })}
           onPickBetween={() => setTimeSheet({ box: editingGroup.index, field: 'round' })}
-          places={canAdd && editingGroup.circuit && (timed || grouped) ? { now: editingGroup, circuits: groups.filter((g) => g.circuit && !g.loose) } : null}
+          places={canAdd && editingGroup.circuit && (grouped || empty) ? { now: editingGroup, circuits: shown.filter((g) => g.circuit && !g.loose) } : null}
           onPlace={onPlace}
-          supersetWith={pair && nameOf(pair.partner)}
-          onSuperset={() => {
-            onPair(pair.first);
-            setEditingKey(null);
-          }}
-          onStartCircuit={
-            timed && canAdd && editingGroup.circuit && !editingGroup.loose && editingGroup.steps[0].step.key !== editingRow.key
-              ? () => {
-                  onSplitCircuit(editingRow.key);
-                  setEditingKey(null);
-                }
-              : null
-          }
           onReplace={onReplace}
           onDuplicate={(key) => {
             onDuplicate(key);
@@ -989,15 +992,15 @@ function BuilderPage({
       {sheetGroup && (
         <CircuitSheet
           group={sheetGroup}
-          several={sheetGroup.count > 1 && sheetGroup.circuit != null}
+          several={sheetGroup.count > 1 && sheetGroup.circuit != null && !sheetGroup.empty}
           timed={timed}
           nameOf={nameOf}
-          onChange={onCircuit}
+          onChange={changeCircuit}
           onPickTime={(field) => setTimeSheet({ box: openBox, field })}
           onMove={onMoveCircuit}
           onDuplicate={onDuplicateCircuit}
           onUngroup={onUngroup}
-          onRemove={onRemoveCircuit}
+          onRemove={(index, name) => (isEmpty(index) ? onEmptyCircuit(null) : onRemoveCircuit(index, name))}
           onClose={() => setOpenBox(null)}
         />
       )}
@@ -1029,11 +1032,11 @@ function stepContext(row, index, groups, total) {
 }
 
 // Where the add screen can put exercises while the Workout has a circuit, or is getting one (`asked`): each of them,
-// or none, which is where was asked for or else the end. [{ id, name, own }]. Two exercises stand in for the ones a new
+// or none, which is where was asked for or else the end. [{ id, name, own }]. One exercise stands in for the ones a new
 // circuit will have.
 function circuitChoices(draft, nameOf, asked) {
-  const [next, id] = asked === NEW_CIRCUIT ? addCircuit(draft) : [draft, null];
-  const coming = id ? [1, 2].map((n) => ({ key: `new-${n}`, section: MAIN, circuitId: id })) : [];
+  const [next, id] = asked === NEW_CIRCUIT || draft.emptyCircuit ? addCircuit(draft) : [draft, null];
+  const coming = id ? [{ key: 'new', section: MAIN, circuitId: id }] : [];
   const groups = groupsOf(next, [...next.rows, ...coming], nameOf).filter((g) => g.circuit);
   const circuits = groups.filter((g) => !g.loose).map((g) => ({ id: id && g.circuit.id === id ? NEW_CIRCUIT : g.circuit.id, name: titleOf(g) }));
   if (circuits.length === 0) return null;
@@ -1156,9 +1159,6 @@ function StepEditor({
   onPickBetween,
   places,
   onPlace,
-  supersetWith,
-  onSuperset,
-  onStartCircuit,
   onDuplicate,
   onReplace,
   onRemove,
@@ -1209,7 +1209,7 @@ function StepEditor({
           onPickBetween={onPickBetween}
         />
       )}
-      {places && <StepPlace name={name} position={position} timed={timed} {...places} onPlace={(to) => onPlace(row.key, to)} />}
+      {places && <StepPlace name={name} position={position} {...places} onPlace={(to) => onPlace(row.key, to)} />}
       <StepAlternatives
         row={row}
         position={position}
@@ -1265,16 +1265,6 @@ function StepEditor({
         />
       )}
       {!locked && <StepNote row={row} position={position} onSettings={onSettings} />}
-      {supersetWith && (
-        <Button variant="ghost" size="sm" className="routine-step-about" onClick={onSuperset}>
-          Superset with {supersetWith}
-        </Button>
-      )}
-      {onStartCircuit && (
-        <Button variant="ghost" size="sm" className="routine-step-about" onClick={onStartCircuit}>
-          Start a new circuit here
-        </Button>
-      )}
       {exercise && (
         <Button variant="ghost" size="sm" className="routine-step-about" onClick={() => onPreview({ id: exercise.id, name: exercise.name })}>
           About this exercise
@@ -1431,15 +1421,20 @@ function StepSettings({ row, exercise, position, locked, lastInSection, onSettin
 }
 
 // Which circuit an exercise is in, and the way into another or out of them all, for whoever doesn't drag. One quiet
-// "Add" while it is in none, like everything unused here.
-function StepPlace({ name, position, timed, now, circuits, onPlace }) {
+// "Add" while it is in none, like everything unused here. Only between circuits the routine has, an empty one too:
+// More options is the one place that makes one (Nate, 2026-12-28).
+function StepPlace({ name, position, now, circuits, onPlace }) {
   const [open, setOpen] = useState(false);
-  const label = timed ? 'Circuit' : 'Superset/circuit';
+  const label = SUPERSET_OR_CIRCUIT;
   const inOne = !now.loose;
   const places = [
-    { to: OWN, title: 'On its own', hint: `Before, between or after your ${timed ? 'circuits' : 'supersets'}`, here: !inOne },
-    ...circuits.map((g) => ({ to: g.circuit.id, title: titleOf(g), hint: repeatsText(g.circuit, g.steps.length), here: g.index === now.index })),
-    { to: NEW_CIRCUIT, title: timed ? 'New circuit' : 'New superset/circuit', hint: 'With rounds of its own' },
+    { to: OWN, title: 'On its own', hint: 'Not in a superset or circuit', here: !inOne },
+    ...circuits.map((g) => ({
+      to: g.empty ? NEW_CIRCUIT : g.circuit.id,
+      title: titleOf(g),
+      hint: g.empty ? 'Empty' : repeatsText(g.circuit, g.steps.length),
+      here: g.index === now.index,
+    })),
   ];
   return (
     <>
@@ -1448,7 +1443,7 @@ function StepPlace({ name, position, timed, now, circuits, onPlace }) {
           <SettingButton label={label} ariaLabel={`${label}: ${position}`} value={titleOf(now)} onClick={() => setOpen(true)} />
         </div>
       ) : (
-        <AddRow label={label} ariaLabel={`Add to a circuit: ${position}`} onClick={() => setOpen(true)} />
+        <AddRow label={label} ariaLabel={`Add to a superset or circuit: ${position}`} onClick={() => setOpen(true)} />
       )}
       {open && (
         <Modal align="bottom" width={STEP_SHEET_WIDTH} title={`Where ${name} goes`} initialFocus="dialog" onClose={() => setOpen(false)}>
@@ -1458,7 +1453,7 @@ function StepPlace({ name, position, timed, now, circuits, onPlace }) {
                 key={to ?? 'only'}
                 type="button"
                 className="builder-more-row pressable"
-                aria-pressed={to === NEW_CIRCUIT ? undefined : here}
+                aria-pressed={here}
                 onClick={() => {
                   setOpen(false);
                   if (!here) onPlace(to);
@@ -1468,7 +1463,7 @@ function StepPlace({ name, position, timed, now, circuits, onPlace }) {
                   <strong>{title}</strong>
                   <span>{hint}</span>
                 </span>
-                {here ? <IconCheck size={18} /> : to === NEW_CIRCUIT ? <IconPlus size={18} /> : null}
+                {here && <IconCheck size={18} />}
               </button>
             ))}
           </div>

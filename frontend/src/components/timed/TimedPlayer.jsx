@@ -13,7 +13,7 @@ import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { SEGMENT, countsSetsIn, end, nothingDone, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
 import { doingAt, hasAlternatives } from '../../utils/stepAlternatives';
-import { SECTION_NAMES, restText } from '../../utils/timedSteps';
+import { SECTION_NAMES, loopWord, restText } from '../../utils/timedSteps';
 import { sameTarget, targetSetParts } from '../../utils/formatSet';
 import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
@@ -841,9 +841,12 @@ function finishedRounds(run) {
   if (circuit?.count > 1) {
     const counted = new Map(run.steps.filter((s) => s.circuit?.counted).map((s) => [s.circuit.index, s.circuit]));
     const [only] = counted.values();
-    return { circuits: counted.size, rounds: counted.size === 1 && !only.sets ? only.rounds : 1 };
+    const exercisesOf = (index) => new Set(run.steps.filter((s) => s.circuit?.index === index).map((s) => s.baseIndex)).size;
+    const words = [...counted.values()].map((c) => loopWord(exercisesOf(c.index), c.sets));
+    const [supersets, circuits] = ['superset', 'circuit'].map((word) => words.filter((w) => w === word).length);
+    return { groups: counted.size > 1 ? [['Supersets', supersets], ['Circuits', circuits]].filter(([, n]) => n > 0) : [], rounds: counted.size === 1 && !only.sets ? only.rounds : 1 };
   }
-  return { circuits: 1, rounds: circuit && !circuit.sets ? circuit.rounds : countsSetsIn(run) ? 1 : (run.rounds ?? 1) };
+  return { groups: [], rounds: circuit && !circuit.sets ? circuit.rounds : countsSetsIn(run) ? 1 : (run.rounds ?? 1) };
 }
 
 // The finish (~2s of motion, then it waits): the ring closes green, a check draws, dots burst in the
@@ -865,7 +868,7 @@ function Finish() {
     () => exercisesIn(run.people.flatMap((p) => doneLines(reviewLines(reviewRows(run, p.personId))))),
     [run],
   );
-  const { circuits, rounds } = finishedRounds(run);
+  const { groups, rounds } = finishedRounds(run);
   const name = run.routineName ?? 'Routine';
   // Every step skipped: nothing to praise, so no check and no ticks either (Duet loop 6).
   const nothingDone = exercises === 0;
@@ -911,12 +914,12 @@ function Finish() {
           <dt>Exercises</dt>
           <dd>{exercises}</dd>
         </div>
-        {circuits > 1 && (
-          <div>
-            <dt>Circuits</dt>
-            <dd>{circuits}</dd>
+        {groups.map(([label, count]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{count}</dd>
           </div>
-        )}
+        ))}
         {rounds > 1 && (
           <div>
             <dt>Rounds</dt>

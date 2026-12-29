@@ -157,8 +157,8 @@ describe('RoutinePage', () => {
   it('lays a timed routine out in its sections, with the rounds and each step\'s time', () => {
     renderPage(9);
     expect(screen.getByRole('group', { name: 'Warm-up' })).toHaveTextContent('Jumping Jack0:40');
-    const workout = screen.getByRole('group', { name: 'Circuit' });
-    expect(workout).toHaveTextContent('Circuit3 rounds');
+    const workout = screen.getByRole('group', { name: 'Superset' });
+    expect(workout).toHaveTextContent('Superset3 rounds');
     expect(workout).toHaveTextContent('Plank');
     expect(workout).toHaveTextContent('Until done');
     expect(screen.getByRole('group', { name: 'Cool-down' })).toHaveTextContent("Child's Pose1:00");
@@ -179,7 +179,7 @@ describe('RoutinePage', () => {
     };
     useRoutines.mockReturnValue({ routines: [planned], loading: false, isFetching: false, updatedAt: 1 });
     const { container } = renderPage(9);
-    const workout = screen.getByRole('group', { name: 'Circuit' });
+    const workout = screen.getByRole('group', { name: 'Superset' });
     expect(workout).toHaveTextContent('Rest between rounds1:00');
     // Rests that are run: none after a section's last step. Someone else's target is never shown as yours.
     expect([...container.querySelectorAll('.plan-rest')].map((r) => r.textContent)).toEqual(['Rest 0:15']);
@@ -201,9 +201,9 @@ describe('RoutinePage', () => {
     };
     useRoutines.mockReturnValue({ routines: [routine], loading: false, isFetching: false, updatedAt: 1 });
     const { container } = renderPage(9);
-    expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Circuit', 'Workout']);
+    expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Superset', 'Workout']);
     const [box, list] = container.querySelectorAll('.routine-list');
-    expect(box).toHaveTextContent('Circuit3 rounds');
+    expect(box).toHaveTextContent('Superset3 rounds');
     expect(list.querySelector('.routine-repeats-label')).toBeNull();
     expect([...list.querySelectorAll('.routine-step')].map((row) => row.textContent)).toEqual([
       expect.stringMatching(/Plank3 sets · rest 0:30 between0:40Rest 1:30$/),
