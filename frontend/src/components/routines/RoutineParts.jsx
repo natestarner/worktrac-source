@@ -1,6 +1,8 @@
+import { Children } from 'react';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import SectionLabel from '../shared/SectionLabel';
 import { IconRepeat } from '../shared/icons';
+import { LoopWord, MAIN, SECTION_NAMES } from '../../utils/timedSteps';
 
 // The pieces the routine builder, a routine's own page, the player's routine list and the review draw alike (the
 // review hand-off: the review is the builder's look). One copy each, so the screens cannot drift apart.
@@ -13,9 +15,9 @@ import { IconRepeat } from '../shared/icons';
 // A Workout of several circuits (V206) is a container for each, `name` at its top, under the one `heading`: the
 // ones after the first have none.
 export function RoutineSection({ heading, headingAs, rounds = 1, repeats = false, status, footer, children, name = null }) {
-  const title = name ?? (repeats ? 'Circuit' : null);
+  const title = name ?? (repeats ? LoopWord(Children.count(children)) : null);
   return (
-    <div className={heading ? 'routine-section' : 'routine-section routine-section--next'} role="group" aria-label={title ?? heading ?? 'Exercises'}>
+    <div className={heading ? 'routine-section' : 'routine-section routine-section--next'} role="group" aria-label={title ?? heading ?? SECTION_NAMES[MAIN]}>
       {heading && (
         <SectionLabel as={headingAs} className="routine-section-head">
           {heading}

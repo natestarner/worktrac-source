@@ -12,7 +12,7 @@ export function nowTitle(view) {
   if (view.kind === SEGMENT.READY) return 'Get ready';
   if (view.kind === SEGMENT.REST) {
     if (view.before === 'circuit') return view.circuit.name ? `Rest before ${view.circuit.name}` : 'Rest';
-    return view.roundRest && view.round ? `Rest before ${roundWord(view.circuit)} ${view.round}` : 'Rest';
+    return view.roundRest && view.round ? `Rest before ${roundWord(view)} ${view.round}` : 'Rest';
   }
   return view.step?.exerciseName ?? 'Step';
 }
@@ -66,9 +66,10 @@ export function barDetail(view) {
 
 // --- Rounds, sections and the family lanes (the player hand-off) -----------------------------------
 
-// A round is once around a circuit; where one exercise is done again and again it is a set (V206).
-export const roundWord = (circuit) => (circuit?.sets ? 'set' : 'round');
-export const RoundWord = (circuit) => (circuit?.sets ? 'Set' : 'Round');
+// A round is once around a circuit; where one exercise is done again and again it is a set (V206). Of a view, a
+// circuit or a review's line: each says it as `sets`.
+export const roundWord = (of) => (of?.sets ? 'set' : 'round');
+export const RoundWord = (of) => (of?.sets ? 'Set' : 'Round');
 
 // A part's label in the named-parts progress bar: "Warm-up", "Round 2", "Cool-down"; "Workout" for
 // the one round beside a warm-up or cool-down; past 3 rounds just the number; none for a lone part.
@@ -76,9 +77,9 @@ export function partLabel(part, view) {
   if (!part || view.parts.length < 2) return '';
   if (part.section === 'warmup') return 'Warm-up';
   if (part.section === 'cooldown') return 'Cool-down';
-  if (part.circuit?.count > 1) return part.circuit.name ?? 'Exercises';
+  if (part.circuit?.count > 1) return part.circuit.name ?? 'Workout';
   if (view.rounds < 2) return 'Workout';
-  return view.rounds > 3 ? String(part.round) : `Round ${part.round}`;
+  return view.rounds > 3 ? String(part.round) : `${RoundWord(view)} ${part.round}`;
 }
 
 // Where the run is, for the top bar: "Round 2 of 3", "Circuit 1 · Round 2 of 3", "Warm-up", "Cool-down", or
@@ -100,7 +101,7 @@ export function placeShort(view) {
 export const circuitTitle = (circuit) => (circuit && !circuit.single ? (circuit.name ?? '') : '');
 
 function roundText(view) {
-  return view.rounds > 1 && view.round ? `${RoundWord(view.circuit)} ${view.round} of ${view.rounds}` : '';
+  return view.rounds > 1 && view.round ? `${RoundWord(view)} ${view.round} of ${view.rounds}` : '';
 }
 
 // "Round 2 of 3 · Step 3 of 5" (the step counted within its part, and within the round of a circuit). Where the
@@ -108,7 +109,7 @@ function roundText(view) {
 export function metaText(view) {
   if (!view) return '';
   const place = placeText(view);
-  if (view.circuit?.sets) return place;
+  if (view.sets && view.section === 'main') return place;
   // Several circuits are each one part of the bar, all their rounds together (timedPlay.js#partKeyOf).
   const each = view.circuit?.count > 1 ? view.stepsInPart / view.rounds : view.stepsInPart;
   return `${place ? `${place} · ` : ''}Step ${((view.stepInPart - 1) % each) + 1} of ${each}`;
@@ -161,7 +162,7 @@ function nextParts(view) {
     (view.kind === SEGMENT.STEP && nextKey !== here) || view.roundRest || (view.kind === SEGMENT.READY && view.parts.length > 1);
   if (!crosses) return { part: '', name };
   const part =
-    next.section === 'warmup' ? 'Warm-up' : next.section === 'cooldown' ? 'Cool-down' : view.rounds > 1 ? `Round ${next.round ?? 1}` : '';
+    next.section === 'warmup' ? 'Warm-up' : next.section === 'cooldown' ? 'Cool-down' : view.rounds > 1 && !view.sets ? `Round ${next.round ?? 1}` : '';
   return { part, name };
 }
 

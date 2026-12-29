@@ -188,6 +188,52 @@ class AuthControllerTest extends AbstractIntegrationTest {
                 .andExpect(status().isConflict());
     }
 
+    private String startSignUp(String email, String password) throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of("email", email, "password", password, "personName", "Sam"));
+        String response = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).get("signUpKey").asText();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions confirmSignUp(String email, String signUpKey) throws Exception {
+        return mockMvc.perform(post("/api/auth/confirm-email")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of(
+                        "email", email, "code", testCodeCache.get(email), "signUpKey", signUpKey))));
+    }
+
+    // The account opens with the password from the form that is being confirmed, or not at all.
+    @Test
+    void aCodeOnlyConfirmsTheFormItsKeyCameFrom() throws Exception {
+        String email = uniqueEmail("two-forms");
+        String first = startSignUp(email, "first-password");
+        String second = startSignUp(email, "second-password");
+
+        confirmSignUp(email, first).andExpect(status().isConflict());
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("email", email, "password", "second-password"))))
+                .andExpect(status().isUnauthorized());
+
+        // Refusing it left the sign-up as it was: the form it belongs to still goes through.
+        confirmSignUp(email, second).andExpect(status().isOk());
+    }
+
+    @Test
+    void theKeyStillFitsAfterAResend() throws Exception {
+        String email = uniqueEmail("key-resend");
+        String key = startSignUp(email, "password123");
+        clock.advance(Duration.ofSeconds(61));
+        mockMvc.perform(post("/api/auth/resend-code")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("email", email))))
+                .andExpect(status().isOk());
+        confirmSignUp(email, key).andExpect(status().isOk());
+    }
+
     @Test
     void confirmWithExpiredCodeReturns410() throws Exception {
         String email = uniqueEmail("expired");

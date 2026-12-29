@@ -140,7 +140,9 @@ export function buildPlaySteps(
 
 // What the player needs to say where it is: which circuit, called what, and how many rounds (or sets).
 function circuitOf(group) {
-  const { circuit, index, name, single, loose, rounds, count, steps } = group;
+  const { circuit, index, single, loose, rounds, count, steps } = group;
+  // The only one needs no name but its own: "Round 2 of 12".
+  const name = count > 1 ? group.name : circuit.name?.trim() || null;
   return { index, count, name, single, loose, rounds, sets: countsSets(circuit, steps.length), counted: isCircuit(group) };
 }
 

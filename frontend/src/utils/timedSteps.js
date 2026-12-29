@@ -46,7 +46,7 @@ export function sectionRank(section) {
 // A Workout that is one plain group has no `circuits`: the routine's own rounds and rest say it, as before
 // circuits. So nothing asks for `routine.circuits`; everything asks `circuitsOf`, `groupsOf` or `roundsAt`.
 //
-// In a self-paced routine a circuit that repeats is a superset (two exercises) or a circuit to go around by
+// In a self-paced routine a circuit that repeats is to go around by
 // hand, and one that doesn't is only the exercises between them (`routineLoops.js`). Its rests are kept, hidden,
 // for when Timed goes on. The routine's own rounds have never shown there and still don't.
 export const CIRCUIT_ROUNDS_MAX = 20;
@@ -98,25 +98,25 @@ export function isLoose(circuit, count, timed = true) {
   return timed ? !circuit.name?.trim() && (circuit.rounds < 2 || count === 1) : circuit.rounds < 2;
 }
 
-// What a circuit is called: its own name, or "Circuit", numbered among several. One exercise on its own (`only`,
-// its name) goes by that. Null where nothing needs telling apart: a timed routine's only circuit, and several
-// exercises on their own. `counts` is how many exercises each circuit has.
-export function circuitName(circuits, i, counts, only, timed = true) {
-  const own = circuits[i].name?.trim();
-  if (own) return own;
-  if (!timed) return loopName(circuits, i, counts, only);
-  if (circuits.length < 2) return null;
-  if (isLoose(circuits[i], counts[i])) return counts[i] === 1 ? (only ?? null) : null;
-  const boxes = circuits.map((_, n) => n).filter((n) => !isLoose(circuits[n], counts[n]));
-  return boxes.length > 1 ? `Circuit ${boxes.indexOf(i) + 1}` : 'Circuit';
-}
+// Two exercises to go around are what lifters call a superset, three or more a circuit, with a clock or without one
+// (Nate, 2026-12-29). `sets` is every set of one before the next, which older routines could have.
+export const loopWord = (count, sets = false) => (count === 2 && !sets ? 'superset' : 'circuit');
+export const LoopWord = (count, sets) => (loopWord(count, sets) === 'superset' ? 'Superset' : 'Circuit');
 
-// Two exercises are what lifters call a superset. Numbered only where there are several of the same.
-function loopName(circuits, i, counts, only) {
-  if (circuits[i].rounds < 2) return null;
-  if (counts[i] === 1) return only;
-  const word = (n) => (counts[n] === 2 && !circuits[n].oneAtATime ? 'Superset' : 'Circuit');
-  const same = circuits.map((_, n) => n).filter((n) => circuits[n].rounds > 1 && counts[n] > 1 && word(n) === word(i));
+// One being made in the builder isn't one or the other yet, until it has two exercises.
+export const SUPERSET_OR_CIRCUIT = 'Superset/circuit';
+
+// What a circuit is called: its own name, or "Superset" or "Circuit", numbered where there are several of the same. One
+// exercise on its own (`only`, its name) goes by that, and several on their own by nothing. `counts` is how many
+// exercises each circuit has.
+export function circuitName(circuits, i, counts, only, timed = true) {
+  const { name, boxed } = circuits[i];
+  if (name?.trim()) return name.trim();
+  const loose = (n) => isLoose(circuits[n], counts[n], timed);
+  if (loose(i)) return timed && circuits.length > 1 && counts[i] === 1 ? (only ?? null) : null;
+  if (counts[i] < 2) return boxed ? SUPERSET_OR_CIRCUIT : (only ?? null);
+  const word = (n) => LoopWord(counts[n], circuits[n].oneAtATime);
+  const same = circuits.map((_, n) => n).filter((n) => !loose(n) && counts[n] > 1 && word(n) === word(i));
   return same.length > 1 ? `${word(i)} ${same.indexOf(i) + 1}` : word(i);
 }
 
@@ -199,20 +199,24 @@ export function roundsOf(routine) {
 // repeat. A walk between two circuits isn't one, nor is a plank for three sets.
 export const isCircuit = ({ circuit, rounds, steps }) => !!circuit && (!!circuit.name?.trim() || (rounds > 1 && steps.length > 1));
 
-// "2 circuits", or "3 rounds" for one that repeats, else null (the Routines card, Duet, Dec 11).
+// "2 circuits" or "1 superset · 1 circuit", or "3 rounds" for a routine that is one, else null (the Routines card, Duet, Dec 11).
 export function roundsLabel(routine) {
   if (routine?.circuits?.length > 1) {
-    const count = groupsOf(routine).filter(isCircuit).length;
-    return count > 0 ? `${count} ${count === 1 ? 'circuit' : 'circuits'}` : null;
+    const words = groupsOf(routine).filter(isCircuit).map((g) => loopWord(g.steps.length, g.circuit.oneAtATime));
+    const counted = ['superset', 'circuit'].map((word) => [words.filter((w) => w === word).length, word]).filter(([n]) => n > 0);
+    return counted.map(([n, word]) => `${n} ${word}${n === 1 ? '' : 's'}`).join(' · ') || null;
   }
   const [circuit] = circuitsOf(routine);
   return circuit.rounds > 1 ? repeatsText(circuit) : null;
 }
 
-// Whether a routine shows section headings: a warm-up, a cool-down or two or more rounds. A plain
-// routine reads like it always did, one list under "Exercises".
+// Whether there is a warm-up or a cool-down. The Workout has its heading either way, always by that name (Nate,
+// 2026-12-28: "just pick one and keep it consistent"), in both kinds of routine.
+export const namesSections = (steps) => steps.some((s) => sectionOf(s) !== MAIN);
+
+// Whether a routine uses what only the timed player plays: a warm-up, a cool-down, circuits or rounds.
 export function hasSections(routine, steps = routine?.exercises ?? routine?.rows ?? []) {
-  return hasCircuits(routine) || roundsOf(routine) > 1 || steps.some((s) => sectionOf(s) !== MAIN);
+  return hasCircuits(routine) || roundsOf(routine) > 1 || namesSections(steps);
 }
 
 // The step note's limit: routine_exercises.note is NVARCHAR(200) and RoutineExerciseRequest says so.
@@ -259,11 +263,14 @@ export function isTimeExercise(exercise) {
   return exercise?.trackingType === 'duration';
 }
 
+// What a Countdown starts at where nothing says better.
+export const COUNTDOWN_SECONDS = 30;
+
 // What a step starts as the moment it is in a timed routine (Nate, Dec 3): cardio a 5:00 Countdown,
 // any other Time exercise a 0:30 Countdown, a rep exercise Until done. No rest and no note.
 export function stepDefaults(exercise) {
   if (isTimeExercise(exercise)) {
-    return { stepMode: COUNTDOWN, durationSeconds: isCardio(exercise) ? 300 : 30 };
+    return { stepMode: COUNTDOWN, durationSeconds: isCardio(exercise) ? 300 : COUNTDOWN_SECONDS };
   }
   return { stepMode: UNTIL_DONE, durationSeconds: null };
 }

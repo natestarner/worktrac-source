@@ -21,7 +21,6 @@ import { queryKeys } from '../../api/queryKeys';
 import {
   askText,
   editRows,
-  isStructured,
   keepInstead,
   lineNeeds,
   lineText,
@@ -50,7 +49,7 @@ import { routineForSlot } from '../../utils/programNumbers';
 import { planIncludes } from '../../utils/planFeatures';
 import SwapSheet from '../swap/SwapSheet';
 import { LOAD_BODYWEIGHT, loadTypeOf, weightLabel as nameOfWeight } from '../../utils/exerciseLoad';
-import { MAIN, SECTIONS, SECTION_NAMES, isLoose, joinLoose } from '../../utils/timedSteps';
+import { MAIN, SECTIONS, SECTION_NAMES, isLoose, joinLoose, namesSections } from '../../utils/timedSteps';
 import { formatRestTime } from '../../utils/datetime';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import { LOG_PATH } from '../log/searchRoute';
@@ -473,8 +472,8 @@ export default function TimedReview() {
           line={openLine}
           exercise={byId.get(String(openLine.exerciseId)) ?? { id: openLine.exerciseId }}
           context={[
-            isStructured(linesOf(openPerson.personId)) || rounds > 1 ? (circuitTitle(openLine.circuit) || SECTION_NAMES[openLine.section]) : null,
-            openLine.rounds.length > 1 ? `${openLine.rounds.length} ${roundWord(openLine.circuit)}s` : null,
+            circuitTitle(openLine.circuit) || (namesSections(linesOf(openPerson.personId)) ? SECTION_NAMES[openLine.section] : null),
+            openLine.rounds.length > 1 ? `${openLine.rounds.length} ${roundWord(openLine)}s` : null,
             openLine.note,
           ]
             .filter(Boolean)
@@ -560,18 +559,16 @@ function PersonReview({ run, personId, lines, rounds, byId, who, keepPlanned, on
   );
 }
 
-// The lines under the builder's headings and containers: one list under "Exercises" for a routine
-// with no sections, else Warm-up / Workout / Cool-down, with a box for each circuit. Exercises on their own are
-// plain rows, several sets of one too: their numbers say how many.
+// The lines under the builder's headings and containers: Warm-up, Workout and Cool-down, those it has, with a box
+// for each circuit. Exercises on their own are plain rows, several sets of one too: their numbers say how many.
 function ReviewList({ lines, rounds, byId, who, nextOf, onOpen }) {
-  const structured = isStructured(lines) || rounds > 1;
   return (
     <div className="review-sections">
       {groupsIn(lines, rounds).map(({ section, circuit, loose, plays, lines: inGroup }) => {
         return (
           <RoutineSection
             key={circuit ? `circuit-${circuit.index}` : section}
-            heading={circuit?.index > 0 ? null : structured ? SECTION_NAMES[section] : 'Exercises'}
+            heading={circuit?.index > 0 ? null : SECTION_NAMES[section]}
             name={loose ? null : circuit?.name}
             repeats={plays > 1 && !loose}
             rounds={plays}
@@ -704,8 +701,8 @@ function ReviewSwap({ run, line, personId, who, byId, catalog, onDone, onClose }
       onDone={() => onDone(on, picked, keep && !isUsual ? picked : null)}
     >
       {rounds.length > 1 && (
-        <div className="swap-rounds" role="group" aria-label={`Which ${roundWord(line.circuit)}s`}>
-          <span className="review-field-label">{RoundWord(line.circuit)}s</span>
+        <div className="swap-rounds" role="group" aria-label={`Which ${roundWord(line)}s`}>
+          <span className="review-field-label">{RoundWord(line)}s</span>
           <span className="swap-rounds-list">
             {rounds.map(({ row, n }) => (
               <button
@@ -718,7 +715,7 @@ function ReviewSwap({ run, line, personId, who, byId, catalog, onDone, onClose }
                   setOn((list) => (!list.includes(row.index) ? [...list, row.index].sort((a, b) => a - b) : list.length > 1 ? list.filter((i) => i !== row.index) : list))
                 }
               >
-                {RoundWord(line.circuit)} {n}
+                {RoundWord(line)} {n}
               </button>
             ))}
           </span>
@@ -830,15 +827,15 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
       )}
 
       {line.showsWeight && !line.timed && open.length > 1 && (
-        <RoundSwitch label={`Different weight each ${roundWord(line.circuit)}`} checked={split} onChange={onSplit} />
+        <RoundSwitch label={`Different weight each ${roundWord(line)}`} checked={split} onChange={onSplit} />
       )}
       {line.showsWeight && !split && open.length > 0 && (
         <div className="review-field-row">
           <span className="review-field-label">
             {weightLabel}
-            {many && <small>Every {roundWord(line.circuit)}</small>}
+            {many && <small>Every {roundWord(line)}</small>}
           </span>
-          {weightField(null, many ? `${weightLabel}, every ${roundWord(line.circuit)}` : weightLabel)}
+          {weightField(null, many ? `${weightLabel}, every ${roundWord(line)}` : weightLabel)}
         </div>
       )}
 
@@ -852,7 +849,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
       {split && <RoundHeadings weight={weightLabel} checks />}
       {rounds.map((row, i) => {
         // Its own number: a swap can leave a line with rounds 2 and 3.
-        const label = many ? `${RoundWord(line.circuit)} ${row.round ?? i + 1}` : line.timed ? 'Time' : 'Reps';
+        const label = many ? `${RoundWord(line)} ${row.round ?? i + 1}` : line.timed ? 'Time' : 'Reps';
         if (row.saved) {
           return (
             <div key={row.index} className="review-field-row">
@@ -917,7 +914,7 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
             </Button>
           ) : (
             <Button variant="secondary" onClick={() => onChange(openIndexes, { ticked: false })}>
-              {many ? `Don’t save any ${roundWord(line.circuit)}s` : 'Don’t save this'}
+              {many ? `Don’t save any ${roundWord(line)}s` : 'Don’t save this'}
             </Button>
           ))}
         <Button variant="primary" onClick={onClose} className="step-editor-done">

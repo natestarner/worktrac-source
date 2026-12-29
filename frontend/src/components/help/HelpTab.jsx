@@ -13,7 +13,6 @@ import BackLink from '../shared/BackLink';
 import SearchInput from '../shared/SearchInput';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import SiriSetupButton from '../routines/SiriSetupButton';
-import { ORDERS } from '../routines/CircuitSheet';
 import { IconChevronDown } from '../shared/icons';
 import { useGoBack } from '../../hooks/useGoBack';
 import { APP_BUILD } from '../../lib/appBuild';
@@ -461,6 +460,10 @@ export default function HelpTab() {
           at any time, with no signal too, and in a past workout from <Jump to="history">History</Jump>.
         </p>
         <p>
+          In a routine&rsquo;s <T>Warm-up</T>, there is nothing to tap: every set you save there is a warm-up already,
+          and the next time you do it, it starts from the last one. Tap the W if one should count.
+        </p>
+        <p>
           A warm-up stays in your workout and your History, and its time and the day still count. It is
           left out of everything that measures you: records, est. 1RM, volume, set and rep totals, Trends, the muscle
           map, a routine&rsquo;s targets, and the numbers the steppers fill in next time. If a warm-up
@@ -732,6 +735,15 @@ export default function HelpTab() {
           shows the workout type tags, never your own. <ChipWait />
         </p>
 
+        <h3 className="help-h3">Warm-up and cool-down</h3>
+        <p>
+          A routine can start with a warm-up and end with a cool-down, timed or self-paced. You do each once, before
+          or after the workout. In the builder, tap <T>Add exercises</T> and choose <T>Warm-up</T> or{' '}
+          <T>Cool-down</T> at the top, or tap <T>More options</T> under the exercises. Drag an exercise past a heading
+          to move it. What you log in the warm-up is saved as warm-up sets, so it isn&rsquo;t counted in your records,
+          totals or Trends.
+        </p>
+
         <h3 className="help-h3">Targets</h3>
         <p>
           Targets are optional. Without them, the Log page fills in the weight and reps from last time.
@@ -772,12 +784,21 @@ export default function HelpTab() {
           <T>&#8943;</T> menu, and never sees yours. <ChipWait />
         </p>
 
+        <h3 className="help-h3">Step notes</h3>
+        <p>
+          A step note is a cue for one exercise in one routine, such as &ldquo;Slow on the way down&rdquo;. In the
+          builder, open the exercise and tap <T>Add</T> beside <T>Step note</T>. Everyone who does the routine sees
+          it at that exercise, in a timed routine and a self-paced one, and it goes along when you share a link.
+          To remind only yourself, use the exercise&rsquo;s own note instead.
+        </p>
+
         <h3 className="help-h3">How to do a superset</h3>
         <p>
-          A superset is two exercises back to back, then a rest. A circuit is the same with more exercises. In the
-          builder, open an exercise and tap <T>Superset with</T> the one next to it, or tap{' '}
-          <T>More options</T> and <T>Superset/circuit</T>, then tick the exercises. To add one more later, open it and
-          tap <T>Superset/circuit</T>, or drag it in. The number at the top of the
+          A superset is two exercises back to back, then a rest. A circuit is the same with three or more, and Huddle
+          names yours by how many it has. In the
+          builder, tap <T>More options</T> and <T>Superset/circuit</T>. That puts an empty one in the workout: tap
+          its <T>Add exercises</T>, or drag in exercises you already have. If dragging is awkward, open the exercise and
+          tap <T>Superset/circuit</T> to say where it goes. The number at the top of the
           group is how many times you go around it, so three rounds is three sets of each. Tap the group&rsquo;s
           name to <T>Ungroup</T> it, or to give it a name of your own with the pencil beside its title.
         </p>
@@ -796,7 +817,7 @@ export default function HelpTab() {
         <h3 className="help-h3">Replacing an exercise</h3>
         <p>
           To put a different exercise in a routine for good, open the old one in the builder and tap{' '}
-          <T>Replace</T>. The new one takes its place, in the same circuit, with the same time, rest, note and
+          <T>Replace</T>. The new one takes its place, in the same superset or circuit, with the same time, rest, note and
           alternatives. Your sets and reps stay, but not the weight, and between a hold and reps only the sets
           stay. In a Family routine, everyone else sets their own targets again. To change it for one day only,
           use <T>Swap</T> while you do the routine, below.
@@ -995,22 +1016,21 @@ export default function HelpTab() {
             steps&rdquo;.
           </p>
           <p>
-            <T>More options</T>, under the exercises, adds a <strong>warm-up</strong> or a <strong>cool-down</strong>{' '}
-            that plays once, before or after the workout. Drag a step past a heading to move it.
+            A warm-up and a cool-down play once, before and after the workout, however many rounds it has.
           </p>
           <p>
-            To go around several exercises, tap <T>Repeat as a circuit</T> under the list. A workout can have several{' '}
-            <strong>circuits</strong>, each with its own exercises, rounds and rests, such as three rounds of strength and
-            then two of core: tap <T>Add a circuit</T>, or open an exercise and tap <T>Start a new circuit here</T> to split
-            one. Tap a circuit&rsquo;s name to rename it (the pencil beside its title), move it, duplicate it or remove it,
-            and the line between two circuits to rest there. <T>Ungroup</T>, in the same place, takes the circuit away and
-            keeps its exercises. Under <T>How it repeats</T>, <T>{ORDERS[0].label}</T> does every exercise once,
-            then goes around again, and <T>{ORDERS[1].label}</T> does all the sets of an exercise, then the next one.
+            To go around several exercises, tap <T>More options</T> and <T>Superset/circuit</T>. That puts an empty one in
+            the workout: tap its <T>Add exercises</T>, or drag in exercises you already have. Two exercises are a{' '}
+            <strong>superset</strong>, three or more a <strong>circuit</strong>. A workout can have several, each with its
+            own exercises, rounds and rests, such as three rounds of strength and then two of core: add another the same
+            way. Tap one&rsquo;s name to rename it (the pencil beside its title), move it, duplicate it or remove it, and
+            the line between two of them to rest there. <T>Ungroup</T>, in the same place, takes the group away and keeps
+            its exercises.
           </p>
           <p>
-            An exercise doesn&rsquo;t have to be in a circuit. On its own it is a plain row, before, between or after your
-            circuits: drag it there, open it and tap <T>Circuit</T>, or tap <T>Add exercises</T> under the last circuit. Open it to
-            do it for several <T>Sets</T>, with a rest between them.
+            An exercise doesn&rsquo;t have to be in one. On its own it is a plain row, before, between or after them: drag it
+            there, open it and tap <T>Superset/circuit</T>, or tap <T>Add exercises</T> under the last one. Open it to
+            do it for several <T>Sets</T>, with a rest between them: all its sets, then the next exercise.
           </p>
           <p>
             Each step also has your own targets: the weight and reps you&rsquo;re aiming for (just a weight, on
@@ -1019,7 +1039,7 @@ export default function HelpTab() {
             where none are, and never anyone else&rsquo;s weight. The review still asks for the reps you did.
           </p>
           <p>
-            Going heavier as you go? In a circuit with two or more rounds, open a step and turn on{' '}
+            Going heavier as you go? In a superset or circuit with two or more rounds, open a step and turn on{' '}
             <T>Different weight and reps each round</T>. Each round gets its own line, and the player shows the right
             one when you get there. Turn it off and every round uses round 1&rsquo;s numbers.
           </p>
@@ -1048,7 +1068,7 @@ export default function HelpTab() {
               : 'An iPhone\u2019s browser turns your music down for a moment while it talks.'}
           </p>
           <p>
-            The bar at the top shows the warm-up, each round (or each circuit, when there are several) and the
+            The bar at the top shows the warm-up, each round (or each superset and circuit, when there are several) and the
             cool-down, filling as you go, with your time so far and what&rsquo;s left. Above it is where you are, such as{' '}
             &ldquo;Circuit 1 &middot; Round 2 of 3&rdquo;. Tap it to see the whole routine; it&rsquo;s there to read, so use{' '}
             <T>Skip</T> or <T>Back</T> to move. When the workout repeats, each picture there counts the rounds

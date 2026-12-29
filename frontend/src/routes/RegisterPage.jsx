@@ -112,9 +112,9 @@ export default function RegisterPage() {
     try {
       // Blank is the SERVER's to name ("{name}'s Household"), except for a trainer (above).
       const submittedAccountName = isProIntent ? accountName.trim() || defaultAccountName : '';
-      await register({ accountName: submittedAccountName, email: trimmedEmail, password, personName: trimmedPersonName });
+      const started = await register({ accountName: submittedAccountName, email: trimmedEmail, password, personName: trimmedPersonName });
       navigate('/confirm-email', {
-        state: { email: trimmedEmail, wantsPlan, fromWelcome, personName: trimmedPersonName, accountName: accountName.trim() },
+        state: { email: trimmedEmail, signUpKey: started?.signUpKey, wantsPlan, fromWelcome, personName: trimmedPersonName, accountName: accountName.trim() },
       });
     } catch (err) {
       setError(err.message || 'Could not register');

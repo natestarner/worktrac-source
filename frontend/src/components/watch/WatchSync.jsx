@@ -76,11 +76,11 @@ export default function WatchSync() {
 function useTakeFromWatch(login) {
   const queryClient = useQueryClient();
   const { people } = useAuth();
-  const { applyWatchRoutine, applyWatchRoutineSets, endRoutineFor, forgetRoutineSet, routinePlacesByPerson, setRestTimer, watchRunsByPerson } = useAppState();
+  const { applyWatchRoutine, applyWatchRoutineSets, endRoutineFor, forgetRoutineSet, restTimersByPerson, routinePlacesByPerson, setRestTimer, watchRunsByPerson } = useAppState();
   const timedPlay = useTimedPlay();
   const { startRestTimer, clearRestTimer } = useUI();
   const latest = useRef();
-  latest.current = { people, applyWatchRoutine, applyWatchRoutineSets, endRoutineFor, forgetRoutineSet, routinePlacesByPerson, setRestTimer, startRestTimer, clearRestTimer, watchRunsByPerson, timedPlay };
+  latest.current = { people, applyWatchRoutine, applyWatchRoutineSets, endRoutineFor, forgetRoutineSet, restTimersByPerson, routinePlacesByPerson, setRestTimer, startRestTimer, clearRestTimer, watchRunsByPerson, timedPlay };
 
   return useCallback((held) => {
     if (held.login !== login) return; // another sign-in's: native keeps it for them
@@ -133,7 +133,7 @@ function useTakeFromWatch(login) {
     // Which step each set was for, once the run it names is here.
     for (const personId of new Set(sets.map((set) => set.personId))) {
       app.applyWatchRoutineSets(personId, sets.filter((set) => set.personId === personId).map((set) => ({
-        id: watchTempId(set.key), runKey: set.routineRun?.key ?? null, stepId: set.routineRun?.stepId ?? null, undone: set.undone === true,
+        id: watchTempId(set.key), runKey: set.routineRun?.key ?? null, stepId: set.routineRun?.stepId ?? null, exerciseId: set.exerciseId, undone: set.undone === true,
       })));
     }
 
@@ -142,9 +142,17 @@ function useTakeFromWatch(login) {
     const lastSet = {};
     const noRest = new Set(sets.filter((set) => set.noRest).map((set) => set.loggedAt));
     for (const set of sets) if (!set.undone && !(set.loggedAt <= lastSet[set.personId])) lastSet[set.personId] = set.loggedAt;
+    // Taken back there, and nothing logged since: the rest it started goes too.
+    for (const { undone, personId, loggedAt } of sets) {
+      if (!undone || lastSet[personId] || Math.abs((app.restTimersByPerson?.[personId]?.startedAt ?? 0) - loggedAt) >= 1000) continue;
+      app.clearRestTimer(personId);
+      app.setRestTimer({ personId });
+    }
     for (const [id, startedAt] of Object.entries(lastSet)) {
       const personId = Number(id);
       if (isRestTimerExpired(startedAt) || (held.finished ?? []).some((f) => f.personId === personId)) continue;
+      // A set from before the one they are resting from, which the Watch logged out of reach and sent late.
+      if (app.restTimersByPerson?.[personId]?.startedAt > startedAt) continue;
       if (noRest.has(startedAt)) {
         app.clearRestTimer(personId);
         app.setRestTimer({ personId });
@@ -164,7 +172,12 @@ function useTakeFromWatch(login) {
         endedAt: new Date(endedAt).toISOString(),
       }, queryClient);
     }
-    const others = [...(held.routines ?? []), ...(held.finished ?? [])].map((x) => x.key);
+    // A routine still going is forgotten only once this page's plan says where it is (PUBLISH_AFTER_MS): native tells
+    // the Watch what it holds at each forget, and without the key the Watch takes the plan before this one as news
+    // and jumps back (watchSim). Taking one again meanwhile changes nothing.
+    const going = (held.routines ?? []).filter((r) => !r.ended).map((r) => r.key);
+    if (going.length) setTimeout(() => forgetWatchSets(going), FORGET_AFTER_MS);
+    const others = [...(held.routines ?? []).filter((r) => r.ended), ...(held.finished ?? [])].map((x) => x.key);
     if (others.length) forgetWatchSets(others);
   }, [login, queryClient]);
 }

@@ -41,6 +41,12 @@ describe('routineProgress', () => {
     expect(at(false, null)).toMatchObject({ done: [true, false], sets: count(2) });
   });
 
+  it('is done by warm-ups at a step in the warm-up, marked or not, and still not at any other', () => {
+    const steps = [{ id: 1, exerciseId: 10, section: 'warmup' }, { id: 2, exerciseId: 10, section: 'main' }];
+    const sets = [{ stepId: 1, warmup: true }, { stepId: 1 }, { stepId: 2, warmup: true }];
+    expect(routineProgress(steps, 1, [0, 1], sets, [2, 1])).toMatchObject({ done: [true, false], sets: [{ logged: 2, of: 2 }, { logged: 0, of: 1 }] });
+  });
+
   it('turns a filled-in skipped step done', () => {
     const { done, skipped } = routineProgress(fiveSteps, 2, [0, 3, 1]);
 

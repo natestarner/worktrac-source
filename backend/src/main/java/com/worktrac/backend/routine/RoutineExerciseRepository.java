@@ -17,6 +17,8 @@ public interface RoutineExerciseRepository extends JpaRepository<RoutineExercise
     // of the routine -- or a step id from somewhere else entirely -- is kept in its run at no step.
     boolean existsByIdAndRoutine_Id(Long id, Long routineId);
 
+    boolean existsByIdAndSection(Long id, String section);
+
     // The routine's first step for this exercise, if it has one.
     Optional<RoutineExercise> findFirstByRoutine_IdAndExercise_IdOrderBySortOrderAscIdAsc(Long routineId, Long exerciseId);
 

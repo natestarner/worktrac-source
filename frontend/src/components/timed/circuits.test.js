@@ -113,10 +113,10 @@ describe('counting circuits', () => {
     circuitRoutine({ circuits, exercises: ids.map((circuitId, i) => ({ id: i, exerciseId: i, exerciseName: `Move ${i}`, stepMode: 'countdown', durationSeconds: 30, section: 'main', circuitId })) });
 
   it('counts what repeats with several exercises, or has a name of its own', () => {
-    expect(roundsLabel(circuitRoutine())).toBe('2 circuits');
-    expect(roundsLabel(several([{ id: 1, rounds: 3 }, { id: 2, rounds: 1 }, { id: 3, rounds: 3 }], [1, 1, 2, 3, 3]))).toBe('2 circuits');
-    expect(roundsLabel(several([{ id: 1, rounds: 3 }, { id: 2, rounds: 1 }], [1, 1, 2, 2]))).toBe('1 circuit');
-    expect(roundsLabel(several([{ id: 1, rounds: 3 }, { id: 2, rounds: 1, name: 'Finisher' }], [1, 1, 2, 2]))).toBe('2 circuits');
+    expect(roundsLabel(circuitRoutine())).toBe('1 superset · 1 circuit');
+    expect(roundsLabel(several([{ id: 1, rounds: 3 }, { id: 2, rounds: 1 }, { id: 3, rounds: 3 }], [1, 1, 2, 3, 3]))).toBe('2 supersets');
+    expect(roundsLabel(several([{ id: 1, rounds: 3 }, { id: 2, rounds: 1 }], [1, 1, 2, 2]))).toBe('1 superset');
+    expect(roundsLabel(several([{ id: 1, rounds: 3 }, { id: 2, rounds: 1, name: 'Finisher' }], [1, 1, 2, 2]))).toBe('2 supersets');
     expect(roundsLabel(several([{ id: 1, rounds: 3 }, { id: 2, rounds: 4 }], [1, 2]))).toBeNull();
   });
 });
@@ -124,7 +124,7 @@ describe('counting circuits', () => {
 describe('saying where a run of circuits is', () => {
   it('says the circuit, and its round or set', () => {
     expect(placeText(at('Row', 2).view)).toBe('Superset · Round 2 of 2');
-    expect(placeText(at('Plank', 2).view)).toBe('Circuit 2 · Set 2 of 2');
+    expect(placeText(at('Plank', 2).view)).toBe('Circuit · Set 2 of 2');
     // One exercise on its own is no circuit to anybody: its name is already the title.
     expect(placeText(at('Run').view)).toBe('');
     expect(placeText(at('Stretch').view)).toBe('Cool-down');
@@ -136,14 +136,14 @@ describe('saying where a run of circuits is', () => {
 
   it('counts the step within the round, and not at all within sets of one exercise', () => {
     expect(metaText(at('Row', 2).view)).toBe('Superset · Round 2 of 2 · Step 2 of 2');
-    expect(metaText(at('Plank', 1).view)).toBe('Circuit 2 · Set 1 of 2');
+    expect(metaText(at('Plank', 1).view)).toBe('Circuit · Set 1 of 2');
   });
 
   it('says what comes next: a new circuit by name, a new round by its number', () => {
     expect(nextLine(at('Jacks').view)).toBe('Superset: Squat');
     expect(nextLine(at('Squat').view)).toBe('Row');
     expect(nextLine(at('Row', 1).view)).toBe('Round 2: Squat');
-    expect(nextLine(at('Row', 2).view)).toBe('Circuit 2: Plank');
+    expect(nextLine(at('Row', 2).view)).toBe('Circuit: Plank');
     expect(nextLine(at('Plank', 1).view)).toBe('Plank');
     expect(nextLine(at('Crunch', 2).view)).toBe('Run');
     expect(nextLine(at('Run').view)).toBe('Cool-down: Stretch');
@@ -153,7 +153,7 @@ describe('saying where a run of circuits is', () => {
     const restAfter = (name, n) => nowTitle(viewOf(catchUp(at(name, n).run, 40500), 40500));
     expect(restAfter('Squat', 1)).toBe('Rest');
     expect(restAfter('Row', 1)).toBe('Rest before round 2');
-    expect(restAfter('Row', 2)).toBe('Rest before Circuit 2');
+    expect(restAfter('Row', 2)).toBe('Rest before Circuit');
     expect(restAfter('Plank', 1)).toBe('Rest before set 2');
   });
 });
@@ -168,11 +168,11 @@ describe("the player's list of circuits", () => {
     expect(listAt('Row', 2)).toEqual([
       'warmup: Jacks | ',
       'Superset: Squat, Row | Round 2 of 2',
-      'Circuit 2: Plank, Crunch | 2 sets',
+      'Circuit: Plank, Crunch | 2 sets',
       'Run: Run | ',
       'cooldown: Stretch | ',
     ]);
-    expect(listAt('Crunch', 1).slice(1, 3)).toEqual(['Superset: Squat, Row | Done', 'Circuit 2: Plank, Crunch | Set 1 of 2']);
+    expect(listAt('Crunch', 1).slice(1, 3)).toEqual(['Superset: Squat, Row | Done', 'Circuit: Plank, Crunch | Set 1 of 2']);
   });
 });
 
@@ -193,8 +193,8 @@ describe('reviewing a run of circuits', () => {
       ['Jacks', null, 1],
       ['Squat', 'Superset', 2],
       ['Row', 'Superset', 2],
-      ['Plank', 'Circuit 2', 2],
-      ['Crunch', 'Circuit 2', 2],
+      ['Plank', 'Circuit', 2],
+      ['Crunch', 'Circuit', 2],
       ['Run', 'Run', 1],
       ['Stretch', null, 1],
     ]);

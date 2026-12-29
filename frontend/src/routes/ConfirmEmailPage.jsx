@@ -96,7 +96,7 @@ export default function ConfirmEmailPage() {
     const attempt = begin();
     const { isCurrent } = attempt;
     try {
-      await confirmEmail({ email, code: trimmedCode });
+      await confirmEmail({ email, code: trimmedCode, signUpKey: location.state?.signUpKey });
       rememberSignInMethod('password'); // a password registration, now signed in
       if (isCurrent()) await attempt.settled();
       // Even when abandoned from the overlay: the account exists and the session is live, so the

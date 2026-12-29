@@ -4,7 +4,6 @@ import {
   editLine,
   editRow,
   editRows,
-  isStructured,
   lineNeeds,
   lineText,
   markStepSaved,
@@ -146,6 +145,14 @@ describe('rowSet', () => {
 });
 
 describe('reviewWrites', () => {
+  // Nate, 2026-12-28: warm-ups whenever they are saved, cardio included.
+  it('saves what was done in the warm-up as warm-ups, and nothing else as one', () => {
+    const run = reviewed({ 0: { 7: did(30, T0 + 30_000) }, 1: { 7: did(40, T0 + 90_000) }, 2: { 7: did(20, T0 + 120_000) } });
+    ['warmup', 'main', 'cooldown'].forEach((section, i) => { run.steps[i] = { ...run.steps[i], section }; });
+    const writes = reviewWrites(run, 7, reviewRows(run, 7, { exerciseOf }));
+    expect(writes.map((w) => [w.exerciseName, w.warmup])).toEqual([['Plank', true], ['Goblet Squat', undefined], ['Push-up', undefined]]);
+  });
+
   it('one live set per ticked step, at the time it ended, keyed so a second save never doubles', () => {
     const run = reviewed({
       0: { 7: did(30, T0 + 40_000, { clockTimed: true }) },
@@ -333,12 +340,11 @@ describe('lines', () => {
     expect(lineNeeds(off)).toBe(false);
   });
 
-  it('at bodyweight the reps alone, and the structure flags sections', () => {
+  it('at bodyweight the reps alone', () => {
     const run = reviewed({ 2: { 7: did(40, T0) } });
     const run2 = editRow(run, 7, 2, { reps: 15 });
     const lines = reviewLines(reviewRows(run2, 7, { exerciseOf }));
     expect(lineText(lines[2]).text).toBe('15 reps');
-    expect(isStructured(lines)).toBe(false);
   });
 });
 

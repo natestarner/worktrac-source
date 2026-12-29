@@ -61,6 +61,7 @@ need the "why" or the debugging story.
 | 2026-11-27 | [Typing a weight in Brave collapsed the Log screen](2026-11-27-brave-keyboard-collapses-log-form.md): Brave shrinks the page above the keyboard, so a portrait iPhone read as `orientation: landscape` and the two-column layout gave the form 0px. On prod since July | Log screen / keyboard |
 | 2026-12-01 | [Both Stripe webhooks were still on the deleted East US apps](2026-12-01-stripe-webhooks-left-on-east-us.md): the region move's "what else calls the old address?" was answered from the repo, which never recorded Stripe's URLs. Sandbox and live failed silently from 2026-11-22 until Stripe's warning email | Billing / infra |
 | 2026-12-27 | [The queue was saved before it had been read back](2026-12-27-queue-saved-before-it-was-read.md): sets waiting on the phone replaced by a part of themselves | Offline |
+| 2026-12-28 | [A tap on Log set sometimes did nothing](2026-12-28-log-set-missed-taps.md): what was pressed, or the button itself, had moved or gone by the time the finger lifted | Log screen |
 
 ## Adding a new incident
 

@@ -1536,6 +1536,11 @@ list is showing" must look for `.log-sets-list`, never the heading text. Not a c
 immediately instead of an indefinite "Saving…" spinner. "Saving…" is only for a write's first
 in-flight attempt.
 
+**The set's number is live during "Saving…" too** (Nate, 2026-12-28). It wasn't, and with lower's server
+waking up a tap on it did nothing for the 15 seconds until the first attempt gave up. The mark is an
+`EDIT_SET` queued behind the create, so it needs nothing from the save it is waiting on. Pinned by
+`ExerciseDetail.warmup.test.jsx` and `warmup-while-saving.spec.ts`.
+
 ## Editing a past workout
 
 While `editingSession` is set (History's "Log a past workout" or a workout's Edit), `LogTab` shows

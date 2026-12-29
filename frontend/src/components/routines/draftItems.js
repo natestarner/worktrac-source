@@ -3,17 +3,17 @@ import {
   MAIN,
   ROUNDS_MAX,
   SECTIONS,
-  SETS_DEFAULT,
   WARMUP,
   circuitsOf,
   isLoose,
   isTimedRoutine,
   restAfterCircuit,
   restOf,
+  roundRestOf,
   sectionOf,
   setCountOf,
 } from '../../utils/timedSteps';
-import { NEW_CIRCUIT, OWN, PLAIN, restOnwards, rowsAt } from './draftCircuits';
+import { NEW_CIRCUIT, OWN, PLAIN, addCircuit, inPlayOrder, restOnwards, rowsAt, withoutEmpty } from './draftCircuits';
 import { asOwn } from './routineDraft';
 
 // Moving exercises about in the builder's draft (draftCircuits.js), as somebody sees it: the Workout is a list of
@@ -39,7 +39,9 @@ function itemsOf(draft) {
     // The last exercise's rest is the circuit's. What its row has is only hidden at the end of the routine, and in
     // a self-paced one, which shows none.
     const end = restAfterCircuit(circuit) ?? (timed && index < circuits.length - 1 ? null : restOf(rows[rows.length - 1].restAfterSeconds));
-    const { rounds, roundRestSeconds, roundRestUntilReady } = circuit;
+    const { rounds } = circuit;
+    // The rest between its sets, kept hidden while they are a self-paced target (setsAsTargets): one exercise's only.
+    const { roundRestSeconds, roundRestUntilReady } = rounds > 1 || rows.length === 1 ? circuit : PLAIN;
     return rows.map((row, i) => ({ row, id: circuit.id, rounds, roundRestSeconds, roundRestUntilReady, after: i < rows.length - 1 ? restOf(row.restAfterSeconds) : end }));
   });
 }
@@ -49,7 +51,8 @@ const partsOf = (draft) => {
   return Object.fromEntries(SECTIONS.map((section) => [section, section === MAIN ? itemsOf(draft) : inSection(section)]));
 };
 
-// The parts as a draft again. Exercises on their own that follow each other and are done once are one circuit.
+// The parts as a draft again. Exercises on their own that follow each other and are done once are one circuit,
+// but for one that keeps a rest between sets.
 function draftOf(draft, parts) {
   const { warmup, main, cooldown } = parts;
   if (main.length === 0) return { ...draft, rows: [...warmup, ...cooldown], ...(draft.circuits ? { circuits: draft.circuits.slice(0, 1) } : {}) };
@@ -76,9 +79,9 @@ function draftOf(draft, parts) {
       continue;
     }
     const { seconds, untilReady } = item.after ?? NONE;
-    const once = item.rounds < 2;
+    const { roundRestSeconds = null, roundRestUntilReady = false } = item;
+    const once = item.rounds < 2 && !restOf(roundRestSeconds, roundRestUntilReady);
     if (!open || !once) {
-      const { roundRestSeconds = null, roundRestUntilReady = false } = once ? {} : item;
       circuits.push({ ...PLAIN, id: idFor(item.id), rounds: item.rounds, roundRestSeconds, roundRestUntilReady });
     }
     const last = circuits.length - 1;
@@ -118,11 +121,15 @@ function without(item, key, timed) {
   const rows = item.rows.filter((row) => row.key !== key);
   const circuit = { ...item.circuit, boxed: false };
   if (rows.length !== 1 || circuit.name?.trim()) return rows.length > 0 ? [{ circuit, rows }] : [];
-  const [row] = rows;
+  return [{ ...onItsOwnForSets(circuit, rows[0], timed, true), id: circuit.id }];
+}
+
+// An exercise of a circuit on its own, for as many sets as the circuit has rounds, resting between them as it did.
+function onItsOwnForSets(circuit, row, timed, last) {
   const { rounds, roundRestSeconds, roundRestUntilReady } = circuit;
-  const after = restAfterCircuit(circuit) ?? null;
-  if (timed) return [{ row, id: circuit.id, rounds, roundRestSeconds, roundRestUntilReady, after }];
-  return [{ id: circuit.id, row: { ...row, targetSetCount: setCountOf(row) ?? rounds }, rounds: 1, after: after ?? restOf(row.restAfterSeconds) }];
+  const end = last ? restAfterCircuit(circuit) : null;
+  if (timed) return { row, rounds, roundRestSeconds, roundRestUntilReady, after: end ?? (last ? null : restOf(row.restAfterSeconds)) };
+  return { row: { ...row, targetSetCount: setCountOf(row) ?? rounds }, rounds: 1, after: end ?? restOf(row.restAfterSeconds) };
 }
 
 // The parts without one exercise, and that exercise as one on its own.
@@ -210,6 +217,7 @@ export function moveRowByOne(draft, index, dir, { sections = false } = {}) {
     return draftOf(draft, { ...left, main: joined(left.main, to, item, dir > 0 ? 0 : beside.rows.length) });
   }
 
+  if (section === MAIN && dir > 0 && draft.emptyCircuit) return intoEmptyCircuit(draft, row.key);
   const neighbour = draft.rows[index + dir];
   const next = sections ? SECTIONS[SECTIONS.indexOf(section) + dir] : neighbour && sectionOf(neighbour);
   if (!next) return draft;
@@ -217,38 +225,85 @@ export function moveRowByOne(draft, index, dir, { sections = false } = {}) {
   return draftOf(draft, intoSection(left, next, next === WARMUP ? left[next].length : 0, item));
 }
 
-/** Where an exercise goes, from its sheet: OWN, NEW_CIRCUIT or a circuit's id. Out of a circuit, right after it. */
+// The first exercise in the circuit that waited, empty, at the end of the Workout. The rounds rest as it did after it,
+// while nobody has set a rest there and no circuit before it has one ("40 on, 20 off" rests after the last one too).
+// One done for several sets on its own brings them as the rounds, and the rest between them, unless the rounds were set.
+function intoEmptyCircuit(draft, key) {
+  const alone = partsOf(draft).main.find((item) => !item.circuit && item.row.key === key);
+  const [parts, item] = takeOut(partsOf(draft), key, isTimedRoutine(draft));
+  if (!item) return draft;
+  const sets = (isTimedRoutine(draft) ? alone?.rounds : alone && setCountOf(alone.row)) ?? 1;
+  const { roundRestSeconds, roundRestUntilReady } = item;
+  const own = sets > 1 ? { rounds: Math.min(sets, CIRCUIT_ROUNDS_MAX), ...(roundRestOf(item) && { roundRestSeconds, roundRestUntilReady }) } : {};
+  const [next, circuitId] = addCircuit({ ...draftOf(draft, parts), emptyCircuit: { ...own, ...draft.emptyCircuit } });
+  const resting = (c) => (c.id === circuitId && !roundRestOf(c) ? { ...c, roundRestSeconds: restOf(item.row.restAfterSeconds)?.seconds ?? null } : c);
+  const rows = inPlayOrder([...next.rows, { ...item.row, section: MAIN, circuitId }], next);
+  return withoutEmpty({ ...next, circuits: next.circuits.map(resting), rows });
+}
+
+/**
+ * Where an exercise goes, from its sheet or a drop: OWN, a circuit's id, or NEW_CIRCUIT for the empty one, where one
+ * waits: nothing here makes a circuit (Nate, 2026-12-28). Out of a circuit, right after it.
+ */
 export function placeRow(draft, key, to) {
+  if (to === NEW_CIRCUIT) return draft.emptyCircuit ? intoEmptyCircuit(draft, key) : draft;
   const whole = partsOf(draft);
   const n = whole.main.findIndex(holds(key));
   if (n === -1) return draft;
   const from = whole.main[n];
   if (to === OWN ? !from.circuit : from.circuit && from.circuit.id === to) return draft;
   const [parts, item] = takeOut(whole, key, isTimedRoutine(draft));
-  if (to !== OWN && to !== NEW_CIRCUIT) {
+  if (to !== OWN) {
     const into = parts.main.findIndex((other) => other.circuit && other.circuit.id === to);
     return into === -1 ? draft : draftOf(draft, { ...parts, main: joined(parts.main, into, item, parts.main[into].rows.length) });
   }
   const after = from.circuit && from.rows.length > 1 ? n + 1 : n;
-  if (to === OWN) return draftOf(draft, { ...parts, main: at(parts.main, after, item) });
-  const { seconds, untilReady } = item.after ?? NONE;
-  const like = whole.main.filter((other) => other.circuit?.rounds > 1).pop()?.circuit;
-  const { roundRestSeconds = null, roundRestUntilReady = false } = item.rounds > 1 ? item : (like ?? {});
-  const rounds = item.rounds > 1 ? item.rounds : (like?.rounds ?? SETS_DEFAULT);
-  const circuit = { ...PLAIN, id: null, boxed: true, rounds, roundRestSeconds, roundRestUntilReady, restAfterSeconds: seconds, restAfterUntilReady: untilReady };
-  return draftOf(draft, { ...parts, main: at(parts.main, after, { circuit, rows: [item.row] }) });
+  return draftOf(draft, { ...parts, main: at(parts.main, after, item) });
 }
 
-/** How many sets of an exercise on its own. The first time, they rest between them as it did after it. */
+/** How many sets of an exercise on its own. */
 export function setRowSets(draft, key, value) {
   const rounds = Math.max(1, Math.min(CIRCUIT_ROUNDS_MAX, Math.floor(value) || 1));
   const parts = partsOf(draft);
-  const main = parts.main.map((item) => {
-    if (item.circuit || item.row.key !== key) return item;
-    const rest = item.rounds < 2 ? { roundRestSeconds: item.after?.seconds ?? null, roundRestUntilReady: item.after?.untilReady ?? false } : null;
-    return { ...item, ...rest, rounds };
-  });
+  const main = parts.main.map((item) => (item.circuit || item.row.key !== key ? item : forSets(item, rounds)));
   return draftOf(draft, { ...parts, main });
+}
+
+/**
+ * Timed switched on or off keeps an exercise's sets, each way in the words of its kind: a timed routine's own sets
+ * and the rest between them, or the number of sets a person aims for, that rest kept with it and hidden, through a
+ * save too. `draft` is still, or already, timed.
+ */
+export function setsAsTargets(draft) {
+  return withOwnSets(draft, (item) => item.rounds > 1, (item) => ({ ...item, row: { ...item.row, targetSetCount: item.rounds }, rounds: 1 }));
+}
+export function setsFromTargets(draft) {
+  return withOwnSets(
+    draft,
+    (item) => item.rounds < 2 && (setCountOf(item.row) > 1 || !!roundRestOf(item)),
+    // One with no rest kept had none, and has none now: its rest after is no guess at one.
+    (item) => forSets({ ...item, rounds: 2 }, setCountOf(item.row) ?? 1),
+  );
+}
+
+/** A self-paced routine saved with a circuit of one exercise opens as that exercise, for as many sets. */
+export function loneSetsAsTargets(draft) {
+  return isTimedRoutine(draft) || !draft.circuits ? draft : { ...setsAsTargets({ ...draft, timed: true }), timed: false };
+}
+
+function withOwnSets(draft, asked, change) {
+  const parts = partsOf(draft);
+  const isAsked = (item) => !item.circuit && asked(item);
+  if (!parts.main.some(isAsked)) return draft;
+  return draftOf(draft, { ...parts, main: parts.main.map((item) => (isAsked(item) ? change(item) : item)) });
+}
+
+// The first time an exercise has several sets, they rest between them as it did after it. How many sets a person
+// aims for, hidden while the routine is timed, is as many: it is what shows with Timed off.
+function forSets(item, rounds) {
+  const between = rounds < 2 ? null : (roundRestOf(item) ?? (item.rounds < 2 ? item.after : null));
+  const row = item.row.targetSetCount == null ? item.row : { ...item.row, targetSetCount: rounds };
+  return { ...item, row, rounds, roundRestSeconds: between?.seconds ?? null, roundRestUntilReady: between?.untilReady ?? false };
 }
 
 /**
@@ -277,6 +332,22 @@ export function ungroupCircuit(draft, index) {
     if (item.circuit?.id !== id) return [item];
     const end = restAfterCircuit(item.circuit);
     return item.rows.map((row, i) => (i === item.rows.length - 1 && end ? { ...onItsOwn(row), after: end } : onItsOwn(row)));
+  });
+  return draftOf(draft, { ...parts, main });
+}
+
+/**
+ * A circuit goes around; every set of one exercise and then the next is exercises on their own with sets (Nate,
+ * 2026-12-28). Until then a circuit could do that too, "One at a time", so one saved like that opens as what it is
+ * now: the same sets and rests, in the same order.
+ */
+export function straightSetsApart(draft) {
+  if (!draft.circuits?.some((c) => c.oneAtATime)) return draft;
+  const timed = isTimedRoutine(draft);
+  const parts = partsOf(draft);
+  const main = parts.main.flatMap((item) => {
+    if (!item.circuit?.oneAtATime) return [item];
+    return item.rows.map((row, i) => onItsOwnForSets(item.circuit, row, timed, i === item.rows.length - 1));
   });
   return draftOf(draft, { ...parts, main });
 }

@@ -55,6 +55,44 @@ it('lists only the people in a routine', () => {
   expect(selectRoutinePlacesByPerson({ ...state(here).byPerson, 8: PERSON_DEFAULTS })).toEqual({ 7: { run: run('a'), index: 0, loggedSteps: [2], sets: [], swaps: {} } });
 });
 
+// Nate, 2026-12-28: "If I swap using my watch, the exercise isn't represented in the routine on my phone."
+it('takes a swap made on the Watch, and the way back', () => {
+  const path = '/app/log/exercise/1';
+  const press = { index: 0, from: 1, exerciseId: 5, exerciseName: 'Leg Press', hold: false };
+  const start = state({ ...here, routineLoggedSteps: [0], lastLogPath: path });
+  const swapped = apply(start, { index: 0, swaps: [press] });
+  expect(swapped.byPerson[7]).toMatchObject({
+    routineIndex: 0,
+    routineSwaps: { 0: { exerciseId: 5, exerciseName: 'Leg Press', trackingType: 'strength' } },
+    routineMovedFrom: { key: 'a', index: 0, path, exerciseId: 1 },
+  });
+  expect(apply(swapped, { index: 0, swaps: [press] })).toBe(swapped);
+  const back = apply(swapped, { index: 0, swaps: [{ ...press, exerciseId: 1, exerciseName: 'Squat' }] });
+  expect(back.byPerson[7].routineSwaps[0].exerciseId).toBe(1);
+  // Swapped and moved on before this page heard of either.
+  expect(apply(start, { swaps: [press] }).byPerson[7]).toMatchObject({ routineIndex: 1, routineMovedFrom: { index: 0, exerciseId: 1 } });
+  // A step this page isn't at.
+  expect(apply(start, { index: 0, swaps: [{ ...press, index: 2 }] }).byPerson[7].routineMovedFrom).toBeNull();
+  // In a routine started there, and nothing left over from the one before it.
+  const older = state({ ...here, routineRun: run('z', '2026-12-24T09:00:00Z'), routineSwaps: { 2: press } });
+  expect(Object.keys(apply(older, { startedOnWatch: true, swaps: [press] }).byPerson[7].routineSwaps)).toEqual(['0']);
+});
+
+it('lets whichever device moved or swapped last have it, however late the Watch is heard', () => {
+  const press = { index: 1, from: 2, exerciseId: 5, exerciseName: 'Leg Press', hold: false, at: 1000 };
+  const swappedHere = reducer(state(here), { type: 'SWAP_ROUTINE_STEP', index: 1, exercise: { exerciseId: 6, exerciseName: 'Lunge' }, at: 2000 });
+  const movedHere = reducer(swappedHere, { type: 'NEXT_EXERCISE_IN_ROUTINE', nextIndex: 2, at: 3000 });
+  const late = apply(movedHere, { index: 1, movedAt: 1500, loggedSteps: [0], swaps: [press] }).byPerson[7];
+  expect(late).toMatchObject({ routineIndex: 2, routineMovedFrom: null, routineSwaps: { 1: { exerciseId: 6 } } });
+  expect(late.routineLoggedSteps).toContain(0); // what was logged there still counts
+  const since = apply(movedHere, { index: 1, movedAt: 3500, swaps: [{ ...press, at: 3200 }] }).byPerson[7];
+  expect(since).toMatchObject({ routineIndex: 1, routineSwaps: { 1: { exerciseId: 5 } } });
+  // A Watch app from before this says no time.
+  expect(apply(movedHere, { index: 1 }).byPerson[7].routineIndex).toBe(1);
+  // A tap on the step this page is at already is no move.
+  expect(reducer(state(here), { type: 'JUMP_TO_ROUTINE_INDEX', index: 0, at: 9000 }).byPerson[7].routineMovedAt).toBeNull();
+});
+
 const sets = (s, list) => reducer(s, { type: 'APPLY_WATCH_ROUTINE_SETS', personId: 7, sets: list });
 const squat = (id, over) => ({ id, runKey: 'a', stepId: 11, undone: false, ...over });
 

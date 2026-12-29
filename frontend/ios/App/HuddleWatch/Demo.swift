@@ -121,7 +121,8 @@ enum Demo {
         }
         let steps = exercises.prefix(3).map {
             WatchPlan.Step(stepId: $0.id, exerciseId: $0.id, name: $0.name, hold: $0.hold, bodyweight: $0.bodyweight, target: nil,
-                           sets: $0.id == 3 ? 3 : nil, aims: $0.id == 3 ? [.init(weight: 15, reps: 12)] : nil)
+                           sets: $0.id == 3 ? 3 : nil, aims: $0.id == 3 ? [.init(weight: 15, reps: 12)] : nil,
+                           others: $0.id == 1 ? [.init(exerciseId: 6)] : nil)
         }
         func timed(_ i: Int, _ target: String?, _ seconds: Int?) -> WatchPlan.Play.Step {
             WatchPlan.Play.Step(

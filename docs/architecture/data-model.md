@@ -861,8 +861,10 @@ Huddle" line (`NATIVE_MIN_SUPPORTED_BUILD`) goes on when this ships.
 **An older app's save keeps the circuits.** It sends no `circuits`, so the server puts them back: a step it kept
 stays where it was, and a new one joins the step before it (`RoutineCircuits.complete`).
 
-**One at a time** is straight sets: all rounds of an exercise, then the next. The words say "sets" there and
-"rounds" everywhere else. A circuit of one exercise goes by that exercise's name.
+**A circuit always goes around.** It could also be "One at a time", every set of one exercise and then the next, until
+exercises could stand on their own with sets of their own (Nate, 2026-12-28). `one_at_a_time` is still read and played, for
+a routine saved while it was there; the builder opens one as separate exercises with the same sets and rests, and
+saves it so. A circuit of one exercise goes by that exercise's name.
 
 **A superset is a circuit in a self-paced routine**, with no times or rests of its own: the person's rest
 timer starts after its last exercise. Huddle never moves them on ("Are you sure you want to automatically move

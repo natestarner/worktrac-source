@@ -29,6 +29,12 @@ export function formatWhole(n) {
   return WHOLE.format(Math.round(Number(n) || 0));
 }
 
+// "1,818.6": a weight or an estimate in a sentence, with the same commas a whole number has.
+const DECIMAL = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+export function formatDecimal(n) {
+  return DECIMAL.format(Number(n) || 0);
+}
+
 function isHold(set) {
   return set != null && set.durationSeconds != null;
 }

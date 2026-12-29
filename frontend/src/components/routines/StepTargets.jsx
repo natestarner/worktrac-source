@@ -23,19 +23,19 @@ function fieldsOf(exercise) {
 // can have a target per round (V176): the switch above the numbers turns its one "Every round" line into a
 // line each. Weight and reps go together, so a Time exercise has no switch. `noun` is what a time around is:
 // 'round', or 'set' where one exercise is done again. One quiet row until it is wanted, like SetTargets.
-export function TimedTargets({ row: own, exercise, position, label, rounds, noun, split, onSplitTargets, onRange, ...lines }) {
+export function TimedTargets({ row: own, exercise, position, label, rounds, noun, split, onSplitTargets, onRange, onClearTarget = null, ...lines }) {
   const fields = fieldsOf(exercise);
   const row = aimedRow(own);
-  const [range, setRange] = useRange(row, onRange);
-  const [open, setOpen] = useState(row.targetWeight != null || row.targetReps != null || split != null);
+  const [range, setRange, showRange] = useRange(row, onRange);
+  const { open, toggle, focusRef } = useTargetsOpen(() => row.targetWeight != null || row.targetReps != null || split != null);
   if (!fields.weight && !fields.reps) return null;
-  if (!open) return <AddRow label={label} ariaLabel={addLabel(label, position)} onClick={() => setOpen(true)} />;
+  if (!open) return <AddRow label={label} ariaLabel={addLabel(label, position)} buttonRef={focusRef} onClick={() => toggle(true)} />;
   const repeats = rounds > 1;
   const canSplit = repeats && fields.weight && fields.reps;
   const each = canSplit ? split : null;
   return (
-    <div className="routine-step-targets" role="group" aria-label={`${label}: ${position}`}>
-      <span className="routine-builder-label">{label}</span>
+    <div className="routine-step-targets" role="group" aria-label={`${label}: ${position}`} tabIndex={-1} ref={focusRef}>
+      <TargetsHead label={label} own={own} onClear={onClearTarget} onShowRange={showRange} onClose={() => toggle(false)} />
       {canSplit && (
         <RoundSwitch label={`Different weight and reps each ${noun}`} checked={each != null} onChange={(on) => onSplitTargets(row.key, on)} />
       )}
@@ -46,7 +46,8 @@ export function TimedTargets({ row: own, exercise, position, label, rounds, noun
   );
 }
 
-// "Rep range" stays on while the sheet is open, with its boxes empty too.
+// "Rep range" stays on while the sheet is open, with its boxes empty too. The last answer only shows or hides those
+// boxes: changing the draft is what makes a plan's reps this person's own.
 function useRange(row, onRange) {
   const [range, setRange] = useState(() => rowHasRange(row));
   return [
@@ -55,12 +56,51 @@ function useRange(row, onRange) {
       setRange(on);
       onRange(row.key, on);
     },
+    setRange,
   ];
 }
 
 // Under a person's boxes where the sets and reps in them are the plan's (utils/planTargets.js).
 function PlanHint() {
   return <p className="routine-step-hint">The sets and reps are the plan’s. What you change here is only for you.</p>;
+}
+
+// A step's targets are open while its sheet is, once there is or was one: emptying the last box must not take the
+// boxes away from under the keyboard. Add and Clear replace each other, so each hands the focus to what took its place.
+function useTargetsOpen(hasTarget) {
+  const [open, setOpen] = useState(hasTarget);
+  const [toggled, setToggled] = useState(false);
+  const focusRef = useRef(null);
+  useEffect(() => {
+    if (toggled) focusRef.current?.focus();
+  }, [open, toggled]);
+  const toggle = (next) => {
+    setOpen(next);
+    setToggled(true);
+  };
+  return { open, toggle, focusRef };
+}
+
+// The heading and "Clear targets", which is there only where there is something of their own to clear. The plan's
+// targets, where there are any, show again in their place, so the boxes stay.
+function TargetsHead({ label, own, onClear, onShowRange, onClose }) {
+  const clearable = onClear && !(own.plan && !hasOwn(own));
+  function clear() {
+    onClear(own.key);
+    const plan = aimedRow({ plan: own.plan });
+    onShowRange(rowHasRange(plan));
+    if (!plan.planTarget) onClose();
+  }
+  return (
+    <div className="routine-targets-head">
+      <span className="routine-builder-label">{label}</span>
+      {clearable && (
+        <button type="button" className="routine-targets-clear pressable" onClick={clear}>
+          Clear targets
+        </button>
+      )}
+    </div>
+  );
 }
 
 const hasOwn = (row) => row.targetSetCount != null || row.targetSets != null || row.targetWeight != null || row.targetReps != null;
@@ -76,21 +116,9 @@ const addLabel = (label, position) => `Add ${label.replace(/^Your/, 'your')}: ${
 export function SetTargets({ row: own, exercise, position, label, rounds, noun, split, onSplitTargets, onRange, onSetCount, onClearTarget = null, ...lines }) {
   const fields = fieldsOf(exercise);
   const row = aimedRow(own);
-  const [range, setRange] = useRange(row, onRange);
-  // Open while the sheet is, once there is or was a target: emptying the last box must not take the
-  // boxes away from under the keyboard.
-  const [open, setOpen] = useState(() => stepTarget({ ...row, durationSeconds: null }, exercise, rounds) != null);
+  const [range, setRange, showRange] = useRange(row, onRange);
+  const { open, toggle, focusRef } = useTargetsOpen(() => stepTarget({ ...row, durationSeconds: null }, exercise, rounds) != null);
   const grouped = rounds > 1;
-  // Add and Clear replace each other, so each hands the focus to what took its place.
-  const focusRef = useRef(null);
-  const [toggled, setToggled] = useState(false);
-  useEffect(() => {
-    if (toggled) focusRef.current?.focus();
-  }, [open, toggled]);
-  const toggle = (next) => {
-    setOpen(next);
-    setToggled(true);
-  };
   if (grouped && !fields.weight && !fields.reps) return null;
   if (!open) {
     return (
@@ -109,24 +137,7 @@ export function SetTargets({ row: own, exercise, position, label, rounds, noun, 
   const canSplit = count > 1 && fields.weight && fields.reps;
   return (
     <div className="routine-step-targets" role="group" aria-label={`${label}: ${position}`} tabIndex={-1} ref={focusRef}>
-      <div className="routine-targets-head">
-        <span className="routine-builder-label">{label}</span>
-        {onClearTarget && !(own.plan && !hasOwn(own)) && (
-          <button
-            type="button"
-            className="routine-targets-clear pressable"
-            onClick={() => {
-              onClearTarget(row.key);
-              // The plan's, where there is one, shows again in their place.
-              const plan = aimedRow({ plan: own.plan });
-              setRange(rowHasRange(plan));
-              if (!plan.planTarget) toggle(false);
-            }}
-          >
-            Clear targets
-          </button>
-        )}
-      </div>
+      <TargetsHead label={label} own={own} onClear={onClearTarget} onShowRange={showRange} onClose={() => toggle(false)} />
       {!grouped && (
         <div className="routine-targets-sets">
           <span>Sets</span>

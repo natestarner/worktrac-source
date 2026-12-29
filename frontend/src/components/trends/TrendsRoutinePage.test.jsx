@@ -79,7 +79,7 @@ describe('a routine’s page on Trends', () => {
   it('says how often, how each exercise is going, and each time', () => {
     renderPage();
     expect(screen.getByRole('heading', { name: 'Push Day' })).toBeInTheDocument();
-    expect(screen.getByText('Self-paced · 2 exercises · about 45 min')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Push Day' }).parentElement).toHaveTextContent('Self-paced · 2 exercises · about 45 min');
     expect(times().getByTestId('routine-count')).toHaveTextContent('3 times');
     expect(times().getByText('Since Dec 11')).toBeInTheDocument();
     expect(times().getByRole('button', { name: /^Last time/ })).toHaveTextContent('Last time Fri, Dec 25 · 3 sets');

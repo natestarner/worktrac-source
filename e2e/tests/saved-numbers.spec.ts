@@ -3,9 +3,11 @@ import { registerHousehold, setEarlyAccess } from './support/auth';
 import { openBodyWeight, turnOnBodyWeight } from './support/bodyWeight';
 import {
   addedWeightField,
+  addEmptyCircuit,
   addExercisesToRoutine,
   backToPicker,
   dismissPrCelebration,
+  dragIntoCircuit,
   logSetButton,
   pickExercise,
   routineBuilder,
@@ -205,7 +207,8 @@ for (const unit of ['lb', 'kg'] as const) {
       const server = await household(page, unit);
       await page.reload();
       const builder = await newRoutine(page, 'Zorp Rounds', [BENCH, 'Plank'], { timed: true });
-      await builder.getByRole('button', { name: 'Repeat as a circuit' }).click();
+      await addEmptyCircuit(page);
+      await dragIntoCircuit(page, BENCH, 'Plank');
       await builder.getByRole('button', { name: 'Fewer rounds' }).click();
       const bench = await openStep(page, BENCH);
       await bench.getByRole('button', { name: /^Add your targets/ }).click();

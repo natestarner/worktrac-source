@@ -127,6 +127,8 @@ describe('HistoryTab session notes', () => {
     expect(await screen.findByText('Push Day')).toBeInTheDocument();
     expect(screen.getByText(/ · 52 min$/)).toBeInTheDocument();
     expect(document.querySelectorAll('.history-block-routine')).toHaveLength(1);
+    // The line is only beside the workout that names a routine.
+    expect([...document.querySelectorAll('.history-group')].map((g) => g.classList.contains('history-group--routine'))).toEqual([true, false]);
     expect(screen.queryByText('Also in this workout')).not.toBeInTheDocument();
   });
 
@@ -152,6 +154,11 @@ describe('HistoryTab session notes', () => {
     const order = ['Push Day', 'Bench Press', 'Overhead Press', 'Also in this workout', 'Bicep Curl'].map((t) => card.indexOf(t));
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order[0]).toBeGreaterThan(-1);
+    // Nate, 2026-12-28: a line runs beside the routine's exercises, and never beside the added ones.
+    const [push, added] = document.querySelectorAll('.history-group');
+    expect(push).toHaveClass('history-group--routine');
+    expect(added).toHaveTextContent('Also in this workout');
+    expect(added).not.toHaveClass('history-group--routine');
   });
 
   it('lists an exercise done in two routines under each, its records on the sets that took them', async () => {

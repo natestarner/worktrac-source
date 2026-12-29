@@ -7,15 +7,13 @@ import { IconNote } from '../shared/icons';
 //
 // `hidden` is the card turned to another page. The note is about the last workout only, so it goes, but it
 // keeps its space: turning the card must never move the steppers under it.
-//
-// A self-paced routine's step note (`step`) is the same line, in the words' own color: something to do now.
-export default function LastWorkoutNote({ note, hidden, about = 'note from last time', step = false }) {
+export default function LastWorkoutNote({ note, hidden, about = 'note from last time' }) {
   const [open, setOpen] = useState(false);
   const [text, cut] = useCutText(note, open);
 
   return (
-    <div className={`summary-note${step ? ' summary-note--step' : ''}${open ? ' is-open' : ''}`} style={hidden ? { visibility: 'hidden' } : undefined}>
-      {!step && <IconNote size={13} />}
+    <div className={`summary-note${open ? ' is-open' : ''}`} style={hidden ? { visibility: 'hidden' } : undefined}>
+      <IconNote size={13} />
       <span ref={text} className="summary-note-text">{note}</span>
       {(cut || open) && (
         <button
