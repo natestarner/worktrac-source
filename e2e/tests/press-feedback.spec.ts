@@ -47,6 +47,9 @@ async function whilePressed(locator: Locator, check: () => Promise<void>) {
   try {
     await check();
   } finally {
+    // Let go beside it, so the press isn't a tap: one that opened the next screen left the check at rest reading
+    // whatever there had the same name.
+    await page.mouse.move(0, 0);
     await page.mouse.up();
   }
 }
