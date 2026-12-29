@@ -153,7 +153,12 @@ function useTakeFromWatch(login) {
         endedAt: new Date(endedAt).toISOString(),
       }, queryClient);
     }
-    const others = [...(held.routines ?? []), ...(held.finished ?? [])].map((x) => x.key);
+    // A routine still going is forgotten only once this page's plan says where it is (PUBLISH_AFTER_MS): native tells
+    // the Watch what it holds at each forget, and without the key the Watch takes the plan before this one as news
+    // and jumps back (watchSim). Taking one again meanwhile changes nothing.
+    const going = (held.routines ?? []).filter((r) => !r.ended).map((r) => r.key);
+    if (going.length) setTimeout(() => forgetWatchSets(going), FORGET_AFTER_MS);
+    const others = [...(held.routines ?? []).filter((r) => r.ended), ...(held.finished ?? [])].map((x) => x.key);
     if (others.length) forgetWatchSets(others);
   }, [login, queryClient]);
 }
