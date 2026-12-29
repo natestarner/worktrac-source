@@ -15,7 +15,6 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { useSessionEntries } from '../../hooks/useSessionEntries';
 import { queryKeys } from '../../api/queryKeys';
 import { listSessionSets } from '../../api/sets';
-import { endWorkoutNow } from '../../lib/endWorkout';
 import { forgetWatchSets, listenForWatch, openOnWatch, publishToWatch } from '../../lib/native';
 import { withQueuedChanges } from '../../lib/offlineSetEdits';
 import { outboxRestored } from '../../lib/outboxPersistence';
@@ -34,6 +33,7 @@ import { WATCH_PLAN_VERSION, watchExercises, watchPerson } from '../../utils/wat
 import { isTheirsAlone, watchTimedFor } from '../../utils/watchTimed';
 import { starterExercises } from '../log/starterExercises';
 import { usePlayPeople } from '../timed/playPeople';
+import WatchFinish from './WatchFinish';
 
 // Keeps the Apple Watch and this page in step (lib/native/watch.js). Mounted once, in AppShell, so only
 // for someone signed in. On the web and on an iPad it renders nothing and reads nothing.
@@ -49,7 +49,12 @@ export default function WatchSync() {
   const { canWritePerson } = useAccountAccess();
   const [installed, setInstalled] = useState(false);
   const login = `${account?.id}:${user?.id}`;
-  const take = useTakeFromWatch(login);
+  // Workouts finished on the Watch, each until it has been ended here (WatchFinish.jsx).
+  const [finishing, setFinishing] = useState([]);
+  const finish = useCallback((ended) => setFinishing((held) => (held.some((f) => f.key === ended.key) ? held : [...held, ended])), []);
+  const finished = useCallback((key) => setFinishing((held) => held.filter((f) => f.key !== key)), []);
+  useEffect(() => () => setFinishing([]), [login]); // another sign-in's are native's to offer again
+  const take = useTakeFromWatch(login, finish);
   const isRestoring = useIsRestoring();
 
   useEffect(() => {
@@ -70,10 +75,15 @@ export default function WatchSync() {
   }, [take, isRestoring]);
 
   if (!installed) return null;
-  return <WatchPlan login={login} people={(people ?? []).filter((p) => canWritePerson(p.id))} account={account} unit={account?.defaultUnit || 'lb'} />;
+  return (
+    <>
+      {finishing.map((ended) => <WatchFinish key={ended.key} finish={ended} onDone={finished} />)}
+      <WatchPlan login={login} people={(people ?? []).filter((p) => canWritePerson(p.id))} account={account} unit={account?.defaultUnit || 'lb'} />
+    </>
+  );
 }
 
-function useTakeFromWatch(login) {
+function useTakeFromWatch(login, onFinish) {
   const queryClient = useQueryClient();
   const { people } = useAuth();
   const { applyWatchRoutine, applyWatchRoutineSets, endRoutineFor, forgetRoutineSet, restTimersByPerson, routinePlacesByPerson, setRestTimer, watchRunsByPerson } = useAppState();
@@ -94,6 +104,7 @@ function useTakeFromWatch(login) {
 
     // Oldest first: what the first one finished decides what is next in their program for the second.
     const inOrder = [...(held.routines ?? [])].sort((a, b) => Date.parse(a.run.startedAt) - Date.parse(b.run.startedAt) || 0);
+    const endedRuns = {}; // by person: the routine that ended with sets in it, for the card (WatchFinish.jsx)
     for (const routine of inOrder) {
       const { personId, run, ended, timeZone } = routine;
       const own = app.routinePlacesByPerson?.[personId]?.run;
@@ -114,9 +125,13 @@ function useTakeFromWatch(login) {
       dispatchDurableWrite(queryClient, END_ROUTINE_RUN_MUTATION_KEY, {
         personId, key: run.key, routineName: run.routineName ?? null, endedAt: new Date(ended).toISOString(),
       });
-      if (program && sets.some((set) => set.routineRun?.key === run.key && !set.undone)) {
+      const hadSets = sets.some((set) => set.routineRun?.key === run.key && !set.undone);
+      if (program && hadSets) {
         finishProgramWorkout(queryClient, personId, { key: run.key, routineName: run.routineName, program }, new Date(ended).toISOString());
       }
+      // A timed routine started there began its workout too, before the first set this page heard of.
+      const startedBy = run.freshWorkout || (routine.startedOnWatch && routine.timed) ? run.startedAt : null;
+      if (hadSets) endedRuns[personId] = { ...counted, startedBy };
       app.endRoutineFor(personId, run.key);
       // Saved or thrown away on the Watch, so there is nothing left to review here.
       if (isTheirsAlone(app.timedPlay.run, personId, run.key)) app.timedPlay.clear({ ended: true });
@@ -163,23 +178,23 @@ function useTakeFromWatch(login) {
       app.setRestTimer({ personId, startedAt, targetSeconds });
     }
 
-    for (const { personId, endedAt } of held.finished ?? []) {
+    // Ended by WatchFinish, which first reads the card that an End on this iPhone shows. Native keeps each until
+    // then, so one offered again meanwhile is the same one.
+    const ending = [];
+    for (const { key, personId, endedAt } of held.finished ?? []) {
       // They have logged a set since: ending now would end that workout.
       if (lastSet[personId] > endedAt) continue;
-      endWorkoutNow(personId, {
-        clearRestTimer: app.clearRestTimer,
-        clearAppRestTimer: () => app.setRestTimer({ personId }),
-        endedAt: new Date(endedAt).toISOString(),
-      }, queryClient);
+      ending.push(key);
+      onFinish({ key, personId, endedAt, run: endedRuns[personId] ?? null });
     }
     // A routine still going is forgotten only once this page's plan says where it is (PUBLISH_AFTER_MS): native tells
     // the Watch what it holds at each forget, and without the key the Watch takes the plan before this one as news
     // and jumps back (watchSim). Taking one again meanwhile changes nothing.
     const going = (held.routines ?? []).filter((r) => !r.ended).map((r) => r.key);
     if (going.length) setTimeout(() => forgetWatchSets(going), FORGET_AFTER_MS);
-    const others = [...(held.routines ?? []).filter((r) => r.ended), ...(held.finished ?? [])].map((x) => x.key);
+    const others = [...(held.routines ?? []).filter((r) => r.ended), ...(held.finished ?? [])].map((x) => x.key).filter((key) => !ending.includes(key));
     if (others.length) forgetWatchSets(others);
-  }, [login, queryClient]);
+  }, [login, queryClient, onFinish]);
 }
 
 function stepIndexOf(client, personId, stepId) {

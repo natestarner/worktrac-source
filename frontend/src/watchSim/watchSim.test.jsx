@@ -36,7 +36,7 @@ const hooks = vi.hoisted(() => {
 
 vi.mock('../context/AuthContext', () => ({ useAuth: () => hooks.auth }));
 vi.mock('../context/UIContext', () => {
-  const ui = { startRestTimer: () => {}, clearRestTimer: () => {}, restTimers: {} };
+  const ui = { startRestTimer: () => {}, clearRestTimer: () => {}, restTimers: {}, endSheet: null, setEndSheet: (sheet) => hooks.sim?.onCard(sheet) };
   return { useUI: () => ui };
 });
 vi.mock('../lib/native', async (real) => ({
@@ -390,6 +390,38 @@ describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
     expect(s.taken.get(`review-${key}-1`), report(s)).toMatchObject({ weight: 25, reps: 12 });
     expect(s.taken.has(`review-${key}-0`), report(s)).toBe(false);
     expect(page.play.run, report(s)).toBeNull();
+  });
+
+  // Nate, 2026-12-29: the iPhone shows the workout's card after a finish on the Watch, "or when Huddle is next
+  // opened". The card is read before the workout is ended here, so the End waits a moment, and native keeps the
+  // finish until then (WatchFinish.jsx). The card's own numbers are in WatchFinish.test.jsx: this page's sets are
+  // stood in for here.
+  it('finished on the Watch with the iPhone locked: the workout ends on the iPhone once, with the Watch’s time, when Huddle is next opened', async () => {
+    const s = await world(1, GOOD);
+    await s.advance(3000);
+    await s.lock();
+    s.freeze();
+    await s.watchTap('start', { routine: SELF_PACED.id });
+    await s.advance(5000);
+    await s.watchTap('log');
+    await s.advance(60_000);
+    const at = s.now;
+    await s.watchTap('finish');
+    await s.advance(20_000);
+    expect(hooks.ended, report(s)).toEqual([]);
+    const held = () => s.swift.one({ op: 'show', login: '1:2' }).finished.length;
+    expect(held(), report(s)).toBe(1);
+
+    await s.unlock();
+    await s.advance(5000);
+    expect(hooks.ended.map((e) => Date.parse(e.endedAt)), report(s)).toEqual([at]);
+    expect(held(), report(s)).toBe(0);
+    await s.lock();
+    await s.unlock(); // read again: nothing ends twice
+    await s.advance(5000);
+    expect(hooks.ended, report(s)).toHaveLength(1);
+    await s.checkSettled();
+    expect(s.problems, report(s)).toEqual([]);
   });
 
   it.fails('two touches on Start at a rest that waits, a fifth of a second apart: the step after it is still to do', async () => {

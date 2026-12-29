@@ -21,6 +21,15 @@ vi.mock('../../lib/watchSets', async (original) => ({ ...(await original()), tak
 vi.mock('../../lib/outboxPersistence', async (real) => ({ ...(await real()), outboxRestored: () => queue.restored }));
 vi.mock('../../api/sets', async (real) => ({ ...(await real()), listSessionSets: work.listSessionSets }));
 vi.mock('../../lib/endWorkout', () => ({ endWorkoutNow: work.endWorkoutNow }));
+// The finish itself has its own tests (WatchFinish.test.jsx): here, what it is handed and that it is on the page.
+const finishes = vi.hoisted(() => ({ shown: [], done: null }));
+vi.mock('./WatchFinish', () => ({
+  default: ({ finish, onDone }) => {
+    finishes.shown.push(finish);
+    finishes.done = onDone;
+    return <i data-finish={finish.key} />;
+  },
+}));
 vi.mock('../../lib/queryClient', async (real) => ({ ...(await real()), dispatchDurableWrite: work.dispatchDurableWrite }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: () => app }));
 vi.mock('../../context/TimedPlayContext', () => ({ useTimedPlay: () => timed }));
@@ -42,6 +51,7 @@ const held = (over) => act(async () => native.onChange({ installed: true, login:
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  finishes.shown = [];
   app.routinePlacesByPerson = {};
   app.watchRunsByPerson = {};
   queue.restored = Promise.resolve();
@@ -133,7 +143,8 @@ it('doesn’t end a workout for one that finished before it', async () => {
   render(ui_());
   const now = Date.now();
   await held({ sets: [{ key: 'k', personId: 7, loggedAt: now }], finished: [{ key: 'f', personId: 7, endedAt: now - 1000 }] });
-  expect(work.endWorkoutNow).not.toHaveBeenCalled();
+  expect(finishes.shown).toEqual([]);
+  expect(native.forgetWatchSets).toHaveBeenCalledWith(['f']); // and it is not offered again
 });
 
 it('leaves another sign-in’s sets alone', async () => {
@@ -150,15 +161,39 @@ it('follows a routine, and ends one and its workout when the Watch did', async (
   expect(app.applyWatchRoutine).toHaveBeenCalledWith(moved);
   expect(work.dispatchDurableWrite.mock.calls[0][2]).toEqual({ personId: 7, key: 'b', routineName: 'Legs', endedAt: '2026-12-24T12:00:00.000Z' });
   expect(app.endRoutineFor).toHaveBeenCalledWith(7, 'b');
-  expect(work.endWorkoutNow).toHaveBeenCalledWith(7, expect.objectContaining({ endedAt: '2026-12-24T12:00:00.000Z' }), client);
-  // What ended is forgotten at once. The one still going only after this page's plan has said where it is: native
-  // tells the Watch what it holds at each forget, and without it the Watch takes the plan before as news (watchSim).
-  expect(native.forgetWatchSets.mock.calls).toEqual([[['e', 'f']]]);
+  // The workout is ended by WatchFinish, which shows the card an End on the iPhone shows. Native keeps the finish
+  // until that has happened, so closing Huddle in between loses nothing.
+  expect(work.endWorkoutNow).not.toHaveBeenCalled();
+  expect(finishes.shown.at(-1)).toEqual({ key: 'f', personId: 7, endedAt: at, run: null });
+  // The routine that ended is forgotten at once. The one still going only after this page's plan has said where it
+  // is: native tells the Watch what it holds at each forget, and without it the Watch takes the plan before as news
+  // (watchSim).
+  expect(native.forgetWatchSets.mock.calls).toEqual([[['e']]]);
   act(() => vi.advanceTimersByTime(500));
   expect(native.publishToWatch).toHaveBeenCalled();
   expect(native.forgetWatchSets).toHaveBeenCalledTimes(1);
   act(() => vi.advanceTimersByTime(1500));
-  expect(native.forgetWatchSets.mock.calls).toEqual([[['e', 'f']], [['m']]]);
+  expect(native.forgetWatchSets.mock.calls).toEqual([[['e']], [['m']]]);
+});
+
+it('hands a finish over once however often native offers it, with the routine that ended in it', async () => {
+  const view = render(ui_());
+  const at = Date.parse('2026-12-24T12:30:00Z');
+  const run = { key: 'b', routineName: 'Circuit', startedAt: '2026-12-24T12:00:00.000Z' };
+  const ended = {
+    sets: [{ key: 's', personId: 7, loggedAt: at - 60_000, routineRun: { key: 'b' } }],
+    routines: [{ key: 'e', personId: 7, run, ended: at, timed: { status: 'done' }, startedOnWatch: true }],
+    finished: [{ key: 'f', personId: 7, endedAt: at }],
+  };
+  await held(ended);
+  await held(ended); // offered again before it was ended here
+  expect([...document.querySelectorAll('[data-finish]')].map((el) => el.dataset.finish)).toEqual(['f']);
+  // A timed routine started on the Watch began the workout too: the card counts its minutes from there.
+  expect(finishes.shown.at(-1).run).toEqual({ ...run, startedBy: '2026-12-24T12:00:00.000Z' });
+  // Ended: it leaves the page, and is not kept for another sign-in.
+  act(() => finishes.done('f'));
+  expect(document.querySelectorAll('[data-finish]')).toHaveLength(0);
+  view.unmount();
 });
 
 it('never restarts a newer rest from a set the Watch sent late', async () => {
