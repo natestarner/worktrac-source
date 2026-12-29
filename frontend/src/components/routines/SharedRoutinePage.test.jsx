@@ -169,6 +169,18 @@ describe('SharedRoutinePage', () => {
     expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Sam's routines");
   });
 
+  it('leaves somebody where they went while it was being added, instead of opening the copy there', async () => {
+    let answer;
+    addSharedRoutine.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const page = renderAt('/app/shared/AbCdE12345');
+    fireEvent.click(screen.getByRole('button', { name: /^Add / }));
+    await waitFor(() => expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 7));
+    page.unmount(); // the next person was tapped, and their last tab opened
+    answer({ routine: { id: 90, name: "Pat's Push Day" }, alreadyHad: false });
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Fran's routines"));
+    expect(selectPerson).not.toHaveBeenCalled();
+  });
+
   it('your own link offers Open, not Add', () => {
     useRoutines.mockReturnValue({ routines: [{ id: 5, name: "Pat's Push Day", shareCode: 'AbCdE12345' }] });
     renderAt('/app/shared/AbCdE12345');

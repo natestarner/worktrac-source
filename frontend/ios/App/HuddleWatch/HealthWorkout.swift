@@ -174,8 +174,8 @@ final class HealthWorkout: NSObject, ObservableObject {
         let now = nowMs()
         for person in workout.training {
             if let place = workout.places[person.id], let run = place.timed {
-                // One it only follows: the iPhone's own alert for each step is what reaches the wrist.
-                if place.follows != true { run.changes(after: now).forEach { nudge(at: $0) } }
+                // One it only follows too, or every one of the iPhone's alerts would cover it.
+                run.changes(after: now).forEach { nudge(at: $0) }
             } else if let rest = workout.rest(person.id, now: now), !rest.isUp(now) {
                 nudge(at: rest.upAt)
             }
@@ -195,8 +195,13 @@ final class HealthWorkout: NSObject, ObservableObject {
         }
     }
 
-    /// The iPhone's own alert for a moment this Watch taps for anyway. Any doubt counts as no.
-    var tapsNow: Bool { (nudgeTimes + [nudgedAt]).contains { abs($0 - nowMs()) < 3000 } }
+    /// Whether one of the iPhone's alerts would only cover Huddle with what the wrist is told anyway. Asleep, this
+    /// Watch taps for nothing: with the wrist down that is without a workout running, so with Health refused.
+    func alreadySays(_ kind: String?, personId: Int?) -> Bool {
+        let isAwake = isRunning || WKApplication.shared().applicationState == .active
+        if isAwake, PhoneLink.shared.workout.plays(kind, personId: personId) { return true }
+        return (nudgeTimes + [nudgedAt]).contains { abs($0 - nowMs()) < 3000 }
+    }
 
     private func at(_ time: Double, _ act: @escaping @MainActor () -> Void) {
         let timer = Timer(fire: Date(timeIntervalSince1970: time / 1000), interval: 0, repeats: false) { _ in

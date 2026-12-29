@@ -62,7 +62,7 @@ The adapters, each one a function whose web branch is the code it replaced:
 | `sendPageView(page)` (`pageViews.js`) | `navigator.sendBeacon` of `{ source: 'APP', page }` to `/public/page-views` | **Sends nothing**: the App Store privacy label says the app collects no usage data. Sending from the app needs a new label answer and a `PrivacyInfo.xcprivacy` entry first (`admin-portal.md`) | `PageViewBeacon.jsx` (mounted in `App.jsx`) |
 | `syncPushRegistration({ ask })` / `listenForPushTaps(onPath)` / `forgetPushRegistration()` (`push.js`) | no-op: the invitation to follow a family routine comes by email | `@capacitor/push-notifications`: registers only once iOS has said yes, and asks (`ask: true`) only when starting or joining a family routine, never at launch; the address goes to `PUT /api/push-devices`; a tap opens its `data.url` only if it is a follow page (`/app/follow/<group>?person=<id>`, the server's key alphabet, full string); sign-out forgets the address. Needs `aps-environment` (`$(APS_ENVIRONMENT)`: development for Debug, production for Release) and the two `AppDelegate` forwards | `hooks/usePushRegistration.js` (launch, sign-in, return to the app), `TimedPlayContext#start` and `FollowPage` (the ask), `AppLinkRouter` (taps), `AuthContext.logout` |
 | `setVoiceRoutines(list)` / `clearVoiceRoutines()` / `listenForVoiceStarts(onStart)` / `voiceStartAppName()` / `showSiriSetup()` (`shortcuts.js`) | no-op; `voiceStartAppName()` is null, so the Siri tip never shows | `ShortcutsPlugin.swift` and the App Intent in `RoutineShortcuts.swift` (iOS 16+): Siri's list of routine names, and the start it asked for. See "Siri starts a routine" | `VoiceStarts.jsx` (mounted in `AppShell`), `SiriTip.jsx`, `AuthContext` (every sign-out) |
-| `showLiveActivity(content, ahead)` / `endLiveActivity()` (`liveActivity.js`) | no-op | `LiveActivityPlugin.swift` (iOS 16.2+): the one Live Activity, drawn by the `HuddleWidgets` extension. See "The Live Activity" | `hooks/useLiveActivity.js` (mounted in `AppShell`) |
+| `showLiveActivity(content, ahead)` / `endLiveActivity()` / `setLiveActivityCards(cards)` (`liveActivity.js`) | no-op | `LiveActivityPlugin.swift` (iOS 16.2+): the one Live Activity, drawn by the `HuddleWidgets` extension. See "The Live Activity" | `hooks/useLiveActivity.js` (mounted in `AppShell`) |
 | `setWidgetWeeks(people)` / `clearWidgets()` (`widgets.js`) | no-op | `WidgetsPlugin.swift`: the file the "This week" widget reads. See "Home Screen widgets and Control Center buttons" | `components/widgets/WidgetSync.jsx` (mounted in `AppShell`); every sign-out path |
 | `keepWorkoutSession(key, until)` / `askForWorkoutAccess()` / `endWorkoutSession()` (`workoutSession.js`) | no-op; the state is always `'off'`, so nothing asks | `WorkoutSessionPlugin.swift` (iOS 26+): the workout that keeps the app running on a locked phone. See "The Live Activity" | `LockedRoutine.jsx` (mounted in `AppShell`) |
 | `appReviewUrl(storeUrl)` | `null` (so the web menu is unchanged) | The listing (`/me`'s `client.appStoreUrl`) with `?action=write-review`, or `null` while that is unset | `UserMenu`'s "Rate Huddle", opened with `openInBrowser` (the App Store app, not the sheet) |
@@ -225,6 +225,17 @@ the workout bar.
   card on time for as long as the process runs. Without a workout session iOS stops the process too. With one,
   on Nate's phone (2026-12-23, iOS 26+), native code ran every second of an 8.5-minute lock while the page stayed
   frozen. That is why the steps are handed over ahead instead of the page being kept alive.
+- **A tap on the Watch while the page is frozen** (found on build 109, 2026-12-29: paused on the Watch, the locked
+  iPhone's card went on through the steps, and after a Next or Skip there it was on the wrong one). Native code heard
+  the tap but had only the page's list of coming steps, which the tap had made wrong. So the page also hands over its
+  own card for every part of a routine the Watch can move (`routineCards`, sent when the routine or this phone's last
+  tap changes), and `WatchLink.receive` gives each routine item to `LiveActivityCard.follow`. `WatchCard.swift` sets
+  the tap's times on that part's card and walks on by the clock as `routineCardsAhead` does: arithmetic and a clock's
+  text, no other words. It changes only the routine's own card, only while one is up and Huddle is not in front, never
+  for a tap older than the page's own, and whatever the page sends when it runs replaces it. An item that ends the
+  routine takes the card down. `scripts/watch-sim.sh` holds it to the page's card after the same tap; the card on glass
+  has not been seen on a device as of this writing. Not done: the workout that keeps the card moving still ends when
+  the page said it could, so after a long pause on the Watch the last steps can fall back to `after`.
 - **The workout** (`LockedRoutine.jsx`, `WorkoutSessionPlugin.swift`). A plain strength `HKWorkoutSession`, discarded
   at the end: nothing read, nothing saved. The page says when it can end (`workoutUntil`) and a native timer ends
   it, because the page is frozen by then: 3 seconds after a routine that finishes by itself, or 10 minutes into a
@@ -379,8 +390,13 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
   switch it off because the Watch has a workout: until 2026-12-26 it was, and since a workout started on the iPhone
   opens Huddle on the Watch, one lying on a table or a dead one left Nate with no alert at all.
   - Huddle Lower shows what became of the last rest alerts under App settings > About (`restAlertLog.js`).
-  - With Huddle on screen on the Watch, `WatchDelegate` keeps the iPhone's alert quiet only within 3 seconds of the
-    Watch's own tap. On the watch face both can come. Two are better than none.
+  - With Huddle on screen on the Watch, `WatchDelegate` keeps every step and rest alert of a timed routine quiet for as
+    long as the Watch has that person's routine (`plays`; Nate, 2026-12-29: "just hide notifications whenever the watch
+    has a routine playing"). It taps for each change itself, also in one it only follows. The exception is a Watch that
+    is asleep, with Health refused and the wrist down: it can't tap, so the alert shows. Any other rest's alert is quiet
+    only within 3 seconds of the Watch's own tap. On the watch face both can come. Two are better than none.
+  - iOS picks the device. With Huddle's notifications turned off in the iPhone's Watch app, the locked iPhone shows and
+    sounds them instead (Nate, 2026-12-29); an app can't choose that itself.
   - A set, a pause, a skip or a finish on the Watch takes back what the frozen page left (`WatchLink.removeAlerts`).
 - **The card on a locked iPhone is late, and only the alert is on time.** iOS redraws a stale card a minute or two after
   `staleAt` (developers' reports; Nate saw the same with "Ready"), and it runs no animations on an Always On screen, so
@@ -394,6 +410,13 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
   `timedPlay.js` again for one person; `shared/timed-player/cases.json` runs through both. While the Watch runs one,
   the phone sends no step alerts. Saving on the Watch uses the review's own keys (`review-<runKey>-<step>`), so saving
   on both makes one set. The Watch's list can jump to a step, which the page takes over like any other state.
+- **The last tap in a timed routine wins** (`lastActionAt`), on either device: the page drops an older state from the
+  Watch (`isOlder`), and the Watch keeps its own over a plan from before its tap and tells the iPhone again, once for
+  each such plan. On a locked iPhone the page wakes for the Watch's tap with its own place far behind, so its tick
+  must move on the run as it is when React applies it, never the one it last rendered: until 2026-12-29 it put the
+  old place back, and Start on the Watch jumped back to the rest.
+- **Locking the iPhone is an "interrupted" sound too**, like a phone call, and can reach the page before it is told it
+  is hidden. `lib/cues.js` waits a second before it calls it a call. Until 2026-12-29 a lock sometimes paused the run.
 - **With other people in it, the Watch only follows** (`follows`, Nate 2026-12-26): whoever moves a group on uses a
   phone, an iPad or a computer. The Watch counts by itself with the iPhone locked, and says what a step without a
   clock is waiting for. If the run is on someone else's device (`joined`), a pause or skip there reaches the Watch
@@ -402,16 +425,29 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
   with the set as first saved, so `WatchQueue` compares what it answered (`told`) and sends a PATCH when they differ;
   the page queues an `EDIT_SET` behind the create for the same reason. One logged on the iPhone goes by its server id
   (`WatchEdit`), which the plan has only for exercises whose sets this page has read (`watchSets.js#withSetIds`):
-  without one the set can be read but not changed. What was corrected on the Watch wins there for the rest of the day.
+  without one the set can be read but not changed. What was corrected on the Watch wins there until the iPhone's plan
+  shows it (`replaced`, `edits`); after that the plan is believed, so a correction made there since shows on the Watch.
 - **A set waiting to sync is marked**, wherever it was logged: still in the Watch's outbox, stored on the iPhone and
   not yet saved (`PhoneContext.unsaved`), or in the page's queue (`waiting` in the plan). `WatchLink` tells the Watch
   again when it saves one, or a set saved with the iPhone locked would keep its mark until Huddle is opened. The arrow
   alone says a set can be corrected. Until 2.5 the word "Saving" stood for "can't be corrected here", so in Offline
   mode the sets from the iPhone had it and the one from the Watch didn't (Nate, 2026-12-27). A correction made on the
   Watch loses its mark once the page has queued it.
-- **Swapping an exercise** is the Watch's alone (`Place.swaps`): the step counts as done, the set is saved under what was
-  done with no step id, and the routine is unchanged. The iPhone shows the routine's own exercise at that step. It keeps
-  the number of sets to do, not the target's weight and reps.
+- **Swapping an exercise** in a self-paced routine is the iPhone's own Swap (`routineSwaps`), whichever device made it: the
+  step stays, sets already logged at it count, each set is saved under what was done, with the step's id. The Watch
+  sends it as a routine move (`WatchRoutine.swaps`, swapping back included) and lays it over the plan (`Place.swaps`)
+  until a plan from a page that takes swaps (`active.swaps`) arrives: that plan's steps have it, or one made on the
+  iPhone since. The iPhone's open exercise goes along as with Next, except in the middle of a set, whose set then counts
+  at the step and must not swap it back (`routineMovedFrom.exerciseId`). The Watch offers the routine's own exercise
+  and its alternatives first (`others`, with their targets). Up to build 104 a swap stayed on the Watch, the count
+  started again there, and its sets named no step (Nate, 2026-12-28).
+- **The same tap does the same on both** (Nate, 2026-12-28: "we want to have the phone and watch behave identically").
+  So a rest goes on after Next, another exercise or a swap, and only starting a routine clears it; until 2.5 the Watch
+  ended it, and the wrist got no tap. A set taken back on the Watch takes its rest and the iPhone's alert along. A group
+  routine is still only followed (above).
+- **The last tap wins, not the last one heard.** A Watch out of reach delivers its moves late, so each says when it was
+  (`WatchRoutine.movedAt`, `WatchSwap.at`, `TimedState.lastActionAt`), and the page leaves one older than its own
+  (`routineMovedAt`). Sets and steps logged there count either way.
 - **Targets in a self-paced routine** come as `sets` and `aims` (`watchPlan.js#aimsOf`), counted at the step, by the Log
   screen's rules (`WatchWorkout.draft`, `doneAt`). They show only as "Log set 2/3" and "1 of 3 sets".
 - **A set deleted on the iPhone** goes from the Watch once a plan that had it no longer does for ten seconds
@@ -426,8 +462,10 @@ set's view goes while the wrist is down. Behind the exercise's name its sets com
 - **Screens are a `Page`, not a `List`**, whose gaps are too wide here, and a question is a screen (`AskView`), because
   the system's dialog hides the "no" behind an X. What loses something is never the bright button or a double tap.
   Last buttons keep `Fit.side` and `Fit.bottom` from the edge, clear of the ring.
-- **Drawings** are the app's own files (`public/exercise-images`), copied into the Watch app by a folder reference, about
-  5 MB. RepDB's credit is in Help.
+- **Drawings** are the Watch app's own PNGs (`HuddleWatch/exercise-images`, a folder reference). watchOS can't open
+  WebP, so the iPhone's files all showed the dumbbell, up to and including build 103. `scripts/watch-exercise-images.py` makes them,
+  `watchDrawings.test.js` fails when one is missing or out of date, and mobile-ci when a simulated Watch can't
+  open one. RepDB's credit is in Help.
 - **Wrist down.** With a workout running watchOS redraws about once a second, so clocks keep counting; without one
   (Health refused), once a minute, so they say the time it ends (`seldom`).
 - **Any exercise.** The search runs on the Watch (`ExerciseSearch.swift`, the page's rules, checked by

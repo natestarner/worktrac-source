@@ -139,6 +139,8 @@ app:
     login-per-email-per-hour: 100000
     login-per-ip-per-hour: 100000
     login-global-per-hour: 100000
+    password-reset-per-email-per-hour: 100000
+    password-reset-per-email-per-day: 100000
     contact-per-user-per-hour: 100000
     contact-per-ip-per-hour: 100000
     contact-global-per-hour: 100000

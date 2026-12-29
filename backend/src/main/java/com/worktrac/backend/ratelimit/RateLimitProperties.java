@@ -174,6 +174,30 @@ public class RateLimitProperties {
         this.emailChangePerUserPerHour = emailChangePerUserPerHour;
     }
 
+    // Password-reset codes per submitted address (PasswordResetRateLimiter), whether or not it has an
+    // account. Every code allows PasswordResetService.MAX_ATTEMPTS tries, so these two also bound the
+    // tries an address can see in a day. 5 an hour covers a code that is slow to arrive and a few
+    // resends; 10 a day is well past anyone resetting a password.
+    private int passwordResetPerEmailPerHour = 5;
+
+    private int passwordResetPerEmailPerDay = 10;
+
+    public int getPasswordResetPerEmailPerHour() {
+        return passwordResetPerEmailPerHour;
+    }
+
+    public void setPasswordResetPerEmailPerHour(int passwordResetPerEmailPerHour) {
+        this.passwordResetPerEmailPerHour = passwordResetPerEmailPerHour;
+    }
+
+    public int getPasswordResetPerEmailPerDay() {
+        return passwordResetPerEmailPerDay;
+    }
+
+    public void setPasswordResetPerEmailPerDay(int passwordResetPerEmailPerDay) {
+        this.passwordResetPerEmailPerDay = passwordResetPerEmailPerDay;
+    }
+
     // Opens of a shared routine's public page per IP per 10 minutes (SharedRoutineRateLimiter). 60 in
     // every deployed environment; the local profile raises it, because every phone on a home network
     // and every local test shares one address there (Duet loop 2, round 1: the busy message came up

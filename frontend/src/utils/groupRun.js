@@ -324,7 +324,8 @@ export function followerLines(view, run, { heardAt, now, nameOf }) {
       if (!m.joinedAt) return { personId: m.personId, name, state: 'invited', text: 'Invited, not here yet' };
       const seg = m.followState === 'following' ? (run?.seg ?? m.seg) : m.seg;
       const step = seg == null || !run ? null : stepNumberAt(run, seg);
-      const at = step ? ` · ${metaText(viewOf({ ...run, seg }, now))}` : '';
+      const place = step ? metaText(viewOf({ ...run, seg }, now)) : '';
+      const at = place ? ` · ${place}` : '';
       let text;
       if (m.followState === 'left') text = m.finishedAt ? 'Finished on their own' : `Left${at}`;
       else if (ageOf(view, m.lastSeenAt, heardAt, now) > NOT_CONNECTED_MS) text = 'Not connected';

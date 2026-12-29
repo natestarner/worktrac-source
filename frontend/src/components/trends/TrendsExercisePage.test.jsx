@@ -109,7 +109,7 @@ describe('an exercise’s page on Trends', () => {
     expect(records()).toEqual([
       expect.stringMatching(/^Best est\. 1RM Mar 1 225 lb 225 lb × 1$/),
       expect.stringMatching(/^Heaviest weight Mar 1 225 lb × 1$/),
-      expect.stringMatching(/^Most volume in one workout Dec 25 1,790 lb$/),
+      expect.stringMatching(/^Most volume in a workout Dec 25 1,790 lb$/),
       expect.stringMatching(/^Best set volume Dec 25 1,040 lb$/),
       expect.stringMatching(/^Most reps in a set Dec 25 8 reps at 130 lb$/),
     ]);
@@ -162,7 +162,7 @@ describe('what each kind of exercise shows', () => {
     renderPage({ 1: { 4: [hold(60), hold(75)] }, 5: { 4: [hold(60)] } }, 4);
     expect(tiles()).toEqual(['1:15 Longest time', '2:15 Total time']);
     expect(screen.getByTestId('exercise-progress')).not.toHaveTextContent(/lb|rep/);
-    expect(records()).toEqual([expect.stringMatching(/^Longest time/), expect.stringMatching(/^Most time in one workout/)]);
+    expect(records()).toEqual([expect.stringMatching(/^Longest time/), expect.stringMatching(/^Most time in a workout/)]);
   });
 
   it('a run is distance, pace and time', () => {
@@ -179,7 +179,7 @@ describe('what each kind of exercise shows', () => {
     expect(tiles()).toEqual(['40 Least help', '17 Total reps']);
     expect(chart().getByTestId('exercise-figure')).toHaveTextContent('40 lb of help');
     expect(chart().getByText('New PR')).toBeInTheDocument();
-    expect(chart().getByRole('button', { name: /2 sets · best 40 lb of help × 5/ })).toBeInTheDocument();
+    expect(chart().getByRole('button', { name: /2 sets · 40 lb help × 5/ })).toBeInTheDocument();
     expect(records()).toEqual([
       expect.stringMatching(/^Least help Dec 25 40 lb × 5/),
       expect.stringMatching(/^Most reps in a set Dec 25 12 reps with 60 lb of help/),

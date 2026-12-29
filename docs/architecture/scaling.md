@@ -129,6 +129,8 @@ wakes a replica. Only a retry waits for the next wake-up.
 The Bucket4j limiters stay in memory, so each limit applies per replica:
 - **Login per email:** a backstop. The real defence against password guessing is the DB account
   lockout (ten strikes), which is shared across replicas.
+- **Password-reset codes per email:** sized for one replica. Two or three times looser is still a
+  handful of codes a day.
 - **Login per IP and global:** these exist to protect CPU, and CPU is per replica.
 - **Billing and import:** authenticated and per account, so being two or three times looser costs
   nothing.

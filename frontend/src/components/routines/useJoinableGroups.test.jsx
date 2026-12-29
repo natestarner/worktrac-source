@@ -44,6 +44,18 @@ describe('useJoinableGroups', () => {
     expect(result.current.has('7')).toBe(false);
   });
 
+  // The server lists the newest first. An older run of the same routine can be a phone that was closed mid-routine,
+  // which stays listed for up to an hour: Max was offered only that one while the routine they were in was running.
+  it('offers the newest run of a routine two phones have open', async () => {
+    listLiveRoutineGroups.mockResolvedValue([
+      { groupKey: 'new', routineId: 5, starterName: 'Nate', startedByYou: false },
+      { groupKey: 'closed', routineId: 5, starterName: 'Lily', startedByYou: false },
+    ]);
+    const { result } = renderJoinable({ enabled: true, personId: 9 });
+    await waitFor(() => expect(result.current.size).toBe(1));
+    expect(result.current.get('5').groupKey).toBe('new');
+  });
+
   it('asks nothing and offers nothing when not enabled', async () => {
     const { result } = renderJoinable({ enabled: false, personId: 9 });
     await new Promise((r) => setTimeout(r, 20));

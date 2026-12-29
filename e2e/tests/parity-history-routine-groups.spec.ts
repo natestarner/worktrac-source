@@ -82,6 +82,10 @@ forEachConnectivityMode<void>('History groups the routine and what was added to 
     await expect(groups.nth(0)).toContainText(PRESS);
     await expect(groups.nth(1)).toContainText('Also in this workout');
     await expect(groups.nth(1)).toContainText(SQUAT);
+    // The line beside the routine's exercises (Nate, 2026-12-28), and none beside the added one.
+    const hasLine = (el: Element) => getComputedStyle(el, '::before').width === '3px';
+    expect(await groups.nth(0).evaluate(hasLine)).toBe(true);
+    expect(await groups.nth(1).evaluate(hasLine)).toBe(false);
   },
 });
 

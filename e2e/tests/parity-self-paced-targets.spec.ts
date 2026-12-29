@@ -59,12 +59,14 @@ forEachConnectivityMode<void>('a self-paced routine starts each set at its targe
     await bench.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(builder.getByText('95×12, 115×10 lb')).toBeVisible();
 
-    // Press: the same numbers for all three.
+    // Press: the same numbers for all three, and a note for whoever does it.
     const press = await addTargets(page, PRESS);
+    await press.getByRole('button', { name: /^Add a step note/ }).click();
+    await press.getByRole('textbox', { name: /^Step note/ }).fill('Slow on the way down');
     await press.getByLabel(/^Target weight:/).fill('55');
     await press.getByLabel(/^Target reps:/).fill('8');
     await press.getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(builder.getByText('3 sets · 55 lb × 8')).toBeVisible();
+    await expect(builder.getByText('3 sets · 55 lb × 8 · Slow on the way down')).toBeVisible();
     await builder.getByRole('button', { name: 'Save routine' }).click();
     await expect(page).toHaveURL(/\/app\/routines$/);
     // Read back from the server, not the draft.
@@ -89,6 +91,7 @@ forEachConnectivityMode<void>('a self-paced routine starts each set at its targe
     await expect(picture(page, `${PRESS}, 3 sets`)).toBeVisible();
     await expect(page.getByText('55 lb × 8', { exact: true })).toBeVisible();
     await expect(page.getByText('Set 1 of 3', { exact: true })).toBeVisible();
+    await expect(page.getByText('Slow on the way down')).toBeVisible();
     // Lifting something else changes that set only: the next one starts at the target again.
     await logSetAt(page, 50, 10);
     await expect(page.getByText('Set 2 of 3', { exact: true })).toBeVisible();

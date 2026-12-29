@@ -3,7 +3,7 @@
 // page frozen, so it holds everything a whole workout needs and nothing that has to be asked for.
 //
 // Built from what this device already holds, so it is the same in every connectivity mode.
-import { computePrefillDraft, convertWeight, isWorkingSet, setHasNumbers } from './formulas';
+import { computePrefillDraft, convertWeight, isWorkingSet, setHasNumbers, warmupsAsSets } from './formulas';
 import { lastKnownNumbers } from './exerciseSummaryFromHistory';
 import { searchable } from './exerciseSearch';
 import { isTempExerciseId, resolveExerciseId } from '../lib/exerciseIdMap';
@@ -12,8 +12,10 @@ import { drawingKeyOf } from './exerciseImage';
 import { isBodyweightLoad } from './exerciseLoad';
 import { exerciseMuscles, muscleName } from './muscles';
 import { recentExerciseIds } from './recentExercises';
-import { isTimedRoutine, stepTarget, stepTargetText } from './timedSteps';
+import { countsAt } from './routineProgress';
+import { WARMUP, isTimedRoutine, sectionOf, stepTarget, stepTargetText } from './timedSteps';
 import { loopAt } from './routineLoops';
+import { hasAlternatives, stepAsDone, stepOptions } from './stepAlternatives';
 import { formatTarget } from './formatSet';
 import { resolveRestTargetSeconds } from './restTarget';
 import { watchPlay } from './watchTimed';
@@ -39,6 +41,7 @@ const setFacts = (unit) => (set) => ({
   seconds: set.durationSeconds ?? null,
   // Tells the Watch which of these it logged itself.
   at: loggedAt(set),
+  ...(isWorkingSet(set) ? {} : { warmup: true }),
 });
 // Today's can be corrected on the Watch, by their id, where this page has it. Not one in another unit: the
 // Watch works in this one.
@@ -78,20 +81,26 @@ export function watchExercises(exercises) {
 
 // For each exercise, last time's sets and what came after it that day. One walk over a History that is
 // already newest first (exerciseSummaryFromHistory.js#deriveLastSession is the same rule for one): a workout
-// saved without any numbers gives way to the one before it that has some.
+// saved without any numbers gives way to the one before it that has some. Its `warmups` are the last there were,
+// in whichever workout.
 function lastTimes(history, liveSessionId) {
   const found = new Map();
+  const warmed = new Map();
   for (const session of history ?? []) {
     if (liveSessionId && session.id === liveSessionId) continue;
     (session.entries ?? []).forEach((entry, i) => {
       const id = resolveExerciseId(entry.exerciseId);
+      const then = session.entries[i + 1]?.exerciseId ?? null;
+      const warmups = warmupsAsSets(entry.sets);
+      if (!warmed.has(id) && warmups.some(setHasNumbers)) warmed.set(id, warmups);
       const known = found.get(id);
       const sets = (entry.sets ?? []).filter(isWorkingSet);
       const hasNumbers = sets.some(setHasNumbers);
       if (known && (known.hasNumbers || !hasNumbers)) return;
-      found.set(id, { exerciseId: entry.exerciseId, sets, hasNumbers, then: session.entries[i + 1]?.exerciseId ?? null });
+      found.set(id, { exerciseId: entry.exerciseId, sets, hasNumbers, then });
     });
   }
+  for (const [id, warmups] of warmed) found.get(id).warmups = warmups;
   return found;
 }
 
@@ -107,9 +116,21 @@ function lastFacts({ exerciseId, sets }, { history, liveSessionId, unit }) {
   });
 }
 
-function numbers({ history, liveSessionId, entries, unit, ids, notes, most }) {
+// Warm-ups go along, marked, only for an exercise in the warm-up of one of their routines (`warming`), which is
+// where the Watch starts from them, and for one never done as anything else.
+function numbers({ history, liveSessionId, entries, unit, ids, notes, most, warming }) {
   const last = lastTimes(history, liveSessionId);
-  const today = new Map(entries.map((e) => [resolveExerciseId(e.exerciseId), e.sets.filter(isWorkingSet)]));
+  const today = new Map(entries.map((e) => {
+    const id = resolveExerciseId(e.exerciseId);
+    return [id, warming.has(id) ? e.sets : e.sets.filter(isWorkingSet)];
+  }));
+  const lastOf = (id, { exerciseId, sets, hasNumbers, warmups = [] }) => {
+    const facts = (some) => lastFacts({ exerciseId, sets: some }, { history, liveSessionId, unit });
+    return [
+      ...(warming.has(id) || !hasNumbers ? facts(warmups).map((fact) => ({ ...fact, warmup: true })) : []),
+      ...facts(sets),
+    ];
+  };
   const wanted = [...new Set([...today.keys(), ...ids, ...last.keys(), ...notes.keys()])].filter(known).slice(0, most);
   const facts = {};
   for (const id of wanted) {
@@ -117,7 +138,7 @@ function numbers({ history, liveSessionId, entries, unit, ids, notes, most }) {
     const before = last.get(id);
     const then = before?.then ?? null;
     facts[id] = {
-      last: before ? lastFacts(before, { history, liveSessionId, unit }) : [],
+      last: before ? lastOf(id, before) : [],
       today: (today.get(id) ?? []).map(todayFacts(unit)),
       then: then != null && known(then) ? resolveExerciseId(then) : null,
       ...noteOf(notes.get(id)),
@@ -166,11 +187,21 @@ function aimsOf(step, exercise, unit, loop) {
   };
 }
 
+// What else a step can be done with, the routine's own exercise first, each with this person's target for it.
+// Only where there is a choice, or one was made: most steps have none.
+const othersOf = (step) =>
+  hasAlternatives(step) || step.insteadOf ? stepOptions(step, step).filter((o) => String(o.exerciseId) !== String(step.exerciseId) && known(o.exerciseId)) : [];
+
 function watchRoutine(routine, { person, unit, exercisesById, playsTimed }) {
   const timed = playsTimed && isTimedRoutine(routine);
   const steps = routine.exercises.map((step, i) => {
     const exerciseId = resolveExerciseId(step.exerciseId);
     const exercise = exercisesById[exerciseId] ?? exercisesById[step.exerciseId];
+    const others = isTimedRoutine(routine) ? [] : othersOf(step).map((option) => {
+      const id = resolveExerciseId(option.exerciseId);
+      const { sets, aims } = aimsOf(stepAsDone(step, option), exercisesById[id], unit, loopAt(routine, i));
+      return { exerciseId: id, sets, aims };
+    });
     return {
       stepId: step.id ?? null,
       exerciseId,
@@ -181,7 +212,9 @@ function watchRoutine(routine, { person, unit, exercisesById, playsTimed }) {
       // fills in by the Log screen's rule (WatchWorkout.draft). `aims` has one entry per set, or the one
       // that is for every set.
       ...(isTimedRoutine(routine) ? { target: formatTarget(step) } : aimsOf(step, exercise, unit, loopAt(routine, i))),
+      ...(sectionOf(step) === WARMUP ? { warmup: true } : {}),
       ...noteOf(step.note),
+      ...(others.length ? { others } : {}),
     };
   });
   return {
@@ -211,7 +244,9 @@ export function watchPerson({
   const recent = recentExerciseIds(history).filter(known).map(resolveExerciseId);
   const liked = favorites.filter(known).map(resolveExerciseId);
   const shown = recent.slice(0, RECENT_SHOWN);
-  const ids = [...usable.flatMap((r) => r.exercises.map((s) => resolveExerciseId(s.exerciseId))), ...shown, ...liked];
+  const warming = new Set(usable.filter((r) => !isTimedRoutine(r)).flatMap((r) => r.exercises.filter((s) => sectionOf(s) === WARMUP).flatMap((s) => [s, ...othersOf(s)]).map((s) => resolveExerciseId(s.exerciseId))));
+  const stepOf = new Map((current?.exercises ?? []).map((s) => [s.id, s]));
+  const ids = [...usable.flatMap((r) => r.exercises.map((s) => resolveExerciseId(s.exerciseId))), ...usable.flatMap((r) => r.exercises.flatMap(othersOf)).map((o) => resolveExerciseId(o.exerciseId)), ...shown, ...liked];
   return {
     id: person.id,
     name: person.name,
@@ -221,7 +256,7 @@ export function watchPerson({
     rest: person.restTimerEnabled !== false,
     restTarget: resolveRestTargetSeconds({ person }),
     active: current && (!inPlayer || timed)
-      ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).filter(isWorkingSet).map(stepSet), timed: inPlayer ? timed : null }
+      ? { run: { ...active.run, routineId: current.id }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).filter((set) => countsAt(stepOf.get(set.stepId), set)).map(stepSet), swaps: true, timed: inPlayer ? timed : null }
       : null,
     workout: workoutNow(session, entries),
     // In the order the picker shows them.
@@ -230,7 +265,7 @@ export function watchPerson({
       { title: 'Favorites', ids: liked.filter((id) => !shown.includes(id)) },
       { title: 'Start with one of these', ids: shown.length || liked.length ? [] : starters.filter(known) },
     ].filter((list) => list.ids.length > 0),
-    numbers: numbers({ history, liveSessionId: session?.id ?? null, entries, unit, ids, most: Math.min(EXERCISES_WITH_NUMBERS, Math.ceil(NUMBERS_IN_ALL / peopleCount)), notes: new Map(Object.entries(notes).map(([id, note]) => [Number(id), note])) }),
+    numbers: numbers({ history, liveSessionId: session?.id ?? null, entries, unit, ids, warming, most: Math.min(EXERCISES_WITH_NUMBERS, Math.ceil(NUMBERS_IN_ALL / peopleCount)), notes: new Map(Object.entries(notes).map(([id, note]) => [Number(id), note])) }),
     routines: usable.map((r) => watchRoutine(r, { person, unit, exercisesById, playsTimed })),
   };
 }

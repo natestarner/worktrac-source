@@ -9,7 +9,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Api } from '../lib/api.mjs';
-import { dismiss, goTab, logSetButton, playwright, tapLogSet, toExercise as openExercise, trendsRange, TWELVE_WEEKS } from '../lib/browser.mjs';
+import { dismiss, goTab, logSetButton, playwright, tapLogSet, toExercise as openExercise, submitSignIn, trendsRange, TWELVE_WEEKS } from '../lib/browser.mjs';
 import { REPO_ROOT, localTestSupportKey, log, sleep } from '../lib/config.mjs';
 
 const EXERCISES = ['Barbell Bench Press', 'Barbell Back Squat', 'Barbell Row', 'Pull-up'];
@@ -120,10 +120,7 @@ async function capture(target, creds, { offline }) {
   });
   const main = () => page.evaluate(() => (document.querySelector('main') || document.body).innerText.replace(/\s+/g, ' ').trim());
   try {
-    await page.goto(`${target.app}/login`);
-    await page.getByPlaceholder('Email', { exact: true }).fill(creds.email);
-    await page.getByPlaceholder('Password', { exact: true }).fill(creds.password);
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await submitSignIn(page, target.app, creds);
     await page.waitForURL(/\/app\//);
     await sleep(3000);
     await dismiss(page);
@@ -241,10 +238,7 @@ async function countFlows(target, creds) {
   const logSet = async () => { await tapLogSet(page); await sleep(400); await dismiss(page); };
   try {
     await count('sign in on a new device', async () => {
-      await page.goto(`${target.app}/login`);
-      await page.getByPlaceholder('Email', { exact: true }).fill(creds.email);
-      await page.getByPlaceholder('Password', { exact: true }).fill(creds.password);
-      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await submitSignIn(page, target.app, creds);
       await page.waitForURL(/\/app\//); await sleep(2500); await dismiss(page);
     }, 6000);
     await count('open History', () => goTab(page, 'History'));

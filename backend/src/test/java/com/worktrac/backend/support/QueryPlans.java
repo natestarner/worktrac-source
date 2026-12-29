@@ -29,6 +29,7 @@ public final class QueryPlans {
     public static List<Access> accesses(String planXml) throws Exception {
         var factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(false);
+        factory.setAttribute("jdk.xml.maxElementDepth", 0); // a plan with a long IN list nests deeper than its 100
         var document = factory.newDocumentBuilder()
                 .parse(new ByteArrayInputStream(planXml.getBytes(StandardCharsets.UTF_8)));
         List<Access> accesses = new ArrayList<>();
