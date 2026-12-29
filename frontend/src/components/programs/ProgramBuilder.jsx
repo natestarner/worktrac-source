@@ -329,6 +329,7 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
                       <WorkoutRow
                         key={r.key}
                         row={r}
+                        routine={routineById.get(r.routineId)}
                         name={nameOf(r)}
                         position={`${nameOf(r)} (${several ? `week ${i + 1}, ` : ''}${place + 1} of ${week.rows.length})`}
                         exercise={pictureOf(r)}
@@ -417,11 +418,11 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
           <div className="routine-menu" role="group" aria-label={`Options for ${nameOf(row)}`}>
             <MenuRow
               label="Swap for another routine"
-              hint={hasOwnTargets(row) ? 'Its own targets are removed.' : null}
+              hint={hasOwnTargets(row, rowRoutine) ? 'Its own targets are removed.' : null}
               onClick={() => setOpen({ swap: row.key })}
             />
             {several && <MenuRow label="Move to another week" onClick={() => setOpen({ move: row.key })} />}
-            {rowRoutine?.exercises.length > 0 && (several || hasOwnTargets(row)) && (
+            {rowRoutine?.exercises.length > 0 && (several || hasOwnTargets(row, rowRoutine)) && (
               <MenuRow label={`Targets for week ${rowWeek + 1}`} hint="Sets, reps and weight, only here." onClick={() => setOpen({ targets: row.key })} />
             )}
             {rowRoutine && rowRoutine.editable !== false && (
@@ -485,7 +486,7 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
 
 // One workout: the routine builder's compact row. The grip carries the drag and the arrow keys; the rest of the
 // row is one button.
-function WorkoutRow({ row, name, position, exercise, onOpen, onStep }) {
+function WorkoutRow({ row, routine, name, position, exercise, onOpen, onStep }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: row.key });
   return (
     <li
@@ -513,7 +514,7 @@ function WorkoutRow({ row, name, position, exercise, onOpen, onStep }) {
           <ExerciseThumb exercise={exercise} />
           <span className="routine-step-text">
             <span className="routine-step-name">{name}</span>
-            {hasOwnTargets(row) && <span className="routine-step-summary">Its own targets</span>}
+            {hasOwnTargets(row, routine) && <span className="routine-step-summary">Its own targets</span>}
           </span>
           <IconChevronRight size={18} className="routine-step-chevron" />
         </button>
@@ -569,7 +570,7 @@ function WeekOptions({ draft, at, onChange, onRemove, onClose }) {
         {rows.length > 0 && (
           <MenuRow
             label="Duplicate"
-            hint={`Adds the same workouts as week ${at + 2}.`}
+            hint={`Adds week ${at + 2} with the same workouts.`}
             disabled={!canDuplicate(draft, key)}
             title={draft.weeks.length < MAX_PROGRAM_WEEKS ? FULL : `A program holds up to ${MAX_PROGRAM_WEEKS} weeks.`}
             onClick={pick(() => onChange((d) => duplicateWeek(d, key)))}

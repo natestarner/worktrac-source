@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
@@ -44,6 +45,26 @@ public class RoutineTargets {
         this.choices = choices;
         this.targetRepository = targetRepository;
         this.runTargets = runTargets;
+    }
+
+    /**
+     * A step put in another's place takes over what each week of a program has for the old one: this person's own
+     * sets and reps and the plan's, never a weight, as with an alternative. Without it an easy week quietly went
+     * back to the routine's usual sets. Anybody else's own for the old exercise stay behind, as they do here.
+     *
+     * @param kindsBefore each step the routine had, and how its exercise is tracked: reps mean nothing to a hold
+     */
+    void carryToReplacements(Person person, Routine routine, List<RoutineExerciseRequest> rows, Map<Long, String> kindsBefore) {
+        Set<Long> still = routine.getExercises().stream().map(RoutineExercise::getId).collect(Collectors.toSet());
+        for (int i = 0; i < rows.size() && i < routine.getExercises().size(); i++) {
+            Long from = rows.get(i).replacesStepId();
+            RoutineExercise step = routine.getExercises().get(i);
+            if (from == null || still.contains(from) || !kindsBefore.containsKey(from) || kindsBefore.containsKey(step.getId())) {
+                continue;
+            }
+            programTargets.carry(person.getId(), routine.getId(), from, step.getId(),
+                    kindsBefore.get(from).equals(step.getExercise().getTrackingType()));
+        }
     }
 
     /**

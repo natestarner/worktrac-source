@@ -46,12 +46,12 @@ export function isLogScreenPath(pathname) {
 }
 
 // Whether a past workout being edited stays open here: the Log screens, the search included, and the
-// look at an exercise's own page that comes straight back to it ("Back to logging").
+// look at an exercise's own page, and at its workouts on History, that comes back to it ("Back to logging").
 export function keepsPastWorkoutOpen({ pathname, state }) {
   return (
     isLogScreenPath(pathname) ||
     pathname === EXERCISE_SEARCH_PATH ||
-    (state?.from === 'log' && pathname.startsWith(`${TRENDS_PATH}/exercise/`))
+    (state?.from === 'log' && (pathname === '/app/history' || pathname.startsWith(`${TRENDS_PATH}/exercise/`)))
   );
 }
 

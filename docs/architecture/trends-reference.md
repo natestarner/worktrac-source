@@ -393,7 +393,8 @@ a scroll position alone would miss). Each is taken once, so a reload still start
 **Chart, recent workouts, records, in that order** (Nate, 2026-12-29). Log's link used to open History filtered to the
 exercise, which showed the last sets at once; the page leads with the chart, so its last three workouts come straight
 after it, set by set (`useExerciseProgress`'s `recent`, whatever the range). "All N workouts" is there only when there
-are more. Opened from Log, Back says "Back to logging", and a past workout being edited stays open (`keepsPastWorkoutOpen`).
+are more. Opened from Log, Back says "Back to logging", and a past workout being edited stays open,
+through "All N workouts" on History too (`state.from === 'log'`, `keepsPastWorkoutOpen`).
 
 Everything below the hooks takes History **digests**, so the same rows, lines and bars can be fed a narrowed
 History (one routine's sets, say).

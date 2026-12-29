@@ -11,6 +11,7 @@ import { useCatalogById } from '../../hooks/useCatalogById';
 import { useDistanceStyles } from '../../hooks/useDistanceStyles';
 import { useExerciseFilter } from '../../hooks/useExerciseFilter';
 import { useKeepPlace } from '../../hooks/useListScroll';
+import { usePrograms } from '../../hooks/usePrograms';
 import { downloadPersonCsv } from '../../api/export';
 import { refreshHistory } from '../../lib/queryClient';
 import { takeHistoryReload } from '../../lib/historyReload';
@@ -24,7 +25,7 @@ import { jumpAndSettle } from '../../lib/jumpAndSettle';
 import { useGrowingList } from './useGrowingList';
 import { DEFAULT_ROW_WIDTH, estimatedSessionBlockHeight } from './blockHeightEstimate';
 import { useSaveAsRoutine } from '../routines/useSaveAsRoutine';
-import { formatRunLength, groupByRoutine, secondsBetween } from '../../utils/routineRuns';
+import { formatRunLength, groupByRoutine, programOf, secondsBetween } from '../../utils/routineRuns';
 import BackLink from '../shared/BackLink';
 import ChartHelp from '../shared/ChartHelp';
 import { RECORD_BADGES_HELP } from './historyHelp';
@@ -53,6 +54,7 @@ import {
   IconScroll,
   IconTrophy,
 } from '../shared/icons';
+import { programPath } from '../programs/programRoutes';
 import { trendsExercisePath } from '../trends/trendsRoutes';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
@@ -119,7 +121,8 @@ export default function HistoryTab() {
     ) {
       return;
     }
-    navigate(location.pathname, { replace: true, state: null }); // scrub the history entry
+    // Scrub the history entry, but for where the look began (searchRoute.js's keepsPastWorkoutOpen).
+    navigate(location.pathname, { replace: true, state: location.state.from === 'log' ? { from: 'log' } : null });
     setSeed(null); // scrub our own copies
     setRevealSeed(null);
     setDatesSeed(null);
@@ -393,19 +396,32 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
     sessionRefs.current[sessionId] = el;
   }, []);
 
-  // Straight to the exercise's own page, reading this workout on its chart (PRsTab opens the same page).
+  // Straight to the exercise's own page, reading this workout on its chart (PRsTab opens the same page), or to
+  // the program a routine was done in; either way Back is History as it was left.
   // Through a ref because SessionBlock needs one function for good, and what to keep changes as they type.
   const latest = useRef(null);
   useLayoutEffect(() => {
     latest.current = { keepPlace, place: { filter: filter.snapshot, backTo } };
   });
+  const leaveFrom = useCallback((sessionId) => {
+    const top = sessionRefs.current[sessionId]?.getBoundingClientRect().top ?? null;
+    latest.current.keepPlace({ historyPlace: { ...latest.current.place, sessionId, top } });
+  }, []);
   const openExercise = useCallback(
     (entry, session) => {
-      const top = sessionRefs.current[session.id]?.getBoundingClientRect().top ?? null;
-      latest.current.keepPlace({ historyPlace: { ...latest.current.place, sessionId: session.id, top } });
+      leaveFrom(session.id);
       navigate(trendsExercisePath(entry.exerciseId), { state: { from: 'history', pickedWorkout: session.id } });
     },
-    [navigate],
+    [leaveFrom, navigate],
+  );
+  const { programs } = usePrograms(activePersonId);
+  const programIds = useMemo(() => new Set(programs.map((p) => p.id)), [programs]);
+  const openProgram = useCallback(
+    (programId, sessionId) => {
+      leaveFrom(sessionId);
+      navigate(programPath(programId), { state: { from: 'history' } });
+    },
+    [leaveFrom, navigate],
   );
 
   const showControls = !loading && history.length > 0;
@@ -620,6 +636,8 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
             onEdit={handleEdit}
             onExercise={openExercise}
             onMenu={canWritePerson(activePersonId) ? setWorkoutMenu : null}
+            programIds={programIds}
+            onProgram={openProgram}
             setSessionRef={setSessionRef}
             rowWidth={rowWidth}
           />
@@ -761,6 +779,8 @@ const SessionBlock = memo(function SessionBlock({
   onEdit,
   onExercise,
   onMenu,
+  programIds,
+  onProgram,
   setSessionRef,
   rowWidth,
 }) {
@@ -772,7 +792,7 @@ const SessionBlock = memo(function SessionBlock({
       className="history-block"
       // The one per-block style left inline: it differs per workout. See .history-block.
       style={{
-        containIntrinsicSize: `auto ${estimatedSessionBlockHeight(groups.flatMap((group) => group.entries), rowWidth, (entry) => tagsByExerciseId.get(entry.exerciseId)?.length > 0, groups.filter(hasLabel).length)}px`,
+        containIntrinsicSize: `auto ${estimatedSessionBlockHeight(groups.flatMap((group) => group.entries), rowWidth, (entry) => tagsByExerciseId.get(entry.exerciseId)?.length > 0, groups.filter(hasLabel).length, groups.filter((group) => programOf(session, group)).length)}px`,
       }}
     >
       {/* One card per workout, headed by its DATE: the page is read by day, and a routine's name as the
@@ -800,7 +820,7 @@ const SessionBlock = memo(function SessionBlock({
             key={`${group.kind}-${group.name}`}
             className={isRoutine(group) ? 'history-group history-group--routine' : 'history-group'}
           >
-            {hasLabel(group) && <GroupLabel group={group} />}
+            {hasLabel(group) && <GroupLabel group={group} program={programOf(session, group)} programIds={programIds} onProgram={(id) => onProgram(id, session.id)} />}
             {group.entries.map((entry) => {
               const entryTags = tagsByExerciseId.get(entry.exerciseId);
               const setMarks = prSetMarks.get(historyPrFlagKey(session.id, entry.exerciseId));
@@ -933,8 +953,32 @@ const hasLabel = (group) => group.kind === 'added' || !!group.name;
 const isRoutine = (group) => group.kind !== 'added' && !!group.name;
 
 // What a group of exercises is: the routine they were done in, or the ones added on the day.
-function GroupLabel({ group }) {
+// A routine done in a program names it and the week under its own name, and opens it. One deleted since, or not on this
+// device yet, still says so and leads nowhere.
+function GroupLabel({ group, program, programIds, onProgram }) {
   const added = group.kind === 'added';
+  if (program) {
+    const words = (
+      <>
+        <IconClipboardList size={16} strokeWidth={1.75} />
+        <span className="history-program-text">
+          <span className="history-group-name">{group.name}</span>{' '}
+          <span className="history-program">
+            <span className="history-group-name">{program.name}</span>
+            <span className="unbroken">&nbsp;&middot; Week {program.week}</span>
+          </span>
+        </span>
+      </>
+    );
+    const className = 'history-group-label history-block-routine history-group-label--program';
+    if (!programIds.has(program.id)) return <div className={className}>{words}</div>;
+    return (
+      <button type="button" className={`${className} pressable`} onClick={() => onProgram(program.id)}>
+        {words}
+        <IconChevronRight size={18} className="history-program-open" aria-hidden="true" />
+      </button>
+    );
+  }
   return (
     <div className={added ? 'history-group-label' : 'history-group-label history-block-routine'}>
       {added ? <IconPlus size={14} /> : <IconClipboardList size={16} strokeWidth={1.75} />}

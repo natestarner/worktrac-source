@@ -98,6 +98,7 @@ function renderShell({ initialPath = '/app/log' } = {}) {
             <Route path="/app/log" element={<AppShell />} />
             <Route path="/app/log/exercise/:exerciseId" element={<AppShell />} />
             <Route path="/app/history" element={<AppShell />} />
+            <Route path="/app/trends/exercise/:exerciseId" element={<AppShell />} />
             {/* The billing route matters here: the onboarding deferral is keyed on being ON it. */}
             <Route path="/app/billing" element={<AppShell />} />
           </Routes>
@@ -135,10 +136,14 @@ describe('AppShell and a past workout being edited', () => {
     return shell;
   }
 
-  it('stays open on the Log screens and on the way through an exercise’s history', () => {
+  it('stays open on the Log screens and on the way through an exercise’s own page and its workouts', () => {
     const { navigate } = openEditor();
     navigate('/app/log/exercise/42');
-    navigate('/app/history', { state: { historyExerciseFilter: { exerciseId: 42, fromLog: true } } });
+    navigate('/app/trends/exercise/42', { state: { from: 'log' } });
+    navigate('/app/history', { state: { historyExerciseFilter: { exerciseId: 42, fromTrends: true }, from: 'log' } });
+    // As History leaves its own entry once it has read it.
+    navigate('/app/history', { replace: true, state: { from: 'log' } });
+    navigate('/app/trends/exercise/42', { state: { from: 'log' } });
     navigate('/app/log/exercise/42');
     expect(doneEditingSession).not.toHaveBeenCalled();
   });

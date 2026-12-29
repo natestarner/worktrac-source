@@ -151,7 +151,8 @@ function ExercisePage({ personId, exerciseId }) {
   const openExercise = (nextId) => navigate(trendsExercisePath(nextId), { replace: true, state: location.state?.from ? { from: location.state.from } : null });
   function openHistory(state) {
     keepPlace({ pickedWorkout: picked });
-    navigate('/app/history', { state });
+    // From Log, History is still a look on the way back to it: a past workout being edited stays open there.
+    navigate('/app/history', { state: location.state?.from === 'log' ? { ...state, from: 'log' } : state });
   }
   const openDates = (range) => openHistory({ historyDates: { ...range, backTo: name } });
 

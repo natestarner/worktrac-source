@@ -238,7 +238,7 @@ describe('a program', () => {
   const workouts = [{ id: 11, week: 1, routineId: 4, name: 'Push' }, { id: 12, week: 1, routineId: 5, name: 'Legs' }];
   const program = { id: 3, name: 'Strong Start', timesAround: 1, workouts, mine: { startedAt: '2026-12-20T10:00:00Z', entries: [] } };
   const routine = (id, programId = null) => ({ id, name: `R${id}`, programId, exercises: [{ id: id * 10, exerciseId: 1 }] });
-  const slot = { programId: 3, lap: 1, week: 1, workoutId: 11 };
+  const slot = { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 11 };
   const counted = () => work.dispatchDurableWrite.mock.calls.filter(([, key]) => key[0] === PROGRAM_ENTRY_MUTATION_KEY[0]).map(([, , vars]) => vars);
   beforeEach(() => client.setQueryData(queryKeys.programs(7), [program]));
   afterEach(() => client.clear());
@@ -268,6 +268,7 @@ describe('a program', () => {
     await held();
     act(() => vi.advanceTimersByTime(500));
     const sent = native.publishToWatch.mock.lastCall[0].plan.people[0].routines;
+    expect(sent.map((r) => [r.programWorkoutId, r.programWeek])).toEqual([[11, 1], [undefined, undefined]]); // for a run started there
     expect(sent.map((r) => [r.id, r.steps[0].aims[0].weight])).toEqual([[4, 95], [5, 135]]);
     work.useRoutines.mockReturnValue({ routines: [], everyRoutine: [] });
   });
@@ -294,7 +295,8 @@ describe('a program', () => {
     render(ui_());
     await held({ sets: [set('a')], routines: [ended('a', 4)] });
     await held({ sets: [set('b')], routines: [ended('b', 4, { timed: { seg: 3 } })] });
-    expect(counted()).toEqual([expect.objectContaining({ ...slot, key: 'a', kind: 'DONE' }), expect.objectContaining({ ...slot, key: 'b' })]);
+    const { weekNumber: _shown, ...entry } = slot;
+    expect(counted()).toEqual([expect.objectContaining({ ...entry, key: 'a', kind: 'DONE' }), expect.objectContaining({ ...entry, key: 'b' })]);
   });
 
   it('counts none with nothing done in it, that wasn’t next, or that this page had and ended', async () => {

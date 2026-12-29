@@ -6,6 +6,7 @@ import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
+import { useRestoreListScroll } from '../../hooks/useListScroll';
 import { useProgramReminders } from '../../hooks/useProgramReminders';
 import { usePrograms } from '../../hooks/usePrograms';
 import { setReminder } from '../../lib/programReminders';
@@ -13,7 +14,7 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { runSlot } from '../../lib/programEntries';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { carriesOwnVideo } from '../../utils/exerciseVideo';
-import { nextDay, planOf } from '../../utils/programPlan';
+import { DONE, nextDay, planOf } from '../../utils/programPlan';
 import { dayAhead, doneText, finishText, lengthText, programWho, slotName, slotStateText, weekText } from '../../utils/programWords';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
@@ -31,7 +32,9 @@ import { ROUTINES_PATH } from '../routines/routineRoutes';
 import CoverPicture from '../covers/CoverPicture';
 import CoverSheet from '../covers/CoverSheet';
 import { ProgramExploreCard } from '../routines/ExploreCard';
+import FinishedWorkoutSheet from './FinishedWorkoutSheet';
 import ProgramBar from './ProgramBar';
+import ProgramProgress from './ProgramProgress';
 import ProgramWeeks, { SlotRow } from './ProgramWeeks';
 import ShareProgramSheet from './ShareProgramSheet';
 import ProgramUpdateLine from './ProgramUpdate';
@@ -43,13 +46,14 @@ import { useProgramActions } from './useProgramActions';
 // A program's own page: where this person is in it, this week's workouts, and the other weeks one tap away.
 // Everything is worked out from the lists this device already holds (utils/programPlan.js), so it reads and
 // works the same with no signal; only starting, stopping and choosing days need one (useProgramActions.js).
-const BACK_TO = { log: '← Log', routine: '← Routine' };
+const BACK_TO = { log: '← Log', routine: '← Routine', trends: '← Trends', history: '← History' };
+const BACK_PATH = { log: '/app/log', trends: '/app/trends', history: '/app/history' };
 
 export default function ProgramPage() {
   const { programId } = useParams();
   const { state } = useLocation();
   const backTo = BACK_TO[state?.from] ?? '← Routines';
-  const goBack = useGoBack(state?.from === 'log' ? '/app/log' : ROUTINES_PATH);
+  const goBack = useGoBack(BACK_PATH[state?.from] ?? ROUTINES_PATH);
   const { activePersonId } = useAppState();
   const { programs, loading, unavailable, isFetching, updatedAt } = usePrograms(activePersonId);
   const program = programs.find((p) => String(p.id) === programId) ?? null;
@@ -57,6 +61,7 @@ export default function ProgramPage() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [programId]);
+  useRestoreListScroll(program != null);
 
   return (
     <div className="routine-page">
@@ -127,10 +132,20 @@ function Program({ program, programs, backTo, goBack, notices }) {
   // As it is that week, with the week's own targets.
   const see = (slot) => navigate(routinePagePath(slot.workout.routineId), { state: { slot: runSlot(program.id, slot) } });
 
+  // What was done there: the routine it really was, on its own where it wasn't the program's.
+  function seeDone(slot) {
+    const routine = routineOf(slot);
+    if (routine.id === slot.workout.routineId) see(slot);
+    else navigate(routinePagePath(routine.id));
+  }
+
   function showWeek(number) {
     setShownWeek(number);
     window.scrollTo(0, 0);
   }
+
+  // What went up is the news once it is finished, and comes after this week until then.
+  const progress = <ProgramProgress personId={activePersonId} program={program} exerciseById={exerciseById} />;
 
   return (
     <>
@@ -168,7 +183,8 @@ function Program({ program, programs, backTo, goBack, notices }) {
       {program.note && <p className="program-note">{program.note}</p>}
       <ProgramUpdateLine program={program} personId={activePersonId} />
 
-      <ProgramWeeks plan={plan} week={week} onWeek={showWeek} aside={doing && (week.left > 0 ? `${week.left} to go` : weekText(week))}>
+      {plan.finished && progress}
+      <ProgramWeeks between={!plan.finished && progress} plan={plan} week={week} onWeek={showWeek} aside={doing && (week.left > 0 ? `${week.left} to go` : weekText(week))}>
         {week.slots.map((slot) => (
           <SlotRow
             key={slot.workout.id}
@@ -177,7 +193,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
             exerciseById={exerciseById}
             isNext={doing && slot === plan.next}
             text={slot.state ? slotStateText(slot, week) : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
-            onOpen={() => (doing && canWrite ? setOpen(slot) : see(slot))}
+            onOpen={() => (slot.state === DONE || (doing && canWrite) ? setOpen(slot) : see(slot))}
             onStart={doing && canWrite && slot === plan.next && routineOf(slot) ? () => start(slot) : null}
           />
         ))}
@@ -295,7 +311,19 @@ function Program({ program, programs, backTo, goBack, notices }) {
           }}
         />
       )}
-      {open?.workout && (
+      {open?.state === DONE && (
+        <FinishedWorkoutSheet
+          personId={activePersonId}
+          program={program}
+          slot={open}
+          day={slotStateText(open, plan.weeks.find((w) => w.number === open.weekNumber))}
+          exerciseById={exerciseById}
+          onClose={close}
+          onSee={routineOf(open) ? seeDone : null}
+          onUndo={doing && canWrite ? actions.undo : null}
+        />
+      )}
+      {open?.workout && open.state !== DONE && (
         <WorkoutSheet
           slot={open}
           nextName={plan.next && plan.next.workout.id !== open.workout.id ? plan.next.workout.name : null}

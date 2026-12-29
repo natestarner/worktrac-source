@@ -170,7 +170,7 @@ describe('an exercise’s page on Trends', () => {
     expect(rows[0]).toHaveTextContent('Belt on for the last one.');
     expect(rows.map((row) => within(row).queryByRole('img', { name: 'New PR' }) != null)).toEqual([true, false, true]);
     fireEvent.click(within(rows[1]).getByRole('button'));
-    expect(whereabouts().state.historyDates).toEqual({ from: dayAgo(8), to: dayAgo(8), backTo: 'Bench Press' });
+    expect(whereabouts().state).toEqual({ historyDates: { from: dayAgo(8), to: dayAgo(8), backTo: 'Bench Press' }, from: 'log' });
   });
 
   it('offers all of them only when there are more, and says so on Free', () => {

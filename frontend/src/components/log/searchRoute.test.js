@@ -35,11 +35,13 @@ describe('the exercise route', () => {
     expect(isLogScreenPath('/app/history')).toBe(false);
   });
 
-  it('keeps a past workout being edited open on the way to an exercise’s own page and back, and nowhere else', () => {
+  it('keeps a past workout being edited open on the way to an exercise’s own page, its workouts and back, and nowhere else', () => {
     const page = '/app/trends/exercise/42';
     expect(keepsPastWorkoutOpen({ pathname: '/app/log/search', state: null })).toBe(true);
     expect(keepsPastWorkoutOpen({ pathname: page, state: { from: 'log' } })).toBe(true);
     expect(keepsPastWorkoutOpen({ pathname: page, state: { from: 'prs' } })).toBe(false);
+    expect(keepsPastWorkoutOpen({ pathname: '/app/history', state: { from: 'log' } })).toBe(true);
+    expect(keepsPastWorkoutOpen({ pathname: '/app/history', state: null })).toBe(false);
     expect(keepsPastWorkoutOpen({ pathname: '/app/routines/r', state: { from: 'log' } })).toBe(false);
   });
 });

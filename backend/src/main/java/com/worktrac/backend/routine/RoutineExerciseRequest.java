@@ -75,20 +75,24 @@ public record RoutineExerciseRequest(
         // only on a Workout step (RoutineRequest#inPlayOrder).
         @Min(value = 0, message = "must be 0 or more") Integer circuit,
         // The top of a rep range (V221): null is a build from before them, 0 no range (TargetValues).
-        @Min(value = 0, message = "must be 0 or more") Integer targetRepsMax) {
+        @Min(value = 0, message = "must be 0 or more") Integer targetRepsMax,
+        // On a step added in another's place (the builder's Replace), the id of the one it took. Each week of a
+        // program has numbers for a step, and they go on to this one (RoutineTargets#carryToReplacements). Null
+        // for anything else, and from a build before it.
+        Long replacesStepId) {
 
     /** This row in another place in the routine. */
     RoutineExerciseRequest at(String newSection, Integer newCircuit) {
         return new RoutineExerciseRequest(exerciseId, targetWeight, targetReps, targetUnit, id, stepMode,
                 durationSeconds, restAfterSeconds, note, newSection, targetSets, targetSetCount, alternatives,
-                chosenExerciseId, alternativeTargets, newCircuit, targetRepsMax);
+                chosenExerciseId, alternativeTargets, newCircuit, targetRepsMax, replacesStepId);
     }
 
     /** This row saying nothing about each round's target, which leaves the ones there are. */
     RoutineExerciseRequest withoutTargetSets() {
         return new RoutineExerciseRequest(exerciseId, targetWeight, targetReps, targetUnit, id, stepMode,
                 durationSeconds, restAfterSeconds, note, section, null, targetSetCount, alternatives,
-                chosenExerciseId, alternativeTargets, circuit, targetRepsMax);
+                chosenExerciseId, alternativeTargets, circuit, targetRepsMax, replacesStepId);
     }
 
     /** The settings this row carries, normalized (a blank note is none, a rest of 0 is none). */

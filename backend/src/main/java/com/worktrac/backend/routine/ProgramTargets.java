@@ -276,6 +276,31 @@ public class ProgramTargets {
         return wanted;
     }
 
+    /** One step's numbers become another's, weight left out: {@link RoutineTargets#carryToReplacements}. */
+    void carry(Long personId, Long routineId, Long fromStep, Long toStep, boolean repsCarry) {
+        Map<String, Object> at = Map.of("person", personId, "routine", routineId, "from", fromStep, "to", toStep);
+        for (String table : List.of("program_workout_targets", "program_workout_plan")) {
+            boolean own = table.equals("program_workout_targets");
+            String theirs = own ? " AND t.person_id = :person" : "";
+            if (!repsCarry) {
+                // What is left is how many sets, which the first row holds.
+                jdbc.update("DELETE t" + stepRows(table, ":from") + theirs + " AND t.position > 1", at);
+            }
+            jdbc.update("UPDATE t SET routine_step_id = :to" + (own ? ", target_weight = NULL, target_unit = NULL" : "")
+                    + (repsCarry ? "" : ", target_reps = NULL, target_reps_max = NULL") + stepRows(table, ":from") + theirs, at);
+            jdbc.update("DELETE t" + stepRows(table, ":to") + theirs + """
+                     AND NOT EXISTS (SELECT 1 FROM %s o WHERE o.program_workout_id = t.program_workout_id
+                        AND o.routine_step_id = t.routine_step_id %s
+                        AND (o.set_count IS NOT NULL OR o.target_reps IS NOT NULL OR o.target_reps_max IS NOT NULL))
+                    """.formatted(table, own ? "AND o.person_id = t.person_id" : ""), at);
+        }
+    }
+
+    private static String stepRows(String table, String step) {
+        return " FROM program_workouts w JOIN " + table + " t ON t.program_workout_id = w.id"
+                + " WHERE w.routine_id = :routine AND t.routine_step_id = " + step;
+    }
+
     /** Before a person goes: nothing else would delete theirs (V223). */
     public void deleteFor(Long personId) {
         jdbc.update("DELETE FROM program_workout_targets WHERE person_id = :person", Map.of("person", personId));

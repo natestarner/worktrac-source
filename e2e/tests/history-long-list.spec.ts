@@ -41,7 +41,7 @@ async function holdsStill(locator: Locator) {
 //   - the blocks really do carry `content-visibility`, so a refactor that drops the style fails
 //     here, not on a phone;
 //   - a long JUMP still lands where it should. An off-screen block that was never drawn has only its
-//     estimated height, so Back from an exercise's page, or "Exercise history" on it, scrolls past
+//     estimated height, so Back from an exercise's page, or "All workouts" on it, scrolls past
 //     hundreds of estimates. That workout must end up on screen, clear of the sticky tab bar.
 //
 // What this guards is the OUTCOME, not how it's achieved. Before History's scroll-margin, a smooth

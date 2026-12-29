@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useHistory } from '../../hooks/useHistory';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { listPersonExercises } from '../../api/exercises';
+import { listPrograms } from '../../api/programs';
 import { formatTime } from '../../utils/datetime';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
@@ -18,6 +19,8 @@ vi.mock('../../hooks/useHistoryWindow', () => ({ useHistoryWindow: vi.fn() }));
 const mockSaveAsRoutine = vi.fn();
 vi.mock('../routines/useSaveAsRoutine', () => ({ useSaveAsRoutine: () => mockSaveAsRoutine }));
 vi.mock('../../api/exercises', () => ({ listPersonExercises: vi.fn(), listExercises: vi.fn(async () => []) }));
+
+vi.mock('../../api/programs', () => ({ listPrograms: vi.fn(async () => []) }));
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async (importOriginal) => {
@@ -159,6 +162,36 @@ describe('HistoryTab session notes', () => {
     expect(push).toHaveClass('history-group--routine');
     expect(added).toHaveTextContent('Also in this workout');
     expect(added).not.toHaveClass('history-group--routine');
+  });
+
+  // Nate, 2026-12-29: which program a workout belongs to shows in History, under the routine's name.
+  describe('done in a program', () => {
+    const done = (program) => ({
+      id: 101, startedAt: '2026-07-01T12:00:00Z', endedAt: '2026-07-01T12:52:00Z', routineName: 'Full Body A',
+      runs: [{ routineId: 1, routineName: 'Full Body A', program }],
+      entries: [{ exerciseId: 1, exerciseName: 'Bench Press', routineName: 'Full Body A', sets: [{ weight: 50, reps: 8, unit: 'lb' }] }],
+    });
+    beforeEach(() => {
+      useAuth.mockReturnValue({ account: { earlyAccess: ['programs'] }, people: [{ id: 7, name: 'Nate' }] });
+      listPrograms.mockResolvedValue([{ id: 3, name: 'Home Strength', workouts: [], mine: null }]);
+    });
+
+    it('names it and the week as they were that day, and opens it', async () => {
+      useHistory.mockReturnValue({ loading: false, history: [done({ id: 3, name: 'Dumbbells at Home', week: 4 })] });
+      renderHistoryTab();
+      const label = await screen.findByRole('button', { name: /^Full Body A/ });
+      expect(label).toHaveTextContent('Full Body A Dumbbells at Home · Week 4');
+      fireEvent.click(label);
+      expect(mockNavigate).toHaveBeenCalledWith('/app/routines/program/3', { state: { from: 'history' } });
+    });
+
+    it('keeps the words of one that was deleted, with nothing to open', async () => {
+      useHistory.mockReturnValue({ loading: false, history: [done({ id: 99, name: 'Summer Strength', week: 2 })] });
+      renderHistoryTab();
+      expect(await screen.findByText('Summer Strength')).toBeInTheDocument();
+      expect(screen.getByText(/Week 2$/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Summer Strength/ })).toBeNull();
+    });
   });
 
   it('lists an exercise done in two routines under each, its records on the sets that took them', async () => {
@@ -544,6 +577,16 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     const backLink = await screen.findByRole('button', { name: '← Back to Bench Press' });
     const actions = screen.getByRole('button', { name: 'History actions' });
     expect(backLink.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('remembers it was opened on the way through Log, once it has read the rest', async () => {
+    renderHistoryTab({
+      initialEntries: [
+        { pathname: '/app/history', state: { historyDates: { from: '2026-07-01', to: '2026-07-01', backTo: 'Bench Press' }, from: 'log' } },
+      ],
+    });
+    expect(await screen.findByRole('button', { name: '← Back to Bench Press' })).toBeInTheDocument();
+    expect(mockNavigate).toHaveBeenCalledWith('/app/history', { replace: true, state: { from: 'log' } });
   });
 
   it('opens at the newest of them, however far down the page it came from was, unless a workout is to be landed on', () => {

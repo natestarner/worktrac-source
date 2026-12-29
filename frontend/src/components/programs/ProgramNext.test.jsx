@@ -32,7 +32,7 @@ it('is the next workout, started as its place in the program', () => {
   const card = screen.getByRole('button', { name: 'Push: Week 1, workout 2' });
   expect(card).toHaveAttribute('data-quiet', 'false');
   fireEvent.click(card);
-  expect(onStart).toHaveBeenCalledWith(routines[1], { slot: { programId: 3, lap: 1, week: 1, workoutId: 12 }, people: [7, 8] });
+  expect(onStart).toHaveBeenCalledWith(routines[1], { slot: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 12 }, people: [7, 8] });
 });
 
 it('says the day it falls on, and goes quiet once today’s is done', () => {
