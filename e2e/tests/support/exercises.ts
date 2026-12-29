@@ -88,7 +88,7 @@ export function routinePicker(page: Page) {
 
 // Adds exercises to the routine on the builder page, in this order, in ONE trip to the add screen:
 // search each name, tick it, then "Add N". Starts and ends on the builder.
-// `section` picks Warm-up or Cool-down first (a timed routine with early access offers the choice).
+// `section` picks Warm-up or Cool-down first (offered with the timed routines' early access).
 export async function addExercisesToRoutine(page: Page, names: string[], section?: 'Warm-up' | 'Cool-down') {
   // Every box of a routine with sections has its own, "Add exercises to Warm-up".
   await routineBuilder(page).getByRole('button', { name: /^Add exercises/ }).first().click();
@@ -106,6 +106,46 @@ export async function addExercisesToRoutine(page: Page, names: string[], section
   const where = section ? `the ${section.toLowerCase()}` : 'the routine';
   await picker.getByRole('button', { name: `Add ${names.length} to ${where}` }).click();
   await expect(routineBuilder(page)).toBeVisible();
+}
+
+// An empty circuit at the end of the Workout, from More options, for either kind of routine.
+export async function addEmptyCircuit(page: Page) {
+  await routineBuilder(page).getByRole('button', { name: 'More options' }).click();
+  await page.getByRole('dialog', { name: 'More options' }).getByRole('button', { name: /^Superset\/circuit/ }).click();
+  await expect(page.locator('[data-empty-circuit]')).toBeVisible();
+}
+
+// Exercises of a timed routine into the empty circuit: the first by a real drag, the others from their own sheet.
+export async function dragIntoCircuit(page: Page, first: string, ...others: string[]) {
+  const builder = routineBuilder(page);
+  const place = page.locator('.circuit-empty');
+  const center = async (of: Locator) => {
+    const at = (await of.boundingBox())!;
+    return [at.x + at.width / 2, at.y + at.height / 2] as const;
+  };
+  // The grip just below the sticky top bar, which leaves the circuit under it on screen too.
+  const grip = builder.getByRole('button', { name: `Reorder: ${first} (` });
+  await grip.evaluate((el) => {
+    el.style.scrollMarginTop = '100px';
+    el.scrollIntoView({ block: 'start', behavior: 'instant' });
+  });
+  await expect(place).toBeInViewport({ ratio: 0.5 });
+  await page.mouse.move(...(await center(grip)));
+  await page.mouse.down();
+  await page.mouse.move(...(await center(place)), { steps: 12 });
+  await expect(place).toHaveClass(/drop-between--over/);
+  await page.mouse.up();
+  await expect(place).toHaveCount(0);
+  // dnd-kit drops any click in the first 50 ms after a drop, so that letting go isn't a tap too. No finger is that
+  // quick; a test on lower was, on nine first tries (2026-12-29).
+  await page.waitForTimeout(100);
+  for (const name of others) {
+    await builder.getByRole('button', { name: `Details: ${name} (` }).click();
+    await page.getByRole('button', { name: `Add to a superset or circuit: ${name}` }).click();
+    await page.getByRole('dialog', { name: `Where ${name} goes` }).getByRole('button', { name: /^Superset\/circuit/ }).click();
+    const sheet = page.getByRole('dialog', { name, exact: true });
+    if (await sheet.isVisible()) await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+  }
 }
 
 // One exercise, one trip: the shape every spec used with the old dialog.

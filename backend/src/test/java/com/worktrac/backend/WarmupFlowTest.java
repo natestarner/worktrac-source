@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -136,9 +137,68 @@ class WarmupFlowTest extends AbstractIntegrationTest {
         assertThat(csv(other).split("\n")[1].trim()).endsWith(",Yes,");
     }
 
+    // Nate, 2026-12-28: whatever is logged in a routine's warm-up is a warm-up. The Watch and an app from before
+    // this say only which step it was, so the server reads it off that.
+    @Test
+    void aSetLoggedInARoutinesWarmUpIsAWarmUpAndNoOtherSetIs() throws Exception {
+        JsonNode routine = routine();
+        long routineId = routine.get("id").asLong();
+        long warm = stepId(routine, 0);
+        assertThat(isWarmup(logAt(routineId, warm, BENCH, 45, null))).isTrue();
+        assertThat(isWarmup(logAt(routineId, stepId(routine, 1), BENCH, 185, null))).isFalse();
+        assertThat(isWarmup(logAt(routineId, stepId(routine, 2), ROW, 20, null))).as("the cool-down").isFalse();
+        // The step's own numbers stay on the routine's page. What a workout's set count leaves out, it leaves out.
+        JsonNode report = read("/api/people/" + personId + "/routines/" + routineId + "/report");
+        assertThat(report.get("steps").get(0).get("points").get(0).get("weight").asInt()).isEqualTo(45);
+        assertThat(report.get("runs").get(0).get("sets").asInt()).isEqualTo(2);
+
+        // Opened from the exercise list: it may be the real thing.
+        assertThat(isWarmup(logAt(routineId, null, BENCH, 190, null))).isFalse();
+        assertThat(best().get("weight").asInt()).isEqualTo(190);
+    }
+
+    // What the app showed at the tap stands, whatever became of the routine while the set waited to send.
+    @Test
+    void theAppsOwnWordWinsOverTheStepAndTheMarkStillComesOff() throws Exception {
+        JsonNode routine = routine();
+        long routineId = routine.get("id").asLong();
+        assertThat(isWarmup(logAt(routineId, stepId(routine, 1), BENCH, 45, true))).isTrue();
+        assertThat(isWarmup(logAt(routineId, stepId(routine, 0), BENCH, 135, false))).isFalse();
+
+        JsonNode marked = logAt(routineId, stepId(routine, 0), BENCH, 225, null);
+        assertThat(edit(marked.get("set").get("id").asLong(), 225, 5, false).get("warmup").asBoolean(false)).isFalse();
+        assertThat(best().get("weight").asInt()).isEqualTo(225);
+    }
+
     // ── helpers ────────────────────────────────────────────────────────────────────────────────
 
     private static final String BENCH = "Barbell Bench Press";
+    private static final String ROW = "Barbell Row";
+
+    /** The bench press to warm up with, then for real, and a row to cool down with. */
+    private JsonNode routine() throws Exception {
+        return objectMapper.readTree(send(post("/api/people/" + personId + "/routines"), Map.of("name", "Push", "exercises", List.of(
+                Map.of("exerciseId", catalog.get(BENCH), "section", "warmup"),
+                Map.of("exerciseId", catalog.get(BENCH), "section", "main"),
+                Map.of("exerciseId", catalog.get(ROW), "section", "cooldown")))));
+    }
+
+    private static long stepId(JsonNode routine, int index) {
+        return routine.get("exercises").get(index).get("id").asLong();
+    }
+
+    private JsonNode logAt(long routineId, Long stepId, String exercise, int weight, Boolean warmup) throws Exception {
+        Map<String, Object> run = new HashMap<>(Map.of("key", "run-" + personId, "routineId", routineId, "routineName", "Push"));
+        if (stepId != null) run.put("stepId", stepId);
+        Map<String, Object> body = new HashMap<>(body(exercise, weight, 5));
+        body.put("routineRun", run);
+        if (warmup != null) body.put("warmup", warmup);
+        return objectMapper.readTree(send(post("/api/people/" + personId + "/live-sets"), body));
+    }
+
+    private static boolean isWarmup(JsonNode logged) {
+        return logged.get("set").get("warmup").asBoolean(false);
+    }
 
     private Map<String, Object> body(String exercise, int weight, int reps) {
         return Map.of("exerciseId", catalog.get(exercise), "weight", weight, "reps", reps);

@@ -60,19 +60,19 @@ describe('updateGroups: circuits', () => {
         [circuit(3, 'Squat', 4, { name: 'Strength', roundRestSeconds: 60, restAfterSeconds: 90 }, 0), circuit(2, 'Burpee', 2, { roundRestUntilReady: true })],
       ),
     ).toEqual([
-      ['Added', ['Circuit 2', '2 rounds · Rest between rounds until ready']],
-      ['Changed', ['Strength', 'Workout → Strength', '3 rounds → 4 rounds · Rest after it none → 1:30']],
+      ['Added', ['Superset', '2 rounds · Rest between rounds until ready']],
+      ['Changed', ['Strength', 'Circuit → Strength', '3 rounds → 4 rounds · Rest after it none → 1:30']],
     ]);
   });
 
   it('says a circuit is gone, and nothing about one that is as it was', () => {
     const kept = [2, 'Squat', 3];
-    expect(words([circuit(...kept), circuit(2, 'Burpee', 2)], [circuit(...kept, {}, 0)])).toEqual([['Removed', ['Circuit 2']]]);
+    expect(words([circuit(...kept), circuit(2, 'Burpee', 2)], [circuit(...kept, {}, 0)])).toEqual([['Removed', ['Superset 2']]]);
   });
 
   it('says the order by its sets', () => {
     expect(words([circuit(2, 'Squat', 3)], [circuit(2, 'Squat', 3, { oneAtATime: true, roundRestSeconds: 45 }, 0)])).toEqual([
-      ['Changed', ['Workout', '3 rounds → 3 sets of each · Rest between sets none → 0:45']],
+      ['Changed', ['Circuit', '3 rounds → 3 sets of each · Rest between sets none → 0:45']],
     ]);
   });
 

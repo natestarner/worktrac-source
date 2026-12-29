@@ -19,6 +19,7 @@ import Button from '../shared/Button';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
 import Modal from '../shared/Modal';
+import PersonCircle from '../shared/PersonCircle';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import Skeleton from '../shared/Skeleton';
 import { IconClipboardList, IconPlus } from '../shared/icons';
@@ -386,7 +387,10 @@ function AddBar({ code, name, onHandOff, hereFor }) {
                   add(person.id);
                 }}
               >
-                <span>{person.name}</span>
+                <span>
+                  <PersonCircle personId={person.id} size={30} />
+                  {person.name}
+                </span>
               </button>
             ))}
           </div>

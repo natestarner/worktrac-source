@@ -3,7 +3,7 @@ import { COUNTDOWN, countsSets, restText, roundRestOf } from './timedSteps';
 
 // The times of a whole box in words: what most of its exercises have, and who differs (Nate, Dec 27: "it
 // should be obvious that there are individual data points set"). The foot of each box in the builder
-// ("0:40, 1 different · rest 0:20 · 1:00 between rounds"), its "Timing and repeats" sheet, and what a new
+// ("0:40, 1 different · rest 0:20 · 1:00 between rounds"), its "Timing" sheet, and what a new
 // exercise starts with all read the same answer. Pure.
 //
 // A time is its seconds, or null for Until done; a rest its seconds, 0 for none. The last exercise's own rest
@@ -38,14 +38,15 @@ const capital = (text) => text.replace(/^./, (c) => c.toUpperCase());
 /**
  * One kind of timing ('time' or 'rest') across a box's steps:
  *   { value, seconds, mixed, hasUsual, untilDone, others: [{ step, text }] }
- * `value` is it in words, `seconds` what a wheel starts at (the usual one, else the first there is), and
- * `others` who differs from the usual one and what they have.
+ * `value` is it in words, `seconds` what a wheel starts at (the usual one, else the first there is, else the
+ * time an Until done step had as a Countdown), and `others` who differs from the usual one and what they have.
  */
 export function timingOf(steps, kind) {
   const valueOf = kind === 'time' ? timeOf : restSecondsOf;
   const asked = kind === 'time' ? steps : steps.slice(0, -1);
   const { values, has, usual, others } = usualOf(asked, valueOf);
-  const first = values.find((v) => v > 0);
+  const hidden = kind === 'time' ? steps.find((step) => step.durationSeconds > 0)?.durationSeconds : undefined;
+  const first = values.find((v) => v > 0) ?? hidden;
   return {
     value: values.length === 0 ? 'None' : has ? capital(valueText(kind, usual)) : rangeText(values),
     seconds: has ? (usual ?? first) : (first ?? 0),

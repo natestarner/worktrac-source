@@ -17,6 +17,30 @@ Gating it on the known-email branch would let an attacker distinguish known from
 which emails eventually 429. Any new error message or "no account found" UI state must preserve
 this indistinguishability.
 
+Codes are limited **per address** as well as per IP: 5 an hour and 10 a day
+(`PasswordResetRateLimiter`), a new request and a resend drawing on the same allowance. It is spent
+for every submitted address, known or not, for the reason above, and after the per-IP check, so a
+caller that check refuses cannot use up somebody else's allowance. Lower keeps production's values;
+only the local profile raises them. `PasswordResetPerEmailLimitTest` pins all of it.
+
+## A sign-up code confirms one form
+
+`pending_registrations` holds one row per email, and sending the form again replaces it: the way back from
+a mistyped name or password. The emailed code proves who owns the address, not which form was sent, so the
+form gets a key too. `register` returns it, the confirm screen carries it in router state beside the
+email, and `confirmEmail` refuses a key that isn't the current row's with "This sign-up was started again
+somewhere else." Nothing is spent or deleted by that refusal, so the newer form still goes through.
+
+The key is a MAC over the row's salted password hash (`SignUpKey`), not a column: it differs for every
+form, survives a resend, and needed no migration. It is recorded as `CONFIRM_NOT_FOUND` with its own
+detail rather than as a new event type, which the previous server could not read after a rollback.
+
+A request without a key confirms on the code alone, because App Store builds older than 2.5 don't send
+one. Require it once `NATIVE_MIN_SUPPORTED_BUILD` is past them.
+
+Tests: `AuthControllerTest.aCodeOnlyConfirmsTheFormItsKeyCameFrom` and `theKeyStillFitsAfterAResend`,
+`AuthControllerRateLimitTest.askingAboutATakenAddressUsesTheIpsAllowance`.
+
 ## The async email pipeline must never silently swallow a task
 
 This whole section exists because a real registration vanished with zero trace. See

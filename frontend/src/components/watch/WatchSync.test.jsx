@@ -76,6 +76,18 @@ it('takes the sets, has native forget them once they are on disk, and carries on
   expect(ui.startRestTimer).toHaveBeenCalledWith(7, 90, now - 20000);
 });
 
+it('ends the rest of a set taken back there, and no other', async () => {
+  const at = Date.now() - 20_000;
+  app.restTimersByPerson = { 7: { startedAt: at, targetSeconds: 90 } };
+  render(ui_());
+  await held({ sets: [{ key: 'k', personId: 7, loggedAt: at - 60_000, undone: true }] });
+  expect(ui.clearRestTimer).not.toHaveBeenCalled();
+  await held({ sets: [{ key: 'k', personId: 7, loggedAt: at, undone: true }] });
+  expect(ui.clearRestTimer).toHaveBeenCalledWith(7);
+  expect(app.setRestTimer).toHaveBeenCalledWith({ personId: 7 });
+  app.restTimersByPerson = {};
+});
+
 it('starts no rest for a set that goes on to the next of a superset', async () => {
   const now = Date.now();
   render(ui_());
@@ -137,7 +149,27 @@ it('follows a routine, and ends one and its workout when the Watch did', async (
   expect(work.dispatchDurableWrite.mock.calls[0][2]).toEqual({ personId: 7, key: 'b', routineName: 'Legs', endedAt: '2026-12-24T12:00:00.000Z' });
   expect(app.endRoutineFor).toHaveBeenCalledWith(7, 'b');
   expect(work.endWorkoutNow).toHaveBeenCalledWith(7, expect.objectContaining({ endedAt: '2026-12-24T12:00:00.000Z' }), client);
-  expect(native.forgetWatchSets).toHaveBeenCalledWith(['m', 'e', 'f']);
+  // What ended is forgotten at once. The one still going only after this page's plan has said where it is: native
+  // tells the Watch what it holds at each forget, and without it the Watch takes the plan before as news (watchSim).
+  expect(native.forgetWatchSets.mock.calls).toEqual([[['e', 'f']]]);
+  act(() => vi.advanceTimersByTime(500));
+  expect(native.publishToWatch).toHaveBeenCalled();
+  expect(native.forgetWatchSets).toHaveBeenCalledTimes(1);
+  act(() => vi.advanceTimersByTime(1500));
+  expect(native.forgetWatchSets.mock.calls).toEqual([[['e', 'f']], [['m']]]);
+});
+
+it('never restarts a newer rest from a set the Watch sent late', async () => {
+  const now = Date.now();
+  app.restTimersByPerson = { 7: { startedAt: now - 5000, targetSeconds: 90 } };
+  const { rerender } = render(ui_());
+  await held({ sets: [{ key: 'k', personId: 7, loggedAt: now - 20000 }] });
+  expect(ui.startRestTimer).not.toHaveBeenCalled();
+  app.restTimersByPerson = { 7: { startedAt: now - 30000, targetSeconds: 90 } };
+  rerender(ui_());
+  await held({ sets: [{ key: 'k', personId: 7, loggedAt: now - 20000 }] });
+  expect(ui.startRestTimer).toHaveBeenCalledWith(7, 90, now - 20000);
+  app.restTimersByPerson = {};
 });
 
 it('takes a step back when its set is taken back or deleted on the Watch', async () => {

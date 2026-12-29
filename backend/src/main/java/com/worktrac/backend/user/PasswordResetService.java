@@ -5,6 +5,7 @@ import com.worktrac.backend.common.LockedException;
 import com.worktrac.backend.common.TooManyRequestsException;
 import com.worktrac.backend.common.UnauthorizedException;
 import com.worktrac.backend.config.EmailProperties;
+import com.worktrac.backend.ratelimit.PasswordResetRateLimiter;
 import com.worktrac.backend.ratelimit.RegistrationRateLimiter;
 import com.worktrac.backend.membership.AccountAccessService;
 import com.worktrac.backend.user.dto.ForgotPasswordRequest;
@@ -41,6 +42,7 @@ public class PasswordResetService {
     private final ApplicationEventPublisher eventPublisher;
     private final EmailProperties emailProperties;
     private final RegistrationRateLimiter rateLimiter;
+    private final PasswordResetRateLimiter resetRateLimiter;
     private final AccountAccessService accountAccessService;
     private final Optional<TestCodeCache> testCodeCache;
     private final Clock clock;
@@ -52,6 +54,7 @@ public class PasswordResetService {
                                  ApplicationEventPublisher eventPublisher,
                                  EmailProperties emailProperties,
                                  RegistrationRateLimiter rateLimiter,
+                                 PasswordResetRateLimiter resetRateLimiter,
                                  AccountAccessService accountAccessService,
                                  Optional<TestCodeCache> testCodeCache,
                                  Clock clock) {
@@ -61,6 +64,7 @@ public class PasswordResetService {
         this.eventPublisher = eventPublisher;
         this.emailProperties = emailProperties;
         this.rateLimiter = rateLimiter;
+        this.resetRateLimiter = resetRateLimiter;
         this.accountAccessService = accountAccessService;
         this.testCodeCache = testCodeCache;
         this.clock = clock;
@@ -74,7 +78,7 @@ public class PasswordResetService {
     @Transactional
     public void requestReset(ForgotPasswordRequest request, String ipAddress) {
         String email = request.email().trim().toLowerCase();
-        checkSendAllowed(ipAddress);
+        checkSendAllowed(email, ipAddress);
 
         if (!userRepository.existsByEmail(email)) {
             return;
@@ -164,7 +168,7 @@ public class PasswordResetService {
                 && resetCode.getLastSentAt().plus(RESEND_WINDOW).isAfter(now)) {
             throw new TooManyRequestsException("Too many code requests -- please try again later");
         }
-        checkSendAllowed(ipAddress);
+        checkSendAllowed(email, ipAddress);
 
         String code = generateCode();
         resetCode.setCodeHash(passwordEncoder.encode(code));
@@ -181,12 +185,17 @@ public class PasswordResetService {
         return now.plus(Duration.ofMinutes(emailProperties.getCodeExpirationMinutes()));
     }
 
-    private void checkSendAllowed(String ipAddress) {
+    // The address's own allowance is spent LAST, so a caller already refused by the per-IP bucket cannot
+    // also use up somebody else's.
+    private void checkSendAllowed(String email, String ipAddress) {
         if (!rateLimiter.tryConsumeGlobal()) {
             throw new TooManyRequestsException("Too many emails sent recently -- please try again later");
         }
         if (!rateLimiter.tryConsumePerIp(ipAddress)) {
             throw new TooManyRequestsException("Too many requests from this address -- please try again later");
+        }
+        if (!resetRateLimiter.tryConsumePerEmail(email)) {
+            throw new TooManyRequestsException("Too many reset codes requested for this email -- please try again later");
         }
     }
 

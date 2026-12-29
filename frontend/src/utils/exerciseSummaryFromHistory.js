@@ -1,4 +1,4 @@
-import { comparableValue, distanceMeasure, epley, isAssisted, isBodyweightReps, isWorkingSet, outranks, ranksOnValue, ranksOnWeight, setHasNumbers, speedMeasure, weightLb } from './formulas';
+import { comparableValue, distanceMeasure, epley, isAssisted, isBodyweightReps, isWorkingSet, outranks, ranksOnValue, ranksOnWeight, setHasNumbers, speedMeasure, warmupsAsSets, weightLb } from './formulas';
 import { sessionVolume, volumeKindOf } from './sessionVolume';
 
 // Client-side mirror of StatsService#getLastSession / #getBest
@@ -78,6 +78,20 @@ export function deriveLastSession(history, exerciseId, excludeSessionId, pastSta
     withoutNumbers ??= last;
   }
   return withoutNumbers;
+}
+
+// The latest other workout they warmed up with this exercise in, all its sets, or null: what "Last time" is at
+// a step in a routine's warm-up, where last time's heaviest sets are nothing to start from.
+export function lastWarmup(history, exerciseId, excludeSessionId, pastStartedAt = null) {
+  for (const session of history || []) {
+    if (excludeSessionId && session.id === excludeSessionId) continue;
+    if (!isBeforePast(session.startedAt, pastStartedAt)) continue;
+    const entry = findEntry(session, exerciseId);
+    if (entry && warmupsAsSets(entry.sets).some(setHasNumbers)) {
+      return { sessionId: session.id, startedAt: session.startedAt, sets: entry.sets, note: entry.note ?? null };
+    }
+  }
+  return null;
 }
 
 // The latest set with its weight recorded and the latest with its reps recorded, from any workout

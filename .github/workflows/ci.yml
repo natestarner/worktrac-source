@@ -296,6 +296,21 @@ jobs:
         if: env.RUN_REAL == 'true'
         run: npm run lint
 
+      # The iPhone and the Apple Watch together (scripts/watch-sim.sh): the Watch's Swift rules and the iPhone's
+      # native queue compiled for this runner, with the real page beside them. Only its fixed tests gate a merge:
+      # each fault found and the Lock Screen card after a tap on the Watch. The random sessions are for hunting.
+      # A runner without a Swift compiler says so and goes on; `npm test` below then skips these, as it does on
+      # any machine without one.
+      - name: Watch and iPhone together
+        if: env.RUN_REAL == 'true'
+        working-directory: .
+        run: |
+          if command -v swiftc >/dev/null; then
+            WATCH_SIM_SEEDS=10 bash scripts/watch-sim.sh -t "faults found|Lock Screen card"
+          else
+            echo "::warning::No Swift compiler on this runner: the Watch and iPhone tests did not run."
+          fi
+
       - name: Run tests
         if: env.RUN_REAL == 'true'
         run: npm test

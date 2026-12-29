@@ -52,7 +52,7 @@ enum Demo {
 
     /// Opens every exercise drawing the way Thumb does, names the ones watchOS can't, and quits.
     private static func tryDrawings() {
-        let paths = Bundle.main.paths(forResourcesOfType: "webp", inDirectory: "exercise-images")
+        let paths = Bundle.main.paths(forResourcesOfType: "png", inDirectory: "exercise-images")
         let broken = paths.filter { UIImage(contentsOfFile: $0)?.cgImage?.dataProvider?.data == nil }
         print("DRAWINGS \(paths.count) in the app, \(broken.count) don't open: \(broken.map { ($0 as NSString).lastPathComponent }.sorted().joined(separator: " "))")
         exit(0)
@@ -121,7 +121,8 @@ enum Demo {
         }
         let steps = exercises.prefix(3).map {
             WatchPlan.Step(stepId: $0.id, exerciseId: $0.id, name: $0.name, hold: $0.hold, bodyweight: $0.bodyweight, target: nil,
-                           sets: $0.id == 3 ? 3 : nil, aims: $0.id == 3 ? [.init(weight: 15, reps: 12)] : nil)
+                           sets: $0.id == 3 ? 3 : nil, aims: $0.id == 3 ? [.init(weight: 15, reps: 12)] : nil,
+                           others: $0.id == 1 ? [.init(exerciseId: 6)] : nil)
         }
         func timed(_ i: Int, _ target: String?, _ seconds: Int?) -> WatchPlan.Play.Step {
             WatchPlan.Play.Step(

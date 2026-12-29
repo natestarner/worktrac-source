@@ -628,7 +628,12 @@ function HistoryTabContent({ initialExerciseFilter, initialRevealSessionId = nul
         <HistoryWindowEnding plan={account?.plan} historyWindow={historyWindow} />
       )}
 
-      {showPastSessionModal && <PastSessionModal onClose={() => setShowPastSessionModal(false)} />}
+      {showPastSessionModal && (
+        <PastSessionModal
+          day={filter.dateRange?.from === filter.dateRange?.to ? filter.dateRange?.from : null}
+          onClose={() => setShowPastSessionModal(false)}
+        />
+      )}
 
       {/* The ··· menu (Duet loop 4): the two actions that were buttons over the list. */}
       {/* Offline both rows are greyed out by OfflineDisabledWrap, whose reason is only a title tooltip a
@@ -782,7 +787,10 @@ const SessionBlock = memo(function SessionBlock({
           </ReadOnlyWrap>
         </div>
         {groups.map((group) => (
-          <div key={`${group.kind}-${group.name}`} className="history-group">
+          <div
+            key={`${group.kind}-${group.name}`}
+            className={isRoutine(group) ? 'history-group history-group--routine' : 'history-group'}
+          >
             {hasLabel(group) && <GroupLabel group={group} />}
             {group.entries.map((entry) => {
               const entryTags = tagsByExerciseId.get(entry.exerciseId);
@@ -912,6 +920,10 @@ const SessionBlock = memo(function SessionBlock({
 });
 
 const hasLabel = (group) => group.kind === 'added' || !!group.name;
+
+// Whether a group was done in a routine: only these carry its name and the line beside them. History cached
+// before the server said which exercises were added is one group under the routine's name, so it counts.
+const isRoutine = (group) => group.kind !== 'added' && !!group.name;
 
 // What a group of exercises is: the routine they were done in, or the ones added on the day.
 function GroupLabel({ group }) {

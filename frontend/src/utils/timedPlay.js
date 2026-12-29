@@ -114,6 +114,14 @@ function segmentPart(segment, steps) {
   return partKeyOf(steps[index]);
 }
 
+// Whether going around is one exercise done again: its circuit says so, and in a run without circuits (which a phone
+// that isn't updated can still follow, so its steps don't say it) the workout has a single exercise.
+export function countsSetsIn(run, circuit) {
+  if (circuit) return circuit.sets === true;
+  if (!(run.rounds > 1)) return false;
+  return new Set(run.steps.filter((s) => !s.circuit && sectionOf(s) === MAIN).map((s) => s.baseIndex ?? s.exerciseId)).size === 1;
+}
+
 // The routine's parts in order -- [{ key, section, round, segments: [segment index], steps }] -- for
 // the named-parts progress bar.
 export function partsOf(run) {
@@ -619,6 +627,7 @@ export function viewOf(run, now) {
     round: circuit ? focus.round : (part?.round ?? null),
     // The circuit of a routine that has them, and what a rest in it leads to: 'round' or 'circuit'.
     circuit,
+    sets: countsSetsIn(run, circuit),
     before: segment.before ?? null,
     parts,
     partIndex,
@@ -687,7 +696,7 @@ export function stepAlertsFrom(run, now, nameOf = () => null) {
 
 function nextUp(run, segment) {
   if (segment.before === 'circuit') return 'circuit';
-  return run.steps[segment.step].circuit?.sets ? 'set' : 'round';
+  return countsSetsIn(run, run.steps[segment.step].circuit) ? 'set' : 'round';
 }
 
 function upNextBody(run, stepIndex, nameOf) {

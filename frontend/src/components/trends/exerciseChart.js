@@ -1,8 +1,9 @@
 import { displayWeight, fromLb } from '../../utils/formulas';
 import { formatDistanceNumber } from '../../utils/distance';
 import { formatRestTime } from '../../utils/datetime';
-import { formatWhole } from '../../utils/formatSet';
+import { formatDecimal, formatWhole } from '../../utils/formatSet';
 import { metricOptions } from './exerciseMetrics';
+import { briefNumber } from './weeklyMetrics';
 
 // How one exercise's points (utils/exerciseProgress.js) become a line: for each view its kind offers, the number
 // to plot, how to say it, and which way is better. The names are exerciseMetrics.js's.
@@ -24,7 +25,9 @@ const clock = (key, step) => ({
 // not is on them, for the loaded ones.
 const pounds = (key, unit, { whole = false } = {}) => ({
   plot: (p) => (p[key] > 0 ? fromLb(p[key], unit) : null),
-  say: (n) => ({ value: whole ? formatWhole(n) : String(tenth(n)), unit }),
+  say: (n) => ({ value: whole ? formatWhole(n) : formatDecimal(tenth(n)), unit }),
+  // For its tile, a fifth of a phone's width.
+  brief: (n) => (n >= 100000 ? briefNumber(n) : null),
   tick: (n) => (n >= 1000 ? `${tenth(n / 1000)}k` : String(n)),
   fromZero: whole,
   words: ['more', 'less'],
@@ -45,7 +48,7 @@ function views({ kind, distanceUnit }, unit, style) {
     return {
       est1rm: {
         plot: (p) => fromLb(p.weightLb, unit),
-        say: (n) => ({ value: String(tenth(n)), unit }),
+        say: (n) => ({ value: formatDecimal(tenth(n)), unit }),
         tick: String,
         // Turned over like a pace, so up is always better.
         lowIsBetter: true,
@@ -159,4 +162,4 @@ export function headline(progress, unit, style) {
   };
 }
 
-export const setWeight = (lb, unit) => `${displayWeight(lb, unit)} ${unit}`;
+export const setWeight = (lb, unit) => `${formatDecimal(displayWeight(lb, unit))} ${unit}`;

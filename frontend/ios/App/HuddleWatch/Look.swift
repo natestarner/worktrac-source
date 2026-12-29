@@ -165,7 +165,8 @@ struct Note: View {
     }
 }
 
-/// An exercise's drawing, from the app's own files (frontend/public/exercise-images).
+/// An exercise's drawing, from the Watch app's own PNGs: watchOS can't open the iPhone's WebP files
+/// (scripts/watch-exercise-images.py).
 struct Thumb: View {
     let image: String?
     var size: CGFloat = 38
@@ -192,7 +193,7 @@ struct Thumb: View {
         guard let key = key else { return nil }
         if let image = held.object(forKey: key as NSString) { return image }
         // Newer than this app has: the dumbbell.
-        guard let path = Bundle.main.path(forResource: key, ofType: "webp", inDirectory: "exercise-images"),
+        guard let path = Bundle.main.path(forResource: key, ofType: "png", inDirectory: "exercise-images"),
               let image = UIImage(contentsOfFile: path) else { return nil }
         held.setObject(image, forKey: key as NSString)
         return image
