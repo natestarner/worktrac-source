@@ -254,10 +254,10 @@ export async function waitForOutboxDrain(page: Page, timeout = 15000) {
   }
 }
 
-// For a spec that reads the server straight after a tap: call it before the first tap. A write already on the
-// wire when waitForOutboxDrain starts is one it never saw begin, so an answer slower than the quiet window
-// passed for "drained" and the server was read too early (saved-numbers.spec.ts, five times in one lower run,
-// 2026-12-27). Watched from the start, no write is missed.
+// Called as a page signs up or in (auth.ts), so before its first tap. A write already on the wire when
+// waitForOutboxDrain starts is one it never saw begin, so an answer slower than the quiet window passed for
+// "drained" and the server was read too early (saved-numbers.spec.ts, five times in one lower run, 2026-12-27; a
+// slow delete, 2026-12-29). Watched from the start, no write is missed.
 const writesOf = new WeakMap<Page, ReturnType<typeof trackApiRequests>>();
 
 export function watchWrites(page: Page) {

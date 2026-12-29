@@ -117,7 +117,7 @@ export default function RegisterPage() {
         state: { email: trimmedEmail, signUpKey: started?.signUpKey, wantsPlan, fromWelcome, personName: trimmedPersonName, accountName: accountName.trim() },
       });
     } catch (err) {
-      setError(err.message || 'Could not register');
+      setError(err.message || "Couldn't register");
     } finally {
       setSubmitting(false);
     }

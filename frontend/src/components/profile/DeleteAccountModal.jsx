@@ -91,7 +91,7 @@ export default function DeleteAccountModal({ onClose }) {
       if (err?.code === 'NO_PASSWORD' || err?.code === 'APPLE_RECONFIRMATION_REQUIRED') {
         setServerAsked(err.code);
       }
-      setError(err.message || 'Could not delete your account');
+      setError(err.message || "Couldn't delete your account");
     }
   }
 
@@ -110,7 +110,7 @@ export default function DeleteAccountModal({ onClose }) {
   return (
     <Modal width={380} onClose={onClose} title="Delete your account?">
       <div style={{ fontSize: 14, color: 'var(--color-muted)', marginBottom: 16 }}>
-        This permanently deletes all data for everyone on this account: every exercise, set, session, routine, and
+        This permanently deletes all data for everyone on this account: every exercise, set, workout, routine, and
         setup value. This cannot be undone, and this email will look brand new if you ever register again.
         {othersCount > 0 && (
           <>

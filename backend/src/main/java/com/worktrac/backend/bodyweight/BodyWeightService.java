@@ -45,7 +45,7 @@ public class BodyWeightService {
         }
         // Never on a member's own word: that sign-in may be a child's.
         if (!access.has(Permission.WRITE_OTHER_PEOPLE)) {
-            throw new ForbiddenException("Only the account holder can turn this on.");
+            throw new ForbiddenException("Only the account owner can turn this on.");
         }
         if (!adult) {
             throw new IllegalArgumentException("Body weight is for people who are 18 or older.");

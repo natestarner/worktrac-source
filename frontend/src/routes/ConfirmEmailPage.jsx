@@ -105,7 +105,7 @@ export default function ConfirmEmailPage() {
     } catch (err) {
       if (isCurrent()) await attempt.settled();
       if (!isCurrent()) return;
-      setError(err.message || 'Could not confirm this code');
+      setError(err.message || "Couldn't confirm this code");
     } finally {
       attempt.end();
     }
@@ -153,7 +153,7 @@ export default function ConfirmEmailPage() {
       setCodeError(false);
       codeInputRef.current?.focus();
     } catch (err) {
-      setError(err.message || 'Could not resend the code');
+      setError(err.message || "Couldn't resend the code");
     } finally {
       setResending(false);
     }
