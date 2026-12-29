@@ -14964,6 +14964,12 @@ button.history-group-label--program {
   font-weight: var(--weight-semibold);
 }
 
+/* Reps somebody may have counted: there to add, nothing missing. */
+.review-line-add--optional {
+  color: var(--color-muted);
+  font-weight: var(--weight-medium);
+}
+
 /* A little more next time (utils/nextWeights.js), under its line and level with its name. */
 .review-next {
   display: flex;

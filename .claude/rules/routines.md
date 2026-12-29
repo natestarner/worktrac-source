@@ -205,7 +205,8 @@ protects.** The player: `timed-player.md`. Following: `docs/architecture/follow-
 - **Weight and reps come ONLY from the person's OWN target**, never their last set, another person's
   target or the plan's reps, which the player shows (`target.plan`) and the review still asks for.
 - **An unknown number is marked, never required**: `weightNotRecorded` / `repsNotRecorded`, never a
-  plain 0.
+  plain 0. **Only an unknown weight is asked for** (`lineNeeds`): where just reps are missing the line shows the timer's
+  time and an optional "Add reps", and nothing counts it as missing (Nate, 2026-12-29).
 - Each write is keyed `review-<runKey>-<step>`. A review is never saved without the person.
 
 ## Following on your own phone

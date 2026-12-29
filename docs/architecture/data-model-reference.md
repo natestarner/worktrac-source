@@ -1076,6 +1076,11 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
   saves: a round left with no weight saves weight 0 + `weightNotRecorded`, with no reps reps 0 +
   `repsNotRecorded` (`timedReview.js#rowSet`). Never a plain 0 for an unknown (a failed set, or
   bodyweight), and never a gate on Save.
+- **Reps alone are not a gap (Nate, 2026-12-29).** A family's 30-second circuit has no rep targets, so its review was 24
+  empty boxes, a count by every name, and "12 lines were saved without all their numbers" on the end card, though the
+  timer had saved every round's time. Such a line now shows those times ("35 lb · 0:30, 0:30") with a quiet "Add reps"
+  (`lineTakesReps`), and no count, sentence or status mentions it. A weight nobody knows keeps its empty box and "Add", and
+  so does a round turned on by hand, which has no time either.
 - **Each review write is keyed `review-<runKey>-<step>`** (idempotency key and tempId), so a second
   Save, a replay or a reload never doubles a set. A set logged on the Log page during the run marks its
   step saved (`markStepSaved`, `run.results[i][pid].set`), and the review shows it as Saved and skips

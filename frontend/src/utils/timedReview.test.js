@@ -5,6 +5,7 @@ import {
   editRow,
   editRows,
   lineNeeds,
+  lineTakesReps,
   lineText,
   markStepSaved,
   needsReps,
@@ -330,8 +331,34 @@ describe('lines', () => {
     expect(splitsWeight(editLine(edited, 7, 0, { split: false }), 7, lines[0])).toBe(false);
   });
 
-  it('a number nobody knows is "?" and marks the line', () => {
-    const run = roundsRun({ 0: { 7: did(40, T0) } }, { 7: { 0: { reps: null } } });
+  // Nate, 2026-12-29 ("Seems pretty straightforward"): the timer kept the time, so the round is done.
+  it('reps nobody counted show the time instead, and miss nothing', () => {
+    const run = roundsRun({ 0: { 7: did(40, T0) }, 2: { 7: did(35.4, T0 + 60) } }, { 7: { 0: { reps: null }, 2: { reps: null } } });
+    const lineOf = (r) => reviewLines(reviewRows(r, 7, { exerciseOf }))[0];
+    expect(lineText(lineOf(run))).toEqual({ text: '35 lb · 0:40, 0:35', state: 'reps' });
+    expect(lineNeeds(lineOf(run))).toBe(false);
+    expect(lineTakesReps(lineOf(run))).toBe(true);
+    // Some counted, some not; and a different weight each round.
+    expect(lineText(lineOf(editRow(run, 7, 0, { reps: 12 }))).text).toBe('35 lb · 12 reps, 0:35');
+    expect(lineText(lineOf(editRow(run, 7, 2, { weight: 30 }))).text).toBe('35 lb · 0:40, 30 lb · 0:35');
+    // All of them counted, it reads as any line does.
+    const counted = lineOf(editRows(run, 7, [0, 2], { reps: 10 }));
+    expect(lineText(counted)).toEqual({ text: '35 lb × 10, 10', state: '' });
+    expect(lineTakesReps(counted)).toBe(false);
+    // Saved, the reps are still marked as not recorded.
+    expect(rowSet(lineOf(run).rounds[0])).toMatchObject({ weight: 35, reps: 0, repsNotRecorded: true, elapsedSeconds: 40 });
+  });
+
+  it('a weight nobody knows still asks, and for the reps with it', () => {
+    const run = roundsRun({ 0: { 7: did(40, T0) } }, { 7: { 0: { weight: null, reps: null } } });
+    const [squat] = reviewLines(reviewRows(run, 7, { exerciseOf }));
+    expect(lineText(squat)).toEqual({ text: '? lb × ?, –', state: 'need' });
+    expect(lineTakesReps(squat)).toBe(false);
+  });
+
+  it('a round with no time and no reps is "?" and marks the line', () => {
+    // Not done, then turned on in the sheet: the timer has nothing to say about it.
+    const run = roundsRun({ 0: { 7: { seconds: 1, skipped: true } } }, { 7: { 0: { reps: null, ticked: true } } });
     const [squat] = reviewLines(reviewRows(run, 7, { exerciseOf }));
     expect(lineText(squat)).toEqual({ text: '35 lb × ?, –', state: 'need' });
     expect(lineNeeds(squat)).toBe(true);

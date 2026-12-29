@@ -462,6 +462,30 @@ describe('TimedReview, together', () => {
     expect(screen.getByText('Fill in what you know. A blank saves as not recorded.')).toBeInTheDocument();
   });
 
+  // Nate, 2026-12-29: a family's timed routine ended with 24 empty boxes though the timer had every round.
+  it('shows the time where only reps are missing, asks nobody for them, and calls nothing missing', () => {
+    const noReps = STEPS.map((step) => (step.stepId === 2 ? { ...step, targets: { 7: { weight: 50, unit: 'lb' }, 8: { weight: 20, unit: 'lb' } } } : step));
+    client.setQueryData(queryKeys.liveSession(7), { id: 40, startedAt: STARTED, endedAt: null });
+    setRun([person(7), person(8)], results);
+    play.run = { ...play.run, steps: noReps };
+    mount();
+    expect(screen.getByText('Add reps if you counted, then save.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /no numbers yet/ })).toBeNull();
+    expect(screen.queryByText('Blanks are fine to leave')).toBeNull();
+    const line = screen.getByRole('button', { name: 'Nate, Goblet Squat, 50 lb · 0:45. Add reps' });
+    expect(line.querySelector('.review-blank')).toBeNull();
+    expect(within(line).getByText('Add reps')).toBeInTheDocument();
+    fireEvent.click(line);
+    expect(screen.getByText('Add reps if you counted. The time is saved either way.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }));
+    expect(writes().find((w) => w.exerciseId === 22)).toMatchObject({ weight: 50, reps: 0, repsNotRecorded: true, elapsedSeconds: 45 });
+    const { routine } = setEndSheet.mock.calls[0][0];
+    expect(routine.gaps).toBe('');
+    expect(routine.status).not.toMatch(/numbers/);
+  });
+
   it('nobody this login cannot log for gets a pill or a set', () => {
     mockCanWrite = (id) => String(id) === '7';
     setRun([person(7), person(8)], results);

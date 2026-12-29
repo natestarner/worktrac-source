@@ -1036,7 +1036,7 @@ export default function HelpTab() {
             Each step also has your own targets: the weight and reps you&rsquo;re aiming for (just a weight, on
             a timed exercise you hold a weight for). On a family routine everyone sets their own, and whoever
             manages it sets the times. With no reps of your own you see the ones planned in the routine, or a dash
-            where none are, and never anyone else&rsquo;s weight. The review still asks for the reps you did.
+            where none are, and never anyone else&rsquo;s weight. You can add the reps you did in the review.
           </p>
           <p>
             Going heavier as you go? In a superset or circuit with two or more rounds, open a step and turn on{' '}
@@ -1170,8 +1170,9 @@ export default function HelpTab() {
             Countdown you skipped, or any step left in its first 5 seconds, counts as skipped). Tap a line to change it: the weight
             (or one for each round, with <T>Different weight each round</T>), each round&rsquo;s reps or time, which rounds you did, or not to save it at all. If you did another exercise, tap <T>Swap</T> in there and
             say which, for every round or just some, and turn on <T>Keep for next time</T> to do it from now on. Together, each
-            person has a tab. A number nobody knows is an empty box with <strong>Add</strong> beside it; type it in if
-            you know it, or leave it: it still saves as done, with that number not recorded. Tap{' '}
+            person has a tab. Where nobody counted reps, the line shows the time instead, and <T>Add reps</T> is there if
+            you did. A weight nobody knows is an empty box with <strong>Add</strong> beside it; type it in if you know it,
+            or leave it: it still saves as done, with that number not recorded. Tap{' '}
             <T>Save</T> (<T>Save all</T> together) to save everyone&rsquo;s. A set you logged on the Log page
             during the routine shows as saved and is never logged twice.
           </p>

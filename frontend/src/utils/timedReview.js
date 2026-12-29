@@ -155,8 +155,16 @@ export function needsNumbers(row) {
   return needsReps(row) || needsWeight(row);
 }
 
+// Whether a line is waiting on a number: a weight nobody knows, or a round with nothing to show at all. Reps
+// alone don't ask when the timer kept the round's time: it is done, with what it knows (Nate, 2026-12-29: 24
+// empty boxes at the end of a family's routine whose every round had its time).
 export function lineNeeds(line) {
-  return line.rounds.some(needsNumbers);
+  return line.rounds.some((row) => needsWeight(row) || (needsReps(row) && !(row.seconds > 0)));
+}
+
+// A line with nothing missing but reps somebody may have counted: offered, never counted as missing.
+export function lineTakesReps(line) {
+  return !lineNeeds(line) && line.rounds.some(needsReps);
 }
 
 // "reps", "weight", or "weight and reps": what a line still wants, for its spoken label.
@@ -176,6 +184,11 @@ function numberText(value) {
 // Beside rounds with weight added, a bodyweight round says so rather than "0".
 function weightText(value, bodyweight) {
   return bodyweight && value != null && Number(value) === 0 ? 'BW' : numberText(value);
+}
+
+function withWeight(row, unit) {
+  const weight = weightText(shownWeight(row), row.bodyweight);
+  return weight === 'BW' ? weight : `${weight} ${unit}`;
 }
 
 function holdSeconds(row) {
@@ -202,8 +215,9 @@ export function shownSeconds(row) {
 //   "15, 15, 15 reps"       at bodyweight (nothing added)
 //   "0:20, 0:20, 0:15"      a hold
 //   "25×10, 20×10, 20×8 lb" the weight changes ("BW×15, 5×10 lb" at bodyweight, then with some added)
+//   "0:30, 0:30"            reps nobody counted, the timer's time instead ("35 lb · 0:30, 0:30" with a weight)
 // A round that won't be saved is "–", a number nobody knows "?", and a line with every round off is
-// "Skipped". `state` is 'off', 'need' or ''.
+// "Skipped". `state` is 'off', 'need', 'reps' (they can be added) or ''.
 export function lineText(line) {
   const on = (row) => row.ticked || row.saved;
   const rounds = line.rounds;
@@ -215,6 +229,15 @@ export function lineText(line) {
     const times = rounds.map((r) => (on(r) ? formatRestTime(holdSeconds(r)) : DASH)).join(', ');
     if (weights.length === 1 && Number(weights[0]) > 0) return { text: `${weights[0]} ${unit} × ${times}`, state };
     return { text: times, state };
+  }
+  if (lineTakesReps(line)) {
+    const did = (r) => (shownReps(r) == null ? formatRestTime(Math.max(1, Math.round(r.seconds))) : `${shownReps(r)} reps`);
+    const [w] = weights;
+    if (weights.length > 1) {
+      return { text: rounds.map((r) => (on(r) ? `${withWeight(r, unit)} · ${did(r)}` : DASH)).join(', '), state: 'reps' };
+    }
+    const text = rounds.map((r) => (on(r) ? did(r) : DASH)).join(', ');
+    return { text: Number(w) > 0 ? `${w} ${unit} · ${text}` : text, state: 'reps' };
   }
   const reps = rounds.map((r) => (on(r) ? numberText(shownReps(r)) : DASH)).join(', ');
   if (weights.length === 1) {
