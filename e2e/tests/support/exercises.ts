@@ -171,9 +171,9 @@ export function logSetButton(page: Page) {
 //
 // ⚠️ It waits for the screen to be ready first, because that is when the screen KNOWS whether
 // there is history: before then nothing is asked (ExerciseDetail's `prefill != null`), so an
-// earlier check would see an enabled button that then flips. It waited for the "Last time" card
-// until Duet loop 5 (P2), which draws no cards on a brand-new exercise; `data-ready` is the same
-// condition those cards drew on.
+// earlier check would see an enabled button that then flips. `data-ready` is the
+// condition the "Last time" card draws on, and unlike the card it is there on every phone: the smallest
+// draw none for a brand-new exercise.
 export async function tapLogSet(page: Page) {
   await expect(page.locator('.log-entry-card[data-ready="true"]')).toBeVisible();
   const asking = page.getByRole('button', { name: 'Enter a weight' });

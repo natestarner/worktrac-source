@@ -23,8 +23,8 @@ Full story, tests and rejected designs: `docs/architecture/log-screen.md`, from 
 lighter and the routine keeps them itself. "Last time" still shows them.
 
 **A set with a target in a self-paced routine starts at its target, always** (Nate, 2026-12-25), laid over
-the rule below by `formulas.js#prefillWithTarget`: a blank half, and sets past the last, fall through to
-it. It feeds `prefill`, so a typed number still wins. The Watch has the same rule (`WatchWorkout.draft`).
+the rule below by `formulas.js#prefillWithTarget`: a blank half falls through to it, and an extra set past the
+last starts at the last target (Nate, 2026-12-29). It feeds `prefill`, so a typed number still wins. The Watch has the same rule (`WatchWorkout.draft`).
 
 `utils/formulas.js#computePrefillDraft`. The carry-forward never overrides the set-index walk.
 

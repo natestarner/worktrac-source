@@ -157,6 +157,9 @@ const LONG_NAME = 18;
 // And past this many, smaller again: three lines instead of four or five on a 320px phone.
 const LONGEST_NAME = 36;
 
+// 4-inch iPhones: with the empty summary cards over it, Log set would start under the tab bar.
+const SMALLEST_PHONE = '(max-width: 374px) and (max-height: 600px)';
+
 // How long the log button says "Set 3 logged" (showLogged).
 const LOGGED_MS = 1100;
 
@@ -341,6 +344,9 @@ export default function ExerciseDetail({
   // a choice made on bench must not carry over to rows. Plain local state is enough: it is a
   // display choice for the screen in view, and every exercise opens on "Last time".
   const [lastCardView, setLastCardView] = useState({ place: null, view: null });
+  // On the smallest phones a brand-new exercise shows no summary cards until its first set. Asked once: Safari's
+  // toolbar changes the height while scrolling, and the cards must not come and go with it.
+  const [roomOnlyForLogSet] = useState(() => window.matchMedia?.(SMALLEST_PHONE)?.matches === true);
   // The exercise whose first workout this is, as the server confirmed at its first set. Held because the
   // summary is asked again the moment that set lands, and the next one can be logged before it answers.
   const [firstWorkoutOf, setFirstWorkoutOf] = useState(null);
@@ -1819,10 +1825,13 @@ export default function ExerciseDetail({
   const calmPrHint = weekPlanned && !prHint?.arrived ? null : prHint;
 
   // What comes and goes above Log set, kept as it is while the button is being tapped: the hint, and the
-  // summary cards or their placeholders. `noCards`: this device's History has already filled the numbers in
-  // for an exercise never logged, so no card is coming and the placeholders go at once. Waiting for the
-  // summary, they went from above a button already lit, which moved up 97px (nightly, 2026-12-27).
-  const hasCards = cardPages.length > 0 || !!effectiveBest;
+  // summary cards or their placeholders. `noCards`: on the smallest phones, this device's History has already
+  // filled the numbers in for an exercise never logged, so no card is coming and the placeholders go at once.
+  // Waiting for the summary, they went from above a button already lit, which moved up 97px (nightly, 2026-12-27).
+  const hasCards = cardPages.length > 0 || !!effectiveBest || !roomOnlyForLogSet;
+  // Beside a target it is there from the start too: coming in with the first set, it narrowed the target's pills
+  // into another row. On the smallest phones the target has the card to itself until then.
+  const showsRecord = !!effectiveBest || !target || !roomOnlyForLogSet;
   const { shown: above, hold: holdAbove } = useHeldDuringTap({ prHint: calmPrHint, ready, hasCards, noCards: noneEarlier && !hasCards });
   const shownPrHint = above.prHint;
 
@@ -2034,13 +2043,12 @@ export default function ExerciseDetail({
             </div>
           )}
 
-          {/* A brand-new exercise goes straight to the entry card (Duet loop 5, P2): "No sets yet"
-              and "No PR yet" say nothing yet. Both cards appear with the first set, which is also
-              the first best. */}
+          {/* On a brand-new exercise too, saying "No sets yet" and "No PR yet" (Nate, 2026-12-29): drawn
+              with the first set instead, they pushed Log set down under the thumb that had just tapped it.
+              Only the smallest phones still wait (`roomOnlyForLogSet`). */}
           {above.ready && above.hasCards && hasCards && (
             <div className="summary-card-frame">
-            {/* Only a target: the record waits for the first set, so this side has the card to itself. */}
-            <div className={`summary-cards-grid${effectiveBest || !target ? '' : ' summary-cards-grid--alone'}`}>
+            <div className={`summary-cards-grid${showsRecord ? '' : ' summary-cards-grid--alone'}`}>
               <div className={cardPages.length > 1 ? 'summary-card summary-card--paged' : 'summary-card'}>
                 {cardPages.length > 1 ? (
                   <>
@@ -2136,15 +2144,15 @@ export default function ExerciseDetail({
               </div>
               {/* The record's color only once there IS a record: "No PR yet" in it read as a record
                   (1.5 test pass). */}
-              {(effectiveBest || !target) && (
+              {showsRecord && (
               <div className={`summary-card summary-card--record${effectiveBest ? '' : ' is-empty'}`}>
                 {/* The separator belongs to the date, for the same reason it does on the "Last
                     time" side: a best merged from a set that predates this field (a query cache
                     written before it shipped) has no date, and a bare "Est. 1RM ·" leaves a
                     middot dangling. Two pieces, so a narrow card breaks between them. */}
                 <div className="summary-record-label" style={cardLabelStyle}>
-                  <span>{bestCardLabel}{bestDateLabel && ' ·'}</span>
-                  {bestDateLabel && <span> {bestDateLabel}</span>}
+                  <span>{bestCardLabel}{bestDateLabel ? ' ·' : !effectiveBest && <Reserved> ·</Reserved>}</span>
+                  {bestDateLabel ? <span> {bestDateLabel}</span> : !effectiveBest && <Reserved> Today</Reserved>}
                 </div>
                 {distanceRecords ? (
                   <ul className="distance-records">
@@ -2161,6 +2169,7 @@ export default function ExerciseDetail({
                   <div className="summary-card-value summary-record-value">
                     {bestText}
                     {bestSetText && <span className="best-set"> {bestSetText}</span>}
+                    {!effectiveBest && !isDuration && !bodyweightLoad && <Reserved className="best-set"> 0</Reserved>}
                   </div>
                 )}
               </div>
@@ -2180,7 +2189,7 @@ export default function ExerciseDetail({
 
           {/* One raised card: the numbers and the button that logs them (Duet loop 4). `data-ready`
               is the moment the summary cards would draw (`ready`): e2e's tapLogSet waits on it,
-              since a brand-new exercise draws no cards since P2 (Duet loop 5). */}
+              since the smallest phones draw no cards for a brand-new exercise. */}
           <div className="log-entry-card" data-ready={ready ? 'true' : 'false'}>
             <div className={`stepper-pair${isDuration ? ' stepper-pair--time' : ''}${distancePairClass}`} data-tour-anchor={TOUR_ANCHORS.SET_ENTRY}>
               {/* A bodyweight move shows only its reps (or time) until "+ Add weight" below, or
@@ -2746,6 +2755,12 @@ const isTargetNow = (target, { weight, reps, repsMax, unit }) =>
 //
 // `offer` is a suggested weight not yet taken ({ hit, label, onTake }) or one just taken ({ gain, onUndo }).
 // Its button has one place for both, so taking it moves nothing.
+// Room kept in the empty record for what the first set writes there, so nothing under it moves: words nobody
+// sees or hears.
+function Reserved({ className, children }) {
+  return <span className={['reserved', className].filter(Boolean).join(' ')} aria-hidden="true">{children}</span>;
+}
+
 function TargetPage({ target, logged, offer = null, paged = false }) {
   const { count, sets, differ } = target;
   const done = count != null && logged >= count;

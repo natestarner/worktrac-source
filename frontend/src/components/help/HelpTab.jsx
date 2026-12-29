@@ -755,8 +755,8 @@ export default function HelpTab() {
         </p>
         <p>
           When you do the routine, each set starts at its target. Leave the weight or reps blank and that
-          number comes from last time, as do any extra sets. Change a number and it stays changed until
-          you log it. The first card above the numbers shows the <strong>Target</strong>; swipe it for{' '}
+          number comes from last time. An extra set starts where your last target was. Change a number and it
+          stays changed until you log it. The first card above the numbers shows the <strong>Target</strong>; swipe it for{' '}
           <T>Last time</T>. Each exercise&rsquo;s picture shows its sets, <T>&times;3</T>, then{' '}
           <T>1/3</T>, then a check once they are all in. <T>Next</T> always works, however many you&rsquo;ve
           done.
