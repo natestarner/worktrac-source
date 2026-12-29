@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OPEN_EXERCISE_MS, workingOutNow } from './workingOutNow';
+import { workingOutNow } from './workingOutNow';
 
 const NOW = 1_800_000_000_000;
 const MIN = 60_000;
@@ -29,7 +29,7 @@ describe('workingOutNow', () => {
 
   it('forgets somebody an hour after they were last on screen', () => {
     expect(rows({ [MAYA]: at(10, 59) })).toHaveLength(1);
-    expect(rows({ [MAYA]: { exerciseId: 10, leftScreenAt: NOW - OPEN_EXERCISE_MS } })).toEqual([]);
+    expect(rows({ [MAYA]: at(10, 60) })).toEqual([]);
   });
 
   it('leaves out an exercise the person on screen has done in this workout', () => {
