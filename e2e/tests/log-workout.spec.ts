@@ -169,7 +169,8 @@ test.describe('Log workout', () => {
     await page.getByRole('button', { name: 'Log set' }).click();
     await expect(page.getByText('New PR!')).toBeVisible();
     const celebration = page.getByRole('dialog');
-    await expect(celebration.locator('.pr-card-number')).toHaveText('10 reps');
+    // The div: some of the card's motions lay a second copy of the number over it, as a span.
+    await expect(celebration.locator('div.pr-card-number')).toHaveText('10 reps');
     await expect(celebration.getByText('Bodyweight')).toBeVisible();
     await page.getByText('New PR!').click({ force: true }); // dismiss (scrim click)
 
