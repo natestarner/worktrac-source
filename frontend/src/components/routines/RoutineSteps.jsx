@@ -33,9 +33,9 @@ import { haveSeenAlternatives, markAlternativesSeen } from './alternativesSeen';
 // they are not played (Nate, Dec 13), so its steps are one box. Each step says this person's own target,
 // if they have one; a shared link's steps carry none.
 //
-// A step with alternatives is a button, to its sheet: choosing yours (`onChoose`), or only looking, on a
-// routine shared with you (`shared`) and on one of somebody you can't log for.
-export default function RoutineSteps({ routine, exerciseById, onChoose = null, shared = false }) {
+// A step with alternatives is a button, to its sheet: choosing yours (`onChoose`), or only looking, at what a link
+// shares (`shared`: 'routine' or 'program', whichever has to be added first) and at one of somebody you can't log for.
+export default function RoutineSteps({ routine, exerciseById, onChoose = null, shared = null }) {
   const [openId, setOpenId] = useState(null);
   const [seen, setSeen] = useState(() => haveSeenAlternatives(routine.id));
   const open = (step) => {
@@ -140,29 +140,34 @@ function rowsOf(steps, { timed, plays = 1, own = [], after = null }) {
 function alternativesHint(routine, { shared, seen, canChoose }) {
   const count = routine.exercises.filter(hasAlternatives).length;
   if (count === 0) return null;
-  if (shared) return count === 1 ? '1 exercise has alternatives. Choose yours once it’s saved.' : `${count} exercises have alternatives. Choose yours once it’s saved.`;
+  if (shared) {
+    const then = `Choose yours once ${shared === 'program' ? 'the program is' : 'it’s'} saved.`;
+    return count === 1 ? `1 exercise has alternatives. ${then}` : `${count} exercises have alternatives. ${then}`;
+  }
   if (!canChoose || seen || routine.exercises.some((step) => step.insteadOf)) return null;
   return count === 1
     ? '1 exercise has alternatives. Tap it to choose yours.'
     : `${count} exercises have alternatives. Tap one to choose yours.`;
 }
 
+// Only to look at, the title says what the list is: under the exercise's name alone, it read as anything
+// (Nate, 2026-12-30). The exercise itself is in the title and on the page behind, so it isn't a row too.
 function AlternativesSheet({ step, exerciseById, shared, onChoose, onClose }) {
   const written = writtenStep(step);
+  const options = stepOptions(step);
+  const hint = onChoose ? 'Used every time, until you change it.' : shared && `Add the ${shared}, then choose the one you do.`;
   return (
     <Modal
       align="bottom"
       width={480}
-      title={onChoose ? 'Which one will you do?' : written.exerciseName}
+      title={onChoose ? 'Which one will you do?' : `Alternatives to ${written.exerciseName}`}
       onClose={onClose}
       initialFocus="dialog"
     >
-      {(onChoose || shared) && (
-        <p className="exercise-options-hint">{onChoose ? 'Used every time, until you change it.' : 'Add the routine, then choose the one you do.'}</p>
-      )}
+      {hint && <p className="exercise-options-hint">{hint}</p>}
       <ExerciseOptions
-        label={written.exerciseName}
-        options={stepOptions(step)}
+        label={onChoose ? written.exerciseName : 'Alternatives'}
+        options={onChoose ? options : options.filter((option) => !option.own)}
         value={step.exerciseId}
         onPick={onChoose}
         exerciseOf={(id) => exerciseById.get(id)}
