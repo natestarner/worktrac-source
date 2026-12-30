@@ -78,7 +78,7 @@ import {
   mergeLastSessionWithHistory,
   mergePriorWithHistory,
 } from '../../utils/exerciseSummaryFromHistory';
-import { addSetToWords, deviceTimeZone, formatDateLabel, formatRestTime, MIN_HOLD_SECONDS, toLocalDateStr } from '../../utils/datetime';
+import { deviceTimeZone, editedWorkoutDay, formatDateLabel, formatRestTime, formatTime, isToday, MIN_HOLD_SECONDS, toLocalDateStr } from '../../utils/datetime';
 import {
   DISTANCE_MAX,
   METERS,
@@ -172,6 +172,18 @@ function distancePairSize(distanceText, seconds) {
   if (distanceText.length > (hours ? 5 : 6)) return ' has-longest';
   if (hours) return ' has-hours';
   return distanceText.length > 4 ? ' has-long' : '';
+}
+
+// The button of a past workout being edited: "Add set to Mon, Dec 28", or "Add set to 6:30 PM workout" for one of
+// today. The smallest phones leave out the last word there (index.css), where it would be cut off.
+function AddSetTo({ startedAt }) {
+  if (!isToday(startedAt)) return `Add set to ${editedWorkoutDay(startedAt)}`;
+  return (
+    <>
+      Add set to {formatTime(startedAt)}
+      <span className="log-set-label-last"> workout</span>
+    </>
+  );
 }
 
 export default function ExerciseDetail({
@@ -2381,7 +2393,7 @@ export default function ExerciseDetail({
               className={`log-set-button${missingLabel ? ' btn--asks' : ''}`}
             >
               <span className={`log-set-label${loggedNow ? ' log-set-label--logged' : ''}`}>
-                {missingLabel ?? (editingStartedAt ? addSetToWords(editingStartedAt) : activePersonFirstName ? `Log set for ${activePersonFirstName}` : 'Log set')}
+                {missingLabel ?? (editingStartedAt ? <AddSetTo startedAt={editingStartedAt} /> : activePersonFirstName ? `Log set for ${activePersonFirstName}` : 'Log set')}
               </span>
               {/* For a second, the button says what it just did, where the eyes already are. Drawn over
                   its words and not read out: the button keeps its name, and the next set can be logged
