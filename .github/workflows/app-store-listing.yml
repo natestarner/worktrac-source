@@ -27,7 +27,7 @@ on:
         description: 'Once Apple approves: "hold" waits until someone releases it; "automatic" goes live by itself'
         type: choice
         options: [hold, automatic]
-        default: hold
+        default: automatic
       pictures:
         description: '"keep" leaves the last version''s pictures; "replace" uploads the set in the private repository'
         type: choice

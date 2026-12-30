@@ -45,8 +45,8 @@ The run first compares the whole page with what was approved: the words, the bui
 the reviewer's notes, and that the sign-in is filled in. It stops if anything differs, or if App Store Connect
 holds another submission. Then it does what fastlane's `deliver` does, through Apple's review submission API:
 opens a submission, adds the version, and submits it. Once Apple approves, the
-version waits for **Release this version** in App Store Connect (`release: hold`, the default) or goes live by
-itself (`automatic`). Both workflows ask, and submitting stops if the page says otherwise.
+version waits for **Release this version** in App Store Connect (`release: hold`) or goes live by
+itself (`automatic`, the default, as every release so far). Both workflows ask, and submitting stops if the page says otherwise.
 
 If Apple refuses, the run fails, says why, and takes the version out of the submission again, so the page can
 be edited. Submit by hand then: https://appstoreconnect.apple.com also opens in a phone's browser. It can't cancel
