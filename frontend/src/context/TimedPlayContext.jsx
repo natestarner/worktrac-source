@@ -654,8 +654,6 @@ export function TimedPlayProvider({ children }) {
       done: () => act(doneIn),
       toggleCheck: (personId) => act((r, now) => toggleCheckIn(r, personId, now)),
       checkAll: () => act(checkAllIn),
-      // The finish was seen: the player goes on to the review.
-      celebrated: () => update((r) => (r ? { ...r, celebrated: true } : r)),
       back: () => act(backIn),
       addTime: () => act((r, now) => addTimeTo(r, now)),
       end: () => act(endIn),
@@ -729,7 +727,6 @@ const NOTHING = {
   done: () => {},
   toggleCheck: () => {},
   checkAll: () => {},
-  celebrated: () => {},
   back: () => {},
   addTime: () => {},
   end: () => {},

@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { usePlayClock, useTimedPlay } from '../../context/TimedPlayContext';
 import { useExercises } from '../../hooks/useExercises';
@@ -9,12 +8,10 @@ import { usePhoneSideways } from '../../hooks/usePhoneLayout';
 import { exerciseVideo } from '../../utils/exerciseVideo';
 import { formatRestTime } from '../../utils/datetime';
 import { queryClient } from '../../lib/queryClient';
-import { queryKeys } from '../../api/queryKeys';
-import { isSessionEnded } from '../../lib/endedSessions';
-import { SEGMENT, countsSetsIn, end, nothingDone, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
+import { SEGMENT, end, nothingDone, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
 import { shownPlayTarget } from '../../utils/planTargets';
 import { doingAt, hasAlternatives } from '../../utils/stepAlternatives';
-import { SECTION_NAMES, loopWord, restText } from '../../utils/timedSteps';
+import { SECTION_NAMES, restText } from '../../utils/timedSteps';
 import { sameTarget, targetSetParts } from '../../utils/formatSet';
 import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
@@ -24,9 +21,9 @@ import Modal from '../shared/Modal';
 import ProgressBadge from '../shared/ProgressBadge';
 import { RoundRestLine, RoutineSection } from '../routines/RoutineParts';
 import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
+import TimedFinish from './TimedFinish';
 import TimedReview from './TimedReview';
 import { usePutAwayRun } from './usePutAwayRun';
-import { doneLines, exercisesIn, reviewLines, reviewRows } from '../../utils/timedReview';
 import {
   IconCheck,
   IconChevronDown,
@@ -124,8 +121,8 @@ export default function TimedPlayer() {
   // Nothing on this device to play (a link, a run already saved): the Log page.
   if (!play.run) return <Navigate to={LOG_PATH} replace />;
   if (play.run.status === 'review') {
-    // Ran to its end (not End): the finish, once, before the review.
-    return play.run.finished && !play.run.celebrated ? <Finish /> : <TimedReview />;
+    // Over, by itself or by End: the finish, and the numbers behind it (`celebrated`: they are open).
+    return play.run.celebrated ? <TimedReview /> : <TimedFinish />;
   }
   return <Playing />;
 }
@@ -242,7 +239,7 @@ function Playing() {
   // is skipped however long the question sat open (Duet, Dec 13: a Plank ended 2s in came in as 0:05).
   // Cancel picks up where it was; a run already paused stays paused.
   //
-  // Ended before anything was done, there is nothing to review: every line read Skipped over "No sets to
+  // Ended before anything was done, there is nothing to finish: every line read Skipped over "No sets to
   // save" (Nate, 2.4 regression), so it just ends. Asked of the run as End would leave it.
   function askToEnd() {
     const wasPaused = view.paused;
@@ -250,7 +247,7 @@ function Playing() {
     const empty = nothingDone(end(run, Date.now()));
     const says = empty
       ? "You haven't done any of it yet, so there's nothing to save."
-      : 'Steps you did are kept for the review. Nothing is saved until you save it.';
+      : 'You’ll see what you did, and can save it or not.';
     openConfirm(says, empty ? putAwayRun : play.end, {
       title: `End ${run.routineName ?? 'this routine'}?`,
       confirmLabel: 'End',
@@ -846,121 +843,6 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
         );
       })}
     </Modal>
-  );
-}
-
-// Of several circuits their number says it: each has rounds of its own. Counted as on the routine's card
-// (timedSteps.js#isCircuit): a walk between two circuits said "Circuits 3".
-function finishedRounds(run) {
-  const circuit = run.steps.find((s) => s.circuit)?.circuit;
-  if (circuit?.count > 1) {
-    const counted = new Map(run.steps.filter((s) => s.circuit?.counted).map((s) => [s.circuit.index, s.circuit]));
-    const [only] = counted.values();
-    const exercisesOf = (index) => new Set(run.steps.filter((s) => s.circuit?.index === index).map((s) => s.baseIndex)).size;
-    const words = [...counted.values()].map((c) => loopWord(exercisesOf(c.index), c.sets));
-    const [supersets, circuits] = ['superset', 'circuit'].map((word) => words.filter((w) => w === word).length);
-    return { groups: counted.size > 1 ? [['Supersets', supersets], ['Circuits', circuits]].filter(([, n]) => n > 0) : [], rounds: counted.size === 1 && !only.sets ? only.rounds : 1 };
-  }
-  return { groups: [], rounds: circuit && !circuit.sets ? circuit.rounds : countsSetsIn(run) ? 1 : (run.rounds ?? 1) };
-}
-
-// The finish (~2s of motion, then it waits): the ring closes green, a check draws, dots burst in the
-// people's colours; who did it, the time, the exercises, the rounds; then the review.
-function Finish() {
-  const play = useTimedPlay();
-  const { run } = play;
-  const { people: household } = useAuth();
-  const personOf = usePlayPeople();
-  // Who did it HERE: someone following on their own phone has their own finish there (phase 6).
-  const people = (run.people ?? []).filter((p) => p.to == null && !p.away).map((p) => p.personId);
-  const together = people.length > 1;
-  const soloName = household?.find((p) => String(p.id) === String(people[0]))?.name;
-  const worked = Math.max(0, (run.endedAt ?? Date.now()) - run.startedAt - (run.pausedMs ?? 0));
-  // Exercises DONE, by anyone, each once whatever its rounds and steps, as the routine's card counts them.
-  // It counted every exercise in the routine, skipped ones too (Duet, Dec 11), then every step, so a
-  // pyramid of 7 exercises said 21.
-  const exercises = useMemo(
-    () => exercisesIn(run.people.flatMap((p) => doneLines(reviewLines(reviewRows(run, p.personId))))),
-    [run],
-  );
-  const { groups, rounds } = finishedRounds(run);
-  const name = run.routineName ?? 'Routine';
-  // Every step skipped: nothing to praise, so no check and no ticks either (Duet loop 6).
-  const nothingDone = exercises === 0;
-  const title =
-    nothingDone
-      ? 'Nothing logged this time'
-      : together
-        ? 'Nice work, everyone'
-        : `Nice work${soloName ? `, ${soloName}` : ''}`;
-  const sub = nothingDone ? name : together ? `${name}, finished together` : `${name} complete`;
-  const burst = useMemo(
-    () =>
-      Array.from({ length: 14 }, (_, i) => ({
-        angle: (i / 14) * 360,
-        color: personOf(people[i % Math.max(1, people.length)]).color,
-      })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
-
-  return (
-    <section className="player player-finish" aria-label="Routine finished">
-      {!nothingDone && (
-        <div className="finish-mark" aria-hidden="true">
-          <svg viewBox="0 0 120 120">
-            <circle className="finish-halo" cx="60" cy="60" r="56" />
-            <circle className="finish-ring" cx="60" cy="60" r="46" transform="rotate(-90 60 60)" />
-            <path className="finish-check" d="M40 61 L54 75 L81 47" />
-          </svg>
-          {burst.map((b, i) => (
-            <span key={i} className="finish-burst" style={{ '--angle': `${b.angle}deg`, background: b.color }} />
-          ))}
-        </div>
-      )}
-      <h2 className="finish-title">{title}</h2>
-      <p className="finish-sub">{sub}</p>
-      <dl className="finish-stats">
-        <div>
-          <dt>Time</dt>
-          <dd>{formatRestTime(Math.floor(worked / 1000))}</dd>
-        </div>
-        <div>
-          <dt>Exercises</dt>
-          <dd>{exercises}</dd>
-        </div>
-        {groups.map(([label, count]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{count}</dd>
-          </div>
-        ))}
-        {rounds > 1 && (
-          <div>
-            <dt>Rounds</dt>
-            <dd>{rounds}</dd>
-          </div>
-        )}
-      </dl>
-      <ul className="finish-people" aria-label="Who did it">
-        {people.map((id) => {
-          const person = personOf(id);
-          return (
-            <li key={id} aria-label={person.name}>
-              <PersonCircle personId={id} size={32} className="player-lane-avatar" />
-              {!nothingDone && (
-                <span className="finish-badge" aria-hidden="true">
-                  <IconCheck size={12} />
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <Button variant="primary" onClick={play.celebrated} className="finish-review">
-        Review and save
-      </Button>
-    </section>
   );
 }
 

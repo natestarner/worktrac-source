@@ -5745,24 +5745,14 @@ button.search-trigger:active {
 
 /* A phone on its side: the line on one side, the buttons on the other, and no picture (there is no height
    for one). After the wide layouts, because a big phone on its side is also wider than 900px. */
-@media (orientation: landscape) and (max-height: 500px) {
-  /* The pill and the colors on one line. */
+/* Not an upright phone whose keyboard is up in the app, where the window is wider than it is tall. */
+@media (orientation: landscape) and (min-width: 500px) and (max-height: 500px) {
   .auth-page--you .you {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-5);
-    margin-bottom: var(--space-3);
+    margin-bottom: 0;
   }
 
   .auth-page--you .you-pill {
     --you-pill-size: 1;
-  }
-
-  .auth-page--you .you-colors {
-    flex: none;
-    width: 288px;
-    margin: 0;
   }
 
   /* All of the code's page in one view, the pill included. */
@@ -5774,10 +5764,6 @@ button.search-trigger:active {
   .auth-page--you.code-screen .auth-card {
     padding-top: var(--space-2);
     padding-bottom: 0;
-  }
-
-  .auth-page--you.code-screen .you {
-    margin-bottom: 0;
   }
 
   .auth-page--you.code-screen .you-pill-place {
@@ -6543,6 +6529,11 @@ button.search-trigger:active {
 
 .input::placeholder {
   color: var(--color-muted);
+}
+
+/* A hint longer than its field ends in dots, never in half a letter. */
+input:placeholder-shown {
+  text-overflow: ellipsis;
 }
 
 /* The Select primitive (components/shared/Select.jsx): a caption above a drawn field, with the
@@ -16639,11 +16630,6 @@ button.history-group-label--program {
   font-size: var(--text-sm);
 }
 
-.review-discard {
-  align-self: center;
-  color: var(--color-danger);
-}
-
 /* The builder's bottom bar, inside the player's column rather than stuck to the page. */
 /* The page ends above the home indicator already (.player), so the bar leaves that room to it. */
 .review-bar {
@@ -17481,18 +17467,25 @@ button.history-group-label--program {
   color: var(--color-muted);
 }
 
-/* The finish. */
+/* The finish (TimedFinish.jsx): what was done, then the buttons at the bottom, in thumb reach. */
 .player-finish {
-  align-items: center;
-  justify-content: center;
+  gap: var(--space-4);
+}
+
+.finish-head {
+  margin-top: auto;
+  padding-top: var(--space-5);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
   text-align: center;
-  gap: var(--space-3);
 }
 
 .finish-mark {
   position: relative;
-  width: 140px;
-  height: 140px;
+  width: 84px;
+  height: 84px;
+  margin-bottom: var(--space-2);
 }
 
 .finish-mark svg {
@@ -17566,6 +17559,7 @@ button.history-group-label--program {
 
 .finish-title {
   margin: 0;
+  text-wrap: balance;
   font-size: var(--text-2xl);
 }
 
@@ -17574,59 +17568,283 @@ button.history-group-label--program {
   color: var(--color-muted);
 }
 
-.finish-stats {
-  display: flex;
-  gap: var(--space-5);
-  margin: 0;
+/* Seen already: back from the numbers, or from a minimized one. */
+.player-finish--still .finish-ring,
+.player-finish--still .finish-check,
+.player-finish--still .finish-halo {
+  animation: none;
+  stroke-dashoffset: 0;
 }
 
-.finish-stats div {
-  display: flex;
-  flex-direction: column;
+.finish-more {
+  display: grid;
+  gap: var(--space-2);
 }
 
-.finish-stats dt {
-  font-size: var(--text-xs);
+/* One line and its button: "Counted your reps?", and "Who else trains with you?" here and on the end sheet. */
+.finish-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 0 0 var(--space-4);
+  font-size: var(--text-md);
+}
+
+.finish-row--card {
+  padding: var(--space-3) 0 var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.finish-row > .btn {
+  flex: none;
+  padding-inline: var(--space-3);
+}
+
+.finish-row strong,
+.finish-row div > span {
+  display: block;
+}
+
+.finish-row strong {
+  font-weight: var(--weight-semibold);
+}
+
+.finish-row div > span {
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.finish-actions {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  /* In reach whatever the size: on a short phone the page scrolls behind them. */
+  position: sticky;
+  bottom: env(safe-area-inset-bottom);
+  z-index: 1;
+  margin-top: auto;
+  padding: var(--space-3) 0 var(--space-1);
+  background: var(--color-bg);
+  box-shadow: 0 env(safe-area-inset-bottom) 0 var(--color-bg);
+}
+
+.finish-buttons {
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.finish-buttons > .btn {
+  flex: 1;
+  padding-inline: var(--space-3);
+}
+
+.finish-row-ask {
+  font-size: var(--text-sm);
+}
+
+.finish-ask {
+  margin: 0 0 var(--space-2);
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.finish-discard.btn {
   color: var(--color-muted);
 }
 
-.finish-stats dd {
+@media (max-height: 740px) {
+  .player-finish {
+    gap: var(--space-3);
+  }
+
+  .finish-head {
+    padding-top: 0;
+  }
+
+  .finish-mark {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 0;
+  }
+}
+
+/* The edge of the next card stays in view, so there is no wondering whether there is one. */
+.player-finish .summary-card-pager {
+  gap: var(--space-3);
+  /* Room for the pager's edge to the screen's own. */
+  margin-inline: calc(-1 * var(--space-4));
+  padding-inline: var(--space-4);
+  scroll-padding-inline: var(--space-4);
+}
+
+.player-finish .summary-card-page {
+  flex-basis: calc(100% - 28px);
+}
+
+.player-finish .summary-card-page > .brand-card {
+  height: 100%;
+}
+
+.player-finish .end-sheet-pager-dots {
+  margin-block: 0 calc(-1 * var(--space-3));
+}
+
+/* "Beat these next time", under a finished workout's card (BeatNextTime.jsx). */
+.end-sheet-card {
+  margin-bottom: var(--space-4);
+}
+
+.beat-next {
+  margin-bottom: var(--space-1);
+}
+
+.beat-next h3 {
   margin: 0;
-  font-size: var(--text-xl);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.beat-next > p {
+  margin: 2px 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.beat-next ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.beat-next li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.beat-next li:last-child {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.beat-next .exercise-thumb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.beat-next-lift {
+  flex: 1;
+  min-width: 0;
+}
+
+.beat-next-lift > * {
+  display: block;
+}
+
+.beat-next-lift > span {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.beat-next-set {
+  flex: none;
+  color: var(--color-accent-text);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
-.finish-people {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  gap: var(--space-2);
+/* No box of its own, so Done is held at the sheet's foot from the start, whatever is above it. */
+.end-sheet-done {
+  display: contents;
 }
 
-.finish-people li {
-  position: relative;
+.end-sheet-done .finish-row {
+  padding-left: 0;
 }
 
-.finish-badge {
-  position: absolute;
-  right: -3px;
-  bottom: -3px;
-  width: 16px;
-  height: 16px;
-  border-radius: var(--radius-full);
-  background: var(--color-success);
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 0 0 2px var(--color-bg);
+.end-sheet-done .when-foot {
+  padding-top: var(--space-1);
 }
 
-.finish-review {
-  margin-top: var(--space-3);
-  min-width: 220px;
+/* It says more than the question did, and is the last thing on the screen. */
+.modal-panel:has(.end-sheet-done) {
+  max-height: min(90vh, 100%);
+  max-height: min(90dvh, 100%);
+}
+
+/* A phone on its side: what was done beside what comes next, on the end sheet and on a timed routine's finish. */
+@media (max-height: 520px) and (min-width: 560px) {
+  .end-sheet-wide {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    column-gap: var(--space-5);
+  }
+
+  .end-sheet-wide > .end-sheet-card {
+    position: sticky;
+    top: 72px;
+  }
+
+  .end-sheet-wide .beat-next,
+  .end-sheet-wide .when-foot {
+    grid-column: 2;
+  }
+
+  .end-sheet-wide .end-sheet-card {
+    grid-row: 1 / span 2;
+  }
+
+  .end-sheet-wide .when-foot {
+    margin-left: 0;
+    padding-left: 0;
+  }
+
+  .player.player-finish {
+    display: grid;
+    grid-template-columns: 5fr 6fr;
+    grid-template-rows: 1fr 1fr;
+    column-gap: var(--space-8);
+    max-width: 820px;
+    min-height: calc(100dvh - var(--safe-top) - var(--space-4) - env(safe-area-inset-bottom));
+  }
+
+  .player-finish > .finish-head {
+    grid-area: 1 / 1;
+    align-self: end;
+  }
+
+  .player-finish > .finish-actions {
+    grid-area: 2 / 1;
+    align-self: start;
+    margin-top: 0;
+  }
+
+  .player-finish > .brand-card,
+  .player-finish > .end-sheet-pager {
+    grid-area: 1 / 2;
+    align-self: end;
+    min-width: 0;
+  }
+
+  .player-finish > .finish-more {
+    grid-area: 2 / 2;
+    align-self: start;
+  }
+}
+
+/* With room to spare the page is one group in the middle, its buttons under what they are about. */
+@media (min-width: 600px) and (min-height: 700px) {
+  .player-finish .finish-actions {
+    margin-block: var(--space-2) auto;
+  }
 }
 
 /* ---- The mini player: the session bar's place and height, surface colored (Duet loop 4). -------- */
@@ -20526,10 +20744,6 @@ button.program-row {
 .routine-list .exercise-result {
   padding: 0 var(--space-4);
 }
-.program-finished {
-  margin-bottom: var(--space-5);
-}
-
 .program-finished-kicker {
   color: var(--brand-card-highlight);
   font-size: var(--text-sm);

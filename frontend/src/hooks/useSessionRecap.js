@@ -66,7 +66,12 @@ import { isWorkingSet } from '../utils/formulas';
 // whose real id has a successful-or-inflight delete against it, so the same fix closes the race in
 // both directions: a delete that outran `history`'s refetch, and a delete that outran eviction of
 // its target's original LOG_SET mutation from the cache.
-export function useSessionRecap(personId) {
+//
+// `unsaved`: LOG_SET variables not dispatched yet, for a card read before its sets are saved (useSessionEntries.js).
+// Neither source can hold them, so they are added on top.
+const NONE = [];
+
+export function useSessionRecap(personId, { unsaved = NONE } = {}) {
   const { session } = useLiveSession(personId);
   const { history } = useHistory(personId);
 
@@ -132,6 +137,13 @@ export function useSessionRecap(personId) {
 
   for (const [exerciseId, n] of pendingCounts) {
     countsByExercise.set(exerciseId, Math.max(countsByExercise.get(exerciseId) ?? 0, n));
+  }
+
+  const dispatched = new Set(logSetMutations.map(({ vars }) => vars?.tempId));
+  for (const set of unsaved) {
+    if (dispatched.has(set.tempId)) continue;
+    done.add(set.exerciseId);
+    if (!set.warmup) countsByExercise.set(set.exerciseId, (countsByExercise.get(set.exerciseId) ?? 0) + 1);
   }
 
   let setCount = 0;
