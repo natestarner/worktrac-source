@@ -36,3 +36,15 @@ it('still works for now on a device that can’t store it', () => {
   expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
   vi.restoreAllMocks();
 });
+
+it('goes back off and says so in a browser that doesn’t speak', async () => {
+  speak.mockResolvedValueOnce(false);
+  render(<SpokenSwitch help />);
+  fireEvent.click(screen.getByRole('switch'));
+  expect(await screen.findByText(/This browser didn’t speak/)).toBeInTheDocument();
+  expect(speaksSteps()).toBe(false);
+
+  fireEvent.click(screen.getByRole('switch'));
+  expect(screen.queryByText(/didn’t speak/)).toBeNull();
+  expect(screen.getByText(/Check your volume and silent mode/)).toBeInTheDocument();
+});
