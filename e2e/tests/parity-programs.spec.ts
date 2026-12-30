@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { forEachConnectivityMode } from './support/parity';
-import { call, endFirstWorkout, finishRoutine, householdWithProgram, programOnLog, SeededProgram } from './support/programs';
+import { call, endWorkoutWithNumbers, finishRoutine, householdWithProgram, programOnLog, SeededProgram } from './support/programs';
 import { openTrends } from './support/trends';
 
 // Doing a program (docs/architecture/programs.md): what's next, what counts, and how it ends are worked out on the
@@ -36,7 +36,7 @@ forEachConnectivityMode<SeededProgram>('the last workout of a program finishes i
     });
     const ask = await doNext(page, 'Zorp Strong', 'Push Day', 45);
     await expect(ask.locator('.brand-card')).not.toContainText('Program finished');
-    await endFirstWorkout(page);
+    await endWorkoutWithNumbers(page);
     await expect(programOnLog(page, 'Zorp Strong')).toContainText('1 of 2 done');
     // On the device, so what it came to can be worked out without a signal.
     await openTab(page, 'History', /\/app\/history$/);
@@ -54,7 +54,7 @@ forEachConnectivityMode<SeededProgram>('the last workout of a program finishes i
     await expect(card).toContainText('Program finished');
     await expect(card).toContainText('2 workouts in 1 week');
     await expect(card.getByRole('listitem')).toHaveText(/Barbell Bench Press45 .*50 lb/);
-    await ask.getByRole('button', { name: 'End workout' }).click();
+    await endWorkoutWithNumbers(page);
   },
 
   assert: async (page) => {
@@ -86,7 +86,7 @@ forEachConnectivityMode<SeededProgram>('the next workout counts from the Routine
   act: async (page) => {
     await page.getByRole('button', { name: 'Start Push Day' }).click();
     await finishRoutine(page);
-    await endFirstWorkout(page);
+    await endWorkoutWithNumbers(page);
   },
 
   assert: async (page) => {
@@ -158,9 +158,9 @@ forEachConnectivityMode<SeededProgram>('a program shows in History and Trends, i
       timesAround: 3,
     });
     await doNext(page, 'Zorp Strong', 'Push Day', 45);
-    await endFirstWorkout(page);
-    const ask = await doNext(page, 'Zorp Strong', 'Push Day', 50);
-    await ask.getByRole('button', { name: 'End workout' }).click();
+    await endWorkoutWithNumbers(page);
+    await doNext(page, 'Zorp Strong', 'Push Day', 50);
+    await endWorkoutWithNumbers(page);
     // Both on the device before any mode cuts the network.
     await openTab(page, 'History', /\/app\/history$/);
     await expect(page.locator('.history-group-label--program')).toHaveCount(2, { timeout: 15000 });
