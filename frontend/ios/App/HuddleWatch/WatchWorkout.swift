@@ -419,6 +419,19 @@ struct WatchWorkout: Codable {
             if sets > 0 { return "\(sets) \(sets == 1 ? "set" : "sets")" }
             return isCurrent ? "Now" : "Not started"
         }
+
+        var line: Line { Line(index: index, exerciseId: exerciseId) }
+
+        /// A tap on a finished exercise opens its sets and goes nowhere: with the numbers in the list, a tap on them
+        /// is to put one right, not to log another (Nate, 2026-12-30). The one they are on, and one not finished,
+        /// take them to its set as before; so does one with a check and no set of its own to show.
+        var opensSets: Bool { isDone && !isCurrent && !done.isEmpty }
+    }
+
+    /// A line of the workout's list, by where a tap on it goes.
+    struct Line: Hashable {
+        let index: Int?
+        let exerciseId: Int
     }
 
     struct Summary: Equatable {
@@ -492,6 +505,28 @@ struct WatchWorkout: Codable {
         }
         guard let routine = routine(id) else { return nil }
         return step(min(max(0, place.index), routine.steps.count - 1), of: routine, id)
+    }
+
+    /// The exercise of a line of the workout's list as it would be on screen, without going there, so its sets can be
+    /// put right from the list. Nil once the line is some other exercise's.
+    func step(at line: Line, _ id: Int) -> WatchPlan.Step? {
+        var there = self
+        there.go(line, for: id, now: 0)
+        guard let step = there.step(id), step.exerciseId == line.exerciseId else { return nil }
+        return step
+    }
+
+    /// What a set's screens work on: the line whose sets are open, and with none the exercise they are on.
+    func step(in line: Line?, _ id: Int) -> WatchPlan.Step? {
+        guard let line = line else { return step(id) }
+        return step(at: line, id)
+    }
+
+    /// The set they would log next at a line, as the button there will say it: "Log set 4", "Log set 2 of 3".
+    func nextSet(at line: Line, _ id: Int) -> (number: Int, of: Int?) {
+        var there = self
+        there.go(line, for: id, now: 0)
+        return (there.setNumber(id), there.goal(id))
     }
 
     /// One of the routine's steps as it is today, by the page's own rule (utils/stepAlternatives.js): the same step, and
@@ -1191,6 +1226,11 @@ struct WatchWorkout: Codable {
         places[id]?.movedAt = now
         places[id]?.changedAt = now
         tell(id)
+    }
+
+    /// To a line of the workout's list: the routine's step, or an exercise of their own.
+    mutating func go(_ line: Line, for id: Int, now: Double) {
+        if let index = line.index { go(to: index, for: id, now: now) } else { pick(line.exerciseId, for: id, now: now) }
     }
 
     /// A tap in a timed routine.

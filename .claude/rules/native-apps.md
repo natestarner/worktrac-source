@@ -134,7 +134,9 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
   iPhone. That is the exercise's own page. **The workout's list has every set of the workout under its exercise's
   name, oldest first** (`Row.done`, as the iPhone's list of today's): a step lists the sets its count is of, a set is
   never under another exercise's name, and what was done outside the routine's steps has lines of its own below
-  them. Today's sets in the plan say their `step` for that. **The Watch puts no exercise forward as "next"**, and the plan no longer says what followed one last time
+  them. Today's sets in the plan say their `step` for that. **A tap on a finished line that isn't the one they are
+  on opens its sets (`Row.opensSets`, `SetsView`) and moves nothing**; the edit, pad and delete screens then work on
+  that line's exercise (`Nav.line`, `WatchWorkout.step(in:)`), never on a second copy of those screens. **The Watch puts no exercise forward as "next"**, and the plan no longer says what followed one last time
   (Nate, 2026-12-30).
 - **A finish on the Watch is ended by `WatchFinish.jsx`**, which first reads the card an End on the iPhone shows
   (`useWorkoutCard`) and opens the end sheet on "Workout done". Native keeps the finish until that End is queued.
