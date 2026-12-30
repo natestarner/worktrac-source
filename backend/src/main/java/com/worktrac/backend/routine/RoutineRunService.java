@@ -176,6 +176,23 @@ public class RoutineRunService {
     }
 
     /**
+     * When this run began, as its device says, if its routine is a TIMED one the person can see; otherwise null.
+     * A timed routine's workout starts when the routine does, and one started on the Apple Watch sends no start
+     * (WorkoutSessionService#sessionForRoutineSet asks only when a set opens a workout). A self-paced routine's
+     * workout starts at its first set, on every device.
+     */
+    public Instant timedStart(Person person, LogSetRoutineRun ref) {
+        if (ref == null || ref.routineId() == null || ref.startedAt() == null) {
+            return null;
+        }
+        return routineRepository.findVisibleTo(ref.routineId(), person.getId(), person.getAccount().getId(),
+                        person.getAccount().isMembersSeeEveryone())
+                .filter(Routine::isTimed)
+                .map(routine -> ref.startedAt())
+                .orElse(null);
+    }
+
+    /**
      * Opens a timed routine's run when it STARTS (phase 5, POST .../sessions/live/start), tied to the
      * workout the start opened or joined, and names that workout's routine. Like {@link #attach}, every
      * doubt keeps the start and drops only the routine detail; a run already open (a replayed start, or

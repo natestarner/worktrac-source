@@ -28,7 +28,6 @@ import java.util.UUID;
 import java.util.stream.LongStream;
 import java.util.stream.StreamSupport;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -43,7 +42,6 @@ import com.worktrac.backend.explore.ExploreService;
 @AutoConfigureMockMvc
 class ProgramShareTest extends AbstractIntegrationTest {
 
-    private static final String TEST_KEY = "local-dev-only-e2e-test-key-do-not-use-elsewhere";
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
@@ -89,9 +87,6 @@ class ProgramShareTest extends AbstractIntegrationTest {
         JsonNode other = RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, franEmail, "Fran");
         fran = other.get("token").asText();
         franId = other.get("person").get("id").asLong();
-        for (String email : List.of(nateEmail, franEmail)) {
-            testSupport("/api/auth/test/early-access", "email", email, "feature", "programs", "enabled", "true");
-        }
         press = exercise("Zorp Press");
         row = exercise("Zorp Row");
         legs = routine("Legs", press, row);
@@ -180,9 +175,14 @@ class ProgramShareTest extends AbstractIntegrationTest {
     @DisplayName("a copy that can't be made leaves nothing behind")
     void addIsAllOrNothing() throws Exception {
         String code = share();
-        testSupport("/api/auth/test/early-access", "email", franEmail(), "feature", "programs", "enabled", "false");
-        send(HttpMethod.POST, fran, shared(code) + "/add", Map.of("personId", franId)).andExpect(status().isConflict());
-        assertThat(ok(send(HttpMethod.GET, fran, programs(franId), null))).isEmpty();
+        // As many programs as one person may have (QuotaProperties), so the copy is one too many.
+        long own = id(ok(send(HttpMethod.POST, fran, "/api/people/" + franId + "/routines",
+                Map.of("name", "Mine", "exercises", List.of(Map.of("exerciseId", libraryExercise()))))));
+        for (int i = 0; i < 20; i++) {
+            ok(send(HttpMethod.POST, fran, programs(franId), program("Mine " + i, 1, workout(1, own, null))));
+        }
+        send(HttpMethod.POST, fran, shared(code) + "/add", Map.of("personId", franId)).andExpect(status().isForbidden());
+        assertThat(texts(ok(send(HttpMethod.GET, fran, programs(franId), null)), "name")).hasSize(20).doesNotContain("Strong at Home");
     }
 
     // ── The creator's updates ───────────────────────────────────────────────────────────────
@@ -352,10 +352,6 @@ class ProgramShareTest extends AbstractIntegrationTest {
                 .filter(p -> p.get("id").equals(made.get("id"))).findFirst().orElseThrow();
     }
 
-    private String franEmail() {
-        return nateEmail.replace("-nate-", "-fran-");
-    }
-
     private long exercise(String name) throws Exception {
         return id(ok(send(HttpMethod.POST, nate, "/api/exercises", Map.of("name", name, "idempotencyKey", UUID.randomUUID().toString()))));
     }
@@ -424,14 +420,6 @@ class ProgramShareTest extends AbstractIntegrationTest {
 
     private JsonNode ok(ResultActions actions) throws Exception {
         return json(actions.andExpect(status().isOk()));
-    }
-
-    private void testSupport(String path, String... params) throws Exception {
-        MockHttpServletRequestBuilder call = post(path).header("X-E2E-Test-Key", TEST_KEY);
-        for (int i = 0; i < params.length; i += 2) {
-            call.param(params[i], params[i + 1]);
-        }
-        mockMvc.perform(call).andExpect(status().isNoContent());
     }
 
     private JsonNode json(ResultActions actions) throws Exception {

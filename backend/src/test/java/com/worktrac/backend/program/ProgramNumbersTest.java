@@ -77,7 +77,6 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
         nate = registered.get("person").get("id").asLong();
         sam = send(HttpMethod.POST, "/api/people", Map.of("name", "Sam")).get("id").asLong();
         testSupport("/api/auth/test/billing-plan", "email", email, "plan", "PLUS");
-        testSupport("/api/auth/test/early-access", "email", email, "feature", "programs", "enabled", "true");
         exercises = new ArrayList<>();
         send(HttpMethod.GET, "/api/exercises", null).forEach(e -> exercises.add(e.get("id").asLong()));
         JsonNode made = send(HttpMethod.POST, routines(nate), upper(target("135", 8, null, 3), target("95", 10, null, 3)));

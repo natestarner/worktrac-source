@@ -23,8 +23,10 @@ Full story, tests and rejected designs: `docs/architecture/log-screen.md`, from 
 lighter and the routine keeps them itself. "Last time" still shows them.
 
 **A set with a target in a self-paced routine starts at its target, always** (Nate, 2026-12-25), laid over
-the rule below by `formulas.js#prefillWithTarget`: a blank half, and sets past the last, fall through to
-it. It feeds `prefill`, so a typed number still wins. The Watch has the same rule (`WatchWorkout.draft`).
+the rule below by `formulas.js#prefillWithTarget`: a blank half falls through to it, and an extra set past the
+last starts at the last target (Nate, 2026-12-29). It feeds `prefill`, so a typed number still wins. The Watch has
+the same rule (`WatchWorkout.draft`), and asks for a weight nothing can fill in (`Draft.needsWeight`): no number,
+Log set off and reading "Enter a weight".
 
 `utils/formulas.js#computePrefillDraft`. The carry-forward never overrides the set-index walk.
 
@@ -35,7 +37,8 @@ it. It feeds `prefill`, so a typed number still wins. The Watch has the same rul
 - **What blank means depends on `load_type`** (from the CATALOG row, passed in as `loadType`):
   - `bodyweight`: blank shows **0** under "Added"; Log set is one tap.
   - `external` (default, and any unknown value): em dash, highlighted box, **Log set disabled and
-    reading "Enter a weight"**, with "Enter 0 for bodyweight" under it. That hint is text below Log
+    reading "Enter a weight"**, with a hint under it (`emptyWeightHint`: "Enter 0 for bodyweight", but not on
+    a machine, cable or dumbbells, and "Count the bar too" on a barbell). It is text below Log
     set, outside its `ReadOnlyWrap`, so nothing moves when it goes.
   - Only blank is affected (`needsWeight`). 0 still means bodyweight downstream; records never read
     the load type.

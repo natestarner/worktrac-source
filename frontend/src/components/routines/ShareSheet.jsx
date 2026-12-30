@@ -53,7 +53,7 @@ function RoutinePreview({ code }) {
   const { routine, exerciseById } = routineFromShared(shared);
   return (
     <SharePreview name={routine.name} sharedBy={shared.sharedBy}>
-      <RoutineSteps routine={routine} exerciseById={exerciseById} />
+      <RoutineSteps routine={routine} exerciseById={exerciseById} shared="routine" />
     </SharePreview>
   );
 }

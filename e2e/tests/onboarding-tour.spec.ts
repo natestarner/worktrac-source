@@ -39,7 +39,7 @@ const STEPS: Array<{ title: string; anchor: string }> = [
 ];
 
 async function dismissWelcomeAndSearch(page: Page) {
-  await page.getByRole('button', { name: 'Not now' }).click();
+  await page.getByRole('button', { name: 'Let’s go' }).click();
   await expect(page.getByRole('dialog', { name: 'Welcome to Huddle' })).toBeHidden();
 }
 
@@ -82,14 +82,14 @@ async function expectSpotlightContainsAnchor(page: Page, anchorSelector: string)
 }
 
 test.describe('Welcome modal', () => {
-  test('appears once on a fresh account, and Not now dismisses it for good', async ({ page, request }) => {
+  test('appears once on a fresh account, and Let’s go dismisses it for good', async ({ page, request }) => {
     await registerHousehold(page, request, 'Ellis', { keepWelcome: true });
 
     const modal = page.getByRole('dialog', { name: 'Welcome to Huddle' });
     await expect(modal).toBeVisible();
     await expect(page.getByText(/Help/)).toBeVisible(); // mentions it's replayable
 
-    await page.getByRole('button', { name: 'Not now' }).click();
+    await page.getByRole('button', { name: 'Let’s go' }).click();
     await expect(modal).toBeHidden();
 
     // Proves the flag was actually CLEARED, not merely that a component unmounted -- a reload
@@ -187,6 +187,7 @@ test.describe('The full walk at portrait phone', () => {
 // LAPTOP) lands in the same two-column middle row as a landscape phone, and why full-screen
 // desktop is the one case the app's single breakpoint MISSES.
 const GEOMETRY_VIEWPORTS = [
+  { name: 'smallest phone', width: 320, height: 568 },
   { name: 'landscape phone', width: 844, height: 390 },
   { name: 'laptop', width: 1440, height: 900 },
   { name: 'full-screen desktop', width: 1920, height: 1080 },
@@ -225,6 +226,9 @@ for (const viewport of GEOMETRY_VIEWPORTS) {
               const sessionBar = await page.locator('.session-bar').boundingBox();
               if (sessionBar && boxesOverlap(card, sessionBar)) return 'overlaps session bar';
             }
+            // The point of a step is what it points at: the card may touch the hole's padding, never the thing.
+            const anchor = await page.locator(STEPS[i].anchor).first().boundingBox();
+            if (anchor && boxesOverlap(card, anchor)) return 'covers what it explains';
             return 'ok';
           })
           .toBe('ok');

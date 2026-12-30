@@ -1,9 +1,8 @@
 import { PLUS_BENEFITS } from './planCopy';
 
-// A tier's benefits as a ticked list: the billing screen's plan cards and the welcome after a
-// checkout (PlusCelebration) draw the SAME list, from planCopy, so the screen someone paid on and
-// the moment they arrive cannot describe the tier differently. Moved out of BillingTab for the
-// second caller (TestFlight 1.4, 2026-11-25: the welcome named three unlocks in a sentence).
+// A tier's benefits as a ticked list, on the billing screen's plan cards. The moment after a checkout
+// (PlusCelebration) draws four of the same ones as tiles and names the rest, by their ids in planCopy,
+// so the screen someone paid on and the moment they arrive cannot describe the tier differently.
 //
 // Deliberately the same treatment as the marketing site's pricing card -- an accent tick per
 // benefit -- so the page someone read before signing up and the screen they upgrade on feel like
@@ -31,13 +30,14 @@ function BenefitCheck() {
   );
 }
 
-export default function BenefitList({ benefits = PLUS_BENEFITS, style }) {
+// `first` is the benefit somebody came for (PlusLock's `feature`): it leads the list, in bold.
+export default function BenefitList({ benefits = PLUS_BENEFITS, style, first }) {
   return (
     <ul style={{ ...benefitListStyle, ...style }}>
-      {benefits.map((benefit) => (
+      {[...benefits].sort((a, b) => (b.id === first) - (a.id === first)).map((benefit) => (
         <li key={benefit.id} style={benefitItemStyle}>
           <BenefitCheck />
-          <span>{benefit.label}</span>
+          <span style={benefit.id === first ? { fontWeight: 700 } : undefined}>{benefit.label}</span>
         </li>
       ))}
     </ul>

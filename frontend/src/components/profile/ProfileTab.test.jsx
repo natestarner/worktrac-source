@@ -49,7 +49,7 @@ describe('ProfileTab', () => {
     });
   });
 
-  it('shows the primary account holder, household name, and email', () => {
+  it('shows the account owner, household name, and email', () => {
     render(<ProfileTab />);
 
     expect(screen.getByText("The Starners' household")).toBeInTheDocument();
@@ -154,13 +154,13 @@ describe('ProfileTab', () => {
       });
     });
 
-    // "Account holder" over the member's OWN email describes somebody else -- the bug this variant
+    // "Account owner" over the member's OWN email describes somebody else -- the bug this variant
     // exists to fix.
-    it("shows their own identity, not the account holder's", () => {
+    it("shows their own identity, not the account owner's", () => {
       render(<ProfileTab />);
 
       expect(screen.getByText('You')).toBeInTheDocument();
-      expect(screen.queryByText('Account holder')).not.toBeInTheDocument();
+      expect(screen.queryByText('Account owner')).not.toBeInTheDocument();
       expect(screen.getByText('Samuel')).toBeInTheDocument();
       expect(screen.getByText('sam@example.com')).toBeInTheDocument();
     });
@@ -195,7 +195,7 @@ describe('ProfileTab', () => {
     });
   });
 
-  // A MANAGER: manages people (adds, renames) but is not the account holder, may not edit the
+  // A MANAGER: manages people (adds, renames) but is not the account owner, may not edit the
   // owner's own person, remove anyone, or delete the account.
   describe('as a trusted member', () => {
     beforeEach(() => {
@@ -217,9 +217,8 @@ describe('ProfileTab', () => {
     it('shows their own identity and role, and who owns the household', () => {
       render(<ProfileTab />);
       expect(screen.getByText('You')).toBeInTheDocument();
-      expect(screen.queryByText('Account holder')).not.toBeInTheDocument();
-      expect(screen.getByText('Trusted member')).toBeInTheDocument();
       expect(screen.queryByText('Account owner')).not.toBeInTheDocument();
+      expect(screen.getByText('Trusted member')).toBeInTheDocument();
       expect(screen.getByText(/They cannot see or set your password/)).toBeInTheDocument();
     });
 

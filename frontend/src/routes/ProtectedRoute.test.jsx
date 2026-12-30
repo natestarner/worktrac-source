@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ProtectedRoute from './ProtectedRoute';
+import { keepPendingSignUp } from '../lib/pendingSignUp';
 import { useAuth } from '../context/AuthContext';
 import { useAppState } from '../context/AppStateContext';
 
@@ -21,6 +22,7 @@ function renderRoute(entry = '/app/log') {
         </Route>
         <Route path="/login" element={<div data-testid="login" />} />
         <Route path="/welcome" element={<div data-testid="welcome" />} />
+        <Route path="/confirm-email" element={<div data-testid="code" />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -55,6 +57,26 @@ describe('ProtectedRoute', () => {
     useAuth.mockReturnValue({ status: 'authenticated', bootStalled: false });
     renderRoute();
     expect(screen.getByTestId('tab')).toBeInTheDocument();
+  });
+
+  // The skeleton's tabs are not the app's: swapped between a finger going down and coming up, the tap on a tab
+  // did nothing (2.5's last full run).
+  it('keeps the skeleton until a tap that began on it is over', () => {
+    vi.useFakeTimers();
+    try {
+      useAuth.mockReturnValue({ status: 'loading', bootStalled: false });
+      const { rerender } = render(<MemoryRouter><ProtectedRoute /></MemoryRouter>);
+      fireEvent.pointerDown(screen.getByTestId('skeleton'));
+      useAuth.mockReturnValue({ status: 'authenticated', bootStalled: false });
+      rerender(<MemoryRouter><ProtectedRoute /></MemoryRouter>);
+      expect(screen.getByTestId('skeleton')).toBeInTheDocument();
+      fireEvent.pointerUp(window);
+      expect(screen.getByTestId('skeleton')).toBeInTheDocument(); // the click comes after this
+      act(() => vi.advanceTimersByTime(400));
+      expect(screen.queryByTestId('skeleton')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // The welcome screen (Nate, 2026-12-27) is for a device nobody has signed in on, opened on its own.
@@ -114,5 +136,22 @@ describe('ProtectedRoute', () => {
     );
 
     expect(screen.getByTestId('tab')).toBeInTheDocument();
+  });
+
+  // A phone short of memory closes the app while the person is in their mail for the code.
+  describe('a sign-up still waiting for its emailed code', () => {
+    beforeEach(() => useAuth.mockReturnValue({ status: 'unauthenticated', bootStalled: false }));
+
+    it('comes back to where the code goes', () => {
+      keepPendingSignUp({ email: 'alex@example.com' });
+      renderRoute();
+      expect(screen.getByTestId('code')).toBeInTheDocument();
+    });
+
+    it('never stands in the way of somebody following a link', () => {
+      keepPendingSignUp({ email: 'alex@example.com' });
+      renderRoute('/app/follow/abcdefghijkl');
+      expect(screen.queryByTestId('code')).not.toBeInTheDocument();
+    });
   });
 });

@@ -40,7 +40,8 @@ export default function SessionBar() {
   const saveAsRoutine = useSaveAsRoutine(activePersonId);
   const { session, refetch: refetchLiveSession } = useLiveSession(activePersonId);
   // The end-workout sheet: `{ personId, ended, routine }` while it is open, or null. `ended` flips
-  // at the End tap, after which the sheet outlives the bar it was opened from. In UIContext so the
+  // at the End tap, after which the sheet outlives the bar it was opened from. A workout finished on the
+  // Apple Watch opens it already ended, with the card captured there as `done` (watch/WatchFinish.jsx). In UIContext so the
   // routine card (LogTab) can open the same sheet as its routine question; it is still rendered,
   // and everything after it still handled, here.
   const { restTimers, showToast, endSheet, setEndSheet } = useUI();
@@ -136,7 +137,7 @@ export default function SessionBar() {
   // Everything that used to happen at the End tap and would land ON the sheet happens as it closes
   // after the End: the App Store rating ask, and the forced update, which reloads the page -- at the
   // tap it took the sheet with it. Every exit after the End (End itself when nothing is asked, the
-  // X, Escape, "Just me", the add-person dialog) is this one callback.
+  // X, Escape, Done, the add-person dialog) is this one callback.
   //
   // "End and save as a routine" goes on to the builder instead, so neither may land on top of it. The rating ask
   // is missed, which costs nothing (reviewPrompt.js); the update has its next chance at the next screen.
@@ -172,8 +173,8 @@ export default function SessionBar() {
       personId={endSheet.personId}
       sessionId={session?.id ?? null}
       routine={endSheet.routine}
-      alsoEnds={endSheet.alsoEnds}
       canEndWorkout={visible || !!endSheet.ended}
+      ended={endSheet.done ?? null}
       onCancel={() => setEndSheet(null)}
       onEndRoutineOnly={handleEndRoutineOnly}
       onEnded={handleEnded}

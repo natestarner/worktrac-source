@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { registerHousehold, setEarlyAccess } from './support/auth';
+import { registerHousehold } from './support/auth';
 import { forEachConnectivityMode } from './support/parity';
 import { call, householdWithProgram, programOnLog, signedIn, type SeededProgram } from './support/programs';
 
@@ -18,9 +18,7 @@ interface Shared {
 
 // Fran on this page, and Pat's program, two weeks done twice, shared from another device.
 async function patShares(page: Page, request: Parameters<typeof signedIn>[1]): Promise<{ pat: SeededProgram; code: string }> {
-  const email = await registerHousehold(page, request, 'Fran');
-  await setEarlyAccess(request, email, 'programs');
-  await page.reload();
+  await registerHousehold(page, request, 'Fran');
   const device = await page.context().browser()!.newContext({ baseURL: new URL(page.url()).origin });
   const sharer = await device.newPage();
   const pat = await householdWithProgram(sharer, request, 'Pat', {
@@ -76,7 +74,7 @@ forEachConnectivityMode<Shared>('a shared program opened once reads the same in 
   async assert(page, _state, { mode }) {
     await expect(page.getByRole('heading', { name: NAME })).toBeVisible();
     await expect(page.getByText('Shared by Pat', { exact: true })).toBeVisible();
-    await expect(page.getByText(/4\sweeks/)).toBeVisible();
+    await expect(page.getByText(/^4\sweeks/)).toBeVisible();
     await expect(page.getByText("This link isn't active")).toHaveCount(0);
     // Off only where the app knows it is offline (useOnlineStatus: never lie-fi), and it says why.
     const offline = mode === 'hard-offline' || mode === 'pinned-offline';

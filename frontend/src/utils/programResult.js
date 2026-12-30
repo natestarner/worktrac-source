@@ -13,9 +13,9 @@ const WEEK_MS = 7 * 24 * HOUR_MS;
 const SAME_WORKOUT_MS = 12 * HOUR_MS;
 const MAX_LIFTS = 3;
 
-// The program as it stands once `run` counts, or null when this run doesn't finish it. The queued entry carries the
-// run's key, so it is the same answer before and after it is recorded (lib/programEntries.js).
-export function finishedBy(program, run, now = new Date()) {
+// The program as it stands once `run` counts, or null when the run isn't one of its workouts. The queued entry
+// carries the run's key, so it is the same answer before and after it is recorded (lib/programEntries.js).
+export function planAfter(program, run, now = new Date()) {
   if (!program?.mine || !run?.program) return null;
   const { lap, week, workoutId } = run.program;
   const entries = program.mine.entries.some((e) => e.key === run.key)
@@ -24,8 +24,7 @@ export function finishedBy(program, run, now = new Date()) {
         ...program.mine.entries,
         { key: run.key, kind: ENTRY.DONE, lap, week, workoutId, routineName: run.routineName ?? null, happenedAt: now.toISOString() },
       ];
-  const plan = planOf({ ...program, mine: { ...program.mine, entries } });
-  return plan.finished ? plan : null;
+  return planOf({ ...program, mine: { ...program.mine, entries } });
 }
 
 // Every finished workout of the program, oldest first, with the sets done in it (`time`, routineTrends.js) where

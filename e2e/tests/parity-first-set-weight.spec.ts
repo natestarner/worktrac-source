@@ -7,7 +7,7 @@ import { forEachConnectivityMode } from './support/parity';
 // lie-fi / hard-offline / pinned-offline from one assertion body (decided 2026-11-24).
 //
 //   - Weight & reps (the library's Barbell Back Squat): the box is empty, "Log set" is disabled and
-//     reads "Enter a weight", "Enter 0 for bodyweight" sits under it, and a typed 0 logs it.
+//     reads "Enter a weight", "Count the bar too" sits under it (a barbell; elsewhere "Enter 0 for bodyweight"), and a typed 0 logs it.
 //   - Bodyweight (the library's Pull-up): the box is "Added (lb)", starts at 0, one tap to log.
 //
 // Nothing here may touch the network: the load type rides on the cached exercise catalog. Before
@@ -40,11 +40,11 @@ forEachConnectivityMode<void>('a first set asks for a weight only where one is e
     const enter = page.getByRole('button', { name: 'Enter a weight' });
     await expect(enter).toBeDisabled();
     await expect(page.getByRole('textbox', { name: 'Weight (lb)' })).toHaveValue('');
-    await expect(page.getByText('Enter 0 for bodyweight', { exact: true })).toBeVisible();
+    await expect(page.getByText('Count the bar too', { exact: true })).toBeVisible();
     await page.getByRole('textbox', { name: 'Weight (lb)' }).fill('0');
     await page.getByRole('textbox', { name: 'Weight (lb)' }).press('Enter');
     await expect(page.getByRole('textbox', { name: 'Weight (lb)' })).toHaveValue('0');
-    await expect(page.getByText('Enter 0 for bodyweight', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Count the bar too', { exact: true })).toHaveCount(0);
     await tapLogSet(page);
     await dismissPrCelebration(page);
     await expect(setRow(page, 1)).toBeVisible();

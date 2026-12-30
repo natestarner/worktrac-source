@@ -13,17 +13,17 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { routinesAnswer } from '../../test/mockRoutines';
 import { useRoutineStart } from './useRoutineStart';
 import { useOpenBuilder } from './useOpenBuilder';
-import { removeRoutine } from '../../api/routines';
+import { removeRoutine, updateRoutine } from '../../api/routines';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
-vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
+vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn(), refreshRoutineLists: vi.fn(() => Promise.resolve()) }));
 vi.mock('./useRoutineStart', () => ({ useRoutineStart: vi.fn() }));
 const ui = vi.hoisted(() => ({ showToast: vi.fn(), openConfirm: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: () => ui }));
-vi.mock('../../api/routines', async (importOriginal) => ({ ...(await importOriginal()), removeRoutine: vi.fn() }));
+vi.mock('../../api/routines', async (importOriginal) => ({ ...(await importOriginal()), removeRoutine: vi.fn(), updateRoutine: vi.fn() }));
 vi.mock('./ShareSheet', () => ({ default: ({ routine }) => <p>{`Sharing ${routine.name}`}</p> }));
 vi.mock('./useOpenBuilder', () => ({ useOpenBuilder: vi.fn() }));
 let mockTimedPlay = null;
@@ -128,6 +128,53 @@ describe('RoutinePage', () => {
     useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...strongman, canShare: true }], loading: false, isFetching: false, updatedAt: 1 }));
     renderPage(7);
     expect(screen.getByRole('button', { name: 'Share' })).toBeDisabled();
+  });
+
+  // Nate, 2026-12-29 ("This feels great"): one line right after adding, and nowhere else.
+  describe('right after adding one', () => {
+    const household = { account: { earlyAccess: ['family_routines'] }, people: [{ id: 7, name: 'Nate' }, { id: 8, name: 'Max' }] };
+    const added = (routine = {}, state = { justAdded: true }) => {
+      useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...strongman, ...routine }], loading: false, isFetching: false, updatedAt: 1 }));
+      return renderPage(7, state);
+    };
+    beforeEach(() => useAuth.mockReturnValue(household));
+
+    it('offers to share it with the family in one tap, and to undo that', async () => {
+      const { unmount } = added();
+      expect(screen.getByText('Doing it together?')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Share with family' }));
+      await waitFor(() => expect(updateRoutine).toHaveBeenCalledTimes(1));
+      const [personId, routineId, request] = updateRoutine.mock.calls[0];
+      expect([personId, routineId, request.family, request.name]).toEqual([7, 7, true, 'Strongman Odds']);
+      // The same steps, by their ids: only who has it changes.
+      expect(request.exercises.map((e) => e.id)).toEqual([71, 72, 73, 74, 75]);
+      unmount();
+
+      added({ family: true });
+      expect(screen.getByText('On everyone’s list')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(updateRoutine).toHaveBeenCalledTimes(2));
+      expect(updateRoutine.mock.calls[1][2].family).toBe(false);
+    });
+
+    it('says "group" on a Pro account', () => {
+      useAuth.mockReturnValue({ ...household, account: { ...household.account, vocab: { group: 'group' } } });
+      added();
+      expect(screen.getByRole('button', { name: 'Share with group' })).toBeInTheDocument();
+    });
+
+    it.each([
+      ['opened any other way', {}, null, household],
+      ['somebody else manages it', { editable: false }, undefined, household],
+      ['on your own', {}, undefined, { ...household, people: [{ id: 7, name: 'Nate' }] }],
+      ['clients can’t see each other', {}, undefined, { ...household, account: { ...household.account, membersSeeEveryone: false } }],
+      ['family routines aren’t on', {}, undefined, { ...household, account: {} }],
+    ])('is not there when %s', (_, routine, state, auth) => {
+      useAuth.mockReturnValue(auth);
+      added(routine, state);
+      expect(screen.getByRole('heading', { name: 'Strongman Odds' })).toBeInTheDocument();
+      expect(screen.queryByText('Doing it together?')).toBeNull();
+    });
   });
 
   it('shows the first four exercises in the strip, as initials where there is no drawing', () => {

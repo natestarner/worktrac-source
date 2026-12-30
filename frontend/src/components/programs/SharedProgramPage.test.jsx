@@ -127,6 +127,20 @@ describe('SharedProgramPage', () => {
     expect(where()).toBe(`/app/shared/program/${CODE}`);
   });
 
+  // Nate, 2026-12-30: under the exercise's name alone, nobody could tell what the list was.
+  it('says a step\'s alternatives are alternatives, and when one can be chosen', () => {
+    const push = routine('Push', 'Superman');
+    push.exercises[0].alternatives = [{ exerciseName: 'Bird Dog', trackingType: 'strength', imageKey: null, note: 'Easier on the back' }];
+    useSharedProgram.mockReturnValue(read({ program: { ...STRONG, routines: [push, STRONG.routines[1]] } }));
+    renderAt(`/app/shared/program/${CODE}?workout=0`);
+    expect(screen.getByText('1 exercise has alternatives. Choose yours once the program is saved.')).toBeInTheDocument();
+    press(/or Bird Dog/);
+    const sheet = within(screen.getByRole('dialog', { name: 'Alternatives to Superman' }));
+    expect(sheet.getByText('Add the program, then choose the one you do.')).toBeInTheDocument();
+    expect(sheet.getAllByRole('listitem')).toHaveLength(1);
+    expect(sheet.getByText('Bird Dog')).toBeInTheDocument();
+  });
+
   it('opens every workout to look at, and comes back to the week it was on', () => {
     renderAt(`/app/shared/program/${CODE}`);
     press(/^Week 2/);
@@ -183,7 +197,7 @@ describe('SharedProgramPage', () => {
     await waitFor(() => expect(selectPerson).toHaveBeenCalledWith(8));
     expect(addSharedProgram).toHaveBeenCalledWith(CODE, 8);
     expect(setLastTab).toHaveBeenCalledWith('/app/routines/program/31');
-    expect(screen.getByRole('status')).toHaveTextContent("Opening Sam's program");
+    await waitFor(() => expect(where()).toBe('/app/routines/program/31'));
   });
 
   it('opens the copy when it was added but would not start, and says why', async () => {

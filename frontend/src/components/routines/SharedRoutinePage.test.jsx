@@ -12,6 +12,8 @@ import { useSharedRoutine } from '../../hooks/useSharedRoutine';
 import { useRoutines } from '../../hooks/useRoutines';
 import { routinesAnswer } from '../../test/mockRoutines';
 import { addSharedRoutine } from '../../api/shared';
+import { updateRoutine } from '../../api/routines';
+import { markOnboardingPending, isOnboardingPending } from '../../lib/onboardingPending';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
@@ -21,9 +23,22 @@ vi.mock('../../hooks/useOnlineStatus', () => ({ useOnlineStatus: vi.fn() }));
 vi.mock('../../hooks/useSharedRoutine', () => ({ useSharedRoutine: vi.fn() }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn(), refreshRoutineLists: vi.fn(async () => {}) }));
 vi.mock('../../hooks/useGatedMutation', () => ({
-  useGatedMutation: () => ({ pending: false, run: (fn) => async (...args) => fn(...args) }),
+  useGatedMutation: () => ({ pending: false, online: useOnlineStatus(), run: (fn) => async (...args) => fn(...args) }),
 }));
 vi.mock('../../api/shared', () => ({ addSharedRoutine: vi.fn() }));
+vi.mock('../../api/routines', () => ({ updateRoutine: vi.fn() }));
+// The start itself, with its warnings and "Who's doing this?", is useRoutineStart.test.jsx's. Here `doing` is who
+// was ticked, and `begun` the routine it was handed to begin (null: nothing begins).
+let doing;
+let begun;
+vi.mock('./useRoutineStart', () => ({
+  useRoutineStart: () => ({
+    startNew: async (routine, save) => {
+      begun = await save(doing);
+    },
+    whoSheet: null,
+  }),
+}));
 
 // A shared routine's page (Duet loop 2): the link people are sent (/r/:code) and the same page in the
 // app (/app/shared/:code).
@@ -41,8 +56,6 @@ const PUSH = {
 };
 
 let showToast;
-let selectPerson;
-let setLastTab;
 
 function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
@@ -70,10 +83,10 @@ describe('SharedRoutinePage', () => {
     vi.clearAllMocks();
     sessionStorage.clear();
     showToast = vi.fn();
-    selectPerson = vi.fn();
-    setLastTab = vi.fn();
+    doing = [7];
+    begun = undefined;
     useAuth.mockReturnValue({ status: 'authenticated', people: [{ id: 7, name: 'Fran' }], account: {} });
-    useAppState.mockReturnValue({ activePersonId: 7, selectPerson, setLastTab });
+    useAppState.mockReturnValue({ activePersonId: 7 });
     useUI.mockReturnValue({ showToast });
     useAccountAccess.mockReturnValue({ selfPersonId: 7, canWritePerson: () => true });
     useOnlineStatus.mockReturnValue(true);
@@ -92,6 +105,15 @@ describe('SharedRoutinePage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add this routine' }));
       expect(screen.getByTestId('where')).toHaveTextContent('/register');
       expect(sessionStorage.getItem('huddle-after-sign-in')).toBe('/r/AbCdE12345');
+    });
+
+    it('says what Huddle runs by the kind of routine it is', () => {
+      const { unmount } = renderAt('/r/AbCdE12345');
+      expect(screen.getByText(/run routines like this one/)).toBeInTheDocument();
+      unmount();
+      useSharedRoutine.mockReturnValue(read({ routine: { ...PUSH, routineType: 'timed' } }));
+      renderAt('/r/AbCdE12345');
+      expect(screen.getByText(/run timed routines like this one/)).toBeInTheDocument();
     });
 
     it('can be reported by email, naming the link', () => {
@@ -146,35 +168,136 @@ describe('SharedRoutinePage', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/app/shared/AbCdE12345');
   });
 
-  it('Add makes the copy, says so and opens it', async () => {
+  // Nate, 2026-12-30: a ready-made workout's button is Start, which saves it too, with adding it for later under it.
+  it('Start saves the copy and begins it, leaving its own page to come back to', async () => {
+    let answer;
+    addSharedRoutine.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    renderAt('/app/shared/AbCdE12345');
+    const start = screen.getByRole('button', { name: "Start Pat's Push Day" });
+    expect(start).toHaveTextContent(/^Start$/);
+    fireEvent.click(start);
+    expect(await screen.findByRole('button', { name: "Starting Pat's Push Day" })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add it for later' })).toBeDisabled();
+    answer({ alreadyHad: false, routine: { id: 22, name: "Pat's Push Day", exercises: [] } });
+    await waitFor(() => expect(begun).toMatchObject({ id: 22 }));
+    expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 7);
+    expect(updateRoutine).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith("Saved Pat's Push Day to your routines");
+    expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/22');
+  });
+
+  it('starting it answers the welcome a new account from a link still has waiting', async () => {
+    useAuth.mockReturnValue({ status: 'authenticated', people: [{ id: 7, name: 'Fran' }], account: { id: 42 } });
+    markOnboardingPending(42);
+    addSharedRoutine.mockResolvedValue({ alreadyHad: false, routine: { id: 22, exercises: [] } });
+    renderAt('/app/shared/AbCdE12345');
+    fireEvent.click(screen.getByRole('button', { name: /^Start / }));
+    await waitFor(() => expect(begun).toMatchObject({ id: 22 }));
+    expect(isOnboardingPending(42)).toBe(false);
+  });
+
+  it('starting one already in the list begins that one, and says nothing was saved', async () => {
+    addSharedRoutine.mockResolvedValue({ alreadyHad: true, routine: { id: 22, exercises: [] } });
+    renderAt('/app/shared/AbCdE12345');
+    fireEvent.click(screen.getByRole('button', { name: /^Start / }));
+    await waitFor(() => expect(begun).toMatchObject({ id: 22 }));
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  describe('together', () => {
+    const PAIR = { status: 'authenticated', people: [{ id: 7, name: 'Fran' }, { id: 8, name: 'Sam' }], account: {} };
+    const COPY = { id: 30, name: "Pat's Push Day", family: false, exercises: [] };
+    beforeEach(() => {
+      useAuth.mockReturnValue(PAIR);
+      addSharedRoutine.mockResolvedValue({ alreadyHad: false, routine: COPY });
+    });
+
+    // Nate, 2026-12-30: "together: tap Start, tick who's in, go".
+    it('ticking somebody else puts it on everyone’s list', async () => {
+      doing = [7, 8];
+      updateRoutine.mockResolvedValue({ ...COPY, family: true });
+      renderAt('/app/shared/AbCdE12345');
+      fireEvent.click(screen.getByRole('button', { name: /^Start / }));
+      await waitFor(() => expect(begun).toMatchObject({ id: 30, family: true }));
+      expect(addSharedRoutine).toHaveBeenCalledTimes(1);
+      expect(updateRoutine).toHaveBeenCalledWith(7, 30, expect.objectContaining({ family: true }));
+      expect(showToast).toHaveBeenCalledWith("Saved Pat's Push Day to everyone’s routines");
+    });
+
+    it('begins nothing when it could not be put on everyone’s list, and opens the copy it did save', async () => {
+      doing = [7, 8];
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      updateRoutine.mockRejectedValue(new Error('down'));
+      renderAt('/app/shared/AbCdE12345');
+      fireEvent.click(screen.getByRole('button', { name: /^Start / }));
+      await waitFor(() => expect(begun).toBeNull());
+      expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/30');
+      expect(showToast).toHaveBeenCalledWith(expect.stringContaining("isn't on everyone's list yet"), { tone: 'error' });
+    });
+
+    it('for one other person it is saved to theirs alone, on their Log page', async () => {
+      doing = [8];
+      renderAt('/app/shared/AbCdE12345');
+      fireEvent.click(screen.getByRole('button', { name: /^Start / }));
+      await waitFor(() => expect(begun).toMatchObject({ id: 30 }));
+      expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 8);
+      expect(updateRoutine).not.toHaveBeenCalled();
+      expect(showToast).toHaveBeenCalledWith("Saved Pat's Push Day to Sam’s routines");
+      expect(screen.getByTestId('where')).toHaveTextContent('/app/log');
+    });
+  });
+
+  it('left while it was being saved, it begins nothing', async () => {
+    let answer;
+    addSharedRoutine.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const page = renderAt('/app/shared/AbCdE12345');
+    fireEvent.click(screen.getByRole('button', { name: /^Start / }));
+    await waitFor(() => expect(addSharedRoutine).toHaveBeenCalled());
+    page.unmount();
+    answer({ routine: { id: 90, name: "Pat's Push Day", exercises: [] }, alreadyHad: false });
+    await waitFor(() => expect(begun).toBeNull());
+    expect(showToast).toHaveBeenCalledWith("Saved Pat's Push Day to your routines");
+  });
+
+  it('Add it for later makes the copy, says so and opens it, and starts nothing', async () => {
     addSharedRoutine.mockResolvedValue({ alreadyHad: false, routine: { id: 22, name: "Pat's Push Day" } });
     renderAt('/app/shared/AbCdE12345');
-    fireEvent.click(screen.getByRole('button', { name: "Add Pat's Push Day" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add it for later' }));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/22'));
     expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 7);
     expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to your routines");
+    expect(begun).toBeUndefined();
   });
 
-  it('a second Add says it is already there', async () => {
+  it('adding a second time says it is already there', async () => {
     addSharedRoutine.mockResolvedValue({ alreadyHad: true, routine: { id: 22, name: "Pat's Push Day" } });
     renderAt('/app/shared/AbCdE12345');
-    fireEvent.click(screen.getByRole('button', { name: "Add Pat's Push Day" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add it for later' }));
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Already in your routines'));
   });
 
-  it('asks who for when the login can add for several people, and opens that person\'s copy', async () => {
-    useAuth.mockReturnValue({ status: 'authenticated', people: [{ id: 7, name: 'Fran' }, { id: 8, name: 'Sam' }] });
+  // Nate, 2026-12-29: "why do we need a 'who is it for'? Wouldn't it automatically be associated to the person pill
+  // that is selected?"
+  it('adding for later goes to whoever is selected at the top, said on the button, with no question', async () => {
+    useAuth.mockReturnValue({ status: 'authenticated', people: [{ id: 7, name: 'Fran' }, { id: 8, name: 'Sam' }], account: {} });
+    useAppState.mockReturnValue({ activePersonId: 8 });
     addSharedRoutine.mockResolvedValue({ alreadyHad: false, routine: { id: 30, name: "Pat's Push Day" } });
     renderAt('/app/shared/AbCdE12345');
-    const add = screen.getByRole('button', { name: "Add Pat's Push Day" });
-    // "Add to routines" in every household; the person is asked after the tap (Duet loop 5, N11).
-    expect(add).toHaveTextContent(/^Add to routines$/);
+    const add = screen.getByRole('button', { name: 'Add to Sam’s routines' });
     fireEvent.click(add);
-    fireEvent.click(screen.getByRole('button', { name: 'Sam' }));
-    await waitFor(() => expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 8));
-    await waitFor(() => expect(selectPerson).toHaveBeenCalledWith(8));
-    expect(setLastTab).toHaveBeenCalledWith('/app/routines/30');
-    expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Sam's routines");
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/30'));
+    expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 8);
+    expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Sam’s routines");
+  });
+
+  it('shows a lock, not Start, for somebody this login can only look at', () => {
+    useAuth.mockReturnValue({ status: 'authenticated', people: [{ id: 7, name: 'Fran' }, { id: 8, name: 'Sam' }], account: {} });
+    useAppState.mockReturnValue({ activePersonId: 8 });
+    useAccountAccess.mockReturnValue({ selfPersonId: 7, canWritePerson: (id) => id === 7 });
+    renderAt('/app/shared/AbCdE12345');
+    expect(screen.getByText('You can only look at Sam’s routines')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Start|Add)/ })).toBeNull();
   });
 
   it('signed in, reporting it opens Contact us', () => {
@@ -187,20 +310,19 @@ describe('SharedRoutinePage', () => {
     let answer;
     addSharedRoutine.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
     const page = renderAt('/app/shared/AbCdE12345');
-    fireEvent.click(screen.getByRole('button', { name: /^Add / }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add it for later' }));
     await waitFor(() => expect(addSharedRoutine).toHaveBeenCalledWith('AbCdE12345', 7));
     page.unmount(); // the next person was tapped, and their last tab opened
     answer({ routine: { id: 90, name: "Pat's Push Day" }, alreadyHad: false });
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Fran's routines"));
-    expect(selectPerson).not.toHaveBeenCalled();
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith("Added Pat's Push Day to Fran’s routines"));
   });
 
-  it('your own link offers Open, not Add', () => {
+  it('your own link offers Open, not Start', () => {
     useRoutines.mockReturnValue(routinesAnswer({ routines: [{ id: 5, name: "Pat's Push Day", shareCode: 'AbCdE12345' }] }));
     renderAt('/app/shared/AbCdE12345');
     expect(screen.getByText('This is your routine.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Report this routine' })).toBeNull();
-    expect(screen.queryByRole('button', { name: "Add Pat's Push Day" })).toBeNull();
+    expect(screen.queryByRole('button', { name: "Start Pat's Push Day" })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(screen.getByTestId('where')).toHaveTextContent('/app/routines/5');
   });
@@ -209,13 +331,14 @@ describe('SharedRoutinePage', () => {
     useRoutines.mockReturnValue(routinesAnswer({ routines: [{ id: 22, name: "Pat's Push Day", sourceName: 'Pat' }] }));
     renderAt('/app/shared/AbCdE12345');
     expect(screen.getByText('In your routines.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: "Add Pat's Push Day" })).toBeNull();
+    expect(screen.queryByRole('button', { name: "Start Pat's Push Day" })).toBeNull();
   });
 
-  it('offline, Add is off and says why in words, not a tooltip', () => {
+  it('offline, Start is off and says why in words, not a tooltip', () => {
     useOnlineStatus.mockReturnValue(false);
     renderAt('/app/shared/AbCdE12345');
-    expect(screen.getByRole('button', { name: "Add Pat's Push Day" })).toBeDisabled();
-    expect(screen.getByText('Adding a routine needs a connection.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: "Start Pat's Push Day" })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Add it for later' })).toBeNull();
+    expect(screen.getByText('Saving a routine needs a connection.')).toBeInTheDocument();
   });
 });

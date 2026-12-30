@@ -58,7 +58,7 @@ test('a finished routine is counted, named in History and on its own page', asyn
   // any workout.
   const done = page.getByRole('dialog', { name: 'Workout done' });
   await expect(done.getByText('Who else trains with you?')).toBeVisible();
-  await done.getByRole('button', { name: 'Just me' }).click();
+  await done.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(workoutBar(page)).toHaveCount(0);
 
@@ -93,7 +93,7 @@ test('a finished routine is counted, named in History and on its own page', asyn
 
   await routinesTab(page).click();
   await expect(page.getByText(/^Done today/)).toBeVisible();
-  // A card says "Done today" however many times; its page has the count.
+  // A card says "Done today" however many times, the last one stopped early or not; its page has the count.
   await chooseFromRoutineMenu(page, 'Push Day', 'View progress');
   await expect(routineCount(page)).toHaveText('2 times');
 });
@@ -152,7 +152,7 @@ test('ending a routine shows the whole workout, even one that began before it', 
   // A one-person household is still asked who else trains, as after any workout.
   const done = page.getByRole('dialog', { name: 'Workout done' });
   await expect(done.getByText('Who else trains with you?')).toBeVisible();
-  await done.getByRole('button', { name: 'Just me' }).click();
+  await done.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(workoutBar(page)).toHaveCount(0);
 });
@@ -185,7 +185,7 @@ test('End workout during a routine asks the routine question', async ({ page, re
 
   // A one-person household: the household question on "Workout done", as after any workout.
   const done = page.getByRole('dialog', { name: 'Workout done' });
-  await done.getByRole('button', { name: 'Just me' }).click();
+  await done.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(workoutBar(page)).toHaveCount(0);
 });

@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine, workoutBar } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, logSetButton, tapLogSet, startNewRoutine, workoutBar } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 const BENCH = 'Barbell Bench Press';
@@ -60,9 +60,11 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
     await expect(card.locator('.brand-card__stat').first()).toHaveText(/^1\s*exercise$/);
     await ask.getByRole('button', { name: 'End workout' }).click();
 
-    // Nothing follows: the routine's card was the workout's.
+    // The same card, now with what to beat next time (Nate, 2026-12-30), and no second question about the routine.
+    const done = page.getByRole('dialog', { name: 'Workout done' });
+    await expect(done.getByRole('heading', { name: 'Beat this next time' })).toBeVisible();
+    await done.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('Workout saved to History', { exact: true })).toBeVisible();
     await expect(workoutBar(page)).toHaveCount(0);
 
     // Started again straight away, it is a fresh run: the ended workout's set is not in it. With no
@@ -71,7 +73,7 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
     await page.getByLabel('Sections').getByRole('link', { name: 'Routines' }).click();
     await page.getByRole('button', { name: /^Start / }).click();
     await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
-    await expect(page.getByText(/^Exercise history/)).toBeVisible();
+    await expect(logSetButton(page)).toBeVisible();
     await expect(page.getByText('Set 1', { exact: true })).toHaveCount(0);
   },
 

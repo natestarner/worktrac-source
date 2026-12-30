@@ -29,7 +29,7 @@ beforeEach(() => vi.clearAllMocks());
 
 it('is the next workout, started as its place in the program', () => {
   show([done(11, 1)]);
-  const card = screen.getByRole('button', { name: 'Push: Week 1, workout 2' });
+  const card = screen.getByRole('button', { name: 'Push: Week\u00a01, workout\u00a02' });
   expect(card).toHaveAttribute('data-quiet', 'false');
   fireEvent.click(card);
   expect(onStart).toHaveBeenCalledWith(routines[1], { slot: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 12 }, people: [7, 8] });

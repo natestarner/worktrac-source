@@ -76,6 +76,19 @@ describe('jumpAndSettle', () => {
     expect(t.el.scrollIntoView).toHaveBeenCalledTimes(3);
   });
 
+  it('puts the target back where it stood when told where', () => {
+    const t = target([300, -120]);
+    let y = 900;
+    t.el.getBoundingClientRect = () => ({ top: y });
+    vi.stubGlobal('scrollBy', vi.fn((_, dy) => (y -= dy)));
+    jumpAndSettle(t.el, 260);
+    y += 45; // a block above draws taller than its estimate
+    runFrames(t);
+
+    expect(y).toBe(260);
+    expect(t.el.scrollIntoView).not.toHaveBeenCalled();
+  });
+
   it('can be cancelled', () => {
     const t = target(Array(1000).fill(10));
     const cancel = jumpAndSettle(t.el);

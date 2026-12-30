@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render as rtlRender, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import PersonPillBar from './PersonPillBar';
 import { useAuth } from '../../context/AuthContext';
@@ -7,12 +8,24 @@ import { useUI } from '../../context/UIContext';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useRestTimerPreference } from '../../hooks/useRestTimerPreference';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
+import Whereabouts from '../../test/Whereabouts';
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn() }));
 vi.mock('../../hooks/useRestTimerPreference', () => ({ useRestTimerPreference: vi.fn() }));
+
+vi.mock('../shared/AddPersonModal', () => ({
+  default: ({ left, onClose }) => (
+    <div role="dialog" aria-label="Add a person" data-name={left?.name ?? ''}>
+      <button onClick={onClose}>Close</button>
+    </div>
+  ),
+}));
+
+const render = (ui, entry = '/app/log') =>
+  rtlRender(ui, { wrapper: ({ children }) => <MemoryRouter initialEntries={[entry]}>{children}</MemoryRouter> });
 
 const people = [
   { id: 1, name: 'Alex' },
@@ -219,5 +232,29 @@ describe('PersonPillBar selected person in view', () => {
     useAppState.mockReturnValue({ activePersonId: 2, selectPerson: vi.fn() });
     const { container } = render(<PersonPillBar />);
     expect(container.querySelector('.person-pill-scroll').scrollLeft).toBe(scrolled);
+  });
+});
+
+// Back from Plan & billing, after a tap on the sheet's Plus lock.
+describe('PersonPillBar, coming back to the add sheet', () => {
+  it('opens it once more with what was typed, and only once', () => {
+    render(
+      <>
+        <PersonPillBar />
+        <Whereabouts />
+      </>,
+      { pathname: '/app/log', state: { kept: 1, reopen: { sheet: 'add-person-bar', name: 'Riley' } } },
+    );
+    expect(screen.getByRole('dialog', { name: 'Add a person' })).toHaveAttribute('data-name', 'Riley');
+    // Off the history entry, so closing it is the end of it; the rest of what the entry holds stays.
+    expect(JSON.parse(screen.getByTestId('whereabouts').textContent).state).toEqual({ kept: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add person' }));
+    expect(screen.getByRole('dialog', { name: 'Add a person' })).toHaveAttribute('data-name', '');
+  });
+
+  it('leaves another sheet’s return alone', () => {
+    render(<PersonPillBar />, { pathname: '/app/profile', state: { reopen: { sheet: 'add-person-profile', name: 'Riley' } } });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

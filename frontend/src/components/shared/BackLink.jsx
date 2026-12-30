@@ -7,7 +7,7 @@
 // e2e specs select by, so pass it verbatim.
 //
 // `aside` is an optional second link at the far end of the same row -- the Log screen's
-// "Exercise history →". Render it with <ForwardLink> so the two match.
+// "Progress & history →". Render it with <ForwardLink> so the two match.
 //
 // It carries its own bottom gap because it always starts a screen: nothing sits above it but the
 // tab panel's padding, and whatever follows is the screen's content.

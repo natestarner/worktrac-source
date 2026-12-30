@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { closeNumbers, finishRoutine, numbersPage, openNumbers } from './support/timed';
 import { registerHousehold, setEarlyAccess } from './support/auth';
 import { openBodyWeight, turnOnBodyWeight } from './support/bodyWeight';
 import {
@@ -14,7 +15,7 @@ import {
   setHoldSeconds,
   startNewRoutine,
 } from './support/exercises';
-import { waitForOutboxDrain, watchWrites } from './support/offline';
+import { waitForOutboxDrain } from './support/offline';
 
 // What was keyed is what the server holds (Nate, 2026-12-27). number-boxes.spec.ts compares each box with the
 // request it sends; this reads the numbers back from the server once everything has synced, in kilos and
@@ -33,7 +34,6 @@ async function type(box: Locator, text: string) {
 
 // Puts the household in this unit, and answers a reader of what the server holds.
 async function household(page: Page, unit: 'lb' | 'kg') {
-  watchWrites(page);
   const { apiUrl } = await (await page.request.get('/config.json')).json();
   const token = await page.evaluate(() => localStorage.getItem('workout-tracker-token'));
   const headers = { Authorization: `Bearer ${token}` };
@@ -244,13 +244,15 @@ for (const unit of ['lb', 'kg'] as const) {
       await player.getByRole('button', { name: /^Done/ }).click();
       await player.getByRole('button', { name: 'End', exact: true }).click();
       await page.getByRole('dialog', { name: 'End Zorp Rounds?' }).getByRole('button', { name: 'End' }).click();
-      const review = page.getByRole('region', { name: 'Routine review' });
+      await openNumbers(page);
+      const review = numbersPage(page);
       await review.getByRole('button', { name: new RegExp(`^${BENCH}`) }).click();
       const sheet = page.getByRole('dialog', { name: BENCH });
       await type(sheet.getByLabel(`Weight (${unit}), Round 2`), '48.13');
       await type(sheet.getByLabel('Reps, Round 2'), '9');
       await done(sheet);
-      await review.getByRole('button', { name: 'Save', exact: true }).click();
+      await closeNumbers(page);
+      await finishRoutine(page);
       await expect(page).toHaveURL(/\/app\/log$/);
       const sets = (await server.sets()).filter((s: { reps: number }) => s.reps > 0);
       expect(numbers(sets)).toEqual([[42.25, 12, unit], [48.13, 9, unit]]);

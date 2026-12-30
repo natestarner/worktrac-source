@@ -99,9 +99,9 @@ describe('TrendsTab', () => {
   });
 
   it('invites somebody who has never logged anything to start, by name', () => {
-    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [{ id: 7, name: 'Theo' }] });
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [{ id: 7, name: 'Theo' }, { id: 8, name: 'Nate' }] });
     renderTrends({});
-    expect(screen.getByText('No workouts logged yet for Theo.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Theo’s first week' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Time range' })).not.toBeInTheDocument();
   });
 
@@ -229,7 +229,7 @@ describe('the routines', () => {
     useRoutines.mockReturnValue(routinesAnswer({ routines: [PUSH] }));
     renderTrends(twiceAWeek, { runs: { 1: push, 5: push, 8: push } });
     expect(routines().getByRole('heading', { name: 'Your routines · last 12 weeks' })).toBeInTheDocument();
-    fireEvent.click(routines().getByRole('button', { name: /^Push Day 3 times · last .* 1 of 1 exercise up$/ }));
+    fireEvent.click(routines().getByRole('button', { name: /^Push Day 3 times · yesterday.* 1 of 1 exercise up$/ }));
     expect(whereabouts()).toEqual({ pathname: '/app/trends/routine/3', state: { from: 'trends' } });
   });
 

@@ -21,6 +21,15 @@ vi.mock('../../lib/watchSets', async (original) => ({ ...(await original()), tak
 vi.mock('../../lib/outboxPersistence', async (real) => ({ ...(await real()), outboxRestored: () => queue.restored }));
 vi.mock('../../api/sets', async (real) => ({ ...(await real()), listSessionSets: work.listSessionSets }));
 vi.mock('../../lib/endWorkout', () => ({ endWorkoutNow: work.endWorkoutNow }));
+// The finish itself has its own tests (WatchFinish.test.jsx): here, what it is handed and that it is on the page.
+const finishes = vi.hoisted(() => ({ shown: [], done: null }));
+vi.mock('./WatchFinish', () => ({
+  default: ({ finish, onDone }) => {
+    finishes.shown.push(finish);
+    finishes.done = onDone;
+    return <i data-finish={finish.key} />;
+  },
+}));
 vi.mock('../../lib/queryClient', async (real) => ({ ...(await real()), dispatchDurableWrite: work.dispatchDurableWrite }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: () => app }));
 vi.mock('../../context/TimedPlayContext', () => ({ useTimedPlay: () => timed }));
@@ -42,6 +51,7 @@ const held = (over) => act(async () => native.onChange({ installed: true, login:
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  finishes.shown = [];
   app.routinePlacesByPerson = {};
   app.watchRunsByPerson = {};
   queue.restored = Promise.resolve();
@@ -90,6 +100,47 @@ it('ends the rest of a set taken back there, and no other', async () => {
   app.restTimersByPerson = {};
 });
 
+// watchSim, 2026-12-29: the Watch went back to the rest of the set before, and the iPhone showed none, or went on
+// counting from the set that was taken back.
+it('goes back to the rest of the set before, in the same routine, when the last one is taken back there', async () => {
+  const now = Date.now();
+  const run = { key: 'r' };
+  const first = { key: 'a', personId: 7, loggedAt: now - 30_000, routineRun: run };
+  const second = { key: 'b', personId: 7, loggedAt: now - 10_000, routineRun: run };
+  const { rerender } = render(ui_());
+  await held({ sets: [first] });
+  app.restTimersByPerson = { 7: { startedAt: second.loggedAt, targetSeconds: 90 } };
+  rerender(ui_());
+  ui.startRestTimer.mockClear();
+  // Native has forgotten the first by now: only this page still knows when it was.
+  await held({ sets: [{ ...second, undone: true }] });
+  expect(ui.clearRestTimer).toHaveBeenCalledWith(7);
+  expect(ui.startRestTimer).toHaveBeenCalledWith(7, 90, first.loggedAt);
+  expect(app.setRestTimer).toHaveBeenLastCalledWith({ personId: 7, startedAt: first.loggedAt, targetSeconds: 90 });
+  app.restTimersByPerson = {};
+});
+
+it('ends the rest when the set before was in another routine, went straight on in a superset, or was taken back too', async () => {
+  const now = Date.now();
+  const second = { key: 'b', personId: 7, loggedAt: now - 10_000, routineRun: { key: 'r' }, undone: true };
+  app.restTimersByPerson = { 7: { startedAt: second.loggedAt, targetSeconds: 90 } };
+  render(ui_());
+  for (const before of [
+    { key: 'a', personId: 7, loggedAt: now - 30_000, routineRun: { key: 'other' } },
+    { key: 'a', personId: 7, loggedAt: now - 30_000, routineRun: { key: 'r' }, noRest: true },
+    { key: 'a', personId: 7, loggedAt: now - 30_000, routineRun: { key: 'r' }, undone: true },
+    { key: 'a', personId: 8, loggedAt: now - 30_000, routineRun: { key: 'r' } },
+  ]) {
+    ui.startRestTimer.mockClear();
+    app.setRestTimer.mockClear();
+    await held({ sets: [before, second] });
+    expect(ui.startRestTimer).not.toHaveBeenCalledWith(7, expect.anything(), expect.anything());
+    expect(app.setRestTimer).toHaveBeenCalledWith({ personId: 7 });
+    await held({ sets: [{ ...before, undone: true }] }); // forgotten again for the next one
+  }
+  app.restTimersByPerson = {};
+});
+
 it('starts no rest for a set that goes on to the next of a superset', async () => {
   const now = Date.now();
   render(ui_());
@@ -133,7 +184,8 @@ it('doesn’t end a workout for one that finished before it', async () => {
   render(ui_());
   const now = Date.now();
   await held({ sets: [{ key: 'k', personId: 7, loggedAt: now }], finished: [{ key: 'f', personId: 7, endedAt: now - 1000 }] });
-  expect(work.endWorkoutNow).not.toHaveBeenCalled();
+  expect(finishes.shown).toEqual([]);
+  expect(native.forgetWatchSets).toHaveBeenCalledWith(['f']); // and it is not offered again
 });
 
 it('leaves another sign-in’s sets alone', async () => {
@@ -150,15 +202,39 @@ it('follows a routine, and ends one and its workout when the Watch did', async (
   expect(app.applyWatchRoutine).toHaveBeenCalledWith(moved);
   expect(work.dispatchDurableWrite.mock.calls[0][2]).toEqual({ personId: 7, key: 'b', routineName: 'Legs', endedAt: '2026-12-24T12:00:00.000Z' });
   expect(app.endRoutineFor).toHaveBeenCalledWith(7, 'b');
-  expect(work.endWorkoutNow).toHaveBeenCalledWith(7, expect.objectContaining({ endedAt: '2026-12-24T12:00:00.000Z' }), client);
-  // What ended is forgotten at once. The one still going only after this page's plan has said where it is: native
-  // tells the Watch what it holds at each forget, and without it the Watch takes the plan before as news (watchSim).
-  expect(native.forgetWatchSets.mock.calls).toEqual([[['e', 'f']]]);
+  // The workout is ended by WatchFinish, which shows the card an End on the iPhone shows. Native keeps the finish
+  // until that has happened, so closing Huddle in between loses nothing.
+  expect(work.endWorkoutNow).not.toHaveBeenCalled();
+  expect(finishes.shown.at(-1)).toEqual({ key: 'f', personId: 7, endedAt: at, run: null });
+  // The routine that ended is forgotten at once. The one still going only after this page's plan has said where it
+  // is: native tells the Watch what it holds at each forget, and without it the Watch takes the plan before as news
+  // (watchSim).
+  expect(native.forgetWatchSets.mock.calls).toEqual([[['e']]]);
   act(() => vi.advanceTimersByTime(500));
   expect(native.publishToWatch).toHaveBeenCalled();
   expect(native.forgetWatchSets).toHaveBeenCalledTimes(1);
   act(() => vi.advanceTimersByTime(1500));
-  expect(native.forgetWatchSets.mock.calls).toEqual([[['e', 'f']], [['m']]]);
+  expect(native.forgetWatchSets.mock.calls).toEqual([[['e']], [['m']]]);
+});
+
+it('hands a finish over once however often native offers it, with the routine that ended in it', async () => {
+  const view = render(ui_());
+  const at = Date.parse('2026-12-24T12:30:00Z');
+  const run = { key: 'b', routineName: 'Circuit', startedAt: '2026-12-24T12:00:00.000Z' };
+  const ended = {
+    sets: [{ key: 's', personId: 7, loggedAt: at - 60_000, routineRun: { key: 'b' } }],
+    routines: [{ key: 'e', personId: 7, run, ended: at, timed: { status: 'done' }, startedOnWatch: true }],
+    finished: [{ key: 'f', personId: 7, endedAt: at }],
+  };
+  await held(ended);
+  await held(ended); // offered again before it was ended here
+  expect([...document.querySelectorAll('[data-finish]')].map((el) => el.dataset.finish)).toEqual(['f']);
+  // A timed routine started on the Watch began the workout too: the card counts its minutes from there.
+  expect(finishes.shown.at(-1).run).toEqual({ ...run, startedBy: '2026-12-24T12:00:00.000Z' });
+  // Ended: it leaves the page, and is not kept for another sign-in.
+  act(() => finishes.done('f'));
+  expect(document.querySelectorAll('[data-finish]')).toHaveLength(0);
+  view.unmount();
 });
 
 it('never restarts a newer rest from a set the Watch sent late', async () => {
@@ -201,10 +277,39 @@ it('opens Huddle on the Watch when a routine starts here, not when one was alrea
   app.routinePlacesByPerson = { 7: { run: { key: 'a' }, index: 0, loggedSteps: [] } };
   const view = render(ui_());
   await held();
+  act(() => vi.advanceTimersByTime(500));
   expect(native.openOnWatch).not.toHaveBeenCalled();
   app.routinePlacesByPerson = { 7: { run: { key: 'b' }, index: 0, loggedSteps: [] } };
   view.rerender(ui_());
+  act(() => vi.advanceTimersByTime(500)); // one the Watch can't run is in no plan: it opens with the next one
   expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+  act(() => vi.advanceTimersByTime(5000));
+  expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+});
+
+// Nate, 2026-12-29: a routine started on the iPhone "launched it on the watch for a moment, then it went away, and
+// then it came back up after a few seconds". The Watch was opened at the tap and the plan went 0.4 s later, so it
+// came up on its list of routines.
+it('sends the plan that holds a routine just started here before it opens the Watch, and without waiting', async () => {
+  const routine = { id: 3, name: 'Push day', exercises: [{ id: 31, exerciseId: 1, sets: 3 }] };
+  work.useRoutines.mockReturnValue({ routines: [routine], everyRoutine: [routine] });
+  const view = render(ui_());
+  await held();
+  act(() => vi.advanceTimersByTime(500));
+  native.publishToWatch.mockClear();
+
+  app.routinePlacesByPerson = { 7: { run: { key: 'b', routineId: 3 }, index: 0, loggedSteps: [] } };
+  view.rerender(ui_());
+  expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+  const [plan] = native.publishToWatch.mock.calls.at(-1);
+  expect(plan.plan.people[0].active.run.key).toBe('b');
+  expect(native.publishToWatch.mock.invocationCallOrder.at(-1)).toBeLessThan(native.openOnWatch.mock.invocationCallOrder[0]);
+  // And it is said once, not again a moment later.
+  const said = native.publishToWatch.mock.calls.length;
+  act(() => vi.advanceTimersByTime(5000));
+  expect(native.publishToWatch).toHaveBeenCalledTimes(said);
+  expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+  work.useRoutines.mockReturnValue({ routines: [], everyRoutine: [] });
 });
 
 it('opens Huddle on the Watch for a workout with no routine, once it starts', async () => {
@@ -215,6 +320,38 @@ it('opens Huddle on the Watch for a workout with no routine, once it starts', as
   live.history = [{ id: 5, startedAt: '2026-12-24T12:00:00Z', entries: [{ exerciseId: 1, sets: [{ weight: 1, reps: 1, createdAt: '2026-12-24T12:00:00Z' }] }] }];
   view.rerender(ui_());
   expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+});
+
+// The Watch was opened again at the first set of a routine (its workout "started"), and for a routine that was
+// started on the Watch itself. Each is one more call to watchOS in the middle of a workout that is on its screen.
+it('opens the Watch once for a routine: not again at its first set, and never for one started there', async () => {
+  const view = render(ui_());
+  await held();
+  act(() => vi.advanceTimersByTime(500));
+  app.routinePlacesByPerson = { 7: { run: { key: 'b' }, index: 0, loggedSteps: [] } };
+  view.rerender(ui_());
+  act(() => vi.advanceTimersByTime(500));
+  expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+  // Its first set begins the workout.
+  live.session = { id: 5, startedAt: '2026-12-24T12:00:00Z' };
+  live.history = [{ id: 5, startedAt: '2026-12-24T12:00:00Z', entries: [{ exerciseId: 1, sets: [{ weight: 1, reps: 1, createdAt: '2026-12-24T12:00:00Z' }] }] }];
+  view.rerender(ui_());
+  act(() => vi.advanceTimersByTime(5000));
+  expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+  // The next routine in the same workout still opens it.
+  app.routinePlacesByPerson = { 7: { run: { key: 'c' }, index: 0, loggedSteps: [] } };
+  view.rerender(ui_());
+  act(() => vi.advanceTimersByTime(500));
+  expect(native.openOnWatch).toHaveBeenCalledTimes(2);
+  // One started on the Watch is on its screen already.
+  app.routinePlacesByPerson = { 7: { run: { key: 'w' }, index: 0, loggedSteps: [] } };
+  app.watchRunsByPerson = { 7: ['w'] };
+  view.rerender(ui_());
+  act(() => vi.advanceTimersByTime(5000));
+  expect(native.openOnWatch).toHaveBeenCalledTimes(2);
+  app.watchRunsByPerson = {};
+  live.session = null;
+  live.history = [];
 });
 
 it('hands a timed routine to the player, and clears it once the Watch saved it', async () => {

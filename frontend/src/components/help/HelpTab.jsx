@@ -51,7 +51,7 @@ const SECTIONS = [
   { id: 'body-weight', title: 'Body weight', group: 'Making it yours' },
   { id: 'settings', title: 'Settings', group: 'Making it yours' },
   { id: 'logins', title: 'Giving someone their own login', group: 'Making it yours' },
-  { id: 'visibility', title: 'What the account holder can see', group: 'Making it yours' },
+  { id: 'visibility', title: 'What the account owner can see', group: 'Making it yours' },
   { id: 'coaching', title: 'Training clients', group: 'Making it yours' },
   { id: 'plan', title: 'Plans', group: 'Making it yours' },
   { id: 'data', title: 'Import and export', group: 'Making it yours' },
@@ -262,7 +262,7 @@ export default function HelpTab() {
         </p>
         <p>
           Huddle calls the household after you, such as &ldquo;Alex&rsquo;s Household&rdquo;. To call
-          it something else, the account holder taps <T>Change</T> beside its name on{' '}
+          it something else, the account owner taps <T>Change</T> beside its name on{' '}
           <T>Profile</T>. That needs a connection.
         </p>
 
@@ -362,6 +362,14 @@ export default function HelpTab() {
           who&rsquo;s ready without asking.
         </p>
 
+        <h3 className="help-h3">Doing the same exercise</h3>
+        <p>
+          Hand the phone to someone who hasn&rsquo;t opened an exercise yet, and their <T>Log</T> page starts with{' '}
+          <T>Working out now</T>: what everyone else on this phone has open. Tap <T>Join in</T> to open their own
+          screen for it. No weights or reps are copied. Someone comes off the list when their workout ends, or an
+          hour after they were last on screen.
+        </p>
+
         <Note title="Everyone keeps their own place">
           <p>
             Switching to your son and back doesn&rsquo;t disturb anything of yours. Each person keeps
@@ -397,9 +405,9 @@ export default function HelpTab() {
           While you have no routine yet, the top of the page suggests workouts instead. From the day
           after your last workout, the first card is that workout: tap it to look it over, then{' '}
           <T>Start</T> saves it to your routines and begins it (saving needs a connection), or{' '}
-          <T>Edit</T> to change it first. After it come Huddle&rsquo;s ready-made workouts, when there
-          are some; they&rsquo;re also under <T>Explore</T> on the <T>Routines</T> tab. The &times; puts
-          the suggestions away.
+          <T>Edit</T> to change it first. After it come Huddle&rsquo;s ready-made workouts and a program of a
+          few weeks, when there are some; they&rsquo;re also under <T>Explore</T> on the <T>Routines</T> tab. Tap one to
+          look it over, then <T>Start</T>. The &times; puts the suggestions away.
         </p>
         <p>
           Before you&rsquo;ve starred or logged anything, the page also offers a
@@ -701,7 +709,7 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Building one</h3>
         <p>
-          <T>Routines</T> tab &rarr; <T>New routine</T>. Name it (Push Day, Legs, Warm-up), then tap{' '}
+          <T>Routines</T> tab &rarr; <T>New routine</T> &rarr; <T>Routine</T>. Name it (Push Day, Legs, Warm-up), then tap{' '}
           <T>Add exercises</T>. Search, or browse <T>Favorites</T>, <T>Recent</T>, a muscle group or a
           kind of equipment; tick the exercises you want in the order you&rsquo;ll do them, and tap{' '}
           <T>Add</T>. Drag a step&rsquo;s handle to move it, and tap its arrow to see the muscles it
@@ -755,8 +763,8 @@ export default function HelpTab() {
         </p>
         <p>
           When you do the routine, each set starts at its target. Leave the weight or reps blank and that
-          number comes from last time, as do any extra sets. Change a number and it stays changed until
-          you log it. The first card above the numbers shows the <strong>Target</strong>; swipe it for{' '}
+          number comes from last time. An extra set starts where your last target was. Change a number and it
+          stays changed until you log it. The first card above the numbers shows the <strong>Target</strong>; swipe it for{' '}
           <T>Last time</T>. Each exercise&rsquo;s picture shows its sets, <T>&times;3</T>, then{' '}
           <T>1/3</T>, then a check once they are all in. <T>Next</T> always works, however many you&rsquo;ve
           done.
@@ -924,7 +932,9 @@ export default function HelpTab() {
         <p>
           Someone without Huddle taps <T>Add this routine</T>, which signs them up and brings them back
           to it (someone who already has Huddle taps <T>Sign in</T> under it); then{' '}
-          <T>Add to routines</T> makes their own copy, marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
+          <T>Start</T> makes their own copy and begins it, and <T>Add it for later</T> only makes the copy (with more people
+          in the account it says whose, like <T>Add to Sam&rsquo;s routines</T>; pick someone else at the top to add it
+          for them). It is marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
           are used as they are, and any they don&rsquo;t are added for them, with the picture, muscles and how-to
           video you gave them. Their copy is theirs to
           change; what they log is theirs too, and you never see it. Adding the same link again opens the
@@ -955,7 +965,10 @@ export default function HelpTab() {
           When Huddle has routines to suggest, the <T>Routines</T> tab has a switch at the top:{' '}
           <T>My routines</T> and <T>Explore</T>. It opens on Explore while you have no routines of
           your own, and on My routines once you do. Tap one to see every step, then{' '}
-          <T>Add to routines</T> to make it your own, exactly like a shared link. One you&rsquo;ve already added says <strong>In your routines</strong>. Explore shows as this device last saw it when
+          <T>Start</T> to begin it (it is saved to your routines too) or <T>Add it for later</T>, exactly like a shared
+          link. Right after adding it for later, tap{' '}
+          <T>Share with family</T> on its page to put it on everyone&rsquo;s list; later that is the Family switch in{' '}
+          <T>Edit</T>. One you&rsquo;ve already added says <strong>In your routines</strong>. Explore shows as this device last saw it when
           there&rsquo;s no signal; adding one needs a connection.
         </p>
 
@@ -966,9 +979,9 @@ export default function HelpTab() {
             <T>{groupWord}</T> switch under its name: turn it on and the routine shows on everyone&rsquo;s{' '}
             <T>Routines</T> tab, at the top of each list, marked <strong>{groupWord}</strong>. Everyone can
             move it wherever they like in their own list with <T>Reorder routines</T>; that moves it for
-            nobody else. Whoever made it, the account holder and trusted members change its steps and
+            nobody else. Whoever made it, the account owner and trusted members change its steps and
             their order. Everyone else sees who manages it and can start it, but not change it. It stays when
-            whoever made it is removed, because it belongs to the account holder. Turning{' '}
+            whoever made it is removed, because it belongs to the account owner. Turning{' '}
             <T>{groupWord}</T> off makes it an ordinary routine of the person whose list you turned it off
             in.
           </p>
@@ -1036,7 +1049,7 @@ export default function HelpTab() {
             Each step also has your own targets: the weight and reps you&rsquo;re aiming for (just a weight, on
             a timed exercise you hold a weight for). On a family routine everyone sets their own, and whoever
             manages it sets the times. With no reps of your own you see the ones planned in the routine, or a dash
-            where none are, and never anyone else&rsquo;s weight. The review still asks for the reps you did.
+            where none are, and never anyone else&rsquo;s weight. You can add the reps you did in the review.
           </p>
           <p>
             Going heavier as you go? In a superset or circuit with two or more rounds, open a step and turn on{' '}
@@ -1074,8 +1087,8 @@ export default function HelpTab() {
             &ldquo;Circuit 1 &middot; Round 2 of 3&rdquo;. Tap it to see the whole routine; it&rsquo;s there to read, so use{' '}
             <T>Skip</T> or <T>Back</T> to move. When the workout repeats, each picture there counts the rounds
             you&rsquo;ve done, then gets a check. Between rounds you rest for the time you set, or, set to Until
-            ready, until you tap <T>Ready? Start</T>. When the last step ends you get a moment to celebrate, then{' '}
-            <T>Review and save</T>.
+            ready, until you tap <T>Ready? Start</T>. When the last step ends you see your workout&rsquo;s card, with <T>Done</T>{' '}
+            to save it.
           </p>
           <p>
             On a family routine one clock runs for everyone, with a line for each person and their own target
@@ -1098,14 +1111,14 @@ export default function HelpTab() {
             notifications), otherwise an email. Tapping it opens the player on their phone, in step with yours.
             Someone who wasn&rsquo;t invited can tap <T>Join</T> on the routine in their <T>Routines</T> list,
             or at the top of the <T>Log</T> page, while it&rsquo;s running. Whoever started it controls it: the other phones show &ldquo;Dad controls
-            this routine&rdquo; and have one button, <T>Leave</T>, which takes you to your own review. Until you
-            save, <T>Back to the routine</T> on that review (or the invitation again) rejoins it; the steps you
+            this routine&rdquo; and have one button, <T>Leave</T>, which takes you to your own last page. Until you
+            save, <T>Back to the routine</T> on that page (or the invitation again) rejoins it; the steps you
             missed count as skipped. Each person logs and saves their own sets on their own phone.
           </p>
           <p>
             The starter&rsquo;s phone shows everyone invited and where they are (&ldquo;Invited, not here
             yet&rdquo;, &ldquo;On Sam&rsquo;s phone · Step 3 of 5&rdquo;, &ldquo;Left · Step 4 of 5&rdquo;, &ldquo;Not
-            connected&rdquo;), and its review leaves them to review and save on their own. Following needs a
+            connected&rdquo;), and its last page leaves them to save on their own. Following needs a
             connection: a phone that loses it keeps time on its own, says it can&rsquo;t reach the starter&rsquo;s
             phone, and catches up when it&rsquo;s back. If the starter&rsquo;s phone goes quiet for a minute the
             others can tap <T>Continue on your own</T>, and the starter&rsquo;s phone then shows &ldquo;On their
@@ -1140,7 +1153,8 @@ export default function HelpTab() {
               are filled in from last time: tap one and turn the Digital Crown to change it, then tap{' '}
               <T>Log set</T>. Rest runs around the edge, and your wrist gets a tap when it&rsquo;s up.{' '}
               <T>Next</T> or <T>Skip</T> takes you on, and around a superset. The button at the top left goes back to the whole
-              workout, where <T>Finish</T> is.
+              workout: each exercise with the sets you&rsquo;ve logged today, and <T>Finish</T>. Tap an exercise you&rsquo;ve
+              finished there to see its sets and correct one.
             </p>
           ) : null}
           {isNativeApp() ? (
@@ -1164,15 +1178,23 @@ export default function HelpTab() {
           ) : null}
           <p>
             Starting a timed routine also starts your workout (or joins the one you have open). Nothing is
-            logged while it plays: when it ends, the player shows a <strong>review</strong>. Each exercise is
+            logged while it plays: when it ends, the player shows your workout&rsquo;s card (one for each of you together; on a phone, swipe
+            between them). <T>Done</T> saves it and ends the workout, for everyone who did it. <T>Keep logging</T> saves
+            it and leaves the workout open, and <T>Discard</T> saves nothing.
+          </p>
+          <p>
+            To put in the reps you counted, tap <T>Log reps</T>. Once they are all in, it says{' '}
+            <T>Review</T>. Where a number is missing, <T>Add weights</T> or <T>Log reps</T> comes first, in Done&rsquo;s
+            place. Each exercise there is
             one line with its rounds together, starting from the time each round actually took and the weight
             and reps from your own targets in the routine (nothing else is filled in); a skipped round shows a dash (a
             Countdown you skipped, or any step left in its first 5 seconds, counts as skipped). Tap a line to change it: the weight
             (or one for each round, with <T>Different weight each round</T>), each round&rsquo;s reps or time, which rounds you did, or not to save it at all. If you did another exercise, tap <T>Swap</T> in there and
             say which, for every round or just some, and turn on <T>Keep for next time</T> to do it from now on. Together, each
-            person has a tab. A number nobody knows is an empty box with <strong>Add</strong> beside it; type it in if
-            you know it, or leave it: it still saves as done, with that number not recorded. Tap{' '}
-            <T>Save</T> (<T>Save all</T> together) to save everyone&rsquo;s. A set you logged on the Log page
+            person has a tab. Where nobody counted reps, the line shows the time instead, and <T>Log reps</T> is there if
+            you did. A weight nobody knows is an empty box with <strong>Add</strong> beside it; type it in if you know it,
+            or leave it: it still saves as done, with that number not recorded. Tap{' '}
+            <T>Done</T> to go back to the card. A set you logged on the Log page
             during the routine shows as saved and is never logged twice.
           </p>
           <p>
@@ -1186,10 +1208,9 @@ export default function HelpTab() {
             Every step saves its time. A set with no weight or no reps recorded still counts as a set and a
             workout, but not toward records or volume. A hold&rsquo;s time can be changed before saving: a Countdown you leave
             as it is counts as held for all of it, longest time included.
-            End a routine before doing any of it and it just ends, with no review.
-            Saving then asks how to end the routine, like any other; on a family routine, ending the workout
-            ends everyone&rsquo;s. Minimizing the review keeps it on this device, with an &ldquo;Unsaved routine from 6:10 PM&rdquo; card on the Log page until you review
-            it; it&rsquo;s never saved without you, and only one waits at a time. A routine saved days later
+            End a routine before doing any of it and it just ends, with nothing to save. Minimizing its last page
+            keeps it on this device, with an &ldquo;Unsaved routine from 6:10 PM&rdquo; card on the Log page until you
+            save it; it&rsquo;s never saved without you, and only one waits at a time. A routine saved days later
             goes into the workout it was done in, never today&rsquo;s. Starting, playing and saving a routine
             all work offline; making or changing one needs a connection. <ChipGo />
           </p>
@@ -1374,8 +1395,9 @@ export default function HelpTab() {
           </li>
           <li><strong>Tag chips</strong> narrow the list to a category you&rsquo;ve defined.</li>
           <li>
-            <strong>Tap an exercise name</strong> inside a workout to choose whether to filter
-            down to just that exercise or open its page in Trends.
+            <strong>Tap an exercise name</strong> inside a workout to open its page, reading that
+            workout. Its recent workouts are there too, with <T>All workouts</T> below them for only the
+            ones it was in, and Back returns you to where you were.
           </li>
         </ul>
 
@@ -1470,7 +1492,7 @@ export default function HelpTab() {
         <p>
           The round button beside the search sorts the board: <strong>Most recent</strong> (the default: what got better
           lately), <strong>Name A&ndash;Z</strong>, or best-first on whichever record you picked.
-          Tap a row and you can jump to that exercise in History or to its page in Trends.
+          Tap a row to open that exercise&rsquo;s page: its chart, its records and its history.
           The same search and tag filters from History work here too.
         </p>
 
@@ -1719,7 +1741,7 @@ export default function HelpTab() {
 
         <h3 className="help-h3">An exercise&rsquo;s own page</h3>
         <p>
-          Tap an exercise anywhere on Trends, or <T>View progress</T> in PRs or History, for its whole story: a
+          Tap an exercise anywhere on Trends, PRs or History for its whole story: a
           chart, its records and the way to its history. Tap or slide along the chart to read any workout, with
           the note you left on that exercise that day, and <T>See workout</T> opens it. Tap the name to switch to
           another exercise.
@@ -1768,10 +1790,14 @@ export default function HelpTab() {
           </ul>
         </Note>
         <p>
-          Below the chart are this exercise&rsquo;s records: <T>all time</T>, or on Free from
+          Below the chart are its last three workouts, set by set; tap one to open it, or <T>All workouts</T> for every
+          one it appears in, filtered for you in History. While you&rsquo;re logging, <T>Progress &amp; history</T> at the
+          top of an exercise opens this page, and <T>Back to logging</T> takes you back to your set.
+        </p>
+        <p>
+          Then come this exercise&rsquo;s records: <T>all time</T>, or on Free from
           the last 90 days. Tap one to open the workout it was set in. A lift you have done for at least three
           different rep counts also shows your <T>Best at each rep count</T>, for when you are choosing a weight.
-          And <T>Exercise history</T> jumps to every workout it appears in, filtered for you in History.
         </p>
       </Section>
 
@@ -1885,7 +1911,7 @@ export default function HelpTab() {
           You can look before you choose. When you search for an exercise, on Log or while building a
           routine, each result shows a drawing of the exercise and the muscles it mainly works, and
           the <T>i</T> button at the end shows its muscles and video without picking it. On History
-          and PRs, tap an exercise and choose <T>About this exercise</T>.
+          and PRs, tap an exercise, then <T>Muscles and video</T> on its page.
         </p>
         <p>
           Exercises you or your household added show the picture chosen for them, or a dumbbell if
@@ -1941,7 +1967,7 @@ export default function HelpTab() {
         <ul>
           <li>
             <strong>Turn it on</strong> in <T>App settings</T> &rarr; <T>Body weight</T>, for each person 18 or
-            older. Someone with their own login can&rsquo;t turn it on for themselves: the account holder, somebody
+            older. Someone with their own login can&rsquo;t turn it on for themselves: the account owner, somebody
             they trust or a trainer does. The page is then in the account menu, under your name.
           </li>
           <li>
@@ -1950,7 +1976,7 @@ export default function HelpTab() {
             <ChipGo short />
           </li>
           <li>
-            <strong>Who can see it:</strong> you, and anyone who logs for you, such as the account holder or
+            <strong>Who can see it:</strong> you, and anyone who logs for you, such as the account owner or
             your trainer. The rest of the household can&rsquo;t, and connected AI apps can&rsquo;t read it.
           </li>
           <li>
@@ -2180,7 +2206,7 @@ export default function HelpTab() {
           there is no CHANGE_ANY_PASSWORD permission and no screen anywhere that sets somebody
           else's password. If that ever changes, all four change in the same commit
           (.claude/rules/member-access.md). */}
-      <Section id="visibility" title="What the account holder can see">
+      <Section id="visibility" title="What the account owner can see">
         <p className="help-lede">
           If somebody gave you a login on their account &mdash; a parent, or a trainer &mdash; this
           is exactly what they can and cannot do. It is short on purpose.
@@ -2201,7 +2227,7 @@ export default function HelpTab() {
         <Note title="They cannot see or set your password">
           <p>
             There is no screen anywhere in Huddle that lets one person set another&rsquo;s
-            password &mdash; not the account holder, not us. If you forget it, you reset it
+            password &mdash; not the account owner, not us. If you forget it, you reset it
             yourself from the sign-in screen using your own email.
           </p>
           <p>
@@ -2228,7 +2254,7 @@ export default function HelpTab() {
           <p>
             On a family account, everyone on it can see everyone else. On a trainer&rsquo;s account
             it usually works the other way: each client sees only their own training, and only the
-            trainer and their assistants see everyone. The account holder chooses which, for the
+            trainer and their assistants see everyone. The account owner chooses which, for the
             whole account.
           </p>
         </Note>
@@ -2259,7 +2285,7 @@ export default function HelpTab() {
           <T>Clients</T>.
         </p>
 
-        <Note title="Assigning a program is just copying a routine">
+        <Note title="Assigning a routine is just copying it">
           <p>
             Build the routine on yourself, then use <T>Copy to&hellip;</T> and pick as many clients
             as you like. It lands on their Routines tab labeled <em>From you</em>, and from that
@@ -2346,7 +2372,7 @@ export default function HelpTab() {
           logins that can log for everyone, and asking Claude, ChatGPT or Grok about your training (see{' '}
           <a href="#ai">Asking Claude, ChatGPT or Grok</a>). Pro is
           for personal trainers &mdash; it adds clients who can&rsquo;t see each other, assigned
-          programs and a roster.
+          routines and a roster.
         </p>
 
         <HelpTable
@@ -2355,7 +2381,7 @@ export default function HelpTab() {
             ['People in your household', 'Everyone', 'Everyone', 'You, plus the client places you pay for'],
             ['Workouts, sets and exercises', 'Unlimited', 'Unlimited', 'Unlimited'],
             ['Logging with no signal', 'Yes', 'Yes', 'Yes'],
-            ['PRs, routines, rest timer', 'Yes', 'Yes', 'Yes'],
+            ['PRs, routines, programs, rest timer', 'Yes', 'Yes', 'Yes'],
             ['Export all your data', 'Yes', 'Yes', 'Yes'],
             ['History, PRs and trends', 'Last 90 days', 'Everything', 'Everything'],
             ['Import past workouts', 'No', 'Yes', 'Yes'],
@@ -2570,8 +2596,8 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Who you can share</h3>
         <p>
-          The people you log workouts for. The account holder can share anyone, a trusted login
-          anyone but the account holder, and anyone else only themselves. On Pro, an AI app reads only
+          The people you log workouts for. The account owner can share anyone, a trusted login
+          anyone but the account owner, and anyone else only themselves. On Pro, an AI app reads only
           your own training. Anyone who is included sees it in their own <T>App settings</T>.
         </p>
 
@@ -2579,7 +2605,7 @@ export default function HelpTab() {
         <p>
           <T>App settings</T> &rarr; <T>Connected AI apps</T> lists each connection, whose training
           it reads and how much it has been used. <T>Disconnect</T> ends it straight away. The
-          account holder sees every connection in the household and can disconnect any of them.
+          account owner sees every connection in the household and can disconnect any of them.
           Changing your password ends your connections too. If the household leaves Plus, its
           connections pause, and they work again when Plus comes back.
         </p>
@@ -2960,7 +2986,8 @@ function Jump({ to, children }) {
 
 // `short` is for table cells, where the column header already says "Offline?" and the full
 // sentence would wrap every row.
-// Programs, for the households that have them (EARLY_ACCESS.PROGRAMS).
+// Programs, for every household since 2.6. Still behind its key (EARLY_ACCESS.PROGRAMS), which goes away with the feature
+// if it is ever turned off, and which keeps this out of what AI apps are told (helpExport.test.jsx has no household).
 function ProgramsHelp() {
   return (
     <>

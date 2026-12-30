@@ -93,6 +93,8 @@ it('starts one from a chosen week for the people picked, naming what each is doi
   fireEvent.click(await screen.findByRole('button', { name: 'Start program' }));
   const sheet = () => within(screen.getByRole('dialog'));
   await waitFor(() => expect(sheet().getAllByText(/^Doing Other Plan now/)).toHaveLength(2));
+  // The words a routine's start asks with.
+  expect(sheet().getByText('Who’s doing this?')).toBeInTheDocument();
   fireEvent.click(sheet().getByRole('checkbox', { name: 'Sam' }));
   fireEvent.click(sheet().getByRole('button', { name: /^Start at/ }));
   fireEvent.click(sheet().getByRole('button', { name: /^Week 2/ }));

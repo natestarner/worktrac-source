@@ -70,7 +70,7 @@ export async function login(page, app, creds) {
 }
 
 export async function dismiss(page) {
-  for (const name of ['Not now', 'Skip tour', 'Nice']) {
+  for (const name of ['Let’s go', 'Not now', 'Skip tour', 'Nice']) {
     const b = page.getByRole('button', { name });
     if (await b.isVisible().catch(() => false)) await b.click().catch(() => {});
   }

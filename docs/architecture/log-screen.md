@@ -395,7 +395,8 @@ the same index, else **the last set logged today**, else `weight: null`. Three t
   - **`external`** (the default, and what any unknown or missing value reads as): a blank stays an
     em dash, the box is highlighted (`stepper-value--needed`), **Log set is disabled and reads
     "Enter a weight"**, and the muted line **"Enter 0 for bodyweight"** under it says how to log
-    none (typing 0). It was a "No weight, just bodyweight" ghost button above Log set until
+    none (typing 0). Since 2.6 it is said only where that could be meant: a barbell says **"Count the bar
+    too"**, and dumbbells, kettlebells, cables and machines say nothing (`emptyWeightHint`). It was a "No weight, just bodyweight" ghost button above Log set until
     2026-11-25: it read as plain text on TestFlight, and its leaving moved Log set up under the thumb. Before this, a blank logged 0
     for every exercise, so a new person's first Barbell Bench Press was a bodyweight set ("BW x 8")
     with a Most reps record.
@@ -886,7 +887,8 @@ returns is preserved exactly.
 - **With no routine, the page opens on a shelf of workouts** (`ReadyMadeShelf.jsx`; Nate, 2026-12-27: "B. Shelf on
   Log", then "A. First on the shelf"). Few new people found Explore, one tab away. It holds their own last workout
   from the day AFTER it (on the day itself they have just done it), then Explore's cards, then "Or make your own
-  routine". It goes once they have a routine, while a workout is under way, or when they close it, which is the
+  routine". The program "Strong Start" is second among those, after the quickest workout (Nate, 2026-12-30), found by its
+  name (`useReadyMade.js#FIRST_PROGRAM`), so it is simply not there while it isn't published. It goes once they have a routine, while a workout is under way, or when they close it, which is the
   stored dismissal the one-line "create a routine" prompt had. That line is still what shows where the shelf would
   be empty: Explore off or never loaded here, and no workout yet.
   - It reads the gallery and History as this device has them, so it is the same in every mode
@@ -1091,8 +1093,9 @@ save (phase 5), so in-player logging can later go through the same save path. It
   reason as the app-state snapshot); `timedPlay.js#catchUp` moves it on from timestamps, never by
   counting ticks, so a reload, a kill or a locked phone comes back where the clock says it is.
   `persistedCompatibility.test.js`'s `timedRunV1` freezes the shape.
-- **The large picture shows on a step and on Get ready** (Nate, 2026-12-26), where the first step's flight from
-  the Next bar is left out because its picture is already there. A rest has none: it is about resting.
+- **The large picture shows on a step, on Get ready and on a rest** (Nate, 2026-12-26 and 2026-12-30). Getting
+  ready and resting show the next step's, so its flight from the Next bar comes as the rest begins, and is left
+  out when the step starts because its picture is already there.
 - **A step left in its first 5 seconds is skipped** (`SKIP_FLOOR_MS`); after that End keeps the time it
   ran, on an Until done step too, whether or not anyone ticked their check. That is deliberate, so that
   ending needs no extra tap (Nate, 2026-12-26); PR 785 changed it for a few hours after a regression run
@@ -1142,18 +1145,23 @@ save (phase 5), so in-player logging can later go through the same save path. It
   target is a dash; nobody with a target on a timed step shows the step's length. **Solo is the
   exception (Nate, Dec 11):** one "Target" lane with no avatar, shown ONLY when the step has a
   target; with none there is no lane at all (the clock's caption already gives the length).
-- **Ended, the player IS the review (phase 5, `TimedReview.jsx`; rebuilt from the review hand-off,
-  Dec 11).** Rows (one per round) from `timedReview.js#reviewRows`, grouped into one LINE per
+- **Ended, the player is one page (`TimedFinish.jsx`; Nate, 2026-12-30, "This looks good").** Until 2.6 it took four
+  taps and up to four screens: a celebration, the review, "End this workout?" and "Workout done". Now the workout's
+  card is there at once (one each together, as on History, in a pager), with one line under it that leads to the
+  numbers ("Counted your reps? Log reps", or "Your sets. Review"), then Keep logging, Done and Discard. Done saves and
+  ends everyone's workout; the card's words are honest when it was stopped early. The household offer ("Who else
+  trains with you?") is a row on it, due by the same rule as on the end sheet (`useHouseholdAsk.js`), and Done
+  declines it.
+- **The numbers behind it (phase 5, `TimedReview.jsx`; rebuilt from the review hand-off, Dec 11).** Rows (one per round) from `timedReview.js#reviewRows`, grouped into one LINE per
   exercise (`reviewLines`, by `baseIndex`) under the builder's sections and repeat box. No edit mode:
   each line is a button opening a bottom sheet (weight once or per round, each round's check and reps
   or time, typed `TargetField`s). Person pills (`PersonPillButton`) only for two or more people this
   login may log for, the person on the phone first, a gray count of lines with a blank. A
   missing number is a blank (an empty box and "Add", in ordinary colors, never the warning ones: Nate,
   Dec 25), never required. Edits go into the persisted run
-  (`play.replace` + `editRows`/`editLine`), so a reload keeps them. Save dispatches one durable
-  `LOG_SET` per ticked round (`reviewWrites`), then the
-  routine's end question for the active person if the run is in their OPEN workout
-  (`runInLiveWorkout`), else `endRoutineFor` + "Routine saved to History." Data rules:
+  (`play.replace` + `editRows`/`editLine`), so a reload keeps them. Done there goes back to the page. Saving
+  (`useRunReview.js#useSaveRun`) dispatches one durable `LOG_SET` per ticked round (`reviewWrites`), then
+  `endRoutineFor`, then the End of each person whose OPEN workout holds the run (`runInLiveWorkout`). Data rules:
   `workout-data-model.md`, "Timed routines: the review and save".
 - **A set logged on the Log page during the run marks the player's step saved**
   (`LogTab#handleSetLogged` → `markStepSaved` with the set's tempId, through `playerStepIndexFor`,
@@ -1201,10 +1209,6 @@ save (phase 5), so in-player logging can later go through the same save path. It
   routine is over or out of reach, that page offers "Back to your review" instead of Routines.
 - **A routine already in this phone's player is Open on the Routines tab**, never Join or Start
   (`RoutinesTab`'s `InPlayerRow`, for a person in the run).
-- **After a saved review the routine's end question has no Back to routine** (`routine.saved`,
-  set by `TimedReview#save`): there is no routine left, so the X is End routine only, and LogTab
-  hides the old routine card while the question is up (`routineSavedInPlayer`). Back used to leave
-  the routine running with no player, its card at step 1 (Duet, Dec 16).
 - Pinned by `timedPlay.test.js`, `TimedPlayContext.test.jsx`, `TimedPlayer.test.jsx`,
   `parity-timed-start.spec.ts`, `parity-player-leave-reopen.spec.ts`, `parity-timed-review.spec.ts`, `parity-follow-along.spec.ts` (all verified red with
   offline modes broken) and `timed-player-resume.spec.ts` (online only: a reload offline needs the
@@ -1317,18 +1321,17 @@ readout there with nothing but the pictures to act on.
   to the dialog, `exact: true` for the bare one.
 - **A finished routine asks the workout's question, not the routine's (Nate, 2026-12-26, on his phone:
   "it is the wrong card - it should be the end workout card").** `routineQuestion`'s `finished` (every
-  step done; `TimedReview` sets it by the same rule) turns the sheet into the plain End workout one:
+  step done) turns the sheet into the plain End workout one:
   "End this workout?", the workout's card with its headline in place of the records list, no status
-  line. `Keep logging` replaces Cancel and is "End routine only"; the X and Escape change nothing (after
-  a timed review they still end the routine). It keeps the question in the title rather than saying
+  line. `Keep logging` replaces Cancel and is "End routine only"; the X and Escape change nothing. It keeps the question in the title rather than saying
   "Workout done", because nothing has ended yet and someone closing it would leave a workout running.
   With any exercise not done, or no workout to end, it is the routine's question as below.
 - **The question carries the WHOLE workout's card, and nothing follows it (phase 1d; one sheet since
   Nate, 2026-12-06; the whole workout always since 2026-12-25).** Read live while it asks, from what
-  the device holds, the same for a self-paced routine and after a timed one's review:
+  the device holds:
   - **The card** is the brand card: exercises, sets, time and headline. When the workout began with
     the routine (`routineRun.freshWorkout`: no live session when Start was tapped, recorded by
-    `startRoutine`'s callers) the time is the RUN's, whose end a timed review has stamped; otherwise,
+    `startRoutine`'s callers) the time is the RUN's; otherwise,
     or when a run doesn't say, the workout's.
   - Until 2026-12-25 a workout that began before the routine got a thin card here ("5/5 steps") and
     then the workout's own card on "Workout done" after the choice: two ending sheets in a row, the
@@ -1355,7 +1358,7 @@ None of this is a connectivity branch — routine position is pure client state 
 belong on `resilience.md`'s register.
 
 **The exercise screen's two links sit ABOVE the routine card, and are `LogTab`'s, not
-`ExerciseDetail`'s.** "← Log" and "Exercise history →" are how you leave the screen, so
+`ExerciseDetail`'s.** "← Log" and "Progress & history →" are how you leave the screen, so
 they lead it, and the routine card is part of what they leave. Rendered inside `ExerciseDetail` they
 could only ever sit below the card. `ExerciseDetail` still takes `onBack`, for the one place it
 navigates by itself: after deleting the exercise.
@@ -1529,6 +1532,30 @@ new. Not while `sessionSetsQuery.isLoading`, so a slow first read never reads as
 list is `.log-sets-list`; the placeholder repeats its "This workout" heading, so tests that mean "the
 list is showing" must look for `.log-sets-list`, never the heading text. Not a connectivity branch:
 `displaySets` already folds in queued sets, so the swap to the list is the same in every mode.
+
+## "Working out now": handing the phone over (2026-12-29)
+
+A family that shares a phone usually shares the bench too. Maya logs a set, hands the phone to Chris, and Chris
+had to find the same exercise in the search. The card at the top of Chris's Log page lists what the others have
+open; "Join in" opens Chris's own screen for it. Nate chose the heading (more than one person can be on it) and
+the button ("Join in"), 2026-12-29.
+
+- **Where it comes from.** `AppStateContext` already keeps each person's place (`lastLogPath`);
+  `openExercisesByPerson` is a narrow projection of it with `leftScreenAt`, stamped when somebody else is put on
+  screen. Whether their workout is still going is `useLivePeople`: the green dots' own cache entries and rule.
+  Nothing is asked of the server for it, so it is the same in every connectivity mode
+  (`parity-working-out-now.spec.ts`).
+- **One row per exercise**, newest first, with everybody on it named. Two rows, then "Show all N".
+- **It never appears on a screen being logged on.** Not with an exercise open, a routine under way or a past
+  workout open. Maya moving to the squat while Chris is on the bench changes nothing for Chris; "← Log" then says
+  where Maya went. An exercise the person has already done in this workout is left out.
+- **Somebody drops off** when their workout ends, when they go back to "← Log", or an hour after they were last on
+  screen: an exercise left open is then a phone put down, not a set under way.
+- **Left out:** other phones (the live workout says a set was logged, not which exercise is open), timed routines
+  (one clock for everybody, joined from `JoinRow`), a login that can't log for this person, and accounts where
+  people can't see each other.
+- **The key.** `ReadyMadeShelf` sits beside it with the bare person id as its key. With the same key on both, React
+  kept the last person's card on the page after a switch, inviting Maya to join Maya. Found by the browser test.
 
 ## Editable temp rows
 

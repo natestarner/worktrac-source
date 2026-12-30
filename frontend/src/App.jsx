@@ -78,6 +78,7 @@ import AdminErrors from './routes/admin/AdminErrors';
 import AdminPending from './routes/admin/AdminPending';
 import AdminActivity from './routes/admin/AdminActivity';
 import AdminContact from './routes/admin/AdminContact';
+import AdminExercises from './routes/admin/AdminExercises';
 import AdminVideos from './routes/admin/AdminVideos';
 import AdminExplore from './routes/admin/AdminExplore';
 
@@ -302,6 +303,7 @@ export default function App() {
                 <Route path="pending" element={<AdminPending />} />
                 <Route path="activity" element={<AdminActivity />} />
                 <Route path="contact" element={<AdminContact />} />
+                <Route path="exercises" element={<AdminExercises />} />
                 <Route path="videos" element={<AdminVideos />} />
                 <Route path="explore" element={<AdminExplore />} />
               </Route>

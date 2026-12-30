@@ -112,7 +112,7 @@ test.describe('billing', () => {
     // rather than via a client-side search-param update.
     await page.goto('/app/billing?checkout=cs_test_fake_session_id');
 
-    await expect(page.getByText('Welcome to Huddle Plus')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Welcome to Huddle Plus' })).toBeVisible();
   });
 
   // The gates, from the outside. Both halves matter: the Plus feature is withheld, and the thing
@@ -123,7 +123,7 @@ test.describe('billing', () => {
 
       await page.goto('/app/settings/data');
       await expect(page.getByRole('button', { name: 'Import data' })).toHaveCount(0);
-      await expect(page.getByText(/Importing past workouts is part of Plus/)).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Import data Unlock with Plus' })).toBeVisible();
       // ⚠️ Exporting is free on BOTH plans. A household must always be able to take its own data
       // out, and the privacy policy's self-serve data rights depend on this staying true.
       await expect(page.getByRole('button', { name: 'Export all data' })).toBeVisible();
@@ -132,7 +132,7 @@ test.describe('billing', () => {
       await page.reload();
 
       await expect(page.getByRole('button', { name: 'Import data' })).toBeVisible();
-      await expect(page.getByText(/part of Plus/)).toHaveCount(0);
+      await expect(page.getByText('Unlock with Plus')).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Export all data' })).toBeVisible();
     });
 

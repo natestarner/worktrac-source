@@ -100,6 +100,8 @@ import { formatSetSpaced, formatTarget, sameTarget } from '../../utils/formatSet
 import { openingTarget } from '../../utils/planTargets';
 import { formatStepTarget, setsLabel, targetForNextSet } from '../../utils/timedSteps';
 import CappedSetPills from './CappedSetPills';
+import { openSetRow } from './openSetRow';
+import { setRowKey } from '../../lib/setIdMap';
 import { shortPersonName } from '../../utils/shortPersonName';
 import { withFavorite } from '../../utils/favoriteRows';
 import LastWorkoutNote from './LastWorkoutNote';
@@ -140,6 +142,7 @@ import { exerciseMuscles } from '../../utils/muscles';
 import ExerciseAboutStrip from '../exercise/ExerciseAboutStrip';
 import ExerciseAboutSheet from '../exercise/ExerciseAboutSheet';
 import OwnExerciseAboutSheet from '../exercise/OwnExerciseAboutSheet';
+import { emptyWeightHint } from '../../utils/exerciseEquipment';
 import { mayDescribeExercise } from '../../utils/exerciseOwnership';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { useMuscleMap } from '../../hooks/useMuscleMap';
@@ -156,6 +159,9 @@ const MAX_HINT_SECONDS = 20;
 const LONG_NAME = 18;
 // And past this many, smaller again: three lines instead of four or five on a 320px phone.
 const LONGEST_NAME = 36;
+
+// 4-inch iPhones: with the empty summary cards over it, Log set would start under the tab bar.
+const SMALLEST_PHONE = '(max-width: 374px) and (max-height: 600px)';
 
 // How long the log button says "Set 3 logged" (showLogged).
 const LOGGED_MS = 1100;
@@ -341,6 +347,9 @@ export default function ExerciseDetail({
   // a choice made on bench must not carry over to rows. Plain local state is enough: it is a
   // display choice for the screen in view, and every exercise opens on "Last time".
   const [lastCardView, setLastCardView] = useState({ place: null, view: null });
+  // On the smallest phones a brand-new exercise shows no summary cards until its first set. Asked once: Safari's
+  // toolbar changes the height while scrolling, and the cards must not come and go with it.
+  const [roomOnlyForLogSet] = useState(() => window.matchMedia?.(SMALLEST_PHONE)?.matches === true);
   // The exercise whose first workout this is, as the server confirmed at its first set. Held because the
   // summary is asked again the moment that set lands, and the next one can be logged before it answers.
   const [firstWorkoutOf, setFirstWorkoutOf] = useState(null);
@@ -575,8 +584,7 @@ export default function ExerciseDetail({
     );
   }
 
-  // Clears the just-added highlight once its animation has had time to finish, so it
-  // plays once per set logged rather than lingering or replaying on unrelated re-renders.
+  // The just-added stamp is only for the row's first moment, so it goes again once that has passed.
   useEffect(() => {
     if (!justAddedSetId) return;
     const timer = setTimeout(() => setJustAddedSetId(null), 1200);
@@ -675,8 +683,8 @@ export default function ExerciseDetail({
     onSuccess: () => {
       // justAddedSetId is deliberately NOT re-stamped to the server id here. The row keeps its
       // tempId as its React key across the optimistic -> confirmed swap (see `rowKey` in the set
-      // list below), so the stamp onMutate already set still matches and the 1.1s `set-row-new`
-      // flash runs once to completion instead of restarting on a remounted row.
+      // list below), so the stamp onMutate already set still matches and the
+      // row opens once (openSetRow.js) instead of again on a remounted one.
       //
       // The refetch below is kept, though the registered LOG_SET default now writes the real session straight from this
       // response (queryClient.js) so contextSessionId no longer WAITS on this round trip. It stays
@@ -1158,6 +1166,7 @@ export default function ExerciseDetail({
   const repsBlank = !isDuration && (repsTyping === 'empty' || (shownReps == null && repsTyping == null));
   const needsReps = repsBlank && (blankIsKnown || cannotKnow || repsEmptied || repsTyping === 'empty');
   const missing = needsTime || repsBlank || weightBlank;
+  const weightHint = emptyWeightHint({ name: exercise.name, loadType });
   const missingLabel = needsWeight ? (assistedLoad ? 'Enter the help' : 'Enter a weight')
     : needsTime && (blankIsKnown || cannotKnow) ? 'Enter a time'
     : needsReps ? 'Enter reps'
@@ -1819,10 +1828,13 @@ export default function ExerciseDetail({
   const calmPrHint = weekPlanned && !prHint?.arrived ? null : prHint;
 
   // What comes and goes above Log set, kept as it is while the button is being tapped: the hint, and the
-  // summary cards or their placeholders. `noCards`: this device's History has already filled the numbers in
-  // for an exercise never logged, so no card is coming and the placeholders go at once. Waiting for the
-  // summary, they went from above a button already lit, which moved up 97px (nightly, 2026-12-27).
-  const hasCards = cardPages.length > 0 || !!effectiveBest;
+  // summary cards or their placeholders. `noCards`: on the smallest phones, this device's History has already
+  // filled the numbers in for an exercise never logged, so no card is coming and the placeholders go at once.
+  // Waiting for the summary, they went from above a button already lit, which moved up 97px (nightly, 2026-12-27).
+  const hasCards = cardPages.length > 0 || !!effectiveBest || !roomOnlyForLogSet;
+  // Beside a target it is there from the start too: coming in with the first set, it narrowed the target's pills
+  // into another row. On the smallest phones the target has the card to itself until then.
+  const showsRecord = !!effectiveBest || !target || !roomOnlyForLogSet;
   const { shown: above, hold: holdAbove } = useHeldDuringTap({ prHint: calmPrHint, ready, hasCards, noCards: noneEarlier && !hasCards });
   const shownPrHint = above.prHint;
 
@@ -1991,21 +2003,24 @@ export default function ExerciseDetail({
           )}
 
           {!above.ready && !above.noCards && (
-            // minmax(0, ...): a plain 1fr can't shrink below the placeholders' fixed widths, which made
-            // the whole page wider than a 320px screen until the numbers loaded.
+            // The lines an exercise with nothing logged shows, as big as their words. Bars of a fixed height were
+            // 34px taller on a 320px screen, so Log set jumped up under the thumb when the numbers loaded.
             <div className="summary-card-frame">
               <div className="summary-cards-grid">
                 <div className="summary-card">
-                  <Skeleton width={70} height={11} style={{ marginBottom: 8 }} />
-                  <Skeleton width="85%" height={22} style={{ marginBottom: 6 }} />
-                  <Skeleton width="60%" height={12} />
+                  <div style={cardLabelStyle}><Skeleton text="Last time" /></div>
+                  <div className="summary-card-value" style={{ fontWeight: 'var(--weight-bold)' }}><Skeleton text="No sets yet" /></div>
                 </div>
-                <div className="summary-card summary-card--record">
-                  {/* As wide as the label it stands in for ("Est. 1RM · Sep 12"), or the hairline
-                      moves when the numbers load. */}
-                  <Skeleton width={110} height={11} style={{ marginBottom: 8 }} />
-                  <Skeleton width={74} height={22} style={{ marginBottom: 6 }} />
-                  <Skeleton width={90} height={12} />
+                <div className="summary-card summary-card--record is-empty">
+                  {/* With room for a date, or the hairline moves when the numbers load. */}
+                  <div className="summary-record-label" style={cardLabelStyle}>
+                    <span><Skeleton text={bestCardLabel} /><Reserved> ·</Reserved></span>
+                    <Reserved> Today</Reserved>
+                  </div>
+                  <div className="summary-card-value summary-record-value">
+                    <Skeleton text="No PR yet" />
+                    {!isDuration && !bodyweightLoad && <Reserved className="best-set"> 0</Reserved>}
+                  </div>
                 </div>
               </div>
             </div>
@@ -2034,13 +2049,12 @@ export default function ExerciseDetail({
             </div>
           )}
 
-          {/* A brand-new exercise goes straight to the entry card (Duet loop 5, P2): "No sets yet"
-              and "No PR yet" say nothing yet. Both cards appear with the first set, which is also
-              the first best. */}
+          {/* On a brand-new exercise too, saying "No sets yet" and "No PR yet" (Nate, 2026-12-29): drawn
+              with the first set instead, they pushed Log set down under the thumb that had just tapped it.
+              Only the smallest phones still wait (`roomOnlyForLogSet`). */}
           {above.ready && above.hasCards && hasCards && (
             <div className="summary-card-frame">
-            {/* Only a target: the record waits for the first set, so this side has the card to itself. */}
-            <div className={`summary-cards-grid${effectiveBest || !target ? '' : ' summary-cards-grid--alone'}`}>
+            <div className={`summary-cards-grid${showsRecord ? '' : ' summary-cards-grid--alone'}`}>
               <div className={cardPages.length > 1 ? 'summary-card summary-card--paged' : 'summary-card'}>
                 {cardPages.length > 1 ? (
                   <>
@@ -2136,15 +2150,15 @@ export default function ExerciseDetail({
               </div>
               {/* The record's color only once there IS a record: "No PR yet" in it read as a record
                   (1.5 test pass). */}
-              {(effectiveBest || !target) && (
+              {showsRecord && (
               <div className={`summary-card summary-card--record${effectiveBest ? '' : ' is-empty'}`}>
                 {/* The separator belongs to the date, for the same reason it does on the "Last
                     time" side: a best merged from a set that predates this field (a query cache
                     written before it shipped) has no date, and a bare "Est. 1RM ·" leaves a
                     middot dangling. Two pieces, so a narrow card breaks between them. */}
                 <div className="summary-record-label" style={cardLabelStyle}>
-                  <span>{bestCardLabel}{bestDateLabel && ' ·'}</span>
-                  {bestDateLabel && <span> {bestDateLabel}</span>}
+                  <span>{bestCardLabel}{bestDateLabel ? ' ·' : !effectiveBest && <Reserved> ·</Reserved>}</span>
+                  {bestDateLabel ? <span> {bestDateLabel}</span> : !effectiveBest && <Reserved> Today</Reserved>}
                 </div>
                 {distanceRecords ? (
                   <ul className="distance-records">
@@ -2161,6 +2175,7 @@ export default function ExerciseDetail({
                   <div className="summary-card-value summary-record-value">
                     {bestText}
                     {bestSetText && <span className="best-set"> {bestSetText}</span>}
+                    {!effectiveBest && !isDuration && !bodyweightLoad && <Reserved className="best-set"> 0</Reserved>}
                   </div>
                 )}
               </div>
@@ -2180,7 +2195,7 @@ export default function ExerciseDetail({
 
           {/* One raised card: the numbers and the button that logs them (Duet loop 4). `data-ready`
               is the moment the summary cards would draw (`ready`): e2e's tapLogSet waits on it,
-              since a brand-new exercise draws no cards since P2 (Duet loop 5). */}
+              since the smallest phones draw no cards for a brand-new exercise. */}
           <div className="log-entry-card" data-ready={ready ? 'true' : 'false'}>
             <div className={`stepper-pair${isDuration ? ' stepper-pair--time' : ''}${distancePairClass}`} data-tour-anchor={TOUR_ANCHORS.SET_ENTRY}>
               {/* A bodyweight move shows only its reps (or time) until "+ Add weight" below, or
@@ -2360,7 +2375,7 @@ export default function ExerciseDetail({
               size="lg"
               fullWidth
               disabled={missing}
-              className="log-set-button"
+              className={`log-set-button${missingLabel ? ' btn--asks' : ''}`}
               data-tour-anchor={TOUR_ANCHORS.LOG_SET}
             >
               <span className={`log-set-label${loggedNow ? ' log-set-label--logged' : ''}`}>
@@ -2387,7 +2402,7 @@ export default function ExerciseDetail({
                 was a "No weight, just bodyweight" ghost button ABOVE it, which read as plain text
                 anyway (TestFlight 1.4) and, when it went away, moved Log set up under the thumb.
                 Below, it moves nothing above it; typing 0 is the same act as any other weight. */}
-            {needsWeight && <p className="first-set-weight-hint">{assistedLoad ? 'Enter 0 for no help' : 'Enter 0 for bodyweight'}</p>}
+            {needsWeight && weightHint && <p className="first-set-weight-hint">{weightHint}</p>}
             {/* The one thing that tells a past workout from today's at the moment of logging: the card
                 that names the day has scrolled away by here. */}
             {goesInto && <p className="first-set-weight-hint">Goes into {goesInto}</p>}
@@ -2454,17 +2469,15 @@ export default function ExerciseDetail({
                   // reversed for display only, so index back through the same arithmetic that
                   // produces position rather than reversing the marks too.
                   const prTypes = prMarksForSession[position - 1] || [];
-                  // One identity for the row's whole life. A confirmed row seeded by LOG_SET's
-                  // onSettled carries the tempId its optimistic predecessor was keyed on, so the
-                  // temp -> real swap updates the row in place instead of unmounting it and
-                  // replaying `set-row-new`. Used for the highlight test too, so the animation
-                  // tracks the same row rather than restarting on a new one.
-                  const rowKey = set.tempId ?? set.id;
+                  // One identity for the row's whole life (setIdMap.js): its save and the list
+                  // coming back update it in place, so it opens once (openSetRow.js).
+                  const rowKey = setRowKey(set);
                   const saving = set.optimistic && !editableTempIds.includes(set.id);
                   return (
                     <div
                       key={rowKey}
-                      className={rowKey === justAddedSetId ? 'set-row-new' : undefined}
+                      ref={rowKey === justAddedSetId ? openSetRow : undefined}
+                      className="log-set-row"
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -2687,7 +2700,11 @@ export default function ExerciseDetail({
       {showSessionNoteModal && (
         <ExerciseNoteModal
           title="Note for this workout"
-          subtitle="Just for today's workout. It shows again next time, in your Last time card."
+          subtitle={
+            editingSessionId
+              ? `Just for ${exercise.name}, in this workout. It shows in History.`
+              : `Just for ${exercise.name} today. It shows again next time, in your Last time card.`
+          }
           initialNote={sessionNote || ''}
           onClose={() => setShowSessionNoteModal(false)}
           onSave={handleSaveSessionNote}
@@ -2746,6 +2763,12 @@ const isTargetNow = (target, { weight, reps, repsMax, unit }) =>
 //
 // `offer` is a suggested weight not yet taken ({ hit, label, onTake }) or one just taken ({ gain, onUndo }).
 // Its button has one place for both, so taking it moves nothing.
+// Room kept in the empty record for what the first set writes there, so nothing under it moves: words nobody
+// sees or hears.
+function Reserved({ className, children }) {
+  return <span className={['reserved', className].filter(Boolean).join(' ')} aria-hidden="true">{children}</span>;
+}
+
 function TargetPage({ target, logged, offer = null, paged = false }) {
   const { count, sets, differ } = target;
   const done = count != null && logged >= count;

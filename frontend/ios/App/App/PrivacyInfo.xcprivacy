@@ -58,6 +58,7 @@
 			</array>
 		</dict>
 		<!-- Workouts: exercises, sets, reps, weights, times. -->
+		<!-- Analytics as well: the admin portal counts which exercises people add themselves. -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeFitness</string>
@@ -68,6 +69,7 @@
 			<key>NSPrivacyCollectedDataTypePurposes</key>
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
 			</array>
 		</dict>
 		<!-- Bodyweight check-ins: user-entered body measurements. -->

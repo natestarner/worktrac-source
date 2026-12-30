@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listExercises } from '../api/exercises';
 import { queryKeys } from '../api/queryKeys';
+import { refreshLists } from '../lib/refreshLists';
 
 // Read the exercise lists again after a write that made exercises on the server without this device
 // asking for each one: adding a shared routine brings the sender's own exercises with it. Without it
@@ -9,11 +10,7 @@ import { queryKeys } from '../api/queryKeys';
 // the reason in useRoutines.js#refreshRoutineLists.
 export function refreshExerciseLists(queryClient, personId) {
   return Promise.all(
-    [queryKeys.exercises(), queryKeys.personExercises(personId)].map((queryKey) =>
-      queryClient
-        .cancelQueries({ queryKey })
-        .then(() => queryClient.invalidateQueries({ queryKey, refetchType: 'all' })),
-    ),
+    [queryKeys.exercises(), queryKeys.personExercises(personId)].map((queryKey) => refreshLists(queryClient, queryKey)),
   );
 }
 

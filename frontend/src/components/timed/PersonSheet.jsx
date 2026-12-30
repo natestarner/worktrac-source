@@ -6,6 +6,7 @@ import { SEGMENT } from '../../utils/timedPlay';
 import Button from '../shared/Button';
 import Modal from '../shared/Modal';
 import PersonCircle from '../shared/PersonCircle';
+import SectionLabel from '../shared/SectionLabel';
 import { IconPlus, IconSwap } from '../shared/icons';
 import { ExerciseOptions } from '../swap/ExerciseOptions';
 import { SwapChoices } from '../swap/SwapSheet';
@@ -74,6 +75,7 @@ export default function PersonSheet({ personId, index, view, together, onClose }
   }
 
   const when = now ? `Now \u00b7 ${clockText(view)}` : coming ? `Next \u00b7 ${barDetail(view)}` : (doing?.exerciseName ?? '');
+  const swapTitle = `Swap ${doing?.exerciseName ?? 'exercise'}`;
   const title = together ? (
     <span className="player-person-title">
       <PersonCircle personId={personId} size={36} className="player-lane-avatar" />
@@ -83,7 +85,7 @@ export default function PersonSheet({ personId, index, view, together, onClose }
       </span>
     </span>
   ) : (
-    `Swap ${step?.exerciseName ?? 'exercise'}`
+    swapTitle
   );
 
   return (
@@ -104,6 +106,7 @@ export default function PersonSheet({ personId, index, view, together, onClose }
       )}
       {step && list === 'open' && (
         <div ref={together ? focusOnMount : null} tabIndex={-1} className="player-person-choices">
+          {together && <SectionLabel>{swapTitle}</SectionLabel>}
           <SwapChoices
             label={`Exercise for ${person.name}`}
             options={stepOptions({ ...step, chosen: step.chosen?.[personId] }, doing)}

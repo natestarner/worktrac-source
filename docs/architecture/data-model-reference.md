@@ -1043,9 +1043,8 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
   nothing (`RoutineRunService#attach`; Duet run, Dec 8: it renamed that morning's workout).
 - **The client must never promote that answer to the live workout.** `LOG_SET`'s and
   `START_WORKOUT`'s `onSettled` write `liveSession` only for a session with `endedAt == null` that
-  `isSessionEnded` doesn't name (`reviewSave.test.js`, red without either guard). The review then
-  shows the routine's end sheet only when the run is in the person's open workout
-  (`TimedReview#runInLiveWorkout`), else a "Routine saved to History." toast.
+  `isSessionEnded` doesn't name (`reviewSave.test.js`, red without either guard). Done then ends the
+  workout only of somebody whose open workout holds the run (`useRunReview.js#runInLiveWorkout`).
 - **Starting a timed routine starts the workout** (`POST /people/{id}/sessions/live/start`, the
   durable `START_WORKOUT` write from `TimedPlayContext#start`): it opens or joins the live workout and
   ties the run to it. An already open workout is joined, never replaced.
@@ -1075,7 +1074,12 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
 - **An unknown number is MARKED, never required (the review hand-off, Nate, Dec 11).** Save always
   saves: a round left with no weight saves weight 0 + `weightNotRecorded`, with no reps reps 0 +
   `repsNotRecorded` (`timedReview.js#rowSet`). Never a plain 0 for an unknown (a failed set, or
-  bodyweight), and never a gate on Save.
+  bodyweight), and never a gate: a missing weight is asked for once ("Add weights"), then Done saves.
+- **Reps alone are not a gap (Nate, 2026-12-29).** A family's 30-second circuit has no rep targets, so its review was 24
+  empty boxes, a count by every name, and "12 lines were saved without all their numbers" on the end card, though the
+  timer had saved every round's time. Such a line now shows those times ("35 lb · 0:30, 0:30") with a quiet "Log reps"
+  (`lineTakesReps`), and no count, sentence or status mentions it. A weight nobody knows keeps its empty box and "Add", and
+  so does a round turned on by hand, which has no time either.
 - **Each review write is keyed `review-<runKey>-<step>`** (idempotency key and tempId), so a second
   Save, a replay or a reload never doubles a set. A set logged on the Log page during the run marks its
   step saved (`markStepSaved`, `run.results[i][pid].set`), and the review shows it as Saved and skips
@@ -1285,6 +1289,9 @@ Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
   The WebP reader is named in code, not found by `ImageIO.read`: from the packaged jar ImageIO never
   finds it, so lower's first pictures fell back to the Huddle logo while every local check passed.
   iMessage shows only a card's title, site and picture; the description line is for other apps.
+- **The view picked on Routines (My routines or Explore) is in the history entry's state** (`RoutinesTab.jsx`'s
+  `routinesView`, with whose choice it was), so a refresh and Back from a card come to it, and tapping the tab, a new
+  entry, opens on the landing. Not a saved preference: somebody who looked at Explore last week opens on their own.
 - **Explore is the Huddle login's own routines that the admin switched on** (`routine_gallery`,
   `creators`). The login is one setting per environment, on the creators row (`creators.login_user_id`,
   set on the admin Explore page): no default, unset means Explore is hidden. A routine shows only
@@ -1321,5 +1328,11 @@ https://claude.ai/artifact/Dr8TR9o4TLCf5SkWdmcm78.
 - **Copies** hold the photo in a gallery row of their own with `shown = 0`, which Explore never reads. Add and "Update
   my copy" set it; "Keep mine" leaves it; the creator deleting, stopping or removing takes it from nobody. Only the
   creator's own routine gives its photo out by link: a copy shared on shows drawings.
+- **All of a photo or none of it** (`CoverPicture.jsx`; Nate, Dec 29: "one of the images won't load fully"). On one bar
+  of signal a download can stop partway without an error, and the browser leaves the strip it has. With the service
+  worker in front, a refresh was handed the same stuck download, so it stayed cut off (reproduced in Chromium with a
+  photo server that freezes). So a photo is invisible until its `load`, and one that is slow or fails is asked for once
+  more as `?again`: another address can't be joined to the stuck one. The first is kept, so a slow photo never starts
+  over. The worker's cache ignores what follows the `?`.
 - **Older apps** ignore the new fields. When only the photo changed, they open an update that lists nothing and can
   still take it.

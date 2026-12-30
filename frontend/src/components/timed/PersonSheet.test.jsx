@@ -40,7 +40,10 @@ it('shows only what they are doing, with the alternatives behind Swap', () => {
   expect(screen.getByText('Push-up')).toBeInTheDocument();
   expect(screen.queryByText('Knee Push-up')).toBeNull();
   expect(screen.queryByText('Something else')).toBeNull();
+  expect(screen.queryByText('Swap Push-up')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Swap' }));
+  // The sheet is named after the person, so the list says what it is.
+  expect(screen.getByText('Swap Push-up')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /^Push-up/ })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('button', { name: 'Mark Max done' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /^Knee Push-up/ }));

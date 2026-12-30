@@ -2,6 +2,7 @@ import { exercisesInPeriod } from './exerciseProgress';
 import { isWorkingSet } from './formulas';
 import { digestSessions, isoDay, localDay, trendsRange } from './statsFromHistory';
 import { writtenStep } from './stepAlternatives';
+import { MAIN, isTimedRoutine, roundsAt, sectionOf } from './timedSteps';
 
 // A routine over time, for Trends: which routines were done, how often, and how each exercise went in them.
 //
@@ -96,13 +97,39 @@ function withQueuedRuns(live, synced, routines) {
 // Every exercise that belongs to the routine as it is now: at each step the one this person does, the
 // routine's own where that is another (utils/stepAlternatives.js), and the alternatives on offer.
 export function exerciseIdsOf(routine) {
-  return new Set(
-    (routine?.exercises ?? []).flatMap((step) => [
-      step.exerciseId,
-      writtenStep(step).exerciseId,
-      ...(step.alternatives ?? []).map((a) => a.exerciseId),
-    ]),
-  );
+  return new Set((routine?.exercises ?? []).flatMap(idsAt));
+}
+const idsAt = (step) => [step.exerciseId, writtenStep(step).exerciseId, ...(step.alternatives ?? []).map((a) => a.exerciseId)];
+
+// Whether a time ended before the routine did, for "Started today" (Nate, 2026-12-30). History keeps the sets and not
+// how the routine ended, so it is judged by them: its last exercise was reached, for every round where the clock plays
+// them, with at least half of the others done. Skipping one on the way, a set fewer than planned or leaving out the
+// cool-down is still doing it. A swap to an exercise that isn't in the routine stands in for a missing one.
+export function stoppedEarly(routine, time) {
+  const all = routine?.exercises ?? [];
+  const main = all.filter((step) => sectionOf(step) === MAIN);
+  const steps = main.length ? main : all;
+  if (!steps.length) return false;
+  const setsAt = (step) => {
+    const ids = idsAt(step);
+    return time.entries.filter((e) => ids.includes(e.exerciseId)).reduce((sum, e) => sum + e.sets.length, 0);
+  };
+  const known = exerciseIdsOf(routine);
+  const swappedIn = time.entries.filter((e) => !known.has(e.exerciseId)).length;
+  const done = steps.filter((step) => setsAt(step) > 0).length + swappedIn;
+  const last = steps[steps.length - 1];
+  // The same exercise can come up more than once on the way to the end.
+  const plays = steps
+    .filter((step) => idsAt(step).some((id) => idsAt(last).includes(id)))
+    .reduce((sum, step) => sum + (isTimedRoutine(routine) ? roundsAt(routine, step) : 1), 0);
+  if (setsAt(last) === 0) return done < steps.length;
+  return setsAt(last) < plays || done < steps.length / 2;
+}
+
+// Whether every time these were done today stopped early. False when none is here to judge by.
+export function onlyStartedToday(routine, times, now = new Date()) {
+  const today = times.filter((t) => new Date(t.startedAt).toDateString() === now.toDateString());
+  return today.length > 0 && today.every((t) => stoppedEarly(routine, t));
 }
 
 // Every routine this person has done: Map of id to { routineId, name, routine, times, digests }.

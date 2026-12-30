@@ -85,7 +85,6 @@ class ProgramTest extends AbstractIntegrationTest {
         natePersonId = registered.get("person").get("id").asLong();
         samPersonId = json(send(HttpMethod.POST, nate, "/api/people", Map.of("name", "Sam"))).get("id").asLong();
         testSupport("/api/auth/test/billing-plan", "email", nateEmail, "plan", "PLUS");
-        testSupport("/api/auth/test/early-access", "email", nateEmail, "feature", "programs", "enabled", "true");
         testSupport("/api/auth/test/member", "ownerEmail", nateEmail, "personName", "Sam", "memberEmail", samEmail,
                 "password", "password123");
         sam = json(mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
@@ -94,7 +93,6 @@ class ProgramTest extends AbstractIntegrationTest {
         JsonNode other = RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, franEmail, "Fran");
         fran = other.get("token").asText();
         franPersonId = other.get("person").get("id").asLong();
-        testSupport("/api/auth/test/early-access", "email", franEmail, "feature", "programs", "enabled", "true");
         legs = routine(nate, natePersonId, "Legs");
         push = routine(nate, natePersonId, "Push");
     }
@@ -152,8 +150,19 @@ class ProgramTest extends AbstractIntegrationTest {
         send(HttpMethod.POST, sam, program(natePersonId, made) + "/start", Map.of()).andExpect(status().isForbidden());
     }
 
+    // Nate, 2026-12-30: programs are for everybody in 2.6, and free (the plan they approved on 2026-12-27).
     @Test
-    @DisplayName("what a program can't be is refused: no workouts, too many weeks, too many programs, or a household without them")
+    @DisplayName("a household on Free, with nothing switched on for it, is told it has programs, and can make and start one")
+    void everyHouseholdHasThem() throws Exception {
+        assertThat(ok(send(HttpMethod.GET, fran, "/api/auth/me", null)).get("account").get("earlyAccess").toString())
+                .contains("\"programs\"");
+        long routine = routine(fran, franPersonId, "Legs");
+        JsonNode made = ok(send(HttpMethod.POST, fran, programs(franPersonId), program("Plan", 1, row(1, routine))));
+        ok(send(HttpMethod.POST, fran, program(franPersonId, made) + "/start", Map.of()));
+    }
+
+    @Test
+    @DisplayName("what a program can't be is refused: no workouts, too many weeks or too many programs")
     void refusals() throws Exception {
         send(HttpMethod.POST, nate, programs(natePersonId), program("Plan", 1)).andExpect(status().isBadRequest());
         send(HttpMethod.POST, nate, programs(natePersonId), program("Plan", 1, row(53, legs))).andExpect(status().isBadRequest());
@@ -161,8 +170,6 @@ class ProgramTest extends AbstractIntegrationTest {
             make("Plan " + i);
         }
         send(HttpMethod.POST, nate, programs(natePersonId), program("Plan", 1, row(1, legs))).andExpect(status().isForbidden());
-        testSupport("/api/auth/test/early-access", "email", nateEmail, "feature", "programs", "enabled", "false");
-        send(HttpMethod.POST, nate, programs(natePersonId), program("Plan", 1, row(1, legs))).andExpect(status().isConflict());
         assertThat(list(nate, natePersonId)).hasSize(3);
     }
 

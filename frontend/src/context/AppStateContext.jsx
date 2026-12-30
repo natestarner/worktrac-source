@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { loadAppState, saveAppState } from '../lib/appStatePersistence';
-import { LOG_PATH, isLogScreenPath } from '../components/log/searchRoute';
+import { LOG_PATH, exerciseIdFromPath, isLogScreenPath } from '../components/log/searchRoute';
 import { isUsableDraft } from '../components/routines/routineDraft';
 import { isUsableProgramDraft } from '../components/programs/programDraft';
 import { newId } from '../utils/id';
@@ -116,6 +116,9 @@ const PERSON_DEFAULTS = {
   // /app/log) reopens it, as the persisted selection used to. Never the search: only a tap can
   // raise its keyboard.
   lastLogPath: '/app/log',
+  // When somebody else was last put on screen in their place (epoch ms): "Working out now" on Log forgets
+  // an exercise left open an hour ago (utils/workingOutNow.js).
+  leftScreenAt: null,
   trendsRangeWeeks: 12,
   // Which series the two Trends metric switchers are plotting. Per person like everything else
   // here: one person drilling into total reps must not retarget someone else's chart.
@@ -314,6 +317,17 @@ export function selectActiveRoutinesByPerson(byPerson) {
   );
 }
 
+// The exercise each person has open on Log and when they were last on screen, for "Working out now"
+// (utils/workingOutNow.js): handing the phone over is when the next person wants to know. The fourth narrow
+// projection, and only the exercise: none of anybody's numbers.
+export function selectOpenExercisesByPerson(byPerson) {
+  return Object.fromEntries(
+    Object.entries(byPerson)
+      .map(([personId, slice]) => [personId, { exerciseId: exerciseIdFromPath(slice.lastLogPath ?? ''), leftScreenAt: slice.leftScreenAt ?? null }])
+      .filter(([, open]) => open.exerciseId != null && open.leftScreenAt != null),
+  );
+}
+
 // A past workout left open by this person, closed: their Log tab opens on the Log page next, not on an
 // exercise that was being added to that day.
 function closeEditor(state, personId) {
@@ -367,7 +381,8 @@ export function reducer(state, action) {
       const byPerson = state.byPerson[action.personId]
         ? state.byPerson
         : { ...state.byPerson, [action.personId]: { ...PERSON_DEFAULTS } };
-      const next = { ...state, activePersonId: action.personId, byPerson };
+      const left = updatePerson({ ...state, byPerson }, state.activePersonId, { leftScreenAt: action.at ?? null });
+      const next = { ...left, activePersonId: action.personId };
       // Both ends of the switch: a slice saved before the switch closed editors may still hold one.
       return [state.activePersonId, action.personId].reduce(closeEditor, next);
     }
@@ -554,7 +569,12 @@ export function reducer(state, action) {
       if (!run?.key || (slice.handedOffRuns ?? []).includes(run.key)) return state;
       if (slice.routineRun?.key === run.key) {
         const logged = [...new Set([...slice.routineLoggedSteps, ...loggedSteps])];
-        if (slice.routineIndex === index && logged.length === slice.routineLoggedSteps.length && newSwaps.length === 0) return state;
+        // The Watch's own move counts as the last one too. Without it, a tap made out of reach and delivered after a
+        // newer one was taken as news, and both devices went back to where it said (watchSim).
+        const heard = action.movedAt > (slice.routineMovedAt ?? 0);
+        if (slice.routineIndex === index && logged.length === slice.routineLoggedSteps.length && newSwaps.length === 0) {
+          return heard ? updatePerson(state, action.personId, { routineMovedAt: action.movedAt }) : state;
+        }
         const kept = slice.routineMovedFrom?.key === run.key ? slice.routineMovedFrom : null;
         const left = kept ?? { key: run.key, index: slice.routineIndex, path: slice.lastLogPath };
         const swapped = newSwaps.find((s) => s.index === left.index);
@@ -564,6 +584,7 @@ export function reducer(state, action) {
           ...(slice.routineIndex === index && !swapped ? {} : { routineMovedFrom: movedFrom }),
           routineLoggedSteps: logged,
           ...(newSwaps.length > 0 ? { routineSwaps } : {}),
+          ...(heard ? { routineMovedAt: action.movedAt } : {}),
         });
       }
       if (!action.startedOnWatch || (slice.watchRuns ?? []).includes(run.key)) return state;
@@ -864,7 +885,7 @@ export function AppStateProvider({ children }) {
 
   const actions = useMemo(
     () => ({
-      selectPerson: (personId) => dispatch({ type: 'SELECT_PERSON', personId }),
+      selectPerson: (personId) => dispatch({ type: 'SELECT_PERSON', personId, at: Date.now() }),
       setLastTab: (path) => dispatch({ type: 'SET_LAST_TAB', path }),
       setLastLogPath: (path) => dispatch({ type: 'SET_LAST_LOG_PATH', path }),
       setTrendsRange: (weeks) => dispatch({ type: 'SET_TRENDS_RANGE', weeks }),
@@ -984,6 +1005,7 @@ export function AppStateProvider({ children }) {
   const restTimersByPerson = useMemo(() => selectRestTimersByPerson(state.byPerson), [state.byPerson]);
   const activeRoutinesByPerson = useMemo(() => selectActiveRoutinesByPerson(state.byPerson), [state.byPerson]);
   const routinePlacesByPerson = useMemo(() => selectRoutinePlacesByPerson(state.byPerson), [state.byPerson]);
+  const openExercisesByPerson = useMemo(() => selectOpenExercisesByPerson(state.byPerson), [state.byPerson]);
   const watchRunsByPerson = useMemo(() => selectWatchRunsByPerson(state.byPerson), [state.byPerson]);
 
   const value = useMemo(
@@ -994,10 +1016,11 @@ export function AppStateProvider({ children }) {
       activeRoutinesByPerson,
       routinePlacesByPerson,
       watchRunsByPerson,
+      openExercisesByPerson,
       ...active,
       ...actions,
     }),
-    [state.activePersonId, hydrated, restTimersByPerson, activeRoutinesByPerson, routinePlacesByPerson, watchRunsByPerson, active, actions],
+    [state.activePersonId, hydrated, restTimersByPerson, activeRoutinesByPerson, routinePlacesByPerson, watchRunsByPerson, openExercisesByPerson, active, actions],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

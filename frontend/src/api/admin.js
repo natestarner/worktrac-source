@@ -8,6 +8,11 @@ export function listAccounts() {
   return apiClient.get('/api/admin/accounts');
 }
 
+// Exercises people added as their own, by how many households wanted each (AdminExercises).
+export function getWantedExercises() {
+  return apiClient.get('/api/admin/wanted-exercises');
+}
+
 // The how-to video curation queue: library exercises with no video to show (AdminVideos).
 export function getLibraryVideos() {
   return apiClient.get('/api/admin/library-videos');

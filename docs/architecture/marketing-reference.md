@@ -186,7 +186,8 @@ Every image in `marketing/assets/shots/` and the link preview `assets/og-image-<
 `e2e/tools/marketing-demo-shots.mjs`, captured from the demo household (Alex, Sam, Jordan) in
 the SCREENSHOT account (`screenshot_demo.txt`; refresh it first with `demo-household.mjs
 --replace`, docs/app-store-submission.md), the same people the App Store screenshots show. **Don't add a capture from anywhere else**
-(an on-device photo, a real family's account): it brings back mismatched names and a real family on
+(an on-device photo, a real family's account; the exceptions are the Home Screen widgets and the Apple Watch screens,
+which CI captures with sample data: `docs/marketing-site.md`, "The widgets" and "The Apple Watch"): it brings back mismatched names and a real family on
 a public page, which is what this replaced on 2026-10-27.
 
 - **Never capture from the reviewer's account** (`reviewer_demo.txt`): App Review signs in to it,
@@ -246,7 +247,7 @@ never resolved into a hard, legible edge.
 pair are full-screen captures at a real iPad Air 11" landscape (1180 x 820) and 6.9" iPhone
 (440 x 956) viewport, so the aspect ratio comes from the source rather than being reconstructed
 after the fact. This only matters for the **device-framed** images (the hero pair, the household
-clip and the offline phone, the last two sharing `.device--solo`): `.figure`-card screenshots (Log
+clip and the routine and program phones, the last three sharing `.device--solo`): `.figure`-card screenshots (Log
 screen, Trends) aren't device silhouettes, so they can crop to any shape without looking wrong.
 
 ## A card is a close-up: it never contains the app's chrome

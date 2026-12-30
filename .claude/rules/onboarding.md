@@ -30,6 +30,8 @@ reasoning — read those before changing the mechanism, not just this list.
   body's overflow and restores it on close: two stacked dialogs closing in the other order (a
   person's sheet, then "Remove Sam?" on top) restored "locked" and froze the page until the app was
   killed (TestFlight, 2026-11-30). `dialog-scroll-lock.spec.ts` pins it.
+- **The welcome (`WelcomeModal.jsx`, "Day 1") is not a `Modal`** but keeps its promises: locked page, focus trap, "Let's go" is the big
+  button and lands on Log, "Show me around" is the tour, Escape is "Let's go", no close on a tap beside it. Its dialog stays named "Welcome to Huddle". How it moves: `motion.md`.
 - **Runtime state (`tour: { stepIndex } | null`) lives in `UIContext`, never `AppStateContext`.**
   Onboarding belongs to the account, not to whichever person is active — `AppStateContext.byPerson`
   would fork it on a person switch and (via `PERSON_DEFAULTS`) turn it into a persisted-schema

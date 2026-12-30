@@ -26,6 +26,10 @@ export function useSideScroll(ref, itemCount, placeKey = null) {
     const el = ref.current;
     if (!el) return undefined;
     const update = () => {
+      // Hidden, as the Log page is under the exercise search, it has no size and nothing to say. Taking that for "it
+      // all fits" dropped the arrows, and they came back a frame after the page did: where they wrap the row's heading,
+      // Cancel left the page 21px off (lower, 2026-12-30).
+      if (el.clientWidth === 0) return;
       const left = el.scrollLeft > EDGE_PX;
       const right = el.scrollWidth - el.clientWidth - el.scrollLeft > EDGE_PX;
       setRoom((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));

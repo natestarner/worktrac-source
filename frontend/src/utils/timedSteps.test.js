@@ -201,9 +201,9 @@ describe('a self-paced target', () => {
     expect(stepTargetText({ targetSetCount: null }, bench)).toBeNull();
   });
 
-  it('gives each set its own, and the sets after the last none', () => {
+  it('gives each set its own, and an extra set the last one’s', () => {
     const target = stepTarget(each, bench);
-    expect([0, 1, 2, 3].map((done) => targetForNextSet(target, done)?.targetWeight)).toEqual([45, 55, 65, undefined]);
+    expect([0, 1, 2, 3].map((done) => targetForNextSet(target, done)?.targetWeight)).toEqual([45, 55, 65, 65]);
     expect(targetForNextSet(stepTarget(same, bench), 2)).toMatchObject({ targetWeight: 55, targetReps: 8 });
     expect(targetForNextSet(null, 0)).toBeNull();
   });

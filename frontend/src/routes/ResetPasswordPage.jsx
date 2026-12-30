@@ -66,7 +66,7 @@ export default function ResetPasswordPage() {
       await resetPassword({ email, code: trimmedCode, password });
       navigate('/login', { state: { message: 'Password reset. Sign in with your new password.' } });
     } catch (err) {
-      setError(err.message || 'Could not reset your password');
+      setError(err.message || "Couldn't reset your password");
     } finally {
       setSubmitting(false);
     }
@@ -81,7 +81,7 @@ export default function ResetPasswordPage() {
       setCooldown(RESEND_COOLDOWN_SECONDS);
       setJustSent(true);
     } catch (err) {
-      setError(err.message || 'Could not resend the code');
+      setError(err.message || "Couldn't resend the code");
     } finally {
       setResending(false);
     }

@@ -295,10 +295,11 @@ describe('AdminAccounts early access', () => {
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Sharing for The Starners' })).not.toBeChecked());
   });
 
-  it('shows a dash when no feature is in early access', async () => {
+  it('has no early access column while every feature is released', async () => {
     listAccounts.mockResolvedValue([account({ earlyAccess: {} })]);
     render(<AdminAccounts />);
     await screen.findByText('The Starners');
-    expect(screen.queryByRole('checkbox', { name: /Family routines/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Sharing')).toBeInTheDocument();
+    expect(screen.queryByText('Early access')).not.toBeInTheDocument();
   });
 });

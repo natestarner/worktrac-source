@@ -127,11 +127,13 @@ const pwaPlugin = (mode) => VitePWA({
       {
         // Creators' cover photos (components/covers), from Azure's storage: kept as they are seen, like the
         // drawings above, and with the same register entry. A changed photo or framing has a new address, so one
-        // kept is never out of date.
+        // kept is never out of date. A second ask for a slow one (CoverPicture.jsx) is the same photo, whatever
+        // follows the "?".
         urlPattern: ({ url }) => /^huddlephotos[a-z]+\.blob\.core\.windows\.net$/.test(url.hostname),
         handler: 'CacheFirst',
         options: {
           cacheName: 'cover-photos',
+          matchOptions: { ignoreSearch: true },
           expiration: { maxEntries: 60, maxAgeSeconds: 90 * 24 * 60 * 60, purgeOnQuotaError: true },
           cacheableResponse: { statuses: [200] },
         },

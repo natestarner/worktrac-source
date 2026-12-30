@@ -298,12 +298,26 @@ describe('ExerciseDetail with a self-paced target', () => {
   });
   const seeded = (numbers) => waitFor(() => expect(setDraft).toHaveBeenLastCalledWith(expect.objectContaining({ ...numbers, source: 'prefill' })));
 
-  it('starts each set at its own target, and one past the last from last time', async () => {
+  it('starts each set at its own target, and an extra set at the last one', async () => {
     const { unmount } = renderExerciseDetail({ target: each, targetSetsLogged: 1 });
     await seeded({ weight: 55, reps: 10 });
     unmount();
     renderExerciseDetail({ target: each, targetSetsLogged: 3 });
-    await seeded({ weight: 50, reps: 10 });
+    await seeded({ weight: 65, reps: 8 });
+  });
+
+  // Nate, 2026-12-29: both cards are there before the first set, so it doesn't push Log set down.
+  it('says "No sets yet" and "No PR yet" before the first set, but not on the smallest phones', async () => {
+    getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+    const { unmount } = renderExerciseDetail();
+    expect(await screen.findByText('No sets yet')).toBeInTheDocument();
+    expect(screen.getByText('No PR yet')).toBeInTheDocument();
+    unmount();
+    vi.stubGlobal('matchMedia', vi.fn((query) => ({ matches: query === '(max-width: 374px) and (max-height: 600px)' })));
+    const { container } = renderExerciseDetail();
+    await waitFor(() => expect(container.querySelector('.log-entry-card')).toHaveAttribute('data-ready', 'true'));
+    expect(screen.queryByText('No sets yet')).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it('takes a weight the target leaves blank from last time', async () => {
@@ -417,11 +431,18 @@ describe('ExerciseDetail with a self-paced target', () => {
     expect(screen.getByText('Target').closest('.summary-card-page')).not.toHaveAttribute('aria-hidden');
   });
 
-  it('gives a target the row to itself until there is a best', async () => {
+  // Coming in with the first set, the record narrowed the pills into another row and moved Log set.
+  it('has the record beside a target from the start, but not on the smallest phones', async () => {
     getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+    const { unmount } = renderExerciseDetail({ target: same });
+    expect(await screen.findByText('55 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
+    expect(screen.getByText('No PR yet')).toBeInTheDocument();
+    unmount();
+    vi.stubGlobal('matchMedia', vi.fn((query) => ({ matches: query === '(max-width: 374px) and (max-height: 600px)' })));
     renderExerciseDetail({ target: same });
     expect(await screen.findByText('55 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
     expect(screen.queryByText('No PR yet')).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it('picks out the next set’s pill where the sets differ, and none once they are done', async () => {
@@ -1798,6 +1819,16 @@ describe('ExerciseDetail exercise notes', () => {
 
     expect(await screen.findByRole('button', { name: 'Edit note for this workout' })).toBeInTheDocument();
     expect(screen.getByText('Shoulder felt off today')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['today', {}, 'Just for Bench Press today. It shows again next time, in your Last time card.'],
+    ['in a past workout', { editingSessionId: 55 }, 'Just for Bench Press, in this workout. It shows in History.'],
+  ])('says which exercise a note is for, %s', async (_, props, words) => {
+    getSessionExerciseNote.mockResolvedValue(null);
+    renderExerciseDetail({ liveSession: { id: 101 }, ...props });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a note for this workout' }));
+    expect(screen.getByText(words)).toBeInTheDocument();
   });
 
   it('surfaces the previous session note in the Last time card', async () => {
@@ -4095,7 +4126,9 @@ describe('ExerciseDetail after a workout saved without numbers', () => {
   it('shows no Last time card made of dashes', async () => {
     const { container } = renderExerciseDetail();
     await waitFor(() => expect(container.querySelector('.log-entry-card')).toHaveAttribute('data-ready', 'true'));
-    expect(screen.queryByText('Last time')).not.toBeInTheDocument();
+    // "No sets yet", as for an exercise never done.
+    expect(screen.getByText('No sets yet')).toBeInTheDocument();
+    expect(container.querySelector('.summary-card .set-pill')).toBeNull();
   });
 
   it('names the day a past workout is being added to', async () => {

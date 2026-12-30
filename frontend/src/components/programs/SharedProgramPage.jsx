@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { startProgram } from '../../api/programs';
 import { addSharedProgram } from '../../api/shared';
+import { leaveCover } from '../routines/addedMotion';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
@@ -21,6 +22,7 @@ import RoutineDrawings from '../routines/RoutineDrawings';
 import { PageBody } from '../routines/RoutinePage';
 import SharedCover from '../routines/SharedCover';
 import { CoverLogo, LinkTrouble, PublicPage, ReportSharedLink, SignUpBar, WhatIsHuddle } from '../routines/SharedLink';
+import { LOG_PATH } from '../log/searchRoute';
 import { ROUTINES_PATH } from '../routines/routineRoutes';
 import ProgramNote from './ProgramNote';
 import ProgramWeeks, { SlotRow } from './ProgramWeeks';
@@ -55,7 +57,9 @@ export default function SharedProgramPage({ inApp = false }) {
 function SharedProgram({ code, signedIn }) {
   const { program: shared, ...link } = useSharedProgram(code);
   const [search] = useSearchParams();
-  const goBack = useGoBack(ROUTINES_PATH);
+  // Opened from the Log page's shelf (log/ReadyMadeShelf.jsx), or from Explore or a link.
+  const fromLog = useLocation().state?.from === 'log';
+  const goBack = useGoBack(fromLog ? LOG_PATH : ROUTINES_PATH);
   const opened = shared && programFromShared(shared);
   const report = shared && <ReportSharedLink thing="program" name={shared.name} path={`/p/${code}`} signedIn={signedIn} />;
   // As it is that week, by the workout's place in the program.
@@ -76,7 +80,7 @@ function SharedProgram({ code, signedIn }) {
         <SharedWorkout program={opened.program} routine={workout} exerciseById={opened.exerciseById} code={code} signedIn={signedIn} />
       ) : (
         <>
-          {signedIn && <BackLink onClick={goBack}>&larr; Routines</BackLink>}
+          {signedIn && <BackLink onClick={goBack}>&larr; {fromLog ? 'Log' : 'Routines'}</BackLink>}
           {link.loading || !shared ? (
             <LinkTrouble link={link} signedIn={signedIn} thing="program" />
           ) : (
@@ -156,7 +160,7 @@ function SharedWorkout({ program, routine, exerciseById, code, signedIn }) {
   return (
     <>
       <BackLink onClick={goBack}>&larr; {program.name}</BackLink>
-      <PageBody routine={routine} exerciseById={exerciseById} />
+      <PageBody routine={routine} exerciseById={exerciseById} shared="program" />
     </>
   );
 }
@@ -269,11 +273,14 @@ function useAddProgram(code) {
       else if (started && !stayed) showToast(`Started ${copy.name}`);
       if (!stayed) return;
       const path = programPath(copy.id);
+      leaveCover();
       if (personId !== activePersonId) {
         // Started for somebody else: over to them, as adding a routine does (SharedRoutinePage's AddBar).
         setHandingOffTo(people.find((p) => p.id === personId)?.name);
         selectPerson(personId);
         setLastTab(path);
+        // The switch alone keeps this page (AppShell.jsx).
+        navigate(path, { replace: true });
         return;
       }
       navigate(path, { replace: true });
@@ -286,7 +293,7 @@ function useAddProgram(code) {
 function StartBar({ program, add, adding }) {
   const [starting, setStarting] = useState(false);
   return (
-    <div className="routine-page-bar shared-routine-bar">
+    <div className="routine-page-bar routine-page-bar--again">
       <OfflineDisabledWrap explain message={START_OFFLINE}>
         <Button variant="primary" onClick={() => setStarting(true)} disabled={!!adding} style={{ flex: 1 }}>
           {adding === 'start' ? 'Starting…' : 'Start this program'}

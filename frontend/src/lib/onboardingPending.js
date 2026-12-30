@@ -31,8 +31,8 @@ export function isOnboardingPending(accountId) {
   }
 }
 
-// Cleared once the welcome modal has been shown and answered either way ("Show me around" or "Not
-// now") -- an existing account replaying the tour later goes through Help's button, never through
+// Cleared once the welcome modal has been shown and answered either way ("Let's go" or "Show
+// me around") -- an existing account replaying the tour later goes through Help's button, never through
 // this flag again.
 export function clearOnboardingPending(accountId) {
   if (accountId == null) return;

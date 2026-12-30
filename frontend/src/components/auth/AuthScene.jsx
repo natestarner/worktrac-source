@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import phoneScreen from '../../assets/device-iphone.jpg';
 import logoLight from '../../assets/huddle-lockup-horizontal-onlight.svg';
 import logoDark from '../../assets/huddle-lockup-horizontal-ondark.svg';
+import { openAtTop } from './pillIntoApp';
 
 // What stands beside the form on the signed-out screens: the mark's circles, the website's line and Huddle on
 // a phone at the website's angle (index.css, .auth-scene). From 900px it is the left half of the page; on an
@@ -20,8 +21,12 @@ import logoDark from '../../assets/huddle-lockup-horizontal-ondark.svg';
 //
 // To show a photo or a short video here one day, replace <PhonePicture /> alone.
 export default function AuthScene({ withLogo = false }) {
+  // Every signed-out page has a scene, so this is where one opens at its top.
+  const scene = useRef(null);
+  useLayoutEffect(() => openAtTop(scene.current.parentElement), []);
+
   return (
-    <div className="auth-scene" aria-hidden="true">
+    <div ref={scene} className="auth-scene" aria-hidden="true">
       <span className="auth-orb auth-orb--orange" />
       <span className="auth-orb auth-orb--amber" />
       <span className="auth-orb auth-orb--rust" />

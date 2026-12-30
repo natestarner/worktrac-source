@@ -34,6 +34,14 @@ public enum PersonColor {
                 .orElseThrow(() -> new IllegalArgumentException("That isn't one of the colors."));
     }
 
+    /** The color somebody signed up with, or the first when they sent none, or one this version doesn't know. */
+    public static PersonColor orFirst(String key) {
+        return Arrays.stream(values())
+                .filter(color -> color.key().equals(key))
+                .findFirst()
+                .orElse(TERRACOTTA);
+    }
+
     /**
      * The color a new person starts on: the first nobody in the household has, or, once all 18 are
      * taken, the first of those the fewest people have.

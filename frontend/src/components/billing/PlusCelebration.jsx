@@ -1,39 +1,24 @@
-import HuddleMark from '../shared/HuddleMark';
-import BenefitList from './BenefitList';
+import { createPortal } from 'react-dom';
+import logo from '../../assets/huddle-lockup-horizontal-ondark.svg';
+import { useAuth } from '../../context/AuthContext';
+import { useArrival } from '../../hooks/useArrival';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
+import { settle } from '../../lib/motion';
 import { PLANS, planCopy } from './planCopy';
+import UnlockPicture from './UnlockPictures';
+import { unlocksAway, unlocksIn } from './unlockMotion';
 
-// The moment a checkout actually lands, mirroring PRCelebration's shape (shared/PRCelebration.jsx)
-// almost exactly -- same scrim, same confetti, same pop-in -- rather than inventing a second
-// celebration mechanism. Reuses the SAME keyframes (celebScrimIn/celebPop/confettiFall) already in
-// index.css, referenced inline the way PRCelebration does, so this file introduces no new CSS.
-//
-// Deliberately NOT a Modal, for the same reason PRCelebration isn't one: this is a transient,
-// one-shot celebration rather than a dialog with a job to finish, so a scrim tap is the one and
-// only dismissal -- no X, no focus trap, no Escape handling to get wrong.
+// The moment a checkout actually lands: "Unlocks", picked by Nate from ten sketches (2026-12-30) in place of a card
+// with confetti. What is drawn here is the end of it, everything open; unlockMotion.js puts the padlocks on and takes
+// them off. "Done" and Escape close it, from the first frame; a tap anywhere else only finishes the movement.
 //
 // Lives in components/billing/ rather than shared/ because, unlike the PR celebration (triggerable
 // from anywhere a set gets logged), this has exactly one call site: BillingTab's checkout-reconcile
 // effect. That's local, ephemeral UI state, not the kind of cross-screen state UIContext exists for.
-const CONFETTI_SPECS = [
-  { left: 6, color: '#E8734A', delay: 0.0 },
-  { left: 16, color: '#B5542D', delay: 0.08 },
-  { left: 24, color: '#F2A65A', delay: 0.02 },
-  { left: 33, color: '#E8734A', delay: 0.14 },
-  { left: 41, color: '#B5542D', delay: 0.06 },
-  { left: 49, color: '#F2A65A', delay: 0.18 },
-  { left: 57, color: '#E8734A', delay: 0.04 },
-  { left: 65, color: '#B5542D', delay: 0.16 },
-  { left: 73, color: '#F2A65A', delay: 0.1 },
-  { left: 81, color: '#E8734A', delay: 0.02 },
-  { left: 12, color: '#F2A65A', delay: 0.2 },
-  { left: 89, color: '#B5542D', delay: 0.12 },
-  { left: 45, color: '#E8734A', delay: 0.22 },
-  { left: 60, color: '#F2A65A', delay: 0.24 },
-];
-
+//
 // ⚠️ TAKES THE TIER. It said "Welcome to Huddle Plus" as a literal, under a line about history,
 // records and import -- so a trainer finishing a Pro checkout was congratulated on unlocking four
-// things they already had and none of the four they had just bought. Both strings now come from
+// things they already had and none of the four they had just bought. Everything it says comes from
 // planCopy, the same map the billing screen and the header pill read.
 //
 // Unknown or absent tier falls back to Plus's wording rather than rendering nothing: this is a
@@ -42,98 +27,59 @@ const CONFETTI_SPECS = [
 // where silence is the safe answer because it self-corrects on the next /me.
 //
 // ⚠️ THE GUARD ASKS FOR THE COPY, NOT FOR A RECOGNISED TIER. `planCopy('FREE')` returns a
-// real entry whose `welcome` is null -- nobody celebrates arriving at Free -- so a `?? PLANS.PLUS`
+// real entry whose `opened` is null -- nobody celebrates arriving at Free -- so a `?? PLANS.PLUS`
 // fallback keyed on the ENTRY slipped straight past it and rendered "Welcome to Huddle Free" under
 // an empty line. That is reachable: the auth snapshot still says FREE for the moment between a
 // checkout landing and /me catching up, and it stays FREE indefinitely whenever the webhook rather
 // than the reconcile is what applies the purchase. Caught by billing.spec.ts, which drives the real
 // redirect; no unit test had the timing to see it.
 export default function PlusCelebration({ plan, onDismiss }) {
+  const { people } = useAuth();
   const named = planCopy(plan);
-  const copy = named?.welcome ? named : PLANS.PLUS;
+  const { name, opened } = named?.opened ? named : PLANS.PLUS;
+  const everyone = people ?? [];
+  const ref = useArrival(unlocksIn);
+  const done = () => {
+    unlocksAway(ref.current);
+    onDismiss();
+  };
+  useDialogFocus(ref, done);
 
-  return (
-    <div
-      onClick={onDismiss}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(28,27,25,0.55)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 50,
-        animation: 'celebScrimIn .2s ease',
-        cursor: 'pointer',
-      }}
-    >
-      <div
-        style={{
-          position: 'relative',
-          overflow: 'hidden',
-          background: 'var(--color-surface)',
-          borderRadius: 24,
-          padding: '40px 36px',
-          width: 340,
-          maxWidth: '90vw',
-          // Five benefit lines make it taller than a landscape phone; scroll inside rather than run
-          // off the screen. (A scroll is not a tap, so it does not dismiss.)
-          maxHeight: '90dvh',
-          overflowY: 'auto',
-          textAlign: 'center',
-          boxShadow: '0 24px 60px rgba(0,0,0,0.3)',
-          animation: 'celebPop .45s cubic-bezier(.34,1.56,.64,1)',
-        }}
-      >
-        {CONFETTI_SPECS.map((c, i) => (
-          <span
-            key={i}
-            style={{
-              position: 'absolute',
-              top: -16,
-              left: `${c.left}%`,
-              width: 8,
-              height: 14,
-              background: c.color,
-              borderRadius: 2,
-              animation: `confettiFall 1.4s ease-in ${c.delay}s 1 both`,
-            }}
-          />
-        ))}
-        <div
-          style={{
-            width: 64,
-            height: 64,
-            borderRadius: '50%',
-            background: 'var(--color-highlight-bg)',
-            margin: '0 auto 18px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            position: 'relative',
-            zIndex: 1,
-          }}
-        >
-          {/* The actual mark, not a generic icon -- same reasoning as the header's Plus pill
-              (PlanBadge.jsx): paying earns Huddle's own identity. No hairline override needed
-              here, unlike that pill -- this sits on var(--color-highlight-bg), a normal theme-aware
-              surface rather than a fixed-light one, so the default --brand-mark-hairline is
-              already right in both schemes. */}
-          <HuddleMark size={40} />
+  return createPortal(
+    <div ref={ref} className="unlocks" role="dialog" aria-modal="true" aria-label={`Welcome to Huddle ${name}`} tabIndex={-1} data-scroll-lock="" onPointerDown={settle}>
+      <div className="unlocks-body">
+        <span className="unlocks-room" aria-hidden="true" />
+        <div className="unlocks-brand">
+          <img src={logo} alt="Huddle" />
+          <span className="unlocks-plan">
+            <span className="unlocks-halo" aria-hidden="true" />
+            {name}
+          </span>
         </div>
-        <div style={{ fontSize: 24, fontWeight: 'var(--weight-bold)', letterSpacing: '-0.01em', marginBottom: 8, position: 'relative', zIndex: 1 }}>
-          Welcome to Huddle {copy.name}
+        <ul className="unlocks-tiles">
+          {opened.tiles.map(({ id, label, spoken }) => (
+            <li key={id} className="unlocks-tile">
+              <span className="unlocks-lit" aria-hidden="true" />
+              <span className="unlocks-pic" aria-hidden="true">
+                <span className="unlocks-open">
+                  <UnlockPicture id={id} people={everyone} />
+                </span>
+              </span>
+              <span className="unlocks-label">{label}</span>
+              {spoken && <span className="sr-only">{spoken}</span>}
+            </li>
+          ))}
+        </ul>
+        <div className="unlocks-say">
+          <h2>It’s all open</h2>
+          <p>{opened.also?.text ?? (everyone.length > 1 ? opened.forWhom : opened.forOne)}</p>
         </div>
-        <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--color-muted)', lineHeight: 1.5, position: 'relative', zIndex: 1 }}>
-          {copy.welcome}
-        </div>
-        {/* What this tier just unlocked, as a list (TestFlight 1.4, 2026-11-25): the same lines the
-            billing screen sold it with, from the same map, so the two cannot disagree. */}
-        <BenefitList
-          benefits={copy.benefits}
-          style={{ margin: 'var(--space-5) 0 0', textAlign: 'left', fontSize: 'var(--text-sm)', position: 'relative', zIndex: 1 }}
-        />
+        {/* Soft, never a solid orange block on the dark card (Nate, 2026-12-26). */}
+        <button type="button" className="dark-card-button pressable" onClick={done}>
+          Done
+        </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

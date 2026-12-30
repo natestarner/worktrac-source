@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
 import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
+import { finishPage, numbersPage, openNumbers } from './support/timed';
 
 // The player after the app is reloaded or killed (phase 4, "When the run is interrupted"). The run
 // is written to the device synchronously on every change and moved on by the wall clock, so a
@@ -42,10 +43,10 @@ test('a reload mid-run continues by the wall clock, and a run waiting for its re
   await expect(player.getByRole('timer')).toHaveText(/^4:5[0-4]$/, { timeout: 10_000 });
   await player.getByRole('button', { name: 'End', exact: true }).click();
   await page.getByRole('dialog', { name: `End ${NAME}?` }).getByRole('button', { name: 'End' }).click();
-  const reviewed = page.getByRole('region', { name: 'Routine review' });
-  await expect(reviewed.getByText('Review and save', { exact: true })).toBeVisible();
+  await expect(finishPage(page)).toBeVisible();
   await page.reload();
-  await expect(reviewed.getByText('Review and save', { exact: true })).toBeVisible();
+  await openNumbers(page);
+  const reviewed = numbersPage(page);
   // The Run keeps the time it ran; the Plank was never reached.
   await expect(reviewed.getByRole('button', { name: /^Run, 0:(0[5-9]|1\d)\. Edit$/ })).toBeVisible();
   await expect(reviewed.getByRole('button', { name: 'Plank, Skipped. Edit' })).toBeVisible();

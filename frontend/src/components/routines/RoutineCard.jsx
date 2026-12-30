@@ -1,7 +1,10 @@
+import { useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { lastDoneLine, routineFacts, routineWho } from '../../utils/routineCard';
+import { onlyStartedToday, routinesDone } from '../../utils/routineTrends';
 import { routineTags, sameTag } from '../../utils/workoutType';
 import Card from '../shared/Card';
 import IconButton from '../shared/IconButton';
@@ -31,6 +34,7 @@ export default function RoutineCard({ routine, personId, exerciseById, onOpen, o
   const { canWritePerson } = useAccountAccess();
   const who = routineWho(routine);
   const lastLine = last ?? lastDoneLine(routine);
+  const LastLine = lastLine.today ? TodayLine : Line;
   const facts = routineFacts(routine, exerciseById);
   const viewOnly = !canWritePerson(personId);
   const ownerName = (people ?? []).find((p) => String(p.id) === String(personId))?.name ?? null;
@@ -67,7 +71,7 @@ export default function RoutineCard({ routine, personId, exerciseById, onOpen, o
           <div className="routine-card-facts">
             {facts.lead} · {facts.rest[0]}
           </div>
-          <div className={`routine-card-last${lastLine.today ? ' routine-card-last--today' : ''}`}>{lastLine.text}</div>
+          <LastLine line={lastLine} routine={routine} personId={personId} />
         </div>
         {/* No Start for the routine already in this phone's player: its row above opens it, and
             starting it again would start it over (Duet, Dec 16; the caller passes no onStart). */}
@@ -94,4 +98,20 @@ export default function RoutineCard({ routine, personId, exerciseById, onOpen, o
       )}
     </Card>
   );
+}
+
+function Line({ line }) {
+  return <div className={`routine-card-last${line.today ? ' routine-card-last--today' : ''}`}>{line.text}</div>;
+}
+
+// Done today, or only started: this person's own sets say which. A component of its own, so only a card done today
+// reads History; one it isn't here for says "Done today", which is all the list knows.
+function TodayLine({ routine, personId }) {
+  const { history, live, status } = useStatsFromHistory(personId);
+  const startedOnly = useMemo(() => {
+    if (status !== 'ready') return false;
+    const times = routinesDone(history, { live, routines: [routine] }).get(routine.id)?.times ?? [];
+    return onlyStartedToday(routine, times);
+  }, [status, history, live, routine]);
+  return <Line line={lastDoneLine(routine, undefined, startedOnly)} />;
 }

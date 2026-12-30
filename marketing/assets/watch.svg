@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 820">
+  <!-- Our own drawing of a 46 mm watch (1 unit = 0.1 mm), never Apple's product image. index.html lays a real
+       Watch screen over the dark glass: .watch__screen in styles.css carries the same numbers. -->
+  <defs>
+    <linearGradient id="band" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f4943" /><stop offset=".7" stop-color="#4b4540" /><stop offset="1" stop-color="#38332f" /></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".5" /><stop offset=".06" stop-color="#fff" stop-opacity=".1" /><stop offset=".14" stop-color="#fff" stop-opacity="0" /><stop offset=".86" stop-color="#fff" stop-opacity="0" /><stop offset=".95" stop-color="#fff" stop-opacity=".14" /><stop offset="1" stop-color="#000" stop-opacity=".45" /></linearGradient>
+    <linearGradient id="case" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9c3bb" /><stop offset=".2" stop-color="#7d7770" /><stop offset=".5" stop-color="#4a4541" /><stop offset=".8" stop-color="#8a847d" /><stop offset="1" stop-color="#d6d0c8" /></linearGradient>
+    <linearGradient id="crown" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1917" /><stop offset=".3" stop-color="#8b857e" /><stop offset=".55" stop-color="#5a5550" /><stop offset="1" stop-color="#141211" /></linearGradient>
+    <pattern id="knurl" width="10" height="3.2" patternUnits="userSpaceOnUse"><rect width="10" height="1.4" fill="#000" opacity=".5" /></pattern>
+    <path id="strap" d="M88 14Q88 2 100 2H310Q322 2 322 14C324 90 340 130 352 236H58C70 130 86 90 88 14Z" />
+  </defs>
+  <use href="#strap" fill="url(#band)" /><use href="#strap" fill="url(#edge)" />
+  <g transform="translate(0 820) scale(1 -1)"><use href="#strap" fill="url(#band)" /><use href="#strap" fill="url(#edge)" /></g>
+  <rect x="394" y="287" width="17" height="74" rx="6" fill="url(#crown)" /><rect x="399" y="291" width="11" height="66" fill="url(#knurl)" />
+  <rect x="397" y="424" width="6" height="92" rx="3" fill="#5a5550" />
+  <rect x="10" y="180" width="390" height="460" rx="112" fill="url(#case)" />
+  <rect x="17" y="187" width="376" height="446" rx="105" fill="#050505" />
+  <rect x="18" y="188" width="374" height="444" rx="104" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="1.5" />
+</svg>

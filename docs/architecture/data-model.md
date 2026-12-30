@@ -762,7 +762,8 @@ one already open, and ties the person's run to it (`routine_runs.workout_session
 durable write, so it works the same with no signal; the session bar's workout starts at once from the
 placeholder, like a first set's.
 
-**The review.** When the run ends the player shows a review (rebuilt from the review hand-off, Duet
+**The end.** When the run ends the player shows one page with the workout's card (`TimedFinish.jsx`, 2026-12-30) and,
+behind its "Log reps" or "Review", the numbers about to be saved (rebuilt from the review hand-off, Duet
 with Nate, Dec 11): one person at a time, picked with the app's person pills (none for someone on
 their own; only people this login may log for), each exercise ONE line with its rounds together in
 the builder's sections and repeat box ("35 lb × 12, 12, 10", "15, 15, 15 reps", "0:20, 0:20, 0:15",
@@ -772,8 +773,8 @@ round's check and reps or time, and "Don't save any rounds". Numbers start from 
 actually happened and the person's own targets (never their last set: Nate, Dec 11), else 0 weight
 for a bodyweight or timed exercise, else unknown. **An unknown number is marked, never required** (Nate,
 Dec 11): the line shows an empty box and "Add", the pill counts it, the bottom bar says "Blanks are fine
-to leave", and Save saves it as done with that number not recorded. Not now
-keeps the review on the device, with a "Unsaved routine from 6:10 PM · Review" card on the Log page.
+to leave", and it is saved as done with that number not recorded. Minimizing
+keeps the page on the device, with a "Unsaved routine from 6:10 PM · Review" card on the Log page.
 It is never saved without the person, and only one waits at a time, because there is one run per
 device. The player expands rounds into one step per round (`playSteps.js`), so each round is its own
 row, its own set and its own idempotency key.
@@ -781,9 +782,8 @@ row, its own set and its own idempotency key.
 **Saving is the ordinary durable log path.** Each ticked step is a `LOG_SET` with the step's own end
 time as `clientLoggedAt`, and the idempotency key `review-<runKey>-<step>`, so saving twice, a replay
 or a reload never doubles a set. A set already logged on the Log page during the run marked its step
-saved (`markStepSaved`), and the review shows it as Saved and never logs it again. Saving then opens
-the routine's end question ("End {routine}?") when the run is in the person's open workout; otherwise
-the routine is ended quietly with "Routine saved to History." for anyone else in the run.
+saved (`markStepSaved`), and the review shows it as Saved and never logs it again. Done then
+ends the workout of everyone whose open workout holds the run, and asks nothing more; Keep logging leaves them open.
 
 **Never into today's workout (Nate, Dec 7, the decision that mattered most).** A review can be saved
 days later, so "the live workout" is the wrong home for its sets. The server places each one in the

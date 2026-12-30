@@ -370,14 +370,14 @@ test.describe('Trends analytics', () => {
 
     // A brand-new person with nothing logged gets the onboarding copy.
     await openTrends(page);
-    await expect(page.getByText(/No workouts logged yet/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your first week' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Log' }).click();
     await pickExercise(page, 'Barbell Back Squat');
     await logSet(page, 135, 5);
 
     await openTrends(page);
-    await expect(page.getByText(/No workouts logged yet/)).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Your first week' })).toBeHidden();
     await expect(page.getByTestId('consistency-grid')).toBeVisible();
   });
 
@@ -401,7 +401,7 @@ test.describe('Trends analytics', () => {
     // and crucially must NOT inherit Nate's 'Sets' choice as if it were a shared global.
     await personPill(page, 'Sam').click();
     await openTrends(page);
-    await expect(page.getByText(/No workouts logged yet/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sam’s first week' })).toBeVisible();
 
     // Back to Nate: still on Sets.
     await personPill(page, 'Nate').click();

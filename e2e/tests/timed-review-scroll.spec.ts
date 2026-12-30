@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
 import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
+import { numbersPage, openNumbers } from './support/timed';
 
-// A review taller than the screen (hands-on regression, 2026-12-28): turning the wheel over its list did nothing,
-// and Save was below the bottom of the window. The page scrolls, and Save stays on screen all the way.
+// A routine's numbers taller than the screen (hands-on regression, 2026-12-28): turning the wheel over their list did
+// nothing, and the button was below the bottom of the window. The page scrolls, and Done stays on screen all the way.
 // Pure layout: nothing here touches the network, so it is the same in every connectivity mode.
 
 const NAME = 'Zorp Long Review';
@@ -13,9 +14,7 @@ const SIZES = [
   { width: 320, height: 568 },
 ];
 
-const review = (page: Page) => page.getByRole('region', { name: 'Routine review' });
-
-test('a review longer than the screen scrolls from its list, with Save always in reach', async ({ page, request, browserName }) => {
+test('a review longer than the screen scrolls from its list, with Done always in reach', async ({ page, request, browserName }) => {
   await page.setViewportSize(SIZES[0]);
   const email = await registerHousehold(page, request, 'Petra');
   await setEarlyAccess(request, email, 'timed_routines');
@@ -36,14 +35,14 @@ test('a review longer than the screen scrolls from its list, with Save always in
   await player.getByRole('button', { name: /continue to/i }).click();
   await player.getByRole('button', { name: 'End', exact: true }).click();
   await page.getByRole('dialog', { name: `End ${NAME}?` }).getByRole('button', { name: 'End' }).click();
-  await expect(review(page)).toBeVisible();
+  await openNumbers(page);
 
-  const save = review(page).getByRole('button', { name: 'Save', exact: true });
-  const discard = review(page).getByRole('button', { name: 'Discard this routine' });
+  const done = numbersPage(page).getByRole('button', { name: 'Done', exact: true });
+  const last = numbersPage(page).locator('.review-body').getByRole('button').last();
   for (const size of SIZES) {
     await page.setViewportSize(size);
     await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(save).toBeInViewport({ ratio: 0.99 });
+    await expect(done).toBeInViewport({ ratio: 0.99 });
 
     // The pointer is on the list, where a hand would leave it. Playwright has no wheel in mobile WebKit,
     // so there the page is scrolled and only the bar is checked.
@@ -54,13 +53,13 @@ test('a review longer than the screen scrolls from its list, with Save always in
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     }
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    await expect(save).toBeInViewport({ ratio: 0.99 });
+    await expect(done).toBeInViewport({ ratio: 0.99 });
     // The end of the list clears the bar.
     await expect
       .poll(async () => {
-        const last = await discard.boundingBox();
-        const bar = await review(page).locator('.review-bar').boundingBox();
-        return bar!.y - (last!.y + last!.height);
+        const end = await last.boundingBox();
+        const bar = await numbersPage(page).locator('.review-bar').boundingBox();
+        return bar!.y - (end!.y + end!.height);
       })
       .toBeGreaterThanOrEqual(0);
   }

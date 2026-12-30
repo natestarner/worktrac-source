@@ -10,8 +10,8 @@ import { apiClient, AUTH_TIMEOUT_MS } from './client';
  * The provider's token for a session. Same two shapes as /login (session, or the household picker),
  * or a 409 with code SIGN_UP_REQUIRED for a new person: ask their name and call again with it.
  */
-export function signInWithIdToken(provider, { idToken, nonce, personName, accountName }) {
-  return apiClient.post(`/api/auth/oauth/${provider}`, { idToken, nonce, personName, accountName },
+export function signInWithIdToken(provider, { idToken, nonce, personName, accountName, color }) {
+  return apiClient.post(`/api/auth/oauth/${provider}`, { idToken, nonce, personName, accountName, color },
     { timeoutMs: AUTH_TIMEOUT_MS });
 }
 

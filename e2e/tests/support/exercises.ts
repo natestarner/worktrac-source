@@ -67,7 +67,13 @@ export async function startNewRoutine(page: Page) {
   await expect(async () => {
     await showMyRoutines(page);
     await page.getByRole('button', { name: 'New routine' }).click({ timeout: 5000 });
+    await pickRoutine(page);
   }).toPass({ timeout: 30000 });
+}
+
+// "New routine" asks which first: a routine, or a program of several weeks.
+export async function pickRoutine(page: Page) {
+  await page.getByRole('dialog', { name: 'Make something new' }).getByRole('button', { name: /^Routine/ }).click({ timeout: 5000 });
 }
 
 export function routineBuilder(page: Page) {
@@ -171,9 +177,9 @@ export function logSetButton(page: Page) {
 //
 // ⚠️ It waits for the screen to be ready first, because that is when the screen KNOWS whether
 // there is history: before then nothing is asked (ExerciseDetail's `prefill != null`), so an
-// earlier check would see an enabled button that then flips. It waited for the "Last time" card
-// until Duet loop 5 (P2), which draws no cards on a brand-new exercise; `data-ready` is the same
-// condition those cards drew on.
+// earlier check would see an enabled button that then flips. `data-ready` is the
+// condition the "Last time" card draws on, and unlike the card it is there on every phone: the smallest
+// draw none for a brand-new exercise.
 export async function tapLogSet(page: Page) {
   await expect(page.locator('.log-entry-card[data-ready="true"]')).toBeVisible();
   const asking = page.getByRole('button', { name: 'Enter a weight' });
@@ -343,11 +349,11 @@ export async function dismissPrCelebration(page: Page) {
 }
 
 // Ends the active person's workout through the bar and its "End this workout?" sheet, then closes
-// the sheet if it stays open to ask "Who else trains with you?".
+// the sheet if it stays open with "Beat these next time" or "Who else trains with you?".
 //
 // USE THIS RATHER THAN CLICKING "End workout" TWICE. The sheet is a Modal, so until it closes every
 // click on the page behind it is intercepted -- the same trap as the PR celebration above. After
-// the End it either closes, or (a one-person household that hasn't answered "Just me") stays open
+// the End it either closes, or (something to beat next time, or a one-person household not asked yet) stays open
 // retitled "Workout done". The End tap renders either outcome in the same commit, so once the
 // "End this workout?" title is gone, whether the "Workout done" one is there is already settled.
 export async function endWorkout(page: Page) {

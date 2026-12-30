@@ -52,7 +52,8 @@ Never build on an old `pro` spelling that means Plus. Don't "finish" Team's iner
   over the list, the offer once at the end of History, a box in empty screens; never dismissible), from
   `GET /people/{id}/history-window`. The client never computes the window. Unknown plan, unanswered
   query or zero count render nothing.
-- **Copy says what the person HAS**: "show the last 90 days", never "hidden", "locked", "removed".
+- **Copy says what the person HAS**: "show the last 90 days", never "hidden", "locked", "removed". The padlocks
+  after an upgrade (`PlusCelebration.jsx`) are a picture Nate chose; its words don't say it either.
 - `PastSessionModal` warns, never blocks. `HistoryWindowModal` opens only from an explicit tap.
 - **`historyWindow` stays in the offline warm** (`offlineCacheWarm.js`), or a clamped screen looks
   complete offline.
@@ -125,10 +126,14 @@ reads `entitledPlan`.
 - **Each upgrade card owns its period**: `interval` (Plus) and `proInterval` (Pro). Never link them.
   Name a band sold at only one interval; never drop it silently.
 - "Start with Free, decide later" shows only on arrival with `?intent=`.
+- **Two ways to offer Plus, and no third** (Nate, 2026-12-30): a CONTROL only Plus has rests behind `PlusLock` (its own
+  name, a lock, "Unlock with Plus", what it is for under it), and workouts Free doesn't show go through
+  `HistoryWindowNotice` / `PlusUpsell`. One spot per feature, never over the free part, never a pop-up; **no lock while
+  anyone is working out**, at a workout's end, or over anybody's own workouts. An upgrade ends where the lock was tapped.
 - The mark (`HuddleMark`) leads phrases naming the product; not in buttons, handbook prose or sentences
   about the person's data. No image wordmark.
-- Labels on one screen never contain each other: "Go Plus", "Upgrade to Plus", "See Plus", "About your
-  full history", "Unlock full history", "How Free and Plus differ". "Plus" is inside "Profile": match
+- Labels on one screen never contain each other: "Go Plus", "Upgrade to Plus", "See Plus", "Unlock with Plus",
+  "About your full history", "Unlock full history", "How Free and Plus differ". "Plus" is inside "Profile": match
   exactly. Pro radios are "Pro monthly" / "Pro yearly".
 - **Without `MANAGE_BILLING`, a login gets `withoutBillingDetails()`.** A new `SubscriptionDto` field is
   owner-only by default.

@@ -5,11 +5,13 @@ import { useUI } from '../../context/UIContext';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useRestTimerPreference } from '../../hooks/useRestTimerPreference';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { useReopen } from '../../hooks/useReopen';
 import { DEFAULT_REST_TARGET_SECONDS } from '../../utils/restTarget';
 import AddPersonModal from '../shared/AddPersonModal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import UserMenu from './UserMenu';
+import { usePillGlide } from './usePillGlide';
 import PersonCircle from '../shared/PersonCircle';
 
 // The pill itself, with no data of its own: the person bar's pill (below) and the routine review's
@@ -33,6 +35,7 @@ export function PersonPillButton({ personId, name, active, onClick, ring = null,
       type="button"
       onClick={onClick}
       aria-pressed={active}
+      data-person={personId}
       title={name}
       className={`person-pill pressable${active ? ' person-pill--on' : ''}${className ? ` ${className}` : ''}`}
       {...rest}
@@ -116,6 +119,8 @@ function PersonPill({ person, active, onSelect }) {
 // Clear of the edge's fade, with a little of the next pill showing that there is one.
 const PILL_MARGIN_PX = 40;
 
+const ADD_SHEET = 'add-person-bar';
+
 // `withAccount`: the phone layout, where this is the app's one top row and ends in the account button
 // (AppShell.jsx).
 export default function PersonPillBar({ withAccount = false }) {
@@ -123,6 +128,16 @@ export default function PersonPillBar({ withAccount = false }) {
   const { activePersonId, selectPerson } = useAppState();
   const { isMember } = useAccountAccess();
   const [showAddPerson, setShowAddPerson] = useState(false);
+  // What was typed before a tap on "Unlock with Plus" in the sheet, when they come back to it.
+  const [left, setLeft] = useState(null);
+  useReopen(ADD_SHEET, (reopened) => {
+    setLeft(reopened);
+    setShowAddPerson(true);
+  });
+  function closeAddPerson() {
+    setShowAddPerson(false);
+    setLeft(null);
+  }
   const [pillRowRef, moreRight, measureRow] = useMoreToTheRight([people.length, isMember]);
 
   // Whoever is selected is on screen: a big household's row is wider than the phone and always opened
@@ -143,6 +158,7 @@ export default function PersonPillBar({ withAccount = false }) {
     window.addEventListener('resize', showSelected);
     return () => window.removeEventListener('resize', showSelected);
   }, [pillRowRef, activePersonId, people.length]);
+  usePillGlide(pillRowRef, activePersonId);
 
   return (
     <>
@@ -199,7 +215,7 @@ export default function PersonPillBar({ withAccount = false }) {
         </div>
         {withAccount && <UserMenu compact onAddPerson={() => setShowAddPerson(true)} />}
       </div>
-      {showAddPerson && <AddPersonModal onClose={() => setShowAddPerson(false)} />}
+      {showAddPerson && <AddPersonModal sheet={ADD_SHEET} left={left} onClose={closeAddPerson} />}
     </>
   );
 }

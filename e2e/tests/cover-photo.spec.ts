@@ -34,9 +34,14 @@ async function routineOf(request: Parameters<typeof signedIn>[1], signed: Signed
 
 // From the routines list, or from the routine's own page: both have the same ⋯.
 async function openCoverSheet(page: Page, from = '/app/routines') {
-  await page.goto(from);
-  await page.getByRole('button', { name: new RegExp(`More.*${NAME}`) }).click();
-  await page.getByRole('button', { name: /^Cover photo/ }).click();
+  const item = page.getByRole('button', { name: /^Cover photo/ });
+  // The list kept from before they were a creator can draw first, and an open menu keeps what it opened with.
+  await expect(async () => {
+    await page.goto(from);
+    await page.getByRole('button', { name: new RegExp(`More.*${NAME}`) }).click();
+    await expect(item).toBeVisible({ timeout: 3000 });
+  }).toPass();
+  await item.click();
   return page.getByRole('dialog', { name: 'Cover photo' });
 }
 
@@ -90,8 +95,9 @@ test('a creator adds, moves and removes a cover photo, and a copy follows only w
   await expect.poll(() => drawn(fran)).toBe(true);
   await registerHousehold(fran, request, 'Fran', { throughScreens: true });
   await fran.goto(`/app/shared/${code}`);
-  await fran.getByRole('button', { name: `Add ${NAME}` }).click();
+  await fran.getByRole('button', { name: 'Add it for later' }).click();
   await expect(fran).toHaveURL(/\/app\/routines\/\d+$/);
+  await expect(fran.locator('[data-settling]')).toHaveCount(0); // the cover has settled into the page
   await expect.poll(() => drawn(fran)).toBe(true);
   const first = await cover(fran).getAttribute('src');
 

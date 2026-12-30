@@ -545,8 +545,8 @@ public class ProgramService {
         }
     }
 
-    // Before release, only households switched on from the admin portal. Making and starting are what it
-    // gates; a program already there keeps working whatever the household now has.
+    // Released, so every household passes; un-releasing it (EarlyAccessFeature) is the kill switch. Making one and adding
+    // a shared one are what it gates; a program already there keeps working whatever the household now has.
     private void requireAllowed(AccountAccess access) {
         Account account = accountRepository.findById(access.accountId())
                 .orElseThrow(() -> new NotFoundException("We couldn't find that household."));

@@ -1,5 +1,5 @@
 import { APIRequestContext, expect, Page } from '@playwright/test';
-import { registerHousehold, setEarlyAccess } from './auth';
+import { registerHousehold } from './auth';
 import { dismissPrCelebration, logSetAt } from './exercises';
 
 // Programs through the API: what a spec is about starts once there is one.
@@ -28,7 +28,7 @@ export interface SeededProgram {
   programId: number;
 }
 
-// A household with programs on, self-paced routines (name to exercises), and a program over them: `weeks` holds
+// A household, self-paced routines (name to exercises), and a program over them: `weeks` holds
 // routine names. Started, unless `started` is false.
 export async function householdWithProgram(
   page: Page,
@@ -37,8 +37,7 @@ export async function householdWithProgram(
   { name, routines, weeks, timesAround = 1, started = true }:
     { name: string; routines: Record<string, string[]>; weeks: string[][]; timesAround?: number; started?: boolean },
 ): Promise<SeededProgram> {
-  const email = await registerHousehold(page, request, person);
-  await setEarlyAccess(request, email, 'programs');
+  await registerHousehold(page, request, person);
   const signed = await signedIn(page, request);
   const personId = (await call(request, signed, 'get', '/api/people')).find((p: { name: string }) => p.name === person).id;
   const catalog: { id: number; name: string }[] = await call(request, signed, 'get', '/api/exercises');
@@ -67,8 +66,8 @@ export async function finishRoutine(page: Page, weight = 45) {
   return page.getByRole('dialog', { name: 'End this workout?' });
 }
 
-// Ends it, the first time: a household of one is asked once who is in it.
-export async function endFirstWorkout(page: Page) {
+// Ends it, and the finished card with what to beat next time, back to the Log page.
+export async function endToTheLog(page: Page) {
   await page.getByRole('dialog', { name: 'End this workout?' }).getByRole('button', { name: 'End workout' }).click();
-  await page.getByRole('button', { name: 'Just me' }).click();
+  await page.getByRole('dialog', { name: 'Workout done' }).getByRole('button', { name: 'Done', exact: true }).click();
 }

@@ -32,10 +32,12 @@ import CoverPicture from '../covers/CoverPicture';
 import RoutineDrawings from './RoutineDrawings';
 import RoutineSteps from './RoutineSteps';
 import RoutineUpdateLine from './RoutineUpdate';
+import ShareAfterAdding from './ShareAfterAdding';
 import SharedCover from './SharedCover';
 import TypeLine from './TypeLine';
 import { programPath } from '../programs/programRoutes';
 import { ROUTINES_PATH } from './routineRoutes';
+import { useSettledIn } from './addedMotion';
 import { useOpenBuilder } from './useOpenBuilder';
 import { useRoutineMenu } from './useRoutineMenu';
 import { useRoutineStart } from './useRoutineStart';
@@ -129,9 +131,10 @@ export default function RoutinePage() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [idParam]);
+  const settledIn = useSettledIn();
 
   return (
-    <div className="routine-page">
+    <div className="routine-page" ref={settledIn}>
       <BackLink
         onClick={goBack}
         aside={
@@ -191,6 +194,9 @@ export default function RoutinePage() {
                 )}
                 {week && <p className="routine-page-who">{`${weekTitle(week)}, with its own targets.`}</p>}
                 <RoutineUpdateLine routine={routine} personId={activePersonId} />
+                {location.state?.justAdded && canWritePerson(activePersonId) && (
+                  <ShareAfterAdding routine={plain} personId={activePersonId} exerciseById={exerciseById} />
+                )}
               </>
             }
             onChoose={
@@ -219,8 +225,8 @@ export default function RoutinePage() {
 }
 
 // Exported for the shared routine page (SharedRoutinePage), which draws the same body with "Shared by
-// Pat S." in the who line.
-export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null, onChoose = null }) {
+// Pat S." in the who line, and for a shared program's workout (SharedProgramPage), which says `shared`.
+export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedBy = null, cover = false, coverLogo = null, notice = null, onChoose = null, shared = null }) {
   const tags = routineTags(routine, (id) => exerciseById?.get(id)).filter((tag) => !sameTag(tag, routine.name));
   const who = sharedBy ? `Shared by ${sharedBy}` : routineWho(routine);
 
@@ -237,7 +243,7 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
           name={routine.name}
           facts={routineFacts(routine, exerciseById, { full: true })}
         />
-        <RoutineSteps routine={routine} exerciseById={exerciseById} shared />
+        <RoutineSteps routine={routine} exerciseById={exerciseById} shared="routine" />
       </>
     );
   }
@@ -266,7 +272,7 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
       {/* The untimed steps and rests until ready, on a smaller second line (N22). */}
       {extra && <div className="routine-page-meta-extra">{extra}</div>}
       {notice}
-      <RoutineSteps routine={routine} exerciseById={exerciseById} onChoose={onChoose} />
+      <RoutineSteps routine={routine} exerciseById={exerciseById} onChoose={onChoose} shared={shared} />
     </>
   );
 }

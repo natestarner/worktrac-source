@@ -4,6 +4,7 @@ import { listPrograms } from '../api/programs';
 import { queryKeys } from '../api/queryKeys';
 import { useAuth } from '../context/AuthContext';
 import { queuedEntriesOf, withQueued } from '../lib/programEntries';
+import { refreshLists } from '../lib/refreshLists';
 import { EARLY_ACCESS, hasEarlyAccess } from '../utils/earlyAccess';
 import { activeProgram } from '../utils/programPlan';
 import { refreshRoutineLists } from './useRoutines';
@@ -15,7 +16,7 @@ const NO_PROGRAMS = [];
 export function refreshProgramLists(queryClient) {
   const queryKey = queryKeys.programsForEveryone();
   return Promise.all([
-    queryClient.cancelQueries({ queryKey }).then(() => queryClient.invalidateQueries({ queryKey, refetchType: 'all' })),
+    refreshLists(queryClient, queryKey),
     refreshRoutineLists(queryClient),
   ]);
 }

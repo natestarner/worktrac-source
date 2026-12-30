@@ -3,6 +3,7 @@ import { registerHousehold, setEarlyAccess } from './support/auth';
 import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { addPerson } from './support/people';
 import { chooseFromRoutineMenu } from './support/routineCards';
+import { closeNumbers, finishRoutine, numbersPage, openNumbers } from './support/timed';
 
 // One device, two people, each doing their own exercise in a timed family routine: whoever differs has it
 // named on their tile, their name opens their own sheet, somebody who dropped out rejoins in one tap, and
@@ -13,7 +14,6 @@ const PUSH_UP = 'Push-up';
 const KNEE = 'Knee Push-up';
 
 const player = (page: Page) => page.getByRole('region', { name: 'Routine player' });
-const review = (page: Page) => page.getByRole('region', { name: 'Routine review' });
 
 test('each person does their own exercise in a family routine', async ({ page, request }) => {
   const email = await registerHousehold(page, request, 'Petra');
@@ -74,10 +74,10 @@ test('each person does their own exercise in a family routine', async ({ page, r
   await player(page).getByRole('button', { name: 'Petra done' }).click();
   await player(page).getByRole('button', { name: 'Milo done' }).click();
   await player(page).getByRole('button', { name: /^Everyone.s done/ }).click();
-  await page.getByRole('button', { name: 'Review and save' }).click();
+  await openNumbers(page);
 
   // Petra did the knee version too, and says so here.
-  await review(page).getByRole('button', { name: `Petra, ${PUSH_UP}`, exact: false }).click();
+  await numbersPage(page).getByRole('button', { name: `Petra, ${PUSH_UP}`, exact: false }).click();
   await page.getByRole('dialog', { name: PUSH_UP }).getByRole('button', { name: 'Swap', exact: true }).click();
   const did = page.getByRole('dialog', { name: 'What did Petra do?' });
   await did.getByRole('button', { name: new RegExp(`^${KNEE}`) }).click();
@@ -86,8 +86,8 @@ test('each person does their own exercise in a family routine', async ({ page, r
   const line = page.getByRole('dialog', { name: KNEE });
   await line.getByLabel('Reps', { exact: true }).fill('9');
   await line.getByRole('button', { name: 'Done', exact: true }).click();
-  await review(page).getByRole('button', { name: 'Save all' }).click();
-  await expect(review(page)).toHaveCount(0);
+  await closeNumbers(page);
+  await finishRoutine(page);
 
   // Saved as what was done, and kept.
   await page.goto('/app/history');

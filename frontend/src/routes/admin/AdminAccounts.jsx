@@ -94,7 +94,9 @@ export default function AdminAccounts() {
   const { data: accounts, loading, error, refetch } = useAdminData(fetchFn);
   const [editing, setEditing] = useState(null);
 
-  const columns = buildColumns((account) => setEditing(account), refetch);
+  // Nothing unreleased to switch on, no column of dashes.
+  const switches = (accounts ?? []).some((row) => Object.keys(row.earlyAccess ?? {}).length > 0);
+  const columns = buildColumns((account) => setEditing(account), refetch).filter((c) => c.key !== 'earlyAccess' || switches);
 
   if (loading) {
     return (
@@ -137,7 +139,7 @@ export default function AdminAccounts() {
 function buildColumns(onEdit, refetch) {
   return [
     { key: 'name', label: 'Household' },
-    { key: 'primaryPersonName', label: 'Account holder' },
+    { key: 'primaryPersonName', label: 'Account owner' },
     { key: 'userEmail', label: 'Email' },
     {
       key: 'role',
@@ -329,7 +331,6 @@ function EarlyAccessToggles({ row, onChanged }) {
   const { showToast } = useUI();
   const [busy, setBusy] = useState(false);
   const features = Object.entries(row.earlyAccess ?? {});
-  if (features.length === 0) return '—';
   const household = row.name || row.userEmail || `Household ${row.id}`;
 
   async function toggle(feature, enabled) {

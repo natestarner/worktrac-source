@@ -1,3 +1,4 @@
+import { queryKeys } from '../api/queryKeys';
 import { listRoutines } from '../api/routines';
 import { KEEP_STEP_CHOICE_MUTATION_KEY, RAISE_TARGET_MUTATION_KEY } from './queryClient';
 import { showStepChoice } from './stepChoice';
@@ -13,7 +14,26 @@ import { showRaisedTarget } from './raiseTarget';
 //
 // Not a connectivity branch: one code path, and it only ever runs on an answer the server gave.
 export async function fetchRoutines(client, personId) {
-  const list = await listRoutines(personId);
+  return withQueued(client, personId, await listRoutines(personId));
+}
+
+// The answer to a save, put in the list the moment it lands: until the list was fetched again it held the routine
+// from before, so editing it again straight away opened that version, and saving it would have put the old steps
+// back. In its own place, or on top when it is new, as the server lists it.
+//
+// The answer leaves out what the list works out over all of it (RoutineService#single), so those stay as held.
+const LISTED_ONLY = ['assignedByName', 'managedByName', 'timesDone', 'lastDoneAt', 'lastRunKey', 'lastTogether', 'sourceShareCode', 'updateAvailable'];
+export function showSavedRoutine(client, personId, saved) {
+  client.setQueryData(queryKeys.routines(personId), (list) => {
+    if (!list) return list;
+    const held = list.find((routine) => routine.id === saved.id);
+    if (!held) return withQueued(client, personId, [saved, ...list]);
+    const kept = Object.fromEntries(LISTED_ONLY.map((field) => [field, held[field]]));
+    return withQueued(client, personId, list.map((routine) => (routine === held ? { ...saved, ...kept } : routine)));
+  });
+}
+
+function withQueued(client, personId, list) {
   return queuedFor(client, personId).reduce((shown, { mutationKey, variables }) => mutationKey === KEEP_STEP_CHOICE_MUTATION_KEY[0]
     ? showStepChoice(shown, variables)
     : showRaisedTarget(shown, variables), list);
