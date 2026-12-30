@@ -66,8 +66,8 @@ export async function finishRoutine(page: Page, weight = 45) {
   return page.getByRole('dialog', { name: 'End this workout?' });
 }
 
-// Ends it, the first time: a household of one is asked once who is in it.
-export async function endFirstWorkout(page: Page) {
+// Ends it, and the finished card with what to beat next time, back to the Log page.
+export async function endToTheLog(page: Page) {
   await page.getByRole('dialog', { name: 'End this workout?' }).getByRole('button', { name: 'End workout' }).click();
   await page.getByRole('dialog', { name: 'Workout done' }).getByRole('button', { name: 'Done', exact: true }).click();
 }

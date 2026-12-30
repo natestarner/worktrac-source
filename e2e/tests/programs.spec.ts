@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { addExercisesToRoutine, routineBuilder } from './support/exercises';
 import { goHardOffline, goOnline } from './support/offline';
-import { call, endFirstWorkout, finishRoutine, householdWithProgram, programOnLog } from './support/programs';
+import { call, endToTheLog, finishRoutine, householdWithProgram, programOnLog } from './support/programs';
 import { chooseFromRoutineMenu, openRoutineMenu, routineCard, routineMenuItem } from './support/routineCards';
 
 // Changing a program somebody is doing: all of it needs a connection, or starts from something that does.
@@ -71,7 +71,7 @@ test('a workout swapped just this time counts in its place', async ({ page, requ
   await page.getByRole('dialog').getByRole('button', { name: 'Leg Day', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: /^Just this time/ }).click();
   await finishRoutine(page);
-  await endFirstWorkout(page);
+  await endToTheLog(page);
   await expect(programOnLog(page, 'Zorp Strong')).toContainText('1 of 2 done');
   await programOnLog(page, 'Zorp Strong').getByRole('button', { name: /done$/ }).click();
   await expect(page.locator('.program-row-open')).toHaveText(['Leg Day', 'Push Day']);
