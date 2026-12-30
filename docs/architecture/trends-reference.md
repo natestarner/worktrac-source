@@ -342,13 +342,17 @@ since at 4wk and 12wk the charts for that range are complete and the lead would 
 paid plan, "Records · last 90 days" on Free (Nate, 2026-12-26). It goes by the plan, not by whether
 anything is hidden, so the heading doesn't change under someone; an unknown plan counts as paid, as everywhere.
 
-### Choosing the exercise is a sheet, not a wheel
+### Another exercise is a Back away
 
-`shared/ExerciseSelect.jsx` replaced the browser's own `<select>` (Nate, 2026-12-26): a person's list runs to a
-hundred names, which a phone's wheel can neither search nor draw. Every exercise with its picture, in the
-board's order, a check on the one shown, and a search from eight up. `Select` stays right for a few short choices
-(the PRs board's Record). Its button is named "Choose an exercise" with the exercise as its description, so the
-exercise's name stays findable once on the page.
+The page of an exercise, and of a routine, had two ways on to another: an arrow beside the name that opened a list, and
+"Next exercise" at the foot. Both came out (Nate, 2026-12-30: "the dropdown on the name is really confusing", "I don't
+think we need a next exercise section"). The name is a heading like any other. The arrow saved no taps: every screen
+that opens these pages has a list, so Back and a tap is as short as the arrow and a tap.
+
+That holds only if Back finds the list as it was, so the sheets on Trends ("Your exercises", "Your routines", a muscle)
+are open again on the way back, at the same place and with the same search: `useSheetPlace` reads the sheet's scroll,
+and `TrendsTab` puts it in its own history entry as `trendsSheet`. It is taken once, so a reload doesn't open it, and it
+names its person, so somebody else's Trends never opens with it.
 
 ### The period before is compared only where it is fair
 
@@ -398,9 +402,8 @@ through "All N workouts" on History too (`state.from === 'log'`, `keepsPastWorko
 
 **An exercise can be done and have nothing to chart**: only warm-ups, or a timed routine's step saved with no reps or
 no weight. The PRs board leaves it out, and the page's list of names was the board, so it fell to the first name on
-it: Air Squat's picture under "Glute Bridge", over "Not done in the last 4 weeks" (Nate, 2026-12-30). So the list is
-`exercisesLogged`, everything with a set; `ExerciseSelect` never shows another exercise in place of one it can't
-find; `exerciseProgress`'s `done` holds every workout in the range, charted or not, and "Recent workouts" lists those,
+it: Air Squat's picture under "Glute Bridge", over "Not done in the last 4 weeks" (Nate, 2026-12-30). The list is
+gone since; the name is the exercise's own. `exerciseProgress`'s `done` holds every workout in the range, charted or not, and "Recent workouts" lists those,
 set by set as History does; and the card says what the sets are missing.
 
 Everything below the hooks takes History **digests**, so the same rows, lines and bars can be fed a narrowed

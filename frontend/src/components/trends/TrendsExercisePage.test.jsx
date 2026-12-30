@@ -144,17 +144,24 @@ describe('an exercise’s page on Trends', () => {
     });
   });
 
-  it('goes to its history, and on to the next exercise', () => {
-    const { unmount } = renderPage(BENCH, 1);
+  it('goes to its history', () => {
+    renderPage(BENCH, 1);
     fireEvent.click(screen.getByRole('button', { name: 'All 4 workouts' }));
     expect(whereabouts()).toEqual({
       pathname: '/app/history',
       state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromTrends: true } },
     });
-    unmount();
-    renderPage(BENCH, 1, { from: 'prs' });
-    fireEvent.click(screen.getByRole('button', { name: /Next exercise Pull-up/ }));
-    expect(whereabouts()).toEqual({ pathname: '/app/trends/exercise/3', state: { from: 'prs' } });
+  });
+
+  // Nate, 2026-12-30: "the dropdown on the name is really confusing", and no "Next exercise" at the bottom.
+  it('is about one exercise: its name is only a name, and nothing on it opens another', () => {
+    renderPage(BENCH, 1);
+    const name = screen.getByRole('heading', { name: 'Bench Press' });
+    expect(name).toBeVisible();
+    expect(name).not.toHaveClass('sr-only');
+    expect(name.closest('.exercise-head').querySelector('button')).toBeNull();
+    expect(screen.queryByText(/Next exercise/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Pull-up')).not.toBeInTheDocument();
   });
 
   // Nate, 2026-12-29: chart first, then the recent workouts, then the records.
@@ -247,7 +254,6 @@ describe('when there is little or nothing to draw', () => {
     renderPage({ 1: { 1: [lift(135, 5)] } }, 1);
     expect(chart().getByText('One workout here so far. Log it again to start the line.')).toBeInTheDocument();
     expect(chart().queryByText('New PR')).not.toBeInTheDocument();
-    expect(screen.queryByText('Next exercise')).not.toBeInTheDocument();
   });
 
   it('says when it was last done, keeps its records, and offers everything', () => {
@@ -294,12 +300,10 @@ it('says on Free that the records are the last 90 days’', () => {
 describe('an exercise with nothing to chart', () => {
   const unwritten = { ...lift(0, 0), repsNotRecorded: true, elapsedSeconds: 30 };
 
-  it('is still named as itself, and is in the list to choose from', () => {
+  it('is still named as itself', () => {
     renderPage({ 0: { 1: [lift(150, 5)], 3: [unwritten] } }, 3, { from: 'history', weeks: 4 });
-    const choose = screen.getByRole('button', { name: 'Choose an exercise' });
-    expect(choose).toHaveAccessibleDescription('Pull-up');
-    fireEvent.click(choose);
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Pull-up' })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('heading', { name: 'Pull-up' })).toBeInTheDocument();
+    expect(screen.queryByText('Bench Press')).not.toBeInTheDocument();
   });
 
   it('says it was done and what is missing, never "Not done", and shows the sets', () => {

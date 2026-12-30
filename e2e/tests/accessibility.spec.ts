@@ -69,9 +69,9 @@ test.describe('Accessibility baseline', () => {
     await logSetAt(page, 135, 5);
     await openTrends(page);
     await expect(page.getByTestId('activity-card')).toBeVisible();
-    // Both are named for what they do, with the exercise as their description, so its name is found once on a
-    // page (label-content-name-mismatch): the workout bar, and the picker (trends-reference.md).
-    const exempt = ['.playing-bar-main', '.exercise-select'];
+    // Named for what it does, with the exercise as its description, so its name is found once on a page
+    // (label-content-name-mismatch): the workout bar.
+    const exempt = ['.playing-bar-main'];
     let results = await analyze(page, exempt);
     expect(summarize(results), summarize(results)).toBe('');
     await openExerciseTrends(page, 'Barbell Bench Press');

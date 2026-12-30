@@ -1743,8 +1743,8 @@ export default function HelpTab() {
         <p>
           Tap an exercise anywhere on Trends, PRs or History for its whole story: a
           chart, its records and the way to its history. Tap or slide along the chart to read any workout, with
-          the note you left on that exercise that day, and <T>See workout</T> opens it. Tap the name to switch to
-          another exercise.
+          the note you left on that exercise that day, and <T>See workout</T> opens it. Back takes you
+          to where you opened it from, so you can pick another.
         </p>
         <p>
           The numbers under the chart are the workout you are reading, and each is also a button that draws it.

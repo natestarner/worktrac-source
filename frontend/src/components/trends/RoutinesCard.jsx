@@ -11,6 +11,7 @@ import Dotted from './Dotted';
 import RoutineTile from './RoutineTile';
 import WeekMarks from './WeekMarks';
 import { ROUTINE_LIST_HELP } from './chartHelp';
+import { useSheetPlace } from './useSheetPlace';
 import { lastText, timesText, upCount, withWords } from './routineWords';
 
 // The routines done in the period, the most done first: how often, when last, and how many of its exercises went up. A
@@ -50,8 +51,8 @@ function RoutineRow({ entry, weeks, windowStart, catalogById, styles, unit, end,
   );
 }
 
-export default function RoutinesCard({ routines, period, count, ...row }) {
-  const [showingAll, setShowingAll] = useState(false);
+export default function RoutinesCard({ routines, period, count, place = null, ...row }) {
+  const [sheet, setSheet] = useState(place); // null while it is closed
   if (routines.length === 0) return null;
   return (
     <Card as="section" flush className="trends-list" data-testid="routines-card">
@@ -65,24 +66,25 @@ export default function RoutinesCard({ routines, period, count, ...row }) {
         ))}
       </ul>
       {routines.length > count && (
-        <button type="button" className="trends-list-all pressable" aria-haspopup="dialog" onClick={() => setShowingAll(true)}>
+        <button type="button" className="trends-list-all pressable" aria-haspopup="dialog" onClick={() => setSheet({})}>
           All {routines.length} routines <IconChevronRight size={16} />
         </button>
       )}
-      {showingAll && <RoutinesSheet title="Your routines" routines={routines} {...row} onClose={() => setShowingAll(false)} />}
+      {sheet && <RoutinesSheet routines={routines} place={sheet} {...row} onClose={() => setSheet(null)} />}
     </Card>
   );
 }
 
-// All of them, from the card, and from a routine's page to change to another.
-export function RoutinesSheet({ title, routines, onClose, ...row }) {
-  const [term, setTerm] = useState('');
+// All of them. `place` is ExerciseList's.
+function RoutinesSheet({ routines, place, onClose, onOpen, ...row }) {
+  const [term, setTerm] = useState(place.term ?? '');
+  const { ref, leave } = useSheetPlace(place);
   // The words the Routines tab finds one by: its name, its tags, "timed", who it is from.
   const exerciseOf = (id) => row.catalogById?.get(id);
   const found = routines.filter((entry) => filterRoutines([entry.routine ?? { name: entry.name }], { query: term, exerciseOf }).length);
   return (
-    <Modal title={title} onClose={onClose} align="bottom" width={560} initialFocus="dialog">
-      <div className="exercise-select-sheet">
+    <Modal title="Your routines" onClose={onClose} align="bottom" width={560} initialFocus="dialog">
+      <div ref={ref} className="trends-sheet">
         {routines.length >= SEARCH_FROM && (
           <SearchInput
             type="search"
@@ -98,12 +100,12 @@ export function RoutinesSheet({ title, routines, onClose, ...row }) {
             onKeyDown={(e) => {
               if (e.key === 'Enter') e.currentTarget.blur();
             }}
-            className="exercise-select-search"
+            className="trends-sheet-search"
           />
         )}
         <ul className="trends-rows trends-rows--sheet">
           {found.map((entry) => (
-            <RoutineRow key={entry.routineId} entry={entry} {...row} end={<IconChevronRight size={16} />} />
+            <RoutineRow key={entry.routineId} entry={entry} {...row} onOpen={(id) => onOpen(id, leave({ term }))} end={<IconChevronRight size={16} />} />
           ))}
         </ul>
         {found.length === 0 && <p className="trends-sheet-note">None of your routines match.</p>}

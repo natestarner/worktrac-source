@@ -1,6 +1,6 @@
 import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // OfflineDataNotice reads the durable outbox count straight off the mutation cache, so the tree needs a real
 // QueryClient around it.
@@ -48,11 +48,20 @@ function renderTrends(log, { window: historyWindow = null, runs = {} } = {}) {
   useStatsFromHistory.mockReturnValue(Array.isArray(log) || log?.status ? log : statsReady(log, historyWindow, runs));
   return renderWithQuery(
     <MemoryRouter initialEntries={['/app/trends']}>
-      <TrendsTab />
+      <Routes>
+        <Route path="/app/trends" element={<TrendsTab />} />
+        <Route path="*" element={<Back />} />
+      </Routes>
       <Whereabouts />
     </MemoryRouter>,
   );
 }
+// Any page Trends opens.
+function Back() {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => navigate(-1)}>Back</button>;
+}
+const goBack = () => fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 const whereabouts = () => JSON.parse(screen.getByTestId('whereabouts').textContent);
 const activity = () => within(screen.getByTestId('activity-card'));
 
@@ -202,6 +211,36 @@ describe('the exercises', () => {
     expect(sheet.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
+  // What an exercise's page has instead of a picker (Nate, 2026-12-30).
+  it('opened from a sheet, comes Back to it, once', () => {
+    renderTrends(log);
+    fireEvent.click(screen.getByRole('button', { name: 'All 5 exercises' }));
+    const all = () => screen.queryByRole('dialog', { name: 'Your exercises' });
+    fireEvent.click(within(all()).getByRole('button', { name: /^Pull-up/ }));
+    expect(whereabouts()).toEqual({ pathname: '/app/trends/exercise/3', state: { from: 'trends' } });
+    goBack();
+    expect(all()).toBeInTheDocument();
+    expect(whereabouts().state).not.toHaveProperty('trendsSheet'); // so a reload doesn't open it again
+    fireEvent.click(within(all()).getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Bench Press/ }));
+    goBack();
+    expect(all()).not.toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByRole('list', { name: 'Sets per muscle' })).getByRole('button', { name: /Triceps/ }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Triceps' })).getByRole('button', { name: /Bench Press/ }));
+    goBack();
+    expect(screen.getByRole('dialog', { name: 'Triceps' })).toBeInTheDocument();
+  });
+
+  it('is not carried to somebody else', () => {
+    renderTrends(log);
+    fireEvent.click(screen.getByRole('button', { name: 'All 5 exercises' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Pull-up/ }));
+    setState({ activePersonId: 8 });
+    goBack();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('opens what is behind a muscle, and the two lists add up to it', () => {
     renderTrends(log);
     const row = within(screen.getByRole('list', { name: 'Sets per muscle' })).getByText('Triceps').closest('li');
@@ -244,6 +283,11 @@ describe('the routines', () => {
     expect(sheet.getAllByRole('listitem')).toHaveLength(1);
     fireEvent.change(sheet.getByRole('searchbox', { name: 'Search your routines' }), { target: { value: 'zzz' } });
     expect(sheet.getByText('None of your routines match.')).toBeInTheDocument();
+    fireEvent.change(sheet.getByRole('searchbox', { name: 'Search your routines' }), { target: { value: 'upp' } });
+    fireEvent.click(sheet.getByRole('button', { name: /^Upper/ }));
+    expect(whereabouts().pathname).toBe('/app/trends/routine/8');
+    goBack();
+    expect(screen.getByRole('searchbox', { name: 'Search your routines' })).toHaveValue('upp');
   });
 });
 
