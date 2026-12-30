@@ -2995,7 +2995,7 @@ function ProgramsHelp() {
       <p>
         A program is routines over several weeks, in order. On the <T>Routines</T> tab tap <T>New routine</T>, then{' '}
         <T>Program</T>. Name it, tap <T>Add workouts</T> to choose each week&rsquo;s routines, and <T>Add a week</T> for the
-        next. <T>Do this program</T> says how many times to go through it: two weeks, three times, is six weeks. The routines stay your own, so
+        next. <T>Do it all</T> repeats the whole thing: two weeks, three times, is six weeks. The routines stay your own, so
         changing one changes it everywhere it comes up. <ChipWait />
       </p>
       <p>

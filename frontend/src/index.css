@@ -20941,13 +20941,6 @@ button.program-row {
   border-radius: var(--radius-md);
   background: var(--color-surface);
 }
-.program-builder-times .routine-rounds-stepper {
-  margin-right: calc(-1 * var(--space-3));
-}
-.program-builder-times .routine-rounds-value {
-  min-width: 3.7em;
-  font-size: var(--text-base);
-}
 .program-builder-times strong {
   display: block;
   font-size: var(--text-base);

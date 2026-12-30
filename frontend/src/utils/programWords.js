@@ -29,15 +29,10 @@ export function lengthText(program) {
   return `${count(weeksIn(program) * program.timesAround, 'week')} · ${count(program.workouts.length * program.timesAround, 'workout')}`;
 }
 
-// "6 weeks in all", while one is being made.
+// "2 weeks, 3 times: 6 weeks", while one is being made.
 export function builtLengthText(weeks, timesAround) {
-  return timesAround === 1 ? count(weeks, 'week') : `${count(weeks * timesAround, 'week')} in all`;
-}
-
-// Not "1×", and not "Repeat": repeating once is doing it twice.
-export function timesText(n) {
-  if (n === 1) return 'Once';
-  return n === 2 ? 'Twice' : `${n} times`;
+  const each = count(weeks, 'week');
+  return timesAround === 1 ? `${each}, once` : `${each}, ${timesAround} times: ${count(weeks * timesAround, 'week')}`;
 }
 
 // The workout by its name; one already done by what was done, which can have been another routine that day, or

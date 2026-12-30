@@ -126,7 +126,7 @@ builder is the routine builder's page with weeks for boxes, and shares its parts
 grips, the add screen, the draft that outlives a refused save, a reload and Cancel. `programDraft.js` holds every change
 as a pure function.
 
-- **"Do this program: 3 times"** repeats every week (shown once there is a workout). That is how trainers write theirs (two weeks, three times), and it makes a
+- **"Do it all 3×"** repeats every week. That is how trainers write theirs (two weeks, three times), and it makes a
   four-day gym plan one week long.
 - **The routines stay the person's own.** Changing one changes it everywhere it comes up. "Make a new routine" on the
   add screen opens the ordinary routine builder in its place (`fromProgram` in the navigation state); saving it puts it
