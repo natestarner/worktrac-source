@@ -52,19 +52,19 @@ export async function closeHistoryMenu(page: Page) {
   await expect(historyMenu(page)).toBeHidden();
 }
 
-// The card at the top of Log while a past workout is added or edited (PastWorkoutHeader.jsx).
+// The dark bar at the top of the page while a past workout is added or edited (PastWorkoutHeader.jsx).
 export async function expectEditingPastWorkout(page: Page) {
   await expect(pastWorkout(page)).toBeVisible();
 }
 
 export function pastWorkout(page: Page) {
-  return page.locator('.past-workout');
+  return page.locator('.editing-bar');
 }
 
 export async function showWholePastWorkout(page: Page) {
-  const back = page.getByRole('button', { name: '← Log' });
+  const back = page.getByRole('button', { name: '← Workout' });
   if (await back.isVisible()) await back.click();
-  await expect(pastWorkout(page).getByText(/^(Past workout|Workout in progress)$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Change date and time/ })).toBeVisible();
 }
 
 export function dateAndTime(page: Page) {
@@ -87,8 +87,7 @@ export async function pickWorkoutDay(sheet: Locator, iso: string) {
   await expect(calendar).toBeHidden();
 }
 
-// Opens the edited workout's Date and time sheet. With an exercise open the card is only its day and
-// Done, so this goes back to the Log page first.
+// Opens the edited workout's Date and time sheet. With an exercise open only the bar is up, so this goes back to the Log page first.
 export async function openDateAndTime(page: Page) {
   await showWholePastWorkout(page);
   await page.getByRole('button', { name: /^Change date and time/ }).click();

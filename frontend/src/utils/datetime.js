@@ -44,6 +44,7 @@ export function deviceTimeZone() {
 const MONTH_DAY = { month: 'short', day: 'numeric' };
 const MONTH_DAY_YEAR = { month: 'short', day: 'numeric', year: 'numeric' };
 const WEEKDAY_MONTH_DAY = { weekday: 'long', month: 'short', day: 'numeric' };
+const SHORT_WEEKDAY_MONTH_DAY = { weekday: 'short', month: 'short', day: 'numeric' };
 const WEEKDAY_MONTH_DAY_YEAR = { ...WEEKDAY_MONTH_DAY, year: 'numeric' };
 const HOUR_MINUTE = { hour: 'numeric', minute: '2-digit' };
 
@@ -97,6 +98,26 @@ export function formatDateLabel(localDateStr) {
 export function formatShortDay(iso) {
   const date = new Date(iso);
   return localeFormat(date, date.getFullYear() === new Date().getFullYear() ? MONTH_DAY : MONTH_DAY_YEAR);
+}
+
+// Which past workout is being edited, in its page's heading ("Editing Mon, Dec 28"). A workout of today gets its time,
+// "Dec 30, 6:30 PM", since today's own workout may be going too. Short, so it fits beside Done on a small phone.
+export function editedWorkoutDay(iso) {
+  if (isToday(iso)) return `${formatShortDay(iso)}, ${formatTime(iso)}`;
+  return isThisYear(iso) ? localeFormat(new Date(iso), SHORT_WEEKDAY_MONTH_DAY) : formatShortDay(iso);
+}
+
+// The same workout on its Log set button: "Add set to Mon, Dec 28", "Add set to 6:30 PM workout".
+export function addSetToWords(iso) {
+  return `Add set to ${isToday(iso) ? `${formatTime(iso)} workout` : editedWorkoutDay(iso)}`;
+}
+
+function isToday(iso) {
+  return toLocalDateStr(iso) === toLocalDateStr(new Date().toISOString());
+}
+
+function isThisYear(iso) {
+  return new Date(iso).getFullYear() === new Date().getFullYear();
 }
 
 // A day as a heading: "Today", "Yesterday", "Sunday, Dec 20", and with the year once it isn't this one.

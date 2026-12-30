@@ -54,7 +54,7 @@ beforeEach(() => {
 describe('PastWorkoutHeader', () => {
   it('names the day and when it was', () => {
     renderHeader();
-    expect(screen.getByRole('heading', { name: 'Wednesday, Jun 10' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Editing Wed, Jun 10' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Change date and time: 6:00–7:00 PM' })).toBeInTheDocument();
   });
 
@@ -62,14 +62,14 @@ describe('PastWorkoutHeader', () => {
   it('names the date even for today', () => {
     const now = new Date();
     renderHeader({ id: 5, startedAt: now.toISOString(), endedAt: now.toISOString() });
-    const day = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
-    expect(screen.getByRole('heading', { name: day })).toBeInTheDocument();
+    const day = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    expect(screen.getByRole('heading', { name: new RegExp(`^Editing ${day}, \\d+:\\d\\d [AP]M$`) })).toBeInTheDocument();
     expect(screen.getByText('Past workout')).toBeInTheDocument();
   });
 
   it('is only the day and Done with an exercise open', () => {
     renderHeader(WORKOUT, { slim: true });
-    expect(screen.getByRole('heading', { name: 'Wednesday, Jun 10' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Editing Wed, Jun 10' })).toBeInTheDocument();
     expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'Done' })]);
   });
 

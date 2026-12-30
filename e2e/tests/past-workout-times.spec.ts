@@ -72,7 +72,7 @@ test('an exercise open in the editor keeps Log set on a phone’s screen', async
   await registerHousehold(page, request, 'Jamie');
   await startPastWorkout(page, daysAgo(3), '18:00');
   await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(page.getByRole('button', { name: 'Log set' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: /^Add set to/ })).toBeInViewport({ ratio: 1 });
 });
 
 test.describe('A past workout’s times', () => {

@@ -53,6 +53,7 @@ Nate has chosen these. Don't change one without asking.
 | One word (2.5) | "Workout" | "Session" |
 | Getting in and out (2.5) | "Sign in", "Sign up" and "Sign out" everywhere | "Log in" |
 | Account pages (2.6) | Profile, App settings, Plan & billing, Help and Contact us are full pages, like the routine builder: Back and the name in one bar | The row of names and the tabs over them, as if they were the picked person's |
+| Editing a past workout (2.6) | A page of its own under a dark bar: "Editing Mon, Dec 28", whose it is, and Done; the button says "Add set to Mon, Dec 28" | The names, the tabs and "Log set for Nate" over it, which read as logging a new workout |
 | Trends' periods on Free (2.6) | 4 weeks and 90 days | 12 weeks beside 90 days |
 | Dead ends (2.5) | Every page has a way on, a shared link that stopped working included, and an emailed one (`AuthWayOut`) | A message with nothing to tap |
 | Marketing | The Daylight look, below | The charcoal pictures |

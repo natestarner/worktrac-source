@@ -9,58 +9,70 @@ import { refreshRoutineLists } from '../../hooks/useRoutines';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
-import { formatDayHeading, formatTime, formatTimeRange, toLocalDateStr } from '../../utils/datetime';
+import { editedWorkoutDay, formatDayHeading, formatTime, formatTimeRange, toLocalDateStr } from '../../utils/datetime';
 import { endsNextDay } from '../../utils/sessionTimes';
-import Button from '../shared/Button';
 import Card from '../shared/Card';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
-import { IconCalendar, IconChevronRight } from '../shared/icons';
+import { IconCalendar, IconChevronRight, IconPencil } from '../shared/icons';
 import PastSessionTimes from './PastSessionTimes';
 
-// The card at the top of Log while a past workout is being added or edited: which day it is, when it
-// was, Done, and Delete workout. Everything below it is the ordinary Log screen, writing to that day.
+// The top of the page while a past workout is being added or edited: a dark bar with which one it is and Done, and
+// under it a card with when it was and Delete workout. Everything below is the ordinary Log screen, writing to that day.
 //
-// It replaced a black frame around the whole screen (Duet's design review, H1, 2026-12-25). The day
-// is what tells this from today's workout now: large here, and again under Log set
-// (ExerciseDetail's `goesInto`), where the header has usually scrolled away. Always the date, even
-// for today and yesterday: "Editing today" read as today's own workout.
+// Its own page, with a dark header (Nate, 2026-12-30): with the names and the tabs up it looked like logging a new
+// workout, and a tap on either closed it without a word. So AppShell hides them, as on the app's other full pages, and
+// the bar stays at the top while the page scrolls. It says "Editing" and always the date, even for today and yesterday:
+// "Editing today" read as today's own workout. The button that logs a set says the day too (ExerciseDetail).
 //
-// `slim`: an exercise is open below. Only the day and Done stay, on one line, so that exercise's Log
-// set is on a phone's screen without scrolling; and Done is quiet, since Log set is the orange button.
-export default function PastWorkoutHeader({ session, personId, slim, onSaved, onDone }) {
+// `slim`: an exercise is open below. Only the bar stays, so that exercise's Log set is on a phone's screen.
+// `liveStartedAt`: this person's own workout that is still going meanwhile.
+export default function PastWorkoutHeader({ session, personId, personName, slim, liveStartedAt = null, onSaved, onDone }) {
   const [editingTimes, setEditingTimes] = useState(false);
   const ongoing = session.endedAt == null;
+  const whose = personName ? `${personName}\u2019s ` : '';
+  const what = `${whose}${ongoing ? 'workout in progress' : 'past workout'}`;
 
   return (
-    <Card size="dense" className={`past-workout${slim ? ' past-workout--slim' : ''}`}>
-      <div className="past-workout-top">
-        <div>
-          {!slim && <p className="past-workout-eyebrow">{ongoing ? 'Workout in progress' : 'Past workout'}</p>}
-          <h2 id="past-workout-title" className="past-workout-title">
-            {formatDayHeading(toLocalDateStr(session.startedAt), { relative: false })}
+    <>
+      <div className="editing-bar">
+        <span className="editing-bar-icon" aria-hidden="true">
+          <IconPencil size={21} />
+        </span>
+        <div className="editing-bar-text">
+          <h2 id="past-workout-title" className="editing-bar-title">
+            Editing {editedWorkoutDay(session.startedAt)}
           </h2>
+          <p className="editing-bar-whose">{what[0].toUpperCase() + what.slice(1)}</p>
         </div>
-        <Button variant={slim ? 'secondary' : 'primary'} size={slim ? 'sm' : undefined} onClick={onDone}>
+        <button type="button" className="editing-bar-done pressable" onClick={onDone}>
           Done
-        </Button>
+        </button>
       </div>
       {!slim && (
-        <div className="past-workout-actions">
-          <OfflineDisabledWrap message="Changing a workout's time needs a connection.">
-            <button
-              type="button"
-              className="past-workout-when pressable"
-              aria-label={`Change date and time: ${whenLabel(session)}`}
-              onClick={() => setEditingTimes(true)}
-            >
-              <IconCalendar size={18} aria-hidden="true" />
-              <span>{whenLabel(session)}</span>
-              <IconChevronRight size={16} aria-hidden="true" />
-            </button>
-          </OfflineDisabledWrap>
-          {/* A workout still going is ended from the session bar first; the server refuses it too. */}
-          {!ongoing && <DeleteWorkoutButton session={session} personId={personId} />}
-        </div>
+        <Card size="dense" className="past-workout">
+          <div className="past-workout-actions">
+            <OfflineDisabledWrap message="Changing a workout's time needs a connection.">
+              <button
+                type="button"
+                className="past-workout-when pressable"
+                aria-label={`Change date and time: ${whenLabel(session)}`}
+                onClick={() => setEditingTimes(true)}
+              >
+                <IconCalendar size={18} aria-hidden="true" />
+                <span>{whenLabel(session)}</span>
+                <IconChevronRight size={16} aria-hidden="true" />
+              </button>
+            </OfflineDisabledWrap>
+            {/* A workout still going is ended from the session bar first; the server refuses it too. */}
+            {!ongoing && <DeleteWorkoutButton session={session} personId={personId} />}
+          </div>
+          {liveStartedAt && (
+            <p className="past-workout-live">
+              {whose || 'Your '}
+              {formatTime(liveStartedAt)} workout is still going
+            </p>
+          )}
+        </Card>
       )}
       {editingTimes && (
         <PastSessionTimes
@@ -70,12 +82,12 @@ export default function PastWorkoutHeader({ session, personId, slim, onSaved, on
           onClose={() => setEditingTimes(false)}
         />
       )}
-    </Card>
+    </>
   );
 }
 
 // "Thursday, Dec 24", but "today" and "yesterday" inside a sentence.
-export function dayWithinSentence(iso) {
+function dayWithinSentence(iso) {
   const day = formatDayHeading(toLocalDateStr(iso));
   return day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day;
 }

@@ -96,6 +96,8 @@
   --brand-card-muted: #c9c0b4;
   --brand-card-highlight: #f2a65a;
   --brand-card-rule: rgba(242, 237, 225, 0.18);
+  /* The bar over a past workout being edited. Lighter in the dark, where charcoal would sink into the page. */
+  --editing-bar-bg: #4a4642;
 
   /* The ground the exercise thumbnails were drawn for (public/exercise-images/, ExerciseThumb.jsx):
      the mark's cream, as its own token because it plays a different part here -- a picture's
@@ -512,6 +514,7 @@
        colors above -- i.e. invisible, not just low-contrast. Given a lighter, still-dark tone
        here so those chips stay visually distinct from the page in dark mode too. */
     --color-dark: #5c5548;
+    --editing-bar-bg: #55504a;
 
     --skeleton-base: #2c2822;
     --skeleton-highlight: #3c372f;
@@ -8887,47 +8890,91 @@ button.person-row {
   padding: var(--space-5) var(--space-6) 0;
 }
 
-/* A past workout being added or edited: the card that heads the Log page (PastWorkoutHeader.jsx). The
-   shape of a History card, because that is what it is. */
-.past-workout {
-  border-radius: 16px;
-}
-
-.past-workout-top {
+/* A past workout being added or edited (PastWorkoutHeader.jsx): a page of its own under a dark bar, so it can't be
+   taken for logging a new one (Nate, 2026-12-30). The bar runs from edge to edge whatever the column's width: its
+   shadow paints the sides, clipped to the bar's own height. */
+.editing-bar {
+  position: sticky;
+  top: var(--safe-top);
+  z-index: var(--z-app-chrome);
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
+  min-height: 66px;
+  margin-bottom: var(--space-5);
+  padding: var(--space-2) 0;
+  background: var(--editing-bar-bg);
+  box-shadow: 0 0 0 100vmax var(--editing-bar-bg);
+  clip-path: inset(0 -100vmax);
+  color: #fff;
 }
 
-.past-workout-eyebrow {
-  margin: 0 0 2px;
-  color: var(--color-muted);
-  font-size: var(--text-sm);
+.editing-bar-icon {
+  flex-shrink: 0;
 }
 
-.past-workout-title {
-  margin: 0;
+.editing-bar-text {
+  flex: 1;
   min-width: 0;
-  font-size: 20px;
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
 }
 
-/* "Wednesday, Dec 23" on one line beside Done. */
-@media (max-width: 359px) {
-  .past-workout-title {
-    font-size: var(--text-base);
+.editing-bar-title,
+.editing-bar-whose {
+  margin: 0;
+  overflow: hidden;
+  line-height: 1.28;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editing-bar-title {
+  font-size: 17px;
+  font-weight: var(--weight-bold);
+}
+
+.editing-bar-whose {
+  font-size: var(--text-sm);
+  opacity: 0.88;
+}
+
+.editing-bar-done {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.editing-bar-done:focus-visible {
+  outline-color: #fff;
+}
+
+/* The smallest phones: the day needs the pencil's room. */
+@media (max-width: 350px) {
+  .editing-bar-icon {
+    display: none;
   }
 }
 
-/* With an exercise open below: the day and Done on one line, so its Log set stays on the screen. */
-.past-workout--slim {
-  padding-block: var(--space-2);
+.app-shell:has(.editing-bar) {
+  --sticky-chrome-clearance: calc(66px + var(--space-3) + var(--safe-top));
 }
 
-.past-workout--slim .past-workout-title {
-  font-size: var(--text-base);
+.past-workout {
+  margin-bottom: var(--space-4);
+  border-radius: 16px;
+  padding-block: var(--space-1);
+}
+
+.past-workout-live {
+  margin: 0 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 
 /* When it was, and Delete at the far end. Below about 340px Delete takes a line of its own. */
@@ -8937,7 +8984,6 @@ button.person-row {
   align-items: center;
   justify-content: space-between;
   column-gap: var(--space-4);
-  margin-top: var(--space-1);
 }
 
 .past-workout-when,
@@ -8964,10 +9010,6 @@ button.person-row {
   color: var(--color-danger);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
-}
-
-.past-workout-body {
-  padding-top: var(--space-4);
 }
 
 /* When a workout was, as rows (WorkoutWhen.jsx): Day, its calendar when open, then the times. */
