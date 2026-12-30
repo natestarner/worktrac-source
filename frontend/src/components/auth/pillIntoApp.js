@@ -10,7 +10,7 @@ import { canMove, node, playMotion, still } from '../../lib/motion';
 
 const GLIDE = 'cubic-bezier(.35,0,.1,1)';
 const WAIT_MS = 2500;
-const BEAT_MS = 160;
+const BEAT_MS = 320; // long enough to see where it went
 
 let flying = false;
 const listeners = new Set();
@@ -141,6 +141,6 @@ function leave(play, layer) {
     return;
   }
   play.move(page, [{ backgroundColor: getComputedStyle(page).backgroundColor }, { backgroundColor: 'transparent' }], { d: 420, ease: 'ease-in-out', fill: 'both' });
-  play.move(page.querySelector('.you'), [{ opacity: 1 }, { opacity: 0 }], { d: 420, ease: 'ease-in-out', fill: 'both' });
+  play.move(page.querySelector('.you'), [{ opacity: 1 }, { opacity: 0 }], { d: 320, ease: 'ease-in-out', fill: 'both' });
   play.move(sheet, [{ transform: 'none' }, { transform: `translateY(${window.innerHeight - sheet.getBoundingClientRect().top + 40}px)` }], { d: 480, ease: 'cubic-bezier(.5,0,.8,.5)', fill: 'both' });
 }

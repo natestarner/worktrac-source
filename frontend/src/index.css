@@ -5095,6 +5095,13 @@ button.search-trigger:active {
   left: 0;
 }
 
+/* Under a centered pill, a centered heading. */
+.auth-page--you .auth-form-title,
+.auth-page--you .auth-form-sub {
+  text-align: center;
+  text-wrap: balance;
+}
+
 .you-light {
   display: none;
 }
@@ -5213,7 +5220,7 @@ button.search-trigger:active {
     right: 0;
     bottom: -40px;
     left: 0;
-    background: radial-gradient(circle 190px at calc(100% - 24px) 0, color-mix(in srgb, var(--you) 19%, transparent) 99%, transparent);
+    background: radial-gradient(circle 250px at calc(100% - 24px) 0, color-mix(in srgb, var(--you) 24%, transparent) 30%, transparent);
     pointer-events: none;
   }
 
@@ -5236,6 +5243,35 @@ button.search-trigger:active {
     border-radius: 28px 28px 0 0;
     background: var(--color-surface);
     box-shadow: 0 -10px 34px rgba(60, 40, 20, 0.1);
+  }
+
+  /* The pill stands close to the edge here, and the shadow would gray it. */
+  .you--set + .auth-sheet {
+    box-shadow: none;
+  }
+}
+
+/* The pill stands at one height on every one of these pages, whatever the form under it. Steps of the window's
+   height and never a share of it, so a keyboard moves nothing. */
+@media (min-width: 600px) and (min-height: 501px) {
+  .auth-page--you,
+  .auth-page--you.code-screen {
+    align-items: flex-start;
+    padding-top: 24px;
+  }
+}
+
+@media (min-width: 600px) and (min-height: 880px) {
+  .auth-page--you,
+  .auth-page--you.code-screen {
+    padding-top: 64px;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 1040px) {
+  .auth-page--you,
+  .auth-page--you.code-screen {
+    padding-top: 128px;
   }
 }
 
@@ -5286,15 +5322,21 @@ button.search-trigger:active {
     height: 48px;
   }
 
-  /* Under the logo, near where the form before it stood; still held from the top, so the keyboard moves nothing. */
+  /* Under the logo. */
+  .auth-page--you,
   .auth-page--you.code-screen {
-    padding-top: 172px;
+    padding-top: 160px;
   }
 }
 
 /* The pill on its way from here to the top of the app, and over Day 1's dimming (pillIntoApp.js). */
 .you-flight-page {
   margin: 0;
+}
+
+/* The whole of its light: the sheet that covered the rest is leaving. */
+.you-flight .you-light {
+  bottom: -300px;
 }
 
 .you-flight-pill {
@@ -5692,7 +5734,7 @@ button.search-trigger:active {
   }
 
   .auth-page--you.code-screen .you-pill-place {
-    padding: 4px 0;
+    padding: 4px 0 10px;
   }
 
   .code-sent-to {
