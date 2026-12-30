@@ -98,7 +98,10 @@ resting box only. The lockup SVGs have a cropped `viewBox`: read `docs/brand/REA
 ## Modals
 
 - **Every dialog goes through `Modal.jsx` and never closes on a backdrop tap.** Exits: X, a footer
-  button, Escape. Every modal has a title and a way to close. `onClose` drives X and Escape.
+  button, Escape, the browser's Back. Every modal has a title and a way to close. `onClose` drives X, Escape and Back.
+- **Back closes what is open before it leaves the page** (Nate, 2026-12-30): `useBackCloses`, already in `Modal`. Anything
+  else that opens over a page calls it. Never write a history entry for a sheet yourself; how: `lib/sheetHistory.js`.
+- **The app's router is `HuddleRouter`**, not `BrowserRouter`: a navigation made any other way misses the open sheet's step.
 - `openConfirm`: the title asks the question, the message states only the consequence.
 - The X is named "Close"; no other control in the dialog may contain that word.
 - **The page is locked by CSS** (`body:has([data-scroll-lock])`); never write `overflow` on the body.

@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import IconButton from './IconButton';
 import { IconClose } from './icons';
+import { useBackCloses } from '../../hooks/useBackCloses';
 import { FOCUSABLE, installFocusTrap } from '../../lib/focusTrap';
 import { trackVisibleViewport } from '../../lib/visibleViewport';
 
@@ -9,11 +10,11 @@ import { trackVisibleViewport } from '../../lib/visibleViewport';
 // form, Past Session, Edit Set, Setup Field Editor, End Workout Confirm).
 //
 // A modal NEVER closes on a backdrop tap. The exits are the header's X, the footer's
-// Cancel/submit, and Escape -- all of them deliberate. This app is used one-handed on an
+// Cancel/submit, Escape and the browser's Back -- all of them deliberate. This app is used one-handed on an
 // iPad mid-set, where a stray thumb on the scrim used to discard a half-built routine or an
 // unsaved note with no confirmation and no undo.
 //
-// `onClose` is the single dismissal callback and drives BOTH the header X and Escape. Every
+// `onClose` is the single dismissal callback and drives the header X, Escape and the browser's Back. Every
 // modal must pass it (or a footer button that closes it), or it cannot be closed at all.
 //
 // Escape is deliberately kept even though the backdrop is gone: this dialog installs a focus
@@ -65,6 +66,7 @@ export default function Modal({
   // Exercise modal's focus jump from the note box to the tag input and back.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  useBackCloses(onClose);
 
   useEffect(() => {
     restoreFocusRef.current = document.activeElement;

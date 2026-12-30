@@ -175,3 +175,39 @@ test('Back, Forward and a reload keep the week that was opened', async ({ page, 
   await page.goBack();
   await expect(programOnLog(page, 'Zorp Strong')).toBeVisible();
 });
+
+// Nate, 2026-12-30: Back closes what is open first ("Lets put it in now"). Here for a page's menu, a question over it,
+// and a sheet whose button leaves the page. Every way a sheet can close: lib/sheetHistory.test.jsx.
+test('Back closes an open sheet before it leaves the page', async ({ page, request }) => {
+  await householdWithProgram(page, request, 'Nora', {
+    name: 'Zorp Strong',
+    routines: { 'Push Day': ['Barbell Bench Press'] },
+    weeks: [['Push Day']],
+  });
+  await programOnLog(page, 'Zorp Strong').getByRole('button', { name: /done$/ }).click();
+  await expect(page).toHaveURL(/\/app\/routines\/program\/\d+$/);
+  const url = page.url();
+  const menu = () => page.getByRole('button', { name: 'More: Zorp Strong' }).click();
+  await menu();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(page.url()).toBe(url);
+
+  await menu();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete program' }).click();
+  await expect(page.getByRole('dialog', { name: 'Delete "Zorp Strong"?' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(page.url()).toBe(url);
+
+  // Out of a sheet to another page, and back to this one with nothing open. The next Back leaves it.
+  await page.getByRole('button', { name: 'Push Day', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^See/ }).click();
+  await expect(page.getByRole('heading', { name: 'Push Day' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Zorp Strong' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goBack();
+  await expect(programOnLog(page, 'Zorp Strong')).toBeVisible();
+});

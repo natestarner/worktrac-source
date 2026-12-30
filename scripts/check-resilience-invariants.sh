@@ -331,7 +331,9 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 #   like afterSignIn.js's: without it an upgrade ends on Plan & billing. It holds no write.
 # 111 with lib/pendingSignUp.js (+3): a sign-up waiting for its emailed code, kept so a closed app returns to it.
 #   Storage refused or damaged means signing up again, as before; the code page itself never reads it while open.
-EXPECTED_LIB_SWALLOWS=111
+# 113 with lib/sheetHistory.js (+2): where a page left from inside an open sheet was scrolled to, and which week it had
+#   open. Storage refused or damaged means it opens at its top. No Huddle data is involved.
+EXPECTED_LIB_SWALLOWS=113
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"

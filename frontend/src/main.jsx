@@ -1,11 +1,14 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
 import { registerSW } from 'virtual:pwa-register'
 import './index.css'
 import App from './App.jsx'
+import HuddleRouter from './components/shared/HuddleRouter'
 import { loadConfig } from './config'
+import { createSheetHistory } from './lib/sheetHistory'
 import { markUpdateAvailable, startUpdatePolling } from './lib/swUpdate'
+
+const history = createSheetHistory()
 
 // Register the service worker that precaches the app shell for offline cold-loads. With
 // registerType:'prompt' a newly-deployed build is fetched but NOT applied automatically --
@@ -45,16 +48,9 @@ loadConfig().then(() => {
   window.__huddleBootMark?.('render')
   createRoot(document.getElementById('root')).render(
     <StrictMode>
-      {/* useTransitions={false}: a navigation renders in the SAME update as the state changes around
-          it, as in React Router 6. The open exercise is a route (/app/log/exercise/<id>), and as a
-          transition it rendered frames later than the writes beside it: creating an exercise
-          painted the Log page for a few frames before the exercise, a temp id swapping to its real
-          one unmounted the screen mid-set, and switching exercises showed the previous weight --
-          all caught by frame-sampling e2e specs. The app has no lazy routes or Suspense for a
-          transition to help with. */}
-      <BrowserRouter useTransitions={false}>
+      <HuddleRouter history={history}>
         <App />
-      </BrowserRouter>
+      </HuddleRouter>
     </StrictMode>,
   )
 })

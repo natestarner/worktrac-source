@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { installFocusTrap } from '../lib/focusTrap';
+import { useBackCloses } from './useBackCloses';
 
-// The keyboard for a full-screen moment that isn't a Modal: focus goes in, Tab stays in, Escape leaves, and focus goes
+// The keyboard for a full-screen moment that isn't a Modal: focus goes in, Tab stays in, Escape and the browser's Back leave, and focus goes
 // back to what opened it, or to the page if that has gone. It lands on the dialog itself (tabIndex -1), which reads its
 // name out: on a button, coming from typing a code or from a payment page, the browser would ring that button.
 export function useDialogFocus(ref, onEscape) {
   const escapeRef = useRef(onEscape);
   escapeRef.current = onEscape;
+  useBackCloses(onEscape);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return undefined;

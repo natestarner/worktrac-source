@@ -5,6 +5,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
+import { useBackCloses } from '../../hooks/useBackCloses';
 import { installFocusTrap } from '../../lib/focusTrap';
 import { TOUR_SAMPLE_DRAFT, TOUR_STEPS } from './tourSteps';
 import { pickTourExercise } from './tourExercise';
@@ -319,6 +320,7 @@ export default function ProductTour() {
   // pattern is what keeps the escape listener from ever needing to reinstall.
   const finishOrSkipRef = useRef(finishOrSkip);
   finishOrSkipRef.current = finishOrSkip;
+  useBackCloses(finishOrSkip); // the browser's Back, like Escape
 
   // Installed once for the tour's whole lifetime, exactly like Modal -- both use the same
   // lib/focusTrap.js so this can never drift from what Modal does. The page's scroll lock is the

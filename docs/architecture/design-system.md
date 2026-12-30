@@ -369,12 +369,28 @@ dismissal rework — the header row.
 **It does not close on a backdrop tap, and that is the deliberate part.** The app is used
 one-handed on an iPad mid-set. A stray thumb on the scrim discarded a half-built routine or an
 unsaved note, with no confirmation, no undo, and no way to tell it had happened until you looked
-back at the list. The three remaining exits are all deliberate acts: the header X, a footer
-button, and Escape.
+back at the list. The remaining exits are all deliberate acts: the header X, a footer
+button, Escape, and the browser's Back.
 
 Escape survives the removal on purpose. `Modal` installs a focus trap, so without it a keyboard
 user has no exit at all — and unlike a mis-tap on a scrim, pressing Escape is never accidental.
 It is also moot on the iPad, which is where the mis-taps happened.
+
+**The browser's Back closes what is open before it leaves the page** (Nate, 2026-12-30, on best practice: people see an
+overlay as a page of its own, so they expect Back to close it). It does what the X does, typed text included.
+`hooks/useBackCloses.js` asks for it: `Modal` does, and so do `useDialogFocus` (Day 1, the Plus card), `PRCelebration`,
+the tour and the account menu. `lib/sheetHistory.js` does it, under the router (`HuddleRouter`):
+
+- While anything is open there is one extra history entry on top of the page's, a "step". Back pops it, and the top sheet
+  closes. If something is still open (a sheet on a sheet, one that asks first), the step is put back.
+- React Router never hears about steps, and neither does any screen. A navigation from inside a sheet takes the step's
+  place; `navigate(-1)` counts from the page; the step has the page's own `idx`, so `useGoBack` reads it right.
+- A replace from inside a sheet (`useKeepPlace`) can't reach the page's own entry, which is under the step. It is kept
+  (in sessionStorage once the page is left) and written when that entry is landed on.
+- Closing a sheet with the X pops the step, which the browser answers a moment later. A navigation made in between waits.
+- Rejected: catching Back and going forward again, with no step. It can't work on the first page of a tab, where Back
+  leaves Huddle, and Safari's swipe would show the wrong page.
+- Known and left: after a sheet is closed with the X, the browser's Forward is lit, and does nothing.
 
 The header is `position: sticky` with negative margins cancelling the panel's own padding. The
 panel is capped at `min(80dvh, 100%)` (`.modal-panel`) -- never taller than the part of the screen the keyboard
