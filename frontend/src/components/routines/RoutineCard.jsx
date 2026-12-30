@@ -9,6 +9,7 @@ import { routineTags, sameTag } from '../../utils/workoutType';
 import Card from '../shared/Card';
 import IconButton from '../shared/IconButton';
 import { IconEllipsis, IconLock, IconPlay } from '../shared/icons';
+import CardPictures from './CardPictures';
 import RoutineDrawings from './RoutineDrawings';
 import RoutineUpdateLine from './RoutineUpdate';
 import TypeLine from './TypeLine';
@@ -63,7 +64,9 @@ export default function RoutineCard({ routine, personId, exerciseById, onOpen, o
       </h3>
       {note && <div className="routine-card-note">{note}</div>}
       {showUpdate && <RoutineUpdateLine routine={routine} personId={personId} />}
-      <RoutineDrawings routine={routine} exerciseById={exerciseById} onOpen={onOpen} />
+      <CardPictures cover={routine.cover}>
+        <RoutineDrawings routine={routine} exerciseById={exerciseById} onOpen={onOpen} />
+      </CardPictures>
       {children && <div className="routine-card-above">{children}</div>}
       <div className="routine-card-foot">
         <div className="routine-card-foot-text">

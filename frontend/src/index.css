@@ -2747,6 +2747,11 @@ p.routine-round-rest .routine-round-rest-value {
 }
 
 /* One line, on a card: whose it is keeps its place, a long tag ends in "…", the first one last of all. */
+.type-line-mark {
+  margin-right: 4px;
+  vertical-align: -3px;
+}
+
 .type-line--one {
   display: flex;
   overflow: hidden;
@@ -2915,8 +2920,48 @@ p.routine-round-rest .routine-round-rest-value {
   margin-top: 2px;
 }
 
-.routine-card .routine-drawings {
+.routine-card .routine-drawings,
+.card-pictures {
   margin-top: var(--space-2);
+}
+
+/* A cover photo before the drawings (CardPictures.jsx): the photo, a line, then the drawings, which scroll up to
+   the line and stop there. */
+.card-pictures {
+  display: flex;
+  align-items: flex-start;
+}
+
+.card-cover {
+  height: 52px; /* a drawing's */
+  border-radius: var(--radius-sm);
+  pointer-events: none; /* a tap opens the card, whose link lies under it */
+}
+
+.card-pictures > .routine-drawings {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.card-cover + .routine-drawings {
+  margin-left: var(--space-3);
+}
+
+.card-cover + .routine-drawings::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 0;
+  z-index: 1;
+  width: 1px;
+  height: 44px;
+  background: var(--color-faint);
+}
+
+.card-cover + .routine-drawings .routine-drawings-scroll {
+  margin-left: 1px;
+  padding-left: var(--space-3);
 }
 
 .routine-card-above {

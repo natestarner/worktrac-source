@@ -4,6 +4,8 @@ import EmptyState from '../shared/EmptyState';
 import SearchInput from '../shared/SearchInput';
 import SortSheet, { SortButton } from '../shared/SortControl';
 import { IconClipboardList, IconPlay } from '../shared/icons';
+import CardPictures from '../routines/CardPictures';
+import RoutineDrawings from '../routines/RoutineDrawings';
 import TypeLine from '../routines/TypeLine';
 import { useAppState } from '../../context/AppStateContext';
 import { runSlot } from '../../lib/programEntries';
@@ -13,11 +15,12 @@ import { nextDay, planOf } from '../../utils/programPlan';
 import { count, dayAhead, doneText, placeText, programWho } from '../../utils/programWords';
 import ProgramBar from './ProgramBar';
 import { useOpenProgram } from './programRoutes';
+import { programPicture } from './sharedProgram';
 
 // Programs, the Routines tab's second view: the same page as its routines (search, sort, + and cards), so what is
 // learned on one works on the other (Nate, 2026-12-30). The one being done starts its next workout from here.
 // `newButton` is the tab's own +; `onStart` is null for somebody who may only look.
-export default function ProgramsList({ programs, active, everyRoutine, unavailable, narrow, newButton, playing, onStart, onOpenPlayer }) {
+export default function ProgramsList({ programs, active, everyRoutine, exerciseById, unavailable, narrow, newButton, playing, onStart, onOpenPlayer }) {
   const { programSort, setProgramSort } = useAppState();
   const open = useOpenProgram('routines');
   const [query, setQuery] = useState('');
@@ -63,6 +66,7 @@ export default function ProgramsList({ programs, active, everyRoutine, unavailab
             program={program}
             doing={program === active}
             everyRoutine={everyRoutine}
+            exerciseById={exerciseById}
             onOpen={() => open(program.id)}
             playing={playing}
             onStart={onStart}
@@ -77,8 +81,12 @@ export default function ProgramsList({ programs, active, everyRoutine, unavailab
   );
 }
 
-function ProgramCard({ program, doing, everyRoutine, onOpen, playing, onStart, onOpenPlayer }) {
+function ProgramCard({ program, doing, everyRoutine, exerciseById, onOpen, playing, onStart, onOpenPlayer }) {
   const plan = planOf(program);
+  // Each of its routines once, in the program's order.
+  const routines = [...new Set(program.workouts.map((w) => w.routineId))].map((id) => everyRoutine.find((r) => r.id === id)).filter(Boolean);
+  // One row, whatever part of a routine an exercise is in.
+  const pictures = programPicture(routines, Infinity).exercises.map(({ exerciseId, exerciseName }) => ({ exerciseId, exerciseName }));
   const place = plan.current && `Week ${plan.current.number} of ${plan.weeks.length}`;
   const next = doing ? plan.next : null;
   const routine = next && onStart && everyRoutine.find((r) => r.id === next.workout.routineId);
@@ -97,6 +105,9 @@ function ProgramCard({ program, doing, everyRoutine, onOpen, playing, onStart, o
       <h3 className="routine-card-name">
         <button type="button" className="routine-card-open" onClick={onOpen}>{program.name}</button>
       </h3>
+      <CardPictures cover={program.cover}>
+        <RoutineDrawings routine={{ exercises: pictures }} exerciseById={exerciseById} onOpen={onOpen} />
+      </CardPictures>
       {program.mine && <ProgramBar plan={plan} />}
       <div className="routine-card-foot">
         <div className="routine-card-foot-text">

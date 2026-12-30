@@ -394,6 +394,7 @@ export default function RoutinesTab() {
           programs={programs}
           active={activeProgram}
           everyRoutine={everyRoutine}
+          exerciseById={exerciseById}
           unavailable={programsUnavailable}
           narrow={narrow}
           newButton={newButton(undefined, { compact: true })}

@@ -1330,6 +1330,11 @@ https://claude.ai/artifact/Dr8TR9o4TLCf5SkWdmcm78.
 - **Copies** hold the photo in a gallery row of their own with `shown = 0`, which Explore never reads. Add and "Update
   my copy" set it; "Keep mine" leaves it; the creator deleting, stopping or removing takes it from nobody. Only the
   creator's own routine gives its photo out by link: a copy shared on shows drawings.
+- **On the Routines and Programs tabs** (Nate, Dec 30: "just like explore", then "A small cover ... make sure there is
+  delineation between that photo and the exercise pictures"): `CardPictures.jsx` puts it before the drawings at their
+  height, with a line between, so Start stays where it was. The list already carries it, so there is no other request.
+  Huddle's mark stands beside "From Huddle" (`TypeLine.jsx`), where a creator's own picture would go; `SharedByName`
+  lets nobody else be called that. The Log page's routine cards are the same card, so they show both too.
 - **All of a photo or none of it** (`CoverPicture.jsx`; Nate, Dec 29: "one of the images won't load fully"). On one bar
   of signal a download can stop partway without an error, and the browser leaves the strip it has. With the service
   worker in front, a refresh was handed the same stuck download, so it stayed cut off (reproduced in Chromium with a

@@ -335,7 +335,9 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 #   speaks instead.
 # 114 with lib/sheetHistory.js (+2): where a page left from inside an open sheet was scrolled to, and which week it had
 #   open. Storage refused or damaged means it opens at its top. No Huddle data is involved.
-EXPECTED_LIB_SWALLOWS=114
+# 116 with lib/routinesView.js (+2): which view of the Routines tab each person had open. Storage refused or damaged
+#   means it opens where it would have the first time.
+EXPECTED_LIB_SWALLOWS=116
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"

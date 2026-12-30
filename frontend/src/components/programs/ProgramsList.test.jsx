@@ -17,7 +17,11 @@ const program = (id, name, more) => ({
   id, name, timesAround: 1, people: [7], mine: null, workouts: [{ id: id * 10, week: 1, routineId: 1, name: 'Legs' }], ...more,
 });
 const started = { trainingDays: null, entries: [], startedAt: '2026-12-20T10:00:00Z', endedAt: null };
-const legs = { id: 1, name: 'Legs', exercises: [] };
+const legs = {
+  id: 1,
+  name: 'Legs',
+  exercises: [{ exerciseId: 8, exerciseName: 'March', section: 'warmup' }, { exerciseId: 9, exerciseName: 'Squat', section: 'main' }],
+};
 const doing = program(3, 'Strong at Home', { mine: started });
 const others = [program(5, 'Newest'), program(4, 'Dumbbells', { sourceName: 'Huddle' })];
 const onStart = vi.fn();
@@ -29,6 +33,7 @@ function list(props) {
     <ProgramsList
       programs={[...others, active].filter(Boolean)}
       everyRoutine={[legs]}
+      exerciseById={new Map()}
       playing={() => false}
       onStart={onStart}
       onOpenPlayer={onOpenPlayer}
@@ -85,4 +90,20 @@ it('is searched and sorted like the routines', () => {
   expect(screen.getByText('1 of 3')).toBeInTheDocument();
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search programs' }), { target: { value: 'zzz' } });
   expect(screen.getByText('No programs match.')).toBeInTheDocument();
+});
+
+// Nate, 2026-12-30: its cover here too, small and set apart from the exercises, and Huddle's logo beside its name.
+it('pictures each by its exercises, after its cover photo when it has one', () => {
+  const cover = { small: 'https://photos.test/a-600.jpg', large: 'https://photos.test/a.jpg', width: 1600, height: 900, framings: {} };
+  const { container } = list({ active: { ...doing, cover, sourceName: 'Huddle' } });
+  const cards = [...container.querySelectorAll('.program-card')];
+  expect(cards.map((c) => c.querySelectorAll('[data-testid="cover-photo"]').length)).toEqual([1, 0, 0]);
+  expect(screen.getAllByRole('img', { name: '2 exercises: Squat, March' })).toHaveLength(3);
+  expect(cards.map((c) => c.querySelectorAll('.type-line-mark').length)).toEqual([1, 0, 1]);
+
+  // A photo that can't be had (offline, never shown here) takes its line with it: a card like the others.
+  fireEvent.error(cards[0].querySelector('.card-cover img'));
+  cards[0].querySelectorAll('.card-cover img').forEach((img) => fireEvent.error(img));
+  expect(cards[0].querySelector('.card-cover')).toBeNull();
+  expect(within(cards[0]).getByRole('img', { name: '2 exercises: Squat, March' })).toBeInTheDocument();
 });

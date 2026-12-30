@@ -56,6 +56,7 @@ test('a program is edited with a routine made on the way, swapped, and deleted',
   await page.getByRole('dialog', { name: 'Delete "Zorp Strong"?' }).getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page).toHaveURL(/\/app\/routines$/);
   await expect(page.getByRole('region', { name: 'Programs' })).toHaveCount(0);
+  await showMyRoutines(page);
   await expect(page.getByText('Arm Day', { exact: true })).toBeVisible();
 });
 

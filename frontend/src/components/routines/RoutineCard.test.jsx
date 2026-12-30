@@ -86,6 +86,20 @@ describe('RoutineCard', () => {
     expect(container.querySelector('.routine-drawing img')).toBeNull();
   });
 
+  // Nate, 2026-12-30.
+  it('shows a small cover photo before the drawings when it has one, and Huddle’s logo beside its name', () => {
+    const cover = { small: 'https://photos.test/a-600.jpg', large: 'https://photos.test/a.jpg', width: 1600, height: 900, framings: {} };
+    const { container } = renderCard({ routine: { ...pushDay, cover, sourceName: 'Huddle' } });
+    expect(container.querySelector('.card-cover + .routine-drawings')).not.toBeNull();
+    expect(container.querySelector('.card-cover img')).toHaveAttribute('src', cover.small);
+    expect(container.querySelector('.type-line-mark')).not.toBeNull();
+  });
+
+  it('has neither on a routine from somebody else with no cover', () => {
+    const { container } = renderCard({ routine: { ...pushDay, sourceName: 'Riley S.' } });
+    expect(container.querySelector('.card-cover, .type-line-mark')).toBeNull();
+  });
+
   it('marks the repeating part of a timed routine with its rounds', () => {
     const circuit = {
       ...pushDay,
