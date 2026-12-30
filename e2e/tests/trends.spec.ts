@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { registerHousehold } from './support/auth';
+import { registerHousehold, setBillingPlan } from './support/auth';
 import { pickExercise, logSetAt as logSet } from './support/exercises';
 import { activityCard, activityMetric, activityTotal, exerciseMetric, exerciseRecord, openExerciseTrends, openTrends } from './support/trends';
 
@@ -108,6 +108,44 @@ test.describe('Trends analytics', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
     await page.getByRole('button', { name: /Trends$/ }).click();
     await expect(page).toHaveURL(/\/app\/trends$/);
+  });
+
+  // An exercise's page has no way to another one (Nate, 2026-12-30), so the list has to be there on the way Back.
+  test('Back from an exercise picked out of the whole list opens the list where it was', async ({ page, request }) => {
+    const email = await registerHousehold(page, request, 'Nate');
+    await setBillingPlan(request, email, 'PLUS'); // an import is Plus
+    const names = ['Barbell Bench Press', 'Barbell Back Squat', 'Pull-up', 'Push-up', 'Plank', 'Air Squat', 'Arnold Press', 'Air Bike', 'Glute Bridge', 'Back Extension', 'Ab Wheel Rollout', 'Archer Push-up'];
+    const day = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+    const { apiUrl } = await (await request.get('/config.json')).json();
+    const headers = { Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem('workout-tracker-token'))}` };
+    const personId = (await (await request.get(`${apiUrl}/api/people`, { headers })).json())[0].id;
+    const csv = `Exercise,Date,Time,Weight,Unit,Reps\n${names.map((name, i) => `${name},${day},12:${10 + i}:00,50,lb,5`).join('\n')}\n`;
+    const imported = await request.post(`${apiUrl}/api/people/${personId}/import`, { headers, data: { csv, filename: 'day.csv' } });
+    expect(imported.ok(), await imported.text()).toBe(true);
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.reload();
+    await openTrends(page);
+
+    await page.getByRole('button', { name: /^All \d+ exercises$/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Your exercises' });
+    await sheet.getByRole('button').last().scrollIntoViewIfNeeded();
+    const scrolled = () => sheet.evaluate((el) => el.scrollTop);
+    const place = await scrolled();
+    expect(place).toBeGreaterThan(100);
+    await sheet.getByRole('button').last().click();
+    await expect(page).toHaveURL(/\/app\/trends\/exercise\//);
+    await expect(page.locator('.exercise-head button')).toHaveCount(0);
+
+    await page.getByRole('button', { name: '← Trends' }).click();
+    await expect(sheet).toBeVisible();
+    await expect.poll(scrolled).toBe(place);
+    // The browser's Back closes it, and it stays closed.
+    await page.goBack();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/app\/trends$/);
+    await page.reload();
+    await expect(page.getByRole('button', { name: /^All \d+ exercises$/ })).toBeVisible();
+    await expect(sheet).toHaveCount(0);
   });
 
   test('a muscle lists the exercises that worked it', async ({ page, request }) => {

@@ -16,7 +16,7 @@ const DONE = 'Air Squat';
 const WITH_REPS = 'Wall Push-up';
 
 const player = (page: Page) => page.getByRole('region', { name: 'Routine player' });
-const chosen = (page: Page) => page.locator('.exercise-select-name');
+const title = (page: Page) => page.locator('.exercise-head h2');
 
 async function openSection(page: Page, name: string, url: RegExp) {
   await expect(async () => {
@@ -32,7 +32,7 @@ async function openFromHistory(page: Page) {
 
 async function expectItsOwnPage(page: Page) {
   await expect(page).toHaveURL(/\/app\/trends\/exercise\//);
-  await expect(chosen(page)).toHaveText(DONE);
+  await expect(title(page)).toHaveText(DONE);
   await expect(page.getByRole('heading', { name: 'Nothing to chart yet' })).toBeVisible();
   await expect(page.getByTestId('recent-workouts').getByRole('listitem')).toHaveText(/^Today.*BW · 0:\d\d$/);
 }

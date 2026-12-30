@@ -2,10 +2,13 @@ import Modal from '../shared/Modal';
 import { IconChevronRight } from '../shared/icons';
 import { setsLabel } from '../../utils/muscleSets';
 import { ExerciseRow } from './ExerciseList';
+import { useSheetPlace } from './useSheetPlace';
 
 // What is behind one muscle's row: the exercises that worked it in the period, each with the sets it added, so the
-// two lists add up to the number that was tapped. `exercises` is utils/muscleSets.js#exercisesForMuscle's.
-export default function MuscleSheet({ muscle, exercises, period, catalogById, onOpen, onClose }) {
+// two lists add up to the number that was tapped. `exercises` is utils/muscleSets.js#exercisesForMuscle's,
+// `place` ExerciseList's.
+export default function MuscleSheet({ muscle, exercises, period, catalogById, place, onOpen, onClose }) {
+  const { ref, leave } = useSheetPlace(place);
   const { mainly, helped } = exercises;
   const total = [...mainly, ...helped].reduce((sum, e) => sum + e.sets, 0);
   const list = (rows) => (
@@ -15,7 +18,7 @@ export default function MuscleSheet({ muscle, exercises, period, catalogById, on
           key={row.exerciseId}
           exercise={row}
           catalogById={catalogById}
-          onOpen={onOpen}
+          onOpen={(id) => onOpen(id, leave())}
           end={
             <>
               <span className="trends-row-number">
@@ -31,7 +34,7 @@ export default function MuscleSheet({ muscle, exercises, period, catalogById, on
   );
   return (
     <Modal title={muscle.name} onClose={onClose} align="bottom" width={560} initialFocus="dialog">
-      <p className="trends-sheet-note">
+      <p ref={ref} className="trends-sheet-note">
         {total === 0 ? `No sets, ${period}.` : `${setsLabel(total)} · ${period}`}
       </p>
       {mainly.length > 0 && (

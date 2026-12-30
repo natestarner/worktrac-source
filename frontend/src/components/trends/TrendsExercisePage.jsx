@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
@@ -23,7 +23,6 @@ import Button from '../shared/Button';
 import Card from '../shared/Card';
 import ChartHelp from '../shared/ChartHelp';
 import EmptyState from '../shared/EmptyState';
-import ExerciseSelect from '../shared/ExerciseSelect';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import PrBadge from '../shared/PrBadge';
@@ -39,12 +38,15 @@ import PeriodToggle from './PeriodToggle';
 import RepBests from './RepBests';
 import { exerciseTrendHelp } from './chartHelp';
 import { changeWords, exerciseViews, setWeight } from './exerciseChart';
-import { PROGRESS_FROM, TRENDS_PATH, exerciseIdFromParam, trendsExercisePath } from './trendsRoutes';
+import { PROGRESS_FROM, TRENDS_PATH, exerciseIdFromParam } from './trendsRoutes';
 import { CHART_PACE, drawLine } from './chartMotion';
 
 // One exercise over time: a page of Trends. Opened from the list there, a muscle, "Worth a look", or a PRs or History
 // row. Everything on it is read off the History this device holds (useExerciseProgress), so it works
 // with no signal once History is here.
+//
+// The name is only a name, and there is no way from here to another exercise (Nate, 2026-12-30: the arrow beside it was
+// "really confusing"). Every screen that opens this page has a list, and Back returns to its place in it.
 export default function TrendsExercisePage() {
   const { activePersonId } = useAppState();
   const { exerciseId } = useParams();
@@ -91,7 +93,7 @@ function ExercisePage({ personId, exerciseId }) {
   const { historyWindow } = useHistoryWindow(personId);
   const windowStart = historyWindow?.windowStart ?? null;
   const freePeriod = windowStart ? windowHeading(windowStart).toLowerCase() : null;
-  const { progress, charted, recent, records, repBests, all, next, style, loading, unavailable, isFetching, updatedAt } = useExerciseProgress(
+  const { progress, charted, recent, records, repBests, style, loading, unavailable, isFetching, updatedAt } = useExerciseProgress(
     personId,
     exerciseId,
     weeks,
@@ -101,11 +103,6 @@ function ExercisePage({ personId, exerciseId }) {
   const [showingAbout, setShowingAbout] = useState(false);
 
   useOpensAtTop(progress != null);
-
-  const choices = useMemo(
-    () => all.map((row) => ({ ...catalogById.get(row.exerciseId), id: row.exerciseId, name: row.exerciseName })),
-    [all, catalogById],
-  );
 
   const back = (
     <BackLink onClick={from ? goBack : () => navigate(TRENDS_PATH, { replace: true })}>&larr; {from ?? 'Trends'}</BackLink>
@@ -153,7 +150,6 @@ function ExercisePage({ personId, exerciseId }) {
   const uncharted = point ? null : progress.done[progress.done.length - 1];
   const rangeWords = weeks === ALL_WEEKS ? '5 years' : `${weeks} weeks`;
 
-  const openExercise = (nextId) => navigate(trendsExercisePath(nextId), { replace: true, state: location.state?.from ? { from: location.state.from } : null });
   function openHistory(state) {
     keepPlace({ pickedWorkout: picked });
     // From Log, History is still a look on the way back to it: a past workout being edited stays open there.
@@ -173,8 +169,7 @@ function ExercisePage({ personId, exerciseId }) {
         <div className={`exercise-head${name.length > 34 ? ' is-long' : ''}`}>
           <ExerciseThumb exercise={exercise ?? { id: exerciseId, name }} large />
           <div className="exercise-head-text">
-            <h2 className="sr-only">{name}</h2>
-            <ExerciseSelect exercises={choices} value={exerciseId} onChange={openExercise} />
+            <h2>{name}</h2>
             {worked.length > 0 && <p>{worked.join(', ')}</p>}
           </div>
         </div>
@@ -254,16 +249,6 @@ function ExercisePage({ personId, exerciseId }) {
                 <IconChevronRight size={16} />
               </button>
             </Card>
-            {next && (
-              <button type="button" className="card trends-next pressable pressable-subtle" onClick={() => openExercise(next.exerciseId)}>
-                <ExerciseThumb exercise={catalogById.get(next.exerciseId) ?? { id: next.exerciseId, name: next.name }} />
-                <span className="trends-row-text">
-                  <span className="trends-card-title">Next exercise</span>{' '}
-                  <span className="trends-row-name">{next.name}</span>
-                </span>
-                <IconChevronRight size={18} />
-              </button>
-            )}
           </div>
         </div>
       </div>

@@ -16,7 +16,7 @@ import { formatRunLength } from '../../utils/routineRuns';
 import { averageSeconds, setCount } from '../../utils/routineTrends';
 import { isTimedRoutine } from '../../utils/timedSteps';
 import { ALL_WEEKS } from '../../utils/trendsPeriod';
-import { routinePagePath, routineReportPath, ROUTINES_PATH } from '../routines/routineRoutes';
+import { routinePagePath, ROUTINES_PATH } from '../routines/routineRoutes';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
@@ -34,13 +34,12 @@ import { Change, ExerciseRow } from './ExerciseList';
 import Dotted from './Dotted';
 import PeriodToggle from './PeriodToggle';
 import RoutineTile from './RoutineTile';
-import { RoutinesSheet } from './RoutinesCard';
 import Sparkline from './Sparkline';
 import WhoHasIt from './WhoHasIt';
 import { ROUTINE_EXERCISES_HELP, ROUTINE_TIMES_HELP } from './chartHelp';
 import { capitalized, periodWords } from './periodWords';
 import { TIMES, plural, routineComparison, timesText, upCount, withWords } from './routineWords';
-import { TRENDS_PATH, trendsExercisePath, trendsRoutinePath } from './trendsRoutes';
+import { TRENDS_PATH, trendsExercisePath } from './trendsRoutes';
 import { CHART_PACE, growBars } from './chartMotion';
 
 // One routine over time: how often, how each exercise is going in it, each time, and who else has it. Opened from
@@ -69,18 +68,16 @@ function RoutineOverTime({ personId, routineId }) {
   const location = useLocation();
   const inTrends = location.pathname.startsWith(TRENDS_PATH);
   const home = inTrends ? TRENDS_PATH : ROUTINES_PATH;
-  const pathTo = inTrends ? trendsRoutinePath : routineReportPath;
   const goBack = useGoBack(home);
   const keepPlace = useKeepPlace();
   const catalogById = useCatalogById();
   const { historyWindow } = useHistoryWindow(personId);
   const windowStart = historyWindow?.windowStart ?? null;
-  const { routine, listed, done, inPeriod, period, exercises, others, styles, loading, unavailable, isFetching, updatedAt } =
+  const { routine, listed, done, inPeriod, period, exercises, styles, loading, unavailable, isFetching, updatedAt } =
     useRoutineTrends(personId, routineId, weeks);
   const who = useWhoHasIt(personId, routineId, { enabled: routine != null });
   const [picked, setPicked] = useState(() => location.state?.pickedBar ?? null);
   const [showingEach, setShowingEach] = useState(() => location.state?.showingEach ?? false);
-  const [choosing, setChoosing] = useState(false);
   useOpensAtTop(done != null);
 
   const back = <BackLink onClick={goBack}>&larr; {inTrends ? 'Trends' : 'Routines'}</BackLink>;
@@ -133,27 +130,11 @@ function RoutineOverTime({ personId, routineId }) {
   const name = done?.name ?? routine.name;
   const exerciseTotal = routine ? exerciseCount(routine) : done.times[0].entries.length;
   const length = formatRunLength(averageSeconds(inPeriod));
-  const changeable = others.some((entry) => entry.routineId !== routineId);
   const head = (
     <div className={`exercise-head${name.length > 34 ? ' is-long' : ''}`}>
       <RoutineTile entry={done ?? { routine, times: [] }} catalogById={catalogById} large />
       <div className="exercise-head-text">
-        <h2 className={changeable ? 'sr-only' : 'routine-head-name'}>{name}</h2>
-        {changeable && (
-          <button
-            type="button"
-            className="exercise-select pressable pressable-subtle"
-            aria-label="Choose a routine"
-            aria-describedby="routine-over-time-name"
-            aria-haspopup="dialog"
-            onClick={() => setChoosing(true)}
-          >
-            <span id="routine-over-time-name" className="exercise-select-name">
-              {name}
-            </span>
-            <IconChevronDown size={18} />
-          </button>
-        )}
+        <h2>{name}</h2>
         <p>
           {routine
             ? <Dotted parts={[isTimedRoutine(routine) ? 'Timed' : 'Self-paced', plural(exerciseTotal, 'exercise'), length && `about ${length}`]} />
@@ -239,22 +220,6 @@ function RoutineOverTime({ personId, routineId }) {
         {whoHasIt}
         {openRoutine}
       </div>
-      {choosing && (
-        <RoutinesSheet
-          title="Choose a routine"
-          routines={others}
-          weeks={weeks}
-          windowStart={windowStart}
-          catalogById={catalogById}
-          styles={styles}
-          unit={unit}
-          onOpen={(id) => {
-            setChoosing(false);
-            if (id !== routineId) navigate(pathTo(id), { replace: true, state: location.state?.from ? { from: location.state.from } : null });
-          }}
-          onClose={() => setChoosing(false)}
-        />
-      )}
     </>,
   );
 }
