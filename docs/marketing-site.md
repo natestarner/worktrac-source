@@ -247,16 +247,20 @@ The login is the screenshot account's, `screenshot_demo.txt` beside the repo (ne
 What each scene does:
 
 - **`workout`** logs a warm-up and two working squat sets for Alex, for the hero phone, the log card
-  (tablet and phone width) and the warm-ups card, and waits out part of the rest timer. It refuses to
+  (tablet and phone width), and waits out part of the rest timer. It refuses to
   start if Alex already has a workout going, and deletes exactly its own sets and ends the workout
   after, as `app-store-shots.mjs` does. Before 2026-11-09 this wrote to the account App Review signs in
   to; pointed at the reviewer's login it still would, so never run it there while a submission is
-  in review (`SCENES=trends,offline,og` writes nothing).
+  in review (`SCENES=trends,plates,og` writes nothing).
 - **`ipad`** (2026-12-28) is the hero's tablet: a fourth person (Riley) is added, everyone has a workout
   going, and Alex has two warm-ups and two sets. It removes the sets, the workouts and Riley after.
-- **`plan`** (2026-12-28) adds a "Push Day" routine with targets and two alternatives, takes the Swap
-  sheet and the target with its suggested weight, and deletes the routine. It also takes the plates
-  card from the Barbell Deadlift's How-to.
+- **`plates`** takes the plates card from the Barbell Deadlift's How-to. It writes nothing.
+- **`family`** and **`program`** (2026-12-30) take the Family page's week and Alex's program. Local stack only,
+  and not in the default scenes: the household needs `demo-household.mjs --family-weeks --program --write`
+  first, with programs switched on for it (`/api/auth/test/early-access`). Run those AFTER every other scene
+  and the clip, since the added workouts change everybody's counts in Trends. Both read only, so give them
+  `NOW` and `TIMEZONE=America/New_York`. `NOW=2026-11-22T20:00:00Z` with `--as-of 2026-12-30` is a week whose
+  dots add up to its number, with nobody's own workouts on one day looking like a day together.
 - **`phone`** retakes `device-iphone.jpg` alone, with the same care for Alex's workout. This picture is also
   the phone on the app's sign-in page, so this scene and `workout` save it to `frontend/src/assets/` as
   well, and `check-marketing.sh` check 17 fails when the two files differ. Commit both.
@@ -265,10 +269,6 @@ What each scene does:
   how-to" block, at phone width, down to the fifth muscle. Bodies show only
   while the account's muscle highlighter is on; Sam's female figure is chosen in the capture
   browser (device-local, writes nothing).
-- **`offline`** logs two sets with the network cut and closes the browser before reconnecting, so
-  they only ever exist in that throwaway profile. The part of a 6.9" iPhone screen under the status
-  bar, framed on the page like the hero phone (below). Light and dark, since the page swaps them with
-  `<picture><source media="(prefers-color-scheme: dark)">`.
 - **`og`** builds the 1200 x 630 link preview, the homepage hero in miniature: the hero photo in its
   circle, and the hero phone capture in a drawn bezel over the dad's face.
   It writes nothing to the account: `EMAIL=x PASSWORD=x SCENES=og` re-renders it from the
@@ -286,7 +286,7 @@ Trends' last bar is the week in progress, so on a Tuesday it is nearly empty. `N
 Leave it out of every scene that logs a set: the set would be saved at that time.
 
 **Phone-width captures.** Phones are where most visitors arrive from, and a 1000px-wide capture shrunk
-into a phone's column left 5px text. So the Trends, muscles, plates, target and warm-ups cards are
+into a phone's column left 5px text. So the Trends, muscles, plates and Family cards are
 taken at 440px wide and shown at about that size everywhere. Only the log card still has two versions:
 the wide one, and `app-log-phone.jpg` for screens 700px and narrower through
 `<picture><source media="(max-width: 700px)">`. Each `<source>` declares its own `width`/`height`.
@@ -312,8 +312,8 @@ Things that cost a round trip when they were learned:
   so it stopped there and the crop ended 5px under the card's edge: a card that looked cut off.
   Ending 24px under the card instead showed the top edge of the sets card 17px below it. It now
   runs to the bottom of the sets card, the last thing on the screen.
-- **A card that shows the app's header reads as a phone missing its bezel.** The log and offline
-  cards both held the logo, the person pills and the tabs, and looked like images left out of a
+- **A card that shows the app's header reads as a phone missing its bezel.** The log card and an offline
+  one since retired both held the logo, the person pills and the tabs, and looked like images left out of a
   device frame. The log card now starts just under `.app-chrome` and keeps 24px either side of the
   cards, so it reads as a close-up like the Trends cards; the offline screen, whose banner IS the top
   of the screen, moved into a phone frame instead (`.claude/rules/marketing.md`).
@@ -325,7 +325,7 @@ Things that cost a round trip when they were learned:
   mouse at (0, 0).
 - **Every browser the script opens signs in, and sign-ins are capped at 20 per hour per email**
   (`login-per-email-per-hour`), refilling one every 3 minutes. A full run signs in 8 times (2 for
-  trends, 4 for workout, 2 for offline), so three runs in an hour, or a few runs plus probes, empty
+  trends, 4 for workout, and so on), so three runs in an hour, or a few runs plus probes, empty
   the bucket: the browser's sign-in then gets a 429 and the script dies on `waitForURL`. That
   bucket is the account's, from anywhere -- which is one reason the captures moved off the
   reviewer's account, where **App Review was locked out with you** until it refilled. Hit it on 2026-10-28 after a night of re-takes; space runs out and run only the scenes you need.
@@ -348,7 +348,7 @@ The three Home Screen widgets (`widget-*.png`, light and dark) are not from the 
 can't draw them. They are the iPhone build's own widgets, drawn by iOS with its sample week (Alex), and
 come from the `ios-simulator` artifact of `.github/workflows/mobile-ci.yml`. The files have transparent
 corners and are 3x. Retake them when a widget's look changes. The page swaps
-light and dark by the visitor's theme, as it does for the offline phone.
+light and dark by the visitor's theme.
 
 Never put them in Apple's device frame, and never commit one of those frames here.
 
@@ -408,7 +408,7 @@ ENCODE_ONLY=1 node tools/marketing-demo-clip.mjs <workDir> ../marketing/assets/s
 
 ### The device frames
 
-The hero pair, and the offline phone further down, are **full screens at real device proportions**,
+The hero pair, and the phones further down, are **full screens at real device proportions**,
 iPad Air 11" landscape (1180 x 820)
 and a 6.9" iPhone (440 x 956), each captured at the scale that makes the file exactly the size the
 markup declares, so nothing is resampled. The app's layout genuinely differs at those widths (the
@@ -416,14 +416,13 @@ log screen goes two-column on the tablet), and the CSS bezel takes its shape fro
 crop of some other screen would show as the wrong device (`.claude/rules/marketing.md`).
 
 The bezels themselves are **pure CSS**, with no chrome images to keep in sync. Every phone on the
-page (the hero in the phone layout, the household clip, the offline screen) is ONE frame,
+page (the hero in the phone layout, the household clip, a routine, a program) is ONE frame,
 `.device--iphone`: real iPhone proportions, a drawn Dynamic Island and status bar (9:41, signal,
 Wi-Fi, battery; a browser capture starts below where they would be), a dark titanium edge, and the
 tilt Nate picked in Rotato (x -15, y -20, z -4, 2026-11-25). The old section frame, with small
 fixed corners and a thick border, read as an Android phone. The hero's iPad is the same frame
-re-proportioned at 901px and up. The offline phone's status band is the banner's colour
-(`.device--offline`, white text in dark mode), since that screen opens on the banner. The clip and
-the offline phone stand alone in their columns with `.device--solo`, which brings its own
+re-proportioned at 901px and up. The clip and
+the others stand alone in their columns with `.device--solo`, which brings its own
 perspective; the clip sits LEFT of its words, so `.device--turn-right` mirrors its turn, and it
 paints its band into the video and takes `.device--clip` to drop the CSS one.
 
