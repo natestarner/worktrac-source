@@ -238,6 +238,11 @@ The welcome, sign in, sign up, the code and password screens, invites and the ho
 - **The phone's CSS is the website's** (`.device--iphone` in `marketing/styles.css`). Change the two together.
 - **The form is 400px wide beside the scene** because Google's own button can't be wider, so Sign in, Apple
   and Google line up. In a short window (760px and under) the logo shrinks, so the form fits 1366 x 650.
+- **On a phone, sign-in fits without scrolling, Apple and Google included** (Nate, 2026-12-30), at 402 x 653, which is
+  what Brave leaves of an iPhone with its bars showing. Two things hold it: `.auth-page` is as tall as what is on the
+  screen (`100dvh`; `100vh` is the screen with the bars gone, so even a short page scrolled over an empty band), and
+  the phone's logo and gaps are small. An iPhone SE in Safari still scrolls a little.
+- **Each of them opens at its top**, however far down the last was: `AuthScene` asks for it (`openAtTop`).
 - **A photo or a short video could take the phone's place**: replace `PhonePicture` in `AuthScene.jsx` alone.
   Nate would like one, but good pictures of people training together are hard to find. Stock ones were
   turned down on 2026-12-26.

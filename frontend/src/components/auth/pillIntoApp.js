@@ -49,6 +49,13 @@ export function keepPillLit(holder, card) {
 // The raised pill in the person bar, and never one standing in a picture.
 export const pillInBar = () => document.querySelector('.person-pill-scroll > .person-pill--on[data-person]');
 
+// A signed-out page opens at its top, however far down the one before it was left (Nate, 2026-12-30: "Sign up" from a
+// scrolled sign-in page opened with the pill and the name out of sight). At once, before it is first drawn, so nobody
+// sees it move. Between the form and the code page turnSignUpPage does it instead.
+export function openAtTop(page) {
+  if (!turning && !turnedTo.has(page) && window.scrollY > 0) glideToTop(page, 'instant');
+}
+
 // The page that has come, brought to its top if the one before it was left scrolled. Asked again if nothing came of it
 // (Safari drops a scroll while its keyboard moves), and never once the person has touched the page: a code box that
 // moves under a finger gets no Paste (docs/architecture/native-apps-reference.md).
@@ -57,7 +64,7 @@ const TOUCHES = ['pointerdown', 'touchstart', 'wheel', 'keydown'];
 const ASK_AGAIN_MS = 160;
 const GIVE_UP_MS = 900;
 
-function glideToTop(page) {
+function glideToTop(page, behavior = canMove() ? 'smooth' : 'instant') {
   const started = performance.now();
   let [was, movedAt] = [NaN, -Infinity];
   let touched = false;
@@ -74,7 +81,7 @@ function glideToTop(page) {
     was = window.scrollY;
     if (now - movedAt > ASK_AGAIN_MS) {
       movedAt = now;
-      window.scrollTo({ top: 0, behavior: canMove() ? 'smooth' : 'instant' });
+      window.scrollTo({ top: 0, behavior });
     }
     requestAnimationFrame(look);
   };
@@ -91,12 +98,15 @@ function glideToTop(page) {
 // script that did was a frame late (YouPill.jsx).
 const TURN = { d: 420, ease: OUT };
 const ASIDE = 28;
+let turning = false;
+const turnedTo = new WeakSet(); // pages whose top is the turn's to find
 
 export function turnSignUpPage({ back = false } = {}) {
   const page = document.querySelector('.auth-page');
   const pill = page?.querySelector('[data-you-pill]');
   if (!pill) return;
   settle();
+  turning = true;
   // A shorter page would be thrown to its own end: on a phone, where the sheet runs down the page, it keeps this one's
   // height until it is at its top.
   const root = document.documentElement;
@@ -105,11 +115,13 @@ export function turnSignUpPage({ back = false } = {}) {
   const until = performance.now() + 1000;
   const whenCome = (then, otherwise) => {
     const next = document.querySelector('.auth-page');
+    if (next !== page || performance.now() >= until) turning = false;
     if (next && next !== page) {
+      turnedTo.add(next);
       next.style.minHeight = height;
       root.style.minHeight = '';
       then(next);
-    } else if (next && performance.now() < until) requestAnimationFrame(() => whenCome(then, otherwise));
+    } else if (turning) requestAnimationFrame(() => whenCome(then, otherwise));
     else {
       root.style.minHeight = '';
       otherwise();

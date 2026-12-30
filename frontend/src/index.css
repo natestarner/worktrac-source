@@ -5133,6 +5133,9 @@ button.search-trigger:active {
   /* Not 100vh: in the App Store app the body is padded by the status bar's height (--safe-top), and
      100vh on top of that made every one of these screens scrollable by exactly that much. */
   min-height: var(--viewport-min-height);
+  /* What is on the screen, where the browser can say (dvh). 100vh is the screen with a phone's browser bars gone, so a
+     page that fits still scrolled by their height, over an empty band (Nate, 2026-12-30, Brave on an iPhone). */
+  min-height: calc(100dvh - var(--safe-top));
   padding: var(--space-6) 4vw;
   background: var(--color-bg);
 }
@@ -5175,6 +5178,54 @@ button.search-trigger:active {
 
 .auth-logo--sign-in {
   margin-bottom: var(--space-10);
+}
+
+.auth-or {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-5) 0 var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.auth-or::before,
+.auth-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+}
+
+.auth-other-way {
+  margin-top: var(--space-5);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* On a phone every way in fits on the screen without scrolling, Apple and Google too, with the browser's bars showing.
+   Sizes, not a max-height query: in the app the keyboard shortens the page, and the logo would shrink as they tap. */
+@media (max-width: 599px) {
+  .auth-page {
+    padding-block: var(--space-3);
+  }
+
+  .auth-card {
+    padding-block: var(--space-5);
+  }
+
+  .auth-logo {
+    width: 124px;
+    margin-bottom: var(--space-4);
+  }
+
+  .auth-or {
+    margin-block: var(--space-3);
+  }
+
+  .auth-other-way {
+    margin-top: var(--space-4);
+  }
 }
 
 /* A form's title, the line under it, and the way back above it. */
