@@ -292,10 +292,10 @@ describe('ConfigureExerciseModal ownership', () => {
     expect(screen.getByRole('button', { name: 'Delete this exercise' })).toBeInTheDocument();
   });
 
-  it('shows "Preloaded exercise" and no rename/delete for a shared exercise', () => {
+  it('shows "Comes with Huddle" and no rename/delete for a shared exercise', () => {
     renderModal({ id: 2, name: 'Barbell Bench Press', isGlobal: true });
 
-    expect(screen.getByText('Preloaded exercise')).toBeInTheDocument();
+    expect(screen.getByText('Comes with Huddle')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete this exercise' })).not.toBeInTheDocument();
   });

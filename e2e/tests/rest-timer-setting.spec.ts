@@ -56,7 +56,7 @@ test.describe('Rest timer setting', () => {
     // Settings shows a toggle for BOTH people at once -- no need to switch the active
     // person to configure someone else's preference.
     await openAppSettingsList(page);
-    await expect(appSettingRow(page, 'Rest timer')).toContainText('2 of 2 on');
+    await expect(appSettingRow(page, 'Rest timer')).toContainText('On for everyone');
     await appSettingRow(page, 'Rest timer').click();
     const nate = page.getByRole('switch', { name: 'Rest timer for Nate', exact: true });
     const sam = page.getByRole('switch', { name: 'Rest timer for Sam', exact: true });
@@ -72,7 +72,7 @@ test.describe('Rest timer setting', () => {
     // and Nate's on.
     await page.reload();
     await openAppSettingsList(page);
-    await expect(appSettingRow(page, 'Rest timer')).toContainText('1 of 2 on');
+    await expect(appSettingRow(page, 'Rest timer')).toContainText('On for 1 of 2');
     await appSettingRow(page, 'Rest timer').click();
     await expect(nate).toHaveAttribute('aria-checked', 'true');
     await expect(sam).toHaveAttribute('aria-checked', 'false');

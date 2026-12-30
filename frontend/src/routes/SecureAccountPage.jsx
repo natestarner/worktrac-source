@@ -9,6 +9,7 @@ import logoLight from '../assets/huddle-lockup-vertical-onlight.svg';
 import logoDark from '../assets/huddle-lockup-vertical-ondark.svg';
 import { FIELD_LIMITS } from '../utils/fieldLimits';
 import AuthScene from '../components/auth/AuthScene';
+import AuthWayOut from '../components/auth/AuthWayOut';
 
 /**
  * Where the "This wasn't me: secure my account" link lands: the button in the notice mailed to a
@@ -102,12 +103,16 @@ export default function SecureAccountPage() {
         <title>Secure your account · Huddle</title>
 
         {linkIsIncomplete ? (
-          <div role="alert" style={errorBannerStyle}>
-            This link is missing part of its address. Open the full link from the email.
-          </div>
+          <>
+            <div role="alert" style={errorBannerStyle}>
+              This link is missing part of its address. Open the full link from the email.
+            </div>
+            <AuthWayOut />
+          </>
         ) : checkError ? (
           <>
             <div role="alert" style={errorBannerStyle}>{checkError}</div>
+            {!unreachable && <AuthWayOut />}
             {unreachable && (
               <button
                 type="button"
@@ -116,7 +121,7 @@ export default function SecureAccountPage() {
                   setUnreachable(false);
                   setAttempt((n) => n + 1);
                 }}
-                className="btn btn-lg btn-full pressable"
+                className="btn btn-primary btn-lg btn-full pressable"
               >
                 Try again
               </button>

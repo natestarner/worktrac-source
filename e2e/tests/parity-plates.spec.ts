@@ -37,7 +37,7 @@ forEachConnectivityMode<void>('How-to shows the plates for the weight on screen,
     await page.getByRole('button', { name: /Household.s plates/ }).click();
     await page.getByRole('button', { name: 'What we own' }).click();
     await page.getByRole('button', { name: 'One pair fewer of 45 lb' }).click();
-    await page.getByRole('button', { name: /Change plates/ }).click();
+    await page.getByRole('button', { name: /^Small plates/ }).click();
     await page.getByRole('button', { name: 'One pair more of 0.5 lb' }).click();
     await page.getByRole('button', { name: 'Save plates' }).click();
     await expect(page.getByRole('button', { name: /Household.s plates/ })).toContainText('What we own');

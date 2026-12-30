@@ -717,6 +717,7 @@ function InviteModal({ person, plan, vocab, onCancel, onSend }) {
       />
 
       <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+        <Button variant="quiet" onClick={onCancel}>Cancel</Button>
         <button
           onClick={() => onSend(email.trim())}
           disabled={!email.trim()}
@@ -724,7 +725,6 @@ function InviteModal({ person, plan, vocab, onCancel, onSend }) {
         >
           Send invite
         </button>
-        <Button variant="quiet" onClick={onCancel}>Cancel</Button>
       </div>
     </Modal>
   );

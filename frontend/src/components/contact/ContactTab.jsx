@@ -24,6 +24,13 @@ const CATEGORIES = [
   { label: 'Other', value: 'OTHER' },
 ];
 
+// The example in each box fits what the message is about: a suggestion isn't something that happened.
+const EXAMPLES = {
+  SUGGESTION: { subject: 'e.g. Show my best set on the Log screen', message: 'What would you like Huddle to do, and when would you use it?' },
+  BUG: { subject: 'e.g. Rest timer resets when I switch tabs', message: 'What happened, and what did you expect instead?' },
+  OTHER: { subject: 'e.g. A question about my plan', message: 'Tell us what’s on your mind.' },
+};
+
 const SUBJECT_MAX = 150;
 const MESSAGE_MAX = 4000;
 const MESSAGE_MIN = 10;
@@ -54,6 +61,7 @@ export default function ContactTab() {
   const [report, setReport] = useState(() => (location.state?.report ? { category: 'OTHER', ...location.state.report } : null));
   const draft = report ?? contactDraft;
   const category = draft?.category ?? 'SUGGESTION';
+  const examples = EXAMPLES[category] ?? EXAMPLES.OTHER;
   const subject = draft?.subject ?? '';
   const message = draft?.message ?? '';
 
@@ -174,7 +182,7 @@ export default function ContactTab() {
             id="contact-subject"
             value={subject}
             maxLength={SUBJECT_MAX}
-            placeholder="e.g. Rest timer resets when I switch tabs"
+            placeholder={examples.subject}
             error={subjectError}
             onChange={(e) => {
               patchDraft({ subject: e.target.value });
@@ -192,7 +200,7 @@ export default function ContactTab() {
             value={message}
             rows={7}
             maxLength={MESSAGE_MAX}
-            placeholder="What happened, and what did you expect instead?"
+            placeholder={examples.message}
             error={messageError}
             onChange={(e) => {
               patchDraft({ message: e.target.value });

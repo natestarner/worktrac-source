@@ -320,7 +320,7 @@ for (const unit of ['lb', 'kg'] as const) {
       expect(shown).toBeGreaterThan(17.25);
       await page.getByRole('button', { name: /Household.s plates/ }).click();
       await page.getByRole('button', { name: 'What we own' }).click();
-      await page.getByRole('button', { name: /Change plates/ }).click();
+      await page.getByRole('button', { name: /^Small plates/ }).click();
       // A different number of each, so a size saved as another would show.
       const rows = page.locator('.plate-row');
       const sizes = (await page.locator('.plate-row-size').allTextContents()).map((text) => text.replace(` ${unit}`, '').trim());

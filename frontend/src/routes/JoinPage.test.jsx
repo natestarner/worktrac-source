@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import JoinPage from './JoinPage';
 import { useAuth } from '../context/AuthContext';
+import { ApiError } from '../api/client';
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async (importOriginal) => {
@@ -260,6 +261,25 @@ describe('JoinPage', () => {
       expect(screen.queryByRole('button', { name: 'Join household' })).not.toBeInTheDocument();
       expect(previewInvite).not.toHaveBeenCalled();
       expect(acceptInvite).not.toHaveBeenCalled();
+      // Never a dead end (Nate, 2.5: every page has a way on).
+      expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/login');
+    });
+
+    it('has a way on from a used-up invitation: into the app when signed in', async () => {
+      signedInAs('nate@example.com');
+      previewInvite.mockRejectedValue(new ApiError(410, 'That invitation link is no longer valid. Ask for a new one.'));
+      renderAt('?i=42&t=stale');
+
+      expect(await screen.findByRole('link', { name: 'Open Huddle' })).toHaveAttribute('href', '/app/log');
+    });
+
+    it('asks again when Huddle couldn’t be reached', async () => {
+      previewInvite.mockRejectedValueOnce(new ApiError(undefined, 'Failed to fetch'));
+      renderAt('?i=42&t=secret-token');
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+      expect(await screen.findByRole('button', { name: 'Join household' })).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
     it('shows the server’s refusal and stays put', async () => {

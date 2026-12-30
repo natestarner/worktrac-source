@@ -592,7 +592,7 @@ export default function ExerciseDetail({
     return () => clearTimeout(timer);
   }, [justAddedSetId]);
 
-  // Both step sizes are a per-person preference now (Settings -> Steppers), read off the /me people
+  // Both step sizes are a per-person preference now (App settings -> Plus and minus buttons), read off the /me people
   // list so they survive a cold offline boot in the auth snapshot. The old unit branch here
   // (kg ? 2.5 : 5) is gone: a step size is not a weight, so one number is right in either unit --
   // and the lb default moved to 2.5 to match kg, which is what removed the branch.

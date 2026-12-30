@@ -77,7 +77,7 @@ test.describe('App Settings', () => {
     await page.getByRole('button', { name: '← Log' }).click();
     await pickExercise(page, 'Barbell Bench Press');
     await page.getByRole('button', { name: 'Customize this exercise' }).click();
-    await expect(page.getByRole('dialog').getByText('Preloaded exercise')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Comes with Huddle')).toBeVisible();
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Delete this exercise' })).toHaveCount(0);
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
 

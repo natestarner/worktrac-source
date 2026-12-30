@@ -276,7 +276,7 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
               Playwright matches accessible names as a case-insensitive substring, so an
               overlapping label here breaks specs elsewhere on this screen. "Help" is also
               checked against the Trends "?" buttons, whose names are full sentences
-              ("What the consistency grid shows") and contain no "help". */}
+              ("What your calendar shows") and contain no "help". */}
           <MenuItem icon={IconHelp} label="Help" onClick={() => go('/app/help')} />
           <MenuItem icon={IconMail} label="Contact us" onClick={() => go('/app/contact')} />
           {/* The App Store's "write a review" page, always on hand beside Contact Us: praise goes
