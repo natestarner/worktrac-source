@@ -12,7 +12,7 @@ function Where() {
   const { pathname, state } = useLocation();
   return <output>{`${pathname} ${JSON.stringify(state)}`}</output>;
 }
-const open = (name = null) => render(<MemoryRouter initialEntries={['/app/prs']}><WhereToStart name={name} /><Where /></MemoryRouter>);
+const open = (name = null, trained = false) => render(<MemoryRouter initialEntries={['/app/prs']}><WhereToStart name={name} trained={trained} /><Where /></MemoryRouter>);
 const where = () => screen.getByRole('status').textContent;
 
 // Nate, 2026-12-30: "C. Pick your first one".
@@ -38,6 +38,12 @@ describe('WhereToStart', () => {
   it('names the person when there are several', () => {
     open('Theo');
     expect(screen.getByRole('heading', { name: 'Where will Theo start?' })).toBeInTheDocument();
+  });
+
+  it('never calls it a start for somebody who has worked out', () => {
+    open(null, true);
+    expect(screen.getByRole('heading', { name: 'Set your first PR' })).toBeInTheDocument();
+    expect(screen.queryByText(/first set|start/)).toBeNull();
   });
 
   it('has one button to Log while this device holds no exercises', () => {
