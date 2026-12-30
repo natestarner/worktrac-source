@@ -62,7 +62,7 @@ export default function WelcomePage() {
       <title>Welcome · Huddle</title>
       <AuthScene withLogo />
       <div className={`auth-card${signingUp ? '' : ' auth-card--centered'}`}>
-        {signingUp && <YouPill {...you} onColor={(color) => you.change({ color })} onBack={signingUp.back} />}
+        {signingUp && <YouPill {...you} onBack={signingUp.back} />}
         <div className={signingUp ? 'auth-sheet' : undefined}>
         {!signingUp && (
           <picture>
@@ -73,7 +73,7 @@ export default function WelcomePage() {
         {!signingUp && (
           <>
             <h1 className="sr-only">Welcome to Huddle</h1>
-            <p className="auth-welcome-line">Just you, or the whole family.</p>
+            <p className="auth-welcome-line">Work out on your own or with your family.</p>
           </>
         )}
         <SocialSignIn

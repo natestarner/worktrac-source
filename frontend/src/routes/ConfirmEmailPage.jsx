@@ -12,7 +12,7 @@ import { CODE_LENGTH } from '../utils/verificationCode';
 import CodeInput from '../components/auth/CodeInput';
 import AuthScene from '../components/auth/AuthScene';
 import YouPill from '../components/auth/YouPill';
-import { pillIntoApp } from '../components/auth/pillIntoApp';
+import { pillIntoApp, turnSignUpPage } from '../components/auth/pillIntoApp';
 import { clearPendingSignUp, keepPendingSignUp, pendingSignUp } from '../lib/pendingSignUp';
 
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -42,6 +42,7 @@ export default function ConfirmEmailPage() {
   function startOver() {
     clearPendingSignUp();
     const plan = wantsPlan ? `?plan=${wantsPlan.toLowerCase()}` : '';
+    turnSignUpPage({ back: true });
     navigate(`/register${plan}`, {
       replace: true,
       state: {

@@ -16,7 +16,7 @@ export function dayOneIn(play, scrim) {
   const [day, one, digit, shade] = ['word', 'one', 'digit', 'shade'].map(part);
   const rise = (el, at) => play.from(el, { opacity: 0, transform: 'translateY(12px)' }, { at, d: 560, ease: CALM });
 
-  play.move(scrim, [{ backgroundColor: 'rgba(20,18,16,0)' }, { backgroundColor: getComputedStyle(scrim).backgroundColor }], { d: 320, ease: 'ease-in-out' });
+  play.move(scrim, [{ backgroundColor: 'rgba(48,38,30,0)' }, { backgroundColor: getComputedStyle(scrim).backgroundColor }], { d: 320, ease: 'ease-in-out' });
   // Measured before anything is set to move: the 1 starts just above the screen, whatever its height.
   const drop = digit.getBoundingClientRect().bottom + 20;
   play.from(card, { opacity: 0, transform: 'translateY(30px) scale(.97)' }, { at: 60, d: 480, ease: CALM });

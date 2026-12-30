@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RegisterPage from './RegisterPage';
@@ -38,6 +38,20 @@ describe('RegisterPage validation', () => {
     expect(screen.getByText('Enter your email address.')).toBeInTheDocument();
     expect(screen.getByText('Password must be at least 8 characters.')).toBeInTheDocument();
     expect(register).not.toHaveBeenCalled();
+  });
+
+  // Nate, 2026-12-30: the colors are "part of the form instead of directly under the pill".
+  it('asks for a color right under the name, with one already picked', () => {
+    renderPage();
+    const colors = screen.getByRole('group', { name: 'Your color' });
+    const follows = (x, y) => Boolean(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(colors.closest('form')).not.toBeNull();
+    expect(follows(screen.getByPlaceholderText('e.g. Alex'), colors)).toBe(true);
+    expect(follows(colors, screen.getByPlaceholderText('you@example.com'))).toBe(true);
+    expect(within(colors).getAllByRole('button', { pressed: true })).toHaveLength(1);
+
+    // A tap that took the focus from the name would close the phone's keyboard and move the page.
+    expect(fireEvent.mouseDown(within(colors).getByRole('button', { name: 'Teal' }))).toBe(false);
   });
 
   it('clears a field error once the user types', async () => {
@@ -180,7 +194,7 @@ describe('RegisterPage validation', () => {
     expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument();
     expect(screen.getAllByRole('textbox')).toHaveLength(2);
     expect(screen.queryByLabelText(/Household name|Account name/)).not.toBeInTheDocument();
-    expect(screen.getByText('Just you, or the whole family.')).toBeInTheDocument();
+    expect(screen.getByText('Work out on your own or with your family.')).toBeInTheDocument();
     expect(screen.getByText(/Invited by someone\?/)).toBeInTheDocument();
   });
 

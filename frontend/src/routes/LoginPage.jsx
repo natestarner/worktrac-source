@@ -123,7 +123,7 @@ export default function LoginPage() {
       {/* The card is a wrapper, not the form: the Apple / Google block below is a sibling of the
           password form because its sign-up step is a form of its own (forms can't nest). */}
       <div className={`auth-card${signingUp ? '' : ' auth-card--centered'}`}>
-        {signingUp && <YouPill {...you} onColor={(color) => you.change({ color })} onBack={signingUp.back} />}
+        {signingUp && <YouPill {...you} onBack={signingUp.back} />}
         <div className={signingUp ? 'auth-sheet' : undefined}>
         {!signingUp && <AnimatedLockup width={216} className="auth-logo auth-logo--sign-in" />}
 

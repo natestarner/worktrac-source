@@ -12,7 +12,8 @@ import { returningToSharedLink, takeAfterSignIn } from '../lib/afterSignIn';
 import { keepPendingSignUp } from '../lib/pendingSignUp';
 import PasswordInput from '../components/shared/PasswordInput';
 import AuthScene from '../components/auth/AuthScene';
-import { pillIntoApp } from '../components/auth/pillIntoApp';
+import { pillIntoApp, turnSignUpPage } from '../components/auth/pillIntoApp';
+import YouColors from '../components/auth/YouColors';
 import YouPill from '../components/auth/YouPill';
 import { useYou } from '../components/auth/useYou';
 
@@ -117,6 +118,7 @@ export default function RegisterPage() {
       const started = await register({ accountName: submittedAccountName, email: trimmedEmail, password, personName: trimmedPersonName });
       const signUp = { email: trimmedEmail, signUpKey: started?.signUpKey, wantsPlan, fromWelcome, personName: trimmedPersonName, accountName: accountName.trim(), color };
       keepPendingSignUp(signUp);
+      turnSignUpPage();
       navigate('/confirm-email', { state: signUp });
     } catch (err) {
       setError(err.message || "Couldn't register");
@@ -171,7 +173,6 @@ export default function RegisterPage() {
       <div className="auth-card">
         <YouPill
           {...you}
-          onColor={(key) => you.change({ color: key })}
           onBack={signingUp?.back ?? (fromWelcome ? () => navigate('/welcome') : undefined)}
         />
         <div className="auth-sheet">
@@ -194,7 +195,7 @@ export default function RegisterPage() {
           {/* Who the page is for: a trainer read about kids and training partners (Duet, 2026-12-25). */}
           {isProIntent
             ? "You'll run the account. Add each client inside the app, then invite them to a login of their own."
-            : 'Just you, or the whole family.'}
+            : 'Work out on your own or with your family.'}
         </p>
 
         {error && (
@@ -215,12 +216,13 @@ export default function RegisterPage() {
             you.change({ name: e.target.value });
             if (personNameError) setPersonNameError(false);
           }}
-          onFocus={() => you.change({ typing: true })}
           aria-invalid={personNameError || undefined}
           aria-describedby={personNameError ? 'person-name-error' : undefined}
           className={`input ${personNameError ? 'input-invalid' : ''}`} style={inputStyle}
         />
         {personNameError && <div id="person-name-error" style={fieldErrorStyle}>Enter your name.</div>}
+
+        <YouColors color={color} onColor={(key) => you.change({ color: key })} labelStyle={labelStyle} />
 
         {isProIntent && (
           <>

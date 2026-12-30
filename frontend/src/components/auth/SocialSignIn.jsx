@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import ProviderButtons from './ProviderButtons';
+import YouColors from './YouColors';
 import SigningInOverlay from './SigningInOverlay';
 import { useSigningIn } from './useSigningIn';
 import { availableSignInProviders } from '../../lib/native';
@@ -200,9 +201,9 @@ function SignUpDetails({ provider, askWhenNothingKnown, you, asksAccountName, bu
         placeholder="e.g. Alex"
         value={personName}
         onChange={(e) => you.change({ name: e.target.value })}
-        onFocus={() => you.change({ typing: true })}
         style={{ marginBottom: 'var(--space-4)' }}
       />
+      <YouColors color={color} onColor={(key) => you.change({ color: key })} labelStyle={fieldLabelStyle} />
       {asksAccountName && (
         <>
           <label htmlFor="signup-account-name" style={fieldLabelStyle}>Account name (optional)</label>
