@@ -9,7 +9,7 @@ import { installFocusTrap } from '../../lib/focusTrap';
 import { TOUR_SAMPLE_DRAFT, TOUR_STEPS } from './tourSteps';
 import { pickTourExercise } from './tourExercise';
 import { useTourAnchor } from './useTourAnchor';
-import { computeTourFrame, VIEWPORT_MARGIN } from './tourPosition';
+import { computeTourFrame, SPOTLIGHT_PADDING, VIEWPORT_MARGIN } from './tourPosition';
 import { exercisePath } from '../log/searchRoute';
 import Button from '../shared/Button';
 
@@ -192,16 +192,38 @@ export default function ProductTour() {
       target = { top: rect.top, left: rect.left, width: rect.width, height: rect.height };
     }
 
-    setFrame(
-      computeTourFrame({
-        target,
-        card: { width: cardRect.width, height: cardRect.height },
-        viewport,
-        topInset,
-        bottomInset,
-      }),
-    );
+    const card = { width: cardRect.width, height: cardRect.height };
+    let next = computeTourFrame({ target, card, viewport, topInset, bottomInset });
+
+    // No room on any side (a 320px phone, a phone held sideways): the card would sit on the very thing
+    // it explains. Bring the anchor up under the chrome, which leaves the rest of the screen for the
+    // card. A page too short to scroll that far gets room under it until the step changes. Once there,
+    // this pass finds "below" and changes nothing, so the scroll it causes can't start another.
+    if (target && next.placement === 'centered') {
+      const el = targetRef.current;
+      const page = document.getElementById('main-content');
+      if (page) page.style.paddingBottom = `${Math.round(viewport.height)}px`;
+      const margin = el.style.scrollMarginTop;
+      el.style.scrollMarginTop = `${Math.ceil(topInset + SPOTLIGHT_PADDING)}px`;
+      el.scrollIntoView?.({ block: 'start', behavior: 'auto' });
+      el.style.scrollMarginTop = margin;
+      const rect = el.getBoundingClientRect();
+      const raised = { top: rect.top, left: rect.left, width: rect.width, height: rect.height };
+      next = computeTourFrame({ target: raised, card, viewport, topInset, bottomInset });
+    }
+
+    setFrame(next);
   }, []);
+
+  // The room made under a short page (above) belongs to one step: gone before the next is measured,
+  // and with the tour.
+  useLayoutEffect(
+    () => () => {
+      const page = document.getElementById('main-content');
+      if (page) page.style.paddingBottom = '';
+    },
+    [step],
+  );
 
   // The primary placement pass for this step: synchronous, before paint, so there is no frame at
   // the previous step's position (or the default fallback above) to flash.

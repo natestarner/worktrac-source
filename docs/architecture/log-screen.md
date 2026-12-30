@@ -395,7 +395,8 @@ the same index, else **the last set logged today**, else `weight: null`. Three t
   - **`external`** (the default, and what any unknown or missing value reads as): a blank stays an
     em dash, the box is highlighted (`stepper-value--needed`), **Log set is disabled and reads
     "Enter a weight"**, and the muted line **"Enter 0 for bodyweight"** under it says how to log
-    none (typing 0). It was a "No weight, just bodyweight" ghost button above Log set until
+    none (typing 0). Since 2.6 it is said only where that could be meant: a barbell says **"Count the bar
+    too"**, and dumbbells, kettlebells, cables and machines say nothing (`emptyWeightHint`). It was a "No weight, just bodyweight" ghost button above Log set until
     2026-11-25: it read as plain text on TestFlight, and its leaving moved Log set up under the thumb. Before this, a blank logged 0
     for every exercise, so a new person's first Barbell Bench Press was a bodyweight set ("BW x 8")
     with a Most reps record.

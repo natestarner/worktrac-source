@@ -140,7 +140,7 @@ function rowsOf(steps, { timed, plays = 1, own = [], after = null }) {
 function alternativesHint(routine, { shared, seen, canChoose }) {
   const count = routine.exercises.filter(hasAlternatives).length;
   if (count === 0) return null;
-  if (shared) return count === 1 ? '1 has an alternative, if it doesn’t suit you.' : `${count} have alternatives, if one doesn’t suit you.`;
+  if (shared) return count === 1 ? '1 exercise has alternatives. Choose yours once it’s saved.' : `${count} exercises have alternatives. Choose yours once it’s saved.`;
   if (!canChoose || seen || routine.exercises.some((step) => step.insteadOf)) return null;
   return count === 1
     ? '1 exercise has alternatives. Tap it to choose yours.'

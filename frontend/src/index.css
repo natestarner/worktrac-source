@@ -6555,6 +6555,14 @@ button.search-trigger:active {
   opacity: 0.5;
 }
 
+/* Waiting for a number, and saying which ("Enter a weight"): words to read, not a button to make out
+   through half its color (they were 2.4:1). Soft until it is Log set again. */
+.btn.btn--asks:disabled {
+  opacity: 1;
+  background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
+  color: var(--color-accent-text);
+}
+
 /* Cancel, the same gray as ConfirmDialog.jsx's cancelButtonStyle, which thirteen dialogs draw it with. */
 .btn-quiet {
   background: var(--color-subtle-bg);

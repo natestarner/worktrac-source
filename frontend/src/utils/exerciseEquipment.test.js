@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { EQUIPMENT, exerciseEquipment, namedLibraryExercises } from './exerciseEquipment';
+import { EQUIPMENT, emptyWeightHint, exerciseEquipment, namedLibraryExercises } from './exerciseEquipment';
 
 const kind = (name, extra = {}) => exerciseEquipment({ name, ...extra });
 
@@ -61,4 +61,13 @@ describe('exerciseEquipment', () => {
     const missing = namedLibraryExercises().filter((words) => !keys.has(words.replace(/ /g, '-')));
     expect(missing).toEqual([]);
   });
+});
+
+it('explains an empty weight only with what makes sense for that exercise', () => {
+  const hint = (name, loadType = 'external') => emptyWeightHint({ name, loadType });
+  expect(hint('Barbell Back Squat')).toBe('Count the bar too');
+  expect(hint('Dumbbell Bench Press')).toBeNull();
+  expect(hint('Leg Press')).toBeNull();
+  expect(hint('Zorp Mystery Lift')).toBe('Enter 0 for bodyweight');
+  expect(hint('Assisted Pull-Up Machine', 'assisted')).toBe('Enter 0 for no help');
 });

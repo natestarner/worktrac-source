@@ -142,6 +142,7 @@ import { exerciseMuscles } from '../../utils/muscles';
 import ExerciseAboutStrip from '../exercise/ExerciseAboutStrip';
 import ExerciseAboutSheet from '../exercise/ExerciseAboutSheet';
 import OwnExerciseAboutSheet from '../exercise/OwnExerciseAboutSheet';
+import { emptyWeightHint } from '../../utils/exerciseEquipment';
 import { mayDescribeExercise } from '../../utils/exerciseOwnership';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { useMuscleMap } from '../../hooks/useMuscleMap';
@@ -1165,6 +1166,7 @@ export default function ExerciseDetail({
   const repsBlank = !isDuration && (repsTyping === 'empty' || (shownReps == null && repsTyping == null));
   const needsReps = repsBlank && (blankIsKnown || cannotKnow || repsEmptied || repsTyping === 'empty');
   const missing = needsTime || repsBlank || weightBlank;
+  const weightHint = emptyWeightHint({ name: exercise.name, loadType });
   const missingLabel = needsWeight ? (assistedLoad ? 'Enter the help' : 'Enter a weight')
     : needsTime && (blankIsKnown || cannotKnow) ? 'Enter a time'
     : needsReps ? 'Enter reps'
@@ -2373,7 +2375,7 @@ export default function ExerciseDetail({
               size="lg"
               fullWidth
               disabled={missing}
-              className="log-set-button"
+              className={`log-set-button${missingLabel ? ' btn--asks' : ''}`}
               data-tour-anchor={TOUR_ANCHORS.LOG_SET}
             >
               <span className={`log-set-label${loggedNow ? ' log-set-label--logged' : ''}`}>
@@ -2400,7 +2402,7 @@ export default function ExerciseDetail({
                 was a "No weight, just bodyweight" ghost button ABOVE it, which read as plain text
                 anyway (TestFlight 1.4) and, when it went away, moved Log set up under the thumb.
                 Below, it moves nothing above it; typing 0 is the same act as any other weight. */}
-            {needsWeight && <p className="first-set-weight-hint">{assistedLoad ? 'Enter 0 for no help' : 'Enter 0 for bodyweight'}</p>}
+            {needsWeight && weightHint && <p className="first-set-weight-hint">{weightHint}</p>}
             {/* The one thing that tells a past workout from today's at the moment of logging: the card
                 that names the day has scrolled away by here. */}
             {goesInto && <p className="first-set-weight-hint">Goes into {goesInto}</p>}

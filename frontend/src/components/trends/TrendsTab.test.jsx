@@ -229,7 +229,7 @@ describe('the routines', () => {
     useRoutines.mockReturnValue(routinesAnswer({ routines: [PUSH] }));
     renderTrends(twiceAWeek, { runs: { 1: push, 5: push, 8: push } });
     expect(routines().getByRole('heading', { name: 'Your routines · last 12 weeks' })).toBeInTheDocument();
-    fireEvent.click(routines().getByRole('button', { name: /^Push Day 3 times · last .* 1 of 1 exercise up$/ }));
+    fireEvent.click(routines().getByRole('button', { name: /^Push Day 3 times · yesterday.* 1 of 1 exercise up$/ }));
     expect(whereabouts()).toEqual({ pathname: '/app/trends/routine/3', state: { from: 'trends' } });
   });
 

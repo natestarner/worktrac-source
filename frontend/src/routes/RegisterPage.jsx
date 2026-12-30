@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { emailProblem } from '../components/auth/emailProblem';
 import { errorBannerStyle, inputStyle, primaryButtonStyle } from '../components/auth/authStyles';
 import Spinner from '../components/shared/Spinner';
 import LegalLinks from '../components/shared/LegalLinks';
@@ -77,7 +78,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState(startOver?.email ?? '');
   const [password, setPassword] = useState('');
   const [personNameError, setPersonNameError] = useState(false);
-  const [emailError, setEmailError] = useState(false);
+  const [emailError, setEmailError] = useState(null); // what is wrong with it, in words
   const [passwordError, setPasswordError] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -101,8 +102,9 @@ export default function RegisterPage() {
       setPersonNameError(true);
       hasError = true;
     }
-    if (!trimmedEmail) {
-      setEmailError(true);
+    const problem = emailProblem(trimmedEmail);
+    if (problem) {
+      setEmailError(problem);
       hasError = true;
     }
     if (password.length < 8) {
@@ -178,7 +180,7 @@ export default function RegisterPage() {
         <div className="auth-sheet">
 
         {!signingUp && (
-        <form onSubmit={handleSubmit} className="auth-form">
+        <form onSubmit={handleSubmit} noValidate className="auth-form">
 
         {sharedProgramName && (
           <p className="register-shared-routine">
@@ -249,13 +251,13 @@ export default function RegisterPage() {
           value={email}
           onChange={(e) => {
             setEmail(e.target.value);
-            if (emailError) setEmailError(false);
+            if (emailError) setEmailError(null);
           }}
-          aria-invalid={emailError || undefined}
+          aria-invalid={emailError ? true : undefined}
           aria-describedby={emailError ? 'email-error' : undefined}
           className={`input ${emailError ? 'input-invalid' : ''}`} style={inputStyle}
         />
-        {emailError && <div id="email-error" style={fieldErrorStyle}>Enter your email address.</div>}
+        {emailError && <div id="email-error" style={fieldErrorStyle}>{emailError}</div>}
 
         <label htmlFor="password" style={labelStyle}>Password</label>
         <PasswordInput

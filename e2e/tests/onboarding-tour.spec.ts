@@ -187,6 +187,7 @@ test.describe('The full walk at portrait phone', () => {
 // LAPTOP) lands in the same two-column middle row as a landscape phone, and why full-screen
 // desktop is the one case the app's single breakpoint MISSES.
 const GEOMETRY_VIEWPORTS = [
+  { name: 'smallest phone', width: 320, height: 568 },
   { name: 'landscape phone', width: 844, height: 390 },
   { name: 'laptop', width: 1440, height: 900 },
   { name: 'full-screen desktop', width: 1920, height: 1080 },
@@ -225,6 +226,9 @@ for (const viewport of GEOMETRY_VIEWPORTS) {
               const sessionBar = await page.locator('.session-bar').boundingBox();
               if (sessionBar && boxesOverlap(card, sessionBar)) return 'overlaps session bar';
             }
+            // The point of a step is what it points at: the card may touch the hole's padding, never the thing.
+            const anchor = await page.locator(STEPS[i].anchor).first().boundingBox();
+            if (anchor && boxesOverlap(card, anchor)) return 'covers what it explains';
             return 'ok';
           })
           .toBe('ok');

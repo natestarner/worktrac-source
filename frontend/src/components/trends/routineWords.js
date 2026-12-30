@@ -1,6 +1,6 @@
 import { formatDay } from '../../utils/dateRange';
 import { formatRestTime } from '../../utils/datetime';
-import { lastDoneWhen } from '../../utils/routineCard';
+import { lastWhen } from '../../utils/routineCard';
 import { headline } from './exerciseChart';
 import { comparisonWords } from './periodWords';
 import { WEEKLY_METRICS } from './weeklyMetrics';
@@ -14,10 +14,10 @@ export const plural = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 export const timesText = (n) => (n === 1 ? 'Once' : n === 2 ? 'Twice' : `${n} times`);
 
-// "last Mon", "last Dec 3", or "done today".
+// "yesterday", "last Mon", "last Dec 3", or "done today".
 export function lastText(startedAt, now = new Date()) {
   if (new Date(startedAt).toDateString() === now.toDateString()) return 'done today';
-  return `last ${lastDoneWhen(startedAt, now)}`;
+  return lastWhen(startedAt, now);
 }
 
 function pace(perWeek) {

@@ -178,7 +178,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
       {program.mine ? (
         <>
           <div className="routine-page-meta">
-            {[doneText(plan), plan.finished ? 'Finished' : !doing ? 'Stopped' : finish && `Around ${finish}`].filter(Boolean).join(' · ')}
+            {[doneText(plan), plan.finished ? 'Finished' : !doing ? 'Stopped' : finish && `Finish around ${finish}`].filter(Boolean).join(' · ')}
           </div>
           <ProgramBar plan={plan} />
         </>

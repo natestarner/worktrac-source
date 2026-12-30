@@ -53,7 +53,7 @@ export default function ProgramNext({ program, routines, personId, exerciseById,
           exerciseById={exerciseById}
           onOpen={() => onOpenRoutine(routine.id)}
           onStart={() => onStart(routine, { slot: runSlot(program.id, next), people: program.people })}
-          last={{ text: [plan.current.name, slotText(next), day && dayAhead(day)].filter(Boolean).join(' · ') }}
+          last={{ text: [plan.current.name, slotText(next).replace(/ (?=\d)/g, '\u00a0'), day && dayAhead(day)].filter(Boolean).join(' · ') }}
           note={routine.id === unsavedRoutineId ? 'Unsaved edits' : null}
           quietStart={day != null && toLocalDateStr(day) !== toLocalDateStr(new Date())}
         />

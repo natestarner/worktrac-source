@@ -70,9 +70,15 @@ function localDay(date) {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// When it was last done, in a few words: "Mon" within the week, "Dec 3" this year, "Dec 3, 2025"
+// When it was last done, as it reads after a count: "yesterday", "last Mon", "last Dec 3".
+export function lastWhen(lastDoneAt, now = new Date()) {
+  const days = Math.round((localDay(now) - localDay(new Date(lastDoneAt))) / DAY_MS);
+  return days === 1 ? 'yesterday' : `last ${lastDoneWhen(lastDoneAt, now)}`;
+}
+
+// The day alone, in a few words: "Mon" within the week, "Dec 3" this year, "Dec 3, 2025"
 // before it. Today is said by the caller ("Done today").
-export function lastDoneWhen(lastDoneAt, now = new Date()) {
+function lastDoneWhen(lastDoneAt, now = new Date()) {
   const then = new Date(lastDoneAt);
   const days = Math.round((localDay(now) - localDay(then)) / DAY_MS);
   if (days >= 1 && days <= 6) return localeFormat(then, { weekday: 'short' });
@@ -81,7 +87,7 @@ export function lastDoneWhen(lastDoneAt, now = new Date()) {
 }
 
 // The card's last line: { text, today }. "Not done yet"; "Done today" (shown green); "Done 12 times ·
-// last Mon"; "Done once · last Dec 3, 2025" once it is over a year back. A count with no date (an
+// last Mon"; "Done once · yesterday"; "Done once · last Dec 3, 2025" once it is over a year back. A count with no date (an
 // older server) is just the count.
 export function lastDoneLine(routine, now = new Date()) {
   const times = Number(routine?.timesDone) || 0;
@@ -90,7 +96,7 @@ export function lastDoneLine(routine, now = new Date()) {
   }
   if (localDay(new Date(routine.lastDoneAt)) === localDay(now)) return { text: 'Done today', today: true };
   // "last Thu" / "last Dec 3, 2025" never splits at 320px, like the numbers (Duet, round 2).
-  const last = `last ${lastDoneWhen(routine.lastDoneAt, now)}`.replace(/ /g, '\u00a0');
+  const last = lastWhen(routine.lastDoneAt, now).replace(/ /g, '\u00a0');
   return { text: `${keepNumbersWithWords(timesText(times))} · ${last}`, today: false };
 }
 

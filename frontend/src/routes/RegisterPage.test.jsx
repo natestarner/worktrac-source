@@ -29,6 +29,16 @@ describe('RegisterPage validation', () => {
     useAuth.mockReturnValue({ register });
   });
 
+  it('says what is wrong with a mistyped email in its own words, not in the browser\u2019s bubble', async () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'alex@' } });
+    const button = screen.getByRole('button', { name: 'Create account' });
+    expect(button.closest('form')).toHaveAttribute('novalidate');
+    fireEvent.click(button);
+    expect(await screen.findByText(/^Check your email address\./)).toBeInTheDocument();
+    expect(register).not.toHaveBeenCalled();
+  });
+
   it('shows inline errors and does not submit when required fields are blank', async () => {
     renderPage();
 

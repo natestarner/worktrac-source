@@ -105,6 +105,10 @@ describe('lastDoneLine', () => {
     );
   });
 
+  it('says yesterday, not the weekday it was', () => {
+    expect(lastDoneLine({ timesDone: 1, lastDoneAt: at(2026, 12, 19) }, NOW).text).toBe('Done once · yesterday');
+  });
+
   // Duet, round 2: at 320px "last" wrapped away from its day.
   it('never splits "last" from its day', () => {
     const { text } = lastDoneLine({ timesDone: 1, lastDoneAt: at(2026, 12, 17) }, NOW);
