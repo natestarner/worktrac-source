@@ -37,6 +37,9 @@ export function builderPath(routineId) {
   return routineId == null ? NEW_ROUTINE_PATH : editRoutinePath(routineId);
 }
 
+// What the builder is opened with again for a draft of a program's routine (RoutineBuilder.jsx, `forProgram`).
+export const builderState = (draft) => (draft.forProgram ? { fromProgram: { forProgram: true } } : null);
+
 // A routine's own page (the routines list hand-off): its steps, Start and Edit. Opened from a card.
 export function routinePagePath(routineId) {
   return `${ROUTINES_PATH}/${encodeURIComponent(routineId)}`;

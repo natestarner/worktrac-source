@@ -62,14 +62,14 @@ export function WorkoutSheet({ slot, nextName, onStart, onMarkDone, onSkip, onSw
 
 // Another routine in place of this workout: which one, then for how long. `onEvery` is left out where the program
 // is somebody else's to change. `weekTargets`: a week has its own targets for this routine, which are for its
-// exercises and can't go to another's.
-export function SwapSheet({ slot, routines, weekTargets = false, onOnce, onEvery, onClose }) {
+// exercises and can't go to another's. `choices`: routineChoices.js, without this one.
+export function SwapSheet({ slot, choices, weekTargets = false, onOnce, onEvery, onClose }) {
   const [routine, setRoutine] = useState(null);
-  const { name, routineId } = slot.workout;
+  const { name } = slot.workout;
   if (!routine) {
     return (
       <Modal title={`Swap ${name}`} onClose={onClose} align="bottom" width={480} initialFocus="dialog">
-        <RoutinePickList routines={routines.filter((r) => r.id !== routineId)} onSelect={setRoutine} />
+        <RoutinePickList choices={choices} onSelect={setRoutine} />
       </Modal>
     );
   }

@@ -300,3 +300,16 @@ it('says so when the program is somebody else’s to change', async () => {
   open('/app/routines/program/3/edit');
   expect(await screen.findByText('Only whoever manages this program can change it.')).toBeInTheDocument();
 });
+
+// Nate, 2026-12-30: a program always has its own copy of every routine, and any of them can go into another week.
+it('offers what the program has first, then the person’s own, each routine once', async () => {
+  const own = { ...routine(1, 'Legs'), programId: 3, listedRoutineId: 20 };
+  listRoutines.mockResolvedValue([own, routine(2, 'Push'), routine(20, 'Leg Day'), routine(21, 'Pull')]);
+  open('/app/routines/program/3/edit/add');
+  const has = async (group) => within(await screen.findByRole('region', { name: group })).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+  expect((await has('In this program')).map((t) => t.slice(0, 4))).toEqual(['Legs', 'Push']);
+  expect((await has('Your routines')).map((t) => t.slice(0, 4))).toEqual(['Pull']);
+  fireEvent.click(button(/^Legs/));
+  fireEvent.click(button('Add 1'));
+  await waitFor(() => expect(held.weeks[1].rows.map((r) => r.routineId)).toEqual([2, 1]));
+});

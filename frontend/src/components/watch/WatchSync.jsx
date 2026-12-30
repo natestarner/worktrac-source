@@ -322,7 +322,8 @@ function WatchPersonPart({ person, unit, playsTimed, place, peopleCount, onPart 
   const upNext = program && planOf(program).next;
   const next = upNext && everyRoutine.find((r) => String(r.id) === String(upNext.workout.routineId));
   const running = place && everyRoutine.find((r) => r.programId != null && String(r.id) === String(place.run?.routineId));
-  const routines = [...new Set([next, ...listed, running])].filter(Boolean);
+  // The one of theirs it is a copy of would be the same routine twice.
+  const routines = [...new Set([next, ...listed.filter((r) => r.id !== next?.listedRoutineId), running])].filter(Boolean);
   const { exercises } = useExercises();
   const { exercises: theirs } = usePersonExercises(person.id);
   const { run: played, following } = useTimedPlay();

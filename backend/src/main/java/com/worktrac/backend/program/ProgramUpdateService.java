@@ -178,7 +178,7 @@ public class ProgramUpdateService {
         return !copy.getName().equals(source.getName()) || !Objects.equals(copy.getNote(), source.getNote())
                 || !copy.getWeeks().equals(source.getWeeks())
                 || copy.getWorkouts().stream().anyMatch(row -> row.getSourceWorkoutId() == null
-                        || row.getRoutine().getProgramId() == null || row.getRoutine().isEditedSinceCopy());
+                        || ProgramChanges.isTheirs(row.getRoutine()) || row.getRoutine().isEditedSinceCopy());
     }
 
     /** Keep mine: nothing is offered again until the source changes past this version. */

@@ -55,6 +55,14 @@ describe('the program workout a routine counts as', () => {
     expect(as(4)).toEqual({ programId: 3, lap: 1, week: 2, weekNumber: 2, workoutId: 13 });
   });
 
+  // Nate, 2026-12-30: a program always has its own copy. The one on their list that it was made from is the same workout.
+  it('is their next one when it was started from the routine it is a copy of', () => {
+    client.setQueryData(queryKeys.programs(7), doing());
+    client.setQueryData(queryKeys.routines(7), [{ id: 4, programId: 3, listedRoutineId: 40 }, { id: 40, programId: null }]);
+    expect(as(40)).toMatchObject({ workoutId: 11 });
+    expect(as(41)).toBeNull();
+  });
+
   it('is none without a program under way', () => {
     expect(as(4)).toBeNull();
     client.setQueryData(queryKeys.programs(7), doing([], { endedAt: '2026-12-22T10:00:00Z' }));

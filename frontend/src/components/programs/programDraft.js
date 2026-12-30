@@ -2,7 +2,7 @@
 // gives the next one, or the same object when nothing changes, so it can run inside the reducer.
 //
 //   { programId, name, note, timesAround, weeks: [{ key, name, note, rows: [{ key, id, routineId, name, targets,
-//     planned }] }], nextKey, base }
+//     planned }] }], changed, nextKey, base }
 //
 // Every week is written out: `timesAround` is 1 here, whatever the program was made with (`asWeeks`). "Two weeks, three
 // times" confused people, and a week that repeats can't differ (Nate, 2026-12-30).
@@ -16,6 +16,11 @@
 // this device held before it knew of them. `planned` is the sets and reps somebody else planned there
 // (utils/planTargets.js): shown under theirs, and sent only with a copy of the workout, which the server can't know
 // is one. A week's `name` and `note` are '' for none, and undefined in the same way.
+//
+// A program always has its own copy of every routine (Nate, 2026-12-30). A row's `routineId` is one of those, or a
+// routine from the person's list, which the server copies when the program is saved. One of those can be changed
+// before that, and the change is the program's alone: it waits in `changed`, by the listed routine's id, as
+// routineDraft.js#heldEdit gives it, and goes with the save. A step new in it has an id below 0.
 
 import { planBeneath } from '../../utils/planTargets';
 import { carriedTarget } from '../../utils/stepAlternatives';
@@ -101,8 +106,37 @@ export function isUsableProgramDraft(draft) {
   );
 }
 
-function contentOf({ name, note, timesAround, weeks }) {
-  return JSON.stringify([name, note, timesAround, weeks.map((w) => [w.name?.trim() || null, w.note?.trim() || null, w.rows.map((r) => [r.id, r.routineId, r.targets ?? null])])]);
+function contentOf(draft) {
+  const { name, note, timesAround, weeks } = draft;
+  const changes = changesOf(draft);
+  return JSON.stringify([
+    name,
+    note,
+    timesAround,
+    weeks.map((w) => [w.name?.trim() || null, w.note?.trim() || null, w.rows.map((r) => [r.id, r.routineId, r.targets ?? null])]),
+    ...(changes.length > 0 ? [changes] : []),
+  ]);
+}
+
+const usesRoutine = (draft, routineId) => draft.weeks.some((w) => w.rows.some((r) => r.routineId === routineId));
+
+// The changes to routines that are still in the program, as a save sends them.
+const changesOf = (draft) =>
+  Object.values(draft.changed ?? {})
+    .filter(({ routine }) => usesRoutine(draft, routine.id))
+    .map(({ routine, request }) => ({ routineId: routine.id, changes: request }));
+
+/** Whether this is a listed routine being made the program's own here, whose changes wait for the program's save. */
+export const isWaitingFor = (draft, routineId) => isUsableProgramDraft(draft) && usesRoutine(draft, routineId);
+
+/** Listed routines changed in this draft, as they will be in the program. */
+export const changedRoutines = (draft) => Object.values(draft?.changed ?? {}).map(({ routine }) => routine);
+
+/** The builder's changes to a listed routine, kept for the program's save. `held`: routineDraft.js#heldEdit. */
+export function changeRoutine(draft, held) {
+  const { id, name } = held.routine;
+  const renamed = withWeeks(draft, draft.weeks.map((w) => ({ ...w, rows: w.rows.map((r) => (r.routineId === id ? { ...r, name } : r)) })));
+  return carryReplaced({ ...renamed, changed: { ...draft.changed, [id]: held } }, id, held.replaced);
 }
 
 export function isProgramDraftDirty(draft) {
@@ -134,6 +168,7 @@ export function programRequest(draft) {
       })),
     ),
     ...(draft.weeks.some((w) => w.name !== undefined) ? { weeks: weekWords(draft) } : {}),
+    ...(changesOf(draft).length > 0 ? { routines: changesOf(draft) } : {}),
   };
 }
 

@@ -17,13 +17,15 @@ export function useOpenBuilder(routines) {
   const unsavedName = unsaved ? draftName(unsaved, routines ?? []) : null;
   const discardMessage = `Your unsaved changes${unsavedName ? ` to ${unsavedName}` : ''} will be lost.`;
 
-  // `options` are navigate's, for the program builder, which is come back to; `onGo` runs only once it opens.
+  // `options` are navigate's, for the program builder, which is come back to; `onGo` runs only once it opens. One
+  // changed for that program (`fromProgram.forProgram`) is another draft than the same routine's own.
   function openBuilder(routineId, options, onGo) {
     const go = () => {
       onGo?.();
       navigate(routineId == null ? NEW_ROUTINE_PATH : editRoutinePath(routineId), options);
     };
-    if (routineId != null && unsaved?.routineId === routineId) go();
+    const forProgram = options?.state?.fromProgram?.forProgram === true;
+    if (routineId != null && unsaved?.routineId === routineId && (unsaved.forProgram === true) === forProgram) go();
     else
       overUnsaved(() => {
         if (unsaved) clearRoutineDraft();

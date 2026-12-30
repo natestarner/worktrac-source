@@ -2993,8 +2993,12 @@ function ProgramsHelp() {
         A program is routines over several weeks, in order. On the <T>Routines</T> tab pick{' '}
         <T>Programs</T>, then tap <T>+</T>. Name it, set its <T>Length</T> in weeks, and tap <T>Add routines</T> under a week to
         choose that week&rsquo;s. Once Week 1 is ready, one button duplicates it into the empty weeks, and you can still change each. Drag
-        a routine by its handle to move it, onto another week too. The routines stay your own, so changing one changes it
-        everywhere it comes up. <ChipWait />
+        a routine by its handle to move it, onto another week too. <ChipWait />
+      </p>
+      <p>
+        A program keeps its own copy of every routine in it. Tap a routine there and then <T>Edit</T> to change it in every week
+        of that program; the one on your <T>Routines</T> tab stays as it is. Changing that one, or deleting it, leaves the program
+        alone. What you log is one history either way.
       </p>
       <p>
         Tap a week&rsquo;s name to call it something, such as &ldquo;Easy week&rdquo;, give it a short note, or move, duplicate or remove
@@ -3017,7 +3021,7 @@ function ProgramsHelp() {
       </p>
       <p>
         You do one program at a time. Starting another, or <T>Stop this program</T>, keeps your place in case you come back.
-        A routine that is your next workout counts wherever you start it, the <T>Routines</T> tab included. At any other time
+        A routine that is your next workout counts wherever you start it, from your <T>Routines</T> tab or by asking Siri. At any other time
         it&rsquo;s an ordinary workout. Doing one together counts for everyone whose next workout it is.
       </p>
       <p>
@@ -3028,8 +3032,8 @@ function ProgramsHelp() {
         from before this was added don&rsquo;t say. <ChipGo />
       </p>
       <p>
-        A routine that&rsquo;s in a program can&rsquo;t be deleted, even once you&rsquo;ve finished the program. <T>Delete</T> says
-        which program it&rsquo;s in and takes you there: take the routine out of it first. <ChipWait />
+        <T>Edit</T> and <T>Share</T> are on the program&rsquo;s page, and <T>Delete</T> is behind its <T>&#8943;</T>. Its routines go
+        with it; the ones on your <T>Routines</T> tab stay. <ChipWait />
       </p>
       {/* App-only copy: the device holds the reminders itself, and a browser can't (ProgramReminders.jsx). */}
       {isNativeApp() ? (
@@ -3040,7 +3044,7 @@ function ProgramsHelp() {
         </p>
       ) : null}
       <p>
-        <T>Share</T> on the <T>&#8943;</T> makes a link, as for a routine. Whoever opens it sees every week and every routine, and{' '}
+        <T>Share</T> makes a link, as for a routine. Whoever opens it sees every week and every routine, and{' '}
         <T>Start this program</T> makes their own copy with its routines inside it. Your weights, dates and photos are never
         in it. If the original changes, the copy&rsquo;s page says so and nothing changes until they tap{' '}
         <T>See what changed</T> and update: what they&rsquo;ve done stays done. <ChipWait />

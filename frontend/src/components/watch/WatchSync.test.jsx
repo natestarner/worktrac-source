@@ -391,6 +391,8 @@ describe('a program', () => {
     };
     expect(await sent([routine(6), routine(4, 3), routine(5, 3)])).toEqual([[4, 'Strong Start'], 6]);
     expect(await sent([routine(6), routine(4), routine(5)])).toEqual([[4, 'Strong Start'], 6, 5]);
+    // The one on their list that it was made from would be the same workout twice.
+    expect(await sent([routine(6), { ...routine(4, 3), listedRoutineId: 6 }, routine(5)])).toEqual([[4, 'Strong Start'], 5]);
     work.useRoutines.mockReturnValue({ routines: [], everyRoutine: [] });
   });
 

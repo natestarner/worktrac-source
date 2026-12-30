@@ -19,7 +19,8 @@ forEachConnectivityMode<void>('a week with its own name and targets is what its 
       weeks: [['Push Day'], ['Push Day']],
     });
     const people = `/api/people/${personId}`;
-    const [routine] = await call(request, signed, 'get', `${people}/routines`);
+    // The program's own Push Day, not the one on the Routines tab that it was made from.
+    const routine = (await call(request, signed, 'get', `${people}/routines?programs=true`)).find((r: { programId: number | null }) => r.programId === programId);
     const [step] = routine.exercises;
     const target = (targetWeight: number, targetReps: number, targetRepsMax: number, targetSetCount: number) =>
       ({ targetWeight, targetReps, targetRepsMax, targetUnit: 'lb', targetSets: [], targetSetCount });

@@ -18,6 +18,10 @@ public interface RoutineStepChoiceRepository extends JpaRepository<RoutineStepCh
             + "(SELECT re.id FROM RoutineExercise re WHERE re.routine.id = :routineId)")
     List<RoutineStepChoice> findForRoutine(@Param("personId") Long personId, @Param("routineId") Long routineId);
 
+    @Query("SELECT c FROM RoutineStepChoice c JOIN FETCH c.exercise WHERE c.stepId IN "
+            + "(SELECT re.id FROM RoutineExercise re WHERE re.routine.id = :routineId)")
+    List<RoutineStepChoice> findForRoutine(@Param("routineId") Long routineId);
+
     // A person removed from the household takes their choices with them (person_id has no FK, V183).
     @Modifying
     @Query("DELETE FROM RoutineStepChoice c WHERE c.personId = :personId")

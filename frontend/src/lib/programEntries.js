@@ -60,10 +60,13 @@ export function withQueued(programs, queued) {
 }
 
 // The slot a routine counts as for one person, however it was started: their OWN program's next workout, when this
-// routine is it, else null. Never a later one, and never somebody else's place.
+// routine is it, or the one on their list that the program's copy was made from, else null. Never a later one, and
+// never somebody else's place.
 export function nextWorkoutAs(client, personId, routineId) {
   const held = client.getQueryData(queryKeys.programs(personId)) ?? [];
   const program = activeProgram(withQueued(held, client.getMutationCache().findAll(queuedEntriesOf(personId))));
   const next = program && planOf(program).next;
-  return next && String(next.workout.routineId) === String(routineId) ? runSlot(program.id, next) : null;
+  if (!next) return null;
+  const copy = (client.getQueryData(queryKeys.routines(personId)) ?? []).find((r) => r.id === next.workout.routineId);
+  return [next.workout.routineId, copy?.listedRoutineId].some((id) => id != null && String(id) === String(routineId)) ? runSlot(program.id, next) : null;
 }

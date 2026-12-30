@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutationState, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../api/queryKeys';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
@@ -9,6 +9,9 @@ import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useRoutines } from '../../hooks/useRoutines';
 import { listenForVoiceStarts, setVoiceRoutines } from '../../lib/native';
+import { queuedEntriesOf, withQueued } from '../../lib/programEntries';
+import { activeProgram, planOf } from '../../utils/programPlan';
+import { fold } from '../../utils/routineCard';
 import { routineAsDone } from '../../utils/stepAlternatives';
 import { isTimedRoutine } from '../../utils/timedSteps';
 import { useExerciseScreen } from '../log/useExerciseScreen';
@@ -26,7 +29,8 @@ export default function VoiceStarts() {
   const { activePersonId } = useAppState();
   const { canWritePerson } = useAccountAccess();
   const canStart = canWritePerson(activePersonId);
-  const routines = useHeldRoutines(activePersonId);
+  const routines = useHeld(queryKeys.routines(activePersonId));
+  const programs = usePlannedPrograms(activePersonId);
   const [request, setRequest] = useState(null); // { routineId, n }: the latest start asked for
 
   // Only what this login could start by tapping: someone looking at a routine they can't start sees
@@ -42,10 +46,10 @@ export default function VoiceStarts() {
     taughtForRef.current = activePersonId;
     setVoiceRoutines(
       canStart
-        ? listed(routines).map((r) => ({ id: r.id, name: r.name, detail: isTimedRoutine(r) ? 'Timed' : 'Self-paced' }))
+        ? named(routines, programs).map((r) => ({ id: r.id, name: r.name, detail: isTimedRoutine(r) ? 'Timed' : 'Self-paced' }))
         : [],
     );
-  }, [activePersonId, canStart, routines]);
+  }, [activePersonId, canStart, routines, programs]);
 
   useEffect(
     () => listenForVoiceStarts((routineId) => setRequest((last) => ({ routineId, n: (last?.n ?? 0) + 1 }))),
@@ -57,17 +61,30 @@ export default function VoiceStarts() {
   return request ? <VoiceStart key={request.n} routineId={request.routineId} /> : null;
 }
 
-// A program's own routines are on no list (useRoutines), and one started by name would move no program on.
-const listed = (routines) => routines.filter((r) => r.programId == null);
+// Their list, and first their program's next workout (Nate, 2026-12-30), as the Watch has it. A program's other
+// routines are on no list (useRoutines), and one started by name would move no program on. Siri needs one routine for
+// a name, so the program's stands in for one of theirs that is called the same: started, it counts in the program.
+function named(routines, programs) {
+  const program = activeProgram(programs ?? []);
+  const next = program && routines.find((r) => r.id === planOf(program).next?.workout.routineId);
+  const listed = routines.filter((r) => r.programId == null && r !== next);
+  return next ? [next, ...listed.filter((r) => r.id !== next.listedRoutineId && fold(r.name) !== fold(next.name))] : listed;
+}
 
-// The person's routine list as this device holds it, WITHOUT observing the query. An observer here
-// would be on every screen: it would refetch the list wherever the person is, on the web too, where
-// nothing uses it. The list is already kept warm (offlineCacheWarm.js) and refreshed after every
-// routine change (useRoutines.js#refreshRoutineLists).
-function useHeldRoutines(personId) {
+// A list as this device holds it, WITHOUT observing the query. An observer here would be on every screen: it would
+// refetch the list wherever the person is, on the web too, where nothing uses it. The lists are already kept warm
+// (offlineCacheWarm.js) and refreshed after every change (useRoutines.js#refreshRoutineLists).
+function useHeld(queryKey) {
   const queryClient = useQueryClient();
   const subscribe = useCallback((onChange) => queryClient.getQueryCache().subscribe(onChange), [queryClient]);
-  return useSyncExternalStore(subscribe, () => queryClient.getQueryData(queryKeys.routines(personId)));
+  return useSyncExternalStore(subscribe, () => queryClient.getQueryData(queryKey));
+}
+
+// Their programs with what they did in them and hasn't been sent yet, so the next workout is the next one offline too.
+function usePlannedPrograms(personId) {
+  const held = useHeld(queryKeys.programs(personId));
+  const queued = useMutationState({ filters: queuedEntriesOf(personId), select: (mutation) => mutation });
+  return useMemo(() => held && withQueued(held, queued), [held, queued]);
 }
 
 function VoiceStart({ routineId }) {
@@ -78,7 +95,7 @@ function VoiceStart({ routineId }) {
   const { openConfirm, showToast } = useUI();
   const { openExercise } = useExerciseScreen();
   const timedPlay = useTimedPlay();
-  const { routines, unavailable, isFetching, updatedAt } = useRoutines(activePersonId);
+  const { everyRoutine: routines, unavailable, isFetching, updatedAt } = useRoutines(activePersonId);
   const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const doneRef = useRef(false);
 

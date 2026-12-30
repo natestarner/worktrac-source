@@ -199,12 +199,14 @@ export function MoveToWeek({ draft, row, onPick, onClose }) {
   );
 }
 
-export function ReplaceRoutine({ name, routines, losesTargets, onPick, onClose }) {
+// `choices`: routineChoices.js, without this one.
+export function ReplaceRoutine({ name, choices, losesTargets, onPick, onClose }) {
   return (
     <Modal title={`Replace ${name}`} onClose={onClose} align="bottom" width={480} initialFocus="dialog">
       {losesTargets && <p className="program-copy-note">Its own targets are removed.</p>}
       <RoutinePickList
-        routines={routines}
+        choices={choices}
+        copies
         onSelect={(routine) => {
           onClose();
           onPick(routine);

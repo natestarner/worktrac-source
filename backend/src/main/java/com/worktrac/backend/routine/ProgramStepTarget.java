@@ -36,6 +36,11 @@ public record ProgramStepTarget(
                 : targetSets.stream().map(set -> set.values().over(null)).toList();
     }
 
+    /** The same numbers at another step. */
+    public ProgramStepTarget at(Long step) {
+        return new ProgramStepTarget(step, targetWeight, targetReps, targetRepsMax, targetUnit, targetSets, targetSetCount);
+    }
+
     Integer setCount() {
         return targetSetCount == null || targetSetCount == 0 ? null : targetSetCount;
     }

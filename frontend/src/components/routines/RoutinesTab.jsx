@@ -18,7 +18,7 @@ import ExploreSection from './ExploreSection';
 import { useJoinableGroups } from './useJoinableGroups';
 import JoinRow from './JoinRow';
 import { isTimedRoutine } from '../../utils/timedSteps';
-import { builderPath } from './routineRoutes';
+import { builderPath, builderState } from './routineRoutes';
 import { ROUTINE_SORTS, filterRoutines, routineSortLabel, sortRoutines } from '../../utils/routineCard';
 import { keepRoutinesView, readRoutinesViews } from '../../lib/routinesView';
 import { useGallery } from '../../hooks/useGallery';
@@ -367,7 +367,7 @@ export default function RoutinesTab() {
           label="Unsaved routine"
           title={unsavedTitle}
           onDiscard={discardUnsaved}
-          onContinue={() => navigate(builderPath(unsaved.routineId))}
+          onContinue={() => navigate(builderPath(unsaved.routineId), { state: builderState(unsaved) })}
         />
       )}
       {onPrograms && unsavedProgram && (

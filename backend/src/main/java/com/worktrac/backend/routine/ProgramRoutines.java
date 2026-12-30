@@ -23,9 +23,10 @@ import java.util.stream.Collectors;
 /**
  * What a program may do with routines: the one way from the {@code program} package to them.
  *
- * <p>A program's workouts are ordinary routines, of two sorts. Some are on the person's Routines list and
- * only named by the program. The others live inside it ({@link Routine#getProgramId()}, V217): on nobody's
- * list, not counted against anybody's limit, and gone when the program no longer uses them.
+ * <p>A program always has its own copy of every routine (Nate, 2026-12-30): it lives inside the program
+ * ({@link Routine#getProgramId()}, V217), on nobody's list, not counted against anybody's limit, and gone when the
+ * program no longer uses it. One picked from the Routines list is copied when the program is saved ({@link #takeIn}).
+ * A program from before that names the listed routine itself until it is next saved.
  *
  * <p>Called inside {@code ProgramService}'s transactions, after its person guard has run.
  */
@@ -38,12 +39,13 @@ public class ProgramRoutines {
     private final RoutineShareService shareService;
     private final RoutineUpdateService updateService;
     private final RoutineLinks links;
+    private final ProgramTargets programTargets;
     private final ExerciseImageRepository imageRepository;
     private final Covers covers;
 
     public ProgramRoutines(RoutineRepository routineRepository, RoutineService routineService,
                            FamilyRoutines familyRoutines, RoutineShareService shareService,
-                           RoutineUpdateService updateService, RoutineLinks links,
+                           RoutineUpdateService updateService, RoutineLinks links, ProgramTargets programTargets,
                            ExerciseImageRepository imageRepository, Covers covers) {
         this.routineRepository = routineRepository;
         this.routineService = routineService;
@@ -51,6 +53,7 @@ public class ProgramRoutines {
         this.shareService = shareService;
         this.updateService = updateService;
         this.links = links;
+        this.programTargets = programTargets;
         this.imageRepository = imageRepository;
         this.covers = covers;
     }
@@ -70,6 +73,68 @@ public class ProgramRoutines {
             throw new NotFoundException("We couldn't find that routine.");
         }
         return found;
+    }
+
+    /**
+     * What a save's routines are inside the program, by the id the save gave each.
+     *
+     * @param steps  for each routine from a Routines list: the save's step ids, and what they are called in the copy
+     * @param edited whether any of the copies was changed on the way in
+     */
+    public record Taken(Map<Long, Routine> routines, Map<Long, Map<Long, Long>> steps, boolean edited) {
+
+        public Routine of(Long routineId) {
+            return routines.get(routineId);
+        }
+
+        /** A step the save named, as the program's own routine calls it. */
+        public Long step(Long routineId, Long stepId) {
+            return steps.getOrDefault(routineId, Map.of()).getOrDefault(stepId, stepId);
+        }
+    }
+
+    /**
+     * Each routine a save names, as the program's own: one that lives in the program is itself, and one from a
+     * Routines list is copied, with everybody's targets and choices. The program is there already; its workouts may
+     * still name a listed one (a program from before this), and what everybody aims for in those moves with them.
+     *
+     * @param asked  the routines, each on somebody's Routines list or living in this program
+     * @param copied the program's own copies that the save calls by the listed routine's id, by that id: a save sent
+     *               again after its answer was lost doesn't make a second copy
+     * @param edits  changes made while the program was being built, by the listed routine's id. A step new in them has
+     *               an id of the save's own making, below 0, so a week's targets can name it
+     * @param before the routines the program's workouts named until now
+     */
+    public Taken takeIn(AccountAccess access, Person person, Person owner, Long programId, boolean family,
+                        Collection<Routine> asked, Map<Long, Routine> copied, Map<Long, RoutineRequest> edits,
+                        Set<Long> before) {
+        Map<Long, Routine> routines = new HashMap<>();
+        Map<Long, Map<Long, Long>> steps = new HashMap<>();
+        boolean edited = false;
+        for (Routine listed : asked) {
+            if (listed.getProgramId() != null) {
+                routines.put(listed.getId(), listed);
+                continue;
+            }
+            Routine there = copied.get(listed.getId());
+            Routine copy = there != null ? there : routineService.copyIntoProgram(access, listed, owner, programId);
+            Map<Long, Long> renamed = RoutineExercise.stepsByPlace(listed, copy);
+            if (before.contains(listed.getId())) {
+                programTargets.moveSteps(programId, renamed);
+                programTargets.moveCopies(programId, listed, copy, renamed);
+            }
+            if (family) {
+                routineService.shareForProgram(access, copy);
+            }
+            RoutineRequest changes = edits.get(listed.getId());
+            if (changes != null) {
+                edited = true;
+                renamed.putAll(routineService.editInProgram(access, person, copy, changes, renamed));
+            }
+            routines.put(listed.getId(), copy);
+            steps.put(listed.getId(), renamed);
+        }
+        return new Taken(routines, steps, edited);
     }
 
     /** Everyone doing the program needs its routines, so each that isn't Family yet becomes so. */

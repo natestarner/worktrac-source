@@ -47,6 +47,7 @@ import { loneSetsAsTargets, setsAsTargets, setsFromTargets, straightSetsApart } 
 //            stepMode, durationSeconds, restAfterSeconds, note }],
 //   nextKey: number,          // keys are never reused, and must survive a reload
 //   base: { name, family, timed, steps }, // what was loaded, to tell whether anything changed
+//   forProgram: true,         // a listed routine being changed for the program being built (`heldEdit`)
 // }
 //
 // Rows are OCCURRENCES, not exercise ids: a routine may list an exercise twice (bench, row, bench),
@@ -263,6 +264,9 @@ export function draftFromRoutine(routine) {
     base: { ...own, circuits: apart, steps: stepsOf(rows, { ...own, circuits: apart }) },
   };
 }
+
+/** A listed routine to change for the program being built: the program's copy is whoever builds it to change. */
+export const draftForProgram = (routine) => ({ ...draftFromRoutine({ ...routine, editable: true, family: false }), forProgram: true });
 
 // The row with another of its exercises checked: the targets on it are put by, and that one's come on.
 function checked(row, chosenExerciseId, exerciseOf) {
@@ -698,7 +702,9 @@ export function routineRequest(draft, defaultUnit, exerciseOf) {
     exercises: inPlayOrder(draft.rows, draft).map((r) => {
       const row = draft.timed ? withStepDefaults(r, exerciseOf?.(r.exerciseId)) : r;
       return {
-        ...(row.stepId != null ? { id: row.stepId } : row.replaces ? { replacesStepId: row.replaces.stepId } : {}),
+        ...(row.stepId != null ? { id: row.stepId } : {}),
+        // A step with an id below 0 is new to the server too (heldEdit).
+        ...((row.stepId == null || row.stepId < 0) && row.replaces?.stepId > 0 ? { replacesStepId: row.replaces.stepId } : {}),
         exerciseId: row.exerciseId,
         ...personPart(row, draft, defaultUnit),
         ...(row.alternatives !== undefined
@@ -726,6 +732,44 @@ export function replacedSteps(draft, saved, exerciseOf) {
     const hold = exerciseOf?.(row.exerciseId)?.trackingType === 'duration';
     return [{ from: row.replaces.stepId, to: step.id, repsCarry: hold === row.replaces.hold }];
   });
+}
+
+/**
+ * A listed routine changed for a program that isn't saved yet (programDraft.js#changeRoutine): nothing goes to the
+ * server until the program does, and the routine on the list stays as it is. `draft` opens it again as it was left,
+ * `request` is what the program's save sends, `routine` is how it is shown until then, and `replaced` is as
+ * replacedSteps gives it. Each new step gets an id of its own, below 0, so the program can set its targets for a week.
+ */
+export function heldEdit(draft, listed, defaultUnit, exerciseOf) {
+  let lowest = Math.min(0, ...draft.rows.map((r) => r.stepId ?? 0));
+  const { switched: _switched, ...rest } = draft;
+  const named = { ...rest, rows: draft.rows.map((r) => (r.stepId == null ? { ...r, stepId: --lowest } : r)) };
+  const request = routineRequest(named, defaultUnit, exerciseOf);
+  const rows = inPlayOrder(named.rows, named);
+  const { name, family, timed, circuits } = named;
+  const base = { name, family, timed, rounds: named.rounds, roundRestSeconds: named.roundRestSeconds, roundRestUntilReady: named.roundRestUntilReady, ...tagsPartOf(named), circuits, steps: stepsOf(named.rows, named) };
+  const nameOf = (id) => ({ exerciseName: exerciseOf?.(id)?.name, trackingType: exerciseOf?.(id)?.trackingType ?? null });
+  const aimed = (t) => ({ ...t, targetRepsMax: t.targetRepsMax || null, ...(t.targetSets ? { targetSets: t.targetSets.map(aimed) } : {}) });
+  const routine = {
+    ...listed,
+    name: request.name,
+    routineType: request.routineType,
+    rounds: request.rounds,
+    roundRestSeconds: request.roundRestSeconds,
+    roundRestUntilReady: request.roundRestUntilReady,
+    circuits: circuits ?? [],
+    ...tagsPartOf(named),
+    exercises: request.exercises.map(({ circuit: _circuit, replacesStepId: _replaces, ...step }, i) => ({
+      ...aimed(step),
+      ...nameOf(step.exerciseId),
+      ownTarget: true,
+      plan: rows[i].plan ?? null,
+      circuitId: rows[i].circuitId ?? null,
+      alternatives: (step.alternatives ?? []).map((a) => ({ ...a, ...nameOf(a.exerciseId) })),
+      alternativeTargets: (step.alternativeTargets ?? []).map(aimed),
+    })),
+  };
+  return { draft: { ...named, base }, request, routine, replaced: replacedSteps(draft, routine, exerciseOf) };
 }
 
 // A family routine somebody else manages saves only this person's targets

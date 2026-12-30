@@ -1795,6 +1795,15 @@ span.routine-step-grip {
   margin-left: calc(-1 * var(--space-3));
 }
 
+.routine-builder-where {
+  margin: var(--space-3) 0 var(--space-4);
+  color: var(--color-muted);
+  text-wrap: pretty;
+}
+.routine-builder-where strong {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
 .routine-builder-managed {
   margin: 0;
   font-size: var(--text-base);
@@ -4044,6 +4053,15 @@ p.routine-round-rest .routine-round-rest-value {
 
 .routine-page-bar .btn {
   min-height: 52px;
+}
+
+/* A stopped program has three (Carry on, Start again, Edit), which must fit a 320px phone. */
+.routine-page-bar:has(> :nth-child(3)) {
+  gap: var(--space-2);
+}
+
+.routine-page-bar:has(> :nth-child(3)) .btn {
+  padding-inline: var(--space-2);
 }
 
 /* "Do it again": the same bar, with a line of words under its two buttons. */
@@ -21212,6 +21230,14 @@ button.program-row {
 }
 .program-pick-label {
   margin: var(--space-2) 0 var(--space-3);
+}
+.program-pick-group + .program-pick-group {
+  margin-top: var(--space-5);
+}
+.program-pick-note {
+  margin: 0 0 var(--space-3);
+  color: var(--color-muted);
+  text-wrap: balance;
 }
 .routine-list .exercise-result {
   padding: 0 var(--space-4);

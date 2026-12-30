@@ -340,7 +340,7 @@ describe('ExercisePicker routine quick-start row', () => {
 
   // Decided by Nate, 2026-12-28: a program's next workout is on Log once, in the program's own card above.
   describe('beside a program’s next workout', () => {
-    const doing = { programCard: <div>Strong Start</div>, programRoutineId: 1 };
+    const doing = { programCard: <div>Strong Start</div>, programRoutine: { id: 1 } };
     const cards = (view) => [...view.container.querySelectorAll('.picker-routines h3')].map((h) => h.textContent);
 
     it('leaves that routine out of the row, and counts it in "View all"', () => {

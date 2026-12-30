@@ -455,15 +455,7 @@ public class RoutineService {
             // Re-read per target because each one has its own numbering, and because copying to
             // the same person twice must not reuse a position.
             copy.setSortOrder(listOrder.topOf(target));
-            attachExercises(copy, exercises);
-            for (int i = 0; i < copy.getExercises().size() && i < source.getExercises().size(); i++) {
-                copy.getExercises().get(i).setSettings(source.getExercises().get(i).getSettings());
-                copy.getExercises().get(i).setSection(source.getExercises().get(i).getSection());
-                copy.getExercises().get(i).setPlan(source.getExercises().get(i).getPlan());
-                copy.getExercises().get(i).setAlternatives(source.getExercises().get(i).getAlternatives().stream()
-                        .map(RoutineStepAlternative::values).toList());
-            }
-            RoutineCircuits.copyOnto(source, copy, false);
+            copySteps(source, exercises, copy);
 
             // ⚠️ PROVENANCE, RATHER THAN A SECOND "assign" OPERATION. Copying a routine onto
             // somebody else and assigning a program to a client are the same act; only the
@@ -490,6 +482,62 @@ public class RoutineService {
             }
         }
         return copies;
+    }
+
+    // The steps, everything everyone shares about them, and the circuits they are in.
+    private void copySteps(Routine source, List<Exercise> exercises, Routine copy) {
+        attachExercises(copy, exercises);
+        for (int i = 0; i < copy.getExercises().size() && i < source.getExercises().size(); i++) {
+            RoutineExercise from = source.getExercises().get(i);
+            RoutineExercise step = copy.getExercises().get(i);
+            step.setSettings(from.getSettings());
+            step.setSection(from.getSection());
+            step.setPlan(from.getPlan());
+            step.setAlternatives(from.getAlternatives().stream().map(RoutineStepAlternative::values).toList());
+        }
+        RoutineCircuits.copyOnto(source, copy, false);
+    }
+
+    /**
+     * A program's own copy of a routine on somebody's Routines list ({@link ProgramRoutines#takeIn}): the same steps
+     * in the same order, with everybody's own targets and choices, because whoever does the program did the routine.
+     * It keeps whose assignment it was: a trainer's routine is still the trainer's to share.
+     */
+    Routine copyIntoProgram(AccountAccess access, Routine source, Person owner, Long programId) {
+        Routine copy = new Routine(owner, source.getName(), access.userId());
+        copy.setRoutineType(source.getRoutineType());
+        copy.livesIn(programId);
+        copy.markCopyOf(source.getId());
+        if (source.getAssignedByUserId() != null) {
+            copy.markAssignedBy(source.getAssignedByUserId(), source.getAssignedAt());
+        }
+        copySteps(source, source.getExercises().stream().map(RoutineExercise::getExercise).toList(), copy);
+        routineRepository.saveAndFlush(copy);
+        choices.copyForEveryone(source, copy);
+        targets.copyForEveryone(source, copy);
+        tags.copyWithin(access, source, copy);
+        covers.copyWithin(source.getId(), copy.getId());
+        return copy;
+    }
+
+    /**
+     * Changes made to a routine while its program was being built, on the program's copy of it.
+     *
+     * @param steps the ids the request's rows use for the steps the copy has, and what the copy calls them
+     * @return the same for the steps this added, which the request numbers itself, below 0
+     */
+    Map<Long, Long> editInProgram(AccountAccess access, Person person, Routine copy, RoutineRequest changes, Map<Long, Long> steps) {
+        RoutineRequest request = changes.with(changes.exercises().stream().map(row -> row.forSteps(steps)).toList(), changes.circuits());
+        // In the order the save puts them, which is the order of the steps after it.
+        List<Long> named = RoutineCircuits.complete(copy, request).exercises().stream().map(RoutineExerciseRequest::id).toList();
+        update(access, person.getId(), copy.getId(), request.withoutFamily());
+        Map<Long, Long> added = new HashMap<>();
+        for (int i = 0; i < named.size(); i++) {
+            if (named.get(i) != null && named.get(i) < 0) {
+                added.put(named.get(i), copy.getExercises().get(i).getId());
+            }
+        }
+        return added;
     }
 
     // RoutineRequest's limit and the column's (NVARCHAR(200)).

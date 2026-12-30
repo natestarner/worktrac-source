@@ -739,8 +739,11 @@ export function reducer(state, action) {
     }
     case 'CLEAR_ROUTINE_DRAFT':
       return updateActive(state, { routineDraft: null });
-    case 'SET_PROGRAM_DRAFT':
-      return updateActive(state, { programDraft: action.draft ?? null });
+    case 'SET_PROGRAM_DRAFT': {
+      // Changes to a routine for that program have nowhere to go without it (routineDraft.js#heldEdit).
+      const unfinished = !action.draft && activeSlice(state)?.routineDraft?.forProgram === true;
+      return updateActive(state, { programDraft: action.draft ?? null, ...(unfinished ? { routineDraft: null } : {}) });
+    }
     case 'UPDATE_PROGRAM_DRAFT': {
       const current = activeSlice(state)?.programDraft;
       if (!isUsableProgramDraft(current)) return state;

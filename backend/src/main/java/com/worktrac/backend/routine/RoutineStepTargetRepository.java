@@ -34,6 +34,12 @@ public interface RoutineStepTargetRepository extends JpaRepository<RoutineStepTa
             + "(SELECT re.id FROM RoutineExercise re WHERE re.routine.id = :routineId)")
     List<RoutineStepTarget> findForRoutine(@Param("personId") Long personId, @Param("routineId") Long routineId);
 
+    // Everybody's targets on one routine's steps.
+    @QueryHints(@QueryHint(name = HibernateHints.HINT_QUERY_DATABASE, value = SEEK))
+    @Query("SELECT t FROM RoutineStepTarget t LEFT JOIN FETCH t.laterSets WHERE t.stepId IN "
+            + "(SELECT re.id FROM RoutineExercise re WHERE re.routine.id = :routineId)")
+    List<RoutineStepTarget> findForRoutine(@Param("routineId") Long routineId);
+
     // A person removed from the household takes their targets with them (person_id has no FK, V139); the
     // later sets cascade from each target (V176).
     @Modifying

@@ -2,6 +2,7 @@ package com.worktrac.backend.program;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.worktrac.backend.email.EmailService;
 import com.worktrac.backend.support.AbstractIntegrationTest;
 import com.worktrac.backend.support.RegistrationTestSupport;
@@ -94,6 +95,12 @@ class ProgramShareTest extends AbstractIntegrationTest {
         // Week 1: Legs, Push. Week 2: Legs. Twice.
         original = ok(send(HttpMethod.POST, nate, programs(nateId), program("Strong at Home", 2,
                 workout(1, id(legs), null), workout(1, id(push), null), workout(2, id(legs), null))));
+        // From here on they are the program's own copies, which is what its link shows.
+        legs = original.get("workouts").get(0).deepCopy();
+        push = original.get("workouts").get(1).deepCopy();
+        for (JsonNode own : List.of(legs, push)) {
+            ((ObjectNode) own).set("id", own.get("routineId"));
+        }
     }
 
     // ── The link ────────────────────────────────────────────────────────────────────────────
@@ -296,6 +303,36 @@ class ProgramShareTest extends AbstractIntegrationTest {
         send(HttpMethod.DELETE, nate, path(nateId, original) + "/share", null).andExpect(status().isNoContent());
         assertThat(open(fran, franId, copy).get("updateAvailable").asBoolean()).isFalse();
         send(HttpMethod.GET, fran, path(franId, copy) + "/update", null).andExpect(status().isNotFound());
+    }
+
+    // A program from before 2026-12-30 named the routines on the Routines list, and so did what its followers have.
+    @Test
+    @DisplayName("a shared program from before gets its own copies: nothing is offered for that, and the next change is")
+    void sharedFromBefore() throws Exception {
+        jdbc.update("UPDATE w SET routine_id = r.source_routine_id FROM program_workouts w JOIN routines r ON r.id = w.routine_id "
+                + "WHERE w.program_id = ?", id(original));
+        jdbc.update("DELETE FROM routines WHERE program_id = ?", id(original));
+        long listed = jdbc.queryForObject("SELECT routine_id FROM program_workouts WHERE id = ?", Long.class, workoutId(original, 0));
+        long listedPush = jdbc.queryForObject("SELECT routine_id FROM program_workouts WHERE id = ?", Long.class, workoutId(original, 1));
+        JsonNode copy = add(share()).get("program");
+
+        JsonNode saved = ok(send(HttpMethod.PUT, nate, path(nateId, original), program("Strong at Home", 2,
+                workout(1, listed, workoutId(original, 0)), workout(1, listedPush, workoutId(original, 1)),
+                workout(2, listed, workoutId(original, 2)))));
+        assertThat(texts(saved.get("workouts"), "own")).containsOnly("true");
+        assertThat(open(fran, franId, copy).get("updateAvailable").asBoolean()).isFalse();
+
+        // The one on the list is no longer the program's.
+        ok(send(HttpMethod.PUT, nate, "/api/people/" + nateId + "/routines/" + listed, steps("Mine alone", row)));
+        assertThat(open(fran, franId, copy).get("updateAvailable").asBoolean()).isFalse();
+        ok(send(HttpMethod.PUT, nate, "/api/people/" + nateId + "/routines/" + routineId(saved, 0), steps("Legs", row, press)));
+        assertThat(open(fran, franId, copy).get("updateAvailable").asBoolean()).isTrue();
+        JsonNode changes = changes(copy);
+        assertThat(changes.get("workouts")).isEmpty();
+        assertThat(changes.get("routines")).hasSize(1);
+        assertThat(changes.get("routines").get(0).get("changes").get("moved").asInt()).isEqualTo(1);
+        assertThat(changes.get("routines").get(0).get("changes").get("added").asInt()).isZero();
+        assertThat(stepsOf(take(copy, changes).get("workouts").get(0))).containsExactly("Zorp Row", "Zorp Press");
     }
 
     // ── Explore ─────────────────────────────────────────────────────────────────────────────

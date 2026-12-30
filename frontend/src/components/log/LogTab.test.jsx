@@ -71,11 +71,11 @@ let mockGallery = { creator: null, routines: [], loading: false };
 vi.mock('../../hooks/useGallery', () => ({ useGallery: () => mockGallery }));
 vi.mock('../../api/sessions', () => ({ endWorkout: vi.fn().mockResolvedValue(), editSession: vi.fn() }));
 vi.mock('./ExercisePicker', () => ({
-  default: ({ onAddExercise, onOpenSearch, onSelectExercise, routines, onStartRoutine, programCard, programRoutineId }) => (
+  default: ({ onAddExercise, onOpenSearch, onSelectExercise, routines, onStartRoutine, programCard, programRoutine }) => (
     <div>
       exercise-picker
-      {programCard && <span>{`program shows routine ${programRoutineId}`}</span>}
-      {!programCard && programRoutineId != null && 'left out with no card for it'}
+      {programCard && <span>{`program shows routine ${programRoutine?.id}`}</span>}
+      {!programCard && programRoutine != null && 'left out with no card for it'}
       {routines?.map((r) => (
         <button key={r.id} onClick={() => onStartRoutine(r)}>{`mock-start ${r.name}`}</button>
       ))}
@@ -930,7 +930,7 @@ describe('the ready-made shelf', () => {
     useExercises.mockReturnValue({ exercises: [bench], loading: false });
     usePersonExercises.mockReturnValue({ exercises: [], loading: false, refetch: vi.fn().mockResolvedValue() });
     useTags.mockReturnValue({ tags: [], loading: false, refetch: vi.fn() });
-    useRoutines.mockReturnValue({ routines: [], loading: false });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false }));
     useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
     useHistory.mockReturnValue({ history: [], loading: false, refetch: vi.fn() });
     useSessionEntries.mockReturnValue([]);
@@ -999,9 +999,9 @@ describe('the ready-made shelf', () => {
       expect(screen.queryByText('Try a ready-made workout')).not.toBeInTheDocument();
       unmount();
     };
-    useRoutines.mockReturnValue({ routines: [routine], loading: false });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [routine], loading: false }));
     gone();
-    useRoutines.mockReturnValue({ routines: [], loading: false });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false }));
     useLiveSession.mockReturnValue({ session: { id: null }, refetch: vi.fn() });
     gone();
     useLiveSession.mockReturnValue({ session: null, refetch: vi.fn() });
@@ -1033,6 +1033,7 @@ describe('the ready-made shelf', () => {
       workouts: [{ id: 11, week: 1, routineId: 40, name: 'Legs' }, { id: 12, week: 1, routineId: 41, name: 'Push' }],
     };
     mockPrograms = { programs: [doing], active: doing };
+    useRoutines.mockReturnValue({ routines: [], everyRoutine: [{ id: 40, name: 'Legs', programId: 5, exercises: [] }], loading: false });
     try {
       const { unmount } = render(logRoutesFor());
       expect(screen.getByText('program shows routine 40')).toBeInTheDocument();

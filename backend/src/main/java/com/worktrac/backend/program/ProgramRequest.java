@@ -2,6 +2,7 @@ package com.worktrac.backend.program;
 
 import com.worktrac.backend.routine.ProgramStepTarget;
 import com.worktrac.backend.routine.ProgramTargets;
+import com.worktrac.backend.routine.RoutineRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -26,7 +27,18 @@ public record ProgramRequest(
         List<@NotNull @Valid Workout> workouts,
         // Each week that has a name or a note (V222). Null leaves them: a build from before them.
         @Size(max = Program.WEEKS_MAX, message = "cannot hold more than 52 weeks")
-        List<@NotNull @Valid Week> weeks) {
+        List<@NotNull @Valid Week> weeks,
+        // Routines changed while the program was being built, before it had its own copies of them.
+        @Size(max = Program.WORKOUTS_MAX, message = "cannot hold more than 364 routines")
+        List<@NotNull @Valid Edited> routines) {
+
+    /**
+     * @param routineId the routine on the Routines list, as the workouts name it. That one stays as it is: these
+     *                  become the program's own copy
+     * @param changes   as for saving a routine. A new step's {@code id} is below 0, for the targets of a workout to name
+     */
+    public record Edited(@NotNull Long routineId, @NotNull @Valid RoutineRequest changes) {
+    }
 
     /** @param week the number its workouts carry in this request */
     public record Week(

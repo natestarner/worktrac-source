@@ -142,10 +142,14 @@ as a pure function.
 - **A program holds 364 workouts**, one a day for a year (it was 100, when a long one repeated). Measured on 2026-12-30
   with targets in every one, on a development machine: 0.8 seconds to make, 0.3 to save, 328 KB in the list. Twelve
   weeks of five is 60 KB.
-- **The routines stay the person's own.** Changing one changes it everywhere it comes up. "Make a new routine" on the
+- **A program always has its own copy of every routine** (Nate, 2026-12-30: "If you edit a routine inside a program, it
+  just edits that specific program's instance of the routine, right?", then "Let's go with this"). See "Its own copies"
+  below. "Make a new routine" on the
   add screen opens the ordinary routine builder in its place (`fromProgram` in the navigation state); saving it puts it
   in that week and comes back. What was ticked before goes in with it.
-- **A routine in a program can't be deleted** (Nate, 2026-12-28): "we should tell the user that". Delete opens a sheet
+- **A routine a program's weeks name can't be deleted** (Nate, 2026-12-28): "we should tell the user that". Since
+  2026-12-30 that is only a routine in a program not saved since: the one on the Routines tab that a copy was made from can
+  go, and the copy's own menu has no Delete, because it is taken out in the program. Delete opens a sheet
   that names the programs in place of the question, each one a tap away (`useDeleteRoutine`). A finished program counts:
   its page still shows its weeks, and it can be done again. The app goes by this person's own list, which it keeps current. Another
   person's program comes from the server's refusal, after the question, because this device's copy of their list can be
@@ -156,6 +160,30 @@ as a pure function.
 - **Swap for another routine**, from a workout's sheet on the program's page. Just this time starts the other routine in
   this place, and its entry keeps that name, which is how the page then calls it (`slotName`). Every time changes the
   program, wherever that routine comes up in it.
+
+## Its own copies
+
+Nate, 2026-12-30. Before, a program from Explore or a link had its own routines and one a person built used theirs, so
+the same tap did different things in the two: an edit changed the routine everywhere, starting it with the family put its
+routines on everybody's list for good, and a deleted program left them behind. Asking at every save ("only in this program,
+or everywhere?") was turned down: it would still leave two kinds of program.
+
+- **The server takes them in, on any save** (`ProgramRoutines#takeIn`): each listed routine a week names becomes a routine
+  with this `program_id` and `source_routine_id`, once however many weeks have it. With it come its picture, its tags,
+  everybody's own targets and exercise choices, and the weeks' targets, moved step by step. `Routine#isProgramsCopy` tells it
+  from one that came by a link: no `source_version`. No table or column is new.
+- **An older program changes over the next time it is saved, or started with somebody else.** Its workouts keep their ids, so
+  nobody loses their place, their ticks or their history. Until then it works as it did.
+- **A routine can be changed before the program is saved.** The builder's Done sends nothing: the change waits in the
+  program's draft (`programDraft.js#changeRoutine`, `routineDraft.js#heldEdit`) and goes with its save (`routines` in
+  `ProgramRequest`), in one transaction. New steps have ids below 0 until then, so a week can already have targets for them.
+  Cancel in the program builder takes it all back.
+- **One history.** Sets belong to the exercise and the person, so weights, records and charts don't know the difference. Trends
+  can list both routines, when both were done.
+- **The one on the list is still the program's next workout when it is started** (`RoutineDto.listedRoutineId`), because to
+  whoever taps it that is the same workout. Siri and the Watch have the program's in its place, never both.
+- **The lists to pick from** show "In this program" first and then "Your routines" (`routineChoices.js`), so any
+  program, one from Explore too, can have one of its routines in another week.
 
 ## The note
 
@@ -214,7 +242,8 @@ The copy's page says "Huddle updated this program", and See what changed lists i
 takes it, and then:
 
 - what they have done stays done, and what comes next stays next. A workout added behind them is passed over, not owed;
-- a workout they put in themselves, or swapped for a routine of their own list, stays as they made it;
+- a workout they put in themselves, or swapped for a routine of their own list, stays as they made it
+  (`ProgramChanges#isTheirs`: the program's copy of one of theirs);
 - a routine they changed is replaced by the creator's version only if the creator changed that routine too, and the
   list says so beside it;
 - times around follows the creator. A name or note the person rewrote stays.

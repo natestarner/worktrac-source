@@ -436,4 +436,17 @@ public class RoutineTargets {
     private static Integer noNumberAsZero(Integer count) {
         return count == null ? 0 : count;
     }
+
+    /** Everybody's own targets on {@code source} become theirs on {@code copy}, which has the same steps in the same places. */
+    void copyForEveryone(Routine source, Routine copy) {
+        Map<Long, Long> steps = RoutineExercise.stepsByPlace(source, copy);
+        for (RoutineStepTarget from : targetRepository.findForRoutine(source.getId())) {
+            RoutineStepTarget row = new RoutineStepTarget(steps.get(from.getStepId()), from.getPersonId(), from.getExerciseId());
+            row.set(from.firstSet());
+            row.setLaterSets(from.everySet().stream().skip(1).toList());
+            row.setSetCount(from.getSetCount());
+            targetRepository.save(row);
+        }
+        targetRepository.flush();
+    }
 }

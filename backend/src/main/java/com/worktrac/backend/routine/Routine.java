@@ -385,6 +385,14 @@ public class Routine {
         return sourceRoutineId;
     }
 
+    /**
+     * A program's own copy of a routine from a Routines list, and not one that came with a program from a link:
+     * those have a version of their source to be behind.
+     */
+    public boolean isProgramsCopy() {
+        return programId != null && sourceRoutineId != null && sourceVersion == null;
+    }
+
     public String getSourceName() {
         return sourceName;
     }

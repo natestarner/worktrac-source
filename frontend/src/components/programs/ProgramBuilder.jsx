@@ -24,6 +24,7 @@ import TextArea from '../shared/TextArea';
 import { POINTER_SENSOR_OPTIONS, dragInstructions } from '../shared/dragRows';
 import { IconChevronRight, IconCopy, IconMinus, IconPlus } from '../shared/icons';
 import { ROUTINES_PATH } from '../routines/routineRoutes';
+import { isDraftDirty } from '../routines/routineDraft';
 import { useOpenBuilder } from '../routines/useOpenBuilder';
 import AddWorkouts from './AddWorkouts';
 import { DuplicateInto, EmptyWeeks, MoveToWeek, ReplaceRoutine, RoutineOptions, WeekOptions } from './ProgramBuilderSheets';
@@ -34,6 +35,7 @@ import {
   MAX_PROGRAM_WORKOUTS,
   addWorkouts,
   asWeeks,
+  changedRoutines,
   copyIntoRest,
   copyWeekInto,
   copyWorkoutInto,
@@ -43,6 +45,7 @@ import {
   hasOwnTargets,
   isProgramDraftDirty,
   isUsableProgramDraft,
+  isWaitingFor,
   moveToWeek,
   placeOfRow,
   programRequest,
@@ -59,6 +62,7 @@ import {
   weeksToCopy,
   workoutCount,
 } from './programDraft';
+import { routineChoices } from './routineChoices';
 import { addWorkoutsPath, programBuilderFromPath, programBuilderPath, programPath } from './programRoutes';
 
 const FULL = `A program holds up to ${MAX_PROGRAM_WORKOUTS} routines.`;
@@ -73,11 +77,11 @@ export default function ProgramBuilder() {
   const navigate = useNavigate();
   const goBack = useGoBack(ROUTINES_PATH);
   const route = programBuilderFromPath(location.pathname);
-  const { activePersonId, programDraft, setProgramDraft, updateProgramDraft, clearProgramDraft } = useAppState();
+  const { activePersonId, routineDraft, programDraft, setProgramDraft, updateProgramDraft, clearProgramDraft } = useAppState();
   const { programs, loading } = usePrograms(activePersonId);
   const { routines, everyRoutine } = useRoutines(activePersonId);
   const { openBuilder } = useOpenBuilder(everyRoutine);
-  const { showToast } = useUI();
+  const { openConfirm, showToast } = useUI();
   const { run } = useGatedMutation();
   const queryClient = useQueryClient();
 
@@ -177,11 +181,19 @@ export default function ProgramBuilder() {
     sayRemoved(weeksFromTo(n + 1, was.weeks.length), (d) => putBackLength(d, was));
   }
 
+  // Each routine as it is in this program, one changed here and not saved yet too.
+  const routineById = new Map([...everyRoutine, ...changedRoutines(draft)].map((r) => [r.id, r]));
+  const listedIds = new Set(routines.map((r) => r.id));
+  const inProgram = [
+    ...draft.weeks.flatMap((w) => w.rows.map((r) => r.routineId)),
+    ...everyRoutine.filter((r) => programId != null && r.programId === programId).map((r) => r.id), // taken out of every week, and not saved
+  ];
+
   if (route.adding) {
     return (
       <AddWorkouts
         weekNumber={addingTo + 1}
-        routines={routines}
+        choices={routineChoices({ inProgram, routineById, routines })}
         room={MAX_PROGRAM_WORKOUTS - workoutCount(draft)}
         onFull={() => showToast(FULL)}
         onAdd={(picked) => {
@@ -200,8 +212,9 @@ export default function ProgramBuilder() {
   return (
     <BuilderPage
       draft={draft}
-      routineById={new Map(everyRoutine.map((r) => [r.id, r]))}
-      routines={routines}
+      routineById={routineById}
+      choicesFor={(except) => routineChoices({ inProgram, routineById, routines, except })}
+      canEdit={(routine) => listedIds.has(routine.id) || routine.editable !== false}
       errors={errors}
       nameRef={nameRef}
       onChange={updateProgramDraft}
@@ -218,7 +231,8 @@ export default function ProgramBuilder() {
         if (change(draft) === draft) showToast(FULL);
         else updateProgramDraft(change);
       }}
-      onEditRoutine={(id) => openBuilder(id, { state: { fromProgram: {} } })}
+      // One of the person's own is changed for this program alone, with its save; the program's own at once.
+      onEditRoutine={(id) => openBuilder(id, { state: { fromProgram: listedIds.has(id) ? { forProgram: true } : {} } })}
       // Undone from its toast, whatever else has changed since.
       onRemove={(name, remove, putBack) => {
         updateProgramDraft(remove);
@@ -234,6 +248,15 @@ export default function ProgramBuilder() {
         const request = programRequest(draft);
         if (request.name && request.workouts.length > 0) {
           if (!leaveOutEmpty && filledWeeks(draft) < draft.weeks.length) return 'empty';
+          // Changes to one of its routines that were left with Cancel aren't in the program.
+          if (routineDraft?.forProgram && isDraftDirty(routineDraft) && isWaitingFor(draft, routineDraft.routineId)) {
+            openConfirm('They aren’t in the program until you tap Done on them.', () => save(request), {
+              title: `Save without your changes to ${routineDraft.name.trim() || 'a routine'}?`,
+              confirmLabel: 'Save program',
+              destructive: false,
+            });
+            return undefined;
+          }
           return save(request);
         }
         setErrors({
@@ -247,7 +270,7 @@ export default function ProgramBuilder() {
   );
 }
 
-function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, onName, onAdd, openWeeks, onToggle, onLength, onCopy, onEditRoutine, onRemove, onCancel, onSave }) {
+function BuilderPage({ draft, routineById, choicesFor, canEdit, errors, nameRef, onChange, onName, onAdd, openWeeks, onToggle, onLength, onCopy, onEditRoutine, onRemove, onCancel, onSave }) {
   const { account } = useAuth();
   const { exercises } = useExercises();
   const exerciseById = new Map((exercises ?? []).map((e) => [e.id, e]));
@@ -474,7 +497,7 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
           onReplace={() => setOpen({ replace: row.key })}
           onWeek={several ? () => setOpen({ move: row.key }) : null}
           onTargets={rowRoutine?.exercises.length > 0 ? () => setOpen({ targets: row.key }) : null}
-          onEdit={rowRoutine && rowRoutine.editable !== false ? () => onEditRoutine(row.routineId) : null}
+          onEdit={rowRoutine && canEdit(rowRoutine) ? () => onEditRoutine(row.routineId) : null}
           onDuplicate={() => (several ? setOpen({ copyRow: row.key }) : (close(), onCopy((d) => copyWorkoutInto(d, row.key, [d.weeks[0].key]))))}
           onRemove={() => {
             close();
@@ -501,7 +524,7 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
       )}
       {row && sheet === 'move' && <MoveToWeek draft={draft} row={row} onPick={(weekKey) => move(row.key, (d) => moveToWeek(d, row.key, weekKey))} onClose={close} />}
       {row && sheet === 'replace' && (
-        <ReplaceRoutine name={nameOf(row)} routines={routines.filter((r) => r.id !== row.routineId)} losesTargets={hasOwnTargets(row, rowRoutine)} onPick={(routine) => onChange((d) => swapRow(d, row.key, routine))} onClose={close} />
+        <ReplaceRoutine name={nameOf(row)} choices={choicesFor(row.routineId)} losesTargets={hasOwnTargets(row, rowRoutine)} onPick={(routine) => onChange((d) => swapRow(d, row.key, routine))} onClose={close} />
       )}
     </section>
   );

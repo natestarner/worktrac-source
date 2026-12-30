@@ -730,7 +730,7 @@ export default function LogTab() {
   }
 
   const showsProgram = !!program && canWriteActive && !editingSession && !activeRoutine && !inPlayer;
-  const unsavedRoutineId = isDraftDirty(routineDraft) ? routineDraft.routineId : null;
+  const unsavedRoutineId = isDraftDirty(routineDraft) && !routineDraft.forProgram ? routineDraft.routineId : null;
 
   return (
     <div>
@@ -957,7 +957,7 @@ export default function LogTab() {
                   />
                 ) : null
               }
-              programRoutineId={showsProgram ? planOf(program).next?.workout.routineId : null}
+              programRoutine={showsProgram ? (everyRoutine.find((r) => r.id === planOf(program).next?.workout.routineId) ?? null) : null}
               // Starting a routine runs its SAVED version, so one with unsaved edits says so.
               unsavedRoutineId={unsavedRoutineId}
               loading={personExercisesLoading}

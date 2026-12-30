@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { appendExercises, draftForProgram, heldEdit, isDraftDirty, setDraftName } from '../routines/routineDraft';
 import {
   MAX_PROGRAM_WORKOUTS,
   addWorkouts,
   asWeeks,
   carryReplaced,
+  changeRoutine,
+  changedRoutines,
   copyIntoRest,
   copyWeekInto,
   copyWorkoutInto,
@@ -13,6 +16,7 @@ import {
   hasOwnTargets,
   isProgramDraftDirty,
   isUsableProgramDraft,
+  isWaitingFor,
   moveToWeek,
   moveWeek,
   programRequest,
@@ -322,5 +326,40 @@ describe('week names and targets of their own', () => {
     expect(swapRequest(NAMED, 1, 4).workouts[0]).toEqual({ id: 11, week: 1, routineId: 4 });
     const cleared = setWorkoutTargets(draft, keyOf(draft, 0, 0), []);
     expect(programRequest(cleared).workouts[0].targets).toEqual([]);
+  });
+});
+
+// Nate, 2026-12-30: "If you edit a routine inside a program, it just edits that specific program's instance".
+describe('a routine changed before the program is saved', () => {
+  const LEGS = { id: 1, name: 'Legs', family: true, editable: false, programId: null, exercises: [{ id: 100, exerciseId: 5, exerciseName: 'Squat', targetReps: 8, targetRepsMax: null }] };
+  const exerciseOf = (id) => ({ id, name: id === 5 ? 'Squat' : 'Lunge' });
+  const changed = (d = held()) => changeRoutine(d, heldEdit(setDraftName(appendExercises(draftForProgram(LEGS), [6]), 'Leg Day'), LEGS, 'lb', exerciseOf));
+
+  it('goes with the program’s save, in every week, with an id for each new step', () => {
+    const draft = changed();
+    expect(names(draft)).toEqual([['Leg Day', 'Push'], ['Leg Day']]);
+    expect(isProgramDraftDirty(draft)).toBe(true);
+    const [routine] = changedRoutines(draft);
+    expect(routine).toMatchObject({ id: 1, name: 'Leg Day', exercises: [{ id: 100, exerciseName: 'Squat' }, { exerciseName: 'Lunge' }] });
+    const step = routine.exercises[1].id;
+    expect(step).toBeLessThan(0);
+    const request = programRequest(setWorkoutTargets(draft, keyOf(draft, 1, 0), [{ stepId: step, targetReps: 12 }]));
+    expect(request.routines).toEqual([{ routineId: 1, changes: expect.objectContaining({ name: 'Leg Day', family: false }) }]);
+    expect(request.routines[0].changes.exercises.map((s) => [s.id, s.exerciseId])).toEqual([[100, 5], [step, 6]]);
+    expect(request.workouts[2].targets).toEqual([expect.objectContaining({ stepId: step, targetReps: 12 })]);
+  });
+
+  it('is kept across a reload, and opens again as it was left', () => {
+    const draft = JSON.parse(JSON.stringify(changed()));
+    expect(isUsableProgramDraft(draft)).toBe(true);
+    expect(isDraftDirty(draft.changed[1].draft)).toBe(false);
+    expect(draft.changed[1].draft.name).toBe('Leg Day');
+    expect(isWaitingFor(draft, 1)).toBe(true);
+    expect(isWaitingFor(draft, 3)).toBe(false);
+  });
+
+  it('isn’t sent once the routine is out of the program', () => {
+    const draft = swapRow(swapRow(changed(), keyOf(held(), 0, 0), { id: 2, name: 'Push' }), keyOf(held(), 1, 0), { id: 2, name: 'Push' });
+    expect(programRequest(draft).routines).toBeUndefined();
   });
 });

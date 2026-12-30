@@ -20,11 +20,12 @@ import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
+import IconButton from '../shared/IconButton';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import Skeleton from '../shared/Skeleton';
-import { IconClipboardList, IconEllipsis } from '../shared/icons';
+import { IconClipboardList, IconEllipsis, IconShare } from '../shared/icons';
 import { routinePagePath } from '../routines/routineRoutes';
 import TypeLine from '../routines/TypeLine';
 import { useRoutineStart } from '../routines/useRoutineStart';
@@ -33,6 +34,7 @@ import { useSettledIn } from '../routines/addedMotion';
 import CoverPicture from '../covers/CoverPicture';
 import CoverSheet from '../covers/CoverSheet';
 import { ProgramExploreCard } from '../routines/ExploreCard';
+import { routineChoices } from './routineChoices';
 import FinishedWorkoutSheet from './FinishedWorkoutSheet';
 import ProgramBar from './ProgramBar';
 import ProgramNote from './ProgramNote';
@@ -126,6 +128,13 @@ function Program({ program, programs, backTo, goBack, notices }) {
   const routineOf = (slot) =>
     everyRoutine.find(slotName(slot) === slot.workout.name ? (r) => r.id === slot.workout.routineId : (r) => r.name === slotName(slot));
   const canChange = canWrite && program.editable;
+  const choicesFor = (slot) =>
+    routineChoices({
+      inProgram: program.workouts.map((w) => w.routineId),
+      routineById: new Map(everyRoutine.map((r) => [r.id, r])),
+      routines,
+      except: slot.workout.routineId,
+    });
   const close = () => setOpen(null);
 
   function start(slot, routine = routineOf(slot)) {
@@ -153,6 +162,33 @@ function Program({ program, programs, backTo, goBack, notices }) {
     navigate(routinePagePath(routine.id));
   }
 
+  // The routine page's own bar and tools (RoutinePage.jsx), so Edit and Share are where they are there (Nate, 2026-12-30).
+  const editButton = canChange && (
+    <OfflineDisabledWrap message="Editing a program needs a connection.">
+      <Button style={{ flex: 1 }} onClick={() => openProgramBuilder(program.id)}>Edit</Button>
+    </OfflineDisabledWrap>
+  );
+  const starts = canWrite && (doing ? (
+    plan.finished && <Button variant="primary" style={{ flex: 1 }} onClick={actions.startOver}>Do it again</Button>
+  ) : program.mine && !plan.finished ? (
+    <>
+      <OfflineDisabledWrap message="Starting a program needs a connection.">
+        <Button variant="primary" style={{ flex: 1 }} onClick={() => actions.start({ trainingDays: program.mine.trainingDays })}>
+          Carry on
+        </Button>
+      </OfflineDisabledWrap>
+      <OfflineDisabledWrap message="Starting a program needs a connection.">
+        <Button style={{ flex: 1 }} onClick={() => setOpen('start')}>Start again</Button>
+      </OfflineDisabledWrap>
+    </>
+  ) : (
+    <OfflineDisabledWrap explain message="Starting a program needs a connection.">
+      <Button variant="primary" style={{ flex: 1 }} onClick={() => setOpen('start')}>
+        {program.mine ? 'Do it again' : 'Start program'}
+      </Button>
+    </OfflineDisabledWrap>
+  ));
+
   // What went up is the news once it is finished, and comes after this week until then.
   const progress = <ProgramProgress personId={activePersonId} program={program} exerciseById={exerciseById} />;
 
@@ -162,9 +198,17 @@ function Program({ program, programs, backTo, goBack, notices }) {
         onClick={goBack}
         aside={
           ((doing && canWrite) || canChange) && (
-            <ForwardLink onClick={() => setOpen('menu')} aria-label={`More: ${program.name}`}>
-              <IconEllipsis size={22} />
-            </ForwardLink>
+            <div className="routine-page-tools">
+              {program.canShare === true && (
+                <OfflineDisabledWrap message="Sharing a program needs a connection.">
+                  <ForwardLink onClick={() => setOpen('share')}>
+                    <IconShare size={18} />
+                    {program.shareCode ? 'Share link' : 'Share'}
+                  </ForwardLink>
+                </OfflineDisabledWrap>
+              )}
+              <IconButton icon={IconEllipsis} label={`More: ${program.name}`} onClick={() => setOpen('menu')} />
+            </div>
           )
         }
       >
@@ -211,31 +255,10 @@ function Program({ program, programs, backTo, goBack, notices }) {
         </ProgramWeeks>
       </div>
 
-      {!doing && canWrite && (
+      {(starts || editButton) && (
         <div className="routine-page-bar">
-          {program.mine && !plan.finished ? (
-            <>
-              <OfflineDisabledWrap message="Starting a program needs a connection.">
-                <Button variant="primary" style={{ flex: 1 }} onClick={() => actions.start({ trainingDays: program.mine.trainingDays })}>
-                  Carry on
-                </Button>
-              </OfflineDisabledWrap>
-              <OfflineDisabledWrap message="Starting a program needs a connection.">
-                <Button style={{ flex: 1 }} onClick={() => setOpen('start')}>Start again</Button>
-              </OfflineDisabledWrap>
-            </>
-          ) : (
-            <OfflineDisabledWrap explain message="Starting a program needs a connection.">
-              <Button variant="primary" style={{ flex: 1 }} onClick={() => setOpen('start')}>
-                {program.mine ? 'Do it again' : 'Start program'}
-              </Button>
-            </OfflineDisabledWrap>
-          )}
-        </div>
-      )}
-      {doing && plan.finished && canWrite && (
-        <div className="routine-page-bar">
-          <Button variant="primary" style={{ flex: 1 }} onClick={actions.startOver}>Do it again</Button>
+          {starts}
+          {editButton}
         </div>
       )}
 
@@ -343,7 +366,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
           onStart={routineOf(open) ? start : null}
           onMarkDone={actions.markDone}
           onSkip={actions.skip}
-          onSwap={routines.some((r) => r.id !== open.workout.routineId) ? (slot) => setOpen({ swap: slot }) : null}
+          onSwap={Object.values(choicesFor(open)).some((list) => list.length > 0) ? (slot) => setOpen({ swap: slot }) : null}
           onUndo={actions.undo}
           onSee={see}
         />
@@ -351,7 +374,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
       {open?.swap && (
         <SwapSheet
           slot={open.swap}
-          routines={routines}
+          choices={choicesFor(open.swap)}
           onClose={close}
           weekTargets={program.workouts.some((w) => w.routineId === open.swap.workout.routineId && (w.targets?.length > 0 || w.plan?.length > 0))}
           onOnce={(routine) => start(open.swap, routine)}
@@ -366,7 +389,8 @@ function Program({ program, programs, backTo, goBack, notices }) {
 function deleteText(program, vocab) {
   return [
     program.family && `Everyone in the ${vocab.account} loses it.`,
-    program.workouts.some((w) => w.own) ? 'The routines that came with it go too.' : 'The routines in it stay on your list.',
+    program.workouts.some((w) => w.own) && 'Its routines go with it.',
+    'Your Routines tab stays as it is.',
     'Workouts you’ve done stay in History.',
   ]
     .filter(Boolean)
