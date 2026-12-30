@@ -181,11 +181,12 @@ export default function RoutinesTab() {
   const landing = hasExplore && noneOfTheirOwn && programs.length === 0 && !unsaved && !unsavedProgram ? 'explore' : 'mine';
   const settled = !loading && !isFetching && (landing === 'mine' || fetchedAfterMount);
   if (view === null && (!hasExplore || settled)) setView(landing);
-  // The tour's "New routine" step spotlights the button, which is My routines' (N7 landed a new
-  // person on Explore, where the step pointed at nothing). It doesn't hold the view: Explore is
-  // still where they land once the tour is done.
-  const touringNewRoutine = TOUR_STEPS[tour?.stepIndex]?.anchor === TOUR_ANCHORS.NEW_ROUTINE;
-  const showing = !hasExplore || reordering || touringNewRoutine ? 'mine' : (picked ?? view ?? landing);
+  // The tour's routines step is about Explore, so it shows it to anyone, and holds nothing: after it they are where
+  // they would have been. It points at the first row of cards; at the switch on a screen too short for the cards and
+  // the tour's card both; at New routine with nothing on Explore.
+  const short = useMediaQuery('(max-height: 629px)');
+  const touring = TOUR_STEPS[tour?.stepIndex]?.anchor === TOUR_ANCHORS.ROUTINES;
+  const showing = !hasExplore || reordering ? 'mine' : touring ? 'explore' : (picked ?? view ?? landing);
   const unsavedTitle = unsavedName ?? 'New routine';
 
   // Back from a routine's page comes back to the same place in the list.
@@ -296,7 +297,7 @@ export default function RoutinesTab() {
         <Button
           ref={newRoutineRef}
           onClick={() => (programsOn ? setMakingNew(true) : openBuilder(null))}
-          data-tour-anchor={TOUR_ANCHORS.NEW_ROUTINE}
+          data-tour-anchor={hasExplore ? undefined : TOUR_ANCHORS.ROUTINES}
           style={style}
           variant={compact || filled ? 'primary' : undefined}
           className={compact ? 'routines-new' : undefined}
@@ -322,6 +323,7 @@ export default function RoutinesTab() {
           ariaLabel="Routines or Explore"
           fill
           className="routines-view-switch"
+          data-tour-anchor={short ? TOUR_ANCHORS.ROUTINES : undefined}
           value={showing}
           onChange={pickView}
           options={[
@@ -370,6 +372,7 @@ export default function RoutinesTab() {
         <ExploreSection
           owned={routines}
           ownedPrograms={programs}
+          tourAnchor={short ? undefined : TOUR_ANCHORS.ROUTINES}
           keep={{ routinesView: { personId: activePersonId, view: 'explore' } }}
         />
       )}

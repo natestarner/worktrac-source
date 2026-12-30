@@ -198,7 +198,7 @@ export default function HelpTab() {
         <Orient label="Signal optional" text="Logging works with no internet and syncs later." />
       </div>
 
-      {/* Replays the same nine-step tour a brand-new account sees on its first login (see
+      {/* Replays the same eight-step tour a brand-new account sees on its first login (see
           components/onboarding/). Not inside a <Section> -- section ids are API
           (/app/help#<id> deep links), pinned as a literal in HelpTab.test.jsx, and this button
           isn't one of them. The tour's own arrange-effect navigates to /app/log for step 1; its

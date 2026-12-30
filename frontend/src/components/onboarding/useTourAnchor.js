@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 // The tour never parks on a dimmed screen waiting for a request that might not resolve for
 // seconds -- api/client.js itself aborts at 15s, and this is deliberately far short of that. In
-// practice resolution takes 1-2 frames: steps 5-7's anchors render outside ExerciseDetail's
+// practice resolution takes 1-2 frames: steps 5-6's anchors render outside ExerciseDetail's
 // `ready` gate, and LogTab resolves the tour's exercise off the already-cached useExercises()
 // catalog, so nothing here is actually waiting on the network -- only on paint.
 const WAIT_MS = 3000;

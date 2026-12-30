@@ -12549,8 +12549,8 @@ p.household-plates-note + .household-plates {
 }
 
 /* The hole. One transparent box whose box-shadow paints the dimming everywhere ELSE, rather than
-   four separate dimming panels -- which would leave the hole a genuine gap: tap "Log set" at
-   step 6 through an undimmed hole and the tour logs a set out from under itself. An SVG mask
+   four separate dimming panels -- which would leave the hole a genuine gap: tap + through it at
+   step 5 and the tour's weight changes under it. An SVG mask
    paints the same picture with more moving parts (a useId'd mask, a <defs>, an even-odd path) for
    no behavioural difference. pointer-events: none because blocking clicks is .tour-layer's job --
    the hole must not be poked through by a click landing exactly on it. */

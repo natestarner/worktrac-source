@@ -139,9 +139,9 @@ describe('RoutinesTab offline', () => {
 
   // Cheap and high-value: stops a refactor silently deleting an attribute nothing else in this
   // file references. OfflineDisabledWrap clones its child in place, which must preserve it.
-  it('anchors "New routine" for the onboarding tour', () => {
-    const { container } = renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
-    expect(container.querySelector(`[data-tour-anchor="${TOUR_ANCHORS.NEW_ROUTINE}"]`)).not.toBeNull();
+  it('anchors "New routine" for the onboarding tour with nothing on Explore', () => {
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+    expect(screen.getByRole('button', { name: 'New routine' })).toHaveAttribute('data-tour-anchor', TOUR_ANCHORS.ROUTINES);
   });
 
   it('disables New/Edit/Copy/Delete and shows the offline data notice while offline', () => {
@@ -464,14 +464,32 @@ describe('RoutinesTab and the routine builder', () => {
       expect(shown()).toBe('My routines');
     });
 
-    // The tour's New routine step spotlights the button, so it shows My routines while on that step.
-    it("shows My routines during the tour's New routine step", () => {
-      const stepIndex = TOUR_STEPS.findIndex((s) => s.anchor === TOUR_ANCHORS.NEW_ROUTINE);
-      useUI.mockReturnValue({ openConfirm, showToast: vi.fn(), tour: { stepIndex } });
-      useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null }));
-      renderTab();
-      expect(shown()).toBe('My routines');
-      expect(document.querySelector(`[data-tour-anchor="${TOUR_ANCHORS.NEW_ROUTINE}"]`)).not.toBeNull();
+    // Nate, 2026-12-30: the lone New routine button "is just kind of floating", so the tour's routines step shows
+    // Explore's ready-made ones, to someone with routines of their own too.
+    describe("during the tour's routines step", () => {
+      const anchors = () => [...document.querySelectorAll(`[data-tour-anchor="${TOUR_ANCHORS.ROUTINES}"]`)];
+      beforeEach(() => {
+        useGallery.mockReturnValue({ creator: { key: 'huddle', name: 'Huddle' }, routines: [gallery], programs: [] });
+        const stepIndex = TOUR_STEPS.findIndex((s) => s.anchor === TOUR_ANCHORS.ROUTINES);
+        useUI.mockReturnValue({ openConfirm, showToast: vi.fn(), tour: { stepIndex } });
+      });
+      afterEach(() => vi.unstubAllGlobals());
+
+      it('shows Explore and points at its cards', () => {
+        renderTab();
+        expect(shown()).toBe('Explore');
+        expect(anchors()).toHaveLength(1);
+        expect(within(anchors()[0]).getByText('Huddle Quick Start')).toBeInTheDocument();
+      });
+
+      it("points at the switch where the cards and the tour's card don't both fit", () => {
+        vi.stubGlobal('matchMedia', (query) => ({
+          matches: query.includes('max-height'), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+        }));
+        renderTab();
+        expect(shown()).toBe('Explore');
+        expect(anchors()).toEqual([screen.getByRole('group', { name: 'Routines or Explore' })]);
+      });
     });
 
     // The same while their list is still loading: New routine is on screen from the first frame.

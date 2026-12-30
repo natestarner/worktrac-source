@@ -2376,7 +2376,6 @@ export default function ExerciseDetail({
               fullWidth
               disabled={missing}
               className={`log-set-button${missingLabel ? ' btn--asks' : ''}`}
-              data-tour-anchor={TOUR_ANCHORS.LOG_SET}
             >
               <span className={`log-set-label${loggedNow ? ' log-set-label--logged' : ''}`}>
                 {missingLabel ?? (activePersonFirstName ? `Log set for ${activePersonFirstName}` : 'Log set')}

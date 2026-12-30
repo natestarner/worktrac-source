@@ -11,7 +11,7 @@
 // is what stops it needing a row in .claude/rules/user-facing-help.md's "what invalidates the
 // handbook" table -- a tour step never states a fact that file's table would need to track.
 
-// The nine `data-tour-anchor` attribute values, one per step, applied at the real DOM elements
+// The eight `data-tour-anchor` attribute values, one per step, applied at the real DOM elements
 // listed in the table below. Exported so every component that carries one imports its value from
 // here rather than typing the string twice -- a typo in either place is otherwise a silent
 // no-spotlight with no error.
@@ -21,9 +21,8 @@ export const TOUR_ANCHORS = {
   EXERCISE_SEARCH: 'exercise-search', // ExercisePicker.jsx, the search input
   ADD_EXERCISE: 'add-exercise', // ExercisePicker.jsx, "+ Add your own exercise"
   SET_ENTRY: 'set-entry', // ExerciseDetail.jsx, .stepper-pair
-  LOG_SET: 'log-set', // ExerciseDetail.jsx, the primary Log-set Button
   CUSTOMIZE_EXERCISE: 'customize-exercise', // ExerciseDetail.jsx, the Customize IconButton
-  NEW_ROUTINE: 'new-routine', // RoutinesTab.jsx, "New routine"
+  ROUTINES: 'routines', // RoutinesTab.jsx decides: Explore's first row of cards, its switch, or "New routine"
   ACCOUNT_MENU: 'account-menu', // UserMenu.jsx, the trigger button
 };
 
@@ -32,9 +31,8 @@ export const TOUR_ANCHORS = {
 // route (/app/log/exercise/<id>), when it differs from the current pathname. Declarative
 // rather than an imperative switch is what makes stepping BACKWARDS re-arrange for free -- there is
 // no separate "undo" path to keep in sync with the forward one.
-// What steps 5-6 show in the steppers (`screen.sampleDraft`), so the spotlit Log set is a working
-// button and not a disabled "Enter a weight". Written as a 'user' draft, which is what keeps the
-// prefill from stomping it; ProductTour's exit handler restores the person's own draft from its
+// What step 5 shows in the steppers (`screen.sampleDraft`), so they aren't empty over a disabled
+// "Enter a weight". Written as a 'user' draft, which is what keeps the prefill from stomping it; ProductTour's exit handler restores the person's own draft from its
 // snapshot, as it always has. Nothing is logged: the tour never taps anything.
 export const TOUR_SAMPLE_DRAFT = { weight: 95, reps: 8 };
 
@@ -72,18 +70,9 @@ export const TOUR_STEPS = [
     anchor: TOUR_ANCHORS.SET_ENTRY,
     title: 'Weight and reps',
     // The tour opens Barbell Back Squat, which expects a weight. On a first visit the box would be
-    // empty and the button would read "Enter a weight", so steps 5-6 put a sample in
+    // empty and the button would read "Enter a weight", so this step puts a sample in
     // (TOUR_SAMPLE_DRAFT) and the exit handler puts the person's own draft back.
     body: 'These fill in from your last workout, so a repeat set is one tap. The first time, enter the weight you lifted.',
-    screen: { route: '/app/log', exercise: 'open', sampleDraft: true },
-  },
-  {
-    id: 'log-set',
-    anchor: TOUR_ANCHORS.LOG_SET,
-    title: 'One button per set',
-    // With the sample weight in (step 5's sampleDraft), the spotlit button reads "Log set" rather
-    // than a disabled "Enter a weight" (TestFlight 1.4, 2026-11-25; supersedes #613's copy-only fix).
-    body: 'This button starts the workout, kicks off the rest timer, and saves your set.',
     screen: { route: '/app/log', exercise: 'open', sampleDraft: true },
   },
   {
@@ -94,10 +83,11 @@ export const TOUR_STEPS = [
     screen: { route: '/app/log', exercise: 'open' },
   },
   {
-    id: 'new-routine',
-    anchor: TOUR_ANCHORS.NEW_ROUTINE,
-    title: 'A saved running order',
-    body: 'Create a routine so that you don’t need to find the next exercise each time you switch.',
+    id: 'routines',
+    anchor: TOUR_ANCHORS.ROUTINES,
+    title: 'Follow a plan, or make your own',
+    // Making one with an AI (Plus) gets its words here once people can (ai-builds-programs; Nate, 2026-12-30).
+    body: 'Explore programs and routines that are ready to go, or build your own in My routines.',
     screen: { route: '/app/routines', exercise: 'none' },
   },
   {

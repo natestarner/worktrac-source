@@ -31,6 +31,7 @@ export default function SegmentedToggle({
   pendingValue,
   className,
   style,
+  'data-tour-anchor': tourAnchor,
 }) {
   const busy = pendingValue !== undefined && pendingValue !== null;
   return (
@@ -40,6 +41,7 @@ export default function SegmentedToggle({
       aria-busy={busy || undefined}
       className={['seg', fill && 'seg-fill', className].filter(Boolean).join(' ')}
       style={style}
+      data-tour-anchor={tourAnchor}
     >
       {options.map((opt) => {
         const active = opt.value === value;

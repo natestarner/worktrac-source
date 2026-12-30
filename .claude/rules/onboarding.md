@@ -8,7 +8,7 @@ paths:
 
 # First-run guided tour
 
-Nine-step driven-spotlight tour (`components/onboarding/`) + a welcome modal shown once on a
+Eight-step driven-spotlight tour (`components/onboarding/`) + a welcome modal shown once on a
 brand-new registration. Full design narrative lives in the plan this shipped from; the invariants
 below are what a future change must not break. Each file's own header comment carries the
 reasoning — read those before changing the mechanism, not just this list.
@@ -20,7 +20,7 @@ reasoning — read those before changing the mechanism, not just this list.
   place is a *silent* no-spotlight with no error — `tourSteps.test.js` catches a stale `TOUR_STEPS`
   entry, and each carrying component's own test asserts its attribute is still present, but nothing
   catches a typo made in both places at once. Removing an attribute from one of the six carrying
-  components (`TabsNav`, `PersonPillBar`, `ExercisePicker` x2, `ExerciseDetail` x3, `RoutinesTab`,
+  components (`TabsNav`, `PersonPillBar`, `ExercisePicker` x2, `ExerciseDetail` x2, `RoutinesTab`,
   `UserMenu`) silently degrades that step to the missing-anchor centred fallback — not a crash, so
   it won't page anyone.
 - **`Modal.jsx` and `ProductTour.jsx` share `lib/focusTrap.js` and one scroll lock.** The lock
@@ -44,10 +44,10 @@ reasoning — read those before changing the mechanism, not just this list.
   no search to restore: the Log search's text lives only on its own screen since 2026-11-27.)
   `ProductTour.test.jsx`'s restore tests pin all six draft fields, the exercise, and the pathname
   together for this reason.
-- **Steps 5-6 put a sample weight in (`screen.sampleDraft`, `TOUR_SAMPLE_DRAFT`)**, written by
+- **Step 5 puts a sample weight in (`screen.sampleDraft`, `TOUR_SAMPLE_DRAFT`)**, written by
   the arrange effect in the same batch as the exercise select, as a `'user'` draft so the prefill
-  leaves it alone. Without it a brand-new person's tour exercise has a blank weight and the
-  spotlit button is a disabled "Enter a weight" (TestFlight 1.4). It needs no restore of its own:
+  leaves it alone. Without it a brand-new person's tour exercise has a blank weight over a
+  disabled "Enter a weight" (TestFlight 1.4). It needs no restore of its own:
   `finishOrSkip` already puts back all six draft fields from the snapshot, and it must stay the
   LAST draft write. Nothing is logged; the overlay blocks the button, which
   `onboarding-tour.spec.ts`'s click-through test now proves against an enabled one.
@@ -61,11 +61,13 @@ reasoning — read those before changing the mechanism, not just this list.
 - **The tour's own screen-arrangement is declarative** (`TOUR_STEPS[i].screen`), applied by one
   effect keyed on the step. Don't add an imperative branch for a new step — declarative is what
   makes stepping backward re-arrange for free.
-- **A screen that hides a step's anchor behind a choice must show it during that step.** Routines
-  lands a person with none of their own on Explore (Duet loop 5, N7), where New routine does not
-  exist, so `RoutinesTab` shows My routines while the tour is on the New routine step (it reads
-  `tour.stepIndex` from `UIContext`; nothing is held after). A missing anchor is a silent centred
-  fallback, which is how this shipped unnoticed until `onboarding-tour.spec.ts`'s full walk.
+- **A screen that hides a step's anchor behind a choice must show it during that step.** The routines step is about
+  Explore, so `RoutinesTab` shows Explore while the tour is on it (it reads `tour.stepIndex` from `UIContext`; nothing
+  is held after). It points at the first row of cards; at the My routines | Explore switch where the screen is too short
+  for both the cards and the tour's card; at New routine with nothing on Explore. A missing anchor is a silent centred
+  fallback, which is how a wrong view once shipped unnoticed until `onboarding-tour.spec.ts`'s full walk.
+- **No step for what is obvious** (Nate, 2026-12-30: Log set's came out). Making a routine with an AI gets its words in the
+  routines step when people can do it, not before.
 - **The spotlight remeasures on the BODY's and the content column's (`#main-content`) size.** The
   body is held at least a screen tall, so content above an anchor going away moves the anchor
   without resizing the body: a brand-new exercise draws no summary cards (P2) and the spotlight

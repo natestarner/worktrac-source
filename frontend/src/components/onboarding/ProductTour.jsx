@@ -52,7 +52,7 @@ export default function ProductTour() {
   } = useAppState();
 
   // Mounted HERE, not in AppShell -- see the header comment. A brand-new household with an empty
-  // catalog degrades to pickTourExercise returning null, which in turn means steps 5-7 simply
+  // catalog degrades to pickTourExercise returning null, which in turn means steps 5-6 simply
   // never find their anchor (see the missing-anchor degrade below) rather than throwing.
   const { exercises: catalog } = useExercises();
   const { exercises: personExercises } = usePersonExercises(activePersonId);
@@ -255,7 +255,7 @@ export default function ProductTour() {
     vv?.addEventListener('scroll', scheduleRemeasure);
 
     // The non-obvious one: ExerciseDetail's summary cards swap from skeletons to real content,
-    // moving steps 5 and 6's anchors WITHOUT resizing them -- a plain resize/scroll listener
+    // moving their anchors WITHOUT resizing them -- a plain resize/scroll listener
     // would miss that entirely. The page's content column is watched as well as the body: the body
     // is held at least a screen tall, so content above an anchor GOING AWAY moves the anchor up
     // without resizing the body. On the smallest phones a brand-new exercise draws no summary
@@ -280,7 +280,7 @@ export default function ProductTour() {
   }, [measureAndPlace]);
 
   // --- Restore, in one handler ------------------------------------------------------------------
-  // Used by Escape, "Skip tour" AND "Got it" alike -- by the time step 9 is reached the app is
+  // Used by Escape, "Skip tour" AND "Got it" alike -- by the time step 8 is reached the app is
   // already arranged back on the Log picker as that step's OWN screen declaration, so "finishing"
   // and "skipping" both mean the same thing: put back whatever the tour disturbed to get here.
   const finishOrSkip = useCallback(() => {
