@@ -72,6 +72,15 @@ describe('ProfileTab', () => {
     expect(refreshPeople).toHaveBeenCalled();
   });
 
+  it('lets the owner change their own name and color beside them, as a member can', () => {
+    render(<ProfileTab />);
+
+    expect(screen.getByRole('button', { name: 'Change color' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Change name' }));
+    expect(screen.getByRole('dialog', { name: 'Nate' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Nate');
+  });
+
   it('shows the role as Account owner', () => {
     render(<ProfileTab />);
 

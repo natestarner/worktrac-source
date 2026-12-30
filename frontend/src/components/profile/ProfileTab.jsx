@@ -39,10 +39,11 @@ export default function ProfileTab() {
   const [renamingAccount, setRenamingAccount] = useState(false);
   const { showToast } = useUI();
   const personOf = usePlayPeople();
-  // Somebody with their own login changes their own name and color here: a plain member never sees the
-  // People list. The owner's are changed there. Both rows open the one sheet, which works offline (its
-  // own controls say when they need a connection).
-  const canEditSelf = isNotOwner && self != null && canWritePerson(self.id);
+  // Everybody changes their own name and color here, the owner too: a name with nothing beside it read as
+  // one that can't be changed, though the People list further down could. Both rows open the one sheet,
+  // which works offline (its own controls say when they need a connection).
+  const own = isNotOwner ? self : primary;
+  const canEditSelf = own != null && canWritePerson(own.id);
   return (
     <div>
       <BackLink onClick={goBack}>&larr; Back</BackLink>
@@ -56,7 +57,7 @@ export default function ProfileTab() {
       <div style={cardStyle}>
         <Field
           label="Name"
-          value={isNotOwner ? self?.name : primary?.name}
+          value={own?.name}
           action={canEditSelf && <ChangeButton label="Change name" onClick={() => setEditingSelf(true)} />}
         />
         {canEditSelf && (
@@ -64,8 +65,8 @@ export default function ProfileTab() {
             label="Color"
             value={(
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                <PersonCircle personId={self.id} size={24} />
-                {colorByKey(personOf(self.id).colorKey).name}
+                <PersonCircle personId={own.id} size={24} />
+                {colorByKey(personOf(own.id).colorKey).name}
               </span>
             )}
             action={<ChangeButton label="Change color" onClick={() => setEditingSelf(true)} />}
@@ -198,7 +199,7 @@ export default function ProfileTab() {
       )}
 
       {showDeleteAccount && <DeleteAccountModal onClose={() => setShowDeleteAccount(false)} />}
-      {editingSelf && canEditSelf && <OwnPersonSheet person={self} onClose={() => setEditingSelf(false)} />}
+      {editingSelf && canEditSelf && <OwnPersonSheet person={own} onClose={() => setEditingSelf(false)} />}
       {renamingAccount && isOwner && (
         <RenameAccountModal noun={vocab.account} name={account?.name ?? ''} onClose={() => setRenamingAccount(false)} />
       )}

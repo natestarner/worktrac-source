@@ -183,7 +183,7 @@ test.describe('Trends analytics', () => {
     }
 
     // The calendar says it ignores the period, which every other card follows.
-    await expect(await open('What the consistency grid shows')).toContainText(/always the last 6 months/);
+    await expect(await open('What your calendar shows')).toContainText(/always the last 6 months/);
     // The X is the visible way out (Escape is the keyboard one).
     await sheet.getByRole('button', { name: 'Close' }).click();
     await expect(sheet).toHaveCount(0);
@@ -291,7 +291,7 @@ test.describe('Trends analytics', () => {
     await expect(page.getByTestId('consistency-grid')).toBeVisible();
 
     const labels = [
-      'What the consistency grid shows',
+      'What your calendar shows',
       'What the activity chart shows',
       'What the changes beside your exercises mean',
       'What the muscle map counts',

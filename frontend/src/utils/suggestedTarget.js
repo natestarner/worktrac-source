@@ -10,7 +10,7 @@ import { stepTarget } from './timedSteps';
 //
 //   - Every planned set, at the target's weight and reps or more, in the last workout. Warm-ups and sets
 //     with an unknown number don't count.
-//   - One step up is the person's own weight step (App settings, Steppers). Where that is more than a
+//   - One step up is the person's own weight step (App settings, Plus and minus buttons). Where that is more than a
 //     tenth of the weight, which is most light dumbbells, it is one more rep instead.
 //   - From what they really did in all of those sets, when that was more than the target.
 //   - Nothing on a harder day or after a long break. Huddle never suggests going down.

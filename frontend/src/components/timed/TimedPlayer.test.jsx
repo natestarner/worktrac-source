@@ -475,7 +475,7 @@ describe('TimedPlayer', () => {
     setRun(runAt(3, 1_000, { results: { 0: { 7: { seconds: 2, skipped: true, set: { id: 5 } } } } }));
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'End' }));
-    expect(openConfirm.mock.calls[0][0]).toMatch(/can save it or not/);
+    expect(openConfirm.mock.calls[0][0]).toMatch(/Done there to keep it, or Discard/);
   });
 
   it('says what is left the way people do', () => {

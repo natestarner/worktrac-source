@@ -447,7 +447,7 @@ export default function HelpTab() {
           weights, so its sets are passed over when you have others. Press and hold{' '}
           <T>&minus;</T> or <T>+</T> to run through numbers quickly instead of tapping one at a
           time; how big each tap or hold-step is can be set per person in{' '}
-          <T>App settings</T> &rarr; <T>Steppers</T>.
+          <T>App settings</T> &rarr; <T>Plus and minus buttons</T>.
         </p>
         <p>
           Each number is labelled once, under it (<T>lb</T> or <T>kg</T>, <T>reps</T>). Above them sits
@@ -773,7 +773,7 @@ export default function HelpTab() {
           Hit every set of a target of a weight and reps, and next time the card says so and offers a little
           more, such as <T>Try 162.5 lb</T>. Tap it and that becomes your target, with <T>Undo</T> beside it
           until you log a set. Leave it and nothing changes. The step is the one you chose in{' '}
-          <T>App settings</T> &rarr; <T>Steppers</T>; when that is a lot for a light weight, it offers one
+          <T>App settings</T> &rarr; <T>Plus and minus buttons</T>; when that is a lot for a light weight, it offers one
           more rep. With a range of reps, it waits until every set reaches the top of it. It never suggests
           going down, and says nothing after four weeks away. To turn it off, go to <T>App settings</T> &rarr; <T>Suggested weights</T>. A trainer decides it for their clients, and
           it starts off for them.
@@ -1898,8 +1898,8 @@ export default function HelpTab() {
             for everyone, and it&rsquo;s where 55 lb plates are turned on.
           </li>
           <li>
-            <strong>Change plates.</strong> If you have the tiny ones, 1.25 lb down to 0.25 lb (1 kg down to
-            0.25 kg), add them under <T>Change plates</T> in the same place. They go on last, to make weights
+            <strong>Small plates.</strong> If you have change plates, 1.25 lb down to 0.25 lb (1 kg down to
+            0.25 kg), add them under <T>Small plates</T> in the same place. They go on last, to make weights
             the ordinary plates can&rsquo;t.
           </li>
           <li>
@@ -2009,7 +2009,7 @@ export default function HelpTab() {
             ['Offline mode', 'Pins the app offline on this device.'],
             ['Rest timer', 'An on/off switch per person, all on one screen.'],
             ['Voice cues', 'Says what\u2019s next aloud during timed routines. For this device only, and off to start.'],
-            ['Steppers', 'How far one tap of −/+ moves weight and time, per person.'],
+            ['Plus and minus buttons', 'How far one tap of −/+ moves weight and time, per person.'],
             ['Suggested weights', 'Whether Log offers a little more after you hit a target, per person. A trainer decides it for each client.'],
             ['Your plates', 'The plates you own, for the drawing in How-to. Only the account owner can change it.'],
             ['Body weight', 'An optional, private page for what you weigh, per person. Adults only, and off to start.'],

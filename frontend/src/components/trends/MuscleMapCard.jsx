@@ -103,8 +103,8 @@ export default function MuscleMapCard({ muscleSets, period, onOpenMuscle, gender
         {unlisted.length > 0 && (
           <p>
             Not counted, because no muscles are listed for them:{' '}
-            {unlisted.map((u) => `${u.name} (${setsLabel(u.sets)})`).join(', ')}. Add them from
-            Customize on the exercise.
+            {unlisted.map((u) => `${u.name} (${setsLabel(u.sets)})`).join(', ')}. To add them, open
+            the exercise on Log and tap Customize.
           </p>
         )}
       </div>

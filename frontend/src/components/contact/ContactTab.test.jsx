@@ -236,4 +236,14 @@ describe('ContactTab', () => {
     expect(send).toBeDisabled();
     expect(send).toHaveAttribute('title', expect.stringMatching(/needs a connection/i));
   });
+
+  it('gives an example that fits what the message is about', () => {
+    mockAppState({ category: 'SUGGESTION', subject: '', message: '' });
+    const { unmount } = render(<ContactTab />);
+    expect(screen.getByLabelText('Details')).toHaveAttribute('placeholder', expect.stringContaining('would you like'));
+    unmount();
+    mockAppState({ category: 'BUG', subject: '', message: '' });
+    render(<ContactTab />);
+    expect(screen.getByLabelText('Details')).toHaveAttribute('placeholder', expect.stringContaining('What happened'));
+  });
 });

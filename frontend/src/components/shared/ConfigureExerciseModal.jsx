@@ -27,7 +27,7 @@ import { CLIENTS_SEE_TAGS } from '../../utils/tagWords';
 // account's tags are applied to it (for this person), and the custom setup fields they've added.
 // Setting a field's *value* still happens by tapping its pill on the exercise screen -- this
 // modal is about structure, not values. Preloaded exercises are shared and immutable, so they
-// show a "Preloaded exercise" badge and no rename/delete.
+// show a "Comes with Huddle" badge and no rename/delete.
 //
 // ── WHO MAY RENAME IS NOT "IS IT GLOBAL" ──────────────────────────────────────────────────────
 // `isGlobal` means "preloaded across every account", NOT "created by this login". Reading it as
@@ -75,7 +75,7 @@ export default function ConfigureExerciseModal({
   // isGlobal is tested FIRST: a global row carries createdByYou:false and createdByName:null, so
   // any other ordering drops it into the neutral fallback.
   const badgeText = exercise?.isGlobal
-    ? 'Preloaded exercise'
+    ? 'Comes with Huddle'
     : mine
       ? 'Created by you'
       : exercise?.createdByName

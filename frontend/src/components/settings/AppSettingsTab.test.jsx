@@ -224,7 +224,7 @@ describe('AppSettingsTab rest timer toggle', () => {
       people: [{ id: 7, name: 'Nate', suggestWeights: true }, { id: 8, name: 'Sam', suggestWeights: false }],
     });
     renderTab();
-    expect(await screen.findByRole('link', { name: /Suggested weights\s*1 of 2 on/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Suggested weights\s*On for 1 of 2/ })).toBeInTheDocument();
     cleanup();
     renderTab('suggestions');
     expect(screen.getByRole('switch', { name: 'Suggested weights for Nate' })).toBeChecked();

@@ -96,7 +96,7 @@ function ChangePlates({ unit, pairs, disabled, onChange }) {
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((was) => !was)}
       >
-        <span>Change plates</span>
+        <span>Small plates, under {ORDINARY_LEAST[unit]}</span>
         <span className="plates-field-row-value">
           {owned === 0 ? 'None' : `${owned} size${owned === 1 ? '' : 's'}`}
           <IconChevronDown size={16} className={`muscle-group-chevron${open ? ' muscle-group-chevron--open' : ''}`} />
@@ -104,7 +104,7 @@ function ChangePlates({ unit, pairs, disabled, onChange }) {
       </button>
       {open && (
         <div id={id}>
-          <p className="household-plates-note">The tiny ones, for going up by less than {SMALLEST_STEP[unit]}.</p>
+          <p className="household-plates-note">Often called change plates, for going up by less than {SMALLEST_STEP[unit]}.</p>
           <PlateRows sizes={CHANGE_SIZES[unit]} pairs={pairs} unit={unit} disabled={disabled} onChange={onChange} />
         </div>
       )}
@@ -114,6 +114,8 @@ function ChangePlates({ unit, pairs, disabled, onChange }) {
 
 // The least a weight can go up by without them: one of the smallest ordinary plate on each side.
 const SMALLEST_STEP = { lb: '5 lb', kg: '2.5 kg' };
+// The smallest plate in the ordinary list above, which these are all lighter than.
+const ORDINARY_LEAST = { lb: '2.5 lb', kg: '1.25 kg' };
 
 function PlateRows({ sizes, pairs, unit, disabled, onChange }) {
   return (

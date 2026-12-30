@@ -10,6 +10,7 @@ vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal();
   return { ...actual, useNavigate: () => mockNavigate };
 });
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ status: 'unauthenticated' }) }));
 vi.mock('../api/emailChange', () => ({
   previewSecureAccount: vi.fn(),
   secureAccount: vi.fn(),
@@ -93,6 +94,7 @@ describe('SecureAccountPage', () => {
   it('a link missing half its address never calls the server', () => {
     renderAt('?c=12');
     expect(screen.getByRole('alert')).toHaveTextContent('missing part of its address');
+    expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/login');
     expect(previewSecureAccount).not.toHaveBeenCalled();
   });
 });

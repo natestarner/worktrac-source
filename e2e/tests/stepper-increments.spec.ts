@@ -11,9 +11,9 @@ import { leaveAppSettings, openAppSetting } from './support/appSettings';
 //
 // The defaults are the numbers these steps were hardcoded to before they became a preference, so an
 // account that never opens this screen behaves exactly as it did.
-// Steppers is its own page in App settings since Duet loop 5 (N14).
+// Plus and minus buttons is its own page in App settings since Duet loop 5 (N14).
 async function openAppSettings(page) {
-  await openAppSetting(page, 'Steppers');
+  await openAppSetting(page, 'Plus and minus buttons');
 }
 
 // Clicks a pill and waits for the write to actually land before returning. The pill is

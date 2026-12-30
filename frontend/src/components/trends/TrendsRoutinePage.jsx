@@ -242,7 +242,7 @@ function NeverHere({ routine, account, historyWindow, others }) {
     <EmptyState
       icon={IconClipboardList}
       title={others.length > 0 && others.every((o) => !o.lastDoneAt) ? 'Nobody has done this yet' : 'Not done yet'}
-      body="Start it from Routines, and each time you do it shows here."
+      body="Open this routine to start it. Each time you do it shows here."
     />
   );
 }
