@@ -130,7 +130,28 @@ const startOf = (session) => Date.parse(session.startedAt);
 //
 // `current` is { sets, startedAt, sessionId, past }: the workout on screen, this set included. Its own copy
 // in History is left out, and so is anything after it when it is a past workout.
-export function recordClimb({ type, set, history, exerciseId, current, volumeKind, shown }) {
+export function recordClimb(facts) {
+  const { points, earlier, prs } = bestsSoFar(facts);
+  // Not raised by the workout on screen: this device's History holds a better one the record didn't know
+  // of, so there is no climb to today to draw.
+  if (points.length === earlier || points.length < LEAST_POINTS) return null;
+  const gain = gainOver(points[points.length - 1].measure, points[0].measure);
+  if (!gain) return null;
+  return {
+    prs,
+    gain,
+    past: !!facts.current.past,
+    points: points.map(({ value, startedAt, measure }) => ({
+      value,
+      startedAt,
+      label: measureText(measure),
+      bare: bareText(measure),
+    })),
+  };
+}
+
+// Every best up to now, oldest first; `earlier` of them are from before the workout on screen.
+function bestsSoFar({ type, set, history, exerciseId, current, volumeKind, shown }) {
   const before = (history || [])
     .filter((s) => s.id == null || s.id !== current.sessionId)
     .filter((s) => !current.startedAt || startOf(s) < Date.parse(current.startedAt))
@@ -172,21 +193,36 @@ export function recordClimb({ type, set, history, exerciseId, current, volumeKin
   }
   const earlier = points.length;
   add(current.sets, current.startedAt);
-  // Not raised by the workout on screen: this device's History holds a better one the record didn't know
-  // of, so there is no climb to today to draw.
-  if (points.length === earlier || points.length < LEAST_POINTS) return null;
-  const gain = gainOver(points[points.length - 1].measure, points[0].measure);
-  if (!gain) return null;
+  return { points, earlier, prs };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// How long the best just beaten had stood, in days, as far as this device's History knows; null when it doesn't. One
+// from a set earlier in this workout has stood no time at all.
+function daysStood({ current, ...facts }) {
+  const { points, earlier } = bestsSoFar({ ...facts, current: { ...current, sets: current.sets.slice(0, -1) } });
+  if (earlier === 0) return null;
+  if (points.length > earlier) return 0;
+  const now = current.startedAt ? Date.parse(current.startedAt) : Date.now();
+  return (now - Date.parse(points[earlier - 1].startedAt)) / DAY_MS;
+}
+
+// What the card's arrival is drawn from (components/shared/prMotions.js): the old best and the new one as numbers of
+// one kind, the workout's running total after each set for a volume, and how long the old best stood. `was` is null
+// when the two can't be compared.
+function arrivalOf({ type, now, prior, current, volumeKind, shown, ...facts }) {
+  if (!now) return null;
+  const comparable = prior && prior.kind === now.kind && prior.unit === now.unit && prior.n > 0;
+  const totals =
+    type === 'sessionVolume' && current.sets.map((_, i, all) => shown.volume(sessionVolume(all.slice(0, i + 1), volumeKind)).n);
   return {
-    prs,
-    gain,
-    past: !!current.past,
-    points: points.map(({ value, startedAt, measure }) => ({
-      value,
-      startedAt,
-      label: measureText(measure),
-      bare: bareText(measure),
-    })),
+    kind: now.kind,
+    lowerIsBetter: !!KINDS[now.kind].lowerIsBetter,
+    was: comparable ? prior.n : null,
+    to: now.n,
+    totals: totals || null,
+    days: daysStood({ type, current, volumeKind, shown, ...facts }),
   };
 }
 
@@ -196,8 +232,8 @@ export function leadRecord(prs) {
   return prs.find((pr) => pr.type === 'est1rm') ?? prs[0];
 }
 
-// The celebration's rows with what each beat, and the lead record's climb: { prs, climb }. A failure in here
-// costs the card a line or a page, never the card.
+// The celebration's rows with what each beat, the lead record's climb, and what its arrival is drawn from:
+// { prs, climb, arrival }. A failure in here costs the card a line, a page or its movement, never the card.
 export function withGains(rows, { set, unit, distanceStyle, volumeKind, volumeAfter, priors, history, exerciseId, current }) {
   try {
     const ctx = { unit, distanceStyle, distanceUnit: set.distanceUnit };
@@ -212,16 +248,16 @@ export function withGains(rows, { set, unit, distanceStyle, volumeKind, volumeAf
       }
       return shown.set(type)(type === 'est1rm' ? priors.best : priors[type]);
     };
-    const prs = rows.map((row) => {
-      const now = row.type === 'sessionVolume' ? shown.volume(volumeAfter) : shown.set(row.type)(set);
-      return { ...row, gain: gainOver(now, priorMeasure(row.type)) };
-    });
+    const nowMeasure = (type) => (type === 'sessionVolume' ? shown.volume(volumeAfter) : shown.set(type)(set));
+    const prs = rows.map((row) => ({ ...row, gain: gainOver(nowMeasure(row.type), priorMeasure(row.type)) }));
     const { type } = leadRecord(rows);
-    const climb = recordClimb({
-      type, set, history, exerciseId, current, volumeKind, shown: { set: shown.set(type), volume: shown.volume },
-    });
-    return { prs, climb };
+    const facts = { type, set, history, exerciseId, current, volumeKind, shown: { set: shown.set(type), volume: shown.volume } };
+    return {
+      prs,
+      climb: recordClimb(facts),
+      arrival: arrivalOf({ ...facts, now: nowMeasure(type), prior: priorMeasure(type) }),
+    };
   } catch {
-    return { prs: rows, climb: null };
+    return { prs: rows, climb: null, arrival: null };
   }
 }

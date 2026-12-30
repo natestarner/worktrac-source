@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
+import { useArrival } from '../../hooks/useArrival';
 import { useCatalogById } from '../../hooks/useCatalogById';
 import { useExerciseProgress } from '../../hooks/useExerciseProgress';
 import { useGoBack } from '../../hooks/useGoBack';
@@ -39,6 +40,7 @@ import RepBests from './RepBests';
 import { exerciseTrendHelp } from './chartHelp';
 import { changeWords, exerciseViews, setWeight } from './exerciseChart';
 import { PROGRESS_FROM, TRENDS_PATH, exerciseIdFromParam, trendsExercisePath } from './trendsRoutes';
+import { CHART_PACE, drawLine } from './chartMotion';
 
 // One exercise over time: a page of Trends. Opened from the list there, a muscle, "Worth a look", or a PRs or History
 // row. Everything on it is read off the History this device holds (useExerciseProgress), so it works
@@ -329,6 +331,7 @@ function ExerciseChart({ points, at, view, views, kind, unit, weeks, onPick, onV
       </>
     );
   }
+  const figure = useArrival((play, el) => drawLine(play, el.closest('.card'), Number(String(view.say(first.value).value).replaceAll(',', '')) || 0), { slower: CHART_PACE });
   return (
     <>
       <div className="trends-card-head">
@@ -344,7 +347,7 @@ function ExerciseChart({ points, at, view, views, kind, unit, weeks, onPick, onV
         <ChartHelp help={exerciseTrendHelp(view.value)} />
       </div>
       <div className="trends-figure-room">
-        <p className="trends-figure" data-testid="exercise-figure">
+        <p ref={figure} className="trends-figure" data-testid="exercise-figure">
           {value}
           <small>{figureWords(view, said)}</small>
         </p>

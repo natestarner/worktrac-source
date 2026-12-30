@@ -4,18 +4,14 @@ import { useKeepPlace } from '../../hooks/useListScroll';
 import { useSideScroll } from '../../hooks/useSideScroll';
 import { exercisesText, keepNumbersWithWords } from '../../utils/routineCard';
 import { setsLabel } from '../../utils/timedSteps';
-import ExploreCard, { drawnFirst, RoutineExploreCard } from '../routines/ExploreCard';
+import ExploreCard, { drawnFirst, RoutineExploreCard, WaitingCards } from '../routines/ExploreCard';
 import TypeLine from '../routines/TypeLine';
 import { doItAgainPath, workoutWhen } from '../routines/lastWorkout';
 import { NEW_ROUTINE_PATH, sharedRoutinePath } from '../routines/routineRoutes';
 import { routineFromShared } from '../routines/sharedRoutine';
 import IconButton from '../shared/IconButton';
 import ScrollArrows from '../shared/ScrollArrows';
-import Skeleton from '../shared/Skeleton';
 import { IconClose } from '../shared/icons';
-
-// As tall as a card with a cover photo, so the exercises beneath stay where they are when Explore's cards arrive.
-const WAITING_CARD = { flex: '0 0 min(250px, 78%)', aspectRatio: '16 / 9', boxSizing: 'content-box', paddingBottom: 117 };
 
 // The top of the Log page for someone with no routine yet (Nate, 2026-12-27: "B. Shelf on Log", then "A. First on
 // the shelf"): Explore's ready-made workouts, led by their own last workout from the day after it, and the way to
@@ -58,7 +54,7 @@ export default function ReadyMadeShelf({ shelf, personId, onDismiss }) {
           {readyMade.map((shared) => (
             <RoutineExploreCard key={shared.code} {...routineFromShared(shared)} onOpen={() => open(sharedRoutinePath(shared.code))} />
           ))}
-          {pending && [0, 1].map((i) => <Skeleton key={i} height="auto" radius="var(--radius-xl)" style={WAITING_CARD} />)}
+          {pending && <WaitingCards />}
         </div>
       </div>
       <p className="log-shelf-own">

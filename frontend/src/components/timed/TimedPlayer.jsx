@@ -55,7 +55,8 @@ import {
   targetText,
 } from './playText';
 import PersonCircle from '../shared/PersonCircle';
-import { animate, usePlayPeople } from './playPeople';
+import { animate } from '../../lib/motion';
+import { usePlayPeople } from './playPeople';
 import PartsBar from './PartsBar';
 import { planGroups } from './planGroups';
 import PersonSheet from './PersonSheet';

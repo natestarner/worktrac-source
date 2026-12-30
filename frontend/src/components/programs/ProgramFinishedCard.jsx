@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
+import { useArrival } from '../../hooks/useArrival';
 import { usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
 import { finishedBy, programResult } from '../../utils/programResult';
 import { count } from '../../utils/programWords';
 import { routinesDone } from '../../utils/routineTrends';
 import { formatWorkoutDuration } from '../../utils/sessionRecap';
+import { FINISH_PACE, buildProgramCard } from '../shared/finishMotion';
 
 // What the program came to, when this workout finishes it, or null. `run` is the routine run ending, null when
 // nothing was done in it; `stats` is useStatsFromHistory's, with the workout just done still in it.
@@ -22,10 +24,11 @@ export function useProgramFinish(personId, run, stats) {
 }
 
 // Shown where the workout's own card would be (EndWorkoutSheet.jsx), on the same dark ground.
-export default function ProgramFinishedCard({ result }) {
+export default function ProgramFinishedCard({ result, arrives = false }) {
+  const ref = useArrival(buildProgramCard, { slower: FINISH_PACE, on: arrives });
   const time = result.seconds && formatWorkoutDuration(result.seconds * 1000);
   return (
-    <div className="brand-card program-finished">
+    <div ref={ref} className="brand-card program-finished">
       <div className="program-finished-kicker">Program finished</div>
       <div className="program-finished-name">{result.name}</div>
       <p className="program-finished-facts">
@@ -41,7 +44,7 @@ export default function ProgramFinishedCard({ result }) {
                 <span>{lift.name}</span>
                 <strong>
                   {lift.from} <span aria-hidden="true">→</span>
-                  <span className="sr-only">to</span> {lift.to} {lift.unit}
+                  <span className="sr-only">to</span> <span data-from={lift.from}>{lift.to}</span> {lift.unit}
                 </strong>
               </li>
             ))}

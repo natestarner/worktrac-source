@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
+import { useArrival } from '../../hooks/useArrival';
 import { useCatalogById } from '../../hooks/useCatalogById';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
@@ -40,6 +41,7 @@ import { ROUTINE_EXERCISES_HELP, ROUTINE_TIMES_HELP } from './chartHelp';
 import { capitalized, periodWords } from './periodWords';
 import { TIMES, plural, routineComparison, timesText, upCount, withWords } from './routineWords';
 import { TRENDS_PATH, trendsExercisePath, trendsRoutinePath } from './trendsRoutes';
+import { CHART_PACE, growBars } from './chartMotion';
 
 // One routine over time: how often, how each exercise is going in it, each time, and who else has it. Opened from
 // Trends' "Your routines", and from a routine's ⋯ on the Routines tab, where it took the report's place (Nate,
@@ -286,13 +288,14 @@ function HowOften({ period, inPeriod, timesHere, windowStart, named, picked, onP
   const comparison = routineComparison(period, { timesHere, windowStart });
   const latest = inPeriod[0];
   const count = inPeriod.length;
+  const figure = useArrival((play, el) => growBars(play, el.closest('.card')), { slower: CHART_PACE });
   return (
     <>
       <div className="trends-card-head">
         <h2 className="trends-card-title">{named ? capitalized(periodWords(period, windowStart)) : 'How often'}</h2>
         <ChartHelp help={ROUTINE_TIMES_HELP} />
       </div>
-      <p className="trends-figure" key={period.weeks} data-testid="routine-count">
+      <p ref={figure} className="trends-figure" key={period.weeks} data-testid="routine-count">
         {count}
         <small> {count === 1 ? 'time' : 'times'}</small>
       </p>

@@ -1,6 +1,6 @@
 import { QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // This tab's data hooks are all mocked, but OfflineDataNotice reads the durable outbox count
 // straight off the mutation cache, so the tree still needs a real QueryClient around it.
@@ -581,6 +581,76 @@ describe('RoutinesTab and the routine builder', () => {
       renderTab(draft);
       expect(shown()).toBe('My routines');
       expect(screen.getByRole('region', { name: 'Unsaved routine' })).toHaveTextContent('Leg day');
+    });
+  });
+
+  // Nate, 2026-12-29: "When I'm on explore and I refresh, it takes me back to my routines."
+  describe('the view somebody picked', () => {
+    const gallery = { code: 'QuIcK12345', name: 'Huddle Quick Start', sharedBy: 'Huddle', exercises: [] };
+    const here = { creator: { key: 'huddle', name: 'Huddle' }, routines: [gallery], programs: [] };
+    beforeEach(() => useGallery.mockReturnValue(here));
+    afterEach(() => useGallery.mockReturnValue({ creator: null, routines: [] }));
+
+    // A browser's own history, so that closing the page and opening it again on the same entry is a refresh.
+    function open() {
+      return renderWithQuery(
+        <BrowserRouter>
+          <Routes>
+            <Route path="/app/routines" element={<RoutinesTab />} />
+            <Route path="/app/shared/:code" element={<Return />} />
+          </Routes>
+          <Link to="/app/routines">Routines tab</Link>
+        </BrowserRouter>,
+      );
+    }
+    function Return() {
+      const navigate = useNavigate();
+      return <button onClick={() => navigate(-1)}>Back</button>;
+    }
+    const pick = (name) => fireEvent.click(screen.getByRole('button', { name }));
+    const pressed = () => screen.getAllByRole('button', { pressed: true }).map((b) => b.textContent);
+
+    beforeEach(() => window.history.replaceState(null, '', '/app/routines'));
+    afterEach(() => window.history.replaceState(null, '', '/'));
+
+    it('is still there after a refresh, for the person who picked it', () => {
+      const first = open();
+      pick('Explore');
+      first.unmount();
+      const second = open();
+      expect(pressed()).toEqual(['Explore']);
+      second.unmount();
+
+      useAppState.mockReturnValue({ ...useAppState(), activePersonId: 99 });
+      open();
+      expect(pressed()).toEqual(['My routines']);
+    });
+
+    it('is there from the first frame, before the gallery is read back, and never for a read that cannot finish', () => {
+      open().unmount();
+      const first = open();
+      pick('Explore');
+      first.unmount();
+
+      useGallery.mockReturnValue({ creator: null, routines: [], arriving: true });
+      const second = open();
+      expect(pressed()).toEqual(['Explore']);
+      expect(screen.getByTestId('explore-waiting')).toBeInTheDocument();
+      second.unmount();
+
+      useGallery.mockReturnValue({ creator: null, routines: [], arriving: false });
+      open();
+      expect(screen.getByRole('button', { name: 'New routine' })).toBeInTheDocument();
+    });
+
+    it('is where Back from a card comes to, and the Routines tab opens on their own list', async () => {
+      open();
+      pick('Explore');
+      pick('Huddle Quick Start');
+      pick('Back');
+      await waitFor(() => expect(pressed()).toEqual(['Explore']));
+      fireEvent.click(screen.getByRole('link', { name: 'Routines tab' }));
+      expect(pressed()).toEqual(['My routines']);
     });
   });
 

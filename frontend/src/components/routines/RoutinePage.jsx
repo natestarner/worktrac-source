@@ -37,6 +37,7 @@ import SharedCover from './SharedCover';
 import TypeLine from './TypeLine';
 import { programPath } from '../programs/programRoutes';
 import { ROUTINES_PATH } from './routineRoutes';
+import { useSettledIn } from './addedMotion';
 import { useOpenBuilder } from './useOpenBuilder';
 import { useRoutineMenu } from './useRoutineMenu';
 import { useRoutineStart } from './useRoutineStart';
@@ -130,9 +131,10 @@ export default function RoutinePage() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [idParam]);
+  const settledIn = useSettledIn();
 
   return (
-    <div className="routine-page">
+    <div className="routine-page" ref={settledIn}>
       <BackLink
         onClick={goBack}
         aside={

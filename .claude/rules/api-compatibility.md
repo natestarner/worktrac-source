@@ -35,6 +35,15 @@ logged offline is **discarded**, not merely refused (`backend-core.md`, "Validat
 durability decision"). That is the worst version of this mistake, and nothing on the server side
 shows it happened.
 
+**Proof: `scripts/older-app.sh <version>`** runs the App Store versions in `e2e/older-app/versions.txt`, their own
+app and tests, against this server; `older-app.yml` does it on every backend PR. **A version going live in the
+App Store adds its line there.** Something new that an older app shows, saves or shares goes into
+a spec in `e2e/older-app/`.
+
+- **An older app sends back what it was SHOWN.** Where it is shown less than there is (a routine with several
+  circuits reads as one round), its save says nothing about the rest: leave that as it is, never read it as
+  "removed" (`RoutineCircuits#showOldAppsOneRound`).
+
 ## Durable-write keys and their variables are API too
 
 Writes queued offline are persisted under their mutation key with their variables, and replayed by
@@ -66,6 +75,6 @@ users per build over a window. **Run it before any removal**, and say what it sh
 
 `NATIVE_MIN_SUPPORTED_BUILD` (and `NATIVE_APP_STORE_URL`) are Container App env vars in the deploy
 repo, served on `/me` as `client`. Below the minimum, the app shows **a banner, never a gate**
-(`UpdateAppBanner`): nothing is refused, nothing queued is discarded, and the outbox keeps draining
+(`UpdateAppBanner`, which people can close until the next raise): nothing is refused, nothing queued is discarded, and the outbox keeps draining
 across the update because it lives in WebKit storage, which a store update keeps. A hard gate that
 stopped an old build from logging would be the "signed out / blank" outcome `resilience.md` forbids.
