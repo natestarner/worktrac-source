@@ -55,9 +55,9 @@ that both carry the Huddle logo. So, for both:
   feature added to a plan fails there until it is said. Nothing that is free anyway, or not released, is on it.
 - **Every picture has several colors** (Nate: "Only one image has color though and I like that. Could you liven the others
   up as well"). They are in `UnlockPictures.jsx`, in the people's colors, a shade lighter.
-- **The AI apps are named in words, not by their logos.** Nate asked for the logos. OpenAI's brand page asks for "words
-  rather than OpenAI logos" to say a plugin works in ChatGPT, and Anthropic's trademark guidelines want each use approved
-  beforehand (both read 2026-12-30). With their permission, `AiAppLogo.jsx` has the marks.
+- **The AI tile shows the logos of Claude, ChatGPT and Grok**, from `AiAppLogo.jsx`, unaltered: Nate's call on 2026-12-30,
+  knowing that OpenAI's and Anthropic's brand pages ask for permission first. Nothing on it suggests a partnership.
+- **A tile says one short line** ("Client reminders"), so the picture has the room.
 - **They look like the PR card**: its charcoal, its soft button (never a solid orange block on dark), Huddle's drawings on
   cream.
 - **A tile's words never go away.** The light comes on behind them; only the padlock and the picture change places.

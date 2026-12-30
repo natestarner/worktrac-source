@@ -58,11 +58,18 @@ describe('PlusCelebration', () => {
     if (also) expect(screen.getByText(also.text)).toBeInTheDocument();
   });
 
+  // Nate, 2026-12-30: "shorten up the words there. For example, reword reminders to clients to 'client reminders'".
+  it('says each thing in three short words at most', () => {
+    const labels = ['PLUS', 'PRO'].flatMap((plan) => PLANS[plan].opened.tiles.map((t) => t.label));
+    expect(labels).toContain('Client reminders');
+    expect(labels.filter((l) => l.length > 16 || l.split(' ').length > 3)).toEqual([]);
+  });
+
   it('shows the household its own faces: three, and how many more', () => {
     names('Nate', 'Maya', 'Theo', 'Sam', 'Ida');
     show('PLUS');
     expect(screen.getByText('For everyone in your household.')).toBeInTheDocument();
-    const login = screen.getByText('A login for each person').closest('li');
+    const login = screen.getByText('Personal logins').closest('li');
     expect([...login.querySelectorAll('.unlocks-who > *')].map((el) => el.textContent)).toEqual(['N', 'M', 'T', '+2']);
   });
 
@@ -85,12 +92,11 @@ describe('PlusCelebration', () => {
     expect(Math.min(...seen)).toBeGreaterThan(1);
   });
 
-  // By name, in Huddle's own colors: OpenAI's and Anthropic's rules want permission before a logo goes here.
-  it('names the AI apps in words, without their logos', () => {
+  // Nate, 2026-12-30: "I want you to put the AI logos on there."
+  it('shows the logos of the AI apps, and names them to a screen reader', () => {
     show('PLUS');
-    const ai = screen.getByText('Ask AI about your training').closest('li');
-    expect([...ai.querySelectorAll('.unlocks-app')].map((el) => el.textContent)).toEqual(['Claude', 'Grok', 'ChatGPT']);
-    expect(ai.querySelector('.unlocks-open svg')).toBeNull();
+    const ai = screen.getByText('Ask your AI').closest('li');
+    expect([...ai.querySelectorAll('.ai-app-tile')].map((el) => el.dataset.kind)).toEqual(['claude', 'chatgpt', 'grok']);
     expect(screen.getByText('With Claude, ChatGPT or Grok')).toBeInTheDocument();
   });
 

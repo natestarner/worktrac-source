@@ -165,18 +165,18 @@ export const PLANS = {
     bands: null,
     opened: {
       tiles: [
-        { id: 'history', label: 'Your whole history', opens: ['FULL_HISTORY'] },
-        { id: 'records', label: 'All-time PRs and Trends', opens: ['FULL_HISTORY'] },
-        { id: 'logins', label: 'A login for each person', opens: ['MEMBER_LOGINS'] },
-        { id: 'trusted', label: 'Trusted adults can log for all', opens: ['MANAGER_ROLE'] },
+        { id: 'history', label: 'Full history', opens: ['FULL_HISTORY'] },
+        { id: 'records', label: 'All-time PRs', opens: ['FULL_HISTORY'] },
+        { id: 'logins', label: 'Personal logins', opens: ['MEMBER_LOGINS'] },
+        { id: 'trusted', label: 'Trusted logins', opens: ['MANAGER_ROLE'] },
         {
           id: 'ai',
-          label: 'Ask AI about your training',
-          // The picture names them; this says it to a screen reader.
+          label: 'Ask your AI',
+          // The picture shows their logos; this says it to a screen reader.
           spoken: 'With Claude, ChatGPT or Grok',
           opens: ['AI_CONNECTIONS', 'AI_HOUSEHOLD_SHARING'],
         },
-        { id: 'import', label: 'Import past workouts', opens: ['DATA_IMPORT'] },
+        { id: 'import', label: 'Import workouts', opens: ['DATA_IMPORT'] },
       ],
       forWhom: 'For everyone in your household.',
       forOne: 'For you, and anyone you add.',
@@ -193,16 +193,16 @@ export const PLANS = {
     bands: PRO_BANDS,
     opened: {
       tiles: [
-        { id: 'private', label: 'Clients kept private', opens: ['PRIVATE_MEMBERS'] },
-        { id: 'client', label: 'A login for each client', opens: ['MEMBER_LOGINS'] },
-        { id: 'roster', label: 'See who has gone quiet', opens: ['ROSTER'] },
-        { id: 'checkins', label: 'Check-ins for each client', opens: ['CHECK_INS'] },
-        { id: 'reminders', label: 'Reminders to clients', opens: ['CLIENT_REMINDERS'] },
-        { id: 'assistants', label: 'Assistants can log for all', opens: ['MANAGER_ROLE'] },
+        { id: 'private', label: 'Client privacy', opens: ['PRIVATE_MEMBERS'] },
+        { id: 'client', label: 'Client logins', opens: ['MEMBER_LOGINS'] },
+        { id: 'roster', label: 'Client roster', opens: ['ROSTER'] },
+        { id: 'checkins', label: 'Client check-ins', opens: ['CHECK_INS'] },
+        { id: 'reminders', label: 'Client reminders', opens: ['CLIENT_REMINDERS'] },
+        { id: 'assistants', label: 'Assistants', opens: ['MANAGER_ROLE'] },
       ],
       // What Plus opens for a trainer too, in the one line under the headline: somebody coming from Free bought it as well.
       also: {
-        text: 'Plus your whole history, all-time PRs, imports, and AI for your own training.',
+        text: 'Plus full history, imports, and AI for you.',
         opens: ['FULL_HISTORY', 'DATA_IMPORT', 'AI_CONNECTIONS'],
       },
     },

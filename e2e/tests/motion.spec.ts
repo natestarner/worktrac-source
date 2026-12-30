@@ -224,7 +224,7 @@ test('the padlocks open, a tap finishes them early, and Done leaves nothing behi
   await registerHousehold(page, request, 'Mo');
   await upgraded(page);
   await expect(page.locator('.unlocks-lock')).toHaveCount(6);
-  await unlocks(page).getByText('All-time PRs and Trends').last().click();
+  await unlocks(page).getByText('All-time PRs').last().click();
   await expect(page.locator('.unlocks-lock')).toHaveCount(0, { timeout: 500 });
   expect(await moving(page)).toBe(0);
   await expect(unlocks(page).getByRole('heading', { name: 'It’s all open' })).toBeVisible();

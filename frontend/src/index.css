@@ -13740,7 +13740,7 @@ p.household-plates-note + .household-plates {
   flex: 1;
   min-height: 0;
   color: var(--brand-card-highlight);
-  transform: scale(0.76);
+  transform: scale(0.88);
 }
 
 .unlocks-open,
@@ -13760,13 +13760,11 @@ p.household-plates-note + .household-plates {
   overflow: visible;
 }
 
-/* Two lines in every one, so the pictures stand level. */
+/* One short line in every one, so the pictures stand level. */
 .unlocks-label {
   position: relative;
   flex: none;
   align-self: center;
-  max-width: 8.8em;
-  min-height: 2.44em;
   font-size: 16px;
   font-weight: var(--weight-semibold);
   line-height: 1.22;
@@ -13801,28 +13799,15 @@ p.household-plates-note + .household-plates {
 }
 
 .unlocks-apps {
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 5px;
-  width: 168px;
-  margin-top: -6px;
+  gap: 11px;
 }
 
-/* An AI app by name, as something said. */
+/* White in both themes, so each logo is in its own colors. */
 .unlocks-app {
-  margin: 0;
-  padding: 4px 12px 5px;
-  border-radius: 15px 15px 15px 5px;
-  background: var(--app-color);
+  border: 0;
+  background: #fff;
   box-shadow: none;
-  color: #fff;
-  font-size: 17px;
-  font-weight: var(--weight-bold);
-  line-height: 1.15;
-}
-
-.unlocks-app:last-child {
-  border-radius: 15px 15px 5px 15px;
+  color: #1a1a1a;
 }
 
 .unlocks-more {
@@ -13899,11 +13884,17 @@ p.household-plates-note + .household-plates {
   }
 
   .unlocks-pic {
-    transform: scale(0.6);
+    transform: scale(0.72);
   }
 
   .unlocks-tile {
     padding: 8px 8px 10px;
+  }
+}
+
+@media (max-width: 360px) {
+  .unlocks-label {
+    font-size: 14px;
   }
 }
 
@@ -13932,7 +13923,7 @@ p.household-plates-note + .household-plates {
   }
 
   .unlocks-pic {
-    transform: scale(0.52);
+    transform: scale(0.66);
   }
 
   .unlocks-say {
@@ -13975,7 +13966,7 @@ p.household-plates-note + .household-plates {
   }
 
   .unlocks-pic {
-    transform: none;
+    transform: scale(1.1);
   }
 
   .unlocks-label {

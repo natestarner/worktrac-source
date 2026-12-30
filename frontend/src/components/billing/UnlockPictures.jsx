@@ -1,6 +1,6 @@
+import AiAppTile from '../shared/AiAppLogo';
 import PersonCircle from '../shared/PersonCircle';
 import { IconPlus } from '../shared/icons';
-import { colorByKey } from '../../utils/personColors';
 
 // What each padlock on "Unlocks" gives way to (PlusCelebration.jsx). Nate, 2026-12-30: "Only one image has color
 // though and I like that. Could you liven the others up as well." So every one is in the colors people have, a shade
@@ -122,21 +122,13 @@ const Trusted = ({ color, others }) => (
   </Box>
 );
 
-// The apps by NAME, in Huddle's type and Huddle's colors, not by their logos. Checked 2026-12-30: OpenAI's brand page
-// asks for "words rather than OpenAI logos" to say a plugin works in ChatGPT, and Anthropic's trademark guidelines want
-// each use of a mark approved beforehand. Don't put AiAppLogo's marks here without those permissions.
-// White words need the people's own, deeper shades.
-const AI_APPS = [
-  ['Claude', 'violet'],
-  ['Grok', 'teal'],
-  ['ChatGPT', 'blue'],
-];
+// The apps by their own logos: Nate's call, 2026-12-30, after reading what each company's rules say. So they are the
+// same unaltered marks as on "Connected AI apps", in that list's order, all one size, with room around each, smaller
+// than Huddle's own logo, and nothing here says "partner" or "official".
 const AiApps = () => (
   <span className="unlocks-who unlocks-apps">
-    {AI_APPS.map(([name, color]) => (
-      <span key={name} className="unlocks-app" style={{ '--app-color': colorByKey(color).hex }}>
-        {name}
-      </span>
+    {['claude', 'chatgpt', 'grok'].map((kind) => (
+      <AiAppTile key={kind} kind={kind} size={42} className="unlocks-app" />
     ))}
   </span>
 );
