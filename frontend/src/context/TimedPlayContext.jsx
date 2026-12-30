@@ -223,9 +223,13 @@ export function TimedPlayProvider({ children }) {
   useEffect(() => {
     if (speaks && playing) prepareSpeech(spokenAhead({ ...runRef.current, seg: 0 }));
   }, [speaks, playing, run?.key, run?.swaps]);
+  // Two effects on purpose: turning it on while paused must leave the switch's own sample to be heard.
   useEffect(() => {
-    if (paused || !speaks) stopSpeaking();
-  }, [paused, speaks]);
+    if (paused) stopSpeaking();
+  }, [paused]);
+  useEffect(() => {
+    if (!speaks) stopSpeaking();
+  }, [speaks]);
 
   // Step alerts while Huddle is in the background; cancelled when it is looked at again. Scheduled from
   // the run as it is at that moment, so a pause, skip or +30s before leaving is already in them.
