@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, logSetButton, pickExercise, setStepperPair } from './support/exercises';
+import { dismissPrCelebration, logSetButton, pickExercise, searchTrigger, setStepperPair } from './support/exercises';
 import { API_ONLY, failNetwork } from './support/faults';
 import { outboxCountText, waitForOutboxDrain, waitForOutboxPersist } from './support/offline';
 
@@ -30,6 +30,8 @@ test('sets logged with no signal in two tabs are all saved, after both were clos
   await registerHousehold(page, request, 'Casey');
   const other = await context.newPage();
   await other.goto('/app/log');
+  // Open before the first tab picks: a tab that opens later opens on that exercise, with no search to pick from.
+  await expect(searchTrigger(other)).toBeVisible();
   for (const tab of [page, other]) {
     await pickExercise(tab, EXERCISE);
     await failNetwork(tab, API_ONLY);
