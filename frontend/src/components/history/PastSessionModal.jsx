@@ -18,7 +18,8 @@ import Button from '../shared/Button';
 import PlusUpsell from '../shared/PlusUpsell';
 import { windowLabel } from '../shared/historyWindowCopy';
 
-export default function PastSessionModal({ onClose }) {
+// `day`: the one day chosen in History, to open on.
+export default function PastSessionModal({ day = null, onClose }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { activePersonId, startEditingSession } = useAppState();
@@ -30,7 +31,10 @@ export default function PastSessionModal({ onClose }) {
   const activePersonName = people.find((p) => p.id === activePersonId)?.name || '';
 
   const now = new Date().toISOString();
-  const [date, setDate] = useState(toLocalDateStr(now));
+  const [date, setDate] = useState(() => {
+    const today = toLocalDateStr(now);
+    return day && day < today ? day : today;
+  });
   const [time, setTime] = useState(toLocalTimeStr(now));
 
   // Warn, never block. The workout genuinely is saved and comes back on upgrade, so a `minDate` on the

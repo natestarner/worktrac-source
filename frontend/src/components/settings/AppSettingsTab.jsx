@@ -43,6 +43,9 @@ import { useTrainerMessages } from '../../hooks/useTrainerMessages';
 import PlusUpsell from '../shared/PlusUpsell';
 import LegalLinks, { FamilySafetyLink } from '../shared/LegalLinks';
 import RestAlertLog from './RestAlertLog';
+import SpokenSwitch from '../timed/SpokenSwitch';
+import { canSpeak, isNativeApp } from '../../lib/native';
+import { useSpeaksSteps } from '../../lib/spokenSteps';
 import { APP_BUILD } from '../../lib/appBuild';
 import { invalidateAfterImport } from '../../lib/queryClient';
 import Card from '../shared/Card';
@@ -76,6 +79,7 @@ export default function AppSettingsTab() {
   const [healthAccess, setHealthAccess] = useHealthAccess();
   const { saving: healthSaving } = useHealthSaving();
   const siriAppName = useVoiceStartAppName();
+  const speaksSteps = useSpeaksSteps();
   const vocab = accountVocab(account?.vocab);
   const unit = account?.defaultUnit || 'lb';
   const { openConfirm, showToast } = useUI();
@@ -523,6 +527,26 @@ export default function AppSettingsTab() {
                 />
               </SwitchRow>
             ))}
+          </div>
+        </Card>
+      ),
+    },
+    canSpeak() && {
+      id: 'voice',
+      title: 'Voice cues',
+      value: speaksSteps ? 'On' : 'Off',
+      body: (
+        <Card size="dense">
+          <SpokenSwitch />
+          <div style={explainStyle}>
+            As each rest starts, Huddle says the next exercise, so you don&rsquo;t have to look at the screen. Only
+            this device speaks. To turn it on or off during a routine, tap Routine at the top of the screen.
+          </div>
+          <div style={{ ...explainStyle, marginBottom: 0 }}>
+            <strong>Can&rsquo;t hear it?</strong> Check your volume and silent mode.{' '}
+            {isNativeApp()
+              ? 'With the screen locked, Huddle speaks through its notifications, so allow those. If you\u2019re wearing an Apple Watch, they go to your wrist instead and a locked iPhone stays quiet.'
+              : 'In a browser, Huddle speaks only while it\u2019s open on screen, not with the screen locked or in another app.'}
           </div>
         </Card>
       ),

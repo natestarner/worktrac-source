@@ -17,6 +17,8 @@ public interface RoutineExerciseRepository extends JpaRepository<RoutineExercise
     // of the routine -- or a step id from somewhere else entirely -- is kept in its run at no step.
     boolean existsByIdAndRoutine_Id(Long id, Long routineId);
 
+    boolean existsByIdAndSection(Long id, String section);
+
     // The routine's first step for this exercise, if it has one.
     Optional<RoutineExercise> findFirstByRoutine_IdAndExercise_IdOrderBySortOrderAscIdAsc(Long routineId, Long exerciseId);
 
@@ -26,6 +28,12 @@ public interface RoutineExerciseRepository extends JpaRepository<RoutineExercise
     @Query("SELECT s FROM RoutineExercise s LEFT JOIN FETCH s.alternatives a LEFT JOIN FETCH a.exercise "
             + "WHERE s.routine.id IN :ids")
     List<RoutineExercise> fetchAlternativesOf(@Param("ids") Collection<Long> ids);
+
+    /** The same for the reps of their planned sets (V226). */
+    @QueryHints(@QueryHint(name = HibernateHints.HINT_QUERY_DATABASE,
+            value = RoutineRepository.LOOP_JOIN + ", TABLE HINT(re1_0, FORCESEEK), TABLE HINT(ls1_0, FORCESEEK)"))
+    @Query("SELECT s FROM RoutineExercise s LEFT JOIN FETCH s.laterSets WHERE s.routine.id IN :ids")
+    List<RoutineExercise> fetchPlannedSetsOf(@Param("ids") Collection<Long> ids);
 
     // The steps where this exercise stands in for the step's own: the ones this person chose it at first
     // (V183), then the ones that offer it (V182), each in the routine's order.

@@ -2,16 +2,21 @@ import { arrayMove } from '@dnd-kit/sortable';
 import { timingOf } from '../../utils/circuitTiming';
 import {
   CIRCUIT_ROUNDS_MAX,
+  COOLDOWN,
   MAIN,
   ROUNDS_MAX,
   SETS_DEFAULT,
+  WARMUP,
   circuitIndexOf,
   circuitsOf,
+  groupsOf,
+  isLoose,
   isTimedRoutine,
+  restAfterCircuit,
   restOf,
+  roundRestOf,
   sectionOf,
   sectionRank,
-  setCountOf,
   withStepDefaults,
 } from '../../utils/timedSteps';
 
@@ -24,6 +29,10 @@ import {
 //
 // Rows are kept in play order after every change, and a circuit with no rows left goes, so what the page draws,
 // what is saved and what is played are the same list.
+
+/** Where exercises can go besides a circuit there already is: one that adding them makes, or no circuit. */
+export const NEW_CIRCUIT = 'new';
+export const OWN = 'own';
 
 const isMain = (row) => sectionOf(row) === MAIN;
 
@@ -76,7 +85,7 @@ function inserted(draft, index, circuit) {
   return [{ ...draft, circuits, nextKey: draft.nextKey + 1 }, id];
 }
 
-const PLAIN = {
+export const PLAIN = {
   name: null,
   rounds: 1,
   oneAtATime: false,
@@ -89,43 +98,100 @@ const PLAIN = {
 const patched = (draft, index, patch) => ({ ...draft, circuits: draft.circuits.map((c, i) => (i === index ? { ...c, ...patch } : c)) });
 
 // The rest before the next circuit, where a circuit has none yet: the one between its rounds.
-function restOnwards(circuit) {
+export function restOnwards(circuit) {
   if (restOf(circuit.restAfterSeconds, circuit.restAfterUntilReady) || circuit.rounds < 2) return {};
   return { restAfterSeconds: circuit.roundRestSeconds ?? null, restAfterUntilReady: circuit.roundRestUntilReady === true };
 }
 
-/**
- * A new circuit after the others, with nothing in it yet: [draft, id]. It starts like the last one that
- * repeats, and the rest before it like the one before that.
- */
-export function addCircuit(plain) {
-  const draft = listed(plain);
+// `circuit` after the others, the rest before it like the one before that, or the one the last exercise had while it
+// was on its own: [draft, id].
+function appended(draft, circuit) {
   const { circuits } = draft;
-  const like = circuits.filter((c) => c.rounds > 1).pop();
   const last = circuits.length - 1;
-  const { restAfterSeconds = null, restAfterUntilReady = false } = circuits[last - 1] ?? restOnwards(circuits[last]);
-  return inserted(patched(draft, last, { restAfterSeconds, restAfterUntilReady }), circuits.length, {
+  const { restAfterSeconds = null, restAfterUntilReady = false } = looseAt(draft, last)
+    ? restOfLast(draft, last)
+    : (circuits[last - 1] ?? restOnwards(circuits[last]));
+  return inserted(patched(draft, last, { restAfterSeconds, restAfterUntilReady }), circuits.length, circuit);
+}
+
+const looseAt = (draft, index) => isLoose(circuitsOf(draft)[index], rowsAt(draft, { section: MAIN, index }).length, isTimedRoutine(draft));
+
+// Whether exercises on their own can join the one there: not one with sets, or with a rest between them that a
+// self-paced routine keeps, hidden (draftItems.js#setsAsTargets).
+function takesMore(draft, index) {
+  const circuit = circuitsOf(draft)[index];
+  return looseAt(draft, index) && circuit.rounds < 2 && (isTimedRoutine(draft) || !roundRestOf(circuit) || rowsAt(draft, { section: MAIN, index }).length > 1);
+}
+
+function restOfLast(draft, index) {
+  const circuit = draft.circuits[index];
+  if (restAfterCircuit(circuit)) return circuit;
+  const row = rowsAt(draft, { section: MAIN, index }).pop();
+  return row ? { restAfterSeconds: row.restAfterSeconds ?? null } : {};
+}
+
+// ## "Add a circuit" (Nate, 2026-12-28): an empty box at the end of the Workout, to add exercises to or drag them into.
+//
+// It is `draft.emptyCircuit`, what somebody already set on it (a name, rounds), and never one of `draft.circuits`: an
+// empty one there goes. The first exercise makes it a real circuit; until then nothing of it is saved. One at a time.
+
+/** The draft with an empty circuit waiting at the end of the Workout; the one there is, if there is one. */
+export const startCircuit = (draft) => ({ ...draft, emptyCircuit: draft.emptyCircuit ?? {} });
+export const setEmptyCircuit = (draft, patch) => (draft.emptyCircuit ? { ...draft, emptyCircuit: { ...draft.emptyCircuit, ...patch } } : draft);
+export const dropEmptyCircuit = (draft) => ({ ...draft, emptyCircuit: null });
+
+/** What the page draws: every box in order, the empty one last in the Workout, marked `empty`. */
+export function groupsWithEmpty(draft, nameOf) {
+  const groups = groupsOf(draft, draft.rows, nameOf);
+  if (!draft.emptyCircuit) return groups;
+  // As it is with one exercise in it, which is no superset and no circuit yet.
+  const [next, id] = addCircuit(draft);
+  const empty = groupsOf(next, [...next.rows, { key: 'new', section: MAIN, circuitId: id }], nameOf).find((g) => g.circuit?.id === id);
+  const inSection = (section) => groups.filter((g) => g.section === section);
+  const main = inSection(MAIN);
+  return [...inSection(WARMUP), ...main, { ...empty, index: main.length, last: true, steps: [], empty: true }, ...inSection(COOLDOWN)];
+}
+
+/**
+ * A new circuit after the others, with nothing in it yet: [draft, id]. It is the empty one, if there is one, and starts
+ * like the last one that repeats.
+ */
+export function addCircuit({ emptyCircuit, ...plain }) {
+  const draft = listed(plain);
+  // Not an exercise on its own for several sets: a plank for 5 sets says nothing about a circuit's rounds.
+  const isBox = (c, index) => c.rounds > 1 && !isLoose(c, rowsAt(draft, { section: MAIN, index }).length, isTimedRoutine(draft));
+  const like = draft.circuits.filter(isBox).pop();
+  return appended(draft, {
     ...PLAIN,
     rounds: like?.rounds ?? SETS_DEFAULT,
-    oneAtATime: like?.oneAtATime ?? false,
+    boxed: true,
     roundRestSeconds: like?.roundRestSeconds ?? null,
     roundRestUntilReady: like?.roundRestUntilReady ?? false,
+    ...emptyCircuit,
   });
 }
 
-/** Where an exercise on its own goes in a self-paced routine: after the last superset or circuit. [draft, id] */
+/** Where exercises on their own go: at the end of the Workout. [draft, id] */
 export function plainEnd(draft) {
-  if (!draft.circuits) return [draft, null];
-  const last = draft.circuits[draft.circuits.length - 1];
-  return last.rounds < 2 ? [draft, last.id] : inserted(draft, draft.circuits.length, PLAIN);
+  const circuits = circuitsOf(draft);
+  const last = circuits.length - 1;
+  return takesMore(draft, last) ? [draft, circuits[last].id] : appended(listed(draft), PLAIN);
 }
 
-/** One circuit's name, order, rounds or rests. The only one becomes a list when it is more than plain rounds. */
+/** Where exercises go that were asked for at one of the Workout's boxes: into it, or on their own after its last. */
+export function endOf(plain, circuitId) {
+  const index = circuitIndexOf({ circuitId }, circuitsOf(plain));
+  if (!looseAt(plain, index) || takesMore(plain, index)) return [plain, circuitId];
+  if (index === circuitsOf(plain).length - 1) return plainEnd(plain);
+  return inserted(listed(plain), index + 1, PLAIN);
+}
+
+/** One circuit's name, rounds or rests. The only one becomes a list when it is more than plain rounds. */
 export function setCircuit(draft, index, patch) {
   const rounds = patch.rounds == null ? null : Math.max(1, Math.min(CIRCUIT_ROUNDS_MAX, Math.floor(patch.rounds) || 1));
   const next = rounds == null ? patch : { ...patch, rounds };
   if (draft.circuits) return patched(draft, index, next);
-  if (next.name || next.oneAtATime || rounds > ROUNDS_MAX) return patched(listed(draft), 0, next);
+  if (next.name || rounds > ROUNDS_MAX) return patched(listed(draft), 0, next);
   const { rounds: _rounds, roundRestSeconds: _seconds, roundRestUntilReady: _ready, ...more } = next;
   return Object.values(more).some(Boolean) ? patched(listed(draft), 0, next) : { ...draft, ...next };
 }
@@ -137,10 +203,12 @@ export function removeCircuit(draft, index) {
 }
 
 /**
- * Undo for something removed since `was`, the draft before it: these rows and their circuits, back where they
- * were. What else changed since stays.
+ * Undo for something removed since `was`, the draft before it, which left `after`: these rows and their circuits,
+ * back where they were. What else changed since stays.
  */
-export function putBack(draft, was, rows) {
+export function putBack(draft, was, rows, after) {
+  if (same(draft, after)) return was;
+  if (same(placesOf(draft), placesOf(after))) return undone(draft, was, after);
   const next = { ...draft, rows: [...draft.rows] };
   if (was.circuits && draft.circuits) {
     next.circuits = [...draft.circuits];
@@ -150,6 +218,18 @@ export function putBack(draft, was, rows) {
   }
   for (const row of rows) next.rows.splice(was.rows.indexOf(row), 0, row);
   return { ...next, rows: inPlayOrder(next.rows, next) };
+}
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const placesOf = ({ rows, circuits }) => [rows.map((row) => [row.key, row.section, row.circuitId]), circuits?.map((c) => c.id)];
+
+// Removing one exercise can change the ones around it (draftItems.js), so with nothing moved since, everything is as
+// it was but for what somebody changed after it: a name, a time.
+function undone(draft, was, after) {
+  const merged = (now, before, then) =>
+    now && then ? { ...before, ...Object.fromEntries(Object.entries(now).filter(([field, value]) => !same(value, then[field]))) } : before;
+  const each = (list, id) => was[list]?.map((item) => merged(...[draft, was, after].map((d) => d[list]?.find((other) => other[id] === item[id]))));
+  return { ...merged(draft, was, after), rows: each('rows', 'key'), circuits: each('circuits', 'id') ?? was.circuits };
 }
 
 /** The rows of a circuit, for Undo. */
@@ -165,20 +245,8 @@ export function duplicateCircuit(plain, index) {
   const draft = listed(plain);
   const from = draft.circuits[index];
   const [next, circuitId] = inserted(patched(draft, index, restOnwards(from)), index + 1, { ...from, name: null });
-  const copies = rowsAt(draft, { section: MAIN, index }).map((row, i) => ({ ...row, key: next.nextKey + i, stepId: null, loadedChoice: null, circuitId }));
+  const copies = rowsAt(draft, { section: MAIN, index }).map((row, i) => ({ ...row, key: next.nextKey + i, stepId: null, replaces: undefined, loadedChoice: null, circuitId }));
   return { ...next, rows: inPlayOrder([...next.rows, ...copies], next), nextKey: next.nextKey + copies.length };
-}
-
-/** "Start a new circuit here": this exercise and the ones after it in its box become one of their own. */
-export function splitCircuit(plain, key) {
-  const draft = listed(plain);
-  const index = circuitIndexOf(draft.rows.find((row) => row.key === key), draft.circuits);
-  const from = draft.circuits[index];
-  const box = rowsAt(draft, { section: MAIN, index });
-  const moving = new Set(box.slice(box.findIndex((row) => row.key === key)));
-  // The two were one, so nothing rests between them yet; the rest that followed goes on following.
-  const [next, circuitId] = inserted(patched(draft, index, { restAfterSeconds: null, restAfterUntilReady: false }), index + 1, { ...from, name: null });
-  return { ...next, rows: next.rows.map((row) => (moving.has(row) ? { ...row, circuitId } : row)) };
 }
 
 /**
@@ -191,52 +259,6 @@ export function setEvery(draft, at, patch) {
   if (at.section !== MAIN || !(patch.restAfterSeconds > 0)) return next;
   const { roundRestSeconds, roundRestUntilReady } = circuitsOf(draft)[at.index];
   return restOf(roundRestSeconds, roundRestUntilReady) ? next : setCircuit(next, at.index, { roundRestSeconds: patch.restAfterSeconds });
-}
-
-// ## Supersets in a self-paced routine: "Superset with Barbell Row" on an exercise's sheet, and Ungroup.
-
-/** The exercise after this one, when the two could go around together; null when they do, or it does already. */
-export function nextToPair(draft, key) {
-  const at = draft.rows.findIndex((row) => row.key === key);
-  const [row, next] = [draft.rows[at], draft.rows[at + 1]];
-  if (!row || !next || !isMain(row) || !isMain(next)) return null;
-  const circuits = circuitsOf(draft);
-  return circuits[circuitIndexOf(next, circuits)].rounds > 1 ? null : next;
-}
-
-/** This exercise and the next become a superset, or the next one joins the superset this one ends. */
-export function pairWithNext(plain, key) {
-  const next = nextToPair(plain, key);
-  if (!next) return plain;
-  const draft = listed(plain);
-  const row = draft.rows.find((r) => r.key === key);
-  const index = circuitIndexOf(row, draft.circuits);
-  if (draft.circuits[index].rounds > 1) {
-    const { circuitId } = row;
-    return withoutEmpty({ ...draft, rows: draft.rows.map((r) => (r.key === next.key ? { ...r, circuitId } : r)) });
-  }
-  // The plain exercises around them stay plain, before it and after it.
-  const box = rowsAt(draft, { section: MAIN, index });
-  const after = new Set(box.slice(box.findIndex((r) => r.key === next.key) + 1).map((r) => r.key));
-  const sets = Math.max(...[row, next].map((r) => setCountOf(r) ?? 0));
-  const [paired, pairId] = inserted(draft, index + 1, { ...PLAIN, rounds: sets > 1 ? sets : SETS_DEFAULT });
-  const [whole, afterId] = inserted(paired, index + 2, PLAIN);
-  const placeOf = (r) => (r.key === key || r.key === next.key ? pairId : after.has(r.key) ? afterId : r.circuitId);
-  return withoutEmpty({ ...whole, rows: whole.rows.map((r) => ({ ...r, circuitId: placeOf(r) })) });
-}
-
-/** A superset or circuit back to separate exercises, joined to the plain ones beside it. */
-export function ungroupCircuit(draft, index) {
-  const { circuits } = patched(draft, index, { ...PLAIN });
-  const isPlain = (c) => c.rounds < 2 && !c.name && !c.oneAtATime;
-  const kept = [];
-  const into = new Map();
-  for (const circuit of circuits) {
-    const before = kept[kept.length - 1];
-    if (before && isPlain(before) && isPlain(circuit)) into.set(circuit.id, before.id);
-    else kept.push(circuit);
-  }
-  return { ...draft, circuits: kept, rows: draft.rows.map((row) => (into.has(row.circuitId) ? { ...row, circuitId: into.get(row.circuitId) } : row)) };
 }
 
 /**

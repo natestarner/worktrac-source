@@ -59,6 +59,13 @@ class HealthProbesTest extends AbstractIntegrationTest {
         assertThat(groups.get("liveness").isMember("authWarmup")).isFalse();
     }
 
+    // FirstOpenWarmup turns UP by itself at its time limit, so this is not a database check in disguise.
+    @Test
+    void readinessWaitsForTheFirstOpenWarmup() {
+        assertThat(groups.get("readiness").isMember("firstOpenWarmup")).isTrue();
+        assertThat(groups.get("liveness").isMember("firstOpenWarmup")).isFalse();
+    }
+
     // The frontend's reachability probe and the deploy workflows read the plain endpoint. It keeps
     // every contributor, the database included, and still shows no details.
     @Test

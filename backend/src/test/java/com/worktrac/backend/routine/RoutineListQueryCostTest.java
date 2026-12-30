@@ -141,28 +141,34 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
     // Three ways it didn't: a search written as one WHERE with ORs scanned the routines of everybody; a list of
     // some thirty routines read everybody's alternatives whole; and counting runs read every set the person had.
     // Small tables are always scanned, so other households fill them first. Somebody with two routines asks
-    // first, because the plan made for them is the one the long list gets.
+    // first, because the plan made for them is the one the long list gets. The app asks for the routines inside the
+    // person's programs with the list, and for the programs, by the same rules.
     @Test
     void everyStatementReadsOnlyWhatIsInTheList() throws Exception {
         long bigPersonId = addPerson("Big");
         seedRoutines(bigPersonId);
         jdbcTemplate.execute("ALTER DATABASE SCOPED CONFIGURATION CLEAR PROCEDURE_CACHE");
-        json(mockMvc.perform(get(listUrl(fewPersonId)).header("Authorization", bearer())));
-        assertEquals(40, json(mockMvc.perform(get(listUrl(bigPersonId)).header("Authorization", bearer()))).size());
+        for (long personId : List.of(fewPersonId, bigPersonId)) {
+            json(mockMvc.perform(get("/api/people/" + personId + "/programs").header("Authorization", bearer())));
+            int listed = json(mockMvc.perform(get(listUrl(personId) + "?programs=true").header("Authorization", bearer()))).size();
+            assertEquals(personId == bigPersonId ? 40 : FEW, listed);
+        }
 
         List<QueryPlans.Access> read = new ArrayList<>();
         for (String plan : jdbcTemplate.queryForList("""
                 SELECT CAST(p.query_plan AS NVARCHAR(MAX)) FROM sys.dm_exec_cached_plans c
                 CROSS APPLY sys.dm_exec_sql_text(c.plan_handle) t CROSS APPLY sys.dm_exec_query_plan(c.plan_handle) p
-                WHERE p.dbid = DB_ID() AND t.text LIKE '%from routine%' AND t.text NOT LIKE '%dm[_]exec%'""", String.class)) {
+                WHERE p.dbid = DB_ID() AND (t.text LIKE '%from routine%' OR t.text LIKE '%from program%') AND t.text NOT LIKE '%dm[_]exec%'""", String.class)) {
             read.addAll(QueryPlans.accesses(plan));
         }
         for (String table : List.of("routines", "routine_exercises", "routine_step_alternatives", "routine_step_targets",
-                "routine_runs", "workout_sets")) {
+                "routine_runs", "workout_sets", "routine_exercise_sets", "programs", "program_workouts", "program_weeks",
+                "program_people", "program_workout_targets", "program_workout_plan")) {
             assertTrue(read.stream().anyMatch(a -> a.table().equals(table)), "the list reads " + table + ": " + read);
         }
         List<QueryPlans.Access> scans = read.stream()
-                .filter(a -> a.table().startsWith("routine") || a.table().equals("people"))
+                .filter(a -> a.table().startsWith("routine") || a.table().startsWith("program") || a.table().equals("people"))
+                .filter(a -> !a.table().endsWith("_gallery")) // Explore's few rows, which are everybody's
                 .filter(a -> !a.physicalOp().endsWith("Seek")).toList();
         assertTrue(scans.isEmpty(), "the list reads every household's rows: " + scans);
         List<QueryPlans.Access> sets = read.stream()
@@ -172,7 +178,8 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
 
     // 3,000 households with a person, two routines each and three steps in each, every step with two
     // alternatives and a target of three sets, and a run of each routine; then 40 routines of eight such steps for
-    // the person, who has 4,000 sets logged and has never started a routine.
+    // the person, who has 4,000 sets logged and has never started a routine. The second routine of each household, and
+    // every other one of the person's, is inside a program of theirs that does it three times.
     private void seedRoutines(long personId) {
         jdbcTemplate.execute("""
                 SET NOCOUNT ON;
@@ -186,6 +193,11 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
                 INSERT INTO routines (person_id, name, sort_order) OUTPUT inserted.id, inserted.person_id INTO @routines
                 SELECT p.id, 'Other', k.n FROM @people p CROSS JOIN (VALUES (0), (1)) k(n)
                 UNION ALL SELECT %1$d, 'Big', n FROM @n WHERE n <= 40;
+                INSERT INTO programs (person_id, name, created_at) SELECT DISTINCT person_id, 'Other', SYSUTCDATETIME() FROM @routines;
+                UPDATE r SET program_id = p.id FROM routines r JOIN programs p ON p.person_id = r.person_id
+                WHERE r.id IN (SELECT id FROM @routines) AND r.sort_order %% 2 = 1;
+                INSERT INTO program_workouts (program_id, week, position, routine_id)
+                SELECT program_id, 1, 3 * sort_order + k.n, id FROM routines CROSS JOIN (VALUES (0), (1), (2)) k(n) WHERE program_id IS NOT NULL;
                 DECLARE @steps TABLE (id BIGINT, routine_id BIGINT);
                 INSERT INTO routine_exercises (routine_id, exercise_id, sort_order) OUTPUT inserted.id, inserted.routine_id INTO @steps
                 SELECT r.id, e.id, e.n FROM @routines r JOIN
@@ -199,6 +211,14 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
                 INSERT INTO routine_step_target_sets (step_target_id, position, target_reps)
                 SELECT t.id, k.n, 8 FROM routine_step_targets t JOIN @steps s ON s.id = t.routine_exercise_id
                 CROSS JOIN (VALUES (2), (3)) k(n);
+                INSERT INTO routine_exercise_sets (routine_exercise_id, position, target_reps)
+                SELECT s.id, k.n, 8 FROM @steps s CROSS JOIN (VALUES (2), (3)) k(n);
+                INSERT INTO program_weeks (program_id, week, name) SELECT p.id, k.n, 'Week' FROM programs p CROSS JOIN (VALUES (1), (2)) k(n);
+                INSERT INTO program_people (program_id, person_id, started_at) SELECT id, person_id, SYSUTCDATETIME() FROM programs;
+                INSERT INTO program_workout_targets (program_workout_id, person_id, routine_step_id, position, target_reps)
+                SELECT w.id, r.person_id, s.id, 1, 8 FROM program_workouts w JOIN @routines r ON r.id = w.routine_id JOIN @steps s ON s.routine_id = r.id;
+                INSERT INTO program_workout_plan (program_workout_id, routine_step_id, position, target_reps)
+                SELECT w.id, s.id, 1, 8 FROM program_workouts w JOIN @steps s ON s.routine_id = w.routine_id;
                 DECLARE @session TABLE (id BIGINT);
                 INSERT INTO workout_sessions (person_id, started_at, last_activity_at) OUTPUT inserted.id INTO @session
                 VALUES (%1$d, GETUTCDATE(), GETUTCDATE());
@@ -207,7 +227,8 @@ class RoutineListQueryCostTest extends AbstractIntegrationTest {
                 INSERT INTO routine_runs (person_id, routine_id, routine_name, client_key, started_at)
                 SELECT r.person_id, r.id, 'Other', NEWID(), GETUTCDATE() FROM @routines r WHERE r.person_id <> %1$d;""".formatted(personId));
         for (String table : List.of("people", "routines", "routine_exercises", "routine_step_alternatives",
-                "routine_step_targets", "routine_step_target_sets", "routine_runs", "workout_sets")) {
+                "routine_step_targets", "routine_step_target_sets", "routine_runs", "workout_sets", "routine_exercise_sets",
+                "programs", "program_workouts", "program_weeks", "program_people", "program_workout_targets", "program_workout_plan")) {
             jdbcTemplate.execute("UPDATE STATISTICS " + table);
         }
     }

@@ -529,7 +529,9 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         covered.put(HistoryRunDto.class, Set.of(
                 "routineId", "routineName",                // fixed when a run is opened (asserted below)
                 "seconds",                                 // its start, fixed, to its last set's created_at
-                "parts"));                                 // which sets carry the run
+                "parts",                                   // which sets carry the run
+                "groupKey", "program"));                   // fixed when a run is opened (asserted below)
+        covered.put(HistoryRunDto.InProgram.class, Set.of("id", "name", "week")); // the same
         covered.put(HistoryEntryDto.class, Set.of(
                 "exerciseId", "sets",                      // workout_sets.row_version
                 "exerciseName",                            // exercises.row_version
@@ -627,7 +629,8 @@ class HistoryFingerprintTest extends AbstractIntegrationTest {
         // The one table read and not fingerprinted: what is read of a run is fixed when it is opened, and the set
         // that points at the run is fingerprinted. Asserted, so making it changeable fails here.
         assertTrue(loaded.remove("routine_runs"));
-        for (String fixed : java.util.List.of("routineName", "personId", "routineId", "startedAt")) {
+        for (String fixed : java.util.List.of("routineName", "personId", "routineId", "startedAt", "groupKey",
+                "programId", "programName", "programWeek")) {
             assertFalse(com.worktrac.backend.routine.RoutineRun.class.getDeclaredField(fixed)
                     .getAnnotation(jakarta.persistence.Column.class).updatable(), fixed + " must not change after a run is opened");
         }

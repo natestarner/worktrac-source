@@ -30,7 +30,7 @@ Nate has chosen these. Don't change one without asking.
 | Finishing a routine (2.4) | "End routine" becomes a softly tinted "Finish routine" | A progress ring with a peach glow |
 | Ending | One charcoal card, about this person's progress | Two cards in a row |
 | Warnings (2.4) | Soft sand (`--color-warning-*`), for real warnings only, with outlined buttons. A missing number is an empty box with one orange "Add" | Yellow panels, filled yellow rows and buttons |
-| History cards | The date is the divider, and the routine name is quieter | |
+| History cards | The date is the divider, and the routine name is quieter. A soft orange line runs beside the exercises done in a routine, and nothing beside the others | Tinted heading strips, the routine in its own panel |
 | Watch buttons (2.4) | "Log set", "Next step". "Finish" ends the workout | "Done" |
 | Plus on History, PRs and Trends (2.5) | One quiet heading above the content: "Last 90 days", and "22 earlier workouts", which explains Plus. The offer comes once, at the end of History | The gray See Plus box, an offer only at the end |
 | A new PR (2.5) | One charcoal card: the exercise's drawing with the record's symbol, one big number, how much it beat the old best. Swipe to see the climb. Confetti across the whole screen | A generic triangle on a white card |
@@ -38,8 +38,10 @@ Nate has chosen these. Don't change one without asking.
 | The workout bar (2.5) | The last exercise: picture, name, "2 sets · since 9:41 AM", the rest clock and End. Drawn like the routine and timed bars | "Session in progress" with nothing about the workout |
 | Trends (2.5) | Muscle bars in the calendar's peach. Exercises are chosen from a sheet with pictures and search. On Free, headings say "last 90 days" | Near-black bars, the browser's own menu, "All-time" over 90 days of data |
 | Trends, the redesign (after 2.5) | One big chart leads, with its number above it and the period control always in view. An exercise or a routine opens its own page. "Worth a look" states facts, never advice, and is gone when there is nothing to say. Down is calm gray, never red | A control that changes charts below the screen, a stack of equal small charts, advice, a lone "0" |
+| Family (after 2.5) | Its own page, first in the account menu, with a house. Calm: time together, this week, each person's own progress, then a journal of the days. Nobody is ranked | A sixth tab, a chip in the row of names, a cluster of circles, a card after the update, a line in History, a widget |
 | Emails (2.5) | A soft charcoal band with the logo, a white body, fluid width, the code or button first. Footer: "One screen, everyone's workout." | A fixed 600px width, white on light orange, cream on cream |
 | Last time and record (2.5) | One white card: the sets on the left, the record as a large number on the right. A note runs along the bottom, two lines and then "More". Three rows of sets, then "+5 more" | Two boxes, a peach one that stretches with the note |
+| Plates (2.5) | Under How-to. Charcoal, each with one thin peach stripe and its number. The big ones are one height and only get thinner | A drawn clip, the numbers repeated above the bar |
 | Signing in on a computer (2.5) | Daylight: the tagline and a tilted phone showing Huddle, in the website's frame and circles, beside a white form. The logo animation plays once | Stock photos of people training together, a flat phone |
 | The second strong button (2.5) | Soft charcoal, `--brand-card-top`: Start timer, slimmer than Log set and with a stopwatch, and Add and Save in Customize | Solid black, a round play button, an outline, a tinted block |
 | One word (2.5) | "Workout" | "Session" |

@@ -61,6 +61,10 @@ public class Account {
     @Column(name = "early_access", length = 200)
     private String earlyAccess;
 
+    // Whether this household's sharing is switched off, from the admin portal (V231, SharingSwitchService).
+    @Column(name = "sharing_off", nullable = false)
+    private boolean sharingOff = false;
+
     @JdbcTypeCode(SqlTypes.TIMESTAMP)
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -121,6 +125,14 @@ public class Account {
 
     public void setPlatePairs(String platePairs) {
         this.platePairs = platePairs;
+    }
+
+    public boolean isSharingOff() {
+        return sharingOff;
+    }
+
+    void setSharingOff(boolean sharingOff) {
+        this.sharingOff = sharingOff;
     }
 
     public Instant getCreatedAt() {

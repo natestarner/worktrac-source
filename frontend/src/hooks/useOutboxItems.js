@@ -3,6 +3,7 @@ import { notifyManager, useQueryClient } from '@tanstack/react-query';
 import { queuedForDisplay } from './useOutboxCount';
 import { byEnqueueOrder } from '../lib/outboxSequence';
 import { describeOutboxMutation } from '../lib/outboxDescribe';
+import { takeBack } from '../lib/outboxPersistence';
 import { isDeadWrite } from '../lib/queryClient';
 import { useAuth } from '../context/AuthContext';
 import { useExercises } from './useExercises';
@@ -79,12 +80,8 @@ export function useOutboxItems() {
   }));
 }
 
-// Drop one queued write. The same `getMutationCache().remove()` cancelQueuedWritesForSet and
-// clearOutboxMutations already use -- outboxPersistence's un-throttled mutation-cache subscription
-// rewrites the IndexedDB copy immediately, so there is no separate persistence step and no window
-// where a reload resurrects what was just discarded.
+// Drop one queued write, here and on this device, so no reload resurrects it.
 export function discardOutboxItem(queryClient, mutationId) {
-  const cache = queryClient.getMutationCache();
-  const mutation = cache.getAll().find((m) => m.mutationId === mutationId);
-  if (mutation) cache.remove(mutation);
+  const mutation = queryClient.getMutationCache().getAll().find((m) => m.mutationId === mutationId);
+  if (mutation) takeBack(queryClient, [mutation]);
 }

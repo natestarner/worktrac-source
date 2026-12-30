@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildHistoryPrFlags, historyPrFlagKey, liveSessionPrFlagKey, LIVE_SESSION_FLAG_KEY } from './historyPrFlags';
+import {
+  buildHistoryPrFlags,
+  historyPrFlagKey,
+  liveSessionPrFlagKey,
+  LIVE_SESSION_FLAG_KEY,
+  recordsByWorkout,
+  workoutRecordExerciseIds,
+} from './historyPrFlags';
 
 function session(id, startedAt, exerciseId, exerciseName, sets) {
   return { id, startedAt, endedAt: startedAt, manual: false, entries: [{ exerciseId, exerciseName, sets, note: null }] };
@@ -452,5 +459,34 @@ describe('cardio with a distance', () => {
     const [, , short, long] = marks([run(null, 1200)], [run(3, 1620)], [run(null, 1500)], [run(null, 1700)]);
     expect(short.sets).toEqual([[]]);
     expect(long.sets).toEqual([['est1rm']]);
+  });
+});
+
+// The Family page lists many workouts, so it asks once for all of them. It must give each workout the answer
+// the end-of-workout card gets when it asks about that one (workoutRecordExerciseIds).
+describe('recordsByWorkout', () => {
+  const bench = (weight, reps = 5) => ({ weight, reps, unit: 'lb' });
+  const history = [
+    session(3, '2026-07-15T12:00:00Z', 1, 'Bench Press', [bench(135), bench(145), bench(150)]),
+    session(2, '2026-07-08T12:00:00Z', 1, 'Bench Press', [bench(100)]),
+    session(1, '2026-07-01T12:00:00Z', 1, 'Bench Press', [bench(135)]),
+  ];
+
+  it('names each record with the set that took it, the last one when several did', () => {
+    const records = recordsByWorkout(history);
+    expect(records.get(3)).toEqual([{ exerciseId: 1, exerciseName: 'Bench Press', set: bench(150) }]);
+  });
+
+  it('has nothing for a workout that beat nothing, or for a first try', () => {
+    const records = recordsByWorkout(history);
+    expect(records.has(2)).toBe(false);
+    expect(records.has(1)).toBe(false);
+  });
+
+  it('agrees with the end-of-workout card about every workout', () => {
+    const records = recordsByWorkout(history);
+    for (const workout of history) {
+      expect((records.get(workout.id) ?? []).map((r) => r.exerciseId)).toEqual(workoutRecordExerciseIds(history, workout.id));
+    }
   });
 });

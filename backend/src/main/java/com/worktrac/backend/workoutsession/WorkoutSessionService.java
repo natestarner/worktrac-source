@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 
 @Service
 public class WorkoutSessionService {
@@ -160,6 +161,16 @@ public class WorkoutSessionService {
      */
     @Transactional
     public WorkoutSession sessionForRoutineSet(Person person, Long runSessionId, Instant at, String timeZone) {
+        return sessionForRoutineSet(person, runSessionId, at, timeZone, () -> null);
+    }
+
+    /**
+     * The same, for a set: {@code timedStart} says when its routine began if that routine is timed, else null. It
+     * is asked only when this set opens a workout, which then starts there (see {@link #startOfNew}).
+     */
+    @Transactional
+    public WorkoutSession sessionForRoutineSet(Person person, Long runSessionId, Instant at, String timeZone,
+                                               Supplier<Instant> timedStart) {
         workoutSessionRepository.lockPersonForLiveSession(person.getId());
         Instant now = Instant.now(clock);
         Instant loggedAt = at == null || at.isAfter(now) ? now : at;
@@ -186,12 +197,37 @@ public class WorkoutSessionService {
             return live.get();
         }
         // No live workout, or one that began after this set was done (it belongs to an earlier one).
-        WorkoutSession earlier = new WorkoutSession(person, loggedAt, false, timeZone);
+        WorkoutSession earlier = new WorkoutSession(person, startOfNew(person, timedStart.get(), loggedAt), false, timeZone);
+        earlier.setLastActivityAt(loggedAt);
         boolean stale = Duration.between(loggedAt, now).compareTo(AUTOCLOSE) > 0;
         if (live.isPresent() || stale) {
             earlier.setEndedAt(loggedAt);
         }
         return workoutSessionRepository.save(earlier);
+    }
+
+    /**
+     * When a workout that a routine's set opens began. A timed routine's workout starts when the routine did (Nate,
+     * Dec 7), and a start on the iPhone says so itself (START_WORKOUT). One started on the Apple Watch sends no
+     * start, and its sets can reach the server from a locked iPhone before the page has heard of the routine, so its
+     * first saved set opened the workout at the END of the first step (Nate, 2026-12-29: saved slightly short).
+     * The set already names the routine's start, so the workout takes it.
+     *
+     * <p>Only for a workout being opened here: one that exists never moves. And only a start that can be right:
+     * before the set, within {@link #AUTOCLOSE} of it (further apart they are not one workout, by the rule above),
+     * and after the workout before it ended, so two workouts never overlap on a device with a wrong clock.
+     * Otherwise the set's own time, as it always was.
+     */
+    private Instant startOfNew(Person person, Instant routineStart, Instant loggedAt) {
+        if (routineStart == null || !routineStart.isBefore(loggedAt) || routineStart.isBefore(loggedAt.minus(AUTOCLOSE))) {
+            return loggedAt;
+        }
+        boolean insideTheOneBefore = workoutSessionRepository
+                .findFirstByPerson_IdAndStartedAtLessThanEqualOrderByStartedAtDesc(person.getId(), loggedAt)
+                .map(before -> before.getEndedAt() != null ? before.getEndedAt() : before.getLastActivityAt())
+                .filter(end -> !routineStart.isAfter(end))
+                .isPresent();
+        return insideTheOneBefore ? loggedAt : routineStart;
     }
 
     @Transactional(readOnly = true)

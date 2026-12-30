@@ -3,15 +3,16 @@
 
 import { formatRestTime } from '../../utils/datetime';
 import { formatTarget } from '../../utils/formatSet';
-import { SEGMENT } from '../../utils/timedPlay';
+import { shownPlayTarget } from '../../utils/planTargets';
+import { SEGMENT, viewOf, warnsBeforeNext } from '../../utils/timedPlay';
 
 // What is on now: "Get ready", "Rest", or the step's exercise.
 export function nowTitle(view) {
   if (!view) return '';
   if (view.kind === SEGMENT.READY) return 'Get ready';
   if (view.kind === SEGMENT.REST) {
-    if (view.before === 'circuit') return `Rest before ${view.circuit.name}`;
-    return view.roundRest && view.round ? `Rest before ${roundWord(view.circuit)} ${view.round}` : 'Rest';
+    if (view.before === 'circuit') return view.circuit.name ? `Rest before ${view.circuit.name}` : 'Rest';
+    return view.roundRest && view.round ? `Rest before ${roundWord(view)} ${view.round}` : 'Rest';
   }
   return view.step?.exerciseName ?? 'Step';
 }
@@ -51,10 +52,9 @@ export function allChecked(view) {
   return !!view && view.people.length > 0 && view.people.every((id) => checked.has(String(id)));
 }
 
-// One person's own target for a step ("135 lb × 10"), or null.
+// One person's target for a step ("135 lb × 10"), the plan's reps where they have none of their own, or null.
 export function targetText(target, options) {
-  if (!target) return null;
-  return formatTarget({ targetWeight: target.weight, targetReps: target.reps, targetUnit: target.unit }, options);
+  return target ? formatTarget(shownPlayTarget(target), options) : null;
 }
 
 // The short line the playing bar shows under the step: "0:42 left", "1:05 so far", "Paused".
@@ -66,9 +66,10 @@ export function barDetail(view) {
 
 // --- Rounds, sections and the family lanes (the player hand-off) -----------------------------------
 
-// A round is once around a circuit; where one exercise is done again and again it is a set (V206).
-export const roundWord = (circuit) => (circuit?.sets ? 'set' : 'round');
-export const RoundWord = (circuit) => (circuit?.sets ? 'Set' : 'Round');
+// A round is once around a circuit; where one exercise is done again and again it is a set (V206). Of a view, a
+// circuit or a review's line: each says it as `sets`.
+export const roundWord = (of) => (of?.sets ? 'set' : 'round');
+export const RoundWord = (of) => (of?.sets ? 'Set' : 'Round');
 
 // A part's label in the named-parts progress bar: "Warm-up", "Round 2", "Cool-down"; "Workout" for
 // the one round beside a warm-up or cool-down; past 3 rounds just the number; none for a lone part.
@@ -78,7 +79,7 @@ export function partLabel(part, view) {
   if (part.section === 'cooldown') return 'Cool-down';
   if (part.circuit?.count > 1) return part.circuit.name ?? 'Workout';
   if (view.rounds < 2) return 'Workout';
-  return view.rounds > 3 ? String(part.round) : `Round ${part.round}`;
+  return view.rounds > 3 ? String(part.round) : `${RoundWord(view)} ${part.round}`;
 }
 
 // Where the run is, for the top bar: "Round 2 of 3", "Circuit 1 · Round 2 of 3", "Warm-up", "Cool-down", or
@@ -100,7 +101,7 @@ export function placeShort(view) {
 export const circuitTitle = (circuit) => (circuit && !circuit.single ? (circuit.name ?? '') : '');
 
 function roundText(view) {
-  return view.rounds > 1 && view.round ? `${RoundWord(view.circuit)} ${view.round} of ${view.rounds}` : '';
+  return view.rounds > 1 && view.round ? `${RoundWord(view)} ${view.round} of ${view.rounds}` : '';
 }
 
 // "Round 2 of 3 · Step 3 of 5" (the step counted within its part, and within the round of a circuit). Where the
@@ -108,31 +109,40 @@ function roundText(view) {
 export function metaText(view) {
   if (!view) return '';
   const place = placeText(view);
-  if (view.circuit?.sets) return place;
+  if (view.sets && view.section === 'main') return place;
   // Several circuits are each one part of the bar, all their rounds together (timedPlay.js#partKeyOf).
   const each = view.circuit?.count > 1 ? view.stepsInPart / view.rounds : view.stepsInPart;
   return `${place ? `${place} · ` : ''}Step ${((view.stepInPart - 1) % each) + 1} of ${each}`;
 }
 
+// Whether some step of this run says all three ("Circuit 1 · Round 2 of 3 · Step 3 of 5"), which a phone puts on two
+// lines. The top bar then keeps the room for both all along: without it everything below dropped a line at each
+// change between such a circuit and a warm-up, a rest or an exercise on its own.
+export const saysThreeThings = (view) =>
+  !!view?.parts.some(({ section, circuit }) => section === 'main' && circuitTitle(circuit) && circuit.rounds > 1 && !circuit.sets);
+
 // "About 12 min left": what is left, under the progress bar and in its spoken name. A person's words,
 // not a countdown ("-1:53 + 9 untimed"; Nate, 2.4 regression): the big clock counts this step. Steps
-// with no time of their own aren't in it, so a routine with only those left counts them instead, also while
-// getting ready or resting before one (it said "Under 1 min left" there, of a whole routine).
+// with no time of their own aren't in it, so with less than a minute of the others to go, every step left is
+// counted instead, also while getting ready or resting before one (it said "Under 1 min left" there, of a whole
+// routine; and in a self-timed list with one short plank in it).
 export function leftShortText(view) {
   if (!view) return '';
   const seconds = view.timedLeft > 0 ? Math.ceil(view.routineLeftMs / 1000) : 0;
   if (seconds >= 60) return `About ${Math.round(seconds / 60)} min left`;
-  if (seconds > 0) return 'Under 1 min left';
-  return view.untimedLeft > 1 ? `${view.untimedLeft} steps left` : 'Last step';
+  if (seconds > 0 && view.untimedLeft === 0) return 'Under 1 min left';
+  const steps = view.timedLeft + view.untimedLeft;
+  return steps > 1 ? `${steps} steps left` : 'Last step';
 }
 
-// A step's name with its note, for one-line places: "Side plank, left side".
+// A step's name with its note, for one-line places: "Side plank · Left side". The dot, as in the review:
+// a comma ran into a note's own ("Cat-Cow, Slow, with your breath").
 export function stepLine(step) {
   if (!step) return '';
   const name = step.exerciseName ?? 'Step';
   const note = (step.note ?? '').trim();
   // The note as typed (Duet loop 5, P1: lowercasing it turned "QA note" into "qA note").
-  return note ? `${name}, ${note}` : name;
+  return note ? `${name} · ${note}` : name;
 }
 
 // A step's length for a lane with no target, as m:ss ("0:30", "5:00"): the clock's, the plan's and the
@@ -144,28 +154,83 @@ export function stepLengthText(step) {
   return formatRestTime(s);
 }
 
-// The Next bar's name: the next step, with its part when it starts a new one ("Round 2: Jumping
-// jacks", "Cool-down: Child's pose"), or "Finish routine".
-export function nextLine(view) {
-  const next = view?.nextStep;
-  if (!next) return 'Finish routine';
+// The next step, and its part when it starts a new one: { part: "Round 2", name: "Jumping jacks" }.
+function nextParts(view) {
+  const next = view.nextStep;
+  const name = stepLine(next);
   if (next.circuit) {
     const enters = view.kind === SEGMENT.READY ? view.parts.length > 1 : view.step.circuit?.index !== next.circuit.index;
-    if (enters) {
-      const title = circuitTitle(next.circuit);
-      return title ? `${title}: ${stepLine(next)}` : stepLine(next);
-    }
+    if (enters) return { part: circuitTitle(next.circuit), name };
     const again = view.kind !== SEGMENT.READY && view.step.round !== next.round;
-    return again && !next.circuit.sets ? `Round ${next.round}: ${stepLine(next)}` : stepLine(next);
+    return { part: again && !next.circuit.sets ? `Round ${next.round}` : '', name };
   }
   const here = view.parts[view.partIndex]?.key;
   const nextKey = next.section === 'warmup' || next.section === 'cooldown' ? next.section : `round-${next.round ?? 1}`;
   const crosses =
     (view.kind === SEGMENT.STEP && nextKey !== here) || view.roundRest || (view.kind === SEGMENT.READY && view.parts.length > 1);
-  if (!crosses) return stepLine(next);
+  if (!crosses) return { part: '', name };
   const part =
-    next.section === 'warmup' ? 'Warm-up' : next.section === 'cooldown' ? 'Cool-down' : view.rounds > 1 ? `Round ${next.round ?? 1}` : null;
-  return part ? `${part}: ${stepLine(next)}` : stepLine(next);
+    next.section === 'warmup' ? 'Warm-up' : next.section === 'cooldown' ? 'Cool-down' : view.rounds > 1 && !view.sets ? `Round ${next.round ?? 1}` : '';
+  return { part, name };
+}
+
+// The Next bar's name: the next step, with its part when it starts a new one ("Round 2: Jumping
+// jacks", "Cool-down: Child's pose"), or "Finish routine".
+export function nextLine(view) {
+  if (!view?.nextStep) return 'Finish routine';
+  const { part, name } = nextParts(view);
+  return part ? `${part}: ${name}` : name;
+}
+
+// --- Said aloud (lib/spokenSteps.js) ---------------------------------------------------------------
+
+export const SPOKEN_FINISH = 'Routine complete';
+
+// A longer note is for reading: "left side" is worth hearing, a paragraph isn't.
+const SPOKEN_NOTE_MAX = 40;
+// Said after a comma, which a voice pauses at; the dot is stepLine's, for reading.
+const brief = (step) => {
+  const note = (step?.note ?? '').trim();
+  if (!note) return step;
+  return { ...step, note: null, exerciseName: note.length > SPOKEN_NOTE_MAX ? step.exerciseName : `${step.exerciseName ?? 'Step'}, ${note}` };
+};
+
+const spokenNext = (lead, view) => {
+  const { part, name } = nextParts({ ...view, nextStep: brief(view.nextStep) });
+  return part ? `${lead}. ${part}: ${name}` : `${lead === 'Next' ? '' : `${lead}. `}Next: ${name}`;
+};
+
+/**
+ * What Huddle says as the run goes from one moment to another, or null. Resting and getting ready name what's
+ * coming, so the exercise itself then starts on its beep alone. With no rest before it, it is named as it starts.
+ * `before` is null when the run has only just begun.
+ */
+export function spokenLine(before, after) {
+  if (after.kind !== SEGMENT.STEP) return after.nextStep ? spokenNext(after.kind === SEGMENT.READY ? 'Get ready' : 'Rest', after) : null;
+  const expected = before?.nextStepIndex === after.stepIndex;
+  if (expected && before.kind !== SEGMENT.STEP) return null;
+  if (!expected) return stepLine(brief(after.step));
+  const { part, name } = nextParts({ ...before, nextStep: brief(before.nextStep) });
+  return part ? `${part}: ${name}` : name;
+}
+
+/** Said shortly before a step that no rest leads into: "Next: Lunge". */
+export const spokenWarning = (view) => (view.nextStep ? spokenNext('Next', view) : null);
+
+/** Everything a run can still say on its own, in the order it comes. */
+export function spokenAhead(run) {
+  const said = new Set();
+  const last = viewOf(run, 0).segmentCount - 1;
+  let before = null;
+  for (let seg = run.seg; seg <= last; seg += 1) {
+    const view = viewOf({ ...run, seg }, 0);
+    said.add(spokenLine(before, view));
+    if (warnsBeforeNext({ ...run, seg })) said.add(spokenWarning(view));
+    before = view;
+  }
+  said.add(SPOKEN_FINISH);
+  said.delete(null);
+  return [...said];
 }
 
 // Whether a run waiting for its review finished: "complete" once it reached its end, "ended" when End

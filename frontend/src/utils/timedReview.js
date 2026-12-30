@@ -1,7 +1,9 @@
 import { isBodyweightLoad, loadTypeOf } from './exerciseLoad';
 import { formatRestTime } from './datetime';
-import { asInstead, doingAt, swapSteps } from './stepAlternatives';
-import { MAIN, sectionOf } from './timedSteps';
+import { programWorkoutOf } from './programPlan';
+import { asInstead, doingAt, noteFor, swapSteps } from './stepAlternatives';
+import { countsSetsIn } from './timedPlay';
+import { WARMUP, sectionOf } from './timedSteps';
 
 // A timed routine's review (phase 5, reworked from the review hand-off, Dec 11): what each person did
 // at each step, ready to save as sets. Pure, so the screen, its tests and the save cannot disagree
@@ -81,11 +83,13 @@ export function reviewRows(run, personId, { exerciseOf = () => null, defaultUnit
       round: step.round ?? null,
       section: sectionOf(step),
       circuit: step.circuit ?? null,
+      // Whether its rounds are sets, in words (playText.js#roundWord).
+      sets: countsSetsIn(run, step.circuit),
       stepId: step.stepId ?? null,
       exerciseId,
       exerciseName: exerciseName ?? exercise?.name ?? 'Exercise',
       insteadOf,
-      note: step.note?.trim() || null,
+      note: noteFor(step, exerciseId)?.trim() || null,
       timed,
       bodyweight,
       // A hold shows a weight only when the person's target for it has some (the hand-off).
@@ -120,6 +124,7 @@ export function reviewLines(rows) {
         insteadOf: row.insteadOf,
         section: row.section,
         circuit: row.circuit,
+        sets: row.sets,
         exerciseId: row.exerciseId,
         exerciseName: row.exerciseName,
         note: row.note,
@@ -150,8 +155,16 @@ export function needsNumbers(row) {
   return needsReps(row) || needsWeight(row);
 }
 
+// Whether a line is waiting on a number: a weight nobody knows, or a round with nothing to show at all. Reps
+// alone don't ask when the timer kept the round's time: it is done, with what it knows (Nate, 2026-12-29: 24
+// empty boxes at the end of a family's routine whose every round had its time).
 export function lineNeeds(line) {
-  return line.rounds.some(needsNumbers);
+  return line.rounds.some((row) => needsWeight(row) || (needsReps(row) && !(row.seconds > 0)));
+}
+
+// A line with nothing missing but reps somebody may have counted: offered, never counted as missing.
+export function lineTakesReps(line) {
+  return !lineNeeds(line) && line.rounds.some(needsReps);
 }
 
 // "reps", "weight", or "weight and reps": what a line still wants, for its spoken label.
@@ -171,6 +184,11 @@ function numberText(value) {
 // Beside rounds with weight added, a bodyweight round says so rather than "0".
 function weightText(value, bodyweight) {
   return bodyweight && value != null && Number(value) === 0 ? 'BW' : numberText(value);
+}
+
+function withWeight(row, unit) {
+  const weight = weightText(shownWeight(row), row.bodyweight);
+  return weight === 'BW' ? weight : `${weight} ${unit}`;
 }
 
 function holdSeconds(row) {
@@ -197,8 +215,9 @@ export function shownSeconds(row) {
 //   "15, 15, 15 reps"       at bodyweight (nothing added)
 //   "0:20, 0:20, 0:15"      a hold
 //   "25×10, 20×10, 20×8 lb" the weight changes ("BW×15, 5×10 lb" at bodyweight, then with some added)
+//   "0:30, 0:30"            reps nobody counted, the timer's time instead ("35 lb · 0:30, 0:30" with a weight)
 // A round that won't be saved is "–", a number nobody knows "?", and a line with every round off is
-// "Skipped". `state` is 'off', 'need' or ''.
+// "Skipped". `state` is 'off', 'need', 'reps' (they can be added) or ''.
 export function lineText(line) {
   const on = (row) => row.ticked || row.saved;
   const rounds = line.rounds;
@@ -210,6 +229,15 @@ export function lineText(line) {
     const times = rounds.map((r) => (on(r) ? formatRestTime(holdSeconds(r)) : DASH)).join(', ');
     if (weights.length === 1 && Number(weights[0]) > 0) return { text: `${weights[0]} ${unit} × ${times}`, state };
     return { text: times, state };
+  }
+  if (lineTakesReps(line)) {
+    const did = (r) => (shownReps(r) == null ? formatRestTime(Math.max(1, Math.round(r.seconds))) : `${shownReps(r)} reps`);
+    const [w] = weights;
+    if (weights.length > 1) {
+      return { text: rounds.map((r) => (on(r) ? `${withWeight(r, unit)} · ${did(r)}` : DASH)).join(', '), state: 'reps' };
+    }
+    const text = rounds.map((r) => (on(r) ? did(r) : DASH)).join(', ');
+    return { text: Number(w) > 0 ? `${w} ${unit} · ${text}` : text, state: 'reps' };
   }
   const reps = rounds.map((r) => (on(r) ? numberText(shownReps(r)) : DASH)).join(', ');
   if (weights.length === 1) {
@@ -243,6 +271,7 @@ export function rowSet(row) {
   if (row.timed && row.clockTimed) set.clockTimed = true;
   if (!weightKnown) set.weightNotRecorded = true;
   if (!repsKnown) set.repsNotRecorded = true;
+  if (row.section === WARMUP) set.warmup = true;
   return set;
 }
 
@@ -280,6 +309,7 @@ export function reviewWrites(run, personId, rows) {
         routineName: run.routineName,
         startedAt: person.startedAt ?? isoOf(run.startedAt),
         groupKey: person.groupKey ?? null,
+        ...programWorkoutOf(person),
         stepId: row.stepId,
       },
     });
@@ -312,10 +342,12 @@ export function editRows(run, personId, indexes, change) {
 }
 
 // "What did Sam do?": these rounds were another exercise. A number typed for the one before was for that
-// one, so it goes; the rounds that are on stay on.
+// one, so it goes; the rounds that are on stay on. A round that already was this exercise keeps its
+// numbers (Done with only "Keep for next time" turned on).
 export function swapRounds(run, personId, indexes, instead) {
   const forPerson = { ...(run.review?.[personId] ?? {}) };
   for (const index of indexes) {
+    if (String(doingAt(run, index, personId)?.exerciseId) === String(instead.exerciseId)) continue;
     const { ticked } = forPerson[index] ?? {};
     if (ticked === undefined) delete forPerson[index];
     else forPerson[index] = { ticked };
@@ -396,10 +428,16 @@ export function doneLines(lines) {
 
 // How many sets a Save writes for one person's lines.
 export function setsToSave(lines) {
-  return lines.reduce((n, line) => n + line.rounds.filter((r) => r.ticked && !r.saved).length, 0);
+  return roundsToSave(lines).length;
 }
 
-// Whether the routine has sections to show (Warm-up / Workout / Cool-down), or is one list.
-export function isStructured(lines) {
-  return lines.some((line) => line.section !== MAIN || line.circuit);
+// The same as people count them, as everywhere else: a warm-up isn't one of the sets. "7 sets and 1 warm-up".
+export function setsToSaveText(lines) {
+  const rounds = roundsToSave(lines);
+  const warmups = rounds.filter((r) => r.section === WARMUP).length;
+  const sets = rounds.length - warmups;
+  return [sets > 0 && plural(sets, 'set', 'sets'), warmups > 0 && plural(warmups, 'warm-up', 'warm-ups')].filter(Boolean).join(' and ');
 }
+
+const roundsToSave = (lines) => lines.flatMap((line) => line.rounds.filter((r) => r.ticked && !r.saved));
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

@@ -754,7 +754,8 @@ public class HuddleMcpTools {
         row.put("primary_muscles", exercise.primaryMuscles() == null ? List.of() : exercise.primaryMuscles());
         row.put("secondary_muscles", exercise.secondaryMuscles() == null ? List.of() : exercise.secondaryMuscles());
         row.put("household_exercise", !exercise.isGlobal());
-        String video = videoUrl(exercise.video());
+        // The library's only. A link a household put on an exercise of its own stays in the app.
+        String video = exercise.isGlobal() ? videoUrl(exercise.video()) : null;
         if (video != null) row.put("video", video);
         return row;
     }

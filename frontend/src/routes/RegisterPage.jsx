@@ -10,9 +10,10 @@ import { FIELD_LIMITS } from '../utils/fieldLimits';
 import SocialSignIn from '../components/auth/SocialSignIn';
 import AccountPicker from '../components/auth/AccountPicker';
 import { useUI } from '../context/UIContext';
-import { returningToSharedRoutine, takeAfterSignIn } from '../lib/afterSignIn';
+import { returningToSharedLink, takeAfterSignIn } from '../lib/afterSignIn';
 import PasswordInput from '../components/shared/PasswordInput';
 import AuthScene from '../components/auth/AuthScene';
+import AuthBack from '../components/auth/AuthBack';
 
 // Every paid plan a marketing CTA is allowed to name on the way in. marketing/index.html's
 // "Go Plus" button links here as /register?plan=plus, and every CTA on
@@ -48,23 +49,26 @@ export default function RegisterPage() {
   // account actually holds is derived server-side from the subscription, never from this.
   const [searchParams] = useSearchParams();
   const wantsPlan = MARKETING_PLAN_INTENTS.get(searchParams.get('plan')) ?? null;
-  // Everything on this page that says "household" is family-shaped copy, and it is wrong for
-  // someone who followed a for-trainers.html CTA here: they are about to run a practice, not a
-  // household, and the account NAME they type (or leave blank) is what a client eventually reads
-  // back in their invite email ("You've been added to {accountName}") -- see
+  // Only a trainer is asked what the account is called: the NAME they type (or leave blank) is what a
+  // client eventually reads back in their invite email ("You've been added to {accountName}") -- see
   // MembershipInviteIssuedEvent's accountNoun for the half of that sentence this page cannot fix.
-  // wantsPlan is only a hint from a marketing link, never a guarantee, so this reaches for the
-  // generic "account" rather than presuming "practice" (AccountVocab's actual Pro noun).
+  // Everybody else gets "{name}'s Household" from the server and can change it on Profile
+  // (Nate, 2026-12-27).
   const isProIntent = wantsPlan === 'PRO';
   // "Use a different email" on the confirm screen comes back here with what was typed, so fixing
   // one letter of an address doesn't mean typing the whole form again. Never the password: it is
   // not carried through router state, and retyping it is the price of starting over.
   const location = useLocation();
   const startOver = location.state?.startOver ?? null;
-  // Arrived from a shared routine's Sign up (Duet loop 2, round 1): say which routine they're adding.
+  // Came from the welcome screen's "Continue with email": Apple and Google were beside it a moment ago,
+  // so this is only the form, with a way back to them. Arriving any other way (the website, Sign in's
+  // Sign up, a shared routine), this page is the first to offer them, and does.
+  const fromWelcome = location.state?.fromWelcome === true;
+  // Arrived from a shared routine's or program's Sign up (Duet loop 2, round 1): say which one they're adding.
   // Only a name, from this tab's history state; returning to the link is afterSignIn's job.
-  const sharedRoutineName =
-    typeof location.state?.sharedRoutineName === 'string' ? location.state.sharedRoutineName.slice(0, 200) : null;
+  const nameFrom = (value) => (typeof value === 'string' ? value.slice(0, 200) : null);
+  const sharedRoutineName = nameFrom(location.state?.sharedRoutineName);
+  const sharedProgramName = nameFrom(location.state?.sharedProgramName);
   const [personName, setPersonName] = useState(startOver?.personName ?? '');
   const [accountName, setAccountName] = useState(startOver?.accountName ?? '');
   const [email, setEmail] = useState(startOver?.email ?? '');
@@ -75,19 +79,11 @@ export default function RegisterPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Mirrors what the server actually does with a blank name -- RegistrationService builds
-  // `personName + "'s Household"`. Derived from the name field as it is typed so the placeholder
-  // is never a promise the backend doesn't keep. This was previously the literal string
-  // "Defaults to “{name}'s Household”": a plain JSX attribute, so `{name}` was not interpolated
-  // and every new household saw the braces on screen.
-  //
-  // ⚠️ For a Pro-intent arrival, `defaultAccountName` is what actually gets SENT on submit below,
-  // not just previewed -- leaving the field blank must not fall through to the backend's own
-  // "'s Household" default, or the placeholder here would be a promise this page doesn't keep.
+  // ⚠️ A trainer's `defaultAccountName` is what actually gets SENT on submit below, not just
+  // previewed -- leaving the field blank must not fall through to the backend's own "'s Household"
+  // default, or the placeholder here would be a promise this page doesn't keep.
   const trimmedPersonName = personName.trim();
-  const defaultAccountName = trimmedPersonName
-    ? `${trimmedPersonName}'s ${isProIntent ? 'Account' : 'Household'}`
-    : null;
+  const defaultAccountName = trimmedPersonName ? `${trimmedPersonName}'s Account` : null;
   const accountNamePlaceholder = defaultAccountName
     ? `Defaults to “${defaultAccountName}”`
     : 'We’ll name it after you';
@@ -114,16 +110,14 @@ export default function RegisterPage() {
 
     setSubmitting(true);
     try {
-      // A blank field still falls through to the SERVER's default for Free/Plus (unchanged), but a
-      // Pro-intent arrival supplies its own -- otherwise the field promises "…'s Account" while the
-      // backend silently writes "…'s Household" the moment nobody typed anything.
-      const submittedAccountName = accountName.trim() || (isProIntent ? defaultAccountName : accountName);
-      await register({ accountName: submittedAccountName, email: trimmedEmail, password, personName: trimmedPersonName });
+      // Blank is the SERVER's to name ("{name}'s Household"), except for a trainer (above).
+      const submittedAccountName = isProIntent ? accountName.trim() || defaultAccountName : '';
+      const started = await register({ accountName: submittedAccountName, email: trimmedEmail, password, personName: trimmedPersonName });
       navigate('/confirm-email', {
-        state: { email: trimmedEmail, wantsPlan, personName: trimmedPersonName, accountName: accountName.trim() },
+        state: { email: trimmedEmail, signUpKey: started?.signUpKey, wantsPlan, fromWelcome, personName: trimmedPersonName, accountName: accountName.trim() },
       });
     } catch (err) {
-      setError(err.message || 'Could not register');
+      setError(err.message || "Couldn't register");
     } finally {
       setSubmitting(false);
     }
@@ -138,7 +132,7 @@ export default function RegisterPage() {
     } else {
       // Arrived from a routine shared by link: back to it, with the welcome held until it is added
       // (Duet loop 2, C; AppShell lifts the hold once they leave that page).
-      if (returningToSharedRoutine()) deferOnboarding();
+      if (returningToSharedLink()) deferOnboarding();
       navigate(takeAfterSignIn());
     }
   }
@@ -166,7 +160,8 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="auth-page">
+    <main className={`auth-page${fromWelcome || signingUp ? ' auth-page--plain' : ''}`}>
+      <title>Create your account · Huddle</title>
       <AuthScene />
       {/* The card is a wrapper, not the form: the Apple / Google block is a sibling of the
           password form because its sign-up step is a form of its own (forms can't nest). */}
@@ -181,23 +176,26 @@ export default function RegisterPage() {
         </picture>
 
         {!signingUp && (
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} className="auth-form">
 
+        {fromWelcome && <AuthBack onClick={() => navigate('/welcome')} />}
+        {sharedProgramName && (
+          <p className="register-shared-routine">
+            Sign up to start <strong>{sharedProgramName}</strong>.
+          </p>
+        )}
         {sharedRoutineName && (
           <p className="register-shared-routine">
             Sign up to add <strong>{sharedRoutineName}</strong> to your routines.
           </p>
         )}
-        <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 'var(--weight-bold)', margin: '0 0 var(--space-1)', textAlign: 'center' }}>
-          {isProIntent ? 'Create your account' : 'Create your household'}
-        </h1>
-        <title>{`${isProIntent ? 'Create your account' : 'Create your household'} · Huddle`}</title>
-        <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-6)', textAlign: 'center' }}>
+        <h1 className="auth-form-title">Create your account</h1>
+        <p className="auth-form-sub">
           {/* Who the page is for: a trainer read about kids and training partners (Duet, 2026-12-25). */}
           {isProIntent
             ? "You'll run the account. Add each client inside the app, then invite them to a login of their own."
-            : "You'll be the primary login. Kids and training partners get added inside the app, no login needed."}
-        </div>
+            : 'Just you, or the whole family.'}
+        </p>
 
         {error && (
           <div role="alert" style={errorBannerStyle}>
@@ -223,18 +221,20 @@ export default function RegisterPage() {
         />
         {personNameError && <div id="person-name-error" style={fieldErrorStyle}>Enter your name.</div>}
 
-        <label htmlFor="account-name" style={labelStyle}>
-          {isProIntent ? 'Account name (optional)' : 'Household name (optional)'}
-        </label>
-        <input
-          id="account-name"
-          name="organization"
-          placeholder={accountNamePlaceholder}
-          value={accountName}
-          maxLength={FIELD_LIMITS.accountName}
-          onChange={(e) => setAccountName(e.target.value)}
-          className="input" style={inputStyle}
-        />
+        {isProIntent && (
+          <>
+            <label htmlFor="account-name" style={labelStyle}>Account name (optional)</label>
+            <input
+              id="account-name"
+              name="organization"
+              placeholder={accountNamePlaceholder}
+              value={accountName}
+              maxLength={FIELD_LIMITS.accountName}
+              onChange={(e) => setAccountName(e.target.value)}
+              className="input" style={inputStyle}
+            />
+          </>
+        )}
 
         <label htmlFor="email" style={labelStyle}>Email</label>
         <input
@@ -273,7 +273,7 @@ export default function RegisterPage() {
         {passwordError && <div id="password-error" style={fieldErrorStyle}>Password must be at least 8 characters.</div>}
 
         <button type="submit" disabled={submitting} className="btn btn-primary btn-lg btn-full pressable" style={{ ...primaryButtonStyle, position: 'relative' }}>
-          <span style={{ visibility: submitting ? 'hidden' : undefined }}>{isProIntent ? 'Create account' : 'Create household'}</span>
+          <span style={{ visibility: submitting ? 'hidden' : undefined }}>Create account</span>
           {submitting && (
             <span style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Spinner color="currentColor" />
@@ -284,29 +284,33 @@ export default function RegisterPage() {
         </form>
         )}
 
-        <SocialSignIn
-          onSignedIn={afterProviderSignIn}
-          onNeedsChoice={setChoice}
-          onSignUpStep={setSigningUp}
-          accountNoun={isProIntent ? 'Account' : 'Household'}
-          // Somebody here chose Sign up, so a blanket "Already have a household?" would only plant
-          // doubt at the moment they commit. It still asks when this device has signed in some
-          // OTHER way before, which is the mistake worth stopping.
-          askWhenNothingKnown={false}
-        />
+        {!fromWelcome && (
+          <SocialSignIn
+            onSignedIn={afterProviderSignIn}
+            onNeedsChoice={setChoice}
+            onSignUpStep={setSigningUp}
+            asksAccountName={isProIntent}
+            // Somebody here chose Sign up, so a blanket "Already have an account?" would only plant
+            // doubt at the moment they commit. It still asks when this device has signed in some
+            // OTHER way before, which is the mistake worth stopping.
+            askWhenNothingKnown={false}
+          />
+        )}
 
         {/* Below both ways in, so it covers an Apple / Google sign-up as much as a password one.
             Hidden during the Apple / Google name step, which carries the same line under its own
             Create button (SocialSignIn) -- one agreement on screen, beside the action it covers. */}
         {!signingUp && (
-          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', marginTop: 'var(--space-4)', textAlign: 'center' }}>
-            By creating {isProIntent ? 'an account' : 'a household'}, you agree to our <LegalLinks />.
-          </div>
+          <p className="signup-consent">
+            By creating an account, you agree to our <LegalLinks />.
+          </p>
         )}
 
         {!signingUp && (
-          <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 'var(--space-5)', textAlign: 'center' }}>
-            Already have an account? <Link to="/login" style={{ color: 'var(--color-accent-text)', fontWeight: 'var(--weight-semibold)' }}>Sign in</Link>
+          <div className="auth-foot auth-foot--ruled">
+            <p>Already have an account? <Link to="/login">Sign in</Link></p>
+            {/* A new household by mistake is the one thing here nobody can undo for themselves. */}
+            {!isProIntent && <p>Invited by someone? Use the link in your email.</p>}
           </div>
         )}
       </div>

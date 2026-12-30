@@ -127,6 +127,24 @@
   hid one YouTube says is gone. It is sorted by how many people have ever logged each exercise,
   across every household. That count is the one cross-account number on it, a count and never
   who. Adding a video stays a reviewed CSV plus a migration (`docs/exercise-videos/README.md`).
+- **The Exercises tab (`GET /api/admin/wanted-exercises`, `WantedExercises`, read-only, Nate 2026-12-29)** ranks the
+  exercises people added as their own by how many households wanted each, with a suggestion: a name for one Huddle has,
+  a missing exercise, or too general to be one.
+  - **A name shows only once 3 households have added it**, decided on the server; below that only how many names there
+    are. These are words people typed for themselves ("Dr. Lee's knee thing"). No household, person or date is sent.
+  - Spellings of one name are one row (`ExerciseSearch.Text#isSameNameAs`: plurals, hyphens, word order, one slip in a
+    word of five letters or more), under the spelling most households used, never a rarer one.
+  - "Has it" is the search's own matching (`ExerciseSearch#withEveryWord`), with whole words only. A name the library
+    already answers to is left out: Huddle gained it since, so nothing is left to do.
+  - Left out: deleted exercises, Huddle's own households (on lower, nearly all of them), and copies that came with a
+    shared routine (`exercise_sources`). A copy added before V229 has no such row and still counts, as does an
+    imported exercise.
+  - Searches that found nothing are NOT recorded. That would be a new table, and the privacy policy's sentence on AI
+    apps says Huddle keeps none of their search words.
+- **Turned-off videos (same tab) and a household's Sharing switch (Accounts tab)** are what a report is answered with
+  (Nate, 2026-12-28; Apple's rule 1.2 asks for a way to report what other people share, and to act on it). Turning a
+  video off hides it wherever it is: a library exercise, a household's own, every copy. Sharing off makes a household's
+  links answer 404 and stops it making new ones; copies already added stay with whoever has them.
 - **Sign-up records are kept 90 days** (Duet loop 3): `UsageDataRetention` deletes
   `registration_events` older than `app.retention.registration-events-days` (90) every night, and
   deleting a login blanks its rows' email and IP (`RegistrationEventRepository.forgetEmail`) rather

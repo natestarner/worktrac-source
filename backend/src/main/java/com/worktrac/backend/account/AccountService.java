@@ -34,6 +34,14 @@ public class AccountService {
         return AccountDto.from(account, subscriptionService.entitledPlan(accountId));
     }
 
+    @Transactional
+    public AccountDto rename(Long accountId, String name) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new NotFoundException("We couldn't find that account."));
+        account.setName(name.trim());
+        return AccountDto.from(account, subscriptionService.entitledPlan(accountId));
+    }
+
     // The muscle highlighter, on or off for the whole account. No plan gate: every tier has it.
     @Transactional
     public AccountDto setMuscleMap(Long accountId, boolean enabled) {

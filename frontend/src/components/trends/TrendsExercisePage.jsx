@@ -9,12 +9,13 @@ import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useKeepPlace, useOpensAtTop } from '../../hooks/useListScroll';
 import { resolveExerciseId } from '../../lib/exerciseIdMap';
 import { formatDay } from '../../utils/dateRange';
-import { formatRestTime } from '../../utils/datetime';
+import { formatDateLabel, formatRestTime } from '../../utils/datetime';
 import { formatDistance, hasDistance } from '../../utils/distance';
 import { distanceMeasure } from '../../utils/formulas';
 import { exerciseMuscles, muscleName } from '../../utils/muscles';
 import { ALL_WEEKS } from '../../utils/trendsPeriod';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
+import CappedSetPills from '../log/CappedSetPills';
 import LastWorkoutNote from '../log/LastWorkoutNote';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
@@ -28,7 +29,8 @@ import PrBadge from '../shared/PrBadge';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import Skeleton from '../shared/Skeleton';
 import { windowHeading, windowLabel } from '../shared/historyWindowCopy';
-import { IconChevronRight, IconClock, IconInfo, IconTrendingUp } from '../shared/icons';
+import { IconChevronRight, IconClock, IconInfo, IconNote, IconTrendingUp } from '../shared/icons';
+import Dotted from './Dotted';
 import ExerciseLine from './ExerciseLine';
 import ExerciseRecords from './ExerciseRecords';
 import MetricTiles from './MetricTiles';
@@ -39,7 +41,7 @@ import { changeWords, exerciseViews, setWeight } from './exerciseChart';
 import { PROGRESS_FROM, TRENDS_PATH, exerciseIdFromParam, trendsExercisePath } from './trendsRoutes';
 
 // One exercise over time: a page of Trends. Opened from the list there, a muscle, "Worth a look", or a PRs or History
-// row's "View progress". Everything on it is read off the History this device holds (useExerciseProgress), so it works
+// row. Everything on it is read off the History this device holds (useExerciseProgress), so it works
 // with no signal once History is here.
 export default function TrendsExercisePage() {
   const { activePersonId } = useAppState();
@@ -61,17 +63,17 @@ function PageSkeleton() {
   );
 }
 
-// "3 sets · best 135 lb × 8": what was done that day, beside the way to all of it.
-function workoutText({ sets, ...point }, kind, unit) {
+// "3 sets" and "best 135 lb × 8": what was done that day, beside the way to all of it.
+function workoutParts({ sets, ...point }, kind, unit) {
   const count = `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`;
   if (kind === 'distance') {
     const far = sets.filter(hasDistance).sort((a, b) => distanceMeasure(b) - distanceMeasure(a) || a.durationSeconds - b.durationSeconds)[0];
-    if (far) return `${count} · ${formatDistance(far.distance, far.distanceUnit)} in ${formatRestTime(far.durationSeconds)}`;
+    if (far) return [count, `${formatDistance(far.distance, far.distanceUnit)} in ${formatRestTime(far.durationSeconds)}`];
   }
-  if (kind === 'time' || kind === 'distance') return `${count} · best ${formatRestTime(point.bestHoldSeconds ?? 0)}`;
-  if (kind === 'assisted' && point.weightLb > 0) return `${count} · best ${setWeight(point.weightLb, unit)} of help × ${point.reps}`;
-  if (point.weightLb > 0) return `${count} · best ${setWeight(point.weightLb, unit)} × ${point.reps}`;
-  return `${count} · best ${point.reps} ${point.reps === 1 ? 'rep' : 'reps'}`;
+  if (kind === 'time' || kind === 'distance') return [count, `best ${formatRestTime(point.bestHoldSeconds ?? 0)}`];
+  if (kind === 'assisted' && point.weightLb > 0) return [count, `${setWeight(point.weightLb, unit)} help × ${point.reps}`];
+  if (point.weightLb > 0) return [count, `best ${setWeight(point.weightLb, unit)} × ${point.reps}`];
+  return [count, `best ${point.reps} ${point.reps === 1 ? 'rep' : 'reps'}`];
 }
 
 function ExercisePage({ personId, exerciseId }) {
@@ -87,7 +89,7 @@ function ExercisePage({ personId, exerciseId }) {
   const { historyWindow } = useHistoryWindow(personId);
   const windowStart = historyWindow?.windowStart ?? null;
   const freePeriod = windowStart ? windowHeading(windowStart).toLowerCase() : null;
-  const { progress, records, repBests, all, next, style, loading, unavailable, isFetching, updatedAt } = useExerciseProgress(
+  const { progress, recent, records, repBests, all, next, style, loading, unavailable, isFetching, updatedAt } = useExerciseProgress(
     personId,
     exerciseId,
     weeks,
@@ -149,7 +151,8 @@ function ExercisePage({ personId, exerciseId }) {
   const openExercise = (nextId) => navigate(trendsExercisePath(nextId), { replace: true, state: location.state?.from ? { from: location.state.from } : null });
   function openHistory(state) {
     keepPlace({ pickedWorkout: picked });
-    navigate('/app/history', { state });
+    // From Log, History is still a look on the way back to it: a past workout being edited stays open there.
+    navigate('/app/history', { state: location.state?.from === 'log' ? { ...state, from: 'log' } : state });
   }
   const openDates = (range) => openHistory({ historyDates: { ...range, backTo: name } });
 
@@ -206,6 +209,21 @@ function ExercisePage({ personId, exerciseId }) {
             )}
           </Card>
           <div className="trends-column">
+            <RecentWorkouts
+              workouts={recent}
+              count={progress.workoutCount}
+              kind={kind}
+              style={style}
+              period={freePeriod}
+              onOpenDates={openDates}
+              // At the workout read on the chart, if one was picked: what came before and after it.
+              onOpenAll={() =>
+                openHistory({
+                  historyExerciseFilter: { exerciseId, exerciseName: name, fromTrends: true },
+                  ...(picked != null && { historyRevealSessionId: picked }),
+                })
+              }
+            />
             <ExerciseRecords
               progress={progress}
               records={records}
@@ -216,15 +234,6 @@ function ExercisePage({ personId, exerciseId }) {
             />
             <RepBests bests={repBests} unit={unit} period={freePeriod} onOpenDates={openDates} />
             <Card as="section" flush className="trends-links">
-              <button
-                type="button"
-                className="pressable pressable-subtle"
-                onClick={() => openHistory({ historyExerciseFilter: { exerciseId, exerciseName: name, fromTrends: true } })}
-              >
-                <IconClock size={20} />
-                <span>Exercise history</span>
-                <IconChevronRight size={16} />
-              </button>
               <button type="button" className="pressable pressable-subtle" aria-haspopup="dialog" onClick={() => setShowingAbout(true)}>
                 <IconInfo size={20} />
                 <span>Muscles and video</span>
@@ -249,7 +258,55 @@ function ExercisePage({ personId, exerciseId }) {
   );
 }
 
+// The last few times it was done, set by set, each opening its workout, then the way to all of them. Under the chart
+// (Nate, 2026-12-29: "lead with the chart"), over the records.
+function RecentWorkouts({ workouts, count, kind, style, period, onOpenDates, onOpenAll }) {
+  if (workouts.length === 0) return null;
+  return (
+    <Card as="section" flush className="trends-list recent-workouts" data-testid="recent-workouts">
+      <div className="trends-card-head">
+        <h2 className="trends-card-title">Recent workouts</h2>
+      </div>
+      <ul className="trends-rows">
+        {workouts.map(({ sessionId, date, isPr, note, sets }) => (
+          <li key={sessionId}>
+            <button type="button" className="recent-workout pressable pressable-subtle" onClick={() => onOpenDates({ from: date, to: date })}>
+              <b>{dayLabel(date)}</b>
+              {isPr && (
+                <span role="img" aria-label="New PR">
+                  <PrBadge glyph={RECORD_GLYPH[kind] ?? 'est1rm'} size={12} pill />
+                </span>
+              )}
+              <span className="sr-only">See workout</span>
+              <IconChevronRight size={16} />
+            </button>
+            {note && (
+              <p className="recent-workout-note">
+                <IconNote size={13} />
+                <span>{note}</span>
+              </p>
+            )}
+            <CappedSetPills sets={sets} distanceStyle={style} />
+          </li>
+        ))}
+      </ul>
+      {count > workouts.length && (
+        <div className="trends-links">
+          <button type="button" className="pressable pressable-subtle" onClick={onOpenAll}>
+            <IconClock size={20} />
+            <span>{period ? `All ${count} from the ${period}` : `All ${count} workouts`}</span>
+            <IconChevronRight size={16} />
+          </button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 const RECORD_GLYPH = { distance: 'longestDistance', time: 'longestTime' };
+
+// What stands beside the number: its unit, then the measure unless the unit already says it.
+const figureWords = (view, unit) => `${unit ? ` ${unit}` : ''}${view.title === unit ? '' : ` ${view.title}`}`;
 
 // The line with its reading: the workout picked, how it compares with the first in view, its note, and the way to it.
 function ExerciseChart({ points, at, view, views, kind, unit, weeks, onPick, onView, onOpenDates }) {
@@ -286,18 +343,28 @@ function ExerciseChart({ points, at, view, views, kind, unit, weeks, onPick, onV
         )}
         <ChartHelp help={exerciseTrendHelp(view.value)} />
       </div>
-      <p className="trends-figure" data-testid="exercise-figure">
-        {value}
-        <small>
-          {said && ` ${said}`}
-          {view.title !== said && ` ${view.title}`}
-        </small>
-      </p>
+      <div className="trends-figure-room">
+        <p className="trends-figure" data-testid="exercise-figure">
+          {value}
+          <small>{figureWords(view, said)}</small>
+        </p>
+        {/* The other measures, unseen: they hold the room the tallest needs, so the chart stays put whichever is picked. */}
+        {views.map((v) => {
+          const n = v.plot(point);
+          if (v.value === view.value || n == null) return null;
+          const other = v.say(n);
+          return (
+            <p key={v.value} className="trends-figure" aria-hidden="true" data-value={other.value}>
+              <small data-value={figureWords(v, other.unit)} />
+            </p>
+          );
+        })}
+      </div>
       <p className="activity-comparison">{comparison}</p>
       <ExerciseLine key={`${view.value} ${weeks}`} points={points} view={view} picked={at} onPick={onPick} />
       {point.note && <LastWorkoutNote key={point.sessionId} note={point.note} about="note from this workout" />}
       <button type="button" className="chart-reading" onClick={() => onOpenDates({ from: point.date, to: point.date })}>
-        <span className="chart-reading-more">{workoutText(point, kind, unit)}</span>{' '}
+        <span className="chart-reading-more"><Dotted parts={workoutParts(point, kind, unit)} /></span>{' '}
         <b className="chart-link">See workout</b>
         <IconChevronRight size={16} />
       </button>
@@ -307,11 +374,17 @@ function ExerciseChart({ points, at, view, views, kind, unit, weeks, onPick, onV
         onChange={onView}
         options={views.map((v) => {
           const n = v.plot(point);
-          return { value: v.value, label: v.label, number: n == null ? '–' : v.say(n).value, empty: n == null };
+          return { value: v.value, label: v.label, number: n == null ? '–' : (v.brief?.(n) ?? v.say(n).value), empty: n == null };
         })}
       />
     </>
   );
+}
+
+// "Today" and "Yesterday", else the day as the chart says it.
+function dayLabel(date) {
+  const label = formatDateLabel(date);
+  return label === 'Today' || label === 'Yesterday' ? label : formatDay(date, dayWords(date));
 }
 
 const dayWords = (date) => ({

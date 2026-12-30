@@ -11,8 +11,8 @@ import { availableSignInProviders, externalLinkProps, isNativeApp } from '../../
 import Button from '../shared/Button';
 import BackLink from '../shared/BackLink';
 import SearchInput from '../shared/SearchInput';
+import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import SiriSetupButton from '../routines/SiriSetupButton';
-import { ORDERS } from '../routines/CircuitSheet';
 import { IconChevronDown } from '../shared/icons';
 import { useGoBack } from '../../hooks/useGoBack';
 import { APP_BUILD } from '../../lib/appBuild';
@@ -46,11 +46,12 @@ const SECTIONS = [
   { id: 'history', title: 'History', group: 'Looking back' },
   { id: 'prs', title: 'PRs', group: 'Looking back' },
   { id: 'trends', title: 'Trends', group: 'Looking back' },
+  { id: 'family', title: 'Family', group: 'Looking back' },
   { id: 'personal', title: 'Notes, tags and favorites', group: 'Making it yours' },
   { id: 'body-weight', title: 'Body weight', group: 'Making it yours' },
   { id: 'settings', title: 'Settings', group: 'Making it yours' },
   { id: 'logins', title: 'Giving someone their own login', group: 'Making it yours' },
-  { id: 'visibility', title: 'What the account holder can see', group: 'Making it yours' },
+  { id: 'visibility', title: 'What the account owner can see', group: 'Making it yours' },
   { id: 'coaching', title: 'Training clients', group: 'Making it yours' },
   { id: 'plan', title: 'Plans', group: 'Making it yours' },
   { id: 'data', title: 'Import and export', group: 'Making it yours' },
@@ -235,29 +236,34 @@ export default function HelpTab() {
         </p>
         <ol className="help-steps">
           <li>
-            Tap <T>Sign up</T> and enter your name, your email and a password of at least 8
-            characters. The household name is optional. Leave it blank and it becomes
-            &ldquo;Your Name&rsquo;s Household&rdquo;. Then tap <T>Create household</T>
+            The first time you open Huddle, tap <T>Continue with email</T> (or <T>Sign up</T> on the
+            Sign in screen). Enter your name, your email and a password of at least 8 characters,
+            then tap <T>Create account</T>
           </li>
           <li>Check your email for a six-digit code and enter it on the confirmation screen.</li>
           <li>Add the people you train with, and start logging.</li>
         </ol>
         {signInNames && (
           <p>
-            Or tap <T>Continue with {signInNames}</T> on the Sign up or Sign in screen instead. There
-            is no password to choose and no code to type: Huddle asks your name and creates the
-            household. If you already have a Huddle login with that email, sign in with your password
+            Or tap <T>Continue with {signInNames}</T> on the first screen, or on Sign up or Sign
+            in, instead. There is no password to choose and no code to type: Huddle asks your name
+            and creates your account. If you already have a Huddle login with that email, sign in with your password
             first and connect {signInNames} from <T>Profile</T>. Huddle never joins two logins just
             because their emails match. Use the same way in each time: a different one is a
             different login, with its own household. Under the button this device used last,
             Huddle says <T>You last signed in with …</T>, and before a sign-in creates a new
-            household it asks <T>Already have a household?</T> so you can go back and use the other
+            account it asks <T>Already have an account?</T> so you can go back and use the other
             way.
           </p>
         )}
         <p>
           That&rsquo;s the whole setup. There is nothing to configure before your first set. Units,
           rest timers and routines all have working defaults, and can wait until you want them.
+        </p>
+        <p>
+          Huddle calls the household after you, such as &ldquo;Alex&rsquo;s Household&rdquo;. To call
+          it something else, the account owner taps <T>Change</T> beside its name on{' '}
+          <T>Profile</T>. That needs a connection.
         </p>
 
         {/* The one place the handbook's WORDS depend on where it is being read: it describes how
@@ -356,6 +362,14 @@ export default function HelpTab() {
           who&rsquo;s ready without asking.
         </p>
 
+        <h3 className="help-h3">Doing the same exercise</h3>
+        <p>
+          Hand the phone to someone who hasn&rsquo;t opened an exercise yet, and their <T>Log</T> page starts with{' '}
+          <T>Working out now</T>: what everyone else on this phone has open. Tap <T>Join in</T> to open their own
+          screen for it. No weights or reps are copied. Someone comes off the list when their workout ends, or an
+          hour after they were last on screen.
+        </p>
+
         <Note title="Everyone keeps their own place">
           <p>
             Switching to your son and back doesn&rsquo;t disturb anything of yours. Each person keeps
@@ -388,7 +402,15 @@ export default function HelpTab() {
           <T>View all</T> beside the heading.
         </p>
         <p>
-          Before you&rsquo;ve starred or logged anything, that spot says <T>Start with one of these</T> and offers a
+          While you have no routine yet, the top of the page suggests workouts instead. From the day
+          after your last workout, the first card is that workout: tap it to look it over, then{' '}
+          <T>Start</T> saves it to your routines and begins it (saving needs a connection), or{' '}
+          <T>Edit</T> to change it first. After it come Huddle&rsquo;s ready-made workouts, when there
+          are some; they&rsquo;re also under <T>Explore</T> on the <T>Routines</T> tab. The &times; puts
+          the suggestions away.
+        </p>
+        <p>
+          Before you&rsquo;ve starred or logged anything, the page also offers a
           few common exercises, each with its picture. Tap one to open it. Logging a set is what puts it
           on your list. The ideas stay below your own, under <T>Try one of these</T>, until you have five.
         </p>
@@ -421,7 +443,8 @@ export default function HelpTab() {
         <p>
           Open an exercise and you get two steppers, weight and reps, and one big{' '}
           <T>Log set for&hellip;</T> button with the active person&rsquo;s name on it. The steppers
-          fill in from what you did last time, so a repeat set really is one tap. Press and hold{' '}
+          fill in from what you did last time, so a repeat set really is one tap. A timed routine keeps its own
+          weights, so its sets are passed over when you have others. Press and hold{' '}
           <T>&minus;</T> or <T>+</T> to run through numbers quickly instead of tapping one at a
           time; how big each tap or hold-step is can be set per person in{' '}
           <T>App settings</T> &rarr; <T>Steppers</T>.
@@ -443,6 +466,10 @@ export default function HelpTab() {
           Log a warm-up like any other set, then tap its number under <T>This workout</T>. It turns into
           a <strong>W</strong>, and the sets after it count from 1. Tap the W to turn it back into a set. You can do it
           at any time, with no signal too, and in a past workout from <Jump to="history">History</Jump>.
+        </p>
+        <p>
+          In a routine&rsquo;s <T>Warm-up</T>, there is nothing to tap: every set you save there is a warm-up already,
+          and the next time you do it, it starts from the last one. Tap the W if one should count.
         </p>
         <p>
           A warm-up stays in your workout and your History, and its time and the day still count. It is
@@ -508,7 +535,8 @@ export default function HelpTab() {
           When you&rsquo;re done, tap <T>End workout</T> in that bar (just <T>End</T> on a phone). Huddle shows what the
           workout came to and asks whether to end it; tap <T>End workout</T> again to finish, or{' '}
           <T>Cancel</T> to keep going. Logging another set any time afterwards simply starts a new
-          one.
+          one. To do the same workout again another day, tap <T>End and save as a routine</T> (see{' '}
+          <Jump to="routines">Routines</Jump>).
         </p>
 
         <Note title="If you forget to end it">
@@ -645,6 +673,14 @@ export default function HelpTab() {
           the exercise or the account owner can do it. Everyone in the household sees the new picture.
           Built-in exercises keep their own drawing.
         </p>
+        <p>
+          It can have a <strong>how-to video</strong> too, from YouTube. In the same place, tap{' '}
+          <T>Add a how-to video</T>, paste the link, play it there to check it, then <T>Save</T>. Public and
+          unlisted videos work, and a link with a start time starts there. The account owner or a trusted member (on
+          Pro, you or an assistant) can add, change or remove it, and everyone who has the exercise sees it under{' '}
+          <T>How-to</T>. If the video is taken off YouTube, <T>How-to</T> goes away, and the exercise says so
+          there. That needs a connection as well.
+        </p>
 
         <Note title="You can't accidentally end up with two of the same thing">
           <p>
@@ -682,6 +718,14 @@ export default function HelpTab() {
           <T>&#8943;</T> menu (or its page) and tap <T>Edit</T>.
         </p>
         <p>
+          Or start from a workout you&rsquo;ve done. When you end one that didn&rsquo;t use a routine, tap{' '}
+          <T>End and save as a routine</T>. For an older one, open <T>History</T>, tap its <T>&#8943;</T>, then{' '}
+          <T>Save as a routine</T>. A new routine opens with the exercises in the order you did them and how
+          many sets of each, warm-ups not counted. As you do it, Log fills in what you lifted last time. Turn
+          on <T>Timed</T> and the weights from that workout come along as your targets. Change anything you
+          like, then tap <T>Save</T>.
+        </p>
+        <p>
           Saving needs a connection, but nothing is lost without one. What you&rsquo;ve built stays
           on this device, even through a reload, and the <T>Routines</T> tab shows it under{' '}
           <strong>Unsaved changes</strong> until you <T>Continue</T> and save it, or tap{' '}
@@ -699,18 +743,28 @@ export default function HelpTab() {
           shows the workout type tags, never your own. <ChipWait />
         </p>
 
+        <h3 className="help-h3">Warm-up and cool-down</h3>
+        <p>
+          A routine can start with a warm-up and end with a cool-down, timed or self-paced. You do each once, before
+          or after the workout. In the builder, tap <T>Add exercises</T> and choose <T>Warm-up</T> or{' '}
+          <T>Cool-down</T> at the top, or tap <T>More options</T> under the exercises. Drag an exercise past a heading
+          to move it. What you log in the warm-up is saved as warm-up sets, so it isn&rsquo;t counted in your records,
+          totals or Trends.
+        </p>
+
         <h3 className="help-h3">Targets</h3>
         <p>
           Targets are optional. Without them, the Log page fills in the weight and reps from last time.
           To add some, open an exercise in the builder and tap <T>Add</T> beside <T>Your targets</T>.
           Choose how many sets, and a weight, reps or both; a hold takes just sets. Turn on{' '}
+          <T>Rep range</T> to aim for 6 to 8 instead of one number, or{' '}
           <T>Different weight and reps each set</T> to give each set its own line. <T>Clear targets</T>{' '}
           takes them off again.
         </p>
         <p>
           When you do the routine, each set starts at its target. Leave the weight or reps blank and that
-          number comes from last time, as do any extra sets. Change a number and it stays changed until
-          you log it. The first card above the numbers shows the <strong>Target</strong>; swipe it for{' '}
+          number comes from last time. An extra set starts where your last target was. Change a number and it
+          stays changed until you log it. The first card above the numbers shows the <strong>Target</strong>; swipe it for{' '}
           <T>Last time</T>. Each exercise&rsquo;s picture shows its sets, <T>&times;3</T>, then{' '}
           <T>1/3</T>, then a check once they are all in. <T>Next</T> always works, however many you&rsquo;ve
           done.
@@ -720,20 +774,39 @@ export default function HelpTab() {
           more, such as <T>Try 162.5 lb</T>. Tap it and that becomes your target, with <T>Undo</T> beside it
           until you log a set. Leave it and nothing changes. The step is the one you chose in{' '}
           <T>App settings</T> &rarr; <T>Steppers</T>; when that is a lot for a light weight, it offers one
-          more rep. It never suggests going down, and says nothing after four weeks away. To turn it off, go
-          to <T>App settings</T> &rarr; <T>Suggested weights</T>. A trainer decides it for their clients, and
+          more rep. With a range of reps, it waits until every set reaches the top of it. It never suggests
+          going down, and says nothing after four weeks away. To turn it off, go to <T>App settings</T> &rarr; <T>Suggested weights</T>. A trainer decides it for their clients, and
           it starts off for them.
         </p>
         <p>
-          Targets belong to one person. Someone else in the same routine sets their own, from its{' '}
+          A <T>Step note</T> on an exercise, such as &ldquo;Slow on the way down&rdquo;, shows on the Log page
+          when you get to it, and everyone doing the routine sees it.
+        </p>
+        <p>
+          The sets and reps you plan are part of the routine. Anyone else doing it, on a family routine or a
+          copy they added from your link, sees them as their Target until they set reps of their own. Log still
+          starts at what they did last time, or at the planned reps the first time. Weights are never shared.
+        </p>
+        <p>
+          Targets you set belong to you alone. Someone else in the same routine sets their own, from its{' '}
           <T>&#8943;</T> menu, and never sees yours. <ChipWait />
+        </p>
+
+        <h3 className="help-h3">Step notes</h3>
+        <p>
+          A step note is a cue for one exercise in one routine, such as &ldquo;Slow on the way down&rdquo;. In the
+          builder, open the exercise and tap <T>Add</T> beside <T>Step note</T>. Everyone who does the routine sees
+          it at that exercise, in a timed routine and a self-paced one, and it goes along when you share a link.
+          To remind only yourself, use the exercise&rsquo;s own note instead.
         </p>
 
         <h3 className="help-h3">How to do a superset</h3>
         <p>
-          A superset is two exercises back to back, then a rest. A circuit is the same with more exercises. In the
-          builder, open the first exercise and tap <T>Superset with</T> the one after it, or tap{' '}
-          <T>More options</T> and <T>Superset/circuit</T>, then tick the exercises. The number at the top of the
+          A superset is two exercises back to back, then a rest. A circuit is the same with three or more, and Huddle
+          names yours by how many it has. In the
+          builder, tap <T>More options</T> and <T>Superset/circuit</T>. That puts an empty one in the workout: tap
+          its <T>Add exercises</T>, or drag in exercises you already have. If dragging is awkward, open the exercise and
+          tap <T>Superset/circuit</T> to say where it goes. The number at the top of the
           group is how many times you go around it, so three rounds is three sets of each. Tap the group&rsquo;s
           name to <T>Ungroup</T> it, or to give it a name of your own with the pencil beside its title.
         </p>
@@ -747,6 +820,15 @@ export default function HelpTab() {
         <p>
           To have Huddle time it for you, turn on <T>Timed</T> instead. See <strong>Timed routines</strong> below.
           Either way every set counts as usual, for records, volume and Trends.
+        </p>
+
+        <h3 className="help-h3">Replacing an exercise</h3>
+        <p>
+          To put a different exercise in a routine for good, open the old one in the builder and tap{' '}
+          <T>Replace</T>. The new one takes its place, in the same superset or circuit, with the same time, rest, note and
+          alternatives. Your sets and reps stay, but not the weight, and between a hold and reps only the sets
+          stay. In a Family routine, everyone else sets their own targets again. To change it for one day only,
+          use <T>Swap</T> while you do the routine, below.
         </p>
 
         <h3 className="help-h3">Alternatives</h3>
@@ -778,7 +860,7 @@ export default function HelpTab() {
           &ldquo;About 24 min &middot; Timed&rdquo;), and when you last did it. <T>Start</T> starts it right there. Tap
           anywhere else on the card to open its page, which lists every step (on a timed routine, by
           warm-up, workout and cool-down, with each step&rsquo;s time and rests), with your targets, and has <T>Start</T> and{' '}
-          <T>Edit</T> at the bottom, and <T>Share</T> at the top of your own routines. The card&rsquo;s <T>&#8943;</T> holds <T>Copy to&hellip;</T>,{' '}
+          <T>Edit</T> at the bottom, and <T>Share</T> at the top of your own routines. The <T>&#8943;</T> on the card, and at the top of the page, holds <T>Copy to&hellip;</T>,{' '}
           <T>Edit</T>, <T>View progress</T>, <T>Share&hellip;</T> on your own routines, and{' '}
           <T>Delete</T>. The page opens with no signal too, showing the routine as this device last saw
           it.
@@ -842,15 +924,18 @@ export default function HelpTab() {
           and its card is marked <strong>Shared</strong> while the link is on. The share sheet shows
           exactly what the link shows, step notes included, before you send it.{' '}
           <T>Copy link</T> copies it, and <T>Share</T> (on a phone) opens your phone&rsquo;s share sheet.
-          Anyone with the link sees the routine&rsquo;s name, what kind of workout it is, its exercises, their times and step notes,
+          Anyone with the link sees the routine&rsquo;s name, what kind of workout it is, its exercises, their sets, reps, times and step notes,
           and &ldquo;Shared by&rdquo; with your first name and last initial. Nothing else of yours: not
-          your history, your targets, your own tags or anyone else in your household. <ChipWait />
+          your history, your weights, your own tags or anyone else in your household. A link you made before
+          links showed sets and reps goes on without them; stop sharing and share again for one that does. <ChipWait />
         </p>
         <p>
           Someone without Huddle taps <T>Add this routine</T>, which signs them up and brings them back
           to it (someone who already has Huddle taps <T>Sign in</T> under it); then{' '}
-          <T>Add to routines</T> makes their own copy, marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
-          are used as they are, and any they don&rsquo;t are added for them. Their copy is theirs to
+          <T>Add to routines</T> makes their own copy (with more people in the account it says whose, like{' '}
+          <T>Add to Sam&rsquo;s routines</T>; pick someone else at the top to add it for them), marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
+          are used as they are, and any they don&rsquo;t are added for them, with the picture, muscles and how-to
+          video you gave them. Their copy is theirs to
           change; what they log is theirs too, and you never see it. Adding the same link again opens the
           copy they already have. Every plan can share and add.
         </p>
@@ -867,7 +952,8 @@ export default function HelpTab() {
           copy says so on its card and its page: &ldquo;Tom updated this routine&rdquo;. Tap{' '}
           <T>See what changed</T> for the list, then <T>Update my copy</T> or <T>Keep mine</T>. Nothing in
           your copy changes until you choose. Updating keeps your weights and reps on every exercise
-          that stays, and never touches workouts you&rsquo;ve logged. If you had changed your copy, the sheet
+          that stays, and never touches workouts you&rsquo;ve logged. A new how-to video, picture or muscles on an
+          exercise that came with it arrive the same way, unless you have changed that exercise yourself. If you had changed your copy, the sheet
           warns you first: updating replaces those changes, but keeps the name you gave it. Keep mine
           hides it until the next change. The card&rsquo;s <T>&#8943;</T> has <T>See original</T> while the
           original is still shared. <ChipWait />
@@ -878,7 +964,9 @@ export default function HelpTab() {
           When Huddle has routines to suggest, the <T>Routines</T> tab has a switch at the top:{' '}
           <T>My routines</T> and <T>Explore</T>. It opens on Explore while you have no routines of
           your own, and on My routines once you do. Tap one to see every step, then{' '}
-          <T>Add to routines</T> to make it your own, exactly like a shared link. One you&rsquo;ve already added says <strong>In your routines</strong>. Explore shows as this device last saw it when
+          <T>Add to routines</T> to make it your own, exactly like a shared link. Right after adding it, tap{' '}
+          <T>Share with family</T> on its page to put it on everyone&rsquo;s list; later that is the Family switch in{' '}
+          <T>Edit</T>. One you&rsquo;ve already added says <strong>In your routines</strong>. Explore shows as this device last saw it when
           there&rsquo;s no signal; adding one needs a connection.
         </p>
 
@@ -889,9 +977,9 @@ export default function HelpTab() {
             <T>{groupWord}</T> switch under its name: turn it on and the routine shows on everyone&rsquo;s{' '}
             <T>Routines</T> tab, at the top of each list, marked <strong>{groupWord}</strong>. Everyone can
             move it wherever they like in their own list with <T>Reorder routines</T>; that moves it for
-            nobody else. Whoever made it, the account holder and trusted members change its steps and
+            nobody else. Whoever made it, the account owner and trusted members change its steps and
             their order. Everyone else sees who manages it and can start it, but not change it. It stays when
-            whoever made it is removed, because it belongs to the account holder. Turning{' '}
+            whoever made it is removed, because it belongs to the account owner. Turning{' '}
             <T>{groupWord}</T> off makes it an ordinary routine of the person whose list you turned it off
             in.
           </p>
@@ -939,25 +1027,30 @@ export default function HelpTab() {
             steps&rdquo;.
           </p>
           <p>
-            <T>More options</T>, under the exercises, adds a <strong>warm-up</strong> or a <strong>cool-down</strong>{' '}
-            that plays once, before or after the workout. Drag a step past a heading to move it.
+            A warm-up and a cool-down play once, before and after the workout, however many rounds it has.
           </p>
           <p>
-            A workout can also have several <strong>circuits</strong>, each with its own exercises, rounds and rests,
-            such as three rounds of strength and then two of core. Tap <T>More options</T>, then{' '}
-            <T>Another circuit</T>, or open an exercise and tap <T>Start a new circuit here</T> to split the list. Tap a
-            circuit&rsquo;s name to rename it (the pencil beside its title), move it, duplicate it or remove it, and the line between two circuits
-            to rest there. Under <T>How it repeats</T>, <T>{ORDERS[0].label}</T> does every exercise once,
-            then goes around again, and <T>{ORDERS[1].label}</T> does all the sets of an exercise, then the next one.
+            To go around several exercises, tap <T>More options</T> and <T>Superset/circuit</T>. That puts an empty one in
+            the workout: tap its <T>Add exercises</T>, or drag in exercises you already have. Two exercises are a{' '}
+            <strong>superset</strong>, three or more a <strong>circuit</strong>. A workout can have several, each with its
+            own exercises, rounds and rests, such as three rounds of strength and then two of core: add another the same
+            way. Tap one&rsquo;s name to rename it (the pencil beside its title), move it, duplicate it or remove it, and
+            the line between two of them to rest there. <T>Ungroup</T>, in the same place, takes the group away and keeps
+            its exercises.
+          </p>
+          <p>
+            An exercise doesn&rsquo;t have to be in one. On its own it is a plain row, before, between or after them: drag it
+            there, open it and tap <T>Superset/circuit</T>, or tap <T>Add exercises</T> under the last one. Open it to
+            do it for several <T>Sets</T>, with a rest between them: all its sets, then the next exercise.
           </p>
           <p>
             Each step also has your own targets: the weight and reps you&rsquo;re aiming for (just a weight, on
             a timed exercise you hold a weight for). On a family routine everyone sets their own, and whoever
-            manages it sets the times. With no targets of your own you see a dash, never anyone else&rsquo;s
-            numbers.
+            manages it sets the times. With no reps of your own you see the ones planned in the routine, or a dash
+            where none are, and never anyone else&rsquo;s weight. You can add the reps you did in the review.
           </p>
           <p>
-            Going heavier as you go? In a circuit with two or more rounds, open a step and turn on{' '}
+            Going heavier as you go? In a superset or circuit with two or more rounds, open a step and turn on{' '}
             <T>Different weight and reps each round</T>. Each round gets its own line, and the player shows the right
             one when you get there. Turn it off and every round uses round 1&rsquo;s numbers.
           </p>
@@ -977,7 +1070,17 @@ export default function HelpTab() {
             pauses it. If a Countdown has no time, starting asks once first and runs that step as Until done.
           </p>
           <p>
-            The bar at the top shows the warm-up, each round (or each circuit, when there are several) and the
+            Rather listen than look? Turn on <T>Voice cues</T>, in <T>App settings</T> or by tapping{' '}
+            <T>Routine</T> at the top of the player. Turn it off in either place, at any time. As each rest starts,
+            Huddle says what&rsquo;s next in this device&rsquo;s own voice, and only on this device. With no rest in
+            between, it tells you 10 seconds before the change if the step is 30 seconds or longer, and again as the
+            exercise starts. Self-paced routines have no voice cues.{' '}
+            {isNativeApp()
+              ? 'On a locked iPhone, the alert for each step says it instead of beeping, so allow notifications for Huddle. Silent mode keeps both quiet. With an Apple Watch on, iOS sends those alerts to your wrist and a locked iPhone stays quiet.'
+              : 'In a browser, it speaks only while Huddle is open on screen, not with the screen locked. An iPhone\u2019s browser turns your music down for a moment while it talks.'}
+          </p>
+          <p>
+            The bar at the top shows the warm-up, each round (or each superset and circuit, when there are several) and the
             cool-down, filling as you go, with your time so far and what&rsquo;s left. Above it is where you are, such as{' '}
             &ldquo;Circuit 1 &middot; Round 2 of 3&rdquo;. Tap it to see the whole routine; it&rsquo;s there to read, so use{' '}
             <T>Skip</T> or <T>Back</T> to move. When the workout repeats, each picture there counts the rounds
@@ -1078,10 +1181,18 @@ export default function HelpTab() {
             Countdown you skipped, or any step left in its first 5 seconds, counts as skipped). Tap a line to change it: the weight
             (or one for each round, with <T>Different weight each round</T>), each round&rsquo;s reps or time, which rounds you did, or not to save it at all. If you did another exercise, tap <T>Swap</T> in there and
             say which, for every round or just some, and turn on <T>Keep for next time</T> to do it from now on. Together, each
-            person has a tab. A number nobody knows is an empty box with <strong>Add</strong> beside it; type it in if
-            you know it, or leave it: it still saves as done, with that number not recorded. Tap{' '}
+            person has a tab. Where nobody counted reps, the line shows the time instead, and <T>Add reps</T> is there if
+            you did. A weight nobody knows is an empty box with <strong>Add</strong> beside it; type it in if you know it,
+            or leave it: it still saves as done, with that number not recorded. Tap{' '}
             <T>Save</T> (<T>Save all</T> together) to save everyone&rsquo;s. A set you logged on the Log page
             during the routine shows as saved and is never logged twice.
+          </p>
+          <p>
+            <T>Remember these weights</T> keeps the weights you used for the next time you do this routine; the reps
+            are asked each time. They stay this routine&rsquo;s own: what you lift outside it doesn&rsquo;t change
+            them, and every set counts in your History and records either way. If a weight was easy, or you&rsquo;ve
+            lately done 12 reps with more on your own, the review offers one small step up, like{' '}
+            <T>Try 27.5 lb next time</T>. Tap it to take it, or leave it.
           </p>
           <p>
             Every step saves its time. A set with no weight or no reps recorded still counts as a set and a
@@ -1153,6 +1264,8 @@ export default function HelpTab() {
           your workout too, it&rsquo;s saved to History. This works the same with no signal: the routine
           is counted once its sets sync.
         </p>
+
+        {hasEarlyAccess(auth?.account, EARLY_ACCESS.PROGRAMS) ? <ProgramsHelp /> : null}
 
         <h3 className="help-h3">How often, and how it&rsquo;s going</h3>
         <p>
@@ -1273,8 +1386,9 @@ export default function HelpTab() {
           </li>
           <li><strong>Tag chips</strong> narrow the list to a category you&rsquo;ve defined.</li>
           <li>
-            <strong>Tap an exercise name</strong> inside a workout to choose whether to filter
-            down to just that exercise or open its page in Trends.
+            <strong>Tap an exercise name</strong> inside a workout to open its page, reading that
+            workout. Its recent workouts are there too, with <T>All workouts</T> below them for only the
+            ones it was in, and Back returns you to where you were.
           </li>
         </ul>
 
@@ -1369,7 +1483,7 @@ export default function HelpTab() {
         <p>
           The round button beside the search sorts the board: <strong>Most recent</strong> (the default: what got better
           lately), <strong>Name A&ndash;Z</strong>, or best-first on whichever record you picked.
-          Tap a row and you can jump to that exercise in History or to its page in Trends.
+          Tap a row to open that exercise&rsquo;s page: its chart, its records and its history.
           The same search and tag filters from History work here too.
         </p>
 
@@ -1443,16 +1557,16 @@ export default function HelpTab() {
           you&rsquo;ve come. It draws from your History, so on the Free plan it covers the last 90 days.
         </p>
         <p>
-          The <strong>very first set you log of an exercise</strong> is your starting mark, not a
-          record &mdash; there&rsquo;s nothing to beat yet. Instead of &ldquo;New PR!&rdquo; it gets a
-          quieter card (&ldquo;First Bench Press&rdquo;) with no confetti. It still shows in History
-          as your best, because it is. Any set after it that beats it is a new PR, even later in the
-          same workout.
+          Your <strong>very first set in Huddle</strong> gets a card of its own, to say you&rsquo;ve
+          begun. After that, the <strong>first workout you do an exercise in</strong> sets your
+          starting marks, so it stays quiet: when a set beats the ones before it, a line above the button says{' '}
+          <strong>Best so far today</strong> instead. Your best still shows on the exercise and in
+          History, and from the next workout on, beating it is a new PR.
         </p>
         <p>
-          The quieter card only shows when Huddle can check with the server that you really
-          haven&rsquo;t logged that exercise before. With no signal it can&rsquo;t check, so a first
-          set gets the full &ldquo;New PR!&rdquo; instead &mdash; it would rather celebrate twice than
+          Huddle stays quiet only once it has checked with the server that you really
+          haven&rsquo;t done that exercise before. With no signal it can&rsquo;t check, so a set that
+          might be a record gets the full &ldquo;New PR!&rdquo; &mdash; it would rather celebrate twice than
           miss a real record.
         </p>
         <p>
@@ -1618,7 +1732,7 @@ export default function HelpTab() {
 
         <h3 className="help-h3">An exercise&rsquo;s own page</h3>
         <p>
-          Tap an exercise anywhere on Trends, or <T>View progress</T> in PRs or History, for its whole story: a
+          Tap an exercise anywhere on Trends, PRs or History for its whole story: a
           chart, its records and the way to its history. Tap or slide along the chart to read any workout, with
           the note you left on that exercise that day, and <T>See workout</T> opens it. Tap the name to switch to
           another exercise.
@@ -1667,10 +1781,54 @@ export default function HelpTab() {
           </ul>
         </Note>
         <p>
-          Below the chart are this exercise&rsquo;s records: <T>all time</T>, or on Free from
+          Below the chart are its last three workouts, set by set; tap one to open it, or <T>All workouts</T> for every
+          one it appears in, filtered for you in History. While you&rsquo;re logging, <T>Progress &amp; history</T> at the
+          top of an exercise opens this page, and <T>Back to logging</T> takes you back to your set.
+        </p>
+        <p>
+          Then come this exercise&rsquo;s records: <T>all time</T>, or on Free from
           the last 90 days. Tap one to open the workout it was set in. A lift you have done for at least three
           different rep counts also shows your <T>Best at each rep count</T>, for when you are choosing a weight.
-          And <T>Exercise history</T> jumps to every workout it appears in, filtered for you in History.
+        </p>
+      </Section>
+
+      <Section id="family" title="Family">
+        <p className="help-lede">
+          One page for what your household has done: the time you&rsquo;ve trained together, everyone&rsquo;s week,
+          how far each person has come, and a journal of the days. It&rsquo;s first in the account menu, for a
+          household of two or more.
+        </p>
+        <ul>
+          <li>
+            <strong>Time together</strong> counts a workout when a routine was started for more than one of you
+            (<a href="#routines">Who&rsquo;s doing this?</a>). Two people logging on their own at the same time
+            aren&rsquo;t counted. A workout&rsquo;s time is counted once, however many of you were in it, and the
+            bars are the last 12 months.
+          </li>
+          <li>
+            <strong>This week</strong> has a mark for each day a person trained, in their own color, and a soft
+            shape around the people who trained together. The arrows go back a week at a time.
+          </li>
+          <li>
+            <strong>Since they started</strong> gives each person one line: the exercise they have come back to
+            most, from their first weight to their best. Someone with nothing that has gone up yet has no line.
+          </li>
+          <li>
+            <strong>Day by day</strong> lists the workouts, with new PRs and first times under the workout they
+            happened in, your 10th, 25th, 50th and 100th workout together, and what you did a year ago today.
+            Tap a row to open that workout in that person&rsquo;s History.
+          </li>
+        </ul>
+        <p>
+          Nobody is ranked: people stay in the household&rsquo;s order, and a PR is against that person&rsquo;s own
+          best. Body weight, check-ins and notes never show here. Anyone whose login can see the whole household
+          sees the same page. A trainer&rsquo;s account doesn&rsquo;t have it.
+        </p>
+        <p>
+          On <T>Free</T> the page covers the last 90 days, like History. Once a household has more saved than
+          that, first times, milestones and a year ago are left out, because the page can&rsquo;t see far enough
+          back to be sure of them. It works with no signal once each person&rsquo;s workouts have loaded on this
+          device.
         </p>
       </Section>
 
@@ -1704,11 +1862,14 @@ export default function HelpTab() {
         </p>
         <p>
           Every exercise in Huddle&rsquo;s library also has a how-to video: the <T>How-to</T> button
-          beside <T>Note</T>. Tap it and the video opens on its own. When an exercise has no video (one
-          you added yourself, or one whose video was taken off YouTube), there&rsquo;s no{' '}
+          beside <T>Note</T>. Tap it and the video opens on its own. You can{' '}
+          <a href="#own" className="help-inline-link">add one to your own exercises</a>. When an exercise has no
+          video, or its video was taken off YouTube, there&rsquo;s no{' '}
           <T>How-to</T> button, unless it has a bar to load. Nothing downloads until you
           press play, and it starts with the sound off. Use the player&rsquo;s own controls to turn it
-          up or go full screen. The video needs a connection; the muscles beside it don&rsquo;t.
+          up or go full screen. The video needs a connection; the muscles beside it don&rsquo;t. Under a video that
+          came with a routine someone shared, <T>Report this video</T> tells us about one that shouldn&rsquo;t be
+          there.
         </p>
         <h3>Which plates go on the bar</h3>
         <p>
@@ -1741,7 +1902,7 @@ export default function HelpTab() {
           You can look before you choose. When you search for an exercise, on Log or while building a
           routine, each result shows a drawing of the exercise and the muscles it mainly works, and
           the <T>i</T> button at the end shows its muscles and video without picking it. On History
-          and PRs, tap an exercise and choose <T>About this exercise</T>.
+          and PRs, tap an exercise, then <T>Muscles and video</T> on its page.
         </p>
         <p>
           Exercises you or your household added show the picture chosen for them, or a dumbbell if
@@ -1797,7 +1958,7 @@ export default function HelpTab() {
         <ul>
           <li>
             <strong>Turn it on</strong> in <T>App settings</T> &rarr; <T>Body weight</T>, for each person 18 or
-            older. Someone with their own login can&rsquo;t turn it on for themselves: the account holder, somebody
+            older. Someone with their own login can&rsquo;t turn it on for themselves: the account owner, somebody
             they trust or a trainer does. The page is then in the account menu, under your name.
           </li>
           <li>
@@ -1806,7 +1967,7 @@ export default function HelpTab() {
             <ChipGo short />
           </li>
           <li>
-            <strong>Who can see it:</strong> you, and anyone who logs for you, such as the account holder or
+            <strong>Who can see it:</strong> you, and anyone who logs for you, such as the account owner or
             your trainer. The rest of the household can&rsquo;t, and connected AI apps can&rsquo;t read it.
           </li>
           <li>
@@ -1838,6 +1999,7 @@ export default function HelpTab() {
             ],
             ['Offline mode', 'Pins the app offline on this device.'],
             ['Rest timer', 'An on/off switch per person, all on one screen.'],
+            ['Voice cues', 'Says what\u2019s next aloud during timed routines. For this device only, and off to start.'],
             ['Steppers', 'How far one tap of −/+ moves weight and time, per person.'],
             ['Suggested weights', 'Whether Log offers a little more after you hit a target, per person. A trainer decides it for each client.'],
             ['Your plates', 'The plates you own, for the drawing in How-to. Only the account owner can change it.'],
@@ -2035,7 +2197,7 @@ export default function HelpTab() {
           there is no CHANGE_ANY_PASSWORD permission and no screen anywhere that sets somebody
           else's password. If that ever changes, all four change in the same commit
           (.claude/rules/member-access.md). */}
-      <Section id="visibility" title="What the account holder can see">
+      <Section id="visibility" title="What the account owner can see">
         <p className="help-lede">
           If somebody gave you a login on their account &mdash; a parent, or a trainer &mdash; this
           is exactly what they can and cannot do. It is short on purpose.
@@ -2056,7 +2218,7 @@ export default function HelpTab() {
         <Note title="They cannot see or set your password">
           <p>
             There is no screen anywhere in Huddle that lets one person set another&rsquo;s
-            password &mdash; not the account holder, not us. If you forget it, you reset it
+            password &mdash; not the account owner, not us. If you forget it, you reset it
             yourself from the sign-in screen using your own email.
           </p>
           <p>
@@ -2083,7 +2245,7 @@ export default function HelpTab() {
           <p>
             On a family account, everyone on it can see everyone else. On a trainer&rsquo;s account
             it usually works the other way: each client sees only their own training, and only the
-            trainer and their assistants see everyone. The account holder chooses which, for the
+            trainer and their assistants see everyone. The account owner chooses which, for the
             whole account.
           </p>
         </Note>
@@ -2425,8 +2587,8 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Who you can share</h3>
         <p>
-          The people you log workouts for. The account holder can share anyone, a trusted login
-          anyone but the account holder, and anyone else only themselves. On Pro, an AI app reads only
+          The people you log workouts for. The account owner can share anyone, a trusted login
+          anyone but the account owner, and anyone else only themselves. On Pro, an AI app reads only
           your own training. Anyone who is included sees it in their own <T>App settings</T>.
         </p>
 
@@ -2434,7 +2596,7 @@ export default function HelpTab() {
         <p>
           <T>App settings</T> &rarr; <T>Connected AI apps</T> lists each connection, whose training
           it reads and how much it has been used. <T>Disconnect</T> ends it straight away. The
-          account holder sees every connection in the household and can disconnect any of them.
+          account owner sees every connection in the household and can disconnect any of them.
           Changing your password ends your connections too. If the household leaves Plus, its
           connections pause, and they work again when Plus comes back.
         </p>
@@ -2815,6 +2977,70 @@ function Jump({ to, children }) {
 
 // `short` is for table cells, where the column header already says "Offline?" and the full
 // sentence would wrap every row.
+// Programs, for the households that have them (EARLY_ACCESS.PROGRAMS).
+function ProgramsHelp() {
+  return (
+    <>
+      <h3 className="help-h3">Programs</h3>
+      <p>
+        A program is routines over several weeks, in order. On the <T>Routines</T> tab tap <T>New routine</T>, then{' '}
+        <T>Program</T>. Name it, tap <T>Add workouts</T> to choose each week&rsquo;s routines, and <T>Add a week</T> for the
+        next. <T>Do it all</T> repeats the whole thing: two weeks, three times, is six weeks. The routines stay your own, so
+        changing one changes it everywhere it comes up. <ChipWait />
+      </p>
+      <p>
+        A week can have a name and a short note, such as &ldquo;Easy week&rdquo;: tap <T>&#8943;</T> beside it. In a long
+        program note, what you write after an empty line waits behind <T>More</T>. To go lighter or heavier in one week
+        only, tap a workout there and then <T>Targets for week 4</T>. Exercises you leave alone keep the routine&rsquo;s usual targets, and other weeks don&rsquo;t change. Whoever else does the program
+        sees that week&rsquo;s sets and reps too, never your weights.
+      </p>
+      <p>
+        <T>Start program</T> asks who&rsquo;s doing it and which week to start at. Everyone keeps their own place.{' '}
+        <strong>Training days</strong> are optional: with them, Huddle says which day the next workout falls on and about when
+        you&rsquo;ll finish. Nothing is ever late. Miss a day and the workout moves to your next one, so &ldquo;Week 2&rdquo;
+        can take longer than a week.
+      </p>
+      <p>
+        Your next workout is the first card on the <T>Log</T> tab, and <T>Start</T> works on any day. It counts once
+        you&rsquo;ve logged something in it. On the program&rsquo;s page, tap a workout to do it early, <T>Mark as done</T>,{' '}
+        <T>Skip it</T>, or <T>Swap for another routine</T>, just this time or every time. <T>&#8943;</T> holds{' '}
+        <T>Repeat week</T>, <T>Go to another week</T> and <T>Start over</T>. What you logged stays in History whatever you
+        do there. <ChipGo />
+      </p>
+      <p>
+        You do one program at a time. Starting another, or <T>Stop this program</T>, keeps your place in case you come back.
+        A routine that is your next workout counts wherever you start it, the <T>Routines</T> tab included. At any other time
+        it&rsquo;s an ordinary workout. Doing one together counts for everyone whose next workout it is.
+      </p>
+      <p>
+        <strong>How it&rsquo;s going:</strong> tap a workout you&rsquo;ve finished to see the sets you did that day. Once you&rsquo;ve done an exercise twice in the program, the program&rsquo;s page lists it under{' '}
+        <T>Since week 1</T>: your best set the first time against your best since, so an easy week never looks like a step
+        back. Only the program&rsquo;s own workouts count. <T>Trends</T> has the program under its chart, and{' '}
+        <T>History</T> names the program and the week under each workout&rsquo;s routine, as they were that day. Workouts
+        from before this was added don&rsquo;t say. <ChipGo />
+      </p>
+      <p>
+        A routine that&rsquo;s in a program can&rsquo;t be deleted, even once you&rsquo;ve finished the program. <T>Delete</T> says
+        which program it&rsquo;s in and takes you there: take the routine out of it first. <ChipWait />
+      </p>
+      {/* App-only copy: the device holds the reminders itself, and a browser can't (ProgramReminders.jsx). */}
+      {isNativeApp() ? (
+        <p>
+          <strong>Reminders:</strong> on the program&rsquo;s page tap <T>&#8943;</T> &rarr; <T>Training days</T>, turn on{' '}
+          <T>Remind me</T> and pick a time. They&rsquo;re off until you do, and only for the device you turn them on. Each
+          names your next workout as this device last knew it. After two weeks without opening Huddle, they stop.
+        </p>
+      ) : null}
+      <p>
+        <T>Share</T> on the <T>&#8943;</T> makes a link, as for a routine. Whoever opens it sees every week and every workout, and{' '}
+        <T>Start this program</T> makes their own copy with its routines inside it. Your weights, dates and photos are never
+        in it. If the original changes, the copy&rsquo;s page says so and nothing changes until they tap{' '}
+        <T>See what changed</T> and update: what they&rsquo;ve done stays done. <ChipWait />
+      </p>
+    </>
+  );
+}
+
 function ChipGo({ short = false }) {
   return <span className="help-chip help-chip-go">{short ? 'Yes' : 'Works offline'}</span>;
 }

@@ -207,8 +207,8 @@ export function prefillWithTarget(usual, target, defaultUnit) {
   return {
     ...usual, // a run's distance, which has no target
     weight: target.targetWeight != null ? convertWeight(Number(target.targetWeight), target.targetUnit || 'lb', defaultUnit) : weight,
-    reps: target.targetReps ?? reps,
-    durationSeconds,
+    reps: target.targetReps ?? reps, // a range opens at its lower end
+    durationSeconds: target.targetSeconds ?? durationSeconds,
   };
 }
 
@@ -217,6 +217,12 @@ export function prefillWithTarget(usual, target, defaultUnit) {
 // in still counts as a workout, and its time as time. Mirrors SetMeasures.java#isWorkingSet.
 export function isWorkingSet(set) {
   return set != null && set.warmup !== true;
+}
+
+// Only the warm-ups of these sets, unmarked: for a step in a routine's warm-up, where they are the sets to
+// start from (computePrefillDraft).
+export function warmupsAsSets(sets) {
+  return (sets ?? []).filter((set) => !isWorkingSet(set)).map((set) => ({ ...set, warmup: false }));
 }
 
 // Whether a set has a number to show or start from: its time, its reps, or a load. One saved with none of

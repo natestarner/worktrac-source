@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import phoneScreen from '../../assets/device-iphone.jpg';
+import logoLight from '../../assets/huddle-lockup-horizontal-onlight.svg';
+import logoDark from '../../assets/huddle-lockup-horizontal-ondark.svg';
 
 // What stands beside the form on the signed-out screens: the mark's circles, the website's line and Huddle on
 // a phone at the website's angle (index.css, .auth-scene). From 900px it is the left half of the page; on an
@@ -13,14 +15,23 @@ import phoneScreen from '../../assets/device-iphone.jpg';
 // (Nate, 2026-12-26). e2e/tools/marketing-demo-shots.mjs saves both and scripts/check-marketing.sh fails
 // when they differ.
 //
+// `withLogo` puts a small Huddle above the line. Only the welcome screen on a phone shows it, where the scene
+// IS the page (index.css, .auth-page--welcome); everywhere else the form has its own.
+//
 // To show a photo or a short video here one day, replace <PhonePicture /> alone.
-export default function AuthScene() {
+export default function AuthScene({ withLogo = false }) {
   return (
     <div className="auth-scene" aria-hidden="true">
       <span className="auth-orb auth-orb--orange" />
       <span className="auth-orb auth-orb--amber" />
       <span className="auth-orb auth-orb--rust" />
       <div className="auth-scene-content">
+        {withLogo && (
+          <picture className="auth-scene-logo">
+            <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
+            <img src={logoLight} alt="" />
+          </picture>
+        )}
         <p className="auth-scene-line">
           One screen, <em>everyone’s</em> workout.
         </p>

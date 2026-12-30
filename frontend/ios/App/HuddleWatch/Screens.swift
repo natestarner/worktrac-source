@@ -56,6 +56,7 @@ struct RootView: View {
     /// Not observed: with every heartbeat the whole stack, Back included, would be made again under a finger.
     private let health = HealthWorkout.shared
     @StateObject private var nav = Nav()
+    @ObservedObject private var opening = Opening.shared
     @State private var finished: Finished?
 
     /// What the finish screen says, taken the moment before the workout goes.
@@ -68,6 +69,8 @@ struct RootView: View {
         Group {
             if let finished = finished {
                 NavigationStack { SummaryView(finished: finished) { self.finished = nil } }
+            } else if WatchWorkout.waitsForPlan(openedAt: opening.since, now: Date().timeIntervalSince1970 * 1000, training: workoutKey != nil) {
+                WaitingForPlan()
             } else if phone.workout.people.isEmpty {
                 ConnectView()
             } else {
@@ -81,7 +84,7 @@ struct RootView: View {
         // Started, ended or changed to someone else, here or on the iPhone.
         .onChange(of: workoutKey, initial: true) { _, key in
             nav.forgetNumbers()
-            if key == nil { nav.path = [] } else { nav.open() }
+            if key == nil { nav.path = [] } else { nav.open(); opening.over() }
         }
         .onChange(of: person.map { phone.workout.spot($0.id) }) { nav.forgetNumbers() }
         // In the middle of a workout, and only once the exercise is there to go back to.
@@ -154,9 +157,8 @@ struct RootView: View {
                 health.follow(phone.workout)
             }
         case .deleteSet(let set):
-            let sets = phone.workout.step(person.id).map { phone.workout.today(person.id, $0.exerciseId) } ?? []
-            let number = sets.firstIndex(of: set).map { "set \($0 + 1)" } ?? "this set"
-            AskView(title: "Delete \(number)?", yes: "Delete", no: "Keep it", isLoss: true) { delete(set, person) }
+            let name = phone.workout.step(person.id).map { phone.workout.name(of: set, person.id, $0.exerciseId).lowercased() } ?? "this set"
+            AskView(title: "Delete \(name)?", yes: "Delete", no: "Keep it", isLoss: true) { delete(set, person) }
         }
     }
 
@@ -277,6 +279,13 @@ struct ConnectView: View {
     }
 }
 
+/// Opened by the iPhone for a workout whose plan is still on its way: a moment, with nothing to read or tap.
+struct WaitingForPlan: View {
+    var body: some View {
+        ProgressView().tint(Color.muted)
+    }
+}
+
 /// The workout they are in, or one exercise on its own, then their routines, or with none the exercises they do.
 struct StartView: View {
     @EnvironmentObject private var phone: PhoneLink
@@ -343,7 +352,12 @@ struct StartView: View {
         } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(routine.name).font(.headline).lineLimit(2)
-                Text(Self.detail(routine)).font(.footnote).foregroundStyle(Color.muted).lineLimit(1)
+                if let program = routine.nextIn {
+                    // While a workout runs, "Now" is the one line in color.
+                    Text("Next in \(program)").font(.footnote).foregroundStyle(training ? Color.muted : Color.ready).lineLimit(2)
+                } else {
+                    Text(Self.detail(routine)).font(.footnote).foregroundStyle(Color.muted).lineLimit(1)
+                }
             }
         }
         .buttonStyle(Card())
@@ -465,8 +479,9 @@ struct SummaryView: View {
 
 /// The one card at the end of a workout, timed or not. All of it shows at once, down to the button.
 struct FinishCard<Actions: View>: View {
+    var title = "Nice work"
     let seconds: Int
-    let line: String
+    let line: String?
     let beats: Int?
     @ViewBuilder let actions: () -> Actions
     @State private var shown = 0
@@ -484,14 +499,14 @@ struct FinishCard<Actions: View>: View {
 
     private var card: some View {
         VStack(spacing: 3) {
-            Text("Nice work").font(.headline).foregroundStyle(Color.title).accessibilityAddTraits(.isHeader)
+            Text(title).font(.headline).foregroundStyle(Color.title).accessibilityAddTraits(.isHeader)
             Text(Say.clock(shown))
                 .font(.system(size: Fit.isSmall ? 36 : 42, weight: .bold, design: .rounded).monospacedDigit())
                 .contentTransition(.numericText(value: Double(shown)))
                 .minimumScaleFactor(0.6)
                 .padding(.vertical, -4)
                 .accessibilityLabel("Time \(Say.clock(seconds))")
-            Text(line).font(.footnote).foregroundStyle(Color.muted)
+            if let line = line { Text(line).font(.footnote).foregroundStyle(Color.muted) }
             if let beats = beats {
                 Label { Text("\(beats) average") } icon: { Image(systemName: "heart.fill").foregroundStyle(Color.heart) }
                     .labelStyle(Tight())

@@ -3,16 +3,18 @@ import { registerHousehold, setEarlyAccess } from './support/auth';
 import { openBodyWeight, turnOnBodyWeight } from './support/bodyWeight';
 import {
   addedWeightField,
+  addEmptyCircuit,
   addExercisesToRoutine,
   backToPicker,
   dismissPrCelebration,
+  dragIntoCircuit,
   logSetButton,
   pickExercise,
   routineBuilder,
   setHoldSeconds,
   startNewRoutine,
 } from './support/exercises';
-import { waitForOutboxDrain, watchWrites } from './support/offline';
+import { waitForOutboxDrain } from './support/offline';
 
 // What was keyed is what the server holds (Nate, 2026-12-27). number-boxes.spec.ts compares each box with the
 // request it sends; this reads the numbers back from the server once everything has synced, in kilos and
@@ -31,7 +33,6 @@ async function type(box: Locator, text: string) {
 
 // Puts the household in this unit, and answers a reader of what the server holds.
 async function household(page: Page, unit: 'lb' | 'kg') {
-  watchWrites(page);
   const { apiUrl } = await (await page.request.get('/config.json')).json();
   const token = await page.evaluate(() => localStorage.getItem('workout-tracker-token'));
   const headers = { Authorization: `Bearer ${token}` };
@@ -205,7 +206,9 @@ for (const unit of ['lb', 'kg'] as const) {
       const server = await household(page, unit);
       await page.reload();
       const builder = await newRoutine(page, 'Zorp Rounds', [BENCH, 'Plank'], { timed: true });
-      await builder.getByRole('button', { name: 'More rounds' }).click();
+      await addEmptyCircuit(page);
+      await dragIntoCircuit(page, BENCH, 'Plank');
+      await builder.getByRole('button', { name: 'Fewer rounds' }).click();
       const bench = await openStep(page, BENCH);
       await bench.getByRole('button', { name: /^Add your targets/ }).click();
       await bench.getByRole('switch', { name: 'Different weight and reps each round' }).check();

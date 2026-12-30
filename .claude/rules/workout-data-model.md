@@ -55,9 +55,13 @@ stricter**; don't align the two.
 - **Counts as a workout, a day and active time, and as nothing else**: not a set, reps, volume, a record, a
   target, a suggestion or a prefill. One predicate: `SetMeasures#isWorkingSet` / `formulas.js#isWorkingSet`.
   Anything new that counts or ranks sets asks it.
-- Set only by an edit. **Absent on an edit keeps the mark**, `false` takes it off: older apps and the Watch
-  don't know of it.
-- Not part of a set's import identity. Huddle never marks a set, or moves a step, by itself.
+- Set by an edit, **and on every set logged at a step in a routine's warm-up** (Nate, 2026-12-28): the app shows it at
+  the tap, and `RoutineRunService#attach` reads it off the step for a Watch or an app that doesn't say. Not a
+  cool-down's, not one opened from the exercise list, and never a set saved before. Nothing else marks a set by itself.
+- **Absent on an edit keeps the mark**, `false` takes it off: older apps and the Watch don't know of it.
+- At a warm-up step the warm-ups do the step (`routineProgress.js#countsAt`) and are what the next one starts from
+  (`exerciseSummaryFromHistory.js#lastWarmup`).
+- Not part of a set's import identity. Huddle never moves a step by itself.
 
 ## A workout's time zone (`workout_sessions.time_zone`)
 
@@ -107,6 +111,10 @@ insert.** Mirrored by `utils/exerciseDuplicates.js`.
   (`WorkoutSessionService#sessionForRoutineSet`): the run's workout if within AUTOCLOSE; else the live
   one unless the set is from before it began; else a new one at the set's time. A run's set outside
   that window stays outside the run. `TimedRoutineSaveTest` pins each branch.
+- **A workout that a TIMED routine's set opens starts at the routine's start**, which the set names
+  (`startOfNew`): the Watch sends no start, and its workouts were saved short. Only a start before the set,
+  within AUTOCLOSE of it and after the workout before it. A workout that exists never moves, and a
+  self-paced routine's still starts at its first set.
 - **`routineRun` on a set can never refuse the set**: drop the bad part, keep the set. Live sets only.
 - **Set columns, each with one meaning:** `elapsed_seconds` (time a REP step took, never a hold's),
   `clock_timed` (a Countdown ended the hold; ranks normally), `weight_not_recorded` and

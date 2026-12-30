@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import TagsRow, { TagsSheet, hasOwnTags, tagsLine } from './TagsRow';
-import TargetField from './TargetField';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -23,28 +22,32 @@ import { accountVocab } from '../../utils/accountVocab';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
 import { exerciseMuscles, muscleName } from '../../utils/muscles';
 import { formatRestTime } from '../../utils/datetime';
-import { loadTypeOf, weightLabel } from '../../utils/exerciseLoad';
 import {
+  CIRCUIT_ROUNDS_MAX,
   COUNTDOWN,
+  COUNTDOWN_SECONDS,
   MAIN,
   SECTION_NAMES,
-  SETS_MAX,
   STEP_NOTE_MAX,
+  SUPERSET_OR_CIRCUIT,
   UNTIL_DONE,
   countsSets,
   groupsOf,
-  hasCircuits,
   hasSections,
+  holdSeconds,
+  isTimeExercise,
+  namesSections,
   needsTime,
+  ownSets,
   repeatsText,
+  restAfterCircuit,
+  restText,
+  roundRestOf,
   roundsAt,
   roundsOf,
   routineTotalLines,
-  setCountOf,
   stepSummary,
-  stepTarget,
   stepTargetText,
-  targetFieldsFor,
   withStepDefaults,
 } from '../../utils/timedSteps';
 import BackLink from '../shared/BackLink';
@@ -58,48 +61,56 @@ import SegmentedToggle from '../shared/SegmentedToggle';
 import Skeleton from '../shared/Skeleton';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
 import Modal from '../shared/Modal';
-import { IconChevronRight, IconGripVertical, IconInfo, IconMinus, IconPlus } from '../shared/icons';
-import { RoundHeadings, RoundLine, RoundSwitch } from './RoundLines';
+import { POINTER_SENSOR_OPTIONS, dragInstructions } from '../shared/dragRows';
+import { OtherExercises } from '../swap/ExerciseOptions';
+import { IconCheck, IconChevronRight, IconGripVertical, IconInfo, IconMinus, IconPlus, IconSwap } from '../shared/icons';
 import { StepSheetHead } from './RoutineParts';
-import { SelfPacedBoxes, TimedBoxes, boxOf, unusedExtras } from './BuilderBoxes';
+import { EMPTY_CIRCUIT, SelfPacedBoxes, TimedBoxes, boxOf, droppedBetween, nextName, titleOf, unusedExtras } from './BuilderBoxes';
 import CircuitSheet, { CircuitTimeSheet } from './CircuitSheet';
 import MoreOptions from './MoreOptions';
 import SettingButton, { AddRow } from './SettingButton';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import StepAlternatives from './StepAlternatives';
+import { SetTargets, TimedTargets } from './StepTargets';
 import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
-import RoutineExercisePicker, { NEW_CIRCUIT } from './RoutineExercisePicker';
+import { addWorkouts, carryReplaced } from '../programs/programDraft';
+import RoutineExercisePicker from './RoutineExercisePicker';
+import { duplicateRow, moveRow, moveRowBetween, moveRowByOne, placeRow, removeRow, setRowSets, ungroupCircuit } from './draftItems';
 import {
+  NEW_CIRCUIT,
+  OWN,
   addCircuit,
+  dropEmptyCircuit,
   duplicateCircuit,
+  endOf,
+  groupsWithEmpty,
   moveCircuit,
-  nextToPair,
-  pairWithNext,
   plainEnd,
   putBack,
   removeCircuit,
   rowsInCircuit,
   sameBox,
   setCircuit,
+  setEmptyCircuit,
   setEvery,
-  splitCircuit,
-  ungroupCircuit,
+  startCircuit,
+  withoutEmpty,
 } from './draftCircuits';
 import {
   addRowAlternative,
   appendExercises,
+  aimedRow,
   checkedExerciseId,
   chooseRowExercise,
   clearRowTarget,
   copyRestSummary,
   copyRestToSection,
   draftFromRoutine,
-  duplicateRow,
+  replaceRowExercise,
+  replacedSteps,
+  hasUnsavedExercise,
   isDraftDirty,
   isUsableDraft,
-  moveRow,
-  moveRowByOne,
-  removeRow,
   removeRowAlternative,
   routineRequest,
   setDraftFamily,
@@ -107,14 +118,16 @@ import {
   setDraftName,
   setDraftTimed,
   setRowRoundTarget,
+  setRowRange,
   setRowSetCount,
   setRowSettings,
   setRowSplit,
   setRowTarget,
   splitTargets,
-  targetUnitOf,
   targetsRequest,
+  withSavedExercises,
 } from './routineDraft';
+import { canShareWithFamily } from '../../utils/familyRoutines';
 import { suggestedType } from '../../utils/workoutType';
 import { ROUTINES_PATH, addExercisesPath, builderPath, builderRouteFromPath } from './routineRoutes';
 
@@ -171,11 +184,11 @@ export default function RoutineBuilder() {
   const navigate = useNavigate();
   const goBack = useGoBack(ROUTINES_PATH);
   const route = builderRouteFromPath(location.pathname);
-  const { activePersonId, routineDraft, setRoutineDraft, updateRoutineDraft, clearRoutineDraft } = useAppState();
+  const { activePersonId, routineDraft, setRoutineDraft, updateRoutineDraft, clearRoutineDraft, updateProgramDraft } = useAppState();
   const { account, people } = useAuth();
   const { selfPersonId } = useAccountAccess();
   const { showToast } = useUI();
-  const { routines, loading: routinesLoading, refetch: refetchRoutines } = useRoutines(activePersonId);
+  const { everyRoutine: routines, loading: routinesLoading, refetch: refetchRoutines } = useRoutines(activePersonId);
   const { exercises: catalog, loading: catalogLoading, unavailable: catalogUnavailable, refetch: refetchCatalog } = useExercises();
   const { exercises: personExercises, refetch: refetchPersonExercises } = usePersonExercises(activePersonId);
   const { run } = useGatedMutation();
@@ -217,6 +230,12 @@ export default function RoutineBuilder() {
     navigate(builderPath(routineDraft.routineId), { replace: true });
   }, [draftElsewhereDirty, routineDraft, navigate]);
 
+  // An exercise made offline gets its real id when it is saved, and the catalog's row changes to it then: the
+  // draft's row follows, or it loses its name and picture.
+  useEffect(() => {
+    if (draftHere && withSavedExercises(routineDraft) !== routineDraft) updateRoutineDraft(withSavedExercises);
+  }, [draftHere, routineDraft, catalog, updateRoutineDraft]);
+
   // Opened from a list scrolled down, it would otherwise open part way down too, as a routine's page did.
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -230,7 +249,11 @@ export default function RoutineBuilder() {
   // button flashing its saving state first (lower test pass, Dec 4).
   function handleSave() {
     if (!draft.editable) return saveTargets(targetsRequest(draft, account?.defaultUnit));
-    const request = routineRequest(draft, account?.defaultUnit, exerciseOf);
+    if (hasUnsavedExercise(draft)) {
+      showToast('A new exercise in this routine is still being saved. Try again in a moment.');
+      return;
+    }
+    const request = routineRequest(withSavedExercises(draft), account?.defaultUnit, exerciseOf);
     if (!request.name || request.exercises.length === 0) {
       setNameError(!request.name);
       setExercisesError(request.exercises.length === 0 ? 'Add at least one exercise.' : null);
@@ -249,17 +272,31 @@ export default function RoutineBuilder() {
   // Back to the list at its top, where a new routine lands. The page kept the builder's scroll, so a
   // long list opened partway down with the routine just saved out of sight (Duet, Dec 13).
   function leaveForRoutines() {
+    // Opened from the program being built: back to it, not to the list (ProgramBuilder.jsx).
+    if (location.state?.fromProgram) {
+      goBack();
+      return;
+    }
     navigate(ROUTINES_PATH, { replace: true });
     window.scrollTo(0, 0);
   }
 
   const save = run(
     async (request) => {
-      if (draft.routineId == null) await createRoutine(activePersonId, request);
-      else await updateRoutine(activePersonId, draft.routineId, request);
+      const isNew = draft.routineId == null;
+      const saved = isNew ? await createRoutine(activePersonId, request) : await updateRoutine(activePersonId, draft.routineId, request);
+      if (isNew) {
+        // Made for a week of a program: it joins that week.
+        const { weekKey } = location.state?.fromProgram ?? {};
+        if (weekKey != null) updateProgramDraft((d) => addWorkouts(d, weekKey, [saved]));
+      } else {
+        const replaced = replacedSteps(draft, saved, exerciseOf);
+        // The program it was opened from may still hold each week's numbers under the old exercise.
+        if (replaced.length > 0) updateProgramDraft((d) => carryReplaced(d, draft.routineId, replaced));
+      }
       leavingRef.current = true;
       clearRoutineDraft();
-      refetchRoutines();
+      refetchRoutines(saved);
       queryClient.invalidateQueries({ queryKey: queryKeys.tags() }); // a tag made here joins the household's list
       showToast('Routine saved');
       if (onScreenRef.current) leaveForRoutines();
@@ -277,10 +314,10 @@ export default function RoutineBuilder() {
   // A family routine somebody else manages: only this person's own targets are saved.
   const saveTargets = run(
     async (targets) => {
-      await saveRoutineTargets(activePersonId, draft.routineId, targets);
+      const saved = await saveRoutineTargets(activePersonId, draft.routineId, targets);
       leavingRef.current = true;
       clearRoutineDraft();
-      refetchRoutines();
+      refetchRoutines(saved);
       showToast('Targets saved');
       if (onScreenRef.current) leaveForRoutines();
     },
@@ -310,7 +347,8 @@ export default function RoutineBuilder() {
     goBack();
   }
 
-  // `into` says where they go: { section, circuitId }, or a new circuit (NEW_CIRCUIT).
+  // `into` says where they go: { section, circuitId }, whose circuitId can also be a new one (NEW_CIRCUIT), or none, at
+  // the end of the Workout (OWN).
   function openAddScreen(into = {}) {
     // `fromBuilder` says this entry was pushed from here, so leaving the add screen can pop back to
     // it instead of piling a second builder entry on top (RoutineExercisePicker#close).
@@ -324,8 +362,9 @@ export default function RoutineBuilder() {
 
   function handleAdd(exerciseIds, section, into) {
     updateRoutineDraft((d) => {
-      const [next, circuitId] = section !== MAIN ? [d, null] : into === NEW_CIRCUIT ? addCircuit(d) : into == null && !d.timed ? plainEnd(d) : [d, into];
-      return appendExercises(next, exerciseIds, exerciseOf, section, circuitId);
+      const own = into === OWN || (into == null && !d.timed);
+      const [next, circuitId] = section !== MAIN ? [d, null] : into === NEW_CIRCUIT ? addCircuit(d) : own ? plainEnd(d) : endOf(d, into);
+      return withoutEmpty(appendExercises(next, exerciseIds, exerciseOf, section, circuitId));
     });
     setExercisesError(null);
     closeAddScreen();
@@ -335,15 +374,15 @@ export default function RoutineBuilder() {
   function handleRemove(key, name) {
     const row = draft.rows.find((r) => r.key === key);
     if (!row) return;
-    const was = draft;
+    const [was, after] = [draft, removeRow(draft, key)];
     updateRoutineDraft((d) => removeRow(d, key));
-    offerUndo(name, () => updateRoutineDraft((d) => putBack(d, was, [row])));
+    offerUndo(name, () => updateRoutineDraft((d) => putBack(d, was, [row], after)));
   }
 
   function handleRemoveCircuit(index, name) {
     const was = draft;
     updateRoutineDraft((d) => removeCircuit(d, index));
-    offerUndo(name, () => updateRoutineDraft((d) => putBack(d, was, rowsInCircuit(was, index))));
+    offerUndo(name, () => updateRoutineDraft((d) => putBack(d, was, rowsInCircuit(was, index), removeCircuit(was, index))));
   }
 
   function offerUndo(name, onUndo) {
@@ -402,12 +441,10 @@ export default function RoutineBuilder() {
         personId={activePersonId}
         routineName={draft.name}
         rowCount={draft.rows.length}
-        // Sections play only in the timed player, so only a Timed routine offers them (Nate, Dec 13:
-        // a standard routine runs on the Log page, which has none).
-        showSections={!!draft.timed && (hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES) || hasSections(draft))}
-        rounds={roundsOf(draft)}
+        showSections={hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES) || hasSections(draft)}
+        rounds={draft.timed ? roundsOf(draft) : 1}
         startIn={location.state}
-        circuits={circuitChoices(draft, (row) => exerciseById.get(row.exerciseId)?.name, location.state?.circuitId === NEW_CIRCUIT)}
+        circuits={circuitChoices(draft, (row) => exerciseById.get(row.exerciseId)?.name, location.state?.circuitId)}
         catalog={catalog}
         loading={catalogLoading}
         unavailable={catalogUnavailable}
@@ -426,7 +463,7 @@ export default function RoutineBuilder() {
     selfPersonId == null || String(selfPersonId) === String(activePersonId) || !activePerson
       ? 'Your targets'
       : `${activePerson.name}'s targets`;
-  const canShare = familyRoutines && (people?.length ?? 0) >= 2 && account?.membersSeeEveryone !== false;
+  const canShare = canShareWithFamily(account, people);
   // Where members can't see each other (a Pro practice on Private), Family is not offered; say why,
   // to whoever could change it, rather than leave the switch silently missing (Duet, Dec 11).
   const familyNeedsShared =
@@ -441,10 +478,10 @@ export default function RoutineBuilder() {
       // Already Timed stays switchable off, like Family.
       showTimedSwitch={draft.editable !== false && (timedRoutines || !!draft.timed)}
       familyNeedsShared={draft.editable !== false && familyNeedsShared}
-      // Rounds ride on the timed-routines early access (the hand-off: no new flag), and stay on a
-      // routine that already has rounds or sections. A TIMED routine only: a self-paced one has supersets
-      // instead, and rounds of its own from when it was timed stay hidden (Nate, Dec 13).
-      showRounds={draft.editable !== false && !!draft.timed && (timedRoutines || hasSections(draft))}
+      // Rounds and sections ride on the timed-routines early access (the hand-off: no new flag), and stay on a
+      // routine that already has them. A self-paced one has a warm-up and cool-down too (Nate, 2026-12-28), and
+      // supersets instead of rounds: its own from when it was timed stay hidden (Nate, Dec 13).
+      canSection={draft.editable !== false && (timedRoutines || hasSections(draft))}
       vocab={accountVocab(account?.vocab)}
       defaultUnit={account?.defaultUnit ?? 'lb'}
       onFamily={(on) => updateRoutineDraft((d) => setDraftFamily(d, on))}
@@ -455,8 +492,10 @@ export default function RoutineBuilder() {
       onMoveCircuit={(index, dir) => updateRoutineDraft((d) => moveCircuit(d, index, dir))}
       onDuplicateCircuit={(index) => updateRoutineDraft((d) => duplicateCircuit(d, index))}
       onRemoveCircuit={handleRemoveCircuit}
-      onSplitCircuit={(key) => updateRoutineDraft((d) => splitCircuit(d, key))}
-      onPair={(key) => updateRoutineDraft((d) => pairWithNext(d, key))}
+      onStartCircuit={() => updateRoutineDraft(startCircuit)}
+      onEmptyCircuit={(patch) => updateRoutineDraft((d) => (patch ? setEmptyCircuit(d, patch) : dropEmptyCircuit(d)))}
+      onSets={(key, sets) => updateRoutineDraft((d) => setRowSets(d, key, sets))}
+      onPlace={(key, to) => updateRoutineDraft((d) => placeRow(d, key, to))}
       onUngroup={(index) => updateRoutineDraft((d) => ungroupCircuit(d, index))}
       onSettings={(key, patch) => updateRoutineDraft((d) => setRowSettings(d, key, patch))}
       onCopyRest={(key) => {
@@ -464,8 +503,10 @@ export default function RoutineBuilder() {
         return copyRestSummary(draft, key);
       }}
       onDuplicate={(key) => updateRoutineDraft((d) => duplicateRow(d, key))}
+      onReplace={(key, id) => updateRoutineDraft((d) => replaceRowExercise(d, key, id, exerciseOf))}
       onTarget={(key, patch) => updateRoutineDraft((d) => setRowTarget(d, key, patch, account?.defaultUnit))}
       onSplitTargets={(key, on) => updateRoutineDraft((d) => setRowSplit(d, key, on))}
+      onRange={(key, on) => updateRoutineDraft((d) => setRowRange(d, key, on))}
       onSetCount={(key, count) => updateRoutineDraft((d) => setRowSetCount(d, key, count))}
       onClearTarget={(key) => updateRoutineDraft((d) => clearRowTarget(d, key))}
       onRoundTarget={(key, index, patch) => updateRoutineDraft((d) => setRowRoundTarget(d, key, index, patch, account?.defaultUnit))}
@@ -484,6 +525,7 @@ export default function RoutineBuilder() {
         if (nameError) setNameError(false);
       }}
       onMove={(from, to) => updateRoutineDraft((d) => moveRow(d, from, to))}
+      onMoveBetween={(key, index) => updateRoutineDraft((d) => moveRowBetween(d, key, index))}
       onMoveByOne={(index, dir, sections) => updateRoutineDraft((d) => moveRowByOne(d, index, dir, { sections }))}
       onRemove={handleRemove}
       onAdd={openAddScreen}
@@ -503,7 +545,7 @@ function BuilderPage({
   showFamilySwitch,
   familyNeedsShared,
   showTimedSwitch,
-  showRounds,
+  canSection,
   vocab,
   defaultUnit,
   onFamily,
@@ -514,15 +556,19 @@ function BuilderPage({
   onMoveCircuit,
   onDuplicateCircuit,
   onRemoveCircuit,
-  onSplitCircuit,
-  onPair,
   onUngroup,
+  onStartCircuit,
+  onEmptyCircuit,
+  onSets,
+  onPlace,
   onSettings,
   onCopyRest,
   onDuplicate,
+  onReplace,
   onTarget,
   onSplitTargets,
   onRoundTarget,
+  onRange,
   onSetCount,
   onClearTarget,
   catalog,
@@ -537,6 +583,7 @@ function BuilderPage({
   exercisesError,
   onName,
   onMove,
+  onMoveBetween,
   onMoveByOne,
   onRemove,
   onAdd,
@@ -549,8 +596,8 @@ function BuilderPage({
   // A timed routine's steps as they will run and be saved: one with no settings yet (added while Timed
   // was off, or by an older build) shows its defaults, which routineRequest also sends.
   const rows = timed ? draft.rows.map((r) => withStepDefaults(r, exerciseById.get(r.exerciseId))) : draft.rows;
-  // Headings only on a timed routine, the one kind that plays them (standard ones keep theirs, hidden).
-  const structured = timed && hasSections(draft, rows);
+  // Whether a grip arrow at the end of a section goes on into the next, an empty one too.
+  const structured = timed ? hasSections(draft, rows) : namesSections(rows);
   // The time sheet, open for one step's time or rest, or for a whole box's: { key, field } or { box, field }.
   // Local: a reload closing it loses nothing.
   const [timeSheet, setTimeSheet] = useState(null);
@@ -608,8 +655,8 @@ function BuilderPage({
   const groupAt = (box) => groups.find((g) => boxOf(g) === box);
 
   function announce(row, index, after) {
-    const { name, section } = groupsIn(after).find((g) => g.steps.some(({ step }) => step.key === row.key));
-    const where = name ? ` in ${section === MAIN ? name : name.toLowerCase()}` : structured ? ` in ${SECTION_NAMES[section].toLowerCase()}` : '';
+    const { name, section, loose } = groupsIn(after).find((g) => g.steps.some(({ step }) => step.key === row.key));
+    const where = name && !loose ? ` in ${section === MAIN ? name : name.toLowerCase()}` : structured ? ` in ${SECTION_NAMES[section].toLowerCase()}` : '';
     setLiveMessage(`${nameOf(row)} moved to step ${index + 1} of ${rows.length}${where}.`);
   }
 
@@ -620,7 +667,7 @@ function BuilderPage({
     const row = rows[index];
     const to = after.rows.findIndex((r) => r.key === row.key);
     announce(row, to, after);
-    if (!sameBox(draft, after.rows[to], row)) refocusKey.current = row.key;
+    refocusKey.current = row.key;
     onMoveByOne(index, dir, structured);
   }
 
@@ -628,27 +675,64 @@ function BuilderPage({
     setActiveKey(null);
     if (!over || active.id === over.id) return;
     const from = rows.findIndex((r) => r.key === active.id);
+    const between = droppedBetween(over.id);
+    if (from !== -1 && between != null) {
+      const after = moveRowBetween({ ...draft, rows }, active.id, between);
+      announce(rows[from], after.rows.findIndex((r) => r.key === active.id), after);
+      onMoveBetween(active.id, between);
+      return;
+    }
+    if (from !== -1 && over.id === EMPTY_CIRCUIT) {
+      const after = placeRow({ ...draft, rows }, active.id, NEW_CIRCUIT);
+      announce(rows[from], after.rows.findIndex((r) => r.key === active.id), after);
+      onPlace(active.id, NEW_CIRCUIT);
+      return;
+    }
     const to = rows.findIndex((r) => r.key === over.id);
     if (from === -1 || to === -1) return;
-    announce(rows[from], to, moveRow({ ...draft, rows }, from, to));
+    const after = moveRow({ ...draft, rows }, from, to);
+    announce(rows[from], after.rows.findIndex((r) => r.key === active.id), after);
     onMove(from, to);
   }
 
   const activeRow = rows.find((r) => r.key === activeKey);
   const editingIndex = rows.findIndex((r) => r.key === editingKey);
   const editingRow = editingIndex === -1 ? null : rows[editingIndex];
-  const editingGroup = editingRow && groups.find((g) => g.steps.some(({ step }) => step.key === editingRow.key));
-  const pair = editingRow && !timed && !locked ? nextToPair(draft, editingRow.key) : null;
-  const sheetGroup = openBox == null ? null : groupAt(openBox);
+  // The same boxes, and the empty circuit where one waits.
+  const shown = groupsWithEmpty({ ...draft, rows }, nameOf);
+  const editingGroup = editingRow && shown.find((g) => g.steps.some(({ step }) => step.key === editingRow.key));
+  const empty = shown.find((g) => g.empty);
+  const sheetGroup = openBox == null ? null : shown.find((g) => boxOf(g) === openBox);
+  const isEmpty = (index) => empty != null && index === empty.index;
+  const changeCircuit = (index, patch) => (isEmpty(index) ? onEmptyCircuit(patch) : onCircuit(index, patch));
   const totals = timed && rows.length > 0 ? routineTotalLines(rows, draft) : null;
 
   // What this kind of routine has in use: circuits, or a superset. Its way in is then on the page.
-  const grouped = timed ? hasCircuits(draft) : groups.some((g) => g.rounds > 1);
-  const addCircuitHere = () => onAdd({ circuitId: NEW_CIRCUIT });
+  const grouped = groups.some((g) => g.circuit && !g.loose);
+  const [revealed, setRevealed] = useState(0);
+  useEffect(() => {
+    if (revealed === 0) return;
+    const box = document.querySelector('[data-empty-circuit]');
+    box?.scrollIntoView?.({ block: 'center' });
+    box?.querySelector('.circuit-add')?.focus({ preventScroll: true });
+  }, [revealed]);
+  function addCircuitHere() {
+    onStartCircuit();
+    setRevealed((n) => n + 1);
+    setLiveMessage('Added an empty superset or circuit.');
+  }
+  const addAfter = () => onAdd({ circuitId: OWN });
   const addTo = (section, circuitId = null) => onAdd({ section, circuitId });
-  const canAdd = !locked && (!timed || showRounds);
+  const canAdd = !locked && (!timed || canSection);
+
+  const hasTotal = !!(totals?.main || totals?.sub);
+  const unused = { ...(canAdd && unusedExtras(groups, { sections: canSection })), tags: !ownTags && rows.length > 0 };
+  const hasMore = !locked && Object.values(unused).some(Boolean);
 
   function stepRow(row, index, lastInBox) {
+    const group = groups.find((g) => g.steps.some(({ step }) => step.key === row.key));
+    const own = timed && group.loose ? group : null;
+    const last = group.steps[group.steps.length - 1].step.key === row.key;
     return (
       <StepRow
         key={row.key}
@@ -664,6 +748,9 @@ function BuilderPage({
         timed={timed}
         // No rest after the last step of a box, as after the last step of a routine.
         lastInSection={lastInBox}
+        own={own}
+        // On its own, the last one's rest is the one before what comes next, which its circuit has.
+        onPickAfter={own && last && !group.last ? () => setTimeSheet({ box: group.index, field: 'after' }) : null}
         onOpen={setEditingKey}
         onPickTime={(key, field) => setTimeSheet({ key, field })}
         onMoveByKey={moveByKey}
@@ -767,9 +854,10 @@ function BuilderPage({
         {liveMessage}
       </div>
 
-      {rows.length === 0 ? (
+      {empty && exercisesError && <p className="field-error">{exercisesError}</p>}
+      {rows.length === 0 && !empty ? (
         <>
-          <SectionLabel className="routine-builder-section">Exercises</SectionLabel>
+          <SectionLabel className="routine-builder-section">{SECTION_NAMES[MAIN]}</SectionLabel>
           <p className={exercisesError ? 'field-error' : 'routine-builder-empty'}>
             {exercisesError ?? 'No exercises yet. Add some below.'}
           </p>
@@ -786,40 +874,33 @@ function BuilderPage({
           <SortableContext items={rows.map((r) => r.key)} strategy={verticalListSortingStrategy}>
             {timed ? (
               <TimedBoxes
-                draft={draft}
-                groups={groups}
-                headed={structured}
+                nameOf={nameOf}
+                groups={shown}
                 locked={locked}
-                canRepeat={showRounds}
+                canRepeat={canSection}
                 stepRow={stepRow}
-                onRounds={(index, rounds) => onCircuit(index, { rounds })}
+                onRounds={(index, rounds) => changeCircuit(index, { rounds })}
                 onOpen={setOpenBox}
                 onRestAfter={(box) => setTimeSheet({ box, field: 'after' })}
                 onAddTo={addTo}
-                onAddCircuit={canAdd && grouped ? addCircuitHere : null}
+                onAddAfter={canAdd ? addAfter : null}
               />
             ) : (
               <>
-                <SectionLabel className="routine-builder-section">Exercises</SectionLabel>
                 {/* Nate, 2026-12-25: a "tasteful little note" that a self-paced routine with no targets
                     still fills in. Not on a timed one, whose player shows only the targets it has. */}
                 <p className="routine-targets-note">
                   Targets are optional. Without them, Log fills in the weight and reps from last time.
                 </p>
-                {grouped ? (
-                  <SelfPacedBoxes
-                    groups={groups}
-                    locked={locked}
-                    stepRow={stepRow}
-                    onRounds={(index, rounds) => onCircuit(index, { rounds })}
-                    onOpen={setOpenBox}
-                    onAddTo={addTo}
-                  />
-                ) : (
-                  <div className="routine-list">
-                    <ol className="routine-steps">{rows.map((row, index) => stepRow(row, index, index === rows.length - 1))}</ol>
-                  </div>
-                )}
+                <SelfPacedBoxes
+                  groups={shown}
+                  locked={locked}
+                  stepRow={stepRow}
+                  onRounds={(index, rounds) => changeCircuit(index, { rounds })}
+                  onOpen={setOpenBox}
+                  onAddTo={addTo}
+                  onAddAfter={canAdd ? addAfter : null}
+                />
               </>
             )}
           </SortableContext>
@@ -838,36 +919,33 @@ function BuilderPage({
         </DndContext>
       )}
 
-      {/* Boxes have their own, so this is for a plain list, and for an exercise after a last superset. */}
-      {!locked && (rows.length === 0 || (!timed && !(grouped && groups[groups.length - 1].rounds < 2))) && (
+      {/* Lists have their own, so this is for the first exercise. */}
+      {!locked && rows.length === 0 && !empty && (
         <Button variant="secondary" fullWidth onClick={() => onAdd()} className="routine-builder-add">
           <IconPlus size={16} />
           Add exercises
         </Button>
       )}
-      {canAdd && !timed && grouped && (
-        <Button variant="ghost" fullWidth onClick={addCircuitHere} className="routine-builder-add-circuit">
-          Add a superset/circuit
-        </Button>
-      )}
-      {!locked && rows.length > 0 && (
-        <MoreOptions
-          timed={timed}
-          unused={{ ...(canAdd && unusedExtras(groups, { timed, circuits: grouped })), tags: !ownTags }}
-          tagsHint={tagsLine(draft, suggestion)}
-          onAddCircuit={addCircuitHere}
-          onAddTo={addTo}
-          onTags={() => setTagsOpen(true)}
-        />
-      )}
 
-      {/* The bottom bar: the total, always in reach. Save is in the top bar since N20. */}
-      {totals && (totals.main || totals.sub) && (
-        <div className="routine-builder-bar">
-          <div className="routine-builder-total">
-            {totals?.main && <strong>{totals.main}</strong>}
-            {totals?.sub && <span>{totals.main ? totals.sub : capitalize(totals.sub.replace(/^plus /, ''))}</span>}
-          </div>
+      {/* The foot, under one line: what is about the whole routine, not the section above it (Nate, 2026-12-28). With a
+          total it is always in reach. Save is in the top bar since N20. */}
+      {(hasTotal || hasMore) && (
+        <div className={`routine-builder-bar${hasTotal ? '' : ' routine-builder-bar--end'}`}>
+          {hasTotal && (
+            <div className="routine-builder-total">
+              {totals.main && <strong>{totals.main}</strong>}
+              {totals.sub && <span>{totals.main ? totals.sub : capitalize(totals.sub.replace(/^plus /, ''))}</span>}
+            </div>
+          )}
+          {hasMore && (
+            <MoreOptions
+              unused={unused}
+              tagsHint={tagsLine(draft, suggestion)}
+              onAddCircuit={addCircuitHere}
+              onAddTo={addTo}
+              onTags={() => setTagsOpen(true)}
+            />
+          )}
         </div>
       )}
 
@@ -878,7 +956,7 @@ function BuilderPage({
           row={editingRow}
           exercise={exerciseById.get(editingRow.exerciseId)}
           name={nameOf(editingRow)}
-          context={stepContext(editingRow, editingIndex, groups, { rows, timed, structured })}
+          context={stepContext(editingRow, editingIndex, shown, rows.length)}
           position={`${nameOf(editingRow)} (${editingIndex + 1} of ${rows.length})`}
           locked={locked}
           timed={timed}
@@ -891,6 +969,7 @@ function BuilderPage({
           onTarget={onTarget}
           onSplitTargets={onSplitTargets}
           onRoundTarget={onRoundTarget}
+          onRange={onRange}
           onSetCount={onSetCount}
           onClearTarget={onClearTarget}
           exerciseOf={(id) => exerciseById.get(id)}
@@ -903,20 +982,13 @@ function BuilderPage({
           rounds={roundsAt(draft, editingRow)}
           perSet={editingGroup.circuit != null && countsSets(editingGroup.circuit, editingGroup.steps.length)}
           onPickTime={(key, field) => setTimeSheet({ key, field })}
-          // "Superset with Barbell Row": one line, for now (Nate, Dec 27). Nothing else depends on it.
-          supersetWith={pair && nameOf(pair)}
-          onSuperset={() => {
-            onPair(editingRow.key);
-            setEditingKey(null);
-          }}
-          onStartCircuit={
-            timed && canAdd && editingGroup.circuit && editingGroup.steps[0].step.key !== editingRow.key
-              ? () => {
-                  onSplitCircuit(editingRow.key);
-                  setEditingKey(null);
-                }
-              : null
-          }
+          own={timed && editingGroup.loose ? editingGroup : null}
+          onSets={canAdd ? onSets : null}
+          onPickAfter={() => setTimeSheet({ box: editingGroup.index, field: 'after' })}
+          onPickBetween={() => setTimeSheet({ box: editingGroup.index, field: 'round' })}
+          places={canAdd && editingGroup.circuit && (grouped || empty) ? { now: editingGroup, circuits: shown.filter((g) => g.circuit && !g.loose) } : null}
+          onPlace={onPlace}
+          onReplace={onReplace}
           onDuplicate={(key) => {
             onDuplicate(key);
             setEditingKey(null);
@@ -937,11 +1009,13 @@ function BuilderPage({
       {sheetRow && (
         <DurationPickerSheet
           title={timeSheet.field === 'restAfterSeconds' ? 'Rest after' : 'Time'}
-          valueSeconds={sheetRow[timeSheet.field] ?? 0}
-          clearable={timeSheet.field === 'restAfterSeconds'}
+          valueSeconds={sheetRow[timeSheet.field] ?? (timeSheet.field === 'durationSeconds' ? COUNTDOWN_SECONDS : 0)}
+          clearable={!timed || timeSheet.field === 'restAfterSeconds'}
           onChange={(seconds) => {
-            if (timeSheet.field === 'durationSeconds' && seconds == null) return;
-            onSettings(timeSheet.key, { [timeSheet.field]: seconds });
+            if (timed && timeSheet.field === 'durationSeconds' && seconds == null) return;
+            // Self-paced, a time is a Countdown for if Timed goes on, and no time is nothing chosen yet.
+            const mode = timed ? null : { stepMode: seconds > 0 ? COUNTDOWN : null };
+            onSettings(timeSheet.key, { [timeSheet.field]: seconds, ...mode });
           }}
           onClose={() => setTimeSheet(null)}
         />
@@ -950,16 +1024,15 @@ function BuilderPage({
       {sheetGroup && (
         <CircuitSheet
           group={sheetGroup}
-          several={sheetGroup.count > 1 && sheetGroup.circuit != null}
-          simple={!hasCircuits(draft)}
+          several={sheetGroup.count > 1 && sheetGroup.circuit != null && !sheetGroup.empty}
           timed={timed}
           nameOf={nameOf}
-          onChange={onCircuit}
+          onChange={changeCircuit}
           onPickTime={(field) => setTimeSheet({ box: openBox, field })}
           onMove={onMoveCircuit}
           onDuplicate={onDuplicateCircuit}
           onUngroup={onUngroup}
-          onRemove={onRemoveCircuit}
+          onRemove={(index, name) => (isEmpty(index) ? onEmptyCircuit(null) : onRemoveCircuit(index, name))}
           onClose={() => setOpenBox(null)}
         />
       )}
@@ -967,7 +1040,7 @@ function BuilderPage({
         <CircuitTimeSheet
           field={timeSheet.field}
           group={groupAt(timeSheet.box)}
-          nextName={groupAt(timeSheet.box + 1)?.name}
+          nextName={groupAt(timeSheet.box + 1) && nextName(groupAt(timeSheet.box + 1), nameOf)}
           nameOf={nameOf}
           onEvery={(patch) => onEvery(groupAt(timeSheet.box), patch)}
           onChange={onCircuit}
@@ -982,25 +1055,25 @@ function capitalize(text) {
   return text.replace(/^./, (c) => c.toUpperCase());
 }
 
-// "Workout · every round · step 3", "Circuit 2 · 3 sets · step 1", or in a plain list "Step 3 of 7". An exercise on
-// its own is named by the sheet already: "3 sets".
-function stepContext(row, index, groups, { rows, timed, structured }) {
-  const { section, circuit, name, single, rounds, steps } = groups.find((g) => g.steps.some(({ step }) => step.key === row.key));
-  if (timed ? !structured : rounds < 2) return `Step ${index + 1} of ${rows.length}`;
-  const plays = rounds < 2 ? 'plays once' : countsSets(circuit, steps.length) || !timed ? repeatsText(circuit, steps.length) : 'every round';
-  if (single && name) return capitalize(plays);
-  return `${name ?? SECTION_NAMES[section]} · ${plays} · step ${steps.findIndex(({ step }) => step.key === row.key) + 1}`;
+// "Circuit 2 · step 1 of 3", "Warm-up · step 1 of 2", or on its own "Step 3 of 7". The same words for both kinds.
+function stepContext(row, index, groups, total) {
+  const group = groups.find((g) => g.steps.some(({ step }) => step.key === row.key));
+  if (group.loose) return `Step ${index + 1} of ${total}`;
+  const place = group.steps.findIndex(({ step }) => step.key === row.key) + 1;
+  return `${titleOf(group)} · step\u00a0${place}\u00a0of\u00a0${group.steps.length}`;
 }
 
-// Where the add screen can put exercises when the Workout has circuits: [{ id, name }], a new one last. Two
-// exercises stand in for the ones it will have, which is what numbers it.
-function circuitChoices(draft, nameOf, adding) {
-  if (!adding && !draft.circuits) return null;
-  const [next, id] = adding ? addCircuit(draft) : [draft, null];
-  const coming = adding ? [1, 2].map((n) => ({ key: `new-${n}`, section: MAIN, circuitId: id })) : [];
-  return groupsOf(next, [...next.rows, ...coming], nameOf)
-    .filter((g) => g.circuit && g.name)
-    .map((g) => ({ id: g.circuit.id === id ? NEW_CIRCUIT : g.circuit.id, name: g.name }));
+// Where the add screen can put exercises while the Workout has a circuit, or is getting one (`asked`): each of them,
+// or none, which is where was asked for or else the end. [{ id, name, own }]. One exercise stands in for the ones a new
+// circuit will have.
+function circuitChoices(draft, nameOf, asked) {
+  const [next, id] = asked === NEW_CIRCUIT || draft.emptyCircuit ? addCircuit(draft) : [draft, null];
+  const coming = id ? [{ key: 'new', section: MAIN, circuitId: id }] : [];
+  const groups = groupsOf(next, [...next.rows, ...coming], nameOf).filter((g) => g.circuit);
+  const circuits = groups.filter((g) => !g.loose).map((g) => ({ id: id && g.circuit.id === id ? NEW_CIRCUIT : g.circuit.id, name: titleOf(g) }));
+  if (circuits.length === 0) return null;
+  const here = groups.some((g) => g.loose && g.circuit.id === asked);
+  return [...circuits, { id: here ? asked : OWN, name: 'On their own', own: true }];
 }
 
 // One step: a compact row (the hand-off: no card per step). The grip carries the drag
@@ -1008,7 +1081,7 @@ function circuitChoices(draft, nameOf, adding) {
 // every scroll) and the arrow keys. The rest of the row is ONE button that opens the step's editor,
 // named "Details: {name} (3 of 7)" like the chevron it replaced. Under it, on a timed routine, the
 // rest after the step once it has one ("Rest 0:15"; until then it is set from the sheets), inside the same list item so it moves with its step.
-function StepRow({ row, index, total, rounds, exercise, doing, orLine, name, locked, timed, lastInSection, onOpen, onPickTime, onMoveByKey }) {
+function StepRow({ row, index, total, rounds, exercise, doing, orLine, name, locked, timed, lastInSection, own, onPickAfter, onOpen, onPickTime, onMoveByKey }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: row.key,
     disabled: locked,
@@ -1021,8 +1094,12 @@ function StepRow({ row, index, total, rounds, exercise, doing, orLine, name, loc
   // Two rows for one exercise are otherwise the same to a screen reader: the position tells them apart.
   const position = `${name} (${index + 1} of ${total})`;
   const setTime = timed && needsTime(row);
-  const summary = [timed ? stepSummary(row, doing, rounds) : stepTargetText(row, doing, rounds), row.note?.trim() ?? ''].filter(Boolean).join(' · ');
-  const rest = timed && !lastInSection && row.restAfterSeconds > 0 ? `Rest ${formatRestTime(row.restAfterSeconds)}` : null;
+  const aimed = aimedRow(row);
+  // "3 sets · 1:00 · rest 0:30 between", for one on its own.
+  const [setCount, between] = own ? ownSets(rounds, roundRestOf(own.circuit)) : [];
+  const summary = [setCount, timed ? stepSummary(aimed, doing, rounds) : stepTargetText(aimed, doing, rounds), between, row.note?.trim() ?? ''].filter(Boolean).join(' · ');
+  const after = onPickAfter ? restText(restAfterCircuit(own.circuit)) : timed && !lastInSection && row.restAfterSeconds > 0 ? formatRestTime(row.restAfterSeconds) : null;
+  const rest = after && `Rest ${after.replace('Until', 'until')}`;
 
   function handleKeyDown(event) {
     if (event.key === 'ArrowUp') {
@@ -1073,7 +1150,7 @@ function StepRow({ row, index, total, rounds, exercise, doing, orLine, name, loc
             type="button"
             className="routine-step-rest pressable"
             aria-label={`${rest} after ${position}`}
-            onClick={() => onPickTime(row.key, 'restAfterSeconds')}
+            onClick={onPickAfter ?? (() => onPickTime(row.key, 'restAfterSeconds'))}
           >
             {rest}
           </button>
@@ -1106,13 +1183,18 @@ function StepEditor({
   onTarget,
   onSplitTargets,
   onRoundTarget,
+  onRange,
   onSetCount,
   onClearTarget,
   onPickTime,
-  supersetWith,
-  onSuperset,
-  onStartCircuit,
+  own,
+  onSets,
+  onPickAfter,
+  onPickBetween,
+  places,
+  onPlace,
   onDuplicate,
+  onReplace,
   onRemove,
   onPreview,
   onClose,
@@ -1133,9 +1215,18 @@ function StepEditor({
   const muscleLine = [...muscles.primary, ...muscles.secondary].map(muscleName).filter(Boolean).join(', ');
   return (
     <Modal align="bottom" width={STEP_SHEET_WIDTH} title={name} onClose={onClose}>
-      <StepSheetHead exercise={exercise} context={context}>
+      <StepSheetHead
+        exercise={exercise}
+        context={context}
+        end={
+          !locked && (
+            <ReplaceExercise row={row} exercise={exercise} catalog={catalog} name={name} position={position} timed={timed} onReplace={onReplace} />
+          )
+        }
+      >
         <span className="routine-step-muscles">{muscleLine || 'No muscles listed for this exercise.'}</span>
       </StepSheetHead>
+      {!timed && locked && row.note && <p className="routine-step-setting-line routine-step-setting-note">{row.note}</p>}
       {timed && (
         <StepSettings
           row={row}
@@ -1146,8 +1237,13 @@ function StepEditor({
           onSettings={onSettings}
           onCopyRest={onCopyRest}
           onPickTime={onPickTime}
+          own={own}
+          onSets={onSets}
+          onPickAfter={onPickAfter}
+          onPickBetween={onPickBetween}
         />
       )}
+      {places && <StepPlace name={name} position={position} {...places} onPlace={(to) => onPlace(row.key, to)} />}
       <StepAlternatives
         row={row}
         position={position}
@@ -1182,6 +1278,8 @@ function StepEditor({
           onTarget={onTarget}
           onSplitTargets={onSplitTargets}
           onRoundTarget={onRoundTarget}
+          onRange={onRange}
+          onClearTarget={onClearTarget}
         />
       ) : (
         <SetTargets
@@ -1197,28 +1295,20 @@ function StepEditor({
           onTarget={onTarget}
           onSplitTargets={onSplitTargets}
           onRoundTarget={onRoundTarget}
+          onRange={onRange}
           onSetCount={onSetCount}
           onClearTarget={onClearTarget}
         />
       )}
-      {timed && !locked && <StepNote row={row} position={position} onSettings={onSettings} />}
-      {supersetWith && (
-        <Button variant="ghost" size="sm" className="routine-step-about" onClick={onSuperset}>
-          Superset with {supersetWith}
-        </Button>
-      )}
-      {onStartCircuit && (
-        <Button variant="ghost" size="sm" className="routine-step-about" onClick={onStartCircuit}>
-          Start a new circuit here
-        </Button>
-      )}
+      {!timed && <StepTime row={row} exercise={exercise} position={position} locked={locked} onPickTime={onPickTime} />}
+      {!locked && <StepNote row={row} position={position} onSettings={onSettings} />}
       {exercise && (
         <Button variant="ghost" size="sm" className="routine-step-about" onClick={() => onPreview({ id: exercise.id, name: exercise.name })}>
           About this exercise
         </Button>
       )}
       <div className="step-editor-buttons">
-        {timed && !locked && (
+        {!locked && (
           <Button variant="secondary" onClick={() => onDuplicate(row.key)} aria-label={`Duplicate: ${position}`}>
             Duplicate
           </Button>
@@ -1236,11 +1326,38 @@ function StepEditor({
   );
 }
 
+// The same place in the routine with another exercise in it.
+function ReplaceExercise({ row, exercise, catalog, name, position, timed, onReplace }) {
+  const [choosing, setChoosing] = useState(false);
+  return (
+    <>
+      <Button variant="ghost" size="sm" className="review-swap" aria-label={`Replace: ${position}`} onClick={() => setChoosing(true)}>
+        <IconSwap size={16} />
+        Replace
+      </Button>
+      {choosing && (
+        <Modal align="bottom" width={480} title={`Replace ${name}`} onClose={() => setChoosing(false)} initialFocus="dialog">
+          <p className="exercise-options-hint">{timed ? 'Its place, time, rest and note stay' : 'Its place, sets and reps stay'}.{row.targetWeight != null && ' The weight you planned doesn\u2019t.'}</p>
+          <OtherExercises
+            exercise={exercise}
+            catalog={catalog}
+            leaveOut={[row.exerciseId]}
+            onPick={({ exerciseId }) => {
+              onReplace(row.key, exerciseId);
+              setChoosing(false);
+            }}
+          />
+        </Modal>
+      )}
+    </>
+  );
+}
+
 // A timed step's shared settings: Countdown or Until done, its time and the rest after it. What
 // everyone doing the step sees, so only whoever manages the routine changes them; locked, they read
 // as text. A Countdown's time is three pills: 0:30, 1:00 and Custom, which opens the time sheet and
 // then shows the time picked (Nate: "it replaces the 'custom' pill with the time selected").
-function StepSettings({ row, exercise, position, locked, lastInSection, onSettings, onCopyRest, onPickTime }) {
+function StepSettings({ row, exercise, position, locked, lastInSection, onSettings, onCopyRest, onPickTime, own, onSets, onPickAfter, onPickBetween }) {
   const countdown = row.stepMode === COUNTDOWN;
   // What "Use for all steps" just did, said in the sheet: a toast would play out under it (Modal
   // paints over toasts). Shown while this step's rest is still the one copied, so changing it
@@ -1255,7 +1372,7 @@ function StepSettings({ row, exercise, position, locked, lastInSection, onSettin
           {countdown ? (row.durationSeconds > 0 ? `Countdown ${formatRestTime(row.durationSeconds)}` : 'Countdown, no time set') : 'Until done'}
           {!lastInSection && row.restAfterSeconds > 0 ? ` · rest ${rest}` : ''}
         </p>
-        {row.note && <p className="routine-step-setting-line routine-step-setting-note">{row.note}</p>}
+        <LockedNote row={row} />
       </div>
     );
   }
@@ -1303,6 +1420,24 @@ function StepSettings({ row, exercise, position, locked, lastInSection, onSettin
           {seconds == null && <p className="routine-step-set-time routine-step-set-time--hint">Pick a time for this countdown.</p>}
         </div>
       )}
+      {own && onSets && (
+        <div className="routine-step-setting routine-step-sets">
+          <span>Sets</span>
+          <div className="routine-rounds-stepper" role="group" aria-label={`Sets: ${position}`}>
+            <IconButton icon={IconMinus} label="Fewer sets" disabled={own.rounds < 2} onClick={() => onSets(row.key, own.rounds - 1)} />
+            <span className="routine-rounds-value" aria-live="polite">
+              {own.rounds}
+            </span>
+            <IconButton icon={IconPlus} label="More sets" disabled={own.rounds >= CIRCUIT_ROUNDS_MAX} onClick={() => onSets(row.key, own.rounds + 1)} />
+          </div>
+        </div>
+      )}
+      {own?.rounds > 1 && (
+        <SettingButton label="Rest between sets" ariaLabel={`Rest between sets: ${position}`} value={restText(roundRestOf(own.circuit)) ?? 'None'} onClick={onPickBetween} />
+      )}
+      {own && lastInSection && !own.last && (
+        <SettingButton label="Rest after" ariaLabel={`Rest after: ${position}`} value={restText(restAfterCircuit(own.circuit)) ?? 'None'} onClick={onPickAfter} />
+      )}
       {!lastInSection && (
         <div className="routine-rest-after">
           <SettingButton label="Rest after" ariaLabel={`Rest after: ${position}`} value={rest} onClick={() => onPickTime(row.key, 'restAfterSeconds')} />
@@ -1322,13 +1457,82 @@ function StepSettings({ row, exercise, position, locked, lastInSection, onSettin
   );
 }
 
+// Which circuit an exercise is in, and the way into another or out of them all, for whoever doesn't drag. One quiet
+// "Add" while it is in none, like everything unused here. Only between circuits the routine has, an empty one too:
+// More options is the one place that makes one (Nate, 2026-12-28).
+function StepPlace({ name, position, now, circuits, onPlace }) {
+  const [open, setOpen] = useState(false);
+  const label = SUPERSET_OR_CIRCUIT;
+  const inOne = !now.loose;
+  const places = [
+    { to: OWN, title: 'On its own', hint: 'Not in a superset or circuit', here: !inOne },
+    ...circuits.map((g) => ({
+      to: g.empty ? NEW_CIRCUIT : g.circuit.id,
+      title: titleOf(g),
+      hint: g.empty ? 'Empty' : repeatsText(g.circuit, g.steps.length),
+      here: g.index === now.index,
+    })),
+  ];
+  return (
+    <>
+      {inOne ? (
+        <div className="routine-step-place">
+          <SettingButton label={label} ariaLabel={`${label}: ${position}`} value={titleOf(now)} onClick={() => setOpen(true)} />
+        </div>
+      ) : (
+        <AddRow label={label} ariaLabel={`Add to a superset or circuit: ${position}`} onClick={() => setOpen(true)} />
+      )}
+      {open && (
+        <Modal align="bottom" width={STEP_SHEET_WIDTH} title={`Where ${name} goes`} initialFocus="dialog" onClose={() => setOpen(false)}>
+          <div className="builder-more-list">
+            {places.map(({ to, title, hint, here }) => (
+              <button
+                key={to ?? 'only'}
+                type="button"
+                className="builder-more-row pressable"
+                aria-pressed={here}
+                onClick={() => {
+                  setOpen(false);
+                  if (!here) onPlace(to);
+                }}
+              >
+                <span>
+                  <strong>{title}</strong>
+                  <span>{hint}</span>
+                </span>
+                {here && <IconCheck size={18} />}
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
 // The pills beside Custom.
 const QUICK_TIMES = [30, 60];
 
 const STEP_SHEET_WIDTH = 480;
 
+function LockedNote({ row }) {
+  return row.note ? <p className="routine-step-setting-line routine-step-setting-note">{row.note}</p> : null;
+}
+
+// How long to do a time exercise in a self-paced routine, where Log's timer opens (timedSteps.js#holdSeconds). The
+// same time a timed routine counts down from, so turning Timed on or off keeps it. Each set's length, so there is
+// nothing to choose between here: a Countdown or Until done is the player's.
+function StepTime({ row, exercise, position, locked, onPickTime }) {
+  if (!isTimeExercise(exercise)) return null;
+  const seconds = holdSeconds(row, exercise);
+  if (locked) return seconds != null && <p className="routine-step-setting-line">Time {formatRestTime(seconds)}</p>;
+  const pick = () => onPickTime(row.key, 'durationSeconds');
+  if (seconds == null) return <AddRow label="Time" ariaLabel={`Add a time: ${position}`} onClick={pick} />;
+  return <SettingButton label="Time" ariaLabel={`Time: ${position}`} value={formatRestTime(seconds)} onClick={pick} />;
+}
+
 // The step note (V143): one line everyone doing the step sees ("Easy pace", "Incline 6", "Left
-// side"). Not the exercise note or a session note, so it is never called just "Note" (coaching.md's
+// side"), in both kinds of routine (Nate, 2026-12-28). Not the exercise note or a session note, so it is never called just "Note" (coaching.md's
 // note table). Open while the sheet is, once there is or was one.
 function StepNote({ row, position, onSettings }) {
   const [open, setOpen] = useState(!!row.note);
@@ -1356,168 +1560,6 @@ function StepNote({ row, position, onSettings }) {
   );
 }
 
-// Which numbers a target asks for (utils/timedSteps.js#targetFieldsFor): a rep exercise both, a weighted
-// Time exercise (a carry) the weight, any other Time exercise neither. Unknown (a catalog still loading)
-// asks both.
-function fieldsOf(exercise) {
-  return exercise ? targetFieldsFor(exercise) : { weight: true, reps: true };
-}
-
-// One person's own targets for one step of a timed routine ("Your targets", phase 2a). A step that repeats
-// can have a target per round (V176): the switch above the numbers turns its one "Every round" line into a
-// line each. Weight and reps go together, so a Time exercise has no switch. `noun` is what a time around is:
-// 'round', or 'set' where one exercise is done again. One quiet row until it is wanted, like SetTargets.
-function TimedTargets({ row, exercise, position, label, rounds, noun, split, onSplitTargets, ...lines }) {
-  const fields = fieldsOf(exercise);
-  const [open, setOpen] = useState(row.targetWeight != null || row.targetReps != null || row.inheritedReps != null || split != null);
-  if (!fields.weight && !fields.reps) return null;
-  if (!open) return <AddRow label={label} ariaLabel={addLabel(label, position)} onClick={() => setOpen(true)} />;
-  const repeats = rounds > 1;
-  const canSplit = repeats && fields.weight && fields.reps;
-  const each = canSplit ? split : null;
-  const inherited = !each && fields.reps && row.targetReps == null && row.inheritedReps != null;
-  return (
-    <div className="routine-step-targets" role="group" aria-label={`${label}: ${position}`}>
-      <span className="routine-builder-label">{label}</span>
-      {canSplit && (
-        <RoundSwitch label={`Different weight and reps each ${noun}`} checked={each != null} onChange={(on) => onSplitTargets(row.key, on)} />
-      )}
-      <TargetLines {...lines} row={row} exercise={exercise} position={position} each={each} noun={noun} all={repeats ? `Every ${noun}` : 'Target'} />
-      {/* A family routine hands someone with no reps of their own the creator's (RoutineExerciseDto),
-          but the player and review never use them (playSteps.js; Duet, Dec 8), so neither does this:
-          no grey number, and the hint says what playing shows instead (Duet, Dec 11). */}
-      {inherited && <p className="routine-step-hint">Until you set your own, the player shows a dash here.</p>}
-    </div>
-  );
-}
-
-const addLabel = (label, position) => `Add ${label.replace(/^Your/, 'your')}: ${position}`;
-
-// The same for a self-paced routine, where a target also says how many sets (V180). Optional, so an
-// exercise without one is a single quiet row (Nate, Dec 6: fields on every step were "one more thing to
-// look past"). A hold's target is its number of sets alone.
-//
-// In a superset or circuit (`rounds`) the group's rounds are how many, so there is no Sets here, and a hold has
-// nothing to aim for.
-function SetTargets({ row, exercise, position, label, rounds, noun, split, onSplitTargets, onSetCount, onClearTarget, ...lines }) {
-  const fields = fieldsOf(exercise);
-  // Open while the sheet is, once there is or was a target: emptying the last box must not take the
-  // boxes away from under the keyboard.
-  const [open, setOpen] = useState(() => stepTarget(row, exercise, rounds) != null);
-  const grouped = rounds > 1;
-  // Add and Clear replace each other, so each hands the focus to what took its place.
-  const focusRef = useRef(null);
-  const [toggled, setToggled] = useState(false);
-  useEffect(() => {
-    if (toggled) focusRef.current?.focus();
-  }, [open, toggled]);
-  const toggle = (next) => {
-    setOpen(next);
-    setToggled(true);
-  };
-  if (grouped && !fields.weight && !fields.reps) return null;
-  if (!open) {
-    return (
-      <AddRow
-        label={label}
-        ariaLabel={addLabel(label, position)}
-        buttonRef={focusRef}
-        onClick={() => {
-          if (!grouped) onSetCount(row.key);
-          toggle(true);
-        }}
-      />
-    );
-  }
-  const count = grouped ? rounds : setCountOf(row);
-  const canSplit = count > 1 && fields.weight && fields.reps;
-  return (
-    <div className="routine-step-targets" role="group" aria-label={`${label}: ${position}`} tabIndex={-1} ref={focusRef}>
-      <div className="routine-targets-head">
-        <span className="routine-builder-label">{label}</span>
-        <button
-          type="button"
-          className="routine-targets-clear pressable"
-          onClick={() => {
-            onClearTarget(row.key);
-            toggle(false);
-          }}
-        >
-          Clear targets
-        </button>
-      </div>
-      {!grouped && (
-        <div className="routine-targets-sets">
-          <span>Sets</span>
-          <div className="routine-rounds-stepper" role="group" aria-label="Sets">
-            <IconButton icon={IconMinus} label="Fewer sets" disabled={!(count > 1)} onClick={() => onSetCount(row.key, count - 1)} />
-            <span className="routine-rounds-value" aria-live="polite">
-              {count ?? '–'}
-            </span>
-            <IconButton icon={IconPlus} label="More sets" disabled={count >= SETS_MAX} onClick={() => onSetCount(row.key, (count ?? 0) + 1)} />
-          </div>
-        </div>
-      )}
-      {canSplit && (
-        <RoundSwitch label={`Different weight and reps each ${noun}`} checked={split != null} onChange={(on) => onSplitTargets(row.key, on)} />
-      )}
-      <TargetLines {...lines} row={row} exercise={exercise} position={position} each={canSplit ? split : null} noun={noun} all={count === 1 ? 'Target' : `Every ${noun}`} />
-      {fields.weight && <p className="routine-step-hint">Leave the weight blank to start from last time.</p>}
-    </div>
-  );
-}
-
-// The boxes: one line for all of them, or one each. The draft holds numbers; each field keeps its own text
-// so "12." can be typed on the way to "12.5". Nothing half-typed is ever saved: a value that isn't a number
-// yet leaves the draft as it was.
-function TargetLines({ row, exercise, position, each, noun, all, defaultUnit, onTarget, onRoundTarget }) {
-  const fields = fieldsOf(exercise);
-  if (!fields.weight && !fields.reps) return null;
-  const unit = targetUnitOf(row, defaultUnit);
-  const boxes = (target, name, onCommit) => ({
-    weight: fields.weight && (
-      <TargetField
-        ariaLabel={`Target weight${name}: ${position}`}
-        value={target.targetWeight}
-        decimal
-        onCommit={(targetWeight) => onCommit({ targetWeight })}
-      />
-    ),
-    reps: fields.reps && (
-      <TargetField ariaLabel={`Target reps${name}: ${position}`} value={target.targetReps} onCommit={(targetReps) => onCommit({ targetReps })} />
-    ),
-  });
-  return (
-    <>
-      <RoundHeadings
-        weight={fields.weight && weightLabel(loadTypeOf(exercise), unit)}
-        reps={fields.reps && 'Reps'}
-      />
-      {each ? (
-        each.map((target, i) => (
-          <RoundLine
-            key={i}
-            label={`${noun === 'set' ? 'Set' : 'Round'} ${i + 1}`}
-            {...boxes(target, `, ${noun} ${i + 1}`, (patch) => onRoundTarget(row.key, i, patch))}
-          />
-        ))
-      ) : (
-        <RoundLine label={all} {...boxes(row, '', (patch) => onTarget(row.key, patch))} />
-      )}
-    </>
-  );
-}
-
-// Hoisted: useSensor memoizes on this object's identity, so a fresh literal every render rebuilds
-// the sensor and reattaches dnd-kit's document listeners.
-const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 4 } };
-
-// dnd-kit's default text describes its own keyboard sensor, which is deliberately not registered.
-const dndAccessibility = {
-  screenReaderInstructions: {
-    draggable:
-      'To reorder this exercise, press and drag its grip handle with a mouse or touch. Or, with the handle focused, press the up or down arrow key to move it one position at a time.',
-  },
-};
+const dndAccessibility = dragInstructions('exercise');
 
 const mutedStyle = { color: 'var(--color-muted)', fontSize: 'var(--text-base)', marginTop: 'var(--space-5)' };

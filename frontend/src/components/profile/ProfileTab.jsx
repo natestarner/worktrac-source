@@ -6,6 +6,7 @@ import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import ChangePasswordSection from './ChangePasswordSection';
 import ChangeEmailModal from './ChangeEmailModal';
+import RenameAccountModal from './RenameAccountModal';
 import { useUI } from '../../context/UIContext';
 import SignInMethodsSection from './SignInMethodsSection';
 import PeopleSection from './PeopleSection';
@@ -22,9 +23,9 @@ export default function ProfileTab() {
   const { user, account, people, refreshPeople } = useAuth();
   const { isMember, isManager, isOwner, selfPersonId, ownerName, canWritePerson } = useAccountAccess();
   // Everyone who is not the owner gets their OWN identity card, the owner's name, and the
-  // transparency sentence -- a trusted member (isManager) is no more the account holder than a
+  // transparency sentence -- a trusted member (isManager) is no more the account owner than a
   // member is. Before MANAGER was assignable this was `isMember`, which would have shown a trusted
-  // member the owner's name under "Account holder" and called them "Account owner".
+  // member the owner's name and called them "Account owner".
   const isNotOwner = isMember || isManager;
   // Family nouns when the account carries none -- an auth snapshot written before `vocab` existed
   // is the common case for a browser that has not reloaded across the deploy.
@@ -35,6 +36,7 @@ export default function ProfileTab() {
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
   const [showChangeEmail, setShowChangeEmail] = useState(false);
   const [editingSelf, setEditingSelf] = useState(false);
+  const [renamingAccount, setRenamingAccount] = useState(false);
   const { showToast } = useUI();
   const personOf = usePlayPeople();
   // Somebody with their own login changes their own name and color here: a plain member never sees the
@@ -46,13 +48,11 @@ export default function ProfileTab() {
       <BackLink onClick={goBack}>&larr; Back</BackLink>
       <PageTitle>Profile</PageTitle>
 
-      {/* "Account holder" is the owner's framing and is actively wrong for a member: user.email
-          is the MEMBER's own address, so that heading would sit above their email describing
-          somebody else. A member gets their own identity instead.
+      {/* Everybody's own identity, whatever their role (its row says that): user.email is the login's own address.
 
           A member also sees WHO the owner is -- MembershipDto.ownerName, resolved for members only.
           It answers "who do I ask?", and it is what makes the refusals elsewhere actionable. */}
-      <SectionLabel>{isNotOwner ? 'You' : 'Account holder'}</SectionLabel>
+      <SectionLabel>You</SectionLabel>
       <div style={cardStyle}>
         <Field
           label="Name"
@@ -83,7 +83,16 @@ export default function ProfileTab() {
             ROLE is named by the account here (the user chose "Trusted" for families and kept Pro's
             own word). Member/Account owner stay literal, per the note above. */}
         <Field label="Role" value={isManager ? capitalize(vocab.manager) : isMember ? 'Member' : 'Account owner'} />
-        <Field label={capitalize(vocab.account)} value={account?.name} />
+        {/* Sign up names the account after its owner without asking, so this is where it gets a name of its own. */}
+        <Field
+          label={capitalize(vocab.account)}
+          value={account?.name}
+          action={isOwner && (
+            <OfflineDisabledWrap message={`Renaming your ${vocab.account} needs a connection.`}>
+              <ChangeButton label={`Rename ${vocab.account}`} onClick={() => setRenamingAccount(true)} />
+            </OfflineDisabledWrap>
+          )}
+        />
         {/* Every role changes its OWN sign-in email (CHANGE_OWN_EMAIL), the way every role changes
             its own password. Online-only: confirming mints a session. The visible word is "Change"
             and the name is "Change email", so the password card's "Change" stays unique to exact
@@ -190,6 +199,9 @@ export default function ProfileTab() {
 
       {showDeleteAccount && <DeleteAccountModal onClose={() => setShowDeleteAccount(false)} />}
       {editingSelf && canEditSelf && <OwnPersonSheet person={self} onClose={() => setEditingSelf(false)} />}
+      {renamingAccount && isOwner && (
+        <RenameAccountModal noun={vocab.account} name={account?.name ?? ''} onClose={() => setRenamingAccount(false)} />
+      )}
       {showChangeEmail && (
         <ChangeEmailModal
           isNotOwner={isNotOwner}

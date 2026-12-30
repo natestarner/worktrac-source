@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { loadAppState, saveAppState } from '../lib/appStatePersistence';
-import { LOG_PATH, isLogScreenPath } from '../components/log/searchRoute';
+import { LOG_PATH, exerciseIdFromPath, isLogScreenPath } from '../components/log/searchRoute';
 import { isUsableDraft } from '../components/routines/routineDraft';
+import { isUsableProgramDraft } from '../components/programs/programDraft';
 import { newId } from '../utils/id';
-import { END_ROUTINE_RUN_MUTATION_KEY, enqueueOutboxWrite } from '../lib/queryClient';
+import { END_ROUTINE_RUN_MUTATION_KEY, enqueueOutboxWrite, queryClient } from '../lib/queryClient';
+import { finishProgramWorkout } from '../lib/programEntries';
 
 // Client-only navigation/draft state -- which exercise is selected, active routine progress,
 // in-flight weight/reps draft, current tab, etc. The server owns everything else (logged sets,
@@ -33,6 +35,13 @@ const PERSON_DEFAULTS = {
   // { [step index]: the last of routineSets when that step was last left, or null }: whether anything was logged
   // in its superset or circuit since, which is when Next goes around again (routineProgress.js).
   routineLeftAt: {},
+  // { key, index, path, exerciseId }: the step the run `key` was at when the Watch moved it on, and the Log
+  // screen this person had open, or null. `exerciseId` is set when the Watch swapped that step: what it was. LogTab follows from it, and a set logged before it has counts at that step. Kept
+  // through more moves on the Watch, until the step's own exercise is open here. Absent on an older slice.
+  routineMovedFrom: null,
+  // When this page last went to another step (ms). A move the Watch made before it, heard of only now because
+  // the Watch was out of reach, takes nobody back. Absent on an older slice.
+  routineMovedAt: null,
   // Swap, for today: { [step index]: { exerciseId, exerciseName, trackingType } }, over what the person usually
   // does at that step (utils/stepAlternatives.js#routineAsDone). Ends with the run. Absent on an older slice.
   routineSwaps: {},
@@ -40,6 +49,9 @@ const PERSON_DEFAULTS = {
   // groupKey }, or null. `groupKey` (phase 2b) is shared by everyone a family routine was started for
   // together ("Who's doing this?"): each person keeps their OWN run and key, and the group key is
   // what records who took part. Absent for a routine started alone.
+  // `program` is the program workout it was started from (lib/programEntries.js#runSlot), which ending it with
+  // something logged marks as done. Only on a self-paced run: the timed player keeps its own, and its review
+  // says whether the workout was saved.
   // The DEVICE names the run with `key` when the routine starts, so starting one needs no signal:
   // every live set logged in it carries the run, and the server opens the run the first time it
   // sees the key. Ending it is one queued END_ROUTINE_RUN write, sent by the provider's watcher
@@ -104,6 +116,9 @@ const PERSON_DEFAULTS = {
   // /app/log) reopens it, as the persisted selection used to. Never the search: only a tap can
   // raise its keyboard.
   lastLogPath: '/app/log',
+  // When somebody else was last put on screen in their place (epoch ms): "Working out now" on Log forgets
+  // an exercise left open an hour ago (utils/workingOutNow.js).
+  leftScreenAt: null,
   trendsRangeWeeks: 12,
   // Which series the two Trends metric switchers are plotting. Per person like everything else
   // here: one person drilling into total reps must not retarget someone else's chart.
@@ -158,6 +173,9 @@ const PERSON_DEFAULTS = {
   // navigation that trip makes. One draft per person; cleared on a save or a Discard.
   routineDraft: null,
 
+  // The program being made or edited (components/programs/programDraft.js), kept for the same reasons.
+  programDraft: null,
+
   // Which body the muscle diagram draws for this person: 'male' | 'female', or null until they
   // choose. Null draws the male body (the About sheet and the Trends muscle map both fall back to
   // it); the About sheet's switch stores a choice. A display preference about the person looking,
@@ -198,6 +216,9 @@ const PERSON_DEFAULTS = {
   // numbers persisted before kinds existed are read as pounds by sessionVolume.js#latchedVolume,
   // which is exactly what they were, so this needs no SCHEMA_VERSION bump.
   volumePrCelebrated: {},
+  // Whether this person has logged a set on this device: "Your first set in Huddle!" shows once, and
+  // History can still be on its way when the second exercise's first set is logged.
+  hasLogged: false,
 };
 
 const initialState = {
@@ -224,6 +245,9 @@ function updateActive(state, patch) {
 function activeSlice(state) {
   return state.byPerson[state.activePersonId] ?? {};
 }
+
+/** When this page moved, or nothing for a tap on the step it is at already. */
+const movedAt = (slice, { index, at }) => (index === slice.routineIndex ? {} : { routineMovedAt: at });
 
 /** The patch that moves a slice's routine to another step, noting where the one it leaves stood. */
 function toRoutineStep(slice, index) {
@@ -293,6 +317,17 @@ export function selectActiveRoutinesByPerson(byPerson) {
   );
 }
 
+// The exercise each person has open on Log and when they were last on screen, for "Working out now"
+// (utils/workingOutNow.js): handing the phone over is when the next person wants to know. The fourth narrow
+// projection, and only the exercise: none of anybody's numbers.
+export function selectOpenExercisesByPerson(byPerson) {
+  return Object.fromEntries(
+    Object.entries(byPerson)
+      .map(([personId, slice]) => [personId, { exerciseId: exerciseIdFromPath(slice.lastLogPath ?? ''), leftScreenAt: slice.leftScreenAt ?? null }])
+      .filter(([, open]) => open.exerciseId != null && open.leftScreenAt != null),
+  );
+}
+
 // A past workout left open by this person, closed: their Log tab opens on the Log page next, not on an
 // exercise that was being added to that day.
 function closeEditor(state, personId) {
@@ -346,7 +381,8 @@ export function reducer(state, action) {
       const byPerson = state.byPerson[action.personId]
         ? state.byPerson
         : { ...state.byPerson, [action.personId]: { ...PERSON_DEFAULTS } };
-      const next = { ...state, activePersonId: action.personId, byPerson };
+      const left = updatePerson({ ...state, byPerson }, state.activePersonId, { leftScreenAt: action.at ?? null });
+      const next = { ...left, activePersonId: action.personId };
       // Both ends of the switch: a slice saved before the switch closed editors may still hold one.
       return [state.activePersonId, action.personId].reduce(closeEditor, next);
     }
@@ -386,6 +422,8 @@ export function reducer(state, action) {
       delete next[action.exerciseId];
       return updateActive(state, { volumePrCelebrated: next });
     }
+    case 'RECORD_HAS_LOGGED':
+      return state.byPerson[state.activePersonId]?.hasLogged ? state : updateActive(state, { hasLogged: true });
     // Merges rather than replaces -- one exercise's latch must never clear another's, and a
     // person can move between exercises freely within one workout.
     case 'RECORD_VOLUME_PR_CELEBRATED': {
@@ -448,8 +486,9 @@ export function reducer(state, action) {
     // ever onto the run it names.
     case 'STAMP_ROUTINE_RUN_ENDED': {
       const slice = state.byPerson[action.personId];
-      if (!slice?.routineRun || slice.routineRun.key !== action.key || slice.routineRun.endedAt) return state;
-      return updatePerson(state, action.personId, { routineRun: { ...slice.routineRun, endedAt: action.endedAt } });
+      // The first stamp stays. Without a time the stamp is taken back: the run plays again (TimedPlayContext).
+      if (!slice?.routineRun || slice.routineRun.key !== action.key || !slice.routineRun.endedAt === !action.endedAt) return state;
+      return updatePerson(state, action.personId, { routineRun: { ...slice.routineRun, endedAt: action.endedAt ?? undefined } });
     }
     // Ends one named person's routine, whoever is on screen (the player's review ends everyone's).
     // Only the run it names: a person who has since started something else keeps it.
@@ -518,12 +557,35 @@ export function reducer(state, action) {
     // another phone, or already ended here, stays gone.
     case 'APPLY_WATCH_ROUTINE': {
       const slice = state.byPerson[action.personId] ?? PERSON_DEFAULTS;
-      const { run, index, loggedSteps } = action;
+      const { run, loggedSteps } = action;
+      // Whichever device moved, or swapped, last. An older Watch app doesn't say when.
+      const isOld = slice.routineRun?.key === run.key && action.movedAt < slice.routineMovedAt;
+      const index = isOld ? slice.routineIndex : action.index;
+      const newSwaps = (action.swaps ?? []).filter((s) => !(s.at < slice.routineSwaps?.[s.index]?.at) && String(slice.routineSwaps?.[s.index]?.exerciseId ?? s.from) !== String(s.exerciseId));
+      const routineSwaps = { ...slice.routineSwaps };
+      for (const { index: step, exerciseId, exerciseName, hold, at } of newSwaps) {
+        routineSwaps[step] = { exerciseId, exerciseName, trackingType: hold ? 'duration' : 'strength', at };
+      }
       if (!run?.key || (slice.handedOffRuns ?? []).includes(run.key)) return state;
       if (slice.routineRun?.key === run.key) {
         const logged = [...new Set([...slice.routineLoggedSteps, ...loggedSteps])];
-        if (slice.routineIndex === index && logged.length === slice.routineLoggedSteps.length) return state;
-        return updatePerson(state, action.personId, { ...toRoutineStep(slice, index), routineLoggedSteps: logged });
+        // The Watch's own move counts as the last one too. Without it, a tap made out of reach and delivered after a
+        // newer one was taken as news, and both devices went back to where it said (watchSim).
+        const heard = action.movedAt > (slice.routineMovedAt ?? 0);
+        if (slice.routineIndex === index && logged.length === slice.routineLoggedSteps.length && newSwaps.length === 0) {
+          return heard ? updatePerson(state, action.personId, { routineMovedAt: action.movedAt }) : state;
+        }
+        const kept = slice.routineMovedFrom?.key === run.key ? slice.routineMovedFrom : null;
+        const left = kept ?? { key: run.key, index: slice.routineIndex, path: slice.lastLogPath };
+        const swapped = newSwaps.find((s) => s.index === left.index);
+        const movedFrom = swapped ? { exerciseId: swapped.from, ...left } : left;
+        return updatePerson(state, action.personId, {
+          ...toRoutineStep(slice, index),
+          ...(slice.routineIndex === index && !swapped ? {} : { routineMovedFrom: movedFrom }),
+          routineLoggedSteps: logged,
+          ...(newSwaps.length > 0 ? { routineSwaps } : {}),
+          ...(heard ? { routineMovedAt: action.movedAt } : {}),
+        });
       }
       if (!action.startedOnWatch || (slice.watchRuns ?? []).includes(run.key)) return state;
       if (slice.routineRun && Date.parse(slice.routineRun.startedAt) >= Date.parse(run.startedAt)) return state;
@@ -533,7 +595,7 @@ export function reducer(state, action) {
         routineLoggedSteps: [...loggedSteps],
         routineSets: [],
         routineLeftAt: {},
-        routineSwaps: {},
+        routineSwaps: Object.fromEntries(newSwaps.map((s) => [s.index, routineSwaps[s.index]])),
         routineRun: run,
         watchRuns: [...(slice.watchRuns ?? []), run.key].slice(-10),
       });
@@ -550,12 +612,12 @@ export function reducer(state, action) {
     // Routine position only. The exercise for the step is opened by the caller's navigation
     // (useExerciseScreen), since which exercise is open is the URL.
     case 'JUMP_TO_ROUTINE_INDEX':
-      return updateActive(state, toRoutineStep(activeSlice(state), action.index));
+      return updateActive(state, { ...toRoutineStep(activeSlice(state), action.index), routineMovedFrom: null, ...movedAt(activeSlice(state), action) });
     // The caller decides where "next" is (utils/routineProgress.js skips steps already done); a
     // null nextIndex finishes the routine.
     case 'NEXT_EXERCISE_IN_ROUTINE':
       if (action.nextIndex != null) {
-        return updateActive(state, toRoutineStep(activeSlice(state), action.nextIndex));
+        return updateActive(state, { ...toRoutineStep(activeSlice(state), action.nextIndex), routineMovedFrom: null, routineMovedAt: action.at });
       }
       return updateActive(state, {
         activeRoutineId: null,
@@ -571,7 +633,7 @@ export function reducer(state, action) {
     // Another exercise at one step, for this run. Sets already logged there still count for the step.
     case 'SWAP_ROUTINE_STEP': {
       const active = state.byPerson[state.activePersonId] || PERSON_DEFAULTS;
-      return updateActive(state, { routineSwaps: { ...active.routineSwaps, [action.index]: action.exercise } });
+      return updateActive(state, { routineSwaps: { ...active.routineSwaps, [action.index]: { ...action.exercise, at: action.at } } });
     }
     case 'RECORD_ROUTINE_STEP_LOGGED': {
       const active = state.byPerson[state.activePersonId] || PERSON_DEFAULTS;
@@ -619,11 +681,11 @@ export function reducer(state, action) {
       const key = slice?.routineRun?.key;
       if (!key) return state;
       let sets = slice.routineSets ?? [];
-      for (const { id, runKey, stepId, undone } of action.sets) {
+      for (const { id, runKey, stepId, exerciseId, undone } of action.sets) {
         if (runKey !== key || stepId == null) continue;
         const held = sets.some((s) => s.id === id);
         if (undone && held) sets = sets.filter((s) => s.id !== id);
-        else if (!undone && !held) sets = [...sets, { id, stepId }];
+        else if (!undone && !held) sets = [...sets, { id, stepId, ...(exerciseId == null ? {} : { exerciseId }) }];
       }
       return sets === (slice.routineSets ?? sets) ? state : updatePerson(state, action.personId, { routineSets: sets });
     }
@@ -674,6 +736,14 @@ export function reducer(state, action) {
     }
     case 'CLEAR_ROUTINE_DRAFT':
       return updateActive(state, { routineDraft: null });
+    case 'SET_PROGRAM_DRAFT':
+      return updateActive(state, { programDraft: action.draft ?? null });
+    case 'UPDATE_PROGRAM_DRAFT': {
+      const current = activeSlice(state)?.programDraft;
+      if (!isUsableProgramDraft(current)) return state;
+      const next = action.fn(current);
+      return next === current ? state : updateActive(state, { programDraft: next });
+    }
     default:
       return state;
   }
@@ -778,12 +848,14 @@ export function AppStateProvider({ children }) {
     }
     const runs = {};
     for (const [id, slice] of Object.entries(state.byPerson)) {
-      if (slice?.routineRun?.key) runs[id] = slice.routineRun;
+      if (slice?.routineRun?.key) {
+        runs[id] = { run: slice.routineRun, logged: slice.routineLoggedSteps?.length > 0 || slice.routineSets?.length > 0 };
+      }
     }
     const previous = previousRunsRef.current;
     previousRunsRef.current = { scopeKey, runs };
     if (!previous || previous.scopeKey !== scopeKey) return;
-    for (const [id, run] of Object.entries(previous.runs)) {
+    for (const [id, { run, logged }] of Object.entries(previous.runs)) {
       const slice = state.byPerson[id];
       if (!slice || slice.routineRun?.key === run.key) continue;
       if ((slice.handedOffRuns ?? []).includes(run.key)) continue;
@@ -795,6 +867,8 @@ export function AppStateProvider({ children }) {
         // saved (STAMP_ROUTINE_RUN_ENDED).
         endedAt: run.endedAt ?? new Date().toISOString(),
       });
+      // Its place in a program moves on, unless nothing was done in it.
+      if (run.program && logged) finishProgramWorkout(queryClient, id, run, run.endedAt);
     }
   }, [state.byPerson, status, hydrated, scopeKey]);
 
@@ -811,7 +885,7 @@ export function AppStateProvider({ children }) {
 
   const actions = useMemo(
     () => ({
-      selectPerson: (personId) => dispatch({ type: 'SELECT_PERSON', personId }),
+      selectPerson: (personId) => dispatch({ type: 'SELECT_PERSON', personId, at: Date.now() }),
       setLastTab: (path) => dispatch({ type: 'SET_LAST_TAB', path }),
       setLastLogPath: (path) => dispatch({ type: 'SET_LAST_LOG_PATH', path }),
       setTrendsRange: (weeks) => dispatch({ type: 'SET_TRENDS_RANGE', weeks }),
@@ -821,6 +895,7 @@ export function AppStateProvider({ children }) {
       setRoutineSort: (sort) => dispatch({ type: 'SET_ROUTINE_SORT', sort }),
       setPrsMeasure: (measure) => dispatch({ type: 'SET_PRS_MEASURE', measure }),
       setBodyFigure: (figure) => dispatch({ type: 'SET_BODY_FIGURE', figure }),
+      recordHasLogged: () => dispatch({ type: 'RECORD_HAS_LOGGED' }),
       recordVolumePrCelebrated: (exerciseId, latch) =>
         dispatch({ type: 'RECORD_VOLUME_PR_CELEBRATED', exerciseId, latch }),
       clearVolumePrCelebrated: (exerciseId) =>
@@ -847,7 +922,7 @@ export function AppStateProvider({ children }) {
       // A `groupKey` puts the run in a family run's group (someone joining it in the player).
       startRoutine: (
         routineId,
-        { routineName = null, freshWorkout = false, key = null, personId = null, startedAt = null, groupKey = null } = {},
+        { routineName = null, freshWorkout = false, key = null, personId = null, startedAt = null, groupKey = null, program = null } = {},
       ) =>
         dispatch({
           type: 'START_ROUTINE',
@@ -860,6 +935,7 @@ export function AppStateProvider({ children }) {
             startedAt: startedAt ?? new Date().toISOString(),
             freshWorkout,
             ...(groupKey ? { groupKey } : {}),
+            ...(program ? { program } : {}),
           },
         }),
       // Phase 2b: one Start for everyone ticked on "Who's doing this?". `people` is
@@ -879,11 +955,11 @@ export function AppStateProvider({ children }) {
           routineId,
           firstPath,
           activePersonId,
-          starts: people.map(({ personId, freshWorkout = false, key = null, firstPath: theirs }) => ({
+          starts: people.map(({ personId, freshWorkout = false, key = null, firstPath: theirs, program = null }) => ({
             personId,
             // Their own first exercise, where they do another one at the first step.
             ...(theirs ? { firstPath: theirs } : {}),
-            run: { key: key ?? newId(), routineId, routineName, startedAt: at, freshWorkout, groupKey: group },
+            run: { key: key ?? newId(), routineId, routineName, startedAt: at, freshWorkout, groupKey: group, ...(program ? { program } : {}) },
           })),
         });
       },
@@ -892,10 +968,10 @@ export function AppStateProvider({ children }) {
         dispatch({ type: 'STAMP_ROUTINE_RUN_ENDED', personId, key, endedAt }),
       endRoutineFor: (personId, key) => dispatch({ type: 'END_ROUTINE_FOR', personId, key }),
       handOffRoutineRun: (personId, key) => dispatch({ type: 'HAND_OFF_ROUTINE_RUN', personId, key }),
-      jumpToRoutineIndex: (index) => dispatch({ type: 'JUMP_TO_ROUTINE_INDEX', index }),
-      nextExerciseInRoutine: (nextIndex) => dispatch({ type: 'NEXT_EXERCISE_IN_ROUTINE', nextIndex }),
+      jumpToRoutineIndex: (index) => dispatch({ type: 'JUMP_TO_ROUTINE_INDEX', index, at: Date.now() }),
+      nextExerciseInRoutine: (nextIndex) => dispatch({ type: 'NEXT_EXERCISE_IN_ROUTINE', nextIndex, at: Date.now() }),
       endRoutine: () => dispatch({ type: 'END_ROUTINE' }),
-      swapRoutineStep: (index, exercise) => dispatch({ type: 'SWAP_ROUTINE_STEP', index, exercise }),
+      swapRoutineStep: (index, exercise) => dispatch({ type: 'SWAP_ROUTINE_STEP', index, exercise, at: Date.now() }),
       recordRoutineStepLogged: (index, set = null) => dispatch({ type: 'RECORD_ROUTINE_STEP_LOGGED', index, set }),
       forgetRoutineStepsLogged: (indexes, stepIds) => dispatch({ type: 'FORGET_ROUTINE_STEPS_LOGGED', indexes, stepIds }),
       forgetRoutineSet: (id, index, personId) => dispatch({ type: 'FORGET_ROUTINE_SET', id, index, personId }),
@@ -913,6 +989,9 @@ export function AppStateProvider({ children }) {
       setRoutineDraft: (draft) => dispatch({ type: 'SET_ROUTINE_DRAFT', draft }),
       updateRoutineDraft: (fn) => dispatch({ type: 'UPDATE_ROUTINE_DRAFT', fn }),
       clearRoutineDraft: () => dispatch({ type: 'CLEAR_ROUTINE_DRAFT' }),
+      setProgramDraft: (draft) => dispatch({ type: 'SET_PROGRAM_DRAFT', draft }),
+      updateProgramDraft: (fn) => dispatch({ type: 'UPDATE_PROGRAM_DRAFT', fn }),
+      clearProgramDraft: () => dispatch({ type: 'SET_PROGRAM_DRAFT', draft: null }),
     }),
     [],
   );
@@ -926,6 +1005,7 @@ export function AppStateProvider({ children }) {
   const restTimersByPerson = useMemo(() => selectRestTimersByPerson(state.byPerson), [state.byPerson]);
   const activeRoutinesByPerson = useMemo(() => selectActiveRoutinesByPerson(state.byPerson), [state.byPerson]);
   const routinePlacesByPerson = useMemo(() => selectRoutinePlacesByPerson(state.byPerson), [state.byPerson]);
+  const openExercisesByPerson = useMemo(() => selectOpenExercisesByPerson(state.byPerson), [state.byPerson]);
   const watchRunsByPerson = useMemo(() => selectWatchRunsByPerson(state.byPerson), [state.byPerson]);
 
   const value = useMemo(
@@ -936,10 +1016,11 @@ export function AppStateProvider({ children }) {
       activeRoutinesByPerson,
       routinePlacesByPerson,
       watchRunsByPerson,
+      openExercisesByPerson,
       ...active,
       ...actions,
     }),
-    [state.activePersonId, hydrated, restTimersByPerson, activeRoutinesByPerson, routinePlacesByPerson, watchRunsByPerson, active, actions],
+    [state.activePersonId, hydrated, restTimersByPerson, activeRoutinesByPerson, routinePlacesByPerson, watchRunsByPerson, openExercisesByPerson, active, actions],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

@@ -1,6 +1,7 @@
 import Card from '../shared/Card';
 import { formatDay } from '../../utils/dateRange';
 import { toLocalDateStr } from '../../utils/datetime';
+import { formatDecimal } from '../../utils/formatSet';
 import { displayWeight } from '../../utils/formulas';
 
 // "What should I load for 8?": the heaviest set at each rep count (utils/exerciseProgress.js#bestAtEachRepCount).
@@ -26,7 +27,7 @@ export default function RepBests({ bests, unit, period = null, onOpenDates }) {
                 <span>
                   {reps} {reps === 1 ? 'rep' : 'reps'}
                 </span>{' '}
-                <b>{displayWeight(weightLb, unit)}</b> <span>{formatDay(date, { month: 'short', day: 'numeric' })}</span>
+                <b>{formatDecimal(displayWeight(weightLb, unit))}</b> <span>{formatDay(date, { month: 'short', day: 'numeric' })}</span>
               </button>
             </li>
           );

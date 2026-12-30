@@ -30,7 +30,10 @@ struct WatchItem: Codable, Equatable {
     /// put in the notification (lib/native/notifications.js), `since` when the thing it is about began.
     func replacesAlert(_ kind: String, personId: Int, since: Double) -> Bool {
         if let finish = finish { return finish.personId == personId && finish.endedAt > since }
-        if kind == "rest", let set = set { return !set.undone && set.personId == personId && set.loggedAt > since }
+        if kind == "rest", let set = set, set.personId == personId {
+            // Taken back, its own rest goes with it.
+            return set.undone ? abs(set.loggedAt - since) < 1000 : set.loggedAt > since
+        }
         if kind == "step", let routine = routine {
             return routine.personId == personId && max(routine.ended ?? 0, routine.timed?.lastActionAt ?? 0) > since
         }
@@ -62,6 +65,8 @@ struct WatchSet: Codable, Equatable {
     /// Where the Watch was at the tap, or when the timed routine it is from began: an IANA name. Nil in a set
     /// an older Huddle stored, whose workout then doesn't say.
     var timeZone: String?
+    /// Done in the routine's warm-up. Nil also from a Watch that can't say, and then the server reads it off the step.
+    var warmup: Bool?
 }
 
 /// A set the Watch didn't log itself, corrected or deleted there. Known by the server's id.
@@ -85,6 +90,10 @@ struct RoutineRun: Codable, Equatable {
     let startedAt: String?
     let groupKey: String?
     var stepId: Int?
+    /// The program workout it was started from, sent back with its sets: they aim for that week's own numbers.
+    var programWorkoutId: Int?
+    /// Its week there, counting every time around, for History.
+    var programWeek: Int?
 }
 
 struct WatchRoutine: Codable, Equatable {
@@ -98,6 +107,21 @@ struct WatchRoutine: Codable, Equatable {
     var timed: TimedState?
     /// Where it was started, for the page to save its review with. Nil unless it was started on the Watch.
     var timeZone: String?
+    /// Exercises swapped on the Watch that the iPhone's plan doesn't have yet.
+    var swaps: [WatchSwap]?
+    /// When they last went to another step. Nil when that isn't known.
+    var movedAt: Double?
+}
+
+/// Another exercise at a step of the routine under way, today only.
+struct WatchSwap: Codable, Equatable {
+    let index: Int
+    /// The one the iPhone has there.
+    let from: Int
+    let exerciseId: Int
+    let exerciseName: String
+    let hold: Bool
+    let at: Double
 }
 
 /// Where a timed routine is, in the page's own terms (frontend/src/utils/watchTimed.js). Both run it by the

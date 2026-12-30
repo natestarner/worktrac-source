@@ -61,9 +61,9 @@ test.describe('Trends analytics', () => {
     await expect(page.getByTestId('rep-bests').getByRole('listitem')).toHaveText([/^1 rep 225/, /^8 reps 185/, /^10 reps 135/]);
 
     await exerciseMetric(page, 'Top weight').click();
-    await expect(page.getByTestId('exercise-figure')).toHaveText('225 lb heaviest weight');
+    await expect(page.getByTestId('exercise-figure')).toHaveText('225 lb top weight');
     await exerciseMetric(page, 'Reps').click();
-    await expect(page.getByTestId('exercise-figure')).toHaveText('19 reps total reps');
+    await expect(page.getByTestId('exercise-figure')).toHaveText('19 reps in total');
   });
 
   // What Nate asked of the control: on a phone, something visible changes when it is tapped.
@@ -318,6 +318,35 @@ test.describe('Trends analytics', () => {
       await openExerciseTrends(page, 'Barbell Bench Press');
       await expectInside('exercise-progress');
     });
+
+    // "1,305 lb volume per workout" took two lines and the other four measures one, so the chart jumped with every
+    // tap on Volume (Nate, 2026-12-28).
+    // Letters set wider, as in a wide font, send some of the words below their number; the chart stays then too.
+    for (const spacing of ['0', '2px']) {
+      test(`the chart stays where it is whichever number is tapped at ${width}px, letters ${spacing} apart`, async ({ page, request }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await registerHousehold(page, request, 'Nate');
+        await pickExercise(page, 'Leg Press');
+        await logSet(page, 1207.5, 12);
+        await openExerciseTrends(page, 'Leg Press');
+
+        const card = page.getByTestId('exercise-progress');
+        await expect(card.locator('.exercise-line')).toBeVisible();
+        if (spacing !== '0') await page.addStyleTag({ content: `.trends-figure, .trends-figure small { letter-spacing: ${spacing} !important; }` });
+        // Within the card, so neither a scroll nor the rest of the page counts.
+        const chartAt = () =>
+          card.evaluate((el) => el.querySelector('.exercise-line')!.getBoundingClientRect().top - el.getBoundingClientRect().top);
+        const first = await chartAt();
+        const tiles = page.getByRole('group', { name: 'Exercise metric' }).getByRole('button');
+        await expect(tiles).toHaveCount(5);
+        for (const tile of await tiles.all()) {
+          await tile.click();
+          await expect(tile).toHaveAttribute('aria-pressed', 'true');
+          expect(await chartAt(), await page.getByTestId('exercise-figure').innerText()).toBeCloseTo(first, 0);
+        }
+        await expect(page.getByTestId('exercise-figure')).toHaveText('12 reps in total');
+      });
+    }
   }
 
   test('a bodyweight-only lift is reps throughout, not a column of zeros', async ({ page, request }) => {
@@ -329,7 +358,7 @@ test.describe('Trends analytics', () => {
     await expect(page.getByTestId('exercise-figure')).toHaveText('12 reps in one set');
     // Session volume for an unloaded exercise is total reps, not a hidden 0 lb.
     await expect(exerciseRecord(page, 'Most reps in a set')).toContainText('12 reps');
-    await expect(exerciseRecord(page, 'Most reps in one workout')).toContainText('12 reps');
+    await expect(exerciseRecord(page, 'Most reps in a workout')).toContainText('12 reps');
     // Every weight record is meaningless at weight 0 (StatsService#comparableLb), the est. 1RM included.
     await expect(page.getByTestId('exercise-records').getByRole('listitem')).toHaveCount(2);
     await expect(page.getByRole('group', { name: 'Exercise metric' }).getByRole('button')).toHaveText([/Most reps$/, /Total reps$/]);
@@ -341,14 +370,14 @@ test.describe('Trends analytics', () => {
 
     // A brand-new person with nothing logged gets the onboarding copy.
     await openTrends(page);
-    await expect(page.getByText(/No workouts logged yet/)).toBeVisible();
+    await expect(page.getByText(/progress will show up here/)).toBeVisible();
 
     await page.getByRole('link', { name: 'Log' }).click();
     await pickExercise(page, 'Barbell Back Squat');
     await logSet(page, 135, 5);
 
     await openTrends(page);
-    await expect(page.getByText(/No workouts logged yet/)).toBeHidden();
+    await expect(page.getByText(/progress will show up here/)).toBeHidden();
     await expect(page.getByTestId('consistency-grid')).toBeVisible();
   });
 
@@ -372,7 +401,7 @@ test.describe('Trends analytics', () => {
     // and crucially must NOT inherit Nate's 'Sets' choice as if it were a shared global.
     await personPill(page, 'Sam').click();
     await openTrends(page);
-    await expect(page.getByText(/No workouts logged yet/)).toBeVisible();
+    await expect(page.getByText(/progress will show up here/)).toBeVisible();
 
     // Back to Nate: still on Sets.
     await personPill(page, 'Nate').click();

@@ -33,6 +33,13 @@ describe('routineMeta', () => {
     expect(routineMeta({ exercises: [step(1, 'Bench')] })).toBe(`1${NBSP}exercise · Self-paced`);
   });
 
+  it('counts supersets and circuits in the same words, self-paced or timed (Nate, 2026-12-29)', () => {
+    const circuits = [{ id: 1, rounds: 1 }, { id: 2, rounds: 3 }, { id: 3, rounds: 2 }];
+    const exercises = [1, 2, 2, 3, 3, 3].map((circuitId, i) => step(i + 1, `E${i}`, { circuitId }));
+    expect(routineMeta({ routineType: 'standard', circuits, exercises })).toBe(`6${NBSP}exercises · Self-paced · 1${NBSP}superset · 1${NBSP}circuit`);
+    expect(routineMeta({ routineType: 'timed', circuits, exercises })).toContain(`1${NBSP}superset · 1${NBSP}circuit`);
+  });
+
   it('leads a timed routine with its length, then Timed, the count and the rounds', () => {
     const timed = {
       routineType: 'timed',
@@ -109,7 +116,7 @@ describe('drawingGroups and drawingsLabel', () => {
   it('shows each exercise once, in play order, in one group on a standard routine', () => {
     const routine = { rounds: 3, exercises: [step(1, 'Run'), step(2, 'Plank'), step(1, 'Run')] };
     expect(drawingGroups(routine)).toEqual([
-      { key: 'main', items: [{ exerciseId: 1, name: 'Run' }, { exerciseId: 2, name: 'Plank' }], repeats: null },
+      { key: 'circuit-only', items: [{ exerciseId: 1, name: 'Run' }, { exerciseId: 2, name: 'Plank' }], repeats: null },
     ]);
     expect(drawingsLabel(routine)).toBe('2 exercises: Run, Plank');
   });
@@ -131,6 +138,24 @@ describe('drawingGroups and drawingsLabel', () => {
       ['circuit-only', 2, 3],
       ['cooldown', 1, null],
     ]);
+  });
+
+  it('sets a warm-up and a cool-down apart on a self-paced routine too', () => {
+    const exercises = [step(1, 'Bike', { section: 'warmup' }), step(2, 'Squat'), step(3, 'Row'), step(4, 'Stretch', { section: 'cooldown' })];
+    expect(drawingGroups({ routineType: 'standard', rounds: 3, exercises }).map((g) => [g.key, g.items.length, g.repeats])).toEqual([
+      ['warmup', 1, null],
+      ['circuit-only', 2, null],
+      ['cooldown', 1, null],
+    ]);
+  });
+
+  it('marks what goes around alike in both kinds, and never one exercise for its own sets', () => {
+    const circuits = [{ id: 1, rounds: 1 }, { id: 2, rounds: 3 }, { id: 3, rounds: 1 }];
+    const exercises = [1, 2, 2, 3].map((circuitId, i) => step(i + 1, `E${i}`, { circuitId }));
+    const shown = (routine) => drawingGroups(routine).map((g) => [g.items.length, g.repeats]);
+    expect(shown({ routineType: 'standard', circuits, exercises })).toEqual([[1, null], [2, 3], [1, null]]);
+    const ownSets = circuits.map((c) => ({ ...c, rounds: 3 }));
+    expect(shown({ routineType: 'timed', circuits: ownSets, exercises })).toEqual([[1, null], [2, 3], [1, null]]);
   });
 
   it('marks no repeats on one round', () => {

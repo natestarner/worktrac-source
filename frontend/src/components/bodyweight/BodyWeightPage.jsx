@@ -63,7 +63,7 @@ function NotOn({ person }) {
     <EmptyState
       icon={IconScale}
       title={`Body weight is off for ${person?.name ?? 'this person'}`}
-      body={isMember ? `It’s for adults, and only shows once ${ownerName || 'the account holder'} turns it on.` : 'It’s for adults, and only shows once it’s turned on.'}
+      body={isMember ? `It’s for adults, and only shows once ${ownerName || 'the account owner'} turns it on.` : 'It’s for adults, and only shows once it’s turned on.'}
       action={
         // Never on a member's own word: that sign-in may be a child's (BodyWeightService#track).
         !isMember && (

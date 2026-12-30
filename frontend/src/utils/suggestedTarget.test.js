@@ -44,6 +44,11 @@ describe('suggestTarget', () => {
     expect(suggest({ lastSession: last(sets) })).toBeNull();
   });
 
+  // Nate, 2026-12-28: a shared plan's sets and reps are the Target. The plan says what comes next, not Huddle.
+  it('never raises a plan’s reps', () => {
+    expect(suggest({ target: target(160, 10, 3, { plan: true }) })).toBeNull();
+  });
+
   it('takes no notice of warm-ups and lighter extra sets', () => {
     expect(suggest({ lastSession: last([set(95, 10, { warmup: true }), ...times(3, set(160, 10)), set(120, 15)]) }).to.weight).toBe(162.5);
   });

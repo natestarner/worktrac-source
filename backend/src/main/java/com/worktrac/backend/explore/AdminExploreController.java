@@ -33,6 +33,11 @@ public class AdminExploreController {
         return exploreService.setLogin(request.email());
     }
 
+    @PutMapping("/programs/{programId}")
+    public AdminExploreDto setProgramShown(@PathVariable Long programId, @Valid @RequestBody AdminExploreShownRequest request) {
+        return exploreService.setProgramShown(programId, request.shown());
+    }
+
     @PutMapping("/{routineId}")
     public AdminExploreDto setShown(@PathVariable Long routineId, @Valid @RequestBody AdminExploreShownRequest request) {
         return exploreService.setShown(routineId, request.shown());

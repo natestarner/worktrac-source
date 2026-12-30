@@ -19,9 +19,14 @@ Full story, tests and rejected designs: `docs/architecture/log-screen.md`, from 
 
 ## Weight prefill: prior session's set at this index, else today's last set, else blank
 
+**Never a timed routine's sets while there are others** (`exerciseSummaryFromHistory.js#startingSession`): those weights are
+lighter and the routine keeps them itself. "Last time" still shows them.
+
 **A set with a target in a self-paced routine starts at its target, always** (Nate, 2026-12-25), laid over
-the rule below by `formulas.js#prefillWithTarget`: a blank half, and sets past the last, fall through to
-it. It feeds `prefill`, so a typed number still wins. The Watch has the same rule (`WatchWorkout.draft`).
+the rule below by `formulas.js#prefillWithTarget`: a blank half falls through to it, and an extra set past the
+last starts at the last target (Nate, 2026-12-29). It feeds `prefill`, so a typed number still wins. The Watch has
+the same rule (`WatchWorkout.draft`), and asks for a weight nothing can fill in (`Draft.needsWeight`): no number,
+Log set off and reading "Enter a weight".
 
 `utils/formulas.js#computePrefillDraft`. The carry-forward never overrides the set-index walk.
 
@@ -57,6 +62,9 @@ it. It feeds `prefill`, so a typed number still wins. The Watch has the same rul
   number, and a line that brought in moved the button before the click landed, so nothing was logged.
   The summary cards and their placeholders are held too, and the placeholders don't wait for the summary
   once History says the exercise was never logged.
+  A stepper's note waits for any press to end (`useHeldDuringAnyTap`), and the button's
+  "Set 2 logged" takes no pointer events: Safari sends no click when the pressed element is gone by the lift
+  (`docs/incidents/2026-12-28-log-set-missed-taps.md`).
 - **Never log a number that isn't on screen.** Log set is disabled while weight, reps or time is blank
   (`missing`), saying which to enter once it is known that nothing can fill it in. `weightValue`,
   `repsValue` and `durationValue`'s defaults are only where stepping starts. A bodyweight move without

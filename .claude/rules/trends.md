@@ -108,6 +108,8 @@ IS a new record (`beatsPrior`); top weight and trend dots stay strict `>`.
   `worthALook.js`.
 - An exercise's progress is a PAGE (`trendsExercisePath`), never a sheet. Leaving Trends for a detail goes
   through `useKeepPlace`, so Back returns to the same place and the same bar.
+- **An exercise on PRs or History opens that page straight away, never a menu**, and Back brings the list back as it
+  was: the same search and the same place.
 
 ## Routines over time (`utils/routineTrends.js`, `TrendsRoutinePage.jsx`)
 
@@ -136,6 +138,8 @@ unlisted; a missing catalog is `null`. Bodies sit behind the muscle highlighter 
 - **One bar chart** (`ActivityBars`): a new series is an option in `WEEKLY_METRICS` with its own
   `barMeaning`. Counts aren't `isWeight`. The fallback metric matches `PERSON_DEFAULTS`. Check the tiles
   fit at 320px with `letter-spacing`, not a named font.
+- **The chart never moves when a tile or a point is tapped** (Nate, 2026-12-28): what is above it keeps its height, so a
+  metric's `title` is a word or two. Facts in a row go through `Dotted`, which breaks between them, never inside one.
 - **Every "?" is `ChartHelp` or `HelpButton`**, opening a sheet, never a hanging panel, unmounted while
   closed. Say whether a dot is a best set or a session total, and don't call the PR measure "estimated
   1RM" flat out. The labels must not contain each other.

@@ -343,6 +343,145 @@ class TimedRoutineSaveTest extends AbstractIntegrationTest {
         }
     }
 
+    // ── started on the Apple Watch ───────────────────────────────────────────────────────────
+
+    private long routine(String type) throws Exception {
+        return read(mockMvc.perform(post("/api/people/" + personId + "/routines")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("name", "Circuit " + type,
+                                "exercises", List.of(Map.of("exerciseId", bench)), "routineType", type))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("id").asLong();
+    }
+
+    private Map<String, Object> runSet(String key, Long routineId, Instant startedAt, Instant at) {
+        Map<String, Object> run = run(key, startedAt);
+        if (routineId != null) run.put("routineId", routineId);
+        Map<String, Object> set = set(bench, 95, 10, at);
+        set.put("routineRun", run);
+        return set;
+    }
+
+    private Instant startedAt(long sessionId) {
+        return jdbcTemplate.queryForObject("SELECT started_at FROM workout_sessions WHERE id = ?", Instant.class, sessionId);
+    }
+
+    private void endWorkout(Instant at) throws Exception {
+        mockMvc.perform(post("/api/people/" + personId + "/sessions/live/end")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("endedAt", at.toString()))))
+                .andExpect(status().isNoContent());
+    }
+
+    /**
+     * Nate, 2026-12-29: a timed routine started on the Apple Watch was saved slightly short. The Watch sends no
+     * start, so the first set saved opened the workout at the END of the first step. A timed routine's workout
+     * starts when the routine did, whichever device started it.
+     */
+    @Nested
+    @DisplayName("A timed routine whose start never reached the server (started on the Apple Watch)")
+    class StartedOnTheWatch {
+
+        @Test
+        @DisplayName("its first saved set opens the workout at the routine's start, and the rest follow")
+        void opensAtTheRoutinesStart() throws Exception {
+            String key = UUID.randomUUID().toString();
+            long timed = routine("timed");
+            Instant began = now.minusSeconds(600);
+
+            long workout = log(runSet(key, timed, began, began.plusSeconds(50))).get("session").get("id").asLong();
+            assertThat(startedAt(workout)).isEqualTo(began);
+            assertThat(log(runSet(key, timed, began, began.plusSeconds(120))).get("session").get("id").asLong())
+                    .isEqualTo(workout);
+            assertThat(startedAt(workout)).isEqualTo(began);
+            JsonNode live = liveSession();
+            assertThat(live.get("id").asLong()).as("still the workout in progress").isEqualTo(workout);
+            assertThat(runSession(key)).isEqualTo(workout);
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT DATEDIFF(SECOND, started_at, last_activity_at) FROM workout_sessions WHERE id = ?",
+                    Integer.class, workout)).as("its last activity is a set, not the start").isGreaterThanOrEqualTo(50);
+        }
+
+        @Test
+        @DisplayName("saved days later it is still one workout from Start, already over")
+        void savedLater() throws Exception {
+            String key = UUID.randomUUID().toString();
+            long timed = routine("timed");
+            Instant monday = now.minus(Duration.ofDays(3));
+
+            long workout = log(runSet(key, timed, monday, monday.plusSeconds(40))).get("session").get("id").asLong();
+            log(runSet(key, timed, monday, monday.plusSeconds(300)));
+            assertThat(startedAt(workout)).isEqualTo(monday);
+            assertThat(jdbcTemplate.queryForObject(
+                    "SELECT DATEDIFF(SECOND, started_at, ended_at) FROM workout_sessions WHERE id = ?",
+                    Integer.class, workout)).isEqualTo(300);
+            assertThat(liveSession()).isNull();
+        }
+
+        @Test
+        @DisplayName("a self-paced routine's workout still starts at its first set")
+        void selfPacedUnchanged() throws Exception {
+            String key = UUID.randomUUID().toString();
+            long selfPaced = routine("standard");
+            Instant began = now.minusSeconds(600);
+
+            long workout = log(runSet(key, selfPaced, began, began.plusSeconds(240))).get("session").get("id").asLong();
+            assertThat(startedAt(workout)).isEqualTo(began.plusSeconds(240));
+        }
+
+        @Test
+        @DisplayName("a run that names no routine, or one that is gone, starts at its first set")
+        void unknownRoutineUnchanged() throws Exception {
+            Instant began = now.minusSeconds(600);
+            long none = log(runSet(UUID.randomUUID().toString(), null, began, began.plusSeconds(60))).get("session").get("id").asLong();
+            assertThat(startedAt(none)).isEqualTo(began.plusSeconds(60));
+        }
+
+        @Test
+        @DisplayName("a workout already open is joined, and its start never moves")
+        void anOpenWorkoutIsUntouched() throws Exception {
+            long timed = routine("timed");
+            Instant opened = now.minusSeconds(300);
+            long open = log(set(bench, 100, 5, opened)).get("session").get("id").asLong();
+
+            long joined = log(runSet(UUID.randomUUID().toString(), timed, opened.plusSeconds(60), opened.plusSeconds(120)))
+                    .get("session").get("id").asLong();
+            assertThat(joined).isEqualTo(open);
+            assertThat(startedAt(open)).isEqualTo(opened);
+        }
+
+        @Test
+        @DisplayName("it never starts inside the workout before it")
+        void neverInsideTheWorkoutBefore() throws Exception {
+            long timed = routine("timed");
+            Instant earlier = now.minusSeconds(900);
+            long before = log(set(bench, 100, 5, earlier)).get("session").get("id").asLong();
+            endWorkout(earlier.plusSeconds(300));
+
+            // A Watch whose clock says the routine began while that workout was still going.
+            long next = log(runSet(UUID.randomUUID().toString(), timed, earlier.plusSeconds(200), earlier.plusSeconds(400)))
+                    .get("session").get("id").asLong();
+            assertThat(next).isNotEqualTo(before);
+            assertThat(startedAt(next)).isEqualTo(earlier.plusSeconds(400));
+        }
+
+        @Test
+        @DisplayName("a start the device puts after the set, or hours before it, is not believed")
+        void aStartThatCannotBeRight() throws Exception {
+            long timed = routine("timed");
+            Instant at = now.minus(Duration.ofDays(2));
+            long late = log(runSet(UUID.randomUUID().toString(), timed, at.plusSeconds(30), at)).get("session").get("id").asLong();
+            assertThat(startedAt(late)).isEqualTo(at);
+
+            Instant other = now.minus(Duration.ofDays(5));
+            long long_ = log(runSet(UUID.randomUUID().toString(), timed, other.minus(Duration.ofHours(9)), other))
+                    .get("session").get("id").asLong();
+            assertThat(startedAt(long_)).isEqualTo(other);
+        }
+    }
+
     // ── what a timed step saves ──────────────────────────────────────────────────────────────
 
     @Nested

@@ -69,6 +69,9 @@ test.describe('Admin portal', () => {
     expect((await request.get(`${apiUrl}/api/admin/errors`, { headers: auth })).status()).toBe(403);
     expect((await request.get(`${apiUrl}/api/admin/page-views`, { headers: auth })).status()).toBe(403);
 
+    // ...and the Exercises tab, which reads the names people gave their own exercises.
+    expect((await request.get(`${apiUrl}/api/admin/wanted-exercises`, { headers: auth })).status()).toBe(403);
+
     // And with no token at all it is a 401, never an accidental permitAll.
     const anonymous = await request.post(`${apiUrl}/api/admin/accounts/1/comp`, {
       data: { plan: 'PLUS' },

@@ -48,7 +48,7 @@ function mayHaveServerRows(queryClient, entry, { personId, sessionId }) {
     );
 }
 
-export default function SessionSummary({ entries, prFlags, loading, sessionId, personId, onSelectExercise, onChanged }) {
+export default function SessionSummary({ entries, prFlags, loading, sessionId, personId, inPlayer = false, onSelectExercise, onChanged }) {
   const { openConfirm } = useUI();
   const distanceStyles = useDistanceStyles();
   const catalogById = useCatalogById();
@@ -67,7 +67,7 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
     // (docs/incidents/2026-09-23-remove-mid-save-deleted-nothing.md).
     const optimisticIds = entry.sets.filter((s) => s.optimistic).map((s) => s.id);
     optimisticIds.forEach((tempId) => {
-      deleteQueuedSet(queryClient, tempId, { personId, exerciseId: entry.exerciseId, sessionId });
+      deleteQueuedSet(queryClient, tempId, { personId, exerciseId: entry.exerciseId, sessionId, removesExercise: true });
       if (sessionId) {
         patchSessionSets(queryClient, sessionId, entry.exerciseId, (rows) => rows.filter((s) => s.id !== tempId));
       }
@@ -91,6 +91,8 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
           personId,
           exerciseId: entry.exerciseId,
           sessionId,
+          // The whole exercise is going, so the list drops its row now (useSessionEntries.js).
+          removesExercise: true,
         }),
       );
     }
@@ -126,7 +128,9 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
   if (entries.length === 0) {
     return (
       <Card size="dense" style={{ marginBottom: 16, color: 'var(--color-muted)', fontSize: 14 }}>
-        Nothing logged in this workout yet. Pick an exercise below to start.
+        {inPlayer
+          ? 'Nothing logged in this workout yet. What you do in the routine is added when you save it.'
+          : 'Nothing logged in this workout yet. Pick an exercise below to start.'}
       </Card>
     );
   }

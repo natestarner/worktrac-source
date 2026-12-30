@@ -44,7 +44,7 @@ public interface PersonExerciseRepository extends JpaRepository<PersonExercise, 
 
     /**
      * "Has anyone OTHER than this person applied this tag?" -- the tag counterpart of
-     * {@code WorkoutSetRepository.existsByExercise_IdAndPerson_IdNot}, and the question that
+     * {@code WorkoutSetRepository.isUsedByAnotherPerson}, and the question that
      * decides whether renaming it would relabel somebody else's screens.
      *
      * <p>A @Query rather than a derived name because the tag sits behind a {@code @ManyToMany} join

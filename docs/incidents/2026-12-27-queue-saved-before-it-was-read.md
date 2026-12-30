@@ -28,8 +28,9 @@ Nothing is saved from the app opening, or from another login taking over, until 
 Writes made meanwhile are held in memory, merged by `enqueueSeq`, and saved with the rest. A failed read is
 tried once more, and `onError` reads the queue too.
 
-Not fixed: two browser tabs of one login share the one record, so the last to write wins. One record per write
-would end that, and most of the ordering rules with it.
+Two browser tabs of one login still shared the one record, so the last to write won. Since then each write has a
+record of its own (`docs/architecture/offline-reference.md`, "The durable outbox"), which ended that and removed
+these rules: nothing has to be read before anything is saved.
 
 ## How it was found
 

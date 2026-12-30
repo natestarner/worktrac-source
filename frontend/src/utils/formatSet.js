@@ -29,6 +29,12 @@ export function formatWhole(n) {
   return WHOLE.format(Math.round(Number(n) || 0));
 }
 
+// "1,818.6": a weight or an estimate in a sentence, with the same commas a whole number has.
+const DECIMAL = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+export function formatDecimal(n) {
+  return DECIMAL.format(Number(n) || 0);
+}
+
 function isHold(set) {
   return set != null && set.durationSeconds != null;
 }
@@ -114,18 +120,40 @@ export function formatSetSpaced(set) {
 //   135 lb        a weight, reps left open
 //   5 reps        reps, weight left open
 //   BW × 5        a weight of 0 is bodyweight, as on a logged set
+//   135 lb × 6–8  a range of reps (V221)
+//   25 lb × 0:45  a hold's time (`targetSeconds`), which stands where reps would
 //   null          no target at all -- render nothing, not an empty row
 //
 // `tight` writes it as a set's pill does ("187.5lb×10"), for a narrow tile; `unitless` leaves the unit to
 // the tile's own label ("187.5×10").
-export function formatTarget({ targetWeight, targetReps, targetUnit } = {}, { tight = false, unitless = false } = {}) {
+export function formatTarget(target = {}, { tight = false, unitless = false } = {}) {
+  const { targetWeight, targetUnit, targetSeconds } = target;
   const space = tight ? '' : ' ';
   const unit = unitless ? '' : `${space}${targetUnit || 'lb'}`;
   const weight = targetWeight == null ? null : Number(targetWeight) === 0 ? 'BW' : `${Number(targetWeight)}${unit}`;
-  if (weight && targetReps != null) return `${weight}${space}×${space}${targetReps}`;
+  if (targetSeconds > 0) {
+    const time = formatRestTime(targetSeconds);
+    return Number(targetWeight) > 0 ? `${weight}${space}×${space}${time}` : time;
+  }
+  const reps = targetRepsText(target);
+  if (weight && reps) return `${weight}${space}×${space}${reps}`;
   if (weight) return weight;
-  if (targetReps != null) return `${targetReps} ${targetReps === 1 ? 'rep' : 'reps'}`;
+  if (reps) return `${reps} ${reps === '1' ? 'rep' : 'reps'}`;
   return null;
+}
+
+// A target's reps as { low, high }: `high` is null for one number. However it was typed, 8 to 6 is 6 to 8, and
+// a top with nothing under it is that number.
+export function repRange({ targetReps, targetRepsMax } = {}) {
+  const [low, high] = [targetReps, targetRepsMax].filter((n) => n > 0).sort((a, b) => a - b);
+  return { low: low ?? targetReps ?? null, high: high > low ? high : null };
+}
+
+// "8", or "6–8" for a range; null for none.
+export function targetRepsText(target) {
+  const { low, high } = repRange(target);
+  if (low == null) return null;
+  return high == null ? String(low) : `${low}–${high}`;
 }
 
 const DASH = '–';
@@ -135,7 +163,8 @@ export function sameTarget(a, b) {
   const same = (x, y) => (x == null || y == null ? (x ?? null) === (y ?? null) : Number(x) === Number(y));
   return (
     same(a.targetWeight, b.targetWeight) &&
-    same(a.targetReps, b.targetReps) &&
+    same(repRange(a).low, repRange(b).low) &&
+    same(repRange(a).high, repRange(b).high) &&
     (a.targetWeight == null || (a.targetUnit ?? 'lb') === (b.targetUnit ?? 'lb'))
   );
 }
@@ -148,7 +177,7 @@ export function sameTarget(a, b) {
 export function targetSetParts(sets, exercise) {
   const bodyweight = isBodyweightLoad(loadTypeOf(exercise));
   const weights = sets.map((s) => (s.targetWeight == null || (bodyweight && Number(s.targetWeight) === 0) ? null : Number(s.targetWeight)));
-  const reps = sets.map((s) => (s.targetReps == null ? DASH : String(s.targetReps)));
+  const reps = sets.map((s) => targetRepsText(s) ?? DASH);
   const unit = sets.find((s, i) => weights[i] != null)?.targetUnit ?? 'lb';
   if (weights.every((w) => w === weights[0])) {
     return weights[0] == null ? { before: '', parts: reps, after: ' reps' } : { before: `${weights[0]} ${unit} × `, parts: reps, after: '' };

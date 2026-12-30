@@ -16,6 +16,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * How Huddle finds an exercise by name: the same rule as the app's own search
@@ -59,17 +60,48 @@ public final class ExerciseSearch {
             "sa", "single arm", "sl", "single leg");
 
     /** Text as the search compares it: the folded letters, its words, and the words without plurals. */
-    private record Text(String full, List<String> words, List<String> singulars) {
-        static Text of(String text) {
+    public record Text(String full, List<String> words, List<String> singulars) {
+        public static Text of(String text) {
             String full = WORDS.matcher(APOSTROPHES.matcher(fold(text)).replaceAll(""))
                     .replaceAll(m -> Matcher.quoteReplacement(SHORT_FORMS.getOrDefault(m.group(), m.group())));
             List<String> words = WORDS.matcher(full).results().map(MatchResult::group).toList();
             return new Text(full, words, words.stream().map(ExerciseSearch::singular).toList());
         }
 
-        boolean isWhole(Text typed) {
+        /** Whether this whole name is what was typed, give or take plurals, hyphens and spaces. */
+        public boolean isWhole(Text typed) {
             return full.equals(typed.full)
                     || (!words.isEmpty() && String.join("", singulars).equals(String.join("", typed.singulars)));
+        }
+
+        /**
+         * Whether both are one exercise written two ways: {@link #isWhole}, the same words in another order, or one
+         * long word a single letter out. For the admin report on names people typed (WantedExercises), never for
+         * matching anyone's data.
+         */
+        public boolean isSameNameAs(Text other) {
+            if (isWhole(other)) return true;
+            if (words.size() != other.words.size()) return false;
+            if (singulars.stream().sorted().toList().equals(other.singulars.stream().sorted().toList())) return true;
+            List<Integer> different = IntStream.range(0, words.size())
+                    .filter(i -> !singulars.get(i).equals(other.singulars.get(i))).boxed().toList();
+            return different.size() == 1
+                    && oneSlipApart(singulars.get(different.get(0)), other.singulars.get(different.get(0)));
+        }
+
+        // One letter added, missing, wrong or swapped with its neighbor ("zercer", "zercher"). Only in a word of
+        // five or more letters: "T-bar" and "V-bar" are two exercises.
+        private static boolean oneSlipApart(String a, String b) {
+            if (a.length() < b.length()) return oneSlipApart(b, a);
+            if (b.length() < 5 || a.length() - b.length() > 1) return false;
+            int at = 0;
+            while (at < b.length() && a.charAt(at) == b.charAt(at)) at++;
+            String restA = a.substring(at);
+            String restB = b.substring(at);
+            if (a.length() > b.length()) return restA.substring(1).equals(restB);
+            return restA.substring(1).equals(restB.substring(1))
+                    || (restA.length() > 1 && restA.charAt(0) == restB.charAt(1) && restA.charAt(1) == restB.charAt(0)
+                            && restA.substring(2).equals(restB.substring(2)));
         }
 
         boolean says(Text typed) {
@@ -157,6 +189,21 @@ public final class ExerciseSearch {
         Typed typed = Typed.of(term);
         List<T> found = ranked(catalog, typed, name, aliases);
         return found.isEmpty() && typed.isLoose() ? ranked(catalog, typed.loosened(), name, aliases) : found;
+    }
+
+    /**
+     * The exercises a FINISHED name could mean, best first: {@link #ranked}, but only those with every word whole.
+     * The search also reads half-typed words, so "Z Press" finds "Squeeze Press".
+     */
+    public static <T> List<T> withEveryWord(List<T> catalog, String finishedName, Function<T, String> name,
+                                            Function<T, List<String>> aliases) {
+        Typed typed = Typed.of(finishedName);
+        List<String> words = (typed.isLoose() ? typed.loosened() : typed).all().singulars();
+        if (words.isEmpty()) return List.of();
+        return ranked(catalog, String.join(" ", words), name, aliases).stream()
+                .filter(item -> Stream.concat(Stream.of(name.apply(item)), aliases.apply(item).stream())
+                        .flatMap(n -> Text.of(n).singulars().stream()).collect(Collectors.toSet()).containsAll(words))
+                .toList();
     }
 
     private static <T> List<T> ranked(List<T> catalog, Typed typed, Function<T, String> name,

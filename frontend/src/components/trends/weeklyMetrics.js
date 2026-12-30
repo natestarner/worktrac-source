@@ -125,7 +125,12 @@ export function metricBrief(spec, value, unit) {
     const minutes = Math.round(spec.toChart(value));
     return minutes < 100 ? `${minutes} min` : `${Math.round(minutes / 60)} hr`;
   }
-  const n = Math.round(spec.isWeight ? fromLb(value, unit) : value);
+  return briefNumber(spec.isWeight ? fromLb(value, unit) : value);
+}
+
+// "9,840", "31k", "30.6M": a total where there is room for about five characters.
+export function briefNumber(value) {
+  const n = Math.round(value);
   if (n >= 999500) return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
   return n >= 10000 ? `${Math.round(n / 1000)}k` : formatWhole(n);
 }

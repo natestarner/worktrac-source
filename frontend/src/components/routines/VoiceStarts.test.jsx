@@ -96,6 +96,12 @@ describe('what Siri is given', () => {
     expect(listRoutines).not.toHaveBeenCalled();
   });
 
+  it("leaves out the routines inside a program, which aren't on the list", () => {
+    hold(7, [PUSH, { ...PULL, programId: 3 }]);
+    render(tree());
+    expect(setVoiceRoutines.mock.lastCall[0].map((r) => r.name)).toEqual(['Upper Push']);
+  });
+
   it('keeps what it has while the list has not loaded, but not across a person switch', () => {
     const { rerender } = render(tree());
     expect(setVoiceRoutines).not.toHaveBeenCalled();

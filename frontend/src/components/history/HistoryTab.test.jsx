@@ -1,5 +1,5 @@
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQuery } from '../../test/queryWrapper';
@@ -9,13 +9,18 @@ import { useAuth } from '../../context/AuthContext';
 import { useHistory } from '../../hooks/useHistory';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { listPersonExercises } from '../../api/exercises';
+import { listPrograms } from '../../api/programs';
 import { formatTime } from '../../utils/datetime';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
 vi.mock('../../hooks/useHistoryWindow', () => ({ useHistoryWindow: vi.fn() }));
+const mockSaveAsRoutine = vi.fn();
+vi.mock('../routines/useSaveAsRoutine', () => ({ useSaveAsRoutine: () => mockSaveAsRoutine }));
 vi.mock('../../api/exercises', () => ({ listPersonExercises: vi.fn(), listExercises: vi.fn(async () => []) }));
+
+vi.mock('../../api/programs', () => ({ listPrograms: vi.fn(async () => []) }));
 
 const mockNavigate = vi.fn();
 vi.mock('react-router-dom', async (importOriginal) => {
@@ -35,6 +40,45 @@ function renderHistoryTab(routerProps) {
 function openHistoryMenu() {
   fireEvent.click(screen.getByRole('button', { name: 'History actions' }));
 }
+
+describe('HistoryTab: save a workout as a routine', () => {
+  const entry = (id, name) => ({ exerciseId: id, exerciseName: name, sets: [{ id, weight: 50, reps: 8, unit: 'lb' }] });
+  const session = {
+    id: 101,
+    startedAt: '2026-07-01T12:00:00Z',
+    endedAt: '2026-07-01T13:00:00Z',
+    entries: [entry(1, 'Bench Press'), entry(2, 'Barbell Row')],
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAppState.mockReturnValue({ activePersonId: 7, startEditingSession: vi.fn() });
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }] });
+    listPersonExercises.mockResolvedValue([]);
+    useHistoryWindow.mockReturnValue({ historyWindow: null });
+    useHistory.mockReturnValue({ loading: false, history: [session] });
+  });
+
+  // A search shows only the exercises that match; the routine is the whole workout.
+  it('hands over the whole workout, a search or not', async () => {
+    renderHistoryTab({ initialEntries: [{ pathname: '/', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press' } } }] });
+
+    fireEvent.click(await screen.findByRole('button', { name: /^More: / }));
+    expect(screen.queryByText('Barbell Row')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Save as a routine/ }));
+
+    expect(mockSaveAsRoutine).toHaveBeenCalledWith(session.entries);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('is not there for somebody who can only look', async () => {
+    useAuth.mockReturnValue({ people: [{ id: 7, name: 'Nate' }], membership: { accountRole: 'MEMBER', personId: 8 } });
+    renderHistoryTab();
+
+    await screen.findByText('Bench Press');
+    expect(screen.queryByRole('button', { name: /^More: / })).toBeNull();
+  });
+});
 
 describe('HistoryTab session notes', () => {
   beforeEach(() => {
@@ -86,6 +130,8 @@ describe('HistoryTab session notes', () => {
     expect(await screen.findByText('Push Day')).toBeInTheDocument();
     expect(screen.getByText(/ · 52 min$/)).toBeInTheDocument();
     expect(document.querySelectorAll('.history-block-routine')).toHaveLength(1);
+    // The line is only beside the workout that names a routine.
+    expect([...document.querySelectorAll('.history-group')].map((g) => g.classList.contains('history-group--routine'))).toEqual([true, false]);
     expect(screen.queryByText('Also in this workout')).not.toBeInTheDocument();
   });
 
@@ -111,6 +157,41 @@ describe('HistoryTab session notes', () => {
     const order = ['Push Day', 'Bench Press', 'Overhead Press', 'Also in this workout', 'Bicep Curl'].map((t) => card.indexOf(t));
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(order[0]).toBeGreaterThan(-1);
+    // Nate, 2026-12-28: a line runs beside the routine's exercises, and never beside the added ones.
+    const [push, added] = document.querySelectorAll('.history-group');
+    expect(push).toHaveClass('history-group--routine');
+    expect(added).toHaveTextContent('Also in this workout');
+    expect(added).not.toHaveClass('history-group--routine');
+  });
+
+  // Nate, 2026-12-29: which program a workout belongs to shows in History, under the routine's name.
+  describe('done in a program', () => {
+    const done = (program) => ({
+      id: 101, startedAt: '2026-07-01T12:00:00Z', endedAt: '2026-07-01T12:52:00Z', routineName: 'Full Body A',
+      runs: [{ routineId: 1, routineName: 'Full Body A', program }],
+      entries: [{ exerciseId: 1, exerciseName: 'Bench Press', routineName: 'Full Body A', sets: [{ weight: 50, reps: 8, unit: 'lb' }] }],
+    });
+    beforeEach(() => {
+      useAuth.mockReturnValue({ account: { earlyAccess: ['programs'] }, people: [{ id: 7, name: 'Nate' }] });
+      listPrograms.mockResolvedValue([{ id: 3, name: 'Home Strength', workouts: [], mine: null }]);
+    });
+
+    it('names it and the week as they were that day, and opens it', async () => {
+      useHistory.mockReturnValue({ loading: false, history: [done({ id: 3, name: 'Dumbbells at Home', week: 4 })] });
+      renderHistoryTab();
+      const label = await screen.findByRole('button', { name: /^Full Body A/ });
+      expect(label).toHaveTextContent('Full Body A Dumbbells at Home · Week 4');
+      fireEvent.click(label);
+      expect(mockNavigate).toHaveBeenCalledWith('/app/routines/program/3', { state: { from: 'history' } });
+    });
+
+    it('keeps the words of one that was deleted, with nothing to open', async () => {
+      useHistory.mockReturnValue({ loading: false, history: [done({ id: 99, name: 'Summer Strength', week: 2 })] });
+      renderHistoryTab();
+      expect(await screen.findByText('Summer Strength')).toBeInTheDocument();
+      expect(screen.getByText(/Week 2$/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Summer Strength/ })).toBeNull();
+    });
   });
 
   it('lists an exercise done in two routines under each, its records on the sets that took them', async () => {
@@ -206,7 +287,7 @@ describe('HistoryTab session notes', () => {
     renderHistoryTab();
 
     const note = await screen.findByText('Shoulder felt off today');
-    const name = screen.getByRole('button', { name: 'View options for Barbell Bench Press' });
+    const name = screen.getByRole('button', { name: 'View progress for Barbell Bench Press' });
     // The note must not be INSIDE the header button/row. That is the precise arrangement that
     // made the note the only item able to give up space: in the header row it sat next to a
     // flexShrink: 0 name and a badge with no flex props, so it absorbed the entire deficit.
@@ -356,53 +437,43 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     expect(screen.queryByText('Bench Press')).not.toBeInTheDocument();
   });
 
-  // A tapped exercise now offers both destinations rather than jumping straight to one --
-  // mirroring PRsTab's identical chooser (see its header comment for why neither is the default).
-  it('tapping an exercise name offers both destinations rather than jumping straight to one', async () => {
+  it('tapping an exercise opens its page reading that workout, with no question in between', async () => {
     renderHistoryTab();
     await screen.findByRole('button', { name: 'Push' });
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'View options for Bench Press' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'View progress for Bench Press' })[0]);
 
-    // The chooser names the exercise, so it is obvious which row was tapped.
-    expect(screen.getByRole('dialog')).toHaveTextContent('Bench Press');
-    expect(screen.getByRole('button', { name: 'View this exercise’s history' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'View progress' })).toBeInTheDocument();
-    // Opening the chooser must not filter or navigate by itself.
-    expect(screen.queryByLabelText('Stop filtering to Bench Press')).not.toBeInTheDocument();
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mockNavigate).toHaveBeenLastCalledWith('/app/trends/exercise/1', {
+      state: { from: 'history', pickedWorkout: expect.any(Number) },
+    });
   });
 
-  it('"View progress" opens that exercise’s page on Trends', async () => {
+  it('keeps the search and the workout in History’s own entry before leaving, and opens with them again', async () => {
     renderHistoryTab();
     await screen.findByRole('button', { name: 'Push' });
+    fireEvent.change(screen.getByLabelText('Search exercises'), { target: { value: 'bench' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'View progress for Bench Press' })[0]);
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'View options for Bench Press' })[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'View progress' }));
+    const [, kept] = mockNavigate.mock.calls.at(-2);
+    const [, opened] = mockNavigate.mock.calls.at(-1);
+    expect(kept.replace).toBe(true);
+    expect(kept.state.historyPlace).toMatchObject({ filter: { text: 'bench' }, sessionId: opened.state.pickedWorkout });
 
-    expect(mockNavigate).toHaveBeenCalledWith('/app/trends/exercise/1', { state: { from: 'history' } });
-  });
-
-  it('clicking an exercise name, then "View this exercise’s history", filters history to just that exercise', async () => {
-    renderHistoryTab();
-    await screen.findByRole('button', { name: 'Push' });
-
-    fireEvent.click(screen.getAllByRole('button', { name: 'View options for Bench Press' })[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'View this exercise’s history' }));
-
-    // Both Bench Press sessions remain (2 exercise-name link buttons), plus the active-filter
-    // pill itself also reads "Bench Press" -- Squat's session (no Bench Press entry) is gone.
-    expect(screen.getAllByText('Bench Press')).toHaveLength(3);
+    cleanup();
+    mockNavigate.mockClear();
+    renderHistoryTab({ initialEntries: [{ pathname: '/app/history', state: kept.state }] });
+    expect(await screen.findByLabelText('Search exercises')).toHaveValue('bench');
     expect(screen.queryByText('Squat')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Stop filtering to Bench Press')).toBeInTheDocument(); // active-filter pill
+    // Taken once, so a reload starts clear.
+    expect(mockNavigate).toHaveBeenCalledWith('/app/history', { replace: true, state: null });
   });
 
   it('the Edit button always dispatches the full, unfiltered session even while filtered', async () => {
     renderHistoryTab();
     await screen.findByRole('button', { name: 'Push' });
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'View options for Bench Press' })[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'View this exercise’s history' }));
+    fireEvent.change(screen.getByLabelText('Search exercises'), { target: { value: 'bench' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
 
     expect(startEditingSession).toHaveBeenCalledTimes(1);
@@ -485,10 +556,10 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     expect(mockNavigate).toHaveBeenCalledWith('/app/history', { replace: true, state: null });
   });
 
-  it('shows a "Back to" link only when the seeded filter came from the Log tab, and it returns there', async () => {
+  it('shows a "Back to" link when the seeded filter came from the exercise’s page, and it returns there', async () => {
     renderHistoryTab({
       initialEntries: [
-        { pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromLog: true } } },
+        { pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromTrends: true } } },
       ],
     });
     const backLink = await screen.findByText(/Back to Bench Press/);
@@ -500,7 +571,7 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
   it('puts the "Back to" link above the History actions, first on the page', async () => {
     renderHistoryTab({
       initialEntries: [
-        { pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromLog: true } } },
+        { pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromTrends: true } } },
       ],
     });
     const backLink = await screen.findByRole('button', { name: '← Back to Bench Press' });
@@ -508,11 +579,38 @@ describe('HistoryTab PR markers, search/tag filtering, and click-to-filter', () 
     expect(backLink.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('does not show a "Back to" link for a plain (non-deep-linked) filter', async () => {
-    renderHistoryTab();
-    await screen.findByRole('button', { name: 'Push' });
-    fireEvent.click(screen.getAllByRole('button', { name: 'View options for Bench Press' })[0]);
-    fireEvent.click(screen.getByRole('button', { name: 'View this exercise’s history' }));
+  it('remembers it was opened on the way through Log, once it has read the rest', async () => {
+    renderHistoryTab({
+      initialEntries: [
+        { pathname: '/app/history', state: { historyDates: { from: '2026-07-01', to: '2026-07-01', backTo: 'Bench Press' }, from: 'log' } },
+      ],
+    });
+    expect(await screen.findByRole('button', { name: '← Back to Bench Press' })).toBeInTheDocument();
+    expect(mockNavigate).toHaveBeenCalledWith('/app/history', { replace: true, state: { from: 'log' } });
+  });
+
+  it('opens at the newest of them, however far down the page it came from was, unless a workout is to be landed on', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const open = (more) =>
+      renderHistoryTab({
+        initialEntries: [
+          { pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromTrends: true }, ...more } },
+        ],
+      });
+    const { unmount } = open();
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    unmount();
+    scrollTo.mockClear();
+    open({ historyRevealSessionId: 1 });
+    expect(scrollTo).not.toHaveBeenCalledWith(0, 0);
+    scrollTo.mockRestore();
+  });
+
+  it('does not show a "Back to" link for a filter that came from anywhere else', async () => {
+    renderHistoryTab({
+      initialEntries: [{ pathname: '/app/history', state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press' } } }],
+    });
+    expect(await screen.findByLabelText('Stop filtering to Bench Press')).toBeInTheDocument();
     expect(screen.queryByText(/Back to Bench Press/)).not.toBeInTheDocument();
   });
 });

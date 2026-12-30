@@ -13,7 +13,8 @@ import Skeleton from './Skeleton';
 // ProtectedRoute flips to AppShell, so any state a person creates in it is lost -- hence
 // `booting` on the Header, which leaves the account control visible but unarmed rather than
 // letting someone open a menu that is about to be unmounted. If you add another interactive
-// control here, it needs the same treatment. See UserMenu.jsx.
+// control here, it needs the same treatment. See UserMenu.jsx. The tabs are the exception: a tap on one is
+// an address, which survives the swap, and ProtectedRoute waits for a tap in progress before swapping.
 //
 // A phone has no logo row, and its one top row is the people and the account button (AppShell.jsx), so
 // the skeleton draws that instead: the page must not jump when the real one arrives.

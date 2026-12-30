@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { routineAsDone, stepAsDone } from './stepAlternatives';
 import { runsOnWatch, watchExercises, watchPerson } from './watchPlan';
 
 const person = { id: 7, name: 'Sam', weightIncrement: '5.0', durationIncrementSeconds: 10 };
@@ -23,6 +24,18 @@ it('gives each exercise last time’s numbers in this household’s unit, never 
   expect(plank).toMatchObject({ hold: true, bodyweight: true });
   expect(numbers[1]).toEqual({ last: [{ weight: expect.closeTo(88.2, 0), reps: 8, seconds: null, at: Date.parse('2026-12-20T10:00:00Z') }], today: [], then: 2 });
   expect(numbers[2]).toMatchObject({ last: [{ weight: 0, reps: 0, seconds: 45 }], then: null });
+});
+
+it('starts from the last sets outside a timed routine, and still knows what came next last time', () => {
+  const lift = (weight, over) => ({ weight, reps: 8, unit: 'lb', ...over });
+  const numbers = (...workouts) => build({ history: workouts.map(([sets, ...after], i) => ({
+    id: 80 - i, startedAt: `2026-12-${20 - i}T10:00:00Z`, entries: [{ exerciseId: 1, sets }, ...after],
+  })) }).numbers[1];
+  const timed = [lift(25, { elapsedSeconds: 40 })];
+  const after = { exerciseId: 2, sets: [lift(0)] };
+  expect(numbers([timed, after], [[lift(45), ...timed]])).toMatchObject({ last: [{ weight: 45 }], then: 2 });
+  expect(numbers([timed, after], [[lift(45), ...timed]]).last).toHaveLength(1);
+  expect(numbers([timed])).toMatchObject({ last: [{ weight: 25 }] });
 });
 
 it('carries today’s sets, the ones still waiting to sync included, and where the workout is', () => {
@@ -59,7 +72,7 @@ it('has steppers and rest as the person set them, as numbers', () => {
 
 it('says where the person is in a routine, only when the Watch can run it', () => {
   const active = { run: { key: 'r', routineId: 3 }, index: 1, loggedSteps: [0] };
-  expect(build({ active }).active).toEqual({ run: active.run, index: 1, logged: [0], sets: [], timed: null });
+  expect(build({ active }).active).toEqual({ run: active.run, index: 1, logged: [0], sets: [], swaps: true, timed: null });
   const timed = { active, playsTimed: true, routines: [{ ...routine, routineType: 'timed' }] };
   expect(build(timed).active).toBe(null); // everyone's, so the iPhone's
   expect(build({ ...timed, timed: { state: {} } }).active.timed).toEqual({ state: {} });
@@ -70,6 +83,28 @@ it('says where the person is in a routine, only when the Watch can run it', () =
 it('leaves out a routine with an exercise the server doesn’t know yet, and an empty one', () => {
   expect(runsOnWatch({ exercises: [{ exerciseId: 'temp-exercise-1' }] })).toBe(false);
   expect(runsOnWatch({ exercises: [] })).toBe(false);
+});
+
+// A timed routine's round, saved without the numbers nobody gave: the Watch's list said "BW × 0", and the next set
+// started from that 0.
+it('says which of today’s numbers were not recorded, and the time a rep exercise took, and nothing new about any other set', () => {
+  const at = Date.parse('2026-12-24T12:00:00Z');
+  const set = (over) => ({ id: 1, weight: 0, reps: 0, unit: 'lb', createdAt: '2026-12-24T12:00:00Z', ...over });
+  const entries = [{ exerciseId: 1, sets: [
+    set({ weightNotRecorded: true, repsNotRecorded: true, elapsedSeconds: 40 }),
+    set({ id: 2, weight: 35, repsNotRecorded: true, elapsedSeconds: 40 }),
+    set({ id: 3, reps: 12, weightNotRecorded: true }),
+    set({ id: 4, weight: 100, reps: 5 }),
+    set({ id: 5, durationSeconds: 30, elapsedSeconds: 30 }),
+  ] }];
+  expect(build({ entries }).numbers[1].today).toEqual([
+    { weight: 0, reps: 0, seconds: null, at, id: 1, noWeight: true, noReps: true, took: 40 },
+    { weight: 35, reps: 0, seconds: null, at, id: 2, noReps: true, took: 40 },
+    { weight: 0, reps: 12, seconds: null, at, id: 3, noWeight: true },
+    // As before, to the letter: a Watch app from before these reads the same plan.
+    { weight: 100, reps: 5, seconds: null, at, id: 4 },
+    { weight: 0, reps: 0, seconds: 30, at, id: 5 },
+  ]);
 });
 
 it('carries each exercise’s drawing, their own note and the routine’s, and the ids of today’s sets', () => {
@@ -99,6 +134,14 @@ it('sends how many sets a target is and what each starts from, in this household
   expect(hold).toMatchObject({ target: '3 sets', sets: 3, aims: [{ weight: null, reps: null }] });
   expect(theirs.target).toBeNull();
   expect(theirs.sets).toBeUndefined();
+});
+
+// Shown to everyone; filled in only where there is no last time (Nate, 2026-12-28), as on the Log screen.
+it('sends a plan’s reps as the target, and starts from them only an exercise never done', () => {
+  const plan = { setCount: 3, sets: [{ reps: 6, repsMax: 8 }] };
+  const steps = (over) => build({ routines: [{ ...routine, exercises: [{ id: 11, exerciseId: 1, ownTarget: false, plan }].map((s) => stepAsDone(s)) }], ...over }).routines[0].steps[0];
+  expect(steps()).toMatchObject({ target: '3 sets · 6–8 reps', sets: 3, aims: [{ weight: null, reps: null }] });
+  expect(steps({ history: [] })).toMatchObject({ target: '3 sets · 6–8 reps', sets: 3, aims: [{ weight: null, reps: 6 }] });
 });
 
 it('sends a superset’s rounds as each exercise’s sets, and which steps to go around', () => {
@@ -136,4 +179,38 @@ it('leaves warm-ups out of last time, today and a target’s count', () => {
   const { numbers } = build({ history: [past], entries: [{ exerciseId: 1, sets: [warmup, { ...working, weight: 105 }] }] });
   expect(numbers[1].last.map((s) => s.weight)).toEqual([100]);
   expect(numbers[1].today.map((s) => s.weight)).toEqual([105]);
+});
+
+it('brings warm-ups along, marked, for an exercise in a routine’s warm-up, and counts them at that step', () => {
+  const warmup = { weight: 45, reps: 10, unit: 'lb', warmup: true };
+  const working = { weight: 100, reps: 5, unit: 'lb' };
+  const twice = { ...routine, exercises: [{ id: 10, exerciseId: 1, exerciseName: 'Squat', section: 'warmup' }, ...routine.exercises] };
+  const past = (id, day, sets, exerciseId = 1) => ({ id, startedAt: `2026-12-${day}T10:00:00Z`, entries: [{ exerciseId, sets }] });
+  const built = build({
+    routines: [twice], entries: [{ exerciseId: 1, sets: [warmup] }],
+    // The last time without a warm-up: the ones from the time before stand.
+    history: [past(81, 21, [working]), past(80, 20, [warmup, { ...working, weight: 95 }])],
+    active: { run: { key: 'a', routineId: 3 }, index: 1, loggedSteps: [0], sets: [{ id: 501, stepId: 10, warmup: true }, { id: 502, stepId: 11, warmup: true }, { id: 503, stepId: 11 }] },
+  });
+  const facts = (sets) => sets.map((s) => [s.weight, s.warmup]);
+  expect(facts(built.numbers[1].last)).toEqual([[45, true], [100, undefined]]);
+  expect(facts(built.numbers[1].today)).toEqual([[45, true]]);
+  expect(built.active.sets.map((s) => s.setId ?? s.id)).toEqual([501, 503]);
+  expect(built.routines[0].steps.map((s) => s.warmup)).toEqual([true, undefined, undefined]);
+  // Never done as anything else, whatever routines there are.
+  expect(facts(build({ history: [past(80, 20, [warmup])] }).numbers[1].last)).toEqual([[45, true]]);
+});
+
+it('says what else a step can be done with, and this person’s target for each', () => {
+  const press = { exerciseId: 4, exerciseName: 'Leg Press', trackingType: 'strength', note: null };
+  const step = { ...routine.exercises[0], targetSetCount: 3, alternatives: [press], alternativeTargets: [{ exerciseId: 4, targetWeight: 180, targetReps: 12, targetUnit: 'lb', targetSetCount: 4 }] };
+  const machine = { ...routine, exercises: [step, routine.exercises[1]] };
+  const legPress = { id: 4, name: 'Leg Press', trackingType: 'strength', loadType: 'external' };
+  const [squat, plank] = build({ exercises: [...exercises, legPress], routines: [machine] }).routines[0].steps;
+  expect(squat.others).toEqual([{ exerciseId: 4, sets: 4, aims: [{ weight: 180, reps: 12 }] }]);
+  expect(plank).not.toHaveProperty('others');
+  // Swapped to one the routine doesn't have: back to its own first.
+  const curl = { exerciseId: 2, exerciseName: 'Plank', trackingType: 'duration' };
+  const swapped = build({ exercises: [...exercises, legPress], routines: [routineAsDone(machine, { 0: curl })] }).routines[0].steps[0];
+  expect(swapped).toMatchObject({ stepId: 11, exerciseId: 2, others: [{ exerciseId: 1, aims: [{ weight: 100, reps: 5 }] }, { exerciseId: 4 }] });
 });

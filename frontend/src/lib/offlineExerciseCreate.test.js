@@ -2,6 +2,7 @@
 // on reconnect the create replays FIRST and the set replays against the REAL server id -- never lost,
 // never orphaned against a temp id.
 import 'fake-indexeddb/auto';
+import { clear } from 'idb-keyval';
 import { MutationObserver, QueryClient, onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -10,7 +11,7 @@ import {
   registerOfflineMutationDefaults,
 } from './queryClient';
 import { clearExerciseIdMap, newTempExerciseId } from './exerciseIdMap';
-import { clearOutbox, persistOutboxNow, restoreOutbox } from './outboxPersistence';
+import { persistOutboxNow, restoreOutbox } from './outboxPersistence';
 import { addExercise, favoriteExercise } from '../api/exercises';
 import { logLiveSet } from '../api/sets';
 import { setAuthToken } from '../api/client';
@@ -46,7 +47,7 @@ describe('offline: create an exercise and log against it', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     await clearExerciseIdMap();
-    await clearOutbox(ACCOUNT);
+    await clear();
     addExercise.mockResolvedValue({ id: 4242, name: 'Zercher Squat', isGlobal: false });
     favoriteExercise.mockResolvedValue({});
     logLiveSet.mockResolvedValue({ isPR: false, best: null, session: { id: 9 }, set: { id: 1 } });

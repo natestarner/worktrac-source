@@ -169,7 +169,7 @@ heavy day from ten junk sets of an empty bar, which is exactly how a volume reco
   the board rode on `/prs` and was persisted to IndexedDB; it stays because the board must equal the
   server's. The **client's** second cap of 3 runs was removed (2026-09-20):
   its `+N more` tail was honest about the count but pointed at sets there was no way to see, since
-  the row is one button that opens a destination chooser and the tail was not tappable. Showing the
+  the row is one button that opens the exercise's page and the tail was not tappable. Showing the
   work *is* the feature, so a caption you cannot finish reading defeats it. The server cap went
   6 → 10 to compensate, which is affordable because runs are collapsed.
 - **A session-level caption takes its own full-width line** on the row (`captionOnOwnLine`, keyed
@@ -373,12 +373,28 @@ limit because by then it is a choice, and repeating it is a nag. The card isn't 
 
 ### An exercise has a page
 
-`/app/trends/exercise/:id`, from Trends, a muscle, "Worth a look", and "View progress" on PRs and History. A page
+`/app/trends/exercise/:id`, from Trends, a muscle, "Worth a look", an exercise on PRs or in a workout on History, and
+"Progress & history" on the Log screen. A page
 and not a sheet, so Back leaves it as anywhere else; `state.from` names where that goes (`PROGRESS_FROM`). It
 works for an exercise with a temporary id and follows it once synced. `pageNames.js` counts it as `/app/trends`,
 so no exercise id reaches the page-view counts. `hooks/useListScroll.js` puts the scroll place, the bar and the
 workout picked into the history entry before leaving, so coming Back from History finds them. There is no swipe
 between exercises: sideways reads the line, and is Back at the edge of an iPhone.
+
+**PRs and History open it with no question first.** Both used to ask "View this exercise's history / View progress /
+About this exercise", from before the page held all three (its records, its workouts and "Muscles and video").
+What the question's first answer did still works, from the page: opened on a workout in History, the page reads that
+workout (`pickedWorkout`), and "All N workouts" lands on it, so what came before and after it is right there.
+Because leaving is now the only thing a tap does, Back has to be the same place: PRs and History keep their whole
+filter (`useExerciseFilter`'s `snapshot`) in their own history entry, PRs its scroll, and History the tapped workout
+and how far down the screen it stood (`jumpAndSettle`'s `top`; its blocks have only estimated heights until drawn, so
+a scroll position alone would miss). Each is taken once, so a reload still starts clear.
+
+**Chart, recent workouts, records, in that order** (Nate, 2026-12-29). Log's link used to open History filtered to the
+exercise, which showed the last sets at once; the page leads with the chart, so its last three workouts come straight
+after it, set by set (`useExerciseProgress`'s `recent`, whatever the range). "All N workouts" is there only when there
+are more. Opened from Log, Back says "Back to logging", and a past workout being edited stays open,
+through "All N workouts" on History too (`state.from === 'log'`, `keepsPastWorkoutOpen`).
 
 Everything below the hooks takes History **digests**, so the same rows, lines and bars can be fed a narrowed
 History (one routine's sets, say).
@@ -468,6 +484,12 @@ one of those passes or gets a projection/`@Query` aggregate — it does not add 
   dataviz skill's `validateOrdinal` against each mode's surface — not the categorical
   `--chart-cat-*` slots. Re-validate if you restep it; the categorical validator fails a correct
   sequential ramp by design.
+- **The chart never moves when a tile or a point is tapped.** "1,305 lb volume per workout" took two lines on a
+  phone where the other measures took one, so the chart hopped with each tap on Volume (Nate, 2026-12-28). The
+  number over the chart is one line because its words are short (`title`, 10 characters at most), not because it is
+  cut; on a card under 280px it is also smaller. Under 250px the comparison on Trends itself keeps room for two lines
+  whatever it says. Held by `trends.spec.ts` at 320, 375 and 430px. A picked workout's note is under the chart, so it
+  moves the tiles and never the chart.
 - **The heatmap is ONE Tab stop** (roving tabindex: Tab lands on today, arrows move by day and
   week, Home/End to the ends, never past today). Every day was a Tab stop: 182 presses to get past
   the card. Pinned in `ConsistencyHeatmap.test.jsx`.

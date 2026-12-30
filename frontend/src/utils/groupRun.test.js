@@ -297,6 +297,12 @@ describe('what each phone says about the others', () => {
     expect(followerLines(own, run, { heardAt: 5000, now: 5000, nameOf })[0].text).toBe(`On their own · Step ${stepNumberAt(run, 1)} of 3`);
   });
 
+  it('ends without a dangling dot on an exercise on its own, which has no place to say', () => {
+    const steps = starterRun().steps.map((s) => ({ ...s, circuit: { index: 0, count: 2, name: null, single: true, sets: true, rounds: 1 } }));
+    const left = { ...view, members: [{ personId: 4, followState: 'left', seg: 2, lastSeenAt: at(50_000), joinedAt: at(1) }] };
+    expect(followerLines(left, { ...starterRun(), steps }, { heardAt: 5000, now: 5000, nameOf })[0].text).toBe('Left');
+  });
+
   // The player says "Round 2 of 2 · Step 1 of 3" on its header; the line under the names said "Step 4".
   it("counts rounds the way the player's header does", () => {
     const base = createRun({

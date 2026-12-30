@@ -61,6 +61,13 @@ spring:
         # consistently regardless of the JVM's local timezone.
         jdbc:
           time_zone: UTC
+        # A database connection goes back to the pool when its transaction ends, not when the whole
+        # request does. Spring's default keeps it until the answer has been written to the phone, so ten
+        # slow phones reading their History held all ten connections while the database sat idle, and
+        # everyone else waited 10s for a 503 (docs/incidents/2026-12-29-first-open-after-a-release.md).
+        # Lazy loading after the transaction still works: it borrows a connection for that read.
+        connection:
+          handling_mode: DELAYED_ACQUISITION_AND_RELEASE_AFTER_TRANSACTION
   flyway:
     enabled: true
     baseline-on-migrate: true
@@ -138,8 +145,11 @@ management:
         # so the first sign-in on a fresh replica isn't the slow one). NOT the database: it is shared,
         # so a DB outage would pull every replica out of rotation at once and turn honest 503s into no
         # answer at all -- the contract (resilience.md) is that the server keeps answering.
+        #
+        # firstOpenWarmup READS the database but never reports on it: it turns UP when its time limit
+        # passes even if nothing answered (FirstOpenWarmup).
         readiness:
-          include: readinessState,authWarmup
+          include: readinessState,authWarmup,firstOpenWarmup
 
 app:
   # The AI connector: Claude and ChatGPT reading a Plus household's training over MCP
@@ -203,6 +213,13 @@ app:
     # Import carries a whole CSV as a JSON string; CsvImportParser.MAX_BYTES is 5 MB, and escaping
     # plus the JSON envelope needs headroom above the raw file size.
     import-max-bytes: ${APP_REQUEST_IMPORT_MAX_BYTES:6291456}
+    # A creator's cover photo, a JPEG the app has already made small enough (CoverImages).
+    cover-max-bytes: ${APP_REQUEST_COVER_MAX_BYTES:4194304}
+  # Where a creator's uploaded photos are kept (PhotoProperties): the environment's Azure storage account, which
+  # worktrac-deploy's infra makes and hands over as a secret. Empty means nobody can add a photo.
+  photos:
+    connection-string: ${APP_PHOTOS_CONNECTION_STRING:}
+    container: ${APP_PHOTOS_CONTAINER:photos}
   rate-limit:
     per-ip-per-hour: ${APP_RATE_LIMIT_PER_IP_PER_HOUR:10}
     # The global email caps (GlobalEmailCap), counted from the outbox across every replica. Hard
@@ -226,6 +243,10 @@ app:
     contact-global-per-hour: ${APP_RATE_LIMIT_CONTACT_GLOBAL_PER_HOUR:20}
     # Changing a login's email (EmailChangeLimiter): per login, after the password.
     email-change-per-user-per-hour: ${APP_RATE_LIMIT_EMAIL_CHANGE_PER_USER_PER_HOUR:5}
+    # Password-reset codes per submitted address, known or not (PasswordResetRateLimiter). Lower keeps
+    # these values on purpose: its tests never ask for more than a couple of codes for one address.
+    password-reset-per-email-per-hour: ${APP_RATE_LIMIT_PASSWORD_RESET_PER_EMAIL_PER_HOUR:5}
+    password-reset-per-email-per-day: ${APP_RATE_LIMIT_PASSWORD_RESET_PER_EMAIL_PER_DAY:10}
   outbox:
     # Emails sent per minute across all replicas (OutboxDispatcher paces to it). Match the
     # per-minute quota Azure Communication Services has granted: a burst then waits a minute or

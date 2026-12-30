@@ -17,14 +17,22 @@ test.describe('Offline cache warming — unvisited person/tab', () => {
     // History -- so History's own useQuery has never mounted for them. Without proactive
     // warming, going offline before ever visiting History would leave that query paused with
     // no cached entry, and the tab would spin on its skeleton forever.
-    const historyWarmed = page.waitForResponse((response) => /\/api\/people\/\d+\/history\/sync$/.test(response.url()));
+    // Theirs, by their own id: the household's other Histories are read again at the same moment, and the first
+    // answer was often Alex's.
+    const synced = new Set<string>();
+    page.on('requestfinished', (request) => {
+      const person = request.url().match(/\/api\/people\/(\d+)\/history\/sync$/)?.[1];
+      if (person) synced.add(person);
+    });
+    const added = page.waitForResponse((response) => response.request().method() === 'POST' && /\/api\/people$/.test(response.url()));
     await page.getByRole('button', { name: '+ Add person' }).click();
     await page.getByPlaceholder('Name', { exact: true }).fill('Jamie');
     await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
 
     // Confirm the background warm actually completed before cutting the connection.
-    await historyWarmed;
+    const jamie = await (await added).json();
+    await expect.poll(() => synced.has(String(jamie.id)), { timeout: 15000 }).toBe(true);
 
     await page.context().setOffline(true);
     // Wait for the offline banner (and the layout reflow it causes) to settle before navigating --

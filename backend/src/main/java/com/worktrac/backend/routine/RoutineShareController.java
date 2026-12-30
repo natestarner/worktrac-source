@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -41,8 +42,10 @@ public class RoutineShareController {
 
     @PostMapping("/api/people/{personId}/routines/{routineId}/share")
     @RequiresPermission(personScoped = true)
-    public ShareLinkDto share(@PathVariable Long personId, @PathVariable Long routineId) {
-        return shareService.share(currentUser.access(), personId, routineId);
+    public ShareLinkDto share(@PathVariable Long personId, @PathVariable Long routineId,
+                              // Absent from a build whose sheet says they stay behind (V226).
+                              @RequestParam(defaultValue = "false") boolean targets) {
+        return shareService.share(currentUser.access(), personId, routineId, targets);
     }
 
     @DeleteMapping("/api/people/{personId}/routines/{routineId}/share")

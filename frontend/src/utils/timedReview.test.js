@@ -4,8 +4,8 @@ import {
   editLine,
   editRow,
   editRows,
-  isStructured,
   lineNeeds,
+  lineTakesReps,
   lineText,
   markStepSaved,
   needsReps,
@@ -18,8 +18,10 @@ import {
   savedSummary,
   setEveryWeight,
   setsToSave,
+  setsToSaveText,
   splitWeight,
   splitsWeight,
+  swapRounds,
 } from './timedReview';
 import { catchUp, createRun, done, REVIEW } from './timedPlay';
 
@@ -55,6 +57,15 @@ function reviewed(results, people = [{ personId: 7, runKey: 'rk7', groupKey: nul
 const did = (seconds, endedAt, extra = {}) => ({ seconds, skipped: false, endedAt, clockTimed: false, ...extra });
 
 describe('reviewRows', () => {
+  it('has the tip of the exercise that was done', () => {
+    const run = reviewed({ 2: { 7: did(30, T0 + 40_000) } });
+    const alternatives = [{ exerciseId: 4, exerciseName: 'Curl', note: 'If you have dumbbells' }];
+    Object.assign(run.steps[2], { note: 'Hands on the floor', alternatives });
+    expect(reviewRows(run, 7, { exerciseOf })[2].note).toBe('Hands on the floor');
+    run.steps[2].chosen = { 7: alternatives[0] };
+    expect(reviewRows(run, 7, { exerciseOf })[2].note).toBe('If you have dumbbells');
+  });
+
   it('takes the time from what happened and weight/reps from the person', () => {
     const run = reviewed({
       0: { 7: did(30, T0 + 40_000, { clockTimed: true }) },
@@ -136,6 +147,14 @@ describe('rowSet', () => {
 });
 
 describe('reviewWrites', () => {
+  // Nate, 2026-12-28: warm-ups whenever they are saved, cardio included.
+  it('saves what was done in the warm-up as warm-ups, and nothing else as one', () => {
+    const run = reviewed({ 0: { 7: did(30, T0 + 30_000) }, 1: { 7: did(40, T0 + 90_000) }, 2: { 7: did(20, T0 + 120_000) } });
+    ['warmup', 'main', 'cooldown'].forEach((section, i) => { run.steps[i] = { ...run.steps[i], section }; });
+    const writes = reviewWrites(run, 7, reviewRows(run, 7, { exerciseOf }));
+    expect(writes.map((w) => [w.exerciseName, w.warmup])).toEqual([['Plank', true], ['Goblet Squat', undefined], ['Push-up', undefined]]);
+  });
+
   it('one live set per ticked step, at the time it ended, keyed so a second save never doubles', () => {
     const run = reviewed({
       0: { 7: did(30, T0 + 40_000, { clockTimed: true }) },
@@ -300,6 +319,14 @@ describe('lines', () => {
     expect(setsToSave(lines)).toBe(4);
   });
 
+  it('counts warm-ups apart from the sets, as everywhere else', () => {
+    const line = (section, n, over) => ({ rounds: Array.from({ length: n }, () => ({ section, ticked: true, saved: false, ...over })) });
+    expect(setsToSaveText([line('warmup', 1), line('main', 7), line('cooldown', 1), line('main', 2, { saved: true })])).toBe('8 sets and 1 warm-up');
+    expect(setsToSaveText([line('main', 1)])).toBe('1 set');
+    expect(setsToSaveText([line('warmup', 2), line('main', 3, { ticked: false })])).toBe('2 warm-ups');
+    expect(setsToSaveText([line('main', 3, { ticked: false })])).toBe('');
+  });
+
   it('a round not done shows "–"; a line with nothing on is Skipped; a split weight lists each', () => {
     const run = roundsRun({ 0: { 7: did(40, T0) }, 2: { 7: { seconds: 1, skipped: true } } });
     let lines = reviewLines(reviewRows(run, 7, { exerciseOf }));
@@ -313,8 +340,34 @@ describe('lines', () => {
     expect(splitsWeight(editLine(edited, 7, 0, { split: false }), 7, lines[0])).toBe(false);
   });
 
-  it('a number nobody knows is "?" and marks the line', () => {
-    const run = roundsRun({ 0: { 7: did(40, T0) } }, { 7: { 0: { reps: null } } });
+  // Nate, 2026-12-29 ("Seems pretty straightforward"): the timer kept the time, so the round is done.
+  it('reps nobody counted show the time instead, and miss nothing', () => {
+    const run = roundsRun({ 0: { 7: did(40, T0) }, 2: { 7: did(35.4, T0 + 60) } }, { 7: { 0: { reps: null }, 2: { reps: null } } });
+    const lineOf = (r) => reviewLines(reviewRows(r, 7, { exerciseOf }))[0];
+    expect(lineText(lineOf(run))).toEqual({ text: '35 lb · 0:40, 0:35', state: 'reps' });
+    expect(lineNeeds(lineOf(run))).toBe(false);
+    expect(lineTakesReps(lineOf(run))).toBe(true);
+    // Some counted, some not; and a different weight each round.
+    expect(lineText(lineOf(editRow(run, 7, 0, { reps: 12 }))).text).toBe('35 lb · 12 reps, 0:35');
+    expect(lineText(lineOf(editRow(run, 7, 2, { weight: 30 }))).text).toBe('35 lb · 0:40, 30 lb · 0:35');
+    // All of them counted, it reads as any line does.
+    const counted = lineOf(editRows(run, 7, [0, 2], { reps: 10 }));
+    expect(lineText(counted)).toEqual({ text: '35 lb × 10, 10', state: '' });
+    expect(lineTakesReps(counted)).toBe(false);
+    // Saved, the reps are still marked as not recorded.
+    expect(rowSet(lineOf(run).rounds[0])).toMatchObject({ weight: 35, reps: 0, repsNotRecorded: true, elapsedSeconds: 40 });
+  });
+
+  it('a weight nobody knows still asks, and for the reps with it', () => {
+    const run = roundsRun({ 0: { 7: did(40, T0) } }, { 7: { 0: { weight: null, reps: null } } });
+    const [squat] = reviewLines(reviewRows(run, 7, { exerciseOf }));
+    expect(lineText(squat)).toEqual({ text: '? lb × ?, –', state: 'need' });
+    expect(lineTakesReps(squat)).toBe(false);
+  });
+
+  it('a round with no time and no reps is "?" and marks the line', () => {
+    // Not done, then turned on in the sheet: the timer has nothing to say about it.
+    const run = roundsRun({ 0: { 7: { seconds: 1, skipped: true } } }, { 7: { 0: { reps: null, ticked: true } } });
     const [squat] = reviewLines(reviewRows(run, 7, { exerciseOf }));
     expect(lineText(squat)).toEqual({ text: '35 lb × ?, –', state: 'need' });
     expect(lineNeeds(squat)).toBe(true);
@@ -323,12 +376,11 @@ describe('lines', () => {
     expect(lineNeeds(off)).toBe(false);
   });
 
-  it('at bodyweight the reps alone, and the structure flags sections', () => {
+  it('at bodyweight the reps alone', () => {
     const run = reviewed({ 2: { 7: did(40, T0) } });
     const run2 = editRow(run, 7, 2, { reps: 15 });
     const lines = reviewLines(reviewRows(run2, 7, { exerciseOf }));
     expect(lineText(lines[2]).text).toBe('15 reps');
-    expect(isStructured(lines)).toBe(false);
   });
 });
 
@@ -366,5 +418,24 @@ describe('the switch for a different weight each round', () => {
     const plan = { ...run, steps: [step(1, null, 15), step(2, 5, 10)] };
     const rows = reviewRows(plan, 7, { exerciseOf: () => ({ loadType: 'bodyweight' }) });
     expect(lineText(reviewLines(rows)[0]).text).toBe('BW×15, 5×10 kg');
+  });
+});
+
+describe('swapRounds', () => {
+  const run = reviewed({ 1: { 7: did(52, T0 + 100_000) } });
+  const squat = { exerciseId: 2, exerciseName: 'Goblet Squat', trackingType: 'strength' };
+  const curl = { exerciseId: 4, exerciseName: 'Curl', trackingType: 'strength' };
+  const rowOf = (r) => reviewRows(r, 7, { exerciseOf, defaultUnit: 'lb' })[1];
+
+  it('drops the numbers typed for the exercise it was, and keeps them when it is the same one', () => {
+    const typed = editRow(run, 7, 1, { weight: 70, reps: 9 });
+    expect(rowOf(swapRounds(typed, 7, [1], squat))).toMatchObject({ exerciseId: 2, weight: 70, reps: 9 });
+
+    const other = editRow(swapRounds(typed, 7, [1], curl), 7, 1, { weight: 30, reps: 8 });
+    expect(rowOf(other)).toMatchObject({ exerciseId: 4, weight: 30, reps: 8 });
+    // Done again on the curl, for its "Keep for next time" switch alone.
+    expect(rowOf(swapRounds(other, 7, [1], curl))).toMatchObject({ exerciseId: 4, weight: 30, reps: 8 });
+    // Back to the squat: the curl's numbers go.
+    expect(rowOf(swapRounds(other, 7, [1], squat))).toMatchObject({ exerciseId: 2, weight: 50, reps: 12 });
   });
 });

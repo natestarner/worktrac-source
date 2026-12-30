@@ -25,14 +25,14 @@ describe('RegisterPage validation', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    register = vi.fn().mockResolvedValue({ email: 'alex@example.com' });
+    register = vi.fn().mockResolvedValue({ email: 'alex@example.com', signUpKey: 'key-1' });
     useAuth.mockReturnValue({ register });
   });
 
   it('shows inline errors and does not submit when required fields are blank', async () => {
     renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     expect(await screen.findByText('Enter your name.')).toBeInTheDocument();
     expect(screen.getByText('Enter your email address.')).toBeInTheDocument();
@@ -42,7 +42,7 @@ describe('RegisterPage validation', () => {
 
   it('clears a field error once the user types', async () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
     expect(await screen.findByText('Enter your name.')).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Alex' } });
@@ -55,7 +55,7 @@ describe('RegisterPage validation', () => {
     fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Alex' } });
     fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'alex@example.com' } });
     fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     await waitFor(() =>
       expect(register).toHaveBeenCalledWith({
@@ -66,7 +66,7 @@ describe('RegisterPage validation', () => {
       }),
     );
     expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
-      state: expect.objectContaining({ email: 'alex@example.com', wantsPlan: null }),
+      state: expect.objectContaining({ email: 'alex@example.com', signUpKey: 'key-1', wantsPlan: null }),
     });
   });
 
@@ -79,7 +79,7 @@ describe('RegisterPage validation', () => {
     fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Alex' } });
     fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'alex@example.com' } });
     fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     await waitFor(() =>
       expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
@@ -172,14 +172,23 @@ describe('RegisterPage validation', () => {
     });
   });
 
-  // The control case: ?plan=plus (a family) and no plan at all must keep the original household
-  // copy and the original server-default behaviour (a blank field submitted as-is).
-  it('keeps "household" copy for a non-Pro arrival', () => {
-    renderPage('/register?plan=plus');
+  // Everybody else: name, email and password (Nate, 2026-12-27: "Only the shorter form"). The server names the
+  // household after them, and Profile renames it.
+  it.each(['/register', '/register?plan=plus'])('asks only for a name, an email and a password (%s)', (entry) => {
+    renderPage(entry);
 
-    expect(screen.getByRole('heading', { name: 'Create your household' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Household name (optional)')).toBeInTheDocument();
-    expect(screen.getByText(/Kids and training partners/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument();
+    expect(screen.getAllByRole('textbox')).toHaveLength(2);
+    expect(screen.queryByLabelText(/Household name|Account name/)).not.toBeInTheDocument();
+    expect(screen.getByText('Just you, or the whole family.')).toBeInTheDocument();
+    expect(screen.getByText(/Invited by someone\?/)).toBeInTheDocument();
+  });
+
+  it('from the welcome screen, has a way back there', () => {
+    renderPage({ pathname: '/register', state: { fromWelcome: true } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/welcome');
   });
 
   it('ignores a plan parameter that names neither paid plan', async () => {
@@ -188,7 +197,7 @@ describe('RegisterPage validation', () => {
     fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Alex' } });
     fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'alex@example.com' } });
     fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     await waitFor(() =>
       expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
@@ -209,7 +218,7 @@ describe('RegisterPage validation', () => {
       fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Alex' } });
       fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'alex@example.com' } });
       fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'password123' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
       await waitFor(() =>
         expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
@@ -234,22 +243,6 @@ describe('RegisterPage validation', () => {
     );
   });
 
-  // The household placeholder was the literal string "Defaults to “{name}'s Household”" -- a plain
-  // JSX attribute, so `{name}` was never interpolated and every new household saw the braces on
-  // screen. It must also stay in step with RegistrationService, which builds the default as
-  // `personName + "'s Household"` whenever the field is left blank.
-  it('derives the household placeholder from the typed name, with no literal braces', () => {
-    renderPage();
-
-    const householdField = screen.getByLabelText('Household name (optional)');
-    expect(householdField).toHaveAttribute('placeholder', 'We’ll name it after you');
-
-    fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Alex' } });
-
-    expect(householdField).toHaveAttribute('placeholder', "Defaults to “Alex's Household”");
-    expect(householdField.getAttribute('placeholder')).not.toContain('{name}');
-  });
-
   // Every field must be reachable by its visible label: tapping the label focuses the input on an
   // iPad, and a screen reader announces a named field instead of an anonymous one. Only LoginPage
   // wired htmlFor/id before this; the other four auth pages had labels that pointed at nothing.
@@ -259,7 +252,6 @@ describe('RegisterPage validation', () => {
     expect(screen.getByLabelText('Your name')).toBe(screen.getByPlaceholderText('e.g. Alex'));
     expect(screen.getByLabelText('Email')).toBe(screen.getByPlaceholderText('you@example.com'));
     expect(screen.getByLabelText('Password')).toBe(screen.getByPlaceholderText('At least 8 characters'));
-    expect(screen.getByLabelText('Household name (optional)')).toBeInTheDocument();
   });
 
   it('shows the server error banner and does not navigate when register fails', async () => {
@@ -269,7 +261,7 @@ describe('RegisterPage validation', () => {
     fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Alex' } });
     fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'dupe@example.com' } });
     fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     expect(await screen.findByText('An account with that email already exists')).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -287,6 +279,7 @@ describe('RegisterPage — coming back from the confirm screen', () => {
   it('fills the form back in, except the password', () => {
     renderPage({
       pathname: '/register',
+      search: '?plan=pro',
       state: { startOver: { email: 'alx@example.com', personName: 'Alex', accountName: 'The Crew' } },
     });
     expect(screen.getByPlaceholderText('e.g. Alex')).toHaveValue('Alex');
@@ -300,10 +293,10 @@ describe('RegisterPage — coming back from the confirm screen', () => {
     fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: ' Alex ' } });
     fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'alex@example.com' } });
     fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
     await waitFor(() =>
       expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
-        state: { email: 'alex@example.com', wantsPlan: null, personName: 'Alex', accountName: '' },
+        state: { email: 'alex@example.com', wantsPlan: null, fromWelcome: false, personName: 'Alex', accountName: '' },
       }),
     );
   });

@@ -31,6 +31,10 @@ describe('updateGroups', () => {
     ]);
   });
 
+  it('says a new cover photo, which has nothing before or after', () => {
+    expect(said({ routine: [detail('cover', null, null)], steps: [] })).toEqual([['Changed', ['Cover photo', 'A new one.']]]);
+  });
+
   it('words the rest, and leaves out a field it does not know', () => {
     expect(
       said({
@@ -41,6 +45,14 @@ describe('updateGroups', () => {
       }),
     ).toEqual([['Changed', ['Name', 'Legs → Leg Day'], ['Squat', '0:40 → Until done · In the warm-up', 'Note removed']]]);
     expect(updateGroups(null)).toEqual([]);
+  });
+
+  it('says a step’s sets and reps as its Target does', () => {
+    const lines = (from, to) => said({ steps: [step('changed', 'Squat', [detail('targets', from, to)])] })[0][1][1];
+    expect(lines('3x8', '4x6-8')).toBe('3 sets · 8 reps → 4 sets · 6–8 reps');
+    expect(lines(null, '3x12,10,8')).toBe('3 sets · 12, 10, 8 reps');
+    expect(lines('x10', '3x')).toBe('10 reps → 3 sets');
+    expect(lines('3x', null)).toBe('No sets or reps now');
   });
 });
 
@@ -53,6 +65,34 @@ describe('updateGroups: circuits', () => {
   });
   const words = (circuitsNow, circuitsThen, steps = [], timed = true, routine = []) => updateGroups({ circuitsNow, circuitsThen, steps, routine }, timed).map((g) => [g.label, ...g.rows.map((r) => [r.name, ...r.details])]);
 
+  // An exercise's own, which updates bring since how-to videos (Nate, 2026-12-28).
+  it('says what changed about the exercise itself, a line each', () => {
+    const details = [
+      detail('note', null, 'Chest up'),
+      detail('video', null, 'Jess Moreno'),
+      detail('picture', 'air-squat', null),
+      detail('muscles', 'quads/', 'glutes/'),
+      detail('loadType', 'external', 'bodyweight'),
+      detail('alternativeExercise', 'Leg Press', 'video'),
+      detail('alternativeExercise', 'Hack Squat', 'somethingNewer'),
+    ];
+    expect(words([], [], [step('changed', 'Squat', details)])).toEqual([
+      [
+        'Changed',
+        [
+          'Squat',
+          'Note: Chest up',
+          'New how-to video',
+          'Picture removed',
+          'Muscles worked changed',
+          'How its weight is entered changed',
+          'Leg Press: new how-to video',
+        ],
+      ],
+    ]);
+    expect(words([], [], [step('changed', 'Squat', [detail('video', 'Jess Moreno', null)])])).toEqual([['Changed', ['Squat', 'How-to video removed']]]);
+  });
+
   it('says what a new circuit is, and only what changed on one that was there', () => {
     expect(
       words(
@@ -60,19 +100,19 @@ describe('updateGroups: circuits', () => {
         [circuit(3, 'Squat', 4, { name: 'Strength', roundRestSeconds: 60, restAfterSeconds: 90 }, 0), circuit(2, 'Burpee', 2, { roundRestUntilReady: true })],
       ),
     ).toEqual([
-      ['Added', ['Circuit 2', '2 rounds · Rest between rounds until ready']],
-      ['Changed', ['Strength', 'Workout → Strength', '3 rounds → 4 rounds · Rest after it none → 1:30']],
+      ['Added', ['Superset', '2 rounds · Rest between rounds until ready']],
+      ['Changed', ['Strength', 'Circuit → Strength', '3 rounds → 4 rounds · Rest after it none → 1:30']],
     ]);
   });
 
   it('says a circuit is gone, and nothing about one that is as it was', () => {
     const kept = [2, 'Squat', 3];
-    expect(words([circuit(...kept), circuit(2, 'Burpee', 2)], [circuit(...kept, {}, 0)])).toEqual([['Removed', ['Circuit 2']]]);
+    expect(words([circuit(...kept), circuit(2, 'Burpee', 2)], [circuit(...kept, {}, 0)])).toEqual([['Removed', ['Superset 2']]]);
   });
 
   it('says the order by its sets', () => {
     expect(words([circuit(2, 'Squat', 3)], [circuit(2, 'Squat', 3, { oneAtATime: true, roundRestSeconds: 45 }, 0)])).toEqual([
-      ['Changed', ['Workout', '3 rounds → 3 sets of each · Rest between sets none → 0:45']],
+      ['Changed', ['Circuit', '3 rounds → 3 sets of each · Rest between sets none → 0:45']],
     ]);
   });
 

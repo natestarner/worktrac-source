@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { IDLE_END_MS, catchUp, createRun, done, end, pause, skip } from '../../utils/timedPlay';
-import { MAX_RESTING, STALE_GRACE_MS, namesText, restContent, routineCardsAhead, routineContent, workoutUntil } from './liveActivityContent';
+import { IDLE_END_MS, catchUp, createRun, done, end, pause, resume, skip } from '../../utils/timedPlay';
+import { CARD_TIME, MAX_RESTING, STALE_GRACE_MS, namesText, restContent, routineCards, routineCardsAhead, routineContent, workoutUntil } from './liveActivityContent';
 
 const T0 = Date.UTC(2026, 11, 23, 17, 0, 0);
 const NAMES = { 1: 'Nate', 2: 'Max', 3: 'Lily' };
@@ -183,5 +183,56 @@ describe('how long the workout behind a locked phone runs', () => {
   it('is the same moment as the steps go by, so nothing is sent for the clock alone', () => {
     const playing = begun(run([PLANK, step('Squat', 30)]));
     expect(workoutUntil(catchUp(playing, T0 + 60_000))).toBe(workoutUntil(playing));
+  });
+});
+
+// For a tap on the Apple Watch while this page is frozen: the native side sets the tap's times on the card of
+// that part (ios/App/App/WatchCard.swift, held to this file's cards by scripts/watch-sim.sh). What is held here is
+// that a part's card needs nothing but those times to be the card of the run after any tap.
+describe('the cards for a tap on the Watch', () => {
+  const circuit = () => begun(run([PLANK, PUSH_UP, step('Wall Sit', 30)]));
+  // As WatchCard.swift does it: the part's card, moved from `base` to when the part began.
+  const moved = (cards, r) => {
+    const { run: card } = cards.parts[r.seg];
+    const length = card.endAt == null ? null : card.endAt - cards.base + (r.extra ?? 0) * 1000;
+    const stale = card.staleAt - (card.endAt ?? cards.base);
+    return {
+      ...card,
+      startAt: r.segStartedAt,
+      ...(length == null ? {} : { endAt: r.segStartedAt + length }),
+      staleAt: length == null ? Math.max(r.segStartedAt, r.lastActionAt) + stale : r.segStartedAt + length + stale,
+    };
+  };
+
+  it('holds a card for every part, each the card of the run after a tap that led there', () => {
+    const start = circuit();
+    const cards = routineCards(start);
+    expect(cards).toMatchObject({ runKey: start.people[0].runKey, actedAt: start.lastActionAt, base: start.startedAt });
+    let current = start;
+    for (const tap of [skip, done, skip, skip]) {
+      if (current.status !== 'playing') break;
+      current = tap(current, current.segStartedAt + 7000);
+      if (current.status === 'playing') expect(moved(cards, current)).toEqual(routineContent(current));
+    }
+    expect(cards.parts).toHaveLength(current.seg + 1);
+  });
+
+  it('holds each part paused too, in the page’s own words, and the finish without its time', () => {
+    const start = circuit();
+    const cards = routineCards(start);
+    const paused = routineContent(pause(start, start.segStartedAt + 9000));
+    expect(cards.parts[start.seg].paused).toMatchObject({ title: paused.title, detail: paused.detail, after: paused.after, parts: paused.parts });
+    expect(cards.finished).toMatchObject({ kind: 'review', detail: `Finished ${CARD_TIME} · not saved yet` });
+    expect(cards.ended).toMatchObject({ kind: 'review', detail: `Ended ${CARD_TIME} · not saved yet` });
+    // The same cards whatever has been tapped since, but for the time of this phone's own last tap.
+    const later = resume(pause(start, start.segStartedAt + 9000), start.segStartedAt + 12_000);
+    expect({ ...routineCards(later), actedAt: 0 }).toEqual({ ...cards, actedAt: 0 });
+  });
+
+  it('are for the one person whose Watch can move the routine, and never for its review', () => {
+    expect(routineCards(run([PLANK], [1, 2]))).toBeNull();
+    expect(routineCards(run([PLANK]), { following: true })).toBeNull();
+    expect(routineCards(end(run([PLANK]), T0 + 5000))).toBeNull();
+    expect(routineCards(null)).toBeNull();
   });
 });

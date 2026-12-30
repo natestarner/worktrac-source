@@ -20,7 +20,15 @@ protects.** Tokens, login shapes and invites: `auth-sessions.md`.
 ## Password reset is deliberately non-enumerating
 
 An email with no account gets the same 200, body and **rate-limit use** as a real one:
-`checkSendAllowed` runs before `existsByEmail`. No new message may tell them apart.
+`checkSendAllowed` runs before `existsByEmail`. No new message may tell them apart. Codes per
+address are limited too (`PasswordResetRateLimiter`), counted for unknown addresses as well.
+
+## A sign-up code confirms one form
+
+- `register` answers with a `signUpKey` and `confirm-email` takes it back (`SignUpKey`): a key from an
+  earlier form for the same address is a 409, told only after the right code. A missing key is an app
+  build older than 2.5 and still confirms.
+- The per-IP check runs before `existsByEmail`, so asking counts like sending.
 
 ## The email pipeline never silently swallows a task
 
@@ -86,6 +94,6 @@ An email with no account gets the same 200, body and **rate-limit use** as a rea
 - **Every email is `frame.html` around a body, and none scrolls sideways**: no fixed width in it, nothing
   `nowrap` but each half of a code, no layout in `<style>`. A new email joins `EveryEmailTest`.
 - **A CTA with its own path builds on `EmailService.appOrigin`**, never `appUrl`, which already has one.
-- **The default account name (`"{name}'s Household"`) has a copy in `RegisterPage.jsx`**
-  (`defaultAccountName`, `accountNamePlaceholder`): change both. A Pro arrival sends "'s Account".
+- **The default account name (`"{name}'s Household"`) is the server's.** Sign up doesn't ask for one, except from
+  a Pro arrival (`RegisterPage.jsx`), which sends "'s Account". Renaming is `PUT /api/account/name`, from Profile.
 - "Use a different email" on the confirm screen must not contain "Start over".

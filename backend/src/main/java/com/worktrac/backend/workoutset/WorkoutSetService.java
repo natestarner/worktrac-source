@@ -105,7 +105,8 @@ public class WorkoutSetService {
         WorkoutSession session = request.routineRun() == null
                 ? workoutSessionService.getOrCreateLiveSession(person, loggedAt, request.timeZone())
                 : workoutSessionService.sessionForRoutineSet(person,
-                        routineRunService.workoutOf(person, request.routineRun()), loggedAt, request.timeZone());
+                        routineRunService.workoutOf(person, request.routineRun()), loggedAt, request.timeZone(),
+                        () -> routineRunService.timedStart(person, request.routineRun()));
         // rest_seconds is the gap from the prior set to THIS time, so it stays honest either way
         // (no separate "null on replay" special-case needed).
         Integer restSeconds = computeRestSeconds(session, exercise, loggedAt);
@@ -319,6 +320,10 @@ public class WorkoutSetService {
         }
         if (routineRun != null) {
             routineRunService.attach(person, session, unsaved, routineRun, createdAt);
+        }
+        // What the app showed at the tap wins over the step as it is now: the routine may have changed since.
+        if (timed != null && timed.warmup() != null) {
+            unsaved.setWarmup(timed.warmup());
         }
         WorkoutSet set = workoutSetRepository.save(unsaved);
 

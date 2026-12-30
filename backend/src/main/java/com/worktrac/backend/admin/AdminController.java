@@ -1,8 +1,11 @@
 package com.worktrac.backend.admin;
 
 import com.worktrac.backend.account.EarlyAccessService;
+import com.worktrac.backend.account.SharingSwitchService;
 import com.worktrac.backend.billing.CompGrantService;
 import com.worktrac.backend.exercise.ExerciseVideoRepository;
+import com.worktrac.backend.exercise.TurnedOffVideoRepository;
+import com.worktrac.backend.exercise.YouTubeLinks;
 import com.worktrac.backend.security.CurrentUser;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
 import org.springframework.http.ResponseEntity;
@@ -46,12 +49,19 @@ public class AdminController {
     private final AdminObservabilityRepository observabilityRepository;
     private final Clock clock;
     private final EarlyAccessService earlyAccessService;
+    private final TurnedOffVideoRepository turnedOffVideos;
+    private final SharingSwitchService sharingSwitchService;
+    private final WantedExercises wantedExercises;
 
     public AdminController(AdminService adminService, HealthEndpoint healthEndpoint,
                             CompGrantService compGrantService, CurrentUser currentUser,
                             ExerciseVideoRepository exerciseVideoRepository,
                             AdminObservabilityRepository observabilityRepository, Clock clock,
-                            EarlyAccessService earlyAccessService) {
+                            EarlyAccessService earlyAccessService, TurnedOffVideoRepository turnedOffVideos,
+                            SharingSwitchService sharingSwitchService, WantedExercises wantedExercises) {
+        this.wantedExercises = wantedExercises;
+        this.turnedOffVideos = turnedOffVideos;
+        this.sharingSwitchService = sharingSwitchService;
         this.earlyAccessService = earlyAccessService;
         this.observabilityRepository = observabilityRepository;
         this.adminService = adminService;
@@ -124,6 +134,13 @@ public class AdminController {
         return new AdminLibraryVideosDto(counts[0], counts[1], missing);
     }
 
+    // The Exercises tab: what people added as their own, by how many households wanted it. Read-only, names no one, and
+    // leaves out any name too few households added (WantedExercises).
+    @GetMapping("/wanted-exercises")
+    public AdminWantedExercisesDto wantedExercises() {
+        return wantedExercises.report();
+    }
+
     // The Errors tab: server failures requests were answered with (ServerErrorRecorder). Read-only.
     @GetMapping("/errors")
     public AdminErrorsDto errors() {
@@ -194,6 +211,35 @@ public class AdminController {
     public ResponseEntity<Void> setEarlyAccess(@PathVariable Long accountId, @PathVariable String feature,
                                                @RequestBody AdminEarlyAccessRequest request) {
         earlyAccessService.set(accountId, feature, request.enabled(), currentUser.get().email());
+        return ResponseEntity.noContent().build();
+    }
+
+    // SANCTIONED WRITE EXCEPTION #5 -- turning a how-to video off (V230), and exception #6, a household's sharing
+    // (V231). Signed off in the how-to videos plan (Nate, 2026-12-28): what Huddle does when somebody reports a video
+    // that came with a shared routine. Neither changes or deletes anything a household has: taking the switch away
+    // brings the video or the links back. The acting admin comes from the security context, as for a comp.
+    @GetMapping("/turned-off-videos")
+    public List<TurnedOffVideoRepository.TurnedOffVideo> turnedOffVideos() {
+        return turnedOffVideos.all();
+    }
+
+    @PostMapping("/turned-off-videos")
+    public ResponseEntity<Void> turnOffVideo(@RequestBody AdminTurnOffVideoRequest request) {
+        String videoId = YouTubeLinks.idOf(request.video())
+                .orElseThrow(() -> new IllegalArgumentException("That isn't a YouTube video link or id."));
+        turnedOffVideos.turnOff(videoId, clock.instant(), currentUser.get().email());
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/turned-off-videos/{videoId}")
+    public ResponseEntity<Void> turnOnVideo(@PathVariable String videoId) {
+        turnedOffVideos.turnOn(videoId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/accounts/{accountId}/sharing")
+    public ResponseEntity<Void> setSharing(@PathVariable Long accountId, @RequestBody AdminSharingRequest request) {
+        sharingSwitchService.set(accountId, request.off(), currentUser.get().email());
         return ResponseEntity.noContent().build();
     }
 }

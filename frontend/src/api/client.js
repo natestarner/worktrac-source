@@ -21,6 +21,9 @@ const EXPORT_TIMEOUT_MS = 60000;
 // the point, not the number; see the divergence row in .claude/rules/resilience.md.
 const IMPORT_TIMEOUT_MS = 60000;
 
+// A cover photo is one large body going up, often over a phone's connection, so it takes the same bound too.
+const PHOTO_TIMEOUT_MS = 60000;
+
 // Signing in gets a bound that clears a cold start, because it is the one call with no cached
 // answer to fall back on.
 //
@@ -93,9 +96,10 @@ export function isOfflineError(error) {
 // /me forever against a credential the server refuses by design. Passing it per-call keeps its
 // lifetime bounded by the one request that needs it.
 async function request(path, { method = 'GET', body, isFormData = false, timeoutMs = REQUEST_TIMEOUT_MS,
-                                bearerOverride } = {}) {
+                                bearerOverride, sendAs } = {}) {
   const headers = {};
-  if (!isFormData) headers['Content-Type'] = 'application/json';
+  if (sendAs) headers['Content-Type'] = sendAs; // `body` is sent as it is
+  else if (!isFormData) headers['Content-Type'] = 'application/json';
   const hadToken = Boolean(token);
   if (bearerOverride) headers['Authorization'] = `Bearer ${bearerOverride}`;
   else if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -116,7 +120,7 @@ async function request(path, { method = 'GET', body, isFormData = false, timeout
     response = await fetch(getApiUrl(path), {
       method,
       headers,
-      body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
+      body: body === undefined ? undefined : isFormData || sendAs ? body : JSON.stringify(body),
       signal: controller.signal,
     });
   } catch (error) {
@@ -168,6 +172,7 @@ export const apiClient = {
   // Takes options for the same reason `delete` already does: `request` supports a per-call
   // timeoutMs, and nothing exported could reach it. Import needs the longer bound below.
   post: (path, body, options) => request(path, { method: 'POST', body, ...options }),
+  uploadPhoto: (path, photo) => request(path, { method: 'POST', body: photo, sendAs: 'image/jpeg', timeoutMs: PHOTO_TIMEOUT_MS }),
   put: (path, body) => request(path, { method: 'PUT', body }),
   patch: (path, body) => request(path, { method: 'PATCH', body }),
   delete: (path, body, options) => request(path, { method: 'DELETE', body, ...options }),

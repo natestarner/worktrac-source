@@ -26,16 +26,17 @@ pin, after `probeReachability()`.
 - One mutation scope, strictly serial. `restoreOutbox` merges paused and unpaused writes into ONE sorted
   pass (`docs/incidents/2026-07-29-outbox-replay-order-deadlock.md`). `flushOutbox` restarts the same
   Mutation in place.
-- It has its own IndexedDB key, scoped by **(account, LOGIN)**. The old-key migration is tombstoned.
-- **⚠️ `persistOutboxNow` may delete only a key the live cache was reconciled with** (`reconciledKey`), or
-  a hand-over destroys the next login's queue. A suspend flag can't replace it.
-- **⚠️ A write nobody tapped waits for `outboxRestored()`** (`WatchSync.jsx`). Made before the page has read
-  its queue back, it is saved over every set waiting on disk.
-- **⚠️ Nothing is saved to that key until its queue is read back** (`awaitOutboxRestore`,
-  `awaitNextLoginsOutbox`): until then the copy on disk is the only one. `restoreOutbox` is the only thing
-  that lets saving start again (`docs/incidents/2026-12-27-queue-saved-before-it-was-read.md`).
-- **⚠️ One save of the queue at a time, the newest list waiting** (`saveSoon`). A save per event left a line of
-  them, and closing Huddle right after "Save all" lost everything but the first set.
+- **⚠️ Each write has a record of its own** (`worktrac-write:<account>:<login>:<writeId>`), and only two things
+  remove one: the server has it, or a person took it back. Never put several writes in one record, and never
+  read "not in memory" as "gone" (`docs/incidents/2026-12-27-queue-saved-before-it-was-read.md`).
+- **⚠️ Taking a write back goes through `takeBack`**, never `getMutationCache().remove()`, which leaves the
+  record: it is back at the next opening. For another login taking over that is the point
+  (`clearOutboxMutations`).
+- A record stays under the login that made it, even if the pointer moves. The older one-list queue is still
+  read and moved over; that is tombstoned, and must stay as long as an older app can be updated.
+- **⚠️ A write nobody tapped waits for `outboxRestored()`** (`WatchSync.jsx`), or it goes out ahead of older ones.
+- **⚠️ One save at a time, the whole tap in the first** (`saveSoon`). A line of them is thrown away when Huddle
+  is closed right after "Save all".
 - **A write taken out of the queue is never sent** (`takenOut`): TanStack's own retry goes on without it, and
   would use the next login's token.
 - No token: hydrate as paused; never send without `Authorization`.
