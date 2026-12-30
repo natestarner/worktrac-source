@@ -53,6 +53,11 @@ that both carry the Huddle logo. So, for both:
 - **Unlocks names everything the plan turns on** (Nate: "I want them to feel like it was worth it"). The tiles are in
   `planCopy.js`, each with the features behind it, and `PlusCelebration.test.jsx` holds them against `planFeatures.js`: a
   feature added to a plan fails there until it is said. Nothing that is free anyway, or not released, is on it.
+- **Every picture has several colors** (Nate: "Only one image has color though and I like that. Could you liven the others
+  up as well"). They are in `UnlockPictures.jsx`, in the people's colors, a shade lighter.
+- **The AI apps are named in words, not by their logos.** Nate asked for the logos. OpenAI's brand page asks for "words
+  rather than OpenAI logos" to say a plugin works in ChatGPT, and Anthropic's trademark guidelines want each use approved
+  beforehand (both read 2026-12-30). With their permission, `AiAppLogo.jsx` has the marks.
 - **They look like the PR card**: its charcoal, its soft button (never a solid orange block on dark), Huddle's drawings on
   cream.
 - **A tile's words never go away.** The light comes on behind them; only the padlock and the picture change places.

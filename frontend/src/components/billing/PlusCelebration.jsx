@@ -4,9 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useArrival } from '../../hooks/useArrival';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { settle } from '../../lib/motion';
-import PersonCircle from '../shared/PersonCircle';
-import { IconBell, IconClipboardList, IconEyeOff, IconMessageQuestion, IconPlus, IconScale, IconTrophy, IconUser, IconUserCheck } from '../shared/icons';
 import { PLANS, planCopy } from './planCopy';
+import UnlockPicture from './UnlockPictures';
 import { unlocksAway, unlocksIn } from './unlockMotion';
 
 // The moment a checkout actually lands: "Unlocks", picked by Nate from ten sketches (2026-12-30) in place of a card
@@ -58,15 +57,16 @@ export default function PlusCelebration({ plan, onDismiss }) {
           </span>
         </div>
         <ul className="unlocks-tiles">
-          {opened.tiles.map(({ id, label }) => (
+          {opened.tiles.map(({ id, label, spoken }) => (
             <li key={id} className="unlocks-tile">
               <span className="unlocks-lit" aria-hidden="true" />
               <span className="unlocks-pic" aria-hidden="true">
                 <span className="unlocks-open">
-                  <Picture id={id} people={everyone} />
+                  <UnlockPicture id={id} people={everyone} />
                 </span>
               </span>
               <span className="unlocks-label">{label}</span>
+              {spoken && <span className="sr-only">{spoken}</span>}
             </li>
           ))}
         </ul>
@@ -81,69 +81,5 @@ export default function PlusCelebration({ plan, onDismiss }) {
       </div>
     </div>,
     document.body,
-  );
-}
-
-const LINE = { stroke: 'currentColor', strokeWidth: 4.5, strokeLinecap: 'round' };
-const TRAY = { stroke: 'currentColor', strokeWidth: 4, strokeLinecap: 'round', strokeLinejoin: 'round' };
-const ICONS = {
-  records: IconTrophy,
-  trusted: IconUserCheck,
-  ai: IconMessageQuestion,
-  private: IconEyeOff,
-  client: IconUser,
-  roster: IconClipboardList,
-  checkins: IconScale,
-  reminders: IconBell,
-  assistants: IconUserCheck,
-};
-
-// What moves is an element of its own, never a part inside a drawing: Safari repaints those on every frame.
-function Picture({ id, people }) {
-  if (id === 'history') {
-    return (
-      <span className="unlocks-stack" style={{ width: 132, height: 64 }}>
-        <svg className="unlocks-past" viewBox="0 0 132 64" fill="none">
-          <path {...LINE} d="M4 56C16 55 20 47 32 48S48 38 58 39 74 27 84 28" />
-        </svg>
-        <svg viewBox="0 0 132 64" fill="none">
-          <path {...LINE} d="M84 28C96 29 98 18 108 19S120 11 128 8" />
-        </svg>
-      </span>
-    );
-  }
-  if (id === 'import') {
-    return (
-      <span className="unlocks-stack" style={{ width: 64, height: 60 }}>
-        <svg viewBox="0 0 64 60" fill="none">
-          <path {...TRAY} d="M8 38v10a6 6 0 0 0 6 6h36a6 6 0 0 0 6-6V38" />
-        </svg>
-        <svg className="unlocks-drop" viewBox="0 0 64 60" fill="none">
-          <path {...TRAY} d="M32 6v32M20 27l12 12 12-12" />
-        </svg>
-      </span>
-    );
-  }
-  if (id === 'logins') {
-    // The household itself: three of them and how many more, or one person and room for another.
-    return (
-      <span className="unlocks-who">
-        {people.slice(0, 3).map((p) => (
-          <PersonCircle key={p.id} personId={p.id} size={42} />
-        ))}
-        {people.length > 3 && <span className="unlocks-more">+{people.length - 3}</span>}
-        {people.length < 2 && (
-          <span className="unlocks-more unlocks-more--room">
-            <IconPlus size={18} />
-          </span>
-        )}
-      </span>
-    );
-  }
-  const Icon = ICONS[id];
-  return (
-    <span className="unlocks-drop">
-      <Icon size={56} strokeWidth={1.7} />
-    </span>
   );
 }

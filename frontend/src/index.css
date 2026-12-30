@@ -13795,9 +13795,34 @@ p.household-plates-note + .household-plates {
   display: flex;
 }
 
-.unlocks-who > * {
+.unlocks-who > :not(.unlocks-app) {
   margin: 0 -3px;
   box-shadow: 0 0 0 3px #4d4138;
+}
+
+.unlocks-apps {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  width: 168px;
+  margin-top: -6px;
+}
+
+/* An AI app by name, as something said. */
+.unlocks-app {
+  margin: 0;
+  padding: 4px 12px 5px;
+  border-radius: 15px 15px 15px 5px;
+  background: var(--app-color);
+  box-shadow: none;
+  color: #fff;
+  font-size: 17px;
+  font-weight: var(--weight-bold);
+  line-height: 1.15;
+}
+
+.unlocks-app:last-child {
+  border-radius: 15px 15px 5px 15px;
 }
 
 .unlocks-more {

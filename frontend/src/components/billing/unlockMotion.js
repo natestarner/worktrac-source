@@ -36,6 +36,10 @@ function unlock(play, tile, at) {
   const go = on + 90;
   play.move(tile.querySelector('.unlocks-past'), [{ clipPath: 'inset(-6px -6px -6px 100%)' }, { clipPath: 'inset(-6px -6px -6px -6px)' }], { at: go + 60, d: 420, ease: OUT });
   tile.querySelectorAll('.unlocks-drop').forEach((el) => play.move(el, [{ transform: 'translateY(-16px)' }, { transform: 'none' }], { at: go, d: 440, ease: SOFT }));
+  tile.querySelectorAll('.unlocks-pop').forEach((el, i) => {
+    play.move(el, [{ opacity: 0 }, { opacity: 1 }], { at: go + 210 + i * 80, d: 120, ease: 'ease-out' });
+    play.move(el, [{ transform: 'scale(.8)' }, { transform: 'none' }], { at: go + 210 + i * 80, d: 340, ease: SOFT });
+  });
   const who = [...tile.querySelectorAll('.unlocks-who > *')];
   who.forEach((el, i) => play.from(el, { opacity: 0, transform: `translateX(${((who.length - 1) / 2 - i) * 34}px)` }, { at: go, d: 520, ease: SOFT }));
 }

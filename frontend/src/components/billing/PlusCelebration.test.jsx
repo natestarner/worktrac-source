@@ -73,6 +73,27 @@ describe('PlusCelebration', () => {
     expect(document.querySelectorAll('.unlocks-who .person-circle')).toHaveLength(1);
   });
 
+  // Nate, 2026-12-30: "Only one image has color though and I like that. Could you liven the others up as well."
+  it.each(['PLUS', 'PRO'])('draws every %s picture in more than one color', (plan) => {
+    names('Nate', 'Maya', 'Theo');
+    show(plan);
+    const seen = [...document.querySelectorAll('.unlocks-open')].map((pic) => new Set(
+      [...pic.querySelectorAll('*')].flatMap((el) => [el.getAttribute('fill'), el.getAttribute('stroke'), el.style.background, el.style.getPropertyValue('--app-color')])
+        .filter((c) => c && c !== 'none'),
+    ).size);
+    expect(seen).toHaveLength(PLANS[plan].opened.tiles.length);
+    expect(Math.min(...seen)).toBeGreaterThan(1);
+  });
+
+  // By name, in Huddle's own colors: OpenAI's and Anthropic's rules want permission before a logo goes here.
+  it('names the AI apps in words, without their logos', () => {
+    show('PLUS');
+    const ai = screen.getByText('Ask AI about your training').closest('li');
+    expect([...ai.querySelectorAll('.unlocks-app')].map((el) => el.textContent)).toEqual(['Claude', 'Grok', 'ChatGPT']);
+    expect(ai.querySelector('.unlocks-open svg')).toBeNull();
+    expect(screen.getByText('With Claude, ChatGPT or Grok')).toBeInTheDocument();
+  });
+
   // Every tile gets a padlock while it plays, and none of them stays.
   it('opens a padlock on every tile without turning anything, and is all open when it is stopped', () => {
     const frames = [];

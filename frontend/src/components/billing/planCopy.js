@@ -169,7 +169,13 @@ export const PLANS = {
         { id: 'records', label: 'All-time PRs and Trends', opens: ['FULL_HISTORY'] },
         { id: 'logins', label: 'A login for each person', opens: ['MEMBER_LOGINS'] },
         { id: 'trusted', label: 'Trusted adults can log for all', opens: ['MANAGER_ROLE'] },
-        { id: 'ai', label: 'Ask Claude or ChatGPT', opens: ['AI_CONNECTIONS', 'AI_HOUSEHOLD_SHARING'] },
+        {
+          id: 'ai',
+          label: 'Ask AI about your training',
+          // The picture names them; this says it to a screen reader.
+          spoken: 'With Claude, ChatGPT or Grok',
+          opens: ['AI_CONNECTIONS', 'AI_HOUSEHOLD_SHARING'],
+        },
         { id: 'import', label: 'Import past workouts', opens: ['DATA_IMPORT'] },
       ],
       forWhom: 'For everyone in your household.',
