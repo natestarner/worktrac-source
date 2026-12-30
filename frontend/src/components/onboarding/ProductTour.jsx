@@ -122,7 +122,9 @@ export default function ProductTour() {
         });
       }
     }
-    if (pathnameRef.current !== target) navigate(target);
+    // In the place of the page the tour was started from, both here and in finishOrSkip: Back from Help after the
+    // tour is then the screen before Help, not the tour's last stop.
+    if (pathnameRef.current !== target) navigate(target, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, tourExerciseId]);
 
@@ -300,7 +302,7 @@ export default function ProductTour() {
       setCount: snap.draftSetCount,
       source: snap.draftSource,
     });
-    if (pathnameRef.current !== snap.pathname) navigate(snap.pathname);
+    if (pathnameRef.current !== snap.pathname) navigate(snap.pathname, { replace: true });
     setLastLogPath(snap.lastLogPath);
     // lastTab needs no handling of its own -- AppShell rewrites it on this very navigation.
     if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, snap.scrollY);

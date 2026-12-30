@@ -58,6 +58,8 @@ reasoning — read those before changing the mechanism, not just this list.
   unconditionally** (a `.click()`, not an `isVisible()` check) whenever it signs up through the
   screens. (Most specs sign up over the API, which never arms the welcome.) Don't make that conditional — see the function's own comment for the
   actionability-wait race a conditional check would reintroduce.
+- **The tour's navigations replace, never push** (arranging a step and putting things back): it runs in the place of
+  the page it was started from, so Back from Help afterwards is the screen before Help. `onboarding-tour.spec.ts` pins it.
 - **The tour's own screen-arrangement is declarative** (`TOUR_STEPS[i].screen`), applied by one
   effect keyed on the step. Don't add an imperative branch for a new step — declarative is what
   makes stepping backward re-arrange for free.

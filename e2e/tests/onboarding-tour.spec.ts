@@ -1,4 +1,5 @@
 import { Page, test, expect } from '@playwright/test';
+import { leaveAccountPages } from './support/accountPages';
 import { registerHousehold } from './support/auth';
 import { pickExercise, searchFor, searchTrigger } from './support/exercises';
 
@@ -252,7 +253,7 @@ test.describe('Escape skips and restores', () => {
     await page.keyboard.press('Escape');
 
     await expect(page).toHaveURL(/\/app\/help/);
-    await page.getByRole('link', { name: 'Log', exact: true }).click();
+    await leaveAccountPages(page);
     await expect(page.getByText('Barbell Bench Press', { exact: true })).toBeVisible();
     await expect(page.locator(ANCHOR.setEntry)).toBeVisible();
   });
