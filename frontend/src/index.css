@@ -3993,6 +3993,12 @@ p.routine-round-rest .routine-round-rest-value {
 .cover-picture img {
   position: absolute;
   max-width: none;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+/* Never part of a photo: it comes in once all of it is here (CoverPicture.jsx). */
+.cover-picture img.is-coming {
+  opacity: 0;
 }
 
 /* Across the top of a card and of a page, to its edges. */
