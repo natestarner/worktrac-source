@@ -22,8 +22,8 @@ export default function ExerciseSelect({ exercises, value, onChange }) {
   const nameId = useId();
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState('');
-  const chosen = exercises.find((e) => e.id === value) ?? exercises[0];
-  if (!chosen) return null;
+  // Never another one in its place: it stood under this exercise's picture and numbers (Nate, 2026-12-30).
+  const chosen = exercises.find((e) => e.id === value);
 
   // Without `isGlobal`, which makes a search hide a library exercise behind the household's own of the same name:
   // right when picking what to log, wrong here, where both have been logged and each has its own numbers.
@@ -44,8 +44,8 @@ export default function ExerciseSelect({ exercises, value, onChange }) {
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <ExerciseThumb exercise={chosen} />
-        <span id={nameId} className="exercise-select-name">{chosen.name}</span>
+        {chosen && <ExerciseThumb exercise={chosen} />}
+        <span id={nameId} className="exercise-select-name">{chosen?.name ?? 'Choose an exercise'}</span>
         <IconChevronDown size={18} />
       </button>
       {open && (
@@ -74,7 +74,7 @@ export default function ExerciseSelect({ exercises, value, onChange }) {
             <ExerciseSearchResults
               results={found}
               term={term}
-              current={chosen.id}
+              current={chosen?.id}
               plain
               onSelect={(id) => {
                 close();

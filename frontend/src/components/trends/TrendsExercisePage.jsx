@@ -12,7 +12,7 @@ import { resolveExerciseId } from '../../lib/exerciseIdMap';
 import { formatDay } from '../../utils/dateRange';
 import { formatDateLabel, formatRestTime } from '../../utils/datetime';
 import { formatDistance, hasDistance } from '../../utils/distance';
-import { distanceMeasure } from '../../utils/formulas';
+import { distanceMeasure, isWorkingSet } from '../../utils/formulas';
 import { exerciseMuscles, muscleName } from '../../utils/muscles';
 import { ALL_WEEKS } from '../../utils/trendsPeriod';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
@@ -91,7 +91,7 @@ function ExercisePage({ personId, exerciseId }) {
   const { historyWindow } = useHistoryWindow(personId);
   const windowStart = historyWindow?.windowStart ?? null;
   const freePeriod = windowStart ? windowHeading(windowStart).toLowerCase() : null;
-  const { progress, recent, records, repBests, all, next, style, loading, unavailable, isFetching, updatedAt } = useExerciseProgress(
+  const { progress, charted, recent, records, repBests, all, next, style, loading, unavailable, isFetching, updatedAt } = useExerciseProgress(
     personId,
     exerciseId,
     weeks,
@@ -149,6 +149,9 @@ function ExercisePage({ personId, exerciseId }) {
   const found = points.findIndex((p) => p.sessionId === picked);
   const at = found < 0 ? points.length - 1 : found;
   const point = points[at];
+  // With nothing on the line, the latest workout of it in the range all the same, if it was done.
+  const uncharted = point ? null : progress.done[progress.done.length - 1];
+  const rangeWords = weeks === ALL_WEEKS ? '5 years' : `${weeks} weeks`;
 
   const openExercise = (nextId) => navigate(trendsExercisePath(nextId), { replace: true, state: location.state?.from ? { from: location.state.from } : null });
   function openHistory(state) {
@@ -200,9 +203,18 @@ function ExercisePage({ personId, exerciseId }) {
               />
             ) : (
               <div className="trends-none">
-                <h2>Not done in the last {weeks === ALL_WEEKS ? '5 years' : `${weeks} weeks`}</h2>
-                <p>The last time was {formatDay(progress.lastWorkout)}.</p>
-                {weeks !== ALL_WEEKS && (
+                {uncharted ? (
+                  <>
+                    <h2>Nothing to chart {charted ? `in the last ${rangeWords}` : 'yet'}</h2>
+                    <p>{whyNotCharted(uncharted)}</p>
+                  </>
+                ) : (
+                  <>
+                    <h2>Not done in the last {rangeWords}</h2>
+                    <p>The last time was {formatDay(progress.lastWorkout)}.</p>
+                  </>
+                )}
+                {weeks !== ALL_WEEKS && (charted || !uncharted) && (
                   <Button variant="secondary" onClick={() => setTrendsRange(ALL_WEEKS)}>
                     {windowStart ? `See ${windowLabel(windowStart)}` : 'See everything'}
                   </Button>
@@ -303,6 +315,15 @@ function RecentWorkouts({ workouts, count, kind, style, period, onOpenDates, onO
       )}
     </Card>
   );
+}
+
+// Why a workout that was done has no place on the chart, by what its sets are missing.
+function whyNotCharted({ date, sets }) {
+  const working = sets.filter(isWorkingSet);
+  const day = formatDay(date);
+  if (working.length === 0) return `Last done ${day}, as a warm-up. Warm-ups aren’t charted.`;
+  const missing = working.some((s) => s.weightNotRecorded) ? 'weight' : 'reps';
+  return `Last done ${day}, with no ${missing} saved. Add ${missing === 'reps' ? 'them' : 'it'} to see progress here.`;
 }
 
 const RECORD_GLYPH = { distance: 'longestDistance', time: 'longestTime' };

@@ -8076,6 +8076,10 @@ button.person-row {
   color: var(--color-muted);
 }
 
+.trends-none p:last-child {
+  margin-bottom: 0;
+}
+
 .trends-sheet-note {
   margin: 0;
   color: var(--color-muted);

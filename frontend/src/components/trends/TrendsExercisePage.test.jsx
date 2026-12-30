@@ -288,3 +288,44 @@ it('says on Free that the records are the last 90 days’', () => {
   expect(screen.getByRole('heading', { name: 'Records · last 90 days' })).toBeInTheDocument();
   expect(screen.getByText(/Best at each rep count/i)).toHaveTextContent('last 90 days');
 });
+
+// A timed routine's bodyweight step saved with its time and no reps (Nate, 2026-12-30: "when I tap on air squats, it
+// takes me to glute bridge but shows the air squat image").
+describe('an exercise with nothing to chart', () => {
+  const unwritten = { ...lift(0, 0), repsNotRecorded: true, elapsedSeconds: 30 };
+
+  it('is still named as itself, and is in the list to choose from', () => {
+    renderPage({ 0: { 1: [lift(150, 5)], 3: [unwritten] } }, 3, { from: 'history', weeks: 4 });
+    const choose = screen.getByRole('button', { name: 'Choose an exercise' });
+    expect(choose).toHaveAccessibleDescription('Pull-up');
+    fireEvent.click(choose);
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Pull-up' })).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('says it was done and what is missing, never "Not done", and shows the sets', () => {
+    renderPage({ 0: { 1: [lift(150, 5)], 3: [unwritten] } }, 3, { weeks: 4 });
+    expect(chart().getByRole('heading', { name: 'Nothing to chart yet' })).toBeInTheDocument();
+    expect(chart().getByText('Last done Dec 26, with no reps saved. Add them to see progress here.')).toBeInTheDocument();
+    expect(chart().queryByRole('button')).toBeNull(); // a longer range has nothing more
+    const rows = within(screen.getByTestId('recent-workouts')).getAllByRole('listitem');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent(/Today.*BW · 0:30/);
+  });
+
+  it('says so of a warm-up, and of a weight nobody saved', () => {
+    const { unmount } = renderPage({ 1: { 3: [{ ...lift(0, 10), warmup: true }] } }, 3);
+    expect(chart().getByText('Last done Dec 25, as a warm-up. Warm-ups aren’t charted.')).toBeInTheDocument();
+    unmount();
+    renderPage({ 1: { 1: [{ ...lift(0, 12), weightNotRecorded: true }] } }, 1);
+    expect(chart().getByText('Last done Dec 25, with no weight saved. Add it to see progress here.')).toBeInTheDocument();
+  });
+
+  it('done this week without its reps, and with them before the range, offers the longer range', () => {
+    renderPage({ 1: { 3: [unwritten] }, 60: { 3: [lift(0, 12)] } }, 3, { weeks: 4 });
+    expect(chart().getByRole('heading', { name: 'Nothing to chart in the last 4 weeks' })).toBeInTheDocument();
+    fireEvent.click(chart().getByRole('button', { name: 'See everything' }));
+    expect(state.setTrendsRange).toHaveBeenCalledWith(260);
+    const rows = within(screen.getByTestId('recent-workouts')).getAllByRole('listitem');
+    expect(rows.map((row) => row.querySelector('.set-pill').textContent)).toEqual(['BW · 0:30', 'BW×12']);
+  });
+});

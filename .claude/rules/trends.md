@@ -106,6 +106,8 @@ IS a new record (`beatsPrior`); top weight and trend dots stay strict `>`.
   2026-12-26): only from three rep counts up.
 - **"Worth a look" states facts, never advice**, has no new bests, and goes away by itself. Its limits are in
   `worthALook.js`.
+- **Done is not charted**: only-warm-ups, or no reps or weight saved, has no point and no PRs row. An exercise's
+  page still names it, lists its workouts (`done`, `exercisesLogged`) and never says "Not done".
 - An exercise's progress is a PAGE (`trendsExercisePath`), never a sheet. Leaving Trends for a detail goes
   through `useKeepPlace`, so Back returns to the same place and the same bar.
 - **An exercise on PRs or History opens that page straight away, never a menu**, and Back brings the list back as it

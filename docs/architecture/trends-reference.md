@@ -396,6 +396,13 @@ after it, set by set (`useExerciseProgress`'s `recent`, whatever the range). "Al
 are more. Opened from Log, Back says "Back to logging", and a past workout being edited stays open,
 through "All N workouts" on History too (`state.from === 'log'`, `keepsPastWorkoutOpen`).
 
+**An exercise can be done and have nothing to chart**: only warm-ups, or a timed routine's step saved with no reps or
+no weight. The PRs board leaves it out, and the page's list of names was the board, so it fell to the first name on
+it: Air Squat's picture under "Glute Bridge", over "Not done in the last 4 weeks" (Nate, 2026-12-30). So the list is
+`exercisesLogged`, everything with a set; `ExerciseSelect` never shows another exercise in place of one it can't
+find; `exerciseProgress`'s `done` holds every workout in the range, charted or not, and "Recent workouts" lists those,
+set by set as History does; and the card says what the sets are missing.
+
 Everything below the hooks takes History **digests**, so the same rows, lines and bars can be fed a narrowed
 History (one routine's sets, say).
 

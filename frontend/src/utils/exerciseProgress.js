@@ -1,4 +1,4 @@
-import { combineExercise, exerciseTrend, isoDay, localDay, prBoard } from './statsFromHistory';
+import { combineExercise, exerciseTrend, isoDay, localDay, prBoard, trendStart } from './statsFromHistory';
 import { convertDistance, hasDistance, paceNumber } from './distance';
 import { comparableLb, distanceMeasure, ranksOnValue, speedMeasure } from './formulas';
 
@@ -23,6 +23,9 @@ function kindOf(exercise, points) {
 // Each point is exerciseTrend's, plus the sets, the note left on that exercise that day, the best estimate among the
 // sets with weight on (est1rmLb is a rep count when a bodyweight set was the best one), and how far and how fast, in
 // the unit of the latest set with a distance.
+//
+// `done` is every workout of it in the period, oldest first, with every set as it was logged. It can hold more than
+// `points`: a workout whose sets have nothing that ranks was still done, and has no place on the line.
 export function exerciseProgress(digests, exerciseId, { weeks, zone, now, windowStart = null, style = null }) {
   const exercise = combineExercise(digests, exerciseId);
   if (!exercise) return null;
@@ -33,6 +36,7 @@ export function exerciseProgress(digests, exerciseId, { weeks, zone, now, window
     if (best && (!firstEver || session.startedAt < firstEver.startedAt)) firstEver = session;
   }
 
+  const entryIn = (session) => session.entries?.find((e) => e.exerciseId === exerciseId);
   const points = exerciseTrend(digests, exerciseId, { weeks, zone, now, windowStart }).map((trend) => {
     const { session, items } = workouts.get(trend.sessionId);
     const sets = items.map((i) => i.set);
@@ -56,7 +60,7 @@ export function exerciseProgress(digests, exerciseId, { weeks, zone, now, window
       // A first workout beat nothing, so its dot is not marked.
       isPr: trend.isPr && session !== firstEver,
       sets,
-      note: session.entries?.find((e) => e.exerciseId === exerciseId)?.note || null,
+      note: entryIn(session)?.note || null,
       loadedEst1rmLb: loaded.length ? Math.round(Math.max(...loaded) * 10) / 10 : null,
       distance,
       pace,
@@ -74,6 +78,15 @@ export function exerciseProgress(digests, exerciseId, { weeks, zone, now, window
 
   const kind = kindOf(exercise, points);
   if (kind === 'distance') markDistanceRecords(points, [...workouts.values()]);
+  const start = trendStart({ weeks, zone, now, windowStart });
+  const records = new Set(points.filter((p) => p.isPr).map((p) => p.sessionId));
+  const done = [...workouts.values()]
+    .map(({ session }) => ({ session, day: localDay(session.startedAt, zone) }))
+    .filter(({ day }) => day >= start)
+    .map(({ session, day }) => {
+      const { sets = [], note = null } = entryIn(session) ?? {};
+      return { sessionId: session.id, date: isoDay(day), isPr: records.has(session.id), note: note || null, sets };
+    });
   const lastDay = Math.max(...[...workouts.values()].map(({ session }) => localDay(session.startedAt, zone)));
   return {
     exerciseId,
@@ -81,6 +94,7 @@ export function exerciseProgress(digests, exerciseId, { weeks, zone, now, window
     kind,
     distanceUnit: unit,
     points,
+    done,
     // Over everything held here, whatever the period, as its records are.
     workoutCount: workouts.size,
     longestDistance: exercise.longestDistance,
