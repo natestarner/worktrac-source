@@ -246,23 +246,28 @@ FRONTEND=https://app.huddle.fitness EMAIL=... PASSWORD=... ALLOW_WRITES=1   node
 The login is the screenshot account's, `screenshot_demo.txt` beside the repo (never commit it).
 What each scene does:
 
-- **`workout`** opens Alex's squat on the tablet, logs two squat sets for the hero pair and the log
-  card (tablet and phone width), and waits out part of the rest timer. It refuses to start if
-  Alex already has a workout going, and deletes exactly its own sets and ends the workout after,
-  as `app-store-shots.mjs` does. Before 2026-11-09 this wrote to the account App Review signs in
+- **`workout`** logs a warm-up and two working squat sets for Alex, for the hero phone, the log card
+  (tablet and phone width) and the warm-ups card, and waits out part of the rest timer. It refuses to
+  start if Alex already has a workout going, and deletes exactly its own sets and ends the workout
+  after, as `app-store-shots.mjs` does. Before 2026-11-09 this wrote to the account App Review signs in
   to; pointed at the reviewer's login it still would, so never run it there while a submission is
   in review (`SCENES=trends,offline,og` writes nothing).
+- **`ipad`** (2026-12-28) is the hero's tablet: a fourth person (Riley) is added, everyone has a workout
+  going, and Alex has two warm-ups and two sets. It removes the sets, the workouts and Riley after.
+- **`plan`** (2026-12-28) adds a "Push Day" routine with targets and two alternatives, takes the Swap
+  sheet and the target with its suggested weight, and deletes the routine. It also takes the plates
+  card from the Barbell Deadlift's How-to.
 - **`phone`** retakes `device-iphone.jpg` alone, with the same care for Alex's workout. This picture is also
   the phone on the app's sign-in page, so this scene and `workout` save it to `frontend/src/assets/` as
   well, and `check-marketing.sh` check 17 fails when the two files differ. Commit both.
-- **`trends`** captures Sam's squat chart and weekly workouts, card by card.
+- **`trends`** captures the top card of Sam's Trends and of their Barbell Back Squat page, at phone width.
 - **`muscles`** (2026-11-10) captures Sam's "Muscles worked" card for the homepage's "Muscles &
-  how-to" block: the whole card wide, and at phone width down to the fifth muscle. Bodies show only
+  how-to" block, at phone width, down to the fifth muscle. Bodies show only
   while the account's muscle highlighter is on; Sam's female figure is chosen in the capture
   browser (device-local, writes nothing).
 - **`offline`** logs two sets with the network cut and closes the browser before reconnecting, so
-  they only ever exist in that throwaway profile. A whole 6.9" iPhone screen, framed on the page
-  like the hero phone (below). Light and dark, since the page swaps them with
+  they only ever exist in that throwaway profile. The part of a 6.9" iPhone screen under the status
+  bar, framed on the page like the hero phone (below). Light and dark, since the page swaps them with
   `<picture><source media="(prefers-color-scheme: dark)">`.
 - **`og`** builds the 1200 x 630 link preview, the homepage hero in miniature: the hero photo in its
   circle, and the hero phone capture in a drawn bezel over the dad's face.
@@ -271,11 +276,20 @@ What each scene does:
   `OG_IMAGE`, and every page's `og:image` / `twitter:image`): iMessage, Signal and the like cache
   the unfurl by image URL, and the site serves assets with a week's `max-age`.
 
-**Phone-width versions.** The log card, the celebration and both Trends cards are also captured at
-440px wide (`...-phone.jpg`) and served on screens 700px and narrower through
-`<picture><source media="(max-width: 700px)">`. A 1000px-wide capture shrunk into a phone's
-column left 5px text, and phones are where most visitors arrive from. Each `<source>` declares its
-own `width`/`height`.
+**The clock.** The app's workout bar says when the workout started, and the page draws 9:41 on every
+phone. Set `TIMEZONE` to a zone where it is about 9:35 AM as the script runs (for both the shots and
+the clip), so the two agree: `TIMEZONE=Asia/Dubai` at 05:35 UTC, for example. `GMT-08:09` works too, so any
+moment can be 9:41.
+
+Trends' last bar is the week in progress, so on a Tuesday it is nearly empty. `NOW=2026-12-27T20:00:00Z` with
+`SCENES=trends,muscles` starts the browser's clock on the Sunday that ends the household's last week.
+Leave it out of every scene that logs a set: the set would be saved at that time.
+
+**Phone-width captures.** Phones are where most visitors arrive from, and a 1000px-wide capture shrunk
+into a phone's column left 5px text. So the Trends, muscles, plates, target and warm-ups cards are
+taken at 440px wide and shown at about that size everywhere. Only the log card still has two versions:
+the wide one, and `app-log-phone.jpg` for screens 700px and narrower through
+`<picture><source media="(max-width: 700px)">`. Each `<source>` declares its own `width`/`height`.
 
 Then bump the `?v=<yyyymmdd>` cache version on every `/assets/shots/` and `/styles.css` URL, on every
 page: `/assets/*` is served with a week's `max-age`, so a re-take under the same names otherwise
@@ -321,8 +335,32 @@ Things that cost a round trip when they were learned:
 - **A local stack of the released commit works too** (`FRONTEND=http://localhost:3001 API=http://localhost:8081`,
   with a household from `demo-household.mjs --register --write`). It is the same app and household, so
   the 2.2 set was taken that way, 2026-12-23, with no writes to production.
+- **The trainers page's phone** (`app-clients.jpg`, 2026-12-28) is a made-up Pro household on a local
+  stack, never the demo account: register one, put it on Pro as `setBillingPlan` in
+  `e2e/tests/support/auth.ts` does, then run `SCENES=clients ALLOW_WRITES=1` with its `EMAIL` and
+  `PASSWORD`. The scene adds the clients itself.
 - **Free shows 90 days**, so Trends' six-month consistency grid is mostly empty on the demo account.
   That is why the second Trends image is the weekly bars, not the grid.
+
+### The widgets
+
+The three Home Screen widgets (`widget-*.png`, light and dark) are not from the script, because a browser
+can't draw them. They are the iPhone build's own widgets, drawn by iOS with its sample week (Alex), and
+come from the `ios-simulator` artifact of `.github/workflows/mobile-ci.yml`. The files have transparent
+corners and are 3x. Retake them when a widget's look changes. The page swaps
+light and dark by the visitor's theme, as it does for the offline phone.
+
+Never put them in Apple's device frame, and never commit one of those frames here.
+
+### The Apple Watch
+
+`watch-log.png`, `watch-people.png` and `watch-timed.png` are the Watch app's own screens with the demo household, the
+same captures as the App Store's Watch pictures (416 x 496, from CI's Watch simulator: `scripts/watch-screens.sh`).
+Retake them together. They sit in **a watch we drew**, `assets/watch.svg`, never Apple's product image, which is
+for the App Store pictures only. `.watch__screen` repeats the drawing's glass as percentages, so change both.
+
+The section claims only what the Watch app in the App Store does. Two limits to keep in the words: it needs an
+iPhone, and the tap when rest is up needs Apple Health allowed.
 
 ### The household clip
 

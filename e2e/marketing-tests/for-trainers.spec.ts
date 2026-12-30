@@ -55,6 +55,15 @@ test.describe('for-trainers page', () => {
     await expect(page.getByText(/cannot see or set their password/i)).toBeVisible();
   });
 
+  // Logging for several clients by tapping between names works on a new, private Pro account. One timed
+  // routine for several clients does not (asksWho.js), so this page must not borrow the homepage's words.
+  test('promises logging for several clients, and not one clock for them', async ({ page }) => {
+    const section = page.locator('#several-clients');
+    await expect(section.getByRole('heading', { name: 'Two or three clients, one phone' })).toBeVisible();
+    await expect(section.getByRole('img')).toBeVisible();
+    await expect(page.getByText(/one clock|whole group/i)).toHaveCount(0);
+  });
+
   // Export is free on every tier and must stay so -- it is what makes "your data lives in your
   // trainer's account" acceptable rather than lock-in. Import is Plus-gated, so the page must not
   // imply a free landing spot. Both halves are asserted because the honest version needs both.
