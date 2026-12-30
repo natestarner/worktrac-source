@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ServiceWorkerUpdater from './ServiceWorkerUpdater';
@@ -47,5 +48,17 @@ describe('ServiceWorkerUpdater', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(updateSW).not.toHaveBeenCalled();
+  });
+
+  // It covered Save on the cover photo's sheet. jsdom draws no :has(), so this holds the two halves the
+  // rule needs: the class is on the message, and no inline display is there to beat the rule.
+  it('leaves hiding it behind an open sheet to index.css', () => {
+    render(<ServiceWorkerUpdater />);
+    act(() => markUpdateAvailable(vi.fn()));
+    const message = screen.getByRole('dialog');
+    expect(message).toHaveClass('update-notice');
+    expect(message.style.display).toBe('');
+    const css = readFileSync('src/index.css', 'utf8');
+    expect(css).toMatch(/body:has\(\[data-scroll-lock\]\) \.update-notice \{\s*display: none;/);
   });
 });
