@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addOwnExercise, dismissPrCelebration, pickExercise, pickRoutine, routineBuilder, routinePicker, tapLogSet, showMyRoutines, workoutBar } from './support/exercises';
+import { addOwnExercise, dismissPrCelebration, pickExercise, routineBuilder, routinePicker, tapLogSet, showMyRoutines, workoutBar } from './support/exercises';
 import { API_ONLY, delayNetwork, failNetwork, failWithStatus } from './support/faults';
 import { anyChangesWaiting, goBackOnlineButton, goOfflineButton, offlineSavedLocallyBanner, outboxCountText, troubleBanner, waitForOutboxDrain, waitForQueryCachePersist } from './support/offline';
 
@@ -56,7 +56,6 @@ test.describe('Intermittent connectivity — online but the backend is unreachab
     // neither of which this scenario touches.
     await expect(newRoutineButton).toBeEnabled();
     await newRoutineButton.click();
-    await pickRoutine(page);
 
     await page.getByPlaceholder('Routine name (e.g. Push Day)').fill('Push Day');
     await routineBuilder(page).getByRole('button', { name: 'Add exercises' }).click();

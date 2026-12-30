@@ -154,7 +154,7 @@ export function routineSortLabel(sort) {
   return (ROUTINE_SORTS.find((s) => s.value === sort) ?? ROUTINE_SORTS[0]).label;
 }
 
-const byName = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+export const byName = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
 // `routines` arrives in the person's own order. Recently done puts never-done routines last, in their
 // own order; Name A to Z ignores case and reads numbers as numbers ("Day 2" before "Day 10").
@@ -168,17 +168,19 @@ export function sortRoutines(routines, sort) {
   return list;
 }
 
+// Text as a search compares it: no accents, no capitals.
+export const fold = (s) =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLocaleLowerCase();
+
 // The search (Duet loop 5, N6: it replaced the Family / Timed / From a trainer chips). It matches the
 // name and the words on a card's tags, ignoring case and accents: "timed", "self-paced", the
 // household's word for a family routine ("Family", or "Group" on Pro, passed in) and "family" itself,
 // a trainer's name on a routine they assigned, and its tags, Huddle's suggested type included where the caller
 // has the exercises (`exerciseOf`).
 export function filterRoutines(routines, { query = '', familyWord = 'Family', exerciseOf = () => undefined } = {}) {
-  const fold = (s) =>
-    String(s ?? '')
-      .normalize('NFD')
-      .replace(/\p{M}/gu, '')
-      .toLocaleLowerCase();
   const needle = fold(query.trim());
   if (!needle) return [...(routines ?? [])];
   return (routines ?? []).filter((r) => {

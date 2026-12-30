@@ -3322,15 +3322,6 @@ p.routine-round-rest .routine-round-rest-value {
   }
 }
 
-/* No routines, under a program. */
-.routines-none {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  color: var(--color-muted);
-}
-
 /* No routines yet (the hand-off): three drawings fanned out on cream, then the heading, one line
    and New routine. A picture that can't load leaves its cream square (alt=""). */
 .routines-empty,
@@ -18469,9 +18460,28 @@ button.history-group-label--program {
   }
 }
 
-/* "Yours | Explore" at the top of Routines (Duet loop 5, N7). */
+/* "Routines | Programs | Explore" at the top of Routines, and what the view shows. */
 .routines-view-switch {
   margin-bottom: var(--space-5);
+}
+.routines-view-switch:has(+ .routines-what) {
+  margin-bottom: var(--space-4);
+}
+.routines-what {
+  margin: 0 0 var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  text-wrap: balance;
+}
+.routines-empty p {
+  margin: 0 0 var(--space-5);
+  text-wrap: balance;
+}
+.routines-empty-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 /* L2 (Duet loop 5): a long weight shrinks to fit the value's width, so "9,999.99" shows whole. */
@@ -20933,18 +20943,7 @@ button.program-row {
   font-weight: var(--weight-normal);
 }
 
-/* The Routines tab. */
-.routines-heading {
-  margin-bottom: var(--space-3);
-}
-
-.programs-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-bottom: var(--space-6);
-}
-
+/* Its card on the Routines tab. */
 .program-card .program-bar {
   margin: var(--space-3) 0 var(--space-2);
 }
@@ -20956,6 +20955,35 @@ button.program-row {
 /* No icon in front, unlike Start. */
 .program-card-see {
   padding: 0 var(--space-4);
+}
+
+/* The one being done: what's next is the line to read, over two buttons. Two columns wide on an iPad. */
+.program-card--doing .routine-card-facts {
+  color: var(--color-muted);
+  font-weight: var(--weight-normal);
+}
+.program-card--doing .routine-card-last {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+.program-card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.program-card-actions .routine-card-start {
+  justify-content: center;
+}
+@media (min-width: 720px) {
+  .program-card--doing {
+    grid-column: 1 / -1;
+  }
+  .program-card-actions {
+    width: 100%;
+    max-width: 360px;
+    margin-left: auto;
+  }
 }
 
 /* The card a program ends on (WorkoutEndCard.jsx), on the workout card's ground. */

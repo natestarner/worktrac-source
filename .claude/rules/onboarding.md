@@ -65,7 +65,7 @@ reasoning — read those before changing the mechanism, not just this list.
   makes stepping backward re-arrange for free.
 - **A screen that hides a step's anchor behind a choice must show it during that step.** The routines step is about
   Explore, so `RoutinesTab` shows Explore while the tour is on it (it reads `tour.stepIndex` from `UIContext`; nothing
-  is held after). It points at the first row of cards; at the Yours | Explore switch where the screen is too short
+  is held after). It points at the first row of cards; at the Routines | Programs | Explore switch where the screen is too short
   for both the cards and the tour's card; at New routine with nothing on Explore. A missing anchor is a silent centred
   fallback, which is how a wrong view once shipped unnoticed until `onboarding-tour.spec.ts`'s full walk.
 - **No step for what is obvious** (Nate, 2026-12-30: Log set shares the numbers' step, lit together; the smallest phones light the numbers only). Making a routine with an AI gets its words in the

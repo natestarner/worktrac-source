@@ -46,18 +46,23 @@ export async function closeSearch(page: Page) {
 // The routine builder page (2026-12-04): building or editing a routine is its own page, a region
 // named "Routine builder". Scope builder assertions to it -- its add screen reuses the Log search's
 // placeholder ("Search all exercises"), and the Routines list sits behind the same tab.
-// Someone with no routines of their own lands on Explore (Duet loop 5, N7), where there is no "New
-// routine": pick "Yours" whenever the switch is showing, even when it already looks picked. Until
-// their list has loaded that is only a guess, and an empty list moves them to Explore; choosing it holds
-// the tab there. With no switch yet, the tab already stays on Yours if the gallery arrives later.
-export async function showMyRoutines(page: Page) {
-  const mine = page
-    .getByRole('group', { name: 'Yours or Explore' })
-    .getByRole('button', { name: 'Yours', exact: true });
+// The Routines tab opens on Explore for someone with nothing of their own (Duet loop 5, N7), and on Programs while one
+// is under way: pick the view wanted, even when it already looks picked. Until their list has loaded where it opened
+// is only a guess, and choosing holds it there.
+async function showView(page: Page, view: 'Routines' | 'Programs', newButton: string) {
+  const picked = page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: view, exact: true });
   await expect(async () => {
-    if (await mine.isVisible()) await mine.click();
-    await expect(page.getByRole('button', { name: 'New routine' })).toBeVisible({ timeout: 1000 });
+    if (await picked.isVisible()) await picked.click();
+    await expect(page.getByRole('button', { name: newButton, exact: true })).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 20000 });
+}
+
+export async function showMyRoutines(page: Page) {
+  await showView(page, 'Routines', 'New routine');
+}
+
+export async function showMyPrograms(page: Page) {
+  await showView(page, 'Programs', 'New program');
 }
 
 // Opens the routine builder for a new routine from the Routines tab. The tap is part of the retry: on a
@@ -67,13 +72,8 @@ export async function startNewRoutine(page: Page) {
   await expect(async () => {
     await showMyRoutines(page);
     await page.getByRole('button', { name: 'New routine' }).click({ timeout: 5000 });
-    await pickRoutine(page);
+    await expect(routineBuilder(page)).toBeVisible({ timeout: 5000 });
   }).toPass({ timeout: 30000 });
-}
-
-// "New routine" asks which first: a routine, or a program of several weeks.
-export async function pickRoutine(page: Page) {
-  await page.getByRole('dialog', { name: 'Make something new' }).getByRole('button', { name: /^Routine/ }).click({ timeout: 5000 });
 }
 
 export function routineBuilder(page: Page) {

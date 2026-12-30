@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { call, signedIn } from './support/programs';
 
-// What Nate found in Explore on a phone, December 29, 2026: a refresh went back to Yours, and a cover photo
+// What Nate found in Explore on a phone, December 29, 2026: a refresh went back to Routines, and a cover photo
 // stopped partway and stayed that way.
 
 const PHOTOS = 'https://huddlephotoslower.blob.core.windows.net/photos';
@@ -19,7 +19,7 @@ async function openExplore(page: Page, request: Parameters<typeof signedIn>[1]) 
   const signed = await signedIn(page, request);
   const [{ id: personId }] = await call(request, signed, 'get', '/api/people');
   const [{ id: exerciseId }] = await call(request, signed, 'get', '/api/exercises');
-  // With a routine of their own, the tab opens on Yours.
+  // With a routine of their own, the tab opens on Routines.
   await call(request, signed, 'post', `/api/people/${personId}/routines`, { name: 'Zorp Mine', exercises: [{ exerciseId }] });
   await page.goto('/app/routines');
   await expect(page.getByText('Zorp Mine')).toBeVisible();

@@ -29,13 +29,12 @@ import { sharedRoutinePath } from './routineRoutes';
 //
 // `tourAnchor` marks the first row of cards for the guided tour.
 //
-// `keep` goes with this page's place in the browser's history, so Back from a card comes to Explore again, where it was.
-export default function ExploreSection({ owned = [], ownedPrograms = [], keep, tourAnchor }) {
+export default function ExploreSection({ owned = [], ownedPrograms = [], tourAnchor }) {
   const { creator, routines, programs = [], arriving } = useGallery();
   const navigate = useNavigate();
   const keepPlace = useKeepPlace();
   const open = (path) => {
-    keepPlace(keep);
+    keepPlace();
     navigate(path);
   };
   // A refresh on Explore, before this device has read back what it held.

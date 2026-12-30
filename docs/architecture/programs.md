@@ -121,9 +121,9 @@ whenever what is next changes and whenever Huddle comes back on screen.
 
 ## Making one
 
-The Routines tab's + asks "Make something new": a routine or a program (only the first, without programs). The program
-builder is the routine builder's page with weeks for boxes, and shares its parts: the top bar, the compact rows with
-grips, the add screen, the draft that outlives a refused save, a reload and Cancel. `programDraft.js` holds every change
+The + under Programs on the Routines tab makes one, as the + under Routines makes a routine (one + that asked which was
+"misleading": Nate, 2026-12-30). The program builder is the routine builder's page with weeks for boxes, and shares its
+parts: the top bar, the compact rows with grips, the add screen, the draft that outlives a refused save, a reload and Cancel. `programDraft.js` holds every change
 as a pure function.
 
 - **"Do it all 3×"** repeats every week. That is how trainers write theirs (two weeks, three times), and it makes a

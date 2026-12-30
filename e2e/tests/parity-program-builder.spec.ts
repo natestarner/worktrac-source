@@ -1,5 +1,5 @@
 import { expect, Page } from '@playwright/test';
-import { showMyRoutines } from './support/exercises';
+import { showMyPrograms } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 import { householdWithProgram } from './support/programs';
 
@@ -19,9 +19,8 @@ forEachConnectivityMode<void>('making a program works the same in every mode, an
       started: false,
     });
     await page.getByRole('link', { name: 'Routines' }).click();
-    await showMyRoutines(page);
-    await page.getByRole('button', { name: 'New routine' }).click();
-    await page.getByRole('dialog', { name: 'Make something new' }).getByRole('button', { name: /^Program/ }).click();
+    await showMyPrograms(page);
+    await page.getByRole('button', { name: 'New program' }).click();
     await builder(page).getByRole('textbox', { name: 'Program name' }).fill(NAME);
     await builder(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('region', { name: 'Unsaved program' })).toBeVisible();

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addExercisesToRoutine, routineBuilder } from './support/exercises';
+import { addExercisesToRoutine, routineBuilder, showMyRoutines } from './support/exercises';
 import { goHardOffline, goOnline } from './support/offline';
 import { call, endToTheLog, finishRoutine, householdWithProgram, programOnLog } from './support/programs';
 import { chooseFromRoutineMenu, openRoutineMenu, routineCard, routineMenuItem } from './support/routineCards';
@@ -89,6 +89,7 @@ test("a routine in a program can't be deleted, from the list or its own page, un
 
   // From the list: the program, in place of the question.
   await page.getByLabel('Sections').getByRole('link', { name: 'Routines' }).click();
+  await showMyRoutines(page);
   await chooseFromRoutineMenu(page, 'Push Day', 'Delete');
   await expect(sheet.getByText(words)).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).click();

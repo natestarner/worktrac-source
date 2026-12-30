@@ -1289,9 +1289,11 @@ Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
   The WebP reader is named in code, not found by `ImageIO.read`: from the packaged jar ImageIO never
   finds it, so lower's first pictures fell back to the Huddle logo while every local check passed.
   iMessage shows only a card's title, site and picture; the description line is for other apps.
-- **The view picked on Routines (Yours or Explore) is in the history entry's state** (`RoutinesTab.jsx`'s
-  `routinesView`, with whose choice it was), so a refresh and Back from a card come to it, and tapping the tab, a new
-  entry, opens on the landing. Not a saved preference: somebody who looked at Explore last week opens on their own.
+- **Routines, Programs and Explore are three views of the Routines tab** (Nate, 2026-12-30), the first two built the
+  same way: what it is, search, sort, a + that makes that kind, cards. The one somebody picks is kept for each person
+  in `sessionStorage` (`lib/routinesView.js`), so a refresh, Back from a card and coming back to the tab find it. Not a
+  saved preference: opened another day, it lands on Programs while one is under way, otherwise on Routines, and on
+  Explore for somebody with nothing of their own.
 - **Explore is the Huddle login's own routines that the admin switched on** (`routine_gallery`,
   `creators`). The login is one setting per environment, on the creators row (`creators.login_user_id`,
   set on the admin Explore page): no default, unset means Explore is hidden. A routine shows only

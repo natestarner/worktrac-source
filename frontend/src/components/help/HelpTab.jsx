@@ -707,7 +707,7 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Building one</h3>
         <p>
-          <T>Routines</T> tab &rarr; <T>New routine</T> &rarr; <T>Routine</T>. Name it (Push Day, Legs, Warm-up), then tap{' '}
+          <T>Routines</T> tab &rarr; <T>+</T>. Name it (Push Day, Legs, Warm-up), then tap{' '}
           <T>Add exercises</T>. Search, or browse <T>Favorites</T>, <T>Recent</T>, a muscle group or a
           kind of equipment; tick the exercises you want in the order you&rsquo;ll do them, and tap{' '}
           <T>Add</T>. Drag a step&rsquo;s handle to move it, and tap its arrow to see the muscles it
@@ -960,9 +960,8 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Explore</h3>
         <p>
-          When Huddle has routines to suggest, the <T>Routines</T> tab has a switch at the top:{' '}
-          <T>Yours</T> and <T>Explore</T>. It opens on Explore while you have no routines of
-          your own, and on Yours once you do. Tap one to see every step, then{' '}
+          When Huddle has routines to suggest, the switch at the top of the <T>Routines</T> tab has{' '}
+          <T>Explore</T>. The tab opens there while you have none of your own. Tap one to see every step, then{' '}
           <T>Start</T> to begin it (it is saved to your routines too) or <T>Add it for later</T>, exactly like a shared
           link. Right after adding it for later, tap{' '}
           <T>Share with family</T> on its page to put it on everyone&rsquo;s list; later that is the Family switch in{' '}
@@ -2991,8 +2990,8 @@ function ProgramsHelp() {
     <>
       <h3 className="help-h3">Programs</h3>
       <p>
-        A program is routines over several weeks, in order. On the <T>Routines</T> tab tap <T>New routine</T>, then{' '}
-        <T>Program</T>. Name it, tap <T>Add routines</T> to choose each week&rsquo;s, and <T>Add a week</T> for the
+        A program is routines over several weeks, in order. On the <T>Routines</T> tab pick{' '}
+        <T>Programs</T>, then tap <T>+</T>. Name it, tap <T>Add routines</T> to choose each week&rsquo;s, and <T>Add a week</T> for the
         next. <T>Do it all</T> repeats the whole thing: two weeks, three times, is six weeks. The routines stay your own, so
         changing one changes it everywhere it comes up. <ChipWait />
       </p>

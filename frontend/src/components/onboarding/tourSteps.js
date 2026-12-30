@@ -88,7 +88,7 @@ export const TOUR_STEPS = [
     anchor: TOUR_ANCHORS.ROUTINES,
     title: 'Follow a plan, or make your own',
     // Making one with an AI (Plus) gets its words here once people can (ai-builds-programs; Nate, 2026-12-30).
-    body: 'Explore programs and routines that are ready to go, or build your own under Yours.',
+    body: 'Explore programs and routines that are ready to go, or build your own.',
     screen: { route: '/app/routines', exercise: 'none' },
   },
   {
