@@ -22,7 +22,7 @@ public record ProgramRequest(
         @NotNull @Min(value = 1, message = "must be 1 or more")
         @Max(value = Program.TIMES_AROUND_MAX, message = "must be 10 or fewer") Integer timesAround,
         @NotEmpty(message = "needs at least one workout")
-        @Size(max = Program.WORKOUTS_MAX, message = "cannot hold more than 100 workouts")
+        @Size(max = Program.WORKOUTS_MAX, message = "cannot hold more than 364 workouts")
         List<@NotNull @Valid Workout> workouts,
         // Each week that has a name or a note (V222). Null leaves them: a build from before them.
         @Size(max = Program.WEEKS_MAX, message = "cannot hold more than 52 weeks")

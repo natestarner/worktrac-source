@@ -45,6 +45,8 @@ say "assign a routine".
 - The card that ends a program leaves out what History can't vouch for (`programResult.js`).
 - **Making one is a draft** (`programDraft` in `AppStateContext`, changed only by `programDraft.js`), as a routine's is:
   a refused save loses nothing. A row keeps its workout's `id` wherever it moves, or what people did in it is lost.
+- **The builder knows weeks, never "times"** (Nate, 2026-12-30): `asWeeks` writes them out and it saves `timesAround` 1.
+  A week is the superset's box, and "+ Add routines" at its foot is the only way to add.
 - A done workout is named by its entry (`slotName`): the program may hold another routine there by now.
 
 ## Week names and a week's own targets (V222, V223)

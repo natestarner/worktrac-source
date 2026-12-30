@@ -21089,45 +21089,114 @@ button.program-row {
 }
 
 /* The card a program ends on (WorkoutEndCard.jsx), on the workout card's ground. */
-.program-builder-week {
-  margin-top: var(--space-5);
-}
-.program-builder-week-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 44px;
-}
-.program-builder-week .circuit-add:first-child {
-  border-top: 0;
-}
-.program-builder-add-week {
-  margin-top: var(--space-3);
-}
 .program-builder-what {
   margin: var(--space-3) 0 0;
   color: var(--color-muted);
   text-wrap: balance;
 }
-.program-builder-times {
+.program-builder-card {
+  margin: var(--space-3) 0 var(--space-5);
+}
+.program-builder-card .routine-builder-switch-row:first-child {
+  padding-top: var(--space-1);
+  padding-right: var(--space-1);
+  padding-bottom: var(--space-1);
+}
+.program-builder-card .routine-rounds-value {
+  min-width: 4.6em;
+  font-size: var(--text-base);
+  white-space: nowrap;
+}
+.program-builder-card .tags-row {
+  border-top: 1px solid var(--color-border);
+}
+.routine-builder .circuit-between {
+  margin: var(--space-3) 0;
+}
+.circuit-between + .program-week {
+  margin-top: 0;
+}
+/* What a closed week holds: one line, however many routines. */
+.program-week-names {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.program-week--dropping .routine-list {
+  outline: 1.5px dashed var(--color-accent);
+  outline-offset: -1.5px;
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
+}
+.program-sheet-rows {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.program-sheet-move {
+  margin-top: var(--space-4);
+}
+.program-copy-weeks {
+  overflow-y: auto;
+  max-height: 46vh;
+  margin-bottom: var(--space-4);
+}
+.program-copy-week {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
-  margin: var(--space-4) 0;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-.program-builder-times strong {
-  display: block;
+  width: 100%;
+  min-height: 60px;
+  padding: var(--space-2) 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: none;
+  color: var(--color-text);
   font-size: var(--text-base);
+  text-align: left;
+}
+.program-copy-text {
+  flex: 1;
+  min-width: 0;
+}
+.program-copy-text strong {
+  display: block;
   font-weight: var(--weight-semibold);
 }
-.program-builder-times > div:first-child span {
+.program-copy-text > span {
+  display: block;
+  overflow: hidden;
   color: var(--color-muted);
   font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.program-copy-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--color-muted);
+  border-radius: var(--radius-full);
+}
+.program-copy-check--on {
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent-strong);
+  color: var(--color-accent-contrast);
+}
+.program-copy-note {
+  margin: 0 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+/* Duplicate, Remove and Done on the smallest phones. */
+@media (max-width: 374px) {
+  .step-editor-buttons > * {
+    flex: 1 1 auto;
+  }
 }
 .program-builder-none,
 .program-pick-none {

@@ -52,7 +52,8 @@ export async function closeSearch(page: Page) {
 async function showView(page: Page, view: 'Routines' | 'Programs', newButton: string) {
   const picked = page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: view, exact: true });
   await expect(async () => {
-    if (await picked.isVisible()) await picked.click();
+    // The switch is always there with programs, and its button can show before it on that guess alone.
+    if (view === 'Programs' || (await picked.isVisible())) await picked.click({ timeout: 1000 });
     await expect(page.getByRole('button', { name: newButton, exact: true })).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 20000 });
 }

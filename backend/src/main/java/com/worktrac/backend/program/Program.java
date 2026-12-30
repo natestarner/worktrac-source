@@ -44,7 +44,7 @@ public class Program {
     public static final int NAME_MAX = 200;
     public static final int NOTE_MAX = 500;
     public static final int WEEKS_MAX = 52;
-    public static final int WORKOUTS_MAX = 100;
+    public static final int WORKOUTS_MAX = 7 * WEEKS_MAX; // one a day; times around is no longer how a long one is made
     public static final int TIMES_AROUND_MAX = 10;
 
     @Id

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { initialState, reducer, selectOpenExercisesByPerson, selectRestTimersByPerson, PERSON_DEFAULTS } from './AppStateContext';
-import { addWeek, draftFromProgram } from '../components/programs/programDraft';
+import { draftFromProgram, setWeekCount } from '../components/programs/programDraft';
 import { appendExercises, draftFromRoutine, setDraftName } from '../components/routines/routineDraft';
 
 // The active person's slice, flattened -- mirrors what the provider exposes to consumers.
@@ -802,13 +802,14 @@ describe('the timed routine player', () => {
 });
 
 describe('programDraft', () => {
+  const addWeek = (d) => setWeekCount(d, d.weeks.length + 1);
   const held = () => reducer(withPerson(1), { type: 'SET_PROGRAM_DRAFT', draft: draftFromProgram(null) });
 
   it('is kept for each person, and two quick changes both land', () => {
     let s = held();
     s = reducer(s, { type: 'UPDATE_PROGRAM_DRAFT', fn: addWeek });
     s = reducer(s, { type: 'UPDATE_PROGRAM_DRAFT', fn: addWeek });
-    expect(active(s).programDraft.weeks).toHaveLength(3);
+    expect(active(s).programDraft.weeks).toHaveLength(6);
     expect(active(reducer(s, { type: 'SELECT_PERSON', personId: 2 })).programDraft).toBeNull();
     expect(active(reducer(s, { type: 'SET_PROGRAM_DRAFT', draft: null })).programDraft).toBeNull();
   });

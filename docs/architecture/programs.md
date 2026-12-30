@@ -8,9 +8,8 @@ or added, and leaves the ones people have. Giving one to a trainer's client isn'
 
 ## The shape
 
-A program is weeks, each an ordered list of routines, done `times_around` times. That is what the programs people
-follow look like: ten numbered workouts over two weeks, done two or three times, with rest days left to the person.
-A week that repeats is the same week, so there is a last time to beat.
+A program is weeks, each an ordered list of routines, with rest days left to the person. Older ones can also be done
+`times_around` times; the builder writes every week out instead ("Making one").
 
 | Table | Holds |
 |---|---|
@@ -126,8 +125,23 @@ The + under Programs on the Routines tab makes one, as the + under Routines make
 parts: the top bar, the compact rows with grips, the add screen, the draft that outlives a refused save, a reload and Cancel. `programDraft.js` holds every change
 as a pure function.
 
-- **"Do it all 3×"** repeats every week. That is how trainers write theirs (two weeks, three times), and it makes a
-  four-day gym plan one week long.
+- **A length in weeks, and every week written out** (Nate, 2026-12-30: "how would you do week 1 twice? Wouldn't that just
+  be week 2?"). A new program opens with four. It used to say "Do it all 3×" (`times_around`), which kept a gym plan one
+  week long and which nobody could read; it also meant week 5 could never be lighter than week 1. The builder always
+  saves `timesAround` 1. The column, and `planOf`'s laps, stay for programs made before: one opens with its weeks
+  written out (`asWeeks`), the first time around keeping its workouts and what was done in them. Somebody already
+  past that would lose their place; only test accounts had such a program when this changed, before 2.6 was released.
+- **A week is a superset's box**, control for control (Nate, 2026-12-30: "Let's stay consistent with how we add
+  routines"): its name opens its sheet, "+ Add routines" is at its foot and is the only way to add, and there are no
+  three dots. Three things differ. Weeks close, because twelve open ones are a very long page, and a closed one names
+  its routines. Their heads are grey, since orange there means something repeats. Nothing ungroups.
+- **Filling the rest**: once the first weeks have routines and all later ones are empty, one button duplicates them into
+  the rest, in turn. Duplicate on a week or a routine asks which weeks; a week takes the place of what is there and the
+  button then says Replace.
+- **Empty weeks aren't saved**, so Save asks first: fill them, or save as fewer weeks. The server closes up the gaps.
+- **A program holds 364 workouts**, one a day for a year (it was 100, when a long one repeated). Measured on 2026-12-30
+  with targets in every one, on a development machine: 0.8 seconds to make, 0.3 to save, 328 KB in the list. Twelve
+  weeks of five is 60 KB.
 - **The routines stay the person's own.** Changing one changes it everywhere it comes up. "Make a new routine" on the
   add screen opens the ordinary routine builder in its place (`fromProgram` in the navigation state); saving it puts it
   in that week and comes back. What was ticked before goes in with it.

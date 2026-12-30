@@ -2991,13 +2991,14 @@ function ProgramsHelp() {
       <h3 className="help-h3">Programs</h3>
       <p>
         A program is routines over several weeks, in order. On the <T>Routines</T> tab pick{' '}
-        <T>Programs</T>, then tap <T>+</T>. Name it, tap <T>Add routines</T> to choose each week&rsquo;s, and <T>Add a week</T> for the
-        next. <T>Do it all</T> repeats the whole thing: two weeks, three times, is six weeks. The routines stay your own, so
-        changing one changes it everywhere it comes up. <ChipWait />
+        <T>Programs</T>, then tap <T>+</T>. Name it, set its <T>Length</T> in weeks, and tap <T>Add routines</T> under a week to
+        choose that week&rsquo;s. Once Week 1 is ready, one button duplicates it into the empty weeks, and you can still change each. Drag
+        a routine by its handle to move it, onto another week too. The routines stay your own, so changing one changes it
+        everywhere it comes up. <ChipWait />
       </p>
       <p>
-        A week can have a name and a short note, such as &ldquo;Easy week&rdquo;: tap <T>&#8943;</T> beside it. In a long
-        program note, what you write after an empty line waits behind <T>More</T>. To go lighter or heavier in one week
+        Tap a week&rsquo;s name to call it something, such as &ldquo;Easy week&rdquo;, give it a short note, or move, duplicate or remove
+        it. In a long program note, what you write after an empty line waits behind <T>More</T>. To go lighter or heavier in one week
         only, tap a routine there and then <T>Targets for week 4</T>. Exercises you leave alone keep the routine&rsquo;s usual targets, and other weeks don&rsquo;t change. Whoever else does the program
         sees that week&rsquo;s sets and reps too, never your weights.
       </p>

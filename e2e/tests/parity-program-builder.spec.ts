@@ -34,14 +34,13 @@ forEachConnectivityMode<void>('making a program works the same in every mode, an
   },
 
   async act(page) {
-    await builder(page).getByRole('button', { name: 'Add routines' }).click();
+    await builder(page).getByRole('button', { name: 'Add routines to week 1' }).click();
     const add = page.getByRole('region', { name: 'Add routines' });
     await add.getByRole('button', { name: 'Leg Day', exact: true }).click();
     await add.getByRole('button', { name: 'Push Day', exact: true }).click();
     await add.getByRole('button', { name: 'Add 2' }).click();
-    await builder(page).getByRole('button', { name: 'Week 1 options' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: /^Duplicate/ }).click();
-    await builder(page).getByRole('button', { name: 'More times' }).click();
+    await builder(page).getByRole('button', { name: 'Fewer weeks' }).click();
+    await builder(page).getByRole('button', { name: 'Duplicate week 1 into weeks 2–3' }).click();
   },
 
   async assert(page) {
@@ -53,7 +52,7 @@ forEachConnectivityMode<void>('making a program works the same in every mode, an
     await expectWeeks(page);
     await builder(page).getByRole('button', { name: 'Save program' }).click();
     await expect(page.getByRole('heading', { name: NAME })).toBeVisible();
-    await expect(page.getByText('4 weeks · 8 workouts')).toBeVisible();
+    await expect(page.getByText('3 weeks · 6 workouts')).toBeVisible();
     await page.getByRole('button', { name: '← Routines' }).click();
     await expect(page.getByRole('region', { name: 'Programs' })).toContainText(NAME);
     await expect(page.getByRole('region', { name: 'Unsaved program' })).toHaveCount(0);
@@ -61,9 +60,8 @@ forEachConnectivityMode<void>('making a program works the same in every mode, an
 });
 
 async function expectWeeks(page: Page) {
-  // In the order they were ticked.
-  for (const week of ['Week 1', 'Week 2']) {
-    await expect(builder(page).getByRole('group', { name: week }).locator('.routine-step-name')).toHaveText(['Leg Day', 'Push Day']);
-  }
-  await expect(builder(page).getByText('2 weeks, 2 times: 4 weeks')).toBeVisible();
+  // In the order they were ticked. Only the first week is open, so the others name theirs.
+  await expect(builder(page).getByRole('group', { name: 'Week 1' }).locator('.routine-step-name')).toHaveText(['Leg Day', 'Push Day']);
+  for (const week of ['Week 2', 'Week 3']) await expect(builder(page).getByRole('group', { name: week })).toContainText('Leg Day, Push Day');
+  await expect(builder(page).getByRole('group', { name: 'Program length' })).toContainText('3 weeks');
 }
