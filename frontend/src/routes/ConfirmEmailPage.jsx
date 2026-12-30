@@ -181,9 +181,9 @@ export default function ConfirmEmailPage() {
         <SigningInOverlay label="Creating your account…" onAbandon={abandon} quiet />
       )}
       <div className="auth-card">
-      <YouPill name={signUp.personName ?? ''} color={color ?? 'terracotta'} typing />
+      <YouPill name={signUp.personName ?? ''} color={color ?? 'terracotta'} />
       <form ref={formRef} onSubmit={handleSubmit} className="auth-sheet">
-        <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 'var(--weight-bold)', margin: '0 0 var(--space-1)', textAlign: 'center' }}>Check your email</h1>
+        <h1 className="auth-form-title">Check your email</h1>
         <title>Check your email · Huddle</title>
         <div className="code-sent-to" style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', textAlign: 'center' }}>
           Enter the 6-digit code we sent to {email}. Not there? Check your spam or junk folder.

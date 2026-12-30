@@ -24,10 +24,8 @@
 // It was moved here as the leading suspect for History flickering in Safari (the list flashing
 // blank, the sticky chrome vanishing) when the keyboard closed mid-scroll through
 // ExerciseFilterBar's dismiss-on-drag: every drawn workout restyled on every frame of the fling.
-// Don't publish on the root again, and start this only for what must stay in the visible part: a dialog, and the
-// pill over a sign-up form (`onPage`, auth/YouPill.jsx), which left the screen with the page Safari moved up for the
-// keyboard (Nate on a real iPhone, 2026-12-30). A shorter browser window does not show that: only the visual
-// viewport shrinks, and `position: fixed` or `sticky` alone goes off with the rest.
+// Don't publish on the root again, and don't start this for anything but a dialog: nothing else
+// reads these values.
 //
 // This is one code path on every platform. In the App Store app the WebView itself shrinks above
 // the keyboard (`Keyboard.resize: "native"`), so the visual viewport simply equals the window and
@@ -54,16 +52,12 @@ function visibleBand() {
 // Starts publishing onto `scrim` (an open Modal's backdrop). Returns a function that stops. Called by
 // Modal before its first paint, so a dialog opened with the keyboard already up is sized to it at
 // once, not at the keyboard's next move.
-//
-// `onPage`: `scrim` is a head that stays at the top of the visible part while a field of its page is typed in, so
-// that field is revealed clear of it (revealUnderHead).
-export function trackVisibleViewport(scrim, { onPage = false } = {}) {
+export function trackVisibleViewport(scrim) {
   const vv = window.visualViewport;
   if (!vv || !scrim) return () => {};
   let frame = 0;
   let lastHeight = null;
 
-  const reveal = () => (onPage ? revealUnderHead(scrim) : revealFocusedField({ onPage: false }));
   const publish = () => {
     frame = 0;
     scrim.style.setProperty('--visible-viewport-top', `${vv.offsetTop}px`);
@@ -72,7 +66,7 @@ export function trackVisibleViewport(scrim, { onPage = false } = {}) {
     // into what is left may now hold its focused field below its own fold, so reveal it there.
     // Fields on the page are left to the browser: Safari already reveals those itself, and in the
     // app lib/native/keyboard.js does it (the plugin removes WebKit's own).
-    if (lastHeight !== null && lastHeight !== vv.height) reveal();
+    if (lastHeight !== null && lastHeight !== vv.height) revealFocusedField({ onPage: false });
     lastHeight = vv.height;
   };
   // A frame later, so layout has caught up with the change before anything is measured; and one
@@ -81,23 +75,17 @@ export function trackVisibleViewport(scrim, { onPage = false } = {}) {
     if (!frame) frame = requestAnimationFrame(publish);
   };
   // Moving to another field in the dialog with the keyboard already up resizes nothing.
-  const fields = onPage ? document : scrim;
-  const onFocusIn = () => requestAnimationFrame(reveal);
-
-  // A head that takes its shorter size once somebody types leaves the page to move up under it.
-  const resized = onPage && typeof ResizeObserver === 'function' ? new ResizeObserver(reveal) : null;
-  resized?.observe(scrim);
+  const onFocusIn = () => requestAnimationFrame(() => revealFocusedField({ onPage: false }));
 
   publish();
   vv.addEventListener('resize', schedule);
   vv.addEventListener('scroll', schedule);
-  fields.addEventListener('focusin', onFocusIn);
+  scrim.addEventListener('focusin', onFocusIn);
 
   return () => {
     vv.removeEventListener('resize', schedule);
     vv.removeEventListener('scroll', schedule);
-    fields.removeEventListener('focusin', onFocusIn);
-    resized?.disconnect();
+    scrim.removeEventListener('focusin', onFocusIn);
     if (frame) cancelAnimationFrame(frame);
     scrim.style.removeProperty('--visible-viewport-top');
     scrim.style.removeProperty('--visible-viewport-height');
@@ -117,19 +105,6 @@ export function revealFocusedField({ onPage = true } = {}) {
     return;
   }
   if (onPage) revealOnPage(el);
-}
-
-// The field's label stands over it, and is part of what has to be seen.
-const LABEL_PX = 30;
-
-function revealUnderHead(head) {
-  const el = document.activeElement;
-  if (!el?.matches?.(FIELD) || el.closest('[data-modal-panel]')) return;
-  const rect = el.getBoundingClientRect();
-  const top = head.getBoundingClientRect().bottom + LABEL_PX;
-  const bottom = visibleBand().bottom - EDGE_PX;
-  if (rect.top < top) window.scrollBy(0, rect.top - top);
-  else if (rect.bottom > bottom) window.scrollBy(0, Math.min(rect.bottom - bottom, rect.top - top));
 }
 
 function revealInPanel(panel, el) {

@@ -193,7 +193,8 @@ export default function RegisterPage() {
           </p>
         )}
         <h1 className="auth-form-title">Create your account</h1>
-        <p className="auth-form-sub">
+        {/* On a phone the family line's height goes to the fields: the welcome screen and the website both say it first. */}
+        <p className={`auth-form-sub${isProIntent ? '' : ' auth-form-sub--wide'}`}>
           {/* Who the page is for: a trainer read about kids and training partners (Duet, 2026-12-25). */}
           {isProIntent
             ? "You'll run the account. Add each client inside the app, then invite them to a login of their own."

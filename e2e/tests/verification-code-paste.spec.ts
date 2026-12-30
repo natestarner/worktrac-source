@@ -74,4 +74,61 @@ test.describe('pasting the emailed code', () => {
       .poll(async () => Math.round(((await field.boundingBox())?.y ?? 0) - (before?.y ?? 0)))
       .toBe(0);
   });
+
+  // Nate on a real iPhone, 2026-12-30: sign-up jittered with the keyboard up, and its code box offered no Paste. A
+  // script had followed Safari's visible part and scrolled the page for it. Now nothing does: every field stands over
+  // the keyboard as the page is, and none of them moves when it is entered or when the keyboard comes. Safari shows
+  // the keyboard only through visualViewport, which is faked here; the shortest one in use is about 385px.
+  test('signing up, nothing moves when a field is entered or the keyboard opens', async ({ page }) => {
+    await page.addInitScript(() => {
+      const vv = new EventTarget() as EventTarget & Record<string, number>;
+      Object.assign(vv, { offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, scale: 1, width: 390, height: 844 });
+      Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    const places = (selector: string) =>
+      page.evaluate((all) => [window.scrollY, ...[...document.querySelectorAll(all)].map((el) => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return `${Math.round(top)}-${Math.round(bottom)}`;
+      })], selector);
+    // The keyboard comes, and Safari slides its view a little on the way, as it does.
+    const keyboard = async (up: boolean) => {
+      for (const [height, offsetTop] of up ? [[600, 20], [385, 24], [385, 0]] : [[844, 0]]) {
+        await page.evaluate(([h, top]) => {
+          Object.assign(window.visualViewport as object, { height: h, offsetTop: top });
+          window.visualViewport!.dispatchEvent(new Event('resize'));
+          window.visualViewport!.dispatchEvent(new Event('scroll'));
+        }, [height, offsetTop]);
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      }
+    };
+
+    await page.goto('/register');
+    const signUp = '[data-you-pill], h1, .auth-sheet input, .you-colors';
+    await expect(page.getByLabel('Your name')).toBeVisible();
+    const before = await places(signUp);
+    for (const field of ['Your name', 'Email', 'Password']) {
+      await page.getByLabel(field, { exact: true }).click();
+      await keyboard(true);
+      expect(await places(signUp), field).toEqual(before);
+    }
+    const password = await page.getByLabel('Password', { exact: true }).boundingBox();
+    expect(password!.y + password!.height, 'the last field is over the keyboard').toBeLessThanOrEqual(380);
+    await keyboard(false);
+
+    await page.getByLabel('Your name').fill('Alex');
+    await page.getByLabel('Email', { exact: true }).fill(`huddle+e2e-nobody-${Date.now()}@starner.co`);
+    await page.getByLabel('Password', { exact: true }).fill('a-long-password');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    const code = page.getByLabel('Verification code');
+    await expect(code).toBeVisible();
+    await expect(page.locator('.you-turn')).toHaveCount(0);
+    const codePage = '[data-you-pill], h1, .auth-sheet input, .auth-sheet button';
+    const still = await places(codePage);
+    // Back from Mail: the box is left, and tapped again with the keyboard coming up.
+    await code.blur();
+    await code.click();
+    await keyboard(true);
+    expect(await places(codePage)).toEqual(still);
+  });
 });
