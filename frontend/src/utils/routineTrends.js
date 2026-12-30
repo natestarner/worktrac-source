@@ -117,7 +117,7 @@ export function stoppedEarly(routine, time) {
   const known = exerciseIdsOf(routine);
   const swappedIn = time.entries.filter((e) => !known.has(e.exerciseId)).length;
   const done = steps.filter((step) => setsAt(step) > 0).length + swappedIn;
-  const last = steps.at(-1);
+  const last = steps[steps.length - 1];
   // The same exercise can come up more than once on the way to the end.
   const plays = steps
     .filter((step) => idsAt(step).some((id) => idsAt(last).includes(id)))
