@@ -973,6 +973,21 @@ button:not(.pressable):active:not(:disabled) {
   color: inherit;
 }
 
+.status-bar a.status-bar-action {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.status-bar--update .status-bar-dot {
+  background: var(--color-accent);
+}
+
+.status-bar .status-bar-close {
+  flex: none;
+  margin-right: calc(-1 * var(--space-3));
+}
+
 /* The whole height of the bar is the button's. */
 .status-bar-action::before {
   content: '';
@@ -989,6 +1004,10 @@ button:not(.pressable):active:not(:disabled) {
 
   .status-bar .status-bar-action {
     padding-inline: var(--space-2);
+  }
+
+  .status-bar .status-bar-close {
+    margin-right: -10px;
   }
 
   /* With a button there too, "Offline" is all that fits. */
