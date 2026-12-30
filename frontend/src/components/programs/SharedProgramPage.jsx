@@ -293,7 +293,7 @@ function useAddProgram(code) {
 function StartBar({ program, add, adding }) {
   const [starting, setStarting] = useState(false);
   return (
-    <div className="routine-page-bar shared-routine-bar">
+    <div className="routine-page-bar routine-page-bar--again">
       <OfflineDisabledWrap explain message={START_OFFLINE}>
         <Button variant="primary" onClick={() => setStarting(true)} disabled={!!adding} style={{ flex: 1 }}>
           {adding === 'start' ? 'Starting…' : 'Start this program'}

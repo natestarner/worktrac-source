@@ -4206,6 +4206,13 @@ p.routine-round-rest .routine-round-rest-value {
   border-radius: var(--radius-xl);
 }
 
+/* A phone on its side: the photo alone filled the screen, with the name and Start under it. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .routine-page-photo {
+    width: 300px;
+  }
+}
+
 /* With room for both, the words are beside the photo rather than a screen under it. */
 @media (min-width: 700px) {
   .shared-cover:has(> .shared-cover-photo) {
@@ -4831,6 +4838,20 @@ p.routine-round-rest .routine-round-rest-value {
 }
 
 /* "Who's doing this?" (WhoIsDoingThisSheet): one tick-box row per person, a full 44px tap target. */
+.who-picker-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+/* A phone on its side has room for a row or two of them over Start. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .who-picker-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .who-picker-person {
   display: flex;
   align-items: center;

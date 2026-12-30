@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import { useGoBack } from '../../hooks/useGoBack';
 import { usePrograms } from '../../hooks/usePrograms';
@@ -94,6 +94,11 @@ export default function TimedReview() {
   const shown = reviewPeople.find((p) => String(p.personId) === String(tab)) ?? reviewPeople[0] ?? null;
   const pillsRef = useRef(null);
   usePillGlide(pillsRef, shown?.personId);
+
+  // Opened from the finish, which can be scrolled down to the button that leads here.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0); // in braces: newer browsers answer with a promise, which an effect may not return
+  }, []);
 
   const takesReps = missing === 0 && reviewPeople.some((p) => linesOf(p.personId).some(lineTakesReps));
   // Whose sets those are: someone who logged nothing isn't one of them ("9 sets for 6 people", Duet).

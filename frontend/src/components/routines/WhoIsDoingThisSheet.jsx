@@ -94,7 +94,7 @@ export default function WhoIsDoingThisSheet({
       <div
         role="group"
         aria-label="People doing this routine"
-        style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', marginBottom: 'var(--space-5)' }}
+        className="who-picker-list"
       >
         {people.length >= EVERYONE_FROM && (
           <label className="who-picker-person pressable">
@@ -153,15 +153,17 @@ export default function WhoIsDoingThisSheet({
         })}
       </div>
       {/* Disabled with nobody ticked, rather than an error after the tap (CopyRoutineModal's reason). */}
-      <Button
-        variant="primary"
-        size="lg"
-        fullWidth
-        disabled={chosen.length === 0}
-        onClick={() => onStart(chosen.map((p) => p.id))}
-      >
-        {label}
-      </Button>
+      <div className="when-foot">
+        <Button
+          variant="primary"
+          size="lg"
+          fullWidth
+          disabled={chosen.length === 0}
+          onClick={() => onStart(chosen.map((p) => p.id))}
+        >
+          {label}
+        </Button>
+      </div>
     </Modal>
   );
 }

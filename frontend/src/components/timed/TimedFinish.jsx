@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
@@ -55,6 +55,10 @@ export default function TimedFinish() {
   useEffect(() => {
     seen.add(run.startedAt);
   }, [run.startedAt]);
+  // Back from the numbers, which can be a long way down.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0); // in braces: newer browsers answer with a promise, which an effect may not return
+  }, []);
   const [shown, setShown] = useState(0);
   const [adding, setAdding] = useState(false);
 
