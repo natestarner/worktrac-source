@@ -160,11 +160,11 @@ export async function addExerciseToRoutine(page: Page, name: string) {
   await addExercisesToRoutine(page, [name]);
 }
 
-// The exercise screen's one big button, whatever it reads: "Log set" (or "Log set for Sam"), or
+// The exercise screen's one big button, whatever it reads: "Log set" (or "Log set for Sam", or "Add set to Mon, Dec 28" in a past workout), or
 // "Enter a weight" on the first set of an exercise that expects one. For "is the exercise screen
 // open?" checks; tap it with tapLogSet.
 export function logSetButton(page: Page) {
-  return page.getByRole('button', { name: /^(Log set|Enter (a weight|reps|a time))/ });
+  return page.getByRole('button', { name: /^(Log set|Add set to|Enter (a weight|reps|a time))/ });
 }
 
 // Taps Log set for whatever is on screen, the way every spec did before load types (2026-11-24).
@@ -184,7 +184,7 @@ export async function tapLogSet(page: Page) {
   await expect(page.locator('.log-entry-card[data-ready="true"]')).toBeVisible();
   const asking = page.getByRole('button', { name: 'Enter a weight' });
   const weight = page.getByRole('textbox', { name: /^Weight \(/ });
-  const logSet = page.getByRole('button', { name: /^Log set/ });
+  const logSet = page.getByRole('button', { name: /^(Log set|Add set to)/ });
   // Polled, not checked once: on a just-created exercise under lie-fi the cards can draw a beat
   // before the device's History answers, and only then does the screen know to ask.
   await expect
@@ -203,7 +203,7 @@ export async function tapLogSet(page: Page) {
 // /app/log is a no-op when you are already there, and the picker only renders while
 // `selectedExerciseId` is null -- so the tab link leaves you on the exercise you were already on.
 export async function backToPicker(page: Page) {
-  await page.getByRole('button', { name: '← Log' }).click();
+  await page.getByRole('button', { name: /^← (Log|Workout)$/ }).click();
   await expect(searchTrigger(page)).toBeVisible();
 }
 
@@ -400,7 +400,7 @@ export async function logSetAt(page: Page, weight: number, reps: number) {
   const rowsBefore = await setRows.count();
 
   await setStepperPair(page, weight, reps);
-  await page.getByRole('button', { name: 'Log set' }).click();
+  await page.getByRole('button', { name: /^(Log set|Add set to)/ }).click();
 
   // Wait for this set's own row before returning, so the prefill re-seed that THIS write triggers
   // has already fired by the time the next call starts typing -- otherwise the race just moves to
@@ -471,7 +471,7 @@ export async function logHoldAt(page: Page, seconds: number, { expectPr = false 
   const rowsBefore = await setRows.count();
 
   await setHoldSeconds(page, seconds);
-  await page.getByRole('button', { name: 'Log set' }).click();
+  await page.getByRole('button', { name: /^(Log set|Add set to)/ }).click();
 
   if (expectPr) {
     const celebration = prCelebration(page);

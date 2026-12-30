@@ -27,6 +27,7 @@ import { raiseTarget } from '../../lib/raiseTarget';
 import { keepStepChoice } from '../../lib/stepChoice';
 import { asInstead, doingAt, routineAsDone, stepAsDone, stepOptions } from '../../utils/stepAlternatives';
 import { formatTime } from '../../utils/datetime';
+import { shortPersonName } from '../../utils/shortPersonName';
 import { isHeaviestStep } from '../../utils/suggestedTarget';
 import { progressOfRun, routineQuestion, stepForOutsideSet } from '../../utils/routineProgress';
 import { restsAfter, targetAt } from '../../utils/routineLoops';
@@ -38,7 +39,7 @@ import ReadyMadeShelf from './ReadyMadeShelf';
 import { useReadyMade } from './useReadyMade';
 import LogSwapSheet from './LogSwapSheet';
 import SessionSummary from './SessionSummary';
-import PastWorkoutHeader, { dayWithinSentence } from './PastWorkoutHeader';
+import PastWorkoutHeader from './PastWorkoutHeader';
 import AddEditExerciseModal from '../settings/AddEditExerciseModal';
 import RoutineRunCard from './RoutineRunCard';
 import { useRoutineStart } from '../routines/useRoutineStart';
@@ -126,7 +127,7 @@ export default function LogTab() {
   // A family routine running on someone else's phone that this person could join: Join above "Start a
   // routine", as on the Routines tab (Duet, 2026-12-18, F4). Asked only where there is a family routine
   // in this person's list to join, so a household without one polls nothing from the Log page.
-  const { account } = useAuth();
+  const { account, people } = useAuth();
   const joinableGroups = useJoinableGroups({
     enabled: hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES) && canWriteActive && routines.some((r) => r.family === true),
     personId: activePersonId,
@@ -797,8 +798,8 @@ export default function LogTab() {
         </div>
       )}
 
-      {/* While a PAST workout is being added or edited, its card heads the page (PastWorkoutHeader).
-          The section and body are ALWAYS rendered, only their label and gap change: toggling a
+      {/* While a PAST workout is being added or edited, this is a page of its own, headed by PastWorkoutHeader
+          (AppShell hides the names and the tabs). The section and body are ALWAYS rendered: toggling a
           wrapper in and out would change the tree position of ExercisePicker/ExerciseDetail below
           and remount them, dropping their local state. */}
       <section aria-labelledby={editingSession ? 'past-workout-title' : undefined}>
@@ -807,7 +808,9 @@ export default function LogTab() {
             key={editingSession.id}
             session={editingSession}
             personId={activePersonId}
+            personName={people.length > 1 ? shortPersonName(people.find((p) => p.id === activePersonId), people) : null}
             slim={selectedExerciseId != null}
+            liveStartedAt={liveSession && liveSession.id !== editingSession.id ? liveSession.startedAt : null}
             onSaved={updateEditingSession}
             onDone={() => {
               // Back to History AT this workout (HistoryTab's historyRevealSessionId), not at its
@@ -819,7 +822,7 @@ export default function LogTab() {
           />
         )}
 
-        <div className={[editingSession && 'past-workout-body', selectedExercise && 'log-exercise-open'].filter(Boolean).join(' ') || undefined}>
+        <div className={selectedExercise ? 'log-exercise-open' : undefined}>
           {/* A timed routine waiting for its review (phase 5): it is never saved without the person,
               and only one waits at a time (useRoutineStart refuses another timed start). Shown on the
               Log page of everyone in it; Review opens the player's review. */}
@@ -871,7 +874,7 @@ export default function LogTab() {
                 )
               }
             >
-              &larr; Log
+              &larr; {editingSession ? 'Workout' : 'Log'}
             </BackLink>
           )}
 
@@ -910,6 +913,7 @@ export default function LogTab() {
               // though its sets were really deleted server-side.
               personId={activePersonId}
               inPlayer={inPlayer}
+              past={!!editingSession}
               onSelectExercise={(id) => openExercise(id)}
               onChanged={(removedExerciseId) => {
                 // See PERSON_DEFAULTS.volumePrCelebrated: removing an entry's sets lowers that
@@ -995,7 +999,6 @@ export default function LogTab() {
               onPersonalizationChanged={refreshPersonalization}
               editingSessionId={editingSession?.id || null}
               editingStartedAt={editingSession?.startedAt ?? null}
-              goesInto={editingSession ? dayWithinSentence(editingSession.startedAt) : null}
               liveSession={liveSession}
               refetchLiveSession={refetchLiveSession}
               onBack={leaveDeletedExercise}

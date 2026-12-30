@@ -357,6 +357,11 @@ freshly fetched — it cannot distinguish "the server told us this" from "this c
 `isFetchedAfterMount` can: TanStack derives it from the fetch count against the observer's own
 initial snapshot, so hydrated data reads `false` until the network actually confirms it.
 
+On its own that held only for a screen that mounted **after** the restore. The count is saved with the data,
+so a screen already up while the copy was read back saw it rise from 0 and read `true`: somebody with a
+routine was held on Explore by an empty list from the disk (WebKit, 1 run in 40). So the persister puts the
+counts back to 0 as it reads (`queryClient.js#asNothingFetched`, tested in `savedScreens.test.js`).
+
 `LogTab`'s "end a routine that no longer exists" gate read `dataUpdatedAt` and carried a comment
 claiming it "stays 0/falsy until a REAL fetch has completed". It doesn't, and the gate only held
 because `AppShell` (and `useOfflineCacheWarming`'s boot warm) happened to mount a frame before

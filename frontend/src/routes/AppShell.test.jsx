@@ -149,6 +149,17 @@ describe('AppShell and a past workout being edited', () => {
     expect(doneEditingSession).not.toHaveBeenCalled();
   });
 
+  // With them up it looked like logging a new workout, and a tap on either closed it (Nate, 2026-12-30).
+  it('hides the names and the tabs on the Log screens, and only there', () => {
+    const { container, navigate } = openEditor();
+    const shell = container.querySelector('.app-shell');
+    expect(shell).toHaveClass('app-shell--searching');
+    navigate('/app/log/exercise/42');
+    expect(shell).toHaveClass('app-shell--searching');
+    navigate('/app/trends/exercise/42', { state: { from: 'log' } });
+    expect(shell).not.toHaveClass('app-shell--searching');
+  });
+
   it('closes on any other screen', () => {
     openEditor().navigate('/app/billing');
     expect(doneEditingSession).toHaveBeenCalledTimes(1);

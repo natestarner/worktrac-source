@@ -1400,15 +1400,15 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Fixing an old workout</h3>
         <p>
-          Tap <T>Edit</T> on a workout and it reopens on the Log tab, headed <T>Past workout</T> and
-          its day, so you can&rsquo;t mistake it for today&rsquo;s. Add a set you forgot or correct a number;
-          the day is said again under <T>Log set</T>. Tap <T>Done</T> when finished. Going to another
-          screen, switching person or reloading finishes it too. A routine is always today&rsquo;s workout,
-          so there are none to start until you are done.
+          Tap <T>Edit</T> on a workout and it opens on a page of its own, with a dark bar at the top that says
+          which one you are editing, so you can&rsquo;t mistake it for today&rsquo;s. Add a set you forgot or
+          correct a number; the button says which day the set goes to. Tap <T>Done</T> when finished, and
+          you are back in History. Going back or reloading finishes it too. A routine is always
+          today&rsquo;s workout, so there are none to start until you are done.
         </p>
         <p>
-          Tap its time, under the day, to change when it was. With an exercise open the card is only the
-          day; <T>&larr; Log</T> brings the rest back. Nothing changes until you tap{' '}
+          Tap its time, at the top, to change when it was. With an exercise open, <T>&larr; Workout</T>{' '}
+          brings that back. Nothing changes until you tap{' '}
           <T>Save</T>.
         </p>
         <ul>

@@ -2,10 +2,8 @@ import { test, expect } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 import { dismissPrCelebration, logSetAt, pickExercise, tapLogSet, searchTrigger, workoutBar } from './support/exercises';
 import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
-import { openAppSettingsList } from './support/appSettings';
 import { addPerson } from './support/people';
 import { expectEditingPastWorkout, openDateAndTime, openLogPastWorkout, pastWorkout, pickWorkoutDay, saveDateAndTime, showWholePastWorkout } from './support/history';
-import { leaveAccountPages } from './support/accountPages';
 
 // Full "Log a past workout" round trip: create a retroactive session, add and remove
 // sets into it without triggering the live rest timer, change its date from the card at the top,
@@ -34,7 +32,7 @@ test.describe('Log a past workout', () => {
     await modal.getByRole('button', { name: 'Start adding sets' }).click();
 
     await expect(page).toHaveURL(/\/app\/log/);
-    await expect(page.getByRole('heading', { name: 'Thursday, Jan 15' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Editing (Thu, )?Jan 15/ })).toBeVisible();
 
     // Log two sets into the retroactive session (picker is empty for a new person -- search).
     await pickExercise(page, 'Barbell Bench Press');
@@ -51,8 +49,8 @@ test.describe('Log a past workout', () => {
     await expect(page.getByRole('img', { name: /^Rest [0-9]/ })).toHaveCount(0);
     await expect(workoutBar(page)).toHaveCount(0);
 
-    // The day is said again at the button that writes to it: the card at the top has scrolled away.
-    await expect(page.getByText('Goes into Thursday, Jan 15')).toBeVisible();
+    // The day is said again on the button that writes to it.
+    await expect(page.getByRole('button', { name: /^Add set to (Thu, )?Jan 15/ })).toBeVisible();
 
     // Remove the newest set (rows render newest-first, so the first "Delete" link in DOM
     // order belongs to Set 2's row). Two "Delete" buttons exist before the confirm dialog
@@ -67,7 +65,7 @@ test.describe('Log a past workout', () => {
     const sheet = await openDateAndTime(page);
     await pickWorkoutDay(sheet, '2026-01-16');
     expect((await saveDateAndTime(page)).status()).toBe(200);
-    await expect(page.getByRole('heading', { name: 'Friday, Jan 16' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Editing (Fri, )?Jan 16/ })).toBeVisible();
 
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page).toHaveURL(/\/app\/history/);
@@ -79,7 +77,7 @@ test.describe('Log a past workout', () => {
     // passes before it renders.
     await page.getByRole('link', { name: 'Log', exact: true }).click();
     await expect(
-      page.getByRole('button', { name: 'Log set' }).or(searchTrigger(page)),
+      page.getByRole('button', { name: /^Add set to/ }).or(searchTrigger(page)),
     ).toBeVisible();
     await expect(pastWorkout(page)).toHaveCount(0);
   });
@@ -160,26 +158,15 @@ test.describe('Log a past workout', () => {
     await waitForOutboxDrain(page);
   });
 
-  // Left open, the next set meant for today went into the old workout (Duet, 2026-12-25).
-  test('leaving Log closes the past workout', async ({ page, request }) => {
-    await registerHousehold(page, request, 'Jamie');
-    await page.getByRole('link', { name: 'History' }).click();
-    await openLogPastWorkout(page);
-    await page.getByRole('dialog').getByRole('button', { name: 'Start adding sets' }).click();
-    await expectEditingPastWorkout(page);
-
-    await page.getByRole('link', { name: 'Trends' }).click();
-    await page.getByRole('link', { name: 'Log', exact: true }).click();
-    await expect(searchTrigger(page)).toBeVisible();
-    await expect(pastWorkout(page)).toHaveCount(0);
-  });
-
-  // The same, for the ways out the tabs aren't: a reload, an account page, another person.
-  test('a reload, App settings and switching person close it too', async ({ page, request }) => {
+  // With the names and the tabs up it looked like logging a new workout, and a tap on either closed it without a word
+  // (Nate, 2026-12-30). Left open behind another screen, the next set meant for today went into the old workout
+  // (Duet, 2026-12-25), so Back closes it, and so does a reload.
+  test('a past workout is a page of its own, and every way out closes it', async ({ page, request }) => {
     await registerHousehold(page, request, 'Jamie');
     await addPerson(page, 'Robin');
-    const switchTo = (name: string) => page.getByRole('button', { name, exact: true }).click();
-    await switchTo('Jamie');
+    await page.getByRole('button', { name: 'Jamie', exact: true }).click();
+    const names = page.locator('.person-pill-bar');
+    const tabs = page.getByLabel('Sections');
     const openEditor = async () => {
       await page.getByRole('link', { name: 'History' }).click();
       await openLogPastWorkout(page);
@@ -189,27 +176,27 @@ test.describe('Log a past workout', () => {
       await expectEditingPastWorkout(page);
     };
 
+    await openEditor();
+    await expect(pastWorkout(page)).toContainText('Jamie’s past workout');
+    await expect(names).toBeHidden();
+    await expect(tabs).toBeHidden();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/app\/history/);
+    await expect(names).toBeVisible();
+    await page.getByRole('link', { name: 'Log', exact: true }).click();
+    await expect(searchTrigger(page)).toBeVisible();
+    await expect(pastWorkout(page)).toHaveCount(0);
+
     // On an exercise that was being added to that day: up on its own, it would take today's sets.
     await openEditor();
     await pickExercise(page, 'Barbell Bench Press');
+    await expect(names).toBeHidden();
+    await expect(tabs).toBeHidden();
     await page.reload();
     await expect(page).toHaveURL(/\/app\/log$/);
     await expect(searchTrigger(page)).toBeVisible();
     await expect(pastWorkout(page)).toHaveCount(0);
-
-    await openEditor();
-    await openAppSettingsList(page);
-    await leaveAccountPages(page);
-    await page.getByRole('link', { name: 'Log', exact: true }).click();
-    await expect(searchTrigger(page)).toBeVisible();
-    await expect(pastWorkout(page)).toHaveCount(0);
-
-    await openEditor();
-    await switchTo('Robin');
-    await switchTo('Jamie');
-    await page.getByRole('link', { name: 'Log', exact: true }).click();
-    await expect(searchTrigger(page)).toBeVisible();
-    await expect(pastWorkout(page)).toHaveCount(0);
+    await expect(tabs).toBeVisible();
   });
 
   // A routine is today's workout: started here, its sets went to neither place (Duet, 2026-12-25).

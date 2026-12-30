@@ -1570,22 +1570,26 @@ waking up a tap on it did nothing for the 15 seconds until the first attempt gav
 
 ## Editing a past workout
 
-While `editingSession` is set (History's "Log a past workout" or a workout's Edit), `LogTab` shows
-`PastWorkoutHeader.jsx` at the top: "Past workout" over "Thursday, Dec 24" (the date even for today:
-"Editing today" read as today's own workout), when it was, **Done** and **Delete workout**. Everything below is the ordinary Log screen, writing to that day.
+While `editingSession` is set (History's "Log a past workout" or a workout's Edit), the Log screens are a page of
+their own: a dark bar with "Editing Thu, Dec 24", "Nate's past workout" and **Done** (`PastWorkoutHeader.jsx`), then
+when it was and **Delete workout**. Everything below is the ordinary Log screen, writing to that day. The date is said even
+for today ("Editing today" read as today's own workout), with the time then, and the card says so when this person's own
+workout is still going. A small phone fits the short weekday beside Done, which is why it isn't "Thursday".
+
+It was a card on the ordinary Log page until 2026-12-30. Nate asked for it to be "much more obvious when we are editing a
+past log vs entering a new one", and picked the dark header on its own page out of three ideas. What made it look like
+logging was the names, the tabs and an orange "Log set for Nate"; and a tap on a name or a tab closed the editing without
+a word. `AppShell` hides both with the class every full page uses, and the button is "Add set to Thu, Dec 24".
 
 It used to be a dark outline down both sides of the whole screen, with "Adding/editing past session"
 and three raw date and time fields. Duet's design review (2026-12-25, H1) called it the least finished
-screen in the app: it looked like an error state. What tells a past workout from today's is now the
-day itself, in the heading and again under Log set ("Goes into Thursday, Dec 24"), which is where the
-eyes are once the header has scrolled away.
+screen in the app: it looked like an error state.
 
 - **The wrapper `<section>` and its body `<div>` are always rendered; only their classes toggle.**
   Rendering them conditionally would change the tree position of `ExercisePicker`/`ExerciseDetail`
   and remount them on entering or leaving the mode, dropping their local state.
-- **Done is the one orange button until an exercise is open**; then Log set is, and the card is one
-  line, the day and a quiet Done (`slim`), so Log set is on a 395x689 screen without scrolling. The time
-  and Delete are a tap away, on the Log page.
+- **With an exercise open only the bar stays** (`slim`), so the orange button is on a 395x689 screen without
+  scrolling. The time and Delete are a tap away, behind "← Workout".
 - **Every way out closes the editor** (Duet, L7, then the retest). Left open, coming back to Log later
   put today's sets into the old workout. `AppShell` closes it on arriving anywhere that isn't a Log
   screen (`searchRoute.js#keepsPastWorkoutOpen`; an exercise's own history, which comes back to it,
