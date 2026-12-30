@@ -227,7 +227,7 @@ function stepIndexOf(client, personId, stepId) {
 }
 
 function WatchPlan({ login, people, account, unit }) {
-  const { activePersonId, routinePlacesByPerson, restTimersByPerson } = useAppState();
+  const { activePersonId, routinePlacesByPerson, restTimersByPerson, watchRunsByPerson } = useAppState();
   const queued = useOutboxPending();
   const { exercises } = useExercises();
   const [parts, setParts] = useState({});
@@ -286,16 +286,25 @@ function WatchPlan({ login, people, account, unit }) {
   // A workout started here, with a routine or without one, opens Huddle on the Watch. Only a start: not a
   // relaunch in the middle of one, so nothing counts until everyone's part is in.
   const ready = people.every((p) => parts[p.id]);
-  const running = people.filter((p) => wearer == null || p.id === wearer).flatMap((p) => [routinePlacesByPerson?.[p.id]?.run?.key, parts[p.id]?.workout && `workout-${p.id}`]).filter(Boolean);
+  const theirs = people.filter((p) => wearer == null || p.id === wearer);
+  const running = theirs.flatMap((p) => [routinePlacesByPerson?.[p.id]?.run?.key, parts[p.id]?.workout && `workout-${p.id}`]).filter(Boolean);
+  // What the Watch has open already, so it is never opened a second time in the middle of a workout: a routine that
+  // was started there, and the workout of anyone in a routine, which begins with the routine's first set long after
+  // the routine itself opened the Watch.
+  const openThere = theirs.flatMap((p) => {
+    const key = routinePlacesByPerson?.[p.id]?.run?.key;
+    return key ? [(watchRunsByPerson?.[p.id] ?? []).includes(key) && key, `workout-${p.id}`] : [];
+  }).filter(Boolean);
   const seen = useRef(null);
   const runs = running.join();
+  const there = openThere.join();
   useEffect(() => {
     if (!ready) return;
     const known = seen.current;
     seen.current = new Set(runs.split(','));
-    const started = known && runs ? runs.split(',').filter((key) => !known.has(key)) : [];
+    const started = known && runs ? runs.split(',').filter((key) => !known.has(key) && !there.split(',').includes(key)) : [];
     if (started.length) setOpening(started);
-  }, [ready, runs]);
+  }, [ready, runs, there]);
 
   return people.map((person) => (
     <WatchPersonPart key={person.id} person={person} unit={unit} playsTimed={hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES)} place={routinePlacesByPerson?.[person.id] ?? null} peopleCount={people.length} onPart={report} />

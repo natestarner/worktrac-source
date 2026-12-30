@@ -22,18 +22,18 @@ it('gives each exercise last time’s numbers in this household’s unit, never 
   const { numbers, routines: [{ steps: [squat, plank] }] } = build();
   expect(squat).toMatchObject({ stepId: 11, exerciseId: 1, hold: false, bodyweight: false, target: '100 lb × 5', sets: null, aims: [{ weight: 100, reps: 5 }] });
   expect(plank).toMatchObject({ hold: true, bodyweight: true });
-  expect(numbers[1]).toEqual({ last: [{ weight: expect.closeTo(88.2, 0), reps: 8, seconds: null, at: Date.parse('2026-12-20T10:00:00Z') }], today: [], then: 2 });
-  expect(numbers[2]).toMatchObject({ last: [{ weight: 0, reps: 0, seconds: 45 }], then: null });
+  expect(numbers[1]).toEqual({ last: [{ weight: expect.closeTo(88.2, 0), reps: 8, seconds: null, at: Date.parse('2026-12-20T10:00:00Z') }], today: [] });
+  expect(numbers[2]).toMatchObject({ last: [{ weight: 0, reps: 0, seconds: 45 }] });
 });
 
-it('starts from the last sets outside a timed routine, and still knows what came next last time', () => {
+it('starts from the last sets outside a timed routine', () => {
   const lift = (weight, over) => ({ weight, reps: 8, unit: 'lb', ...over });
   const numbers = (...workouts) => build({ history: workouts.map(([sets, ...after], i) => ({
     id: 80 - i, startedAt: `2026-12-${20 - i}T10:00:00Z`, entries: [{ exerciseId: 1, sets }, ...after],
   })) }).numbers[1];
   const timed = [lift(25, { elapsedSeconds: 40 })];
   const after = { exerciseId: 2, sets: [lift(0)] };
-  expect(numbers([timed, after], [[lift(45), ...timed]])).toMatchObject({ last: [{ weight: 45 }], then: 2 });
+  expect(numbers([timed, after], [[lift(45), ...timed]])).toMatchObject({ last: [{ weight: 45 }] });
   expect(numbers([timed, after], [[lift(45), ...timed]]).last).toHaveLength(1);
   expect(numbers([timed])).toMatchObject({ last: [{ weight: 25 }] });
 });
@@ -213,4 +213,12 @@ it('says what else a step can be done with, and this person’s target for each'
   const curl = { exerciseId: 2, exerciseName: 'Plank', trackingType: 'duration' };
   const swapped = build({ exercises: [...exercises, legPress], routines: [routineAsDone(machine, { 0: curl })] }).routines[0].steps[0];
   expect(swapped).toMatchObject({ stepId: 11, exerciseId: 2, others: [{ exerciseId: 1, aims: [{ weight: 100, reps: 5 }] }, { exerciseId: 4 }] });
+});
+
+// Nate, 2026-12-30, on the Watch's "Next, last time" at the top of + Exercise: "an exercise under it that appears
+// pretty random. I think we can just take that functionality out". The plan no longer says what followed an exercise
+// last time, so no Watch app, this one or an older one, has anything to put there.
+it('never says which exercise came after one last time', () => {
+  const { numbers } = build();
+  expect(Object.values(numbers).filter((n) => 'then' in n)).toEqual([]);
 });

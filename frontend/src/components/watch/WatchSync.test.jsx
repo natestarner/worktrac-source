@@ -322,6 +322,38 @@ it('opens Huddle on the Watch for a workout with no routine, once it starts', as
   expect(native.openOnWatch).toHaveBeenCalledTimes(1);
 });
 
+// The Watch was opened again at the first set of a routine (its workout "started"), and for a routine that was
+// started on the Watch itself. Each is one more call to watchOS in the middle of a workout that is on its screen.
+it('opens the Watch once for a routine: not again at its first set, and never for one started there', async () => {
+  const view = render(ui_());
+  await held();
+  act(() => vi.advanceTimersByTime(500));
+  app.routinePlacesByPerson = { 7: { run: { key: 'b' }, index: 0, loggedSteps: [] } };
+  view.rerender(ui_());
+  act(() => vi.advanceTimersByTime(500));
+  expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+  // Its first set begins the workout.
+  live.session = { id: 5, startedAt: '2026-12-24T12:00:00Z' };
+  live.history = [{ id: 5, startedAt: '2026-12-24T12:00:00Z', entries: [{ exerciseId: 1, sets: [{ weight: 1, reps: 1, createdAt: '2026-12-24T12:00:00Z' }] }] }];
+  view.rerender(ui_());
+  act(() => vi.advanceTimersByTime(5000));
+  expect(native.openOnWatch).toHaveBeenCalledTimes(1);
+  // The next routine in the same workout still opens it.
+  app.routinePlacesByPerson = { 7: { run: { key: 'c' }, index: 0, loggedSteps: [] } };
+  view.rerender(ui_());
+  act(() => vi.advanceTimersByTime(500));
+  expect(native.openOnWatch).toHaveBeenCalledTimes(2);
+  // One started on the Watch is on its screen already.
+  app.routinePlacesByPerson = { 7: { run: { key: 'w' }, index: 0, loggedSteps: [] } };
+  app.watchRunsByPerson = { 7: ['w'] };
+  view.rerender(ui_());
+  act(() => vi.advanceTimersByTime(5000));
+  expect(native.openOnWatch).toHaveBeenCalledTimes(2);
+  app.watchRunsByPerson = {};
+  live.session = null;
+  live.history = [];
+});
+
 it('hands a timed routine to the player, and clears it once the Watch saved it', async () => {
   app.watchRunsByPerson = { 7: ['old'] };
   render(ui_());
