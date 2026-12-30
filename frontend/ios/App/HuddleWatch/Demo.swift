@@ -40,7 +40,7 @@ enum Demo {
             if screen == "together" { workout.start(routines[0], for: 2, now: now - 1_500_000) }
             for ago in [300.0, 200, screen == "restup" ? 102 : screen == "logged" ? 3 : 41] { workout.log(workout.draft(1), for: 1, now: now - ago * 1000) }
             if screen == "full" { workout.log(workout.draft(1), for: 1, now: now - 12_000) }
-            if ["workout", "now", "ask", "switch"].contains(screen) {
+            if ["workout", "sets", "now", "ask", "switch"].contains(screen) {
                 workout.go(to: 1, for: 1, now: now)
                 workout.log(workout.draft(1), for: 1, now: now - 1000)
             }
@@ -70,6 +70,7 @@ enum Demo {
         case "find", "search", "nomatch": nav.path = [.find(.log)]
         case "everyone": nav.path = [.everyone]
         case "workout", "waiting", "timedlist": nav.path = [.workout]
+        case "sets": nav.path = [.workout, .sets(WatchWorkout.Line(index: 0, exerciseId: 1))]
         case "now": nav.path = []
         case "healthoff": nav.path = [.workout, .log, .healthOff]
         case "ask": nav.ask(.finish)
