@@ -195,6 +195,9 @@ forEachConnectivityMode<SeededProgram>('a program shows in History and Trends, i
     await sheet.getByRole('button', { name: 'Open in History' }).click();
     await expect(page.locator('.history-group-label--program').last()).toContainText('Week 1');
     await page.getByRole('button', { name: '← Back to Zorp Strong' }).click();
+    // Still on the week it was opened from: one step back to the page, the next one out of it.
+    await expect(page.locator('.program-row-open')).toHaveText(['Push Day']);
+    await page.getByRole('button', { name: '← Week 3' }).click();
     await page.getByRole('button', { name: '← Trends' }).click();
     await expect(row).toBeVisible();
   },

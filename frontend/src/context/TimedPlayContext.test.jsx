@@ -273,6 +273,17 @@ describe('TimedPlayProvider', () => {
     expect(speak).toHaveBeenCalledTimes(2);
   });
 
+  it('lets the switch be heard when it is turned on while paused', () => {
+    mount();
+    startOne();
+    act(() => play.pause());
+    stopSpeaking.mockClear();
+    act(() => setSpeaksSteps(true));
+    expect(stopSpeaking).not.toHaveBeenCalled();
+    act(() => setSpeaksSteps(false));
+    expect(stopSpeaking).toHaveBeenCalled();
+  });
+
   it('does not take its own voice for a phone call', () => {
     mount();
     startOne();

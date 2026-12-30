@@ -70,15 +70,57 @@ export function primeSpeech() {
 }
 
 // The most natural English voice that lives on the device, so it is the same with no signal: one the person
-// downloaded, which Apple marks in its name, in their own accent if there is one. Otherwise the usual voice.
+// downloaded, which Apple marks in its name, in their own accent if there is one.
+//
+// ⚠️ Otherwise null, which is the device's own usual voice. Never name that one: Apple marks a "default" in every
+// accent and lists voices that aren't on the phone, and those say nothing. Only a browser that also has voices
+// needing a signal (Chrome) is told to stay with the device's.
 function bestVoice(voices, lang) {
   const rank = (v) => (/premium/i.test(v.name) ? 4 : /enhanced/i.test(v.name) ? 2 : 0) + (v.lang === lang ? 1 : 0);
   const own = voices.filter((v) => v.localService && v.lang.startsWith('en'));
   const [best] = own.filter((v) => rank(v) > 1).sort((a, b) => rank(b) - rank(a));
-  return best ?? own.find((v) => v.default) ?? null;
+  if (best || voices.every((v) => v.localService)) return best ?? null;
+  return own.find((v) => v.default) ?? null;
 }
 
-/** Says it, in place of whatever was being said. `delayMs` leaves room for a beep first. */
+// How long a browser gets to start. A phone's first words can take over a second.
+const START_MS = 4000;
+// A voice this browser lists but doesn't speak with: not named again.
+let nameless = false;
+
+// Hands the words to the browser. Answers whether it began to speak, or nothing when they were taken back.
+function say(voice, text, named) {
+  const words = new SpeechSynthesisUtterance(text);
+  words.lang = navigator.language?.startsWith('en') ? navigator.language : 'en-US';
+  try {
+    const best = named ? bestVoice(voice.getVoices(), words.lang) : null;
+    if (best) words.voice = best;
+  } catch {
+    // Brave puts made-up voices in the list, against tracking: the usual voice, then.
+  }
+  return new Promise((resolve) => {
+    // Off the screen it is kept quiet, which says nothing about the voice.
+    const late = setTimeout(() => answer(document.visibilityState === 'visible' ? false : undefined), START_MS);
+    const answer = (began) => {
+      clearTimeout(late);
+      resolve({ began, named: words.voice != null });
+    };
+    words.onstart = () => answer(true);
+    words.onerror = ({ error }) => answer(error === 'canceled' || error === 'interrupted' ? undefined : false);
+    // Safari may have put the page's own sound to sleep for this, and the next beep needs it.
+    words.onend = () => {
+      answer(true);
+      quietAt = Date.now();
+      primeCues();
+    };
+    voice.speak(words);
+  });
+}
+
+/**
+ * Says it, in place of whatever was being said. `delayMs` leaves room for a beep first.
+ * Answers false when a browser didn't speak at all; nothing when that isn't known.
+ */
 export async function speak(text, { delayMs = 0 } = {}) {
   stopSpeaking();
   const mine = turn;
@@ -98,16 +140,17 @@ export async function speak(text, { delayMs = 0 } = {}) {
     if (!voice) return;
     if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
     if (mine !== turn) return;
-    const words = new SpeechSynthesisUtterance(text);
-    words.lang = navigator.language?.startsWith('en') ? navigator.language : 'en-US';
-    const best = bestVoice(voice.getVoices(), words.lang);
-    if (best) words.voice = best;
-    // Safari may have put the page's own sound to sleep for this, and the next beep needs it.
-    words.onend = () => {
-      quietAt = Date.now();
-      primeCues();
-    };
-    voice.speak(words);
+    let said = await say(voice, text, !nameless);
+    if (said.began === false && said.named && mine === turn) {
+      nameless = true;
+      voice.cancel();
+      said = await say(voice, text, false);
+    }
+    if (mine !== turn) return;
+    if (said.began !== false) return said.began;
+    // Left waiting, it would hold up everything said after it.
+    voice.cancel();
+    return false;
   } catch (error) {
     console.warn('[speech] could not speak:', error?.message ?? error);
   }
@@ -141,4 +184,5 @@ export function resetSpeechForTests() {
   quietAt = 0;
   saying = null;
   speech = null;
+  nameless = false;
 }

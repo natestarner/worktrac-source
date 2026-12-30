@@ -20463,6 +20463,10 @@ button.player-lane-open:active,
   outline: none;
 }
 
+.player-person-choices > .section-label {
+  margin-bottom: var(--space-2);
+}
+
 .player-person-done {
   margin-top: var(--space-3);
 }
@@ -20652,8 +20656,8 @@ button.player-lane-open:active,
   white-space: pre-line;
 }
 
-/* Jumped to when another week is opened. */
-.shared-program-weeks {
+/* Jumped to when another week is opened, on a program's own page and a shared one. */
+.program-weeks {
   scroll-margin-top: var(--sticky-chrome-clearance);
 }
 

@@ -54,7 +54,7 @@ export function WorkoutSheet({ slot, nextName, onStart, onMarkDone, onSkip, onSw
         {slot.state && (
           <MenuRow label="Undo skip" hint="Puts it back in the week." onClick={pick(onUndo)} />
         )}
-        <MenuRow label="See the workout" onClick={pick(onSee)} />
+        <MenuRow label="See the routine" onClick={pick(onSee)} />
       </div>
     </Modal>
   );
@@ -261,6 +261,7 @@ export function StartProgramSheet({ program, people, activePersonId, doing, remi
   const chosen = people.filter((p) => picked.has(p.id));
   return (
     <Modal title={`Start ${program.name}`} onClose={onClose} align="bottom" width={480}>
+      {people.length > 1 && <p className="program-sheet-sub">Who&rsquo;s doing this?</p>}
       {people.length > 1 && (
         <div className="program-people" role="group" aria-label="People starting this program">
           {people.map((p) => (

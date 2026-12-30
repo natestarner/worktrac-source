@@ -140,3 +140,38 @@ test("a routine in a program can't be deleted, from the list or its own page, un
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(routineCard(page, 'Leg Day')).toBeVisible();
 });
+
+// Nate, 2026-12-30: "does the browser navigation work as you would expect?"
+test('Back, Forward and a reload keep the week that was opened', async ({ page, request }) => {
+  await householdWithProgram(page, request, 'Nora', {
+    name: 'Zorp Strong',
+    routines: { 'Push Day': ['Barbell Bench Press'], 'Leg Day': ['Barbell Back Squat'], 'Arm Day': ['Dumbbell Bicep Curl'] },
+    weeks: [['Push Day'], ['Leg Day'], ['Arm Day']],
+  });
+  const onScreen = (workout: string) => expect(page.locator('.program-row-open')).toHaveText([workout]);
+  await programOnLog(page, 'Zorp Strong').getByRole('button', { name: /done$/ }).click();
+  await onScreen('Push Day');
+  await page.getByRole('button', { name: /^Week 2/ }).click();
+  await onScreen('Leg Day');
+  await page.getByRole('button', { name: /^Week 3/ }).click();
+  await onScreen('Arm Day');
+
+  // Into a workout of that week and back, over a reload.
+  await page.getByRole('button', { name: 'Arm Day', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^See/ }).click();
+  await expect(page.getByRole('heading', { name: 'Arm Day' })).toBeVisible();
+  await page.goBack();
+  await onScreen('Arm Day');
+  await page.reload();
+  await onScreen('Arm Day');
+
+  // One step back to the program however many weeks were looked at, the next one out of it.
+  await page.goBack();
+  await onScreen('Push Day');
+  await page.goForward();
+  await onScreen('Arm Day');
+  await page.getByRole('button', { name: '← Week 1' }).click();
+  await onScreen('Push Day');
+  await page.goBack();
+  await expect(programOnLog(page, 'Zorp Strong')).toBeVisible();
+});

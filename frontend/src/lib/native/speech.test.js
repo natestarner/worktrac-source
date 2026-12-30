@@ -16,7 +16,7 @@ beforeEach(() => {
   native.read.mockReset().mockResolvedValue({ data: btoa('abc') });
   playSoundFile.mockReset().mockResolvedValue(vi.fn());
   resetSpeechForTests();
-  voice = { speaking: false, pending: false, speak: vi.fn(), cancel: vi.fn(), getVoices: () => [] };
+  voice = { speaking: false, pending: false, speak: vi.fn((words) => words.onstart?.()), cancel: vi.fn(), getVoices: () => [] };
   vi.stubGlobal('speechSynthesis', voice);
   vi.stubGlobal('SpeechSynthesisUtterance', function Utterance(text) {
     this.text = text;
@@ -47,6 +47,45 @@ describe('in a browser', () => {
     voice.getVoices = () => [usual, enhanced, british, premium];
     await speak('Lunge');
     expect(voice.speak.mock.calls.map(([words]) => words.voice)).toEqual([british, premium]);
+  });
+
+  it("leaves the usual voice to the phone, which lists ones it doesn't have", async () => {
+    const make = (name, lang) => ({ name, lang, default: true, localService: true });
+    voice.getVoices = () => [make('Karen', 'en-AU'), make('Samantha', 'en-US')];
+    expect(await speak('Lunge')).toBe(true);
+    expect(voice.speak.mock.calls[0][0].voice).toBeUndefined();
+  });
+
+  describe('when it doesn’t speak', () => {
+    const premium = { name: 'Zoe (Premium)', lang: 'en-US', default: false, localService: true };
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('tries once more in the usual voice, and stays with that one', async () => {
+      voice.getVoices = () => [premium];
+      voice.speak.mockImplementationOnce((words) => words.onerror({ error: 'voice-unavailable' }));
+      expect(await speak('Lunge')).toBe(true);
+      await speak('Row');
+      expect(voice.speak.mock.calls.map(([words]) => words.voice)).toEqual([premium, undefined, undefined]);
+    });
+
+    it('says so, and never holds up the next words', async () => {
+      voice.speak.mockImplementation(() => {});
+      const said = speak('Lunge');
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(await said).toBe(false);
+      expect(voice.cancel).toHaveBeenCalled();
+    });
+
+    it('doesn’t call it silence when newer words took over', async () => {
+      voice.speak.mockImplementationOnce(() => {});
+      const first = speak('Lunge');
+      expect(await speak('Row')).toBe(true);
+      voice.cancel.mockClear();
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(await first).toBeUndefined();
+      expect(voice.cancel).not.toHaveBeenCalled();
+    });
   });
 
   it('is unlocked by a tap without a sound, and never talks over itself to do it', () => {
