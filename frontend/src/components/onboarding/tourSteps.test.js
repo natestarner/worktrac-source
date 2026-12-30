@@ -57,12 +57,12 @@ describe('TOUR_STEPS', () => {
     const steps = Object.fromEntries(TOUR_STEPS.map((s) => [s.id, s]));
     expect(steps['set-entry'].screen.sampleDraft).toBe(true);
     expect(steps['customize-exercise'].screen.sampleDraft).toBeUndefined();
-    expect(steps['set-entry'].body).toMatch(/enter the weight/i);
+    expect(steps['set-entry'].body).toMatch(/enter your weight and reps, then tap Log set/i);
   });
 
-  // Nate, 2026-12-30: no step for Log set, "because it is so obvious", and the routines step is about ready-made
+  // Nate, 2026-12-30: no step of its own for Log set, "because it is so obvious", and the routines step is about ready-made
   // programs and routines, and making your own.
-  it('says nothing about the Log set button, and sends them to Explore for programs and routines', () => {
+  it('gives Log set no step of its own, and sends them to Explore for programs and routines', () => {
     expect(TOUR_STEPS.map((s) => s.anchor)).not.toContain('log-set');
     const { body } = TOUR_STEPS.find((s) => s.id === 'routines');
     expect(body).toMatch(/explore programs and routines.*build your own/i);

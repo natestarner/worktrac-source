@@ -209,10 +209,12 @@ describe('ExerciseDetail tour anchors', () => {
     getSessionExerciseNote.mockResolvedValue(null);
   });
 
-  it('anchors the stepper pair and the Customize button', () => {
+  it('anchors the numbers with Log set, and the Customize button', () => {
     const { container } = renderExerciseDetail();
 
-    expect(container.querySelector(`[data-tour-anchor="${TOUR_ANCHORS.SET_ENTRY}"]`)).not.toBeNull();
+    const entry = container.querySelector(`[data-tour-anchor="${TOUR_ANCHORS.SET_ENTRY}"]`);
+    expect(entry).toContainElement(container.querySelector('.stepper-pair'));
+    expect(entry).toContainElement(container.querySelector('.log-set-button'));
     expect(container.querySelector(`[data-tour-anchor="${TOUR_ANCHORS.CUSTOMIZE_EXERCISE}"]`)).not.toBeNull();
   });
 });

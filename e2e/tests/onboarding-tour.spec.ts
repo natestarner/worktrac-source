@@ -30,7 +30,7 @@ const STEPS: Array<{ title: string; anchor: string }> = [
   { title: 'Everyone on one account', anchor: ANCHOR.peopleBar },
   { title: 'Search the whole library', anchor: ANCHOR.exerciseSearch },
   { title: 'Your gym\u2019s odd machine', anchor: ANCHOR.addExercise },
-  { title: 'Weight and reps', anchor: ANCHOR.setEntry },
+  { title: 'Log each set', anchor: ANCHOR.setEntry },
   { title: 'Make it yours', anchor: ANCHOR.customizeExercise },
   { title: 'Follow a plan, or make your own', anchor: ANCHOR.routines },
   { title: 'Settings and help live here', anchor: ANCHOR.accountMenu },

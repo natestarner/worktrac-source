@@ -37,7 +37,7 @@ forEachConnectivityMode('the tour opens a real exercise for step 5', {
   },
   assert: async (page) => {
     await expect(page.getByText('Step 5 of 8')).toBeVisible();
-    await expect(page.getByText('Weight and reps', { exact: true })).toBeVisible();
+    await expect(page.getByText('Log each set', { exact: true })).toBeVisible();
     await expect(page.locator('[data-tour-anchor="set-entry"]')).toBeVisible();
 
     // The tour's own full-viewport click-blocking layer (deliberate -- see ProductTour.jsx) would

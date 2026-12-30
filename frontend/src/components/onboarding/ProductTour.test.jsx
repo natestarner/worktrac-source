@@ -149,7 +149,7 @@ describe('ProductTour focus management', () => {
   });
 });
 
-// Step 5 spotlights the steppers on a brand-new person's first Barbell Back Squat,
+// Step 5 spotlights the numbers and Log set on a brand-new person's first Barbell Back Squat,
 // where the weight is blank and the button would read a disabled "Enter a weight". A sample draft
 // makes it read "Log set" (TestFlight 1.4, 2026-11-25); the exit handler's restore puts the
 // person's own draft back, so the LAST setDraft is always the snapshot.

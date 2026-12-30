@@ -66,7 +66,7 @@ reasoning — read those before changing the mechanism, not just this list.
   is held after). It points at the first row of cards; at the My routines | Explore switch where the screen is too short
   for both the cards and the tour's card; at New routine with nothing on Explore. A missing anchor is a silent centred
   fallback, which is how a wrong view once shipped unnoticed until `onboarding-tour.spec.ts`'s full walk.
-- **No step for what is obvious** (Nate, 2026-12-30: Log set's came out). Making a routine with an AI gets its words in the
+- **No step for what is obvious** (Nate, 2026-12-30: Log set shares the numbers' step, lit together; the smallest phones light the numbers only). Making a routine with an AI gets its words in the
   routines step when people can do it, not before.
 - **The spotlight remeasures on the BODY's and the content column's (`#main-content`) size.** The
   body is held at least a screen tall, so content above an anchor going away moves the anchor

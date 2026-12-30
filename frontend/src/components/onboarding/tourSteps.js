@@ -20,7 +20,7 @@ export const TOUR_ANCHORS = {
   PEOPLE_BAR: 'people-bar', // PersonPillBar.jsx, the whole .person-pill-bar div
   EXERCISE_SEARCH: 'exercise-search', // ExercisePicker.jsx, the search input
   ADD_EXERCISE: 'add-exercise', // ExercisePicker.jsx, "+ Add your own exercise"
-  SET_ENTRY: 'set-entry', // ExerciseDetail.jsx, .stepper-pair
+  SET_ENTRY: 'set-entry', // ExerciseDetail.jsx, .log-entry-card (.stepper-pair on the smallest phones)
   CUSTOMIZE_EXERCISE: 'customize-exercise', // ExerciseDetail.jsx, the Customize IconButton
   ROUTINES: 'routines', // RoutinesTab.jsx decides: Explore's first row of cards, its switch, or "New routine"
   ACCOUNT_MENU: 'account-menu', // UserMenu.jsx, the trigger button
@@ -68,11 +68,12 @@ export const TOUR_STEPS = [
   {
     id: 'set-entry',
     anchor: TOUR_ANCHORS.SET_ENTRY,
-    title: 'Weight and reps',
+    title: 'Log each set',
+    // The numbers and the button are one step, since logging is the main thing in the app (Nate, 2026-12-30).
     // The tour opens Barbell Back Squat, which expects a weight. On a first visit the box would be
     // empty and the button would read "Enter a weight", so this step puts a sample in
     // (TOUR_SAMPLE_DRAFT) and the exit handler puts the person's own draft back.
-    body: 'These fill in from your last workout, so a repeat set is one tap. The first time, enter the weight you lifted.',
+    body: 'Enter your weight and reps, then tap Log set. Next time they fill in for you, so a repeat set is one tap.',
     screen: { route: '/app/log', exercise: 'open', sampleDraft: true },
   },
   {
