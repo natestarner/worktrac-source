@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
@@ -68,6 +68,10 @@ export default function ConfirmEmailPage() {
   const [justSent, setJustSent] = useState(false);
   const codeInputRef = useRef(null);
   const formRef = useRef(null);
+  // Not autoFocus, which scrolls to the box at once: a page left scrolled goes to its top smoothly (pillIntoApp.js). In
+  // the layout effect, so that a phone's keyboard that is already up stays up.
+  useLayoutEffect(() => codeInputRef.current?.focus({ preventScroll: true }), []);
+
   // The sixth digit submits, however it arrived: typed, iOS's one-time-code suggestion, or
   // pasted (1.5 test pass: nothing happened until Confirm was tapped). Only on REACHING six -- an edit
   // inside a full code does not re-submit -- and never while a confirm is already running.
@@ -197,7 +201,6 @@ export default function ConfirmEmailPage() {
 
         <label htmlFor="verification-code" style={labelStyle}>Verification code</label>
         <CodeInput
-          autoFocus
           ref={codeInputRef}
           id="verification-code"
           value={code}
