@@ -1153,7 +1153,8 @@ export default function HelpTab() {
               are filled in from last time: tap one and turn the Digital Crown to change it, then tap{' '}
               <T>Log set</T>. Rest runs around the edge, and your wrist gets a tap when it&rsquo;s up.{' '}
               <T>Next</T> or <T>Skip</T> takes you on, and around a superset. The button at the top left goes back to the whole
-              workout: each exercise with the sets you&rsquo;ve logged today, and <T>Finish</T>.
+              workout: each exercise with the sets you&rsquo;ve logged today, and <T>Finish</T>. Tap an exercise you&rsquo;ve
+              finished there to see its sets and correct one.
             </p>
           ) : null}
           {isNativeApp() ? (
