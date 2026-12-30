@@ -64,19 +64,13 @@ test.describe('marketing landing page', () => {
     // future-tense hedging at all, because every row on it is now enforced in the product.
     await expect(pricing.getByText('Coming soon')).toHaveCount(0);
 
-    // Export is free on BOTH plans -- it is the one thing a household must never have to pay to
-    // get back, and the compare row says so on the Free side too.
-    // exact:true throughout -- Playwright matches accessible names as a case-insensitive
-    // SUBSTRING, and "Not included" contains "Included". Without it every tick assertion silently
-    // counts the dashes too, which is how this was first written and why it failed.
-    const exportRow = pricing.locator('tr', { hasText: 'Export all data to CSV' });
-    await expect(exportRow.getByRole('img', { name: 'Included', exact: true })).toHaveCount(2);
-    await expect(exportRow.getByRole('img', { name: 'Not included', exact: true })).toHaveCount(0);
-
-    // Import is the Plus line: one tick, on the Plus side only.
-    const importRow = pricing.locator('tr', { hasText: 'Import past workouts' });
-    await expect(importRow.getByRole('img', { name: 'Included', exact: true })).toHaveCount(1);
-    await expect(importRow.getByRole('img', { name: 'Not included', exact: true })).toHaveCount(1);
+    // Export is free, and import is what Plus adds. The row by row comparison is pricing.html's, which
+    // has its own tests: here there is only the way to it.
+    const [free, plus] = [pricing.locator('.plan').first(), pricing.locator('.plan--featured')];
+    await expect(free.getByText('Export everything to CSV, any time')).toBeVisible();
+    await expect(free.getByText(/import/i)).toHaveCount(0);
+    await expect(plus.getByText(/Import past workouts/)).toBeVisible();
+    await expect(pricing.getByRole('link', { name: 'Compare every plan' })).toHaveAttribute('href', '/pricing.html');
   });
 
   test('the hero offers both ways in, Plus is on its card, and the legal pages are reachable', async ({ page }) => {
@@ -120,7 +114,7 @@ test.describe('marketing landing page', () => {
     expect(banner).toBe(`app-id=${id}`);
 
     // The FAQ used to answer "No app store" -- it must point at the app now.
-    const faq = page.locator('.faq__item', { hasText: 'Is there an app to install?' });
+    const faq = page.locator('.faq__item', { hasText: 'Which devices does it run on?' });
     await expect(faq.getByRole('link', { name: 'get Huddle from the App Store' })).toHaveAttribute('href', listing);
   });
 
@@ -338,14 +332,35 @@ test.describe('marketing landing page', () => {
     }
   });
 
-  // What Huddle 2.5 added, in the words Nate approved for the App Store. Body weight is the one with
-  // limits: it must never read as something for kids, or as shared.
-  test('shows what 2.5 added, and says body weight is optional, private and for adults', async ({ page }) => {
+  // Nate's order and Nate's cut (2026-12-30: "have to be selective now that we have so many features").
+  // The household comes first, the plate calculator well down, and what left stays off unless Nate
+  // brings it back. A new section takes the place of one of these, or is a decision for Nate.
+  test('tells the approved sections, in order, and nothing more', async ({ page }) => {
     await page.goto('/');
-    for (const name of ['No math at the rack', 'Same routine, your exercise', 'Your week, on your Home Screen']) {
-      await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
-    }
-    await expect(page.locator('.detail')).toHaveCount(3);
+    await expect(page.locator('main h2')).toHaveText([
+      'What makes Huddle different', // read out, not shown
+      "Everyone's in the huddle",
+      'Your week, all together',
+      'Log a set in two taps',
+      'One clock for everyone',
+      'A plan for the weeks ahead',
+      'Watch it add up, week after week',
+      'See what every lift works',
+      'Load the bar',
+      'The whole room, on your wrist',
+      'Your week, on your Home Screen',
+      'Free for the whole house',
+      'Questions worth asking',
+      'Wear the huddle',
+      'Get everyone logging tonight',
+    ]);
+    await expect(page.locator('main table')).toHaveCount(0);
+    await expect(page.locator('.faq__item')).toHaveCount(5);
+  });
+
+  // Body weight has limits: it must never read as something for kids, or as shared.
+  test('says body weight is optional, private and for adults', async ({ page }) => {
+    await page.goto('/');
     await expect(page.getByText(/body weight/i)).toHaveText(
       'You can track body weight too: optional, private and for adults only.',
     );

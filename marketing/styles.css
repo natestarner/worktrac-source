@@ -1358,7 +1358,7 @@ img {
   padding-bottom: clamp(84px, 8vw, 104px);
 }
 
-/* A phone standing on its own in a section column: the household clip and the offline screen. It
+/* A phone standing on its own in a section column: the household clip, a routine, a program. It
    takes its own perspective (the hero's sits on its parent), at the same 6x its width. */
 .device--iphone.device--solo {
   --dev-w: min(300px, 66vw);
@@ -1407,24 +1407,6 @@ img {
    than the 62pt bar, and the island and the time still clear the app's logo and Go Plus. */
 .device--iphone.device--clip .device__screen {
   padding-top: 0;
-}
-
-/* The offline screen opens on the app's offline banner, not its white header, so the band the
-   island sits in takes the banner's colour. The app's banner is --color-subtle-bg, the same value
-   as this page's in both schemes, and the screenshot swaps light/dark on the same media query. */
-.device--iphone.device--offline .device__screen {
-  background: var(--color-subtle-bg);
-}
-
-/* A sheet is open over this screen, so the app's own header is dimmed: the band is the capture's top edge. */
-.device--iphone.device--sheet .device__screen {
-  background: #969593;
-}
-
-@media (prefers-color-scheme: dark) {
-  .device--iphone.device--offline .device__status {
-    color: #ffffff;
-  }
 }
 
 /* The hero in the desktop layout: the same frame as an iPad in landscape, like the one on our gym
@@ -1615,60 +1597,6 @@ img {
 }
 
 /* ============================================================================
-   Details -- three small things the Log screen does, each with one real card of
-   the app on a soft ground (index.html, "No math at the rack")
-   ========================================================================= */
-
-.details {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(24px, 3vw, 40px);
-}
-
-.detail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.detail__stage {
-  display: grid;
-  place-items: center;
-  height: 260px;
-  margin-bottom: var(--space-3);
-  padding: var(--space-6);
-  border-radius: var(--radius-xl);
-  background: var(--hero-ground);
-  border: 1px solid var(--color-border);
-}
-
-.detail__card {
-  width: 100%;
-  max-width: 340px;
-  height: auto;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-3);
-}
-
-.detail__title {
-  font-size: var(--text-h3);
-  line-height: 1.25;
-}
-
-@media (max-width: 900px) {
-  .details {
-    grid-template-columns: minmax(0, 480px);
-    justify-content: center;
-    gap: var(--space-10);
-  }
-
-  .detail__stage {
-    height: auto;
-    padding: var(--space-8) var(--space-6);
-  }
-}
-
-/* ============================================================================
    Widgets -- drawn by iOS from the app's own build, set out as on a Home Screen:
    the wide one over two small ones
    ========================================================================= */
@@ -1719,7 +1647,9 @@ img {
   grid-template-rows: subgrid;
 }
 
-.watch-card .detail__title {
+.watch-card__title {
+  font-size: var(--text-h3);
+  line-height: 1.25;
   margin: var(--space-5) 0 var(--space-2);
 }
 

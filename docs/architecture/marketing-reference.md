@@ -247,7 +247,7 @@ never resolved into a hard, legible edge.
 pair are full-screen captures at a real iPad Air 11" landscape (1180 x 820) and 6.9" iPhone
 (440 x 956) viewport, so the aspect ratio comes from the source rather than being reconstructed
 after the fact. This only matters for the **device-framed** images (the hero pair, the household
-clip and the offline phone, the last two sharing `.device--solo`): `.figure`-card screenshots (Log
+clip and the routine and program phones, the last three sharing `.device--solo`): `.figure`-card screenshots (Log
 screen, Trends) aren't device silhouettes, so they can crop to any shape without looking wrong.
 
 ## A card is a close-up: it never contains the app's chrome
