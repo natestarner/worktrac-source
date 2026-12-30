@@ -6603,6 +6603,10 @@ button.person-row {
   gap: var(--space-2);
 }
 
+.person-sheet__actions + .person-sheet__text {
+  margin-top: var(--space-4);
+}
+
 .person-sheet__notice {
   margin: 0 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
@@ -20196,4 +20200,136 @@ button.program-row {
   flex-shrink: 0;
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
+}
+
+/* A Plus feature's own control, resting (components/shared/PlusLock.jsx). As tall as the field or button it stands
+   in for, so nothing moves when the plan opens it. */
+.plus-lock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 50px;
+  padding: var(--space-2) 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-subtle-bg);
+  color: var(--color-muted);
+  text-align: left;
+  text-decoration: none;
+}
+
+.plus-lock-name {
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.plus-lock-part,
+.plus-lock-say {
+  flex: none;
+  font-size: var(--text-sm);
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.plus-lock-say {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-accent-text);
+  font-weight: var(--weight-bold);
+}
+
+/* The lock's body is low in its box; this puts it level with the words. */
+.plus-lock-say svg {
+  margin-top: -2px;
+}
+
+/* A dialog lifts the subtle ground in dark, where the usual orange is 4.29:1. This is 5.36. */
+@media (prefers-color-scheme: dark) {
+  .modal-panel .plus-lock-say {
+    color: #ea9270;
+  }
+}
+
+/* What a field is for, under it. */
+.field-why {
+  margin: 6px 2px var(--space-4);
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* The smallest iPhone with its keyboard up: room for Add. */
+@media (max-width: 599px) and (max-height: 440px) {
+  .modal-panel .color-preview {
+    margin-bottom: 10px;
+  }
+
+  .field-why {
+    margin: 4px 2px 10px;
+    font-size: 12px;
+  }
+}
+
+/* Asking an AI app about your training, at the end of Trends (components/trends/AskYourAi.jsx). */
+.ask-ai {
+  position: relative;
+}
+
+.ask-ai-logos {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.ask-ai h2 {
+  margin: 14px 0 2px;
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+
+.ask-ai p {
+  margin: 0 0 14px;
+  color: var(--color-muted);
+  font-size: var(--text-base);
+  line-height: 1.45;
+}
+
+.ask-ai-x {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+@media (min-width: 600px) {
+  .ask-ai {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-right: 56px;
+  }
+
+  .ask-ai-say {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .ask-ai-logos {
+    gap: 6px;
+  }
+
+  .ask-ai h2,
+  .ask-ai p {
+    margin: 0;
+  }
+
+  .ask-ai-do {
+    flex: none;
+    width: 250px;
+  }
 }
