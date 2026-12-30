@@ -4,6 +4,9 @@ import { LIVE_WORKOUT_ID, useStatsFromHistory } from './useStatsFromHistory';
 import { useViewerZone } from './useViewerZone';
 import { sessionElapsedMs, sessionRecapTiles } from '../utils/sessionRecap';
 import { workoutHeadline } from '../utils/workoutHeadline';
+import { numbersToBeat } from '../utils/numbersToBeat';
+import { flattenHistory } from '../lib/historySync';
+import { useStepperIncrements } from './useStepperIncrements';
 
 // The workout's card, read from the workout while it is still live: its numbers (useSessionRecap) and the one
 // true thing worth saying about it (workoutHeadline, over the PRs board's and Trends' own fold). The end sheet
@@ -15,10 +18,12 @@ import { workoutHeadline } from '../utils/workoutHeadline';
 // `endedAt`: when it ended somewhere else (ms), so its length isn't counted to the moment this phone heard.
 // `startedBy`: a start earlier than the workout's own that is known here, such as a timed routine's on the Watch,
 // whose workout this page first hears of at its first saved set.
-export function useWorkoutCard(personId, { sessionId = null, now, endedAt = null, startedBy = null } = {}) {
-  const recap = useSessionRecap(personId);
+// `unsaved`: sets a timed routine's finish is about to save (useSessionEntries.js).
+export function useWorkoutCard(personId, { sessionId = null, now, endedAt = null, startedBy = null, unsaved } = {}) {
+  const recap = useSessionRecap(personId, { unsaved });
   // The PRs board's and Trends' own fold, with this workout still live in it.
-  const stats = useStatsFromHistory(personId);
+  const stats = useStatsFromHistory(personId, { unsaved });
+  const { weightIncrement } = useStepperIncrements(personId);
   const zone = useViewerZone();
   const { exerciseCount, setCount } = recap;
   const startedAt = earlier(recap.startedAt, startedBy);
@@ -42,7 +47,11 @@ export function useWorkoutCard(personId, { sessionId = null, now, endedAt = null
         : null,
     [hasSets, stats.digests, stats.status, stats.historyWindow, workoutId, zone, now],
   );
-  return { recap, stats, tiles, headline, workoutId, hasSets };
+  const toBeat = useMemo(
+    () => (hasSets && stats.status === 'ready' ? numbersToBeat(flattenHistory(stats.history), { live: stats.live, workoutId, weightIncrement, hiddenSessions: stats.historyWindow?.hiddenSessions ?? 0 }) : null),
+    [hasSets, stats.history, stats.live, stats.status, stats.historyWindow, workoutId, weightIncrement],
+  );
+  return { recap, stats, tiles, headline, toBeat, workoutId, hasSets };
 }
 
 function earlier(startedAt, other) {

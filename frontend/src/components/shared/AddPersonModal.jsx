@@ -30,7 +30,7 @@ import { FIELD_LIMITS } from '../../utils/fieldLimits';
  * that function's header for why two calls would leave an orphan person behind on every refused
  * invitation. The person bar never passes it: it is a quick switcher, not where logins are managed.
  */
-export default function AddPersonModal({ onClose, offerLogin = false, onAdded }) {
+export default function AddPersonModal({ onClose, offerLogin = false, stay = false, onAdded }) {
   const { people, refreshPeople, account } = useAuth();
   const { isOwner } = useAccountAccess();
   const { selectPerson } = useAppState();
@@ -88,7 +88,9 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
     async (trimmed) => {
       const person = await addPerson(trimmed, color);
       await afterAdd();
-      selectPerson(person.id);
+      // `stay`: from a page that isn't finished with the person on it yet (timed/TimedFinish.jsx).
+      if (stay) showToast(`${person.name ?? trimmed} is added`);
+      else selectPerson(person.id);
       onClose();
     },
     {

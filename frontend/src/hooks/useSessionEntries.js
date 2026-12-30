@@ -70,7 +70,12 @@ function resolveExerciseName(exerciseId, exercisesById, tempExerciseNames, carri
 // fetched after its save is in hand (lib/confirmedSets.js). Without it a saved set is in neither the
 // queue nor History for the round trip in between. Off by default: the Log tab's list is fed by
 // History's own refresh and has always accepted that window (SessionSummary#mayHaveServerRows).
-export function useSessionEntries({ personId, serverEntries, exercises, liveOnly = false, sessionId = null, liveSessionId = null, confirmedAfter = null }) {
+//
+// `unsaved` are LOG_SET variables nobody has dispatched yet: what a timed routine's finish would save, so its card
+// can be read before Done (timed/TimedFinish.jsx). They count like queued ones, and give way to them.
+const NONE = [];
+
+export function useSessionEntries({ personId, serverEntries, exercises, liveOnly = false, sessionId = null, liveSessionId = null, confirmedAfter = null, unsaved = NONE }) {
   const queryClient = useQueryClient();
 
   // getSnapshot must return a referentially-stable value between calls unless the mutation cache
@@ -135,9 +140,8 @@ export function useSessionEntries({ personId, serverEntries, exercises, liveOnly
   );
 
   const pendingByExercise = new Map();
-  for (const m of mutations) {
-    if (m.options.mutationKey?.[0] !== 'logSet') continue;
-    const vars = m.state.variables;
+  const queued = mutations.filter((m) => m.options.mutationKey?.[0] === 'logSet').map((m) => m.state.variables);
+  for (const vars of [...queued, ...unsaved.filter((set) => !queued.some((q) => q?.tempId === set.tempId))]) {
     if (!vars) continue;
     if (!pendingByExercise.has(vars.exerciseId)) {
       pendingByExercise.set(vars.exerciseId, {
