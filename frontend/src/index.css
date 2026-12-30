@@ -20354,6 +20354,11 @@ button.program-row {
   margin: var(--space-2) 0 var(--space-5);
 }
 
+/* With nobody to pick it is first, and the sheet leaves a gap after its title already. */
+.program-choices:first-child {
+  margin-top: calc(-1 * var(--space-3));
+}
+
 .program-choice {
   display: flex;
   align-items: center;
