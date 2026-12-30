@@ -17,7 +17,7 @@ export default function AddWorkouts({ weekNumber, routines, room, onFull, onAdd,
   }
 
   return (
-    <section className="routine-builder" aria-label="Add workouts">
+    <section className="routine-builder" aria-label="Add routines">
       <div className="routine-builder-topbar">
         <button type="button" className="routine-builder-cancel pressable" onClick={onCancel}>
           Cancel

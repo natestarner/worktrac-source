@@ -21,7 +21,7 @@ test('a program is edited with a routine made on the way, swapped, and deleted',
   // A new routine from the add screen joins the week, with what was ticked before it.
   await menu('Edit program');
   const builder = page.getByRole('region', { name: 'Program builder' });
-  await builder.getByRole('button', { name: 'Add workouts' }).click();
+  await builder.getByRole('button', { name: 'Add routines' }).click();
   await page.getByRole('button', { name: 'Leg Day', exact: true }).click();
   await page.getByRole('button', { name: 'Make a new routine' }).click();
   await routineBuilder(page).getByPlaceholder('Routine name (e.g. Push Day)').fill('Arm Day');
