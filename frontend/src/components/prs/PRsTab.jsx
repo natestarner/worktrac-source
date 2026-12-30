@@ -62,7 +62,7 @@ function PRsTabContent({ initialFilter }) {
   const navigate = useNavigate();
   const { activePersonId, prsSort, setPrsSort, prsMeasure, setPrsMeasure } = useAppState();
   const { people, account } = useAuth();
-  const { prs, status, loading, isFetching, updatedAt } = usePrs(activePersonId);
+  const { prs, trained, status, loading, isFetching, updatedAt } = usePrs(activePersonId);
   const { historyWindow } = useHistoryWindow(activePersonId);
   const { tagsByExerciseId } = useExerciseTagMap(activePersonId);
   // Each row's drawing (N17). The catalog is already on the device; an exercise it doesn't hold yet
@@ -208,7 +208,7 @@ function PRsTabContent({ initialFilter }) {
       )}
 
       {!loading && prs.length === 0 && hiddenFromView === 0 && (
-        <WhereToStart name={people.length > 1 ? activePersonName : null} />
+        <WhereToStart name={people.length > 1 ? activePersonName : null} trained={trained} />
       )}
 
       {!loading && prs.length > 0 && filteredPrs.length === 0 && (

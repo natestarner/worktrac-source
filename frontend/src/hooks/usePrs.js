@@ -10,6 +10,8 @@ export function usePrs(personId) {
   const prs = useMemo(() => (stats.status === 'ready' ? prBoard(stats.digests) : []), [stats.status, stats.digests]);
   return {
     prs,
+    // Whether they have logged anything at all: a workout of Countdown holds alone leaves the board empty.
+    trained: stats.digests.some((digest) => digest.exercises.size > 0),
     status: stats.status,
     loading: stats.status === 'loading',
     isFetching: stats.isFetching,

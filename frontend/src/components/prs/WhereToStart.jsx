@@ -8,16 +8,17 @@ import ExerciseThumb from '../shared/ExerciseThumb';
 
 // PRs before the first set: one easy question, and a tap that opens the exercise ready to log (Nate, 2026-12-30,
 // "Pick your first one"; a made-up record marked "Example" was turned down). `name` is said when somebody else in the
-// household could be meant. A device that has no exercise list yet has only the button.
-export default function WhereToStart({ name }) {
+// household could be meant, and `trained` once they have a workout and still no
+// record, as after a timed routine: asking where they will start would forget it. A device that has no exercise list yet has only the button.
+export default function WhereToStart({ name, trained = false }) {
   const navigate = useNavigate();
   const { exercises } = useExercises();
   const { openExercise } = useExerciseScreen();
   const picks = starterExercises(exercises, FIRST_PR_NAMES);
   return (
     <section className="first-pick" aria-labelledby="first-pick">
-      <h2 id="first-pick">{name ? `Where will ${name} start?` : 'Where will you start?'}</h2>
-      <p>{picks.length > 0 ? 'Pick one and log your first set.' : 'Log a set, and your PRs start here.'}</p>
+      <h2 id="first-pick">{trained ? `${name ? `${name}’s` : 'Your'} first PR` : `Where will ${name || 'you'} start?`}</h2>
+      <p>{picks.length === 0 ? 'Log a set, and PRs start here.' : trained ? 'Log one of these, and PRs start here.' : 'Pick one and log your first set.'}</p>
       {picks.length > 0 && (
         <ul>
           {picks.map((exercise) => (

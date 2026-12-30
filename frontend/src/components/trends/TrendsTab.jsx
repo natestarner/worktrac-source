@@ -219,15 +219,18 @@ function TrendsContent() {
               <ProgramCard personId={activePersonId} catalogById={catalogById} onOpen={openProgram} />
               <div className="trends-columns">
                 <div className="trends-column">
-                  <ExerciseList
-                    exercises={exercises}
-                    period={words}
-                    count={!wide ? ROWS : routines.length ? ROWS_BESIDE_ROUTINES : ROWS_WIDE}
-                    catalogById={catalogById}
-                    styles={styles}
-                    unit={unit}
-                    onOpen={openExercise}
-                  />
+                  {/* Countdown holds alone, as in a first timed routine, have no exercise to chart. */}
+                  {exercises.length > 0 && (
+                    <ExerciseList
+                      exercises={exercises}
+                      period={words}
+                      count={!wide ? ROWS : routines.length ? ROWS_BESIDE_ROUTINES : ROWS_WIDE}
+                      catalogById={catalogById}
+                      styles={styles}
+                      unit={unit}
+                      onOpen={openExercise}
+                    />
+                  )}
                   <RoutinesCard
                     routines={routines}
                     period={words}
