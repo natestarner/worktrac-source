@@ -97,6 +97,7 @@ test('a creator adds, moves and removes a cover photo, and a copy follows only w
   await fran.goto(`/app/shared/${code}`);
   await fran.getByRole('button', { name: `Add ${NAME}` }).click();
   await expect(fran).toHaveURL(/\/app\/routines\/\d+$/);
+  await expect(fran.locator('[data-settling]')).toHaveCount(0); // the cover has settled into the page
   await expect.poll(() => drawn(fran)).toBe(true);
   const first = await cover(fran).getAttribute('src');
 
