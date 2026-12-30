@@ -31,8 +31,16 @@ function ProgramCard({ program, doing, onOpen }) {
         <button type="button" className="routine-card-open" onClick={onOpen}>{program.name}</button>
       </h3>
       {program.mine && <ProgramBar plan={plan} />}
-      <div className="routine-card-facts">{program.mine ? doneText(plan) : lengthText(program)}</div>
-      <div className="routine-card-last">{placeText(program, plan, doing)}</div>
+      <div className="routine-card-foot">
+        <div className="routine-card-foot-text">
+          <div className="routine-card-facts">{program.mine ? doneText(plan) : lengthText(program)}</div>
+          <div className="routine-card-last">{placeText(program, plan, doing)}</div>
+        </div>
+        {/* Named for where it goes, and quiet: Start is on the program's page and on Log (Nate, 2026-12-30). */}
+        <button type="button" className="routine-card-start routine-card-start--quiet program-card-see pressable" onClick={onOpen} aria-label={`See program: ${program.name}`}>
+          See program
+        </button>
+      </div>
     </Card>
   );
 }

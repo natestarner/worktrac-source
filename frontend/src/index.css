@@ -18416,7 +18416,7 @@ button.history-group-label--program {
   }
 }
 
-/* "My routines | Explore" at the top of Routines (Duet loop 5, N7). */
+/* "Yours | Explore" at the top of Routines (Duet loop 5, N7). */
 .routines-view-switch {
   margin-bottom: var(--space-5);
 }
@@ -20894,6 +20894,15 @@ button.program-row {
 
 .program-card .program-bar {
   margin: var(--space-3) 0 var(--space-2);
+}
+
+.program-card .program-bar + .routine-card-foot {
+  padding-top: 0;
+}
+
+/* No icon in front, unlike Start. */
+.program-card-see {
+  padding: 0 var(--space-4);
 }
 
 /* The card a program ends on (WorkoutEndCard.jsx), on the workout card's ground. */

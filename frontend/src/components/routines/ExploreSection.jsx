@@ -13,7 +13,7 @@ import { isCopyOf, routineFromShared } from './sharedRoutine';
 import { sharedRoutinePath } from './routineRoutes';
 
 // Explore (Duet loop 2, A): Huddle's own programs and routines. Since Duet loop 5 (N7) it is the Routines tab's
-// second view, behind its "My routines | Explore" switch, which shows only while the gallery has
+// second view, behind its "Yours | Explore" switch, which shows only while the gallery has
 // anything switched on (GET /api/gallery answers with none), so a household never sees an empty shelf.
 //
 // A small "From Huddle" line (the mark and the creator's name) heads the cards. A card opens the
