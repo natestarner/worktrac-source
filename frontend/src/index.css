@@ -20412,6 +20412,10 @@ button.player-lane-open:active,
   outline: none;
 }
 
+.player-person-choices > .section-label {
+  margin-bottom: var(--space-2);
+}
+
 .player-person-done {
   margin-top: var(--space-3);
 }

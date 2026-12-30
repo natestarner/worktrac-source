@@ -2700,7 +2700,11 @@ export default function ExerciseDetail({
       {showSessionNoteModal && (
         <ExerciseNoteModal
           title="Note for this workout"
-          subtitle="Just for today's workout. It shows again next time, in your Last time card."
+          subtitle={
+            editingSessionId
+              ? `Just for ${exercise.name}, in this workout. It shows in History.`
+              : `Just for ${exercise.name} today. It shows again next time, in your Last time card.`
+          }
           initialNote={sessionNote || ''}
           onClose={() => setShowSessionNoteModal(false)}
           onSave={handleSaveSessionNote}

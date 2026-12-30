@@ -62,7 +62,7 @@ forEachConnectivityMode<void>('a week with its own name and targets is what its 
     await expect(page.getByText('Leave two in the tank.')).toBeVisible();
     const see = async () => {
       await page.getByRole('button', { name: 'Push Day', exact: true }).click();
-      await page.getByRole('button', { name: 'See the workout' }).click();
+      await page.getByRole('button', { name: 'See the routine' }).click();
       return page.getByRole('region', { name: 'Steps' });
     };
     await expect(await see()).toContainText('2 sets · 75 lb × 6–8');

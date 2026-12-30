@@ -1821,6 +1821,16 @@ describe('ExerciseDetail exercise notes', () => {
     expect(screen.getByText('Shoulder felt off today')).toBeInTheDocument();
   });
 
+  it.each([
+    ['today', {}, 'Just for Bench Press today. It shows again next time, in your Last time card.'],
+    ['in a past workout', { editingSessionId: 55 }, 'Just for Bench Press, in this workout. It shows in History.'],
+  ])('says which exercise a note is for, %s', async (_, props, words) => {
+    getSessionExerciseNote.mockResolvedValue(null);
+    renderExerciseDetail({ liveSession: { id: 101 }, ...props });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a note for this workout' }));
+    expect(screen.getByText(words)).toBeInTheDocument();
+  });
+
   it('surfaces the previous session note in the Last time card', async () => {
     getExerciseSummary.mockResolvedValue({
       lastSession: { sessionId: 55, startedAt: '2026-07-01T12:00:00Z', sets: [{ weight: 135, reps: 8, unit: 'lb' }], note: 'Felt strong' },
