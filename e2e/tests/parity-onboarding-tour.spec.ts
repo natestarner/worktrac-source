@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { forEachConnectivityMode } from './support/parity';
 import { registerHousehold } from './support/auth';
 
-// The one place the tour's own logic reads data that could vary by connectivity mode: steps 5-7
+// The one place the tour's own logic reads data that could vary by connectivity mode: steps 5-6
 // need an exercise to open, and pickTourExercise (tourExercise.js) resolves that from the
 // exercises/personExercises caches. Everything else about the tour is pure client-side navigation
 // and dispatch -- this is the single claim worth a parity test.
@@ -16,7 +16,7 @@ import { registerHousehold } from './support/auth';
 // `exercises` + `personExercises` just by landing on /app/log), so the catalog is always warm
 // here. That case -- an empty catalog resolving to null, and the tour degrading honestly with no
 // spotlight rather than crashing -- is pinned by tourExercise.test.js and ProductTour.test.jsx's
-// missing-anchor test instead. Deliberately kept to ONE assertion at ONE step rather than all nine
+// missing-anchor test instead. Deliberately kept to ONE assertion at ONE step rather than all eight
 // steps across all four modes, per the standing rule against multiplying a suite whose known
 // failure mode is a load-dependent Vite death.
 forEachConnectivityMode('the tour opens a real exercise for step 5', {
@@ -36,9 +36,9 @@ forEachConnectivityMode('the tour opens a real exercise for step 5', {
     }
   },
   assert: async (page) => {
-    await expect(page.getByText('Step 5 of 9')).toBeVisible();
-    await expect(page.getByText('Weight and reps', { exact: true })).toBeVisible();
-    await expect(page.locator('[data-tour-anchor="log-set"]')).toBeVisible();
+    await expect(page.getByText('Step 5 of 8')).toBeVisible();
+    await expect(page.getByText('Log each set', { exact: true })).toBeVisible();
+    await expect(page.locator('[data-tour-anchor="set-entry"]')).toBeVisible();
 
     // The tour's own full-viewport click-blocking layer (deliberate -- see ProductTour.jsx) would
     // otherwise intercept the pinned-offline mode's "Go back online" click that

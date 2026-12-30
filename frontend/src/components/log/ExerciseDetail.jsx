@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useHistoryWithSavedSets } from '../../hooks/useHistoryWithSavedSets';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useStepperIncrements } from '../../hooks/useStepperIncrements';
@@ -1838,6 +1839,8 @@ export default function ExerciseDetail({
   const { shown: above, hold: holdAbove } = useHeldDuringTap({ prHint: calmPrHint, ready, hasCards, noCards: noneEarlier && !hasCards });
   const shownPrHint = above.prHint;
 
+  // The smallest phones stack the numbers, and the tour's card can't fit beside those and Log set both.
+  const tourNumbersOnly = useMediaQuery('(max-width: 374px) and (max-height: 639px)');
   // Which size the two numbers share on a phone (index.css, .stepper-pair--distance).
   const distancePairClass = !distanceStyle
     ? ''
@@ -2196,8 +2199,8 @@ export default function ExerciseDetail({
           {/* One raised card: the numbers and the button that logs them (Duet loop 4). `data-ready`
               is the moment the summary cards would draw (`ready`): e2e's tapLogSet waits on it,
               since the smallest phones draw no cards for a brand-new exercise. */}
-          <div className="log-entry-card" data-ready={ready ? 'true' : 'false'}>
-            <div className={`stepper-pair${isDuration ? ' stepper-pair--time' : ''}${distancePairClass}`} data-tour-anchor={TOUR_ANCHORS.SET_ENTRY}>
+          <div className="log-entry-card" data-ready={ready ? 'true' : 'false'} data-tour-anchor={tourNumbersOnly ? undefined : TOUR_ANCHORS.SET_ENTRY}>
+            <div className={`stepper-pair${isDuration ? ' stepper-pair--time' : ''}${distancePairClass}`} data-tour-anchor={tourNumbersOnly ? TOUR_ANCHORS.SET_ENTRY : undefined}>
               {/* A bodyweight move shows only its reps (or time) until "+ Add weight" below, or
                   until there is added weight to show (Duet loop 5, N32). */}
               {distanceStyle ? (
@@ -2376,7 +2379,6 @@ export default function ExerciseDetail({
               fullWidth
               disabled={missing}
               className={`log-set-button${missingLabel ? ' btn--asks' : ''}`}
-              data-tour-anchor={TOUR_ANCHORS.LOG_SET}
             >
               <span className={`log-set-label${loggedNow ? ' log-set-label--logged' : ''}`}>
                 {missingLabel ?? (activePersonFirstName ? `Log set for ${activePersonFirstName}` : 'Log set')}

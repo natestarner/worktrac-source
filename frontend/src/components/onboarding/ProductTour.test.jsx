@@ -92,7 +92,7 @@ describe('ProductTour steps and controls', () => {
   it('opens on step 1, with no Previous button', () => {
     renderTour();
 
-    expect(screen.getByText('Step 1 of 9')).toBeInTheDocument();
+    expect(screen.getByText('Step 1 of 8')).toBeInTheDocument();
     expect(screen.getByText('Everything starts on the Log tab')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Previous' })).not.toBeInTheDocument();
   });
@@ -101,7 +101,7 @@ describe('ProductTour steps and controls', () => {
     renderTour();
     clickContinue();
 
-    expect(screen.getByText('Step 2 of 9')).toBeInTheDocument();
+    expect(screen.getByText('Step 2 of 8')).toBeInTheDocument();
     expect(screen.getByText('Everyone on one account')).toBeInTheDocument();
   });
 
@@ -112,20 +112,20 @@ describe('ProductTour steps and controls', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
 
-    expect(screen.getByText('Step 1 of 9')).toBeInTheDocument();
+    expect(screen.getByText('Step 1 of 8')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Previous' })).not.toBeInTheDocument();
   });
 
-  it('reads "Got it" instead of "Continue" on step 9, the last step', () => {
-    renderTour({ initialStepIndex: 8 });
+  it('reads "Got it" instead of "Continue" on step 8, the last step', () => {
+    renderTour({ initialStepIndex: 7 });
 
-    expect(screen.getByText('Step 9 of 9')).toBeInTheDocument();
+    expect(screen.getByText('Step 8 of 8')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Got it' })).toBeInTheDocument();
   });
 
   it('"Got it" ends the tour, same as Skip tour', () => {
-    renderTour({ initialStepIndex: 8 });
+    renderTour({ initialStepIndex: 7 });
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -149,11 +149,11 @@ describe('ProductTour focus management', () => {
   });
 });
 
-// Steps 5-6 spotlight the steppers and Log set on a brand-new person's first Barbell Back Squat,
+// Step 5 spotlights the numbers and Log set on a brand-new person's first Barbell Back Squat,
 // where the weight is blank and the button would read a disabled "Enter a weight". A sample draft
 // makes it read "Log set" (TestFlight 1.4, 2026-11-25); the exit handler's restore puts the
 // person's own draft back, so the LAST setDraft is always the snapshot.
-describe('ProductTour sample weight on steps 5-6', () => {
+describe('ProductTour sample weight on step 5', () => {
   const squat = { id: 11, name: 'Barbell Back Squat', trackingType: 'reps' };
 
   function renderAtStep(stepIndex, appState) {
@@ -169,9 +169,9 @@ describe('ProductTour sample weight on steps 5-6', () => {
   }
 
   // The open exercise is a route, so opening it is navigating to /app/log/exercise/<id>.
-  it.each([4, 5])('step %i opens the exercise with a sample weight, as a user draft', async (stepIndex) => {
+  it('opens the exercise with a sample weight, as a user draft', async () => {
     const appState = { setDraft: vi.fn() };
-    renderAtStep(stepIndex, appState);
+    renderAtStep(4, appState);
 
     await waitFor(() => expect(pathname()).toBe('/app/log/exercise/11'));
     expect(appState.setDraft).toHaveBeenCalledWith({
@@ -184,16 +184,16 @@ describe('ProductTour sample weight on steps 5-6', () => {
     });
   });
 
-  it('the customize step (7) opens the exercise without writing a sample', async () => {
+  it('the customize step (6) opens the exercise without writing a sample', async () => {
     const appState = { setDraft: vi.fn() };
-    renderAtStep(6, appState);
+    renderAtStep(5, appState);
     await waitFor(() => expect(pathname()).toBe('/app/log/exercise/11'));
     expect(appState.setDraft).not.toHaveBeenCalled();
   });
 
   it("Skip tour puts the person's own draft back after the sample", () => {
     const appState = { setDraft: vi.fn(), weightDraft: null, repsDraft: null, draftSource: 'prefill' };
-    renderAtStep(5, appState);
+    renderAtStep(4, appState);
     fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }));
 
     expect(appState.setDraft).toHaveBeenLastCalledWith({
@@ -310,11 +310,11 @@ describe('ProductTour missing-anchor degrade', () => {
       vi.advanceTimersByTime(3100);
     });
 
-    expect(screen.getByText('Step 1 of 9')).toBeInTheDocument();
+    expect(screen.getByText('Step 1 of 8')).toBeInTheDocument();
     expect(screen.getByText('Everything starts on the Log tab')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.getByText('Step 2 of 9')).toBeInTheDocument();
+    expect(screen.getByText('Step 2 of 8')).toBeInTheDocument();
   });
 });
 
