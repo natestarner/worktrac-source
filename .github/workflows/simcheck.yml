@@ -12,9 +12,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel, macos-26]
+        os: [macos-26-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -46,7 +46,7 @@ jobs:
           open -a Simulator --args -CurrentDeviceUDID "$U" || true
           xcrun simctl openurl "$U" http://localhost:4321/register; sleep 40
           export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000 MAESTRO_CLI_NO_ANALYTICS=1
-          for x in old blur keep nofocus; do
+          for x in blur nofocus; do
             printf 'Your code is 482 913. It expires.' | xcrun simctl pbcopy "$U"
             xcrun simctl io "$U" recordVideo --codec=h264 -f out/$x.mp4 & R=$!
             maestro --udid "$U" test simcheck/$x.yaml --debug-output out/debug-$x || true

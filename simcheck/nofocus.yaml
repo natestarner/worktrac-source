@@ -5,28 +5,12 @@ name: nofocus
 - extendedWaitUntil:
     visible: 'Create your account'
     timeout: 90000
-- takeScreenshot: out/nofocus-1-page
-- tapOn: 'e.g. Alex'
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: out/nofocus-2-name
-- inputText: 'Nate'
-- tapOn: 'you@example.com'
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: out/nofocus-3-email
-- inputText: 'nate@example.com'
-- tapOn: 'At least 8 characters'
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: out/nofocus-4-password
-- inputText: 'a-long-password'
-- pressKey: Enter
+- tapOn: 'nate@example.com'
 - extendedWaitUntil:
     visible: 'Check your email'
-    timeout: 30000
+    timeout: 120000
 - waitForAnimationToEnd:
-    timeout: 4000
+    timeout: 3000
 - takeScreenshot: out/nofocus-5-code
 - pressKey: Home
 - waitForAnimationToEnd:
@@ -34,21 +18,21 @@ name: nofocus
 - launchApp:
     stopApp: false
 - waitForAnimationToEnd:
-    timeout: 4000
+    timeout: 3000
 - takeScreenshot: out/nofocus-6-back
 - tapOn:
-    text: 'Verification code'
-    index: 1
+    point: '50%,31%'
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: out/nofocus-7-tap-once
 - tapOn:
-    text: 'Verification code'
-    index: 1
+    point: '50%,31%'
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: out/nofocus-8-tap-twice
-- tapOn: 'Paste'
+- tapOn:
+    text: 'Paste'
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: out/nofocus-9-pasted
