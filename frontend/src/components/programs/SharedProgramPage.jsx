@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { startProgram } from '../../api/programs';
 import { addSharedProgram } from '../../api/shared';
@@ -22,6 +22,7 @@ import RoutineDrawings from '../routines/RoutineDrawings';
 import { PageBody } from '../routines/RoutinePage';
 import SharedCover from '../routines/SharedCover';
 import { CoverLogo, LinkTrouble, PublicPage, ReportSharedLink, SignUpBar, WhatIsHuddle } from '../routines/SharedLink';
+import { LOG_PATH } from '../log/searchRoute';
 import { ROUTINES_PATH } from '../routines/routineRoutes';
 import ProgramNote from './ProgramNote';
 import ProgramWeeks, { SlotRow } from './ProgramWeeks';
@@ -56,7 +57,9 @@ export default function SharedProgramPage({ inApp = false }) {
 function SharedProgram({ code, signedIn }) {
   const { program: shared, ...link } = useSharedProgram(code);
   const [search] = useSearchParams();
-  const goBack = useGoBack(ROUTINES_PATH);
+  // Opened from the Log page's shelf (log/ReadyMadeShelf.jsx), or from Explore or a link.
+  const fromLog = useLocation().state?.from === 'log';
+  const goBack = useGoBack(fromLog ? LOG_PATH : ROUTINES_PATH);
   const opened = shared && programFromShared(shared);
   const report = shared && <ReportSharedLink thing="program" name={shared.name} path={`/p/${code}`} signedIn={signedIn} />;
   // As it is that week, by the workout's place in the program.
@@ -77,7 +80,7 @@ function SharedProgram({ code, signedIn }) {
         <SharedWorkout program={opened.program} routine={workout} exerciseById={opened.exerciseById} code={code} signedIn={signedIn} />
       ) : (
         <>
-          {signedIn && <BackLink onClick={goBack}>&larr; Routines</BackLink>}
+          {signedIn && <BackLink onClick={goBack}>&larr; {fromLog ? 'Log' : 'Routines'}</BackLink>}
           {link.loading || !shared ? (
             <LinkTrouble link={link} signedIn={signedIn} thing="program" />
           ) : (

@@ -18,14 +18,18 @@ import { allSearchableExercises } from '../../utils/exerciseSearch';
 
 export const STARTER_EXERCISE_NAMES = ['Push-up', 'Air Squat', 'Plank', 'Dumbbell Row', 'Barbell Bench Press'];
 
-export function starterExercises(catalog) {
+// The six an empty PRs page asks "Where will you start?" with (prs/WhereToStart.jsx), three to a row: the same five,
+// and a squat with a bar beside the press.
+export const FIRST_PR_NAMES = ['Push-up', 'Air Squat', 'Dumbbell Row', 'Barbell Bench Press', 'Plank', 'Barbell Back Squat'];
+
+export function starterExercises(catalog, names = STARTER_EXERCISE_NAMES) {
   if (!Array.isArray(catalog) || catalog.length === 0) return [];
   const byName = new Map();
   for (const ex of allSearchableExercises(catalog)) {
     if (!ex?.name || byName.has(ex.name.toLowerCase())) continue;
     byName.set(ex.name.toLowerCase(), ex);
   }
-  return STARTER_EXERCISE_NAMES.map((name) => byName.get(name.toLowerCase())).filter(Boolean);
+  return names.map((name) => byName.get(name.toLowerCase())).filter(Boolean);
 }
 
 // The Log page's ideas for one person. They used to vanish with the first exercise logged, which left a

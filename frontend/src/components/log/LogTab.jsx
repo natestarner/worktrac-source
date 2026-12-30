@@ -275,8 +275,9 @@ export default function LogTab() {
   //   - leaving it while the screen is open (Back, or Cancel's navigate(-1)) closes the screen;
   //   - arriving on a search entry that kept its results (Back from an exercise chosen there, or a
   //     reload on it) reopens them as they were, without the keyboard: there was no tap to raise it,
-  //     and none is needed to read a list. Not on the replace leaveSearchForExercise makes, which
-  //     is not a move back to it;
+  //     and none is needed to read a list. So does a link here from another tab, which brings an empty
+  //     term (prs/WhereToStart.jsx). Not on the replace leaveSearchForExercise makes, which is not a
+  //     move back to it;
   //   - being ON it with the screen closed and nothing kept (a restored lastTab, a deep link) goes
   //     back to the Log page: only a tap can raise the keyboard, so an empty search never opens by
   //     itself.
@@ -284,7 +285,7 @@ export default function LogTab() {
     if (onSearchRoute) {
       if (searchOpen) searchRouteReachedRef.current = true;
       else if (typeof location.state?.searchTerm !== 'string') navigate(LOG_PATH, { replace: true });
-      else if (navigationType === 'POP') reopenSearch(location.state);
+      else if (navigationType !== 'REPLACE') reopenSearch(location.state);
       return;
     }
     if (searchOpen && searchRouteReachedRef.current) closeSearch({ restoreScroll: true });

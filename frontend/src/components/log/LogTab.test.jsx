@@ -951,6 +951,20 @@ describe('the ready-made shelf', () => {
     expect(screen.queryByText(/For faster exercise logging/)).not.toBeInTheDocument();
   });
 
+  // Nate, 2026-12-30: "Yes, good idea" to Strong Start second in the row, the quick workout first.
+  it('has Strong Start second, and only the workouts while it isn\u2019t published', () => {
+    const quick = { ...starter, code: 'Quick12345', name: 'Quick Full Body' };
+    const program = (name) => ({ code: `Prog${name.length}`, name, timesAround: 1, workouts: [{ week: 1, routine: 0 }], routines: [starter] });
+    mockGallery = { creator: { name: 'Huddle' }, routines: [quick, starter], programs: [program('Dumbbells at Home'), program('Strong Start')], loading: false };
+    const { unmount } = render(logRoutesFor());
+    expect(cards()).toEqual(['Quick Full Body', 'Strong Start', 'Full Body Starter']);
+    unmount();
+
+    mockGallery = { ...mockGallery, programs: [program('Dumbbells at Home')] };
+    render(logRoutesFor());
+    expect(cards()).toEqual(['Quick Full Body', 'Full Body Starter']);
+  });
+
   // The two sit side by side and both start again with each person: with one key between them, React left the last
   // person's "Working out now" on the page (Maya invited to join Maya).
   it('leaves one "Working out now" after a switch of person', () => {

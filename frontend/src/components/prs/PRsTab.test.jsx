@@ -298,7 +298,7 @@ describe('PRsTab sorting', () => {
     givenBoard([]);
     renderPRsTab();
 
-    await waitFor(() => expect(screen.getByText('Nate’s best sets will show up here.')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { name: /start\?$/ })).toBeInTheDocument());
     expect(screen.queryByRole('button', { name: /^Sort: / })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Record')).not.toBeInTheDocument();
   });
@@ -501,7 +501,7 @@ describe('PRsTab and the Free-tier window', () => {
     expect(screen.queryByText(/board starts filling in/)).not.toBeInTheDocument();
   });
 
-  it('keeps the original copy when nothing is hidden', async () => {
+  it('asks where to start when nothing is hidden', async () => {
     givenBoard([]);
     useHistoryWindow.mockReturnValue({
       historyWindow: { windowStart: ninetyDaysAgo, hiddenSessions: 0, earliestHiddenAt: null },
@@ -509,9 +509,7 @@ describe('PRsTab and the Free-tier window', () => {
 
     renderPRsTab();
 
-    expect(await screen.findByText('Nate’s best sets will show up here.')).toBeInTheDocument();
-    // Duet loop 5, N21: one line and one button to the Log, no body text.
-    expect(screen.getByRole('button', { name: 'Log a set' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Where will you start?' })).toBeInTheDocument();
   });
 
   // The board itself is the misleading part: every row is a real record, just not necessarily the

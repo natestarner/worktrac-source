@@ -36,7 +36,7 @@ import { planIncludes } from '../../utils/planFeatures';
  * `sheet` names whose sheet this is and `left` is what was typed before a tap on that lock: useReopen.js. Opened
  * without one (the end of a workout, or nobody selected yet), it asks for a name and a color and nothing else.
  */
-export default function AddPersonModal({ onClose, onAdded, sheet, left, stay = false }) {
+export default function AddPersonModal({ onClose, stay = false, onAdded, sheet, left }) {
   const { people, refreshPeople, account } = useAuth();
   const { isOwner } = useAccountAccess();
   const { selectPerson } = useAppState();

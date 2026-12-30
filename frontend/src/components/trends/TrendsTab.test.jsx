@@ -99,9 +99,9 @@ describe('TrendsTab', () => {
   });
 
   it('invites somebody who has never logged anything to start, by name', () => {
-    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [{ id: 7, name: 'Theo' }] });
+    useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [{ id: 7, name: 'Theo' }, { id: 8, name: 'Nate' }] });
     renderTrends({});
-    expect(screen.getByText('Theo’s progress will show up here.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Theo’s first week' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Time range' })).not.toBeInTheDocument();
   });
 
