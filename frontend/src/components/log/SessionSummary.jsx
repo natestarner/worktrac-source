@@ -48,7 +48,7 @@ function mayHaveServerRows(queryClient, entry, { personId, sessionId }) {
     );
 }
 
-export default function SessionSummary({ entries, prFlags, loading, sessionId, personId, inPlayer = false, onSelectExercise, onChanged }) {
+export default function SessionSummary({ entries, prFlags, loading, sessionId, personId, inPlayer = false, past = false, onSelectExercise, onChanged }) {
   const { openConfirm } = useUI();
   const distanceStyles = useDistanceStyles();
   const catalogById = useCatalogById();
@@ -141,7 +141,7 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
     // search results, so a bare getByText for it is a strict-mode violation waiting to happen.
     <div className="session-exercises" style={{ marginBottom: 16 }}>
       <SectionLabel style={{ marginBottom: 'var(--space-2)' }}>
-        This workout
+        {past ? 'In this workout' : 'This workout'}
       </SectionLabel>
       <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 16, padding: '0 20px' }}>
         {entries.map((entry, i) => (

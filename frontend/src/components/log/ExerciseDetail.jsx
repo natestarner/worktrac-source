@@ -78,7 +78,7 @@ import {
   mergeLastSessionWithHistory,
   mergePriorWithHistory,
 } from '../../utils/exerciseSummaryFromHistory';
-import { deviceTimeZone, formatDateLabel, formatRestTime, MIN_HOLD_SECONDS, toLocalDateStr } from '../../utils/datetime';
+import { addSetToWords, deviceTimeZone, formatDateLabel, formatRestTime, MIN_HOLD_SECONDS, toLocalDateStr } from '../../utils/datetime';
 import {
   DISTANCE_MAX,
   METERS,
@@ -183,7 +183,6 @@ export default function ExerciseDetail({
   // When the past workout being edited began, or null for today's: "Last time" is the workout before it.
   editingStartedAt = null,
   // The day a past workout's sets land on ("Thursday, Dec 24"), said under Log set; null when live.
-  goesInto = null,
   liveSession,
   refetchLiveSession,
   // Where to go once this exercise is deleted (back to where it was opened from). The "← Log" link
@@ -252,6 +251,7 @@ export default function ExerciseDetail({
   // The account-wide muscle highlighter switch: the strip's thumbnail and the About sheet's diagram.
   const muscleMap = useMuscleMap();
   const activePersonFirstName = people.length >= 2 ? shortPersonName(people.find((p) => p.id === personId), people) : null;
+  const setsHeading = editingSessionId ? 'Sets in this workout' : 'This workout';
   // The Target line, for a TIMED routine followed here rather than in the player:
   // "6:00 · 135 lb × 10 · rest 1:00 · Easy pace" (timedSteps.js#formatStepTarget).
   const targetLabel =
@@ -2381,7 +2381,7 @@ export default function ExerciseDetail({
               className={`log-set-button${missingLabel ? ' btn--asks' : ''}`}
             >
               <span className={`log-set-label${loggedNow ? ' log-set-label--logged' : ''}`}>
-                {missingLabel ?? (activePersonFirstName ? `Log set for ${activePersonFirstName}` : 'Log set')}
+                {missingLabel ?? (editingStartedAt ? addSetToWords(editingStartedAt) : activePersonFirstName ? `Log set for ${activePersonFirstName}` : 'Log set')}
               </span>
               {/* For a second, the button says what it just did, where the eyes already are. Drawn over
                   its words and not read out: the button keeps its name, and the next set can be logged
@@ -2405,9 +2405,6 @@ export default function ExerciseDetail({
                 anyway (TestFlight 1.4) and, when it went away, moved Log set up under the thumb.
                 Below, it moves nothing above it; typing 0 is the same act as any other weight. */}
             {needsWeight && weightHint && <p className="first-set-weight-hint">{weightHint}</p>}
-            {/* The one thing that tells a past workout from today's at the moment of logging: the card
-                that names the day has scrolled away by here. */}
-            {goesInto && <p className="first-set-weight-hint">Goes into {goesInto}</p>}
           </div>
         </div>
 
@@ -2421,7 +2418,7 @@ export default function ExerciseDetail({
               words, which tests look up, so this says something else. */}
           {displaySets.length === 0 && !sessionSetsQuery.isLoading && (
             <div className="log-sets-empty">
-              <div className="log-sets-heading">This workout</div>
+              <div className="log-sets-heading">{setsHeading}</div>
               <div className="log-sets-placeholder">
                 <span className="log-sets-placeholder-icon" aria-hidden="true">
                   <IconClipboardList size={18} />
@@ -2442,7 +2439,7 @@ export default function ExerciseDetail({
           {displaySets.length > 0 && (
             <>
               <div className="log-sets-heading">
-                <span>This workout</span>
+                <span>{setsHeading}</span>
                 {/* Until they have done it once on this device. Not over a hold or a run, which hardly ever has one. */}
                 {canWrite && !warmupsUsed && !isDuration && displaySets.every(isWorkingSet) && (
                   <span className="log-sets-hint">Warm-up? Tap its number</span>

@@ -123,7 +123,10 @@ export default function AppShell() {
   // The timed routine player is one too (phase 4); its chevron is the way out.
   // So are the account menu's pages about the login (Profile, App settings...), so no name sits over them.
   const accountPage = isAccountPage(location.pathname);
-  const searching = accountPage || exerciseSearchOpen || !!builderRouteFromPath(location.pathname) || !!programBuilderFromPath(location.pathname) || isPlayPath(location.pathname);
+  // A past workout being edited is a page of its own too: with the names and the tabs up it looked like logging a new
+  // one, and a tap on either closed it (Nate, 2026-12-30).
+  const editingPast = !!editingSession && isLogScreenPath(location.pathname);
+  const searching = accountPage || editingPast || exerciseSearchOpen || !!builderRouteFromPath(location.pathname) || !!programBuilderFromPath(location.pathname) || isPlayPath(location.pathname);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const prevPersonIdRef = useRef(activePersonId);

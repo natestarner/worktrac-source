@@ -4132,8 +4132,9 @@ describe('ExerciseDetail after a workout saved without numbers', () => {
     expect(container.querySelector('.summary-card .set-pill')).toBeNull();
   });
 
-  it('names the day a past workout is being added to', async () => {
-    renderExerciseDetail({ editingSessionId: 9, goesInto: 'Thursday, Dec 24' });
-    expect(await screen.findByText('Goes into Thursday, Dec 24')).toBeInTheDocument();
+  it('names the day a past workout is being added to, on the button that logs the set', async () => {
+    renderExerciseDetail({ editingSessionId: 9, editingStartedAt: '2025-09-30T18:00:00' });
+    expect(await screen.findByRole('button', { name: 'Add set to Sep 30, 2025' })).toBeInTheDocument();
+    expect(await screen.findByText('Sets in this workout')).toBeInTheDocument();
   });
 });

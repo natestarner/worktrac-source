@@ -45,7 +45,7 @@ async function openOnceAnswered(page: Page, exercise: string) {
 
 async function logAt(page: Page, weight: number, reps: number) {
   await setStepperPair(page, weight, reps);
-  await page.getByRole('button', { name: /^Log set/ }).click();
+  await page.getByRole('button', { name: /^(Log set|Add set to)/ }).click();
 }
 
 const setRow = (page: Page, n: number) => page.getByText(new RegExp(`^Set ${n}$`));
@@ -91,7 +91,7 @@ test.describe('First-time celebration', () => {
     await page.locator('.person-pill-scroll').getByRole('button', { name: /Sam/ }).click();
     await openOnceAnswered(page, 'Plank');
 
-    await page.getByRole('button', { name: /^Log set/ }).click();
+    await page.getByRole('button', { name: /^(Log set|Add set to)/ }).click();
 
     const first = page.getByRole('dialog', { name: 'Sam’s first set in Huddle!' });
     await expect(first).toBeVisible();
