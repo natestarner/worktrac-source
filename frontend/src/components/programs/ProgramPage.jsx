@@ -29,6 +29,7 @@ import { routinePagePath } from '../routines/routineRoutes';
 import TypeLine from '../routines/TypeLine';
 import { useRoutineStart } from '../routines/useRoutineStart';
 import { ROUTINES_PATH } from '../routines/routineRoutes';
+import { useSettledIn } from '../routines/addedMotion';
 import CoverPicture from '../covers/CoverPicture';
 import CoverSheet from '../covers/CoverSheet';
 import { ProgramExploreCard } from '../routines/ExploreCard';
@@ -37,6 +38,7 @@ import ProgramBar from './ProgramBar';
 import ProgramNote from './ProgramNote';
 import ProgramProgress from './ProgramProgress';
 import ProgramWeeks, { SlotRow } from './ProgramWeeks';
+import { freshlyDone } from './tickMotion';
 import ShareProgramSheet from './ShareProgramSheet';
 import ProgramUpdateLine from './ProgramUpdate';
 import StartFor from './StartFor';
@@ -63,9 +65,10 @@ export default function ProgramPage() {
     window.scrollTo(0, 0);
   }, [programId]);
   useRestoreListScroll(program != null);
+  const settledIn = useSettledIn();
 
   return (
-    <div className="routine-page">
+    <div className="routine-page" ref={settledIn}>
       {/* Another person's page is another place: nothing open on this one carries over. */}
       {program ? (
         <Program key={`${activePersonId}:${program.id}`} program={program} programs={programs} backTo={backTo} goBack={goBack} notices={<><RefreshIndicator show={isFetching && !loading} /><OfflineDataNotice updatedAt={updatedAt} /></>} />
@@ -110,6 +113,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
   const doing = program.mine != null && program.mine.endedAt == null;
   const plan = planOf(program);
   const week = plan.weeks.find((w) => w.number === shownWeek) ?? plan.current ?? plan.weeks[0];
+  const justDone = freshlyDone(week);
   const day = doing ? nextDay(program) : null;
   const finish = doing ? finishText(program, plan) : null;
   const name = (id) => (people ?? []).find((p) => p.id === id)?.name;
@@ -193,6 +197,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
             routine={routineOf(slot)}
             exerciseById={exerciseById}
             isNext={doing && slot === plan.next}
+            justDone={slot === justDone}
             text={slot.state ? slotStateText(slot, week) : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
             onOpen={() => (slot.state === DONE || (doing && canWrite) ? setOpen(slot) : see(slot))}
             onStart={doing && canWrite && slot === plan.next && routineOf(slot) ? () => start(slot) : null}

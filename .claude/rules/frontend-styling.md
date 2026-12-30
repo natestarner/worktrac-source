@@ -112,6 +112,12 @@ resting box only. The lockup SVGs have a cropped `viewBox`: read `docs/brand/REA
 - `PRCelebration` is deliberately not a `Modal`: it persists until dismissed, has its own focus trap,
   and **keeps its scrim tap**. Its "Your climb" page swallows taps, so reading the graph never closes it.
 
+## Movement drawn in code: one mechanism (`lib/motion.js`)
+
+- **`playMotion` / `useArrival` only**, never `element.animate` elsewhere. Rules and every moment: `motion.md`.
+- **Never delays a tap, never leaves anything behind, nothing with Reduce Motion.** One curve per thing that moves.
+- Nate chose each one. No turning, and confetti only for a PR. "Day 1" and "Unlocks" keep the Huddle logo on them.
+
 ## Keyboard and scrolling: one mechanism (`lib/visibleViewport.js`)
 
 - `trackVisibleViewport(scrim)` publishes **on that scrim only**. ⚠️ Never on the root or app-wide:

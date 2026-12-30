@@ -5,6 +5,7 @@ import { downloadBodyWeightCsv } from '../../api/bodyWeights';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
+import { useArrival } from '../../hooks/useArrival';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useBodyWeights } from '../../hooks/useBodyWeights';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
@@ -24,6 +25,7 @@ import Skeleton from '../shared/Skeleton';
 import { IconChevronRight, IconScale } from '../shared/icons';
 import ExerciseLine from '../trends/ExerciseLine';
 import WeighInSheet from './WeighInSheet';
+import { CHART_PACE, drawLine } from '../trends/chartMotion';
 
 const FIRST_ROWS = 8;
 
@@ -185,9 +187,10 @@ function WeightChart({ entries, unit, today, action }) {
   const at = found < 0 ? points.length - 1 : found;
   const point = points[at];
   const latest = at === points.length - 1;
+  const ref = useArrival((play, card) => drawLine(play, card, points[0].value), { slower: CHART_PACE });
 
   return (
-    <Card as="section" size="dense" className="body-weight-chart" data-testid="body-weight-chart">
+    <Card ref={ref} as="section" size="dense" className="body-weight-chart" data-testid="body-weight-chart">
       <div className="body-weight-head">
         <div>
           <h2 className="trends-card-title">

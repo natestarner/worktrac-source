@@ -22,6 +22,7 @@ import { PageBody } from './RoutinePage';
 import { CoverLogo, LinkTrouble, PublicPage, ReportSharedLink, SignUpBar, WhatIsHuddle } from './SharedLink';
 import { RoutineUpdateSheet } from './RoutineUpdate';
 import { routinePagePath, ROUTINES_PATH, sharedRoutinePath } from './routineRoutes';
+import { leaveCover } from './addedMotion';
 import { isCopyOf, routineFromShared } from './sharedRoutine';
 import { isTimedRoutine } from '../../utils/timedSteps';
 
@@ -187,7 +188,9 @@ function AddBar({ code, name, hereFor, onAdding }) {
       showToast(result.alreadyHad ? `Already in ${list}` : `Added ${name} to ${list}`);
       // A new account that arrived through this link held its welcome until now (Duet, C): opening
       // the copy leaves this page, which is what lifts the hold (AppShell).
-      if (here) navigate(routinePagePath(result.routine.id), { replace: true, state: result.alreadyHad ? null : { justAdded: true } });
+      if (!here) return;
+      if (!result.alreadyHad) leaveCover();
+      navigate(routinePagePath(result.routine.id), { replace: true, state: result.alreadyHad ? null : { justAdded: true } });
     },
     {
       offlineMessage: 'Adding a routine needs a connection.',

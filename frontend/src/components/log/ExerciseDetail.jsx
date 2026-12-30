@@ -100,6 +100,8 @@ import { formatSetSpaced, formatTarget, sameTarget } from '../../utils/formatSet
 import { openingTarget } from '../../utils/planTargets';
 import { formatStepTarget, setsLabel, targetForNextSet } from '../../utils/timedSteps';
 import CappedSetPills from './CappedSetPills';
+import { openSetRow } from './openSetRow';
+import { setRowKey } from '../../lib/setIdMap';
 import { shortPersonName } from '../../utils/shortPersonName';
 import { withFavorite } from '../../utils/favoriteRows';
 import LastWorkoutNote from './LastWorkoutNote';
@@ -581,8 +583,7 @@ export default function ExerciseDetail({
     );
   }
 
-  // Clears the just-added highlight once its animation has had time to finish, so it
-  // plays once per set logged rather than lingering or replaying on unrelated re-renders.
+  // The just-added stamp is only for the row's first moment, so it goes again once that has passed.
   useEffect(() => {
     if (!justAddedSetId) return;
     const timer = setTimeout(() => setJustAddedSetId(null), 1200);
@@ -681,8 +682,8 @@ export default function ExerciseDetail({
     onSuccess: () => {
       // justAddedSetId is deliberately NOT re-stamped to the server id here. The row keeps its
       // tempId as its React key across the optimistic -> confirmed swap (see `rowKey` in the set
-      // list below), so the stamp onMutate already set still matches and the 1.1s `set-row-new`
-      // flash runs once to completion instead of restarting on a remounted row.
+      // list below), so the stamp onMutate already set still matches and the
+      // row opens once (openSetRow.js) instead of again on a remounted one.
       //
       // The refetch below is kept, though the registered LOG_SET default now writes the real session straight from this
       // response (queryClient.js) so contextSessionId no longer WAITS on this round trip. It stays
@@ -2466,17 +2467,15 @@ export default function ExerciseDetail({
                   // reversed for display only, so index back through the same arithmetic that
                   // produces position rather than reversing the marks too.
                   const prTypes = prMarksForSession[position - 1] || [];
-                  // One identity for the row's whole life. A confirmed row seeded by LOG_SET's
-                  // onSettled carries the tempId its optimistic predecessor was keyed on, so the
-                  // temp -> real swap updates the row in place instead of unmounting it and
-                  // replaying `set-row-new`. Used for the highlight test too, so the animation
-                  // tracks the same row rather than restarting on a new one.
-                  const rowKey = set.tempId ?? set.id;
+                  // One identity for the row's whole life (setIdMap.js): its save and the list
+                  // coming back update it in place, so it opens once (openSetRow.js).
+                  const rowKey = setRowKey(set);
                   const saving = set.optimistic && !editableTempIds.includes(set.id);
                   return (
                     <div
                       key={rowKey}
-                      className={rowKey === justAddedSetId ? 'set-row-new' : undefined}
+                      ref={rowKey === justAddedSetId ? openSetRow : undefined}
+                      className="log-set-row"
                       style={{
                         display: 'flex',
                         alignItems: 'center',

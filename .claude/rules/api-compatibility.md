@@ -75,6 +75,6 @@ users per build over a window. **Run it before any removal**, and say what it sh
 
 `NATIVE_MIN_SUPPORTED_BUILD` (and `NATIVE_APP_STORE_URL`) are Container App env vars in the deploy
 repo, served on `/me` as `client`. Below the minimum, the app shows **a banner, never a gate**
-(`UpdateAppBanner`): nothing is refused, nothing queued is discarded, and the outbox keeps draining
+(`UpdateAppBanner`, which people can close until the next raise): nothing is refused, nothing queued is discarded, and the outbox keeps draining
 across the update because it lives in WebKit storage, which a store update keeps. A hard gate that
 stopped an old build from logging would be the "signed out / blank" outcome `resilience.md` forbids.

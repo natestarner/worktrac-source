@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useKeepPlace } from '../../hooks/useListScroll';
 import { useGallery } from '../../hooks/useGallery';
 import { useSideScroll } from '../../hooks/useSideScroll';
 import HuddleMark from '../shared/HuddleMark';
@@ -7,7 +8,7 @@ import ScrollArrows from '../shared/ScrollArrows';
 import SectionLabel from '../shared/SectionLabel';
 import { programFromShared } from '../programs/sharedProgram';
 import { sharedProgramPath } from '../programs/programRoutes';
-import { ProgramExploreCard, RoutineExploreCard } from './ExploreCard';
+import { ProgramExploreCard, RoutineExploreCard, WaitingCards } from './ExploreCard';
 import { isCopyOf, routineFromShared } from './sharedRoutine';
 import { sharedRoutinePath } from './routineRoutes';
 
@@ -25,9 +26,24 @@ import { sharedRoutinePath } from './routineRoutes';
 // still marked (Duet loop 3, S5).
 //
 // Programs come first, on a shelf of their own; each shelf is named only while there are both.
-export default function ExploreSection({ owned = [], ownedPrograms = [] }) {
-  const { creator, routines, programs = [] } = useGallery();
+//
+// `keep` goes with this page's place in the browser's history, so Back from a card comes to Explore again, where it was.
+export default function ExploreSection({ owned = [], ownedPrograms = [], keep }) {
+  const { creator, routines, programs = [], arriving } = useGallery();
   const navigate = useNavigate();
+  const keepPlace = useKeepPlace();
+  const open = (path) => {
+    keepPlace(keep);
+    navigate(path);
+  };
+  // A refresh on Explore, before this device has read back what it held.
+  if (arriving) {
+    return (
+      <div className="explore-row" data-testid="explore-waiting">
+        <WaitingCards />
+      </div>
+    );
+  }
   if (!creator || (routines.length === 0 && programs.length === 0)) return null;
   const both = routines.length > 0 && programs.length > 0;
   const from = <CreatorLine creator={creator} />;
@@ -45,7 +61,7 @@ export default function ExploreSection({ owned = [], ownedPrograms = [] }) {
               key={shared.code}
               opened={programFromShared(shared)}
               added={ownedPrograms.some((p) => p.shareCode === shared.code || p.sourceShareCode === shared.code) && 'In your programs'}
-              onOpen={() => navigate(sharedProgramPath(shared.code))}
+              onOpen={() => open(sharedProgramPath(shared.code))}
             />
           ))}
         </Shelf>
@@ -57,7 +73,7 @@ export default function ExploreSection({ owned = [], ownedPrograms = [] }) {
               key={shared.code}
               {...routineFromShared(shared)}
               added={owned.some((r) => isCopyOf(r, { code: shared.code, sharedBy: creator.name, name: shared.name })) && 'In your routines'}
-              onOpen={() => navigate(sharedRoutinePath(shared.code))}
+              onOpen={() => open(sharedRoutinePath(shared.code))}
             />
           ))}
         </Shelf>

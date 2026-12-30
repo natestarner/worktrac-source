@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useLiveSession } from '../../hooks/useLiveSession';
+import { useArrival } from '../../hooks/useArrival';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useSessionRecap } from '../../hooks/useSessionRecap';
 import { useWorkoutCard } from '../../hooks/useWorkoutCard';
@@ -19,9 +20,11 @@ import { localeFormat } from '../../utils/datetime';
 import { runElapsedMs, sessionElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
 import { workoutRecords } from '../../utils/workoutHeadline';
 import { nthTimeOf, ordinal } from '../../utils/routineRuns';
+import { usePlayPeople } from '../timed/playPeople';
 import ProgramFinishedCard, { useProgramFinish } from '../programs/ProgramFinishedCard';
 import { usedRoutine } from '../routines/workoutDraft';
 import lockupOnDark from '../../assets/huddle-lockup-horizontal-ondark.svg';
+import { FINISH_PACE, buildCard, dealCards, fileAway } from './finishMotion';
 import AddPersonModal from './AddPersonModal';
 import Button from './Button';
 import HuddleMark from './HuddleMark';
@@ -132,9 +135,11 @@ function Headline({ text, emphasis }) {
 // index.css; the --brand-card-* tokens). The same object in light and dark mode, like the
 // home-screen icon it matches. The mark in its corner is HuddleMark, never a third copy of the
 // geometry (frontend-core.md), with its hairline pinned off: the ground is dark in both themes.
-function WorkoutCard({ personName, date, tiles, headline }) {
+// `arrives`: its numbers count in as it comes up (finishMotion.js).
+function WorkoutCard({ personName, date, tiles, headline, arrives = false }) {
+  const ref = useArrival(buildCard, { slower: FINISH_PACE, on: arrives });
   return (
-    <div className="brand-card" style={{ marginBottom: 'var(--space-5)' }}>
+    <div ref={ref} className="brand-card" style={{ marginBottom: 'var(--space-5)' }}>
       <HuddleMark size={112} hairline="transparent" className="brand-card__mark" />
       <div className="brand-card__top">
         <img src={lockupOnDark} alt="Huddle" className="brand-card__lockup" />
@@ -255,10 +260,14 @@ function OtherRoutineCard({ facts, personName, date, canEndWorkout }) {
 // One page per person, side by side in a scroll-snap strip: a swipe is the browser's own
 // scrolling (the "Last time" card's pager, index.css). The dots under it page by tap and say
 // whose card is up. Off-page cards are inert, so a screen reader and the keyboard see one.
-function PersonPager({ names, children }) {
+//
+// The cards are dealt out as the sheet comes up (finishMotion.js); `ids` says whose each page is.
+function PersonPager({ ids, names, children }) {
   const pages = [children].flat(2).filter(Boolean);
   const [index, setIndex] = useState(0);
   const strip = useRef(null);
+  const personOf = usePlayPeople();
+  const pager = useArrival((play, el) => dealCards(play, el, ids.map(personOf)), { slower: FINISH_PACE });
   if (pages.length < 2) return pages[0] ?? null;
   function onScroll(e) {
     const el = e.currentTarget;
@@ -271,7 +280,7 @@ function PersonPager({ names, children }) {
     el?.scrollTo?.({ left: i * el.clientWidth, behavior: 'smooth' });
   }
   return (
-    <div className="end-sheet-pager">
+    <div ref={pager} className="end-sheet-pager">
       <div ref={strip} className="summary-card-pager" onScroll={onScroll}>
         {pages.map((page, i) => (
           <div
@@ -336,6 +345,8 @@ export default function EndWorkoutSheet({
   // null: the sheet is asking.
   const [done, setDone] = useState(ended);
   const [addingPerson, setAddingPerson] = useState(false);
+  // What the sheet shows, for the card that flies into History on the End (finishMotion.js).
+  const content = useRef(null);
   // The moment the sheet opened: the card's date, and the "now" its headline is judged against.
   const [openedAt] = useState(() => Date.now());
   // The workout's card, live while it asks (hooks/useWorkoutCard.js).
@@ -391,8 +402,12 @@ export default function EndWorkoutSheet({
     const staysOpen = hadSets && askForPerson && !saveAs;
     // staysOpen: the card follows, so SessionBar adds no toast ("Workout done" is the confirmation).
     onEnded({ hadSets, staysOpen });
-    if (staysOpen) setDone({ ...captured, reviewDue });
-    else onClose(saveAs ? { reviewDue, saveAs } : { reviewDue });
+    if (staysOpen) {
+      setDone({ ...captured, reviewDue });
+      return;
+    }
+    if (!saveAs) fileAway(content.current);
+    onClose(saveAs ? { reviewDue, saveAs } : { reviewDue });
   }
 
   // One person's End, the same for the person on screen and anyone ending with them.
@@ -401,8 +416,11 @@ export default function EndWorkoutSheet({
   }
 
 
-  // Every way out after the End.
-  const close = () => onClose({ reviewDue: done?.reviewDue ?? false });
+  // Every way out after the End. The card files itself away, except when the add-person dialog has replaced it.
+  const close = () => {
+    fileAway(content.current);
+    onClose({ reviewDue: done?.reviewDue ?? false });
+  };
 
   function justMe() {
     declineHouseholdAsk(account?.id);
@@ -423,11 +441,13 @@ export default function EndWorkoutSheet({
       : { tiles, headline };
   const finishedProgram = done ? done.programFinish : programFinish;
   const card = done ?? asking;
+  // It counts in when the sheet opens, never again on "Workout done"; a family's cards are dealt out instead.
+  const arrives = (!done || done === ended) && others.length === 0;
   const cardFor = ({ tiles, headline }) =>
     finishedProgram ? (
-      <ProgramFinishedCard result={finishedProgram} />
+      <ProgramFinishedCard result={finishedProgram} arrives={arrives} />
     ) : (
-      <WorkoutCard personName={personName} date={today} tiles={tiles} headline={headline} />
+      <WorkoutCard personName={personName} date={today} tiles={tiles} headline={headline} arrives={arrives} />
     );
   const title = done
     ? 'Workout done'
@@ -447,126 +467,128 @@ export default function EndWorkoutSheet({
       align={compact ? 'bottom' : 'center'}
       width={compact ? SHEET_MAX_WIDTH : DIALOG_WIDTH}
     >
-      {routine && !done && (
-        <>
-          {!finished && (
-            <p
-              style={{
-                margin: '0 0 var(--space-3)',
-                fontSize: 'var(--text-sm)',
-                fontWeight: 'var(--weight-semibold)',
-                color: 'var(--color-muted)',
-              }}
-            >
-              {routineStatus}
-            </p>
-          )}
-          <PersonPager names={[personName, ...others.map((o) => nameOf(o.personId))]}>
-            <>
-              {card?.tiles && cardFor(card)}
-              <RoutineRecords records={records} />
-            </>
-            {others.map((o) => (
-              <OtherRoutineCard
-                key={o.personId}
-                facts={o}
-                personName={nameOf(o.personId)}
-                date={today}
-                canEndWorkout={canEndWorkout}
-              />
-            ))}
-          </PersonPager>
-        </>
-      )}
+      <div ref={content}>
+        {routine && !done && (
+          <>
+            {!finished && (
+              <p
+                style={{
+                  margin: '0 0 var(--space-3)',
+                  fontSize: 'var(--text-sm)',
+                  fontWeight: 'var(--weight-semibold)',
+                  color: 'var(--color-muted)',
+                }}
+              >
+                {routineStatus}
+              </p>
+            )}
+            <PersonPager ids={[personId, ...others.map((o) => o.personId)]} names={[personName, ...others.map((o) => nameOf(o.personId))]}>
+              <>
+                {card?.tiles && cardFor(card)}
+                <RoutineRecords records={records} />
+              </>
+              {others.map((o) => (
+                <OtherRoutineCard
+                  key={o.personId}
+                  facts={o}
+                  personName={nameOf(o.personId)}
+                  date={today}
+                  canEndWorkout={canEndWorkout}
+                />
+              ))}
+            </PersonPager>
+          </>
+        )}
 
-      {(done || !routine) && card?.tiles && cardFor(card)}
+        {(done || !routine) && card?.tiles && cardFor(card)}
 
-      {done && !askingForPerson ? (
-        <Button variant="primary" size="lg" onClick={close} style={{ width: '100%' }}>
-          Done
-        </Button>
-      ) : finished && !done ? (
-        <>
-          <p style={{ margin: '0 0 var(--space-5)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
-            {routine.gaps ? `${routine.gaps} ` : ''}
-            {alsoEnds.length > 0
-              ? `To leave the workouts for ${listNames([personId, ...alsoEnds], people)} open, tap Keep logging.`
-              : `${routine.name} is finished. To add more sets, tap Keep logging.`}
-          </p>
-          {/* The two fit the card at its 380px with a slimmer inset, and stack where a phone is narrower
-              still: at the full one, End workout ran past the card's edge. */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-            <Button variant="quiet" size="lg" onClick={onEndRoutineOnly} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
-              Keep logging
-            </Button>
-            <ReadOnlyWrap personId={personId}>
-              <Button variant="primary" size="lg" onClick={() => handleEnd()} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
-                {alsoEnds.length > 0 ? 'End workouts' : 'End workout'}
-              </Button>
-            </ReadOnlyWrap>
-          </div>
-        </>
-      ) : routine && !done ? (
-        <>
-          {canEndWorkout && (
+        {done && !askingForPerson ? (
+          <Button variant="primary" size="lg" onClick={close} style={{ width: '100%' }}>
+            Done
+          </Button>
+        ) : finished && !done ? (
+          <>
             <p style={{ margin: '0 0 var(--space-5)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
+              {routine.gaps ? `${routine.gaps} ` : ''}
               {alsoEnds.length > 0
-                ? `The workouts for ${listNames([personId, ...alsoEnds], people)} keep going until you end them.`
-                : 'Your workout keeps going until you end it.'}
+                ? `To leave the workouts for ${listNames([personId, ...alsoEnds], people)} open, tap Keep logging.`
+                : `${routine.name} is finished. To add more sets, tap Keep logging.`}
             </p>
-          )}
-          <RoutineActions
-            personId={personId}
-            canEndWorkout={canEndWorkout}
-            everyone={alsoEnds.length > 0}
-            onEndBoth={() => handleEnd()}
-            onEndRoutineOnly={onEndRoutineOnly}
-            onBack={routine.saved ? null : onCancel}
-          />
-        </>
-      ) : askingForPerson ? (
-        <div>
-          <p style={{ margin: '0 0 var(--space-1)', fontSize: 'var(--text-md)', fontWeight: 'var(--weight-semibold)' }}>
-            Who else trains with you?
-          </p>
-          <p style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
-            Add them to your {vocab.account}. Everyone’s numbers stay separate.
-          </p>
-          {/* The question's two answers, side by side; either one closes the sheet. "Just me" is
-              not offline-gated: it writes only to this device. */}
-          <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-            <OfflineDisabledWrap explain message="Adding a person needs a connection.">
-              <Button variant="primary" size="lg" onClick={() => setAddingPerson(true)} style={{ flex: 1 }}>
-                Add a person
+            {/* The two fit the card at its 380px with a slimmer inset, and stack where a phone is narrower
+                still: at the full one, End workout ran past the card's edge. */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+              <Button variant="quiet" size="lg" onClick={onEndRoutineOnly} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
+                Keep logging
               </Button>
-            </OfflineDisabledWrap>
-            <Button variant="secondary" size="lg" onClick={justMe} style={{ flex: 1 }}>
-              Just me
-            </Button>
+              <ReadOnlyWrap personId={personId}>
+                <Button variant="primary" size="lg" onClick={() => handleEnd()} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
+                  {alsoEnds.length > 0 ? 'End workouts' : 'End workout'}
+                </Button>
+              </ReadOnlyWrap>
+            </div>
+          </>
+        ) : routine && !done ? (
+          <>
+            {canEndWorkout && (
+              <p style={{ margin: '0 0 var(--space-5)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
+                {alsoEnds.length > 0
+                  ? `The workouts for ${listNames([personId, ...alsoEnds], people)} keep going until you end them.`
+                  : 'Your workout keeps going until you end it.'}
+              </p>
+            )}
+            <RoutineActions
+              personId={personId}
+              canEndWorkout={canEndWorkout}
+              everyone={alsoEnds.length > 0}
+              onEndBoth={() => handleEnd()}
+              onEndRoutineOnly={onEndRoutineOnly}
+              onBack={routine.saved ? null : onCancel}
+            />
+          </>
+        ) : askingForPerson ? (
+          <div>
+            <p style={{ margin: '0 0 var(--space-1)', fontSize: 'var(--text-md)', fontWeight: 'var(--weight-semibold)' }}>
+              Who else trains with you?
+            </p>
+            <p style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
+              Add them to your {vocab.account}. Everyone’s numbers stay separate.
+            </p>
+            {/* The question's two answers, side by side; either one closes the sheet. "Just me" is
+                not offline-gated: it writes only to this device. */}
+            <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+              <OfflineDisabledWrap explain message="Adding a person needs a connection.">
+                <Button variant="primary" size="lg" onClick={() => setAddingPerson(true)} style={{ flex: 1 }}>
+                  Add a person
+                </Button>
+              </OfflineDisabledWrap>
+              <Button variant="secondary" size="lg" onClick={justMe} style={{ flex: 1 }}>
+                Just me
+              </Button>
+            </div>
           </div>
-        </div>
-      ) : (
-        <>
-          <p style={{ margin: '0 0 var(--space-5)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
-            You can keep going any time. Logging another set later will simply start a new workout.
-          </p>
-          {/* The slimmer inset for the reason above: End workout ran past the card's edge at 320px. */}
-          <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-            <Button variant="quiet" size="lg" onClick={onCancel} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
-              Cancel
-            </Button>
-            <Button variant="primary" size="lg" onClick={() => handleEnd()} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
-              End workout
-            </Button>
-          </div>
-          {canSaveAsRoutine && (
-            <Button variant="secondary" fullWidth onClick={() => handleEnd({ saveAs: entries })} style={{ marginTop: 'var(--space-2)' }}>
-              <IconClipboardList size={18} color="var(--color-accent-text)" />
-              End and save as a routine
-            </Button>
-          )}
-        </>
-      )}
+        ) : (
+          <>
+            <p style={{ margin: '0 0 var(--space-5)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
+              You can keep going any time. Logging another set later will simply start a new workout.
+            </p>
+            {/* The slimmer inset for the reason above: End workout ran past the card's edge at 320px. */}
+            <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+              <Button variant="quiet" size="lg" onClick={onCancel} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
+                Cancel
+              </Button>
+              <Button variant="primary" size="lg" onClick={() => handleEnd()} style={{ flex: 1, paddingInline: 'var(--space-3)' }}>
+                End workout
+              </Button>
+            </div>
+            {canSaveAsRoutine && (
+              <Button variant="secondary" fullWidth onClick={() => handleEnd({ saveAs: entries })} style={{ marginTop: 'var(--space-2)' }}>
+                <IconClipboardList size={18} color="var(--color-accent-text)" />
+                End and save as a routine
+              </Button>
+            )}
+          </>
+        )}
+      </div>
     </Modal>
   );
 }
