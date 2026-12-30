@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { forEachConnectivityMode } from './support/parity';
 import { call, signedIn } from './support/programs';
+import { closeNumbers, finishRoutine, numbersPage, openNumbers } from './support/timed';
 
 // A timed routine remembers the weight typed in its review, and offers a little more when it was easy or when they
 // lift heavier outside it. Both are one queued write (RAISE_TARGET), and the routine on this device shows it at once,
@@ -56,7 +57,8 @@ forEachConnectivityMode<{ personId: number }>('a timed routine opens at the weig
     await page.waitForTimeout(6_000); // past the first five seconds: a step left sooner counts as skipped
     await player.getByRole('button', { name: 'End', exact: true }).click();
     await page.getByRole('dialog', { name: `End ${NAME}?` }).getByRole('button', { name: 'End' }).click();
-    const review = page.getByRole('region', { name: 'Routine review' });
+    await openNumbers(page);
+    const review = numbersPage(page);
     await review.getByRole('button', { name: new RegExp(`^${BENCH}`) }).click();
     const sheet = page.getByRole('dialog', { name: BENCH });
     await sheet.getByLabel('Weight', { exact: false }).first().fill('100');
@@ -66,10 +68,8 @@ forEachConnectivityMode<{ personId: number }>('a timed routine opens at the weig
     await expect(review.getByText(/^You did 150 lb × 12 on /)).toBeVisible();
     await review.getByRole('button', { name: `${BENCH}: try 102.5 lb next time` }).click();
     await expect(review.getByText('102.5 lb next time')).toBeVisible();
-    await review.getByRole('button', { name: 'Save', exact: true }).click();
-    await page.getByRole('dialog', { name: 'End this workout?' }).getByRole('button', { name: 'End workout' }).click();
-    await page.getByRole('dialog', { name: 'Workout done' }).getByRole('button', { name: 'Just me' }).click();
-    await page.keyboard.press('Escape');
+    await closeNumbers(page);
+    await finishRoutine(page);
   },
 
   // Mode-independent: this IS the parity claim. The weight is there to pick up, with no reps planned.

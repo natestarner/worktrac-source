@@ -2,9 +2,10 @@ import { expect, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
 import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
+import { closeNumbers, finishRoutine, numbersPage, openNumbers } from './support/timed';
 
 // Saving a timed routine's review (phase 5). The review waits on the device (the Log tab says so),
-// and Save is the ordinary durable log path: one queued set per ticked step, at the time its step
+// and Done is the ordinary durable log path: one queued set per ticked step, at the time its step
 // ended, then Routine complete -- the routine's end question. Nothing in it asks the network, so it
 // is the same with no signal as online, and the set reaches History once the outbox drains.
 //
@@ -19,10 +20,6 @@ async function openTab(page: Page, name: string, url: RegExp) {
     await page.getByLabel('Sections').getByRole('link', { name }).click();
     await expect(page).toHaveURL(url, { timeout: 2000 });
   }).toPass({ timeout: 15000 });
-}
-
-function review(page: Page) {
-  return page.getByRole('region', { name: 'Routine review' });
 }
 
 forEachConnectivityMode<void>('a timed routine review waits on the Log tab and saves as sets, in every mode', {
@@ -55,8 +52,9 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
     await page.getByRole('dialog', { name: `End ${NAME}?` }).getByRole('button', { name: 'End' }).click();
 
     // It waits, the hold with the time it ran. Minimizing leaves it on the device.
-    await expect(review(page).getByRole('button', { name: /^Plank, \d+:\d\d\. Edit$/ })).toBeVisible();
-    await review(page).getByRole('button', { name: 'Minimize player' }).click();
+    await openNumbers(page);
+    await expect(numbersPage(page).getByRole('button', { name: /^Plank, \d+:\d\d\. Edit$/ })).toBeVisible();
+    await numbersPage(page).getByRole('button', { name: 'Minimize player' }).click();
     await openTab(page, 'Log', /\/app\/log$/);
     const banner = page.getByRole('region', { name: 'Routine to review' });
     await expect(banner.getByText(/^Unsaved routine from /)).toBeVisible();
@@ -65,30 +63,28 @@ forEachConnectivityMode<void>('a timed routine review waits on the Log tab and s
     // Each line opens its sheet, where a skipped one can be turned back on. Nobody knows the bench's
     // numbers: marked, never required. The reps typed, the weight left empty.
     const sheet = (name: string) => page.getByRole('dialog', { name });
-    await review(page).getByRole('button', { name: 'Barbell Bench Press, Skipped. Edit' }).click();
+    await numbersPage(page).getByRole('button', { name: 'Barbell Bench Press, Skipped. Edit' }).click();
     const bench = sheet('Barbell Bench Press');
     await bench.getByRole('button', { name: 'Save this after all' }).click();
     await expect(bench.getByText('Fill in what you know. A blank saves as not recorded.', { exact: true })).toBeVisible();
     await bench.getByLabel('Reps', { exact: true }).fill('8');
     await bench.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(
-      review(page).getByRole('button', { name: 'Barbell Bench Press, missing lb × 8, no weight yet. Add' }),
+      numbersPage(page).getByRole('button', { name: 'Barbell Bench Press, missing lb × 8, no weight yet. Add' }),
     ).toBeVisible();
-    await expect(review(page).getByText('Blanks are fine to leave', { exact: true })).toBeVisible();
+    await expect(numbersPage(page).getByText('Blanks are fine to leave', { exact: true })).toBeVisible();
 
-    // Save always saves: the weight goes in as not recorded.
-    await review(page).getByRole('button', { name: 'Save', exact: true }).click();
+    // Done always saves: the weight goes in as not recorded.
+    await closeNumbers(page);
+    await finishRoutine(page);
   },
 
   // Mode-independent: this IS the parity claim.
   async assert(page) {
     await expect(page).toHaveURL(/\/app\/log$/);
-    const done = page.getByRole('dialog', { name: 'End this workout?' });
-    await done.getByRole('button', { name: 'End workout' }).click();
-    // A household of one is asked who else trains (EndWorkoutSheet): the workout's card was shown.
-    const workoutDone = page.getByRole('dialog', { name: 'Workout done' });
-    await workoutDone.getByRole('button', { name: 'Just me' }).click();
-    await expect(workoutDone).toHaveCount(0);
+    // The one page was the end of it: nothing more is asked, and the workout is over.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'End workout' })).toHaveCount(0);
     // Saved or discarded, the review no longer waits.
     await expect(page.getByRole('region', { name: 'Routine to review' })).toHaveCount(0);
   },

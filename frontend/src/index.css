@@ -5204,6 +5204,7 @@ button.search-trigger:active {
 }
 
 .auth-welcome-line {
+  text-wrap: balance;
   margin: 0 0 var(--space-5);
   color: var(--color-text);
   font-size: var(--text-lg);

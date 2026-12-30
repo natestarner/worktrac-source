@@ -11,7 +11,8 @@ import { forEachConnectivityMode } from './support/parity';
 const MORE_HEADING = 'Try one of these';
 
 // In order, by name. These are LIBRARY names, matched against the real seeded library here and
-// nowhere else, so a migration that renames one fails this spec rather than quietly showing four.
+// nowhere else, so a migration that renames one fails this spec rather than quietly showing four. (The empty PRs
+// page's six are these and 'Barbell Back Squat', all counted in the last test here.)
 const STARTERS = ['Push-up', 'Air Squat', 'Plank', 'Dumbbell Row', 'Barbell Bench Press'];
 
 function starterRow(page: Page, name: string) {
@@ -131,4 +132,12 @@ forEachConnectivityMode<void>('a new person is offered the same five starters', 
     await backToPicker(page);
     await expectAllStarters(page);
   },
+});
+
+test('the empty PRs page has all six', async ({ page, request }) => {
+  await registerHousehold(page, request, 'Sam');
+  await page.getByRole('link', { name: 'PRs' }).click();
+  await expect(page.locator('.first-pick li')).toHaveText([
+    'Push-up', 'Air Squat', 'Dumbbell Row', 'Barbell Bench Press', 'Plank', 'Barbell Back Squat',
+  ]);
 });

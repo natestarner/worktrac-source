@@ -405,9 +405,9 @@ export default function HelpTab() {
           While you have no routine yet, the top of the page suggests workouts instead. From the day
           after your last workout, the first card is that workout: tap it to look it over, then{' '}
           <T>Start</T> saves it to your routines and begins it (saving needs a connection), or{' '}
-          <T>Edit</T> to change it first. After it come Huddle&rsquo;s ready-made workouts, when there
-          are some; they&rsquo;re also under <T>Explore</T> on the <T>Routines</T> tab. The &times; puts
-          the suggestions away.
+          <T>Edit</T> to change it first. After it come Huddle&rsquo;s ready-made workouts and a program of a
+          few weeks, when there are some; they&rsquo;re also under <T>Explore</T> on the <T>Routines</T> tab. Tap one to
+          look it over, then <T>Start</T>. The &times; puts the suggestions away.
         </p>
         <p>
           Before you&rsquo;ve starred or logged anything, the page also offers a
@@ -932,8 +932,9 @@ export default function HelpTab() {
         <p>
           Someone without Huddle taps <T>Add this routine</T>, which signs them up and brings them back
           to it (someone who already has Huddle taps <T>Sign in</T> under it); then{' '}
-          <T>Add to routines</T> makes their own copy (with more people in the account it says whose, like{' '}
-          <T>Add to Sam&rsquo;s routines</T>; pick someone else at the top to add it for them), marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
+          <T>Start</T> makes their own copy and begins it, and <T>Add it for later</T> only makes the copy (with more people
+          in the account it says whose, like <T>Add to Sam&rsquo;s routines</T>; pick someone else at the top to add it
+          for them). It is marked &ldquo;From&nbsp;&hellip; &middot; your copy&rdquo;. Exercises they already have
           are used as they are, and any they don&rsquo;t are added for them, with the picture, muscles and how-to
           video you gave them. Their copy is theirs to
           change; what they log is theirs too, and you never see it. Adding the same link again opens the
@@ -964,7 +965,8 @@ export default function HelpTab() {
           When Huddle has routines to suggest, the <T>Routines</T> tab has a switch at the top:{' '}
           <T>My routines</T> and <T>Explore</T>. It opens on Explore while you have no routines of
           your own, and on My routines once you do. Tap one to see every step, then{' '}
-          <T>Add to routines</T> to make it your own, exactly like a shared link. Right after adding it, tap{' '}
+          <T>Start</T> to begin it (it is saved to your routines too) or <T>Add it for later</T>, exactly like a shared
+          link. Right after adding it for later, tap{' '}
           <T>Share with family</T> on its page to put it on everyone&rsquo;s list; later that is the Family switch in{' '}
           <T>Edit</T>. One you&rsquo;ve already added says <strong>In your routines</strong>. Explore shows as this device last saw it when
           there&rsquo;s no signal; adding one needs a connection.
@@ -1085,8 +1087,8 @@ export default function HelpTab() {
             &ldquo;Circuit 1 &middot; Round 2 of 3&rdquo;. Tap it to see the whole routine; it&rsquo;s there to read, so use{' '}
             <T>Skip</T> or <T>Back</T> to move. When the workout repeats, each picture there counts the rounds
             you&rsquo;ve done, then gets a check. Between rounds you rest for the time you set, or, set to Until
-            ready, until you tap <T>Ready? Start</T>. When the last step ends you get a moment to celebrate, then{' '}
-            <T>Review and save</T>.
+            ready, until you tap <T>Ready? Start</T>. When the last step ends you see your workout&rsquo;s card, with <T>Done</T>{' '}
+            to save it.
           </p>
           <p>
             On a family routine one clock runs for everyone, with a line for each person and their own target
@@ -1109,14 +1111,14 @@ export default function HelpTab() {
             notifications), otherwise an email. Tapping it opens the player on their phone, in step with yours.
             Someone who wasn&rsquo;t invited can tap <T>Join</T> on the routine in their <T>Routines</T> list,
             or at the top of the <T>Log</T> page, while it&rsquo;s running. Whoever started it controls it: the other phones show &ldquo;Dad controls
-            this routine&rdquo; and have one button, <T>Leave</T>, which takes you to your own review. Until you
-            save, <T>Back to the routine</T> on that review (or the invitation again) rejoins it; the steps you
+            this routine&rdquo; and have one button, <T>Leave</T>, which takes you to your own last page. Until you
+            save, <T>Back to the routine</T> on that page (or the invitation again) rejoins it; the steps you
             missed count as skipped. Each person logs and saves their own sets on their own phone.
           </p>
           <p>
             The starter&rsquo;s phone shows everyone invited and where they are (&ldquo;Invited, not here
             yet&rdquo;, &ldquo;On Sam&rsquo;s phone · Step 3 of 5&rdquo;, &ldquo;Left · Step 4 of 5&rdquo;, &ldquo;Not
-            connected&rdquo;), and its review leaves them to review and save on their own. Following needs a
+            connected&rdquo;), and its last page leaves them to save on their own. Following needs a
             connection: a phone that loses it keeps time on its own, says it can&rsquo;t reach the starter&rsquo;s
             phone, and catches up when it&rsquo;s back. If the starter&rsquo;s phone goes quiet for a minute the
             others can tap <T>Continue on your own</T>, and the starter&rsquo;s phone then shows &ldquo;On their
@@ -1175,16 +1177,23 @@ export default function HelpTab() {
           ) : null}
           <p>
             Starting a timed routine also starts your workout (or joins the one you have open). Nothing is
-            logged while it plays: when it ends, the player shows a <strong>review</strong>. Each exercise is
+            logged while it plays: when it ends, the player shows your workout&rsquo;s card (one for each of you together; swipe
+            between them). <T>Done</T> saves it and ends the workout, for everyone who did it. <T>Keep logging</T> saves
+            it and leaves the workout open, and <T>Discard</T> saves nothing.
+          </p>
+          <p>
+            To put in the reps you counted, tap <T>Log reps</T>. With reps already there, it says{' '}
+            <T>Review</T>. Where a number is missing, <T>Add weights</T> or <T>Log reps</T> comes first, in Done&rsquo;s
+            place. Each exercise there is
             one line with its rounds together, starting from the time each round actually took and the weight
             and reps from your own targets in the routine (nothing else is filled in); a skipped round shows a dash (a
             Countdown you skipped, or any step left in its first 5 seconds, counts as skipped). Tap a line to change it: the weight
             (or one for each round, with <T>Different weight each round</T>), each round&rsquo;s reps or time, which rounds you did, or not to save it at all. If you did another exercise, tap <T>Swap</T> in there and
             say which, for every round or just some, and turn on <T>Keep for next time</T> to do it from now on. Together, each
-            person has a tab. Where nobody counted reps, the line shows the time instead, and <T>Add reps</T> is there if
+            person has a tab. Where nobody counted reps, the line shows the time instead, and <T>Log reps</T> is there if
             you did. A weight nobody knows is an empty box with <strong>Add</strong> beside it; type it in if you know it,
             or leave it: it still saves as done, with that number not recorded. Tap{' '}
-            <T>Save</T> (<T>Save all</T> together) to save everyone&rsquo;s. A set you logged on the Log page
+            <T>Done</T> to go back to the card. A set you logged on the Log page
             during the routine shows as saved and is never logged twice.
           </p>
           <p>
@@ -1198,10 +1207,9 @@ export default function HelpTab() {
             Every step saves its time. A set with no weight or no reps recorded still counts as a set and a
             workout, but not toward records or volume. A hold&rsquo;s time can be changed before saving: a Countdown you leave
             as it is counts as held for all of it, longest time included.
-            End a routine before doing any of it and it just ends, with no review.
-            Saving then asks how to end the routine, like any other; on a family routine, ending the workout
-            ends everyone&rsquo;s. Minimizing the review keeps it on this device, with an &ldquo;Unsaved routine from 6:10 PM&rdquo; card on the Log page until you review
-            it; it&rsquo;s never saved without you, and only one waits at a time. A routine saved days later
+            End a routine before doing any of it and it just ends, with nothing to save. Minimizing its last page
+            keeps it on this device, with an &ldquo;Unsaved routine from 6:10 PM&rdquo; card on the Log page until you
+            save it; it&rsquo;s never saved without you, and only one waits at a time. A routine saved days later
             goes into the workout it was done in, never today&rsquo;s. Starting, playing and saving a routine
             all work offline; making or changing one needs a connection. <ChipGo />
           </p>

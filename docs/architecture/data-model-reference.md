@@ -1043,9 +1043,8 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
   nothing (`RoutineRunService#attach`; Duet run, Dec 8: it renamed that morning's workout).
 - **The client must never promote that answer to the live workout.** `LOG_SET`'s and
   `START_WORKOUT`'s `onSettled` write `liveSession` only for a session with `endedAt == null` that
-  `isSessionEnded` doesn't name (`reviewSave.test.js`, red without either guard). The review then
-  shows the routine's end sheet only when the run is in the person's open workout
-  (`TimedReview#runInLiveWorkout`), else a "Routine saved to History." toast.
+  `isSessionEnded` doesn't name (`reviewSave.test.js`, red without either guard). Done then ends the
+  workout only of somebody whose open workout holds the run (`useRunReview.js#runInLiveWorkout`).
 - **Starting a timed routine starts the workout** (`POST /people/{id}/sessions/live/start`, the
   durable `START_WORKOUT` write from `TimedPlayContext#start`): it opens or joins the live workout and
   ties the run to it. An already open workout is joined, never replaced.
@@ -1075,10 +1074,10 @@ steps in routines", Phase 5. Narrative: `docs/architecture/data-model.md`.
 - **An unknown number is MARKED, never required (the review hand-off, Nate, Dec 11).** Save always
   saves: a round left with no weight saves weight 0 + `weightNotRecorded`, with no reps reps 0 +
   `repsNotRecorded` (`timedReview.js#rowSet`). Never a plain 0 for an unknown (a failed set, or
-  bodyweight), and never a gate on Save.
+  bodyweight), and never a gate: a missing weight is asked for once ("Add weights"), then Done saves.
 - **Reps alone are not a gap (Nate, 2026-12-29).** A family's 30-second circuit has no rep targets, so its review was 24
   empty boxes, a count by every name, and "12 lines were saved without all their numbers" on the end card, though the
-  timer had saved every round's time. Such a line now shows those times ("35 lb · 0:30, 0:30") with a quiet "Add reps"
+  timer had saved every round's time. Such a line now shows those times ("35 lb · 0:30, 0:30") with a quiet "Log reps"
   (`lineTakesReps`), and no count, sentence or status mentions it. A weight nobody knows keeps its empty box and "Add", and
   so does a round turned on by hand, which has no time either.
 - **Each review write is keyed `review-<runKey>-<step>`** (idempotency key and tempId), so a second
