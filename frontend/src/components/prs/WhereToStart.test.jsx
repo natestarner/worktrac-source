@@ -12,7 +12,7 @@ function Where() {
   const { pathname, state } = useLocation();
   return <output>{`${pathname} ${JSON.stringify(state)}`}</output>;
 }
-const open = (name = null, trained = false) => render(<MemoryRouter initialEntries={['/app/prs']}><WhereToStart name={name} trained={trained} /><Where /></MemoryRouter>);
+const open = (props) => render(<MemoryRouter initialEntries={['/app/prs']}><WhereToStart name={null} {...props} /><Where /></MemoryRouter>);
 const where = () => screen.getByRole('status').textContent;
 
 // Nate, 2026-12-30: "C. Pick your first one".
@@ -36,14 +36,14 @@ describe('WhereToStart', () => {
   });
 
   it('names the person when there are several', () => {
-    open('Theo');
+    open({ name: 'Theo' });
     expect(screen.getByRole('heading', { name: 'Where will Theo start?' })).toBeInTheDocument();
   });
 
-  it('never calls it a start for somebody who has worked out', () => {
-    open(null, true);
-    expect(screen.getByRole('heading', { name: 'Set your first PR' })).toBeInTheDocument();
-    expect(screen.queryByText(/first set|start/)).toBeNull();
+  it('doesn’t ask where to start somebody who has trained without a record', () => {
+    open({ trained: true });
+    expect(screen.getByRole('heading', { name: 'Your first PR' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(6);
   });
 
   it('has one button to Log while this device holds no exercises', () => {

@@ -12,6 +12,7 @@ import {
   setHoldSeconds,
   startNewRoutine,
 } from './support/exercises';
+import { closeNumbers, finishRoutine, numbersPage, openNumbers } from './support/timed';
 
 // Every box a number goes in, and the one promise they all make: what is saved is what the box shows
 // (Nate, 2026-12-26: "how is it possible that a set can be saved with the wrong numbers?"). Real keystrokes
@@ -228,7 +229,8 @@ test.describe('What a number box shows is what is saved', () => {
     await player.getByRole('button', { name: 'Done, continue to Barbell Bench Press' }).click();
     await player.getByRole('button', { name: 'End', exact: true }).click();
     await page.getByRole('dialog', { name: 'End Zorp Boxes?' }).getByRole('button', { name: 'End' }).click();
-    const review = page.getByRole('region', { name: 'Routine review' });
+    await openNumbers(page);
+    const review = numbersPage(page);
     await review.getByRole('button', { name: /^Barbell Bench Press, Skipped/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Barbell Bench Press' });
     await sheet.getByRole('button', { name: 'Save this after all' }).click();
@@ -237,9 +239,10 @@ test.describe('What a number box shows is what is saved', () => {
     await type(boxes.reps, '6');
     const screen = { weight: await shown(boxes.weight), reps: await shown(boxes.reps) };
     await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await closeNumbers(page);
     // The push-ups are saved too: the request that counts is the bench's.
     const saved = page.waitForRequest((r) => /\/live-sets$/.test(r.url()) && r.postDataJSON()?.weight === screen.weight);
-    await review.getByRole('button', { name: 'Save', exact: true }).click();
+    await finishRoutine(page);
     expect((await saved).postDataJSON()).toMatchObject(screen);
   });
 

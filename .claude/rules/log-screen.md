@@ -129,7 +129,7 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
   "End routine only" leaves the open exercise alone.
 - **Every exercise done (`finished`): it is the workout's own sheet instead** (Nate, 2026-12-26: the
   routine's was "the wrong card"): "End this workout?", its card and headline, "Keep logging" (ends
-  the routine only) and "End workout". A timed review's save follows the same rule.
+  the routine only) and "End workout". A timed routine never opens this sheet: it has its own page (`timed-player.md`).
 - That sheet always shows the WHOLE workout's card, its records (`workoutHeadline.js#workoutRecords`)
   and no steps card, so nothing follows it but a toast ("Workout done" only asks the household
   question). Two ending sheets in a row is what Nate rejected, twice.

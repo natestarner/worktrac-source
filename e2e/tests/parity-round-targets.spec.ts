@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
 import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
+import { closeNumbers, finishRoutine, numbersPage, openNumbers } from './support/timed';
 
 // A different weight and reps each round of a timed routine (V176): planned behind one switch in the
 // builder, shown round by round by the player, filled in by the review. Playing and reviewing read only
@@ -24,7 +25,6 @@ async function openTab(page: Page, name: string, url: RegExp) {
 }
 
 const player = (page: Page) => page.getByRole('region', { name: 'Routine player' });
-const review = (page: Page) => page.getByRole('region', { name: 'Routine review' });
 
 forEachConnectivityMode<void>('each set shows and reviews its own planned numbers, in every mode', {
   // Six serial writes (the start, three sets, the run's end, the workout's end), each followed by a
@@ -80,14 +80,12 @@ forEachConnectivityMode<void>('each set shows and reviews its own planned number
       await expect(player(page).getByText(`${weight} lb × ${reps}`).first()).toBeVisible();
       await player(page).getByRole('button', { name: /^Done/ }).click();
     }
-    const finished = page.getByRole('button', { name: 'Review and save' });
-    await finished.or(review(page)).first().waitFor();
-    if (await finished.isVisible()) await finished.click();
+    await openNumbers(page);
   },
 
   // Mode-independent: this IS the parity claim.
   async assert(page) {
-    await review(page).getByRole('button', { name: `${BENCH}, 95×12, 115×10, 135×8 lb. Edit` }).click();
+    await numbersPage(page).getByRole('button', { name: `${BENCH}, 95×12, 115×10, 135×8 lb. Edit` }).click();
     const sheet = page.getByRole('dialog', { name: BENCH });
     const split = sheet.getByRole('switch', { name: 'Different weight each set' });
     await expect(split).toBeChecked();
@@ -99,13 +97,9 @@ forEachConnectivityMode<void>('each set shows and reviews its own planned number
     await expect(sheet.getByLabel('Weight (lb), Set 3')).toHaveValue('135');
     await sheet.getByLabel('Reps, Set 3').fill('6');
     await sheet.getByRole('button', { name: 'Done', exact: true }).click();
-    await review(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await closeNumbers(page);
+    await finishRoutine(page);
     await expect(page).toHaveURL(/\/app\/log$/);
-    const done = page.getByRole('dialog', { name: 'End this workout?' });
-    await done.getByRole('button', { name: 'End workout' }).click();
-    const workoutDone = page.getByRole('dialog', { name: 'Workout done' });
-    await workoutDone.getByRole('button', { name: 'Just me' }).click();
-    await expect(workoutDone).toHaveCount(0);
   },
 
   async afterReconnect(page) {
