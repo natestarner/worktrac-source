@@ -1,6 +1,7 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import logo from '../../assets/huddle-lockup-horizontal-ondark.svg';
+import { keepPillLit } from '../auth/pillIntoApp';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { useArrival } from '../../hooks/useArrival';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
@@ -33,10 +34,16 @@ export default function WelcomeModal({ name, onAccept, onDismiss }) {
   };
   const go = leave(onDismiss);
   const dialogRef = useRef(null);
+  const pillRef = useRef(null);
+  useLayoutEffect(() => keepPillLit(pillRef.current, dialogRef.current), []);
   useDialogFocus(dialogRef, go);
 
+  // Not under a finger on a button: finishing the movement would take the button out from under it.
+  const finishMoving = (e) => { if (!e.target.closest('button')) settle(); };
+
   return createPortal(
-    <div ref={scrimRef} className="day-one-scrim" data-scroll-lock="" onPointerDown={settle}>
+    <div ref={scrimRef} className="day-one-scrim" data-scroll-lock="" onPointerDown={finishMoving}>
+      <span ref={pillRef} className="day-one-you" aria-hidden="true" />
       <div ref={dialogRef} className="day-one" role="dialog" aria-modal="true" aria-label="Welcome to Huddle" tabIndex={-1}>
         <span className="day-one-glow" aria-hidden="true">
           <span className="day-one-light" />

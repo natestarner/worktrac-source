@@ -28,6 +28,7 @@ import { showQueuedChanges } from '../lib/offlineSetEdits';
 import { clearAuthSnapshot, loadAuthSnapshot, saveAuthSnapshot } from '../lib/authSnapshot';
 import { requestPersistentStorage } from '../lib/durableStorage';
 import { markOnboardingPending } from '../lib/onboardingPending';
+import { clearPendingSignUp } from '../lib/pendingSignUp';
 
 const AuthContext = createContext(null);
 
@@ -361,6 +362,7 @@ export function AuthProvider({ children }) {
     const data = await verifyNewSession(token);
     identityConfirmedAtRef.current = Date.now();
     saveAuthSnapshot(data);
+    clearPendingSignUp(); // confirmed just now, or left behind by signing in some other way
     afterSnapshot?.(data);
     const switchedAccount = adoptOutboxScope(data.account?.id, data.user?.id);
     // Only restore when the scope actually changed -- the same login's queued writes never left
@@ -517,8 +519,8 @@ export function AuthProvider({ children }) {
     throw new Error('Dev sign-in exists only in local development.');
   }, [establishSession]);
 
-  const signInWithIdToken = useCallback(async (provider, { idToken, nonce, personName, accountName }) => {
-    const response = await apiSignInWithIdToken(provider, { idToken, nonce, personName, accountName });
+  const signInWithIdToken = useCallback(async (provider, { idToken, nonce, personName, accountName, color }) => {
+    const response = await apiSignInWithIdToken(provider, { idToken, nonce, personName, accountName, color });
     if (!response.token) {
       return { accounts: response.accounts ?? [], selectionToken: response.selectionToken };
     }
@@ -551,8 +553,8 @@ export function AuthProvider({ children }) {
     return apiRegister(payload);
   }, []);
 
-  const confirmEmail = useCallback(async ({ email, code, signUpKey }) => {
-    const { token } = await apiConfirmEmail({ email, code, signUpKey });
+  const confirmEmail = useCallback(async ({ email, code, signUpKey, color }) => {
+    const { token } = await apiConfirmEmail({ email, code, signUpKey, color });
     // Same sequence as every other way into a session -- see establishSession. A brand-new account
     // has no queued writes of its own, but a PREVIOUS household's outbox may still be sitting in
     // memory on this shared device, which is why the re-scoping matters here too.

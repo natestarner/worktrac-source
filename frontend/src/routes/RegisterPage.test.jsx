@@ -291,12 +291,13 @@ describe('RegisterPage — coming back from the confirm screen', () => {
   it('hands the confirm screen what it needs to come back', async () => {
     renderPage('/register');
     fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: ' Alex ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Violet' }));
     fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'alex@example.com' } });
     fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'password123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
     await waitFor(() =>
       expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
-        state: { email: 'alex@example.com', wantsPlan: null, fromWelcome: false, personName: 'Alex', accountName: '' },
+        state: { email: 'alex@example.com', wantsPlan: null, fromWelcome: false, personName: 'Alex', accountName: '', color: 'violet' },
       }),
     );
   });

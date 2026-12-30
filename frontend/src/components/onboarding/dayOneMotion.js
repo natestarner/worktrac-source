@@ -48,7 +48,7 @@ export function dayOneIntoLog(scrim) {
     const from = card.getBoundingClientRect();
     const layer = flightLayer(play);
     const dim = still(scrim);
-    dim.replaceChildren();
+    dim.replaceChildren(...dim.querySelectorAll('.day-one-you')); // their pill stays lit while the rest comes back
     dim.style.zIndex = 0;
     layer.append(dim);
     play.move(dim, [{ opacity: 1 }, { opacity: 0 }], { d: 380, ease: 'ease-in-out', fill: 'both' });

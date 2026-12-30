@@ -89,7 +89,6 @@ describe('ConfirmEmailPage', () => {
     renderWithEmail('alex@example.com');
 
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => expect(confirmEmail).toHaveBeenCalledWith({ email: 'alex@example.com', code: '123456' }));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/app/log'));
@@ -105,7 +104,6 @@ describe('ConfirmEmailPage', () => {
     renderWithEmail('alex@example.com', { wantsPlan: 'PLUS' });
 
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/app/billing?intent=plus'));
     expect(deferOnboarding).toHaveBeenCalled();
@@ -120,7 +118,6 @@ describe('ConfirmEmailPage', () => {
     renderWithEmail('sam@example.com', { wantsPlan: 'PRO' });
 
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/app/billing?intent=pro'));
     expect(deferOnboarding).toHaveBeenCalled();
@@ -135,7 +132,6 @@ describe('ConfirmEmailPage', () => {
     renderWithEmail('alex@example.com', { wantsPlan: 'PLUS' });
 
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => expect(order).toEqual(['defer', 'navigate']));
   });
@@ -145,7 +141,6 @@ describe('ConfirmEmailPage', () => {
     renderWithEmail();
 
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(await screen.findByText('This code has expired -- request a new one')).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -199,7 +194,6 @@ describe('ConfirmEmailPage', () => {
 
     function submitCode() {
       fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     }
 
     afterEach(() => {

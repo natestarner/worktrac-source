@@ -41,6 +41,9 @@ const BY_PLACE = ['terracotta', 'blue', 'violet', 'teal', 'berry', 'bronze', 'fe
 // A new person's color walks those eight first, then the ten added with the picker (PersonColor.java).
 const NEW_PERSON_ORDER = [...BY_PLACE, ...ALL.map((c) => c.key).filter((key) => !BY_PLACE.includes(key))];
 
+// What signing up offers: the first eight. All 18 are on Profile.
+export const SIGN_UP_COLORS = BY_PLACE.map((key) => BY_KEY[key]);
+
 export const FALLBACK_COLOR = BY_KEY.slate;
 
 export const colorByKey = (key) => BY_KEY[key] ?? FALLBACK_COLOR;

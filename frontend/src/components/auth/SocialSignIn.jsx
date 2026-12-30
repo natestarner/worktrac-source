@@ -14,7 +14,6 @@ import {
 } from '../../lib/lastSignInMethod';
 import LegalLinks from '../shared/LegalLinks';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
-import AuthBack from './AuthBack';
 import { errorBannerStyle, fieldLabelStyle } from './authStyles';
 
 /**
@@ -25,9 +24,10 @@ import { errorBannerStyle, fieldLabelStyle } from './authStyles';
  * - `onSignedIn()`: a session is live (navigate into the app).
  * - `onNeedsChoice({ accounts, selectionToken })`: two or more households; the page shows the same
  *   AccountPicker a password sign-in does.
- * - `onSignUpStep(active)`: the name step is (or stops being) on screen, so the page can hide its
- *   password form. Rendered OUTSIDE that form: the name step is a form of its own, and forms can't
+ * - `onSignUpStep(step)`: the name step is on screen (`{ back }`, its way out) or no longer (null), so the page can
+ *   put the pill over it (YouPill.jsx) and hide its password form. Rendered OUTSIDE that form: the name step is a form of its own, and forms can't
  *   nest (Enter would submit the wrong one).
+ * - `you`: the name and color on that pill (useYou.js). The name step's field is this name.
  * - `asksAccountName`: a trainer (a Pro link) also names the account, because their clients read it in
  *   the invitation; left blank it becomes "{name}'s Account". Nobody else is asked: the server names it
  *   "{name}'s Household", and Profile changes it.
@@ -43,7 +43,7 @@ import { errorBannerStyle, fieldLabelStyle } from './authStyles';
  * connectivity branch (resilience.md's register, "Signing in with Apple or Google").
  */
 export default function SocialSignIn({
-  onSignedIn, onNeedsChoice, onSignUpStep, onEmail, asksAccountName = false, askWhenNothingKnown = true,
+  onSignedIn, onNeedsChoice, onSignUpStep, onEmail, asksAccountName = false, askWhenNothingKnown = true, you,
 }) {
   const { signInWithIdToken } = useAuth();
   // { message, code? } or null. `code` is a provider's own failure code, shown small for support.
@@ -85,15 +85,22 @@ export default function SocialSignIn({
       if (!isCurrent()) return;
       if (err?.code === 'SIGN_UP_REQUIRED') {
         setSignUp({ provider, token });
-        onSignUpStep?.(true);
+        if (!you.name.trim()) you.change({ name: token.givenName ?? '' });
+        onSignUpStep?.({ back: leaveSignUp });
       } else {
         setSignUp(null);
-        onSignUpStep?.(false);
+        onSignUpStep?.(null);
         setError({ message: err?.message || "Couldn't sign you in. Please try again." });
       }
     } finally {
       attempt.end();
     }
+  }
+
+  function leaveSignUp() {
+    setSignUp(null);
+    setError(null);
+    onSignUpStep?.(null);
   }
 
   // The overlay's way out, for an attempt that has run past anything legitimate. The request may
@@ -110,6 +117,7 @@ export default function SocialSignIn({
     <SigningInOverlay
       label={signUp ? 'Creating your account…' : 'Signing you in…'}
       onAbandon={abandon}
+      quiet={!!signUp}
     />
   );
 
@@ -120,11 +128,10 @@ export default function SocialSignIn({
         <SignUpDetails
           provider={signUp.provider}
           askWhenNothingKnown={askWhenNothingKnown}
-          givenName={signUp.token.givenName}
+          you={you}
           asksAccountName={asksAccountName}
           busy={busy}
           error={error}
-          onCancel={() => { setSignUp(null); setError(null); onSignUpStep?.(false); }}
           onSubmit={(details) => finish(signUp.provider, signUp.token, details)}
         />
       </>
@@ -165,20 +172,19 @@ export default function SocialSignIn({
 // nothing has been created yet, so Back costs nothing. It works on a device with nothing remembered
 // (a new phone, a reinstall), which no on-device hint can. Where this device has signed in some
 // OTHER way before, it names that way; otherwise it says "a different way".
-function SignUpDetails({ provider, askWhenNothingKnown, givenName, asksAccountName, busy, error, onCancel, onSubmit }) {
-  const [personName, setPersonName] = useState(givenName ?? '');
+function SignUpDetails({ provider, askWhenNothingKnown, you, asksAccountName, busy, error, onSubmit }) {
+  const { name: personName, color } = you;
   const [accountName, setAccountName] = useState('');
 
   function handleSubmit(e) {
     e.preventDefault();
     const name = personName.trim();
     if (!name) return;
-    onSubmit({ personName: name, accountName: asksAccountName ? accountName.trim() || `${name}'s Account` : undefined });
+    onSubmit({ personName: name, color, accountName: asksAccountName ? accountName.trim() || `${name}'s Account` : undefined });
   }
 
   return (
     <form onSubmit={handleSubmit} className="auth-form">
-      <AuthBack onClick={onCancel} disabled={busy} />
       <h2 className="auth-form-title">What should we call you?</h2>
       <p className="auth-form-sub">This is the name on your workouts.</p>
       <ExistingAccountHint provider={provider} askWhenNothingKnown={askWhenNothingKnown} />
@@ -192,7 +198,8 @@ function SignUpDetails({ provider, askWhenNothingKnown, givenName, asksAccountNa
         autoComplete="given-name"
         placeholder="e.g. Alex"
         value={personName}
-        onChange={(e) => setPersonName(e.target.value)}
+        onChange={(e) => you.change({ name: e.target.value })}
+        onFocus={() => you.change({ typing: true })}
         style={{ marginBottom: 'var(--space-4)' }}
       />
       {asksAccountName && (

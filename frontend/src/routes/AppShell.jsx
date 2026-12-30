@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -44,6 +44,7 @@ import VoiceStarts from '../components/routines/VoiceStarts';
 import WatchSync from '../components/watch/WatchSync';
 import HealthSync from '../components/health/HealthSync';
 import WidgetSync from '../components/widgets/WidgetSync';
+import { isPillFlying, onPillFlight } from '../components/auth/pillIntoApp';
 import WelcomeModal from '../components/onboarding/WelcomeModal';
 import ProductTour from '../components/onboarding/ProductTour';
 import { usePushRegistration } from '../hooks/usePushRegistration';
@@ -75,6 +76,7 @@ export default function AppShell() {
   // and any whose confirmation never reached us; a no-op on the web.
   useStoreTransactions();
   const [showWelcome, setShowWelcome] = useState(false);
+  const pillFlying = useSyncExternalStore(onPillFlight, isPillFlying);
   const accountId = account?.id;
 
   useEffect(installBottomBarsWait, []);
@@ -90,8 +92,10 @@ export default function AppShell() {
     // listing it as a dependency is what makes the modal appear at that moment with no further
     // plumbing. See UIContext for why the gate is in memory rather than persisted.
     if (onboardingDeferred) return;
+    // The name pill is on its way up from the sign-up page (pillIntoApp.js), and one thing moves at a time.
+    if (pillFlying) return;
     if (isOnboardingPending(accountId)) setShowWelcome(true);
-  }, [accountId, onboardingDeferred]);
+  }, [accountId, onboardingDeferred, pillFlying]);
 
 
   function handleAcceptWelcome() {

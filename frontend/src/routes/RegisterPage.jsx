@@ -3,17 +3,18 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useAuth } from '../context/AuthContext';
 import { errorBannerStyle, inputStyle, primaryButtonStyle } from '../components/auth/authStyles';
 import Spinner from '../components/shared/Spinner';
-import logoLight from '../assets/huddle-lockup-vertical-onlight.svg';
-import logoDark from '../assets/huddle-lockup-vertical-ondark.svg';
 import LegalLinks from '../components/shared/LegalLinks';
 import { FIELD_LIMITS } from '../utils/fieldLimits';
 import SocialSignIn from '../components/auth/SocialSignIn';
 import AccountPicker from '../components/auth/AccountPicker';
 import { useUI } from '../context/UIContext';
 import { returningToSharedLink, takeAfterSignIn } from '../lib/afterSignIn';
+import { keepPendingSignUp } from '../lib/pendingSignUp';
 import PasswordInput from '../components/shared/PasswordInput';
 import AuthScene from '../components/auth/AuthScene';
-import AuthBack from '../components/auth/AuthBack';
+import { pillIntoApp } from '../components/auth/pillIntoApp';
+import YouPill from '../components/auth/YouPill';
+import { useYou } from '../components/auth/useYou';
 
 // Every paid plan a marketing CTA is allowed to name on the way in. marketing/index.html's
 // "Go Plus" button links here as /register?plan=plus, and every CTA on
@@ -43,7 +44,7 @@ export default function RegisterPage() {
   // Apple / Google: the household picker (somebody with two households who tapped Apple here), and
   // the sign-up name step, during which this page's own form steps aside. See SocialSignIn.
   const [choice, setChoice] = useState(null);
-  const [signingUp, setSigningUp] = useState(false);
+  const [signingUp, setSigningUp] = useState(null);
   // 'PLUS' | 'PRO' | null. Anything else in the URL is ignored -- this is a hint from a URL, not a
   // capability. It decides where someone lands, never what they are entitled to: the plan an
   // account actually holds is derived server-side from the subscription, never from this.
@@ -69,7 +70,8 @@ export default function RegisterPage() {
   const nameFrom = (value) => (typeof value === 'string' ? value.slice(0, 200) : null);
   const sharedRoutineName = nameFrom(location.state?.sharedRoutineName);
   const sharedProgramName = nameFrom(location.state?.sharedProgramName);
-  const [personName, setPersonName] = useState(startOver?.personName ?? '');
+  const you = useYou({ name: startOver?.personName, color: startOver?.color });
+  const { name: personName, color } = you;
   const [accountName, setAccountName] = useState(startOver?.accountName ?? '');
   const [email, setEmail] = useState(startOver?.email ?? '');
   const [password, setPassword] = useState('');
@@ -113,9 +115,9 @@ export default function RegisterPage() {
       // Blank is the SERVER's to name ("{name}'s Household"), except for a trainer (above).
       const submittedAccountName = isProIntent ? accountName.trim() || defaultAccountName : '';
       const started = await register({ accountName: submittedAccountName, email: trimmedEmail, password, personName: trimmedPersonName });
-      navigate('/confirm-email', {
-        state: { email: trimmedEmail, signUpKey: started?.signUpKey, wantsPlan, fromWelcome, personName: trimmedPersonName, accountName: accountName.trim() },
-      });
+      const signUp = { email: trimmedEmail, signUpKey: started?.signUpKey, wantsPlan, fromWelcome, personName: trimmedPersonName, accountName: accountName.trim(), color };
+      keepPendingSignUp(signUp);
+      navigate('/confirm-email', { state: signUp });
     } catch (err) {
       setError(err.message || "Couldn't register");
     } finally {
@@ -126,6 +128,7 @@ export default function RegisterPage() {
   // Signed in with Apple / Google from here: honour a marketing plan intent exactly as
   // ConfirmEmailPage does for a password registration.
   function afterProviderSignIn() {
+    pillIntoApp();
     if (wantsPlan) {
       deferOnboarding();
       navigate(`/app/billing?intent=${wantsPlan.toLowerCase()}`);
@@ -160,25 +163,22 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className={`auth-page${fromWelcome || signingUp ? ' auth-page--plain' : ''}`}>
+    <main className="auth-page auth-page--you">
       <title>Create your account · Huddle</title>
-      <AuthScene />
+      <AuthScene withLogo />
       {/* The card is a wrapper, not the form: the Apple / Google block is a sibling of the
           password form because its sign-up step is a form of its own (forms can't nest). */}
       <div className="auth-card">
-        <picture>
-          <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
-          <img
-            src={logoLight}
-            alt="Huddle"
-            className="auth-logo"
-          />
-        </picture>
+        <YouPill
+          {...you}
+          onColor={(key) => you.change({ color: key })}
+          onBack={signingUp?.back ?? (fromWelcome ? () => navigate('/welcome') : undefined)}
+        />
+        <div className="auth-sheet">
 
         {!signingUp && (
         <form onSubmit={handleSubmit} className="auth-form">
 
-        {fromWelcome && <AuthBack onClick={() => navigate('/welcome')} />}
         {sharedProgramName && (
           <p className="register-shared-routine">
             Sign up to start <strong>{sharedProgramName}</strong>.
@@ -212,9 +212,10 @@ export default function RegisterPage() {
           maxLength={FIELD_LIMITS.personName}
           value={personName}
           onChange={(e) => {
-            setPersonName(e.target.value);
+            you.change({ name: e.target.value });
             if (personNameError) setPersonNameError(false);
           }}
+          onFocus={() => you.change({ typing: true })}
           aria-invalid={personNameError || undefined}
           aria-describedby={personNameError ? 'person-name-error' : undefined}
           className={`input ${personNameError ? 'input-invalid' : ''}`} style={inputStyle}
@@ -289,6 +290,7 @@ export default function RegisterPage() {
             onSignedIn={afterProviderSignIn}
             onNeedsChoice={setChoice}
             onSignUpStep={setSigningUp}
+            you={you}
             asksAccountName={isProIntent}
             // Somebody here chose Sign up, so a blanket "Already have an account?" would only plant
             // doubt at the moment they commit. It still asks when this device has signed in some
@@ -313,6 +315,7 @@ export default function RegisterPage() {
             {!isProIntent && <p>Invited by someone? Use the link in your email.</p>}
           </div>
         )}
+        </div>
       </div>
     </main>
   );
