@@ -1,12 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { updateRoutine } from '../../api/routines';
 import { useAuth } from '../../context/AuthContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { refreshRoutineLists } from '../../hooks/useRoutines';
 import { accountVocab } from '../../utils/accountVocab';
 import { canShareWithFamily } from '../../utils/familyRoutines';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
-import { draftFromRoutine, routineRequest, setDraftFamily } from './routineDraft';
+import { shareWithEveryone } from './shareWithEveryone';
 
 // One line on the page of a routine just added from Explore or a link: "Doing it together?", with one tap to put it on
 // everyone's list and Undo beside it after (Nate, 2026-12-29: "This feels great"). Only right after adding; later it
@@ -22,8 +21,7 @@ export default function ShareAfterAdding({ routine, personId, exerciseById }) {
   const { group } = accountVocab(account?.vocab);
   const setShared = run(
     async (family) => {
-      const draft = setDraftFamily(draftFromRoutine(routine), family);
-      await updateRoutine(personId, routine.id, routineRequest(draft, account?.defaultUnit, (id) => exerciseById.get(id)));
+      await shareWithEveryone(personId, routine, { family, defaultUnit: account?.defaultUnit, exerciseOf: (id) => exerciseById.get(id) });
       await refreshRoutineLists(queryClient);
     },
     { offlineMessage: 'Sharing a routine needs a connection.', errorMessage: "Couldn't change that. Try again." },

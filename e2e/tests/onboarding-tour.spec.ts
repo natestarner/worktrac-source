@@ -39,7 +39,7 @@ const STEPS: Array<{ title: string; anchor: string }> = [
 ];
 
 async function dismissWelcomeAndSearch(page: Page) {
-  await page.getByRole('button', { name: 'Not now' }).click();
+  await page.getByRole('button', { name: 'Let’s go' }).click();
   await expect(page.getByRole('dialog', { name: 'Welcome to Huddle' })).toBeHidden();
 }
 
@@ -82,14 +82,14 @@ async function expectSpotlightContainsAnchor(page: Page, anchorSelector: string)
 }
 
 test.describe('Welcome modal', () => {
-  test('appears once on a fresh account, and Not now dismisses it for good', async ({ page, request }) => {
+  test('appears once on a fresh account, and Let’s go dismisses it for good', async ({ page, request }) => {
     await registerHousehold(page, request, 'Ellis', { keepWelcome: true });
 
     const modal = page.getByRole('dialog', { name: 'Welcome to Huddle' });
     await expect(modal).toBeVisible();
     await expect(page.getByText(/Help/)).toBeVisible(); // mentions it's replayable
 
-    await page.getByRole('button', { name: 'Not now' }).click();
+    await page.getByRole('button', { name: 'Let’s go' }).click();
     await expect(modal).toBeHidden();
 
     // Proves the flag was actually CLEARED, not merely that a component unmounted -- a reload

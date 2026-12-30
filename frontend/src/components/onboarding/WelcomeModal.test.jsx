@@ -13,17 +13,20 @@ describe('WelcomeModal', () => {
     expect(screen.getByRole('dialog', { name: 'Welcome to Huddle' })).toBeInTheDocument();
   });
 
-  // "Not now" must read as a postponement, not a one-way door -- the tour is replayable, and this
+  // "Let’s go" must read as a postponement of the tour, not a one-way door -- the tour is replayable, and this
   // is the one place that says so.
   it('mentions that the tour can be restarted from Help', () => {
     renderModal();
     expect(screen.getByText(/Help/)).toBeInTheDocument();
   });
 
-  it('shows both "Show me around" and "Not now"', () => {
+  // Nate, 2026-12-30: the big button goes straight to Log ("so it does exactly what 'not now' does today"), and
+  // the tour is the second one.
+  it('puts "Let’s go" first and "Show me around" second, the quiet one', () => {
     renderModal();
-    expect(screen.getByRole('button', { name: 'Show me around' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Not now' })).toBeInTheDocument();
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Let’s go', 'Show me around']);
+    expect(buttons.map((b) => b.classList.contains('dark-card-button--quiet'))).toEqual([false, true]);
   });
 
   it('calls onAccept when "Show me around" is clicked', () => {
@@ -33,14 +36,14 @@ describe('WelcomeModal', () => {
     expect(onAccept).toHaveBeenCalledTimes(1);
   });
 
-  it('calls onDismiss when "Not now" is clicked', () => {
+  it('goes on without the tour when "Let’s go" is clicked', () => {
     const onDismiss = vi.fn();
     renderModal({ onDismiss });
-    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Let’s go' }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('takes Escape for "Not now", and keeps a tap beside the card from closing it', () => {
+  it('takes Escape for "Let’s go", and keeps a tap beside the card from closing it', () => {
     const onDismiss = vi.fn();
     renderModal({ onDismiss });
     const dialog = screen.getByRole('dialog');
@@ -83,7 +86,7 @@ describe('WelcomeModal', () => {
   // So a copy change fails here, rather than surfacing as a strict-mode violation in an unrelated
   // Playwright spec that happens to select one of these by substring.
   it('keeps the control names mutually non-containing', () => {
-    const names = ['Show me around', 'Not now'];
+    const names = ['Show me around', 'Let’s go'];
     for (const a of names) {
       for (const b of names) {
         if (a !== b) expect(b.toLowerCase()).not.toContain(a.toLowerCase());
