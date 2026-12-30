@@ -1,5 +1,5 @@
-import { test, expect } from './support/fixtures';
-import { registerHousehold, setBillingPlan } from './support/helpers';
+import { expect, test } from '@playwright/test';
+import { registerHousehold, setBillingPlan } from './support/auth';
 
 // What only Plus has, shown where it would be (docs/architecture/billing-reference.md, "Plus shown in place"). The walk
 // that needs a real browser: its history on the way back, and the page Stripe loads after a payment.
