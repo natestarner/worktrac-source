@@ -49,67 +49,107 @@ export function keepPillLit(holder, card) {
 // The raised pill in the person bar, and never one standing in a picture.
 export const pillInBar = () => document.querySelector('.person-pill-scroll > .person-pill--on[data-person]');
 
-// Signing up from a field low on the page leaves a phone's page scrolled, its keyboard up. Both go while the account is
-// asked for, so the change to the code page starts from the top of a page that stands still. Resolves once it does.
-export function glideToTop() {
-  if (window.__x === 'old') return Promise.resolve();
-  if (window.__x !== 'keep') document.activeElement?.blur?.();
-  const seen = () => [window.scrollY, window.visualViewport?.height].join();
-  const settledBy = performance.now() + 1200;
-  return new Promise((done) => {
-    let [was, stillFor] = ['', 0];
-    const look = () => {
-      const now = seen();
-      stillFor = now === was ? stillFor + 1 : 0;
-      was = now;
-      // Safari drops a scroll asked for while its keyboard is closing, so it is asked again.
-      if (window.scrollY > 0 && stillFor % 8 === 0) window.scrollTo({ top: 0, behavior: canMove() ? 'smooth' : 'instant' });
-      if ((window.scrollY <= 0 && stillFor >= 4) || performance.now() > settledBy) done();
-      else requestAnimationFrame(look);
-    };
-    look();
-  });
+// A signed-out page opens at its top, however far down the one before it was left (Nate, 2026-12-30: "Sign up" from a
+// scrolled sign-in page opened with the pill and the name out of sight). At once, before it is first drawn, so nobody
+// sees it move. Between the form and the code page turnSignUpPage does it instead.
+export function openAtTop(page) {
+  if (!turning && !turnedTo.has(page) && window.scrollY > 0) glideToTop(page, 'instant');
+}
+
+// The page that has come, brought to its top if the one before it was left scrolled. Asked again if nothing came of it
+// (Safari drops a scroll while its keyboard moves), and never once the person has touched the page: a code box that
+// moves under a finger gets no Paste (docs/architecture/native-apps-reference.md).
+const TOUCHES = ['pointerdown', 'touchstart', 'wheel', 'keydown'];
+
+const ASK_AGAIN_MS = 160;
+const GIVE_UP_MS = 900;
+
+function glideToTop(page, behavior = canMove() ? 'smooth' : 'instant') {
+  const started = performance.now();
+  let [was, movedAt] = [NaN, -Infinity];
+  let touched = false;
+  const touch = () => { touched = true; };
+  TOUCHES.forEach((type) => window.addEventListener(type, touch, { capture: true, passive: true }));
+  const look = () => {
+    const now = performance.now();
+    if (window.scrollY <= 0 || touched || !page.isConnected || now - started > GIVE_UP_MS) {
+      TOUCHES.forEach((type) => window.removeEventListener(type, touch, { capture: true }));
+      if (window.scrollY <= 0) page.style.minHeight = '';
+      return;
+    }
+    if (window.scrollY !== was && !Number.isNaN(was)) movedAt = now;
+    was = window.scrollY;
+    if (now - movedAt > ASK_AGAIN_MS) {
+      movedAt = now;
+      window.scrollTo({ top: 0, behavior });
+    }
+    requestAnimationFrame(look);
+  };
+  look();
 }
 
 // From one sign-up page to the next, or `back`: the pill stays just where it is while the page changes under it (Nate,
 // 2026-12-30: "could be smoother"). The page left behind dissolves into the one that has come, and what is
 // written on it moves a little the way the person is going.
 //
-// Called just before the page navigates, on a page that stands at its top with the keyboard gone (glideToTop). Nothing
-// here follows the keyboard or Safari's view: a script that did was a frame late (YouPill.jsx).
+// Called just before the page navigates. Nothing scrolls until the new page is there: a phone's page that was left
+// scrolled changes where it stands, and only then goes to its top (Nate, 2026-12-30, after a scroll under the spinning
+// button: "wait until the email code screen is rendered"). Nothing here follows the keyboard or Safari's view either: a
+// script that did was a frame late (YouPill.jsx).
 const TURN = { d: 420, ease: OUT };
 const ASIDE = 28;
+let turning = false;
+const turnedTo = new WeakSet(); // pages whose top is the turn's to find
 
 export function turnSignUpPage({ back = false } = {}) {
   const page = document.querySelector('.auth-page');
   const pill = page?.querySelector('[data-you-pill]');
-  if (!pill || !canMove()) return;
+  if (!pill) return;
   settle();
+  turning = true;
+  // A shorter page would be thrown to its own end: on a phone, where the sheet runs down the page, it keeps this one's
+  // height until it is at its top.
+  const root = document.documentElement;
+  const height = window.scrollY > 0 && dropsAway(page.querySelector('.auth-sheet')) ? `${root.scrollHeight}px` : '';
+  root.style.minHeight = height;
+  const until = performance.now() + 1000;
+  const whenCome = (then, otherwise) => {
+    const next = document.querySelector('.auth-page');
+    if (next !== page || performance.now() >= until) turning = false;
+    if (next && next !== page) {
+      turnedTo.add(next);
+      next.style.minHeight = height;
+      root.style.minHeight = '';
+      then(next);
+    } else if (turning) requestAnimationFrame(() => whenCome(then, otherwise));
+    else {
+      root.style.minHeight = '';
+      otherwise();
+    }
+  };
+  if (!canMove()) {
+    requestAnimationFrame(() => whenCome(glideToTop, () => {}));
+    return;
+  }
   const from = pill.getBoundingClientRect();
   const scale = from.height / pill.offsetHeight;
   const layer = pictureOf(page, pill, from);
   layer.classList.add('you-turn');
   document.body.append(layer);
-  const until = performance.now() + 1000;
-  let settled = 0;
-  const look = () => {
-    const next = document.querySelector('.auth-page');
-    const come = next !== page && next?.querySelector('[data-you-pill]');
-    // Two frames more, for the page to be scrolled to its top and its pill to take its size.
-    if (!come || (settled += 1) < 3) {
-      if (performance.now() < until && next) requestAnimationFrame(look);
-      else layer.remove();
+  const turn = (next) => {
+    const to = next.querySelector('[data-you-pill]');
+    if (!to) {
+      layer.remove();
       return;
     }
     playMotion((play) => {
-      const to = next.querySelector('[data-you-pill]');
       const sheet = next.querySelector('.auth-sheet');
       play.undo(() => {
         to.style.visibility = '';
         layer.remove();
+        if (next.isConnected) glideToTop(next);
       });
 
-      // The pill goes to where the new one stands: where it was, unless the page hadn't got to its top.
       const copy = layer.querySelector(':scope > .you-flight-pill');
       const goal = to.getBoundingClientRect();
       to.style.visibility = 'hidden';
@@ -126,7 +166,8 @@ export function turnSignUpPage({ back = false } = {}) {
     });
     if (layer.isConnected && !canMove()) layer.remove();
   };
-  requestAnimationFrame(look);
+  // Two frames more, for its pill to take its size.
+  requestAnimationFrame(() => whenCome((next) => requestAnimationFrame(() => requestAnimationFrame(() => turn(next))), () => layer.remove()));
 }
 
 export function pillIntoApp() {
@@ -213,13 +254,15 @@ function land(layer, from, to) {
   if (layer.isConnected && !canMove()) drop(layer);
 }
 
+const dropsAway = (sheet) => !!sheet && getComputedStyle(sheet).getPropertyValue('--sheet').trim() === 'drops';
+
 // On a phone the sheet drops and the color behind it goes; anywhere wider the page fades.
 function leave(play, layer) {
   const page = layer.querySelector('.you-flight-page');
   const sheet = page.querySelector('.auth-sheet');
   const cover = layer.querySelector('.signing-in-overlay');
   if (cover) play.move(cover, [{ opacity: 1 }, { opacity: 0 }], { d: 320, ease: 'ease-in-out', fill: 'both' });
-  if (cover || !sheet || getComputedStyle(sheet).getPropertyValue('--sheet').trim() !== 'drops') {
+  if (cover || !dropsAway(sheet)) {
     if (cover) page.style.visibility = 'hidden';
     play.move(page, [{ opacity: 1 }, { opacity: 0 }], { d: 380, ease: 'ease-in-out', fill: 'both' });
     return;
