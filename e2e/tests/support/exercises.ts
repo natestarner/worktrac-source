@@ -349,11 +349,11 @@ export async function dismissPrCelebration(page: Page) {
 }
 
 // Ends the active person's workout through the bar and its "End this workout?" sheet, then closes
-// the sheet if it stays open to ask "Who else trains with you?".
+// the sheet if it stays open with "Beat these next time" or "Who else trains with you?".
 //
 // USE THIS RATHER THAN CLICKING "End workout" TWICE. The sheet is a Modal, so until it closes every
 // click on the page behind it is intercepted -- the same trap as the PR celebration above. After
-// the End it either closes, or (a one-person household that hasn't answered "Just me") stays open
+// the End it either closes, or (something to beat next time, or a one-person household not asked yet) stays open
 // retitled "Workout done". The End tap renders either outcome in the same commit, so once the
 // "End this workout?" title is gone, whether the "Workout done" one is there is already settled.
 export async function endWorkout(page: Page) {

@@ -608,12 +608,11 @@ describe('TimedFinish, one page at the end', () => {
     mount();
   }
 
-  it('gives everyone who did it a card of their own, one read at a time', () => {
+  it('gives everyone who did it a card of their own', () => {
     openFinish([person(7), person(8)], together);
     expect(screen.getByRole('heading', { name: 'Nice work, everyone' })).toBeInTheDocument();
     const cards = [...document.querySelectorAll('.brand-card')];
     expect(cards.map((c) => c.querySelector('.brand-card__name').textContent)).toEqual(['Nate', 'Max']);
-    expect(cards.map((c) => c.closest('.summary-card-page').hasAttribute('inert'))).toEqual([false, true]);
     expect(screen.getByRole('button', { name: "Max's card" })).toBeInTheDocument();
   });
 
@@ -624,6 +623,23 @@ describe('TimedFinish, one page at the end', () => {
     expect(screen.getByRole('button', { name: 'Log reps' })).toBeInTheDocument();
     expect(screen.queryByText(/add reps/i)).toBeNull();
     expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+  });
+
+  // A fresh pair of eyes, 2026-12-30: it asked for reps that had just been put in, as if nothing were saved.
+  it('knows when some reps are in, and when all are', () => {
+    const steps = STEPS.map((step) => (step.stepId === 2 ? { ...step, targets: { 7: { weight: 50, unit: 'lb' } } } : step));
+    const more = [steps[0], steps[1], { ...steps[1], stepId: 3, baseIndex: 2 }];
+    const done = { 1: { 7: did(45, 120_000) }, 2: { 7: did(45, 180_000) } };
+    openFinish([person(7)], done, { steps: more, review: { 7: { 1: { reps: 15 } } } });
+    expect(screen.getByText('Some reps are in')).toBeInTheDocument();
+    expect(screen.queryByText('Counted your reps?')).toBeNull();
+    view.unmount();
+    openFinish([person(7)], done, { steps: more, review: { 7: { 1: { reps: 15 }, 2: { reps: 9 } } } });
+    expect(screen.getByText('Change anything, or pick next time’s weights.')).toBeInTheDocument();
+    view.unmount();
+    // Only a hold: no weights to speak of.
+    openFinish([person(7)], { 0: { 7: did(60, 60_000) } });
+    expect(screen.getByText('Change anything before it’s saved.')).toBeInTheDocument();
   });
 
   it('asks for a missing weight before it can be saved, once', () => {

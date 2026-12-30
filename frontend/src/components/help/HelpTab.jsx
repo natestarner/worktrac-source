@@ -1177,12 +1177,12 @@ export default function HelpTab() {
           ) : null}
           <p>
             Starting a timed routine also starts your workout (or joins the one you have open). Nothing is
-            logged while it plays: when it ends, the player shows your workout&rsquo;s card (one for each of you together; swipe
+            logged while it plays: when it ends, the player shows your workout&rsquo;s card (one for each of you together; on a phone, swipe
             between them). <T>Done</T> saves it and ends the workout, for everyone who did it. <T>Keep logging</T> saves
             it and leaves the workout open, and <T>Discard</T> saves nothing.
           </p>
           <p>
-            To put in the reps you counted, tap <T>Log reps</T>. With reps already there, it says{' '}
+            To put in the reps you counted, tap <T>Log reps</T>. Once they are all in, it says{' '}
             <T>Review</T>. Where a number is missing, <T>Add weights</T> or <T>Log reps</T> comes first, in Done&rsquo;s
             place. Each exercise there is
             one line with its rounds together, starting from the time each round actually took and the weight

@@ -9,7 +9,7 @@ import { useWorkoutCard } from '../../hooks/useWorkoutCard';
 import { localeFormat } from '../../utils/datetime';
 import { namesText, stepNumberAt } from '../../utils/groupRun';
 import { runElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
-import { doneLines, exercisesIn, lineTakesReps, needsWeight, reviewWrites } from '../../utils/timedReview';
+import { doneLines, exercisesIn, lineTakesReps, needsWeight, repsLogged, reviewWrites } from '../../utils/timedReview';
 import { WARMUP } from '../../utils/timedSteps';
 import { finishLine } from '../../utils/timedFinish';
 import ProgramFinishedCard, { useProgramFinish } from '../programs/ProgramFinishedCard';
@@ -76,11 +76,7 @@ export default function TimedFinish() {
   const takesReps = review.reviewPeople.some((p) => review.linesOf(p.personId).some(lineTakesReps));
   const who = cards[Math.min(shown, cards.length - 1)] ?? review.reviewPeople[0];
   const openNumbers = () => play.replace((r) => r && { ...r, celebrated: true, reviewOf: who?.personId ?? null });
-  const row = nothingDone
-    ? { title: 'Did some of it?', text: 'Turn on what you did, and it’s saved.', action: 'Review' }
-    : takesReps
-      ? { title: 'Counted your reps?', text: 'Add them, and you’ll have a number to beat.', action: 'Log reps' }
-      : { title: 'Your sets', text: 'Change anything, or pick next time’s weights.', action: 'Review' };
+  const row = numbersRow(review, { nothingDone, takesReps });
   const askForPerson = householdAsk.due && !nothingDone;
 
   function finish({ end }) {
@@ -203,6 +199,19 @@ export default function TimedFinish() {
       {adding && <AddPersonModal stay onClose={() => setAdding(false)} />}
     </section>
   );
+}
+
+// The one line that leads to the numbers, saying what is in them already: it asked for reps somebody had just put in.
+function numbersRow(review, { nothingDone, takesReps }) {
+  if (nothingDone) return { title: 'Did some of it?', text: 'Turn on what you did, and it’s saved.', action: 'Review' };
+  const lines = review.reviewPeople.flatMap((p) => review.linesOf(p.personId));
+  if (takesReps) {
+    return lines.some(repsLogged)
+      ? { title: 'Some reps are in', text: 'Add the rest, if you counted them.', action: 'Log reps' }
+      : { title: 'Counted your reps?', text: 'Add them, and you’ll have a number to beat.', action: 'Log reps' };
+  }
+  const lifted = lines.some((line) => line.rounds.some((r) => r.ticked && Number(r.weight) > 0));
+  return { title: 'Your sets', text: lifted ? 'Change anything, or pick next time’s weights.' : 'Change anything before it’s saved.', action: 'Review' };
 }
 
 function missingText(review) {

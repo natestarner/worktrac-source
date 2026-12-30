@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { registerHousehold, setEarlyAccess } from './support/auth';
 import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
@@ -39,6 +39,7 @@ forEachConnectivityMode<void>('the player minimizes to the playing bar and reope
   // retryDelay), and nothing tells the app that the signal is back.
   drainTimeout: 45_000,
   async setup(page, request) {
+    test.slow(); // the run and the hold are played in real time, and lie-fi's outbox then waits out its next retry
     const email = await registerHousehold(page, request, 'Petra');
     await setEarlyAccess(request, email, 'timed_routines');
     await page.reload();

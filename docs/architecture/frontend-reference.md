@@ -274,13 +274,13 @@ bottom of the scroll.
     the tap.** At the tap, the forced update reloads the page out from under the sheet and Apple's
     sheet covers it. The rating COUNT stays at the tap (`noteWorkoutEnded`, synchronous) so a reload
     with the sheet open cannot lose it. Every exit after the End (End itself when nothing is asked,
-    X, Escape, "Just me", the add-person dialog's close) is the one `onClose`; Cancel and every exit
+    X, Escape, Done, the add-person dialog's close) is the one `onClose`; Cancel and every exit
     BEFORE the End are `onCancel`, which runs none of it.
   - **The sheet keeps one position in SessionBar's tree** (the fragment's second child, bar or no
     bar), because ending the workout is what removes the bar; a moved sheet remounts and drops its
     state. A sheet still ASKING when the workout ends elsewhere is closed by SessionBar. The card's
     `--brand-card-*` colours are deliberately not themed (like the home-screen icon), and the
-    household question's "Just me" is stored per account by `lib/householdAsk.js`.
+    household question's answer (Done with the offer on the page) is stored per account by `lib/householdAsk.js`.
   - **The card's headline (`utils/workoutHeadline.js`) is read from `useStatsFromHistory`'s fold
     while the workout is live, and captured with the numbers at the End tap.** After the End a
     finished workout's queued sets leave the live fold and History does not have them yet, so a

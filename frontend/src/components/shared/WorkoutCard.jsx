@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useArrival } from '../../hooks/useArrival';
+import { useSideScroll } from '../../hooks/useSideScroll';
 import { usePlayPeople } from '../timed/playPeople';
 import lockupOnDark from '../../assets/huddle-lockup-horizontal-ondark.svg';
 import { FINISH_PACE, buildCard, dealCards } from './finishMotion';
@@ -58,8 +59,8 @@ export default function WorkoutCard({ personName, date, tiles, headline, arrives
 
 // A family's cards after a timed routine (timed/TimedFinish.jsx), one page per person, side by side in a scroll-snap
 // strip: a swipe is the browser's own scrolling (the "Last time" card's pager, index.css), with the edge of the next
-// card in view. The dots under it page by tap and say whose card is up. Off-page cards are inert, so a screen reader
-// and the keyboard see one.
+// card in view. The dots under it page by tap and say whose card is up. With room for it two cards stand side by
+// side and there is nothing to page; the cards hold only words, so a screen reader may read them all.
 //
 // The cards are dealt out as the page comes up (finishMotion.js); `ids` says whose each page is, `onPage` hears whose
 // is up. Someone on their own gets their card alone.
@@ -68,6 +69,7 @@ export function CardPager({ ids, names, arrives = true, onPage, children }) {
   const [index, setIndex] = useState(0);
   const strip = useRef(null);
   const personOf = usePlayPeople();
+  const { right } = useSideScroll(strip, pages.length);
   const pager = useArrival((play, el) => dealCards(play, el, ids.map(personOf)), { slower: FINISH_PACE, on: arrives });
   if (pages.length < 2) return pages[0] ?? null;
   function onScroll(e) {
@@ -87,15 +89,10 @@ export function CardPager({ ids, names, arrives = true, onPage, children }) {
     el?.scrollTo?.({ left: i * stepOf(el), behavior: 'smooth' });
   }
   return (
-    <div ref={pager} className="end-sheet-pager">
+    <div ref={pager} className={`end-sheet-pager${right ? ' end-sheet-pager--more' : ''}`}>
       <div ref={strip} className="summary-card-pager" onScroll={onScroll}>
         {pages.map((page, i) => (
-          <div
-            key={i}
-            className="summary-card-page"
-            aria-hidden={i !== index || undefined}
-            inert={i !== index ? true : undefined}
-          >
+          <div key={i} className="summary-card-page">
             {page}
           </div>
         ))}
