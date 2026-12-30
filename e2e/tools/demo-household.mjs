@@ -21,6 +21,14 @@
  *                                                       add the family timed routine (Huddle 2.0) to
  *                                                       an account already holding the household;
  *                                                       a fresh seed writes it too
+ *   API=... node tools/demo-household.mjs --creds <file> --family-weeks --write
+ *                                                       that routine done together, one to three times a week for
+ *                                                       twelve weeks, for the Family page. LOCAL ONLY, and
+ *                                                       after the Trends captures: it adds workouts, so
+ *                                                       everybody's tuned counts change
+ *   API=... node tools/demo-household.mjs --creds <file> --program --write
+ *                                                       an eight-week program for Alex, nine workouts in.
+ *                                                       LOCAL ONLY, on a household with programs switched on
  *
  * Credentials come from `--creds <file>` (REVIEWER_EMAIL= / REVIEWER_PASSWORD= lines, kept OUTSIDE
  * the repo) or DEMO_EMAIL / DEMO_PASSWORD. Never put a real account's credentials in this file or in
@@ -50,6 +58,8 @@ const REGISTER = process.argv.includes('--register');
 const REPLACE = process.argv.includes('--replace');
 const BODY_WEIGHT = process.argv.includes('--body-weight');
 const FAMILY_ROUTINE = process.argv.includes('--family-routine');
+const FAMILY_WEEKS = process.argv.includes('--family-weeks');
+const PROGRAM = process.argv.includes('--program');
 const argValue = (flag) => { const i = process.argv.indexOf(flag); return i > 0 ? process.argv[i + 1] : undefined; };
 const CREDS = argValue('--creds');
 // The record of the workouts this tool wrote for the PRIMARY person, beside the credentials file.
@@ -664,6 +674,83 @@ async function seedFamilyRoutine() {
 if (FAMILY_ROUTINE) {
   if (!WRITE) throw new Error('--family-routine writes: add --write');
   await seedFamilyRoutine();
+  process.exit(0);
+}
+
+// ------------------------------------------------------------------ --family-weeks: done together
+// The family routine done by all three at once, on days when nobody did a workout of their own (so the
+// Family page's count is its dots), saved as the app saves a routine's sets: live sets that name one
+// run each and one group. Targets are the routine's own. Refuses a household that already has some.
+async function seedFamilyWeeks() {
+  const list = await call('GET', '/api/people');
+  const trio = plans.map(({ person }) => list.find((p) => p.name === person.name));
+  const forEach = await Promise.all(trio.map((p) => call('GET', `/api/people/${p.id}/routines`)));
+  const circuits = forEach.map((routines) => routines.find((x) => x.name === FAMILY_ROUTINE_NAME));
+  if (circuits.some((c) => !c)) throw new Error(`no ${FAMILY_ROUTINE_NAME} here -- run --family-routine first`);
+  if (circuits[0].timesDone) throw new Error(`${FAMILY_ROUTINE_NAME} has already been done -- refusing to add more`);
+  const RUN = Date.now().toString(36);
+  const busy = new Set(plans.flatMap(({ sessions }) => sessions.map((s) => fmt(s.date))));
+  let together = 0;
+  for (let week = WEEKS - 12; week < WEEKS; week++) {
+    const free = [5, 2, 6, 1, 4, 3, 0].filter((dow) => !busy.has(fmt(dayDate(week, dow)))).slice(0, 3);
+    for (const dow of free) {
+      const date = dayDate(week, dow);
+      const start = shift((dow >= 5 ? atLocal(date, 11, 5) : atLocal(date, 18, 30)).getTime());
+      const at = (minutes) => new Date(start + minutes * 60000).toISOString();
+      const groupKey = `dh-${RUN}-g${together}`;
+      await Promise.all(trio.map(async (p, who) => {
+        const key = `dh-${RUN}-r${together}-${p.id}`;
+        const steps = circuits[who].exercises.filter((e) => e.section === 'main' && e.targetReps);
+        let minute = 4;
+        for (let round = 0; round < 3; round++) {
+          for (const step of steps) {
+            await call('POST', `/api/people/${p.id}/live-sets`, {
+              exerciseId: step.exerciseId, weight: step.targetWeight ?? 0, reps: step.targetReps,
+              clientLoggedAt: at(minute), timeZone: 'America/New_York', idempotencyKey: `${key}-${round}-${step.id}`,
+              routineRun: { key, routineId: circuits[who].id, routineName: FAMILY_ROUTINE_NAME, startedAt: at(0), stepId: step.id, groupKey },
+            });
+            minute += 2.5;
+          }
+        }
+        await call('PUT', `/api/people/${p.id}/routine-runs/${encodeURIComponent(key)}/end`, { endedAt: at(minute + 4) });
+        const live = await call('GET', `/api/people/${p.id}/sessions/live`);
+        if (live) await call('POST', `/api/people/${p.id}/sessions/live/end`);
+      }));
+      together++;
+    }
+  }
+  console.log(`wrote ${together} ${FAMILY_ROUTINE_NAME}s done together`);
+}
+
+// ------------------------------------------------------------------ --program: eight weeks, nine done
+async function seedProgram() {
+  const NAME = 'Eight Weeks Strong';
+  const alex = primaryOf(await call('GET', '/api/people'));
+  if ((await call('GET', `/api/people/${alex.id}/programs`)).some((p) => p.name === NAME)) throw new Error(`${NAME} is already there`);
+  const routines = await call('GET', `/api/people/${alex.id}/routines`);
+  const days = ['Squat Day', 'Bench Day', 'Deadlift Day', 'Press & Pull'];
+  const program = await call('POST', `/api/people/${alex.id}/programs`, {
+    name: NAME, timesAround: 1,
+    note: 'Four workouts a week, on the days that suit you. Add a little weight when every set feels good.',
+    workouts: Array.from({ length: 8 }, (_, w) => days.map((d) => ({ week: w + 1, routineId: routines.find((x) => x.name === d).id }))).flat(),
+  });
+  await call('POST', `/api/people/${alex.id}/programs/${program.id}/start`, { personIds: [alex.id], trainingDays: 1 + 2 + 8 + 16 }); // Mon, Tue, Thu, Fri
+  const RUN = Date.now().toString(36);
+  const last = shift(atLocal(dayDate(WEEKS - 1, 3), 6, 40).getTime()); // that Thursday morning
+  for (let i = 0; i < 9; i++) {
+    const w = program.workouts[i];
+    await call('POST', `/api/people/${alex.id}/programs/${program.id}/entries`, {
+      key: `dh-${RUN}-${i}`, kind: 'DONE', lap: 1, week: w.week, workoutId: w.id, routineName: days[i % days.length],
+      happenedAt: new Date(last - (8 - i) * 2 * DAY).toISOString(),
+    });
+  }
+  console.log(`wrote ${NAME}: ${program.workouts.length} workouts, 9 done`);
+}
+if (FAMILY_WEEKS || PROGRAM) {
+  if (!WRITE) throw new Error('--family-weeks and --program write: add --write');
+  if (host !== 'localhost') throw new Error('--family-weeks and --program are for a local copy: the shared accounts stay as tuned');
+  if (FAMILY_WEEKS) await seedFamilyWeeks();
+  if (PROGRAM) await seedProgram();
   process.exit(0);
 }
 
