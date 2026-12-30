@@ -160,7 +160,7 @@ function SharedWorkout({ program, routine, exerciseById, code, signedIn }) {
   return (
     <>
       <BackLink onClick={goBack}>&larr; {program.name}</BackLink>
-      <PageBody routine={routine} exerciseById={exerciseById} />
+      <PageBody routine={routine} exerciseById={exerciseById} shared="program" />
     </>
   );
 }
