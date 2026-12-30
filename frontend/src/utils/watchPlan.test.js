@@ -70,6 +70,18 @@ it('has steppers and rest as the person set them, as numbers', () => {
   expect(build()).toMatchObject({ weightStep: 5, secondsStep: 10, rest: true, restTarget: 90 });
 });
 
+// A swap on the iPhone that beats the Watch's own can leave every step as it was. The plan must still differ, or it is
+// never sent again and the Watch keeps its own exercise (found by the simulator, 2026-12-30).
+it('is a new plan after a swap on the iPhone, even one that leaves the steps as they were', () => {
+  const active = { run: { key: 'r', routineId: 3 }, index: 0, loggedSteps: [] };
+  const swap = (at) => ({ exerciseId: 6, exerciseName: 'Lat Pulldown', trackingType: 'strength', at });
+  const before = build({ active: { ...active, swaps: { 0: swap(1000) } } });
+  const after = build({ active: { ...active, swaps: { 0: swap(2000) } } });
+  expect(after.routines).toEqual(before.routines);
+  expect(after.active).not.toEqual(before.active);
+  expect(build({ active }).active).not.toHaveProperty('swapsAsOf'); // nothing swapped: the plan is as before
+});
+
 it('says where the person is in a routine, only when the Watch can run it', () => {
   const active = { run: { key: 'r', routineId: 3 }, index: 1, loggedSteps: [0] };
   expect(build({ active }).active).toEqual({ run: active.run, index: 1, logged: [0], sets: [], swaps: true, timed: null });

@@ -253,6 +253,14 @@ function watchRoutine(routine, { person, unit, exercisesById, playsTimed, isNew,
  * `peopleCount` how many people the plan is for; `nextIn` their program's next workout, { routineId, name: the program's,
  * programWorkoutId, programWeek }.
  */
+// When a step was last swapped on this iPhone. No Watch reads it: it is here so that a swap which wins against the
+// Watch's own, and leaves the steps exactly as they were, still makes a new plan. Without it nothing was sent, and the
+// Watch kept the exercise it had swapped to (watchSim, 2026-12-30).
+function swapsAsOf(swaps) {
+  const at = Math.max(0, ...Object.values(swaps ?? {}).map((swap) => swap?.at ?? 0));
+  return at > 0 ? { swapsAsOf: at } : {};
+}
+
 export function watchPerson({
   person, color, unit, active, timed = null, routines, history, session = null, entries = [], exercises = [],
   favorites = [], starters = [], notes = {}, playsTimed = false, peopleCount = 1, nextIn = null,
@@ -277,7 +285,7 @@ export function watchPerson({
     rest: person.restTimerEnabled !== false,
     restTarget: resolveRestTargetSeconds({ person }),
     active: current && (!inPlayer || timed)
-      ? { run: { ...active.run, routineId: current.id, ...programWorkoutOf(active.run) }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).filter((set) => countsAt(stepOf.get(set.stepId), set)).map(stepSet), swaps: true, timed: inPlayer ? timed : null }
+      ? { run: { ...active.run, routineId: current.id, ...programWorkoutOf(active.run) }, index: active.index, logged: active.loggedSteps, sets: (active.sets ?? []).filter((set) => countsAt(stepOf.get(set.stepId), set)).map(stepSet), swaps: true, ...swapsAsOf(active.swaps), timed: inPlayer ? timed : null }
       : null,
     workout: workoutNow(session, entries),
     // In the order the picker shows them.

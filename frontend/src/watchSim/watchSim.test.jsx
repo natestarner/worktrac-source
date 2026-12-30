@@ -352,6 +352,21 @@ describe.skipIf(!SIM)('faults found, each by its shortest way', () => {
     clean(s);
   });
 
+  // The iPhone's swap is the later one, so it wins, and it changes nothing the plan says: the step already had that
+  // exercise. No plan was sent, and the Watch kept the exercise it had swapped to.
+  it('a step swapped on the Watch, then on the iPhone to what the iPhone already had: both have the iPhone’s', async () => {
+    const s = await world(1, GOOD);
+    await s.watchTap('start', { routine: SELF_PACED.id });
+    await s.advance(5000);
+    await s.watchTap('swap', { exercise: 6 });
+    await s.advance(8000);
+    await s.watchTap('swap', { exercise: 5 });
+    await s.advance(250); // the Watch's swap hasn't reached the iPhone yet
+    await s.phoneTap('swap', (app) => app.swapRoutineStep(0, { exerciseId: 6, exerciseName: 'Lat Pulldown', trackingType: 'strength' }));
+    await s.checkSettled();
+    clean(s);
+  });
+
   // Nate, 2026-12-29: a routine started on the iPhone showed on the Watch, went back to the list of routines, and came
   // back a few seconds later. The Watch was opened at the tap and the plan that holds the routine went 0.4 s after.
   it.each([
