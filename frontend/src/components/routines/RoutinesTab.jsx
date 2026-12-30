@@ -444,7 +444,15 @@ export default function RoutinesTab() {
       )}
 
       {/* The hand-off's empty state: three drawings fanned out, a heading, one line, New routine. */}
-      {empty && (
+      {/* Under a program they have a next step already, so this one steps back: no drawings, a quiet button. */}
+      {empty && showsPrograms && (
+        <div className="routines-none">
+          <span>No routines yet.</span>
+          {newRoutineButton()}
+        </div>
+      )}
+
+      {empty && !showsPrograms && (
         <div className="empty-state routines-empty">
           <div className="routines-empty-fan" aria-hidden="true">
             {EMPTY_FAN.map((imageKey) => (

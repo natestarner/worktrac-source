@@ -3322,6 +3322,15 @@ p.routine-round-rest .routine-round-rest-value {
   }
 }
 
+/* No routines, under a program. */
+.routines-none {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--color-muted);
+}
+
 /* No routines yet (the hand-off): three drawings fanned out on cream, then the heading, one line
    and New routine. A picture that can't load leaves its cream square (alt=""). */
 .routines-empty,

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQuery } from '../../test/queryWrapper';
 import RoutinesTab from './RoutinesTab';
 import { useAppState } from '../../context/AppStateContext';
+import { listPrograms } from '../../api/programs';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
@@ -30,6 +31,7 @@ vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
 vi.mock('../../hooks/useGallery', () => ({ useGallery: vi.fn(() => ({ creator: null, routines: [] })) }));
 // Whether a workout is under way when a routine starts (the run's freshWorkout).
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn(() => ({ session: null })) }));
+vi.mock('../../api/programs', async (importOriginal) => ({ ...(await importOriginal()), listPrograms: vi.fn(() => Promise.resolve([])) }));
 vi.mock('../../api/routines', () => ({ removeRoutine: vi.fn(), reorderRoutines: vi.fn() }));
 let mockTimedPlay = null;
 vi.mock('../../context/TimedPlayContext', async (importOriginal) => {
@@ -181,6 +183,21 @@ describe('RoutinesTab offline', () => {
 
     expect(screen.getByText('No routines yet.')).toBeInTheDocument();
     expect(screen.queryByText('Routines need a connection the first time.')).not.toBeInTheDocument();
+  });
+
+  // Their next step is the program's card, so nothing under it is the loudest thing on the page.
+  it('under a program, "No routines yet" is one quiet line', async () => {
+    useAuth.mockReturnValue({ account: { earlyAccess: ['programs'] }, people: [{ id: 7, name: 'Sam' }] });
+    listPrograms.mockResolvedValue([
+      { id: 3, name: 'Strong Start', timesAround: 1, people: [], mine: null, workouts: [{ id: 30, week: 1, routineId: 1, name: 'Legs' }] },
+    ]);
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, unavailable: false, isFetching: false, refetch: vi.fn(), updatedAt: 1 }));
+    renderWithQuery(<MemoryRouter><RoutinesTab /></MemoryRouter>);
+
+    await screen.findByRole('button', { name: 'See program: Strong Start' });
+    expect(screen.getByText('No routines yet.')).toBeInTheDocument();
+    expect(document.querySelector('.routines-empty-fan')).toBeNull();
+    expect(screen.getByRole('button', { name: 'New routine' })).not.toHaveClass('btn-primary');
   });
 
   // Phase 1d: how often each routine has been done, and the way into its report.
