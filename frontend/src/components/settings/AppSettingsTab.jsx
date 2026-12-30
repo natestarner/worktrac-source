@@ -40,7 +40,7 @@ import HealthSection, { healthValue, useHealthAccess } from './HealthSection';
 import { useVoiceStartAppName } from '../../hooks/useVoiceStartAppName';
 import { useHealthSaving } from '../../hooks/useHealthSaving';
 import { useTrainerMessages } from '../../hooks/useTrainerMessages';
-import PlusUpsell from '../shared/PlusUpsell';
+import PlusLock from '../shared/PlusLock';
 import LegalLinks, { FamilySafetyLink } from '../shared/LegalLinks';
 import RestAlertLog from './RestAlertLog';
 import SpokenSwitch from '../timed/SpokenSwitch';
@@ -824,7 +824,7 @@ export default function AppSettingsTab() {
               </Button>
             </OfflineDisabledWrap>
           ) : (
-            <PlusUpsell plan={plan}>Importing past workouts is part of Plus.</PlusUpsell>
+            <PlusLock label="Import data" feature="import" />
           )}
 
           {imports.length > 0 && (
