@@ -431,14 +431,6 @@ const byNameIgnoringCase = (a, b) => {
   return x < y ? -1 : x > y ? 1 : 0;
 };
 
-// Every exercise with a set of any kind, by name: [{ exerciseId, exerciseName }]. More than the board has, which leaves
-// out one with nothing that ranks (only warm-ups, or a timed step saved without its reps).
-export function exercisesLogged(digests) {
-  const names = new Map();
-  for (const digest of digests) for (const [id, part] of digest.exercises) names.set(id, part.name);
-  return [...names].map(([exerciseId, exerciseName]) => ({ exerciseId, exerciseName })).sort(byNameIgnoringCase);
-}
-
 export function prBoard(digests) {
   const ids = new Set();
   for (const digest of digests) for (const id of digest.exercises.keys()) ids.add(id);

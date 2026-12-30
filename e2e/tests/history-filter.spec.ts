@@ -122,12 +122,12 @@ test.describe('History and PRs: tags, PR markers, and click-to-filter', () => {
       else await page.locator('#main-content').getByText('Barbell Back Squat').click();
 
       await expect(page).toHaveURL(/\/app\/trends\/exercise\//);
-      await expect(page.locator('.exercise-select', { hasText: 'Barbell Back Squat' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Barbell Back Squat' })).toBeVisible();
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
       // The page is its own address, so a reload is still it.
       await page.reload();
-      await expect(page.locator('.exercise-select', { hasText: 'Barbell Back Squat' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Barbell Back Squat' })).toBeVisible();
       await page.locator('#main-content').getByRole('button', { name: `← ${from}` }).click();
       await expect(page).toHaveURL(new RegExp(`/app/${from.toLowerCase()}`));
       await expect(page.getByLabel('Search exercises')).toHaveValue('squat');

@@ -1486,53 +1486,24 @@ button:not(.pressable):active:not(:disabled) {
   text-overflow: ellipsis;
 }
 
-/* Choosing one of a person's exercises (shared/ExerciseSelect.jsx): Trends. */
-.exercise-select {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  margin-bottom: var(--space-3);
-  padding: var(--space-2) 14px var(--space-2) var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: var(--text-md);
-  font-weight: var(--weight-semibold);
-  text-align: left;
-  cursor: pointer;
-}
-
-.exercise-select .exercise-thumb,
-.exercise-select-sheet .exercise-thumb {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-}
-
-/* Wraps rather than ending in an ellipsis: it names what every number under it is about. */
-.exercise-select-name {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.exercise-select > svg {
-  flex: none;
-}
-
-/* About the height of a full list, so the sheet doesn't drop under the finger as the matches thin out. */
-.exercise-select-sheet {
+/* All of a person's exercises, or routines, in a sheet over Trends (ExerciseList, RoutinesCard). */
+.trends-sheet {
+  /* About the height of a full list, so the sheet doesn't drop under the finger as the matches thin out. */
   min-height: min(68vh, 560px);
 }
 
-.exercise-select-sheet:not(:has(.exercise-select-search)) {
+.trends-sheet:not(:has(.trends-sheet-search)) {
   min-height: 0;
 }
 
-.exercise-select-search {
+.trends-sheet-search {
   margin-bottom: var(--space-2);
+}
+
+.trends-sheet .exercise-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
 }
 
 /* A person's tick in a list of people (WhoIsDoingThisSheet, CopyRoutineModal): the exercise picker's
@@ -1585,12 +1556,6 @@ button:not(.pressable):active:not(:disabled) {
 
 /* A row on a screen that picks several (the routine builder's Add exercises, the `selected` prop):
    a ring at the end that fills with the row's place in the order picked. */
-.exercise-result-current {
-  display: inline-flex;
-  flex: none;
-  color: var(--color-accent-text);
-}
-
 .exercise-result-pick {
   flex-shrink: 0;
   display: inline-flex;
@@ -7812,8 +7777,7 @@ button.person-row {
   padding-inline: 0;
 }
 
-.trends-row > svg:not(.sparkline),
-.trends-next > svg {
+.trends-row > svg:not(.sparkline) {
   flex: none;
   color: var(--color-muted);
 }
@@ -8003,18 +7967,6 @@ button.person-row {
   fill: var(--color-border);
 }
 
-.routine-head-name {
-  font-size: 22px;
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-tight);
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-
-.is-long .routine-head-name {
-  font-size: 18px;
-}
-
 /* In reading order on a phone. Side by side, the exercises take the second column and the other four stack beside
    them; the last row takes whatever a long list of exercises needs, so it never pushes those four apart. */
 .routine-columns {
@@ -8141,27 +8093,15 @@ button.person-row {
   font-size: var(--text-sm);
 }
 
-/* The page's name is also the way to another exercise, so the field loses its box and picture and reads as a title. */
-.exercise-head .exercise-select {
-  width: auto;
-  max-width: 100%;
-  min-height: 40px;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: none;
+.exercise-head h2 {
   font-size: 22px;
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-tight);
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
-.exercise-head .exercise-select .exercise-thumb {
-  display: none;
-}
-
-.exercise-head.is-long .exercise-select {
+.exercise-head.is-long h2 {
   font-size: 18px;
 }
 
@@ -8172,7 +8112,7 @@ button.person-row {
     height: 60px;
   }
 
-  .exercise-head .exercise-select {
+  .exercise-head h2 {
     font-size: 19px;
   }
 }
@@ -8549,18 +8489,6 @@ button.person-row {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-.trends-next {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  padding: 10px var(--space-3) 10px var(--space-4);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 
 @keyframes trends-rise {
