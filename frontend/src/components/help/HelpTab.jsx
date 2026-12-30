@@ -963,8 +963,8 @@ export default function HelpTab() {
         <h3 className="help-h3">Explore</h3>
         <p>
           When Huddle has routines to suggest, the <T>Routines</T> tab has a switch at the top:{' '}
-          <T>My routines</T> and <T>Explore</T>. It opens on Explore while you have no routines of
-          your own, and on My routines once you do. Tap one to see every step, then{' '}
+          <T>Yours</T> and <T>Explore</T>. It opens on Explore while you have no routines of
+          your own, and on Yours once you do. Tap one to see every step, then{' '}
           <T>Start</T> to begin it (it is saved to your routines too) or <T>Add it for later</T>, exactly like a shared
           link. Right after adding it for later, tap{' '}
           <T>Share with family</T> on its page to put it on everyone&rsquo;s list; later that is the Family switch in{' '}

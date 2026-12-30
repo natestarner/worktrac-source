@@ -26,7 +26,7 @@ vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 vi.mock('../../hooks/usePersonExercises', () => ({ usePersonExercises: vi.fn() }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
-// Explore's gallery: empty unless a test fills it, so the My routines / Explore switch stays away.
+// Explore's gallery: empty unless a test fills it, so the Yours / Explore switch stays away.
 vi.mock('../../hooks/useGallery', () => ({ useGallery: vi.fn(() => ({ creator: null, routines: [] })) }));
 // Whether a workout is under way when a routine starts (the run's freshWorkout).
 vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn(() => ({ session: null })) }));
@@ -442,18 +442,18 @@ describe('RoutinesTab and the routine builder', () => {
   afterEach(() => onlineManager.setOnline(true));
 
   // N7 (Duet loop 5): with routines in the gallery, someone with none of their own opens on Explore,
-  // and anyone with one opens on My routines.
+  // and anyone with one opens on Yours.
   describe('which view the tab opens on', () => {
     const gallery = { id: 90, name: 'Huddle Quick Start', exercises: [{ exerciseId: 1, exerciseName: 'Bench Press' }] };
     beforeEach(() => useGallery.mockReturnValue({ creator: null, routines: [gallery] }));
     afterEach(() => useGallery.mockReturnValue({ creator: null, routines: [] }));
 
     function shown() {
-      const toggle = within(screen.getByRole('group', { name: 'Routines or Explore' }));
+      const toggle = within(screen.getByRole('group', { name: 'Yours or Explore' }));
       return toggle.getAllByRole('button').find((b) => b.getAttribute('aria-pressed') === 'true')?.textContent;
     }
 
-    it('opens on Explore with none of their own, and on My routines with one', () => {
+    it('opens on Explore with none of their own, and on Yours with one', () => {
       useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null }));
       const { unmount } = renderTab();
       expect(shown()).toBe('Explore');
@@ -461,7 +461,7 @@ describe('RoutinesTab and the routine builder', () => {
 
       useRoutines.mockReturnValue(routinesAnswer({ routines: [push], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null }));
       renderTab();
-      expect(shown()).toBe('My routines');
+      expect(shown()).toBe('Yours');
     });
 
     // Nate, 2026-12-30: the lone New routine button "is just kind of floating", so the tour's routines step shows
@@ -488,12 +488,12 @@ describe('RoutinesTab and the routine builder', () => {
         }));
         renderTab();
         expect(shown()).toBe('Explore');
-        expect(anchors()).toEqual([screen.getByRole('group', { name: 'Routines or Explore' })]);
+        expect(anchors()).toEqual([screen.getByRole('group', { name: 'Yours or Explore' })]);
       });
     });
 
     // The same while their list is still loading: New routine is on screen from the first frame.
-    it('stays on My routines when the gallery arrives while their list is still loading', () => {
+    it('stays on Yours when the gallery arrives while their list is still loading', () => {
       useGallery.mockReturnValue({ creator: null, routines: [] });
       useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: true, isFetching: true, refetch: vi.fn(), updatedAt: null }));
       const view = renderTab();
@@ -508,12 +508,12 @@ describe('RoutinesTab and the routine builder', () => {
           </MemoryRouter>
         </QueryClientProvider>,
       );
-      expect(shown()).toBe('My routines');
+      expect(shown()).toBe('Yours');
     });
 
     // Back from saving a first routine, the list held is the empty one from before the save until
     // its refetch lands. The landing must wait for that, not settle on Explore beside the new routine.
-    it('opens on My routines once a refetch brings their first routine', () => {
+    it('opens on Yours once a refetch brings their first routine', () => {
       useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: true, refetch: vi.fn(), updatedAt: null }));
       const view = renderTab();
       expect(shown()).toBe('Explore');
@@ -527,12 +527,12 @@ describe('RoutinesTab and the routine builder', () => {
           </MemoryRouter>
         </QueryClientProvider>,
       );
-      expect(shown()).toBe('My routines');
+      expect(shown()).toBe('Yours');
     });
 
     // While the app starts, the list is whatever the device held (an empty one from before their first
     // routine, or none yet) with nothing in flight. That is not an answer, so Explore is not held on it.
-    it('opens on My routines once the server answers, after starting on an empty restored list', () => {
+    it('opens on Yours once the server answers, after starting on an empty restored list', () => {
       const tab = (client) => (
         <QueryClientProvider client={client}>
           <MemoryRouter initialEntries={['/app/routines']}>
@@ -547,7 +547,7 @@ describe('RoutinesTab and the routine builder', () => {
 
       useRoutines.mockReturnValue(routinesAnswer({ ...idle, routines: [push], fetchedAfterMount: true }));
       view.rerender(tab(view.queryClient));
-      expect(shown()).toBe('My routines');
+      expect(shown()).toBe('Yours');
     });
 
     // Once the server has said they have none, Explore stays put when a routine turns up.
@@ -571,7 +571,7 @@ describe('RoutinesTab and the routine builder', () => {
 
     // The gallery arriving after their (empty) list adds the switch but never swaps the screen: a
     // tap on New routine must not land on Explore.
-    it('stays on My routines when the gallery arrives after the list was shown', () => {
+    it('stays on Yours when the gallery arrives after the list was shown', () => {
       // Their list is restored and still being asked again when the gallery lands (a reload).
       useGallery.mockReturnValue({ creator: null, routines: [] });
       useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: true, refetch: vi.fn(), updatedAt: null }));
@@ -587,17 +587,17 @@ describe('RoutinesTab and the routine builder', () => {
           </MemoryRouter>
         </QueryClientProvider>,
       );
-      expect(shown()).toBe('My routines');
+      expect(shown()).toBe('Yours');
       expect(screen.getByRole('button', { name: 'New routine' })).toBeInTheDocument();
     });
 
     // Cancel keeps a new routine as a draft for this list (N20). With none of their own yet, landing
     // on Explore hid the very card that offers it back.
-    it('opens on My routines while a new routine is waiting, with its Unsaved changes card', () => {
+    it('opens on Yours while a new routine is waiting, with its Unsaved changes card', () => {
       useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, isFetching: false, refetch: vi.fn(), updatedAt: null }));
       const draft = setDraftName(draftFromRoutine(null), 'Leg day');
       renderTab(draft);
-      expect(shown()).toBe('My routines');
+      expect(shown()).toBe('Yours');
       expect(screen.getByRole('region', { name: 'Unsaved routine' })).toHaveTextContent('Leg day');
     });
   });
@@ -641,7 +641,7 @@ describe('RoutinesTab and the routine builder', () => {
 
       useAppState.mockReturnValue({ ...useAppState(), activePersonId: 99 });
       open();
-      expect(pressed()).toEqual(['My routines']);
+      expect(pressed()).toEqual(['Yours']);
     });
 
     it('is there from the first frame, before the gallery is read back, and never for a read that cannot finish', () => {
@@ -668,7 +668,7 @@ describe('RoutinesTab and the routine builder', () => {
       pick('Back');
       await waitFor(() => expect(pressed()).toEqual(['Explore']));
       fireEvent.click(screen.getByRole('link', { name: 'Routines tab' }));
-      expect(pressed()).toEqual(['My routines']);
+      expect(pressed()).toEqual(['Yours']);
     });
   });
 

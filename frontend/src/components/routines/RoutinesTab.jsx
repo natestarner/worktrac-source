@@ -83,10 +83,10 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 // Duet loop 5's N6 took the filter chips away) and the sort menu (Your order, Recently done, Name A–Z,
 // and Reorder routines, which opens the mode below).
 //
-// "My routines | Explore" (Duet loop 5, N7) switches between the person's list and Huddle's gallery.
+// "Yours | Explore" (Duet loop 5, N7; "Yours" since programs joined the list, Nate, 2026-12-30) switches between the person's list and Huddle's gallery.
 // It shows only while the gallery has a routine; someone with no routines of their own opens on
-// Explore, anyone with one on My routines. A list never held on this device (unavailable) is not "no
-// routines": it opens on My routines, which says it needs a connection. The view somebody picks is kept with this
+// Explore, anyone with one on Yours. A list never held on this device (unavailable) is not "no
+// routines": it opens on Yours, which says it needs a connection. The view somebody picks is kept with this
 // page's place in the browser's history, so a refresh, and Back from a card, come to the same one (Nate,
 // 2026-12-29); tapping the Routines tab opens on the landing again.
 export default function RoutinesTab() {
@@ -169,7 +169,7 @@ export default function RoutinesTab() {
   // The landing (N7): someone with none of their own opens on Explore. A routine waiting in the
   // builder is theirs too: Cancel keeps it for the Unsaved changes card here (N20). The landing is
   // HELD so the screen never swaps under a tap. With no gallery on the device yet (it is warmed at
-  // boot, so usually it is) there is no switch and nothing to choose: My routines is held at once,
+  // boot, so usually it is) there is no switch and nothing to choose: Yours is held at once,
   // even while their list is still loading (New routine is already on screen then), and the
   // gallery arriving adds the switch without moving them. With one, it is held once their
   // routines have settled (nothing in flight): back from saving a first routine, the list held is
@@ -320,14 +320,14 @@ export default function RoutinesTab() {
       {/* With a list, New routine is the + in the search row; this row is then only reorder's Done. */}
       {hasExplore && !reordering && (
         <SegmentedToggle
-          ariaLabel="Routines or Explore"
+          ariaLabel="Yours or Explore"
           fill
           className="routines-view-switch"
           data-tour-anchor={short ? TOUR_ANCHORS.ROUTINES : undefined}
           value={showing}
           onChange={pickView}
           options={[
-            { label: 'My routines', value: 'mine' },
+            { label: 'Yours', value: 'mine' },
             { label: 'Explore', value: 'explore' },
           ]}
         />

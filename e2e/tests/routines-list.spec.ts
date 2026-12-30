@@ -117,7 +117,7 @@ test.describe('routines list', () => {
   test('with no routines, the empty state shows what one looks like and offers New routine', async ({ page, request }) => {
     await registerHousehold(page, request, 'Pell');
     await tab(page, 'Routines').click();
-    // With none of their own they land on Explore (Duet loop 5, N7); the empty state is My routines'.
+    // With none of their own they land on Explore (Duet loop 5, N7); the empty state is Yours'.
     await showMyRoutines(page);
     await expect(page.getByText('No routines yet.', { exact: true })).toBeVisible();
     await expect(page.locator('.routines-empty-fan img')).toHaveCount(3);
