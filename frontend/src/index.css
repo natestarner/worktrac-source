@@ -20974,6 +20974,11 @@ button.program-row {
 .program-builder-add-week {
   margin-top: var(--space-3);
 }
+.program-builder-what {
+  margin: var(--space-3) 0 0;
+  color: var(--color-muted);
+  text-wrap: balance;
+}
 .program-builder-times {
   display: flex;
   align-items: center;
