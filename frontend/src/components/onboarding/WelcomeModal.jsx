@@ -1,11 +1,13 @@
 import { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import logo from '../../assets/huddle-lockup-horizontal-ondark.svg';
-import Button from '../shared/Button';
+import ExerciseThumb from '../shared/ExerciseThumb';
 import { useArrival } from '../../hooks/useArrival';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { settle } from '../../lib/motion';
 import { dayOneIn, dayOneIntoLog } from './dayOneMotion';
+
+const DRAWINGS = ['push-up', 'barbell-back-squat', 'dumbbell-row'];
 
 // The very first thing a brand-new account sees, on its first login only (armed at email
 // confirmation -- see AuthContext.confirmEmail and lib/onboardingPending.js). An existing account
@@ -45,18 +47,25 @@ export default function WelcomeModal({ name, onAccept, onDismiss }) {
               <span className="day-one-digit">1</span>
             </span>
           </p>
+          {/* Huddle's own drawings, on the cream they are always on. They hop when the 1 lands. */}
+          <div className="day-one-drawings" aria-hidden="true">
+            {DRAWINGS.map((imageKey) => (
+              <ExerciseThumb key={imageKey} exercise={{ imageKey }} />
+            ))}
+          </div>
         </div>
         <div className="day-one-rest">
           <h2 className={`day-one-hello${called?.length > 14 ? ' day-one-hello--long' : ''}`}>{called ? `Welcome, ${called}` : 'Welcome'}</h2>
-          <p className="day-one-line">Every set from here on counts.</p>
+          <p className="day-one-line">Every PR starts with a first set.</p>
           <div className="day-one-buttons">
-            <Button onClick={leave(onAccept)} variant="primary" size="lg" fullWidth>
+            {/* Soft, never a solid orange block on the dark card (Nate, 2026-12-26). */}
+            <button type="button" className="dark-card-button pressable" onClick={leave(onAccept)}>
               Show me around
-            </Button>
-            <Button onClick={later} variant="ghost" size="lg" fullWidth>
+            </button>
+            <button type="button" className="dark-card-button dark-card-button--quiet pressable" onClick={later}>
               Not now
-            </Button>
-            <p className="day-one-note">About a minute. You can start it later in Help.</p>
+            </button>
+            <p className="day-one-note">The tour takes about a minute. It’s in Help too.</p>
           </div>
         </div>
       </div>

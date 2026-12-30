@@ -4,9 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useArrival } from '../../hooks/useArrival';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { settle } from '../../lib/motion';
-import Button from '../shared/Button';
 import PersonCircle from '../shared/PersonCircle';
-import { IconCalendar, IconClipboardList, IconEyeOff, IconPlus, IconTrophy, IconUsers } from '../shared/icons';
+import { IconBell, IconClipboardList, IconEyeOff, IconMessageQuestion, IconPlus, IconScale, IconTrophy, IconUser, IconUserCheck } from '../shared/icons';
 import { PLANS, planCopy } from './planCopy';
 import { unlocksAway, unlocksIn } from './unlockMotion';
 
@@ -62,23 +61,23 @@ export default function PlusCelebration({ plan, onDismiss }) {
           {opened.tiles.map(({ id, label }) => (
             <li key={id} className="unlocks-tile">
               <span className="unlocks-lit" aria-hidden="true" />
-              <span className="unlocks-face unlocks-open">
-                <span className="unlocks-pic" aria-hidden="true">
+              <span className="unlocks-pic" aria-hidden="true">
+                <span className="unlocks-open">
                   <Picture id={id} people={everyone} />
                 </span>
-                <span className="unlocks-label">{label}</span>
               </span>
+              <span className="unlocks-label">{label}</span>
             </li>
           ))}
         </ul>
         <div className="unlocks-say">
           <h2>It’s all open</h2>
-          <p>{everyone.length > 1 ? opened.forWhom : opened.forOne}</p>
-          <p className="unlocks-also">{opened.also.text}</p>
+          <p>{opened.also?.text ?? (everyone.length > 1 ? opened.forWhom : opened.forOne)}</p>
         </div>
-        <Button variant="primary" size="lg" fullWidth onClick={done}>
+        {/* Soft, never a solid orange block on the dark card (Nate, 2026-12-26). */}
+        <button type="button" className="dark-card-button pressable" onClick={done}>
           Done
-        </Button>
+        </button>
       </div>
     </div>,
     document.body,
@@ -87,7 +86,17 @@ export default function PlusCelebration({ plan, onDismiss }) {
 
 const LINE = { stroke: 'currentColor', strokeWidth: 4.5, strokeLinecap: 'round' };
 const TRAY = { stroke: 'currentColor', strokeWidth: 4, strokeLinecap: 'round', strokeLinejoin: 'round' };
-const ICONS = { records: IconTrophy, private: IconEyeOff, assistants: IconUsers, programs: IconCalendar, roster: IconClipboardList };
+const ICONS = {
+  records: IconTrophy,
+  trusted: IconUserCheck,
+  ai: IconMessageQuestion,
+  private: IconEyeOff,
+  client: IconUser,
+  roster: IconClipboardList,
+  checkins: IconScale,
+  reminders: IconBell,
+  assistants: IconUserCheck,
+};
 
 // What moves is an element of its own, never a part inside a drawing: Safari repaints those on every frame.
 function Picture({ id, people }) {

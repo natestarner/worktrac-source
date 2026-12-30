@@ -220,11 +220,11 @@ test('Show me around works while the 1 is still falling', async ({ page, request
   await page.getByRole('button', { name: 'Continue' }).click();
 });
 
-test('the four padlocks open, a tap finishes them early, and Done leaves nothing behind', async ({ page, request }) => {
+test('the padlocks open, a tap finishes them early, and Done leaves nothing behind', async ({ page, request }) => {
   await registerHousehold(page, request, 'Mo');
   await upgraded(page);
-  await expect(page.locator('.unlocks-lock')).toHaveCount(4);
-  await unlocks(page).getByText('All-time records').last().click();
+  await expect(page.locator('.unlocks-lock')).toHaveCount(6);
+  await unlocks(page).getByText('All-time PRs and Trends').last().click();
   await expect(page.locator('.unlocks-lock')).toHaveCount(0, { timeout: 500 });
   expect(await moving(page)).toBe(0);
   await expect(unlocks(page).getByRole('heading', { name: 'It’s all open' })).toBeVisible();

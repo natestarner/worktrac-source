@@ -1,24 +1,23 @@
 import { OUT, SOFT, node, playMotion, settle, still } from '../../lib/motion';
 
-// "Unlocks" (PlusCelebration.jsx), picked by Nate from ten sketches on 2026-12-30. Four padlocks snap open one after
-// the other and a warm light comes on in each tile; the plan's name in the logo stays gray until the last one is open.
+// "Unlocks" (PlusCelebration.jsx), picked by Nate from ten sketches on 2026-12-30. Six padlocks snap open, the
+// first ones with time to look and the rest in a run, and a warm light comes on in each tile; the plan's name in the logo stays gray until the last one is open.
 // No confetti: Nate asked for something else. Rules and reasons: docs/architecture/motion.md.
 
 const CALM = 'cubic-bezier(.22,.7,.2,1)';
-const FIRST = 950;
-const STEP = 290;
+const OPENS = [950, 1280, 1550, 1740, 1890, 2020];
 
 const PADLOCK =
   '<svg class="unlocks-lock" viewBox="0 0 24 26" width="34" height="37" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M7.6 18V8a4.4 4.4 0 0 1 8.8 0v4.5"/><rect x="4" y="12" width="16" height="11.5" rx="3.2" fill="currentColor" stroke="none"/></svg>';
 
 function unlock(play, tile, at) {
   const lit = tile.querySelector('.unlocks-lit');
-  // The closed tile, under the light that will cover it.
-  const shut = node('unlocks-face unlocks-shut');
-  shut.innerHTML = `<span class="unlocks-pic">${PADLOCK}</span>`;
-  shut.append(tile.querySelector('.unlocks-label').cloneNode(true));
+  // The padlock stands where the picture will. The words are there all along: the light comes on behind them.
+  const shut = node('unlocks-shut');
+  shut.innerHTML = PADLOCK;
   const glow = node('unlocks-glow');
-  tile.prepend(glow, shut);
+  tile.prepend(glow);
+  tile.querySelector('.unlocks-pic').append(shut);
   play.undo(() => { shut.remove(); glow.remove(); });
   const lock = shut.querySelector('.unlocks-lock');
 
@@ -27,7 +26,8 @@ function unlock(play, tile, at) {
   play.move(lock.querySelector('path'), [{ transform: 'none' }, { transform: 'translateY(-3.6px)' }], { at, d: 110, ease: 'cubic-bezier(.3,1.9,.5,1)', fill: 'both' });
   const on = at + 230;
   play.move(lock, [{ opacity: 1 }, { opacity: 0 }], { at: on, d: 90, ease: 'linear', fill: 'both' });
-  play.move(lit, [{ clipPath: 'circle(0px at 50% 36%)' }, { clipPath: 'circle(200px at 50% 36%)' }], { at: on + 40, d: 340, ease: 'cubic-bezier(.3,.3,.3,1)' });
+  play.move(lit, [{ clipPath: 'circle(0px at 50% 36%)', opacity: 0 }, { opacity: 1, offset: 0.4 }, { clipPath: 'circle(230px at 50% 36%)', opacity: 1 }], { at: on + 40, d: 360, ease: 'cubic-bezier(.3,.3,.3,1)' });
+  play.move(tile.querySelector('.unlocks-label'), [{ color: 'var(--unlocks-shut)' }, { color: 'var(--brand-card-ink)' }], { at: on + 60, d: 220, ease: 'ease-out' });
   play.move(tile.querySelector('.unlocks-open'), [{ opacity: 0 }, { opacity: 1 }], { at: on + 90, d: 200, ease: 'ease-out' });
   play.move(tile, [{ transform: 'none' }, { transform: 'scale(1.035)', offset: 0.36 }, { transform: 'none' }], { at: on + 40, d: 400, fill: 'none' });
   play.move(glow, [{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { at: on + 40, d: 900, fill: 'both' });
@@ -43,25 +43,25 @@ function unlock(play, tile, at) {
 export function unlocksIn(play, screen) {
   const part = (name) => screen.querySelector(`.unlocks-${name}`);
   const tiles = [...screen.querySelectorAll('.unlocks-tile')];
-  const last = FIRST + (tiles.length - 1) * STEP;
+  const last = OPENS[tiles.length - 1];
 
   play.move(screen, [{ opacity: 0 }, { opacity: 1 }], { d: 300, ease: 'ease-in-out' });
   play.from(part('brand'), { opacity: 0, transform: 'translateY(12px)' }, { at: 160, d: 560, ease: CALM });
-  play.move(part('room'), [{ opacity: 0.25, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], { at: FIRST, d: last - FIRST + 1200, ease: 'ease-in-out' });
+  play.move(part('room'), [{ opacity: 0.25, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], { at: OPENS[0], d: last - OPENS[0] + 1200, ease: 'ease-in-out' });
   tiles.forEach((tile, i) => {
-    play.from(tile, { opacity: 0, transform: 'translateY(18px)' }, { at: 240 + i * 60, d: 560, ease: CALM });
-    unlock(play, tile, FIRST + i * STEP);
+    play.from(tile, { opacity: 0, transform: 'translateY(18px)' }, { at: 240 + i * 45, d: 560, ease: CALM });
+    unlock(play, tile, OPENS[i]);
   });
 
   // The last lock is open: the plan lights up in the name, and then it is said.
-  const lit = last + 630;
+  const lit = last + 450;
   const plan = part('plan');
   play.move(plan, [{ color: 'var(--unlocks-off)' }, { color: 'var(--brand-card-highlight)' }], { at: lit, d: 260, ease: 'ease-out' });
   play.move(plan, [{ transform: 'none' }, { transform: 'scale(1.07)', offset: 0.36 }, { transform: 'none' }], { at: lit, d: 420, fill: 'none' });
   play.move(part('halo'), [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'none', offset: 0.35 }, { opacity: 0.35, transform: 'none' }], { at: lit, d: 900 });
-  [...part('say').children].forEach((el, i) => play.from(el, { opacity: 0, transform: 'translateY(13px)' }, { at: lit + 260 + i * 90, d: 620, ease: CALM }));
+  [...part('say').children].forEach((el, i) => play.from(el, { opacity: 0, transform: 'translateY(13px)' }, { at: lit + 90 + i * 90, d: 620, ease: CALM }));
   // Done is there all along and works; it lights up with the rest.
-  play.move(screen.querySelector('.btn'), [{ opacity: 0.35 }, { opacity: 1 }], { at: lit, d: 500, ease: 'ease-in-out' });
+  play.move(screen.querySelector('.dark-card-button'), [{ opacity: 0.35 }, { opacity: 1 }], { at: lit, d: 500, ease: 'ease-in-out' });
 }
 
 // Done: the screen lifts away and your plan is there, answering taps already.

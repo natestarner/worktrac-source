@@ -13473,9 +13473,9 @@ p.household-plates-note + .household-plates {
   gap: 20px;
   padding: 30px 0 20px;
   font-size: min(96px, 26vw);
-  font-weight: 750;
+  font-weight: var(--weight-bold);
   line-height: 1.1;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.04em;
 }
 
 .day-one-word,
@@ -13525,15 +13525,80 @@ p.household-plates-note + .household-plates {
   font-size: 17px;
 }
 
-.day-one .btn-ghost {
-  margin-top: 4px;
+/* The button of the PR card ("Nice"), for the two moments drawn like it. */
+.dark-card-button {
+  flex: none;
+  display: block;
+  position: relative;
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-radius: 13px;
+  background: rgba(242, 237, 225, 0.17);
   color: var(--brand-card-ink);
+  font: inherit;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.dark-card-button--quiet {
+  background: none;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.day-one :focus-visible,
+.unlocks :focus-visible {
+  outline-color: var(--brand-card-highlight);
+}
+
+.day-one-drawings {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  padding-bottom: 20px;
+}
+
+.day-one-drawings .exercise-thumb {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+}
+
+/* A square drawing inside a circle, as on the PR card. */
+.day-one-drawings .exercise-thumb img {
+  width: 84%;
+  height: 84%;
 }
 
 .day-one-note {
   padding-top: 2px;
   color: var(--brand-card-muted);
   font-size: var(--text-sm);
+}
+
+@media (max-height: 640px) {
+  .day-one {
+    padding: var(--space-5) var(--space-5) var(--space-3);
+  }
+
+  .day-one-day {
+    padding: 14px 0 12px;
+  }
+
+  .day-one-drawings {
+    padding-bottom: 14px;
+  }
+
+  .day-one-drawings .exercise-thumb {
+    width: 50px;
+    height: 50px;
+  }
+
+  .day-one-line {
+    padding: 4px 0 16px;
+  }
 }
 
 /* A phone on its side: the day beside the words. */
@@ -13553,7 +13618,11 @@ p.household-plates-note + .household-plates {
   }
 
   .day-one-day {
-    padding: 14px 0 0;
+    padding: 10px 0 14px;
+  }
+
+  .day-one-drawings {
+    padding-bottom: 0;
   }
 
   .day-one-line {
@@ -13563,6 +13632,7 @@ p.household-plates-note + .household-plates {
 
 .unlocks {
   --unlocks-off: #7d7368;
+  --unlocks-shut: #a59a8d;
 
   position: fixed;
   inset: 0;
@@ -13646,62 +13716,61 @@ p.household-plates-note + .household-plates {
 
 .unlocks-tile {
   position: relative;
-  height: clamp(118px, 21vh, 178px);
-  border-radius: 22px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: clamp(98px, 14.6vh, 126px);
+  padding: 10px 10px 13px;
+  border-radius: 20px;
   background: rgba(255, 240, 220, 0.045);
   box-shadow: inset 0 0 0 1px rgba(255, 240, 220, 0.13);
 }
 
-.unlocks-face,
 .unlocks-lit {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-}
-
-.unlocks-face {
-  display: flex;
-  flex-direction: column;
-  padding: 14px 16px 16px;
-}
-
-.unlocks-lit {
   background: linear-gradient(180deg, #574a40, #40362f);
   box-shadow: inset 0 0 0 1px rgba(242, 166, 90, 0.42);
 }
 
+/* Whatever a picture is made of, in the middle of the room above the words, which can be less than its own size. */
+.unlocks-pic {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  color: var(--brand-card-highlight);
+  transform: scale(0.76);
+}
+
+.unlocks-open,
 .unlocks-shut {
-  color: #a59a8d;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+}
+
+.unlocks-shut {
+  color: var(--unlocks-shut);
 }
 
 .unlocks-lock {
   overflow: visible;
 }
 
-/* The one cell is all of it, so a picture bigger than a short tile stays centered in it. */
-.unlocks-pic {
-  flex: 1;
-  display: grid;
-  grid-template: 100% / 100%;
-  place-items: center;
-  min-height: 0;
-  color: var(--brand-card-highlight);
-}
-
-.unlocks-shut .unlocks-pic {
-  color: inherit;
-}
-
-/* Room for two lines in every one, so the pictures stand level. */
+/* Two lines in every one, so the pictures stand level. */
 .unlocks-label {
+  position: relative;
   flex: none;
-  display: flex;
-  align-items: flex-end;
+  align-self: center;
+  max-width: 8.8em;
   min-height: 2.44em;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: var(--weight-semibold);
   line-height: 1.22;
-  text-align: left;
+  text-align: center;
   text-wrap: balance;
 }
 
@@ -13777,96 +13846,139 @@ p.household-plates-note + .household-plates {
   font-size: 18px;
 }
 
-.unlocks-say .unlocks-also {
-  padding-top: 6px;
-  color: var(--brand-card-muted);
-  font-size: var(--text-base);
-}
-
-.unlocks .btn {
-  position: relative;
-}
-
 @media (max-height: 700px) {
+  .unlocks-body {
+    padding-block: calc(var(--space-3) + env(safe-area-inset-top)) calc(var(--space-4) + env(safe-area-inset-bottom));
+  }
+
   .unlocks-tiles {
-    margin: 16px 0 18px;
+    gap: 10px;
+    margin: 10px 0 14px;
   }
 
   .unlocks-say {
-    margin-bottom: 18px;
+    margin-bottom: 14px;
   }
 
   .unlocks-say h2 {
-    font-size: 30px;
+    font-size: 28px;
   }
 
   .unlocks-say p {
-    padding-top: 5px;
+    padding-top: 4px;
     font-size: var(--text-base);
   }
 
-  .unlocks-say .unlocks-also {
-    padding-top: 3px;
-    font-size: var(--text-sm);
-  }
-
   .unlocks-label {
-    font-size: 16px;
+    font-size: 15px;
   }
 
-  /* The pictures smaller, whatever each is made of. */
   .unlocks-pic {
-    transform: scale(0.72);
-  }
-
-  .unlocks-face {
-    padding: 10px 14px 12px;
-  }
-}
-
-/* A phone on its side: the four in a row. */
-@media (max-height: 520px) and (min-width: 560px) {
-  .unlocks-body {
-    max-width: 700px;
-    padding-top: calc(var(--space-3) + env(safe-area-inset-top));
-    padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
-  }
-
-  .unlocks-brand img {
-    height: 36px;
-  }
-
-  .unlocks-plan {
-    font-size: 20px;
-  }
-
-  .unlocks-tiles {
-    grid-template-columns: repeat(4, 1fr);
-    margin: 10px 0;
+    transform: scale(0.6);
   }
 
   .unlocks-tile {
-    height: 122px;
+    padding: 8px 8px 10px;
+  }
+}
+
+/* A phone on its side: three across, and the words beside the button. */
+@media (max-height: 520px) and (min-width: 560px) {
+  .unlocks-body {
+    display: grid;
+    grid-template-columns: 1fr 240px;
+    align-items: center;
+    gap: 12px 24px;
+    max-width: 700px;
+  }
+
+  .unlocks-brand,
+  .unlocks-tiles {
+    grid-column: 1 / -1;
+  }
+
+  .unlocks-tiles {
+    grid-template-columns: repeat(3, 1fr);
+    margin: 0;
+  }
+
+  .unlocks-tile {
+    height: 92px;
+  }
+
+  .unlocks-pic {
+    transform: scale(0.52);
   }
 
   .unlocks-say {
-    margin-bottom: 10px;
+    margin: 0;
+    text-align: left;
+  }
+}
+
+/* An iPad: the same screen at its size, three across. */
+@media (min-width: 700px) and (min-height: 700px) {
+  .unlocks-body {
+    max-width: 700px;
+  }
+
+  .unlocks-room {
+    top: -160px;
+    left: calc(50% - 550px);
+    width: 1100px;
+    height: 1100px;
+  }
+
+  .unlocks-brand img {
+    height: 64px;
+  }
+
+  .unlocks-plan {
+    margin-left: -3px;
+    font-size: 35px;
+  }
+
+  .unlocks-tiles {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin: 40px 0 44px;
+  }
+
+  .unlocks-tile {
+    height: 164px;
+    padding: 14px 14px 18px;
+  }
+
+  .unlocks-pic {
+    transform: none;
+  }
+
+  .unlocks-label {
+    font-size: 18px;
+  }
+
+  .unlocks-say {
+    margin-bottom: 36px;
   }
 
   .unlocks-say h2 {
-    font-size: 24px;
+    font-size: 50px;
   }
 
-  .unlocks-say p,
-  .unlocks-say .unlocks-also {
-    padding-top: 3px;
-    font-size: var(--text-sm);
+  .unlocks-say p {
+    padding-top: 12px;
+    font-size: 20px;
   }
 
-  .unlocks .btn {
+  .unlocks .dark-card-button {
     align-self: center;
-    width: 340px;
+    width: 360px;
   }
+}
+
+/* The strip kept for a scroll bar on a computer (`scrollbar-gutter`) is the page's own color: dark with this over it. */
+html:has(.unlocks) {
+  background: #1f1c1a;
 }
 
 /* --- The end-user handbook (help/HelpTab.jsx) ------------------------------

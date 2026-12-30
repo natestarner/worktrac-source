@@ -29,6 +29,8 @@ export function dayOneIn(play, scrim) {
   play.move(one, [{ transform: 'none', easing: KNOCK }, { transform: 'scale(1.03,.95)', offset: 0.16 }, { transform: 'scale(.995,1.01)', offset: 0.6 }, { transform: 'none' }], { at: LAND, d: 320, fill: 'none' });
   play.move(card, [{ transform: 'none', easing: KNOCK }, { transform: 'translateY(8px)', offset: 0.19, easing: 'cubic-bezier(.4,0,.4,1)' }, { transform: 'translateY(-1px)', offset: 0.72 }, { transform: 'none' }], { at: LAND, d: 330, fill: 'none' });
   play.move(day, [{ transform: 'none' }, { transform: 'translateY(-4px)', offset: 0.36 }, { transform: 'none' }], { at: LAND + 70, d: 260, fill: 'none' });
+  // The nearest drawing hops first.
+  [...card.querySelectorAll('.day-one-drawings > *')].reverse().forEach((el, i) => play.move(el, [{ transform: 'none', easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: `translateY(${i * 2 - 11}px)`, offset: 0.4, easing: 'cubic-bezier(.6,0,.8,.4)' }, { transform: 'none' }], { at: LAND + 25 + i * 55, d: 330, fill: 'none' }));
   play.move(digit, [{ color: 'var(--brand-card-ink)' }, { color: 'var(--brand-card-highlight)' }], { at: LAND + 20, d: 260, ease: 'ease-out' });
   play.move(part('light'), [{ opacity: 0, transform: 'scale(.35)' }, { opacity: 1, transform: 'scale(1.06)', offset: 0.3, easing: 'ease-in-out' }, { opacity: 0.6, transform: 'none' }], { at: LAND, d: 1100, ease: 'linear' });
   rise(part('hello'), LAND + 180);

@@ -239,7 +239,9 @@ describe('BillingTab', () => {
     expect(reconcileCheckout).toHaveBeenCalledWith('cs_test123');
     expect(releaseOnboarding).not.toHaveBeenCalled();
 
+    // This sign-in still says Free (/me hasn't answered yet): the page under it is the paid one all the same.
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('button', { name: 'Upgrade to Plus' })).not.toBeInTheDocument();
 
     expect(releaseOnboarding).toHaveBeenCalled();
     expect(screen.queryByRole('dialog', { name: 'Welcome to Huddle Plus' })).not.toBeInTheDocument();

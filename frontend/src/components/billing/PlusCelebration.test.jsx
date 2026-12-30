@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuth } from '../../context/AuthContext';
 import { settle } from '../../lib/motion';
+import { PLAN_FEATURES } from '../../utils/planFeatures';
 import PlusCelebration from './PlusCelebration';
 import { PLANS } from './planCopy';
 
@@ -42,18 +43,19 @@ describe('PlusCelebration', () => {
   it('welcomes a Pro checkout to Pro, and names what Pro unlocked', () => {
     expect(show('PRO')).toHaveAccessibleName('Welcome to Huddle Pro');
     expect(tiles()).toEqual(PLANS.PRO.opened.tiles.map((t) => t.label));
-    expect(screen.getByText('For you and your clients.')).toBeInTheDocument();
     expect(screen.queryByText(PLANS.PLUS.opened.tiles[0].label)).not.toBeInTheDocument();
   });
 
-  // TestFlight 1.4 (2026-11-25): the welcome named three unlocks in a sentence, and left the rest out. Everything the
-  // billing screen sold is still said, as a tile or in the line under them, by the same ids.
-  it.each(['PLUS', 'PRO'])('leaves nothing out of what %s adds', (plan) => {
-    const { benefits, opened } = PLANS[plan];
-    expect(opened.tiles).toHaveLength(4);
-    expect([...opened.tiles.map((t) => t.id), ...opened.also.ids].sort()).toEqual(benefits.map((b) => b.id).sort());
+  // Nate, 2026-12-30: "make sure you account for all the major things they have access to now, I want them to feel
+  // like it was worth it." So it is held against what the plan really turns on, not against the sales copy: a feature
+  // added to a plan fails here until this screen names it, and nothing is promised that the plan doesn't open.
+  it.each(['PLUS', 'PRO'])('names everything %s turns on, and nothing else', (plan) => {
+    const { tiles: shown, also } = PLANS[plan].opened;
+    const said = new Set([...shown.flatMap((t) => t.opens), ...(also?.opens ?? [])]);
+    expect([...said].sort()).toEqual([...PLAN_FEATURES[plan]].sort());
     show(plan);
-    expect(screen.getByText(opened.also.text)).toBeInTheDocument();
+    expect(tiles()).toEqual(shown.map((t) => t.label));
+    if (also) expect(screen.getByText(also.text)).toBeInTheDocument();
   });
 
   it('shows the household its own faces: three, and how many more', () => {
@@ -72,11 +74,11 @@ describe('PlusCelebration', () => {
   });
 
   // Every tile gets a padlock while it plays, and none of them stays.
-  it('opens four padlocks without turning anything, and is all open when it is stopped', () => {
+  it('opens a padlock on every tile without turning anything, and is all open when it is stopped', () => {
     const frames = [];
     Element.prototype.animate = (f) => { frames.push(f); return { cancel() {} }; };
     show('PLUS');
-    expect(document.querySelectorAll('.unlocks-lock')).toHaveLength(4);
+    expect(document.querySelectorAll('.unlocks-lock')).toHaveLength(PLANS.PLUS.opened.tiles.length);
     expect(JSON.stringify(frames)).not.toMatch(/rotate/);
     settle();
     expect(document.querySelectorAll('.unlocks-lock, .unlocks-shut, .unlocks-glow')).toHaveLength(0);
