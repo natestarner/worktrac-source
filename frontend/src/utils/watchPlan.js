@@ -55,9 +55,13 @@ const unrecorded = (set) => ({
   ...(set.repsNotRecorded ? { noReps: true } : {}),
   ...(set.elapsedSeconds != null && set.durationSeconds == null ? { took: set.elapsedSeconds } : {}),
 });
-const todayFacts = (unit) => (set) => {
+// `step` is the step of the routine under way it was logged at (`stepOfSet`, by the set's id on this page). The
+// Watch lists each exercise's sets in its workout, and with an exercise in the routine twice only this says which
+// step one belongs to before it is saved. Optional: a Watch app from before it reads the plan as it always did.
+const todayFacts = (unit, stepOfSet) => (set) => {
   const id = resolveSetId(set.id);
-  const facts = { ...setFacts(unit)(set), ...unrecorded(set) };
+  const step = stepOfSet?.get(String(set.id)) ?? stepOfSet?.get(String(id));
+  const facts = { ...setFacts(unit)(set), ...unrecorded(set), ...(step != null ? { step } : {}) };
   if (isTempSetId(id)) return { ...facts, waiting: true }; // still in this phone's queue
   return { ...facts, ...(id != null && (set.unit || 'lb') === unit ? { id } : {}) };
 };
@@ -133,7 +137,7 @@ function lastFacts({ exerciseId, sets }, { history, liveSessionId, unit }) {
 
 // Warm-ups go along, marked, only for an exercise in the warm-up of one of their routines (`warming`), which is
 // where the Watch starts from them, and for one never done as anything else.
-function numbers({ history, liveSessionId, entries, unit, ids, notes, most, warming }) {
+function numbers({ history, liveSessionId, entries, unit, ids, notes, most, warming, stepOfSet }) {
   const last = lastTimes(history, liveSessionId);
   const today = new Map(entries.map((e) => {
     const id = resolveExerciseId(e.exerciseId);
@@ -153,7 +157,7 @@ function numbers({ history, liveSessionId, entries, unit, ids, notes, most, warm
     const before = last.get(id);
     facts[id] = {
       last: before ? lastOf(id, before) : [],
-      today: (today.get(id) ?? []).map(todayFacts(unit)),
+      today: (today.get(id) ?? []).map(todayFacts(unit, stepOfSet)),
       ...noteOf(notes.get(id)),
     };
   }
@@ -275,6 +279,9 @@ export function watchPerson({
   const shown = recent.slice(0, RECENT_SHOWN);
   const warming = new Set(usable.filter((r) => !isTimedRoutine(r)).flatMap((r) => r.exercises.filter((s) => sectionOf(s) === WARMUP).flatMap((s) => [s, ...othersOf(s)]).map((s) => resolveExerciseId(s.exerciseId))));
   const stepOf = new Map((current?.exercises ?? []).map((s) => [s.id, s]));
+  // The sets that count at a step of the routine under way, as `active.sets` sends them, by either of their ids.
+  const atSteps = current && !inPlayer ? (active.sets ?? []).filter((set) => countsAt(stepOf.get(set.stepId), set)) : [];
+  const stepOfSet = new Map(atSteps.flatMap((set) => [[String(set.id), set.stepId], [String(resolveSetId(set.id)), set.stepId]]));
   const ids = [...usable.flatMap((r) => r.exercises.map((s) => resolveExerciseId(s.exerciseId))), ...usable.flatMap((r) => r.exercises.flatMap(othersOf)).map((o) => resolveExerciseId(o.exerciseId)), ...shown, ...liked];
   return {
     id: person.id,
@@ -294,7 +301,7 @@ export function watchPerson({
       { title: 'Favorites', ids: liked.filter((id) => !shown.includes(id)) },
       { title: 'Start with one of these', ids: shown.length || liked.length ? [] : starters.filter(known) },
     ].filter((list) => list.ids.length > 0),
-    numbers: numbers({ history, liveSessionId: session?.id ?? null, entries, unit, ids, warming, most: Math.min(EXERCISES_WITH_NUMBERS, Math.ceil(NUMBERS_IN_ALL / peopleCount)), notes: new Map(Object.entries(notes).map(([id, note]) => [Number(id), note])) }),
+    numbers: numbers({ history, liveSessionId: session?.id ?? null, entries, unit, ids, warming, stepOfSet, most: Math.min(EXERCISES_WITH_NUMBERS, Math.ceil(NUMBERS_IN_ALL / peopleCount)), notes: new Map(Object.entries(notes).map(([id, note]) => [Number(id), note])) }),
     routines: usable.map((r) => watchRoutine(r, { person, unit, exercisesById, playsTimed, isNew, nextIn })),
   };
 }

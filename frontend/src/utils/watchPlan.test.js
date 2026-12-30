@@ -82,6 +82,18 @@ it('is a new plan after a swap on the iPhone, even one that leaves the steps as 
   expect(build({ active }).active).not.toHaveProperty('swapsAsOf'); // nothing swapped: the plan is as before
 });
 
+// The Watch lists each exercise's sets in its workout. With an exercise in the routine twice, a set that isn't
+// saved yet has nothing else to say which step it belongs to.
+it('says which step of the routine each of today’s sets was logged at', () => {
+  const entries = [{ exerciseId: 1, sets: [
+    { id: 70, weight: 100, reps: 5, unit: 'lb' }, { id: 'optimistic-1', weight: 105, reps: 5, unit: 'lb' }, { id: 72, weight: 90, reps: 5, unit: 'lb' },
+  ] }];
+  const active = { run: { key: 'r', routineId: 3 }, index: 0, loggedSteps: [], sets: [{ id: 70, stepId: 11 }, { id: 'optimistic-1', stepId: 12 }] };
+  expect(build({ active, entries }).numbers[1].today.map((set) => set.step)).toEqual([11, 12, undefined]);
+  // With no routine under way nothing is said, and the plan is as it was before.
+  expect(build({ entries }).numbers[1].today.every((set) => !('step' in set))).toBe(true);
+});
+
 it('says where the person is in a routine, only when the Watch can run it', () => {
   const active = { run: { key: 'r', routineId: 3 }, index: 1, loggedSteps: [0] };
   expect(build({ active }).active).toEqual({ run: active.run, index: 1, logged: [0], sets: [], swaps: true, timed: null });

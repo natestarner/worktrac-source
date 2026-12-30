@@ -1035,6 +1035,120 @@ w.undo(7)
 check(w.listed(7, 1).map(\.name) == ["Set 2", "Set 1", "Warm-up"], "one taken back leaves the top")
 check(w.listed(7, 5).isEmpty, "none for an exercise not done today")
 
+print("Watch: the whole workout in its list")
+// Nate, 2026-12-30: "how do I even look at today's sets on a watch?" and "I can't see all of the session/workout
+// logs". Each line of the workout's list has today's sets under the exercise's name, in the order done.
+/// The first person of a plan, changed.
+func edited(_ p: WatchPlan, _ change: (inout [String: Any]) -> Void) -> WatchPlan {
+    var tree = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as! [String: Any]
+    var people = tree["people"] as! [[String: Any]]
+    change(&people[0])
+    tree["people"] = people
+    return try! JSONDecoder().decode(WatchPlan.self, from: JSONSerialization.data(withJSONObject: tree))
+}
+func json(_ text: String) -> Any { try! JSONSerialization.jsonObject(with: Data(text.utf8), options: .fragmentsAllowed) }
+/// Today's sets of an exercise, as the iPhone has them.
+func today(_ exerciseId: Int, _ sets: String, in p: WatchPlan) -> WatchPlan {
+    edited(p) { person in
+        var numbers = person["numbers"] as! [String: Any]
+        numbers["\(exerciseId)"] = ["last": [] as [Any], "today": json(sets)]
+        person["numbers"] = numbers
+    }
+}
+let earlier = #"{"startedAt":\#(t0 - 600_000),"at":\#(t0 - 5000),"exerciseId":1}"#
+let lines = { (w: WatchWorkout) in w.rows(7).map { $0.done.map(\.weight) } }
+
+w = fresh(plan(at: t0, today: #"[{"weight":45,"reps":10,"seconds":null,"at":\#(t0 - 9000),"id":70,"warmup":true},{"weight":95,"reps":5,"seconds":null,"at":\#(t0 - 5000),"id":71}]"#, workout: earlier))
+w.pick(1, for: 7, now: t0 + 1000)
+w.log(.init(weight: 100, reps: 4, seconds: 30), for: 7, now: t0 + 2000)
+check(lines(w) == [[45, 95, 100]], "an exercise picked on its own has its sets, the iPhone’s among the Watch’s, oldest first")
+check(Say.each(w.rows(7)[0].done, unit: "lb") == ["W\u{00A0}45\u{00A0}×\u{00A0}10", "95\u{00A0}×\u{00A0}5", "100\u{00A0}×\u{00A0}4"], "a warm-up with the iPhone’s W, and no set breaks in two where the line wraps")
+check(Say.sets(w.rows(7)[0].done, unit: "lb") == "W\u{00A0}45\u{00A0}×\u{00A0}10  95\u{00A0}×\u{00A0}5  100\u{00A0}×\u{00A0}4", "on one line with a gap between them")
+check(Say.setsSpoken(w.rows(7)[0].done, unit: "lb") == "Warm-up 45 × 10, 95 × 5, 100 × 4", "and read aloud with a pause between them")
+check(w.rows(7)[0].progress == nil && w.rows(7)[0].sets == 3, "the sets say how many there are, so no count under them")
+w.pick(5, for: 7, now: t0 + 3000)
+check(w.rows(7).map(\.exerciseId) == [1, 5] && w.rows(7).map(\.progress) == [nil, "Now"] && w.rows(7).map(\.isDone) == [true, false], "the next one is under it, with nothing yet")
+w.log(.init(weight: 80, reps: 8, seconds: 30), for: 7, now: t0 + 4000)
+check(w.rows(7)[1].done.map(\.reps) == [8] && w.rows(7)[1].progress == nil, "its first set shows at once")
+w.pick(1, for: 7, now: t0 + 5000)
+w.log(.init(weight: 105, reps: 3, seconds: 30), for: 7, now: t0 + 6000)
+check(w.rows(7).map(\.exerciseId) == [1, 5] && lines(w) == [[45, 95, 100, 105], [80]], "more of the first one later leaves it where it was: a line never moves")
+w.pick(5, for: 7, now: t0 + 7000)
+w.log(.init(weight: 85, reps: 6, seconds: 30), for: 7, now: t0 + 8000)
+w.undo(7)
+check(lines(w) == [[45, 95, 100, 105], [80]], "and a set taken back is gone from its line")
+w.pick(2, for: 7, now: t0 + 9000)
+check(w.rows(7).map(\.exerciseId) == [1, 5, 2] && w.rows(7)[2].progress == "Now", "one picked and not begun is the last line")
+w.log(.init(weight: 0, reps: 0, seconds: 45), for: 7, now: t0 + 10_000)
+check(Say.sets(w.rows(7)[2].done, unit: "lb") == "0:45", "a hold reads as its time")
+
+// In a routine: what a step lists is what its count is of.
+w = fresh(aimed(sets: "[]"))
+w.start(w.person!.routines[0], for: 7, now: t0)
+check(w.rows(7).map(\.progress) == ["0 of 2 sets", "Not started"] && w.rows(7).allSatisfy { $0.done.isEmpty }, "a routine starts with its counts, as before")
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+check(w.rows(7)[0].done.count == 1 && w.rows(7)[0].progress == "1 of 2 sets", "while the routine asks for more, the count stays under the sets")
+w.log(w.draft(7), for: 7, now: t0 + 2000)
+check(w.rows(7)[0].done.count == 2 && w.rows(7)[0].progress == nil && w.rows(7)[0].isDone, "done, the check says it and the sets are all there is to read")
+w.log(w.draft(7), for: 7, now: t0 + 3000)
+check(w.rows(7)[0].done.count == 3 && w.rows(7)[0].progress == nil, "and one more than asked is listed like the others")
+check(WatchWorkout.Row(index: 0, exerciseId: 1, name: "Squat", sets: 0, of: 1, isDone: false, isCurrent: true).progress == "0 of 1 set", "one set asked for is one set")
+
+// Done in this workout before the routine began: listed, under the routine, never counted at a step.
+var beforeIt = today(1, #"[{"weight":95,"reps":5,"seconds":null,"at":\#(t0 - 5000),"id":71}]"#, in: aimed(sets: "[]"))
+beforeIt = today(5, #"[{"weight":80,"reps":8,"seconds":null,"at":\#(t0 - 300_000),"id":72}]"#, in: beforeIt)
+beforeIt = edited(beforeIt) { $0["workout"] = json(earlier) }
+w = fresh(beforeIt)
+w.start(w.person!.routines[0], for: 7, now: t0)
+check(w.rows(7).map(\.exerciseId) == [1, 2, 5, 1] && lines(w) == [[], [], [80], [95]], "an exercise done before the routine has its line under it, in the order done")
+check(w.rows(7)[0].progress == "0 of 2 sets" && w.setNumber(7) == 1, "and a set of the routine’s own exercise from before it isn’t under a step that doesn’t count it")
+check(w.rows(7).map(\.index) == [0, 1, nil, nil] && w.rows(7)[3].isDone, "it is a line of its own")
+
+// A step with no number of sets, its exercise in the routine once: all of today's are its own, warm-ups too.
+w = fresh(plan(at: t0, today: #"[{"weight":45,"reps":10,"seconds":null,"at":\#(t0 - 9000),"id":70,"warmup":true},{"weight":95,"reps":5,"seconds":null,"at":\#(t0 - 5000),"id":71}]"#, workout: earlier))
+w.start(w.person!.routines[0], for: 7, now: t0)
+check(lines(w) == [[45, 95], []] && w.setNumber(7) == 2 && w.rows(7)[0].sets == 1, "a step that counts all of today’s lists all of today’s")
+
+// Swapped after a set: it still counts at the step (Nate, 2026-12-29), and is never under the new exercise's name.
+w = fresh(aimed(sets: "[]"))
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+w.swap(to: 5, for: 7, now: t0 + 2000)
+check(w.rows(7).map(\.exerciseId) == [5, 2, 1] && w.rows(7)[0].done.isEmpty && w.rows(7)[0].progress == "1 of 2 sets", "a set done before a swap counts at the step, and isn’t listed as the new exercise")
+check(w.rows(7)[2].done.count == 1 && w.rows(7)[2].index == nil, "it is under its own name, with the rest of the workout")
+
+// The same exercise twice in a routine: each set under the step it was logged at, never under both.
+w = fresh(twice())
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+w.go(to: 2, for: 7, now: t0 + 2000)
+w.log(.init(weight: 110, reps: 3, seconds: 30), for: 7, now: t0 + 3000)
+check(lines(w) == [[95], [], [110]] && w.rows(7).map(\.sets) == [1, 0, 1], "an exercise in the routine twice has each set under its own step")
+func twiceOnTheIPhone(today sets: String, at steps: String, run: String = "a") -> WatchPlan {
+    today(1, sets, in: edited(twice()) {
+        $0["active"] = json(#"{"run":{"key":"\#(run)","routineId":3,"routineName":"Legs","startedAt":"2026-12-24T12:00:00.000Z","freshWorkout":true},"index":0,"logged":[],"sets":\#(steps),"timed":null}"#)
+    })
+}
+// Logged on the iPhone and not saved yet, so it has no id: the plan says the step.
+w = fresh(twiceOnTheIPhone(today: #"[{"weight":90,"reps":5,"seconds":null,"at":\#(t0 + 100),"waiting":true,"step":13}]"#, at: #"[{"id":"temp-1","stepId":13}]"#))
+check(lines(w) == [[], [], [90]] && w.rows(7).map(\.sets) == [0, 0, 1], "one logged on the iPhone and not saved yet is under the step the iPhone says")
+// An iPhone app from before it said: a saved one is found by its id, and one that can't be placed is still listed.
+w = fresh(twiceOnTheIPhone(
+    today: #"[{"weight":90,"reps":5,"seconds":null,"at":\#(t0 + 100)},{"weight":120,"reps":2,"seconds":null,"at":\#(t0 + 200),"id":71}]"#,
+    at: #"[{"id":"71","stepId":13,"setId":71}]"#))
+check(w.rows(7).map(\.exerciseId) == [1, 2, 1, 1] && lines(w) == [[], [], [120], [90]], "from an older iPhone app a saved set is placed by its id, and one that can’t be placed is listed under the routine")
+// A correction made here keeps the set where it is.
+w.change(w.today(7, 1)[1], of: w.step(7)!, for: 7, to: .init(weight: 125, reps: 2, seconds: 30), now: t0 + 1000)
+check(lines(w) == [[], [], [125], [90]], "one corrected on the Watch stays under its step")
+
+// A warm-up step, then the same exercise for real.
+w = fresh(warming())
+w.start(w.person!.routines[0], for: 7, now: t0)
+w.log(w.draft(7), for: 7, now: t0 + 1000)
+w.go(to: 1, for: 7, now: t0 + 2000)
+w.log(w.draft(7), for: 7, now: t0 + 3000)
+check(lines(w) == [[45], [95]] && Say.sets(w.rows(7)[0].done, unit: "lb").hasPrefix("W"), "the warm-up is under the warm-up step and the set under the other")
+
 print("Words")
 check(Say.weight(102.5) == "102.5" && Say.weight(100) == "100" && Say.weight(88.18) == "88.18" && Say.clock(64) == "1:04", "numbers")
 check(Say.set(weight: 0, reps: 8, seconds: nil) == "BW × 8" && Say.set(weight: 25, reps: 0, seconds: 45) == "25 × 0:45", "sets")
