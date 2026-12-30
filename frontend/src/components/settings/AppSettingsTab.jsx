@@ -50,8 +50,7 @@ import { APP_BUILD } from '../../lib/appBuild';
 import { invalidateAfterImport } from '../../lib/queryClient';
 import Card from '../shared/Card';
 import { planIncludes } from '../../utils/planFeatures';
-import BackLink from '../shared/BackLink';
-import PageTitle from '../shared/PageTitle';
+import PageTopbar from '../shared/PageTopbar';
 import { useGoBack } from '../../hooks/useGoBack';
 
 // Every setting here is household-wide -- nothing is scoped to whichever person happens to be
@@ -874,14 +873,12 @@ export default function AppSettingsTab() {
       {open ? (
         // A setting's own page: back to the list, its name, then its control and explanation.
         <>
-          <BackLink onClick={goBack}>&larr; App settings</BackLink>
-          <PageTitle as="h2">{open.title}</PageTitle>
+          <PageTopbar onBack={goBack} title={open.title} as="h2" />
           {open.body}
         </>
       ) : (
         <>
-          <BackLink onClick={goBack}>&larr; Back</BackLink>
-          <PageTitle>App settings</PageTitle>
+          <PageTopbar onBack={goBack} title="App settings" />
           {/* An unknown address (a link to a page this login doesn't get, like Data for a member)
               lands here, on the list, rather than on a blank page. */}
           <nav aria-label="App settings" className="settings-list">

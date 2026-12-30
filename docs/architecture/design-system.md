@@ -206,9 +206,10 @@ was ~35px and the Trends switchers ~28px before this.
 
 ## Page titles
 
-A page the bottom tabs don't name says its own name at the top: `PageTitle` (App settings and the pages
-inside it, Profile, Plan & billing, Clients, a client's check-ins, Contact us; 2.5, Nate's yes). A tab's own
-page has none, because the lit tab says it. Where one is drawn, `screenTitle.js#showsItsTitle` tells the
+A page the bottom tabs don't name says its own name at the top (2.5, Nate's yes). About people, under a back link:
+`PageTitle` (Clients, a client's check-ins, Body weight, Family). About the login, in the page's own bar beside Back,
+with no names and no tabs: `PageTopbar` (Profile, App settings and the pages inside it, Plan & billing, Help, Contact
+us; 2.6, Nate). A tab's own page has none, because the lit tab says it. Where one is drawn, `screenTitle.js#showsItsTitle` tells the
 shell to leave out its hidden `h1`, so a page never has two.
 
 ## The signed-out screens

@@ -7,13 +7,13 @@ import { metricReading, metricValue } from './weeklyMetrics';
 
 // The words Trends uses for the period picked, so the control, every card's heading and every empty state name
 // it the same way. `windowStart` is the Free window's floor, null on a paid plan: Free's "All" is the window,
-// and says so rather than promising years it can't show.
+// and says so rather than promising years it can't show. No 12 weeks beside it: 84 days and 90 are one answer twice.
 
 export function rangeOptions(windowStart) {
   const days = windowDays(windowStart);
   return [
     { label: '4 weeks', value: 4 },
-    { label: '12 weeks', value: 12 },
+    ...(days ? [] : [{ label: '12 weeks', value: 12 }]),
     { label: days ? `${days} days` : 'All', value: ALL_WEEKS },
   ];
 }

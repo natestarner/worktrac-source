@@ -21,11 +21,12 @@ Full story, measurements and tests: `docs/architecture/frontend-reference.md` (s
 - **A `Button` mid-action is `aria-disabled` + `aria-busy`, never `disabled`**, and its label goes
   transparent, never `visibility: hidden`: otherwise focus drops out of the dialog and Escape dies.
 - **A child never sets `visibility: visible`**: it shows through a hidden ancestor.
-- **A page no tab names has a `PageTitle`** (add it to `showsItsTitle`). Cancel buttons are `quiet`.
+- **A page no tab names has a `PageTitle`** (add it to `showsItsTitle`), or, about the login and not a person, a
+  `PageTopbar` with no names or tabs (`isAccountPage`). Cancel buttons are `quiet`.
 - **A new device opens on `/welcome`; everything else signed out goes to Sign in** (`ProtectedRoute`).
 - **Signed-out screens use `.auth-page`, `<AuthScene />` and `.auth-card`.** The scene is decoration: the form
   never depends on it. Its picture must stay the website's (`design-system.md`, "The signed-out screens").
-- **"← Back" is `BackLink` with `useGoBack()`**, never a bare `navigate(-1)`.
+- **"← Back" is `BackLink` (or `PageTopbar`) with `useGoBack()`**, never a bare `navigate(-1)`.
 - App settings pages are `/app/settings/<id>`; the ids are addresses, so don't rename them.
 - **Interactive things carry `className="pressable"`** and reach 44px (40px in dense rows). Press
   feedback and the focus ring are global.

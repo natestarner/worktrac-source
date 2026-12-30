@@ -44,6 +44,14 @@ Full reasoning: `docs/architecture/design-system.md`.
   them 17px tap targets. Its 40px target overhangs the text with a negative block margin so the row
   is only as tall as the words; don't "fix" that back into a plain 40px box, which reads as ~10px of
   extra margin above and below.
+- **An account page is a full page with a `PageTopbar`** (`screenTitle.js#isAccountPage`: Profile, App settings and its
+  settings, Plan & billing, Help, Contact us). Nate, 2026-12-30: with the row of names over it, Profile read as the
+  picked person's, so these work like the routine builder: `app-shell--searching` hides the names, the tabs and the
+  workout bar, and the sticky bar holds Back and the page's name. Three things follow. They are never kept as a person's
+  last tab (a tap on a name would open App settings). `--sticky-chrome-clearance` is the bar's height there. And the
+  sign-up pill has nowhere to land when a trainer's first page is billing, so it leaves with its page
+  (`pillIntoApp.js#leaveWith`). Pages about people (Family, Body weight, Check-ins, Clients) keep the names and
+  a `BackLink`.
 - **Anything interactive should carry `className="pressable"`** for the hover treatment and the
   colour/shadow transitions, and it must reach the 44px touch target (`sm` variants and `.icon-btn`
   at 40px for dense rows). This app is used on an iPad mid-workout.

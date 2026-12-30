@@ -3,6 +3,7 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { accountVocab } from '../../utils/accountVocab';
 import EmptyState from './EmptyState';
 import BackLink from './BackLink';
+import PageTopbar from './PageTopbar';
 import { useGoBack } from '../../hooks/useGoBack';
 
 /**
@@ -32,7 +33,8 @@ export default function RoleGate({ who, children }) {
 
   return (
     <div>
-      <BackLink onClick={goBack}>&larr; Back</BackLink>
+      {/* Billing is an account page, a full one; the Clients list keeps the names and the tabs. */}
+      {who === 'owner' ? <PageTopbar onBack={goBack} title="Plan & billing" /> : <BackLink onClick={goBack}>&larr; Back</BackLink>}
       <EmptyState title="This screen isn't part of your login" body={body} />
     </div>
   );

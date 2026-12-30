@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 import { forEachConnectivityMode } from './support/parity';
+import { leaveAccountPages } from './support/accountPages';
 
 // What only Plus has, shown where it would be (docs/architecture/billing-reference.md, "Plus shown in place"). The walk
 // that needs a real browser: its history on the way back, and the page Stripe loads after a payment.
@@ -57,6 +58,7 @@ forEachConnectivityMode('a lock is there, and leads to the plan with its feature
     await registerHousehold(page, request, 'Nate');
   },
   navigate: async (page) => {
+    await leaveAccountPages(page);
     await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'App settings' }).click();
     await page.getByRole('link', { name: 'Data', exact: true }).click();

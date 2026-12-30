@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useArrival } from '../../hooks/useArrival';
 import { useCatalogById } from '../../hooks/useCatalogById';
 import { useGoBack } from '../../hooks/useGoBack';
-import { useHistoryWindow } from '../../hooks/useHistoryWindow';
+import { useTrendsRange } from '../../hooks/useTrendsRange';
 import { useKeepPlace, useOpensAtTop } from '../../hooks/useListScroll';
 import { useRoutineTrends } from '../../hooks/useRoutineTrends';
 import { useWhoHasIt } from '../../hooks/useWhoHasIt';
@@ -61,7 +61,7 @@ const dayOf = (time) => toLocalDateStr(time.startedAt);
 const weekdayOf = (time) => formatDay(dayOf(time), { weekday: 'short', month: 'short', day: 'numeric' });
 
 function RoutineOverTime({ personId, routineId }) {
-  const { trendsRangeWeeks: weeks, setTrendsRange } = useAppState();
+  const { weeks, setTrendsRange, historyWindow, windowStart } = useTrendsRange(personId);
   const { account, people } = useAuth();
   const unit = account?.defaultUnit || 'lb';
   const navigate = useNavigate();
@@ -71,8 +71,6 @@ function RoutineOverTime({ personId, routineId }) {
   const goBack = useGoBack(home);
   const keepPlace = useKeepPlace();
   const catalogById = useCatalogById();
-  const { historyWindow } = useHistoryWindow(personId);
-  const windowStart = historyWindow?.windowStart ?? null;
   const { routine, listed, done, inPeriod, period, exercises, styles, loading, unavailable, isFetching, updatedAt } =
     useRoutineTrends(personId, routineId, weeks);
   const who = useWhoHasIt(personId, routineId, { enabled: routine != null });

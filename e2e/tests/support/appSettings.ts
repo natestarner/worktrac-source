@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { leaveAccountPages } from './accountPages';
 
 // App settings is a list with a page per setting since Duet loop 5 (N14): /app/settings lists them,
 // and /app/settings/<id> is one setting's page (units, privacy, muscles, offline, rest, steppers,
@@ -7,6 +8,7 @@ import type { Page } from '@playwright/test';
 // The rows are links named by the setting's title followed by its value ("Units lb", "Rest timer
 // On for 2 of 2"), hence the anchored match.
 export async function openAppSettingsList(page: Page) {
+  await leaveAccountPages(page);
   await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'App settings' }).click();
 }
@@ -25,7 +27,8 @@ export async function openAppSetting(page: Page, title: string) {
 
 // Back from a setting's page to the list.
 export async function backToAppSettings(page: Page) {
-  await page.getByRole('button', { name: '← App settings' }).click();
+  await page.getByRole('button', { name: '← Back' }).click();
+  await page.getByRole('navigation', { name: 'App settings' }).waitFor();
 }
 
 // Every on/off setting is a role="switch" since N14 (it was an Off | On pair of buttons). Sets it to
@@ -38,8 +41,8 @@ export async function setSwitch(page: Page, name: string, on: boolean) {
 }
 
 // From a setting's page back to wherever App settings was opened from: the page's back link returns
-// to the list, the list's to the screen before it.
+// to the list, the list's to the screen before it. The account pages have no names and no tabs, so this is
+// the way to somebody else or to a tab.
 export async function leaveAppSettings(page: Page) {
-  await backToAppSettings(page);
-  await page.getByRole('button', { name: '← Back' }).click();
+  await leaveAccountPages(page);
 }

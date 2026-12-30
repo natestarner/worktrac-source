@@ -1,3 +1,4 @@
+import { leaveAccountPages } from './accountPages';
 import { APIRequestContext, Page, expect } from '@playwright/test';
 import { prCelebration } from './exercises';
 import { waitForOutboxDrain, waitForQueryCachePersist } from './offline';
@@ -35,6 +36,7 @@ export async function expectHistoryMatchesServer(page: Page, request: APIRequest
   // Retried, because a spec can end mid-navigation: closing the tour (started from the Help page)
   // routes back to Help a beat later, which would land after a single click here.
   await expect(async () => {
+    await leaveAccountPages(page);
     await page.getByLabel('Sections').getByRole('link', { name: 'History' }).click();
     await expect(page).toHaveURL(/\/app\/history/, { timeout: 2000 });
     await expect(page.getByRole('heading', { name: 'Huddle Handbook' })).toHaveCount(0, { timeout: 2000 });

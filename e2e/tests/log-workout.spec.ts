@@ -1,6 +1,7 @@
 import { Page, test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { STARTERS_HEADING, addWeightButton, intoNextWorkout, dismissPrCelebration, logSetAt, pickExercise, prCelebration, setStepper, tapLogSet, logSetButton, searchFor, searchScreen, searchTrigger, searchField, showMyRoutines, workoutBar } from './support/exercises';
+import { leaveAccountPages } from './support/accountPages';
 
 // Full golden-path smoke: register a new household, log the first-ever set (always celebrated),
 // confirm the celebration fires, then check every tab renders without error.
@@ -58,6 +59,7 @@ test.describe('Log workout', () => {
 
     await page.screenshot({ path: 'test-results/app-settings-tab.png' });
 
+    await leaveAccountPages(page);
     await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
     await expect(page.getByTestId('people-list').getByText('Owner', { exact: true })).toBeVisible();

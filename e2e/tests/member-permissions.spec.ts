@@ -3,6 +3,7 @@ import { addMemberLogin, loginAs, registerHousehold, setMemberVisibility } from 
 import { addOwnExercise, backToPicker, logSetAt, pickExercise } from './support/exercises';
 import { historyAction, closeHistoryMenu } from './support/history';
 import { appSettingRow, openAppSetting } from './support/appSettings';
+import { leaveAccountPages } from './support/accountPages';
 
 // The modal's field is placeholder "Name" and its confirm button is scoped to the dialog, because
 // "Add" alone also matches controls behind it.
@@ -63,6 +64,7 @@ test.describe('Member logins', () => {
     // Asserted on History rather than Log: "Log set" only exists once an exercise is selected,
     // whereas "Log a past workout" sits on the tab itself, so this measures the read-only chrome
     // without also depending on the picker flow.
+    await leaveAccountPages(page);
     await page.getByRole('link', { name: 'History' }).click();
 
     // Their own screen is fully live -- no notice, and the write available.
@@ -151,6 +153,7 @@ test.describe('Member logins', () => {
     const member = await addMemberLogin(page, request, ownerEmail, 'Sam');
     await loginAs(page, member.email, member.password);
 
+    await leaveAccountPages(page);
     await page.locator('.account-menu').getByRole('button', { name: /^Sam/ }).click();
     await page.getByRole('menuitem', { name: 'App settings' }).click();
     await appSettingRow(page, 'Tags').click();

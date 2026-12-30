@@ -52,6 +52,8 @@ Nate has chosen these. Don't change one without asking.
 | The second strong button (2.5) | Soft charcoal, `--brand-card-top`: Start timer, slimmer than Log set and with a stopwatch, and Add and Save in Customize | Solid black, a round play button, an outline, a tinted block |
 | One word (2.5) | "Workout" | "Session" |
 | Getting in and out (2.5) | "Sign in", "Sign up" and "Sign out" everywhere | "Log in" |
+| Account pages (2.6) | Profile, App settings, Plan & billing, Help and Contact us are full pages, like the routine builder: Back and the name in one bar | The row of names and the tabs over them, as if they were the picked person's |
+| Trends' periods on Free (2.6) | 4 weeks and 90 days | 12 weeks beside 90 days |
 | Dead ends (2.5) | Every page has a way on, a shared link that stopped working included, and an emailed one (`AuthWayOut`) | A message with nothing to tap |
 | Marketing | The Daylight look, below | The charcoal pictures |
 | Name and line | "Huddle: Workout Tracker", "One screen, everyone's workout" | "Sets" in the line |

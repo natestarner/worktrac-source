@@ -117,6 +117,7 @@ export function exerciseTrendHelp(metric) {
     // title read as if they applied to all of them.
     title: spec.label,
     lines: [
+      ...(spec.about ? [spec.about] : []),
       'One dot per workout that included this exercise, not one per day. Two workouts in the same day give you two dots. Tap or slide along the chart to read one.',
       spec.dotMeaning,
       // Deliberately NOT "a new best estimated 1RM". PR marking runs through
@@ -130,10 +131,11 @@ export function exerciseTrendHelp(metric) {
         'lift, rep count for a bodyweight exercise, least help on an assisted machine, distance for a run or a ride, and time for any other ' +
         'Time exercise. So a larger dot is not always the highest point on this chart.',
       // The cap changes what this line's own numbers mean, so it is stated where the measure is
-      // described rather than left to the handbook alone. Only where there are reps.
-      ...(EXERCISE_METRICS[metric]
+      // described rather than left to the handbook alone. Only where there are reps, and not where the metric's own
+      // sentence has just said it.
+      ...(EXERCISE_METRICS[metric] && !spec.about
         ? ['Only the first 12 reps of a set count towards an estimated 1RM, so a very long light set ' +
-            'cannot out-rank a heavy one.']
+            'can’t beat a heavy one.']
         : []),
       'A small note mark means you left a note on this exercise that day. Pick that workout to read it.',
       'Dots are spaced evenly, so the gap between two of them does not show how much time passed.',
@@ -178,8 +180,9 @@ export function prRecordHelp(measure) {
     label: 'What this board is measuring',
     title: spec.label,
     lines: [
-      'Every row is your all-time best for that exercise on the record picked above. Changing the record changes the number on every row, and the date beside it.',
-      spec.recordMeaning,
+      ...(spec.about ? [spec.about] : []),
+      'Every row is your all-time best for that exercise. Changing the record at the top changes the number on every row, and the date beside it.',
+      ...spec.recordMeaning.split('\n'),
       ...(SHOWS_GREY.has(key) ? [GREY_WHEN_IT_DOES_NOT_APPLY] : []),
       // The breakdown replaced a bare "One session", which was unreadable on its own: there was
       // no way to tell a genuine heavy day from ten junk sets of an empty bar. Saying so here is

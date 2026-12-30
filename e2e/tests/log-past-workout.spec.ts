@@ -5,6 +5,7 @@ import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './
 import { openAppSettingsList } from './support/appSettings';
 import { addPerson } from './support/people';
 import { expectEditingPastWorkout, openDateAndTime, openLogPastWorkout, pastWorkout, pickWorkoutDay, saveDateAndTime, showWholePastWorkout } from './support/history';
+import { leaveAccountPages } from './support/accountPages';
 
 // Full "Log a past workout" round trip: create a retroactive session, add and remove
 // sets into it without triggering the live rest timer, change its date from the card at the top,
@@ -198,6 +199,7 @@ test.describe('Log a past workout', () => {
 
     await openEditor();
     await openAppSettingsList(page);
+    await leaveAccountPages(page);
     await page.getByRole('link', { name: 'Log', exact: true }).click();
     await expect(searchTrigger(page)).toBeVisible();
     await expect(pastWorkout(page)).toHaveCount(0);

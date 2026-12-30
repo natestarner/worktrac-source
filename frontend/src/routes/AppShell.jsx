@@ -11,7 +11,7 @@ import { clearOnboardingPending, isOnboardingPending } from '../lib/onboardingPe
 import { useOfflineCacheWarming } from '../hooks/useOfflineCacheWarming';
 import { useAccountAccess } from '../hooks/useAccountAccess';
 import { usePhoneLayout } from '../hooks/usePhoneLayout';
-import { screenTitleFor, showsItsTitle } from '../utils/screenTitle';
+import { isAccountPage, screenTitleFor, showsItsTitle } from '../utils/screenTitle';
 import Header from '../components/layout/Header';
 import PersonPillBar from '../components/layout/PersonPillBar';
 import SessionBar from '../components/layout/SessionBar';
@@ -121,7 +121,9 @@ export default function AppShell() {
   // the lower test pass (Dec 4), so a phone showed a few steps under the header, person bar, tabs and
   // workout bar. "← Routines" is the way out; with no person bar a person switch can't land here.
   // The timed routine player is one too (phase 4); its chevron is the way out.
-  const searching = exerciseSearchOpen || !!builderRouteFromPath(location.pathname) || !!programBuilderFromPath(location.pathname) || isPlayPath(location.pathname);
+  // So are the account menu's pages about the login (Profile, App settings...), so no name sits over them.
+  const accountPage = isAccountPage(location.pathname);
+  const searching = accountPage || exerciseSearchOpen || !!builderRouteFromPath(location.pathname) || !!programBuilderFromPath(location.pathname) || isPlayPath(location.pathname);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const prevPersonIdRef = useRef(activePersonId);
@@ -259,7 +261,8 @@ export default function AppShell() {
     const previous = recordedTabRef.current;
     recordedTabRef.current = { personId: activePersonId, pathname: location.pathname };
     const isSwitch = previous.personId != null && previous.personId !== activePersonId && previous.pathname === location.pathname;
-    if (!activePersonId || isSwitch) return;
+    // Nor for an account page: nobody's, and the names are gone from it.
+    if (!activePersonId || isSwitch || isAccountPage(location.pathname)) return;
     setLastTab(location.pathname === EXERCISE_SEARCH_PATH ? LOG_PATH : location.pathname);
   }, [location.pathname, activePersonId, setLastTab]);
 
@@ -440,8 +443,9 @@ export default function AppShell() {
         {screenTitle ? <title>{`${screenTitle} · Huddle`}</title> : null}
         {/* Mounted once here rather than on each tab, so a member looking at someone else's data
             gets the same explanation on every screen and no tab can forget it. Renders null for
-            an owner, and for a member looking at their own data. */}
-        <ReadOnlyPersonNotice />
+            an owner, and for a member looking at their own data. Not on an account page, which shows
+            nobody's workouts. */}
+        {!accountPage && <ReadOnlyPersonNotice />}
         {/* Scoped to the tab panel, not the whole shell, so a crashing tab leaves the header,
             person pills and tab nav usable -- the person can switch away and keep working
             instead of losing the app. `resetKey` (not `key`) clears a previous tab's error on

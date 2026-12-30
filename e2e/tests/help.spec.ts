@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { goHardOffline, goOnline } from './support/offline';
+import { leaveAccountPages } from './support/accountPages';
 
 // The handbook is a static reading surface -- no queries, no writes, no connectivity branch -- so
 // it earns no row on .claude/rules/resilience.md's register. What does need proving is that it is
@@ -71,7 +72,7 @@ test.describe('Handbook', () => {
     // the tab bar and the reader lands mid-paragraph on the wrong section. jsdom computes no
     // layout, so this is the only place it can be asserted. Verified non-vacuous: setting
     // .help-section's scroll-margin-top to 0 lands the heading at y=32.9 against a floor of 56.
-    const chrome = await page.locator('.app-chrome').boundingBox();
+    const chrome = await page.locator('.page-topbar').boundingBox();
     const box = await heading.boundingBox();
     expect(chrome).not.toBeNull();
     expect(box).not.toBeNull();
@@ -97,7 +98,7 @@ test.describe('Handbook', () => {
     const heading = page.getByRole('heading', { name: 'Plans', exact: true });
     await expect(heading).toBeVisible();
 
-    const chrome = await page.locator('.app-chrome').boundingBox();
+    const chrome = await page.locator('.page-topbar').boundingBox();
     const box = await heading.boundingBox();
     expect(chrome).not.toBeNull();
     expect(box).not.toBeNull();
@@ -114,6 +115,7 @@ test.describe('Handbook', () => {
 
     // Navigate away, drop the network, then come back through the menu -- so this proves the route
     // is reachable offline, not merely that an already-painted page survived.
+    await leaveAccountPages(page);
     await page.getByRole('link', { name: 'Log', exact: true }).click();
     await goHardOffline(page);
     await openHelp(page);

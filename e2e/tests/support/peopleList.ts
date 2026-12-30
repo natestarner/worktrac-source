@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { leaveAccountPages } from './accountPages';
 
 /**
  * Profile's People list (frontend/src/components/profile/PeopleSection.jsx): one row per person,
@@ -13,6 +14,7 @@ export function peopleList(page: Page): Locator {
 
 /** Profile, from the account menu, once its People list is on screen (an owner's or a trusted login's). */
 export async function openProfile(page: Page): Promise<void> {
+  await leaveAccountPages(page);
   await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Profile' }).click();
   await expect(peopleList(page)).toBeVisible();

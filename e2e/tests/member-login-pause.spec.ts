@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold, setBillingPlan } from './support/auth';
 import { openPersonSheet, peopleList, personTag, signedInRows } from './support/peopleList';
+import { leaveAccountPages } from './support/accountPages';
 
 /**
  * Member logins are a Plus feature. Dropping to Free PAUSES them; going back to Plus resumes them.
@@ -23,11 +24,13 @@ async function latestInvite(request: APIRequestContext, ownerEmail: string) {
 }
 
 async function openProfile(page: Page) {
+  await leaveAccountPages(page);
   await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Profile' }).click();
 }
 
 async function logout(page: Page) {
+  await leaveAccountPages(page);
   await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
@@ -177,7 +180,7 @@ test.describe('A member login when the household leaves Plus', () => {
     await page.goto('/app/billing');
 
     await expect(page.getByText(/1 personal login will stop working/)).toBeVisible();
-    await expect(page.getByText(/Sam/).first()).toBeVisible();
+    await expect(page.getByRole('main').getByText(/Sam/).first()).toBeVisible();
     await expect(page.getByText(/Nothing is deleted/)).toBeVisible();
   });
 });

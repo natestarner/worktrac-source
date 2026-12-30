@@ -247,7 +247,7 @@ function Playing() {
     const empty = nothingDone(end(run, Date.now()));
     const says = empty
       ? "You haven't done any of it yet, so there's nothing to save."
-      : 'You’ll see what you did. Tap Done there to keep it, or Discard.';
+      : 'You’ll see what you did. Tap Done to keep it, or Discard.';
     openConfirm(says, empty ? putAwayRun : play.end, {
       title: `End ${run.routineName ?? 'this routine'}?`,
       confirmLabel: 'End',

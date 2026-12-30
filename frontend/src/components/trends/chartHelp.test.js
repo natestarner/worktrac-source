@@ -49,7 +49,15 @@ describe('chart help copy', () => {
 
   it('always says a dot is a session rather than a day', () => {
     // The user-facing question this feature was built to answer.
-    expect(exerciseTrendHelp('est1rm').lines[0]).toMatch(/not one per day/);
+    expect(exerciseTrendHelp('est1rm').lines[1]).toMatch(/not one per day/);
+    expect(exerciseTrendHelp('heaviest').lines[0]).toMatch(/not one per day/);
+  });
+
+  // Nate, 2026-12-30: the name stays "Est. 1RM", and its "?" starts with what one is, on PRs and on a chart alike.
+  it('says what a 1RM is before anything else', () => {
+    for (const help of [exerciseTrendHelp('est1rm'), prRecordHelp('est1rm')]) {
+      expect(help.lines[0]).toMatch(/^Your 1RM \(one-rep max\) is the most weight you could lift once\..*widely used Epley formula: 300.lb.×.8 comes out at about 380.lb\.$/);
+    }
   });
 
   it('falls back rather than throwing on a metric it does not recognize', () => {
@@ -57,8 +65,8 @@ describe('chart help copy', () => {
     // switcher shipped hydrates with an undefined metric. Reaching `spec.dotMeaning` off a raw
     // table lookup would throw here, and a throw during render unmounts the app.
     // See docs/incidents/2026-08-08-trends-hover-blank-page.md.
-    expect(exerciseTrendHelp(undefined).lines[1]).toBe(EXERCISE_METRICS.est1rm.dotMeaning);
-    expect(exerciseTrendHelp('nonsense').lines[1]).toBe(EXERCISE_METRICS.est1rm.dotMeaning);
+    expect(exerciseTrendHelp(undefined).lines[2]).toBe(EXERCISE_METRICS.est1rm.dotMeaning);
+    expect(exerciseTrendHelp('nonsense').lines[2]).toBe(EXERCISE_METRICS.est1rm.dotMeaning);
     expect(weeklyMetricHelp(undefined).lines[0]).toBe(WEEKLY_METRICS.workouts.barMeaning);
     expect(weeklyMetricHelp('nonsense').lines[0]).toBe(WEEKLY_METRICS.workouts.barMeaning);
   });
@@ -87,8 +95,8 @@ describe('chart help copy', () => {
   // PR measure "estimated 1RM" flat out is wrong for pull-ups and planks. Name all three cases or
   // name none. "Longest time" is the name the row caption and the History key already use.
   it('never presents the PR ranking as estimated 1RM alone', () => {
-    expect(prRecordHelp('est1rm').lines[1]).toMatch(/rep count/);
-    expect(prRecordHelp('est1rm').lines[1]).toMatch(/longest time/);
+    expect(prRecordHelp('est1rm').lines.join(' ')).toMatch(/A bodyweight exercise shows your most reps/);
+    expect(prRecordHelp('est1rm').lines.join(' ')).toMatch(/longest time/);
   });
 
   // The grey-row sentence and the set list used to be copied onto every sheet. On Est. 1RM that
@@ -114,8 +122,8 @@ describe('chart help copy', () => {
   });
 
   it('falls back rather than throwing on a record it does not recognize', () => {
-    expect(prRecordHelp(undefined).lines[1]).toBe(EXERCISE_METRICS.est1rm.recordMeaning);
-    expect(prRecordHelp('nonsense').lines[1]).toBe(EXERCISE_METRICS.est1rm.recordMeaning);
+    expect(prRecordHelp(undefined)).toEqual(prRecordHelp('est1rm'));
+    expect(prRecordHelp('nonsense')).toEqual(prRecordHelp('est1rm'));
   });
 
   it('keeps the nine button labels mutually non-containing', () => {

@@ -29,8 +29,7 @@ import PlusCelebration from './PlusCelebration';
 import { PLUS_BENEFITS, PRO_ADDITIONS, PRO_BANDS, planCopy, yearlyPerMonth, yearlySavings } from './planCopy';
 import { accountVocab } from '../../utils/accountVocab';
 import { isPaidPlan, planIncludes } from '../../utils/planFeatures';
-import BackLink from '../shared/BackLink';
-import PageTitle from '../shared/PageTitle';
+import PageTopbar from '../shared/PageTopbar';
 import { keepPlusReturn, takePlusReturn } from '../../lib/plusReturn';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useBillingChannel } from '../../hooks/useBillingChannel';
@@ -495,8 +494,7 @@ export default function BillingTab() {
   return (
     <div>
       {/* On the payment form, Back is one step: the plans. */}
-      <BackLink onClick={checkout ? () => setCheckout(null) : goBack}>&larr; Back</BackLink>
-      <PageTitle>Plan &amp; billing</PageTitle>
+      <PageTopbar onBack={checkout ? () => setCheckout(null) : goBack} title="Plan & billing" />
 
       {checkout ? (
         <>

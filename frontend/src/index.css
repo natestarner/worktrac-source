@@ -5068,6 +5068,58 @@ button.search-trigger:active {
   padding-top: 0;
 }
 
+/* The bar at the top of an account page (shared/PageTopbar.jsx): the routine builder's, with Back on the left and
+   nothing on the right, so a long name may take the empty side on a small phone. */
+.page-topbar {
+  position: sticky;
+  top: var(--safe-top);
+  z-index: var(--z-app-chrome);
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--page-topbar-height);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.page-topbar-back {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 var(--space-2) 0 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.page-topbar-title {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The smallest phones, where "Plus and minus buttons" lost its end. */
+@media (max-width: 350px) {
+  .page-topbar-title {
+    font-size: var(--text-base);
+  }
+}
+
+/* What is scrolled to there (a Help section, Pro on billing) lands under this bar; the chrome's height is 0. */
+.app-shell:has(.page-topbar) {
+  --page-topbar-height: 61px;
+  --sticky-chrome-clearance: calc(var(--page-topbar-height) + var(--space-3) + var(--safe-top));
+}
+
 /* --- The signed-out screens ("Daylight") -------------------------------
    Sign in, sign up, the code and password screens, invites and the household picker: one card on a phone, the
    card among the mark's circles on an upright tablet, and two sides from 900px, with Huddle on a phone beside
@@ -14539,14 +14591,6 @@ html:has(.unlocks) {
 
 .help {
   padding-bottom: var(--space-10);
-}
-
-.help-title {
-  font-size: var(--text-3xl);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-tight);
-  line-height: var(--leading-tight);
-  margin: 0 0 var(--space-2);
 }
 
 .help-standfirst {

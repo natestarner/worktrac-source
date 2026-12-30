@@ -5,8 +5,8 @@ import { OUT, canMove, easeOut, node, playMotion, settle, still } from '../../li
 // move at once. Rules and reasons: docs/architecture/motion.md.
 //
 // Called while the sign-up page is still up, just before it navigates. What moves is only pictures on a layer of
-// their own; the app underneath is already there. Wherever the app opens (Log, billing for a trainer, a shared
-// routine) and whatever the size, the pill goes to the one on screen. If none comes, the picture is simply gone.
+// their own; the app underneath is already there. Wherever the app opens (Log, a shared routine) and whatever the size, the pill
+// goes to the one on screen; on billing, where a trainer starts, there are no names and it leaves with its page. If none comes, the picture is simply gone.
 
 const GLIDE = 'cubic-bezier(.35,0,.1,1)';
 const WAIT_MS = 2500;
@@ -185,6 +185,7 @@ export function pillIntoApp() {
     const look = () => {
       const to = pillInBar();
       if (to?.offsetWidth) land(layer, from, to);
+      else if (document.querySelector('.page-topbar')) leaveWith(layer);
       else if (performance.now() - started < WAIT_MS) requestAnimationFrame(look);
       else drop(layer);
     };
@@ -251,6 +252,17 @@ function land(layer, from, to) {
     play.when(140 + d + BEAT_MS, () => {});
   });
   // Nothing could be set up: playMotion has put everything back but this.
+  if (layer.isConnected && !canMove()) drop(layer);
+}
+
+// The app opened on billing, a page with no names: the pill goes with the page it was on, at once.
+function leaveWith(layer) {
+  playMotion((play) => {
+    play.undo(() => drop(layer));
+    leave(play, layer);
+    play.move(layer.querySelector('.you-flight-pill'), [{ opacity: 1 }, { opacity: 0 }], { d: 320, ease: 'ease-in-out', fill: 'both' });
+    play.when(480, () => {});
+  });
   if (layer.isConnected && !canMove()) drop(layer);
 }
 

@@ -11,8 +11,7 @@ import { useUI } from '../../context/UIContext';
 import SignInMethodsSection from './SignInMethodsSection';
 import PeopleSection from './PeopleSection';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
-import BackLink from '../shared/BackLink';
-import PageTitle from '../shared/PageTitle';
+import PageTopbar from '../shared/PageTopbar';
 import { useGoBack } from '../../hooks/useGoBack';
 import PersonCircle from '../shared/PersonCircle';
 import { OwnPersonSheet } from './PersonBlocks';
@@ -46,8 +45,7 @@ export default function ProfileTab() {
   const canEditSelf = own != null && canWritePerson(own.id);
   return (
     <div>
-      <BackLink onClick={goBack}>&larr; Back</BackLink>
-      <PageTitle>Profile</PageTitle>
+      <PageTopbar onBack={goBack} title="Profile" />
 
       {/* Everybody's own identity, whatever their role (its row says that): user.email is the login's own address.
 

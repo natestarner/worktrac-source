@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { addPerson } from './support/people';
 import { openPersonSheet } from './support/peopleList';
+import { leaveAccountPages } from './support/accountPages';
 
 // While a dialog is open the page behind it must not scroll, and once every dialog has closed it
 // must scroll again -- whatever order they closed in. Deleting a person closes two at once: the
@@ -14,6 +15,7 @@ import { openPersonSheet } from './support/peopleList';
 test.use({ viewport: { width: 390, height: 560 } });
 
 async function openProfile(page: Page) {
+  await leaveAccountPages(page);
   await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Profile' }).click();
 }

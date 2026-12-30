@@ -6,7 +6,7 @@ import { useArrival } from '../../hooks/useArrival';
 import { useCatalogById } from '../../hooks/useCatalogById';
 import { useExerciseProgress } from '../../hooks/useExerciseProgress';
 import { useGoBack } from '../../hooks/useGoBack';
-import { useHistoryWindow } from '../../hooks/useHistoryWindow';
+import { useTrendsRange } from '../../hooks/useTrendsRange';
 import { useKeepPlace, useOpensAtTop } from '../../hooks/useListScroll';
 import { resolveExerciseId } from '../../lib/exerciseIdMap';
 import { formatDay } from '../../utils/dateRange';
@@ -81,7 +81,8 @@ function workoutParts({ sets, ...point }, kind, unit) {
 }
 
 function ExercisePage({ personId, exerciseId }) {
-  const { trendsRangeWeeks: weeks, setTrendsRange, trendsExerciseMetric, setTrendsExerciseMetric } = useAppState();
+  const { weeks, setTrendsRange, windowStart } = useTrendsRange(personId);
+  const { trendsExerciseMetric, setTrendsExerciseMetric } = useAppState();
   const { account } = useAuth();
   const unit = account?.defaultUnit || 'lb';
   const navigate = useNavigate();
@@ -90,8 +91,6 @@ function ExercisePage({ personId, exerciseId }) {
   const goBack = useGoBack(TRENDS_PATH);
   const keepPlace = useKeepPlace();
   const catalogById = useCatalogById();
-  const { historyWindow } = useHistoryWindow(personId);
-  const windowStart = historyWindow?.windowStart ?? null;
   const freePeriod = windowStart ? windowHeading(windowStart).toLowerCase() : null;
   const { progress, charted, recent, records, repBests, style, loading, unavailable, isFetching, updatedAt } = useExerciseProgress(
     personId,

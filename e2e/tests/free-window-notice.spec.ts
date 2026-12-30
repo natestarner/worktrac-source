@@ -132,7 +132,7 @@ test.describe('The Free-tier window names the rest of your history', () => {
     const heading = page.getByRole('heading', { name: 'Plans', exact: true });
     await expect(heading).toBeVisible();
 
-    const chrome = await page.locator('.app-chrome').boundingBox();
+    const chrome = await page.locator('.page-topbar').boundingBox();
     const box = await heading.boundingBox();
     expect(box!.y).toBeGreaterThanOrEqual(chrome!.y + chrome!.height);
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);

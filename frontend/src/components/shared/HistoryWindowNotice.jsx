@@ -44,7 +44,7 @@ function hiddenCount(plan, historyWindow) {
   return planIncludes(plan, 'FULL_HISTORY') ? 0 : (historyWindow?.hiddenSessions ?? 0);
 }
 
-// `period`: what the content under it covers, when that is not the window (Trends' 4 and 12 weeks).
+// `period`: what the content under it covers, when that is not the window (Trends' 4 weeks).
 export function HistoryWindowHeading({ plan, historyWindow, period }) {
   const [explaining, setExplaining] = useState(false);
   const hidden = hiddenCount(plan, historyWindow);

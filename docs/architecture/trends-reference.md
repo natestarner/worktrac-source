@@ -358,8 +358,9 @@ names its person, so somebody else's Trends never opens with it.
 
 `trendsPeriod.js` compares 4 or 12 weeks with the same length of time just before, **up to the same day of
 the week**, so a week that began yesterday isn't held against a whole one. `before` is null, and an average is
-said instead, when they had not started by then, on All, and wherever the Free window cuts it off (its 12
-weeks). Counts are said as a difference, weight and time as a percentage. Up is green; down is plain text.
+said instead, when they had not started by then, on All, and wherever the Free window cuts it off. Free has 4 weeks and
+90 days and no 12 weeks (Nate, 2026-12-30: two choices for nearly one answer); `useTrendsRange` reads a stored 12, which
+everybody starts on, as the 90 days there, and leaves the pick alone for when they have Plus. Counts are said as a difference, weight and time as a percentage. Up is green; down is plain text.
 All starts at the first workout, not five empty years ago, and is drawn by month past 26 weeks.
 
 ### Worth a look

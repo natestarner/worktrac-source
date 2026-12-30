@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercises';
 import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
+import { leaveAccountPages } from './support/accountPages';
 
 function personPill(page, name: string) {
   return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) });
@@ -74,6 +75,7 @@ test.describe('Connectivity transitions', () => {
     await dismissPrCelebration(page);
     await expect(outboxCountText(page, 1)).toBeVisible();
 
+    await leaveAccountPages(page);
     await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
 
@@ -90,6 +92,7 @@ test.describe('Connectivity transitions', () => {
     // Reconnect, let it drain, then logout goes through with no warning.
     await goOnline(page);
     await waitForOutboxDrain(page);
+    await leaveAccountPages(page);
     await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);

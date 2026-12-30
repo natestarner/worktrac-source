@@ -57,6 +57,15 @@ export function showsItsTitle(pathname) {
   return SHOWN_TITLES.includes(pathname?.replace(/\/$/, ''));
 }
 
+// The account menu's pages about the login, not about whoever is picked. Full pages, like the routine builder: no
+// names and no tabs, and Back in their own bar (shared/PageTopbar.jsx). Nate, 2026-12-30: with the names above them,
+// Profile read as the picked person's. Family, Body weight, Check-ins and Clients are about people and keep both.
+const ACCOUNT_PAGES = ['/app/profile', '/app/settings', '/app/billing', '/app/help', '/app/contact'];
+
+export function isAccountPage(pathname) {
+  return ACCOUNT_PAGES.some((page) => pathname === page || Boolean(pathname?.startsWith(`${page}/`)));
+}
+
 // "Personal records" rather than "PRs" and "Plan and billing" rather than "Plan & billing": this
 // string is read aloud, and a screen reader says "P R s" and "ampersand". The visible tab keeps
 // its short label.

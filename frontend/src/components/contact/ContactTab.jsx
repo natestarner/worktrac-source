@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
 import Input from '../shared/Input';
-import PageTitle from '../shared/PageTitle';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import TextArea from '../shared/TextArea';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
@@ -15,7 +14,7 @@ import { useOutboxCount } from '../../hooks/useOutboxCount';
 import { clearClientError, formatClientError, readClientError } from '../../lib/lastClientError';
 import { clearBootFailure, formatBootFailure, readBootFailure } from '../../lib/bootFailure';
 import { APP_BUILD } from '../../lib/appBuild';
-import BackLink from '../shared/BackLink';
+import PageTopbar from '../shared/PageTopbar';
 import { useGoBack } from '../../hooks/useGoBack';
 
 const CATEGORIES = [
@@ -136,8 +135,7 @@ export default function ContactTab() {
   if (sent) {
     return (
       <div>
-        <BackLink onClick={goBack}>&larr; Back</BackLink>
-        <PageTitle>Contact us</PageTitle>
+        <PageTopbar onBack={goBack} title="Contact us" />
         <Card>
           <div role="status" style={sentPanelStyle}>
             <div style={{ fontSize: 'var(--text-xl)', fontWeight: 'var(--weight-bold)' }}>Message sent</div>
@@ -155,8 +153,7 @@ export default function ContactTab() {
 
   return (
     <div>
-      <BackLink onClick={goBack}>&larr; Back</BackLink>
-      <PageTitle>Contact us</PageTitle>
+      <PageTopbar onBack={goBack} title="Contact us" />
 
       <Card style={{ marginBottom: 'var(--space-6)' }}>
         <p style={introStyle}>

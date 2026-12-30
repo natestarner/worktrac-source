@@ -4,7 +4,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useCatalogById } from '../../hooks/useCatalogById';
 import { useDistanceStyles } from '../../hooks/useDistanceStyles';
-import { useHistoryWindow } from '../../hooks/useHistoryWindow';
+import { useTrendsRange } from '../../hooks/useTrendsRange';
 import { useKeepPlace, useRestoreListScroll } from '../../hooks/useListScroll';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useMuscleMap } from '../../hooks/useMuscleMap';
@@ -85,8 +85,8 @@ export default function TrendsTab() {
 }
 
 function TrendsContent() {
-  const { activePersonId, trendsRangeWeeks: weeks, setTrendsRange, trendsWeeklyMetric, setTrendsWeeklyMetric, bodyFigure } =
-    useAppState();
+  const { activePersonId, trendsWeeklyMetric, setTrendsWeeklyMetric, bodyFigure } = useAppState();
+  const { weeks, setTrendsRange, historyWindow, windowStart } = useTrendsRange(activePersonId);
   const { account, people } = useAuth();
   const unit = account?.defaultUnit || 'lb';
   const personName = people?.find((p) => String(p.id) === String(activePersonId))?.name;
@@ -101,8 +101,6 @@ function TrendsContent() {
 
   const { overview, period, exercises, routines, muscleSets, notices, digests, loading, isFetching, isPaused, isError, updatedAt } =
     useTrendsOverview(activePersonId, weeks);
-  const { historyWindow } = useHistoryWindow(activePersonId);
-  const windowStart = historyWindow?.windowStart ?? null;
   const hiddenFromView = historyWindow?.hiddenSessions ?? 0;
 
   // The bar read under the chart, by its first day; the latest until one is picked.
@@ -201,7 +199,7 @@ function TrendsContent() {
         {/* The control stays in view over what it changes, and lets go at the calendar, which it doesn't. */}
         <div className="trends-page">
           {toggle}
-          {/* 4 and 12 weeks are whole inside the Free window, so the heading names them; All is the window. */}
+          {/* 4 weeks is whole inside the Free window, so the heading names it; All is the window. */}
           <HistoryWindowHeading
             plan={account?.plan}
             historyWindow={historyWindow}

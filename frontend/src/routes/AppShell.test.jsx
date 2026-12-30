@@ -875,4 +875,10 @@ describe('pathOnSwitch', () => {
     expect(pathOnSwitch(playFor({ inRun: [7] }), 8, '/app/play', null)).toBe('/app/log');
     expect(pathOnSwitch(playFor({ inRun: [7] }), 8, '/app/trends', '/app/log')).toBe('/app/trends');
   });
+
+  // Kept as a last tab before those pages lost their names: a tap on a name would open App settings.
+  it('never lands anyone on an account page', () => {
+    expect(pathOnSwitch(playFor({}), 8, '/app/settings/units', '/app/log/exercise/5')).toBe('/app/log/exercise/5');
+    expect(pathOnSwitch(playFor({}), 8, '/app/profile', null)).toBe('/app/log');
+  });
 });

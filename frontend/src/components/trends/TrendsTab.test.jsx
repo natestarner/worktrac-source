@@ -319,16 +319,18 @@ describe('TrendsTab and the Free-tier window', () => {
 
   beforeEach(() => useAuth.mockReturnValue({ account: { defaultUnit: 'lb', plan: 'FREE' } }));
 
-  // 12 weeks is 84 days, whole inside the window: "Last 90 days" over it would be false. The calendar and the
-  // records still stop at the window, so the heading is there on every range.
+  // Everybody starts on 12 weeks, which Free doesn't have (Nate, 2026-12-30: nearly its 90 days), so it opens on
+  // the 90. 4 weeks is whole inside the window: "Last 90 days" over it would be false. The calendar and the records
+  // still stop at the window, so the heading is there on every range.
   it('names the range when it is whole, and the window when it is not', () => {
     const { unmount } = renderTrends(seen, { window: clipped });
-    expect(screen.getByRole('button', { name: 'Last 12 weeks 21 earlier workouts' })).toBeInTheDocument();
-    unmount();
-    setState({ trendsRangeWeeks: 260 });
-    renderTrends(seen, { window: clipped });
+    expect(screen.queryByRole('button', { name: '12 weeks' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '90 days' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Last 90 days 21 earlier workouts' })).toBeInTheDocument();
+    unmount();
+    setState({ trendsRangeWeeks: 4 });
+    renderTrends(seen, { window: clipped });
+    expect(screen.getByRole('button', { name: 'Last 4 weeks 21 earlier workouts' })).toBeInTheDocument();
   });
 
   it('claims no comparison it cannot see, and no longest streak', () => {

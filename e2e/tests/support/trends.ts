@@ -1,6 +1,8 @@
+import { leaveAccountPages } from './accountPages';
 import { expect, type Page } from '@playwright/test';
 
 export async function openTrends(page: Page) {
+  await leaveAccountPages(page);
   await page.getByRole('link', { name: 'Trends' }).click();
   await expect(page).toHaveURL(/\/app\/trends$/);
 }

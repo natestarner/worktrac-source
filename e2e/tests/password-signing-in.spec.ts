@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { fetchPendingCode, registerHousehold } from './support/auth';
+import { leaveAccountPages } from './support/accountPages';
 
 // A password sign-in, and the Confirm that finishes a password registration, get the same
 // full-screen overlay as Apple / Google (frontend/src/components/auth/SigningInOverlay.jsx): the
@@ -13,6 +14,7 @@ import { fetchPendingCode, registerHousehold } from './support/auth';
 const PASSWORD = 'password123';
 
 async function logout(page: Page) {
+  await leaveAccountPages(page);
   await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);

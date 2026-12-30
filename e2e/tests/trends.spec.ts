@@ -155,7 +155,7 @@ test.describe('Trends analytics', () => {
     await openTrends(page);
     await page.getByRole('list', { name: 'Sets per muscle' }).getByRole('button', { name: 'Triceps' }).click();
     const sheet = page.getByRole('dialog', { name: 'Triceps' });
-    await expect(sheet.getByText('0.5 sets · last 12 weeks')).toBeVisible();
+    await expect(sheet.getByText('0.5 sets · last 90 days')).toBeVisible();
     await sheet.getByRole('button', { name: /^Barbell Bench Press/ }).click();
     await expect(page).toHaveURL(/\/app\/trends\/exercise\//);
     await expect(sheet).toHaveCount(0);
@@ -200,7 +200,8 @@ test.describe('Trends analytics', () => {
     await expect(page.getByText(/One dot per workout/)).toBeHidden();
     await expect(await open('What the progress chart shows')).toContainText(/One dot per workout/);
     await expect(sheet).toContainText(/Two workouts in the same day give you two dots/);
-    await expect(sheet).toContainText(/best single set, scored by estimated 1RM/);
+    // What a 1RM is comes first (Nate, 2026-12-30: the name stays, and its "?" says what it means).
+    await expect(sheet).toContainText(/Your 1RM \(one-rep max\) is the most weight you could lift once\. Huddle estimates it .* Epley formula/);
     // The PR rule the chart gives no other clue about: a dot is judged on one measure whatever is drawn, so
     // it need not be the high point. It must NOT be described as an estimated 1RM: that measure is a rep
     // count for a bodyweight exercise and seconds for a hold (StatsService#comparableValue).
@@ -211,7 +212,7 @@ test.describe('Trends analytics', () => {
     // A TOTAL has to say so: reading "Volume" as a best set is the misunderstanding this exists to prevent.
     await exerciseMetric(page, 'Volume').click();
     await expect(await open('What the progress chart shows')).toContainText(/all your sets of this exercise, not just one/);
-    await expect(sheet).not.toContainText(/best single set, scored by estimated 1RM/);
+    await expect(sheet).not.toContainText(/one-rep max/);
     await close();
     await exerciseMetric(page, 'Top weight').click();
     await expect(await open('What the progress chart shows')).toContainText(/heaviest weight you touched that workout/);

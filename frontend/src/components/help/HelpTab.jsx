@@ -9,7 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { availableSignInProviders, externalLinkProps, isNativeApp } from '../../lib/native';
 import Button from '../shared/Button';
-import BackLink from '../shared/BackLink';
+import PageTopbar from '../shared/PageTopbar';
 import SearchInput from '../shared/SearchInput';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import SiriSetupButton from '../routines/SiriSetupButton';
@@ -182,9 +182,7 @@ export default function HelpTab() {
   return (
     <HelpFoldContext.Provider value={{ openId, toggle, matches }}>
     <div className="help" ref={bodyRef}>
-      <BackLink onClick={goBack}>&larr; Back</BackLink>
-
-      <h1 className="help-title">Huddle Handbook</h1>
+      <PageTopbar onBack={goBack} title="Huddle Handbook" />
       <title>Huddle Handbook · Huddle</title>
       <p className="help-standfirst">
         Everything worth knowing about tracking your household&rsquo;s workouts. That includes the
@@ -1480,7 +1478,7 @@ export default function HelpTab() {
         </p>
         <HelpTable
           head={['Record', 'What it shows']}
-          rows={Object.values({ ...EXERCISE_METRICS, ...DISTANCE_METRICS }).map((m) => [m.label, m.recordMeaning])}
+          rows={Object.values({ ...EXERCISE_METRICS, ...DISTANCE_METRICS }).map((m) => [m.label, [m.about, m.recordMeaning].filter(Boolean).join(' ')])}
         />
         <p>
           Some of these do not apply to every exercise. Top weight skips a pull-up and an unweighted
@@ -1639,8 +1637,8 @@ export default function HelpTab() {
         </p>
         <p>
           <strong>4 weeks</strong>, <strong>12 weeks</strong> and <strong>All</strong> at the top set the time
-          for everything down to the muscles, and stay in view as you scroll. On <T>Free</T> the last one is{' '}
-          <strong>90 days</strong>, as far back as Free shows. Every chart also carries a <strong>?</strong> that
+          for everything down to the muscles, and stay in view as you scroll. <T>Free</T> has{' '}
+          <strong>4 weeks</strong> and <strong>90 days</strong>, as far back as Free shows. Every chart also carries a <strong>?</strong> that
           explains its own marks in plain English. Tap it whenever a chart surprises you.
         </p>
 
