@@ -74,7 +74,7 @@ forEachConnectivityMode<Shared>('a shared program opened once reads the same in 
   async assert(page, _state, { mode }) {
     await expect(page.getByRole('heading', { name: NAME })).toBeVisible();
     await expect(page.getByText('Shared by Pat', { exact: true })).toBeVisible();
-    await expect(page.getByText(/4\sweeks/)).toBeVisible();
+    await expect(page.getByText(/^4\sweeks/)).toBeVisible();
     await expect(page.getByText("This link isn't active")).toHaveCount(0);
     // Off only where the app knows it is offline (useOnlineStatus: never lie-fi), and it says why.
     const offline = mode === 'hard-offline' || mode === 'pinned-offline';

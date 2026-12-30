@@ -152,10 +152,11 @@ test.describe('A phone on its side', () => {
     await expect(player.getByRole('heading', { name: 'Barbell Bench Press' })).toBeVisible();
     await player.getByRole('button', { name: /done, continue to/i }).click();
     await expect(player.getByRole('heading', { name: 'Rest before round 2' })).toBeVisible();
+    // Polled: it flies in from the bar below.
+    await expect.poll(async () => (await box(page, '.player-hero-thumb .exercise-thumb')).height).toBeGreaterThan(130);
+    const next = await box(page, '.player-hero-thumb .exercise-thumb');
     const target = (await player.getByRole('list', { name: 'Targets' }).boundingBox())!;
     const time = (await clock.boundingBox())!;
-    const next = await box(page, '.player-hero-thumb .exercise-thumb');
-    expect(next.height).toBeGreaterThan(130);
     expect(time.x).toBeGreaterThanOrEqual(next.x + next.width);
     expect(target.y + target.height).toBeLessThanOrEqual((await box(page, '.player-dock')).y);
   });
