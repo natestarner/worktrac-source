@@ -155,6 +155,7 @@ platform :ios do
         app: Spaceship::ConnectAPI::App.find(identifier),
         version: options.fetch(:version).to_s,
         build: options.fetch(:build),
+        release: options.fetch(:release),
         notes_file: options[:notes],
         pictures: options[:pictures],
         log: ->(line) { UI.message(line) },
@@ -173,6 +174,7 @@ platform :ios do
             run_precheck_before_submit: false,
             force: true,
           )
+          page.settle_pictures
         end
         page.confirm
       else
@@ -196,6 +198,7 @@ platform :ios do
         app: app,
         version: options.fetch(:version).to_s,
         build: options.fetch(:build),
+        release: options.fetch(:release),
         notes_file: options[:notes],
         pictures: options[:pictures],
         log: log,
