@@ -150,6 +150,10 @@ const PEOPLE = [
   },
   {
     name: 'Sam', sd: 0.035, startWeek: 0,
+    // Ends every third workout on the bike: any more often and it would lead Trends' list of exercises.
+    // Without a timed set her Time tile reads "0 min", which is right, and looks broken in a picture.
+    // Not in the rotation, which would redraw everything after it.
+    finisher: { name: 'Stationary Bike', every: 3, minutes: [20, 25, 30, 25] },
     rotation: [
       ['Barbell Back Squat', 'Barbell Bench Press', 'Lat Pulldown', 'Dumbbell Bicep Curl'],
       ['Trap Bar Deadlift', 'Dumbbell Overhead Press', 'Dumbbell Row', 'Push-up'],
@@ -477,6 +481,14 @@ for (const { person, sessions } of plans) {
       }
       t += r(2, 5) * 60000; // moving to the next exercise
     }
+    const turn = person.finisher && sessions.indexOf(s) / person.finisher.every;
+    if (Number.isInteger(turn)) { // draws nothing, so every other set keeps its time
+      const { name, minutes } = person.finisher;
+      const set = { weight: 0, reps: 0, durationSeconds: minutes[turn % minutes.length] * 60 };
+      t += set.durationSeconds * 1000;
+      s.exercises.push({ name, sets: [set] });
+      s.writes.push({ exercise: name, i: 0, set, original: t, loggedAt: new Date(shift(t)) });
+    }
   }
 }
 // Prove the move, rather than trust the arithmetic: every workout and every set lands exactly
@@ -730,7 +742,7 @@ const exId = (name) => {
   return e.id;
 };
 // Fail before writing anything if a name doesn't resolve.
-for (const { person } of plans) Object.keys(person.lifts).forEach(exId);
+for (const { person } of plans) [...Object.keys(person.lifts), ...(person.finisher ? [person.finisher.name] : [])].forEach(exId);
 
 // A fresh prefix per run: an idempotency key outlives the set it created, so a key reused after a
 // wipe would answer with the deleted set instead of writing a new one.

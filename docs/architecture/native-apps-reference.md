@@ -61,6 +61,7 @@ The adapters, each one a function whose web branch is the code it replaced:
 | `requestAppReview()` | returns `false`, nothing shown | Apple's own rating sheet (`ios/App/App/AppReviewPlugin.swift`); iOS decides whether it appears | `lib/reviewPrompt.js`, from `EndWorkoutSheet`'s End tap |
 | `sendPageView(page)` (`pageViews.js`) | `navigator.sendBeacon` of `{ source: 'APP', page }` to `/public/page-views` | **Sends nothing**: the App Store privacy label says the app collects no usage data. Sending from the app needs a new label answer and a `PrivacyInfo.xcprivacy` entry first (`admin-portal.md`) | `PageViewBeacon.jsx` (mounted in `App.jsx`) |
 | `syncPushRegistration({ ask })` / `listenForPushTaps(onPath)` / `forgetPushRegistration()` (`push.js`) | no-op: the invitation to follow a family routine comes by email | `@capacitor/push-notifications`: registers only once iOS has said yes, and asks (`ask: true`) only when starting or joining a family routine, never at launch; the address goes to `PUT /api/push-devices`; a tap opens its `data.url` only if it is a follow page (`/app/follow/<group>?person=<id>`, the server's key alphabet, full string); sign-out forgets the address. Needs `aps-environment` (`$(APS_ENVIRONMENT)`: development for Debug, production for Release) and the two `AppDelegate` forwards | `hooks/usePushRegistration.js` (launch, sign-in, return to the app), `TimedPlayContext#start` and `FollowPage` (the ask), `AppLinkRouter` (taps), `AuthContext.logout` |
+| `canSpeak()` / `speak(text)` / `stopSpeaking()` / `prepareSpeech(texts)` / `primeSpeech()` / `isSpeaking()` (`speech.js`) | the browser's `speechSynthesis`, only while on screen | `SpeechPlugin.swift` makes a sound file per phrase; the page plays it as it plays a beep, and the step alerts use it as their sound |
 | `setVoiceRoutines(list)` / `clearVoiceRoutines()` / `listenForVoiceStarts(onStart)` / `voiceStartAppName()` / `showSiriSetup()` (`shortcuts.js`) | no-op; `voiceStartAppName()` is null, so the Siri tip never shows | `ShortcutsPlugin.swift` and the App Intent in `RoutineShortcuts.swift` (iOS 16+): Siri's list of routine names, and the start it asked for. See "Siri starts a routine" | `VoiceStarts.jsx` (mounted in `AppShell`), `SiriTip.jsx`, `AuthContext` (every sign-out) |
 | `showLiveActivity(content, ahead)` / `endLiveActivity()` / `setLiveActivityCards(cards)` (`liveActivity.js`) | no-op | `LiveActivityPlugin.swift` (iOS 16.2+): the one Live Activity, drawn by the `HuddleWidgets` extension. See "The Live Activity" | `hooks/useLiveActivity.js` (mounted in `AppShell`) |
 | `setWidgetWeeks(people)` / `clearWidgets()` (`widgets.js`) | no-op | `WidgetsPlugin.swift`: the file the "This week" widget reads. See "Home Screen widgets and Control Center buttons" | `components/widgets/WidgetSync.jsx` (mounted in `AppShell`); every sign-out path |
@@ -121,6 +122,7 @@ only when all three agree. A missing half produces no error anywhere: the link j
    show**: an app without the page opens on its home screen and the link is lost. So a new path starts
    on Huddle Lower's list only, and joins the App Store app's once that version is live (one line, plus
    `appLinks.test.js`, which pins both). `/r/*` waited for 2.2.0, live 2026-12-24.
+   `/p/*` (a program's link) is on Huddle Lower's list only until the first version with programs is live.
    - `staticwebapp.config.json` keeps `/.well-known/*` out of the single-page fallback; without that
      exclusion iOS receives `index.html` (`appLinks.test.js` pins it).
    - **The file is stored as `.json` and the extensionless URL Apple fetches is a route `rewrite`
@@ -262,6 +264,10 @@ the workout bar.
   (2026-12-24): the card's own alert, a notification with no words, and playing the beep ourselves. That last one
   needs the `audio` background mode, an App Review risk (2.5.4), and beeps on a phone set to silent, which no app can
   detect. Nate prefers no sound on a locked phone to that complexity.
+- **Words instead of the beep** ("Voice cues"). A notification's sound can be any file under 30 seconds in the
+  app's `Library/Sounds`, so `SpokenSounds.swift` writes each phrase there with `AVSpeechSynthesizer.write`, when the
+  routine starts. Apple's engineers suggest exactly this (developer.apple.com/forums/thread/764335). It keeps the rule
+  above: iOS plays it, it follows silent mode, and no background mode is needed. A phrase with no file yet beeps.
 - **What one redraw can't do.** With several people resting and the phone locked, only the first to reach
   their target changes. A rest left alone stops counting at the 10-minute ceiling but stays up until Huddle
   runs again, because only running code can end a card and keep the Dynamic Island until then.
@@ -621,7 +627,7 @@ contains it.
 - **"It starts" is read off the screen, not the console.** A healthy boot logs nothing, so the
   console cannot tell a working app from a blank one. `scripts/ios-maestro.sh` runs
   `e2e/mobile/launch.yaml` with Maestro, which reads the WebView through iOS accessibility: a
-  fresh install must reach "Sign in" and must not show `boot-watchdog.js`'s "Huddle couldn't load".
+  fresh install must draw the welcome, reach "Sign in" from it, and must not show `boot-watchdog.js`'s "Huddle couldn't load".
   Keep that flow account-free and secret-free; it runs on every push.
 - **It gates TestFlight.** `mobile-release.yml` calls it (`workflow_call`) and its `ios` job
   `needs:` it, so a beta that can't start is never uploaded. On push it is still not a required
@@ -639,7 +645,7 @@ contains it.
   flow that ran and failed is never retried; `mobile-flows.yml` sets `RETRY_FAILED_FLOWS` (below). Its `--debug-output` (XCTest runner logs) is in the artifact.
 - **Proven both ways before it gated anything:** a deliberately broken boot failed on `"Sign in" is
   visible`, and a good build passed in about a minute. A gate that can't fail guards nothing.
-- **`launch.yaml` relaunches the app ONCE if the login form hasn't appeared.** A fresh CI simulator
+- **`launch.yaml` relaunches the app ONCE if the welcome hasn't appeared.** A fresh CI simulator
   has drawn a blank WebView (background colour, no watchdog fallback, so no JS ran) for over a
   minute while the same build booted fine in the screenshot step. A real boot failure fails the
   relaunch too, so it still gates; re-prove that with a broken-boot branch after changing the flow.

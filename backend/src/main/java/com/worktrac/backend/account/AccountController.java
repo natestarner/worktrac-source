@@ -4,8 +4,10 @@ import com.worktrac.backend.membership.RequiresPermission;
 import com.worktrac.backend.membership.Permission;
 import com.worktrac.backend.security.CurrentUser;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,6 +41,21 @@ public class AccountController {
     @RequiresPermission(Permission.MANAGE_HOUSEHOLD)
     public AccountDto updateDefaultUnit(@Valid @RequestBody UpdateDefaultUnitRequest request) {
         return accountService.updateDefaultUnit(currentUser.accountId(), request.defaultUnit());
+    }
+
+    /**
+     * What the account is called: "Alex's Household" until the owner says otherwise. The name is on
+     * the invitations the account sends and in the "Choose a household" list, so {@code
+     * MANAGE_HOUSEHOLD}, OWNER only. Sign up stopped asking for it, so this is the only way to choose one.
+     */
+    @PutMapping("/name")
+    @RequiresPermission(Permission.MANAGE_HOUSEHOLD)
+    public AccountDto rename(@Valid @RequestBody RenameAccountRequest request) {
+        return accountService.rename(currentUser.accountId(), request.name());
+    }
+
+    /** The same 200 the sign-up form allows. */
+    public record RenameAccountRequest(@NotBlank @Size(max = 200) String name) {
     }
 
     /**

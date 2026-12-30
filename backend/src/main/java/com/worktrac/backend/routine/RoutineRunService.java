@@ -110,7 +110,7 @@ public class RoutineRunService {
         RoutineRun run = runRepository.findByClientKey(key).orElse(null);
         if (run == null) {
             run = runRepository.saveAndFlush(open(person, key, ref, loggedAt));
-            targets.keepForRun(run);
+            targets.keepForRun(run, ref.programWorkoutId());
         } else if (!run.getPersonId().equals(person.getId())) {
             // Another person's run. A device names a run per person -- people who start a family routine
             // together each get their own run, tied by its group key (phase 2b) -- so this is a forged
@@ -176,6 +176,23 @@ public class RoutineRunService {
     }
 
     /**
+     * When this run began, as its device says, if its routine is a TIMED one the person can see; otherwise null.
+     * A timed routine's workout starts when the routine does, and one started on the Apple Watch sends no start
+     * (WorkoutSessionService#sessionForRoutineSet asks only when a set opens a workout). A self-paced routine's
+     * workout starts at its first set, on every device.
+     */
+    public Instant timedStart(Person person, LogSetRoutineRun ref) {
+        if (ref == null || ref.routineId() == null || ref.startedAt() == null) {
+            return null;
+        }
+        return routineRepository.findVisibleTo(ref.routineId(), person.getId(), person.getAccount().getId(),
+                        person.getAccount().isMembersSeeEveryone())
+                .filter(Routine::isTimed)
+                .map(routine -> ref.startedAt())
+                .orElse(null);
+    }
+
+    /**
      * Opens a timed routine's run when it STARTS (phase 5, POST .../sessions/live/start), tied to the
      * workout the start opened or joined, and names that workout's routine. Like {@link #attach}, every
      * doubt keeps the start and drops only the routine detail; a run already open (a replayed start, or
@@ -189,7 +206,7 @@ public class RoutineRunService {
         RoutineRun run = runRepository.findByClientKey(key).orElse(null);
         if (run == null) {
             run = runRepository.saveAndFlush(open(person, key, ref, startedAt));
-            targets.keepForRun(run);
+            targets.keepForRun(run, ref.programWorkoutId());
         } else if (!run.getPersonId().equals(person.getId())) {
             return;
         }
@@ -213,8 +230,16 @@ public class RoutineRunService {
         // The device's start, unless it is missing or after the set itself (a skewed clock): a run
         // cannot start after its own first set.
         Instant startedAt = ref.startedAt() == null || ref.startedAt().isAfter(loggedAt) ? loggedAt : ref.startedAt();
+        RoutineRunRepository.ProgramOfRun program = ref.programWorkoutId() == null ? null
+                : runRepository.findProgramOf(ref.programWorkoutId(), person.getId()).orElse(null);
         return new RoutineRun(person.getId(), key, routine == null ? null : routine.getId(), name, startedAt,
-                cleanKey(ref.groupKey()), routine == null ? null : plans.keep(person.getId(), routine));
+                cleanKey(ref.groupKey()), routine == null ? null : plans.keep(person.getId(), routine),
+                program, program == null ? null : weekOf(ref, program));
+    }
+
+    // The week the device was showing, which counts the times around; else the workout's own.
+    private static int weekOf(LogSetRoutineRun ref, RoutineRunRepository.ProgramOfRun program) {
+        return ref.programWeek() == null || ref.programWeek() < 1 ? program.getWeek() : ref.programWeek();
     }
 
     /**

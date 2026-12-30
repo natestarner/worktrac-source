@@ -12,6 +12,7 @@ import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { SEGMENT, countsSetsIn, end, nothingDone, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
+import { shownPlayTarget } from '../../utils/planTargets';
 import { doingAt, hasAlternatives } from '../../utils/stepAlternatives';
 import { SECTION_NAMES, loopWord, restText } from '../../utils/timedSteps';
 import { sameTarget, targetSetParts } from '../../utils/formatSet';
@@ -44,10 +45,12 @@ import {
   clockCaption,
   clockText,
   leftShortText,
+  saysThreeThings,
   metaText,
   nextLine,
   nowTitle,
   roundWord,
+  spokenWarning,
   stepLengthText,
   targetText,
 } from './playText';
@@ -56,6 +59,8 @@ import { animate, usePlayPeople } from './playPeople';
 import PartsBar from './PartsBar';
 import { planGroups } from './planGroups';
 import PersonSheet from './PersonSheet';
+import SpokenSwitch from './SpokenSwitch';
+import { canSpeak } from '../../lib/native';
 import { useJoinRun } from './useJoinRun';
 import { FollowerControls, StarterPresence } from './FollowAlong';
 import askToLeave from './askToLeave';
@@ -268,7 +273,7 @@ function Playing() {
   const insteadOf = !together && onStep ? view.step?.insteadOf : null;
 
   function showVideo() {
-    setVideoFor({ name: focusStep.exerciseName, video: focusVideo, own: !focusRow?.isGlobal });
+    setVideoFor({ name: focusStep.exerciseName, video: focusVideo });
   }
 
   const progressLabel = `${[metaText(view), leftShortText(view)].filter(Boolean).join(', ')}. Show the whole routine.`;
@@ -296,7 +301,7 @@ function Playing() {
         </div>
         <div className="player-heading">
           <span className="player-routine-name">{run.routineName ?? 'Routine'}</span>
-          <StepCount text={metaText(view)} />
+          <StepCount text={metaText(view)} roomForTwo={saysThreeThings(view)} />
         </div>
         <div className="player-top-side player-top-side--end">
           <IconButton icon={IconMinimize} label="Minimize player" onClick={goBack} size={20} />
@@ -438,7 +443,6 @@ function Playing() {
         <ExerciseVideoSheet
           exerciseName={videoFor.name}
           video={videoFor.video}
-          ownExercise={videoFor.own}
           onClose={() => setVideoFor(null)}
         />
       )}
@@ -604,7 +608,7 @@ function Lanes({ view, tiles, focusStep, personOf, rowOf, lanesRef, locked, onOp
                   {!locked && <IconChevronRight size={14} />}
                 </span>
                 {other && <span className="player-lane-what">{other.exerciseName}</span>}
-                <span className="player-lane-value">{value}</span>
+                <LaneValue text={value} />
               </span>
               {other && (
                 <span className="player-lane-pic">
@@ -645,6 +649,18 @@ function Lanes({ view, tiles, focusStep, personOf, rowOf, lanesRef, locked, onOp
         })}
       </ul>
     </div>
+  );
+}
+
+// "40lb×12–15" may break after the × and nowhere else, so a narrow phone shows all of it on two lines.
+function LaneValue({ text }) {
+  const cut = /×.*–/.test(text) ? text.indexOf('×') + 1 : 0;
+  if (!cut) return <span className="player-lane-value">{text}</span>;
+  return (
+    <span className="player-lane-value player-lane-value--parts">
+      <span>{text.slice(0, cut)}</span>
+      <span>{text.slice(cut)}</span>
+    </span>
   );
 }
 
@@ -731,10 +747,7 @@ function planTarget(run, step, personId, exercise) {
   const rounds = run.steps
     .map((s, index) => ({ s, index }))
     .filter(({ s }) => step.round != null && s.round != null && s.baseIndex === step.baseIndex)
-    .map(({ index }) => {
-      const t = doingAt(run, index, personId).target;
-      return { targetWeight: t?.weight, targetReps: t?.reps, targetUnit: t?.unit };
-    });
+    .map(({ index }) => shownPlayTarget(doingAt(run, index, personId).target));
   if (rounds.length < 2 || rounds.every((t) => sameTarget(t, rounds[0]))) return targetText(step.targets?.[personId]);
   const { before, parts, after } = targetSetParts(rounds, exercise);
   return (
@@ -763,7 +776,8 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
   const focus = view.kind === SEGMENT.STEP ? view.stepIndex : view.nextStepIndex;
 
   return (
-    <Modal title={run.routineName ?? 'Routine'} onClose={onClose} align="bottom" width={480}>
+    <Modal title={run.routineName ?? 'Routine'} onClose={onClose} align="bottom" width={480} initialFocus="dialog">
+      {canSpeak() && <SpokenSwitch sample={spokenWarning(view) ?? 'Voice cues on'} />}
       {planGroups(run, view).map((group) => {
         const { circuit, rounds, loose } = group;
         const repeats = rounds > 1;
@@ -1004,11 +1018,13 @@ function HoldToUnlock({ onUnlock }) {
 // The space BEFORE the middot is unbreakable too, so a wrap leaves the dot at the end of the first
 // line and the second never starts with one ("Warm-up / · Step 1 of 1", Duet, Dec 14).
 // With a circuit's name in front there are three phrases, too wide for a phone: the step is then a line of its own.
-function StepCount({ text }) {
+// `roomForTwo`: some step of this routine has the three, so the room for that line is always there.
+function StepCount({ text, roomForTwo }) {
   const parts = text.split(' · ');
-  if (parts.length < 3) return <span className="player-step-count">{phrasesKeptWhole(text)}</span>;
+  const className = `player-step-count${roomForTwo ? ' player-step-count--two' : ''}`;
+  if (parts.length < 3) return <span className={className}>{phrasesKeptWhole(text)}</span>;
   return (
-    <span className="player-step-count">
+    <span className={className}>
       {phrasesKeptWhole(parts.slice(0, -1).join(' · '))}
       <span className="player-step-dot"> · </span>
       <span className="player-step-own">{parts[parts.length - 1]}</span>

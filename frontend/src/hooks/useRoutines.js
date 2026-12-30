@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../api/queryKeys';
-import { fetchRoutines } from '../lib/routineList';
+import { refreshLists } from '../lib/refreshLists';
+import { fetchRoutines, showSavedRoutine } from '../lib/routineList';
 import { routineAsDone } from '../utils/stepAlternatives';
 
 // One array, so a memo keyed on the list is not remade by every render before it has loaded.
@@ -16,13 +17,17 @@ const NO_ROUTINES = [];
 // parity-routine-end-both, Dec 2026: both timed out waiting for the card the save had just made).
 // Safe with the two optimistic writers of these lists (lib/stepChoice.js, lib/raiseTarget.js), which cancel a
 // fetch in flight before they write: a cancel here goes back to what was held when the fetch began, theirs included.
-export function refreshRoutineLists(queryClient) {
+// `saved` ({ personId, routine }) is the server's answer to a save, shown before the lists are fetched again.
+export function refreshRoutineLists(queryClient, saved = null) {
   const queryKey = queryKeys.routinesForEveryone();
-  return queryClient.cancelQueries({ queryKey }).then(() => queryClient.invalidateQueries({ queryKey, refetchType: 'all' }));
+  return refreshLists(queryClient, queryKey, () => saved && showSavedRoutine(queryClient, saved.personId, saved.routine));
 }
 
 // The routines as this person DOES them: at a step where they do another exercise, that one, with their
 // target for it (utils/stepAlternatives.js). `writtenStep(step)` is the step as the routine has it.
+//
+// `routines` is the Routines list. `everyRoutine` is that and the routines living inside their programs, which
+// are on no list: anything looking for a routine BY ID (one running, one opened, one finished) reads this.
 export function useRoutines(personId) {
   const queryClient = useQueryClient();
 
@@ -32,7 +37,8 @@ export function useRoutines(personId) {
     enabled: !!personId,
   });
 
-  const routines = useMemo(() => (query.data ?? NO_ROUTINES).map((routine) => routineAsDone(routine)), [query.data]);
+  const everyRoutine = useMemo(() => (query.data ?? NO_ROUTINES).map((routine) => routineAsDone(routine)), [query.data]);
+  const routines = useMemo(() => everyRoutine.filter((routine) => routine.programId == null), [everyRoutine]);
 
   // After a routine is saved, deleted or reordered: refresh EVERY person's list this device holds,
   // fetched now even when nobody is looking at it. A family routine is on everyone's list (phase 2a),
@@ -40,10 +46,14 @@ export function useRoutines(personId) {
   // signal has gone; refreshing only the person on screen left the others' cached lists without a
   // routine just made Family, so their routine card had nothing to show offline. Routine changes
   // are online-only and rare, and the fan-out is bounded by the lists this device holds.
-  const refetch = useCallback(() => refreshRoutineLists(queryClient), [queryClient]);
+  const refetch = useCallback(
+    (savedRoutine = null) => refreshRoutineLists(queryClient, savedRoutine && { personId, routine: savedRoutine }),
+    [queryClient, personId],
+  );
 
   return {
     routines,
+    everyRoutine,
     loading: query.isLoading,
     // Never held on this device, and the fetch paused (offline) or failing (lie-fi, a cold or sick
     // backend): there is no list to show, and "No routines yet" would tell somebody with routines

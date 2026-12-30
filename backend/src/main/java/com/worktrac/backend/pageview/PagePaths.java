@@ -17,11 +17,11 @@ final class PagePaths {
             "/", "/pricing", "/for-trainers", "/support", "/family-safety", "/privacy", "/terms", "/not-found");
 
     static final Set<String> APP = Set.of(
-            "/login", "/register", "/confirm-email", "/forgot-password", "/reset-password", "/join", "/secure-account",
+            "/welcome", "/login", "/register", "/confirm-email", "/forgot-password", "/reset-password", "/join", "/secure-account",
             "/checkout-complete", "/billing-done",
             "/app/log", "/app/log/search", "/app/log/exercise", "/app/history", "/app/prs", "/app/routines",
             "/app/trends", "/app/settings", "/app/profile", "/app/roster", "/app/check-ins", "/app/body-weight", "/app/billing",
-            "/app/help", "/app/contact");
+            "/app/help", "/app/contact", "/app/family");
 
     private PagePaths() {
     }

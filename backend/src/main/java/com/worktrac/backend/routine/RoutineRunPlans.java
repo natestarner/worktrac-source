@@ -62,8 +62,9 @@ public class RoutineRunPlans {
         for (RoutineExercise step : inOrder) {
             Exercise instead = chosen.get(step.getId());
             StepSettings settings = step.getSettings();
-            // A time is kept, hidden, on an Until done step and when Timed goes off (V143): not a plan then.
-            boolean countdown = Routine.TIMED.equals(routine.getRoutineType())
+            // A time is kept, hidden, on an Until done step, and on a rep exercise when Timed goes off (V143):
+            // not a plan then. A hold's is what a self-paced routine shows too.
+            boolean countdown = (Routine.TIMED.equals(routine.getRoutineType()) || step.getExercise().isDurationTracked())
                     && StepSettings.COUNTDOWN.equals(settings.stepMode());
             steps.add(new RoutineRunPlan.Step(steps.size() + 1, step.getId(), step.getExercise().getId(),
                     instead == null ? null : instead.getId(),

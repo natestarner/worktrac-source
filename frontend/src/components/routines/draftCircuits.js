@@ -245,7 +245,7 @@ export function duplicateCircuit(plain, index) {
   const draft = listed(plain);
   const from = draft.circuits[index];
   const [next, circuitId] = inserted(patched(draft, index, restOnwards(from)), index + 1, { ...from, name: null });
-  const copies = rowsAt(draft, { section: MAIN, index }).map((row, i) => ({ ...row, key: next.nextKey + i, stepId: null, loadedChoice: null, circuitId }));
+  const copies = rowsAt(draft, { section: MAIN, index }).map((row, i) => ({ ...row, key: next.nextKey + i, stepId: null, replaces: undefined, loadedChoice: null, circuitId }));
   return { ...next, rows: inPlayOrder([...next.rows, ...copies], next), nextKey: next.nextKey + copies.length };
 }
 

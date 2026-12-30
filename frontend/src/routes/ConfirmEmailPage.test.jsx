@@ -189,7 +189,7 @@ describe('ConfirmEmailPage', () => {
 
   // Confirm creates the account AND signs in, so it gets the same full-screen overlay an Apple /
   // Google sign-up's "Create" does -- with the same minimum time on screen and the same way out.
-  describe('the "Creating your household" overlay', () => {
+  describe('the "Creating your account" overlay', () => {
     function deferred() {
       let resolve;
       let reject;
@@ -212,16 +212,8 @@ describe('ConfirmEmailPage', () => {
       submitCode();
 
       const overlay = await screen.findByTestId('signing-in-overlay');
-      expect(overlay).toHaveTextContent('Creating your household…');
+      expect(overlay).toHaveTextContent('Creating your account…');
       expect(overlay.parentElement).toBe(document.body);
-    });
-
-    it('says "account" for a Pro arrival, as Register and Apple / Google do', async () => {
-      confirmEmail.mockReturnValue(new Promise(() => {}));
-      renderWithEmail('sam@example.com', { wantsPlan: 'PRO' });
-      submitCode();
-
-      expect(await screen.findByTestId('signing-in-overlay')).toHaveTextContent('Creating your account…');
     });
 
     it('stays up for its minimum time even when the answer is instant, then lands', async () => {
@@ -313,8 +305,14 @@ describe('ConfirmEmailPage — a different email', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
     expect(mockNavigate).toHaveBeenCalledWith('/register', {
       replace: true,
-      state: { startOver: { email: 'alx@example.com', personName: 'Alex', accountName: 'The Crew' } },
+      state: { startOver: { email: 'alx@example.com', personName: 'Alex', accountName: 'The Crew' }, fromWelcome: false },
     });
+  });
+
+  it('goes back to the sign-up without Apple and Google when that is the one they came from', () => {
+    renderWithEmail('alx@example.com', { wantsPlan: null, personName: 'Alex', accountName: '', fromWelcome: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/register', expect.objectContaining({ state: expect.objectContaining({ fromWelcome: true }) }));
   });
 
   it('keeps the plan a marketing link named', () => {

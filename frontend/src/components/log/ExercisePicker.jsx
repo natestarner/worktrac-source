@@ -71,6 +71,13 @@ export default function ExercisePicker({
   // (useJoinableGroups). Each is offered above the list, by name.
   joinableGroups = NO_GROUPS,
   personId = null,
+  // Their program's next workout (programs/ProgramNext.jsx), or null.
+  programCard = null,
+  // The routine that card starts, left out of the row below it: the same workout twice says nothing new (Nate,
+  // 2026-12-28). It is still on the Routines tab, so the counts here keep it.
+  programRoutineId = null,
+  // The ready-made workouts are above (ReadyMadeShelf): one exercise is then the other way to begin.
+  hasShelf = false,
 }) {
   // Plain local state, not AppStateContext: LogTab mounts this component with
   // key={activePersonId}, so a person switch remounts it and these reset -- the same isolation
@@ -97,15 +104,18 @@ export default function ExercisePicker({
     otherLogged.length > 0 ? { id: 'other', name: 'Previously Logged', noun: 'exercises', items: otherLogged } : null;
 
 
-  const showRoutineQuickStart = !hasActiveRoutine && routines.length > 0;
+  const rowRoutines = routines.filter((r) => r.id !== programRoutineId);
+  // Joining somebody has no card of its own above, so it is offered for the program's routine too.
+  const joinable = routines.filter((r) => joinableGroups.has(String(r.id)));
+  const showRoutineQuickStart = !hasActiveRoutine && (rowRoutines.length > 0 || joinable.length > 0);
   const hasList = personExercises.length > 0;
   // Resolved even while the catalog is still loading, so a cached library paints the rows on
   // the first frame instead of a skeleton that then swaps. An empty answer plus catalogLoading
   // is the only "we don't know yet" state.
   const starters = startersFor(personExercises, catalog);
   const startersPending = !hasList && catalogLoading && starters.length === 0;
-  const visibleRoutines = routines.length > ROUTINE_PREVIEW_COUNT + 1 ? routines.slice(0, ROUTINE_PREVIEW_COUNT) : routines;
-  const restOfRoutines = routines.slice(visibleRoutines.length);
+  const visibleRoutines = rowRoutines.length > ROUTINE_PREVIEW_COUNT + 1 ? rowRoutines.slice(0, ROUTINE_PREVIEW_COUNT) : rowRoutines;
+  const restOfRoutines = rowRoutines.slice(visibleRoutines.length);
   const rowCards = visibleRoutines.length + (restOfRoutines.length > 0 ? 1 : 0);
   const routineRowRef = useRef(null);
   const routineScroll = useSideScroll(routineRowRef, showRoutineQuickStart ? rowCards : 0, `log-routines:${personId}`);
@@ -121,6 +131,7 @@ export default function ExercisePicker({
 
   return (
     <div>
+      {programCard}
       {showRoutineQuickStart && (
         <div style={sectionSpacing}>
           <div className="picker-section-head" style={sectionLabelSpacing}>
@@ -143,36 +154,36 @@ export default function ExercisePicker({
               <ScrollArrows scroll={routineScroll} noun="routines" />
             </div>
           </div>
-          {routines
-            .filter((r) => joinableGroups.has(String(r.id)))
-            .map((r) => (
-              <JoinRow key={`join-${r.id}`} group={joinableGroups.get(String(r.id))} personId={personId} routineName={r.name} />
-            ))}
+          {joinable.map((r) => (
+            <JoinRow key={`join-${r.id}`} group={joinableGroups.get(String(r.id))} personId={personId} routineName={r.name} />
+          ))}
           {/* The Routines tab's own card, without its ⋯ (the routines list hand-off): tapping it opens
               the routine's page ("← Log" back), and its round Start starts it as before. A sideways
               row, the next card peeking in (the drawings' own swipe, Nate Dec 12). */}
-          <div ref={routineRowRef} className={`picker-routines${routineScroll.right ? ' picker-routines--more' : ''}`}>
-            {visibleRoutines.map((r) => (
-              <RoutineCard
-                key={r.id}
-                routine={r}
-                personId={personId}
-                exerciseById={catalogById}
-                onOpen={() => onOpenRoutine?.(r.id)}
-                onStart={() => onStartRoutine(r)}
-                // Lower test pass, Dec 4: started from here, a routine with unsaved edits ran its
-                // saved version with no hint.
-                note={unsavedRoutineId != null && r.id === unsavedRoutineId ? 'Unsaved edits' : null}
-              />
-            ))}
-            {restOfRoutines.length > 0 && (
-              <AllRoutinesCard total={routines.length} rest={restOfRoutines} onOpen={() => navigate('/app/routines')} />
-            )}
-          </div>
+          {rowRoutines.length > 0 && (
+            <div ref={routineRowRef} className={`picker-routines${routineScroll.right ? ' picker-routines--more' : ''}`}>
+              {visibleRoutines.map((r) => (
+                <RoutineCard
+                  key={r.id}
+                  routine={r}
+                  personId={personId}
+                  exerciseById={catalogById}
+                  onOpen={() => onOpenRoutine?.(r.id)}
+                  onStart={() => onStartRoutine(r)}
+                  // Lower test pass, Dec 4: started from here, a routine with unsaved edits ran its
+                  // saved version with no hint.
+                  note={unsavedRoutineId != null && r.id === unsavedRoutineId ? 'Unsaved edits' : null}
+                />
+              ))}
+              {restOfRoutines.length > 0 && (
+                <AllRoutinesCard total={routines.length} rest={restOfRoutines} onOpen={() => navigate('/app/routines')} />
+              )}
+            </div>
+          )}
         </div>
       )}
 
-      {showRoutineQuickStart && <SectionLabel style={sectionLabelSpacing}>Or pick an exercise</SectionLabel>}
+      {(showRoutineQuickStart || programCard) && <SectionLabel style={sectionLabelSpacing}>Or pick an exercise</SectionLabel>}
 
       <div style={sectionSpacing}>
         <SearchTrigger onOpen={onOpenSearch} />
@@ -216,7 +227,7 @@ export default function ExercisePicker({
           search. Below what they have already, never above it. */}
       {!loading && (starters.length > 0 || startersPending) && (
         <div>
-          <SectionLabel style={sectionLabelSpacing}>{hasList ? 'Try one of these' : 'Start with one of these'}</SectionLabel>
+          <SectionLabel style={sectionLabelSpacing}>{hasList ? 'Try one of these' : hasShelf ? 'Or start with one exercise' : 'Start with one of these'}</SectionLabel>
           {startersPending ? (
             // 56px is .exercise-thumb, so the placeholders are the rows that replace them.
             // --radius-md is that tile's corner.

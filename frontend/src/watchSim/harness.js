@@ -48,6 +48,8 @@ export class Sim {
     this.watchSets = new Map(); // every set logged on the Watch, by key: whether it was taken back
     this.taps = { watch: 0, phone: 0 }; // each side's last tap in a timed one
     this.seen = { watch: null, phone: null };
+    this.cards = []; // each card the iPhone showed after a finish on the Watch
+    this.opened = []; // each time the iPhone opened Huddle on the Watch: whether the plan it had sent held the workout
   }
 
   note(text) {
@@ -196,6 +198,21 @@ export class Sim {
     this.plan = plan;
     this.note(`page publishes (index ${plan.people[0]?.active?.index ?? '-'}, timed ${plan.people[0]?.active?.timed?.state.lastActionAt - T0 || '-'})`);
     this.tellWatch();
+  }
+
+  /** The iPhone opens Huddle on the Watch for a workout started there. The plan that says which must have gone first. */
+  onOpen() {
+    const person = this.plan?.people[0];
+    const held = !!(person?.active || person?.workout);
+    this.opened.push(held);
+    this.note(`iPhone opens Huddle on the Watch (${held ? 'the plan sent holds the workout' : 'NO workout in the plan sent'})`);
+    if (!held) this.problem('the iPhone opened Huddle on the Watch before it sent the plan that holds the workout: the Watch shows its list of routines');
+  }
+
+  /** The card the iPhone shows after a workout that was finished on the Watch. */
+  onCard(sheet) {
+    this.cards.push(sheet);
+    this.note(`iPhone shows the workout's card (${sheet?.done?.tiles?.map((t) => `${t.value} ${t.label}`).join(', ')})`);
   }
 
   onForget(keys) {

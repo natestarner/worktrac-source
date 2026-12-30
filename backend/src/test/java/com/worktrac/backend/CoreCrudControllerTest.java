@@ -292,6 +292,26 @@ class CoreCrudControllerTest extends AbstractIntegrationTest {
         assertEquals("kg", objectMapper.readTree(response).get("defaultUnit").asText());
     }
 
+    // /me is what the app writes its auth snapshot from, so the new name must be there too.
+    @Test
+    void theOwnerCanRenameTheHousehold() throws Exception {
+        rename("  The Rivera family ").andExpect(status().isOk());
+        String me = mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getContentAsString();
+        assertEquals("The Rivera family", objectMapper.readTree(me).get("account").get("name").asText());
+
+        rename("   ").andExpect(status().isBadRequest());
+        rename("x".repeat(201)).andExpect(status().isBadRequest());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions rename(String name) throws Exception {
+        return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .put("/api/account/name")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(Map.of("name", name))));
+    }
+
     // Off for a new account (V102's default), the owner turns it on, and /me -- what the auth
     // snapshot is written from -- says so afterwards.
     @Test

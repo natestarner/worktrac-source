@@ -551,14 +551,16 @@ class FamilyRoutineTest extends AbstractIntegrationTest {
         }
 
         @Test
-        void clearingATargetLeavesNone() throws Exception {
+        void clearingATargetLeavesTheRoutines() throws Exception {
             JsonNode routine = natesFamilyRoutine();
             long routineId = routine.get("id").asLong();
             long step1 = routine.get("exercises").get(0).get("id").asLong();
             saveTargets(ownerToken, ownerPersonId, routineId, List.of()).andExpect(status().isOk());
             JsonNode step = find(list(ownerToken, ownerPersonId), routineId).get("exercises").get(0);
             assertThat(step.get("id").asLong()).isEqualTo(step1);
-            assertThat(step.get("targetReps").isNull()).isTrue();
+            // The routine's own sets and reps stay, whoever clears theirs.
+            assertThat(step.get("targetReps").asInt()).isEqualTo(10);
+            assertThat(step.get("targetWeight").isNull()).isTrue();
             assertThat(step.get("ownTarget").asBoolean()).isFalse();
         }
 

@@ -63,3 +63,33 @@ describe('refreshRoutineLists', () => {
     expect(client.getQueryData(queryKeys.routines(7))).toEqual([SAVED]);
   });
 });
+
+// Edit, Save, Edit again within half a second opened the routine from before the save, and saving that put the
+// old steps back (2.5's last full run).
+describe('a routine just saved', () => {
+  const HELD = { id: 4, name: 'Push', timesDone: 6, lastRunKey: 'k', exercises: [{ id: 1, exerciseId: 11 }] };
+  // The server's answer to a save leaves the count out (RoutineService#single).
+  const SAVED = { id: 4, name: 'Push', timesDone: 0, lastRunKey: null, exercises: [{ id: 1, exerciseId: 11 }, { id: 2, exerciseId: 12 }] };
+
+  async function save(routine) {
+    const { client, wrapper } = setup();
+    listRoutines.mockResolvedValueOnce([{ id: 3, name: 'Legs', exercises: [] }, HELD]);
+    const { result } = renderHook(() => useRoutines(7), { wrapper });
+    await waitFor(() => expect(result.current.routines).toHaveLength(2));
+    listRoutines.mockImplementation(() => new Promise(() => {})); // the lists are still being fetched again
+    await act(async () => { result.current.refetch(routine); });
+    return { result, client };
+  }
+
+  it('is listed as saved at once, before the list has been fetched again, keeping how often it was done', async () => {
+    const { result } = await save(SAVED);
+    await waitFor(() => expect(result.current.routines.map((r) => r.id)).toEqual([3, 4]));
+    expect(result.current.routines[1]).toMatchObject({ timesDone: 6, lastRunKey: 'k' });
+    expect(result.current.routines[1].exercises).toHaveLength(2);
+  });
+
+  it('is on top of the list at once when it is new', async () => {
+    const { result } = await save({ id: 9, name: 'New one', exercises: [] });
+    await waitFor(() => expect(result.current.routines.map((r) => r.id)).toEqual([9, 3, 4]));
+  });
+});

@@ -1,7 +1,9 @@
 import { getEmbedOrigin } from '../config';
 
-// A library exercise's how-to video, as the catalog carries it (`exercise.video`, backend V94):
-// `{ provider, videoId, startSeconds, sourceLabel }`, or null.
+// An exercise's how-to video, as the catalog carries it (`exercise.video`, backend V94):
+// `{ provider, videoId, startSeconds, sourceLabel, tall, shared }`, or null. Huddle's own come with the
+// library; the household's are links somebody pasted (OwnExerciseVideoForm), or came with a shared routine
+// (`shared`). A video that can't be played any more is not sent at all, and `videoUnavailable` says so.
 //
 // The server sends an id, never a URL, and the app builds the only two URLs it ever uses from it:
 // its own embed page (public/embed/youtube.html, which validates the id again) and a plain YouTube
@@ -19,6 +21,8 @@ export function exerciseVideo(exercise) {
     videoId: video.videoId,
     startSeconds: start,
     sourceLabel: (video.sourceLabel ?? '').trim() || 'YouTube',
+    tall: video.tall === true,
+    shared: video.shared === true,
   };
 }
 
@@ -36,4 +40,16 @@ export function watchUrl(video) {
   const params = new URLSearchParams({ v: video.videoId });
   if (video.startSeconds) params.set('t', `${video.startSeconds}s`);
   return `https://www.youtube.com/watch?${params}`;
+}
+
+// The same again as somebody would paste it, for the field it was pasted in.
+export function shortLink(video) {
+  return `youtu.be/${video.videoId}${video.startSeconds ? `?t=${video.startSeconds}` : ''}`;
+}
+
+// Whether these routine steps, or their alternatives, include an exercise of the household's own with a video:
+// what somebody who adds the routine gets with it.
+export function carriesOwnVideo(steps, catalog) {
+  const own = new Set((catalog ?? []).filter((row) => !row.isGlobal && exerciseVideo(row)).map((row) => row.id));
+  return own.size > 0 && (steps ?? []).some((step) => [step, ...(step.alternatives ?? [])].some((s) => own.has(s.exerciseId)));
 }

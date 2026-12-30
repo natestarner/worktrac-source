@@ -14,6 +14,7 @@ import {
   setCountOf,
 } from '../../utils/timedSteps';
 import { NEW_CIRCUIT, OWN, PLAIN, addCircuit, inPlayOrder, restOnwards, rowsAt, withoutEmpty } from './draftCircuits';
+import { asOwn } from './routineDraft';
 
 // Moving exercises about in the builder's draft (draftCircuits.js), as somebody sees it: the Workout is a list of
 // exercises on their own and of circuits (timedSteps.js#isLoose). Underneath, exercises on their own are circuits
@@ -307,12 +308,12 @@ function forSets(item, rounds) {
 
 /**
  * Duplicate (Nate, Dec 3): an exact copy right below it, settings, sets and targets included, as a NEW step (no
- * stepId), in its circuit if it has one.
+ * stepId), in its circuit if it has one. Whoever adds a step plans it, so the copy's sets and reps are theirs.
  */
 export function duplicateRow(draft, key) {
   const row = draft.rows.find(sameKey(key));
   if (!row) return draft;
-  const copy = { ...row, key: draft.nextKey, stepId: null, loadedChoice: null };
+  const copy = { ...asOwn(row), plan: null, key: draft.nextKey, stepId: null, replaces: undefined, loadedChoice: null };
   const parts = partsOf(draft);
   const own = parts.main.find((item) => !item.circuit && item.row === row);
   return draftOf({ ...draft, nextKey: draft.nextKey + 1 }, putBeside(parts, { ...(own ?? onItsOwn(row)), row: copy }, key, true));

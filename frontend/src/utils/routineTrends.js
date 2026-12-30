@@ -33,6 +33,7 @@ function timesIn(session) {
       name: run.routineName,
       time: {
         id: nth === 0 ? session.id : `${session.id}:${nth}`,
+        sessionId: session.id,
         startedAt: session.startedAt,
         seconds: run.seconds ?? null,
         entries,
@@ -106,7 +107,7 @@ export function exerciseIdsOf(routine) {
 
 // Every routine this person has done: Map of id to { routineId, name, routine, times, digests }.
 //   routine  as it is now, null when it is no longer theirs
-//   times    each time, newest first: { id, startedAt, seconds, entries }
+//   times    each time, newest first: { id, sessionId, startedAt, seconds, entries }
 //   digests  the same times for the folds, oldest first
 // `history` is History's cache value and `live` the workout in progress (useStatsFromHistory).
 export function routinesDone(history, { live = null, routines = [] } = {}) {

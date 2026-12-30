@@ -980,6 +980,9 @@ tree is gone, and `UserMenu`'s `open` is plain `useState`.
   slowest: cold start, lie-fi, a poor connection.
 - **Any new interactive control added to that skeleton needs the same treatment.** If it can be
   clicked, it must either survive the swap or be inert until it does.
+- **The tabs survive it.** A tab only changes the address, which the app's own tabs then read. The swap
+  itself waits for a tap in progress (`ProtectedRoute`, `useHeldDuringAnyTap`): between the finger going
+  down and coming up it put new tabs under it, the browser had nothing to click, and the tap did nothing.
 - This is also why driving the app mid-boot is safe now: a disabled button fails Playwright's
   actionability check, so a click waits for the surviving header instead of opening a doomed menu.
 

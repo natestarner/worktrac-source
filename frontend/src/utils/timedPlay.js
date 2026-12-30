@@ -661,15 +661,39 @@ export function cueBetween(before, after, gapMs) {
   return null;
 }
 
+// "Next: Lunge" comes this long before the end of a Countdown that no rest follows, if it is long enough for a
+// warning to be one.
+export const WARN_BEFORE_MS = 10_000;
+const WARN_MIN_SECONDS = 30;
+
+export function warnsBeforeNext(run) {
+  const segments = segmentList(run);
+  const segment = segments[run.seg];
+  return segment?.kind === STEP && segment.seconds >= WARN_MIN_SECONDS && segments[run.seg + 1]?.kind === STEP;
+}
+
+/** Whether the time for that warning passed between two views a moment apart, as cueBetween asks. */
+export function warningBetween(run, before, after, gapMs) {
+  if (!before || gapMs > CUE_MAX_GAP_MS || after.status !== PLAYING || after.paused) return false;
+  if (after.segIndex !== before.segIndex || after.remainingMs == null) return false;
+  return before.remainingMs > WARN_BEFORE_MS && after.remainingMs <= WARN_BEFORE_MS && warnsBeforeNext(run);
+}
+
 // The step alerts to schedule on the device, from now: one per segment change still to come, until a
 // step that waits for a tap (nobody knows when Done will be tapped) or the end. Nothing while paused
-// or over. [{ at: epoch ms, title, body }]. iOS keeps up to 64 pending; the caller caps it.
-export function stepAlertsFrom(run, now, nameOf = () => null) {
+// or over. [{ at: epoch ms, title, body }], with `say` where `sayOf(before, after)` has words for that
+// change (`after` null at the end). iOS keeps up to 64 pending; the caller caps it.
+export function stepAlertsFrom(run, now, nameOf = () => null, sayOf = () => null) {
   if (!run || run.status !== PLAYING || run.pausedAt != null) return [];
   const caught = catchUp(run, now);
   if (caught.status !== PLAYING) return [];
   const segments = segmentList(caught);
   const alerts = [];
+  const add = (alert, i) => {
+    const seen = (seg) => (segments[seg] ? viewOf({ ...caught, seg }, 0) : null);
+    const say = sayOf(seen(i), seen(i + 1));
+    alerts.push(say ? { ...alert, say } : alert);
+  };
   let at = caught.segStartedAt;
   let extra = caught.extra ?? 0;
   for (let i = caught.seg; i < segments.length; i += 1) {
@@ -679,16 +703,16 @@ export function stepAlertsFrom(run, now, nameOf = () => null) {
     extra = 0;
     const next = segments[i + 1];
     if (!next) {
-      alerts.push({ at, title: `${caught.routineName ?? 'Routine'} complete`, body: 'Open Huddle to review and save it.' });
+      add({ at, title: `${caught.routineName ?? 'Routine'} complete`, body: 'Open Huddle to review and save it.' }, i);
       break;
     }
     if (next.kind === REST) {
       const title = next.seconds == null ? `Ready for the next ${nextUp(caught, next)}?` : `Rest ${formatClock(next.seconds)}`;
-      alerts.push({ at, title, body: upNextBody(caught, next.step + 1, nameOf) });
+      add({ at, title, body: upNextBody(caught, next.step + 1, nameOf) }, i);
     } else {
       const step = shownStep(caught, next.step, currentPeople(caught));
       const name = nameOf(step?.exerciseId) ?? step?.exerciseName ?? 'Next step';
-      alerts.push({ at, title: name, body: next.seconds == null ? 'Tap Done when you finish.' : formatClock(next.seconds) });
+      add({ at, title: name, body: next.seconds == null ? 'Tap Done when you finish.' : formatClock(next.seconds) }, i);
     }
   }
   return alerts.filter((alert) => alert.at > now);

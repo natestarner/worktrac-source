@@ -48,50 +48,48 @@ See `docs/incidents/2026-08-01-outbox-reorder-enqueueseq.md`.
 - `flushOutbox`'s stuck retry restarts the same `Mutation` object in place (`m.execute(...)`)
   instead of remove-and-recreate (which always re-registers at the end of the array). Safe only
   because a terminal-`'error'` mutation's retryer has fully settled, unlike a `'pending'` one.
-- Persisted to its **own** IndexedDB key (`worktrac-outbox:<accountId>:<userId>`), deliberately
-  separate from the query cache's persister, so neither the query cache's `maxAge` nor an
-  app-update `buster` bump can silently drop a queued write.
-- **⚠️ The key is scoped by (account, LOGIN), not by account.** Two members of one household can
-  sign in on the same device; under an account-only key both resolved to the same store and
-  `adoptOutboxScope` saw no change between them, so member B's restore loaded member A's queued
-  writes and replayed them under B's token — where the person guards refuse them. A's work, stuck
-  as dead writes in B's outbox. `adoptOutboxScope` keeps the **flip-pointer-before-evicting**
-  ordering (below), and deliberately does **not** treat a null prior `userId` as a switch: that is
-  a pre-upgrade device gaining an id on its first authenticated load, i.e. the same login.
-- **⚠ `persistOutboxNow` may only DELETE a key the live cache has been reconciled with.** An
-  empty mutation cache has two possible meanings — "this login's queue is empty" and "this
-  login's queue has not been loaded yet" — and only the first licenses a delete. The module
-  tracks the last key it wrote or that `restoreOutbox` read (`reconciledKey`); an empty cache
-  against any other key persists nothing.
+- **⚠️ Each write is a record of its own in IndexedDB** (`worktrac-write:<accountId>:<userId>:<writeId>`), saved
+  the moment it is made and at every change to it, separate from the query cache's persister, so neither the
+  query cache's `maxAge` nor an app-update `buster` bump can silently drop a queued write. **Two things remove
+  one: the server has it, or a person took it back** (`takeBack`: a set deleted before it was sent, a change
+  discarded, "Discard all", signing out). Nothing else says anything about it. In particular a write that is
+  not in memory says nothing: it may belong to another tab, to a login that has just gone, or not have been
+  read back yet.
 
-  Without it, the hand-over window destroys data. `adoptOutboxScope` flips the pointer to the
-  **incoming** login and only then evicts the outgoing one's mutations; that eviction fires the
-  persistence subscription with an empty cache and a pointer already naming the newcomer, so the
-  delete landed on the newcomer's own key — the writes `restoreOutbox` was about to hand back
-  to them, a beat later. Two members of one household on one device hit it whenever both had work
-  queued: the second to sign in destroyed the first's, silently, and it surfaced only on the return
-  trip as work that looked like it had never been saved.
-
-  **A suspend-during-hand-over flag cannot replace this.** The mutation cache notifies through
-  `notifyManager`'s `setTimeout(0)` scheduler, so the callback lands after any window a caller
-  could hold open; the question has to be answerable from the event itself. Skipping a delete is
-  also the safe direction — the key still holds exactly what the next restore will load, and a
-  replayed write is idempotency-keyed. Pinned by `outboxPersistence.test.js`'s "an empty cache
-  never deletes a key it has not been reconciled with" and end to end by
-  `member-device-handoff.spec.ts`.
-- **⚠️ One save at a time, with only the newest list waiting (`saveSoon`).** Every step of every write tells
-  the store to save, and each save is the whole list. A timed review's "Save all" for two people asked for
-  seventeen in a row. IndexedDB runs them one after another, so leaving the page about 150 ms later threw away
-  the ones still in line: the first held one set, and the other person's set, a "Keep for next time" and both
-  finished routines were gone, with nothing to show for it. Found on 2026-12-28 by a slow-connection run of
-  `family-step-alternatives.spec.ts`. Now a save waits for the end of the
-  tap, so the first one has everything, however long the review, and a page going away saves without waiting. A write still `idle` holds no variables and isn't saved.
-  Pinned by `outboxKeepsEverything.test.js`.
-- **The per-account → composite migration is TOMBSTONED, and that bound is load-bearing.** The
-  per-account key is shared by the whole household, so an unbounded fallback would hand it to
-  whichever member signed in next — reintroducing the leak through the migration meant to prevent
-  it. It is sound because at migration time the only login that account has ever had on this device
-  is the one that wrote those entries.
+  Until 2026-12 the whole queue was one record, rewritten on every change. Whoever wrote it had to have
+  read it, so it needed rules for when saving, and when deleting, was allowed, and each gap in them lost sets:
+  two members on one device, a set from the Watch as the app opened, a failed read, the app killed while it
+  opened, and two tabs, for which there was no rule at all
+  (`docs/incidents/2026-12-27-queue-saved-before-it-was-read.md`).
+- **The name of a record (`writeId`) travels in the stored `variables`**, so a write read back is still itself, and
+  opening and signing in can both ask for the queue without doubling it. It starts with the time and a
+  count, and IndexedDB hands records back in the order of their keys, so writes with nothing else to tell them apart go
+  out in the order they were made. Order itself is still `enqueueSeq`.
+- **A record is scoped by (account, LOGIN), not by account**, and by the login that MADE it. Two members of one
+  household can sign in on the same device; under an account-only key member B's restore loaded member A's
+  queued writes and replayed them under B's token, where the person guards refuse them. The key is fixed at the
+  first save: the pointer can name somebody else while a write is still leaving, or because another tab signed
+  in. `adoptOutboxScope` deliberately does **not** treat a null prior `userId` as a switch: that is a
+  pre-upgrade device gaining an id, i.e. the same login, and `keepUnderThisLogin` moves its records.
+- **⚠️ One save at a time, with the whole tap in the first (`saveSoon`).** A timed review's "Save all" for two
+  people changes something seventeen times in a row. One save for each left a line of them, and leaving the
+  page about 150 ms later threw away the ones still in it: sets, a "Keep for next time" and both finished routines,
+  with nothing to show for it. Found on 2026-12-28 by a slow-connection run of
+  `family-step-alternatives.spec.ts`. A save waits for the end of the tap and is one transaction, however long
+  the review, and a page going away saves without waiting. A write still `idle` holds no variables and isn't
+  saved.
+- **A save that fails is tried again** at the next change and as the app is put away, always with what the
+  record should say by then (`wanted`), never with what it said when it failed. One write that can't be stored
+  never costs the others.
+- **The queue as one list, from builds up to 2.5, is still read** (`readOlderLists`), and an App Store app can be updated
+  from one of those at any time. Its writes get their own records first, and the list is removed only once all
+  of them are saved. An older write is named by what it says, so a list read twice (Huddle closed in
+  between, or a tab of the older build still open) gives the same writes, not more. The per-account list is shared
+  by the whole household, so reading it is **TOMBSTONED**: at migration time the only login that account
+  has ever had on this device is the one that wrote those entries, and without the bound whichever member
+  signed in next would get them.
+- Pinned by `outboxRecords.test.js`, `outboxKeepsEverything.test.js`, `outboxPersistence.test.js`, and in the
+  browser by `offline-waiting-changes.spec.ts` and `member-device-handoff.spec.ts`.
 - **Retries forever on transient failure** (`shouldRetryWrite`): 5xx, timeout, or statusless
   network error backs off (capped 30s) but never gives up. Only a definitive **4xx** — or a dead
   dependency, below — stops retrying, since a write that can never succeed would

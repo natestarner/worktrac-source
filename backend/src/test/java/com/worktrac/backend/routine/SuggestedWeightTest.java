@@ -20,6 +20,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -197,6 +198,60 @@ class SuggestedWeightTest extends AbstractIntegrationTest {
     void refusesNonsense() throws Exception {
         raise(ownerToken, nate, stepId, target(160, 10), target(-5, 10)).andExpect(status().isBadRequest());
         raise(ownerToken, nate, stepId, target(160, 10), target(162.5, 0)).andExpect(status().isBadRequest());
+        assertTarget(160, 10);
+    }
+
+    private static Map<String, Object> weight(Object... each) {
+        return Map.of("weight", each[0], "unit", "lb", "sets",
+                Arrays.stream(each).map(w -> Map.of("targetWeight", w, "targetUnit", "lb")).toList());
+    }
+
+    private long bareStep() throws Exception {
+        JsonNode routine = json(send(post(routines(nate)), ownerToken, Map.of("name", "Follow along", "exercises",
+                List.of(Map.of("exerciseId", exerciseId)))).andExpect(status().isOk()));
+        routineId = routine.get("id").asLong();
+        return routine.get("exercises").get(0).get("id").asLong();
+    }
+
+    @Test
+    @DisplayName("a weight kept for next time makes a target where there was none, with no reps, and once")
+    void keepsAFirstWeight() throws Exception {
+        long bare = bareStep();
+        raise(ownerToken, nate, bare, Map.of(), Map.of("weight", 25, "unit", "lb")).andExpect(status().isNoContent());
+        assertThat(step(ownerToken, nate).get("targetWeight").asDouble()).isEqualTo(25);
+        assertThat(step(ownerToken, nate).get("targetReps").isNull()).isTrue();
+        raise(ownerToken, nate, bare, Map.of(), Map.of("weight", 30, "unit", "lb")).andExpect(status().isNoContent());
+        assertThat(step(ownerToken, nate).get("targetWeight").asDouble()).isEqualTo(25);
+    }
+
+    @Test
+    @DisplayName("weights that differed are kept for each round, and one weight again replaces them all")
+    void keepsAWeightForEachRound() throws Exception {
+        long bare = bareStep();
+        raise(ownerToken, nate, bare, Map.of(), weight(20, 25, 25)).andExpect(status().isNoContent());
+        assertThat(step(ownerToken, nate).get("targetSets").findValuesAsText("targetWeight"))
+                .extracting(Double::valueOf).containsExactly(20.0, 25.0, 25.0);
+        // Not what it holds any more: left alone.
+        raise(ownerToken, nate, bare, weight(20, 25, 30), Map.of("weight", 30, "unit", "lb")).andExpect(status().isNoContent());
+        raise(ownerToken, nate, bare, Map.of("weight", 20, "unit", "lb"), Map.of("weight", 30, "unit", "lb"))
+                .andExpect(status().isNoContent());
+        assertThat(step(ownerToken, nate).get("targetWeight").asDouble()).isEqualTo(20);
+
+        raise(ownerToken, nate, bare, weight(20, 25, 25), Map.of("weight", 20, "unit", "lb")).andExpect(status().isNoContent());
+        JsonNode step = step(ownerToken, nate);
+        assertThat(step.get("targetWeight").asDouble()).isEqualTo(20);
+        assertThat(step.get("targetSets").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("nothing is kept for an exercise that was only done there once")
+    void keepsNothingForAOneOff() throws Exception {
+        long other = json(mockMvc.perform(get("/api/exercises").header("Authorization", "Bearer " + ownerToken)))
+                .get(1).get("id").asLong();
+        String path = routines(nate) + "/" + routineId + "/steps/" + stepId + "/target";
+        Map<String, Object> kept = Map.of("exerciseId", other, "from", Map.of(), "to", Map.of("weight", 25, "unit", "lb"));
+        send(put(path), ownerToken, kept).andExpect(status().isNoContent());
+        assertThat(step(ownerToken, nate).get("alternativeTargets")).isEmpty();
         assertTarget(160, 10);
     }
 

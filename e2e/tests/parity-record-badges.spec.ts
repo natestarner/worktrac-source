@@ -40,7 +40,7 @@ import { forEachConnectivityMode } from './support/parity';
 //
 // Note `assert` never branches on ctx.mode. That is the rule, and it is also the claim.
 
-// logSetAt insists on a celebration, because every other caller logs strictly increasing bests.
+// logSetAt dismisses a celebration if there is one, because every other caller logs strictly increasing bests.
 // This one deliberately logs a set that takes NOTHING, which is what makes the counts below
 // meaningful rather than "everything is badged".
 async function logSetTakingNoRecord(page: Page, weight: number, reps: number) {

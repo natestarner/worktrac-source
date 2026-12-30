@@ -15,7 +15,7 @@ enum Demo {
         workout.take(plan(now), login: "demo", held: [], now: now)
         let routines = workout.person?.routines ?? []
         switch screen {
-        case "start", "noroutine", "search", "nomatch", "find", "everyone":
+        case "start", "program", "noroutine", "search", "nomatch", "find", "everyone":
             return workout
         case "timed", "timedwait", "timedrest", "timeddone", "timeddrop", "timedlist", "dimtimed", "follow", "followwait":
             let starts: [String: Double] = ["timedrest": 48_000, "timedwait": 98_000, "followwait": 98_000, "timeddone": 200_000, "timeddrop": 200_000]
@@ -134,7 +134,7 @@ enum Demo {
                        .init(kind: .step, step: 1, seconds: nil), .init(kind: .step, step: 2, seconds: nil)],
             steps: [timed(2, nil, 30), timed(8, "15 reps", nil), timed(9, "20 reps", nil)])
         let routines = [
-            WatchPlan.Routine(id: 1, name: "Upper Push", lastDone: now - 3 * 86_400_000, steps: steps, play: nil),
+            WatchPlan.Routine(id: 1, name: "Upper Push", lastDone: now - 3 * 86_400_000, nextIn: screen == "program" ? "Four Days a Week at the Gym" : nil, steps: steps, play: nil),
             WatchPlan.Routine(id: 2, name: "Morning Circuit", lastDone: nil, steps: [], play: play),
             WatchPlan.Routine(id: 3, name: "Legs", lastDone: nil, steps: steps, play: nil)
         ]

@@ -12,6 +12,12 @@ export {
   scheduleRestNotifications,
   scheduleStepAlerts,
   cancelStepAlerts,
+  askForReminders,
+  clearProgramReminders,
+  hasReminders,
+  listenForReminderTaps,
+  remindersAllowed,
+  scheduleProgramReminders,
 } from './notifications';
 export { initialBillingChannel, resolveBillingChannel } from './billingChannel';
 export {
@@ -37,6 +43,7 @@ export { clearWatch, forgetWatchSets, listenForWatch, openOnWatch, publishToWatc
 export { askForWorkoutAccess, endWorkoutSession, keepWorkoutSession } from './workoutSession';
 export { askForHealthAccess, healthAccess, saveToHealth } from './health';
 export { clearWidgets, hasWidgets, setWidgetWeeks } from './widgets';
+export { canSpeak, isSpeaking, prepareSpeech, primeSpeech, speak, stopSpeaking } from './speech';
 export { sendPageView } from './pageViews';
 export { keepFocusedFieldVisible } from './keyboard';
 export { clearVoiceRoutines, listenForVoiceStarts, setVoiceRoutines, showSiriSetup, voiceStartAppName } from './shortcuts';

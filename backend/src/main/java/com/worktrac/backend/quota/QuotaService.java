@@ -115,6 +115,11 @@ public class QuotaService {
                 "This person has reached their limit of %d routines.");
     }
 
+    public void requireProgramCapacity(Long accountId, Long personId, long currentCount) {
+        check("programs-per-person", accountId, personId, currentCount, properties.getProgramsPerPerson(),
+                "This person has reached their limit of %d programs.");
+    }
+
     public void requireCustomFieldCapacity(Long accountId, long currentCount) {
         check("custom-fields-per-exercise", accountId, currentCount, properties.getCustomFieldsPerExercise(),
                 "This exercise has reached its limit of %d setup fields.");

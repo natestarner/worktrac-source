@@ -75,6 +75,8 @@ forEachConnectivityMode<void>('an exercise is swapped in a self-paced routine an
     await page.getByRole('link', { name: 'Routines' }).click();
     await page.getByText(NAME, { exact: true }).click();
     await expect(page.getByText(`Instead of ${BENCH}`, { exact: true })).toBeVisible();
+    // With its own tip, not the bench press's.
+    await expect(page.getByText('No spotter needed')).toBeVisible();
   },
 
   async afterReconnect(page) {

@@ -117,7 +117,7 @@ test.describe('the "Signing you in" overlay on a password sign-in', () => {
   });
 });
 
-test.describe('the "Creating your household" overlay on Confirm', () => {
+test.describe('the "Creating your account" overlay on Confirm', () => {
   // registerHousehold's first half: the address follows its pattern (the `huddle+e2e-` prefix is
   // what keeps the send a no-op and lets cleanup find it -- e2e-tests.md, "the test email pattern").
   async function startRegistration(page: Page, request: APIRequestContext, name: string) {
@@ -126,7 +126,7 @@ test.describe('the "Creating your household" overlay on Confirm', () => {
     await page.getByPlaceholder('e.g. Alex').fill(name);
     await page.getByPlaceholder('you@example.com').fill(email);
     await page.getByPlaceholder('At least 8 characters').fill(PASSWORD);
-    await page.getByRole('button', { name: 'Create household' }).click();
+    await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).toHaveURL(/\/confirm-email/);
     const { apiUrl } = await (await request.get('/config.json')).json();
     return fetchPendingCode(request, apiUrl, email);
@@ -140,7 +140,7 @@ test.describe('the "Creating your household" overlay on Confirm', () => {
 
     // The sixth digit submits by itself (ConfirmEmailPage), so there is no Confirm to tap.
     await page.getByLabel('Verification code', { exact: true }).fill(code);
-    await expect(overlay).toContainText('Creating your household…');
+    await expect(overlay).toContainText('Creating your account…');
     await expect.poll(() => confirm.held.length).toBe(1);
     await expect(page).toHaveURL(/\/confirm-email/);
     confirm.held[0]();

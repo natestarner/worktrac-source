@@ -62,6 +62,11 @@ app:
   # client ids are exported, and Apple refuses localhost anyway.
   social-sign-in:
     enabled: ${SOCIAL_SIGN_IN_ENABLED:true}
+  # Uploaded photos in a folder, handed out by this server (FolderPhotoController), so covers work locally
+  # with no Azure account. The address is relative: the Vite proxy sends it here from a phone too.
+  photos:
+    folder: ${APP_PHOTOS_FOLDER:target/photos}
+    folder-url: /api/dev/photos
   jwt:
     # Local-dev-only secret. NEVER reuse this value in lower/production -- those must set
     # APP_JWT_SECRET via a real secret store (see CLAUDE.md: never commit real secrets).

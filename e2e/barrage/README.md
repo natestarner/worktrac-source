@@ -38,8 +38,8 @@ Every report opens with one word:
 - **INCOMPLETE**: nothing failed, but something was never measured, so it isn't a yes.
 
 The limits are in `lib/limits.mjs`, each with what it is compared with: 1.5 times what lower measured
-in November 2026, or, for what no run had measured before, how long a person will wait for that tap.
-After a run on lower, turn the second kind into the first.
+in November 2026 (the scale suites: on 2026-12-28), or, where no run has a number worth keeping, how long a
+person will wait for that tap. After a run on lower, turn the second kind into the first.
 
 They are lower's limits. A local run has no speed limits of its own; judge it against another local run
 with `--against <results.json>`. That is how to compare two builds: run each on the same machine, one

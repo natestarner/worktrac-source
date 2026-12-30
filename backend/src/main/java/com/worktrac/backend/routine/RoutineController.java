@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -28,8 +29,9 @@ public class RoutineController {
 
     @GetMapping("/api/people/{personId}/routines")
     @RequiresPermission(personScoped = true)
-    public List<RoutineDto> list(@PathVariable Long personId) {
-        return routineService.list(currentUser.access(), personId);
+    public List<RoutineDto> list(@PathVariable Long personId,
+                                 @RequestParam(defaultValue = "false") boolean programs) {
+        return routineService.list(currentUser.access(), personId, programs);
     }
 
     @PostMapping("/api/people/{personId}/routines")
@@ -65,7 +67,8 @@ public class RoutineController {
         routineService.choose(currentUser.access(), personId, routineId, stepId, request.exerciseId());
     }
 
-    // A suggested weight taken on the Log screen, or its Undo. Queues offline (RAISE_TARGET), like the choice above.
+    // A suggested weight taken or undone, or a timed routine's weights kept for next time. Queues offline
+    // (RAISE_TARGET), like the choice above.
     @PutMapping("/api/people/{personId}/routines/{routineId}/steps/{stepId}/target")
     @RequiresPermission(personScoped = true)
     @ResponseStatus(HttpStatus.NO_CONTENT)

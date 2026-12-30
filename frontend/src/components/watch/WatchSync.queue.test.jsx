@@ -2,12 +2,12 @@
 import 'fake-indexeddb/auto';
 import { act, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
-import { get } from 'idb-keyval';
 import { afterEach, expect, it, vi } from 'vitest';
 import WatchSync from './WatchSync';
 import { setAuthToken } from '../../api/client';
 import { __resetOutboxScopeForTests, attachOutboxPersistence, restoreOutbox, setOutboxScope } from '../../lib/outboxPersistence';
 import { LOG_SET_MUTATION_KEY, dispatchDurableWrite, registerOfflineMutationDefaults } from '../../lib/queryClient';
+import { savedWrites } from '../../test/savedQueue';
 
 const native = vi.hoisted(() => ({ onChange: null }));
 vi.mock('../../lib/native', async (real) => ({
@@ -22,8 +22,8 @@ vi.mock('../../context/UIContext', () => ({ useUI: () => ({ startRestTimer: vi.f
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => true }) }));
 
 const LOGIN = { accountId: 1, userId: 2 };
-const weightsOf = (mutations) => (mutations ?? []).map((m) => m.state.variables.weight);
-const onDisk = async () => weightsOf((await get('worktrac-outbox:1:2'))?.mutations);
+const weightsOf = (mutations) => mutations.map((m) => m.state.variables.weight);
+const onDisk = async () => weightsOf(await savedWrites(LOGIN));
 const stop = [];
 
 // A page as App.jsx starts one: its queue is written to disk on every change.

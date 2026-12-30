@@ -41,6 +41,8 @@ public record RoutineTargetsRequest(
             // The exercise they do and their targets for it (RoutineExerciseRequest): null leaves each.
             Long chosenExerciseId,
             @Size(max = 50, message = "cannot hold more than 50 targets")
-            List<@NotNull @Valid ExerciseTarget> alternativeTargets) {
+            List<@NotNull @Valid ExerciseTarget> alternativeTargets,
+            // The top of a rep range (RoutineExerciseRequest).
+            @Min(value = 0, message = "must be 0 or more") Integer targetRepsMax) {
     }
 }

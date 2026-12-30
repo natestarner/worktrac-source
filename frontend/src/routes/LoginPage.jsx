@@ -71,7 +71,7 @@ export default function LoginPage() {
     } catch (err) {
       if (isCurrent()) await attempt.settled();
       if (!isCurrent()) return;
-      setError(err.message || 'Could not sign in');
+      setError(err.message || "Couldn't sign in");
     } finally {
       attempt.end();
     }

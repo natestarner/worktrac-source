@@ -14,7 +14,7 @@ Style: Java, 4-space indentation, Spring Boot conventions.
 ## Each person's data stays separate
 
 - **Every workout query filters by the active person**, and account scoping goes through
-  `CurrentUser.accountId()`. The only cross-account reads are the admin portal and routines shared by
+  `CurrentUser.accountId()`. The only cross-account reads are the admin portal and routines and programs shared by
   link or Explore, which return `SharedRoutineDto` and nothing else. Anything else is a bug.
 - **Being in the account isn't enough.** Services take an `AccountAccess` parameter:
   `requireVisiblePerson` for reads, `requireWritablePerson` for writes. Not visible is **404**; visible
@@ -54,6 +54,8 @@ Style: Java, 4-space indentation, Spring Boot conventions.
 
 ## Several replicas
 
+- **A read the app makes on opening is also in `FirstOpenWarmup`**, which runs them before a new version takes
+  traffic. Real people only, never a made-up one; `FirstOpenWarmupTest` fails on a missing one.
 - **Every `@Scheduled` method has `@SchedulerLock`**, or `@RunsOnEveryReplica("why")`.
   `lockAtLeastFor` ≤ `lockAtMostFor`. Never delete a `shedlock` row; expire it.
 - **Access changes go through `AccountAccessService.invalidate*`**, which tells the other replicas. A
@@ -63,6 +65,8 @@ Style: Java, 4-space indentation, Spring Boot conventions.
 
 - **`READ_COMMITTED_SNAPSHOT` is ON** in Azure and local dev (`scripts/db.sh`), but NOT in shared
   integration-test databases: a test relying on it turns it on.
+- **A connection is held only for its transaction**, never until the answer is sent (`handling_mode` in
+  `application.yml`, `ConnectionReturnedBeforeAnswerTest`).
 - **No backend retry for deadlocks**: the outbox replays a 500.
 - **Never bind an id list that grows with history** (2,100-parameter limit). Key on the owner.
 - **Lists load associations in their own queries**, never one SELECT per row.

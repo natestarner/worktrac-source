@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppSettingsTab from './AppSettingsTab';
 import { createTag } from '../../api/tags';
+import { setBodyWeightTracking } from '../../api/bodyWeights';
 import { setMemberVisibility, setMuscleMap, updateDefaultUnit } from '../../api/account';
 import { setRestTimerPreference, setStepperIncrements, setSuggestWeights } from '../../api/people';
 import { useAuth } from '../../context/AuthContext';
@@ -38,6 +39,7 @@ vi.mock('../../api/tags', () => ({
   listTags: vi.fn(),
 }));
 vi.mock('../../api/account', () => ({ updateDefaultUnit: vi.fn(), setMemberVisibility: vi.fn(), setMuscleMap: vi.fn() }));
+vi.mock('../../api/bodyWeights', () => ({ setBodyWeightTracking: vi.fn() }));
 vi.mock('../../api/billing', () => ({ getSubscription: vi.fn() }));
 vi.mock('../../api/export', () => ({ downloadAllPeopleZip: vi.fn() }));
 vi.mock('../../api/dataImport', () => ({ listImports: vi.fn(), undoImport: vi.fn() }));
@@ -194,6 +196,26 @@ describe('AppSettingsTab rest timer toggle', () => {
     expect(refreshPeople).toHaveBeenCalled();
   });
 
+  // Adults only, and turning it off deletes the weights (Nate, 2026-12-26).
+  it('asks whether somebody is an adult before turning body weight on, and before deleting it', () => {
+    const openConfirm = vi.fn();
+    useUI.mockReturnValue({ openConfirm, showToast: vi.fn() });
+    useAuth.mockReturnValue({
+      ...useAuth(),
+      people: [{ id: 7, name: 'Nate', bodyWeightOn: true }, { id: 8, name: 'Sam', bodyWeightOn: false }],
+    });
+    renderTab('body-weight');
+    fireEvent.click(screen.getByRole('switch', { name: 'Body weight for Sam' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Body weight for Nate' }));
+
+    expect(setBodyWeightTracking).not.toHaveBeenCalled();
+    const [[, turnOn, adult], [warning]] = openConfirm.mock.calls;
+    expect(adult).toMatchObject({ title: 'Is Sam 18 or older?', confirmLabel: 'Yes, turn on' });
+    expect(warning).toMatch(/deletes every weight/);
+    act(() => void turnOn());
+    expect(setBodyWeightTracking).toHaveBeenCalledWith(8, true);
+  });
+
   it('turns suggested weights on and off for each person', async () => {
     useAuth.mockReturnValue({
       ...useAuth(),
@@ -207,6 +229,25 @@ describe('AppSettingsTab rest timer toggle', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Suggested weights for Sam' }));
     await waitFor(() => expect(setSuggestWeights).toHaveBeenCalledWith(8, true));
     expect(refreshPeople).toHaveBeenCalled();
+  });
+
+  // One of its two places (Nate, 2026-12-27); the other is the player's routine list (TimedPlayer.test.jsx).
+  it('has the switch that says the next exercise, off to start, only where the device can speak', () => {
+    renderTab();
+    expect(screen.queryByText('Voice cues')).toBeNull();
+    cleanup();
+
+    vi.stubGlobal('speechSynthesis', {});
+    renderTab();
+    expect(screen.getByText('Voice cues')).toBeInTheDocument();
+    cleanup();
+    renderTab('voice');
+    expect(screen.getByRole('switch', { name: 'Voice cues' })).not.toBeChecked();
+    // Clear to somebody new (Nate, 2026-12-29): what it is, whose phone, how to stop it, why it may be quiet.
+    expect(screen.getByText('Hear what\u2019s next during timed routines.')).toBeInTheDocument();
+    expect(screen.getByText(/Only this device speaks\. To turn it on or off during a routine, tap Routine/)).toBeInTheDocument();
+    expect(screen.getByText(/only while it\u2019s open on screen/)).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 });
 

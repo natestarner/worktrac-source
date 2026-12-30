@@ -77,6 +77,8 @@ class TestDataAdminControllerProfileTest {
                 () -> org.mockito.Mockito.mock(com.worktrac.backend.membership.MembershipInviteRepository.class));
         context.registerBean(com.worktrac.backend.routine.RoutineRepository.class,
                 () -> org.mockito.Mockito.mock(com.worktrac.backend.routine.RoutineRepository.class));
+        context.registerBean(com.worktrac.backend.program.ProgramRepository.class,
+                () -> org.mockito.Mockito.mock(com.worktrac.backend.program.ProgramRepository.class));
         context.registerBean(com.worktrac.backend.billing.BillingEventRepository.class,
                 () -> org.mockito.Mockito.mock(com.worktrac.backend.billing.BillingEventRepository.class));
         context.registerBean(com.worktrac.backend.aiconnect.AiConnectStore.class,

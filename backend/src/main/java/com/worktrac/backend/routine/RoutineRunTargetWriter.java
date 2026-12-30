@@ -36,12 +36,13 @@ class RoutineRunTargetWriter {
         }
         // Typed, because a null without a type makes the driver ask the server what the column is.
         jdbcTemplate.batchUpdate("INSERT INTO routine_run_targets (routine_run_id, routine_step_id, position, "
-                        + "set_count, target_weight, target_reps, target_unit) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        + "set_count, target_weight, target_reps, target_reps_max, target_unit) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 rows.stream().map(row -> new Object[] {
                         runId, row.stepId(), row.position(),
                         new SqlParameterValue(Types.INTEGER, row.setCount()),
                         new SqlParameterValue(Types.DECIMAL, 2, row.values().weight()),
                         new SqlParameterValue(Types.INTEGER, row.values().reps()),
+                        new SqlParameterValue(Types.INTEGER, row.values().repsMax()),
                         new SqlParameterValue(Types.NVARCHAR, row.values().unit())}).toList());
     }
 }

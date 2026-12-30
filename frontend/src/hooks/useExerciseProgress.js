@@ -4,10 +4,14 @@ import { useViewerZone } from './useViewerZone';
 import { useDistanceStyles } from './useDistanceStyles';
 import { exerciseProgress, exercisesInPeriod, bestAtEachRepCount } from '../utils/exerciseProgress';
 import { exerciseRecords, prBoard } from '../utils/statsFromHistory';
+import { ALL_WEEKS } from '../utils/trendsPeriod';
+
+const RECENT_WORKOUTS = 3;
 
 // One exercise's page on Trends, derived from the History this device holds, as useTrendsOverview derives the tab:
 //
 //   progress  its workouts in the range, its kind and its totals; null when it has no sets here
+//   recent    its latest workouts, newest first, whatever the range
 //   records   its bests, whatever the range (on Free, all this device holds: the last 90 days)
 //   repBests  the heaviest set at each rep count, or null
 //   all       every exercise this person has logged, by name, for the picker: { exerciseId, exerciseName }
@@ -29,6 +33,12 @@ export function useExerciseProgress(personId, exerciseId, weeks) {
       ready ? exerciseProgress(digests, exerciseId, { weeks, zone, now: Date.now(), windowStart, style }) : null,
     [ready, digests, exerciseId, weeks, windowStart, style, zone, day],
   );
+  const everything = useMemo(
+    () =>
+      ready && weeks !== ALL_WEEKS ? exerciseProgress(digests, exerciseId, { weeks: ALL_WEEKS, zone, now: Date.now(), windowStart, style }) : progress,
+    [ready, digests, exerciseId, weeks, windowStart, style, zone, day, progress],
+  );
+  const recent = useMemo(() => (everything?.points ?? []).slice(-RECENT_WORKOUTS).reverse(), [everything]);
   const inPeriod = useMemo(
     () => (ready ? exercisesInPeriod(digests, { weeks, zone, now: Date.now(), windowStart, styles }) : []),
     [ready, digests, weeks, windowStart, styles, zone, day],
@@ -45,6 +55,7 @@ export function useExerciseProgress(personId, exerciseId, weeks) {
   const following = inPeriod[(at + 1) % inPeriod.length];
   return {
     progress,
+    recent,
     records,
     repBests,
     all,
