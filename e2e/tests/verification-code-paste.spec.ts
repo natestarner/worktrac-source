@@ -131,4 +131,32 @@ test.describe('pasting the emailed code', () => {
     await keyboard(true);
     expect(await places(codePage)).toEqual(still);
   });
+
+  // Nate, 2026-12-30: "if the email code page isn't scrolled to the top after the registration form submits, it should
+  // automatically glide to the top". It glides while the account is asked for, so the change itself happens on a page
+  // that stands still.
+  test('submitting from down the page glides to the top, and the code page starts there', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 400 });
+    await page.goto('/register');
+    await page.getByLabel('Your name').fill('Alex');
+    await page.getByLabel('Email', { exact: true }).fill(`huddle+e2e-nobody-${Date.now()}@starner.co`);
+    await page.getByLabel('Password', { exact: true }).fill('a-long-password');
+    await page.evaluate(() => window.scrollTo(0, 240));
+    await page.evaluate(() => {
+      const seen: { path: string; y: number }[] = [];
+      Object.assign(window, { seen });
+      const look = () => {
+        seen.push({ path: window.location.pathname, y: Math.round(window.scrollY) });
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.getByLabel('Password', { exact: true }).press('Enter');
+    await expect(page.getByLabel('Verification code')).toBeVisible();
+    await expect(page.locator('.you-turn')).toHaveCount(0);
+    const seen = await page.evaluate(() => (window as unknown as { seen: { path: string; y: number }[] }).seen);
+    const between = seen.filter(({ path, y }) => path === '/register' && y > 0 && y < 240);
+    expect(between.length, 'a glide, not a jump').toBeGreaterThan(3);
+    expect(seen.filter(({ path }) => path === '/confirm-email').every(({ y }) => y === 0), 'the code page never moves').toBe(true);
+  });
 });

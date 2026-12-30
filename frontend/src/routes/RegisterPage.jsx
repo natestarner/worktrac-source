@@ -13,7 +13,7 @@ import { returningToSharedLink, takeAfterSignIn } from '../lib/afterSignIn';
 import { keepPendingSignUp } from '../lib/pendingSignUp';
 import PasswordInput from '../components/shared/PasswordInput';
 import AuthScene from '../components/auth/AuthScene';
-import { pillIntoApp, turnSignUpPage } from '../components/auth/pillIntoApp';
+import { glideToTop, pillIntoApp, turnSignUpPage } from '../components/auth/pillIntoApp';
 import YouColors from '../components/auth/YouColors';
 import YouPill from '../components/auth/YouPill';
 import { useYou } from '../components/auth/useYou';
@@ -114,12 +114,14 @@ export default function RegisterPage() {
     if (hasError) return;
 
     setSubmitting(true);
+    const atTop = glideToTop();
     try {
       // Blank is the SERVER's to name ("{name}'s Household"), except for a trainer (above).
       const submittedAccountName = isProIntent ? accountName.trim() || defaultAccountName : '';
       const started = await register({ accountName: submittedAccountName, email: trimmedEmail, password, personName: trimmedPersonName });
       const signUp = { email: trimmedEmail, signUpKey: started?.signUpKey, wantsPlan, fromWelcome, personName: trimmedPersonName, accountName: accountName.trim(), color };
       keepPendingSignUp(signUp);
+      await atTop;
       turnSignUpPage();
       navigate('/confirm-email', { state: signUp });
     } catch (err) {

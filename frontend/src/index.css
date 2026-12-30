@@ -5368,6 +5368,8 @@ button.search-trigger:active {
     top: 4px;
     left: var(--space-3);
     margin: 0;
+    /* It stands on a circle. */
+    color: var(--color-text);
   }
 
   .auth-page--you .auth-sheet {
@@ -5377,6 +5379,42 @@ button.search-trigger:active {
     padding: var(--space-4) var(--space-6) calc(env(safe-area-inset-bottom) + var(--space-8));
     border-radius: 28px 28px 0 0;
     background: var(--color-surface);
+  }
+
+  /* The welcome screen's two circles, faint, in the corners over the form (Nate, 2026-12-30: "a bit softer/transparent").
+     Part of the page, so a keyboard moves nothing. */
+  .auth-page--you .auth-scene {
+    --circles: 0.5;
+    position: absolute;
+    z-index: 0;
+    inset: calc(-1 * var(--safe-top)) 0 auto;
+    display: block;
+    height: calc(var(--safe-top) + 84px);
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .auth-page--you .auth-orb {
+    opacity: var(--circles);
+  }
+
+  .auth-page--you .auth-orb--amber {
+    top: calc(var(--safe-top) - 194px);
+    left: -96px;
+    width: 236px;
+    height: 236px;
+  }
+
+  .auth-page--you .auth-orb--orange {
+    top: calc(var(--safe-top) - 36px);
+    right: -44px;
+    width: 100px;
+    height: 100px;
+  }
+
+  .auth-page--you .auth-scene-content,
+  .auth-page--you .auth-orb--rust {
+    display: none;
   }
 
   .auth-page--you .auth-form-title {
@@ -5415,6 +5453,10 @@ button.search-trigger:active {
 @media (max-width: 599px) and (prefers-color-scheme: dark) {
   html:has(.auth-page--you) {
     --auth-scene-bg: #3a332d;
+  }
+
+  .auth-page--you .auth-scene {
+    --circles: 0.42;
   }
 }
 

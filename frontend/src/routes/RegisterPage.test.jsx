@@ -99,9 +99,11 @@ describe('RegisterPage validation', () => {
         personName: 'Alex',
       }),
     );
-    expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
-      state: expect.objectContaining({ email: 'alex@example.com', signUpKey: 'key-1', wantsPlan: null }),
-    });
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
+        state: expect.objectContaining({ email: 'alex@example.com', signUpKey: 'key-1', wantsPlan: null }),
+      }),
+    );
   });
 
   // marketing/index.html's "Go Plus" button links to /register?plan=plus. The parameter is a hint
