@@ -23,6 +23,7 @@ jobs:
           MAESTRO_VERSION: 2.11.0
           MAESTRO_SHA256: 5384593cb4e7a106489e75a821d157dd43f4e438df6bc308b72e82c685e1283a
         run: |
+          java="${JAVA_HOME_21_arm64:-${JAVA_HOME_21_X64:-}}"; echo "JAVA_HOME=$java" >> "$GITHUB_ENV"; echo "$java/bin" >> "$GITHUB_PATH"
           curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
           echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
