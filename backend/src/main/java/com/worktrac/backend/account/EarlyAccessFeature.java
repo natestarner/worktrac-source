@@ -16,8 +16,8 @@ import java.util.Optional;
  * last one it saw), and the server refuses what a household doesn't have where it matters (a Family
  * routine, {@code RoutineService}). The client's switch is chrome; the server's check is the gate.
  *
- * <p>Both are RELEASED (Huddle 2.0, Dec 2026): on for every household, free on every plan. They stay
- * here, rather than the gates being deleted, so that setting {@code released} back to false is the
+ * <p>All three are RELEASED (the first two in Huddle 2.0, programs in 2.6): on for every household, free on every
+ * plan. They stay here, rather than the gates being deleted, so that setting {@code released} back to false is the
  * kill switch -- and so installed app builds, which read {@code account.earlyAccess}, keep seeing them.
  */
 public enum EarlyAccessFeature {
@@ -26,7 +26,10 @@ public enum EarlyAccessFeature {
     FAMILY_ROUTINES("family_routines", true),
 
     /** Phase 3: the Timed switch on a routine, its step settings, and the targets it shows. */
-    TIMED_ROUTINES("timed_routines", true);
+    TIMED_ROUTINES("timed_routines", true),
+
+    /** Programs of several weeks: making one, and adding one somebody shared. */
+    PROGRAMS("programs", true);
 
     private final String key;
     private final boolean released;

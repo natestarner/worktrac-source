@@ -122,6 +122,7 @@ only when all three agree. A missing half produces no error anywhere: the link j
    show**: an app without the page opens on its home screen and the link is lost. So a new path starts
    on Huddle Lower's list only, and joins the App Store app's once that version is live (one line, plus
    `appLinks.test.js`, which pins both). `/r/*` waited for 2.2.0, live 2026-12-24.
+   `/p/*` (a program's link) is on Huddle Lower's list only until the first version with programs is live.
    - `staticwebapp.config.json` keeps `/.well-known/*` out of the single-page fallback; without that
      exclusion iOS receives `index.html` (`appLinks.test.js` pins it).
    - **The file is stored as `.json` and the extensionless URL Apple fetches is a route `rewrite`
@@ -626,7 +627,7 @@ contains it.
 - **"It starts" is read off the screen, not the console.** A healthy boot logs nothing, so the
   console cannot tell a working app from a blank one. `scripts/ios-maestro.sh` runs
   `e2e/mobile/launch.yaml` with Maestro, which reads the WebView through iOS accessibility: a
-  fresh install must reach "Sign in" and must not show `boot-watchdog.js`'s "Huddle couldn't load".
+  fresh install must draw the welcome, reach "Sign in" from it, and must not show `boot-watchdog.js`'s "Huddle couldn't load".
   Keep that flow account-free and secret-free; it runs on every push.
 - **It gates TestFlight.** `mobile-release.yml` calls it (`workflow_call`) and its `ios` job
   `needs:` it, so a beta that can't start is never uploaded. On push it is still not a required
@@ -644,7 +645,7 @@ contains it.
   flow that ran and failed is never retried; `mobile-flows.yml` sets `RETRY_FAILED_FLOWS` (below). Its `--debug-output` (XCTest runner logs) is in the artifact.
 - **Proven both ways before it gated anything:** a deliberately broken boot failed on `"Sign in" is
   visible`, and a good build passed in about a minute. A gate that can't fail guards nothing.
-- **`launch.yaml` relaunches the app ONCE if the login form hasn't appeared.** A fresh CI simulator
+- **`launch.yaml` relaunches the app ONCE if the welcome hasn't appeared.** A fresh CI simulator
   has drawn a blank WebView (background colour, no watchdog fallback, so no JS ran) for over a
   minute while the same build booted fine in the screenshot step. A real boot failure fails the
   relaunch too, so it still gates; re-prove that with a broken-boot branch after changing the flow.
@@ -667,6 +668,10 @@ an ordinary paste is the only way in besides typing and the phone's own suggesti
 - The flow that was meant to watch this never could: it tapped the LABEL, and Maestro's `setClipboard` left
   the phone's clipboard empty, so "no Paste menu on two taps" proved nothing for a month.
 - Only a real phone can show iOS offering the code from Mail above the keyboard.
+- Back for a night on 2026-12-30 (never released), in Safari on Nate's iPhone: sign-up's pill was held at the top of
+  the visible part by a script, which also scrolled the page for the field that took focus. The box moved, so no
+  Paste, and the pill jittered. Nothing on these pages may follow `visualViewport`; they are short enough not to need
+  it (`YouPill.jsx`, `verification-code-paste.spec.ts`).
 
 ## `mobile-flows.yml`: the app, signed in, on the simulator
 

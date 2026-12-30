@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ConfirmEmailPage from './ConfirmEmailPage';
 import { SIGNING_IN_ESCAPE_MS, SIGNING_IN_MIN_MS } from '../components/auth/useSigningIn';
+import { keepPendingSignUp } from '../lib/pendingSignUp';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
 
@@ -36,6 +37,7 @@ describe('ConfirmEmailPage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     confirmEmail = vi.fn().mockResolvedValue();
     resendCode = vi.fn().mockResolvedValue();
     useAuth.mockReturnValue({ confirmEmail, resendCode });
@@ -46,6 +48,16 @@ describe('ConfirmEmailPage', () => {
   it('redirects to /register when no email is in location state (e.g. after a page reload)', () => {
     renderWithEmail(null);
     expect(screen.getByText('Register page')).toBeInTheDocument();
+  });
+
+  it('opens again after the app was closed, with the name and color that were picked', async () => {
+    keepPendingSignUp({ email: 'alex@example.com', signUpKey: 'key-1', personName: 'Alex', color: 'violet' });
+    renderWithEmail(null);
+    expect(document.querySelector('[data-you-pill]')).toHaveTextContent('Alex');
+    fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
+    await waitFor(() => expect(confirmEmail).toHaveBeenCalledWith({
+      email: 'alex@example.com', code: '123456', signUpKey: 'key-1', color: 'violet',
+    }));
   });
 
   it('shows an inline error and does not call the API for a short code', async () => {
@@ -89,7 +101,6 @@ describe('ConfirmEmailPage', () => {
     renderWithEmail('alex@example.com');
 
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => expect(confirmEmail).toHaveBeenCalledWith({ email: 'alex@example.com', code: '123456' }));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/app/log'));
@@ -105,7 +116,6 @@ describe('ConfirmEmailPage', () => {
     renderWithEmail('alex@example.com', { wantsPlan: 'PLUS' });
 
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/app/billing?intent=plus'));
     expect(deferOnboarding).toHaveBeenCalled();
@@ -120,7 +130,6 @@ describe('ConfirmEmailPage', () => {
     renderWithEmail('sam@example.com', { wantsPlan: 'PRO' });
 
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/app/billing?intent=pro'));
     expect(deferOnboarding).toHaveBeenCalled();
@@ -135,7 +144,6 @@ describe('ConfirmEmailPage', () => {
     renderWithEmail('alex@example.com', { wantsPlan: 'PLUS' });
 
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => expect(order).toEqual(['defer', 'navigate']));
   });
@@ -145,7 +153,6 @@ describe('ConfirmEmailPage', () => {
     renderWithEmail();
 
     fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(await screen.findByText('This code has expired -- request a new one')).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -189,7 +196,7 @@ describe('ConfirmEmailPage', () => {
 
   // Confirm creates the account AND signs in, so it gets the same full-screen overlay an Apple /
   // Google sign-up's "Create" does -- with the same minimum time on screen and the same way out.
-  describe('the "Creating your household" overlay', () => {
+  describe('the "Creating your account" overlay', () => {
     function deferred() {
       let resolve;
       let reject;
@@ -199,7 +206,6 @@ describe('ConfirmEmailPage', () => {
 
     function submitCode() {
       fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     }
 
     afterEach(() => {
@@ -212,16 +218,8 @@ describe('ConfirmEmailPage', () => {
       submitCode();
 
       const overlay = await screen.findByTestId('signing-in-overlay');
-      expect(overlay).toHaveTextContent('Creating your household…');
+      expect(overlay).toHaveTextContent('Creating your account…');
       expect(overlay.parentElement).toBe(document.body);
-    });
-
-    it('says "account" for a Pro arrival, as Register and Apple / Google do', async () => {
-      confirmEmail.mockReturnValue(new Promise(() => {}));
-      renderWithEmail('sam@example.com', { wantsPlan: 'PRO' });
-      submitCode();
-
-      expect(await screen.findByTestId('signing-in-overlay')).toHaveTextContent('Creating your account…');
     });
 
     it('stays up for its minimum time even when the answer is instant, then lands', async () => {
@@ -313,8 +311,14 @@ describe('ConfirmEmailPage — a different email', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
     expect(mockNavigate).toHaveBeenCalledWith('/register', {
       replace: true,
-      state: { startOver: { email: 'alx@example.com', personName: 'Alex', accountName: 'The Crew' } },
+      state: { startOver: { email: 'alx@example.com', personName: 'Alex', accountName: 'The Crew' }, fromWelcome: false },
     });
+  });
+
+  it('goes back to the sign-up without Apple and Google when that is the one they came from', () => {
+    renderWithEmail('alx@example.com', { wantsPlan: null, personName: 'Alex', accountName: '', fromWelcome: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/register', expect.objectContaining({ state: expect.objectContaining({ fromWelcome: true }) }));
   });
 
   it('keeps the plan a marketing link named', () => {

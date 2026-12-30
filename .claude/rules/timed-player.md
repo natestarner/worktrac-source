@@ -4,6 +4,7 @@ paths:
   - "frontend/src/context/TimedPlayContext*"
   - "frontend/src/utils/timedPlay*"
   - "frontend/src/utils/timedReview*"
+  - "frontend/src/utils/nextWeights*"
   - "frontend/src/utils/groupRun*"
   - "frontend/src/lib/timedPlayPersistence*"
 ---
@@ -60,7 +61,8 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
   clear of the dock. `timed-player-layout.spec.ts`. One person gets a big picture beside a big clock there
   (phones only, `phone-sideways.spec.ts`), and what comes next is right of the controls.
 - **The big picture is what MOST people in the run do** (`shownStep`; a tie is the routine's own). Only whoever
-  does another has it named on their tile. A phone with one person shows that person's.
+  does another has it named on their tile. A phone with one person shows that person's. Getting ready and resting
+  show the next step's.
 - **A name opens that person's sheet** (`PersonSheet`: their exercise with the alternatives behind Swap, Mark done, Drop out, Add someone); the check beside
   it is its own button. Dropped out, the tile stays in place, dimmed, and one tap rejoins, so it never needs a menu.
 - **Swap in the player is today only, and covers the rounds still to come** (`swapFrom`, `run.swaps`). A round done
@@ -82,20 +84,29 @@ Full story: `docs/architecture/log-screen.md`, "Saying the next exercise".
 - **Huddle never speaks on a locked phone.** The words are the step alert's own sound (`native-apps.md`).
 - Safari may report the page's own voice as an interruption: `isSpeaking` keeps that from pausing the run.
 
-## The review (`TimedReview.jsx`)
+## The end: one page (`TimedFinish.jsx`), its numbers behind it (`TimedReview.jsx`)
 
+- **One page ends a timed routine** (Nate, 2026-12-30): a card each for whoever did it here, one line that leads to the
+  numbers, then Keep logging, Done and Discard. Nothing is asked after it. Don't bring back a celebration before it or
+  "End this workout?" after it.
+- **Done saves and ends the workout** of everyone whose open workout holds the run; Keep logging saves and leaves them
+  open (`useRunReview.js#useSaveRun`). A workout the routine opened ends when the routine did (`workoutEndOf`).
+- It says what was done: stopped early or nothing done, no "complete". The button is "Log reps", never "Add reps".
+- A weight nobody knows puts "Add weights" in Done's place once (`run.reviewed`); after that a blank is an answer.
+- A person added here is added with `stay`: no switch away, no Plus lock.
+- The numbers save nothing themselves: their Done goes back to the page.
 - One line per exercise, grouped by the builder's sections, each opening a sheet. No edit mode.
 - Its lines per round are the builder's (`RoundLines.jsx`): change both sheets together.
-- Swap there can cover some rounds and offers "Keep for next time", sent only on Save (`lib/stepChoice.js`).
+- Swap there can cover some rounds and offers "Keep for next time", sent only when the page is saved (`lib/stepChoice.js`).
 - A missing number is an empty box with "Add", never required and never in the warning colors. Edits go into the persisted run, so a reload keeps them.
+- **It keeps weights for next time, never reps** (`utils/nextWeights.js`): as the person's own target, on saving, by
+  `RAISE_TARGET`. Never fill a review from the last set. On a trainer's account only blanks are filled.
+- **Lifting outside the routine never changes its weight**; it can offer one step up, once (`lib/outsideOffers.js`).
 - Person pills only for two or more people this login may log for.
-- Save dispatches one durable `LOG_SET` per ticked round, then the routine's end question if the run is
-  in the active person's OPEN workout, else `endRoutineFor` and "Routine saved to History."
+- Saving dispatches one durable `LOG_SET` per ticked round, then the End, so the End is behind its sets.
   Matched by the workout id the server answered (`sessionId` on the run's person); two phones'
   clocks disagree, so start times decide only while that answer is still queued.
-- **Save ends each person's routine at once** (`endRoutineFor`), before the end question asks about the
-  workout, so a reload under that question can't bring the old card back. The question has no Back to
-  routine then (`routine.saved`).
+- **Saving ends each person's routine at once** (`endRoutineFor`), so a reload can't bring the old card back.
 - While it waits, the Log page shows "Routine to review" (never while editing a past session) and the
   bottom bar stays the playing bar.
 

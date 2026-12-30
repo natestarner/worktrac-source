@@ -18,29 +18,35 @@ import { cancelButtonStyle } from './ConfirmDialog';
 import Button from './Button';
 import { NewPersonCircle } from './PersonCircle';
 import PersonColorGrid from './PersonColorGrid';
+import PlusLock from './PlusLock';
+import { useWorkoutRunning } from '../../hooks/useWorkoutRunning';
 import { colorByKey, nextPersonColor } from '../../utils/personColors';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
+import { planIncludes } from '../../utils/planFeatures';
 
 /**
- * Add a person -- and, from Profile, optionally hand them a login in the same motion.
+ * Add a person -- and optionally hand them a login in the same motion.
  *
- * `offerLogin` is passed only by Profile's People list, and only when the plan includes member
- * logins: it adds an optional Email field. Left empty, this is exactly the plain add the person bar
- * has always done. Filled in, the name and address go to `addAndInviteLogin` as ONE request -- see
+ * The same sheet from the person bar and from Profile's People list (Nate, 2026-12-30). Left empty, Email is
+ * exactly the plain add. Filled in, the name and address go to `addAndInviteLogin` as ONE request -- see
  * that function's header for why two calls would leave an orphan person behind on every refused
- * invitation. The person bar never passes it: it is a quick switcher, not where logins are managed.
+ * invitation. Where the plan has no member logins, the field rests behind the Plus lock, and adding someone is
+ * the same without it; while anyone is working out it isn't there at all.
+ *
+ * `sheet` names whose sheet this is and `left` is what was typed before a tap on that lock: useReopen.js. Opened
+ * without one (the end of a workout, or nobody selected yet), it asks for a name and a color and nothing else.
  */
-export default function AddPersonModal({ onClose, offerLogin = false, onAdded }) {
+export default function AddPersonModal({ onClose, stay = false, onAdded, sheet, left }) {
   const { people, refreshPeople, account } = useAuth();
   const { isOwner } = useAccountAccess();
   const { selectPerson } = useAppState();
   const { showToast } = useUI();
-  const [name, setName] = useState('');
+  const [name, setName] = useState(left?.name ?? '');
   const [email, setEmail] = useState('');
   const [nameError, setNameError] = useState(false);
   // The first color nobody has, until they pick one. The grid stays behind Change: the name field raises
   // the keyboard, and an open grid would push Add off a small phone.
-  const [pickedColor, setPickedColor] = useState(null);
+  const [pickedColor, setPickedColor] = useState(left?.color ?? null);
   const [choosingColor, setChoosingColor] = useState(false);
   const color = pickedColor ?? nextPersonColor(people ?? []);
   const { run } = useGatedMutation();
@@ -59,7 +65,13 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
       ? `Your plan covers ${seats} ${accountVocab(account?.vocab).member}${seats === 1 ? '' : 's'}, and all ${seats} places are taken. Move up a plan to add more.`
       : null;
   const full = refused ?? planFull;
+  const offerLogin = Boolean(sheet) && planIncludes(account?.plan, 'MEMBER_LOGINS');
+  const workoutRunning = useWorkoutRunning();
+  const locked = Boolean(sheet) && !offerLogin && !workoutRunning;
   const inviting = offerLogin && email.trim() !== '';
+  const trimmedName = name.trim();
+  // A long name would push the line to three.
+  const loginFor = `So ${trimmedName && trimmedName.length < 16 ? trimmedName : 'they'} can sign in on their own device.`;
 
   // ⚠️ THE ROSTER DERIVES FROM PEOPLE TOO, and it is account-shared rather than person-keyed --
   // same reasoning as the set-logging invalidation in queryClient.js (see its comment), except
@@ -88,7 +100,9 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
     async (trimmed) => {
       const person = await addPerson(trimmed, color);
       await afterAdd();
-      selectPerson(person.id);
+      // `stay`: from a page that isn't finished with the person on it yet (timed/TimedFinish.jsx).
+      if (stay) showToast(`${person.name ?? trimmed} is added`);
+      else selectPerson(person.id);
       onClose();
     },
     {
@@ -135,17 +149,15 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
   if (full) return <PlanFull message={full} onClose={onClose} canSeePlans={isOwner && account?.plan === 'PRO'} />;
 
   return (
-    <Modal width={offerLogin ? 380 : 360} onClose={onClose} title="Add a person">
+    <Modal width={380} onClose={onClose} title="Add a person">
       {/* A form so Return in either field adds, the way it does everywhere else. The browser's own
           implicit submission clicks the form's submit button (Add), so Return and a tap take the
           SAME path -- Add's onClick, with Button's double-tap guard. The form only stops the page
           reloading. */}
       <form onSubmit={(e) => e.preventDefault()}>
-      {offerLogin && (
-        <label htmlFor="add-person-name" style={labelStyle}>Name</label>
-      )}
       <input
         id="add-person-name"
+        aria-label="Name"
         autoFocus
         value={name}
         onChange={(e) => {
@@ -179,26 +191,37 @@ export default function AddPersonModal({ onClose, offerLogin = false, onAdded })
           <PersonColorGrid value={color} onPick={setPickedColor} />
         </div>
       )}
+      {locked && (
+        <>
+          <PlusLock
+            label="Email"
+            feature="logins"
+            reopen={{ sheet, name, color: pickedColor }}
+            onLeave={onClose}
+          />
+          <p className="field-why">{loginFor}</p>
+        </>
+      )}
       {offerLogin && (
         <>
-          <label htmlFor="add-person-email" style={labelStyle}>
-            Email <span style={{ fontWeight: 'var(--weight-normal)' }}>(optional)</span>
-          </label>
           <input
             id="add-person-email"
+            // Back from an upgrade, the name is there already: this is what they came for.
+            data-autofocus={left ? '' : undefined}
             type="email"
             autoComplete="off"
-            placeholder="them@example.com"
+            placeholder="Email (optional)"
+            aria-label="Email (optional)"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            style={{ ...inputStyle, marginBottom: 8 }}
+            style={{ ...inputStyle, marginBottom: 0 }}
           />
           {/* The same promise the Profile screen, the invitation email and the privacy policy carry,
               stated at the moment somebody decides to hand out a login. */}
-          <p style={hintStyle}>
-            Add an email to send them their own login. They&rsquo;ll choose their own password.
-            You&rsquo;ll be able to see their workouts and remove their login, but never see
-            or set their password.
+          <p className="field-why">
+            {inviting
+              ? 'We\u2019ll email them a link to choose their own password. You\u2019ll see their workouts and can remove their login, but never see or set their password.'
+              : loginFor}
           </p>
         </>
       )}
@@ -265,20 +288,4 @@ const inputStyle = {
   border: '1px solid var(--color-border)',
   borderRadius: 'var(--radius-md)',
   fontSize: 16,
-};
-
-// Matches ImportDataModal's field label rather than the uppercase treatment on the auth pages.
-const labelStyle = {
-  display: 'block',
-  marginBottom: 6,
-  fontSize: 13,
-  fontWeight: 700,
-  color: 'var(--color-muted)',
-};
-
-const hintStyle = {
-  margin: '0 0 18px',
-  fontSize: 13,
-  lineHeight: 1.5,
-  color: 'var(--color-muted)',
 };

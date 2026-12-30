@@ -7,6 +7,8 @@
 // can change synchronously inside the tap; the route follows it (React Router renders a navigation
 // after the handler that asked for it, which no tap handler can wait for). See LogTab.jsx and
 // docs/architecture/exercise-search-history.md.
+import { TRENDS_PATH } from '../trends/trendsRoutes';
+
 export const EXERCISE_SEARCH_PATH = '/app/log/search';
 export const LOG_PATH = '/app/log';
 
@@ -44,10 +46,12 @@ export function isLogScreenPath(pathname) {
 }
 
 // Whether a past workout being edited stays open here: the Log screens, the search included, and the
-// look at an exercise's own history that comes straight back to it ("Back to Bench Press").
+// look at an exercise's own page, and at its workouts on History, that comes back to it ("Back to logging").
 export function keepsPastWorkoutOpen({ pathname, state }) {
   return (
-    isLogScreenPath(pathname) || pathname === EXERCISE_SEARCH_PATH || state?.historyExerciseFilter?.fromLog === true
+    isLogScreenPath(pathname) ||
+    pathname === EXERCISE_SEARCH_PATH ||
+    (state?.from === 'log' && (pathname === '/app/history' || pathname.startsWith(`${TRENDS_PATH}/exercise/`)))
   );
 }
 

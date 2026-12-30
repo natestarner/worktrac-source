@@ -703,7 +703,7 @@ export function stepAlertsFrom(run, now, nameOf = () => null, sayOf = () => null
     extra = 0;
     const next = segments[i + 1];
     if (!next) {
-      add({ at, title: `${caught.routineName ?? 'Routine'} complete`, body: 'Open Huddle to review and save it.' }, i);
+      add({ at, title: `${caught.routineName ?? 'Routine'} complete`, body: 'Open Huddle to save it.' }, i);
       break;
     }
     if (next.kind === REST) {

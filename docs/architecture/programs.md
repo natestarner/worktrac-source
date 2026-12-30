@@ -1,0 +1,195 @@
+# Programs
+
+Routines over several weeks. The invariants are in `.claude/rules/programs.md`; this is why.
+
+Everybody has them since 2.6, on every plan, making one included (Nate, 2026-12-27 and 2026-12-30). Before that a household was
+switched on from the admin portal. The gate stays (`EarlyAccessFeature.PROGRAMS`): setting it back stops new ones being made
+or added, and leaves the ones people have. Giving one to a trainer's client isn't built, so Pro's words say "routine".
+
+## The shape
+
+A program is weeks, each an ordered list of routines, done `times_around` times. That is what the programs people
+follow look like: ten numbered workouts over two weeks, done two or three times, with rest days left to the person.
+A week that repeats is the same week, so there is a last time to beat.
+
+| Table | Holds |
+|---|---|
+| `programs`, `program_workouts` | The plan: its name, note, times around, and which routine is where |
+| `program_people` | Who is doing it, since when, and their training days |
+| `program_entries` | What they did: DONE, SKIPPED, UNDONE, GO_TO, each with a key and the moment it happened |
+| `routines.program_id` | A routine that lives only inside a program |
+| `program_gallery` | Programs on Explore |
+| `program_weeks` | A week's name and note, for the weeks that have one (V222) |
+| `program_workout_targets` | One person's targets for a step of one workout, where that week has its own (V223) |
+
+## What's next
+
+In order, at your own pace. Next is the first workout not done or skipped, from the week they last went to. Rigid
+calendars are the first complaint about programs in other apps, and people still ask for days, so training days are
+optional and only say which day the next workout falls on. A missed day moves nothing and nothing is marked late.
+
+The server stores facts and never "next". Nate asked for this to be easy to add to or change later (set dates, any
+order, a shared calendar): each is another reading of the same facts in `utils/programPlan.js`, with no program to
+convert. There are no unused fields for them now.
+
+"Week 2" is the program's week, which can take longer than a calendar week: somebody training three days on a
+five-day program is told "5 of 30 done" and about when they will finish.
+
+- **GO_TO** is one entry for three things: repeat this week, go to another, start over. It forgets what was done from
+  that week on. The workouts stay in History; weeks jumped over are left out of the count, not left to do.
+- **Undo** is an entry too. Nothing is ever deleted, so a queued entry can land late, or twice, and mean the same.
+- **Dates never run backwards on a device** (`programEntries.js#happenedAfter`): a clock behind the server's would put
+  a workout before the "start over" that came before it.
+- Two weeks away, the Log card offers the week again in one line.
+
+## Doing one
+
+The next workout is the ordinary routine card, first on Log, started by the one start (`useRoutineStart`). It is on Log
+once: "Start a routine" below leaves that routine out while it is next (Nate, 2026-12-28; `programRoutineId`). The run
+remembers its slot (`run.program`), and the end watcher or the timed review records it.
+
+**Which slot** (told to Nate on 2026-12-28, no answer yet): the workout tapped, for whoever tapped it. For anybody else in it, and for a routine
+started on its own (the Routines tab, Siri, the Watch), it is their own program's next workout when this routine is that,
+and nothing otherwise (`programEntries.js#nextWorkoutAs`). Never a later one in its place: the same routine can sit in
+several weeks, and somebody may do it on purpose outside the program. "Not done after all" takes it back.
+
+**The Watch** is sent the next workout first among the routines, on the Routines list or not (`WatchSync.jsx`), with
+"Next in" and the program's name under it (`nextIn`; decided by Nate, 2026-12-28). A routine
+done there with the iPhone locked arrives once, already ended, so its slot is worked out then, the oldest run first.
+Accepted, because each is rare and "Mark as done" puts it right: if the same routine was done on another device meanwhile,
+the slot is what this device thought was next; and a device that has never held the programs list counts nothing. If what is next
+changes before the iPhone has heard of a start, the Watch is without that routine until it has.
+
+The workout that finishes a program ends on the program's card instead of the workout's: how many, how long, and what
+got heavier between the first time and the last. It finds each workout's sets in History by routine and time, because
+History names a run's routine and not its key. Log then says "Program finished" until it is done again or closed.
+
+## In History and on Trends
+
+Nate, 2026-12-29: "For 2.6, could we at least get #2 in?" (which program a workout belongs to), then version A on the card,
+with its database change.
+
+- **History** has a second, quiet line under the routine's name: "Dumbbells at Home · Week 4". The whole label opens the
+  program, and Back returns to that workout. A long name gives way, never the week. A deleted program keeps its words and
+  has nothing to open.
+- **The run holds them** (`routine_runs.program_id`, `program_name`, `program_week`, V235), written once when it opens. Reading
+  them live from `program_entries` was turned down: a rename, a delete or a late entry would not reach a History already on
+  a device, whose fingerprint counts none of those rows. The device sends the workout (`programWorkoutId`) and the week it
+  was showing (`programWeek`, the second time around a two-week program is week 3); the server looks the name up, for
+  somebody doing that program only. An older app sends no week and gets the workout's own. Runs from before have none.
+- **Trends** has one row under the chart: the week, how much is done, "10 of 11 up since week 1". A finished program stays
+  until another is started. Three exercises on that card were turned down: "Your exercises" is right below.
+- **The program's page** has "Since week 1": each exercise done in it twice, its best set the first time against the best
+  since (`programResult.js#sinceTheStart`). The best, not the latest, so an easy week never reads as going backwards; the
+  same weight for more reps counts as up; nothing ever says down. Help from a machine, distance, holds the routine's
+  clock ended and warm-ups are left out. It finds the workouts as the finish card does, so it covers programs begun before
+  V235, and starting over begins it again. A workout ended with no signal joins in once it syncs, as everywhere on Trends.
+
+**A finished workout, tapped,** shows the sets done in it that day (`FinishedWorkoutSheet.jsx`), in History's rows with their
+records, to anybody who can see the program. "Open in History" is that day there, "See the routine" the routine really done,
+which can be another than the program's. One marked as done, or not in History yet, has only the choices.
+
+## Reminders
+
+In the iPhone and iPad app, under the training days, off until turned on (Nate's plan, 2026-12-27). The device holds them
+as its own notifications, so there is no server part, and none on the web. `ProgramReminders.jsx` sets them afresh
+whenever what is next changes and whenever Huddle comes back on screen.
+
+- **A setting of the device, per sign-in** (`lib/programReminders.js`), and of the person rather than the program: two
+  devices reminding somebody would say it twice, and the next program picks up where they left it. Signing out takes the
+  waiting ones back.
+- **Each names the workout that is next now** (`utils/reminders.js`). A closed app can't work out a new one, so a workout
+  done on another device is still named until Huddle is opened here.
+- **Two weeks ahead, twelve at most.** iOS keeps 64 for the app and a timed routine may need 48. After two weeks without
+  opening Huddle they stop, which is right for somebody who has stopped.
+- People doing the same workout at the same time share one. A tap opens Log on that person.
+- iOS is asked the first time the switch is turned on, never before, and the switch shows off once iOS says no.
+
+## Making one
+
+The Routines tab's + asks "Make something new": a routine or a program (only the first, without programs). The program
+builder is the routine builder's page with weeks for boxes, and shares its parts: the top bar, the compact rows with
+grips, the add screen, the draft that outlives a refused save, a reload and Cancel. `programDraft.js` holds every change
+as a pure function.
+
+- **"Do it all 3×"** repeats every week. That is how trainers write theirs (two weeks, three times), and it makes a
+  four-day gym plan one week long.
+- **The routines stay the person's own.** Changing one changes it everywhere it comes up. "Make a new routine" on the
+  add screen opens the ordinary routine builder in its place (`fromProgram` in the navigation state); saving it puts it
+  in that week and comes back. What was ticked before goes in with it.
+- **A routine in a program can't be deleted** (Nate, 2026-12-28): "we should tell the user that". Delete opens a sheet
+  that names the programs in place of the question, each one a tap away (`useDeleteRoutine`). A finished program counts:
+  its page still shows its weeks, and it can be done again. The app goes by this person's own list, which it keeps current. Another
+  person's program comes from the server's refusal, after the question, because this device's copy of their list can be
+  old and would block a delete that is fine. The refusal names a person only to a login that may see them. Turning
+  Family off is refused the same way: it hands the routine to one person, and another's program would lose it.
+- **A workout keeps its id** when it is moved or swapped, so what people did in it stays. Duplicating a week makes new
+  workouts, with nothing done in them.
+- **Swap for another routine**, from a workout's sheet on the program's page. Just this time starts the other routine in
+  this place, and its entry keeps that name, which is how the page then calls it (`slotName`). Every time changes the
+  program, wherever that routine comes up in it.
+
+## The note
+
+In a long note, what follows the first empty line waits behind More, a line to a tip (`ProgramNote.jsx`; Nate, 2026-12-29:
+"Looks great"). Huddle's own programs filled a phone with one block of text. Whoever writes it decides what always
+shows; **Huddle's own keep who it is for and what to do if something hurts above that line.** It is plain text with no
+column or format of its own, so an older app shows the same lines in full. A short note is never cut.
+
+## Week names and targets
+
+Approved by Nate, 2026-12-27, so that a plan written elsewhere, by a trainer or by somebody's own AI, fits without
+being cut down: "Easy week", and 4 × 6–8 in week 1 where week 4 is 2 × 8 and lighter.
+
+- **The same routine, other numbers.** The alternative, a copy of the routine for each week, gave twenty routines to
+  change when one exercise did, and no last time to beat.
+- **A week's targets replace the routine's, step by step.** A step the week says nothing about keeps its usual ones.
+  They are for the step's own exercise; somebody who swapped to an alternative that week has last time's numbers.
+- They sit on the workout and not the week, because a routine can come twice in one week.
+- **The plan already says what changes**, so a step with a week's targets offers no heavier weight, and the timed
+  review doesn't keep its weights for next time. Both write the routine's target, which other weeks go back to.
+- Each person has their own rows. The sets and reps of whoever plans the program are also the week's plan
+  (`program_workout_plan`, V227): the Target of anybody else doing it who has no reps of their own, in the family or
+  from a link (Nate, 2026-12-28). The rules are a routine's, in `data-model-reference.md`, "A plan's sets and reps".
+- **In a run together, everybody has the numbers of the workout it is for them** (`playSteps.js#routinesDoing`), since
+  two people can be at different weeks. The Watch gets the next workout with its week's numbers, because starting it
+  there counts as that workout.
+- **An exercise put in another's place keeps each week's sets and reps, never the weight** (Replace in the routine
+  builder, which says so). It is a new step, so the save names the one it took the place of (`replacesStepId`,
+  `RoutineTargets#carryToReplacements`), and a program open in its builder does the same to its draft
+  (`programDraft.js#carryReplaced`). Before, an easy week quietly went back to the usual sets (found walking eight
+  weeks, 2026-12-29). Somebody who only wants another exercise for themselves has Swap with "Keep for next time".
+- The target of the day is still written down when a run opens (`routine_run_targets`), from the week's numbers.
+- A run says which workout it is (`programWorkoutId`), so the server can tell. An older app doesn't, and does the
+  routine with its usual targets.
+
+## Sharing one
+
+A program's link is `/p/{code}`, and it does what a routine's link does: a page anyone can open, a picture in a text
+message, a place on Explore, a copy that is the person's own. Every workout opens to look at before starting, because
+"what am I signing up for" is the question a program raises. "Start this program" makes the copy and starts it, two
+requests: if the second fails the copy is there, on its page, with Start on it. "Add it for later" is only the first.
+
+⚠️ When the first App Store version with programs is live, add `/p/*` to the App Store app's list in
+`apple-app-site-association.json`. Before that an older app would open the link on Log, and Safari shows the page
+(`native-apps-reference.md`, "The site vouches for the app").
+
+The routines come along inside the copy and stay off the Routines list: ten extra cards would bury the person's own.
+
+Measured with 60 workouts, each its own ten-step routine (2026-12-27): 740 trips to the database, all but about 20 of
+them the rows being written, one second on a laptop-sized server. The shared page is 15 trips and 194 KB.
+`ProgramRoutines#loadWhole` and saving every routine before the first workout took a third off.
+
+### When its creator changes it
+
+The copy's page says "Huddle updated this program", and See what changed lists it. Nothing happens until the person
+takes it, and then:
+
+- what they have done stays done, and what comes next stays next. A workout added behind them is passed over, not owed;
+- a workout they put in themselves, or swapped for a routine of their own list, stays as they made it;
+- a routine they changed is replaced by the creator's version only if the creator changed that routine too, and the
+  list says so beside it;
+- times around follows the creator. A name or note the person rewrote stays.
+
+A program is matched by its workouts (`program_workouts.source_workout_id`), so a creator can move one to another week
+and it is still the one somebody did.

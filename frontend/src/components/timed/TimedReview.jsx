@@ -1,32 +1,24 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { namesText, stepNumberAt } from '../../utils/groupRun';
-import { useQueryClient } from '@tanstack/react-query';
-import { useAuth } from '../../context/AuthContext';
-import { useAppState } from '../../context/AppStateContext';
-import { useUI } from '../../context/UIContext';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTimedPlay } from '../../context/TimedPlayContext';
-import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
-import { useAccountAccess } from '../../hooks/useAccountAccess';
-import { dispatchDurableWrite, LOG_SET_MUTATION_KEY } from '../../lib/queryClient';
-import { isSessionEnded } from '../../lib/endedSessions';
-import { queryKeys } from '../../api/queryKeys';
+import { usePrograms } from '../../hooks/usePrograms';
+import { useRoutines } from '../../hooks/useRoutines';
+import { useHistoryWithLive } from '../../hooks/useStatsFromHistory';
+import { useStepperIncrements } from '../../hooks/useStepperIncrements';
+import { useSuggestedWeights } from '../../hooks/useSuggestedWeights';
+import { flattenHistory } from '../../lib/historySync';
 import {
   askText,
   editRows,
   keepInstead,
-  lineNeeds,
+  lineTakesReps,
   lineText,
   needsNumbers,
   needsReps,
   needsWeight,
-  reviewLines,
-  reviewRows,
-  reviewWrites,
-  savedSummary,
   setEveryWeight,
   setsToSave,
+  setsToSaveText,
   shownReps,
   shownSeconds,
   shownWeight,
@@ -35,16 +27,26 @@ import {
   swapRounds,
 } from '../../utils/timedReview';
 import { stepOptions, targetFor } from '../../utils/stepAlternatives';
-import { keepStepChoice } from '../../lib/stepChoice';
+import { madeBefore, noteMade } from '../../lib/outsideOffers';
+import {
+  easyEnough,
+  liftedElsewhere,
+  offerReason,
+  offerTaken,
+  offerText,
+  rememberedWeights,
+  remembers,
+  setRemembers,
+  takeOffer,
+  targetAtLine,
+} from '../../utils/nextWeights';
+import { routineForSlot } from '../../utils/programNumbers';
 import SwapSheet from '../swap/SwapSheet';
 import { LOAD_BODYWEIGHT, loadTypeOf, weightLabel as nameOfWeight } from '../../utils/exerciseLoad';
 import { MAIN, SECTIONS, SECTION_NAMES, isLoose, joinLoose, namesSections } from '../../utils/timedSteps';
 import { formatRestTime } from '../../utils/datetime';
 import DurationPickerSheet from '../shared/DurationPickerSheet';
-import { LOG_PATH } from '../log/searchRoute';
 import { RoundWord, circuitTitle, reviewState, roundWord, targetText } from './playText';
-import { usePutAwayRun } from './usePutAwayRun';
-import { followPath } from './playRoutes';
 import { capitalize } from '../../utils/accountVocab';
 import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
@@ -53,13 +55,16 @@ import ExerciseThumb from '../shared/ExerciseThumb';
 import { RoundHeadings, RoundLine, RoundSwitch } from '../routines/RoundLines';
 import TargetField from '../routines/TargetField';
 import { PersonPillButton } from '../layout/PersonPillBar';
+import { usePillGlide } from '../layout/usePillGlide';
 import PersonCircle from '../shared/PersonCircle';
-import { IconChevronRight, IconMinimize, IconSwap } from '../shared/icons';
+import Switch from '../shared/Switch';
+import { IconArrowUp, IconChevronRight, IconMinimize, IconSwap } from '../shared/icons';
 import { RoutineSection, StepSheetHead } from '../routines/RoutineParts';
+import { useRunReview } from './useRunReview';
 
-// The review of a timed routine (phase 5, rebuilt from the review hand-off, Dec 11): each person's
-// exercises, ready to save as sets. What a line means and what it saves is utils/timedReview.js; this
-// draws it and saves.
+// The numbers behind a timed routine's finish (TimedFinish.jsx, which opens it and which its Done goes back to): each
+// person's exercises, about to be saved as sets. What a line means and what it saves is utils/timedReview.js; whose
+// sets, and the saving itself, useRunReview.js. Every change is on the run at once, so there is nothing to save here.
 //
 // No edit mode (Nate: "get rid of the edit mechanism"): every line is one button that opens a bottom
 // sheet for that person and exercise, where its rounds are turned off and its numbers changed. One
@@ -67,35 +72,10 @@ import { RoutineSection, StepSheetHead } from '../routines/RoutineParts';
 // Sections, the repeat box, the line, the typed fields and the bottom bar are the routine builder's,
 // so the two screens match.
 //
-// A number nobody knows is a BLANK, never required: an empty box where the number goes and "Add" on its
+// Reps nobody counted are not a blank: the line shows the time the timer kept, with a quiet "Log reps".
+// A weight nobody knows is a BLANK, never required: an empty box where the number goes and "Add" on its
 // line, and a gray count on the person's pill. Said once, in the app's ordinary colors: nothing is wrong,
-// so never the warning ones (Nate, Dec 25: "those yellows are really harsh"). Save always saves; a
-// blank is saved as not recorded.
-//
-// Saving is the ordinary durable log path (LOG_SET, one write per round, each at the time it ended),
-// so it is the same in every connectivity mode: nothing here asks the network. The run stays on the
-// device (TimedPlayContext persists it, edits included) until it is saved or discarded.
-
-function usePeopleNames() {
-  const { people } = useAuth();
-  return useMemo(() => {
-    const names = {};
-    for (const p of people ?? []) names[String(p.id)] = p.name;
-    return names;
-  }, [people]);
-}
-
-// The run belongs to this person's workout in progress when that workout is open and is the one the
-// server put the run in (`sessionId`, TimedPlayContext). Until the server has answered (a start still
-// queued offline), it is the one that began no later than the run did. Otherwise (ended since, or a newer workout begun) the review's sets go to the
-// run's own workout on the server, and History is where they show.
-function runInLiveWorkout(queryClient, person) {
-  const live = queryClient.getQueryData(queryKeys.liveSession(person.personId));
-  if (!live || isSessionEnded(person.personId, live.id) || live.endedAt != null) return false;
-  if (person.sessionId != null && live.id != null) return String(live.id) === String(person.sessionId);
-  if (!live.startedAt || !person.startedAt) return true;
-  return Date.parse(live.startedAt) <= Date.parse(person.startedAt) + 1000;
-}
+// so never the warning ones (Nate, Dec 25: "those yellows are really harsh"). A blank is saved as not recorded.
 
 function plural(n, one, many) {
   return `${n} ${n === 1 ? one : many}`;
@@ -104,174 +84,33 @@ function plural(n, one, many) {
 export default function TimedReview() {
   const play = useTimedPlay();
   const { run } = play;
-  const names = usePeopleNames();
   const goBack = useGoBack();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { account } = useAuth();
-  const { canWritePerson } = useAccountAccess();
-  const { endRoutineFor, activePersonId, selectPerson, setLastTab } = useAppState();
-  const { openConfirm, setEndSheet, showToast } = useUI();
-  const { exercises } = useExercises();
-  const putAwayRun = usePutAwayRun(queryClient);
-
-  const defaultUnit = account?.defaultUnit || 'lb';
-  const byId = useMemo(() => {
-    const map = new Map();
-    for (const e of exercises) map.set(String(e.id), e);
-    return map;
-  }, [exercises]);
-
-  // Only people this phone may log for get a pill, and nothing is saved for anyone else (the Dec 8
-  // test: a member could start a routine for someone she can't log for). The person using the phone
-  // first, then the player's lane order.
-  // Someone following on their own phone (phase 6, `away`) reviews and saves there: this phone saves
-  // nothing for them, and ends nothing of theirs (their phone owns their run and their workout).
-  const here = useMemo(() => run.people.filter((p) => !p.away), [run.people]);
-  const reviewPeople = useMemo(() => {
-    const writable = here.filter((p) => canWritePerson(p.personId));
-    const mine = writable.filter((p) => String(p.personId) === String(activePersonId));
-    return [...mine, ...writable.filter((p) => String(p.personId) !== String(activePersonId))];
-  }, [here, canWritePerson, activePersonId]);
-
-  const rowsByPerson = useMemo(() => {
-    const out = {};
-    for (const p of run.people) {
-      out[p.personId] = reviewRows(run, p.personId, {
-        exerciseOf: (id) => byId.get(String(id)) ?? null,
-        defaultUnit,
-      });
-    }
-    return out;
-  }, [run, byId, defaultUnit]);
-  const linesOf = (personId) => reviewLines(rowsByPerson[personId] ?? []);
+  const { reviewPeople, linesOf, missingFor, missing, alone, nameOf, byId, exercises, keepPlanned } = useRunReview();
 
   // The person on the tab, and the line whose sheet is open: only what is on screen, nothing a reload
-  // must keep (the edits themselves are on the run).
-  const [tab, setTab] = useState(() => reviewPeople[0]?.personId ?? null);
+  // must keep (the edits themselves are on the run). It opens on whoever's card was up on the finish.
+  const [tab, setTab] = useState(() => run.reviewOf ?? reviewPeople[0]?.personId ?? null);
   const [open, setOpen] = useState(null); // { personId, key }
-  // Save runs once. Taps that land before the review unmounts would dispatch every set again: the
-  // server keeps one (each write's idempotency key is its review key), but until then the queued
-  // copies showed on the Log page and in the end sheet's count (Duet, Dec 11: three taps, "13 sets").
-  const savedRef = useRef(false);
   const shown = reviewPeople.find((p) => String(p.personId) === String(tab)) ?? reviewPeople[0] ?? null;
+  const pillsRef = useRef(null);
+  usePillGlide(pillsRef, shown?.personId);
 
-  const alone = reviewPeople.length <= 1;
-  const nameOf = (personId) => names[String(personId)] ?? 'Someone';
-  const missingFor = (personId) => linesOf(personId).filter(lineNeeds).length;
-  const missing = reviewPeople.reduce((n, p) => n + missingFor(p.personId), 0);
-  const setCount = reviewPeople.reduce((n, p) => n + setsToSave(linesOf(p.personId)), 0);
+  // Opened from the finish, which can be scrolled down to the button that leads here.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0); // in braces: newer browsers answer with a promise, which an effect may not return
+  }, []);
+
+  const takesReps = missing === 0 && reviewPeople.some((p) => linesOf(p.personId).some(lineTakesReps));
   // Whose sets those are: someone who logged nothing isn't one of them ("9 sets for 6 people", Duet).
   const savingFor = reviewPeople.filter((p) => setsToSave(linesOf(p.personId)) > 0);
-  const anySaved = here.some((p) => (rowsByPerson[p.personId] ?? []).some((r) => r.saved));
-  const awayNames = run.people.filter((p) => p.away && p.to == null).map((p) => nameOf(p.personId));
 
   function change(personId, indexes, patch) {
     play.replace((current) => current && editRows(current, personId, indexes, patch));
   }
 
-  function discard() {
-    openConfirm(
-      `Nothing from this routine will be saved.${anySaved ? ' Sets saved during the workout stay in History.' : ''}`,
-      putAwayRun,
-      { title: 'Discard this routine?', confirmLabel: 'Discard', destructive: true },
-    );
-  }
-
-  function save() {
-    if (savedRef.current) return;
-    savedRef.current = true;
-    let you = null;
-    // Everyone else whose workout this run is part of: the end sheet's "End routine & all
-    // workouts" ends theirs with yours (Nate, Dec 7). Someone whose workout ended since, or who began
-    // a newer one, is left alone -- their review's sets go to History either way.
-    const alsoEnds = [];
-    // Their routine cards, for the end sheet to page through beside yours (Nate, Dec 11).
-    const others = [];
-    const live = [];
-    for (const person of here) {
-      const rows = rowsByPerson[person.personId];
-      const writable = canWritePerson(person.personId);
-      if (writable) {
-        for (const vars of reviewWrites(run, person.personId, rows)) {
-          dispatchDurableWrite(queryClient, LOG_SET_MUTATION_KEY, vars);
-        }
-        // "Keep for next time", which only a saved review keeps.
-        for (const [stepId, exercise] of Object.entries(run.keep?.[person.personId] ?? {})) {
-          keepStepChoice(queryClient, { personId: person.personId, routineId: run.routineId, stepId: Number(stepId), exercise });
-        }
-      }
-      if (writable && runInLiveWorkout(queryClient, person)) live.push({ person, rows });
-      // Over the moment it is saved, for everyone, whatever the end question is answered: the question
-      // is only on screen, and a reload under it used to bring the routine's old step card back.
-      endRoutineFor(person.personId, person.runKey);
-    }
-    // The question is asked for the person on screen when their workout holds the run, else for the
-    // first person whose workout does. Asking only for the person on screen left every other open
-    // workout running whenever the phone was on someone else (Duet, Dec 17: Save all, no question, both
-    // workouts "In progress", and the next family run saved into them).
-    const asked = live.find((l) => String(l.person.personId) === String(activePersonId)) ?? live[0] ?? null;
-    for (const { person, rows } of live) {
-      if (person === asked?.person) {
-        you = { person, lines: reviewLines(rows) };
-        continue;
-      }
-      alsoEnds.push(person.personId);
-      const counted = savedSummary(reviewLines(rows));
-      others.push({
-        personId: person.personId,
-        freshWorkout: !!person.freshWorkout,
-        startedAt: run.startedAt,
-        endedAt: run.endedAt ?? null,
-        hadSets: counted.done > 0,
-      });
-    }
-    play.clear();
-    // The sheet's routine choices act on the person on screen, so the phone moves to whoever it asks.
-    // Log is made their last tab, since the switch itself goes there (AppShell) after this navigate.
-    if (you && String(you.person.personId) !== String(activePersonId)) {
-      selectPerson?.(you.person.personId);
-      setLastTab?.(LOG_PATH);
-    }
-    navigate(LOG_PATH);
-    const gaps = missing > 0 ? `${plural(missing, 'line was', 'lines were')} saved without all their numbers.` : '';
-    if (you) {
-      // Routine complete: the routine's end question (Phase 1's finish), counted on exercises.
-      const { done, total, skipped } = savedSummary(you.lines);
-      setEndSheet({
-        personId: you.person.personId,
-        alsoEnds,
-        ended: false,
-        routine: {
-          // Already saved: there is no routine left to go back to, so the question has no "Back
-          // to routine" and closing it ends the routine (Duet, Dec 16: Back left the old routine
-          // card on the Log page at step 1 of a routine that was over).
-          saved: true,
-          name: run.routineName ?? 'Routine',
-          status: [
-            `${done} of ${total} done`,
-            skipped > 0 ? `${skipped} skipped` : null,
-            missing > 0 ? `${missing} without all their numbers` : null,
-          ]
-            .filter(Boolean)
-            .join(' · '),
-          hadSets: done > 0,
-          finished: total > 0 && done === total,
-          gaps,
-          // The run itself, which has already left this person's state (EndWorkoutSheet).
-          run: {
-            key: you.person.runKey,
-            routineId: run.routineId,
-            freshWorkout: !!you.person.freshWorkout,
-            startedAt: run.startedAt,
-            endedAt: run.endedAt ?? null,
-          },
-          others,
-        },
-      });
-    } else {
-      showToast(['Routine saved to History.', gaps].filter(Boolean).join(' '));
-    }
+  // Back to the finish, which from now on takes a blank for an answer (`reviewed`).
+  function backToFinish() {
+    play.replace((current) => current && { ...current, celebrated: false, reviewed: true });
   }
 
   const [swapping, setSwapping] = useState(false);
@@ -290,17 +129,6 @@ export default function TimedReview() {
 
   const openPerson = open ? reviewPeople.find((p) => String(p.personId) === String(open.personId)) : null;
   const openLine = openPerson ? linesOf(openPerson.personId).find((l) => l.key === open.key) : null;
-  // Left someone else's routine (Leave, phase 6): the Leave confirm promises a way back before
-  // saving, and this is it (Duet, Dec 16: the only way back was minimizing, then Join). It goes
-  // through the follow page, the one way into a group, which reads the group live and says when it
-  // has finished or can't be reached; that page then puts the player in this entry's place, so
-  // Minimize leaves the player rather than landing on the review again.
-  const leftGroup = run.group?.role === 'follower' && !!run.group.left;
-  const leftAtStep = leftGroup ? stepNumberAt(run, run.seg) : null;
-  function rejoin() {
-    navigate(followPath(run.group.key, run.group.personId), { replace: true });
-  }
-
   const rounds = run.rounds ?? 1;
 
   return (
@@ -312,7 +140,7 @@ export default function TimedReview() {
               Dec 13). Complete or Ended leads the line under it, which is never cut. */}
           <span className="player-routine-name">{run.routineName ?? 'Routine'}</span>
           <span className="player-step-count">
-            <span>{capitalize(reviewState(run))}</span> · <span>Review and save</span>
+            <span>{capitalize(reviewState(run))}</span> · <span>{takesReps ? 'Log reps' : 'Your sets'}</span>
           </span>
         </div>
         <div className="player-top-side player-top-side--end">
@@ -323,33 +151,13 @@ export default function TimedReview() {
       <div className="review-body">
         <p className="review-intro">
           {missing > 0
-            ? `${alone ? 'Check what you did.' : 'Check everyone’s sets.'} Fill in any blanks you know.`
-            : alone
-              ? 'Check what you did, then save it. Tap a line to change it.'
-              : 'Check everyone’s sets, then save. Tap a line to change it.'}
+            ? 'Fill in any blanks you know.'
+            : takesReps
+              ? 'Log reps for anything you counted. Tap a line.'
+              : 'Tap a line to change it.'}
         </p>
-        {/* Said as what happens, not as what is happening now: this phone stops hearing the group
-            once its review is published, so "is reviewing" stayed up after they had discarded
-            (Duet, Dec 16). */}
-        {awayNames.length > 0 && (
-          <p className="review-away" role="note">
-            {namesText(awayNames)}{' '}
-            {awayNames.length === 1 ? 'reviews and saves on their own phone' : 'review and save on their own phones'}.
-          </p>
-        )}
-        {leftGroup && (
-          <div className="review-rejoin" role="note">
-            <p className="review-rejoin-text">
-              You left {run.group.starterName ? `${run.group.starterName}’s routine` : 'the routine'}
-              {leftAtStep ? ` at step ${leftAtStep}` : ''}. You can go back to it until you save.
-            </p>
-            <Button variant="secondary" size="sm" onClick={rejoin}>
-              Back to the routine
-            </Button>
-          </div>
-        )}
         {!alone && (
-          <div className="review-pills" role="group" aria-label="People">
+          <div className="review-pills" ref={pillsRef} role="group" aria-label="People">
             {reviewPeople.map((p) => {
               const count = missingFor(p.personId);
               const name = nameOf(p.personId);
@@ -373,36 +181,36 @@ export default function TimedReview() {
           </div>
         )}
         {shown && (
-          <ReviewList
+          <PersonReview
+            key={shown.personId}
+            run={run}
+            personId={shown.personId}
             lines={linesOf(shown.personId)}
             rounds={rounds}
             byId={byId}
             who={alone ? null : nameOf(shown.personId)}
+            keepPlanned={keepPlanned}
             onOpen={(key) => setOpen({ personId: shown.personId, key })}
+            onChange={(edit) => play.replace((current) => current && edit(current))}
           />
         )}
-        <Button variant="ghost" size="sm" onClick={discard} className="review-discard">
-          Discard this routine
-        </Button>
       </div>
 
       <footer className="routine-builder-bar review-bar">
         <div className="routine-builder-total">
-          <strong>{setCount > 0 ? plural(setCount, 'set', 'sets') : 'No sets to save'}</strong>
+          <strong>{setsToSaveText(reviewPeople.flatMap((p) => linesOf(p.personId))) || 'No sets'}</strong>
           <span>
             {missing > 0
               ? 'Blanks are fine to leave'
-              : setCount === 0
-                ? 'Save still ends the routine'
-                : alone
-                  ? 'to your workout'
-                  : savingFor.length === 1
-                    ? `for ${nameOf(savingFor[0].personId)}`
-                    : `for ${savingFor.length} people`}
+              : alone || savingFor.length === 0
+                ? 'in this routine'
+                : savingFor.length === 1
+                  ? `for ${nameOf(savingFor[0].personId)}`
+                  : `for ${savingFor.length} people`}
           </span>
         </div>
-        <Button variant="primary" onClick={save} className="routine-builder-save">
-          {alone ? 'Save' : 'Save all'}
+        <Button variant="primary" onClick={backToFinish} className="routine-builder-save">
+          Done
         </Button>
       </footer>
 
@@ -443,9 +251,76 @@ export default function TimedReview() {
   );
 }
 
+// One person's lines, and what they leave for next time: a little more on the ones that were easy, and a switch
+// that keeps the weights. The switch is there only when keeping them would change something.
+function PersonReview({ run, personId, lines, rounds, byId, who, keepPlanned, onOpen, onChange }) {
+  const { everyRoutine } = useRoutines(personId);
+  const { weightIncrement } = useStepperIncrements(personId);
+  const suggests = useSuggestedWeights(personId);
+  const { programs } = usePrograms(personId);
+  const { program, runKey } = run.people.find((p) => String(p.personId) === String(personId)) ?? {};
+  const routine = routineForSlot(everyRoutine.find((r) => String(r.id) === String(run.routineId)), program, programs);
+  const targets = new Map(lines.map((line) => [line.key, targetAtLine(routine, line, run.keep?.[personId])]));
+
+  // What they have lifted, the sets still waiting to sync included, for the offer that goes by it.
+  const { history, live } = useHistoryWithLive(personId);
+  const lifted = useMemo(() => {
+    const sessions = flattenHistory(history.history);
+    return live ? [live, ...sessions.filter((s) => s.id !== live.id)] : sessions;
+  }, [history.history, live]);
+  const offers = new Map(suggests ? lines.map((line) => [line.key, offerFor(line)]) : []);
+
+  function offerFor(line) {
+    const target = targets.get(line.key);
+    const how = { weightStep: weightIncrement, loadType: loadTypeOf(byId.get(String(line.exerciseId))) };
+    const easy = easyEnough(target, line, how);
+    if (easy) return easy;
+    const elsewhere = liftedElsewhere(target, line, { ...how, sessions: lifted, keepPlanned });
+    return elsewhere && !madeBefore({ personId, runKey, line }, elsewhere) ? elsewhere : null;
+  }
+
+  // Once on screen it has been made, whatever they do with it.
+  useEffect(() => {
+    noteMade(lines.filter((line) => offers.get(line.key)?.saw).map((line) => ({ personId, runKey, line, offer: offers.get(line.key) })));
+  });
+
+  function nextOf(line) {
+    const offer = offers.get(line.key);
+    if (!offer) return null;
+    const take = (value) => onChange((current) => takeOffer(current, personId, line, value));
+    return {
+      text: offerText(offer),
+      why: offerReason(offer),
+      taken: offerTaken(run, personId, line) != null,
+      onTake: () => take(offer),
+      onUndo: () => take(null),
+    };
+  }
+
+  const remember = remembers(run, personId);
+  return (
+    <>
+      <ReviewList lines={lines} rounds={rounds} byId={byId} who={who} nextOf={nextOf} onOpen={onOpen} />
+      {lines.some((line) => rememberedWeights(targets.get(line.key), line, { keepPlanned })) && (
+        <div className="review-remember">
+          <span>
+            <strong>Remember these weights</strong>
+            <small>They&rsquo;re filled in the next time you do this routine.</small>
+          </span>
+          <Switch
+            label="Remember these weights"
+            checked={remember}
+            onChange={(on) => onChange((current) => setRemembers(current, personId, on))}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 // The lines under the builder's headings and containers: Warm-up, Workout and Cool-down, those it has, with a box
 // for each circuit. Exercises on their own are plain rows, several sets of one too: their numbers say how many.
-function ReviewList({ lines, rounds, byId, who, onOpen }) {
+function ReviewList({ lines, rounds, byId, who, nextOf, onOpen }) {
   return (
     <div className="review-sections">
       {groupsIn(lines, rounds).map(({ section, circuit, loose, plays, lines: inGroup }) => {
@@ -464,6 +339,7 @@ function ReviewList({ lines, rounds, byId, who, onOpen }) {
                 line={line}
                 exercise={byId.get(String(line.exerciseId)) ?? { id: line.exerciseId }}
                 who={who}
+                next={nextOf(line)}
                 onOpen={() => onOpen(line.key)}
               />
             ))}
@@ -502,14 +378,16 @@ function LineNumbers({ text }) {
     ));
 }
 
-function ReviewLine({ line, exercise, who, onOpen }) {
+// `next`: a little more next time ({ text, why, taken, onTake, onUndo }), under the line and never in its button.
+function ReviewLine({ line, exercise, who, next, onOpen }) {
   const { text, state } = lineText(line);
   const need = state === 'need';
+  const takesReps = state === 'reps';
   const ask = askText(line.rounds);
   // One button, read as one sentence: "Lily, Dumbbell Goblet Squat, missing lb × 8, 8, 8, no weight
-  // yet. Add" ("?" reads as missing, "–" as not done).
+  // yet. Add" ("?" reads as missing, "–" as not done), or "Lily, Push-up, 0:30, 0:30. Log reps".
   const spoken = text.replace(/\?/g, 'missing').replace(/–/g, 'not done');
-  const label = [who, line.exerciseName, line.insteadOf && `instead of ${line.insteadOf}`, line.note, `${spoken}${need ? `, no ${ask} yet. Add` : '. Edit'}`]
+  const label = [who, line.exerciseName, line.insteadOf && `instead of ${line.insteadOf}`, line.note, `${spoken}${need ? `, no ${ask} yet. Add` : takesReps ? '. Log reps' : '. Edit'}`]
     .filter(Boolean)
     .join(', ');
   return (
@@ -524,14 +402,36 @@ function ReviewLine({ line, exercise, who, onOpen }) {
           </span>
           {line.insteadOf && <span className="review-line-instead">Instead of {line.insteadOf}</span>}
         </span>
-        {need ? (
-          <span className="review-line-add" aria-hidden="true">
-            Add
+        {need || takesReps ? (
+          <span className={`review-line-add${takesReps ? ' review-line-add--optional' : ''}`} aria-hidden="true">
+            {takesReps ? 'Log reps' : 'Add'}
           </span>
         ) : (
           <IconChevronRight size={18} className="routine-step-chevron" />
         )}
       </button>
+      {next && (
+        <div className="review-next">
+          {next.taken ? (
+            <>
+              <span className="review-next-taken" role="status">
+                {next.text}
+              </span>
+              <button type="button" className="target-offer target-offer--undo pressable" aria-label={`Undo ${line.exerciseName}, ${next.text}`} onClick={next.onUndo}>
+                Undo
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="target-offer pressable" aria-label={`${line.exerciseName}: try ${next.text}`} onClick={next.onTake}>
+                <IconArrowUp size={14} />
+                Try {next.text}
+              </button>
+              {next.why && <small className="review-next-why">{next.why}</small>}
+            </>
+          )}
+        </div>
+      )}
     </li>
   );
 }
@@ -683,7 +583,9 @@ function ReviewSheet({ line, exercise, context, who, personId, split, onChange, 
       </StepSheetHead>
 
       {open.some(needsNumbers) && (
-        <p className="review-sheet-hint">Fill in what you know. A blank saves as not recorded.</p>
+        <p className="review-sheet-hint">
+          {lineTakesReps(line) ? 'Log reps if you counted. The time is saved either way.' : 'Fill in what you know. A blank saves as not recorded.'}
+        </p>
       )}
 
       {line.showsWeight && !line.timed && open.length > 1 && (

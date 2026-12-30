@@ -51,10 +51,11 @@ it works in all four connectivity modes.
 - **Don't consume `LogSetResultDto.isPR`**, even as a fallback: it never arrives offline and would
   disagree on a queued write.
 - **The block stays in `try/catch`**: it runs before the write is dispatched, so a throw loses the set.
-- **"First <exercise>" (quiet card) needs the server to have confirmed it**: `isCertainFirstEver`
-  with `summaryConfirmsNeverLogged` (settled this visit, no best, no top weight). Never relax it to
-  "nothing found" (`isFirstEver` alone): a real PR must never be shown as a first. Unconfirmed gets
-  the full "New PR!". Only the very first set is quiet; set 2 beating it is a full PR.
+- **An exercise's first workout is quiet, and that needs the server to have confirmed it** (Nate, 2026-12-27):
+  `summaryConfirmsNoneEarlier` (settled this visit, nothing before this workout). Never relax it to "nothing
+  found here": a real PR must never go unsaid. Unconfirmed gets the full "New PR!". A person's very first set
+  gets the one card ("Your first set in Huddle!"); a set that would have been a record says "Best so far today"
+  above Log set (`utils/bestToday.js`). Badges and the ending card don't change.
 - **Priors come from `exerciseSummary`, merged with `history` by max** (`mergeBestWithHistory`,
   `mergePriorWithHistory`), never replaced by it: a max can withhold a false record, never invent
   one, and the summary still wins past the Free window. It feeds `effectiveBest`, so the Best card,

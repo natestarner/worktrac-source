@@ -5,7 +5,7 @@ import { roundsLabel } from '../../utils/timedSteps';
 import { reviewLines, reviewRows } from '../../utils/timedReview';
 import { catchUp, createRun, done, partsOf, segmentsOf, skip, viewOf } from '../../utils/timedPlay';
 import { buildPlaySteps } from './playSteps';
-import { metaText, nextLine, nowTitle, placeShort, placeText } from './playText';
+import { metaText, nextLine, nowTitle, placeShort, placeText, saysThreeThings } from './playText';
 import { planGroups } from './planGroups';
 
 // A Workout of several circuits (V206), from the routine to everything the player says and sends about it.
@@ -65,6 +65,27 @@ describe('playing several circuits', () => {
     expect(first).not.toHaveProperty('circuit');
     expect(first).not.toHaveProperty('rest');
     expect(snapshotOf(runOf(plain)).v).toBe(1);
+  });
+
+  // The step is then a line of its own on a phone, and the page dropped by it at each change.
+  it('keeps room for circuit, round and step from start to end when any step says all three', () => {
+    const viewsOf = (routine) => {
+      let run = runOf(routine);
+      const views = [];
+      for (let i = 0; i < 60 && viewOf(run, 0).status === 'playing'; i += 1) {
+        views.push(viewOf(run, 0));
+        run = skip(run, 0);
+      }
+      return views;
+    };
+    const threes = (views) => views.filter((view) => metaText(view).split(' · ').length === 3).length;
+    const several = viewsOf();
+    expect(threes(several)).toBeGreaterThan(0);
+    expect(threes(several)).toBeLessThan(several.length);
+    expect(several.every(saysThreeThings)).toBe(true);
+    const plain = viewsOf(circuitRoutine({ rounds: 2, circuits: [] }));
+    expect(threes(plain)).toBe(0);
+    expect(plain.some(saysThreeThings)).toBe(false);
   });
 
   it('gives each round the target the person planned for it', () => {

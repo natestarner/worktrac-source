@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 // History's two actions (Log a past workout, Export data) live in its "History actions" (···) sheet
 // since Duet loop 4. Opens the sheet if it isn't open and returns the named action inside it. A click
@@ -104,3 +104,24 @@ export async function saveDateAndTime(page: Page) {
   await dateAndTime(page).getByRole('button', { name: 'Save' }).click();
   return saved;
 }
+
+// Four earlier workouts of an exercise, a week apart: enough for its page on Trends to offer "All N workouts"
+// under the three it lists. Reloads, so the app holds them.
+export async function seedEarlierWorkouts(page: Page, request: APIRequestContext, exercise: string) {
+  const { apiUrl } = await (await request.get('/config.json')).json();
+  const token = await page.evaluate(() => localStorage.getItem('workout-tracker-token'));
+  const headers = { Authorization: `Bearer ${token}` };
+  const personId = (await (await request.get(`${apiUrl}/api/people`, { headers })).json())[0].id;
+  const rows = [7, 14, 21, 28].map((ago) => {
+    const day = new Date(Date.now() - ago * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    return `${exercise},${day},12:00:00,45,lb,5`;
+  });
+  const imported = await request.post(`${apiUrl}/api/people/${personId}/import`, {
+    headers,
+    data: { csv: `Exercise,Date,Time,Weight,Unit,Reps\n${rows.join('\n')}\n`, filename: 'earlier.csv' },
+  });
+  expect(imported.ok()).toBe(true);
+  await page.reload();
+}
+
+export const allWorkouts = (page: Page) => page.getByRole('button', { name: /^All \d+ (workouts|from the last)/ });

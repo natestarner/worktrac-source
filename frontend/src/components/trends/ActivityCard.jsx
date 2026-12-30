@@ -1,3 +1,4 @@
+import { useArrival } from '../../hooks/useArrival';
 import Card from '../shared/Card';
 import ChartHelp from '../shared/ChartHelp';
 import { IconChevronRight, IconFlame } from '../shared/icons';
@@ -6,6 +7,7 @@ import MetricTiles from './MetricTiles';
 import { weeklyMetricHelp } from './chartHelp';
 import { capitalized, comparisonWords, periodWords, streakWords } from './periodWords';
 import { WEEKLY_METRICS, metricBrief, metricParts, metricReading, metricValue, weeklyMetricSpec } from './weeklyMetrics';
+import { CHART_PACE, growBars } from './chartMotion';
 
 // The chart that leads Trends: one number for the period, how it compares with the time before it, the weeks it is
 // made of, and the five ways to count it. Tapping a bar reads it; the line under the chart opens its workouts.
@@ -55,6 +57,7 @@ export default function ActivityCard({
   onStreak,
 }) {
   const spec = weeklyMetricSpec(metric);
+  const ref = useArrival(growBars, { slower: CHART_PACE });
   const { bars, monthly } = period;
   const bar = bars.slice(-period.barsInView).find((b) => b.from === picked) ?? bars[bars.length - 1];
   const isNow = bar === bars[bars.length - 1];
@@ -63,7 +66,7 @@ export default function ActivityCard({
   const total = metricParts(spec, metricValue(spec, period.totals), unit);
 
   return (
-    <Card as="section" size="dense" className="activity-card" data-testid="activity-card">
+    <Card ref={ref} as="section" size="dense" className="activity-card" data-testid="activity-card">
       <div className="trends-card-head">
         <h2 className="trends-card-title">{named && capitalized(periodWords(period, windowStart))}</h2>
         {overview.currentStreakWeeks > 0 && (

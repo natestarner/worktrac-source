@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { grantComp, listAccounts, revokeComp, setEarlyAccess } from '../../api/admin';
+import { grantComp, listAccounts, revokeComp, setEarlyAccess, setSharingOff } from '../../api/admin';
 import { earlyAccessLabel } from '../../utils/earlyAccess';
 import { useAdminData } from '../../hooks/useAdminData';
 import { useUI } from '../../context/UIContext';
@@ -94,7 +94,9 @@ export default function AdminAccounts() {
   const { data: accounts, loading, error, refetch } = useAdminData(fetchFn);
   const [editing, setEditing] = useState(null);
 
-  const columns = buildColumns((account) => setEditing(account), refetch);
+  // Nothing unreleased to switch on, no column of dashes.
+  const switches = (accounts ?? []).some((row) => Object.keys(row.earlyAccess ?? {}).length > 0);
+  const columns = buildColumns((account) => setEditing(account), refetch).filter((c) => c.key !== 'earlyAccess' || switches);
 
   if (loading) {
     return (
@@ -137,7 +139,7 @@ export default function AdminAccounts() {
 function buildColumns(onEdit, refetch) {
   return [
     { key: 'name', label: 'Household' },
-    { key: 'primaryPersonName', label: 'Account holder' },
+    { key: 'primaryPersonName', label: 'Account owner' },
     { key: 'userEmail', label: 'Email' },
     {
       key: 'role',
@@ -257,6 +259,14 @@ function buildColumns(onEdit, refetch) {
       render: (row) => <EarlyAccessToggles row={row} onChanged={refetch} />,
     },
     {
+      // What to do about somebody who shares what they shouldn't (V231).
+      key: 'sharingOff',
+      label: 'Sharing',
+      render: (row) => <SharingToggle row={row} onChanged={refetch} />,
+      filterText: sharingText,
+      sortValue: sharingText,
+    },
+    {
       key: 'actions',
       label: 'Plan actions',
       sortable: false,
@@ -280,13 +290,47 @@ function buildColumns(onEdit, refetch) {
   ];
 }
 
+const sharingText = (row) => (row.sharingOff ? 'Off' : 'On');
+
+// The same shape as EarlyAccessToggles below.
+function SharingToggle({ row, onChanged }) {
+  const { showToast } = useUI();
+  const [busy, setBusy] = useState(false);
+  const household = row.name || row.userEmail || `Household ${row.id}`;
+
+  async function toggle(on) {
+    setBusy(true);
+    try {
+      await setSharingOff(row.id, !on);
+      showToast(on ? `${household} can share again.` : `Sharing is off for ${household}. Its links don't open now.`);
+      await onChanged();
+    } catch (err) {
+      showToast(err?.message || 'That did not work. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <label style={{ display: 'flex', gap: 6, alignItems: 'center', whiteSpace: 'nowrap', fontSize: 13 }}>
+      <input
+        type="checkbox"
+        checked={!row.sharingOff}
+        disabled={busy}
+        onChange={(e) => toggle(e.target.checked)}
+        aria-label={`Sharing for ${household}`}
+      />
+      {sharingText(row)}
+    </label>
+  );
+}
+
 // Inline rather than a modal: a single on/off per feature, nothing to type. Same plain-async shape
 // as CompModal (the admin portal sits outside the app's gated/durable machinery by design).
 function EarlyAccessToggles({ row, onChanged }) {
   const { showToast } = useUI();
   const [busy, setBusy] = useState(false);
   const features = Object.entries(row.earlyAccess ?? {});
-  if (features.length === 0) return '—';
   const household = row.name || row.userEmail || `Household ${row.id}`;
 
   async function toggle(feature, enabled) {

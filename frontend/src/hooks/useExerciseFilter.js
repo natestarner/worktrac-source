@@ -8,19 +8,19 @@ import { useState } from 'react';
 // key={activePersonId}, mirroring ExerciseDetail's own key={activePersonId} at LogTab.jsx -- so
 // this hook itself takes no personId.
 //
-// initialExerciseFilter seeds a filter arriving via a deep link (ExerciseDetail's "View full
-// history" link, a PR row tap). Consumed ONLY as a useState initializer, never re-applied on a
-// later prop change, so the one-shot router-state seed in HistoryTab's wrapper can scrub itself
-// (setSeed(null)) without this hook reacting to that scrub as if the filter should clear too.
-// initialDateRange is the same for a day or a week tapped on Trends.
-export function useExerciseFilter(initialExerciseFilter = null, initialDateRange = null) {
-  const [text, setText] = useState('');
-  const [selectedTagIds, setSelectedTagIds] = useState(() => new Set());
-  const [exerciseFilter, setExerciseFilter] = useState(initialExerciseFilter);
+// `initial` seeds a filter arriving with a navigation: an exercise (the Log screen's "Exercise
+// history"), a day or a week tapped on Trends, or, on the way Back from an exercise's page, `snapshot`
+// as it was left. Consumed ONLY as useState initializers, never re-applied on a later prop change, so
+// the one-shot router-state seeds in the tabs' wrappers can scrub themselves without this hook reacting
+// to that scrub as if the filter should clear too.
+export function useExerciseFilter(initial = null) {
+  const [text, setText] = useState(initial?.text ?? '');
+  const [selectedTagIds, setSelectedTagIds] = useState(() => new Set(initial?.tagIds));
+  const [exerciseFilter, setExerciseFilter] = useState(initial?.exerciseFilter ?? null);
   // `{ from, to }` or null -- always a RANGE, even for one day (see utils/dateRange.js). Only
   // History offers a date control; on PRs this simply stays null. Same lifetime as everything else
   // here: gone on navigate-away, isolated per person by the caller's key remount.
-  const [dateRange, setDateRange] = useState(initialDateRange);
+  const [dateRange, setDateRange] = useState(initial?.dateRange ?? null);
 
   function toggleTag(tagId) {
     setSelectedTagIds((prev) => {
@@ -40,6 +40,9 @@ export function useExerciseFilter(initialExerciseFilter = null, initialDateRange
 
   const isActive = !!(text.trim() || selectedTagIds.size || exerciseFilter || dateRange);
 
+  // The whole filter as plain data, to keep in a history entry and seed from again.
+  const snapshot = { text, tagIds: [...selectedTagIds], exerciseFilter, dateRange };
+
   return {
     text,
     setText,
@@ -51,5 +54,6 @@ export function useExerciseFilter(initialExerciseFilter = null, initialDateRange
     setDateRange,
     clearAll,
     isActive,
+    snapshot,
   };
 }

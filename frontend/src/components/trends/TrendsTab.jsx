@@ -22,14 +22,18 @@ import RefreshIndicator from '../shared/RefreshIndicator';
 import Skeleton from '../shared/Skeleton';
 import { rangeReachesPastWindow, windowLabel } from '../shared/historyWindowCopy';
 import { IconTrendingUp } from '../shared/icons';
+import { programPath } from '../programs/programRoutes';
 import ActivityCard from './ActivityCard';
 import ConsistencyHeatmap from './ConsistencyHeatmap';
 import ExerciseList from './ExerciseList';
+import FirstWeek from './FirstWeek';
 import MuscleMapCard from './MuscleMapCard';
 import MuscleSheet from './MuscleSheet';
+import ProgramCard from './ProgramCard';
 import PeriodToggle from './PeriodToggle';
 import RoutinesCard from './RoutinesCard';
 import StreakSheet from './StreakSheet';
+import AskYourAi from './AskYourAi';
 import WorthALook from './WorthALook';
 import { periodWords } from './periodWords';
 import { trendsExercisePath, trendsRoutinePath } from './trendsRoutes';
@@ -86,7 +90,6 @@ function TrendsContent() {
   const { account, people } = useAuth();
   const unit = account?.defaultUnit || 'lb';
   const personName = people?.find((p) => String(p.id) === String(activePersonId))?.name;
-  const nothingLogged = personName ? `No workouts logged yet for ${personName}.` : 'No workouts logged yet';
   const muscleMap = useMuscleMap();
   const catalogById = useCatalogById();
   const styles = useDistanceStyles();
@@ -120,6 +123,7 @@ function TrendsContent() {
   }
   const openExercise = (exerciseId) => open(trendsExercisePath(exerciseId), { from: 'trends' });
   const openRoutine = (routineId) => open(trendsRoutinePath(routineId), { from: 'trends' });
+  const openProgram = (programId) => open(programPath(programId), { from: 'trends' });
   const openDates = (range) => open('/app/history', { historyDates: { ...range, backTo: 'Trends' } });
 
   // Nothing held AND nothing coming. Trends is built on this device from the person's History
@@ -169,17 +173,7 @@ function TrendsContent() {
         </div>
       );
     }
-    return (
-      <EmptyState
-        fan={EMPTY_FAN}
-        title={nothingLogged}
-        action={
-          <Button variant="primary" onClick={() => navigate('/app/log')}>
-            Log a workout
-          </Button>
-        }
-      />
-    );
+    return <FirstWeek name={people?.length > 1 ? personName : null} zone={zone} />;
   }
 
   const words = periodWords(period, windowStart);
@@ -222,6 +216,7 @@ function TrendsContent() {
                 onOpenDates={openDates}
                 onStreak={() => setShowingStreak(true)}
               />
+              <ProgramCard personId={activePersonId} catalogById={catalogById} onOpen={openProgram} />
               <div className="trends-columns">
                 <div className="trends-column">
                   <ExerciseList
@@ -265,6 +260,11 @@ function TrendsContent() {
           )}
         </div>
         <ConsistencyHeatmap workoutDays={overview.workoutDays} onOpenDay={(date) => openDates({ from: date, to: date })} />
+        <AskYourAi
+          personId={activePersonId}
+          exercise={catalogById.get(exercises[0]?.exerciseId)?.name}
+          onLeave={() => keepPlace({ pickedBar })}
+        />
       </div>
       {showingStreak && (
         <StreakSheet overview={overview} period={period} windowStart={windowStart} onClose={() => setShowingStreak(false)} />
@@ -282,6 +282,3 @@ function TrendsContent() {
     </div>
   );
 }
-
-// The empty Trends' drawings (N21).
-const EMPTY_FAN = ['barbell-back-squat', 'dumbbell-bicep-curl', 'push-up'];

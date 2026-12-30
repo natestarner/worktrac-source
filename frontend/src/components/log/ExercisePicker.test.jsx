@@ -123,6 +123,11 @@ describe('ExercisePicker empty state', () => {
     expect(onSelectExercise).not.toHaveBeenCalled();
   });
 
+  it('says it is the other way to begin when the ready-made workouts are above', () => {
+    renderPicker({ personExercises: [], catalog: STARTER_CATALOG, hasShelf: true });
+    expect(screen.getByText('Or start with one exercise')).toBeInTheDocument();
+  });
+
   it('keeps the starter heading while the catalog is still loading', () => {
     renderPicker({ personExercises: [], catalog: [], catalogLoading: true });
 
@@ -331,6 +336,31 @@ describe('ExercisePicker routine quick-start row', () => {
     other.unmount();
 
     expect(row(renderPicker({ routines: routines(6), personId: 71 })).scrollLeft).toBe(520);
+  });
+
+  // Decided by Nate, 2026-12-28: a program's next workout is on Log once, in the program's own card above.
+  describe('beside a program’s next workout', () => {
+    const doing = { programCard: <div>Strong Start</div>, programRoutineId: 1 };
+    const cards = (view) => [...view.container.querySelectorAll('.picker-routines h3')].map((h) => h.textContent);
+
+    it('leaves that routine out of the row, and counts it in "View all"', () => {
+      const view = renderPicker({ routines: routines(3), ...doing });
+      expect(cards(view)).toEqual(['Routine 2', 'Routine 3']);
+      expect(screen.getByRole('button', { name: 'View all 3 routines' })).toBeInTheDocument();
+    });
+
+    it('has no "Start a routine" when it is the only one', () => {
+      renderPicker({ routines: routines(1), ...doing });
+      expect(screen.queryByText('Start a routine')).not.toBeInTheDocument();
+      expect(screen.getByText('Or pick an exercise')).toBeInTheDocument();
+    });
+
+    it('still offers to join somebody who is doing it', () => {
+      const joinableGroups = new Map([['1', { groupKey: 'g-1', routineId: 1, starterName: 'Nate' }]]);
+      const view = renderPicker({ routines: routines(1), ...doing, joinableGroups });
+      expect(screen.getByRole('button', { name: 'Join Nate on their phone' })).toBeInTheDocument();
+      expect(cards(view)).toEqual([]);
+    });
   });
 
   // The card's round Start starts it; its name opens the routine's page (the routines list hand-off).

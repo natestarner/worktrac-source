@@ -9,6 +9,8 @@ import {
   mergeBestWithLocalSets,
   mergeLastSessionWithHistory,
   mergePriorWithHistory,
+  startingSession,
+  startingSets,
 } from './exerciseSummaryFromHistory';
 import { comparableLb } from './formulas';
 
@@ -721,5 +723,52 @@ describe('workouts saved without numbers', () => {
     expect(lastKnownNumbers([newer, middle, older], SQUAT, null)).toEqual({ weighed: known, counted: repsOnly });
     expect(lastKnownNumbers([older], SQUAT, 1)).toEqual({ weighed: null, counted: null });
     expect(lastKnownNumbers(undefined, SQUAT, null)).toEqual({ weighed: null, counted: null });
+  });
+});
+
+// A timed routine keeps its own, lighter weights, so Log starts from what was lifted outside one.
+describe('startingSession and startingSets', () => {
+  const own = (weight, reps = 8) => ({ weight, reps, unit: 'lb' });
+  const timed = (weight, reps = 12) => ({ ...own(weight, reps), elapsedSeconds: 40 });
+  const last = (sessionId, startedAt, sets) => ({ sessionId, startedAt, sets });
+  const history = [
+    session(3, '2026-12-26T10:00:00Z', [{ exerciseId: SQUAT, sets: [timed(25), timed(25)] }]),
+    session(2, '2026-12-24T10:00:00Z', [{ exerciseId: SQUAT, sets: [own(45), timed(25)] }]),
+    session(1, '2026-12-20T10:00:00Z', [{ exerciseId: SQUAT, sets: [own(40)] }]),
+  ];
+  const latest = last(3, '2026-12-26T10:00:00Z', [timed(25), timed(25)]);
+
+  it('passes over a timed routine for the last sets outside one', () => {
+    expect(startingSession(history, SQUAT, latest, null)).toEqual(last(2, '2026-12-24T10:00:00Z', [own(45)]));
+  });
+
+  it('stands on the last workout itself when that was outside one, newer than History or not', () => {
+    const newer = last(9, '2026-12-27T10:00:00Z', [own(50)]);
+    expect(startingSession(history, SQUAT, newer, null)).toBe(newer);
+  });
+
+  it('falls back to the timed routine when there is nothing else', () => {
+    expect(startingSession([history[0]], SQUAT, latest, null)).toBe(latest);
+    expect(startingSession([], SQUAT, latest, null)).toBe(latest);
+    expect(startingSession(history, BENCH, null, null)).toBeNull();
+  });
+
+  it('leaves out the workout in view, and any after a past one', () => {
+    expect(startingSession(history, SQUAT, latest, 2).sessionId).toBe(1);
+    expect(startingSession(history, SQUAT, null, null, '2026-12-24T10:00:00Z').sessionId).toBe(1);
+  });
+
+  it("knows a Countdown's time for a timed routine's", () => {
+    const hold = { weight: 0, reps: 0, durationSeconds: 40 };
+    const past = [session(1, '2026-12-20T10:00:00Z', [{ exerciseId: SQUAT, sets: [{ ...hold, durationSeconds: 90 }] }])];
+    expect(startingSession(past, SQUAT, last(2, '2026-12-22T10:00:00Z', [{ ...hold, clockTimed: true }]), null).sets[0].durationSeconds).toBe(90);
+  });
+
+  it("counts today's sets from the first one outside the routine", () => {
+    const start = last(2, '2026-12-24T10:00:00Z', [own(45)]);
+    expect(startingSets([timed(25), own(50)], start)).toEqual([own(50)]);
+    expect(startingSets([timed(25)], start)).toEqual([]);
+    expect(startingSets([timed(25)], latest)).toEqual([timed(25)]);
+    expect(startingSets([timed(25)], null)).toEqual([timed(25)]);
   });
 });

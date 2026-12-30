@@ -26,11 +26,35 @@ import { historyDigests } from '../utils/statsFromHistory';
 // The screens show OfflineDataNotice while anything is waiting.
 export const LIVE_WORKOUT_ID = null;
 
-export function useStatsFromHistory(personId) {
+// `unsaved`: sets not dispatched yet that should count as if they were (useSessionEntries.js).
+export function useStatsFromHistory(personId, { unsaved } = {}) {
+  const { history, live } = useHistoryWithLive(personId, { unsaved });
+  const { historyWindow } = useHistoryWindow(personId);
+  const digests = useMemo(() => historyDigests(history.history, { live }), [history.history, live]);
+
+  const status = history.held ? 'ready' : history.isPaused || history.isError ? 'unavailable' : 'loading';
+
+  return {
+    digests,
+    // What the digests are made of, for a fold that needs only some of the sets (utils/routineTrends.js).
+    history: history.history,
+    live,
+    status,
+    historyWindow,
+    isFetching: history.isFetching,
+    isPaused: history.isPaused,
+    isError: history.isError,
+    updatedAt: history.updatedAt,
+    refetch: history.refetch,
+  };
+}
+
+// The two halves of it: useHistory's own answer, and the workout in progress while it holds a set History doesn't,
+// else null.
+export function useHistoryWithLive(personId, { unsaved } = {}) {
   // Fetched on open like the History tab (a stale History is re-checked by the ordinary sync --
   // usually one fingerprint check), so another device's change arrives when the screen is opened.
   const history = useHistory(personId, { synced: true });
-  const { historyWindow } = useHistoryWindow(personId);
   const { session: live } = useLiveSession(personId);
   const { exercises } = useExercises();
 
@@ -47,6 +71,7 @@ export function useStatsFromHistory(personId) {
     exercises: exercises ?? [],
     liveOnly: true,
     confirmedAfter: history.updatedAt ?? 0,
+    unsaved,
   });
 
   // The live workout's own copy is needed only when it holds something History does not -- a set
@@ -61,6 +86,8 @@ export function useStatsFromHistory(personId) {
   // started; a finished workout's queued sets are already excluded (liveOnly: isCreateInEndedWorkout).
   // Found by stats-while-saving.spec.ts's frame sampler.
   const pending = entries.flatMap((e) => e.sets.filter((s) => s.optimistic).map((s) => [e.exerciseId, s.id]));
+  // What an unsaved set holds can still change, so its numbers are in the key too.
+  if (pending.length && unsaved?.length) pending.push(unsaved.map((s) => [s.exerciseId, s.weight, s.reps, s.durationSeconds, s.unit]));
   const pendingKey = pending.length ? JSON.stringify([live?.id ?? null, live?.startedAt ?? null, pending]) : '';
 
   const unsynced = useMemo(
@@ -79,21 +106,5 @@ export function useStatsFromHistory(personId) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [history.history, pendingKey],
   );
-  const digests = useMemo(() => historyDigests(history.history, { live: unsynced }), [history.history, unsynced]);
-
-  const status = history.held ? 'ready' : history.isPaused || history.isError ? 'unavailable' : 'loading';
-
-  return {
-    digests,
-    // What the digests are made of, for a fold that needs only some of the sets (utils/routineTrends.js).
-    history: history.history,
-    live: unsynced,
-    status,
-    historyWindow,
-    isFetching: history.isFetching,
-    isPaused: history.isPaused,
-    isError: history.isError,
-    updatedAt: history.updatedAt,
-    refetch: history.refetch,
-  };
+  return { history, live: unsynced };
 }

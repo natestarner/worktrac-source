@@ -147,8 +147,10 @@ export DEV_PHONE_URL_IP="http://${DEV_TAILSCALE_IP}:${FRONTEND_PORT}"
 # Every origin a browser may load this worktree's app from. The proxy rewrites Host to the backend
 # but passes the browser's own Origin through, and Spring answers a write whose Origin isn't listed
 # with a bare 403 (GETs carry no Origin, so only writes fail: the "silent CORS 403"). localhost stays
-# first: e2e and the laptop's own browser use it.
-export CORS_ALLOWED_ORIGINS="http://localhost:${FRONTEND_PORT},${DEV_PHONE_URL},${DEV_PHONE_URL_IP}"
+# first: e2e and the laptop's own browser use it. The last is an older App Store version's app, beside
+# today's (scripts/older-app.sh).
+export OLDER_APP_PORT=$((FRONTEND_PORT + 1000))
+export CORS_ALLOWED_ORIGINS="http://localhost:${FRONTEND_PORT},${DEV_PHONE_URL},${DEV_PHONE_URL_IP},http://localhost:${OLDER_APP_PORT}"
 export VITE_BACKEND_ORIGIN="http://localhost:${BACKEND_PORT}"
 # The "open the app" link in emails: the phone URL, so a link opened on the phone works there. e2e
 # never follows an emailed link (it builds its own, against E2E_BASE_URL).

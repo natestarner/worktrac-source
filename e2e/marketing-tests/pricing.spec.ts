@@ -51,6 +51,16 @@ test.describe('pricing page', () => {
     await expect(row.getByText('Yes')).toHaveCount(3);
   });
 
+  // The homepage sends people here for the whole comparison, so what it used to compare is all here.
+  test('compares what every plan includes, and what only the paid ones do', async ({ page }) => {
+    const cells = (name: string) => page.getByRole('row').filter({ has: page.getByRole('rowheader', { name }) }).getByRole('cell');
+
+    await expect(cells('PRs, routines, programs and rest timer')).toHaveText(['Yes', 'Yes', 'Yes']);
+    await expect(cells('All-time records and trends')).toHaveText(['Last 90 days', 'Yes', 'Yes']);
+    await expect(cells('Import past workouts').nth(0)).not.toHaveText('Yes');
+    await expect(cells('Import past workouts').nth(1)).toHaveText('Yes');
+  });
+
   // ⚠️ The softened privacy claim, same as the trainer page: what shipped is one account-wide
   // switch, not per-client granularity.
   test('describes privacy as between people rather than per client', async ({ page }) => {

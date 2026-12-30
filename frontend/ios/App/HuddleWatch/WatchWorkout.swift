@@ -21,6 +21,17 @@ struct WatchPlan: Codable {
         /// Not on Huddle's server yet, as far as this Watch has heard: here, or in the iPhone's queue.
         var waiting: Bool?
 
+        /// The 0 in `weight` or `reps` means it wasn't recorded (a timed routine's round), and `took` is how long a
+        /// rep exercise took, in seconds. Only today's have them, and only when they apply: an iPhone app from
+        /// before them sends none, and the set reads as it did.
+        var noWeight: Bool?
+        var noReps: Bool?
+        var took: Int?
+
+        /// The step of the routine under way it was logged at, where the iPhone says. Only today's; an iPhone app
+        /// from before it sends none, and one it has saved is still found by its id.
+        var step: Int?
+
         var canChange: Bool { id != nil || key != nil }
     }
 
@@ -41,8 +52,6 @@ struct WatchPlan: Codable {
     struct Numbers: Codable {
         let last: [SetFacts]
         let today: [SetFacts]
-        /// The exercise they did after it last time.
-        let then: Int?
         /// What they wrote to themselves about it.
         var note: String?
     }
@@ -121,6 +130,11 @@ struct WatchPlan: Codable {
             var written: Int?
             /// In the routine's warm-up, as `Step.warmup`.
             var warmup: Bool?
+            /// What their review on the iPhone changed, so Save here saves what it shows: a round turned off or on, and
+            /// a hold whose time was set there (it is `seconds`). An iPhone from before this says none of them.
+            var off: Bool?
+            var on: Bool?
+            var timeSet: Bool?
         }
 
         let segments: [Segment]
@@ -137,6 +151,11 @@ struct WatchPlan: Codable {
         let id: Int
         let name: String
         let lastDone: Double?
+        /// The program it is next in. An iPhone from before programs doesn't say.
+        var nextIn: String?
+        /// The workout and week it is next as, which a run started here says with its sets, as one started on the iPhone does.
+        var programWorkoutId: Int?
+        var programWeek: Int?
         /// Empty on a timed one, which has `play`.
         let steps: [Step]
         let play: Play?
@@ -262,13 +281,21 @@ struct WatchWorkout: Codable {
         private(set) var weight: Double
         private(set) var reps: Int
         private(set) var seconds: Int
+        /// No weight is known for an exercise that is done with one: it was never logged, and has no target. The
+        /// box then shows no number and Log set asks for it, as on the iPhone (log-entry.md, "What blank means").
+        /// Optional: what an app from before it stored has none.
+        private var asksWeight: Bool?
 
-        init(weight: Double, reps: Int, seconds: Int) {
+        init(weight: Double, reps: Int, seconds: Int, needsWeight: Bool = false) {
             // The boxes, and the database, have two decimals.
             self.weight = min(WatchWorkout.maxWeight, max(0, (weight * 100).rounded() / 100))
             self.reps = min(WatchWorkout.maxReps, max(0, reps))
             self.seconds = max(1, seconds)
+            self.asksWeight = needsWeight ? true : nil
         }
+
+        /// Nothing to log yet: the weight has to be given first. A 0 that was turned to or typed is a weight.
+        var needsWeight: Bool { asksWeight == true }
 
         init(_ set: WatchSet) { self.init(weight: set.weight, reps: set.reps, seconds: set.durationSeconds ?? 30) }
         init(_ edit: WatchEdit) { self.init(weight: edit.weight, reps: edit.reps, seconds: edit.durationSeconds ?? 30) }
@@ -283,13 +310,19 @@ struct WatchWorkout: Codable {
             Draft(
                 weight: field == .weight ? weight + Double(clicks) * person.weightStep : weight,
                 reps: field == .reps ? reps + clicks : reps,
-                seconds: field == .seconds ? seconds + clicks * person.secondsStep : seconds)
+                seconds: field == .seconds ? seconds + clicks * person.secondsStep : seconds,
+                needsWeight: field != .weight && needsWeight)
+        }
+
+        /// The set in one line, as the dimmed screen says it.
+        func said(hold: Bool) -> String {
+            needsWeight ? "– × \(reps)" : Say.set(weight: weight, reps: reps, seconds: hold ? seconds : nil)
         }
 
         /// The box's own text.
         func shown(_ field: Field) -> String {
             switch field {
-            case .weight: return Say.weight(weight)
+            case .weight: return needsWeight ? "–" : Say.weight(weight)
             case .reps: return "\(reps)"
             case .seconds: return Say.clock(seconds)
             }
@@ -345,10 +378,10 @@ struct WatchWorkout: Codable {
             guard let typed = typed, !typed.isEmpty else { return from }
             switch field {
             case .weight: return Draft(weight: Double(typed) ?? from.weight, reps: from.reps, seconds: from.seconds)
-            case .reps: return Draft(weight: from.weight, reps: Int(typed) ?? from.reps, seconds: from.seconds)
+            case .reps: return Draft(weight: from.weight, reps: Int(typed) ?? from.reps, seconds: from.seconds, needsWeight: from.needsWeight)
             case .seconds:
                 let (hours, minutes, seconds) = Self.clock(typed), total = hours * 3600 + minutes * 60 + seconds
-                return total > 0 ? Draft(weight: from.weight, reps: from.reps, seconds: total) : nil
+                return total > 0 ? Draft(weight: from.weight, reps: from.reps, seconds: total, needsWeight: from.needsWeight) : nil
             }
         }
 
@@ -374,6 +407,31 @@ struct WatchWorkout: Codable {
         let of: Int?
         let isDone: Bool
         let isCurrent: Bool
+        /// Today's sets there, in the order done: the line lists them under the exercise's name, so the whole
+        /// workout can be read in one place (Nate, 2026-12-30: "I can't see all of the session/workout logs").
+        var done: [WatchPlan.SetFacts] = []
+
+        /// What the line says under its sets. They say how many there are, so only what they can't: how far along
+        /// it is while the routine asks for more, and before the first set whether it is the one they are on.
+        var progress: String? {
+            if let of = of, sets <= of, done.isEmpty || sets < of { return "\(sets) of \(of) \(of == 1 ? "set" : "sets")" }
+            if !done.isEmpty { return nil }
+            if sets > 0 { return "\(sets) \(sets == 1 ? "set" : "sets")" }
+            return isCurrent ? "Now" : "Not started"
+        }
+
+        var line: Line { Line(index: index, exerciseId: exerciseId) }
+
+        /// A tap on a finished exercise opens its sets and goes nowhere: with the numbers in the list, a tap on them
+        /// is to put one right, not to log another (Nate, 2026-12-30). The one they are on, and one not finished,
+        /// take them to its set as before; so does one with a check and no set of its own to show.
+        var opensSets: Bool { isDone && !isCurrent && !done.isEmpty }
+    }
+
+    /// A line of the workout's list, by where a tap on it goes.
+    struct Line: Hashable {
+        let index: Int?
+        let exerciseId: Int
     }
 
     struct Summary: Equatable {
@@ -413,6 +471,17 @@ struct WatchWorkout: Codable {
     static let daysKept = 0.5
     /// Nothing done for this long: they went home without finishing.
     static let forgottenAfter = 3 * 3_600_000.0
+    /// The iPhone opens Huddle here for a workout it has just started, and the plan that says which follows over the
+    /// air. Until it lands nobody is training, and the list of routines showed for a moment before the routine did
+    /// (Nate, 2026-12-29). For this long the Watch waits instead. After it no plan is coming, and what is here is shown.
+    static let openWait = 5_000.0
+
+    /// Whether to wait for the iPhone's plan rather than show what is here. `openedAt`: when the iPhone opened Huddle
+    /// here for a workout, if it did. Times in milliseconds.
+    static func waitsForPlan(openedAt: Double?, now: Double, training: Bool) -> Bool {
+        guard let openedAt = openedAt, !training else { return false }
+        return now >= openedAt && now - openedAt < openWait
+    }
 
     // MARK: Reading
 
@@ -436,6 +505,28 @@ struct WatchWorkout: Codable {
         }
         guard let routine = routine(id) else { return nil }
         return step(min(max(0, place.index), routine.steps.count - 1), of: routine, id)
+    }
+
+    /// The exercise of a line of the workout's list as it would be on screen, without going there, so its sets can be
+    /// put right from the list. Nil once the line is some other exercise's.
+    func step(at line: Line, _ id: Int) -> WatchPlan.Step? {
+        var there = self
+        there.go(line, for: id, now: 0)
+        guard let step = there.step(id), step.exerciseId == line.exerciseId else { return nil }
+        return step
+    }
+
+    /// What a set's screens work on: the line whose sets are open, and with none the exercise they are on.
+    func step(in line: Line?, _ id: Int) -> WatchPlan.Step? {
+        guard let line = line else { return step(id) }
+        return step(at: line, id)
+    }
+
+    /// The set they would log next at a line, as the button there will say it: "Log set 4", "Log set 2 of 3".
+    func nextSet(at line: Line, _ id: Int) -> (number: Int, of: Int?) {
+        var there = self
+        there.go(line, for: id, now: 0)
+        return (there.setNumber(id), there.goal(id))
     }
 
     /// One of the routine's steps as it is today, by the page's own rule (utils/stepAlternatives.js): the same step, and
@@ -483,15 +574,27 @@ struct WatchWorkout: Codable {
         guard let place = places[id], place.timed == nil else { return [] }
         var rows = steps(id).enumerated().map { i, step in
             Row(index: i, exerciseId: step.exerciseId, name: step.name, sets: setsAt(i, id), of: step.sets, isDone: isDone(i, id),
-                isCurrent: place.exercise == nil && i == place.index)
+                isCurrent: place.exercise == nil && i == place.index, done: listedAt(i, id))
         }
-        var others = Array(doneToday(id).map(\.exerciseId).reversed())
-        if let now = place.exercise, !others.contains(now) { others.append(now) }
-        for exerciseId in others where !rows.contains(where: { $0.exerciseId == exerciseId }) {
+        // Then everything else done in this workout, in the order it was first done, as the iPhone lists today's:
+        // an exercise that isn't in the routine, and sets of one that is which were not logged at its step (done
+        // before the routine began, or at a step since swapped to something else). Last, one picked and not begun.
+        let began = min(place.startedAt, person(id)?.workout?.startedAt ?? .infinity) - 1000
+        var others: [(exerciseId: Int, done: [WatchPlan.SetFacts])] = Set(sets.filter { $0.personId == id }.map(\.exerciseId))
+            .union((person(id)?.numbers ?? [:]).filter { !$0.value.today.isEmpty }.keys)
+            .compactMap { exerciseId in
+                let listed = rows.filter { $0.exerciseId == exerciseId }.flatMap(\.done)
+                let left = today(id, exerciseId).filter { ($0.at ?? began + 1000) >= began && !listed.contains($0) }
+                return left.isEmpty ? nil : (exerciseId, left)
+            }
+            .sorted { ($0.done[0].at ?? 0, $0.exerciseId) < ($1.done[0].at ?? 0, $1.exerciseId) }
+        if let now = place.exercise, !others.contains(where: { $0.exerciseId == now }), !rows.contains(where: { $0.exerciseId == now }) {
+            others.append((now, []))
+        }
+        for (exerciseId, done) in others {
             guard let exercise = exercise(exerciseId) else { continue }
-            let sets = today(id, exerciseId).count
-            rows.append(Row(index: nil, exerciseId: exerciseId, name: exercise.name, sets: sets, of: nil,
-                            isDone: sets > 0 && place.exercise != exerciseId, isCurrent: place.exercise == exerciseId))
+            rows.append(Row(index: nil, exerciseId: exerciseId, name: exercise.name, sets: done.count, of: nil,
+                            isDone: !done.isEmpty && place.exercise != exerciseId, isCurrent: place.exercise == exerciseId, done: done))
         }
         return rows
     }
@@ -551,20 +654,28 @@ struct WatchWorkout: Codable {
                 guard let edit = fact.id.flatMap({ edits?[$0] }) else { return fact }
                 return edit.deleted ? nil : WatchPlan.SetFacts(
                     weight: edit.weight, reps: edit.reps, seconds: edit.durationSeconds, at: fact.at, id: fact.id,
-                    warmup: fact.warmup, waiting: isWaiting(Self.editKey(edit.setId)) ? true : fact.waiting)
+                    warmup: fact.warmup, waiting: isWaiting(Self.editKey(edit.setId)) ? true : fact.waiting, step: fact.step)
             }
         return (planned + mine.filter { !$0.undone }.map { set in
             // The iPhone knows better once it has the set: the mark comes off there.
             let fact = pairs[set.key].map { theirs[$0] }
             return WatchPlan.SetFacts(
                 weight: set.weight, reps: set.reps, seconds: set.durationSeconds, at: set.loggedAt, key: set.key,
-                warmup: fact == nil ? set.warmup : fact?.warmup, waiting: isWaiting(set.key) ? true : fact?.waiting)
+                warmup: fact == nil ? set.warmup : fact?.warmup, waiting: isWaiting(set.key) ? true : fact?.waiting,
+                noWeight: set.weightNotRecorded == true ? true : nil, noReps: set.repsNotRecorded == true ? true : nil,
+                took: set.durationSeconds == nil ? set.elapsedSeconds : nil)
         }).sorted { ($0.at ?? 0) < ($1.at ?? 0) }
     }
 
     /// The ones like those a step is for: warm-ups at one in the routine's warm-up, all the others elsewhere.
     private func own(_ sets: [WatchPlan.SetFacts], _ step: WatchPlan.Step) -> [WatchPlan.SetFacts] {
         sets.filter { ($0.warmup == true) == (step.warmup == true) }
+    }
+
+    /// Today's sets of an exercise as its page lists them: the newest at the top, as on the iPhone, each keeping the
+    /// name its order gave it, so "Set 3" is above "Set 1" (Nate, 2026-12-30: the Watch had them the other way up).
+    func listed(_ id: Int, _ exerciseId: Int) -> [(name: String, fact: WatchPlan.SetFacts)] {
+        today(id, exerciseId).reversed().map { (name(of: $0, id, exerciseId), $0) }
     }
 
     /// "Set 2", or "Warm-up", which has no number, as on the Log screen.
@@ -634,17 +745,22 @@ struct WatchWorkout: Codable {
         // Never warmed up with it before: from their other sets.
         if step.warmup == true, done.isEmpty, last.isEmpty { (done, last) = (today(id, step.exerciseId), self.last(id, step.exerciseId)) }
         let from = last.isEmpty ? done.last : last[min(done.count, last.count - 1)]
+        // A number that wasn't recorded is unknown, never one to offer: today's latest set that has it, each by itself.
+        let weight = from.flatMap { $0.noWeight == true ? nil : $0.weight } ?? done.last { $0.noWeight != true }?.weight
+        let reps = from.flatMap { $0.noReps == true ? nil : $0.reps } ?? done.last { $0.noReps != true }?.reps
         // A set with a target starts at its target, every time (formulas.js#prefillWithTarget).
         let aim = aim(id)
-        return Draft(weight: aim?.weight ?? from?.weight ?? 0, reps: aim?.reps ?? from?.reps ?? 8, seconds: from?.seconds ?? 30)
+        // Never done, and no target: there is no weight to offer, so it is asked for, as on the iPhone. An exercise
+        // past the plan's limit has no numbers either, and asking is right there too. Reps still start at 8.
+        let asks = aim?.weight == nil && weight == nil && !step.bodyweight && !step.hold
+        return Draft(weight: aim?.weight ?? weight ?? 0, reps: aim?.reps ?? reps ?? 8, seconds: from?.seconds ?? 30, needsWeight: asks)
     }
 
-    /// The next set's own target, or nil past the last of them (timedSteps.js#targetForNextSet).
+    /// The next set's own target. A set past the last of them opens at the last target, as the iPhone's does
+    /// (Nate, 2026-12-29; formulas.js#prefillWithTarget): the half it leaves blank still comes from last time.
     private func aim(_ id: Int) -> WatchPlan.Aim? {
         guard let i = index(id), let step = step(id), let aims = step.aims, !aims.isEmpty else { return nil }
-        let done = doneAt(i, id)
-        if let count = step.sets, done >= count { return nil }
-        return aims[min(done, aims.count - 1)]
+        return aims[min(doneAt(i, id), aims.count - 1)]
     }
 
     /// Sets logged at a step of this run, here or on the iPhone.
@@ -658,6 +774,29 @@ struct WatchWorkout: Codable {
             set.stepId == stepId && !mine.contains { "optimistic-\($0.key)" == set.id } && set.setId.flatMap { edits?[$0]?.deleted } != true
         }
         return planned.count + mine.filter { $0.routineRun?.stepId == stepId && !$0.undone }.count
+    }
+
+    /// Today's sets to list under a step of the routine: the ones its count is of, so the two never disagree. A step
+    /// with no number of sets, whose exercise is in the routine once, has all of today's of that exercise. Any other
+    /// has those logged at it. A set is only ever under its own exercise's name: one logged at a step since swapped
+    /// to something else still counts there (Nate, 2026-12-29), and is listed with the rest of the workout below.
+    private func listedAt(_ index: Int, _ id: Int) -> [WatchPlan.SetFacts] {
+        let step = steps(id)[index], all = today(id, step.exerciseId)
+        guard let stepId = step.stepId, step.sets != nil || isRepeated(step.exerciseId, id) else { return all }
+        return all.filter { self.stepId(of: $0, id) == stepId }
+    }
+
+    /// The step of this run one of today's sets was logged at: the Watch's own knows, the iPhone says for the
+    /// others, and an iPhone app from before it did still gives the saved ones away by their id.
+    private func stepId(of fact: WatchPlan.SetFacts, _ id: Int) -> Int? {
+        guard let run = places[id]?.run else { return nil }
+        if let key = fact.key, let mine = sets.first(where: { $0.personId == id && $0.key == key }) {
+            return mine.routineRun?.key == run.key ? mine.routineRun?.stepId : nil
+        }
+        guard let active = person(id)?.active, active.run.key == run.key else { return nil }
+        if let step = fact.step { return step }
+        guard let setId = fact.id else { return nil }
+        return active.sets?.first { $0.setId == setId }?.stepId
     }
 
     /// The routine has it more than once, so today's sets don't say which of them they were for.
@@ -782,13 +921,6 @@ struct WatchWorkout: Codable {
 
     /// Whether what this Watch measures now belongs in its wearer's Apple Health.
     var wearerIsTraining: Bool { plan?.wearer.map(isTraining) ?? !training.isEmpty }
-
-    /// With no routine to say what is next: what they did after this one last time.
-    func suggestion(_ id: Int) -> WatchPlan.Exercise? {
-        guard routine(id) == nil, let step = step(id), let then = person(id)?.numbers[step.exerciseId]?.then,
-              !doneToday(id).contains(where: { $0.exerciseId == then }) else { return nil }
-        return exercise(then)
-    }
 
     func summary(_ id: Int, now: Double) -> Summary {
         let done = doneToday(id)
@@ -943,7 +1075,8 @@ struct WatchWorkout: Codable {
         endRoutine(id, now: now)
         endRest(id, now: now)
         let run = RoutineRun(
-            key: UUID().uuidString.lowercased(), routineId: routine.id, routineName: routine.name, startedAt: Self.iso(now), groupKey: nil)
+            key: UUID().uuidString.lowercased(), routineId: routine.id, routineName: routine.name, startedAt: Self.iso(now), groupKey: nil,
+            programWorkoutId: routine.programWorkoutId, programWeek: routine.programWeek)
         places[id] = Place(
             run: run, startedAt: now, timed: routine.play.map { TimedRun($0, at: now) }, startedOnWatch: true,
             timeZone: timeZone, changedAt: now)
@@ -1095,6 +1228,11 @@ struct WatchWorkout: Codable {
         tell(id)
     }
 
+    /// To a line of the workout's list: the routine's step, or an exercise of their own.
+    mutating func go(_ line: Line, for id: Int, now: Double) {
+        if let index = line.index { go(to: index, for: id, now: now) } else { pick(line.exerciseId, for: id, now: now) }
+    }
+
     /// A tap in a timed routine.
     mutating func play(_ id: Int, now: Double, _ tap: (inout TimedRun, Double) -> Void) {
         guard var run = places[id]?.timed, places[id]?.follows != true else { return }
@@ -1210,5 +1348,36 @@ enum Say {
     static func set(weight value: Double, reps: Int, seconds: Int?) -> String {
         if let seconds = seconds { return value > 0 ? "\(weight(value)) × \(clock(seconds))" : clock(seconds) }
         return "\(value > 0 ? weight(value) : "BW") × \(reps)"
+    }
+
+    /// Today's sets as the workout's list shows them under an exercise, in the order done: "W 45 × 10", "135 × 8".
+    /// No unit, like the numbers they logged them with; a warm-up has the iPhone's W in front
+    /// (SetPillRow.jsx#WarmupMark). Each is one piece that never breaks in two where the line wraps.
+    static func each(_ facts: [WatchPlan.SetFacts], unit: String) -> [String] {
+        facts.map { ((($0.warmup == true) ? "W " : "") + set($0, unit: unit)).replacingOccurrences(of: " ", with: "\u{00A0}") }
+    }
+
+    /// On one line, a gap between them.
+    static func sets(_ facts: [WatchPlan.SetFacts], unit: String) -> String { each(facts, unit: unit).joined(separator: "  ") }
+
+    /// The same for VoiceOver, which reads a pause at each comma.
+    static func setsSpoken(_ facts: [WatchPlan.SetFacts], unit: String) -> String {
+        facts.map { ($0.warmup == true ? "Warm-up " : "") + set($0, unit: unit) }.joined(separator: ", ")
+    }
+
+    /// One of today's sets. A number that wasn't recorded is left out, never shown as 0: a timed routine's round
+    /// reads "0:40", "35 lb · 0:40" or "12 reps · 0:40" and never "BW × 0" (utils/formatSet.js#formatLift).
+    static func set(_ fact: WatchPlan.SetFacts, unit: String) -> String {
+        guard fact.seconds == nil, fact.noWeight == true || fact.noReps == true else {
+            return set(weight: fact.weight, reps: fact.reps, seconds: fact.seconds)
+        }
+        var parts: [String] = []
+        if fact.noWeight != true {
+            parts.append(fact.weight > 0 ? "\(weight(fact.weight)) \(unit)" : "BW")
+        } else if fact.noReps != true {
+            parts.append("\(fact.reps) \(fact.reps == 1 ? "rep" : "reps")")
+        }
+        if let took = fact.took { parts.append(clock(took)) }
+        return parts.isEmpty ? "–" : parts.joined(separator: " · ")
     }
 }

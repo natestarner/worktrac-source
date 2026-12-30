@@ -205,6 +205,46 @@ describe('UserMenu', () => {
     });
   });
 
+  // Who gets Family is familyAccess.js's rule (Nate, 2026-12-27). Its own tests cover the rule and the page
+  // covers the address; these are the menu's half, so a link is never offered to someone the page turns away.
+  describe('Family', () => {
+    const HOUSEHOLD = [{ id: 1, name: 'Dad', isPrimary: true }, { id: 2, name: 'Sam' }];
+    const menuAs = (auth) => {
+      useAuth.mockReturnValue({ people: HOUSEHOLD, logout: vi.fn(), isAdmin: false, ...auth });
+      renderMenu();
+      // The trigger is named for the person once there is one, so openMenu()'s "Account" is not on it.
+      fireEvent.click(screen.getByRole('button', { name: /^Dad/ }));
+    };
+    const family = () => screen.queryByRole('menuitem', { name: 'Family' });
+
+    it('is first in the menu for a household of two or more, on Free and on Plus', () => {
+      menuAs({ account: { plan: 'FREE' } });
+      expect(screen.getAllByRole('menuitem')[0]).toBe(family());
+      fireEvent.click(family());
+      expect(mockNavigate).toHaveBeenCalledWith('/app/family', { state: { from: '/' } });
+    });
+
+    it('is offered on Plus too', () => {
+      menuAs({ account: { plan: 'PLUS' } });
+      expect(family()).toBeInTheDocument();
+    });
+
+    it('is not offered to a trainer, whose clients are not a family', () => {
+      menuAs({ account: { plan: 'PRO' } });
+      expect(family()).not.toBeInTheDocument();
+    });
+
+    it('is not offered to a household of one', () => {
+      menuAs({ account: { plan: 'PLUS' }, people: [HOUSEHOLD[0]] });
+      expect(family()).not.toBeInTheDocument();
+    });
+
+    it('is not offered to a sign-in that cannot see everyone', () => {
+      menuAs({ account: { plan: 'PLUS', membersSeeEveryone: false } });
+      expect(family()).not.toBeInTheDocument();
+    });
+  });
+
   it('does not show the Admin Portal item for a non-admin user', () => {
     useAuth.mockReturnValue({ people: [], logout: vi.fn(), isAdmin: false });
     renderMenu();

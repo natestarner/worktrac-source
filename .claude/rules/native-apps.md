@@ -38,7 +38,8 @@ story, the adapter table and tests are in `docs/architecture/native-apps-referen
 - **Rating requests use Apple's sheet only**, never a screen of ours first. `lib/reviewPrompt.js` owns
   when.
 - Notification permission is asked at the first rest with no celebration showing, push permission when
-  starting or joining a family routine. Neither at launch. Rest notifications cancel only their own.
+  starting or joining a family routine, and for training days when their switch is turned on. None at launch. Each
+  kind (`rest`, `step`, `program`) cancels only its own.
 
 ## Links into the app
 
@@ -121,8 +122,26 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
   cases in `shared/`.
 - **The Watch never moves on a timed routine that other people are in** (`follows`): it only shows it.
 - **The same tap does the same on the Watch and the iPhone**, and the last tap wins, however late it is heard (`movedAt`).
+  The page keeps the Watch's own last move as `routineMovedAt` too, or an older Watch tap delivered after a newer one
+  moves both back. After an Undo on the Watch the iPhone's rest goes back to the set before, in the same routine, as
+  the Watch's does (`WatchSync.jsx`, `restsFrom`).
 - Everything stored on the Watch or in `WatchQueue` must still open after an update: a new field is optional, or the
   sets waiting in it are lost.
+- **The plan that holds a new workout goes before the Watch is opened for it** (`WatchSync.jsx`, at once), and a
+  Watch opened for one it doesn't have yet waits up to `WatchWorkout.openWait` instead of showing its list.
+  It is opened once for a workout: not again at a routine's first set, and never for a routine started on the Watch.
+- **Today's sets on the Watch are listed newest first, keeping their numbers** (`WatchWorkout.listed`), as on the
+  iPhone. That is the exercise's own page. **The workout's list has every set of the workout under its exercise's
+  name, oldest first** (`Row.done`, as the iPhone's list of today's): a step lists the sets its count is of, a set is
+  never under another exercise's name, and what was done outside the routine's steps has lines of its own below
+  them. Today's sets in the plan say their `step` for that. **A tap on a finished line that isn't the one they are
+  on opens its sets (`Row.opensSets`, `SetsView`) and moves nothing**; the edit, pad and delete screens then work on
+  that line's exercise (`Nav.line`, `WatchWorkout.step(in:)`), never on a second copy of those screens. **The Watch puts no exercise forward as "next"**, and the plan no longer says what followed one last time
+  (Nate, 2026-12-30).
+- **A finish on the Watch is ended by `WatchFinish.jsx`**, which first reads the card an End on the iPhone shows
+  (`useWorkoutCard`) and opens the end sheet on "Workout done". Native keeps the finish until that End is queued.
+  No words of its own, and no rule about how long ago it was (Nate, 2026-12-29).
+- A plan's set may say `noWeight`, `noReps` and `took`: optional, beside the same numbers, so either side may be older.
 - `HuddleWatchFace` is its own target and App ID (`<app>.watchkitapp.face`).
 
 ## WebView and layout

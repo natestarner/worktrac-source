@@ -1,9 +1,10 @@
 import SwiftUI
 import WatchKit
 
-/// Any exercise: what they did next last time, the ones they do, then a search of every one of them, all from
-/// the plan, so it works with the iPhone out of reach. The list comes first and speaking is a shortcut:
-/// dictation can need a connection, and isn't offered in every language.
+/// Any exercise: the ones they do, then a search of every one of them, all from the plan, so it works with the
+/// iPhone out of reach. The list comes first and speaking is a shortcut: dictation can need a connection, and isn't
+/// offered in every language. Nothing is put forward as "next": the exercise that followed this one last time
+/// looked random to Nate and came out (2026-12-30).
 struct PickExercise: View {
     enum For: Hashable {
         case log, add, next, swap
@@ -29,10 +30,6 @@ struct PickExercise: View {
     var body: some View {
         let workout = phone.workout
         Page(title: reason.title) {
-            if term.isEmpty, reason != .swap, let next = workout.suggestion(person.id) {
-                Heading("Next, last time")
-                ExerciseChoice(person: person, reason: reason, exercise: next, prominent: true)
-            }
             TextFieldLink(prompt: Text("Exercise")) {
                 HStack(spacing: 7) {
                     Image(systemName: "magnifyingglass")
@@ -94,7 +91,6 @@ struct ExerciseChoice: View {
     let person: WatchPlan.Person
     let reason: PickExercise.For
     let exercise: WatchPlan.Exercise
-    var prominent = false
     @EnvironmentObject private var phone: PhoneLink
     @EnvironmentObject private var nav: Nav
 
@@ -109,7 +105,7 @@ struct ExerciseChoice: View {
         } label: {
             ExerciseRow(image: exercise.image, name: exercise.name, detail: detail, isDone: false)
         }
-        .buttonStyle(Card(color: prominent ? .editing : .surface))
+        .buttonStyle(Card())
     }
 
     private var detail: String? {

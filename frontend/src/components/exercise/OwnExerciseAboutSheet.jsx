@@ -4,9 +4,11 @@ import { useExercises } from '../../hooks/useExercises';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useUI } from '../../context/UIContext';
 import Modal from '../shared/Modal';
+import { exerciseVideo } from '../../utils/exerciseVideo';
 import OfflineNotice from '../shared/OfflineNotice';
 import { ExerciseAboutContent } from './ExerciseAboutSheet';
 import ExercisePicturePicker from './ExercisePicturePicker';
+import OwnExerciseVideoForm from './OwnExerciseVideoForm';
 import { usePicturePicking } from './usePicturePicking';
 
 const DIDNT_SAVE = "Your picture didn't save. Try again.";
@@ -17,13 +19,22 @@ const DIDNT_SAVE = "Your picture didn't save. Try again.";
 // Customize). Everyone else, and every library exercise, gets ExerciseAboutSheet: the same sheet with a
 // plain picture, so nothing looks tappable that isn't.
 //
-// The picker takes the sheet over, like Add exercise's (usePicturePicking), and X and Escape go back to
-// the muscles. A gated write, saved on choosing: the picture moves at once and goes back if the save
+// `canChangeVideo` adds a row for its how-to video, which is for fewer people than the picture: whoever manages the
+// household's exercises, and not a member who added this one (OwnExerciseVideos.java says why).
+//
+// The picker takes the sheet over, like Add exercise's (usePicturePicking), and so does the video's form; X and
+// Escape go back to the muscles. A gated write, saved on choosing: the picture moves at once and goes back if the save
 // fails. The reason is said IN the sheet, because the toast is behind it, unless the sheet has closed.
-export default function OwnExerciseAboutSheet({ exercise, picture, synced = true, onPictureSaved, onClose, ...content }) {
+export default function OwnExerciseAboutSheet({ exercise, picture, synced = true, canChangeVideo = false, onSaved, onClose, ...content }) {
   const { exercises: catalog } = useExercises();
   const { showToast } = useUI();
   const { picking, rowRef, openPicker, closePicker } = usePicturePicking();
+  const videoForm = usePicturePicking();
+  // From the catalog, where a save here lands (onSaved), rather than from the Log screen's row.
+  const row = catalog.find((e) => e.id === exercise.id);
+  const video = exerciseVideo(row);
+  const hasVideo = !!video || row?.videoUnavailable === true;
+  const needsConnection = `Changing the picture${canChangeVideo ? ' or the video' : ''} needs a connection.`;
   const [imageKey, setImageKey] = useState(picture.imageKey);
   const [problem, setProblem] = useState(null);
   const open = useRef(true);
@@ -46,7 +57,7 @@ export default function OwnExerciseAboutSheet({ exercise, picture, synced = true
     setProblem(null);
     setImageKey(next);
     try {
-      await onPictureSaved(await updateExercisePicture(exercise.id, next));
+      await onSaved(await updateExercisePicture(exercise.id, next));
     } catch (error) {
       setImageKey(previous);
       throw error;
@@ -57,8 +68,8 @@ export default function OwnExerciseAboutSheet({ exercise, picture, synced = true
     <Modal
       align="bottom"
       width={560}
-      title={picking ? 'Choose a picture' : exercise.name}
-      onClose={picking ? closePicker : onClose}
+      title={picking ? 'Choose a picture' : videoForm.picking ? (hasVideo ? 'Change the how-to video' : 'Add a how-to video') : exercise.name}
+      onClose={picking ? closePicker : videoForm.picking ? videoForm.closePicker : onClose}
       initialFocus="dialog"
     >
       {picking && (
@@ -72,8 +83,11 @@ export default function OwnExerciseAboutSheet({ exercise, picture, synced = true
           }}
         />
       )}
-      <div hidden={picking}>
-        <OfflineNotice message="Changing the picture needs a connection." />
+      {videoForm.picking && (
+        <OwnExerciseVideoForm exercise={exercise} video={video} canRemove={hasVideo} onSaved={onSaved} onDone={videoForm.closePicker} />
+      )}
+      <div hidden={picking || videoForm.picking}>
+        <OfflineNotice message={needsConnection} />
         {problem && (
           <div role="alert" className="field-error exercise-about-problem">
             {problem}
@@ -84,6 +98,17 @@ export default function OwnExerciseAboutSheet({ exercise, picture, synced = true
           exerciseName={exercise.name}
           picture={{ ...picture, imageKey }}
           changePicture={{ ref: rowRef, disabled: !online || !synced || pending, onOpen: openPicker }}
+          changeVideo={
+            canChangeVideo
+              ? {
+                  video,
+                  unavailable: row?.videoUnavailable === true,
+                  ref: videoForm.rowRef,
+                  disabled: !online || !synced || pending,
+                  onOpen: videoForm.openPicker,
+                }
+              : null
+          }
         />
       </div>
     </Modal>

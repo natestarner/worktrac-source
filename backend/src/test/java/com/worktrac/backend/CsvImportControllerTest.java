@@ -815,7 +815,7 @@ class CsvImportControllerTest extends AbstractIntegrationTest {
         JsonNode result = commitImport(personId, "Date,Exercise,Reps\n2026-06-01,Zorp Twin Row,10\n");
 
         assertEquals(1, result.get("setCount").asInt(), result.toString());
-        assertTrue(workoutSetRepository.existsByExercise_IdAndPerson_IdNot(mine, -1L), "the set is on their own");
+        assertTrue(workoutSetRepository.isUsedByAnotherPerson(mine, -1L), "the set is on their own");
     }
 
     // A spreadsheet kept by hand: names or codes, any case. A word that is no muscle is dropped,

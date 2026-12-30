@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { routineAsDone } from './stepAlternatives';
+import { routineAsDone, stepAsDone } from './stepAlternatives';
 import { runsOnWatch, watchExercises, watchPerson } from './watchPlan';
 
 const person = { id: 7, name: 'Sam', weightIncrement: '5.0', durationIncrementSeconds: 10 };
@@ -22,8 +22,20 @@ it('gives each exercise last time’s numbers in this household’s unit, never 
   const { numbers, routines: [{ steps: [squat, plank] }] } = build();
   expect(squat).toMatchObject({ stepId: 11, exerciseId: 1, hold: false, bodyweight: false, target: '100 lb × 5', sets: null, aims: [{ weight: 100, reps: 5 }] });
   expect(plank).toMatchObject({ hold: true, bodyweight: true });
-  expect(numbers[1]).toEqual({ last: [{ weight: expect.closeTo(88.2, 0), reps: 8, seconds: null, at: Date.parse('2026-12-20T10:00:00Z') }], today: [], then: 2 });
-  expect(numbers[2]).toMatchObject({ last: [{ weight: 0, reps: 0, seconds: 45 }], then: null });
+  expect(numbers[1]).toEqual({ last: [{ weight: expect.closeTo(88.2, 0), reps: 8, seconds: null, at: Date.parse('2026-12-20T10:00:00Z') }], today: [] });
+  expect(numbers[2]).toMatchObject({ last: [{ weight: 0, reps: 0, seconds: 45 }] });
+});
+
+it('starts from the last sets outside a timed routine', () => {
+  const lift = (weight, over) => ({ weight, reps: 8, unit: 'lb', ...over });
+  const numbers = (...workouts) => build({ history: workouts.map(([sets, ...after], i) => ({
+    id: 80 - i, startedAt: `2026-12-${20 - i}T10:00:00Z`, entries: [{ exerciseId: 1, sets }, ...after],
+  })) }).numbers[1];
+  const timed = [lift(25, { elapsedSeconds: 40 })];
+  const after = { exerciseId: 2, sets: [lift(0)] };
+  expect(numbers([timed, after], [[lift(45), ...timed]])).toMatchObject({ last: [{ weight: 45 }] });
+  expect(numbers([timed, after], [[lift(45), ...timed]]).last).toHaveLength(1);
+  expect(numbers([timed])).toMatchObject({ last: [{ weight: 25 }] });
 });
 
 it('carries today’s sets, the ones still waiting to sync included, and where the workout is', () => {
@@ -58,6 +70,30 @@ it('has steppers and rest as the person set them, as numbers', () => {
   expect(build()).toMatchObject({ weightStep: 5, secondsStep: 10, rest: true, restTarget: 90 });
 });
 
+// A swap on the iPhone that beats the Watch's own can leave every step as it was. The plan must still differ, or it is
+// never sent again and the Watch keeps its own exercise (found by the simulator, 2026-12-30).
+it('is a new plan after a swap on the iPhone, even one that leaves the steps as they were', () => {
+  const active = { run: { key: 'r', routineId: 3 }, index: 0, loggedSteps: [] };
+  const swap = (at) => ({ exerciseId: 6, exerciseName: 'Lat Pulldown', trackingType: 'strength', at });
+  const before = build({ active: { ...active, swaps: { 0: swap(1000) } } });
+  const after = build({ active: { ...active, swaps: { 0: swap(2000) } } });
+  expect(after.routines).toEqual(before.routines);
+  expect(after.active).not.toEqual(before.active);
+  expect(build({ active }).active).not.toHaveProperty('swapsAsOf'); // nothing swapped: the plan is as before
+});
+
+// The Watch lists each exercise's sets in its workout. With an exercise in the routine twice, a set that isn't
+// saved yet has nothing else to say which step it belongs to.
+it('says which step of the routine each of today’s sets was logged at', () => {
+  const entries = [{ exerciseId: 1, sets: [
+    { id: 70, weight: 100, reps: 5, unit: 'lb' }, { id: 'optimistic-1', weight: 105, reps: 5, unit: 'lb' }, { id: 72, weight: 90, reps: 5, unit: 'lb' },
+  ] }];
+  const active = { run: { key: 'r', routineId: 3 }, index: 0, loggedSteps: [], sets: [{ id: 70, stepId: 11 }, { id: 'optimistic-1', stepId: 12 }] };
+  expect(build({ active, entries }).numbers[1].today.map((set) => set.step)).toEqual([11, 12, undefined]);
+  // With no routine under way nothing is said, and the plan is as it was before.
+  expect(build({ entries }).numbers[1].today.every((set) => !('step' in set))).toBe(true);
+});
+
 it('says where the person is in a routine, only when the Watch can run it', () => {
   const active = { run: { key: 'r', routineId: 3 }, index: 1, loggedSteps: [0] };
   expect(build({ active }).active).toEqual({ run: active.run, index: 1, logged: [0], sets: [], swaps: true, timed: null });
@@ -71,6 +107,28 @@ it('says where the person is in a routine, only when the Watch can run it', () =
 it('leaves out a routine with an exercise the server doesn’t know yet, and an empty one', () => {
   expect(runsOnWatch({ exercises: [{ exerciseId: 'temp-exercise-1' }] })).toBe(false);
   expect(runsOnWatch({ exercises: [] })).toBe(false);
+});
+
+// A timed routine's round, saved without the numbers nobody gave: the Watch's list said "BW × 0", and the next set
+// started from that 0.
+it('says which of today’s numbers were not recorded, and the time a rep exercise took, and nothing new about any other set', () => {
+  const at = Date.parse('2026-12-24T12:00:00Z');
+  const set = (over) => ({ id: 1, weight: 0, reps: 0, unit: 'lb', createdAt: '2026-12-24T12:00:00Z', ...over });
+  const entries = [{ exerciseId: 1, sets: [
+    set({ weightNotRecorded: true, repsNotRecorded: true, elapsedSeconds: 40 }),
+    set({ id: 2, weight: 35, repsNotRecorded: true, elapsedSeconds: 40 }),
+    set({ id: 3, reps: 12, weightNotRecorded: true }),
+    set({ id: 4, weight: 100, reps: 5 }),
+    set({ id: 5, durationSeconds: 30, elapsedSeconds: 30 }),
+  ] }];
+  expect(build({ entries }).numbers[1].today).toEqual([
+    { weight: 0, reps: 0, seconds: null, at, id: 1, noWeight: true, noReps: true, took: 40 },
+    { weight: 35, reps: 0, seconds: null, at, id: 2, noReps: true, took: 40 },
+    { weight: 0, reps: 12, seconds: null, at, id: 3, noWeight: true },
+    // As before, to the letter: a Watch app from before these reads the same plan.
+    { weight: 100, reps: 5, seconds: null, at, id: 4 },
+    { weight: 0, reps: 0, seconds: 30, at, id: 5 },
+  ]);
 });
 
 it('carries each exercise’s drawing, their own note and the routine’s, and the ids of today’s sets', () => {
@@ -100,6 +158,14 @@ it('sends how many sets a target is and what each starts from, in this household
   expect(hold).toMatchObject({ target: '3 sets', sets: 3, aims: [{ weight: null, reps: null }] });
   expect(theirs.target).toBeNull();
   expect(theirs.sets).toBeUndefined();
+});
+
+// Shown to everyone; filled in only where there is no last time (Nate, 2026-12-28), as on the Log screen.
+it('sends a plan’s reps as the target, and starts from them only an exercise never done', () => {
+  const plan = { setCount: 3, sets: [{ reps: 6, repsMax: 8 }] };
+  const steps = (over) => build({ routines: [{ ...routine, exercises: [{ id: 11, exerciseId: 1, ownTarget: false, plan }].map((s) => stepAsDone(s)) }], ...over }).routines[0].steps[0];
+  expect(steps()).toMatchObject({ target: '3 sets · 6–8 reps', sets: 3, aims: [{ weight: null, reps: null }] });
+  expect(steps({ history: [] })).toMatchObject({ target: '3 sets · 6–8 reps', sets: 3, aims: [{ weight: null, reps: 6 }] });
 });
 
 it('sends a superset’s rounds as each exercise’s sets, and which steps to go around', () => {
@@ -171,4 +237,12 @@ it('says what else a step can be done with, and this person’s target for each'
   const curl = { exerciseId: 2, exerciseName: 'Plank', trackingType: 'duration' };
   const swapped = build({ exercises: [...exercises, legPress], routines: [routineAsDone(machine, { 0: curl })] }).routines[0].steps[0];
   expect(swapped).toMatchObject({ stepId: 11, exerciseId: 2, others: [{ exerciseId: 1, aims: [{ weight: 100, reps: 5 }] }, { exerciseId: 4 }] });
+});
+
+// Nate, 2026-12-30, on the Watch's "Next, last time" at the top of + Exercise: "an exercise under it that appears
+// pretty random. I think we can just take that functionality out". The plan no longer says what followed an exercise
+// last time, so no Watch app, this one or an older one, has anything to put there.
+it('never says which exercise came after one last time', () => {
+  const { numbers } = build();
+  expect(Object.values(numbers).filter((n) => 'then' in n)).toEqual([]);
 });

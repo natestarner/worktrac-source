@@ -318,9 +318,20 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 #   refused means the line shows again; the mark itself is an ordinary queued edit and never reads it.
 # 102 with queryClient.js#saveScreensNow (+1): the screens saved as the app is put away. Refused, the
 #   persister's own save a second later is what there was before. Queued writes are stored apart.
-# 103 with lib/spokenSteps.js (+2) and lib/native/speech.js (+1): whether this device says the next exercise aloud,
+# 104 with lib/programReminders.js (+2): who this device reminds on their training days. Storage refused or
+#   damaged reads as "off", which the switch then shows. No Huddle data is involved.
+# 106 with lib/outsideOffers.js (+2): which step up a timed routine's review has already offered. Storage refused
+#   or damaged means it is offered once more. The target it changes is an ordinary queued write.
+# 109 with lib/spokenSteps.js (+2) and lib/native/speech.js (+1): whether this device says the next exercise aloud,
 #   and hushing it. Storage refused means off, or on only until the app closes; the screen says it all anyway.
-EXPECTED_LIB_SWALLOWS=103
+# 103 with one record for each queued write: outboxPersistence.js lost the guards that kept its one list whole.
+# 106 with lib/motion.js (+3): movement drawn over a finished page. One that fails is stopped, and the page is as
+#   React drew it. No data, tap or request is involved.
+# 108 with plusReturn.js (keep, take): where a tap on a Plus lock came from, for after a web checkout. Storage guards
+#   like afterSignIn.js's: without it an upgrade ends on Plan & billing. It holds no write.
+# 111 with lib/pendingSignUp.js (+3): a sign-up waiting for its emailed code, kept so a closed app returns to it.
+#   Storage refused or damaged means signing up again, as before; the code page itself never reads it while open.
+EXPECTED_LIB_SWALLOWS=111
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"

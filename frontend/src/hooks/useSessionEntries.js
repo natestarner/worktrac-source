@@ -1,14 +1,15 @@
 import { useRef, useSyncExternalStore } from 'react';
 import { notifyManager, useQueryClient } from '@tanstack/react-query';
-import { isTempExerciseId } from '../lib/exerciseIdMap';
-import { isDeleteQueuedFor, isUnsyncedWrite } from '../lib/queryClient';
+import { isTempExerciseId, resolveExerciseId } from '../lib/exerciseIdMap';
+import { queryKeys } from '../api/queryKeys';
+import { isDeleteQueuedFor, isUnsyncedWrite, landedSessionOf } from '../lib/queryClient';
 import { isQueuedSetOf } from '../lib/queuedSetOf';
-import { setConfirmedAt } from '../lib/confirmedSets';
+import { setConfirmedAt, setDeletedAt } from '../lib/confirmedSets';
 import { hasDistance } from '../utils/distance';
 import { isAssistedLoad } from '../utils/exerciseLoad';
 
-// Every not-yet-synced logSet/createExercise mutation, for ANY person -- the only place an
-// offline-logged set exists before it syncs (see offlineSetEdits.js). Covers the brief online
+// Every not-yet-synced logSet/createExercise mutation (and every delete made by Remove, which takes an
+// exercise off the list), for ANY person -- the only place an offline-logged set exists before it syncs (see offlineSetEdits.js). Covers the brief online
 // in-flight window too, so a set never vanishes from the list for the split second between
 // dispatch and the confirmed refetch landing. Membership is isUnsyncedWrite (shared with
 // ExerciseDetail), so a write that is paused, retrying, OR sitting in a transient error all count
@@ -32,6 +33,7 @@ function readPendingMutations(queryClient) {
     .getAll()
     .filter((m) => {
       const kind = m.options.mutationKey?.[0];
+      if (kind === 'deleteSet') return m.state.variables?.removesExercise && (isUnsynced(m) || m.state.status === 'success');
       if (kind !== 'logSet' && kind !== 'createExercise') return false;
       // Saved sets are kept in the snapshot too, for `confirmedAfter` callers; every other caller
       // filters them straight back out in the render body below.
@@ -68,7 +70,12 @@ function resolveExerciseName(exerciseId, exercisesById, tempExerciseNames, carri
 // fetched after its save is in hand (lib/confirmedSets.js). Without it a saved set is in neither the
 // queue nor History for the round trip in between. Off by default: the Log tab's list is fed by
 // History's own refresh and has always accepted that window (SessionSummary#mayHaveServerRows).
-export function useSessionEntries({ personId, serverEntries, exercises, liveOnly = false, sessionId = null, liveSessionId = null, confirmedAfter = null }) {
+//
+// `unsaved` are LOG_SET variables nobody has dispatched yet: what a timed routine's finish would save, so its card
+// can be read before Done (timed/TimedFinish.jsx). They count like queued ones, and give way to them.
+const NONE = [];
+
+export function useSessionEntries({ personId, serverEntries, exercises, liveOnly = false, sessionId = null, liveSessionId = null, confirmedAfter = null, unsaved = NONE }) {
   const queryClient = useQueryClient();
 
   // getSnapshot must return a referentially-stable value between calls unless the mutation cache
@@ -104,10 +111,24 @@ export function useSessionEntries({ personId, serverEntries, exercises, liveOnly
     (m) =>
       m.state.variables?.personId === personId &&
       (isUnsynced(m) ||
+        m.options.mutationKey?.[0] === 'deleteSet' ||
         (confirmedAfter != null && (setConfirmedAt(m.state.variables?.tempId) ?? -Infinity) > confirmedAfter)) &&
       ((!liveOnly && sessionId == null) ||
         m.options.mutationKey?.[0] !== 'logSet' ||
         isQueuedSetOf(queryClient, m.state.variables, { personId, sessionId, liveSessionId })),
+  );
+
+  // An exercise taken out of the workout with Remove. History goes on listing it until those deletes have landed
+  // and it has been read again, and on a slow connection the row stood there as if nothing had been tapped. The
+  // same hand-off as a saved set's, the other way round (lib/confirmedSets.js).
+  const shownSession = sessionId ?? liveSessionId;
+  const historyAt = queryClient.getQueryState(queryKeys.history(personId))?.dataUpdatedAt ?? 0;
+  const removed = new Set(
+    mutations
+      .filter((m) => m.options.mutationKey?.[0] === 'deleteSet')
+      .filter((m) => isUnsynced(m) || (setDeletedAt(m.state.variables.setId) ?? -Infinity) > historyAt)
+      .filter((m) => shownSession != null && String(m.state.variables.sessionId ?? landedSessionOf(queryClient, m.state.variables.setId)) === String(shownSession))
+      .map((m) => String(resolveExerciseId(m.state.variables.exerciseId))),
   );
 
   const exercisesById = Object.fromEntries(exercises.map((e) => [e.id, e]));
@@ -119,9 +140,8 @@ export function useSessionEntries({ personId, serverEntries, exercises, liveOnly
   );
 
   const pendingByExercise = new Map();
-  for (const m of mutations) {
-    if (m.options.mutationKey?.[0] !== 'logSet') continue;
-    const vars = m.state.variables;
+  const queued = mutations.filter((m) => m.options.mutationKey?.[0] === 'logSet').map((m) => m.state.variables);
+  for (const vars of [...queued, ...unsaved.filter((set) => !queued.some((q) => q?.tempId === set.tempId))]) {
     if (!vars) continue;
     if (!pendingByExercise.has(vars.exerciseId)) {
       pendingByExercise.set(vars.exerciseId, {
@@ -155,7 +175,9 @@ export function useSessionEntries({ personId, serverEntries, exercises, liveOnly
 
   // Clone rather than mutate -- serverEntries comes straight from the history query cache, which
   // must never be written to outside a query update.
-  const merged = serverEntries.map((entry) => ({ ...entry, sets: [...entry.sets] }));
+  const merged = serverEntries
+    .filter((entry) => !removed.has(String(entry.exerciseId)))
+    .map((entry) => ({ ...entry, sets: [...entry.sets] }));
   const mergedByExerciseId = new Map(merged.map((entry) => [entry.exerciseId, entry]));
   for (const [exerciseId, pendingEntry] of pendingByExercise) {
     const existing = mergedByExerciseId.get(exerciseId);

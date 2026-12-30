@@ -408,7 +408,8 @@ img {
 
 /* A second heading further down the same section (index.html's "Muscles & how-to", under the
    Trends charts): the space above it separates it from the figures it follows. */
-.section__head--follow {
+.section__head--follow,
+.split--follow {
   margin-top: clamp(56px, 7vw, 96px);
 }
 
@@ -1357,7 +1358,7 @@ img {
   padding-bottom: clamp(84px, 8vw, 104px);
 }
 
-/* A phone standing on its own in a section column: the household clip and the offline screen. It
+/* A phone standing on its own in a section column: the household clip, a routine, a program. It
    takes its own perspective (the hero's sits on its parent), at the same 6x its width. */
 .device--iphone.device--solo {
   --dev-w: min(300px, 66vw);
@@ -1406,19 +1407,6 @@ img {
    than the 62pt bar, and the island and the time still clear the app's logo and Go Plus. */
 .device--iphone.device--clip .device__screen {
   padding-top: 0;
-}
-
-/* The offline screen opens on the app's offline banner, not its white header, so the band the
-   island sits in takes the banner's colour. The app's banner is --color-subtle-bg, the same value
-   as this page's in both schemes, and the screenshot swaps light/dark on the same media query. */
-.device--iphone.device--offline .device__screen {
-  background: var(--color-subtle-bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  .device--iphone.device--offline .device__status {
-    color: #ffffff;
-  }
 }
 
 /* The hero in the desktop layout: the same frame as an iPad in landscape, like the one on our gym
@@ -1587,12 +1575,166 @@ img {
   gap: var(--space-4);
 }
 
-/* The trends figures are now full real screenshots (tall, portrait) rather than
-   cropped chart-only elements, so the stack is capped narrower than
-   .container--narrow or it dwarfs the rest of the page. */
-.figure-stack--trends {
-  max-width: 640px;
+/* Two of the app's Trends cards beside each other, both taken at phone width. Each column's share is its
+   picture's width over its height, so the two come out exactly as tall as each other. */
+.trends-pair {
+  display: grid;
+  grid-template-columns: 0.9224fr 0.8615fr;
+  gap: clamp(20px, 2.4vw, 32px);
+  max-width: 1000px;
+}
+
+.figure--phone {
+  max-width: 440px;
   margin: 0 auto;
+}
+
+@media (max-width: 760px) {
+  .trends-pair {
+    grid-template-columns: minmax(0, 440px);
+    justify-content: center;
+  }
+}
+
+/* ============================================================================
+   Widgets -- drawn by iOS from the app's own build, set out as on a Home Screen:
+   the wide one over two small ones
+   ========================================================================= */
+
+.widgets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6.6%;
+  width: min(400px, 100%);
+  margin: 0 auto;
+  padding: clamp(28px, 4vw, 48px) 0;
+}
+
+.widgets picture:first-child {
+  grid-column: 1 / -1;
+}
+
+/* A drop shadow follows the picture's own rounded corners; a box shadow would square them off. */
+.widgets img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 10px 18px rgba(28, 27, 25, 0.18));
+}
+
+@media (prefers-color-scheme: dark) {
+  .widgets img {
+    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.5));
+  }
+}
+
+/* ============================================================================
+   Apple Watch -- real Watch screens in a watch we drew (assets/watch.svg)
+   ========================================================================= */
+
+.watch-row {
+  display: grid;
+  grid-template-columns: 1fr 1.18fr 1fr;
+  column-gap: clamp(24px, 4vw, 56px);
+  max-width: 1080px;
+  text-align: center;
+}
+
+/* Watch, title and words each share a row across the three, so the titles line up under watches of two sizes. */
+.watch-card {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+}
+
+.watch-card__title {
+  font-size: var(--text-h3);
+  line-height: 1.25;
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+.watch-card .prose {
+  max-width: 300px;
+  margin: 0 auto;
+  text-wrap: balance;
+}
+
+.watch {
+  position: relative;
+  align-self: end;
+  width: min(250px, 100%);
+  margin: 0 auto;
+}
+
+.watch-card--lead .watch {
+  width: min(310px, 100%);
+}
+
+/* The one circle in this section sits behind the watch that says what only a shared app can do. */
+.watch-card--lead .watch::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 136%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--orb-amber);
+  transform: translate(-50%, -50%);
+}
+
+.watch__case {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 18px 24px var(--contact-shadow));
+}
+
+/* The glass in assets/watch.svg, as shares of its 430 x 820 box. */
+.watch__screen {
+  position: absolute;
+  left: 8.14%;
+  top: 25.24%;
+  width: 79.07%;
+  height: auto;
+  border-radius: 24.7% / 20.7%;
+}
+
+.watch-note {
+  margin: var(--space-8) auto 0;
+  padding: 0 var(--space-5);
+  max-width: 620px;
+  text-align: center;
+}
+
+/* Where the three stand close together, the circle stays clear of the two beside it. */
+@media (min-width: 701px) and (max-width: 1000px) {
+  .watch-card--lead .watch::before {
+    width: 116%;
+  }
+}
+
+/* On a phone the shared screen leads, large, with the other two side by side under it. */
+@media (max-width: 700px) {
+  .watch-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-4);
+  }
+
+  .watch-card--lead {
+    order: -1;
+    grid-column: 1 / -1;
+    margin-bottom: var(--space-8);
+  }
+
+  .watch-card--lead .watch {
+    width: 230px;
+  }
+
+  .watch-card:not(.watch-card--lead) .watch {
+    width: min(160px, 100%);
+  }
 }
 
 /* ============================================================================

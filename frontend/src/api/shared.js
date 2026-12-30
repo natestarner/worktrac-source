@@ -3,11 +3,12 @@ import { apiClient } from './client';
 // Sharing a routine by link, the public shared page, Add, and Explore (Duet loop 2). Every write is
 // online-only (useGatedMutation); none of these is replayed from the outbox.
 
-// Shares the routine, or answers with its link when it is already shared: { code, url }. The url is
+// Shares the routine, or answers with its link when it is already shared: { code, url, targets }. The url is
 // built by the server from this environment's web address (inside the app the page's own origin is
-// capacitor://localhost, which nobody else can open).
+// capacitor://localhost, which nobody else can open). `targets` says that this app's sheet tells the sharer the sets
+// and reps go too; the answer's says whether they do, which an older link's never do.
 export function shareRoutine(personId, routineId) {
-  return apiClient.post(`/api/people/${personId}/routines/${routineId}/share`);
+  return apiClient.post(`/api/people/${personId}/routines/${routineId}/share?targets=true`);
 }
 
 export function stopSharingRoutine(personId, routineId) {
@@ -41,7 +42,41 @@ export function dismissRoutineUpdate(personId, routineId, version) {
   return apiClient.post(`/api/people/${personId}/routines/${routineId}/update/dismiss`, { version });
 }
 
-// Explore: { creator, routines }. Empty routines means no Explore section.
+// ## A program by its link: the same five, answered for a whole program
+
+export function shareProgram(personId, programId) {
+  return apiClient.post(`/api/people/${personId}/programs/${programId}/share`);
+}
+
+export function stopSharingProgram(personId, programId) {
+  return apiClient.delete(`/api/people/${personId}/programs/${programId}/share`);
+}
+
+// { code, name, note, timesAround, sharedBy, creator, workouts: [{ week, routine }], routines }: a workout names
+// its routine by its place in `routines`, each as getSharedRoutine answers it.
+export function getSharedProgram(code) {
+  return apiClient.get(`/api/shared-programs/${encodeURIComponent(code)}`);
+}
+
+// Makes `personId`'s own copy, not started: { program, alreadyHad }.
+export function addSharedProgram(code, personId) {
+  return apiClient.post(`/api/shared-programs/${encodeURIComponent(code)}/add`, { personId });
+}
+
+// utils/programUpdate.js words it.
+export function getProgramUpdate(personId, programId) {
+  return apiClient.get(`/api/people/${personId}/programs/${programId}/update`);
+}
+
+export function takeProgramUpdate(personId, programId, version) {
+  return apiClient.post(`/api/people/${personId}/programs/${programId}/update`, { version });
+}
+
+export function dismissProgramUpdate(personId, programId, version) {
+  return apiClient.post(`/api/people/${personId}/programs/${programId}/update/dismiss`, { version });
+}
+
+// Explore: { creator, routines, programs }. None of either means no Explore section.
 export function getGallery() {
   return apiClient.get('/api/gallery');
 }

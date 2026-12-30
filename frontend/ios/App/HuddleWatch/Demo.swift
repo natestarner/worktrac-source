@@ -15,7 +15,7 @@ enum Demo {
         workout.take(plan(now), login: "demo", held: [], now: now)
         let routines = workout.person?.routines ?? []
         switch screen {
-        case "start", "noroutine", "search", "nomatch", "find", "everyone":
+        case "start", "program", "noroutine", "search", "nomatch", "find", "everyone":
             return workout
         case "timed", "timedwait", "timedrest", "timeddone", "timeddrop", "timedlist", "dimtimed", "follow", "followwait":
             let starts: [String: Double] = ["timedrest": 48_000, "timedwait": 98_000, "followwait": 98_000, "timeddone": 200_000, "timeddrop": 200_000]
@@ -40,7 +40,7 @@ enum Demo {
             if screen == "together" { workout.start(routines[0], for: 2, now: now - 1_500_000) }
             for ago in [300.0, 200, screen == "restup" ? 102 : screen == "logged" ? 3 : 41] { workout.log(workout.draft(1), for: 1, now: now - ago * 1000) }
             if screen == "full" { workout.log(workout.draft(1), for: 1, now: now - 12_000) }
-            if ["workout", "now", "ask", "switch"].contains(screen) {
+            if ["workout", "sets", "now", "ask", "switch"].contains(screen) {
                 workout.go(to: 1, for: 1, now: now)
                 workout.log(workout.draft(1), for: 1, now: now - 1000)
             }
@@ -70,6 +70,7 @@ enum Demo {
         case "find", "search", "nomatch": nav.path = [.find(.log)]
         case "everyone": nav.path = [.everyone]
         case "workout", "waiting", "timedlist": nav.path = [.workout]
+        case "sets": nav.path = [.workout, .sets(WatchWorkout.Line(index: 0, exerciseId: 1))]
         case "now": nav.path = []
         case "healthoff": nav.path = [.workout, .log, .healthOff]
         case "ask": nav.ask(.finish)
@@ -104,8 +105,8 @@ enum Demo {
         func facts(_ weight: Double, _ reps: Int, _ seconds: Int? = nil) -> WatchPlan.SetFacts {
             WatchPlan.SetFacts(weight: weight, reps: reps, seconds: seconds)
         }
-        func before(_ last: [WatchPlan.SetFacts], today: [WatchPlan.SetFacts] = [], then: Int? = nil, note: String? = nil) -> WatchPlan.Numbers {
-            WatchPlan.Numbers(last: last, today: today, then: then, note: note)
+        func before(_ last: [WatchPlan.SetFacts], today: [WatchPlan.SetFacts] = [], note: String? = nil) -> WatchPlan.Numbers {
+            WatchPlan.Numbers(last: last, today: today, note: note)
         }
         var waiting = facts(140, 5)
         waiting.waiting = true
@@ -134,7 +135,7 @@ enum Demo {
                        .init(kind: .step, step: 1, seconds: nil), .init(kind: .step, step: 2, seconds: nil)],
             steps: [timed(2, nil, 30), timed(8, "15 reps", nil), timed(9, "20 reps", nil)])
         let routines = [
-            WatchPlan.Routine(id: 1, name: "Upper Push", lastDone: now - 3 * 86_400_000, steps: steps, play: nil),
+            WatchPlan.Routine(id: 1, name: "Upper Push", lastDone: now - 3 * 86_400_000, nextIn: screen == "program" ? "Four Days a Week at the Gym" : nil, steps: steps, play: nil),
             WatchPlan.Routine(id: 2, name: "Morning Circuit", lastDone: nil, steps: [], play: play),
             WatchPlan.Routine(id: 3, name: "Legs", lastDone: nil, steps: steps, play: nil)
         ]
@@ -144,7 +145,7 @@ enum Demo {
                 id: $0.offset + 1, name: $0.element.0, color: $0.element.1, weightStep: 2.5, secondsStep: 5, rest: true,
                 restTarget: 90, resting: nil, active: nil, workout: nil,
                 lists: [WatchPlan.Choice(title: "Recent", ids: [1, 4, 3]), WatchPlan.Choice(title: "Favorites", ids: [2])],
-                numbers: [1: before([facts(130, 8), facts(135, 8), facts(135, 8), facts(137.5, 6)], today: screen == "saving" ? [waiting] : [], then: 4, note: "Elbows in. Grip one thumb from the smooth part."), 2: before([facts(0, 0, 45)]),
+                numbers: [1: before([facts(130, 8), facts(135, 8), facts(135, 8), facts(137.5, 6)], today: screen == "saving" ? [waiting] : [], note: "Elbows in. Grip one thumb from the smooth part."), 2: before([facts(0, 0, 45)]),
                           4: before([facts(110, 10)]), 5: before([facts(115, 8)]), 10: before([facts(1002.5, 12)])],
                 routines: noRoutine ? [] : routines)
         }

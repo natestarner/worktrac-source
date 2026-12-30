@@ -5,14 +5,14 @@ package com.worktrac.backend.routine;
  * so this is its first word and the first letter of its last word; a one-word name ("Pat", "Dad")
  * shows as typed. Nothing else of the person or household is ever shown with a shared link.
  */
-final class SharedByName {
+public final class SharedByName {
 
     static final int MAX = 100;
 
     private SharedByName() {
     }
 
-    static String of(String personName) {
+    public static String of(String personName) {
         if (personName == null || personName.isBlank()) {
             return "Someone";
         }

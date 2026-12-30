@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppSettingsTab from './AppSettingsTab';
 import { createTag } from '../../api/tags';
+import { setBodyWeightTracking } from '../../api/bodyWeights';
 import { setMemberVisibility, setMuscleMap, updateDefaultUnit } from '../../api/account';
 import { setRestTimerPreference, setStepperIncrements, setSuggestWeights } from '../../api/people';
 import { useAuth } from '../../context/AuthContext';
@@ -22,10 +23,12 @@ import { queryKeys } from '../../api/queryKeys';
 // App settings is a list with a page per setting (Duet loop 5, N14): renderTab(id) opens one, as
 // /app/settings/<id> does, and renderTab() is the list.
 const mockRoute = { section: undefined };
+vi.mock('../../hooks/useWorkoutRunning', () => ({ useWorkoutRunning: () => false }));
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  useLocation: () => ({ pathname: '/app/settings/data', search: '', state: null }),
   useParams: () => ({ section: mockRoute.section }),
-  Link: ({ to, children, ...rest }) => (
+  Link: ({ to, state: _, children, ...rest }) => (
     <a href={to} {...rest}>
       {children}
     </a>
@@ -38,6 +41,7 @@ vi.mock('../../api/tags', () => ({
   listTags: vi.fn(),
 }));
 vi.mock('../../api/account', () => ({ updateDefaultUnit: vi.fn(), setMemberVisibility: vi.fn(), setMuscleMap: vi.fn() }));
+vi.mock('../../api/bodyWeights', () => ({ setBodyWeightTracking: vi.fn() }));
 vi.mock('../../api/billing', () => ({ getSubscription: vi.fn() }));
 vi.mock('../../api/export', () => ({ downloadAllPeopleZip: vi.fn() }));
 vi.mock('../../api/dataImport', () => ({ listImports: vi.fn(), undoImport: vi.fn() }));
@@ -194,6 +198,26 @@ describe('AppSettingsTab rest timer toggle', () => {
     expect(refreshPeople).toHaveBeenCalled();
   });
 
+  // Adults only, and turning it off deletes the weights (Nate, 2026-12-26).
+  it('asks whether somebody is an adult before turning body weight on, and before deleting it', () => {
+    const openConfirm = vi.fn();
+    useUI.mockReturnValue({ openConfirm, showToast: vi.fn() });
+    useAuth.mockReturnValue({
+      ...useAuth(),
+      people: [{ id: 7, name: 'Nate', bodyWeightOn: true }, { id: 8, name: 'Sam', bodyWeightOn: false }],
+    });
+    renderTab('body-weight');
+    fireEvent.click(screen.getByRole('switch', { name: 'Body weight for Sam' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Body weight for Nate' }));
+
+    expect(setBodyWeightTracking).not.toHaveBeenCalled();
+    const [[, turnOn, adult], [warning]] = openConfirm.mock.calls;
+    expect(adult).toMatchObject({ title: 'Is Sam 18 or older?', confirmLabel: 'Yes, turn on' });
+    expect(warning).toMatch(/deletes every weight/);
+    act(() => void turnOn());
+    expect(setBodyWeightTracking).toHaveBeenCalledWith(8, true);
+  });
+
   it('turns suggested weights on and off for each person', async () => {
     useAuth.mockReturnValue({
       ...useAuth(),
@@ -319,8 +343,7 @@ describe('AppSettingsTab offline gating', () => {
       renderTab('data');
 
       expect(screen.queryByRole('button', { name: 'Import data' })).not.toBeInTheDocument();
-      expect(screen.getByText(/Importing past workouts is part of Plus/)).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'See Plus' })).toHaveAttribute('href', '/app/billing');
+      expect(screen.getByRole('link', { name: 'Import data Unlock with Plus' })).toHaveAttribute('href', '/app/billing');
     });
 
     it('offers the real control on a Plus household', () => {
@@ -332,7 +355,7 @@ describe('AppSettingsTab offline gating', () => {
       renderTab('data');
 
       expect(screen.getByRole('button', { name: 'Import data' })).toBeInTheDocument();
-      expect(screen.queryByText(/part of Plus/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/with Plus/)).not.toBeInTheDocument();
     });
 
     // EXPORTING IS NOT GATED, on either plan. This is the assertion that stops someone "tidying"

@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { usePlayClock, useTimedPlay } from '../../context/TimedPlayContext';
 import { useExercises } from '../../hooks/useExercises';
@@ -9,11 +8,10 @@ import { usePhoneSideways } from '../../hooks/usePhoneLayout';
 import { exerciseVideo } from '../../utils/exerciseVideo';
 import { formatRestTime } from '../../utils/datetime';
 import { queryClient } from '../../lib/queryClient';
-import { queryKeys } from '../../api/queryKeys';
-import { isSessionEnded } from '../../lib/endedSessions';
-import { SEGMENT, countsSetsIn, end, nothingDone, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
+import { SEGMENT, end, nothingDone, roundsDone, viewOf, wasSkipped } from '../../utils/timedPlay';
+import { shownPlayTarget } from '../../utils/planTargets';
 import { doingAt, hasAlternatives } from '../../utils/stepAlternatives';
-import { SECTION_NAMES, loopWord, restText } from '../../utils/timedSteps';
+import { SECTION_NAMES, restText } from '../../utils/timedSteps';
 import { sameTarget, targetSetParts } from '../../utils/formatSet';
 import { LOG_PATH } from '../log/searchRoute';
 import Button from '../shared/Button';
@@ -23,9 +21,9 @@ import Modal from '../shared/Modal';
 import ProgressBadge from '../shared/ProgressBadge';
 import { RoundRestLine, RoutineSection } from '../routines/RoutineParts';
 import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
+import TimedFinish from './TimedFinish';
 import TimedReview from './TimedReview';
 import { usePutAwayRun } from './usePutAwayRun';
-import { doneLines, exercisesIn, reviewLines, reviewRows } from '../../utils/timedReview';
 import {
   IconCheck,
   IconChevronDown,
@@ -44,6 +42,7 @@ import {
   clockCaption,
   clockText,
   leftShortText,
+  saysThreeThings,
   metaText,
   nextLine,
   nowTitle,
@@ -53,7 +52,8 @@ import {
   targetText,
 } from './playText';
 import PersonCircle from '../shared/PersonCircle';
-import { animate, usePlayPeople } from './playPeople';
+import { animate } from '../../lib/motion';
+import { usePlayPeople } from './playPeople';
 import PartsBar from './PartsBar';
 import { planGroups } from './planGroups';
 import PersonSheet from './PersonSheet';
@@ -121,8 +121,8 @@ export default function TimedPlayer() {
   // Nothing on this device to play (a link, a run already saved): the Log page.
   if (!play.run) return <Navigate to={LOG_PATH} replace />;
   if (play.run.status === 'review') {
-    // Ran to its end (not End): the finish, once, before the review.
-    return play.run.finished && !play.run.celebrated ? <Finish /> : <TimedReview />;
+    // Over, by itself or by End: the finish, and the numbers behind it (`celebrated`: they are open).
+    return play.run.celebrated ? <TimedReview /> : <TimedFinish />;
   }
   return <Playing />;
 }
@@ -177,8 +177,8 @@ function Playing() {
   // height of the stage, not the room left over, and there is always enough for one.
   const beside = usePhoneSideways() && !together;
   const heroRoom = useHeroRoom(heroRef, heroTakenRef, beside);
-  // Getting ready shows it too, for the step about to start (Nate, 2026-12-26); a rest is about resting.
-  const hero = (onStep || view.kind === SEGMENT.READY) && heroRoom >= HERO_MIN;
+  // Getting ready and resting show it too, for the step about to start (Nate, 2026-12-26 and 2026-12-30).
+  const hero = !!focusStep && heroRoom >= HERO_MIN;
   useLayoutEffect(() => {
     heroTakenRef.current = hero && !beside ? heroRoom + HERO_GAP : 0;
   }, [hero, heroRoom, beside]);
@@ -186,7 +186,7 @@ function Playing() {
   const lanesRef = useRef(null);
   const nextBarRef = useRef(null);
   const lastSeg = useRef(view.segIndex);
-  // The get-ready's big picture is already the first step's: nothing flies when that step starts.
+  // While getting ready or resting, the big picture is already the next step's: nothing flies when that step starts.
   const heroStays = useRef(false);
   const lastNextRect = useRef(null);
   const [sweeping, setSweeping] = useState(false);
@@ -226,7 +226,7 @@ function Playing() {
       });
       setSweeping(true);
     }
-    heroStays.current = hero && view.kind === SEGMENT.READY;
+    heroStays.current = hero && !onStep;
     lastNextRect.current = nextThumbRef.current?.getBoundingClientRect() ?? null;
   });
   useEffect(() => {
@@ -239,7 +239,7 @@ function Playing() {
   // is skipped however long the question sat open (Duet, Dec 13: a Plank ended 2s in came in as 0:05).
   // Cancel picks up where it was; a run already paused stays paused.
   //
-  // Ended before anything was done, there is nothing to review: every line read Skipped over "No sets to
+  // Ended before anything was done, there is nothing to finish: every line read Skipped over "No sets to
   // save" (Nate, 2.4 regression), so it just ends. Asked of the run as End would leave it.
   function askToEnd() {
     const wasPaused = view.paused;
@@ -247,7 +247,7 @@ function Playing() {
     const empty = nothingDone(end(run, Date.now()));
     const says = empty
       ? "You haven't done any of it yet, so there's nothing to save."
-      : 'Steps you did are kept for the review. Nothing is saved until you save it.';
+      : 'You’ll see what you did, and can save it or not.';
     openConfirm(says, empty ? putAwayRun : play.end, {
       title: `End ${run.routineName ?? 'this routine'}?`,
       confirmLabel: 'End',
@@ -271,7 +271,7 @@ function Playing() {
   const insteadOf = !together && onStep ? view.step?.insteadOf : null;
 
   function showVideo() {
-    setVideoFor({ name: focusStep.exerciseName, video: focusVideo, own: !focusRow?.isGlobal });
+    setVideoFor({ name: focusStep.exerciseName, video: focusVideo });
   }
 
   const progressLabel = `${[metaText(view), leftShortText(view)].filter(Boolean).join(', ')}. Show the whole routine.`;
@@ -299,7 +299,7 @@ function Playing() {
         </div>
         <div className="player-heading">
           <span className="player-routine-name">{run.routineName ?? 'Routine'}</span>
-          <StepCount text={metaText(view)} />
+          <StepCount text={metaText(view)} roomForTwo={saysThreeThings(view)} />
         </div>
         <div className="player-top-side player-top-side--end">
           <IconButton icon={IconMinimize} label="Minimize player" onClick={goBack} size={20} />
@@ -441,7 +441,6 @@ function Playing() {
         <ExerciseVideoSheet
           exerciseName={videoFor.name}
           video={videoFor.video}
-          ownExercise={videoFor.own}
           onClose={() => setVideoFor(null)}
         />
       )}
@@ -607,7 +606,7 @@ function Lanes({ view, tiles, focusStep, personOf, rowOf, lanesRef, locked, onOp
                   {!locked && <IconChevronRight size={14} />}
                 </span>
                 {other && <span className="player-lane-what">{other.exerciseName}</span>}
-                <span className="player-lane-value">{value}</span>
+                <LaneValue text={value} />
               </span>
               {other && (
                 <span className="player-lane-pic">
@@ -648,6 +647,18 @@ function Lanes({ view, tiles, focusStep, personOf, rowOf, lanesRef, locked, onOp
         })}
       </ul>
     </div>
+  );
+}
+
+// "40lb×12–15" may break after the × and nowhere else, so a narrow phone shows all of it on two lines.
+function LaneValue({ text }) {
+  const cut = /×.*–/.test(text) ? text.indexOf('×') + 1 : 0;
+  if (!cut) return <span className="player-lane-value">{text}</span>;
+  return (
+    <span className="player-lane-value player-lane-value--parts">
+      <span>{text.slice(0, cut)}</span>
+      <span>{text.slice(cut)}</span>
+    </span>
   );
 }
 
@@ -734,10 +745,7 @@ function planTarget(run, step, personId, exercise) {
   const rounds = run.steps
     .map((s, index) => ({ s, index }))
     .filter(({ s }) => step.round != null && s.round != null && s.baseIndex === step.baseIndex)
-    .map(({ index }) => {
-      const t = doingAt(run, index, personId).target;
-      return { targetWeight: t?.weight, targetReps: t?.reps, targetUnit: t?.unit };
-    });
+    .map(({ index }) => shownPlayTarget(doingAt(run, index, personId).target));
   if (rounds.length < 2 || rounds.every((t) => sameTarget(t, rounds[0]))) return targetText(step.targets?.[personId]);
   const { before, parts, after } = targetSetParts(rounds, exercise);
   return (
@@ -838,121 +846,6 @@ function PlanSheet({ view, run, personOf, rowOf, onClose }) {
   );
 }
 
-// Of several circuits their number says it: each has rounds of its own. Counted as on the routine's card
-// (timedSteps.js#isCircuit): a walk between two circuits said "Circuits 3".
-function finishedRounds(run) {
-  const circuit = run.steps.find((s) => s.circuit)?.circuit;
-  if (circuit?.count > 1) {
-    const counted = new Map(run.steps.filter((s) => s.circuit?.counted).map((s) => [s.circuit.index, s.circuit]));
-    const [only] = counted.values();
-    const exercisesOf = (index) => new Set(run.steps.filter((s) => s.circuit?.index === index).map((s) => s.baseIndex)).size;
-    const words = [...counted.values()].map((c) => loopWord(exercisesOf(c.index), c.sets));
-    const [supersets, circuits] = ['superset', 'circuit'].map((word) => words.filter((w) => w === word).length);
-    return { groups: counted.size > 1 ? [['Supersets', supersets], ['Circuits', circuits]].filter(([, n]) => n > 0) : [], rounds: counted.size === 1 && !only.sets ? only.rounds : 1 };
-  }
-  return { groups: [], rounds: circuit && !circuit.sets ? circuit.rounds : countsSetsIn(run) ? 1 : (run.rounds ?? 1) };
-}
-
-// The finish (~2s of motion, then it waits): the ring closes green, a check draws, dots burst in the
-// people's colours; who did it, the time, the exercises, the rounds; then the review.
-function Finish() {
-  const play = useTimedPlay();
-  const { run } = play;
-  const { people: household } = useAuth();
-  const personOf = usePlayPeople();
-  // Who did it HERE: someone following on their own phone has their own finish there (phase 6).
-  const people = (run.people ?? []).filter((p) => p.to == null && !p.away).map((p) => p.personId);
-  const together = people.length > 1;
-  const soloName = household?.find((p) => String(p.id) === String(people[0]))?.name;
-  const worked = Math.max(0, (run.endedAt ?? Date.now()) - run.startedAt - (run.pausedMs ?? 0));
-  // Exercises DONE, by anyone, each once whatever its rounds and steps, as the routine's card counts them.
-  // It counted every exercise in the routine, skipped ones too (Duet, Dec 11), then every step, so a
-  // pyramid of 7 exercises said 21.
-  const exercises = useMemo(
-    () => exercisesIn(run.people.flatMap((p) => doneLines(reviewLines(reviewRows(run, p.personId))))),
-    [run],
-  );
-  const { groups, rounds } = finishedRounds(run);
-  const name = run.routineName ?? 'Routine';
-  // Every step skipped: nothing to praise, so no check and no ticks either (Duet loop 6).
-  const nothingDone = exercises === 0;
-  const title =
-    nothingDone
-      ? 'Nothing logged this time'
-      : together
-        ? 'Nice work, everyone'
-        : `Nice work${soloName ? `, ${soloName}` : ''}`;
-  const sub = nothingDone ? name : together ? `${name}, finished together` : `${name} complete`;
-  const burst = useMemo(
-    () =>
-      Array.from({ length: 14 }, (_, i) => ({
-        angle: (i / 14) * 360,
-        color: personOf(people[i % Math.max(1, people.length)]).color,
-      })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
-
-  return (
-    <section className="player player-finish" aria-label="Routine finished">
-      {!nothingDone && (
-        <div className="finish-mark" aria-hidden="true">
-          <svg viewBox="0 0 120 120">
-            <circle className="finish-halo" cx="60" cy="60" r="56" />
-            <circle className="finish-ring" cx="60" cy="60" r="46" transform="rotate(-90 60 60)" />
-            <path className="finish-check" d="M40 61 L54 75 L81 47" />
-          </svg>
-          {burst.map((b, i) => (
-            <span key={i} className="finish-burst" style={{ '--angle': `${b.angle}deg`, background: b.color }} />
-          ))}
-        </div>
-      )}
-      <h2 className="finish-title">{title}</h2>
-      <p className="finish-sub">{sub}</p>
-      <dl className="finish-stats">
-        <div>
-          <dt>Time</dt>
-          <dd>{formatRestTime(Math.floor(worked / 1000))}</dd>
-        </div>
-        <div>
-          <dt>Exercises</dt>
-          <dd>{exercises}</dd>
-        </div>
-        {groups.map(([label, count]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{count}</dd>
-          </div>
-        ))}
-        {rounds > 1 && (
-          <div>
-            <dt>Rounds</dt>
-            <dd>{rounds}</dd>
-          </div>
-        )}
-      </dl>
-      <ul className="finish-people" aria-label="Who did it">
-        {people.map((id) => {
-          const person = personOf(id);
-          return (
-            <li key={id} aria-label={person.name}>
-              <PersonCircle personId={id} size={32} className="player-lane-avatar" />
-              {!nothingDone && (
-                <span className="finish-badge" aria-hidden="true">
-                  <IconCheck size={12} />
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <Button variant="primary" onClick={play.celebrated} className="finish-review">
-        Review and save
-      </Button>
-    </section>
-  );
-}
-
 // A transport control: an icon (or short text) over a caption, so each one says what it does.
 function PlayerControl({ icon: Icon, text, label, caption, onClick, disabled = false }) {
   return (
@@ -1008,11 +901,13 @@ function HoldToUnlock({ onUnlock }) {
 // The space BEFORE the middot is unbreakable too, so a wrap leaves the dot at the end of the first
 // line and the second never starts with one ("Warm-up / · Step 1 of 1", Duet, Dec 14).
 // With a circuit's name in front there are three phrases, too wide for a phone: the step is then a line of its own.
-function StepCount({ text }) {
+// `roomForTwo`: some step of this routine has the three, so the room for that line is always there.
+function StepCount({ text, roomForTwo }) {
   const parts = text.split(' · ');
-  if (parts.length < 3) return <span className="player-step-count">{phrasesKeptWhole(text)}</span>;
+  const className = `player-step-count${roomForTwo ? ' player-step-count--two' : ''}`;
+  if (parts.length < 3) return <span className={className}>{phrasesKeptWhole(text)}</span>;
   return (
-    <span className="player-step-count">
+    <span className={className}>
       {phrasesKeptWhole(parts.slice(0, -1).join(' · '))}
       <span className="player-step-dot"> · </span>
       <span className="player-step-own">{parts[parts.length - 1]}</span>

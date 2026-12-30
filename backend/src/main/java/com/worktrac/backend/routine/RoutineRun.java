@@ -70,11 +70,23 @@ public class RoutineRun {
     @Column(name = "plan_id", updatable = false)
     private Long planId;
 
+    // The program it was done in and its week, counting every time around (V235). As they were when it opened, and a
+    // soft reference, like the routine's. Null for a routine done on its own.
+    @Column(name = "program_id", updatable = false)
+    private Long programId;
+
+    @Column(name = "program_name", length = 200, updatable = false)
+    private String programName;
+
+    @Column(name = "program_week", updatable = false)
+    private Integer programWeek;
+
     protected RoutineRun() {
     }
 
     public RoutineRun(Long personId, String clientKey, Long routineId, String routineName, Instant startedAt,
-                      String groupKey, Long planId) {
+                      String groupKey, Long planId, RoutineRunRepository.ProgramOfRun program,
+                      Integer programWeek) {
         this.personId = personId;
         this.clientKey = clientKey;
         this.routineId = routineId;
@@ -82,6 +94,11 @@ public class RoutineRun {
         this.startedAt = startedAt;
         this.groupKey = groupKey;
         this.planId = planId;
+        if (program != null) {
+            this.programId = program.getProgramId();
+            this.programName = program.getProgramName();
+            this.programWeek = programWeek;
+        }
     }
 
     @PrePersist

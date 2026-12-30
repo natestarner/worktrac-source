@@ -34,12 +34,19 @@ Apple or approved but not live, when a different version is open, when the build
 is missing or too long. After filling in, it reads the page back and fails if anything is off, including a
 reviewer sign-in that is not required or not filled in.
 
+After uploading pictures it watches the page for five quiet minutes: with 2.5.0 a second copy of an iPad picture
+turned up minutes after the upload. Copies are taken out.
+
+Apple lists a new build some 15 to 40 minutes after the upload, so don't start a run before that.
+
 ## Submitting
 
 The run first compares the whole page with what was approved: the words, the build, every picture and its order,
 the reviewer's notes, and that the sign-in is filled in. It stops if anything differs, or if App Store Connect
 holds another submission. Then it does what fastlane's `deliver` does, through Apple's review submission API:
-opens a submission, adds the version, and submits it. A new version goes live by itself once Apple approves.
+opens a submission, adds the version, and submits it. Once Apple approves, the
+version waits for **Release this version** in App Store Connect (`release: hold`) or goes live by
+itself (`automatic`, the default, as every release so far). Both workflows ask, and submitting stops if the page says otherwise.
 
 If Apple refuses, the run fails, says why, and takes the version out of the submission again, so the page can
 be edited. Submit by hand then: https://appstoreconnect.apple.com also opens in a phone's browser. It can't cancel

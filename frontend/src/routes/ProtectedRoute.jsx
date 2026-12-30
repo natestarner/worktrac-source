@@ -4,6 +4,9 @@ import { useAppState } from '../context/AppStateContext';
 import AppShellSkeleton from '../components/shared/AppShellSkeleton';
 import CriticalErrorFallback from '../components/shared/CriticalErrorFallback';
 import { rememberAfterSignIn } from '../lib/afterSignIn';
+import { pendingSignUp } from '../lib/pendingSignUp';
+import { usedSignInMethods } from '../lib/lastSignInMethod';
+import { useHeldDuringAnyTap } from '../hooks/useHeldDuringTap';
 
 export default function ProtectedRoute() {
   const { status, bootStalled } = useAuth();
@@ -19,7 +22,11 @@ export default function ProtectedRoute() {
   // hydrated, so with a plain boolean the very first render after `status` flipped to
   // 'authenticated' still read `true`, this gate let <Outlet/> through a frame early, and AppShell
   // rendered with no active person yet -- which was a literally empty #root.
-  if (status === 'loading' || (status === 'authenticated' && !hydrated)) {
+  const waiting = status === 'loading' || (status === 'authenticated' && !hydrated);
+  // ...and until a tap in progress is over. The skeleton's tabs are replaced by the app's own, so a tab pressed
+  // before the swap and let go after it was no longer the tab being clicked, and the tap did nothing.
+  const heldForATap = useHeldDuringAnyTap(waiting);
+  if (waiting || heldForATap) {
     // ...unless boot has been trying and failing to reach the server for long enough that a
     // skeleton is no longer an honest description of what is happening. There is nothing cached to
     // show in this state (it is reached only when there is no auth snapshot), so the honest
@@ -40,8 +47,13 @@ export default function ProtectedRoute() {
   if (status !== 'authenticated') {
     // An invitation to follow a family routine opened signed out comes back here after signing in.
     // Anything else is ignored by rememberAfterSignIn (it accepts two exact shapes only).
-    rememberAfterSignIn(location.pathname + location.search);
-    return <Navigate to="/login" replace />;
+    const followingLink = rememberAfterSignIn(location.pathname + location.search);
+    // The app was closed while they fetched the code from their mail: back to where the code goes.
+    if (!followingLink && pendingSignUp()) return <Navigate to="/confirm-email" replace />;
+    // A device nobody has signed in on gets the welcome. Anyone on their way somewhere, and any device
+    // that has signed in before, gets Sign in, as always.
+    const firstTimeHere = !followingLink && usedSignInMethods().length === 0;
+    return <Navigate to={firstTimeHere ? '/welcome' : '/login'} replace />;
   }
   return <Outlet />;
 }

@@ -10,19 +10,20 @@ import { useAuth } from '../../context/AuthContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useExercises } from '../../hooks/useExercises';
 import { useRoutines } from '../../hooks/useRoutines';
+import { routinesAnswer } from '../../test/mockRoutines';
 import { useRoutineStart } from './useRoutineStart';
 import { useOpenBuilder } from './useOpenBuilder';
-import { removeRoutine } from '../../api/routines';
+import { removeRoutine, updateRoutine } from '../../api/routines';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
-vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
+vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn(), refreshRoutineLists: vi.fn(() => Promise.resolve()) }));
 vi.mock('./useRoutineStart', () => ({ useRoutineStart: vi.fn() }));
 const ui = vi.hoisted(() => ({ showToast: vi.fn(), openConfirm: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: () => ui }));
-vi.mock('../../api/routines', async (importOriginal) => ({ ...(await importOriginal()), removeRoutine: vi.fn() }));
+vi.mock('../../api/routines', async (importOriginal) => ({ ...(await importOriginal()), removeRoutine: vi.fn(), updateRoutine: vi.fn() }));
 vi.mock('./ShareSheet', () => ({ default: ({ routine }) => <p>{`Sharing ${routine.name}`}</p> }));
 vi.mock('./useOpenBuilder', () => ({ useOpenBuilder: vi.fn() }));
 let mockTimedPlay = null;
@@ -86,7 +87,7 @@ describe('RoutinePage', () => {
     useAuth.mockReturnValue({ account: { earlyAccess: ['family_routines'] }, people: [{ id: 7, name: 'Nate' }] });
     useAccountAccess.mockReturnValue({ canWritePerson: () => true });
     useExercises.mockReturnValue({ exercises: [] });
-    useRoutines.mockReturnValue({ routines: [strongman, circuit], loading: false, isFetching: false, updatedAt: 1 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [strongman, circuit], loading: false, isFetching: false, updatedAt: 1 }));
     useRoutineStart.mockReturnValue({ startRoutine, whoSheet: null });
     useOpenBuilder.mockReturnValue({ openBuilder });
   });
@@ -116,7 +117,7 @@ describe('RoutinePage', () => {
     [undefined, 'Share'],
     ['abc123defg', 'Share link'],
   ])('opens the share sheet (link: %s) from "%s"', (shareCode, name) => {
-    useRoutines.mockReturnValue({ routines: [{ ...strongman, canShare: true, shareCode }], loading: false, isFetching: false, updatedAt: 1 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...strongman, canShare: true, shareCode }], loading: false, isFetching: false, updatedAt: 1 }));
     renderPage(7);
     fireEvent.click(screen.getByRole('button', { name }));
     expect(screen.getByText('Sharing Strongman Odds')).toBeInTheDocument();
@@ -124,9 +125,56 @@ describe('RoutinePage', () => {
 
   it('greys Share out offline, as the menu does', () => {
     onlineManager.setOnline(false);
-    useRoutines.mockReturnValue({ routines: [{ ...strongman, canShare: true }], loading: false, isFetching: false, updatedAt: 1 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...strongman, canShare: true }], loading: false, isFetching: false, updatedAt: 1 }));
     renderPage(7);
     expect(screen.getByRole('button', { name: 'Share' })).toBeDisabled();
+  });
+
+  // Nate, 2026-12-29 ("This feels great"): one line right after adding, and nowhere else.
+  describe('right after adding one', () => {
+    const household = { account: { earlyAccess: ['family_routines'] }, people: [{ id: 7, name: 'Nate' }, { id: 8, name: 'Max' }] };
+    const added = (routine = {}, state = { justAdded: true }) => {
+      useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...strongman, ...routine }], loading: false, isFetching: false, updatedAt: 1 }));
+      return renderPage(7, state);
+    };
+    beforeEach(() => useAuth.mockReturnValue(household));
+
+    it('offers to share it with the family in one tap, and to undo that', async () => {
+      const { unmount } = added();
+      expect(screen.getByText('Doing it together?')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Share with family' }));
+      await waitFor(() => expect(updateRoutine).toHaveBeenCalledTimes(1));
+      const [personId, routineId, request] = updateRoutine.mock.calls[0];
+      expect([personId, routineId, request.family, request.name]).toEqual([7, 7, true, 'Strongman Odds']);
+      // The same steps, by their ids: only who has it changes.
+      expect(request.exercises.map((e) => e.id)).toEqual([71, 72, 73, 74, 75]);
+      unmount();
+
+      added({ family: true });
+      expect(screen.getByText('On everyone’s list')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(updateRoutine).toHaveBeenCalledTimes(2));
+      expect(updateRoutine.mock.calls[1][2].family).toBe(false);
+    });
+
+    it('says "group" on a Pro account', () => {
+      useAuth.mockReturnValue({ ...household, account: { ...household.account, vocab: { group: 'group' } } });
+      added();
+      expect(screen.getByRole('button', { name: 'Share with group' })).toBeInTheDocument();
+    });
+
+    it.each([
+      ['opened any other way', {}, null, household],
+      ['somebody else manages it', { editable: false }, undefined, household],
+      ['on your own', {}, undefined, { ...household, people: [{ id: 7, name: 'Nate' }] }],
+      ['clients can’t see each other', {}, undefined, { ...household, account: { ...household.account, membersSeeEveryone: false } }],
+      ['family routines aren’t on', {}, undefined, { ...household, account: {} }],
+    ])('is not there when %s', (_, routine, state, auth) => {
+      useAuth.mockReturnValue(auth);
+      added(routine, state);
+      expect(screen.getByRole('heading', { name: 'Strongman Odds' })).toBeInTheDocument();
+      expect(screen.queryByText('Doing it together?')).toBeNull();
+    });
   });
 
   it('shows the first four exercises in the strip, as initials where there is no drawing', () => {
@@ -147,7 +195,7 @@ describe('RoutinePage', () => {
 
   it('says every tag, then whose it is, above the name', () => {
     const routine = { ...strongman, tags: ['Hotel', 'Grip', 'HIIT'], family: true, sourceName: 'Huddle', managedByName: 'Nate', shareCode: 'abc' };
-    useRoutines.mockReturnValue({ routines: [routine], loading: false, isFetching: false, updatedAt: 1 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [routine], loading: false, isFetching: false, updatedAt: 1 }));
     const { container } = renderPage(7);
     expect([...container.querySelectorAll('.type-line > span')].map((el) => el.textContent)).toEqual([
       'HIIT', 'Grip', 'Hotel', 'Family', 'From Huddle', 'Managed by Nate', 'Shared',
@@ -177,7 +225,7 @@ describe('RoutinePage', () => {
         pose,
       ],
     };
-    useRoutines.mockReturnValue({ routines: [planned], loading: false, isFetching: false, updatedAt: 1 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [planned], loading: false, isFetching: false, updatedAt: 1 }));
     const { container } = renderPage(9);
     const workout = screen.getByRole('group', { name: 'Superset' });
     expect(workout).toHaveTextContent('Rest between rounds1:00');
@@ -199,7 +247,7 @@ describe('RoutinePage', () => {
       ],
       exercises: full.slice(0, 4).map((step, i) => ({ ...step, circuitId: [1, 1, 2, 3][i] })),
     };
-    useRoutines.mockReturnValue({ routines: [routine], loading: false, isFetching: false, updatedAt: 1 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [routine], loading: false, isFetching: false, updatedAt: 1 }));
     const { container } = renderPage(9);
     expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Superset', 'Workout']);
     const [box, list] = container.querySelectorAll('.routine-list');
@@ -213,7 +261,7 @@ describe('RoutinePage', () => {
 
   // Nate, 2026-12-28: timed and self-paced match.
   it('heads the warm-up and cool-down of a self-paced routine, with no rounds from when it was timed', () => {
-    useRoutines.mockReturnValue({ routines: [{ ...circuit, routineType: 'standard' }], loading: false, isFetching: false, updatedAt: 1 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...circuit, routineType: 'standard' }], loading: false, isFetching: false, updatedAt: 1 }));
     renderPage(9);
     expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Warm-up', 'Workout', 'Cool-down']);
     expect(screen.getByRole('region', { name: 'Steps' })).not.toHaveTextContent('3 rounds');
@@ -222,7 +270,7 @@ describe('RoutinePage', () => {
   it("says a self-paced routine's targets", () => {
     const [sled, ...others] = strongman.exercises;
     const planned = { ...strongman, exercises: [{ ...sled, targetSetCount: 3, targetReps: 12 }, ...others] };
-    useRoutines.mockReturnValue({ routines: [planned], loading: false, isFetching: false, updatedAt: 1 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [planned], loading: false, isFetching: false, updatedAt: 1 }));
     renderPage(7);
     expect(screen.getByRole('region', { name: 'Steps' })).toHaveTextContent('3 sets · 12 reps');
   });
@@ -230,7 +278,7 @@ describe('RoutinePage', () => {
   it('starts the routine and opens it in the builder', () => {
     renderPage(7);
     fireEvent.click(screen.getByRole('button', { name: 'Start Strongman Odds' }));
-    expect(startRoutine).toHaveBeenCalledWith(strongman);
+    expect(startRoutine).toHaveBeenCalledWith(strongman, null);
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(openBuilder).toHaveBeenCalledWith(7);
   });
@@ -243,12 +291,12 @@ describe('RoutinePage', () => {
   });
 
   it('offers no Edit on a family routine someone else manages, and Your targets only when timed', () => {
-    useRoutines.mockReturnValue({
+    useRoutines.mockReturnValue(routinesAnswer({
       routines: [{ ...circuit, family: true, editable: false, managedByName: 'Sam', managedByYou: false }],
       loading: false,
       isFetching: false,
       updatedAt: 1,
-    });
+    }));
     renderPage(9);
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Your targets' })).toBeInTheDocument();
@@ -280,7 +328,7 @@ describe('RoutinePage', () => {
     const account = { earlyAccess: ['family_routines'], membersSeeEveryone: false, vocab: { member: 'client', group: 'group' } };
     const people = [{ id: 7, name: 'Nate' }, { id: 8, name: 'Sam' }];
     const family = { ...strongman, family: true };
-    useRoutines.mockReturnValue({ routines: [family], loading: false, isFetching: false, updatedAt: 1 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [family], loading: false, isFetching: false, updatedAt: 1 }));
     useAuth.mockReturnValue({ account, people });
     const first = renderPage(family.id);
     expect(screen.getByText(/Starts for one person at a time while/)).toHaveTextContent('Client privacy is Private.');
@@ -300,7 +348,7 @@ describe('RoutinePage', () => {
 
   // Nate, 2026-12-28: Delete was only in the card's ⋯ on the list.
   describe('the ⋯ menu, with Delete', () => {
-    const list = (routine) => ({ routines: [routine], loading: false, isFetching: false, updatedAt: 1, refetch: vi.fn() });
+    const list = (routine) => routinesAnswer({ routines: [routine], loading: false, isFetching: false, updatedAt: 1, refetch: vi.fn() });
     const openMenu = (name) => {
       fireEvent.click(screen.getByRole('button', { name: `More: ${name}` }));
       return within(screen.getByRole('group', { name: `Options for ${name}` }));
@@ -385,7 +433,7 @@ describe('RoutinePage', () => {
   });
 
   it('says routines need a connection on a device that never held them', () => {
-    useRoutines.mockReturnValue({ routines: [], loading: false, unavailable: true, isFetching: false, updatedAt: 0 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [], loading: false, unavailable: true, isFetching: false, updatedAt: 0 }));
     renderPage(7);
     expect(screen.getByText('Routines need a connection the first time.')).toBeInTheDocument();
     expect(screen.queryByText("This routine isn't in your list.")).toBeNull();
@@ -399,7 +447,7 @@ describe('RoutinePage', () => {
       id: 11,
       exercises: [{ ...circuit.exercises[2], note: 'Elbows at 45 degrees.\nFull lockout at the top.' }],
     };
-    useRoutines.mockReturnValue({ routines: [noted], loading: false, isFetching: false, updatedAt: 1 });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [noted], loading: false, isFetching: false, updatedAt: 1 }));
     const { container } = renderPage(11);
 
     const note = container.querySelector('.routine-page-step-note');

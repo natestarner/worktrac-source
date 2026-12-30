@@ -23,7 +23,10 @@ import { SIGNING_IN_ESCAPE_MS, SIGNING_IN_SLOW_MS } from './useSigningIn';
 //
 // Portalled to <body> so no ancestor (a transform, an overflow clip) can shrink or hide it. It
 // still unmounts with its owner. Its only state is two display timers, both cleared on unmount.
-export default function SigningInOverlay({ label, onAbandon }) {
+//
+// `quiet`: creating an account. The page stays in sight, its button saying what is happening, and this only keeps taps
+// off it until the wait is a long one, when it shows as it does everywhere else. The three ways out are the same.
+export default function SigningInOverlay({ label, onAbandon, quiet = false }) {
   const [slow, setSlow] = useState(false);
   const [stuck, setStuck] = useState(false);
 
@@ -37,7 +40,7 @@ export default function SigningInOverlay({ label, onAbandon }) {
   }, []);
 
   return createPortal(
-    <div className="signing-in-overlay" data-testid="signing-in-overlay">
+    <div className={`signing-in-overlay${quiet && !slow ? ' signing-in-overlay--quiet' : ' signing-in-overlay--shown'}`} data-testid="signing-in-overlay">
       <HuddleMark size={88} className="signing-in-overlay__mark" />
       <div role="status" aria-live="polite" className="signing-in-overlay__text">
         <p className="signing-in-overlay__label">{label}</p>

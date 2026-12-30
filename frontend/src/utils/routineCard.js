@@ -1,7 +1,7 @@
 // The words and order of a routine card (the routines list hand-off, phase 1; Duet's loop 1, Dec 20,
 // 2026). Pure, so the Routines list, the Log page's "Start a routine" and the routine page all say
 // the same thing about a routine.
-import { groupsOf, isTimedRoutine, joinLoose, roundsLabel, routineTotalLines } from './timedSteps';
+import { COOLDOWN, WARMUP, groupsOf, isTimedRoutine, joinLoose, roundsLabel, routineTotalLines } from './timedSteps';
 import { localeFormat } from './datetime';
 import { EQUIPMENT, exerciseEquipment } from './exerciseEquipment';
 import { routineTags } from './workoutType';
@@ -15,7 +15,7 @@ export function exerciseCount(routine) {
 // Read as self-paced where its type is missing (a cache from before there were two).
 const unclocked = (routine) => ({ ...routine, timed: false });
 
-function exercisesText(n) {
+export function exercisesText(n) {
   return n === 1 ? '1 exercise' : `${n} exercises`;
 }
 
@@ -70,9 +70,15 @@ function localDay(date) {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// When it was last done, in a few words: "Mon" within the week, "Dec 3" this year, "Dec 3, 2025"
+// When it was last done, as it reads after a count: "yesterday", "last Mon", "last Dec 3".
+export function lastWhen(lastDoneAt, now = new Date()) {
+  const days = Math.round((localDay(now) - localDay(new Date(lastDoneAt))) / DAY_MS);
+  return days === 1 ? 'yesterday' : `last ${lastDoneWhen(lastDoneAt, now)}`;
+}
+
+// The day alone, in a few words: "Mon" within the week, "Dec 3" this year, "Dec 3, 2025"
 // before it. Today is said by the caller ("Done today").
-export function lastDoneWhen(lastDoneAt, now = new Date()) {
+function lastDoneWhen(lastDoneAt, now = new Date()) {
   const then = new Date(lastDoneAt);
   const days = Math.round((localDay(now) - localDay(then)) / DAY_MS);
   if (days >= 1 && days <= 6) return localeFormat(then, { weekday: 'short' });
@@ -80,17 +86,18 @@ export function lastDoneWhen(lastDoneAt, now = new Date()) {
   return localeFormat(then, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-// The card's last line: { text, today }. "Not done yet"; "Done today" (shown green); "Done 12 times ·
-// last Mon"; "Done once · last Dec 3, 2025" once it is over a year back. A count with no date (an
+// The card's last line: { text, today }. "Not done yet"; "Done today" (shown green), or "Started today" when it was
+// stopped early (`startedOnly`, routineTrends.js#onlyStartedToday); "Done 12 times ·
+// last Mon"; "Done once · yesterday"; "Done once · last Dec 3, 2025" once it is over a year back. A count with no date (an
 // older server) is just the count.
-export function lastDoneLine(routine, now = new Date()) {
+export function lastDoneLine(routine, now = new Date(), startedOnly = false) {
   const times = Number(routine?.timesDone) || 0;
   if (times <= 0 || !routine?.lastDoneAt) {
     return { text: times > 0 ? timesText(times) : 'Not done yet', today: false };
   }
-  if (localDay(new Date(routine.lastDoneAt)) === localDay(now)) return { text: 'Done today', today: true };
+  if (localDay(new Date(routine.lastDoneAt)) === localDay(now)) return startedOnly ? { text: 'Started today', today: false } : { text: 'Done today', today: true };
   // "last Thu" / "last Dec 3, 2025" never splits at 320px, like the numbers (Duet, round 2).
-  const last = `last ${lastDoneWhen(routine.lastDoneAt, now)}`.replace(/ /g, '\u00a0');
+  const last = lastWhen(routine.lastDoneAt, now).replace(/ /g, '\u00a0');
   return { text: `${keepNumbersWithWords(timesText(times))} · ${last}`, today: false };
 }
 
@@ -101,11 +108,11 @@ function timesText(n) {
 // The drawings row: every exercise in play order, once each, in the groups its page boxes them in (warm-up,
 // workout, cool-down, and each circuit or superset) so the card can leave a gap between them. A group carries
 // `repeats` (its rounds) when it goes around, for the orange "×3" line; one exercise's own sets don't, as in the
-// lists (Nate, 2026-12-28). A self-paced routine has no sections.
+// lists (Nate, 2026-12-28). A self-paced routine's own rounds aren't played, so its Workout is a plain list.
 export function drawingGroups(routine) {
   const seen = new Set();
   const timed = isTimedRoutine(routine);
-  const groups = groupsOf(timed ? routine : unclocked(routine)).map((g) => ({ ...g, loose: g.loose || (!timed && !g.circuit) }));
+  const groups = groupsOf(timed ? routine : unclocked(routine)).map((g) => ({ ...g, loose: g.loose || (!timed && !g.circuit && g.key !== WARMUP && g.key !== COOLDOWN) }));
   return joinLoose(groups, (list, { steps }) => ({ ...list, steps: [...list.steps, ...steps] }))
     .map(({ key, steps, rounds, loose }) => ({
       key,

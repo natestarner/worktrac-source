@@ -7,6 +7,7 @@ import {
   signInWithProvider,
 } from '../../lib/native';
 import { SIGN_IN_METHOD_NAMES as LABELS } from '../../lib/lastSignInMethod';
+import { IconMail } from '../shared/icons';
 
 /**
  * One button per provider this environment offers ("Continue with Apple", ...). Calls
@@ -34,12 +35,15 @@ import { SIGN_IN_METHOD_NAMES as LABELS } from '../../lib/lastSignInMethod';
  * constrain what may be drawn on Sign in with Apple, and on the web Google's button is Google's own
  * iframe, which nothing of ours can go inside or over without covering it.
  *
+ * `onEmail` (the welcome screen only) adds "Continue with email" as the last of the set, drawn as one of
+ * them. It is the one button here with nothing to load, so it is there when no provider is.
+ *
  * `describe` (Profile only) returns what to say about a provider beside its button. On a wide screen
  * each provider is then a row, words left and button right; on a phone the words are hidden and the
  * buttons stack as everywhere else (index.css, .provider-button-slot--described).
  */
 export default function ProviderButtons({
-  onToken, onError, disabled = false, only, verb = 'Continue with', size = 'default', lastUsed = null, describe,
+  onToken, onError, disabled = false, only, verb = 'Continue with', size = 'default', lastUsed = null, describe, onEmail,
 }) {
   const providers = useMemo(() => {
     const all = availableSignInProviders();
@@ -47,7 +51,7 @@ export default function ProviderButtons({
   }, [only]);
   const [unavailable, setUnavailable] = useState([]);
 
-  if (providers.length === 0) return null;
+  if (providers.length === 0 && !onEmail) return null;
 
   // On the web Google draws its own button (a 44px pill, at most 400px wide) and nothing of ours
   // can resize it, so the Apple button beside it takes the same box: one matched pair, the way
@@ -94,6 +98,18 @@ export default function ProviderButtons({
             </div>
           );
         })}
+      {onEmail && (
+        <button
+          type="button"
+          onClick={onEmail}
+          disabled={disabled}
+          className={matchGoogle ? 'pressable' : 'btn btn-lg btn-full pressable'}
+          style={matchGoogle ? { ...baseStyle, ...googleBox, ...neutralColors, ...pill } : { ...neutralColors, ...pill }}
+        >
+          <IconMail size={matchGoogle ? 18 : 20} />
+          <span>Continue with email</span>
+        </button>
+      )}
     </div>
   );
 }

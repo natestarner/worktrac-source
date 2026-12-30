@@ -21,6 +21,8 @@ public record TargetSet(
         @DecimalMin(value = "0", message = "must be 0 or greater")
         @DecimalMax(value = WeightLimits.MAX, message = WeightLimits.MESSAGE) BigDecimal targetWeight,
         @Min(value = 1, message = "must be 1 or greater") Integer targetReps,
+        // The top of a rep range (V221): null is a build from before them, 0 no range (TargetValues).
+        @Min(value = 0, message = "must be 0 or more") Integer targetRepsMax,
         @Pattern(regexp = "lb|kg", message = "must be lb or kg") String targetUnit) {
 
     /** More than any routine repeats (Routine rounds stop at 10); a bound, not a rule. */
@@ -28,10 +30,10 @@ public record TargetSet(
     static final String MAX_MESSAGE = "cannot hold more than 20 sets";
 
     static TargetSet from(TargetValues values) {
-        return new TargetSet(values.weight(), values.reps(), values.unit());
+        return new TargetSet(values.weight(), values.reps(), values.repsMax(), values.unit());
     }
 
     TargetValues values() {
-        return TargetValues.of(targetWeight, targetReps, targetUnit);
+        return TargetValues.of(targetWeight, targetReps, targetRepsMax, targetUnit);
     }
 }

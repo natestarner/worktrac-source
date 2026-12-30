@@ -122,7 +122,9 @@ struct SetView: View {
     }
 
     private var undoable: WatchSet? { workout.undoableNow(person.id, now: now) }
-    private var hasStatus: Bool { rest != nil || undoable != nil }
+    /// Never done, and no target: the weight is asked for before anything is logged (WatchWorkout.draft).
+    private var asksWeight: Bool { numbers.needsWeight }
+    private var hasStatus: Bool { rest != nil || undoable != nil || asksWeight }
 
     private var status: some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -134,8 +136,11 @@ struct SetView: View {
                 Text(isUp ? "+\(Say.clock(seconds - Int(rest.target)))" : "of \(Say.clock(Int(rest.target)))")
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(Color.muted)
-            } else {
+            } else if undoable != nil {
                 Text("Set \(workout.setNumber(person.id) - 1) logged").font(.footnote).foregroundStyle(Color.muted)
+            } else {
+                // The iPhone's own words, under its Log set. Here the line under the name is the one there is.
+                Text("Enter 0 for bodyweight").font(.footnote).foregroundStyle(Color.muted)
             }
             Spacer(minLength: 0)
             if undoable != nil {
@@ -161,13 +166,16 @@ struct SetView: View {
             chosen: Binding(get: { nav.chosen?.spot == spot ? nav.chosen?.field : nil }, set: { nav.chosen = $0.map { .init(spot: spot, field: $0) } }),
             step: step, person: person, unit: workout.plan?.unit ?? "lb", type: { nav.path.append(.pad($0, of: nil)) },
             // Never done before: the weight is the one to set.
-            startsAtWeight: !step.bodyweight && !step.hold && numbers.weight == 0)
+            startsAtWeight: asksWeight || (!step.bodyweight && !step.hold && numbers.weight == 0))
     }
 
     private var logButton: some View {
         Button(action: log) {
             if justLogged {
                 Label("Logged", systemImage: "checkmark").labelStyle(Tight())
+            } else if asksWeight {
+                // As the iPhone's Log set reads until there is a weight to log.
+                Text("Enter a weight")
             } else if let of = workout.goal(person.id) {
                 let set = workout.setNumber(person.id)
                 ViewThatFits(in: .horizontal) {
@@ -179,8 +187,9 @@ struct SetView: View {
                 Text("Log set \(workout.setNumber(person.id))")
             }
         }
-        .buttonStyle(Pill(primary: !workout.isDone(person.id)))
-        .doubleTap(!workout.isDone(person.id))
+        .buttonStyle(Pill(primary: !workout.isDone(person.id) && !asksWeight))
+        .doubleTap(!workout.isDone(person.id) && !asksWeight)
+        .disabled(asksWeight)
     }
 
     private var on: (title: String, act: () -> Void)? {
@@ -207,6 +216,7 @@ struct SetView: View {
     private func log() {
         guard !justLogged else { return } // two taps on one set
         let set = numbers
+        guard !set.needsWeight else { return } // never a number that isn't on screen
         WKInterfaceDevice.current().play(.success)
         justLogged = true
         nav.typed = nil
@@ -360,8 +370,9 @@ struct PadView: View {
         .padding(.bottom, Fit.bottom - 4)
         .ignoresSafeArea(edges: .bottom)
         .navigationBarTitleDisplayMode(.inline)
-        // Moved on from the iPhone: the number was for the exercise before.
-        .onChange(of: phone.workout.spot(person.id)) { nav.back() }
+        // Moved on from the iPhone: the number was for the exercise before. Not when it is for a set of a line of
+        // the workout's list, which isn't the exercise they are on.
+        .onChange(of: phone.workout.spot(person.id)) { if nav.line == nil { nav.back() } }
     }
 
     private var unit: String {
@@ -450,7 +461,7 @@ struct DimmedSet: View {
     }
 
     var body: some View {
-        let set = Say.set(weight: draft.weight, reps: draft.reps, seconds: step.hold ? draft.seconds : nil)
+        let set = draft.said(hold: step.hold)
         if let rest = rest, !rest.isUp(now) {
             if seldom {
                 DimmedCard(title: step.name, number: Date(timeIntervalSince1970: rest.upAt / 1000).formatted(date: .omitted, time: .shortened),

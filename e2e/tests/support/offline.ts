@@ -164,6 +164,35 @@ export function recoveryPrompt(page: Page) {
   return page.getByText('Signal’s back', { exact: true });
 }
 
+// Waits until exactly `count` queued writes are on the device, each in a record of its own
+// (frontend/src/lib/outboxPersistence.js). Saving is asynchronous, so this, not the banner, is what says a
+// reload, or the next page, will find them.
+export async function waitForOutboxPersist(page: Page, count: number) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            new Promise<number>((resolve) => {
+              const open = indexedDB.open('keyval-store');
+              open.onerror = () => resolve(-1);
+              open.onsuccess = () => {
+                try {
+                  const keys = open.result.transaction('keyval', 'readonly').objectStore('keyval').getAllKeys();
+                  keys.onsuccess = () =>
+                    resolve(keys.result.filter((key) => String(key).startsWith('worktrac-write:')).length);
+                  keys.onerror = () => resolve(-1);
+                } catch {
+                  resolve(-1);
+                }
+              };
+            }),
+        ),
+      { timeout: 15000 },
+    )
+    .toBe(count);
+}
+
 export function outboxCountText(page: Page, n: number) {
   // By its name: the bar shows only "1 waiting".
   return page.getByRole('button', { name: n === 1 ? '1 change waiting to sync' : `${n} changes waiting to sync`, exact: true });
@@ -207,28 +236,34 @@ export async function waitForOutboxDrain(page: Page, timeout = 15000) {
   // the same turn the banner's count drops to zero, so a tracker started afterwards can miss the
   // very request this helper exists to wait for.
   const api = writesOf.get(page) ?? trackApiRequests(page);
+  // Every call waits out one quiet window of its own, for a write sent just after it starts.
+  const startedAt = Date.now();
   try {
     // The banner's count button only, never page text: the Help page's offline section quotes "3
     // changes waiting to sync" as an example and Contact Us lists "Changes waiting to sync" in its
     // diagnostics, so a page-wide match on a spec that ends on either screen waited on prose that
     // never hides (the onboarding tour's hard-offline mode, ~1 run in 6).
-    await expect(anyChangesWaiting(page)).toBeHidden({ timeout });
-    await expect(savingRow(page)).toBeHidden({ timeout });
-    await expect
-      .poll(() => api.quietForMs(), {
-        timeout,
-        message: 'API traffic never went quiet -- a durable write is probably still in flight',
-      })
-      .toBeGreaterThanOrEqual(API_QUIET_MS);
+    // Looked at again once quiet: the banner says nothing about a first write on its first try, and one that
+    // fails is quiet while it waits to retry. Only then is it, and everything behind it, counted.
+    do {
+      await expect(anyChangesWaiting(page)).toBeHidden({ timeout });
+      await expect(savingRow(page)).toBeHidden({ timeout });
+      await expect
+        .poll(() => Math.min(api.quietForMs(), Date.now() - startedAt), {
+          timeout,
+          message: 'API traffic never went quiet -- a durable write is probably still in flight',
+        })
+        .toBeGreaterThanOrEqual(API_QUIET_MS);
+    } while (await anyChangesWaiting(page).isVisible());
   } finally {
     if (!writesOf.has(page)) api.stop();
   }
 }
 
-// For a spec that reads the server straight after a tap: call it before the first tap. A write already on the
-// wire when waitForOutboxDrain starts is one it never saw begin, so an answer slower than the quiet window
-// passed for "drained" and the server was read too early (saved-numbers.spec.ts, five times in one lower run,
-// 2026-12-27). Watched from the start, no write is missed.
+// Called as a page signs up or in (auth.ts), so before its first tap. A write already on the wire when
+// waitForOutboxDrain starts is one it never saw begin, so an answer slower than the quiet window passed for
+// "drained" and the server was read too early (saved-numbers.spec.ts, five times in one lower run, 2026-12-27; a
+// slow delete, 2026-12-29). Watched from the start, no write is missed.
 const writesOf = new WeakMap<Page, ReturnType<typeof trackApiRequests>>();
 
 export function watchWrites(page: Page) {
@@ -247,32 +282,34 @@ export function watchWrites(page: Page) {
 //     suite's wall-clock, which in turn made the known load-dependent Vite death far likelier
 //     (two runs in a row died mid-suite; see .claude/rules/e2e-tests.md).
 function trackApiRequests(page: Page) {
-  let inFlight = 0;
-  // Seeded to now, not 0, so every call pays one quiet window before passing. That floor is what
-  // makes the check meaningful when a write is dispatched just after this tracker attaches.
+  const inFlight = new Set<Request>();
   let lastActivity = Date.now();
   const isApi = (request: Request) =>
     API_ONLY.test(request.url()) && request.method() !== 'GET' && request.method() !== 'HEAD';
   const onRequest = (request: Request) => {
+    // A page being left (a reload, a sign-out) takes its requests with it, and one a test holds or slows then
+    // never finishes and never fails. The next page sends its own.
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+      inFlight.clear();
+      lastActivity = Date.now();
+    }
     if (!isApi(request)) return;
-    inFlight += 1;
+    inFlight.add(request);
     lastActivity = Date.now();
   };
   // Both terminal events, so an aborted request (every lie-fi and hard-offline attempt) releases
   // its slot instead of pinning the counter above zero until the timeout.
   const onDone = (request: Request) => {
     if (!isApi(request)) return;
-    inFlight = Math.max(0, inFlight - 1);
+    inFlight.delete(request);
     lastActivity = Date.now();
   };
   page.on('request', onRequest);
   page.on('requestfinished', onDone);
   page.on('requestfailed', onDone);
   return {
-    // 0 while anything is outstanding, otherwise how long the backend has been silent. Clamped at
-    // zero rather than allowed to go negative for a request that was already in flight when this
-    // tracker attached and whose 'request' event we therefore never saw.
-    quietForMs: () => (inFlight > 0 ? 0 : Date.now() - lastActivity),
+    // 0 while anything is outstanding, otherwise how long the backend has been silent.
+    quietForMs: () => (inFlight.size > 0 ? 0 : Date.now() - lastActivity),
     stop: () => {
       page.off('request', onRequest);
       page.off('requestfinished', onDone);

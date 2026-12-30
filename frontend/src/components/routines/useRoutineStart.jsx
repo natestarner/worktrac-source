@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { nextWorkoutAs } from '../../lib/programEntries';
 import { queryClient } from '../../lib/queryClient';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
@@ -11,13 +12,14 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
+import { canShareWithFamily } from '../../utils/familyRoutines';
 import { stepAsDone, writtenStep } from '../../utils/stepAlternatives';
 import { isTimedRoutine, needsTime } from '../../utils/timedSteps';
 import { useExerciseScreen } from '../log/useExerciseScreen';
 import { LOG_PATH, exercisePath } from '../log/searchRoute';
 import { asksWhoIsDoingIt } from './asksWho';
 import WhoIsDoingThisSheet from './WhoIsDoingThisSheet';
-import { buildPlaySteps } from '../timed/playSteps';
+import { buildPlaySteps, routinesDoing } from '../timed/playSteps';
 
 // The ONE start for every routine (the plan's "One start"): the Routines tab's Start routine and the
 // Log page's routine prompt both come through here. A routine starts for the person on screen, as it
@@ -37,7 +39,11 @@ import { buildPlaySteps } from '../timed/playSteps';
 // Starting writes nothing to the server either way -- the device names each run -- so this is one code
 // path in every connectivity mode (parity-routine-start.spec.ts, parity-family-start.spec.ts).
 //
-// Returns `startRoutine(routine)` and `whoSheet`, the sheet to render while it asks (null otherwise).
+// A routine that isn't saved yet (a ready-made one or somebody's link, SharedRoutinePage) starts through `startNew`:
+// the same warnings and the same question first, so nothing is added for a start that can't happen, then `save`, the
+// one part that needs a connection, then the same start.
+//
+// Returns `startRoutine(routine)`, `startNew(routine, save)` and `whoSheet`, the sheet to render while it asks (null otherwise).
 // `goToLogWhenEmpty`: a routine with no steps opens the Log page (the Routines tab), or stays put
 // (the Log page itself).
 export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
@@ -55,13 +61,14 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
   const timedPlay = useTimedPlay();
   const { canWritePerson } = useAccountAccess();
   const { session: liveSession } = useLiveSession(activePersonId);
-  const [asking, setAsking] = useState(null); // the family routine "Who's doing this?" is asking about
+  // The routine "Who's doing this?" is asking about: { routine, from }, or { routine, save } for one not saved yet.
+  const [asking, setAsking] = useState(null);
   // The routine as the list holds it NOW, not as it was at the tap. Opened straight after a reload,
   // the list on screen is the copy restored from the device, and its refresh (refreshAfterRestore)
   // may still be on the way with last time's whole group in it (nightly, Dec 18: only the starter
   // was ticked). Falls back to the tapped copy for a routine the list no longer holds.
-  const { routines: currentRoutines } = useRoutines(activePersonId);
-  const askingNow = asking ? (currentRoutines.find((r) => String(r.id) === String(asking.id)) ?? asking) : null;
+  const { everyRoutine: currentRoutines } = useRoutines(activePersonId);
+  const askingNow = asking ? (currentRoutines.find((r) => String(r.id) === String(asking.routine.id)) ?? asking.routine) : null;
 
   // Whether a workout is already under way for this person when the routine starts
   // (AppStateContext#startRoutine's freshWorkout). The person on screen through useLiveSession, as
@@ -78,6 +85,9 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
     return routine.family === true && asksWhoIsDoingIt(account) && pickable.length >= 2;
   }
 
+  // One nobody has yet: ticking a second person is what puts it on everyone's list, so it asks where that can be done.
+  const asksWhoFirst = asksWhoIsDoingIt(account) && canShareWithFamily(account, people) && pickable.length >= 2;
+
   function openFirstStep(routine) {
     const first = routine.exercises?.[0]?.exerciseId;
     if (first != null) openExercise(first);
@@ -89,22 +99,59 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
     return isTimedRoutine(routine) && hasEarlyAccess(account, EARLY_ACCESS.TIMED_ROUTINES);
   }
 
+  // The program workout it counts as for one person: the one tapped, for whoever tapped it, and anybody else's own
+  // next one.
+  function programFor(routine, personId, from) {
+    const program = from && String(personId) === String(activePersonId) ? from.slot : nextWorkoutAs(queryClient, personId, routine.id);
+    return program ? { program } : {};
+  }
+
   // The player takes over for everyone in it: each person's routine is started in their own slice (as
   // any start), and their rest timer stops, since the player is the one clock on screen.
-  function play(routine, personIds) {
+  function play(routine, personIds, from) {
     for (const personId of personIds) {
       clearRestTimer?.(personId);
       setRestTimer({ personId });
     }
+    // Each at their own place in their own program, with that week's numbers.
+    const slots = new Map(personIds.map((personId) => [personId, programFor(routine, personId, from).program]));
     timedPlay.start({
       routine,
-      steps: buildPlaySteps(routine, personIds),
-      people: personIds.map((personId) => ({ personId, freshWorkout: !hasLiveWorkout(personId) })),
+      steps: buildPlaySteps(routine, personIds, routinesDoing((personId) => slots.get(personId))),
+      people: personIds.map((personId) => ({ personId, freshWorkout: !hasLiveWorkout(personId), ...(slots.get(personId) ? { program: slots.get(personId) } : {}) })),
       activePersonId: personIds.some((id) => String(id) === String(activePersonId)) ? activePersonId : personIds[0],
     });
   }
 
-  function startRoutine(routine) {
+  // `from`: the program workout tapped, { slot (lib/programEntries.js#runSlot), people }, the people doing that
+  // program. None for a routine started on its own, which still counts where it is what's next (programFor).
+  function startRoutine(routine, from = null) {
+    onceClear(routine, () => begin(routine, from));
+  }
+
+  // `save(personIds)` answers with the saved routine, or nothing when it couldn't be saved or its page was left.
+  function startNew(routine, save) {
+    onceClear(routine, () => {
+      if (asksWhoFirst) setAsking({ routine, save });
+      else saveThenStart([activePersonId], save);
+    });
+  }
+
+  async function saveThenStart(personIds, save) {
+    setAsking(null);
+    const routine = await save(personIds);
+    if (!routine) return;
+    if (personIds.length === 1 && String(personIds[0]) === String(activePersonId)) {
+      startAlone(routine);
+      return;
+    }
+    startTogether(routine, personIds);
+    // Started only for others: the page a routine is saved from stays through a person switch (AppShell.jsx), so
+    // their first step is opened here.
+    if (!plays(routine) && !personIds.some((id) => String(id) === String(activePersonId))) navigate(firstPathOf(routine, personIds[0]));
+  }
+
+  function onceClear(routine, go) {
     const name = timedPlay.run?.routineName || 'A routine';
     if (timedPlay.isPlaying) {
       openConfirm('End it in the player before starting another routine.', timedPlay.openPlayer, {
@@ -124,12 +171,12 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
     }
     const untimed = isTimedRoutine(routine) ? (routine.exercises ?? []).filter(needsTime).length : 0;
     if (untimed === 0) {
-      begin(routine);
+      go();
       return;
     }
     openConfirm(
       untimed === 1 ? 'It will wait for you instead of counting down.' : 'They will wait for you instead of counting down.',
-      () => begin(routine),
+      go,
       {
         title: untimed === 1 ? '1 step has no time set' : `${untimed} steps have no time set`,
         confirmLabel: 'Start anyway',
@@ -138,16 +185,20 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
     );
   }
 
-  function begin(routine) {
+  function begin(routine, from) {
     if (asksWho(routine)) {
-      setAsking(routine);
+      setAsking({ routine, from });
       return;
     }
+    startAlone(routine, from);
+  }
+
+  function startAlone(routine, from = null) {
     if (plays(routine)) {
-      play(routine, [activePersonId]);
+      play(routine, [activePersonId], from);
       return;
     }
-    startForOne(routine.id, { routineName: routine.name, freshWorkout: !hasLiveWorkout(activePersonId) });
+    startForOne(routine.id, { routineName: routine.name, freshWorkout: !hasLiveWorkout(activePersonId), ...programFor(routine, activePersonId, from) });
     openFirstStep(routine);
   }
 
@@ -158,17 +209,17 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
     return step ? exercisePath((theirs ? stepAsDone(step) : writtenStep(step)).exerciseId) : LOG_PATH;
   }
 
-  function startTogether(routine, personIds) {
+  function startTogether(routine, personIds, from = null) {
     if (plays(routine)) {
       setAsking(null);
-      play(routine, personIds);
+      play(routine, personIds, from);
       return;
     }
     const first = routine.exercises?.[0]?.exerciseId;
     const holdingIncluded = personIds.some((id) => String(id) === String(activePersonId));
     startRoutineTogether(routine.id, {
       routineName: routine.name,
-      people: personIds.map((personId) => ({ personId, freshWorkout: !hasLiveWorkout(personId), firstPath: firstPathOf(routine, personId) })),
+      people: personIds.map((personId) => ({ personId, freshWorkout: !hasLiveWorkout(personId), firstPath: firstPathOf(routine, personId), ...programFor(routine, personId, from) })),
       firstPath: first != null ? exercisePath(first) : LOG_PATH,
       // The person holding the device stays on screen when they are doing it too. Otherwise the first
       // person ticked is, and AppShell's person switch opens their first step.
@@ -179,9 +230,11 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
   }
 
   // Last time's group, as far as this login can log for them now; the person starting it the first
-  // time (RoutineDto.lastTogether is empty), or when nobody from last time is still here.
-  function initialFor(routine) {
-    const last = (routine.lastTogether ?? []).filter((id) => pickable.some((p) => String(p.id) === String(id)));
+  // time (RoutineDto.lastTogether is empty), or when nobody from last time is still here. From a program, the
+  // first time is everyone doing the program.
+  function initialFor(routine, from) {
+    const known = routine.lastTogether?.length ? routine.lastTogether : (from?.people ?? []);
+    const last = known.filter((id) => pickable.some((p) => String(p.id) === String(id)));
     if (last.length > 0) return last;
     return pickable.some((p) => String(p.id) === String(activePersonId)) ? [activePersonId] : [pickable[0]?.id];
   }
@@ -190,14 +243,15 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
     <WhoIsDoingThisSheet
       routine={askingNow}
       people={pickable}
-      initial={initialFor(askingNow)}
+      initial={initialFor(askingNow, asking.from)}
       busyWith={activeRoutinesByPerson}
       followsOnOwnPhone={plays(askingNow)}
       activePersonId={activePersonId}
-      onStart={(ids) => startTogether(askingNow, ids)}
+      savesIt={!!asking.save}
+      onStart={(ids) => (asking.save ? saveThenStart(ids, asking.save) : startTogether(askingNow, ids, asking.from))}
       onClose={() => setAsking(null)}
     />
   ) : null;
 
-  return { startRoutine, whoSheet };
+  return { startRoutine, startNew, whoSheet };
 }

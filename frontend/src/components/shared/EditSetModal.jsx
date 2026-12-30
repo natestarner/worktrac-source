@@ -22,6 +22,7 @@ import DurationWheel from './DurationWheel';
 import Modal from './Modal';
 import { cancelButtonStyle } from './ConfirmDialog';
 import Button from './Button';
+import { emptyWeightHint } from '../../utils/exerciseEquipment';
 import { isAssistedLoad, isBodyweightLoad, weightLabel } from '../../utils/exerciseLoad';
 
 // exerciseId/sessionId are always taken from the caller's own context (ExerciseDetail already
@@ -86,6 +87,7 @@ export default function EditSetModal({
   const blank = (field, value) => typing[field] === 'empty' || (value == null && typing[field] == null);
   const mayBeEmpty = isBodyweightLoad(loadType);
   const needsWeight = !mayBeEmpty && blank('weight', weight);
+  const weightHint = emptyWeightHint({ name: exerciseName, loadType });
   const needsReps = !isDuration && blank('reps', reps);
 
   function handleSave() {
@@ -234,7 +236,7 @@ export default function EditSetModal({
           {needsWeight ? (isAssistedLoad(loadType) ? 'Enter the help' : 'Enter a weight') : needsReps ? 'Enter reps' : tooFast ? 'Save anyway' : 'Save'}
         </Button>
       </div>
-      {needsWeight && <p className="first-set-weight-hint">Enter 0 for bodyweight</p>}
+      {needsWeight && weightHint && <p className="first-set-weight-hint">{weightHint}</p>}
     </Modal>
   );
 }

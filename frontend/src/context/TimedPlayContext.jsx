@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../api/queryKeys';
+import { nextWorkoutAs } from '../lib/programEntries';
 import { dispatchDurableWrite, START_WORKOUT_MUTATION_KEY } from '../lib/queryClient';
 import { isSessionEnded } from '../lib/endedSessions';
 import { useAuth } from './AuthContext';
@@ -49,6 +50,7 @@ import {
   warningBetween,
 } from '../utils/timedPlay';
 import { PLAY_PATH, isPlayPath } from '../components/timed/playRoutes';
+import { programWorkoutOf } from '../utils/programPlan';
 import { SPOKEN_FINISH, spokenAhead, spokenLine, spokenWarning } from '../components/timed/playText';
 import { roundsOf } from '../utils/timedSteps';
 import { isOlder, isTheirsAlone, watchSteps, withWatchState } from '../utils/watchTimed';
@@ -518,7 +520,7 @@ export function TimedPlayProvider({ children }) {
           tempId: `start-${p.runKey}`,
           startedAt,
           timeZone,
-          routineRun: { key: p.runKey, routineId: routine.id, routineName: routine.name, startedAt, groupKey },
+          routineRun: { key: p.runKey, routineId: routine.id, routineName: routine.name, startedAt, groupKey, ...programWorkoutOf(p) },
         });
       }
       update(() => {
@@ -546,7 +548,7 @@ export function TimedPlayProvider({ children }) {
   // WatchSync.jsx). Taken as it is there: both run on the same wall clock. Never over another run on this
   // device, and `isNew` only for one this device hasn't seen, so a late answer can't bring back a saved one.
   const takeFromWatch = useCallback(
-    ({ personId, run: { key, routineId, routineName, startedAt, groupKey }, state, timeZone, isNew }) =>
+    ({ personId, run: { key, routineId, routineName, startedAt, groupKey, program }, state, timeZone, isNew }) =>
       update((current) => {
         if (current) {
           if (!isTheirsAlone(current, personId, key) || isFollowing(current) || isOlder(state, current)) return current;
@@ -561,7 +563,7 @@ export function TimedPlayProvider({ children }) {
           routineId,
           routineName: routineName ?? routine.name,
           steps: watchSteps(routine, personId),
-          people: [{ personId, runKey: key, groupKey: groupKey ?? null, startedAt, timeZone, freshWorkout: false }],
+          people: [{ personId, runKey: key, groupKey: groupKey ?? null, startedAt, timeZone, freshWorkout: false, ...(program ? { program } : {}) }],
           now: state.startedAt,
           rounds: roundsOf(routine),
           roundRest: { seconds: routine.roundRestSeconds ?? null, untilReady: routine.roundRestUntilReady === true },
@@ -632,6 +634,7 @@ export function TimedPlayProvider({ children }) {
           freshWorkout,
           timeZone,
           starterName: view.starterName,
+          program: picked ? picked.program : nextWorkoutAs(queryClient, personId, snapshot.routineId),
           now,
         }),
       );
@@ -651,8 +654,6 @@ export function TimedPlayProvider({ children }) {
       done: () => act(doneIn),
       toggleCheck: (personId) => act((r, now) => toggleCheckIn(r, personId, now)),
       checkAll: () => act(checkAllIn),
-      // The finish was seen: the player goes on to the review.
-      celebrated: () => update((r) => (r ? { ...r, celebrated: true } : r)),
       back: () => act(backIn),
       addTime: () => act((r, now) => addTimeTo(r, now)),
       end: () => act(endIn),
@@ -726,7 +727,6 @@ const NOTHING = {
   done: () => {},
   toggleCheck: () => {},
   checkAll: () => {},
-  celebrated: () => {},
   back: () => {},
   addTime: () => {},
   end: () => {},

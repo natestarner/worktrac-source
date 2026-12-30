@@ -170,6 +170,19 @@ class SocialSignInTest extends AbstractIntegrationTest {
     class SigningUp {
 
         @Test
+        void theColorPickedBesideTheNameIsTheirs() throws Exception {
+            String nonce = newNonce();
+            String token = idToken(unique("color"), unique("color") + "@example.com", true, nonce);
+            String session = json(mockMvc.perform(post("/api/auth/oauth/test")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(
+                            Map.of("idToken", token, "nonce", nonce, "personName", "Sam", "color", "plum"))))
+                    .andExpect(status().isOk())).get("token").asText();
+            JsonNode people = json(mockMvc.perform(get("/api/people").header("Authorization", "Bearer " + session)));
+            assertThat(people.get(0).get("color").asText()).isEqualTo("plum");
+        }
+
+        @Test
         void aNewPersonIsAskedForTheirNameFirstAndNothingIsCreatedYet() throws Exception {
             String email = unique("new") + "@example.com";
             String nonce = newNonce();

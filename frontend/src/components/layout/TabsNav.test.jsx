@@ -48,6 +48,12 @@ describe('TabsNav Log tab', () => {
     expect(marker.classList.contains('tab-marker--none')).toBe(hidden);
   });
 
+  // Nate, 2026-12-24: five at most, every name shown. A sixth doesn't fit a phone; a new page goes in the account menu.
+  it('is these five, each with its name', () => {
+    renderAt('/app/log');
+    expect(screen.getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Log', 'History', 'PRs', 'Routines', 'Trends']);
+  });
+
   // Back keeping its place is the browser's own scroll memory: keyboard-scroll.spec.ts.
   describe('opening a tab at its top', () => {
     afterEach(() => vi.restoreAllMocks());

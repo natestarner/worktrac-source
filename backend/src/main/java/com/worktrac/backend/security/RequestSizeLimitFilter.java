@@ -42,6 +42,9 @@ public class RequestSizeLimitFilter extends OncePerRequestFilter {
     // before any handler mapping has resolved. A [0-9] class rather than \d purely for readability.
     private static final Pattern IMPORT_PATH = Pattern.compile("^/api/people/[0-9]+/import(/preview)?$");
 
+    // POST a cover photo (CoverController), the only route that carries a picture.
+    private static final Pattern COVER_PATH = Pattern.compile("^/api/people/[0-9]+/(routines|programs)/[0-9]+/cover$");
+
     private final RequestLimitProperties properties;
 
     public RequestSizeLimitFilter(RequestLimitProperties properties) {
@@ -63,6 +66,9 @@ public class RequestSizeLimitFilter extends OncePerRequestFilter {
     }
 
     private long maxBytesFor(HttpServletRequest request) {
+        if (COVER_PATH.matcher(request.getRequestURI()).matches()) {
+            return properties.getCoverMaxBytes();
+        }
         return IMPORT_PATH.matcher(request.getRequestURI()).matches()
                 ? properties.getImportMaxBytes()
                 : properties.getDefaultMaxBytes();

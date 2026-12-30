@@ -22,7 +22,8 @@ Each rule's full story, measurements and reproductions are in `docs/architecture
   untagged. Parity specs take `critical: true` or a list of modes.
 - Changed specs are selected by FILE (`select-changed-e2e.sh`), never `--only-changed`, and burn in 3
   times. Fix a burn-in flake warning then. No "new" tag; never `--grep-invert @critical`.
-- E2E never runs in this repo's PR CI.
+- E2E never runs in this repo's PR CI, except the older App Store versions against a backend PR's own server
+  (`older-app.yml`, reports only; `api-compatibility.md`).
 
 ## Running
 
@@ -76,8 +77,8 @@ Use for any user-visible flow. `setup` runs online; `navigate`, `act`, `assert` 
   `getAnimations()`.
 - Bound every read inside `expect.poll` and catch its errors.
 - **`waitForOutboxDrain` is the only "it reached the server" gate**, not the banner or "Saving…". Wait
-  on writes, not all `/api/` traffic. A spec that asks the server itself right after a tap calls `watchWrites(page)`
-  before the first tap.
+  on writes, not all `/api/` traffic. It knows of a write already on its way only on a page that came through
+  `registerHousehold` or `loginAs`, which start watching (`watchWrites`); any other page calls that before its first tap.
 - A setup that writes then reads back drains first and guards on a value only the SERVER can produce
   (the Last time card, not Best). `delayNetwork(page, API_ONLY, 750)` imitates lower.
 

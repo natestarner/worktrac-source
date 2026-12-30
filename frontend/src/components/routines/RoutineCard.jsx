@@ -1,8 +1,11 @@
+import { useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
+import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { lastDoneLine, routineFacts, routineWho } from '../../utils/routineCard';
-import { routineTags } from '../../utils/workoutType';
+import { onlyStartedToday, routinesDone } from '../../utils/routineTrends';
+import { routineTags, sameTag } from '../../utils/workoutType';
 import Card from '../shared/Card';
 import IconButton from '../shared/IconButton';
 import { IconEllipsis, IconLock, IconPlay } from '../shared/icons';
@@ -24,12 +27,14 @@ import TypeLine from './TypeLine';
 // `children` is the Join row or the "in the player" row, kept on the card above the last line
 // (decided, loop 1). `onMenu` absent (the Log page) means no ⋯. `note` is a quiet line under the name
 // ("Unsaved edits" on the Log page). `showUpdate` (the Routines tab) adds "Pat S. updated this routine" on a
-// copy whose original has changed; the Log page is for training, so it never asks there.
-export default function RoutineCard({ routine, personId, exerciseById, onOpen, onStart, onMenu, note = null, showUpdate = false, children }) {
+// copy whose original has changed; the Log page is for training, so it never asks there. `last` ({ text }) takes
+// the last line's place, and `quietStart` outlines Start: a program's next workout (programs/ProgramNext.jsx).
+export default function RoutineCard({ routine, personId, exerciseById, onOpen, onStart, onMenu, note = null, showUpdate = false, last = null, quietStart = false, children }) {
   const { account, people } = useAuth();
   const { canWritePerson } = useAccountAccess();
   const who = routineWho(routine);
-  const last = lastDoneLine(routine);
+  const lastLine = last ?? lastDoneLine(routine);
+  const LastLine = lastLine.today ? TodayLine : Line;
   const facts = routineFacts(routine, exerciseById);
   const viewOnly = !canWritePerson(personId);
   const ownerName = (people ?? []).find((p) => String(p.id) === String(personId))?.name ?? null;
@@ -38,7 +43,8 @@ export default function RoutineCard({ routine, personId, exerciseById, onOpen, o
     <Card className="routine-card" data-testid="routine-card" data-routine-id={routine.id}>
       <TypeLine
         fit
-        tags={routineTags(routine, (id) => exerciseById?.get(id))}
+        // Not a second time over a routine that is called that, as one saved from a workout is.
+        tags={routineTags(routine, (id) => exerciseById?.get(id)).filter((tag) => !sameTag(tag, routine.name))}
         others={[
           routine.family === true && capitalize(accountVocab(account?.vocab).group),
           // One source: "From Huddle" before "Managed by Nate", which the page still says.
@@ -65,7 +71,7 @@ export default function RoutineCard({ routine, personId, exerciseById, onOpen, o
           <div className="routine-card-facts">
             {facts.lead} · {facts.rest[0]}
           </div>
-          <div className={`routine-card-last${last.today ? ' routine-card-last--today' : ''}`}>{last.text}</div>
+          <LastLine line={lastLine} routine={routine} personId={personId} />
         </div>
         {/* No Start for the routine already in this phone's player: its row above opens it, and
             starting it again would start it over (Duet, Dec 16; the caller passes no onStart). */}
@@ -76,7 +82,7 @@ export default function RoutineCard({ routine, personId, exerciseById, onOpen, o
             {ownerName ? `${ownerName}’s routine` : 'View only'}
           </span>
         ) : onStart && (
-          <button type="button" className="routine-card-start pressable" onClick={onStart} aria-label={`Start ${routine.name}`}>
+          <button type="button" className={`routine-card-start pressable${quietStart ? ' routine-card-start--quiet' : ''}`} onClick={onStart} aria-label={`Start ${routine.name}`}>
             <IconPlay size={14} />
             Start
           </button>
@@ -92,4 +98,20 @@ export default function RoutineCard({ routine, personId, exerciseById, onOpen, o
       )}
     </Card>
   );
+}
+
+function Line({ line }) {
+  return <div className={`routine-card-last${line.today ? ' routine-card-last--today' : ''}`}>{line.text}</div>;
+}
+
+// Done today, or only started: this person's own sets say which. A component of its own, so only a card done today
+// reads History; one it isn't here for says "Done today", which is all the list knows.
+function TodayLine({ routine, personId }) {
+  const { history, live, status } = useStatsFromHistory(personId);
+  const startedOnly = useMemo(() => {
+    if (status !== 'ready') return false;
+    const times = routinesDone(history, { live, routines: [routine] }).get(routine.id)?.times ?? [];
+    return onlyStartedToday(routine, times);
+  }, [status, history, live, routine]);
+  return <Line line={lastDoneLine(routine, undefined, startedOnly)} />;
 }

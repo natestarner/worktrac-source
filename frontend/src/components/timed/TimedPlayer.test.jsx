@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TimedPlayer from './TimedPlayer';
@@ -20,6 +21,7 @@ vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 vi.mock('./TimedReview', () => ({ default: () => <section aria-label="Routine review" /> }));
+vi.mock('../../hooks/useWorkoutCard', () => ({ useWorkoutCard: () => ({ tiles: null, headline: null, stats: {} }) }));
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: () => ({ canWritePerson: () => true }) }));
 
 const STEPS = [
@@ -77,12 +79,14 @@ function setRun(run) {
 
 function mount() {
   return render(
-    <MemoryRouter initialEntries={['/app/log', '/app/play']} initialIndex={1}>
-      <Routes>
-        <Route path="/app/play" element={<TimedPlayer />} />
-        <Route path="/app/log" element={<p>Log page</p>} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/app/log', '/app/play']} initialIndex={1}>
+        <Routes>
+          <Route path="/app/play" element={<TimedPlayer />} />
+          <Route path="/app/log" element={<p>Log page</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -364,35 +368,21 @@ describe('TimedPlayer', () => {
     expect(sheet.querySelector('[aria-current="step"]')).toHaveTextContent('Row');
   });
 
-  it('celebrates a run that reached its end before the review, never one that was ended', () => {
+  // Nate, 2026-12-30: one page at the end, however it ended. Its numbers are on the page behind it.
+  it('ends every run on its finish, with the numbers behind it', () => {
     const results = { 0: { 7: { seconds: 60, skipped: false, endedAt: Date.now(), clockTimed: true } } };
-    setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true, results }));
-    const { unmount } = mount();
-    expect(screen.getByRole('heading', { name: 'Nice work, Nate' })).toBeInTheDocument();
-    expect(screen.getByText('Intervals complete')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Review and save' }));
-    expect(play.celebrated).toHaveBeenCalled();
-    unmount();
-
-    setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true, celebrated: true }));
+    for (const finished of [true, undefined]) {
+      setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished, results }));
+      const { unmount } = mount();
+      expect(screen.getByRole('region', { name: 'Routine finished' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Nice work, Nate' })).toBeInTheDocument();
+      // The plank was never done, so nothing says "complete".
+      expect(screen.getByText('1 of 2 exercises of Intervals')).toBeInTheDocument();
+      unmount();
+    }
+    setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true, celebrated: true, results }));
     mount();
     expect(screen.getByRole('region', { name: 'Routine review' })).toBeInTheDocument();
-  });
-
-  // Jacks, a superset, two exercises one at a time, a run on its own, a stretch: two circuits, as the card says.
-  it('counts the circuits at the end without an exercise on its own', () => {
-    const finish = (routine) => {
-      const steps = buildPlaySteps(routine, [7], () => []);
-      setRun(runAt(0, 0, { status: 'review', endedAt: Date.now(), finished: true, steps }));
-      const { container, unmount } = mount();
-      const stats = [...container.querySelectorAll('.finish-stats div')].map((d) => d.textContent).slice(2);
-      unmount();
-      return stats;
-    };
-    expect(finish(circuitRoutine())).toEqual(['Supersets1', 'Circuits1']);
-    // One circuit and a run after it: its rounds.
-    const one = circuitRoutine();
-    expect(finish({ ...one, circuits: [one.circuits[0], one.circuits[2]], exercises: one.exercises.filter((e) => e.circuitId !== 102) })).toEqual(['Rounds2']);
   });
 
   it('says only the time left on an exercise on its own, which has no place to say', () => {
@@ -405,21 +395,20 @@ describe('TimedPlayer', () => {
   });
 
   // Every step skipped: no check, no ticks, nothing that reads as a success (Duet loop 6).
-  it('says nothing was logged, with no check and no ticks, when every step was skipped', () => {
+  it('says nothing was logged, with no check, when every step was skipped', () => {
     const people = [{ personId: 7, runKey: 'k7', from: 0, to: null }, { personId: 8, runKey: 'k8', from: 0, to: null }];
     const skipped = { seconds: null, skipped: true, endedAt: Date.now() };
     const results = { 0: { 7: skipped, 8: skipped }, 1: { 7: skipped, 8: skipped } };
     setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true, people, results }));
     const { container, unmount } = mount();
     expect(screen.getByRole('heading', { name: 'Nothing logged this time' })).toBeInTheDocument();
-    expect(container.querySelector('.finish-mark, .finish-badge')).toBeNull();
+    expect(container.querySelector('.finish-mark')).toBeNull();
     unmount();
 
     const done = { seconds: 60, skipped: false, endedAt: Date.now(), clockTimed: true };
     setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true, people, results: { 0: { 7: done, 8: done } } }));
     const again = mount();
     expect(again.container.querySelector('.finish-mark')).not.toBeNull();
-    expect(again.container.querySelectorAll('.finish-badge')).toHaveLength(2);
   });
 
   it('alone, keeps the one full row and the spaced target', () => {
@@ -440,26 +429,6 @@ describe('TimedPlayer', () => {
     expect(screen.getByText('50lb×10')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Routine player' })).toHaveClass('player--crowd');
     expect(screen.getByRole('button', { name: 'Nate done' }).closest('li').style.getPropertyValue('--lane-color')).toBe('#84477c');
-  });
-
-  it('counts the exercises done, not every exercise in the routine (Duet, Dec 11)', () => {
-    const results = {
-      0: { 7: { seconds: 60, skipped: false, endedAt: Date.now(), clockTimed: true } },
-      1: { 7: { seconds: null, skipped: true, endedAt: Date.now() } },
-    };
-    setRun(runAt(4, 0, { status: 'review', endedAt: Date.now(), finished: true, results }));
-    mount();
-    const exercises = screen.getByText('Exercises').closest('div');
-    expect(exercises).toHaveTextContent('Exercises1');
-  });
-
-  it('counts an exercise once however many steps it has, as its card does', () => {
-    const at = Date.now();
-    const steps = [STEPS[0], STEPS[1], { ...STEPS[0], stepId: 3 }, { ...STEPS[1], stepId: 4 }];
-    const results = Object.fromEntries(steps.map((_, i) => [i, { 7: { seconds: 20, skipped: false, endedAt: at } }]));
-    setRun(runAt(8, 0, { status: 'review', endedAt: at, finished: true, steps, results }));
-    mount();
-    expect(screen.getByText('Exercises').closest('div')).toHaveTextContent('Exercises2');
   });
 
   it("shows each person's own target under their name in a family run", () => {
@@ -488,7 +457,7 @@ describe('TimedPlayer', () => {
 
   // Nate, 2026-12-26: a routine ended before any of it was done opened a review with every line Skipped
   // and "No sets to save". It just ends, and takes the empty workout it opened with it.
-  it('ends with no review when nothing has been done yet', () => {
+  it('ends with no finish when nothing has been done yet', () => {
     setRun(runAt(1, 1_000));
     mount();
 
@@ -502,11 +471,11 @@ describe('TimedPlayer', () => {
     expect(play.clear).toHaveBeenCalledWith({ ended: true });
   });
 
-  it('reviews a run with one set in it, even one logged from the Log page', () => {
+  it('finishes a run with one set in it, even one logged from the Log page', () => {
     setRun(runAt(3, 1_000, { results: { 0: { 7: { seconds: 2, skipped: true, set: { id: 5 } } } } }));
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'End' }));
-    expect(openConfirm.mock.calls[0][0]).toMatch(/kept for the review/);
+    expect(openConfirm.mock.calls[0][0]).toMatch(/can save it or not/);
   });
 
   it('says what is left the way people do', () => {
@@ -528,6 +497,21 @@ describe('TimedPlayer', () => {
     };
     // Get ready, the first step, its rest, and the rest before the last.
     expect([0, 1, 2, 4].map(leftAt)).toEqual(['3 steps left', '3 steps left', '2 steps left', 'Last step']);
+  });
+
+  // 40 seconds of plank in a list done at your own pace read "Under 1 min left" with most of it to go.
+  it('counts the steps left when under a minute is timed and others have no time', () => {
+    const untimed = { ...STEPS[1], restAfterSeconds: 0 };
+    const plank = { ...STEPS[0], stepId: 9, durationSeconds: 40, restAfterSeconds: 0 };
+    const leftAt = (steps, seg) => {
+      setRun(runAt(seg, 1_000, { steps }));
+      const { unmount } = mount();
+      const text = document.querySelector('.player-progress-left').textContent;
+      unmount();
+      return text;
+    };
+    expect(leftAt([untimed, { ...untimed, stepId: 3 }, plank], 1)).toBe('3 steps left');
+    expect(leftAt([plank], 1)).toBe('Under 1 min left');
   });
 
   it('asks once before ending', () => {
@@ -600,11 +584,6 @@ describe('TimedPlayer', () => {
     expect(screen.getByText('Log page')).toBeInTheDocument();
   });
 
-  it('shows the review once the run is over', () => {
-    setRun(runAt(4, 0, { status: 'review', endedAt: Date.now() }));
-    mount();
-    expect(screen.getByRole('region', { name: 'Routine review' })).toBeInTheDocument();
-  });
 });
 
 describe('following a family routine on your own phone (phase 6)', () => {

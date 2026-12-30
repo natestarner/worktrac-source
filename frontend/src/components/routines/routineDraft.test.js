@@ -18,8 +18,10 @@ import {
   targetsRequest,
   setDraftTimed,
   addRowAlternative,
+  aimedRow,
   chooseRowExercise,
   replaceRowExercise,
+  replacedSteps,
   removeRowAlternative,
   setRowAlternativeNote,
   toggleDraftTag,
@@ -152,16 +154,17 @@ describe('routineDraft', () => {
       managedByName: 'Nate',
       exercises: [
         // Nobody's own yet: the server sent the creator's reps, never the weight.
-        { id: 41, exerciseId: 1, targetWeight: null, targetReps: 10, targetUnit: null, ownTarget: false },
+        { id: 41, exerciseId: 1, targetWeight: null, targetReps: 10, targetUnit: null, ownTarget: false, plan: { setCount: 3, sets: [{ reps: 10, repsMax: null }] } },
         { id: 42, exerciseId: 2, targetWeight: 40, targetReps: 8, targetUnit: 'lb', ownTarget: true },
       ],
     };
 
-    it('keeps the creator reps as a hint, never as the person own target', () => {
+    it('shows the plan’s sets and reps, never as the person own target', () => {
       const draft = draftFromRoutine(family);
       expect(draft).toMatchObject({ family: true, editable: false, managedByName: 'Nate' });
-      expect(draft.rows[0]).toMatchObject({ targetReps: null, inheritedReps: 10 });
-      expect(draft.rows[1]).toMatchObject({ targetWeight: 40, targetReps: 8, inheritedReps: null });
+      expect(draft.rows[0]).toMatchObject({ targetReps: null, targetSetCount: null });
+      expect(aimedRow(draft.rows[0])).toMatchObject({ targetReps: 10, targetSetCount: 3, planTarget: true });
+      expect(aimedRow(draft.rows[1])).toBe(draft.rows[1]);
       expect(targetsRequest(draft, 'lb')).toEqual([
         { stepId: 41, targetWeight: null, targetReps: null, targetUnit: null, targetSets: [], targetSetCount: 0 },
         { stepId: 42, targetWeight: 40, targetReps: 8, targetUnit: 'lb' },
@@ -171,7 +174,7 @@ describe('routineDraft', () => {
     it('a routine cached before 2a reads as an ordinary one this login may change', () => {
       const draft = draftFromRoutine(routine);
       expect(draft).toMatchObject({ family: false, editable: true, managedByName: null });
-      expect(draft.rows[0]).toMatchObject({ targetWeight: 135, inheritedReps: null });
+      expect(draft.rows[0]).toMatchObject({ targetWeight: 135, plan: null });
     });
 
     it('is dirty when Family is switched, and clean again when switched back', () => {
@@ -189,6 +192,37 @@ describe('routineDraft', () => {
       const cleared = setRowTarget(typed, draft.rows[0].key, { targetWeight: null }, 'kg');
       expect(cleared.rows[0]).toMatchObject({ targetWeight: null, targetUnit: null });
       expect(isDraftDirty(cleared)).toBe(false);
+    });
+
+    it('typing a weight leaves the reps the plan’s; typing over them makes the target theirs', () => {
+      const [{ key }] = draftFromRoutine(family).rows;
+      const weighed = setRowTarget(draftFromRoutine(family), key, { targetWeight: 25 }, 'lb');
+      expect(targetsRequest(weighed, 'lb')[0]).toMatchObject({ targetWeight: 25, targetReps: null, targetSetCount: 0 });
+      expect(aimedRow(weighed.rows[0])).toMatchObject({ targetWeight: 25, targetReps: 10, targetSetCount: 3 });
+      const typed = setRowTarget(weighed, key, { targetReps: 12 }, 'lb');
+      expect(targetsRequest(typed, 'lb')[0]).toMatchObject({ targetWeight: 25, targetReps: 12, targetSetCount: 3 });
+      expect(aimedRow(clearRowTarget(typed, key).rows[0])).toMatchObject({ targetWeight: null, targetReps: 10 });
+    });
+
+    it('a plan with other reps each set takes a weight for one of them, and a set’s own reps', () => {
+      const plan = { setCount: 3, sets: [{ reps: 12 }, { reps: 10 }, { reps: 8 }] };
+      const draft = draftFromRoutine({ ...family, exercises: [{ ...family.exercises[0], plan }] });
+      const [{ key }] = draft.rows;
+      expect(splitTargets(draft.rows[0], draft).map((t) => t.targetReps)).toEqual([12, 10, 8]);
+      const weighed = setRowRoundTarget(draft, key, 1, { targetWeight: 55 }, 'lb');
+      expect(splitTargets(weighed.rows[0], weighed)).toMatchObject([{ targetWeight: null, targetReps: 12 }, { targetWeight: 55, targetReps: 10 }, { targetReps: 8 }]);
+      expect(targetsRequest(weighed, 'lb')[0].targetSets.map((t) => t.targetReps)).toEqual([null, null, null]);
+      const typed = setRowRoundTarget(weighed, key, 2, { targetReps: 6 }, 'lb');
+      expect(targetsRequest(typed, 'lb')[0].targetSets.map((t) => t.targetReps)).toEqual([12, 10, 6]);
+    });
+
+    it('whoever plans the routine has no plan beneath their own, and a copy of a step is theirs', () => {
+      const own = { id: 43, exerciseId: 1, targetWeight: 135, targetUnit: 'lb', targetReps: 8, targetSetCount: 3, ownTarget: true, plan: { setCount: 3, sets: [{ reps: 8, repsMax: null }] } };
+      const mine = draftFromRoutine({ ...family, exercises: [own] });
+      expect(aimedRow(clearRowTarget(mine, 1).rows[0]).targetReps).toBeNull();
+      const theirs = duplicateRow(draftFromRoutine(family), 1);
+      expect(routineRequest(theirs, 'lb').exercises[1]).toMatchObject({ targetReps: 10, targetSetCount: 3 });
+      expect(routineRequest(theirs, 'lb').exercises[0]).toMatchObject({ targetReps: null });
     });
 
     it('a weight keeps the unit it was written in', () => {
@@ -485,6 +519,19 @@ describe('replacing an exercise in place', () => {
     expect(isDraftDirty(next)).toBe(true);
   });
 
+  it('says whose place it takes, so a program\u2019s weeks keep their sets and reps for it', () => {
+    const twice = replaceRowExercise(replaceRowExercise(planned, key, 5, exerciseOf), key, 9, exerciseOf);
+    const [first, second] = routineRequest(twice, 'lb').exercises;
+    expect(first).toMatchObject({ exerciseId: 9, replacesStepId: 31 });
+    expect(first).not.toHaveProperty('id');
+    expect(second).not.toHaveProperty('replacesStepId');
+    const saved = { exercises: [{ id: 40, exerciseId: 9 }, { id: 32, exerciseId: 2 }] };
+    expect(replacedSteps(twice, saved, exerciseOf)).toEqual([{ from: 31, to: 40, repsCarry: false }]);
+    expect(replacedSteps(planned, saved, exerciseOf)).toEqual([]);
+    // A copy of it is a new exercise, in nobody's place.
+    expect(routineRequest(duplicateRow(twice, key), 'lb').exercises.map((e) => e.replacesStepId)).toEqual([31, undefined, undefined]);
+  });
+
   it('starts from the routine\u2019s own targets while an alternative is checked, and leaves reps behind for a hold', () => {
     expect(replaceRowExercise(chooseRowExercise(planned, key, 6, exerciseOf), key, 7, exerciseOf).rows[0]).toMatchObject({ exerciseId: 7, chosenExerciseId: null, targetReps: 8 });
     expect(replaceRowExercise(planned, key, 9, exerciseOf).rows[0].targetReps ?? null).toBeNull();
@@ -509,6 +556,20 @@ describe('replacing an exercise in place', () => {
     });
     const next = replaceRowExercise(own, own.rows[0].key, 5, exerciseOf);
     expect(next.rows[0]).toMatchObject({ exerciseId: 5, targetWeight: 50, targetReps: 12, alternatives: [], chosenExerciseId: null });
+  });
+
+  it('makes the sets and reps somebody else planned theirs, as a copy does', () => {
+    const family = draftFromRoutine({ ...routine, exercises: [{ id: 31, exerciseId: 1, targetReps: 10, ownTarget: false, plan: { setCount: 3, sets: [{ reps: 10, repsMax: 12 }] } }] });
+    const next = replaceRowExercise(family, family.rows[0].key, 5, exerciseOf);
+    expect(next.rows[0]).toMatchObject({ exerciseId: 5, plan: null, targetReps: 10, targetRepsMax: 12, targetSetCount: 3 });
+  });
+
+  it('leaves behind the weight lifted in the workout it was saved from', () => {
+    const workoutWeights = [{ targetWeight: 95, targetUnit: 'lb' }];
+    const saved = draftFromRoutine(routine);
+    const draft = { ...saved, rows: saved.rows.map((row) => ({ ...row, targetWeight: null, targetReps: null, targetUnit: null, workoutWeights })) };
+    const next = setDraftTimed(replaceRowExercise(draft, draft.rows[0].key, 5, exerciseOf), true, exerciseOf);
+    expect(next.rows.map((r) => r.targetWeight).slice(0, 2)).toEqual([null, 95]);
   });
 });
 

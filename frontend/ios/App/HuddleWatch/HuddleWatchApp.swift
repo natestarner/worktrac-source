@@ -38,7 +38,11 @@ final class WatchDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCe
 
     /// A workout started on the iPhone opened Huddle here (WatchLink.openOnWatch). Which one is in the plan.
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
-        Task { @MainActor in HealthWorkout.shared.follow(PhoneLink.shared.workout, opened: true) }
+        Task { @MainActor in
+            // The plan can land a moment after this: wait for it rather than show the list of routines.
+            if PhoneLink.shared.workout.training.isEmpty { Opening.shared.began() }
+            HealthWorkout.shared.follow(PhoneLink.shared.workout, opened: true)
+        }
     }
 
     /// The iPhone's "rest's up" or next step, which iOS sends here while this Watch is worn and the iPhone is
@@ -54,4 +58,24 @@ final class WatchDelegate: NSObject, WKApplicationDelegate, UNUserNotificationCe
     func handleActiveWorkoutRecovery() {
         Task { @MainActor in await HealthWorkout.shared.recover() }
     }
+}
+
+/// Opened by the iPhone for a workout it has just started. Until that workout is here RootView waits, for no longer
+/// than WatchWorkout.openWait.
+@MainActor
+final class Opening: ObservableObject {
+    static let shared = Opening()
+    /// When, in milliseconds. Nil once the workout is here or the wait is over.
+    @Published private(set) var since: Double?
+
+    func began() {
+        let at = Date().timeIntervalSince1970 * 1000
+        since = at
+        Task {
+            try? await Task.sleep(for: .seconds(WatchWorkout.openWait / 1000))
+            if since == at { since = nil } // or it was opened again since, which has its own wait
+        }
+    }
+
+    func over() { since = nil }
 }

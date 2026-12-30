@@ -4,7 +4,7 @@
 //   node frontend-build/share-preview/enable.mjs <site dir> <function dir> <config/env/site-origins.env>
 //
 // It takes the function out of the site, gives it the finished page to serve, and only then adds the
-// route that sends shared links to it.
+// routes that send shared links to it.
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -41,7 +41,8 @@ writeFileSync(
   JSON.stringify({ html, apiUrl, appOrigin, headers: config.globalHeaders ?? {} }),
 );
 
-config.routes = [{ route: '/r/*', methods: ['GET', 'HEAD'], rewrite: '/api/share-preview' }, ...(config.routes ?? [])];
+const links = ['/r/*', '/p/*'].map((route) => ({ route, methods: ['GET', 'HEAD'], rewrite: '/api/share-preview' }));
+config.routes = [...links, ...(config.routes ?? [])];
 config.platform = { ...config.platform, apiRuntime: 'node:22' };
 writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
-console.log(`share-preview: on for ${appOrigin}/r/*, reading ${apiUrl}`);
+console.log(`share-preview: on for ${appOrigin}/r/* and /p/*, reading ${apiUrl}`);

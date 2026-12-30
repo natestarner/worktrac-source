@@ -1,5 +1,6 @@
 import { APIRequestContext, Browser, expect, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
+import { STARTERS_HEADING } from './support/exercises';
 
 // Nearly every spec starts from registerHousehold, which signs up over the API instead of through the
 // screens. That is only fair if both leave the same thing behind: the same household on the server,
@@ -18,7 +19,7 @@ async function signUpAndDescribe(browser: Browser, request: APIRequestContext, t
   const page = await browser.newPage();
   const email = await registerHousehold(page, request, 'Imogen', { throughScreens });
   await expect(page).toHaveURL(/\/app\/log$/);
-  await expect(page.getByText('Start with one of these')).toBeVisible();
+  await expect(page.getByText(STARTERS_HEADING)).toBeVisible();
 
   // The query cache reaches IndexedDB at most once a second, so wait until the last thing the app
   // loads for a new household is in it.

@@ -1,4 +1,4 @@
-/* The marketing site's household clip: about nine seconds of the real app on a phone, recorded from
+/* The marketing site's household clip: about eleven seconds of the real app on a phone, recorded from
  * the reviewer demo household (the same people as every other image, tools/marketing-demo-shots.mjs).
  *
  *   cd e2e
@@ -37,6 +37,11 @@
  * frame -- so when the celebration dims the app, the band dims with it. The page's phone frame draws
  * no band of its own for this clip (.device--clip, on top of the shared .device--solo placement): a CSS band stayed white over a dimmed screen.
  *
+ * TIMEZONE=<zone> is the browser's: pick one where it is just before 9:41 AM, the time drawn on the phone
+ * frame, since the workout bar says when the workout began.
+ *
+ * MOTION=0..2 is which of the app's three motions for this record the card plays (1, "Your climb", if left out).
+ *
  * It LOGS ONE REAL SET for Sam. It notes the sets that existed before, deletes exactly the one it
  * added afterwards, and ends the workout only if it started one -- an open workout it found is
  * somebody else's (App Review uses this account) and is left alone.
@@ -65,7 +70,7 @@ if (!ENCODE_ONLY) {
 // API=... is for a local stack, whose config.json gives a relative apiUrl (/api).
 const API = process.env.API || (await (await fetch(`${FRONTEND}/config.json`)).json()).apiUrl;
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, timezoneId: process.env.TIMEZONE });
 const page = await ctx.newPage();
 await page.addInitScript(() => {
   window.__ring = (x, y) => {
@@ -128,6 +133,11 @@ const setsBefore = new Set(liveBefore ? (await call('GET', `/api/sessions/${live
 // clip starts.
 await person('Sam').click(); await settle();
 await openExercise(EXERCISE);
+// The same body as app-muscles.jpg: her Trends scrolls past it. Kept on this browser only, never sent.
+await page.getByRole('button', { name: /^About this exercise/ }).click();
+await page.getByRole('button', { name: 'Show a female body' }).click();
+await page.keyboard.press('Escape');
+await settle();
 await person('Alex').click(); await settle();
 await openExercise(EXERCISE);
 await page.evaluate(() => window.scrollTo(0, 0));
@@ -149,11 +159,16 @@ try {
   await page.waitForTimeout(450);
   await tap(page.getByTitle('Increase Reps'));
   await page.waitForTimeout(650);                                   // 195 x 6
+  // The app picks one of three motions at random for this kind of record (shared/prMotions.js). The clip
+  // always shows "Your climb", since it ends on that same climb in Trends. Only this pick: the real one comes back.
+  await page.evaluate((n) => { window.__random = Math.random; Math.random = () => n; }, (Number(process.env.MOTION ?? 1) + 0.5) / 3);
   await tap(page.getByRole('button', { name: /^Log set/ }));
   await page.getByText('New PR!').waitFor();
-  await page.waitForTimeout(800);
+  await page.evaluate(() => { Math.random = window.__random; });
+  console.log('motion:', await page.evaluate(() => document.querySelector('[data-motion]')?.dataset.motion));
+  await page.waitForTimeout(1500);                                  // the climb is drawn and the number lands
   posterFrame = frames.length - 1;                                  // confetti mid-air
-  await page.waitForTimeout(700);                                   // the celebration
+  await page.waitForTimeout(800);                                   // the celebration
   await tap(page.getByRole('button', { name: 'Nice', exact: true }));
   await page.waitForTimeout(300);
   await tap(page.getByRole('link', { name: 'Trends', exact: true }));

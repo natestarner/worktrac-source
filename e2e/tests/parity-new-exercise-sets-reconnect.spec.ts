@@ -2,7 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { addOwnExercise, logSetAt } from './support/exercises';
 import { API_ONLY, delayNetwork, failNetwork } from './support/faults';
-import { outboxCountText, waitForOutboxDrain, waitForQueryCachePersist } from './support/offline';
+import { outboxCountText, waitForOutboxDrain, waitForOutboxPersist, waitForQueryCachePersist } from './support/offline';
 import { forEachConnectivityMode } from './support/parity';
 
 // Create an exercise, log two sets on it, reconnect: the exercise screen must show both sets the
@@ -80,39 +80,6 @@ async function stopRowSampler(page: Page) {
     w.__setRowStop = true;
     return w.__setRowSamples;
   });
-}
-
-// Polls the durable outbox's own IndexedDB key (`worktrac-outbox:<account>:<login>`,
-// outboxPersistence.js) until it holds `count` queued writes. It is written on every mutation-cache
-// change, but asynchronously -- so this, not the banner, is what says a reload will find them.
-async function waitForOutboxPersist(page: Page, count: number) {
-  await expect
-    .poll(
-      () =>
-        page.evaluate(
-          () =>
-            new Promise<number>((resolve) => {
-              const open = indexedDB.open('keyval-store');
-              open.onerror = () => resolve(-1);
-              open.onsuccess = () => {
-                try {
-                  const store = open.result.transaction('keyval', 'readonly').objectStore('keyval');
-                  const keys = store.getAllKeys();
-                  const values = store.getAll();
-                  values.onsuccess = () => {
-                    const i = (keys.result as IDBValidKey[]).findIndex((k) => String(k).startsWith('worktrac-outbox:'));
-                    resolve(i === -1 ? 0 : (values.result[i]?.mutations?.length ?? 0));
-                  };
-                  values.onerror = () => resolve(-1);
-                } catch {
-                  resolve(-1);
-                }
-              };
-            }),
-        ),
-      { timeout: 15000 },
-    )
-    .toBe(count);
 }
 
 const LOGGED = ['50 lb × 10', '60 lb × 10'];

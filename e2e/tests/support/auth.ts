@@ -1,5 +1,6 @@
 import { APIRequestContext, Page, Request as PlaywrightRequest, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { watchWrites } from './offline';
 
 // randomUUID, not Math.random(): these addresses are typed into a real login form, so CodeQL traces
 // the value into a credential context and reports js/insecure-randomness as HIGH severity -- which
@@ -73,6 +74,7 @@ export async function registerHousehold(
   options: RegisterHouseholdOptions = {},
 ): Promise<string> {
   const { emailOverride, keepWelcome = false, throughScreens = false } = options;
+  watchWrites(page);
   const email = emailOverride ?? `huddle+e2e-${Date.now()}-${uniqueSuffix()}@starner.co`;
 
   if (throughScreens || keepWelcome || emailOverride || !(await isUnusedBrowser(page))) {
@@ -160,7 +162,7 @@ async function signUpThroughScreens(
   await page.getByPlaceholder('e.g. Alex').fill(personName);
   await page.getByPlaceholder('you@example.com').fill(email);
   await page.getByPlaceholder('At least 8 characters').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Create household' }).click();
+  await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL(/\/confirm-email/);
 
   const configResponse = await request.get('/config.json');
@@ -183,7 +185,7 @@ async function signUpThroughScreens(
   // version is the deterministic one, and it encodes the invariant rather than merely working
   // around it.
   if (!keepWelcome) {
-    await page.getByRole('button', { name: 'Not now' }).click();
+    await page.getByRole('button', { name: 'Let’s go' }).click();
     await expect(page.getByRole('dialog', { name: 'Welcome to Huddle' })).toBeHidden();
   }
 }
@@ -328,6 +330,7 @@ export async function setMemberVisibility(
 
 // Signs in through the real login form, so a spec exercises the same path a member actually uses.
 export async function loginAs(page: Page, email: string, password: string): Promise<void> {
+  watchWrites(page);
   await page.goto('/login');
   // LoginPage's placeholders are "Email"/"Password"; RegisterPage's are the you@example.com /
   // "At least 8 characters" pair registerHousehold uses. They are different screens.
@@ -397,4 +400,14 @@ export async function setEarlyAccess(
     headers: { 'X-E2E-Test-Key': process.env.E2E_TEST_SUPPORT_KEY ?? '' },
   });
   expect(response.status(), `setEarlyAccess failed -- check E2E_TEST_SUPPORT_KEY and that ${ownerEmail} owns a household`).toBe(204);
+}
+
+// Makes this login a creator, who may put cover photos on their own routines and programs. Not Huddle's own, so
+// nothing changes in anybody's Explore.
+export async function makeCreator(request: APIRequestContext, email: string): Promise<void> {
+  const { apiUrl } = await (await request.get('/config.json')).json();
+  const response = await request.post(`${apiUrl}/api/auth/test/creator?${new URLSearchParams({ email })}`, {
+    headers: { 'X-E2E-Test-Key': process.env.E2E_TEST_SUPPORT_KEY ?? '' },
+  });
+  expect(response.status(), `makeCreator failed for ${email}`).toBe(204);
 }

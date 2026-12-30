@@ -41,6 +41,7 @@ const EVERYONE_CIRCLES = 3;
  * @param busyWith     { [personId]: { routineId, routineName } } -- who is partway through a routine
  * @param followsOnOwnPhone the routine plays in the player, where someone with a login can follow
  * @param activePersonId the person holding the device
+ * @param savesIt      the routine isn't theirs yet: starting it saves it, so the sheet says where
  * @param onStart      called with the ticked ids, in household order
  * @param onClose      closes without starting
  */
@@ -51,6 +52,7 @@ export default function WhoIsDoingThisSheet({
   busyWith,
   followsOnOwnPhone = false,
   activePersonId,
+  savesIt = false,
   onStart,
   onClose,
 }) {
@@ -87,11 +89,12 @@ export default function WhoIsDoingThisSheet({
     >
       <p style={{ margin: '0 0 var(--space-3)', fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>
         {routine.name} starts for everyone ticked. Each person logs their own sets.
+        {savesIt && ` Saved to ${chosen.length === 1 ? `${chosen[0].name}’s` : 'everyone’s'} routines.`}
       </p>
       <div
         role="group"
         aria-label="People doing this routine"
-        style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', marginBottom: 'var(--space-5)' }}
+        className="who-picker-list"
       >
         {people.length >= EVERYONE_FROM && (
           <label className="who-picker-person pressable">
@@ -150,15 +153,17 @@ export default function WhoIsDoingThisSheet({
         })}
       </div>
       {/* Disabled with nobody ticked, rather than an error after the tap (CopyRoutineModal's reason). */}
-      <Button
-        variant="primary"
-        size="lg"
-        fullWidth
-        disabled={chosen.length === 0}
-        onClick={() => onStart(chosen.map((p) => p.id))}
-      >
-        {label}
-      </Button>
+      <div className="when-foot">
+        <Button
+          variant="primary"
+          size="lg"
+          fullWidth
+          disabled={chosen.length === 0}
+          onClick={() => onStart(chosen.map((p) => p.id))}
+        >
+          {label}
+        </Button>
+      </div>
     </Modal>
   );
 }

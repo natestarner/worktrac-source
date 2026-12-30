@@ -9,13 +9,15 @@ import { saveLiveExerciseNote, saveSessionExerciseNote } from '../api/notes';
 import { endWorkout, getHistory, startWorkout } from '../api/sessions';
 import { chooseStepExercise, endRoutineRun, raiseStepTarget } from '../api/routines';
 import { getAuthToken } from '../api/client';
-import { OUTBOX_SCOPE_ID } from './outboxPersistence';
+import { OUTBOX_SCOPE_ID, getOutboxScope } from './outboxPersistence';
 import { resolveExerciseId, setExerciseIdMapping, isTempExerciseId } from './exerciseIdMap';
 import { resolveSetId, setSetIdMapping, isTempSetId } from './setIdMap';
 import { isCreateInEndedWorkout, isSessionEnded, markSessionEnded } from './endedSessions';
 import { byEnqueueOrder, withEnqueueSeq } from './outboxSequence';
 import { flattenHistory } from './historySync';
 import { putBodyWeight, removeBodyWeight } from '../api/bodyWeights';
+import { recordProgramEntry } from '../api/programs';
+import { withQueuedEntries } from '../utils/programPlan';
 import { withWrites } from '../utils/bodyWeight';
 import { KEEP_SAVED_WRITES_MS, markSetConfirmed, markSetDeleted } from './confirmedSets';
 
@@ -115,10 +117,12 @@ export const FAVORITE_MUTATION_KEY = ['favorite'];
 export const END_ROUTINE_RUN_MUTATION_KEY = ['endRoutineRun'];
 // The exercise somebody does at a routine's step from now on (V183): lib/stepChoice.js sends it.
 export const KEEP_STEP_CHOICE_MUTATION_KEY = ['keepStepChoice'];
-// A suggested weight taken, or its Undo (V197): lib/raiseTarget.js sends it.
+// A target moved: a suggested weight, its Undo, or a review's weights kept (V197): lib/raiseTarget.js sends it.
 export const RAISE_TARGET_MUTATION_KEY = ['raiseTarget'];
 // A day's body weight, saved or removed (V200): lib/bodyWeights.js sends it.
 export const SAVE_BODY_WEIGHT_MUTATION_KEY = ['saveBodyWeight'];
+// Something done in a program (V219): lib/programEntries.js sends it.
+export const PROGRAM_ENTRY_MUTATION_KEY = ['programEntry'];
 // Phase 5: starts (or joins) the live workout when a timed routine starts, for each person in it.
 export const START_WORKOUT_MUTATION_KEY = ['startWorkout'];
 
@@ -358,7 +362,7 @@ export function hasUnsyncedWrites(client, personId) {
 // The session a set's create landed in, read off that create's own response -- for a write that
 // targeted the set by tempId before any session existed. Null if the create never landed or has been
 // collected, which leaves the caller no worse off than not asking.
-function landedSessionOf(client, tempId) {
+export function landedSessionOf(client, tempId) {
   const create = client
     .getMutationCache()
     .getAll()
@@ -1072,7 +1076,7 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     },
   }));
 
-  // A suggested weight taken, or its Undo. It says what the target was as well as what it is now, so a
+  // A target moved (lib/raiseTarget.js). It says what the target was as well as what it is now, so a
   // replay, or one that waited while the target was changed elsewhere, does nothing. 204 for a step that has
   // gone; a routine that has gone is a 404, which is as done as it can be (EDIT_SET above says why).
   define(RAISE_TARGET_MUTATION_KEY, durable({
@@ -1102,6 +1106,24 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
     },
     onSettled: (_d, _e, vars) => {
       client.invalidateQueries({ queryKey: queryKeys.bodyWeights(vars.personId) });
+    },
+  }));
+
+  // A workout done or skipped in a program, that taken back, or a jump to a week. Idempotent by its key, and the
+  // server quietly ignores a program since deleted or one this person isn't in. The screens show it from the queue
+  // until it lands, then from the list this patches.
+  define(PROGRAM_ENTRY_MUTATION_KEY, durable({
+    mutationFn: ({ personId, programId, key, kind, lap, week, workoutId, routineName, happenedAt }) =>
+      recordProgramEntry(personId, programId, { key, kind, lap, week, workoutId, routineName, happenedAt }),
+    onSuccess: (_d, { personId, programId, ...entry }) => {
+      client.setQueryData(queryKeys.programs(personId), (list) =>
+        Array.isArray(list)
+          ? list.map((p) => (p.id === programId && p.mine ? { ...p, mine: { ...p.mine, entries: withQueuedEntries(p.mine.entries, [entry]) } } : p))
+          : list,
+      );
+    },
+    onSettled: (_d, _e, vars) => {
+      client.invalidateQueries({ queryKey: queryKeys.programs(vars.personId) });
     },
   }));
 
@@ -1221,10 +1243,9 @@ export function flushOutbox() {
 }
 
 // Evicts every outbox-scoped mutation from the LIVE in-memory cache only -- does NOT touch the
-// persisted IndexedDB copy under whichever account currently owns it. Used when a different
+// persisted IndexedDB records, which stay for the login that made them. Used when a different
 // account is about to become active and a stale write must not be able to replay under the wrong
-// session (see AuthContext's adoptOutboxAccount), and by an explicit logout's full discard
-// (alongside clearOutbox, which removes the IndexedDB copy too).
+// session (see AuthContext's adoptOutboxScope). A discard is outboxPersistence.js's takeBackEverything.
 //
 // Takes an explicit client, defaulting to the app singleton. AuthContext calls it bare (it is
 // acting on the one live app client), while a caller that already holds `useQueryClient()` passes
@@ -1250,11 +1271,22 @@ const idbStorage = {
 };
 
 const SCREENS_KEY = 'worktrac-query-cache';
-export const queryPersister = createAsyncStoragePersister({
+// The saved screens belong to the login that saved them, and open for no other. Stamped as they are handed over,
+// not as they are written: that can be a second later (throttleTime). No stamp: a build up to 2.5 wrote it.
+const currentLogin = () => JSON.stringify(getOutboxScope());
+const screensPersister = createAsyncStoragePersister({
   storage: idbStorage,
   key: SCREENS_KEY,
   throttleTime: 1000,
+  deserialize: (saved) => {
+    const screens = JSON.parse(saved);
+    return [undefined, currentLogin()].includes(screens.login) ? screens : undefined;
+  },
 });
+export const queryPersister = {
+  ...screensPersister,
+  persistClient: (screens) => screensPersister.persistClient({ ...screens, login: currentLogin() }),
+};
 
 // The app is being put away: save the screens now, not within the persister's second. A set that had
 // just saved is gone from the queue and was not in the saved screens yet, so when iOS dropped the app and
@@ -1263,6 +1295,7 @@ export function saveScreensNow() {
   return idbStorage.setItem(SCREENS_KEY, JSON.stringify({
     buster: QUERY_CACHE_BUSTER,
     timestamp: Date.now(),
+    login: currentLogin(),
     clientState: dehydrate(queryClient, persistOptions.dehydrateOptions),
   })).catch(() => {});
 }

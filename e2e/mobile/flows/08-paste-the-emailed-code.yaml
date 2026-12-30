@@ -22,9 +22,7 @@ name: Paste the emailed code
       visible: 'Open in .*Huddle.*'
     commands:
       - tapOn: 'Cancel'
-- extendedWaitUntil:
-    visible: 'Forgot password\?'
-    timeout: 60000
+- runFlow: ../subflows/open-sign-in.yaml
 # Through Forgot password, not sign-up: sign-up's Email and Password sit under the keyboard once
 # the name field has focus, so Maestro's taps landed on keyboard keys and everything was typed into
 # the name (2026-11-25). The reset screen has the same code box (CodeInput).

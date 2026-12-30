@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { loadTypeOf } from '../../utils/exerciseLoad';
 import { distanceStyleOf } from '../../utils/distance';
@@ -14,6 +14,9 @@ import { useExercises } from '../../hooks/useExercises';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useTags } from '../../hooks/useTags';
 import { useRoutines } from '../../hooks/useRoutines';
+import { usePrograms } from '../../hooks/usePrograms';
+import { routineForSlot } from '../../utils/programNumbers';
+import { planOf, programWorkoutOf } from '../../utils/programPlan';
 import { useLiveSession } from '../../hooks/useLiveSession';
 import { useHistory } from '../../hooks/useHistory';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -29,7 +32,10 @@ import { progressOfRun, routineQuestion, stepForOutsideSet } from '../../utils/r
 import { restsAfter, targetAt } from '../../utils/routineLoops';
 import { WARMUP, isTimedRoutine, restAfter, sectionOf } from '../../utils/timedSteps';
 import ExercisePicker from './ExercisePicker';
+import WorkingOutNow from './WorkingOutNow';
 import ExerciseDetail from './ExerciseDetail';
+import ReadyMadeShelf from './ReadyMadeShelf';
+import { useReadyMade } from './useReadyMade';
 import LogSwapSheet from './LogSwapSheet';
 import SessionSummary from './SessionSummary';
 import PastWorkoutHeader, { dayWithinSentence } from './PastWorkoutHeader';
@@ -52,6 +58,9 @@ import { useTimedPlay } from '../../context/TimedPlayContext';
 import { markStepSaved } from '../../utils/timedReview';
 import { viewOf } from '../../utils/timedPlay';
 import { useOpenRoutinePage } from '../routines/routinePageNav';
+import ProgramNext from '../programs/ProgramNext';
+import { trendsExercisePath } from '../trends/trendsRoutes';
+import { useOpenProgram } from '../programs/programRoutes';
 import { useRestoreListScroll } from '../../hooks/useListScroll';
 
 function routineBannerDismissKey(personId) {
@@ -103,14 +112,17 @@ export default function LogTab() {
   // The full catalog powers search and lets us resolve a search-selected exercise that isn't
   // in the person's list yet.
   const { exercises: catalog, loading: catalogLoading, unavailable: catalogUnavailable, refetch: refetchCatalog } = useExercises();
+  const catalogById = useMemo(() => new Map(catalog.map((e) => [e.id, e])), [catalog]);
   const {
     routines,
+    everyRoutine,
     loading: routinesLoading,
     unavailable: routinesUnavailable,
     isFetching: routinesFetching,
     fetchedAfterMount: routinesFetchedAfterMount,
   } = useRoutines(activePersonId);
   const canWriteActive = canWritePerson(activePersonId);
+  const { active: program, programs, loading: programsLoading } = usePrograms(activePersonId);
   // A family routine running on someone else's phone that this person could join: Join above "Start a
   // routine", as on the Routines tab (Duet, 2026-12-18, F4). Asked only where there is a family routine
   // in this person's list to join, so a household without one polls nothing from the Log page.
@@ -129,7 +141,19 @@ export default function LogTab() {
   // offline) has no server id to key history on, but it IS an active session -- the summary list
   // below must still show for it, sourced from pending mutations instead (see useSessionEntries).
   const hasActiveSession = !!editingSession || !!liveSession;
-  // Fetched only once there is a server session to show, but READ from the person's cache always:
+  // Someone with no routine of their own is offered a way to one at the top of the Log landing (Duet loop 5, N29),
+  // until they have one or close it. Not mid-workout: "This workout" and the search lead then. Not while they are
+  // doing a program: its next workout leads. That their routines never reached this device is said whatever else
+  // is going on.
+  const [routineNudgeClosedFor, setRoutineNudgeClosedFor] = useState(null);
+  const routineNudgeClosed = useMemo(
+    () => routineNudgeClosedFor === activePersonId || localStorage.getItem(routineBannerDismissKey(activePersonId)) === 'true',
+    [routineNudgeClosedFor, activePersonId],
+  );
+  const noRoutines = !selectedExerciseId && !editingSession && !routinesLoading && routines.length === 0 && !routineNudgeClosed;
+  const offersRoutines =
+    noRoutines && !routinesUnavailable && canWriteActive && !hasActiveSession && !program && !programsLoading;
+  // Fetched only once there is a server session to show, or for the shelf's "Do it again", but READ from the person's cache always:
   // sessionPrFlags below folds the live workout against every earlier one, and a workout that has
   // not synced yet (no id -- the whole of an offline stretch) must still be measured against the
   // history already warmed. Keying on a null person here used to hide that cache entirely, so an
@@ -137,11 +161,13 @@ export default function LogTab() {
   const {
     history,
     loading: historyLoading,
+    held: historyHeld,
     refetch: refetchHistory,
-  } = useHistory(activePersonId, { fetch: !!activeSessionId });
+  } = useHistory(activePersonId, { fetch: !!activeSessionId || offersRoutines });
+  const readyMade = useReadyMade({ enabled: offersRoutines, history, catalog });
+  const showShelf = offersRoutines && !readyMade.empty;
   const [addExerciseName, setAddExerciseName] = useState(null); // null = closed; string = create modal prefilled with this name
   const [swapping, setSwapping] = useState(false);
-  const [routineBannerDismissed, setRoutineBannerDismissed] = useState(false);
 
   // ---- The exercise search screen (ExerciseSearchScreen.jsx) ------------------------------------
   // Opened by the Log page's search "field" (a button), it replaces the page until Cancel, Back or
@@ -157,7 +183,8 @@ export default function LogTab() {
   // A routine card on the picker opens the routine's page; Back comes back to the same place here
   // (useListScroll.js).
   const openRoutinePage = useOpenRoutinePage('log');
-  useRestoreListScroll(routines.length > 0);
+  const openProgram = useOpenProgram('log');
+  useRestoreListScroll(!routinesLoading);
   const onSearchRoute = location.pathname === EXERCISE_SEARCH_PATH;
   const searchFieldRef = useRef(null);
   // Where the Log page was scrolled when the search opened, so Cancel lands back there.
@@ -248,8 +275,9 @@ export default function LogTab() {
   //   - leaving it while the screen is open (Back, or Cancel's navigate(-1)) closes the screen;
   //   - arriving on a search entry that kept its results (Back from an exercise chosen there, or a
   //     reload on it) reopens them as they were, without the keyboard: there was no tap to raise it,
-  //     and none is needed to read a list. Not on the replace leaveSearchForExercise makes, which
-  //     is not a move back to it;
+  //     and none is needed to read a list. So does a link here from another tab, which brings an empty
+  //     term (prs/WhereToStart.jsx). Not on the replace leaveSearchForExercise makes, which is not a
+  //     move back to it;
   //   - being ON it with the screen closed and nothing kept (a restored lastTab, a deep link) goes
   //     back to the Log page: only a tap can raise the keyboard, so an empty search never opens by
   //     itself.
@@ -257,7 +285,7 @@ export default function LogTab() {
     if (onSearchRoute) {
       if (searchOpen) searchRouteReachedRef.current = true;
       else if (typeof location.state?.searchTerm !== 'string') navigate(LOG_PATH, { replace: true });
-      else if (navigationType === 'POP') reopenSearch(location.state);
+      else if (navigationType !== 'REPLACE') reopenSearch(location.state);
       return;
     }
     if (searchOpen && searchRouteReachedRef.current) closeSearch({ restoreScroll: true });
@@ -304,12 +332,12 @@ export default function LogTab() {
 
   // While a past workout is open, today's routine waits out of sight: its card, targets and ticks are
   // today's, and a set added to that day must not count as one of its steps. Done brings it back.
-  // As they do it today, swaps included.
+  // As they do it today: with the week's own numbers when it was started from a program, and swaps included.
   const activeRoutine = useMemo(
-    () => (activeRoutineId && !editingSession ? routineAsDone(routines.find((r) => r.id === activeRoutineId) ?? null, routineSwaps) : null),
+    () => (activeRoutineId && !editingSession ? routineAsDone(routineForSlot(everyRoutine.find((r) => r.id === activeRoutineId) ?? null, routineRun?.program, programs), routineSwaps) : null),
     // `catalog`: a swap to an exercise made offline takes its real id once the list has it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeRoutineId, editingSession, routines, routineSwaps, catalog],
+    [activeRoutineId, editingSession, everyRoutine, routineRun?.program, programs, routineSwaps, catalog],
   );
   // A timed routine in the player (phase 4) is the player's: its card, pills and Target line are the
   // player and the playing bar, so this screen draws none of them. A set logged here meanwhile still
@@ -365,6 +393,17 @@ export default function LogTab() {
     sessionId: editingSession?.id,
     liveSessionId: liveSession?.id,
   });
+
+  // Whether the open exercise's own page has anything to say: a set in History, or one just logged. Until History
+  // is on this device nobody knows, and the page says so itself.
+  const inHistory = useMemo(() => {
+    const id = resolveExerciseId(selectedExerciseId);
+    return id != null && history.some((s) => s.entries?.some((e) => resolveExerciseId(e.exerciseId) === id && e.sets?.length > 0));
+  }, [history, selectedExerciseId]);
+  const everLogged =
+    !historyHeld ||
+    inHistory ||
+    sessionEntries.some((e) => resolveExerciseId(e.exerciseId) === resolveExerciseId(selectedExerciseId) && e.sets.length > 0);
 
   // Which routine steps are done / skipped, and where "Next exercise" goes -- see
   // utils/routineProgress.js. Recorded at the tap, so a step logged with no signal turns green at once,
@@ -471,10 +510,10 @@ export default function LogTab() {
   // reconciles it. `!routinesFetching` still guards against acting on data about to be superseded.
   useEffect(() => {
     if (!routinesFetchedAfterMount || routinesFetching) return;
-    if (activeRoutineId && !routines.some((r) => r.id === activeRoutineId)) {
+    if (activeRoutineId && !everyRoutine.some((r) => r.id === activeRoutineId)) {
       endRoutine();
     }
-  }, [routinesFetchedAfterMount, routinesFetching, activeRoutineId, routines, endRoutine]);
+  }, [routinesFetchedAfterMount, routinesFetching, activeRoutineId, everyRoutine, endRoutine]);
 
   // Returning to the picker refreshes the person's list so a just-logged exercise (or a
   // favorite/tag change made on the detail screen) shows up.
@@ -483,16 +522,11 @@ export default function LogTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedExerciseId]);
 
-  // The "create a routine" nudge banner's dismissal is a permanent-per-person preference,
-  // not in-progress UI state, so it's kept in localStorage (not AppStateContext/UIContext)
-  // and re-read whenever the active person changes.
-  useEffect(() => {
-    setRoutineBannerDismissed(localStorage.getItem(routineBannerDismissKey(activePersonId)) === 'true');
-  }, [activePersonId]);
-
-  function dismissRoutineBanner() {
+  // Closing it is a permanent-per-person preference, not in-progress UI state, so it's kept in localStorage
+  // (not AppStateContext/UIContext). Read during render, so a closed shelf never shows for a frame.
+  function closeRoutineNudge() {
     localStorage.setItem(routineBannerDismissKey(activePersonId), 'true');
-    setRoutineBannerDismissed(true);
+    setRoutineNudgeClosedFor(activePersonId);
   }
 
   async function refreshPersonalization() {
@@ -694,13 +728,30 @@ export default function LogTab() {
     askToEndRoutine();
   }
 
+  const showsProgram = !!program && canWriteActive && !editingSession && !activeRoutine && !inPlayer;
+  const unsavedRoutineId = isDraftDirty(routineDraft) ? routineDraft.routineId : null;
+
   return (
     <div>
       {/* The Log page. Hidden, never unmounted, while the search screen is up: lists keep their
           expanded state and the past-workout wrapper keeps its tree position (log-screen.md). */}
       <div hidden={searchOpen || undefined}>
-      {/* On the Log landing only, never over an exercise or its sheets (Duet loop 5, N29). */}
-      {!selectedExerciseId && !editingSession && !routinesLoading && routines.length === 0 && !routineBannerDismissed && (
+      {/* First, because it is about this moment: what the others on this phone have open. Never with an exercise
+          open or a routine under way, so nothing the others do changes a screen being logged on. */}
+      {canWriteActive && !selectedExerciseId && !activeRoutineId && !editingSession && !timedPlay.includes(activePersonId) && (
+        <WorkingOutNow
+          // Not the bare id: the shelf beside it has that one, and two siblings with one key leave the old card behind.
+          key={`now-${activePersonId}`}
+          personId={activePersonId}
+          catalogById={catalogById}
+          logged={sessionEntries.filter((e) => e.sets.length > 0).map((e) => e.exerciseId)}
+          onJoin={openExercise}
+        />
+      )}
+      {showShelf && <ReadyMadeShelf key={activePersonId} shelf={readyMade} personId={activePersonId} onDismiss={closeRoutineNudge} />}
+      {/* One line instead: with nothing for the shelf (Explore is off or never reached this device, and there is no
+          workout to do again), or with the routines themselves never here. */}
+      {((offersRoutines && !showShelf) || (noRoutines && routinesUnavailable)) && (
         <div
           style={{
             background: 'var(--color-surface)',
@@ -742,7 +793,7 @@ export default function LogTab() {
             .
           </div>
           )}
-          <IconButton onClick={dismissRoutineBanner} label="Dismiss" icon={IconClose} size={16} />
+          <IconButton onClick={closeRoutineNudge} label="Dismiss" icon={IconClose} size={16} />
         </div>
       )}
 
@@ -801,32 +852,23 @@ export default function LogTab() {
               exercises" is the search screen's A-Z list, a different place. It always opens the Log
               page (useExerciseScreen's closeExercise), so Back from there returns to this exercise.
               The arrow stays a text entity, like the stepper's +/-, and is part of "← Log"'s
-              accessible name, which e2e specs select by. The history link's visible label is short
-              so the pair fits one line down to a 320px phone at --text-base; its aria-label keeps
-              "View exercise history for <name>", which still contains the visible words (voice
-              control needs that) and is what e2e selects by. It deep-links into History filtered to
-              this exercise; fromLog:true is what makes History show its "Back to {exercise}" link,
-              and its "Back to" steps back to this exercise's own route, so it lands on this exact screen. */}
+              accessible name, which e2e specs select by. "Progress & history" opens the exercise's own page
+              (Nate, 2026-12-29), whose "← Back to logging" steps back to this exercise's own route, so it
+              lands on this exact screen. The pair fits one line down to a 320px phone at --text-base; the
+              aria-label starts with the visible words (voice control needs that). Not there until the
+              first set: the page would say nothing yet. */}
           {selectedExercise && (
             <BackLink
               onClick={closeExercise}
               aside={
-                <ForwardLink
-                  aria-label={`View exercise history for ${selectedExercise.name}`}
-                  onClick={() =>
-                    navigate('/app/history', {
-                      state: {
-                        historyExerciseFilter: {
-                          exerciseId: selectedExercise.id,
-                          exerciseName: selectedExercise.name,
-                          fromLog: true,
-                        },
-                      },
-                    })
-                  }
-                >
-                  Exercise history &rarr;
-                </ForwardLink>
+                everLogged && (
+                  <ForwardLink
+                    aria-label={`Progress & history for ${selectedExercise.name}`}
+                    onClick={() => navigate(trendsExercisePath(selectedExercise.id), { state: { from: 'log' } })}
+                  >
+                    Progress &amp; history &rarr;
+                  </ForwardLink>
+                )
               }
             >
               &larr; Log
@@ -896,8 +938,24 @@ export default function LogTab() {
               // (Duet run, Dec 8: a member started a sibling's routine that could log nothing). Nor while a
               // past workout is open: a routine starts today's workout, not that one.
               routines={canWriteActive && !editingSession ? routines : NO_ROUTINES}
+              // The program they are doing, above the routines, on the same terms.
+              programCard={
+                showsProgram ? (
+                  <ProgramNext
+                    program={program}
+                    routines={everyRoutine}
+                    personId={activePersonId}
+                    exerciseById={catalogById}
+                    onOpen={() => openProgram(program.id)}
+                    onOpenRoutine={openRoutinePage}
+                    onStart={handleStartRoutine}
+                    unsavedRoutineId={unsavedRoutineId}
+                  />
+                ) : null
+              }
+              programRoutineId={showsProgram ? planOf(program).next?.workout.routineId : null}
               // Starting a routine runs its SAVED version, so one with unsaved edits says so.
-              unsavedRoutineId={isDraftDirty(routineDraft) ? routineDraft.routineId : null}
+              unsavedRoutineId={unsavedRoutineId}
               loading={personExercisesLoading}
               catalog={catalog}
               catalogLoading={catalogLoading}
@@ -909,6 +967,7 @@ export default function LogTab() {
               hasActiveRoutine={!!activeRoutine}
               joinableGroups={joinableGroups}
               personId={activePersonId}
+              hasShelf={showShelf}
             />
           )}
 
@@ -927,7 +986,7 @@ export default function LogTab() {
               loadType={loadTypeOf(selectedRow)}
               // And whether it takes a distance (utils/distance.js).
               distanceStyle={distanceStyleOf(selectedRow)}
-              // The how-to video lives on the catalog row too (library exercises only).
+              // The how-to video lives on the catalog row too.
               video={exerciseVideo(selectedRow)}
               // And the picture beside the name (utils/exerciseImage.js).
               imageKey={selectedRow.imageKey ?? null}
@@ -969,7 +1028,7 @@ export default function LogTab() {
               // step, the same rule handleSetLogged applies to the pills.
               routineRun={
                 routineRun?.key && activeRoutineId != null && !editingSession
-                  ? { ...routineRun, stepId: stepIdHere }
+                  ? { ...routineRun, ...programWorkoutOf(routineRun), stepId: stepIdHere }
                   : null
               }
               warmingUp={stepIdHere != null && !editingSession && sectionOf(activeRoutine?.exercises.find((e) => e.id === stepIdHere)) === WARMUP}
@@ -984,7 +1043,9 @@ export default function LogTab() {
               // the picker has no target.
               target={openStep && !isTimedRoutine(activeRoutine) ? targetAt(activeRoutine, routineIndex, openStep, selectedRow) : null}
               targetSetsLogged={progress?.sets[routineIndex]?.logged ?? 0}
-              onRaiseTarget={openStep?.id != null && canWriteActive && isHeaviestStep(activeRoutine, routineIndex, openStep) ? handleRaiseTarget : null}
+              // Not where the week sets the numbers: the plan says what comes next there, and how hard today is.
+              weekPlanned={openStep?.weekTarget === true}
+              onRaiseTarget={openStep?.id != null && !openStep.weekTarget && canWriteActive && isHeaviestStep(activeRoutine, routineIndex, openStep) ? handleRaiseTarget : null}
             />
             </div>
           )}

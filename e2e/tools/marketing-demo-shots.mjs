@@ -8,37 +8,48 @@
  *
  * Writes into <assetsDir>/shots/ and <assetsDir>/<OG_IMAGE>:
  *
- *   device-ipad.jpg      hero tablet: Alex mid-workout, iPad Air 11" landscape (1180 x 820).
- *                        The one on the site since 2026-12-24 was NOT taken by this script: it shows
- *                        four people and four sets. Re-running the workout scene brings back three
- *                        people and two sets, so put the committed file back afterwards.
+ *   device-ipad.jpg      hero tablet (ipad scene): Alex mid-workout with Sam, Jordan and Riley resting, iPad
+ *                        Air 11" landscape (1180 x 820). Riley is added for the picture and removed after.
  *   device-iphone.jpg    hero phone: the same workout on a 6.9" iPhone (440 x 956, less the status bar). ALSO the phone on the
  *                        app's sign-in page, so it is saved to frontend/src/assets/ too: the two must be
  *                        the same picture (scripts/check-marketing.sh fails when they are not).
  *                        SCENES=phone retakes this one alone.
- *   app-log.jpg          "Log a set in two taps": the log screen's content, cropped below the app's chrome
+ *   app-log.jpg          "Log a set in two taps": the log screen's content, cropped below the app's chrome.
+ *                        app-log-phone.jpg is the same at phone width, for <picture> on small screens: a
+ *                        1000px-wide capture shrunk to a phone's column leaves 5px text
  *   app-trends-main.jpg  Sam's squat on its own page, est. 1RM climbing
  *   app-trends-secondary.jpg  the chart Trends opens with, counting Sam's workouts
- *   ...-phone.jpg        each of those three again at phone width, for <picture> on small screens:
- *                        a 1000px-wide capture shrunk to a phone's column leaves 5px text
+ *   app-muscles.jpg      Sam's muscles, down to the fifth. These three are taken at phone width for every
+ *                        screen: the page shows them in columns about as wide as a phone.
+ *   app-plates.jpg       which plates go on each side for Alex's deadlift (plates scene)
+ *   app-family.jpg       the Family page's week (family scene). LOCAL STACK ONLY, like app-program.jpg: they
+ *                        need demo-household.mjs's --family-weeks and --program. Neither writes, and
+ *                        neither is in the default SCENES.
+ *   app-program.jpg      Alex's eight-week program, a full phone screen (program scene)
  *   app-routine.jpg      the family routine playing for Alex, Sam and Jordan (Huddle 2.0): a full phone
- *                        screen like the offline one. Starting a timed routine starts a workout, so it
+ *                        screen. Starting a timed routine starts a workout, so it
  *                        needs ALLOW_WRITES=1; it ends the run and discards the review, which ends the
  *                        empty workout. Needs demo-household.mjs's "Saturday Circuit" (--family-routine).
- *   app-offline(-dark).jpg    the offline banner with two sets waiting, light and dark: a full phone
- *                        screen like the hero phone, since the page shows it in the same frame
+ *   app-clients.jpg      the trainers page: a trainer's phone between three clients' sets (clients scene).
+ *                        LOCAL STACK ONLY: EMAIL is a throwaway household there, put on Pro, which the
+ *                        scene fills with three clients. Not in the default SCENES.
  *   <OG_IMAGE>           the 1200 x 630 link preview, built from the hero phone capture
  *
  * "Everyone's in the huddle" is a video, not an image here: tools/marketing-demo-clip.mjs.
  *
  * The hero and log scenes LOG REAL SETS for Alex, so they need ALLOW_WRITES=1, refuse
  * to start if Alex already has a workout going, and delete exactly their own sets and end the
- * workout afterwards -- the same contract as tools/app-store-shots.mjs. The offline scene logs its
- * two sets with the network cut and closes the browser before reconnecting, so they never leave it.
+ * workout afterwards -- the same contract as tools/app-store-shots.mjs.
  *
- * Device-framed images (the hero pair, the offline phone) are full screens at the device's real aspect ratio -- the
+ * Device-framed images (the hero pair, the routine, the program) are full screens at the device's real aspect ratio -- the
  * CSS bezel takes its shape from the image (.claude/rules/marketing.md). Each is captured at the
  * scale that makes the file exactly the size index.html declares, so nothing is resampled.
+ *
+ * TIMEZONE=<zone> is the browser's time zone, this machine's if left out. Pick one where it is about 9:41 AM
+ * for the workout scenes: the workout bar says when the workout began, beside the clock drawn on the phone frame.
+ *
+ * NOW=2026-12-27T20:00:00Z starts the browser's clock there instead of today. For the trends and muscles
+ * scenes, which write nothing: pick the Sunday that ends the household's last week, or this week's bar is empty.
  *
  * FRONTEND_DIST=../frontend/dist serves the app's own files from a local build at FRONTEND's
  * origin, so a frontend fix can be captured before it is deployed. config.json and the API stay
@@ -54,16 +65,16 @@ const FRONTEND = process.env.FRONTEND || 'https://app.huddle.fitness';
 const ASSETS = process.argv[2];
 const { EMAIL, PASSWORD } = process.env;
 if (!ASSETS || !EMAIL || !PASSWORD) throw new Error('usage: EMAIL=... PASSWORD=... node tools/marketing-demo-shots.mjs <assetsDir>');
-// SCENES=trends,offline,og re-takes only the scenes that write nothing -- for when the demo account
+// SCENES=trends,plates,og re-takes only the scenes that write nothing -- for when the demo account
 // is in use (App Review signs in to it) and logging sets there would show up on their screen.
 // Messaging apps cache a preview by its image URL, and the site serves assets for a week, so a
 // changed image under the same name keeps unfurling as the old one. Give each new image a new name,
 // and point every page's og:image / twitter:image at it.
 // Declared up here, not beside ogImage(): the scenes run from top-level code above that function,
 // so a const declared below them is still uninitialised when the og scene reads it.
-const OG_IMAGE = 'og-image-2026-12-3.png';
-const SCENES = (process.env.SCENES || 'trends,muscles,workout,routine,offline,og').split(',');
-for (const writer of ['workout', 'phone', 'routine']) {
+const OG_IMAGE = 'og-image-2026-12-4.png';
+const SCENES = (process.env.SCENES || 'trends,muscles,ipad,workout,plates,routine,og').split(',');
+for (const writer of ['ipad', 'workout', 'phone', 'routine', 'clients']) {
   if (SCENES.includes(writer) && process.env.ALLOW_WRITES !== '1') {
     throw new Error(`the ${writer} scene writes: set ALLOW_WRITES=1, or leave it out of SCENES`);
   }
@@ -76,6 +87,7 @@ mkdirSync(SHOTS, { recursive: true });
 const API = process.env.API || (await (await fetch(`${FRONTEND}/config.json`)).json()).apiUrl;
 
 // Chosen against Alex's seeded squat (best est. 1RM 277.5 = 225 x 7): working sets, not records.
+const WARM_UPS = [[135, 5], [185, 3]];
 const WORKING_SETS = [[225, 5], [225, 6]];
 const EXERCISE = 'Barbell Back Squat';
 
@@ -91,62 +103,72 @@ const FIGURE_PHONE = { viewport: { width: 440, height: 956 }, deviceScaleFactor:
 
 const browser = await chromium.launch();
 try {
-  if (SCENES.includes('trends')) {
-    for (const [device, suffix] of [[FIGURE, ''], [FIGURE_PHONE, '-phone']]) {
-      const f = await open(device);
-      await trends(f, suffix);
-      await f.ctx.close();
-    }
+  for (const [name, scene] of [['trends', trends], ['muscles', muscles]]) {
+    if (!SCENES.includes(name)) continue;
+    const f = await open(FIGURE_PHONE);
+    await scene(f);
+    await f.ctx.close();
   }
-  if (SCENES.includes('muscles')) {
-    for (const [device, suffix] of [[FIGURE, ''], [FIGURE_PHONE, '-phone']]) {
-      const f = await open(device);
-      await muscles(f, suffix);
-      await f.ctx.close();
-    }
-  }
+  if (SCENES.includes('ipad')) await ipad();
   if (SCENES.includes('workout')) await withAlexsWorkout(workout);
   else if (SCENES.includes('phone')) await withAlexsWorkout(phoneAlone);
+  if (SCENES.includes('plates')) await plates();
   if (SCENES.includes('routine')) await routine();
-  if (SCENES.includes('offline')) for (const scheme of ['light', 'dark']) await offline(scheme);
+  if (SCENES.includes('clients')) await clients();
+  if (SCENES.includes('family')) await family();
+  if (SCENES.includes('program')) await program();
   if (SCENES.includes('og')) await ogImage();
 } finally {
   await browser.close();
 }
 
-// Runs `scene` with Alex free to log, then deletes exactly the sets it logged and ends the workout.
-async function withAlexsWorkout(scene) {
-  const figure = await open(FIGURE);
-  const token = await figure.page.evaluate(() => localStorage.getItem('workout-tracker-token'));
-  const call = async (method, path) => {
-    const res = await fetch(`${API}${path}`, { method, headers: { Authorization: `Bearer ${token}` } });
+// The app's API as the signed-in account.
+async function apiFor(page) {
+  const token = await page.evaluate(() => localStorage.getItem('workout-tracker-token'));
+  return async (method, path, body) => {
+    const headers = { Authorization: `Bearer ${token}`, ...(body && { 'Content-Type': 'application/json' }) };
+    const res = await fetch(`${API}${path}`, { method, headers, body: body && JSON.stringify(body) });
     if (!res.ok) throw new Error(`${method} ${path} -> ${res.status}`);
     return res.status === 204 ? null : res.json();
   };
-  const alex = (await call('GET', '/api/people')).find((p) => p.name === 'Alex');
-  if (await call('GET', `/api/people/${alex.id}/sessions/live`)) {
-    throw new Error('Alex already has a workout in progress -- not logging over it (and not deleting it)');
-  }
+}
 
+// Stops before anything is logged over somebody's open workout.
+async function noneOpen(call, people) {
+  for (const p of people) {
+    if (await call('GET', `/api/people/${p.id}/sessions/live`)) {
+      throw new Error(`${p.name} already has a workout in progress -- not logging over it (and not deleting it)`);
+    }
+  }
+}
+
+// Deletes the sets a scene logged of one exercise, and ends the workout they were in.
+async function emptyWorkout(call, person, exercise) {
+  const live = await call('GET', `/api/people/${person.id}/sessions/live`);
+  if (!live) return;
+  const { id } = (await call('GET', `/api/people/${person.id}/exercises`)).find((e) => e.name === exercise);
+  for (const s of await call('GET', `/api/sessions/${live.id}/sets?exerciseId=${id}`)) await call('DELETE', `/api/sets/${s.id}`);
+  await call('POST', `/api/people/${person.id}/sessions/live/end`);
+  console.log(`cleaned up: ${person.name}'s workout ${live.id} emptied and ended`);
+}
+
+// Runs `scene` with Alex free to log, then deletes exactly the sets it logged and ends the workout.
+async function withAlexsWorkout(scene) {
+  const figure = await open(FIGURE);
+  const call = await apiFor(figure.page);
+  const alex = (await call('GET', '/api/people')).find((p) => p.name === 'Alex');
+  await noneOpen(call, [alex]);
   try {
     await scene(figure);
   } finally {
-    const live = await call('GET', `/api/people/${alex.id}/sessions/live`);
-    if (live) {
-      const squat = (await call('GET', `/api/people/${alex.id}/exercises`)).find((e) => e.name === EXERCISE);
-      for (const s of await call('GET', `/api/sessions/${live.id}/sets?exerciseId=${squat.id}`)) {
-        await call('DELETE', `/api/sets/${s.id}`);
-      }
-      await call('POST', `/api/people/${alex.id}/sessions/live/end`);
-      console.log(`cleaned up: workout ${live.id} emptied and ended`);
-    }
+    await emptyWorkout(call, alex, EXERCISE);
   }
   await figure.ctx.close();
 }
 
 async function open(device, colorScheme = 'light') {
   const DIST = process.env.FRONTEND_DIST;
-  const ctx = await browser.newContext({ ...device, colorScheme, ...(DIST && { serviceWorkers: 'block' }) });
+  const ctx = await browser.newContext({ ...device, colorScheme, timezoneId: process.env.TIMEZONE, ...(DIST && { serviceWorkers: 'block' }) });
   if (DIST) {
     const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
     await ctx.route(`${FRONTEND}/**`, (route) => {
@@ -157,6 +179,7 @@ async function open(device, colorScheme = 'light') {
       return route.fulfill({ body: readFileSync(served), contentType: types[extname(served)] ?? 'application/octet-stream' });
     });
   }
+  if (process.env.NOW) await ctx.clock.setSystemTime(process.env.NOW);
   const page = await ctx.newPage();
   const helpers = drive(page);
   await page.goto(`${FRONTEND}/login`);
@@ -189,7 +212,7 @@ function drive(page) {
     const backToPicker = page.getByRole('button', { name: '← Log' });
     if (await backToPicker.isVisible()) await backToPicker.click();
     await page.getByRole('button', { name, exact: true }).first().click();
-    await page.getByRole('button', { name: /^Log set/ }).waitFor();
+    await page.getByRole('button', { name: /^(Log set|Enter a weight)/ }).waitFor(); // the second for somebody's first time
     await settle();
   };
   const logSet = async (weight, reps, { wait = true } = {}) => {
@@ -201,6 +224,12 @@ function drive(page) {
     }
     await page.getByRole('button', { name: /^Log set/ }).click();
     if (wait) await page.getByText(`Set ${before + 1}`, { exact: true }).waitFor();
+  };
+  // Marks a set of this workout as a warm-up, counted from the first one logged. The newest is listed first.
+  const warmUp = async (number) => {
+    const buttons = page.getByRole('button', { name: 'Warm-up', exact: true });
+    await buttons.nth((await buttons.count()) - number).click();
+    await settle();
   };
   // A bordered card, from its own top edge, cut off after `maxHeight` CSS px if it runs longer.
   //
@@ -221,9 +250,14 @@ function drive(page) {
     // Centres the part that will be shot (the card can run on past maxHeight) in the space under
     // the chrome, when it fits there.
     const fits = await handle.evaluate((node, max) => {
+      // At the top of the screen first: Trends' period control only sticks, under the app's own chrome,
+      // once the page has scrolled to it.
+      node.scrollIntoView({ block: 'start' });
       const chrome = Math.max(0, ...[...document.querySelectorAll('*')]
-        .filter((e) => ['sticky', 'fixed'].includes(getComputedStyle(e).position) && e.getBoundingClientRect().top <= 0)
-        .map((e) => e.getBoundingClientRect().bottom));
+        .filter((e) => ['sticky', 'fixed'].includes(getComputedStyle(e).position) && !e.contains(node))
+        .map((e) => e.getBoundingClientRect())
+        .filter((box) => box.top < window.innerHeight / 3 && box.height < window.innerHeight / 3)
+        .map((box) => box.bottom));
       const height = Math.min(node.getBoundingClientRect().height, max ?? Infinity);
       if (height > window.innerHeight - chrome) return false;
       window.scrollBy(0, node.getBoundingClientRect().top - (chrome + (window.innerHeight - chrome - height) / 2));
@@ -249,25 +283,61 @@ function drive(page) {
       : { path, type: 'jpeg', quality: 88, fullPage: true, clip: { x: box.x, y: box.y + (await page.evaluate(() => window.scrollY)), width: box.width, height } });
     console.log(path);
   };
-  return { settle, tab, person, openExercise, logSet, card };
+  return { settle, tab, person, openExercise, logSet, warmUp, card };
 }
 
-async function trends({ page, person, tab, card, settle }, suffix) {
+// A trainer logging a row for three clients in turn, seen on the second one's set. Clients are private on
+// a new Pro account, so this is what the trainer's own phone shows, never a client's.
+async function clients() {
+  if (!FRONTEND.startsWith('http://localhost')) throw new Error('the clients scene makes clients up: local stack only');
+  const ROW = 'Dumbbell Row';
+  const CLIENTS = [['Chris', 45, 10], ['Priya', 25, 12], ['Marcus', 60, 8]];
+  const s = await open(PHONE_UNDER_STATUS_BAR);
+  const call = await apiFor(s.page);
+  if ((await call('GET', '/api/people')).length > 1) throw new Error('this household already has clients: use a new one');
+  const row = (await call('GET', '/api/exercises')).find((e) => e.name === ROW);
+  const lastWeek = Date.now() - 7 * 86_400_000;
+  for (const [name, weight, reps] of CLIENTS) {
+    const client = await call('POST', '/api/people', { name });
+    for (const n of [0, 1, 2]) {
+      const clientLoggedAt = new Date(lastWeek + n * 120_000).toISOString();
+      await call('POST', `/api/people/${client.id}/live-sets`, { exerciseId: row.id, weight, reps, clientLoggedAt, idempotencyKey: `clients-${client.id}-${n}` });
+    }
+  }
+  await s.page.reload();
+  await s.settle();
+  // Two sets each, in turn: Marcus, Chris, Priya, and round again.
+  const turn = [CLIENTS[2], CLIENTS[0], CLIENTS[1]];
+  for (const [n, [name, weight, reps]] of [...turn, ...turn].entries()) {
+    await s.person(name);
+    if (n < turn.length) await s.openExercise(ROW); // the second time round, the client's exercise is still open
+    await s.logSet(weight, reps);
+  }
+  await s.page.waitForTimeout(4000); // past the button's moment of "Set 2 logged", and a few seconds into the rest
+  await s.settle();
+  await s.page.evaluate(() => window.scrollTo(0, 0));
+  const path = join(SHOTS, 'app-clients.jpg');
+  await s.page.screenshot({ path, type: 'jpeg', quality: 88 });
+  console.log(path);
+  await s.ctx.close();
+}
+
+async function trends({ page, person, tab, card, settle }) {
   await person('Sam');
   await tab('Trends');
   await page.getByRole('button', { name: /Workouts$/ }).click();
-  await card(page.getByTestId('activity-card'), join(SHOTS, `app-trends-secondary${suffix}.jpg`));
+  await card(page.getByTestId('activity-card'), join(SHOTS, 'app-trends-secondary.jpg'));
   await page.evaluate(() => window.scrollTo(0, 0));
   // Her squat's own page: the chart and its number, not the records under it.
   await page.locator('.trends-list').getByRole('button', { name: new RegExp(`^${EXERCISE}`) }).click();
   await settle();
-  await card(page.getByTestId('exercise-progress'), join(SHOTS, `app-trends-main${suffix}.jpg`));
+  await card(page.getByTestId('exercise-progress'), join(SHOTS, 'app-trends-main.jpg'));
 }
 
 // Sam's "Muscles worked" card (2026-11-10). Bodies are drawn only while the account's muscle
 // highlighter is on, and Sam is a woman: the body choice is device-local (never sent to the
 // server), so it is made here through the About sheet's own switch and writes nothing.
-async function muscles({ page, person, tab, openExercise, card }, suffix) {
+async function muscles({ page, person, tab, openExercise, card }) {
   await person('Sam');
   await openExercise(EXERCISE);
   await page.getByRole('button', { name: /^About this exercise/ }).click();
@@ -275,40 +345,57 @@ async function muscles({ page, person, tab, openExercise, card }, suffix) {
   await page.keyboard.press('Escape');
   await tab('Trends');
   await page.locator('.muscle-map-bodies').waitFor();
-  // At phone width the list runs on under the bodies for 15 rows: the shot ends after the fifth.
-  let max;
-  if (suffix) {
-    max = await page.locator('[data-testid="muscle-map"]').evaluate((c) => {
-      const rows = c.querySelectorAll('.muscle-map-row');
-      const end = (rows[4].getBoundingClientRect().bottom + rows[5].getBoundingClientRect().top) / 2;
-      return end - c.getBoundingClientRect().top;
-    });
+  // The list runs on under the bodies for 15 rows: the shot ends after the fifth.
+  const max = await page.locator('[data-testid="muscle-map"]').evaluate((c) => {
+    const rows = c.querySelectorAll('.muscle-map-row');
+    const end = (rows[4].getBoundingClientRect().bottom + rows[5].getBoundingClientRect().top) / 2;
+    return end - c.getBoundingClientRect().top;
+  });
+  await card(/^Muscles worked/, join(SHOTS, 'app-muscles.jpg'), max);
+}
+
+// The whole family mid-workout on the tablet: everyone else logs one set, so their rings are resting too.
+async function ipad() {
+  const RILEY = 'Riley';
+  const OTHERS = [[RILEY, 'Dumbbell Row', [30, 12]], ['Jordan', 'Dumbbell Goblet Squat', [40, 12]], ['Sam', EXERCISE, [165, 5]]];
+  const s = await open(TABLET);
+  const call = await apiFor(s.page);
+  const before = await call('GET', '/api/people');
+  if (before.some((p) => p.name === RILEY)) throw new Error(`${RILEY} is already in this household`);
+  await noneOpen(call, before);
+  const riley = await call('POST', '/api/people', { name: RILEY });
+  try {
+    await s.page.reload();
+    await s.settle();
+    for (const [name, exercise, set] of OTHERS) {
+      await s.person(name);
+      await s.openExercise(exercise);
+      await s.logSet(...set);
+      const nice = s.page.getByRole('button', { name: 'Nice', exact: true }); // Riley's first set gets a card
+      if (await nice.isVisible()) await nice.click();
+    }
+    await s.person('Alex');
+    await s.openExercise(EXERCISE);
+    for (const [w, r] of [...WARM_UPS, ...WORKING_SETS]) await s.logSet(w, r);
+    for (const i of WARM_UPS.keys()) await s.warmUp(i + 1);
+    await s.page.waitForTimeout(25_000); // the rest ring part-way round reads as mid-workout
+    await s.settle();
+    // Logging scrolls the page to reach the button.
+    await s.page.evaluate(() => window.scrollTo(0, 0));
+    await s.page.waitForTimeout(400);
+    await s.page.screenshot({ path: join(SHOTS, 'device-ipad.jpg'), type: 'jpeg', quality: 88 });
+    console.log('device-ipad.jpg');
+  } finally {
+    for (const [name, exercise] of [...OTHERS, ['Alex', EXERCISE]]) {
+      await emptyWorkout(call, [...before, riley].find((p) => p.name === name), exercise);
+    }
+    await call('DELETE', `/api/people/${riley.id}`);
+    await s.ctx.close();
   }
-  await card(/^Muscles worked/, join(SHOTS, `app-muscles${suffix}.jpg`), max);
 }
 
 async function workout(figure) {
-  const tablet = await open(TABLET);
-  await tablet.person('Alex');
-  // Not mid-routine (it was until 2.2): the exercise's picture and tools made the page taller, and with
-  // the routine strip above them the Log set button fell below the landscape screen.
-  await tablet.openExercise(EXERCISE);
-  for (const [w, r] of WORKING_SETS) await tablet.logSet(w, r);
-  await tablet.page.waitForTimeout(45_000); // the rest ring part-way round reads as mid-workout
-  await tablet.settle();
-  // Logging scrolls the page to reach the button.
-  await tablet.page.evaluate(() => window.scrollTo(0, 0));
-  await tablet.page.waitForTimeout(400);
-  await tablet.page.screenshot({ path: join(SHOTS, 'device-ipad.jpg'), type: 'jpeg', quality: 88 });
-  console.log('device-ipad.jpg');
-
-  const phone = await open(PHONE_UNDER_STATUS_BAR);
-  await phone.person('Alex');
-  await phone.openExercise(EXERCISE);
-  await phone.page.getByText('Set 2', { exact: true }).waitFor();
-  await phonePicture(phone);
-  await tablet.ctx.close();
-
+  await phoneAlone();
   // The log card comes from the same workout, at tablet and at phone width.
   await figureScenes(figure, '');
   // Taller than a phone: the card is a close-up of content, and at a phone's height the session bar
@@ -322,8 +409,9 @@ async function phoneAlone() {
   const phone = await open(PHONE_UNDER_STATUS_BAR);
   await phone.person('Alex');
   await phone.openExercise(EXERCISE);
-  for (const [w, r] of WORKING_SETS) await phone.logSet(w, r);
-  await phone.page.waitForTimeout(45_000); // the rest clock part-way, as in workout()
+  for (const [w, r] of [WARM_UPS[0], ...WORKING_SETS]) await phone.logSet(w, r);
+  await phone.warmUp(1);
+  await phone.page.waitForTimeout(25_000); // the rest clock part-way
   await phone.settle();
   await phonePicture(phone);
 }
@@ -374,6 +462,41 @@ async function figureScenes(f, suffix) {
 
 }
 
+// Which plates go on each side of the bar, from the exercise's How-to. Writes nothing.
+async function plates() {
+  const f = await open(FIGURE_PHONE);
+  await f.person('Alex');
+  await f.openExercise('Barbell Deadlift'); // the most plates of any lift of Alex's
+  await f.page.getByRole('button', { name: 'Show how-to video' }).first().click();
+  await f.page.waitForTimeout(700);
+  await f.page.locator('.load-bar-card').screenshot({ path: join(SHOTS, 'app-plates.jpg'), type: 'jpeg', quality: 88 });
+  console.log('app-plates.jpg');
+  await f.ctx.close();
+}
+
+// The Family page's week, from the title down to the key under the dots.
+async function family() {
+  const f = await open(FIGURE_PHONE);
+  await f.page.goto(`${FRONTEND}/app/family`);
+  await f.page.getByText('Trained together', { exact: true }).waitFor();
+  await f.settle();
+  await f.card('This week', join(SHOTS, 'app-family.jpg'));
+  await f.ctx.close();
+}
+
+// Alex's program, opened from the Log screen as he would.
+async function program() {
+  const s = await open(PHONE_UNDER_STATUS_BAR);
+  await s.person('Alex');
+  await s.page.getByRole('button', { name: /of 32 done/ }).click();
+  await s.page.getByRole('heading', { name: 'Eight Weeks Strong' }).waitFor();
+  await s.settle();
+  await s.page.evaluate(() => window.scrollTo(0, 0));
+  await s.page.screenshot({ path: join(SHOTS, 'app-program.jpg'), type: 'jpeg', quality: 88 });
+  console.log('app-program.jpg');
+  await s.ctx.close();
+}
+
 // The family routine on the circuit's first step: one clock, each person's own target under their
 // name. Ended and its review discarded afterwards, so nothing is logged and its workout ends empty.
 async function routine() {
@@ -409,30 +532,6 @@ async function routine() {
   }
 }
 
-// Two sets logged with the network cut, so the app's own banner says what is waiting. The context
-// is closed while still offline: the queued sets live only in this throwaway browser profile.
-async function offline(scheme) {
-  // A whole phone screen, framed on the page like the hero phone: "no signal in the basement" is a
-  // story about the phone in your hand, and the banner sits at the top of its screen. As a cropped
-  // card, the logo and tabs between the banner and the sets made it read as a phone missing its bezel.
-  const s = await open(PHONE, scheme);
-  await s.person('Alex');
-  // Alex's deadlift: its last sets pair up two to a row, so Log set stays on the screen under the banner.
-  await s.openExercise('Barbell Deadlift');
-  await s.ctx.setOffline(true);
-  await s.logSet(135, 8, { wait: false });
-  await s.page.getByText('Set 1', { exact: true }).waitFor();
-  await s.logSet(135, 8, { wait: false });
-  await s.page.getByText(/2 changes waiting/).first().waitFor();
-  await s.page.evaluate(() => window.scrollTo(0, 0));
-  await s.page.mouse.move(0, 0);
-  await s.page.waitForTimeout(800);
-  const name = scheme === 'dark' ? 'app-offline-dark.jpg' : 'app-offline.jpg';
-  await s.page.screenshot({ path: join(SHOTS, name), type: 'jpeg', quality: 88 });
-  console.log(name);
-  await s.ctx.close();
-}
-
 // The card a shared link unfurls into (iMessage, Slack, social): the homepage hero in miniature. The
 // gym through one of the mark's circles, the phone over the dad's face (placed in the PHOTO's
 // coordinates, as on the page), and the person switcher enlarged. The phone wears a bezel drawn here:
@@ -445,7 +544,7 @@ async function ogImage() {
   const photo = data(join(ASSETS, 'photos/hero-row.jpg'), 'image/jpeg');
   const STAGE = { x: 318, y: 22, w: 880 }; // the whole photo; the circle and the phone follow it
   const DISC = { x: STAGE.x + 0.5 * STAGE.w, y: 315, r: 0.325 * STAGE.w };
-  const SWITCHER = { x: 12, y: 78, w: 306, h: 52 }; // the person pills, in the capture's CSS pixels
+  const SWITCHER = { x: 12, y: 3, w: 306, h: 52 }; // the person pills, in the capture's CSS pixels
   const k = 312 / SWITCHER.w;
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
   await page.setContent(`<!doctype html>
@@ -470,7 +569,7 @@ async function ogImage() {
   .screen img { width: 100%; }
   .island { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); width: 80px; height: 22px;
             border-radius: 11px; background: #14130f; }
-  .lift { position: absolute; left: 850px; top: 164px; width: 336px; height: ${SWITCHER.h * k + 8}px; border-radius: 40px;
+  .lift { position: absolute; left: 850px; top: 130px; width: 336px; height: ${SWITCHER.h * k + 8}px; border-radius: 40px;
           overflow: hidden; background: #faf9f7; box-shadow: 0 0 0 1px rgba(28, 27, 25, 0.06), 0 16px 32px rgba(70, 34, 14, 0.34); }
   .lift div { position: absolute; left: 12px; top: 4px; width: 312px; height: ${SWITCHER.h * k}px;
               background: url('${phone}') ${-SWITCHER.x * k}px ${-SWITCHER.y * k}px / ${440 * k}px auto no-repeat; }

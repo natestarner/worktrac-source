@@ -191,6 +191,22 @@ public class TestSupportController {
         return ResponseEntity.noContent().build();
     }
 
+    // Makes this login a creator, who may put cover photos on their own routines and programs (CoverService). A
+    // row of its own, never Huddle's: that one decides what every household on this environment sees in Explore.
+    // TestDataCleanupService removes it with its login.
+    @PostMapping("/api/auth/test/creator")
+    public ResponseEntity<Void> makeCreator(
+            @RequestParam String email,
+            @RequestHeader(value = "X-E2E-Test-Key", required = false) String testKey) {
+        Optional<User> user = keyMatches(testKey) ? userRepository.findByEmail(email.trim().toLowerCase()) : Optional.empty();
+        if (user.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        jdbcTemplate.update("INSERT INTO creators (creator_key, display_name, login_user_id) VALUES (?, 'Test creator', ?)",
+                "e2e-" + user.get().getId(), user.get().getId());
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/api/auth/test/billing-plan")
     public ResponseEntity<Void> setBillingPlan(
             @RequestParam String email,

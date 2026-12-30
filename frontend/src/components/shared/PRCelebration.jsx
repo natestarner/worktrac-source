@@ -1,9 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useUI } from '../../context/UIContext';
 import { installFocusTrap } from '../../lib/focusTrap';
+import { playMotion } from '../../lib/motion';
+import { leadRecord } from '../../utils/prCard';
 import HuddleMark from './HuddleMark';
 import Button from './Button';
-import NewPrCard, { FallingConfetti } from './NewPrCard';
+import NewPrCard from './NewPrCard';
+import { PR_PACE, composePr } from './prMotions';
+import { FIRST_SET_PACE, firstSetIn } from './huddleMotion';
 
 // ## This overlay PERSISTS until it is dismissed
 //
@@ -27,23 +31,18 @@ import NewPrCard, { FallingConfetti } from './NewPrCard';
 // includes the "!" -- so "2 new PRs!" would match none of them. The differentiation lives in the
 // rows, which is where it belongs anyway. The card under that headline is NewPrCard.jsx.
 //
-// ## A first-ever set is a baseline, not a record
+// ## One card on a person's very first set, then none until they come back
 //
-// The first set of any exercise beats nothing, so it technically takes every record at once.
-// Claiming PRs for it is how the celebration gets cheap -- a new person's first workout used to pop
-// "New PR!" on almost every set. `firstTime` keeps the same place, "Nice" and four exits but is a
-// quieter card: plain rather than NewPrCard's dark keepsake, the Huddle mark, the headline
-// "First <exercise>" ("Sam's first <exercise>" when the household has 2+ people), one row -- the
-// set itself, captioned "Your starting mark" -- a line saying what beating it means, no confetti,
-// and a lighter haptic (UIContext#showCelebration).
-//
-// The caller only sets `firstTime` when the server has CONFIRMED this person never logged the
-// exercise (prDetection.js#isCertainFirstEver); when it cannot be sure, the full "New PR!" shows
-// instead. Only the first set ever is quiet -- the next set that beats it is a full "New PR!",
-// even in the same workout. The "New PR!" headline above stays pinned for every other case.
+// A first workout beats nothing but itself, and "New PR!" on almost every set of it is how the
+// celebration gets cheap. So an exercise raises no card in the first workout it is done in
+// (ExerciseDetail#handleLogSet), and a person's very first set gets this one, once: `firstTime`. Same
+// place, "Nice" and four exits, but quieter: plain rather than NewPrCard's dark keepsake, the Huddle
+// mark, the set itself, why no more cards are coming today, no confetti, and a lighter haptic
+// (UIContext#showCelebration). Words: Nate, 2026-12-27.
 export default function PRCelebration() {
   const { celebration, dismissCelebration } = useUI();
   const panelRef = useRef(null);
+  const scrimRef = useRef(null);
   const dismissRef = useRef(dismissCelebration);
   dismissRef.current = dismissCelebration;
   const open = !!celebration;
@@ -76,12 +75,22 @@ export default function PRCelebration() {
     };
   }, [open]);
 
+  // How the record arrives (prMotions.js), measured and set up before the first paint. Decoration only: a card with
+  // nothing to draw it from, or a device that can't, shows the finished card at once.
+  useLayoutEffect(() => {
+    const type = leadRecord(celebration?.prs ?? [])?.type;
+    const { arrival, climb, firstTime } = celebration ?? {};
+    if (firstTime) return playMotion((play) => firstSetIn(play, panelRef.current), { slower: FIRST_SET_PACE });
+    if (!type || !arrival) return undefined;
+    return playMotion((play) => composePr(play, scrimRef.current, { type, arrival, climb }), { slower: PR_PACE });
+  }, [celebration]);
+
   if (!celebration) return null;
 
   const firstTime = !!celebration.firstTime;
 
   return (
-    <div className="celebration-scrim" onClick={dismissCelebration}>
+    <div ref={scrimRef} className="celebration-scrim" onClick={dismissCelebration}>
       <div
         ref={panelRef}
         role="dialog"
@@ -119,8 +128,9 @@ export default function PRCelebration() {
           </button>
         )}
       </div>
-      {/* Over the card and the scrim alike, and never in the way of a tap. None for a first-ever set. */}
-      {!firstTime && <FallingConfetti />}
+      {/* Where the confetti is thrown: over the card and the scrim alike, and never in the way of a tap. None for a
+          first-ever set. */}
+      {!firstTime && <div className="confetti-fall" aria-hidden="true" />}
     </div>
   );
 }
@@ -129,25 +139,22 @@ const TITLE_ID = 'pr-celebration-title';
 
 function FirstTimeCard({ celebration }) {
   const [mark] = celebration.prs || [];
+  const name = celebration.personFirstName;
   return (
     <>
       <div className="celebration-mark">
         <HuddleMark size={40} />
       </div>
-      {/* It already names the exercise; saying it twice reads as a stutter. */}
       <div id={TITLE_ID} className="celebration-title">
-        {celebration.personFirstName
-          ? `${celebration.personFirstName}’s first ${celebration.exerciseName}`
-          : `First ${celebration.exerciseName}`}
+        {name ? `${name}’s first set in Huddle!` : 'Your first set in Huddle!'}
       </div>
-      {/* No record symbol on a starting mark: it is not a record yet. */}
-      {mark && (
-        <>
-          <div className="celebration-value">{mark.valueText}</div>
-          <div className="celebration-note">{mark.caption}</div>
-        </>
-      )}
-      <div className="celebration-note celebration-note--last">Beat it and it’s a new PR.</div>
+      {mark && <div className="celebration-value">{mark.valueText}</div>}
+      <div className="celebration-note">{celebration.exerciseName}</div>
+      <p className="celebration-note celebration-note--last">
+        {name
+          ? `Today sets ${name}’s starting marks. Beat one next time, and there’ll be confetti.`
+          : 'Today sets your starting marks. Beat one next time, and you’ll get the confetti.'}
+      </p>
     </>
   );
 }

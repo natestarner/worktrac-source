@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../api/queryKeys';
-import { getAdminExplore, setAdminExploreLogin, setAdminExploreShown } from '../../api/admin';
+import { getAdminExplore, setAdminExploreLogin, setAdminExploreProgramShown, setAdminExploreShown } from '../../api/admin';
 import { useAdminData } from '../../hooks/useAdminData';
 import { useUI } from '../../context/UIContext';
+import { capitalize } from '../../utils/accountVocab';
+import { count } from '../../utils/programWords';
 import Button from '../../components/shared/Button';
 import Input from '../../components/shared/Input';
 import Skeleton from '../../components/shared/Skeleton';
@@ -12,7 +14,7 @@ import Skeleton from '../../components/shared/Skeleton';
 // can be shown in Explore. No default: with none set, Explore is hidden for everyone. Local's is set
 // by the seed; lower's is set here after a deploy; production's waits for Nate.
 //
-// Showing a routine turns its link on (Explore cards open the routine's shared page), and the routine
+// Showing a routine or a program turns its link on (Explore cards open its shared page), and it
 // must be one of that login's own. Like AdminAccounts' grant modal, this sits outside the workout
 // app's gated/durable machinery by design: an online-only tool on useAdminData with a local busy flag.
 export default function AdminExplore() {
@@ -61,7 +63,6 @@ export default function AdminExplore() {
   if (error && !data) return <div style={{ color: 'var(--color-danger)', fontSize: 14 }}>{error}</div>;
   if (!data) return null;
 
-  const shownCount = data.routines.filter((r) => r.shown).length;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', maxWidth: 640 }}>
       <form
@@ -76,7 +77,7 @@ export default function AdminExplore() {
           Huddle login
         </label>
         <p style={{ margin: 0, fontSize: 14, color: 'var(--color-muted)' }}>
-          The login whose own routines can be shown in Explore. Leave it empty to hide Explore.
+          The login whose own programs and routines can be shown in Explore. Leave it empty to hide Explore.
         </p>
         <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
           <Input
@@ -96,44 +97,67 @@ export default function AdminExplore() {
       </form>
 
       {data.loginEmail && (
-        <section aria-label="Routines in Explore" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-          <p style={{ margin: 0, fontSize: 14, color: 'var(--color-muted)' }}>
-            {data.routines.length === 0
-              ? 'That login has no routines yet. Build some in the app while signed in as it.'
-              : `${shownCount} of ${data.routines.length} shown in Explore. Showing one turns its link on.`}
-          </p>
-          {data.routines.map((routine) => (
-            <label
-              key={routine.id}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 'var(--space-3)',
-                minHeight: 44,
-                padding: '0 var(--space-3)',
-                border: '1px solid var(--color-border)',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--color-surface)',
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={routine.shown}
-                disabled={busy}
-                onChange={(e) => {
-                  const shown = e.target.checked;
-                  save(() => setAdminExploreShown(routine.id, shown), shown ? `${routine.name} is in Explore.` : `${routine.name} left Explore.`);
-                }}
-              />
-              <span style={{ flex: 1 }}>{routine.name}</span>
-              <span style={{ fontSize: 13, color: 'var(--color-muted)' }}>
-                {routine.exerciseCount === 1 ? '1 exercise' : `${routine.exerciseCount} exercises`}
-                {routine.shared ? ' · link on' : ''}
-              </span>
-            </label>
-          ))}
-        </section>
+        <>
+          <Shelf
+            things="programs"
+            rows={data.programs}
+            detail={(p) => `${count(p.weeks, 'week')} · ${count(p.workouts, 'workout')}`}
+            busy={busy}
+            onShow={(p, shown) => save(() => setAdminExploreProgramShown(p.id, shown), shownMessage(p, shown))}
+          />
+          <Shelf
+            things="routines"
+            rows={data.routines}
+            detail={(r) => count(r.exerciseCount, 'exercise')}
+            busy={busy}
+            onShow={(r, shown) => save(() => setAdminExploreShown(r.id, shown), shownMessage(r, shown))}
+          />
+        </>
       )}
     </div>
+  );
+}
+
+function shownMessage(row, shown) {
+  return shown ? `${row.name} is in Explore.` : `${row.name} left Explore.`;
+}
+
+// That login's own programs, or its routines, each with its box.
+function Shelf({ things, rows, detail, busy, onShow }) {
+  const shownCount = rows.filter((r) => r.shown).length;
+  return (
+    <section
+      aria-label={`${capitalize(things)} in Explore`}
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}
+    >
+      <h3 style={{ margin: 0, fontSize: 'var(--text-base)' }}>{capitalize(things)}</h3>
+      <p style={{ margin: 0, fontSize: 14, color: 'var(--color-muted)' }}>
+        {rows.length === 0
+          ? `That login has no ${things} yet. Build some in the app while signed in as it.`
+          : `${shownCount} of ${rows.length} shown in Explore. Showing one turns its link on.`}
+      </p>
+      {rows.map((row) => (
+        <label
+          key={row.id}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 'var(--space-3)',
+            minHeight: 44,
+            padding: '0 var(--space-3)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 'var(--radius-md)',
+            background: 'var(--color-surface)',
+          }}
+        >
+          <input type="checkbox" checked={row.shown} disabled={busy} onChange={(e) => onShow(row, e.target.checked)} />
+          <span style={{ flex: 1 }}>{row.name}</span>
+          <span style={{ fontSize: 13, color: 'var(--color-muted)' }}>
+            {detail(row)}
+            {row.shared ? ' · link on' : ''}
+          </span>
+        </label>
+      ))}
+    </section>
   );
 }

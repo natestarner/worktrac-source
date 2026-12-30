@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const env = vi.hoisted(() => ({ native: false, platform: 'web', calls: {}, registered: 0 }));
@@ -129,4 +130,11 @@ describe('in the iPhone app', () => {
     env.calls.setRoutines.mockRejectedValue(new Error('disk full'));
     await expect(setVoiceRoutines([])).resolves.toBeUndefined();
   });
+});
+
+// Nate, 2026-12-26, after saying "open" without thinking and landing on Log with nothing started.
+it('hears "Start" and "Open" the same way, and offers no other phrase', () => {
+  const swift = readFileSync('ios/App/App/RoutineShortcuts.swift', 'utf8');
+  const phrases = [...swift.matchAll(/"(\w+) \\\(\\\.\$routine\) in \\\(\.applicationName\)"/g)].map((match) => match[1]);
+  expect(phrases).toEqual(['Start', 'Open']);
 });

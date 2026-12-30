@@ -3,6 +3,7 @@
 
 import { formatRestTime } from '../../utils/datetime';
 import { formatTarget } from '../../utils/formatSet';
+import { shownPlayTarget } from '../../utils/planTargets';
 import { SEGMENT, viewOf, warnsBeforeNext } from '../../utils/timedPlay';
 
 // What is on now: "Get ready", "Rest", or the step's exercise.
@@ -51,10 +52,9 @@ export function allChecked(view) {
   return !!view && view.people.length > 0 && view.people.every((id) => checked.has(String(id)));
 }
 
-// One person's own target for a step ("135 lb × 10"), or null.
+// One person's target for a step ("135 lb × 10"), the plan's reps where they have none of their own, or null.
 export function targetText(target, options) {
-  if (!target) return null;
-  return formatTarget({ targetWeight: target.weight, targetReps: target.reps, targetUnit: target.unit }, options);
+  return target ? formatTarget(shownPlayTarget(target), options) : null;
 }
 
 // The short line the playing bar shows under the step: "0:42 left", "1:05 so far", "Paused".
@@ -115,16 +115,24 @@ export function metaText(view) {
   return `${place ? `${place} · ` : ''}Step ${((view.stepInPart - 1) % each) + 1} of ${each}`;
 }
 
+// Whether some step of this run says all three ("Circuit 1 · Round 2 of 3 · Step 3 of 5"), which a phone puts on two
+// lines. The top bar then keeps the room for both all along: without it everything below dropped a line at each
+// change between such a circuit and a warm-up, a rest or an exercise on its own.
+export const saysThreeThings = (view) =>
+  !!view?.parts.some(({ section, circuit }) => section === 'main' && circuitTitle(circuit) && circuit.rounds > 1 && !circuit.sets);
+
 // "About 12 min left": what is left, under the progress bar and in its spoken name. A person's words,
 // not a countdown ("-1:53 + 9 untimed"; Nate, 2.4 regression): the big clock counts this step. Steps
-// with no time of their own aren't in it, so a routine with only those left counts them instead, also while
-// getting ready or resting before one (it said "Under 1 min left" there, of a whole routine).
+// with no time of their own aren't in it, so with less than a minute of the others to go, every step left is
+// counted instead, also while getting ready or resting before one (it said "Under 1 min left" there, of a whole
+// routine; and in a self-timed list with one short plank in it).
 export function leftShortText(view) {
   if (!view) return '';
   const seconds = view.timedLeft > 0 ? Math.ceil(view.routineLeftMs / 1000) : 0;
   if (seconds >= 60) return `About ${Math.round(seconds / 60)} min left`;
-  if (seconds > 0) return 'Under 1 min left';
-  return view.untimedLeft > 1 ? `${view.untimedLeft} steps left` : 'Last step';
+  if (seconds > 0 && view.untimedLeft === 0) return 'Under 1 min left';
+  const steps = view.timedLeft + view.untimedLeft;
+  return steps > 1 ? `${steps} steps left` : 'Last step';
 }
 
 // A step's name with its note, for one-line places: "Side plank · Left side". The dot, as in the review:

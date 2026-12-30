@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -18,9 +18,8 @@ import SessionBar from '../components/layout/SessionBar';
 import TabsNav from '../components/layout/TabsNav';
 import { EXERCISE_SEARCH_PATH, LOG_PATH, exerciseIdFromPath, isLogScreenPath, keepsPastWorkoutOpen } from '../components/log/searchRoute';
 
-// Screens a person switch keeps you on rather than taking you to the new person's last tab.
-const STAY_ON_PERSON_SWITCH = ['/app/check-ins', '/app/body-weight'];
-import { builderRouteFromPath } from '../components/routines/routineRoutes';
+import { builderRouteFromPath, sharedRoutinePath } from '../components/routines/routineRoutes';
+import { programBuilderFromPath } from '../components/programs/programRoutes';
 import { isPlayPath, pathOnSwitch } from '../components/timed/playRoutes';
 import { useTimedPlay } from '../context/TimedPlayContext';
 import Toast from '../components/shared/Toast';
@@ -40,13 +39,22 @@ import NoActivePersonScreen from '../components/shared/NoActivePersonScreen';
 import PausedLoginScreen from '../components/shared/PausedLoginScreen';
 import { REFRESH_INDICATOR_SLOT_ID } from '../components/shared/RefreshIndicator';
 import LockedRoutine from '../components/timed/LockedRoutine';
+import ProgramReminders from '../components/programs/ProgramReminders';
 import VoiceStarts from '../components/routines/VoiceStarts';
 import WatchSync from '../components/watch/WatchSync';
 import HealthSync from '../components/health/HealthSync';
 import WidgetSync from '../components/widgets/WidgetSync';
+import { isPillFlying, onPillFlight } from '../components/auth/pillIntoApp';
 import WelcomeModal from '../components/onboarding/WelcomeModal';
 import ProductTour from '../components/onboarding/ProductTour';
 import { usePushRegistration } from '../hooks/usePushRegistration';
+import { EARLY_ACCESS, hasEarlyAccess } from '../utils/earlyAccess';
+
+// Screens a person switch keeps you on rather than taking you to the new person's last tab. A shared routine or
+// program is nobody's yet: whoever is picked at the top is who it is added for.
+const STAY_ON_PERSON_SWITCH = ['/app/check-ins', '/app/body-weight'];
+const SHARED_PAGES = sharedRoutinePath(''); // and, under it, a program's
+const staysOnPersonSwitch = (pathname) => STAY_ON_PERSON_SWITCH.includes(pathname) || pathname.startsWith(SHARED_PAGES);
 
 export default function AppShell() {
   const { people, refreshPeople, account } = useAuth();
@@ -68,6 +76,7 @@ export default function AppShell() {
   // and any whose confirmation never reached us; a no-op on the web.
   useStoreTransactions();
   const [showWelcome, setShowWelcome] = useState(false);
+  const pillFlying = useSyncExternalStore(onPillFlight, isPillFlying);
   const accountId = account?.id;
 
   useEffect(installBottomBarsWait, []);
@@ -83,8 +92,10 @@ export default function AppShell() {
     // listing it as a dependency is what makes the modal appear at that moment with no further
     // plumbing. See UIContext for why the gate is in memory rather than persisted.
     if (onboardingDeferred) return;
+    // The name pill is on its way up from the sign-up page (pillIntoApp.js), and one thing moves at a time.
+    if (pillFlying) return;
     if (isOnboardingPending(accountId)) setShowWelcome(true);
-  }, [accountId, onboardingDeferred]);
+  }, [accountId, onboardingDeferred, pillFlying]);
 
 
   function handleAcceptWelcome() {
@@ -110,7 +121,7 @@ export default function AppShell() {
   // the lower test pass (Dec 4), so a phone showed a few steps under the header, person bar, tabs and
   // workout bar. "← Routines" is the way out; with no person bar a person switch can't land here.
   // The timed routine player is one too (phase 4); its chevron is the way out.
-  const searching = exerciseSearchOpen || !!builderRouteFromPath(location.pathname) || isPlayPath(location.pathname);
+  const searching = exerciseSearchOpen || !!builderRouteFromPath(location.pathname) || !!programBuilderFromPath(location.pathname) || isPlayPath(location.pathname);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const prevPersonIdRef = useRef(activePersonId);
@@ -120,7 +131,7 @@ export default function AppShell() {
   // Proactively warms every person's logging-essentials data into the offline cache (not just
   // whichever person/tab is on screen), so a device hand-off mid-outage still has something to
   // render. See useOfflineCacheWarming.js for the full trigger list.
-  useOfflineCacheWarming(people, { selfPersonId, activePersonId });
+  useOfflineCacheWarming(people, { selfPersonId, activePersonId, programsOn: hasEarlyAccess(account, EARLY_ACCESS.PROGRAMS) });
 
   // Which person the app opens on when nothing is persisted for this login yet.
   //
@@ -263,10 +274,15 @@ export default function AppShell() {
       // A trainer going down the person bar on Check-ins is checking in on each client in turn, so
       // the screen stays and becomes the new person's last tab. Jumping to each person's own last
       // tab broke that walk (Pro test pass, 2026-12-05).
-      if (STAY_ON_PERSON_SWITCH.includes(location.pathname)) {
+      if (staysOnPersonSwitch(location.pathname)) {
         setLastTab(location.pathname);
       } else {
-        navigate(pathOnSwitch(play, activePersonId, lastTab, lastLogPath));
+        const path = pathOnSwitch(play, activePersonId, lastTab, lastLogPath);
+        navigate(path);
+        // Somebody with nothing open starts at the top of their Log page, where "Working out now" is: it kept the
+        // last person's scroll, and on a small phone the card was above the screen. An exercise keeps the scroll,
+        // so Log set stays under the thumb when two people take turns.
+        if (path === LOG_PATH) window.scrollTo(0, 0);
       }
     }
     prevPersonIdRef.current = activePersonId;
@@ -443,6 +459,8 @@ export default function AppShell() {
       <HealthSync />
       {/* The "This week" widget, in the iPhone and iPad app; nothing on the web. */}
       <WidgetSync />
+      {/* Training days' reminders, in the iPhone and iPad app; nothing on the web. */}
+      <ProgramReminders />
       {/* Keeps the Lock Screen card moving through a routine on a locked iPhone; nothing on the web. */}
       <LockedRoutine />
       <Toast />
@@ -453,10 +471,16 @@ export default function AppShell() {
           its header comment), and gating here is what keeps them alive for only the life of an
           actual tour instead of becoming a permanent observer History/PRs/Trends never asked
           for. */}
-      {showWelcome && <WelcomeModal onAccept={handleAcceptWelcome} onDismiss={handleDismissWelcome} />}
+      {showWelcome && <WelcomeModal name={ownName(people, selfPersonId)} onAccept={handleAcceptWelcome} onDismiss={handleDismissWelcome} />}
       {tour && <ProductTour />}
     </div>
   );
+}
+
+// Who just registered: the login's own person, else the household's first.
+function ownName(people, selfPersonId) {
+  const self = selfPersonId == null ? null : people.find((p) => String(p.id) === String(selfPersonId));
+  return (self ?? people.find((p) => p.isPrimary) ?? people[0])?.name?.trim();
 }
 
 // Publishes the sticky chrome's real height on the root element as --app-chrome-height, which

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { rememberAfterSignIn, returningToSharedRoutine, takeAfterSignIn } from './afterSignIn';
+import { rememberAfterSignIn, returningToSharedLink, takeAfterSignIn } from './afterSignIn';
 
 // Where a signed-out person goes after /login: two exact shapes of our own routes, never anything a
 // URL could forward (an open redirect).
@@ -21,19 +21,19 @@ describe('afterSignIn', () => {
   });
 
   // A shared routine's link (Duet loop 2): kept through sign-in and sign-up, and a new account's
-  // welcome waits while it is on the way (returningToSharedRoutine peeks without taking it).
+  // welcome waits while it is on the way (returningToSharedLink peeks without taking it).
   it('brings a shared routine link back, once', () => {
     rememberAfterSignIn('/r/AbCdE12345');
-    expect(returningToSharedRoutine()).toBe(true);
-    expect(returningToSharedRoutine()).toBe(true);
+    expect(returningToSharedLink()).toBe(true);
+    expect(returningToSharedLink()).toBe(true);
     expect(takeAfterSignIn()).toBe('/r/AbCdE12345');
-    expect(returningToSharedRoutine()).toBe(false);
+    expect(returningToSharedLink()).toBe(false);
     expect(takeAfterSignIn()).toBe('/app/log');
   });
 
   it('is not on the way to a shared routine for any other return path', () => {
     rememberAfterSignIn('/connect?request=abc_123');
-    expect(returningToSharedRoutine()).toBe(false);
+    expect(returningToSharedLink()).toBe(false);
   });
 
   it.each([

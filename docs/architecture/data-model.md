@@ -184,12 +184,13 @@ depends on which channel a video comes from.
   library exercises by exact name and **throws if any name matched nothing**. V93's name matching
   failed silently on a typo; this one fails every backend test instead. Proven against a local
   database with a deliberately misspelt row (2026-11-06).
-- **An id, never a URL.** `ExerciseVideoDto` is `{ provider, videoId, startSeconds, sourceLabel }`,
+- **An id, never a URL.** `ExerciseVideoDto` is `{ provider, videoId, startSeconds, sourceLabel, tall, shared }`,
   the table checks `LEN(video_id) = 11`, and the client builds the only two URLs it ever uses: its
   own `/embed/youtube.html` page and a plain YouTube watch link. The embed page validates the id
   again, so nothing in a row can point the player anywhere but YouTube.
-- **Library only.** Custom exercises get muscles, not videos (decided 2026-11-06). Every read joins
-  the exercise and requires `account_id IS NULL`.
+- **A household's own exercises too, since 2026-12-28.** "Library only" (2026-11-06) ended with creators, whose
+  exercises are their own. A link is pasted, never a row by migration: `data-model-reference.md`, "A household's own
+  how-to videos".
 - **Only `active` rows are sent.** `ExerciseVideoChecker` asks YouTube's oEmbed endpoint about each
   video once a day (04:30 UTC, ShedLock'd to one replica): 200 means embeddable, 400 means no such
   video (measured: a well-formed id that does not exist answers 400, not 404), and 401/403/404
@@ -583,8 +584,8 @@ person's targets on every routine, the creator's and trainer programs' included.
 old per-step targets in as the routine's own person's, so
 assigning a program, the builder and the Log screen's Target line all read one place. The DTO sends
 each person their own target; on a family routine somebody hasn't set targets on, it sends the
-reps kept on the step (`sharedReps`, its maker's) and never a weight, because a parent's weight is the wrong number for a
-child. An older build reads the same three fields it always did, so it already shows each person
+plan's reps (its maker's, kept on the step) and never a weight, because a parent's weight is the wrong number for a
+child. The whole plan, sets and ranges too, is beside them (`plan`, V226). An older build reads the same three fields it always did, so it already shows each person
 their own.
 
 **A different target each round (V176; Nate, Dec 25).** "95×12, 115×10, 135×8": rounds 2 and up are rows
@@ -761,7 +762,8 @@ one already open, and ties the person's run to it (`routine_runs.workout_session
 durable write, so it works the same with no signal; the session bar's workout starts at once from the
 placeholder, like a first set's.
 
-**The review.** When the run ends the player shows a review (rebuilt from the review hand-off, Duet
+**The end.** When the run ends the player shows one page with the workout's card (`TimedFinish.jsx`, 2026-12-30) and,
+behind its "Log reps" or "Review", the numbers about to be saved (rebuilt from the review hand-off, Duet
 with Nate, Dec 11): one person at a time, picked with the app's person pills (none for someone on
 their own; only people this login may log for), each exercise ONE line with its rounds together in
 the builder's sections and repeat box ("35 lb × 12, 12, 10", "15, 15, 15 reps", "0:20, 0:20, 0:15",
@@ -771,8 +773,8 @@ round's check and reps or time, and "Don't save any rounds". Numbers start from 
 actually happened and the person's own targets (never their last set: Nate, Dec 11), else 0 weight
 for a bodyweight or timed exercise, else unknown. **An unknown number is marked, never required** (Nate,
 Dec 11): the line shows an empty box and "Add", the pill counts it, the bottom bar says "Blanks are fine
-to leave", and Save saves it as done with that number not recorded. Not now
-keeps the review on the device, with a "Unsaved routine from 6:10 PM · Review" card on the Log page.
+to leave", and it is saved as done with that number not recorded. Minimizing
+keeps the page on the device, with a "Unsaved routine from 6:10 PM · Review" card on the Log page.
 It is never saved without the person, and only one waits at a time, because there is one run per
 device. The player expands rounds into one step per round (`playSteps.js`), so each round is its own
 row, its own set and its own idempotency key.
@@ -780,9 +782,8 @@ row, its own set and its own idempotency key.
 **Saving is the ordinary durable log path.** Each ticked step is a `LOG_SET` with the step's own end
 time as `clientLoggedAt`, and the idempotency key `review-<runKey>-<step>`, so saving twice, a replay
 or a reload never doubles a set. A set already logged on the Log page during the run marked its step
-saved (`markStepSaved`), and the review shows it as Saved and never logs it again. Saving then opens
-the routine's end question ("End {routine}?") when the run is in the person's open workout; otherwise
-the routine is ended quietly with "Routine saved to History." for anyone else in the run.
+saved (`markStepSaved`), and the review shows it as Saved and never logs it again. Done then
+ends the workout of everyone whose open workout holds the run, and asks nothing more; Keep logging leaves them open.
 
 **Never into today's workout (Nate, Dec 7, the decision that mattered most).** A review can be saved
 days later, so "the live workout" is the wrong home for its sets. The server places each one in the

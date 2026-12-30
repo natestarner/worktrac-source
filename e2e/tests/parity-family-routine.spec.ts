@@ -86,7 +86,7 @@ forEachConnectivityMode<{ personName: string }>('a member runs a family routine,
   // History names the routine on the workout.
   afterReconnect: async (page) => {
     await openTab(page, 'Routines', /\/app\/routines$/);
-    await expect(page.getByText(/^Done today/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('Started today', { exact: true })).toBeVisible({ timeout: 15000 }); // one of its two exercises
     await openTab(page, 'History', /\/app\/history$/);
     await expect(page.locator('.history-block-routine').first()).toHaveText('Family Night', { timeout: 15000 });
   },

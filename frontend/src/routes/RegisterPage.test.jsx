@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RegisterPage from './RegisterPage';
@@ -29,10 +29,20 @@ describe('RegisterPage validation', () => {
     useAuth.mockReturnValue({ register });
   });
 
+  it('says what is wrong with a mistyped email in its own words, not in the browser\u2019s bubble', async () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'alex@' } });
+    const button = screen.getByRole('button', { name: 'Create account' });
+    expect(button.closest('form')).toHaveAttribute('novalidate');
+    fireEvent.click(button);
+    expect(await screen.findByText(/^Check your email address\./)).toBeInTheDocument();
+    expect(register).not.toHaveBeenCalled();
+  });
+
   it('shows inline errors and does not submit when required fields are blank', async () => {
     renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     expect(await screen.findByText('Enter your name.')).toBeInTheDocument();
     expect(screen.getByText('Enter your email address.')).toBeInTheDocument();
@@ -40,9 +50,33 @@ describe('RegisterPage validation', () => {
     expect(register).not.toHaveBeenCalled();
   });
 
+  // Nate, 2026-12-30: "I don't like that the whole gradient/background changes color when you are selecting".
+  it('puts the picked color on the pill and its dot, and on nothing behind them', () => {
+    renderPage();
+    const behind = () => ['.auth-page', '.auth-card', '.you', '.auth-sheet'].map((part) => document.querySelector(part).cloneNode(false).outerHTML);
+    const [page, pill] = [behind(), document.querySelector('[data-you-pill]').outerHTML];
+    fireEvent.click(screen.getByRole('button', { name: 'Teal' }));
+    expect(document.querySelector('[data-you-pill]').outerHTML).not.toBe(pill);
+    expect(behind()).toEqual(page);
+  });
+
+  // Nate, 2026-12-30: the colors are "part of the form instead of directly under the pill".
+  it('asks for a color right under the name, with one already picked', () => {
+    renderPage();
+    const colors = screen.getByRole('group', { name: 'Your color' });
+    const follows = (x, y) => Boolean(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(colors.closest('form')).not.toBeNull();
+    expect(follows(screen.getByPlaceholderText('e.g. Alex'), colors)).toBe(true);
+    expect(follows(colors, screen.getByPlaceholderText('you@example.com'))).toBe(true);
+    expect(within(colors).getAllByRole('button', { pressed: true })).toHaveLength(1);
+
+    // A tap that took the focus from the name would close the phone's keyboard and move the page.
+    expect(fireEvent.mouseDown(within(colors).getByRole('button', { name: 'Teal' }))).toBe(false);
+  });
+
   it('clears a field error once the user types', async () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
     expect(await screen.findByText('Enter your name.')).toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Alex' } });
@@ -55,7 +89,7 @@ describe('RegisterPage validation', () => {
     fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Alex' } });
     fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'alex@example.com' } });
     fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     await waitFor(() =>
       expect(register).toHaveBeenCalledWith({
@@ -65,9 +99,11 @@ describe('RegisterPage validation', () => {
         personName: 'Alex',
       }),
     );
-    expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
-      state: expect.objectContaining({ email: 'alex@example.com', signUpKey: 'key-1', wantsPlan: null }),
-    });
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
+        state: expect.objectContaining({ email: 'alex@example.com', signUpKey: 'key-1', wantsPlan: null }),
+      }),
+    );
   });
 
   // marketing/index.html's "Go Plus" button links to /register?plan=plus. The parameter is a hint
@@ -79,7 +115,7 @@ describe('RegisterPage validation', () => {
     fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Alex' } });
     fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'alex@example.com' } });
     fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     await waitFor(() =>
       expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
@@ -172,14 +208,23 @@ describe('RegisterPage validation', () => {
     });
   });
 
-  // The control case: ?plan=plus (a family) and no plan at all must keep the original household
-  // copy and the original server-default behaviour (a blank field submitted as-is).
-  it('keeps "household" copy for a non-Pro arrival', () => {
-    renderPage('/register?plan=plus');
+  // Everybody else: name, email and password (Nate, 2026-12-27: "Only the shorter form"). The server names the
+  // household after them, and Profile renames it.
+  it.each(['/register', '/register?plan=plus'])('asks only for a name, an email and a password (%s)', (entry) => {
+    renderPage(entry);
 
-    expect(screen.getByRole('heading', { name: 'Create your household' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Household name (optional)')).toBeInTheDocument();
-    expect(screen.getByText(/Kids and training partners/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument();
+    expect(screen.getAllByRole('textbox')).toHaveLength(2);
+    expect(screen.queryByLabelText(/Household name|Account name/)).not.toBeInTheDocument();
+    expect(screen.getByText('Work out on your own or with your family.')).toBeInTheDocument();
+    expect(screen.getByText(/Invited by someone\?/)).toBeInTheDocument();
+  });
+
+  it('from the welcome screen, has a way back there', () => {
+    renderPage({ pathname: '/register', state: { fromWelcome: true } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/welcome');
   });
 
   it('ignores a plan parameter that names neither paid plan', async () => {
@@ -188,7 +233,7 @@ describe('RegisterPage validation', () => {
     fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Alex' } });
     fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'alex@example.com' } });
     fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     await waitFor(() =>
       expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
@@ -209,7 +254,7 @@ describe('RegisterPage validation', () => {
       fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Alex' } });
       fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'alex@example.com' } });
       fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'password123' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
       await waitFor(() =>
         expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
@@ -234,22 +279,6 @@ describe('RegisterPage validation', () => {
     );
   });
 
-  // The household placeholder was the literal string "Defaults to “{name}'s Household”" -- a plain
-  // JSX attribute, so `{name}` was never interpolated and every new household saw the braces on
-  // screen. It must also stay in step with RegistrationService, which builds the default as
-  // `personName + "'s Household"` whenever the field is left blank.
-  it('derives the household placeholder from the typed name, with no literal braces', () => {
-    renderPage();
-
-    const householdField = screen.getByLabelText('Household name (optional)');
-    expect(householdField).toHaveAttribute('placeholder', 'We’ll name it after you');
-
-    fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Alex' } });
-
-    expect(householdField).toHaveAttribute('placeholder', "Defaults to “Alex's Household”");
-    expect(householdField.getAttribute('placeholder')).not.toContain('{name}');
-  });
-
   // Every field must be reachable by its visible label: tapping the label focuses the input on an
   // iPad, and a screen reader announces a named field instead of an anonymous one. Only LoginPage
   // wired htmlFor/id before this; the other four auth pages had labels that pointed at nothing.
@@ -259,7 +288,6 @@ describe('RegisterPage validation', () => {
     expect(screen.getByLabelText('Your name')).toBe(screen.getByPlaceholderText('e.g. Alex'));
     expect(screen.getByLabelText('Email')).toBe(screen.getByPlaceholderText('you@example.com'));
     expect(screen.getByLabelText('Password')).toBe(screen.getByPlaceholderText('At least 8 characters'));
-    expect(screen.getByLabelText('Household name (optional)')).toBeInTheDocument();
   });
 
   it('shows the server error banner and does not navigate when register fails', async () => {
@@ -269,7 +297,7 @@ describe('RegisterPage validation', () => {
     fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Alex' } });
     fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'dupe@example.com' } });
     fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     expect(await screen.findByText('An account with that email already exists')).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -287,6 +315,7 @@ describe('RegisterPage — coming back from the confirm screen', () => {
   it('fills the form back in, except the password', () => {
     renderPage({
       pathname: '/register',
+      search: '?plan=pro',
       state: { startOver: { email: 'alx@example.com', personName: 'Alex', accountName: 'The Crew' } },
     });
     expect(screen.getByPlaceholderText('e.g. Alex')).toHaveValue('Alex');
@@ -298,13 +327,28 @@ describe('RegisterPage — coming back from the confirm screen', () => {
   it('hands the confirm screen what it needs to come back', async () => {
     renderPage('/register');
     fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: ' Alex ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Violet' }));
     fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'alex@example.com' } });
     fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create household' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
     await waitFor(() =>
       expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
-        state: { email: 'alex@example.com', wantsPlan: null, personName: 'Alex', accountName: '' },
+        state: { email: 'alex@example.com', wantsPlan: null, fromWelcome: false, personName: 'Alex', accountName: '', color: 'violet' },
       }),
     );
+  });
+
+  // The pill in the app is the one filled in here (Nate, 2026-12-30).
+  it('shows the name on their pill as it is typed, and never keeps the password', async () => {
+    renderPage('/register');
+    const pill = () => document.querySelector('[data-you-pill]').textContent;
+    expect(pill()).toBe('You');
+    fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Mia' } });
+    expect(pill()).toBe('MMia');
+    fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'mia@example.com' } });
+    fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'secret-words' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(localStorage.getItem('huddle-pending-sign-up')).toContain('mia@example.com'));
+    expect(localStorage.getItem('huddle-pending-sign-up')).not.toContain('secret-words');
   });
 });

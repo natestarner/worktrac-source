@@ -1,27 +1,46 @@
-import { expect, Page, test } from '@playwright/test';
+import { expect, Page, Request, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, pickExercise, prCelebration, setStepperPair } from './support/exercises';
+import { backToPicker, dismissPrCelebration, intoNextWorkout, pickExercise, prCelebration, setStepperPair } from './support/exercises';
+import { API_ONLY } from './support/faults';
 import { forEachConnectivityMode } from './support/parity';
 import { addPerson } from './support/people';
 import { openLogPastWorkout, pickWorkoutDay } from './support/history';
 
-// THE QUIET FIRST-TIME CARD. A 2026-11-24 walk-through as a brand-new person popped the full-screen
-// "New PR!" on 5 of their first 6 sets. The very first set of an exercise is a starting mark, not a
-// record, so it now gets the SAME card made quieter: "First Barbell Bench Press", one "Your starting
-// mark" row, no confetti. Anything that beats it -- even later in the same workout -- is a full
+// THE FIRST WORKOUT IS QUIET (Nate, 2026-12-27). A walk-through as a brand-new person popped the full-screen
+// "New PR!" on 5 of their first 6 sets, when nothing had been beaten yet. So a person's very first set gets one
+// card, which also says why nothing else will celebrate today, and an exercise's first workout raises none, in any
+// week: a line above Log set says "Best so far today" instead. From its next workout on, every record is a full
 // "New PR!".
 //
-// Nate's hard rule is that an actual PR is NEVER missed, so the quiet card needs the server to have
-// confirmed "never logged" (prDetection.js#isCertainFirstEver). The server reads full history even on
-// Free; the device does not. Unconfirmed -- offline, lie-fi -- a first set gets the full "New PR!",
-// as it did before. That divergence is on the register in .claude/rules/resilience.md; the parity
-// block below pins what must NOT diverge.
+// Nate's hard rule is that an actual PR is NEVER missed, so quiet needs the server to have confirmed "never logged
+// before this workout" (prDetection.js). The server reads full history even on Free; the device does not.
+// Unconfirmed -- offline, lie-fi -- a set gets the full "New PR!", as it always did. That divergence is on the
+// register in .claude/rules/resilience.md; the parity block below pins what must NOT diverge.
 
-// The summary request for the exercise about to be opened. The quiet card is only shown once it has
-// answered, and a spec that taps "Log set" before then gets "New PR!" -- correct, but not what these
-// tests are about. A real person takes longer than a round trip to set the weight.
-function summaryAnswered(page: Page) {
-  return page.waitForResponse((r) => /\/exercises\/[^/]+\/summary/.test(r.url()) && r.ok());
+const BENCH = 'Barbell Bench Press';
+const NEW_PR = 'New PR!';
+const QUIET_MS = 400;
+
+// Opens the exercise and waits until every answer is in: its summary, and the person's History. Quiet needs both,
+// and a set logged before them gets "New PR!", or no card for a first set -- correct, but not what these tests are
+// about. A real person takes longer than a round trip to set the weight. Not one request by its address: the last
+// exercise's summary, read again after its set, looks the same (it was taken for this one's on a slow server).
+const reading = new WeakMap<Page, { open: Set<Request>; last: number }>();
+
+test.beforeEach(({ page }) => {
+  const state = { open: new Set<Request>(), last: Date.now() };
+  reading.set(page, state);
+  const done = (r: Request) => state.open.delete(r) && (state.last = Date.now());
+  page.on('request', (r) => API_ONLY.test(r.url()) && state.open.add(r));
+  page.on('requestfinished', done);
+  page.on('requestfailed', done);
+});
+
+async function openOnceAnswered(page: Page, exercise: string) {
+  const state = reading.get(page)!;
+  await pickExercise(page, exercise);
+  await page.waitForTimeout(QUIET_MS); // its own requests have started
+  await expect.poll(() => state.open.size === 0 && Date.now() - state.last >= QUIET_MS, { timeout: 30_000 }).toBe(true);
 }
 
 async function logAt(page: Page, weight: number, reps: number) {
@@ -29,53 +48,54 @@ async function logAt(page: Page, weight: number, reps: number) {
   await page.getByRole('button', { name: /^Log set/ }).click();
 }
 
-test.describe('First-time celebration', () => {
-  test('a first-ever set gets the quiet card, and beating it is a full New PR!', { tag: '@critical' }, async ({ page, request }) => {
-    await registerHousehold(page, request, 'Rowan');
-    const answered = summaryAnswered(page);
-    await pickExercise(page, 'Barbell Bench Press');
-    await answered;
+const setRow = (page: Page, n: number) => page.getByText(new RegExp(`^Set ${n}$`));
 
+test.describe('First-time celebration', () => {
+  test('one card on the very first set, a quiet first workout, then full records', { tag: '@critical' }, async ({ page, request }) => {
+    await registerHousehold(page, request, 'Rowan');
+    await openOnceAnswered(page, BENCH);
     await logAt(page, 135, 8);
 
-    const first = page.getByRole('dialog', { name: 'First Barbell Bench Press' });
+    const first = page.getByRole('dialog', { name: 'Your first set in Huddle!' });
     await expect(first).toBeVisible();
     await expect(first).toContainText('135 lb × 8');
-    await expect(first).toContainText('Your starting mark');
-    await expect(first).toContainText('Beat it and it’s a new PR.');
-    // A starting mark claims no record.
-    await expect(page.getByText('New PR!')).toHaveCount(0);
-    await expect(first).not.toContainText('Top weight');
-    await expect(first).not.toContainText('Est. 1RM');
+    await expect(first).toContainText(BENCH);
+    await expect(first).toContainText('Today sets your starting marks. Beat one next time, and you’ll get the confetti.');
+    await expect(first).not.toContainText('Est. 1RM'); // a starting mark claims no record
     await first.getByRole('button', { name: 'Nice' }).click();
     await expect(first).toBeHidden();
 
-    // Same workout, minutes later: beating the starting mark is a real record, celebrated in full.
+    // The same workout: beating it is said in the line above Log set, with no card.
     await logAt(page, 155, 6);
-    await expect(page.getByText('New PR!')).toBeVisible();
-    await expect(prCelebration(page)).toContainText('Top weight');
-    await prCelebration(page).getByRole('button', { name: 'Nice' }).click();
-    await expect(prCelebration(page)).toBeHidden();
-
-    // And a set that beats nothing raises nothing.
-    await logAt(page, 125, 8);
-    await expect(page.getByText(/^Set 3$/)).toBeVisible();
+    await expect(setRow(page, 2)).toBeVisible();
+    await expect(page.getByText('Best so far today')).toBeVisible();
     await expect(prCelebration(page)).toHaveCount(0);
+
+    // Another exercise's first set is quiet too: the one card was for the person.
+    await backToPicker(page);
+    await openOnceAnswered(page, 'Barbell Overhead Press');
+    await logAt(page, 65, 8);
+    await expect(setRow(page, 1)).toBeVisible();
+    await expect(prCelebration(page)).toHaveCount(0);
+
+    // The next workout: a real record, celebrated in full.
+    await intoNextWorkout(page, 'Barbell Overhead Press', '65lb×8');
+    await logAt(page, 75, 8);
+    await expect(page.getByText(NEW_PR)).toBeVisible();
+    await expect(prCelebration(page)).toContainText('Top weight');
   });
 
-  test("names the person in a household of two: \"Sam's first …\"", async ({ page, request }) => {
+  test("names the person in a household of two: \"Sam's first set\"", async ({ page, request }) => {
     await registerHousehold(page, request, 'Nate');
     await addPerson(page, 'Sam');
     await page.locator('.person-pill-scroll').getByRole('button', { name: /Sam/ }).click();
-    const answered = summaryAnswered(page);
-    await pickExercise(page, 'Plank');
-    await answered;
+    await openOnceAnswered(page, 'Plank');
 
     await page.getByRole('button', { name: /^Log set/ }).click();
 
-    const first = page.getByRole('dialog', { name: 'Sam’s first Plank' });
+    const first = page.getByRole('dialog', { name: 'Sam’s first set in Huddle!' });
     await expect(first).toBeVisible();
-    await expect(first).toContainText('Your starting mark');
+    await expect(first).toContainText('Today sets Sam’s starting marks.');
     await first.click({ force: true }); // a tap anywhere dismisses, as on every celebration
     await expect(first).toBeHidden();
   });
@@ -96,9 +116,9 @@ test.describe('First-time celebration', () => {
     await modal.locator('input[type="time"]').fill('09:00');
     await modal.getByRole('button', { name: 'Start adding sets' }).click();
     await expect(page).toHaveURL(/\/app\/log/);
-    await pickExercise(page, 'Barbell Bench Press');
+    await pickExercise(page, BENCH);
     await logAt(page, 135, 8);
-    await expect(page.getByText(/^Set 1$/)).toBeVisible();
+    await expect(setRow(page, 1)).toBeVisible();
     await dismissPrCelebration(page);
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page).toHaveURL(/\/app\/history/);
@@ -106,40 +126,28 @@ test.describe('First-time celebration', () => {
     await expect(page.getByText(/Your full history has 1 more workout\./)).toBeVisible();
 
     await page.getByRole('link', { name: 'Log' }).click();
-    const answered = summaryAnswered(page);
-    await pickExercise(page, 'Barbell Bench Press');
-    await answered;
+    await openOnceAnswered(page, BENCH);
 
     await logAt(page, 125, 8);
-    await expect(page.getByText(/^Set 1$/)).toBeVisible();
+    await expect(setRow(page, 1)).toBeVisible();
     await expect(prCelebration(page)).toHaveCount(0);
 
     await logAt(page, 155, 6);
-    await expect(page.getByText('New PR!')).toBeVisible();
+    await expect(page.getByText(NEW_PR)).toBeVisible();
     await expect(page.getByRole('dialog', { name: /first/i })).toHaveCount(0);
   });
 });
 
-// What must NOT diverge across modes: a first-ever set is always celebrated with a card naming the
-// set, and the next set that beats it is always a full "New PR!" -- never swallowed as a second
-// "first" because the server could not be asked. (Which headline the FIRST card carries is the
-// registered divergence, so the assertion accepts either; it never branches on the mode.)
-//
-// VERIFIED NOT VACUOUS (2026-11-24): with isCertainFirstEver returning `true`, every mode fails --
-// set 2 reads as another "first". Note set 2 is protected twice, which is why a subtler break is
-// NOT enough to turn this red: set 1 is folded into the local priors, AND once it is logged the
-// summary is re-asked under the new session id (pending -> unconfirmed) and answers with set 1 in
-// it. Dropping either one alone leaves this green. The quiet card itself is pinned by the tests
-// above, which fail with isCertainFirstEver returning `false` (the pre-change behaviour).
-forEachConnectivityMode<{ personName: string }>('a first set is celebrated, and beating it is a New PR!', {
+// What must NOT diverge across modes: a person's very first set always gets a card naming the set, and a set that
+// beats it is always kept as the best, with its badge. (Which card the first set gets, and whether the second gets
+// one at all, is the registered divergence, so the assertion accepts either; it never branches on the mode.)
+forEachConnectivityMode<void>('a first set gets a card, and beating it is kept as the best', {
   setup: async (page, request) => {
-    const personName = 'Ember';
-    await registerHousehold(page, request, personName);
-    return { personName };
+    await registerHousehold(page, request, 'Ember');
   },
 
   navigate: async (page) => {
-    await pickExercise(page, 'Barbell Bench Press');
+    await pickExercise(page, BENCH);
   },
 
   act: async (page) => {
@@ -149,20 +157,19 @@ forEachConnectivityMode<{ personName: string }>('a first set is celebrated, and 
   assert: async (page) => {
     const card = prCelebration(page);
     await expect(card).toBeVisible();
-    await expect(card).toContainText('Barbell Bench Press');
+    await expect(card).toContainText(BENCH);
     await expect(card).toContainText('135 lb × 8');
     await card.getByRole('button', { name: 'Nice' }).click();
     await expect(card).toBeHidden();
 
     await logAt(page, 155, 6);
-    await expect(page.getByText('New PR!')).toBeVisible();
-    await expect(card).toContainText('Top weight');
-    await card.getByRole('button', { name: 'Nice' }).click();
-    await expect(card).toBeHidden();
+    await expect(setRow(page, 2)).toBeVisible();
+    await dismissPrCelebration(page);
+    await expect(page.locator('.best-set', { hasText: '155 lb × 6' })).toBeVisible();
   },
 
   afterReconnect: async (page) => {
     await page.getByRole('link', { name: 'PRs' }).click();
-    await expect(page.getByTestId('pr-row').filter({ hasText: 'Barbell Bench Press' })).toBeVisible();
+    await expect(page.getByTestId('pr-row').filter({ hasText: BENCH })).toContainText('155');
   },
 });

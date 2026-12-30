@@ -21,12 +21,3 @@ export function usePlayPeople() {
       byId[String(id)] ?? { name: 'Someone', initial: '?', color: FALLBACK_COLOR.hex, colorKey: FALLBACK_COLOR.key };
   }, [people]);
 }
-
-export const reducedMotion = () =>
-  typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-// A Web Animation that never runs under reduced motion (or where the API is missing: jsdom).
-export function animate(el, keyframes, options) {
-  if (!el || reducedMotion() || typeof el.animate !== 'function') return null;
-  return el.animate(keyframes, options);
-}

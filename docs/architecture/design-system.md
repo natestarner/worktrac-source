@@ -213,7 +213,7 @@ shell to leave out its hidden `h1`, so a page never has two.
 
 ## The signed-out screens
 
-Sign in, sign up, the code and password screens, invites and the household picker share one look, "Daylight"
+The welcome, sign in, sign up, the code and password screens, invites and the household picker share one look, "Daylight"
 (2.5, Nate picked it 2026-12-26): `.auth-page` and `.auth-card` in `index.css`, and `AuthScene` beside them.
 
 | Width | What shows |
@@ -224,6 +224,10 @@ Sign in, sign up, the code and password screens, invites and the household picke
 | 1200px and up | the line sits beside the whole phone, instead of above a phone that runs off the page |
 | 1800 x 900 and 2200 x 1200 | the form is drawn larger (`zoom`), so it doesn't look lost on a big monitor |
 
+- **`/welcome` is the first screen on a device nobody has signed in on** (Nate, 2026-12-27: "B with the logo"): the
+  brand's line, Apple, Google and email on one screen, and Sign in beneath. `ProtectedRoute` sends only an ordinary
+  visit there. A followed link, an invite, `/connect`, a reset and `/register?plan=pro` go where they always did, and
+  so does a device with a remembered way in (`usedSignInMethods`). The way on is `/register`, whose Back returns.
 - **The scene is decoration.** It is `aria-hidden` with an empty `alt`, the picture is lazy (a phone never
   downloads it), and if it can't load the phone goes away and the form is untouched. Nothing about the form
   may depend on it.
@@ -234,6 +238,11 @@ Sign in, sign up, the code and password screens, invites and the household picke
 - **The phone's CSS is the website's** (`.device--iphone` in `marketing/styles.css`). Change the two together.
 - **The form is 400px wide beside the scene** because Google's own button can't be wider, so Sign in, Apple
   and Google line up. In a short window (760px and under) the logo shrinks, so the form fits 1366 x 650.
+- **On a phone, sign-in fits without scrolling, Apple and Google included** (Nate, 2026-12-30), at 402 x 653, which is
+  what Brave leaves of an iPhone with its bars showing. Two things hold it: `.auth-page` is as tall as what is on the
+  screen (`100dvh`; `100vh` is the screen with the bars gone, so even a short page scrolled over an empty band), and
+  the phone's logo and gaps are small. An iPhone SE in Safari still scrolls a little.
+- **Each of them opens at its top**, however far down the last was: `AuthScene` asks for it (`openAtTop`).
 - **A photo or a short video could take the phone's place**: replace `PhonePicture` in `AuthScene.jsx` alone.
   Nate would like one, but good pictures of people training together are hard to find. Stock ones were
   turned down on 2026-12-26.

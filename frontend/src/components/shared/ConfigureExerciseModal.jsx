@@ -622,7 +622,7 @@ export default function ConfigureExerciseModal({
           </div>
         ))}
         {customFields.length === 0 && (
-          <div style={{ fontSize: 13, color: 'var(--color-muted)' }}>No custom fields yet.</div>
+          <div style={{ fontSize: 13, color: 'var(--color-muted)' }}>No setup fields yet.</div>
         )}
       </div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>

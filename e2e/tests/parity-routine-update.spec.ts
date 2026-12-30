@@ -44,7 +44,7 @@ forEachConnectivityMode('what a creator changed reads the same in every mode, an
     await pat.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
 
     await page.goto(`/r/${code}`);
-    await page.getByRole('button', { name: `Add ${NAME}` }).click();
+    await page.getByRole('button', { name: 'Add it for later' }).click();
     await expect(page).toHaveURL(/\/app\/routines\/\d+$/, { timeout: 15000 });
 
     // Pat adds an exercise to the original.

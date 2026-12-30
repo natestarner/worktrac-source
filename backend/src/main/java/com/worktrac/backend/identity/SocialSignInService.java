@@ -145,7 +145,8 @@ public class SocialSignInService {
         }
 
         AuthResponse response = registrationService.createSocialLogin(
-                email, request.personName(), request.accountName(), provider.displayName(), ipAddress);
+                email, request.personName(), request.accountName(), request.color(),
+                provider.displayName(), ipAddress);
         User user = userRepository.findById(response.user().id())
                 .orElseThrow(() -> new IllegalStateException("The login just created is missing"));
         identityRepository.save(new UserIdentity(user, provider, identity.subject(), email, clock.instant()));

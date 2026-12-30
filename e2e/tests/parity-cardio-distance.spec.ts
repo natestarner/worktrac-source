@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, logSetButton, pickExercise, searchTrigger, setHoldSeconds } from './support/exercises';
+import { dismissPrCelebration, endWorkout, logSetButton, pickExercise, searchTrigger, setHoldSeconds } from './support/exercises';
 import { waitForOutboxDrain } from './support/offline';
 import { forEachConnectivityMode } from './support/parity';
 
@@ -35,6 +35,14 @@ forEachConnectivityMode<void>('a run logs, corrects and reads back with its dist
     await dismissPrCelebration(page);
     await waitForOutboxDrain(page);
     await expect(setRow(page, '3 mi · 27:00')).toBeVisible();
+    // The run to beat is an earlier workout's: a first workout is quiet (first-time-celebration.spec.ts).
+    await endWorkout(page);
+    await expect(page.getByRole('button', { name: 'End workout' })).toHaveCount(0);
+    await waitForOutboxDrain(page);
+    const back = page.getByRole('button', { name: '← Log' });
+    if (await back.isVisible()) await back.click();
+    await pickExercise(page, RUN);
+    await expect(distance(page)).toHaveValue('3');
     await page.waitForLoadState('networkidle');
   },
 
@@ -53,9 +61,7 @@ forEachConnectivityMode<void>('a run logs, corrects and reads back with its dist
     await expect(page.getByRole('dialog')).toContainText('8:45 /mi');
     await dismissPrCelebration(page);
     // Corrected straight away, while it may still be waiting to sync.
-    // Its own Edit: a set still on its way says "Saving…" instead, and the first Edit is then Set 1's.
-    await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(2);
-    await page.getByRole('button', { name: 'Edit', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Edit set' });
     await sheet.getByLabel('Distance (mi)').fill('4.1');
     await sheet.getByLabel('Distance (mi)').press('Enter');
@@ -70,7 +76,6 @@ forEachConnectivityMode<void>('a run logs, corrects and reads back with its dist
 
   async assert(page) {
     await expect(setRow(page, '4.1 mi · 35:00')).toBeVisible();
-    await expect(setRow(page, '3 mi · 27:00')).toBeVisible();
     await page.getByRole('link', { name: 'PRs' }).click();
     const row = page.getByTestId('pr-row').filter({ hasText: RUN });
     await expect(row).toContainText('4.1 mi');
