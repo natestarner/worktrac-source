@@ -50,6 +50,16 @@ describe('RegisterPage validation', () => {
     expect(register).not.toHaveBeenCalled();
   });
 
+  // Nate, 2026-12-30: "I don't like that the whole gradient/background changes color when you are selecting".
+  it('puts the picked color on the pill and its dot, and on nothing behind them', () => {
+    renderPage();
+    const behind = () => ['.auth-page', '.auth-card', '.you', '.auth-sheet'].map((part) => document.querySelector(part).cloneNode(false).outerHTML);
+    const [page, pill] = [behind(), document.querySelector('[data-you-pill]').outerHTML];
+    fireEvent.click(screen.getByRole('button', { name: 'Teal' }));
+    expect(document.querySelector('[data-you-pill]').outerHTML).not.toBe(pill);
+    expect(behind()).toEqual(page);
+  });
+
   // Nate, 2026-12-30: the colors are "part of the form instead of directly under the pill".
   it('asks for a color right under the name, with one already picked', () => {
     renderPage();

@@ -53,8 +53,9 @@ export const pillInBar = () => document.querySelector('.person-pill-scroll > .pe
 // 2026-12-30: "could be smoother"). The page left behind dissolves into the one that has come, the sheet goes to its
 // new height, and what is written on it moves a little the way the person is going.
 //
-// Called just before the page navigates. The keyboard may close, open or stay meanwhile, and Safari moves the page for
-// it, so everything is held to the visible part of the screen and not to the page.
+// Called just before the page navigates. Both pages fit over the keyboard, so it can close, open or stay without moving
+// either. Where Safari has slid its view all the same (a small phone), the picture of the old page would have to chase
+// it, a frame late: it goes at once instead, and only the new page's own words move.
 const TURN = { d: 420, ease: OUT };
 const ASIDE = 28;
 
@@ -63,20 +64,16 @@ export function turnSignUpPage({ back = false } = {}) {
   const pill = page?.querySelector('[data-you-pill]');
   if (!pill || !canMove()) return;
   settle();
-  const seenTop = () => window.visualViewport?.offsetTop ?? 0;
-  const [from, sheetFrom, topFrom] = [pill.getBoundingClientRect(), page.querySelector('.auth-sheet').getBoundingClientRect().top, seenTop()];
+  const slid = () => (window.visualViewport?.offsetTop ?? 0) > 1;
+  const [from, sheetFrom] = [pill.getBoundingClientRect(), page.querySelector('.auth-sheet').getBoundingClientRect().top];
   const scale = from.height / pill.offsetHeight;
   const layer = pictureOf(page, pill, from);
   layer.classList.add('you-turn');
   document.body.append(layer);
   const until = performance.now() + 1000;
-  // Where the old page stood on the screen, whatever the keyboard does to the new one.
-  const hold = () => {
-    layer.style.transform = `translateY(${seenTop() - topFrom}px)`;
-  };
   let settled = 0;
   const look = () => {
-    hold();
+    if (slid()) layer.style.display = 'none';
     const next = document.querySelector('.auth-page');
     const come = next !== page && next?.querySelector('[data-you-pill]');
     // Two frames more, for the page to be scrolled to its top and its pill to take its size.
@@ -93,27 +90,23 @@ export function turnSignUpPage({ back = false } = {}) {
         layer.remove();
       });
 
-      // The pill goes to wherever the new one stands, which is where it was unless its size changed. Followed all the
-      // way, since the page may still be moved for the keyboard; believed once it has stood still for a frame.
+      // The pill goes to where the new one stands: where it was, unless the form had been scrolled.
       const copy = layer.querySelector(':scope > .you-flight-pill');
-      to.style.visibility = 'hidden';
-      const start = { x: from.left, y: from.top - topFrom, h: from.height };
-      let [last, goal] = [null, null];
+      const goal = to.getBoundingClientRect();
+      if (!slid()) to.style.visibility = 'hidden';
       play.tween(0, TURN.d, (p) => {
-        hold();
-        const { left, top, height } = to.getBoundingClientRect();
-        const seen = { x: left, y: top - seenTop(), h: height };
-        if (!goal || (last && Math.abs(last.y - seen.y) < 1)) goal = seen;
-        last = seen;
-        copy.style.transform = `translate(${(goal.x - start.x) * p}px,${(goal.y - start.y) * p}px) scale(${scale * (1 + (goal.h / start.h - 1) * p)})`;
+        if (slid()) {
+          layer.style.display = 'none';
+          to.style.visibility = '';
+        }
+        copy.style.transform = `translate(${(goal.left - from.left) * p}px,${(goal.top - from.top) * p}px) scale(${scale * (1 + (goal.height / from.height - 1) * p)})`;
       }, easeOut);
 
       const side = back ? -ASIDE : ASIDE;
       const old = layer.querySelector('.you-flight-page');
       const oldSheet = old.querySelector('.auth-sheet');
-      const topNow = seenTop();
       // Only where its edge was in sight: a form scrolled up under the head has none to move.
-      const [edge, edgeNow, head] = [sheetFrom - topFrom, sheet.getBoundingClientRect().top - topNow, old.querySelector('.you').offsetHeight];
+      const [edge, edgeNow, head] = [sheetFrom, sheet.getBoundingClientRect().top, old.querySelector('.you').offsetHeight];
       const rise = getComputedStyle(sheet).getPropertyValue('--sheet').trim() === 'drops' && edge > head - 2 ? edge - edgeNow : 0;
       if (rise < 0) {
         // On its way down it still reaches the bottom of the screen.
