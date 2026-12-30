@@ -30,6 +30,14 @@ class PersonColorTest {
     }
 
     @Test
+    void signingUpNeverFailsOverAColor() {
+        assertThat(PersonColor.orFirst("teal")).isEqualTo(PersonColor.TEAL);
+        for (String junk : new String[] {null, "", "TEAL", "chartreuse"}) {
+            assertThat(PersonColor.orFirst(junk)).isEqualTo(PersonColor.TERRACOTTA);
+        }
+    }
+
+    @Test
     void aNewPersonGetsTheFirstColorNobodyShows() {
         assertThat(PersonColor.nextFor(List.of())).isEqualTo(PersonColor.TERRACOTTA);
         assertThat(PersonColor.nextFor(List.of(colored("blue"), colored("violet")))).isEqualTo(PersonColor.TERRACOTTA);

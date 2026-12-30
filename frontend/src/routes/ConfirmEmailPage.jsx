@@ -11,6 +11,9 @@ import { useSigningIn } from '../components/auth/useSigningIn';
 import { CODE_LENGTH } from '../utils/verificationCode';
 import CodeInput from '../components/auth/CodeInput';
 import AuthScene from '../components/auth/AuthScene';
+import YouPill from '../components/auth/YouPill';
+import { pillIntoApp, turnSignUpPage } from '../components/auth/pillIntoApp';
+import { clearPendingSignUp, keepPendingSignUp, pendingSignUp } from '../lib/pendingSignUp';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -19,13 +22,16 @@ export default function ConfirmEmailPage() {
   const { deferOnboarding } = useUI();
   const navigate = useNavigate();
   const location = useLocation();
-  const email = location.state?.email;
+  // What was typed on the sign-up page. Kept on the device too (lib/pendingSignUp.js), for a phone that closes the app
+  // while the person is reading their mail, and for a reload.
+  const [signUp] = useState(() => (location.state?.email ? location.state : (pendingSignUp() ?? {})));
+  const { email, color } = signUp;
   // Set when this registration came from a marketing CTA that named a paid plan -- the homepage's
   // "Go Plus", or any CTA on the trainer page (see RegisterPage). 'PLUS' | 'PRO' | null. It changes
   // two things and nothing else: where they land, and whether the first-run welcome modal waits.
   // Both plans want the same two things, so this branches on "was a plan named at all", not on
   // which one -- the billing screen already carries a card for each.
-  const wantsPlan = location.state?.wantsPlan ?? null;
+  const wantsPlan = signUp.wantsPlan ?? null;
 
   // "Use a different email": back to sign-up with what was typed, so a mistyped address is a
   // one-letter fix rather than a dead end. Before this the screen offered only Confirm and Resend,
@@ -34,15 +40,18 @@ export default function ConfirmEmailPage() {
   // address simply expires (RegistrationService). The plan a marketing link named rides along in
   // the URL, which is where RegisterPage reads it.
   function startOver() {
+    clearPendingSignUp();
     const plan = wantsPlan ? `?plan=${wantsPlan.toLowerCase()}` : '';
+    turnSignUpPage({ back: true });
     navigate(`/register${plan}`, {
       replace: true,
       state: {
-        fromWelcome: location.state?.fromWelcome === true,
+        fromWelcome: signUp.fromWelcome === true,
         startOver: {
           email,
-          personName: location.state?.personName ?? '',
-          accountName: location.state?.accountName ?? '',
+          personName: signUp.personName ?? '',
+          accountName: signUp.accountName ?? '',
+          color,
         },
       },
     });
@@ -77,8 +86,8 @@ export default function ConfirmEmailPage() {
     return () => clearInterval(timer);
   }, [cooldown]);
 
-  // Reloading loses router state -- this page can't function without knowing which email to
-  // confirm, so send the user back to start registration again rather than show a dead form.
+  // This page can't function without knowing which email to confirm, so with nothing kept (the link opened
+  // on another device, or long after) start registration again rather than show a dead form.
   if (!email) {
     return <Navigate to="/register" replace />;
   }
@@ -96,7 +105,7 @@ export default function ConfirmEmailPage() {
     const attempt = begin();
     const { isCurrent } = attempt;
     try {
-      await confirmEmail({ email, code: trimmedCode, signUpKey: location.state?.signUpKey });
+      await confirmEmail({ email, code: trimmedCode, signUpKey: signUp.signUpKey, color });
       rememberSignInMethod('password'); // a password registration, now signed in
       if (isCurrent()) await attempt.settled();
       // Even when abandoned from the overlay: the account exists and the session is live, so the
@@ -113,6 +122,7 @@ export default function ConfirmEmailPage() {
 
   // Where a just-confirmed registration lands.
   function enterApp() {
+    pillIntoApp();
     if (wantsPlan) {
       // Defer BEFORE navigating: AppShell reads the gate in an effect keyed on the account, and
       // that effect runs as soon as the shell mounts. Setting it after the navigation would race
@@ -145,6 +155,7 @@ export default function ConfirmEmailPage() {
     setResending(true);
     try {
       await resendCode({ email });
+      keepPendingSignUp({ ...signUp, email, color }); // the new code starts its 15 minutes now
       setCooldown(RESEND_COOLDOWN_SECONDS);
       setJustSent(true);
       // The old code stops working the moment a new one is sent -- clear it so a leftover
@@ -163,20 +174,18 @@ export default function ConfirmEmailPage() {
     <main
       // .code-screen: centred on a desktop, held at the top on a phone, so the keyboard opening
       // cannot move the box being typed into (index.css).
-      className="auth-page code-screen"
+      className="auth-page auth-page--you code-screen"
     >
-      <AuthScene />
+      <AuthScene withLogo />
       {submitting && (
-        <SigningInOverlay label="Creating your account…" onAbandon={abandon} />
+        <SigningInOverlay label="Creating your account…" onAbandon={abandon} quiet />
       )}
-      <form
-        ref={formRef}
-        onSubmit={handleSubmit}
-        className="auth-card auth-card--narrow"
-      >
+      <div className="auth-card">
+      <YouPill name={signUp.personName ?? ''} color={color ?? 'terracotta'} typing />
+      <form ref={formRef} onSubmit={handleSubmit} className="auth-sheet">
         <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 'var(--weight-bold)', margin: '0 0 var(--space-1)', textAlign: 'center' }}>Check your email</h1>
         <title>Check your email · Huddle</title>
-        <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-6)', textAlign: 'center' }}>
+        <div className="code-sent-to" style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', textAlign: 'center' }}>
           Enter the 6-digit code we sent to {email}. Not there? Check your spam or junk folder.
         </div>
 
@@ -201,11 +210,11 @@ export default function ConfirmEmailPage() {
         />
         {codeError && <div style={fieldErrorStyle}>Enter the 6-digit code.</div>}
 
-        {/* No spinner of its own: the overlay covers the screen while this is disabled. */}
         <button type="submit" disabled={submitting} className="btn btn-primary btn-lg btn-full pressable" style={primaryButtonStyle}>
-          Confirm
+          {submitting ? 'Creating your account…' : 'Confirm'}
         </button>
 
+        <div className="code-links">
         <button
           type="button"
           onClick={handleResend}
@@ -215,7 +224,6 @@ export default function ConfirmEmailPage() {
             width: '100%',
             minHeight: 44,
             padding: 'var(--space-3)',
-            marginTop: 'var(--space-2)',
             background: 'transparent',
             color: resending || cooldown > 0 ? 'var(--color-muted)' : 'var(--color-accent-text)',
             border: 'none',
@@ -254,12 +262,14 @@ export default function ConfirmEmailPage() {
         >
           Use a different email
         </button>
+        </div>
         {justSent && cooldown > 0 && (
           <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', textAlign: 'center', marginTop: 'var(--space-2)' }}>
             New code sent.
           </div>
         )}
       </form>
+      </div>
     </main>
   );
 }

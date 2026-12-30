@@ -5080,23 +5080,319 @@ button.search-trigger:active {
   display: none;
 }
 
-/* The sign-up form on a phone, one step in from the welcome: the page itself, with no card and no logo. */
+/* Signing up (YouPill.jsx): the app's own pill over the form, filling in as they type.
+   It is drawn bigger while nobody is typing, and always takes the room of the bigger one. */
+.you {
+  position: relative;
+  margin-bottom: var(--space-6);
+  text-align: center;
+}
+
+.you .auth-back {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+}
+
+/* Under a centered pill, a centered heading. */
+.auth-page--you .auth-form-title,
+.auth-page--you .auth-form-sub {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.you-light {
+  display: none;
+}
+
+.you-pill-place {
+  display: flex;
+  justify-content: center;
+  padding: 11px 0;
+}
+
+.you-pill {
+  --you-pill-size: 1.5;
+  max-width: 100%;
+  white-space: nowrap;
+  transform: scale(var(--you-pill-size));
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+
+.you-pill .person-circle {
+  transition: background-color var(--dur-base);
+}
+
+.you-nobody {
+  position: absolute;
+  inset: 5px;
+  color: #fff;
+}
+
+/* A long name fits the bigger pill too. */
+.you-pill .person-pill-name {
+  max-width: min(11em, calc((100vw - 96px) / var(--you-pill-size) - 54px));
+}
+
+/* The colors are a field of the form (YouColors.jsx), as wide as the ones around it where that is a phone's. */
+.you-colors-field {
+  margin-bottom: var(--space-3);
+}
+
+.you-colors {
+  display: flex;
+  justify-content: space-between;
+  max-width: 344px;
+  margin: -4px -8px 0;
+}
+
+.you-color {
+  flex: 0 1 38px;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.you-color > span {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--you);
+  box-shadow: 0 0 0 0 transparent;
+  transition: box-shadow var(--dur-fast);
+}
+
+.you-color[aria-pressed='true'] > span {
+  box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 4.5px var(--you);
+}
+
+/* While somebody types, the head stays at the top of what they can see: a phone's keyboard moves the page up under it,
+   and Safari moves it further than `sticky` knows (lib/visibleViewport.js). */
+.you--typing {
+  position: sticky;
+  top: calc(var(--visible-viewport-top, 0px) + var(--safe-top));
+}
+
+.you--over {
+  z-index: 2;
+  background: var(--you-ground, var(--color-surface));
+  box-shadow: 0 calc(-1 * var(--safe-top)) 0 var(--you-ground, var(--color-surface)), 0 10px 14px -10px rgba(28, 27, 25, 0.18);
+}
+
+.you--over .you-pill {
+  --you-pill-size: 1;
+}
+
+/* On a phone the form is a sheet, and the pill stands over it in a light of its own color. While someone is
+   typing it is its real size and the head is short, so the keyboard leaves room for both. Nothing moves on leaving a
+   field, or a button would slip out from under the tap that left it. */
 @media (max-width: 599px) {
-  .auth-page--plain {
-    align-items: flex-start;
-    padding: var(--space-4) var(--space-6) var(--space-8);
+  html:has(.auth-page--you),
+  body:has(.auth-page--you),
+  .auth-page--you {
+    background: var(--auth-scene-bg);
   }
 
-  .auth-page--plain .auth-card {
+  .auth-page--you,
+  .auth-page--you.code-screen {
+    align-items: stretch;
+    padding: 0;
+  }
+
+  .auth-page--you .auth-card {
+    display: flex;
+    flex-direction: column;
     padding: 0;
     border: none;
+    border-radius: 0;
     background: none;
     box-shadow: none;
   }
 
-  .auth-page--plain .auth-logo {
+  .auth-page--you .you {
+    --you-ground: var(--auth-scene-bg);
+    height: 138px;
+    margin: 0;
+    padding-top: 34px;
+    transition: height var(--dur-slow) var(--ease-out), padding-top var(--dur-slow) var(--ease-out);
+  }
+
+  .auth-page--you .you--typing {
+    height: 66px;
+    padding-top: 0;
+  }
+
+  /* A small phone with its keyboard up: every bit of the height goes to the field. */
+  .auth-page--you .you--short {
+    height: 54px;
+  }
+
+  .you--short .you-pill-place {
+    padding: 4px 0;
+  }
+
+  .auth-page--you .you--over .you-light {
+    bottom: 0;
+  }
+
+  .you--typing .you-pill {
+    --you-pill-size: 1;
+  }
+
+  .auth-page--you .you-light {
+    position: absolute;
+    display: block;
+    top: calc(-1 * var(--safe-top));
+    right: 0;
+    bottom: -40px;
+    left: 0;
+    background: radial-gradient(circle 250px at calc(100% - 24px) 0, color-mix(in srgb, var(--you) 24%, transparent) 30%, transparent);
+    pointer-events: none;
+  }
+
+  .you > :not(.you-light) {
+    position: relative;
+  }
+
+  .auth-page--you .you .auth-back {
+    position: absolute;
+    top: 11px;
+    left: var(--space-3);
+    margin: 0;
+  }
+
+  .auth-page--you .auth-sheet {
+    --sheet: drops;
+    position: relative;
+    flex: 1;
+    padding: var(--space-6) var(--space-6) calc(env(safe-area-inset-bottom) + var(--space-8));
+    border-radius: 28px 28px 0 0;
+    background: var(--color-surface);
+    box-shadow: 0 -10px 34px rgba(60, 40, 20, 0.1);
+  }
+
+  /* The pill stands close to the edge here, and the shadow would gray it. */
+  .you--typing + .auth-sheet {
+    box-shadow: none;
+  }
+}
+
+/* In the dark, a warm charcoal that is lighter than the form on it, with the person's color all through it: the light
+   one's shade of almost black was a hole at the top of the screen (Nate, 2026-12-30). */
+@media (max-width: 599px) and (prefers-color-scheme: dark) {
+  html:has(.auth-page--you) {
+    --auth-scene-bg: #3a332d;
+  }
+
+  .auth-page--you .you-light {
+    background:
+      radial-gradient(circle 300px at calc(100% - 24px) 0, color-mix(in srgb, var(--you) 52%, transparent) 12%, transparent),
+      color-mix(in srgb, var(--you) 16%, var(--auth-scene-bg));
+  }
+}
+
+/* The pill stands at one height on every one of these pages, whatever the form under it. Steps of the window's
+   height and never a share of it, so a keyboard moves nothing. */
+@media (min-width: 600px) and (min-height: 501px) {
+  .auth-page--you,
+  .auth-page--you.code-screen {
+    align-items: flex-start;
+    padding-top: 24px;
+  }
+}
+
+@media (min-width: 600px) and (min-height: 880px) {
+  .auth-page--you,
+  .auth-page--you.code-screen {
+    padding-top: 64px;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 1040px) {
+  .auth-page--you,
+  .auth-page--you.code-screen {
+    padding-top: 128px;
+  }
+}
+
+/* The logo leaves the form for the scene beside it, or over the card on an upright tablet. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .auth-page--you .auth-scene-logo {
+    display: block;
+    align-self: flex-start;
+    margin: 0 0 0 -8px;
+  }
+
+  .auth-page--you .auth-scene-logo img {
+    display: block;
+    height: 44px;
+  }
+}
+
+/* Beside the whole phone the scene is a row, so the logo takes the corner. */
+@media (min-width: 1200px) and (min-height: 501px) {
+  .auth-page--you .auth-scene-logo {
+    position: absolute;
+    top: 40px;
+    left: 40px;
+    margin: 0;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 899px) and (min-height: 1000px) {
+  .auth-page--you .auth-scene-content,
+  .auth-page--you .auth-scene-logo {
+    display: block;
+  }
+
+  .auth-page--you .auth-scene-line,
+  .auth-page--you .auth-phone-stage {
     display: none;
   }
+
+  .auth-page--you .auth-scene-logo {
+    position: absolute;
+    top: 56px;
+    right: 0;
+    left: 0;
+    text-align: center;
+  }
+
+  .auth-page--you .auth-scene-logo img {
+    height: 48px;
+  }
+
+  /* Under the logo. */
+  .auth-page--you,
+  .auth-page--you.code-screen {
+    padding-top: 160px;
+  }
+}
+
+/* The pill on its way from here to the top of the app, and over Day 1's dimming (pillIntoApp.js). */
+.you-flight-page {
+  margin: 0;
+}
+
+/* The whole of its light: the sheet that covered the rest is leaving. */
+.you-flight .you-light {
+  bottom: -300px;
+}
+
+.you-flight-pill {
+  position: absolute;
+  z-index: 2;
+  max-width: none;
+  margin: 0;
+  transform-origin: 0 0;
+  transition: none;
 }
 
 .auth-scene {
@@ -5450,8 +5746,51 @@ button.search-trigger:active {
 /* A phone on its side: the line on one side, the buttons on the other, and no picture (there is no height
    for one). After the wide layouts, because a big phone on its side is also wider than 900px. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .auth-page--plain .auth-logo {
-    display: none;
+  /* The pill and the colors on one line. */
+  .auth-page--you .you {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-5);
+    margin-bottom: var(--space-3);
+  }
+
+  .auth-page--you .you-pill {
+    --you-pill-size: 1;
+  }
+
+  .auth-page--you .you-colors {
+    flex: none;
+    width: 288px;
+    margin: 0;
+  }
+
+  /* All of the code's page in one view, the pill included. */
+  .auth-page--you.code-screen {
+    padding-top: var(--space-2);
+    padding-bottom: var(--space-2);
+  }
+
+  .auth-page--you.code-screen .auth-card {
+    padding-top: var(--space-2);
+    padding-bottom: 0;
+  }
+
+  .auth-page--you.code-screen .you {
+    margin-bottom: 0;
+  }
+
+  .auth-page--you.code-screen .you-pill-place {
+    padding: 4px 0 10px;
+  }
+
+  .code-sent-to {
+    margin-bottom: var(--space-3);
+  }
+
+  .code-links {
+    display: flex;
+    margin-top: 0;
   }
 
   .auth-page--welcome {
@@ -5612,6 +5951,14 @@ button.search-trigger:active {
    top there is nothing for the keyboard to move. Pinned by verification-code-paste.spec.ts. */
 .code-screen {
   align-items: flex-start;
+}
+
+.code-sent-to {
+  margin-bottom: var(--space-6);
+}
+
+.code-links {
+  margin-top: var(--space-2);
 }
 
 @media (min-width: 600px) and (pointer: fine) {
@@ -12066,6 +12413,7 @@ p.household-plates-note + .household-plates {
 }
 
 .signup-consent {
+  text-wrap: balance;
   margin: var(--space-3) 0 0;
   font-size: var(--text-xs);
   color: var(--color-muted);
@@ -12203,6 +12551,16 @@ p.household-plates-note + .household-plates {
   color: var(--color-text);
   text-align: center;
   animation: fadeIn var(--dur-base) var(--ease-out);
+}
+
+/* Creating an account: the page behind stays in sight, untouchable, unless it takes long (SigningInOverlay.jsx). */
+.signing-in-overlay--quiet {
+  background: transparent;
+  animation: none;
+}
+
+.signing-in-overlay--quiet > * {
+  opacity: 0;
 }
 
 .signing-in-overlay__mark {
@@ -13414,7 +13772,23 @@ p.household-plates-note + .household-plates {
   overscroll-behavior: contain;
   padding: calc(var(--space-6) + env(safe-area-inset-top)) calc(var(--space-6) + env(safe-area-inset-right))
     calc(var(--space-6) + env(safe-area-inset-bottom)) calc(var(--space-6) + env(safe-area-inset-left));
-  background: rgba(20, 18, 16, 0.62);
+  background: var(--day-one-dim);
+
+  /* Light enough that the app they are about to use is easy to see behind the card (Nate, 2026-12-30: it "feels a bit
+     dark", then "Softer dimming only"). */
+  --day-one-dim: rgba(48, 38, 30, 0.34);
+}
+
+@media (prefers-color-scheme: dark) {
+  .day-one-scrim {
+    --day-one-dim: rgba(48, 38, 30, 0.46);
+  }
+}
+
+.day-one-you {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
 }
 
 .day-one {
@@ -13428,7 +13802,7 @@ p.household-plates-note + .household-plates {
   background: linear-gradient(170deg, var(--brand-card-top), var(--brand-card-bottom));
   color: var(--brand-card-ink);
   text-align: center;
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(255, 240, 220, 0.12);
+  box-shadow: 0 24px 56px rgba(40, 26, 16, 0.32), inset 0 0 0 1px rgba(255, 240, 220, 0.12);
   outline: none;
 }
 

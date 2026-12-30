@@ -52,7 +52,7 @@ test.describe('sign in with Apple or Google', () => {
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).toHaveURL(/\/app\/log/);
     // A brand-new household gets the first-run welcome, as a password registration does.
-    await page.getByRole('button', { name: 'Not now' }).click();
+    await page.getByRole('button', { name: 'Let’s go' }).click();
 
     await logout(page);
     await page.getByRole('button', { name: PROVIDER_BUTTON }).click();
@@ -103,7 +103,7 @@ test.describe('sign in with Apple or Google', () => {
     await page.getByRole('button', { name: PROVIDER_BUTTON }).click();
     await page.getByLabel('Your name').fill('Jordan');
     await page.getByRole('button', { name: 'Create account' }).click();
-    await page.getByRole('button', { name: 'Not now' }).click();
+    await page.getByRole('button', { name: 'Let’s go' }).click();
 
     await openProfile(page);
     await expect(page.getByText('No password yet')).toBeVisible();
@@ -122,7 +122,7 @@ test.describe('sign in with Apple or Google', () => {
     await page.getByRole('button', { name: PROVIDER_BUTTON }).click();
     await page.getByLabel('Your name').fill('Avery');
     await page.getByRole('button', { name: 'Create account' }).click();
-    await page.getByRole('button', { name: 'Not now' }).click();
+    await page.getByRole('button', { name: 'Let’s go' }).click();
 
     await openProfile(page);
     await openDeleteAccount(page);
@@ -290,7 +290,7 @@ test.describe('sign in with Apple or Google', () => {
     await page.getByLabel('Your name').fill('Avery');
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).toHaveURL(/\/app\/log/);
-    await page.getByRole('button', { name: 'Not now' }).click();
+    await page.getByRole('button', { name: 'Let’s go' }).click();
     await logout(page);
 
     // The caption is under the button the person used, and the button keeps its name.

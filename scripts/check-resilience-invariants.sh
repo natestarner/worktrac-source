@@ -329,7 +329,9 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 #   React drew it. No data, tap or request is involved.
 # 108 with plusReturn.js (keep, take): where a tap on a Plus lock came from, for after a web checkout. Storage guards
 #   like afterSignIn.js's: without it an upgrade ends on Plan & billing. It holds no write.
-EXPECTED_LIB_SWALLOWS=108
+# 111 with lib/pendingSignUp.js (+3): a sign-up waiting for its emailed code, kept so a closed app returns to it.
+#   Storage refused or damaged means signing up again, as before; the code page itself never reads it while open.
+EXPECTED_LIB_SWALLOWS=111
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"

@@ -196,7 +196,8 @@ public class RegistrationService {
         }
 
         AuthResponse response = createAccountUserPerson(
-                email, pending.getPasswordHash(), pending.getPersonName(), pending.getAccountName());
+                email, pending.getPasswordHash(), pending.getPersonName(), pending.getAccountName(),
+                request.color());
         pendingRegistrationRepository.deleteByEmail(email);
         eventPublisher.publishEvent(new RegistrationConfirmedEvent(email));
         log.info("Registration confirmed for {}", email);
@@ -295,7 +296,7 @@ public class RegistrationService {
      * unique-index violation surfacing as a 503.
      */
     @Transactional
-    public AuthResponse createSocialLogin(String email, String personName, String accountName,
+    public AuthResponse createSocialLogin(String email, String personName, String accountName, String color,
                                           String providerName, String ipAddress) {
         if (!rateLimiter.tryConsumePerIp(ipAddress) || !rateLimiter.tryConsumeGlobal()) {
             auditService.record(email, RegistrationEventType.REGISTER_RATE_LIMITED,
@@ -307,7 +308,7 @@ public class RegistrationService {
                     "Account already exists (sign-up with " + providerName + ")", ipAddress);
             throw new ConflictException("An account with that email already exists");
         }
-        AuthResponse response = createAccountUserPerson(email, null, personName.trim(), accountName);
+        AuthResponse response = createAccountUserPerson(email, null, personName.trim(), accountName, color);
         eventPublisher.publishEvent(new RegistrationConfirmedEvent(email));
         log.info("Registration with {} for {} from ip {}", providerName, email, ipAddress);
         auditService.record(email, RegistrationEventType.SOCIAL_SIGN_UP,
@@ -317,7 +318,7 @@ public class RegistrationService {
     }
 
     private AuthResponse createAccountUserPerson(String email, String passwordHash, String personName,
-                                                  String accountNameRaw) {
+                                                  String accountNameRaw, String color) {
         String accountName = accountNameRaw == null || accountNameRaw.isBlank()
                 ? personName + "'s Household"
                 : accountNameRaw.trim();
@@ -325,7 +326,7 @@ public class RegistrationService {
         Account account = accountRepository.save(new Account(accountName));
         User user = userRepository.save(new User(email, passwordHash));
         Person newPerson = new Person(account, personName, true);
-        newPerson.setColor(PersonColor.TERRACOTTA);
+        newPerson.setColor(PersonColor.orFirst(color));
         Person person = personRepository.save(newPerson);
         // The registrant owns the household they just created, and IS its primary person. This is
         // the only place an OWNER membership is created from scratch -- every other membership

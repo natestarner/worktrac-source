@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { type APIRequestContext, type Browser, expect, test } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 import { addExercisesToRoutine, addExerciseToRoutine, startNewRoutine } from './support/exercises';
 import { goHardOffline, goOnline } from './support/offline';
@@ -115,15 +115,8 @@ test('the pictures on a shared routine stay inside its cover, all the same size'
   await context.close();
 });
 
-// Nate, 2026-12-29: no "who is it for". Whoever is selected at the top is who it goes to, and one tap right after
-// puts it on everyone's list.
-test('a shared routine goes to the person at the top, and to the family in one more tap', async ({ page, request, browser }) => {
-  const email = await registerHousehold(page, request, 'Maya');
-  await setBillingPlan(request, email, 'PLUS');
-  await page.reload();
-  const origin = new URL(page.url()).origin;
-  await addPerson(page, 'Chris');
-
+// The link of a routine Pat made on another device, with one exercise.
+async function linkFromPat(browser: Browser, request: APIRequestContext, origin: string) {
   const device = await browser.newContext({ baseURL: origin });
   const sharer = await device.newPage();
   await registerHousehold(sharer, request, 'Pat');
@@ -138,14 +131,26 @@ test('a shared routine goes to the person at the top, and to the family in one m
   await expect(link).toHaveText(/\/r\/[A-Za-z0-9]{10}$/);
   const path = (await link.textContent())!.match(/\/r\/\w+$/)![0];
   await device.close();
+  return path;
+}
+
+// Nate, 2026-12-29: no "who is it for". Whoever is selected at the top is who it goes to, and one tap right after
+// puts it on everyone's list.
+test('adding a shared routine for later goes to the person at the top, and to the family in one more tap', async ({ page, request, browser }) => {
+  const email = await registerHousehold(page, request, 'Maya');
+  await setBillingPlan(request, email, 'PLUS');
+  await page.reload();
+  await addPerson(page, 'Chris');
+
+  const path = await linkFromPat(browser, request, new URL(page.url()).origin);
 
   await page.goto(path);
   await switchToPerson(page, 'Maya');
-  await expect(page.getByRole('button', { name: `Add ${NAME} to Maya’s routines` })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add to Maya’s routines' })).toBeVisible();
   // Picking Chris stays on the routine, and the button follows.
   await switchToPerson(page, 'Chris');
   await expect(page).toHaveURL(/\/app\/shared\//);
-  await page.getByRole('button', { name: `Add ${NAME} to Chris’s routines` }).click();
+  await page.getByRole('button', { name: 'Add to Chris’s routines' }).click();
   await expect(page).toHaveURL(/\/app\/routines\/\d+$/);
 
   await page.getByRole('button', { name: 'Share with family' }).click();
@@ -161,4 +166,38 @@ test('a shared routine goes to the person at the top, and to the family in one m
   await routineCard(page, NAME).getByText(NAME, { exact: true }).click();
   await expect(page.getByRole('heading', { name: NAME })).toBeVisible();
   await expect(page.getByText('On everyone’s list')).toHaveCount(0);
+});
+
+// Nate, 2026-12-30: "tap Start, tick who's in, go".
+test('a shared routine starts in one tap alone, and with who is in ticked for two', async ({ page, request, browser }) => {
+  const email = await registerHousehold(page, request, 'Maya');
+  await setBillingPlan(request, email, 'PLUS');
+  await page.reload();
+  const path = await linkFromPat(browser, request, new URL(page.url()).origin);
+  const start = page.getByRole('button', { name: `Start ${NAME}` });
+
+  // Alone: saved, and on its first exercise.
+  await page.goto(path);
+  await start.click();
+  await expect(page).toHaveURL(/\/app\/log\/exercise\/\d+$/);
+  await expect(page.getByText(`Saved ${NAME} to your routines`)).toBeVisible();
+  // Back is the copy, never the page it was started from.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/app\/routines\/\d+$/);
+
+  // Two people, and one Maya doesn't have yet.
+  const second = await linkFromPat(browser, request, new URL(page.url()).origin);
+  await addPerson(page, 'Chris');
+  await page.goto(second);
+  await start.click();
+  const who = page.getByRole('dialog', { name: "Who's doing this?" });
+  await who.getByRole('checkbox', { name: 'Maya' }).check();
+  await who.getByRole('checkbox', { name: 'Chris' }).check();
+  await expect(who).toContainText('Saved to everyone’s routines.');
+  await who.getByRole('button', { name: 'Start for 2' }).click();
+  await expect(page).toHaveURL(/\/app\/log\/exercise\/\d+$/);
+  for (const name of ['Maya', 'Chris']) {
+    await switchToPerson(page, name);
+    await expect(page.getByRole('button', { name: 'End routine' })).toBeVisible();
+  }
 });

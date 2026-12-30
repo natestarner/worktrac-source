@@ -40,11 +40,14 @@ const OWNER = {
 
 let appState;
 let start;
+let startNew;
 const where = { pathname: null };
 
 function Harness() {
-  const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
-  start = startRoutine;
+  const starts = useRoutineStart({ goToLogWhenEmpty: true });
+  const { whoSheet } = starts;
+  start = starts.startRoutine;
+  startNew = starts.startNew;
   where.pathname = useLocation().pathname;
   return whoSheet;
 }
@@ -196,6 +199,67 @@ describe('useRoutineStart', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(appState.startRoutine).not.toHaveBeenCalled();
     expect(appState.startRoutineTogether).not.toHaveBeenCalled();
+  });
+
+  // A ready-made workout or somebody's link, not in anyone's list yet (Nate, 2026-12-30: "tap Start, tick who's in, go").
+  describe('one that is not saved yet', () => {
+    const NEW = { name: 'Full Body Starter', exercises: [{ exerciseName: 'Air Squat' }] };
+    const SAVED = { id: 60, name: 'Full Body Starter', family: true, exercises: [{ exerciseId: 21 }] };
+    const tap = (name) => fireEvent.click(screen.getByRole('checkbox', { name }));
+
+    it('alone, saves it and opens its first step, with no question', async () => {
+      useAuth.mockReturnValue({ ...OWNER, people: PEOPLE.slice(0, 1) });
+      const save = vi.fn(async () => SAVED);
+      mount();
+      await act(async () => startNew(NEW, save));
+      expect(save).toHaveBeenCalledWith([7]);
+      expect(appState.startRoutine).toHaveBeenCalledWith(60, { routineName: 'Full Body Starter', freshWorkout: true });
+      expect(where.pathname).toBe('/app/log/exercise/21');
+    });
+
+    it('asks who is in before anything is saved, says where it is saved, and starts for them', async () => {
+      const save = vi.fn(async () => SAVED);
+      mount();
+      await act(async () => startNew(NEW, save));
+      const dialog = screen.getByRole('dialog', { name: "Who's doing this?" });
+      expect(save).not.toHaveBeenCalled();
+      expect(dialog).toHaveTextContent('Saved to Nate’s routines.');
+      tap('Max');
+      expect(dialog).toHaveTextContent('Saved to everyone’s routines.');
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Start for 2' })));
+      expect(save).toHaveBeenCalledWith([7, 8]);
+      expect(appState.startRoutineTogether).toHaveBeenCalledWith(60, expect.objectContaining({ activePersonId: 7 }));
+      expect(appState.startRoutineTogether.mock.calls[0][1].people.map((p) => p.personId)).toEqual([7, 8]);
+    });
+
+    it('only for somebody else, opens their first step', async () => {
+      const save = vi.fn(async () => ({ ...SAVED, family: false }));
+      mount();
+      await act(async () => startNew(NEW, save));
+      tap('Nate');
+      tap('Max');
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Start/ })));
+      expect(save).toHaveBeenCalledWith([8]);
+      expect(where.pathname).toBe('/app/log/exercise/21');
+    });
+
+    it('starts nothing when it could not be saved', async () => {
+      useAuth.mockReturnValue({ ...OWNER, people: PEOPLE.slice(0, 1) });
+      mount();
+      await act(async () => startNew(NEW, async () => null));
+      expect(appState.startRoutine).not.toHaveBeenCalled();
+      expect(where.pathname).toBe('/app/routines');
+    });
+
+    it('saves nothing while another one plays', async () => {
+      timedPlay = { ...timedPlay, run: { routineName: 'Core' }, isPlaying: true };
+      const save = vi.fn();
+      mount();
+      await act(async () => startNew({ ...NEW, routineType: 'timed' }, save));
+      expect(openConfirm).toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
   });
 
   describe('a family routine stays one person, with no question', () => {

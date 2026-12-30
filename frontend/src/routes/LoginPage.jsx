@@ -11,6 +11,9 @@ import {
 } from '../components/auth/authStyles';
 import AnimatedLockup from '../components/auth/AnimatedLockup';
 import SocialSignIn from '../components/auth/SocialSignIn';
+import { pillIntoApp } from '../components/auth/pillIntoApp';
+import YouPill from '../components/auth/YouPill';
+import { useYou } from '../components/auth/useYou';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
 import { takeAfterSignIn } from '../lib/afterSignIn';
 import PasswordInput from '../components/shared/PasswordInput';
@@ -33,9 +36,10 @@ export default function LoginPage() {
   // route would also be meaningless when reached without it. See api/client.js's bearerOverride
   // for the same argument one layer down.
   const [choice, setChoice] = useState(null);
-  // True while a new person signing up with Apple / Google is giving their name: the password form
+  // { back } while a new person signing up with Apple / Google is giving their name: the password form
   // steps aside so the screen asks one thing at a time.
-  const [signingUp, setSigningUp] = useState(false);
+  const [signingUp, setSigningUp] = useState(null);
+  const you = useYou();
   const successMessage = location.state?.message;
 
   // The password sign-in's "Signing you in…" overlay -- the same one, with the same three exits and
@@ -113,13 +117,15 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="auth-page">
-      <AuthScene />
+    <main className={`auth-page${signingUp ? ' auth-page--you' : ''}`}>
+      <AuthScene withLogo={!!signingUp} />
       {signingIn && <SigningInOverlay label="Signing you in…" onAbandon={abandon} />}
       {/* The card is a wrapper, not the form: the Apple / Google block below is a sibling of the
           password form because its sign-up step is a form of its own (forms can't nest). */}
-      <div className="auth-card auth-card--centered">
-        <AnimatedLockup width={216} className="auth-logo auth-logo--sign-in" />
+      <div className={`auth-card${signingUp ? '' : ' auth-card--centered'}`}>
+        {signingUp && <YouPill {...you} onBack={signingUp.back} />}
+        <div className={signingUp ? 'auth-sheet' : undefined}>
+        {!signingUp && <AnimatedLockup width={216} className="auth-logo auth-logo--sign-in" />}
 
         {/* No visible title on this page -- the lockup above is the branding. A screen reader
             still needs to know which screen it landed on, and axe's page-has-heading-one flagged
@@ -192,9 +198,10 @@ export default function LoginPage() {
         )}
 
         <SocialSignIn
-          onSignedIn={() => navigate(takeAfterSignIn())}
+          onSignedIn={() => { pillIntoApp(); navigate(takeAfterSignIn()); }}
           onNeedsChoice={setChoice}
           onSignUpStep={setSigningUp}
+          you={you}
         />
 
         {!signingUp && (
@@ -219,6 +226,7 @@ export default function LoginPage() {
             </Link>
           </div>
         )}
+        </div>
       </div>
     </main>
   );

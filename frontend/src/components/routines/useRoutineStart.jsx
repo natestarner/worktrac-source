@@ -12,6 +12,7 @@ import { useRoutines } from '../../hooks/useRoutines';
 import { queryKeys } from '../../api/queryKeys';
 import { isSessionEnded } from '../../lib/endedSessions';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
+import { canShareWithFamily } from '../../utils/familyRoutines';
 import { stepAsDone, writtenStep } from '../../utils/stepAlternatives';
 import { isTimedRoutine, needsTime } from '../../utils/timedSteps';
 import { useExerciseScreen } from '../log/useExerciseScreen';
@@ -38,7 +39,11 @@ import { buildPlaySteps, routinesDoing } from '../timed/playSteps';
 // Starting writes nothing to the server either way -- the device names each run -- so this is one code
 // path in every connectivity mode (parity-routine-start.spec.ts, parity-family-start.spec.ts).
 //
-// Returns `startRoutine(routine)` and `whoSheet`, the sheet to render while it asks (null otherwise).
+// A routine that isn't saved yet (a ready-made one or somebody's link, SharedRoutinePage) starts through `startNew`:
+// the same warnings and the same question first, so nothing is added for a start that can't happen, then `save`, the
+// one part that needs a connection, then the same start.
+//
+// Returns `startRoutine(routine)`, `startNew(routine, save)` and `whoSheet`, the sheet to render while it asks (null otherwise).
 // `goToLogWhenEmpty`: a routine with no steps opens the Log page (the Routines tab), or stays put
 // (the Log page itself).
 export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
@@ -56,7 +61,8 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
   const timedPlay = useTimedPlay();
   const { canWritePerson } = useAccountAccess();
   const { session: liveSession } = useLiveSession(activePersonId);
-  const [asking, setAsking] = useState(null); // { routine, from }: the family routine "Who's doing this?" is asking about
+  // The routine "Who's doing this?" is asking about: { routine, from }, or { routine, save } for one not saved yet.
+  const [asking, setAsking] = useState(null);
   // The routine as the list holds it NOW, not as it was at the tap. Opened straight after a reload,
   // the list on screen is the copy restored from the device, and its refresh (refreshAfterRestore)
   // may still be on the way with last time's whole group in it (nightly, Dec 18: only the starter
@@ -78,6 +84,9 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
   function asksWho(routine) {
     return routine.family === true && asksWhoIsDoingIt(account) && pickable.length >= 2;
   }
+
+  // One nobody has yet: ticking a second person is what puts it on everyone's list, so it asks where that can be done.
+  const asksWhoFirst = asksWhoIsDoingIt(account) && canShareWithFamily(account, people) && pickable.length >= 2;
 
   function openFirstStep(routine) {
     const first = routine.exercises?.[0]?.exerciseId;
@@ -117,6 +126,32 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
   // `from`: the program workout tapped, { slot (lib/programEntries.js#runSlot), people }, the people doing that
   // program. None for a routine started on its own, which still counts where it is what's next (programFor).
   function startRoutine(routine, from = null) {
+    onceClear(routine, () => begin(routine, from));
+  }
+
+  // `save(personIds)` answers with the saved routine, or nothing when it couldn't be saved or its page was left.
+  function startNew(routine, save) {
+    onceClear(routine, () => {
+      if (asksWhoFirst) setAsking({ routine, save });
+      else saveThenStart([activePersonId], save);
+    });
+  }
+
+  async function saveThenStart(personIds, save) {
+    setAsking(null);
+    const routine = await save(personIds);
+    if (!routine) return;
+    if (personIds.length === 1 && String(personIds[0]) === String(activePersonId)) {
+      startAlone(routine);
+      return;
+    }
+    startTogether(routine, personIds);
+    // Started only for others: the page a routine is saved from stays through a person switch (AppShell.jsx), so
+    // their first step is opened here.
+    if (!plays(routine) && !personIds.some((id) => String(id) === String(activePersonId))) navigate(firstPathOf(routine, personIds[0]));
+  }
+
+  function onceClear(routine, go) {
     const name = timedPlay.run?.routineName || 'A routine';
     if (timedPlay.isPlaying) {
       openConfirm('End it in the player before starting another routine.', timedPlay.openPlayer, {
@@ -136,12 +171,12 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
     }
     const untimed = isTimedRoutine(routine) ? (routine.exercises ?? []).filter(needsTime).length : 0;
     if (untimed === 0) {
-      begin(routine, from);
+      go();
       return;
     }
     openConfirm(
       untimed === 1 ? 'It will wait for you instead of counting down.' : 'They will wait for you instead of counting down.',
-      () => begin(routine, from),
+      go,
       {
         title: untimed === 1 ? '1 step has no time set' : `${untimed} steps have no time set`,
         confirmLabel: 'Start anyway',
@@ -155,6 +190,10 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
       setAsking({ routine, from });
       return;
     }
+    startAlone(routine, from);
+  }
+
+  function startAlone(routine, from = null) {
     if (plays(routine)) {
       play(routine, [activePersonId], from);
       return;
@@ -170,7 +209,7 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
     return step ? exercisePath((theirs ? stepAsDone(step) : writtenStep(step)).exerciseId) : LOG_PATH;
   }
 
-  function startTogether(routine, personIds, from) {
+  function startTogether(routine, personIds, from = null) {
     if (plays(routine)) {
       setAsking(null);
       play(routine, personIds, from);
@@ -208,10 +247,11 @@ export function useRoutineStart({ goToLogWhenEmpty = false } = {}) {
       busyWith={activeRoutinesByPerson}
       followsOnOwnPhone={plays(askingNow)}
       activePersonId={activePersonId}
-      onStart={(ids) => startTogether(askingNow, ids, asking.from)}
+      savesIt={!!asking.save}
+      onStart={(ids) => (asking.save ? saveThenStart(ids, asking.save) : startTogether(askingNow, ids, asking.from))}
       onClose={() => setAsking(null)}
     />
   ) : null;
 
-  return { startRoutine, whoSheet };
+  return { startRoutine, startNew, whoSheet };
 }

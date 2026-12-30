@@ -6,6 +6,9 @@ import logoDark from '../assets/huddle-lockup-vertical-ondark.svg';
 import AccountPicker from '../components/auth/AccountPicker';
 import AuthScene from '../components/auth/AuthScene';
 import SocialSignIn from '../components/auth/SocialSignIn';
+import { pillIntoApp } from '../components/auth/pillIntoApp';
+import YouPill from '../components/auth/YouPill';
+import { useYou } from '../components/auth/useYou';
 import { returningToSharedLink, takeAfterSignIn } from '../lib/afterSignIn';
 import { useUI } from '../context/UIContext';
 
@@ -24,10 +27,12 @@ export default function WelcomePage() {
   const navigate = useNavigate();
   const [choice, setChoice] = useState(null);
   const [error, setError] = useState('');
-  const [signingUp, setSigningUp] = useState(false);
+  const [signingUp, setSigningUp] = useState(null); // { back } while a new person gives their name
+  const you = useYou();
 
   function enter() {
     if (returningToSharedLink()) deferOnboarding();
+    pillIntoApp();
     navigate(takeAfterSignIn());
   }
 
@@ -53,24 +58,29 @@ export default function WelcomePage() {
   }
 
   return (
-    <main className={`auth-page ${signingUp ? 'auth-page--plain' : 'auth-page--welcome'}`}>
+    <main className={`auth-page ${signingUp ? 'auth-page--you' : 'auth-page--welcome'}`}>
       <title>Welcome · Huddle</title>
-      <AuthScene withLogo={!signingUp} />
+      <AuthScene withLogo />
       <div className={`auth-card${signingUp ? '' : ' auth-card--centered'}`}>
-        <picture>
-          <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
-          <img src={logoLight} alt="Huddle" className="auth-logo" />
-        </picture>
+        {signingUp && <YouPill {...you} onBack={signingUp.back} />}
+        <div className={signingUp ? 'auth-sheet' : undefined}>
+        {!signingUp && (
+          <picture>
+            <source srcSet={logoDark} media="(prefers-color-scheme: dark)" />
+            <img src={logoLight} alt="Huddle" className="auth-logo" />
+          </picture>
+        )}
         {!signingUp && (
           <>
             <h1 className="sr-only">Welcome to Huddle</h1>
-            <p className="auth-welcome-line">Just you, or the whole family.</p>
+            <p className="auth-welcome-line">Work out on your own or with your family.</p>
           </>
         )}
         <SocialSignIn
           onSignedIn={enter}
           onNeedsChoice={setChoice}
           onSignUpStep={setSigningUp}
+          you={you}
           onEmail={() => navigate('/register', { state: { fromWelcome: true } })}
         />
         {!signingUp && (
@@ -78,6 +88,7 @@ export default function WelcomePage() {
             Already have an account? <Link to="/login">Sign in</Link>
           </p>
         )}
+        </div>
       </div>
     </main>
   );

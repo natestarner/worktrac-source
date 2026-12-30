@@ -95,7 +95,7 @@ test('a creator adds, moves and removes a cover photo, and a copy follows only w
   await expect.poll(() => drawn(fran)).toBe(true);
   await registerHousehold(fran, request, 'Fran', { throughScreens: true });
   await fran.goto(`/app/shared/${code}`);
-  await fran.getByRole('button', { name: `Add ${NAME}` }).click();
+  await fran.getByRole('button', { name: 'Add it for later' }).click();
   await expect(fran).toHaveURL(/\/app\/routines\/\d+$/);
   await expect(fran.locator('[data-settling]')).toHaveCount(0); // the cover has settled into the page
   await expect.poll(() => drawn(fran)).toBe(true);
