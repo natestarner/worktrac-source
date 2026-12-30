@@ -20656,8 +20656,8 @@ button.player-lane-open:active,
   white-space: pre-line;
 }
 
-/* Jumped to when another week is opened. */
-.shared-program-weeks {
+/* Jumped to when another week is opened, on a program's own page and a shared one. */
+.program-weeks {
   scroll-margin-top: var(--sticky-chrome-clearance);
 }
 

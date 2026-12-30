@@ -64,6 +64,20 @@ The workout that finishes a program ends on the program's card instead of the wo
 got heavier between the first time and the last. It finds each workout's sets in History by routine and time, because
 History names a run's routine and not its key. Log then says "Program finished" until it is done again or closed.
 
+## Looking at another week, and Back
+
+A week tapped in the list is a place of its own (`useOpenWeek`, on a program's page and on a shared one). It is kept in
+the browser's history entry, not in the page, so a workout opened from week 4 and a reload both come back to week 4.
+
+- The first week opened adds one step, and other weeks take that step's place. So Back returns to the page as it was,
+  where the tap was, and the next Back leaves the program. Without the step, Back left the program from any week.
+- Huddle's own arrow says where that goes ("← Week 2"). Picking the page's own week goes back over the step.
+- A tapped week opens at its heading. At the top of the page a photo and an introduction fill a phone's screen, and
+  the tap looked as if it had done nothing.
+- When there is nothing to return to (the program was deleted, or a shared one became the person's own copy),
+  `leaveFor` takes the step away too.
+- The week is kept with whose program it is, so another person's page never opens on it.
+
 ## In History and on Trends
 
 Nate, 2026-12-29: "For 2.6, could we at least get #2 in?" (which program a workout belongs to), then version A on the card,

@@ -29,6 +29,8 @@ say "assign a routine".
 - `record` on the server refuses only what could never be right. A program deleted since is quietly nothing: a queued
   write must not block the queue.
 - **Nothing is ever late.** A training day only says which day the next workout falls on.
+- **The week somebody opened lives in the history entry** (`useOpenWeek`), one step however many weeks: Back, Forward
+  and a reload keep it. Not `useState`; leave a page that is gone through `leaveFor`.
 - One program at a time per person; starting another stops the first and keeps its place.
 - A routine inside a program (`routines.program_id`) is on nobody's list. `useRoutines` gives `routines` (the list) and
   `everyRoutine`: look a routine up by id in the second, or a program's workout "is gone" halfway through.
