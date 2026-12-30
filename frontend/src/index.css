@@ -20474,10 +20474,17 @@ button.player-lane-open:active,
 }
 
 .program-next-head .section-label {
+  display: -webkit-box;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.program-next-head .picker-all-link {
+  flex: none;
 }
 
 /* Not one of their training days: Start still works, and doesn't ask to be tapped. */

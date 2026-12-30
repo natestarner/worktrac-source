@@ -35,6 +35,16 @@ it('is the next workout, started as its place in the program', () => {
   expect(onStart).toHaveBeenCalledWith(routines[1], { slot: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 12 }, people: [7, 8] });
 });
 
+// Nate, 2026-12-30: under the program's name alone, Start read as starting the program over.
+it('says it is the next one in the program, and only while there is one', () => {
+  const { unmount } = show([]);
+  expect(screen.getByText('Next in Strong at Home')).toBeInTheDocument();
+  unmount();
+  show([done(11, 2), done(12, 1)]);
+  expect(screen.getByText('Strong at Home')).toBeInTheDocument();
+  expect(screen.queryByText(/^Next in/)).toBeNull();
+});
+
 it('says the day it falls on, and goes quiet once today’s is done', () => {
   show([], today);
   expect(screen.getByText('Legs: Week 1, workout 1 · Today')).toHaveAttribute('data-quiet', 'false');
