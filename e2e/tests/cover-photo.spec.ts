@@ -54,6 +54,7 @@ const cover = (page: Page) => page.getByTestId('cover-photo').locator('img');
 const drawn = (page: Page) => cover(page).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0);
 
 test('a creator adds, moves and removes a cover photo, and a copy follows only when its owner says so', async ({ page, request, browser }) => {
+  test.setTimeout(90_000); // two households and a dozen page loads: 30 s alone, past the usual 45 beside other tests
   const email = await registerHousehold(page, request, 'Pat');
   const pat = await signedIn(page, request);
   const { personId, routineId } = await routineOf(request, pat);
