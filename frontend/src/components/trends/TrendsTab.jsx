@@ -26,6 +26,7 @@ import { programPath } from '../programs/programRoutes';
 import ActivityCard from './ActivityCard';
 import ConsistencyHeatmap from './ConsistencyHeatmap';
 import ExerciseList from './ExerciseList';
+import FirstWeek from './FirstWeek';
 import MuscleMapCard from './MuscleMapCard';
 import MuscleSheet from './MuscleSheet';
 import ProgramCard from './ProgramCard';
@@ -88,7 +89,6 @@ function TrendsContent() {
   const { account, people } = useAuth();
   const unit = account?.defaultUnit || 'lb';
   const personName = people?.find((p) => String(p.id) === String(activePersonId))?.name;
-  const nothingLogged = personName ? `${personName}’s progress will show up here.` : 'Progress will show up here.';
   const muscleMap = useMuscleMap();
   const catalogById = useCatalogById();
   const styles = useDistanceStyles();
@@ -172,17 +172,7 @@ function TrendsContent() {
         </div>
       );
     }
-    return (
-      <EmptyState
-        fan={EMPTY_FAN}
-        title={nothingLogged}
-        action={
-          <Button variant="primary" onClick={() => navigate('/app/log')}>
-            Log a workout
-          </Button>
-        }
-      />
-    );
+    return <FirstWeek name={people?.length > 1 ? personName : null} zone={zone} />;
   }
 
   const words = periodWords(period, windowStart);
@@ -286,6 +276,3 @@ function TrendsContent() {
     </div>
   );
 }
-
-// The empty Trends' drawings (N21).
-const EMPTY_FAN = ['barbell-back-squat', 'dumbbell-bicep-curl', 'push-up'];
