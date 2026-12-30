@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { registerHousehold } from './support/auth';
 import { dismissPrCelebration, logSetAt, pickExercise } from './support/exercises';
 import { API_ONLY, failNetwork, holdNetwork } from './support/faults';
-import { waitForOutboxDrain, waitForQueryCachePersist } from './support/offline';
+import { waitForOutboxDrain, waitForOutboxPersist, waitForQueryCachePersist } from './support/offline';
 
 // A tap on a set's number while the set is still "Saving…" (Nate, 2026-12-28, with lower's server waking up). It did
 // nothing: the number was switched off until the first attempt gave up, 15 seconds later. parity-warmup.spec.ts has the
@@ -81,6 +81,7 @@ test('the mark survives Huddle closing before the save is answered', async ({ pa
   await expect(row(page, '45 lb × 10')).toContainText('Saving');
   await tapNumber(page, '45 lb × 10');
   await expect(row(page, '45 lb × 10')).toContainText('Warm-up set');
+  await waitForOutboxPersist(page, 2); // the set and its mark, each kept on its own
 
   // Opened again with the server still not answering: the W is there from what the phone kept.
   // The held request stays held: unroute would let its answer through just before the reload.

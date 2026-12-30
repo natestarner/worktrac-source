@@ -138,7 +138,7 @@ test('Save is in view in a short window, and the photo fills its page', async ({
   const { routineId } = await routineOf(request, await signedIn(page, request));
   const sheet = await openCoverSheet(page);
   await chooseIn(page, 'Choose a photo', await photo(page, 1600, 900));
-  await expect(sheet.getByText('Scroll to zoom, then drag')).toBeVisible();
+  await expect(sheet.getByText(/^(Scroll|Pinch) to zoom, then drag$/)).toBeVisible(); // Pinch on a touch screen
   const save = sheet.getByRole('button', { name: 'Save' });
   await expect(save).toBeInViewport({ ratio: 1 });
   await save.click();
