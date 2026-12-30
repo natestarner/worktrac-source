@@ -65,7 +65,7 @@ import {
 } from './programDraft';
 import { addWorkoutsPath, programBuilderFromPath, programBuilderPath, programPath } from './programRoutes';
 
-const FULL = `A program holds up to ${MAX_PROGRAM_WORKOUTS} workouts.`;
+const FULL = `A program holds up to ${MAX_PROGRAM_WORKOUTS} routines.`;
 
 // Making or editing a program: weeks of routines, and how many times to go around. The routine builder's page
 // (RoutineBuilder.jsx) with weeks for boxes: the same top bar, rows, grips and add screen, and the same promise.
@@ -209,7 +209,7 @@ export default function ProgramBuilder() {
         if (request.name && request.workouts.length > 0) return save(request);
         setErrors({
           name: request.name ? undefined : 'Give this program a name.',
-          workouts: request.workouts.length > 0 ? undefined : 'Add at least one workout.',
+          workouts: request.workouts.length > 0 ? undefined : 'Add at least one routine.',
         });
         if (!request.name) nameRef.current?.focus();
         return undefined;
@@ -251,7 +251,7 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
     if (after === draft) return;
     const from = placeOfRow(draft, key);
     const to = placeOfRow(after, key);
-    setLiveMessage(`${nameOfKey(key)} moved to ${several ? `week ${to.week + 1}, ` : ''}workout ${to.row + 1}.`);
+    setLiveMessage(`${nameOfKey(key)} moved to ${several ? `week ${to.week + 1}, ` : ''}routine ${to.row + 1}.`);
     if (to.week !== from.week) refocusKey.current = key;
     onChange(change);
   }
@@ -300,6 +300,10 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
         {liveMessage}
       </div>
 
+      {/* What a program is, until it has something in it (Nate, 2026-12-30). Here a routine is added; "workout" is
+          the word for doing one. */}
+      {weeks === 0 && <p className="program-builder-what">A program is a series of routines, week by week.</p>}
+
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -339,9 +343,9 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
                     ))}
                   </ol>
                 )}
-                <button type="button" className="circuit-add pressable" aria-label={several ? `Add workouts to week ${i + 1}` : undefined} onClick={() => onAdd(week.key)}>
+                <button type="button" className="circuit-add pressable" aria-label={several ? `Add routines to week ${i + 1}` : undefined} onClick={() => onAdd(week.key)}>
                   <IconPlus size={16} />
-                  Add workouts
+                  Add routines
                 </button>
               </div>
               {errors.workouts && i === 0 && <div className="field-error">{errors.workouts}</div>}
@@ -570,7 +574,7 @@ function WeekOptions({ draft, at, onChange, onRemove, onClose }) {
         {rows.length > 0 && (
           <MenuRow
             label="Duplicate"
-            hint={`Adds week ${at + 2} with the same workouts.`}
+            hint={`Adds week ${at + 2} with the same routines.`}
             disabled={!canDuplicate(draft, key)}
             title={draft.weeks.length < MAX_PROGRAM_WEEKS ? FULL : `A program holds up to ${MAX_PROGRAM_WEEKS} weeks.`}
             onClick={pick(() => onChange((d) => duplicateWeek(d, key)))}
@@ -584,4 +588,4 @@ function WeekOptions({ draft, at, onChange, onRemove, onClose }) {
   );
 }
 
-const dndAccessibility = dragInstructions('workout');
+const dndAccessibility = dragInstructions('routine');

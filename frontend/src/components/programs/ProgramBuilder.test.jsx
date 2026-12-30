@@ -65,11 +65,15 @@ afterEach(() => act(() => onlineManager.setOnline(true)));
 it('makes a program: ticks routines into a week, copies the week, and says how long it is', async () => {
   createProgram.mockResolvedValue({ ...PROGRAM, id: 5 });
   open('/app/routines/program/new');
-  fireEvent.click(await screen.findByRole('button', { name: 'Add workouts' }));
+  const add = await screen.findByRole('button', { name: 'Add routines' });
+  // Nate, 2026-12-30: a program is routines, and says so until it has one.
+  expect(screen.getByText('A program is a series of routines, week by week.')).toBeInTheDocument();
+  fireEvent.click(add);
   fireEvent.click(await screen.findByRole('button', { name: 'Push' }));
   fireEvent.click(button('Legs'));
   fireEvent.click(button('Add 2'));
   await waitFor(() => expect(rows()).toEqual(['Push (1 of 2)', 'Legs (2 of 2)']));
+  expect(screen.queryByText(/^A program is/)).not.toBeInTheDocument();
 
   fireEvent.click(button('Week 1 options'));
   fireEvent.click(button(/^Duplicate/));
@@ -191,7 +195,7 @@ it('changes a program, and each workout keeps what was done in it', async () => 
   await waitFor(() => expect(rows()).toEqual(['Legs (week 1, 1 of 1)', 'Push (week 2, 1 of 1)']));
   fireEvent.keyDown(button(/^Reorder: Legs/), { key: 'ArrowDown' });
   expect(rows()).toEqual(['Legs (week 2, 1 of 2)', 'Push (week 2, 2 of 2)']);
-  expect(screen.getByText('Legs moved to week 2, workout 1.')).toBeInTheDocument();
+  expect(screen.getByText('Legs moved to week 2, routine 1.')).toBeInTheDocument();
 
   fireEvent.click(button(/^Details: Push/));
   fireEvent.click(button('Remove'));

@@ -2994,14 +2994,14 @@ function ProgramsHelp() {
       <h3 className="help-h3">Programs</h3>
       <p>
         A program is routines over several weeks, in order. On the <T>Routines</T> tab tap <T>New routine</T>, then{' '}
-        <T>Program</T>. Name it, tap <T>Add workouts</T> to choose each week&rsquo;s routines, and <T>Add a week</T> for the
+        <T>Program</T>. Name it, tap <T>Add routines</T> to choose each week&rsquo;s, and <T>Add a week</T> for the
         next. <T>Do it all</T> repeats the whole thing: two weeks, three times, is six weeks. The routines stay your own, so
         changing one changes it everywhere it comes up. <ChipWait />
       </p>
       <p>
         A week can have a name and a short note, such as &ldquo;Easy week&rdquo;: tap <T>&#8943;</T> beside it. In a long
         program note, what you write after an empty line waits behind <T>More</T>. To go lighter or heavier in one week
-        only, tap a workout there and then <T>Targets for week 4</T>. Exercises you leave alone keep the routine&rsquo;s usual targets, and other weeks don&rsquo;t change. Whoever else does the program
+        only, tap a routine there and then <T>Targets for week 4</T>. Exercises you leave alone keep the routine&rsquo;s usual targets, and other weeks don&rsquo;t change. Whoever else does the program
         sees that week&rsquo;s sets and reps too, never your weights.
       </p>
       <p>
@@ -3042,7 +3042,7 @@ function ProgramsHelp() {
         </p>
       ) : null}
       <p>
-        <T>Share</T> on the <T>&#8943;</T> makes a link, as for a routine. Whoever opens it sees every week and every workout, and{' '}
+        <T>Share</T> on the <T>&#8943;</T> makes a link, as for a routine. Whoever opens it sees every week and every routine, and{' '}
         <T>Start this program</T> makes their own copy with its routines inside it. Your weights, dates and photos are never
         in it. If the original changes, the copy&rsquo;s page says so and nothing changes until they tap{' '}
         <T>See what changed</T> and update: what they&rsquo;ve done stays done. <ChipWait />

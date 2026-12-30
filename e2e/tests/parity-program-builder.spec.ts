@@ -35,8 +35,8 @@ forEachConnectivityMode<void>('making a program works the same in every mode, an
   },
 
   async act(page) {
-    await builder(page).getByRole('button', { name: 'Add workouts' }).click();
-    const add = page.getByRole('region', { name: 'Add workouts' });
+    await builder(page).getByRole('button', { name: 'Add routines' }).click();
+    const add = page.getByRole('region', { name: 'Add routines' });
     await add.getByRole('button', { name: 'Leg Day', exact: true }).click();
     await add.getByRole('button', { name: 'Push Day', exact: true }).click();
     await add.getByRole('button', { name: 'Add 2' }).click();
