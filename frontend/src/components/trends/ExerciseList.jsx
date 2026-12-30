@@ -48,6 +48,8 @@ export default function ExerciseList({ exercises, period, count, catalogById, st
     () => exercises.map((e) => ({ ...e, words: headline(e, unit, styles.get(e.exerciseId) ?? null) })),
     [exercises, unit, styles],
   );
+  // Nothing with a number yet, as after a timed bodyweight routine: no card, rather than a heading over nothing.
+  if (rows.length === 0) return null;
   return (
     <Card as="section" flush className="trends-list">
       <div className="trends-card-head">

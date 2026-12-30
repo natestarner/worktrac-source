@@ -33,7 +33,6 @@ import HistoryWindowNotice, { HistoryWindowHeading } from '../shared/HistoryWind
 import ChartHelp from '../shared/ChartHelp';
 import Select from '../shared/Select';
 import SortSheet, { SortButton } from '../shared/SortControl';
-import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { IconChevronRight, IconStar } from '../shared/icons';
 import { windowLabel } from '../shared/historyWindowCopy';

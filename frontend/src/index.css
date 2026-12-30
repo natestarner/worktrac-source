@@ -6686,6 +6686,11 @@ button.search-trigger:active {
   color: var(--color-muted);
 }
 
+/* A hint longer than its field ends in dots, never in half a letter. */
+input:placeholder-shown {
+  text-overflow: ellipsis;
+}
+
 /* The Select primitive (components/shared/Select.jsx): a caption above a drawn field, with the
    real <select> stretched transparently over that field so every tap still opens the platform's
    own picker. See the component's header for why it is drawn at all. */
@@ -20741,6 +20746,11 @@ button.program-row {
 
 .program-choices {
   margin: var(--space-2) 0 var(--space-5);
+}
+
+/* With nobody to pick it is first, and the sheet leaves a gap after its title already. */
+.program-choices:first-child {
+  margin-top: calc(-1 * var(--space-3));
 }
 
 .program-choice {
