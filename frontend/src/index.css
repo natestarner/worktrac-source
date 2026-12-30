@@ -8990,10 +8990,25 @@ button.person-row {
   outline-color: #fff;
 }
 
-/* The smallest phones: the day needs the pencil's room. */
+/* The smallest phones: the day needs the pencil's room, and a workout of today ("Editing Dec 30, 10:30 PM") smaller
+   type. The button leaves out its last word and comes closer to its edges instead: white on orange needs
+   18.7px or more. */
 @media (max-width: 350px) {
   .editing-bar-icon {
     display: none;
+  }
+
+  .editing-bar-title {
+    font-size: 15px;
+  }
+
+  .log-set-label-last {
+    display: none;
+  }
+
+  .app-shell:has(.editing-bar) .log-set-button {
+    padding-inline: var(--space-2);
+    font-size: 19px;
   }
 }
 

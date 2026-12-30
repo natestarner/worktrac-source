@@ -107,12 +107,7 @@ export function editedWorkoutDay(iso) {
   return isThisYear(iso) ? localeFormat(new Date(iso), SHORT_WEEKDAY_MONTH_DAY) : formatShortDay(iso);
 }
 
-// The same workout on its Log set button: "Add set to Mon, Dec 28", "Add set to 6:30 PM workout".
-export function addSetToWords(iso) {
-  return `Add set to ${isToday(iso) ? `${formatTime(iso)} workout` : editedWorkoutDay(iso)}`;
-}
-
-function isToday(iso) {
+export function isToday(iso) {
   return toLocalDateStr(iso) === toLocalDateStr(new Date().toISOString());
 }
 
