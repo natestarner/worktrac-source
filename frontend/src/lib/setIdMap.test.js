@@ -4,6 +4,7 @@ import {
   clearSetIdMap,
   isTempSetId,
   resolveSetId,
+  setRowKey,
   setSetIdMapping,
 } from './setIdMap';
 
@@ -40,5 +41,15 @@ describe('setIdMap', () => {
     expect(reloaded.resolveSetId(temp)).toBe(temp); // not loaded yet
     await reloaded.loadSetIdMap();
     expect(reloaded.resolveSetId(temp)).toBe(555); // restored from disk
+  });
+
+  // Otherwise the row is drawn anew when the server's list comes back, a moment after the tap, and its opening is cut off.
+  it('keys a set’s row the same from the tap to the server’s own list', () => {
+    const temp = 'optimistic-row';
+    expect(setRowKey({ id: temp, tempId: temp })).toBe(temp);
+    setSetIdMapping(temp, 77);
+    expect(setRowKey({ id: 77, tempId: temp })).toBe(temp);
+    expect(setRowKey({ id: 77 })).toBe(temp);
+    expect(setRowKey({ id: 78 })).toBe(78);
   });
 });

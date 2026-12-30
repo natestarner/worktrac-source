@@ -30,7 +30,7 @@ async function openExplore(page: Page, request: Parameters<typeof signedIn>[1]) 
 const card = (page: Page) => page.getByRole('button', { name: 'Zorp Core', exact: true });
 
 test('a refresh, and Back from a card, stay on Explore; the Routines tab opens on your own', async ({ page, request }) => {
-  await page.route(`${PHOTOS}/**`, (route) => route.abort());
+  await page.context().route(`${PHOTOS}/**`, (route) => route.abort());
   await openExplore(page, request);
   await page.reload();
   await expect(card(page)).toBeVisible();
@@ -57,7 +57,8 @@ test('a cover photo whose download gets stuck is asked for again, and shows', as
     'base64',
   );
   // The first ask never ends and never fails. The second is the same photo.
-  await page.route(`${PHOTOS}/**`, async (route) => {
+  // From the context: on a build the service worker is who asks.
+  await page.context().route(`${PHOTOS}/**`, async (route) => {
     if (!route.request().url().includes('?')) return;
     await route.fulfill({ contentType: 'image/jpeg', headers: { 'Access-Control-Allow-Origin': '*' }, body: jpeg });
   });

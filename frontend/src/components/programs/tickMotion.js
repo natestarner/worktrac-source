@@ -23,7 +23,7 @@ export function tickOff(play, mark, key) {
   const page = mark.closest('.routine-page');
   const bar = page.querySelector('.program-bar');
   const at = 260;
-  play.at(0, () => ticked.add(key));
+  play.when(0, () => ticked.add(key));
 
   const ring = { backgroundColor: 'transparent', borderColor: 'var(--color-accent)' };
   play.move(mark, [{ transform: 'none', ...ring }, { transform: 'scale(.8)', ...ring, offset: 0.35 }, { transform: 'scale(1.18)', offset: 0.7 }, { transform: 'none' }], { at: at - 80, d: 420, ease: 'ease-out' });

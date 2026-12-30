@@ -1,6 +1,6 @@
 import { formatRestTime } from '../../utils/datetime';
 import { formatWhole } from '../../utils/formatSet';
-import { IN, SOFT, SPRING, boxIn, easeInOut, easeOut, node, swell } from '../../lib/motion';
+import { IN, SOFT, SPRING, animate, boxIn, easeInOut, easeOut, node, swell } from '../../lib/motion';
 
 // How a "New PR!" card arrives (Nate, 2026-12-29): every kind of record has its own movement, in two or three versions
 // taken at random, and the biggest is kept for a best that stood for months. All of them were chosen from the samples
@@ -179,7 +179,7 @@ function beat(play, c, at) {
   swell(play, c.pic, at - 40, 1.045, 420);
   // Once the number has settled: over one still counting, the light would show a second number.
   const lit = Math.max(at + 170, c.counted + 20);
-  play.at(lit, () => {
+  play.when(lit, () => {
     const glint = c.again(c.final, 'pr-fx-again pr-fx-glint');
     play.move(glint, [{ backgroundPosition: '130% 0' }, { backgroundPosition: '-30% 0' }], { at: lit, d: 620, ease: 'cubic-bezier(.4,0,.4,1)', fill: 'both' });
   });
@@ -263,7 +263,7 @@ const yourClimb = {
     c.show(steps[0].bare, false);
     steps.forEach((step, i) => {
       if (i === 0) return;
-      play.at(start + gap * i, () => (i === last ? c.last() : c.show(step.bare, false)));
+      play.when(start + gap * i, () => (i === last ? c.last() : c.show(step.bare, false)));
       swell(play, c.num, start + gap * i, i === last ? 1.13 : 1.03, i === last ? 300 : 100);
     });
     play.move(line.querySelector('.is-halo'), [{ transform: 'none', opacity: 0.6 }, { transform: 'scale(6)', opacity: 0 }], { at: start + gap * last, d: 520, fill: 'forwards' });
@@ -293,7 +293,7 @@ const stepsUp = {
       play.move(bar, [{ transform: 'scaleY(0)' }, { transform: 'none' }], { at: at - 60, d: i === last ? 300 : 200, ease: SOFT });
       leave(play, bar, 930);
       if (i === 0) return;
-      play.at(at, () => (i === last ? c.last() : c.show(step.bare, false)));
+      play.when(at, () => (i === last ? c.last() : c.show(step.bare, false)));
       swell(play, c.num, at, i === last ? 1.12 : 1.03, i === last ? 300 : 90);
     });
     THROW.up(play, c, 760);
@@ -366,7 +366,7 @@ const loadedUp = {
         leave(play, plate, 800, 180, { transform: `translateX(${side * 24}px)` });
       }
       // The second pair is the one that takes you past your best.
-      if (i === 1) play.at(at, c.last);
+      if (i === 1) play.when(at, c.last);
       swell(play, c.num, at, 1.05 + i * 0.03, 190);
       play.move(bar, [{ transform: 'none' }, { transform: 'translateY(3px)', offset: 0.3 }, { transform: 'none' }], { at, d: 180, fill: 'none' });
     });
@@ -446,7 +446,7 @@ const oneByOne = {
     const end = times[times.length - 1];
     c.set(Math.min(2, c.to));
     times.forEach((at, i) => {
-      play.at(at, () => c.set(Math.max(i + 1, Math.min(2, c.to))));
+      play.when(at, () => c.set(Math.max(i + 1, Math.min(2, c.to))));
       const fresh = i + 5 - c.to;
       if (at < 516 || fresh < 1) return;
       play.move(c.num, [{ transform: 'none' }, { transform: `translateY(${-6 - fresh * 3}px) scale(${1.05 + fresh * 0.05})`, offset: 0.4 }, { transform: 'none' }], { at: at - 20, d: 210, ease: 'ease-out', fill: 'none' });
@@ -472,7 +472,7 @@ const tally = {
       const mark = c.draw(`pr-fx-tick${fresh ? ' is-new' : ''}`, {
         left: `${c.p.cx + Math.cos(turn) * radius}px`, top: `${c.p.cy + Math.sin(turn) * radius}px`, rotate: `${(turn * 180) / Math.PI + 90}deg`,
       });
-      play.at(at, () => c.set(Math.max(i + 1, Math.min(2, c.to))));
+      play.when(at, () => c.set(Math.max(i + 1, Math.min(2, c.to))));
       play.move(mark, [{ transform: 'scale(0)' }, { transform: 'none' }], { at, d: fresh ? 260 : 140, ease: SPRING });
       leave(play, mark, end + 280 + (200 * i) / c.to, 260, { transform: 'scale(1.3)' });
       if (at >= 516) swell(play, c.num, at, 1.1, 190);
@@ -788,7 +788,9 @@ function endsOnTurn(play, c) {
     }
     c.sky.after(last);
     play.stop();
-    last.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).onfinish = () => last.remove();
+    const gone = animate(last, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
+    if (gone) gone.onfinish = () => last.remove();
+    else last.remove();
   };
   pages.addEventListener('scroll', turned);
   play.undo(() => pages.removeEventListener('scroll', turned));

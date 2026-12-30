@@ -67,6 +67,7 @@ import { RoundHeadings, RoundLine, RoundSwitch } from '../routines/RoundLines';
 import { finishProgramWorkout } from '../../lib/programEntries';
 import TargetField from '../routines/TargetField';
 import { PersonPillButton } from '../layout/PersonPillBar';
+import { usePillGlide } from '../layout/usePillGlide';
 import PersonCircle from '../shared/PersonCircle';
 import Switch from '../shared/Switch';
 import { IconArrowUp, IconChevronRight, IconMinimize, IconSwap } from '../shared/icons';
@@ -171,6 +172,8 @@ export default function TimedReview() {
   // copies showed on the Log page and in the end sheet's count (Duet, Dec 11: three taps, "13 sets").
   const savedRef = useRef(false);
   const shown = reviewPeople.find((p) => String(p.personId) === String(tab)) ?? reviewPeople[0] ?? null;
+  const pillsRef = useRef(null);
+  usePillGlide(pillsRef, shown?.personId);
 
   // Next time (utils/nextWeights.js). On a trainer's account a planned weight is the trainer's to change.
   const keepPlanned = planIncludes(account?.plan, 'ROSTER');
@@ -399,7 +402,7 @@ export default function TimedReview() {
           </div>
         )}
         {!alone && (
-          <div className="review-pills" role="group" aria-label="People">
+          <div className="review-pills" ref={pillsRef} role="group" aria-label="People">
             {reviewPeople.map((p) => {
               const count = missingFor(p.personId);
               const name = nameOf(p.personId);

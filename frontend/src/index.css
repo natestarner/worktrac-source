@@ -4019,6 +4019,36 @@ p.routine-round-rest .routine-round-rest-value {
   border-radius: 0;
 }
 
+/* A shared cover settling into the page of your own copy (routines/addedMotion.js). */
+[data-settling] {
+  position: relative;
+}
+
+.shared-cover.settling-cover {
+  position: absolute;
+  z-index: 1;
+  margin: 0;
+  pointer-events: none;
+}
+
+.settling-cover [data-text]::before {
+  content: attr(data-text);
+}
+
+[data-settling] > .routine-page-photo,
+[data-settling] > .routine-page-strip,
+[data-settling] > .type-line,
+[data-settling] > .routine-page-title,
+[data-settling] > .routine-page-meta,
+[data-settling] > .routine-page-meta-extra {
+  position: relative;
+  z-index: 2;
+}
+
+[data-settling] :is(.routine-drawings, .routine-drawings-scroll, .routine-drawings-group) {
+  overflow: visible;
+}
+
 .routine-page-photo {
   margin-bottom: var(--space-4);
   border-radius: var(--radius-xl);
@@ -8052,6 +8082,34 @@ button.person-row {
     background: var(--color-subtle-bg);
     box-shadow: var(--shadow-1), inset 0 0 0 1px var(--color-border), var(--elevation-hairline);
   }
+}
+
+/* The raised pill on its way to somebody else (layout/usePillGlide.js). The pill it is going to waits flat. */
+.person-pill-scroll,
+.review-pills {
+  position: relative;
+  isolation: isolate; /* the gliding pill's layers stay under the bar's edge fade */
+}
+
+.person-pill.person-pill-glide {
+  position: absolute;
+  min-height: 0;
+  padding: 0;
+  pointer-events: none;
+}
+
+[data-gliding] > .person-pill--on:not(.person-pill-glide) {
+  z-index: 1;
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-gliding] > .person-pill {
+  z-index: 1;
+}
+
+[data-gliding] > .person-pill-glide {
+  z-index: 0;
 }
 
 .person-pill-avatar-wrap {
@@ -12400,6 +12458,7 @@ p.household-plates-note + .household-plates {
 }
 
 .celebration-mark {
+  position: relative;
   display: grid;
   place-items: center;
   width: 64px;
@@ -12407,6 +12466,29 @@ p.household-plates-note + .household-plates {
   margin: 0 auto 18px;
   border-radius: 50%;
   background: var(--color-record-bg);
+}
+
+/* The mark coming together (shared/huddleMotion.js). */
+.huddle-dot {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.huddle-glow {
+  position: absolute;
+  inset: -58px;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(242, 166, 90, 0.42) 0, rgba(242, 166, 90, 0.16) 40%, rgba(242, 166, 90, 0) 68%);
+  pointer-events: none;
+}
+
+/* On the dark card a full glow leaves the mark's disc looking like a hole in it. */
+@media (prefers-color-scheme: dark) {
+  .huddle-glow {
+    background: radial-gradient(circle, rgba(242, 166, 90, 0.15) 0, rgba(242, 166, 90, 0.06) 40%, rgba(242, 166, 90, 0) 68%);
+  }
 }
 
 .celebration-title {

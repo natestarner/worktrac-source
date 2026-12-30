@@ -29,6 +29,7 @@ import { routinePagePath } from '../routines/routineRoutes';
 import TypeLine from '../routines/TypeLine';
 import { useRoutineStart } from '../routines/useRoutineStart';
 import { ROUTINES_PATH } from '../routines/routineRoutes';
+import { useSettledIn } from '../routines/addedMotion';
 import CoverPicture from '../covers/CoverPicture';
 import CoverSheet from '../covers/CoverSheet';
 import { ProgramExploreCard } from '../routines/ExploreCard';
@@ -64,9 +65,10 @@ export default function ProgramPage() {
     window.scrollTo(0, 0);
   }, [programId]);
   useRestoreListScroll(program != null);
+  const settledIn = useSettledIn();
 
   return (
-    <div className="routine-page">
+    <div className="routine-page" ref={settledIn}>
       {/* Another person's page is another place: nothing open on this one carries over. */}
       {program ? (
         <Program key={`${activePersonId}:${program.id}`} program={program} programs={programs} backTo={backTo} goBack={goBack} notices={<><RefreshIndicator show={isFetching && !loading} /><OfflineDataNotice updatedAt={updatedAt} /></>} />

@@ -62,7 +62,7 @@ export class Play {
     this.end = Math.max(this.end, at + d);
   }
 
-  at(time, step) {
+  when(time, step) {
     this.steps.push({ at: time, d: 0, step });
     this.end = Math.max(this.end, time);
   }

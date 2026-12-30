@@ -7,6 +7,7 @@ import HuddleMark from './HuddleMark';
 import Button from './Button';
 import NewPrCard from './NewPrCard';
 import { PR_PACE, composePr } from './prMotions';
+import { FIRST_SET_PACE, firstSetIn } from './huddleMotion';
 
 // ## This overlay PERSISTS until it is dismissed
 //
@@ -79,7 +80,8 @@ export default function PRCelebration() {
   useLayoutEffect(() => {
     const type = leadRecord(celebration?.prs ?? [])?.type;
     const { arrival, climb, firstTime } = celebration ?? {};
-    if (!type || !arrival || firstTime) return undefined;
+    if (firstTime) return playMotion((play) => firstSetIn(play, panelRef.current), { slower: FIRST_SET_PACE });
+    if (!type || !arrival) return undefined;
     return playMotion((play) => composePr(play, scrimRef.current, { type, arrival, climb }), { slower: PR_PACE });
   }, [celebration]);
 
