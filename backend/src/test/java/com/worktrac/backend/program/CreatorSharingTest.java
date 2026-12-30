@@ -44,7 +44,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class CreatorSharingTest extends AbstractIntegrationTest {
 
-    private static final String TEST_KEY = "local-dev-only-e2e-test-key-do-not-use-elsewhere";
     private static final String FLOW = "Zorp Landmine Flow";
     private static final String WALL = "Zorp Wall Drive";
     private static final String SLED = "Zorp Sled";
@@ -329,9 +328,6 @@ class CreatorSharingTest extends AbstractIntegrationTest {
     private Login login(String name) throws Exception {
         String email = "creator-" + name.toLowerCase() + "-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
         JsonNode registered = RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, email, name);
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/test/early-access")
-                .header("X-E2E-Test-Key", TEST_KEY).param("email", email).param("feature", "programs").param("enabled", "true"))
-                .andExpect(status().isNoContent());
         return new Login(registered.get("token").asText(), id(registered.get("person")));
     }
 

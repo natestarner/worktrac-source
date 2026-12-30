@@ -1,5 +1,5 @@
-import { fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { onlineManager } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BillingTab from './BillingTab';
@@ -13,6 +13,8 @@ import { chooseProBand, chosenProBand, proBandValues, proPriceLine } from '../..
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useBillingChannel } from '../../hooks/useBillingChannel';
+import { keepPlusReturn, takePlusReturn } from '../../lib/plusReturn';
+import Whereabouts from '../../test/Whereabouts';
 import {
   currentStoreSubscription,
   finish,
@@ -29,6 +31,7 @@ import {
   getStoreProducts,
   getSubscription,
   prepareStorePurchase,
+  reconcileCheckout,
   releaseStorePurchase,
   syncStorePurchases,
 } from '../../api/billing';
@@ -146,15 +149,17 @@ describe("'none' -- an app with no store plugin", () => {
     expect(screen.getByRole('link', { name: 'How Free and Plus differ' })).toBeInTheDocument();
   });
 
-  it('the logins list says a login is part of Plus, and links nowhere', async () => {
+  it('a locked control says it is part of Plus, and links nowhere', async () => {
     listLogins.mockResolvedValue(LOGIN_ROWS);
     renderWithQuery(
       <MemoryRouter>
         <PeopleSection plan="FREE" people={LOGIN_ROWS.map((r) => ({ id: r.personId, name: r.personName }))} />
       </MemoryRouter>,
     );
-    expect(await screen.findByText('Logins for other people are part of Plus.')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Unlock with Plus' })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Sam' }));
+    const login = await screen.findByRole('region', { name: 'Login' });
+    expect(await within(login).findByText('Part of Plus')).toBeInTheDocument();
+    expect(within(login).queryByRole('link')).not.toBeInTheDocument();
   });
 });
 
@@ -456,17 +461,16 @@ describe("'store' -- In-App Purchase in the App Store app", () => {
     expect(screen.getByRole('button', { name: 'Unlock full history' })).toBeInTheDocument();
   });
 
-  it('the logins list offers "Unlock with Plus", leading to Billing', async () => {
+  it('a locked control offers "Unlock with Plus", leading to Billing', async () => {
     listLogins.mockResolvedValue(LOGIN_ROWS);
     renderWithQuery(
       <MemoryRouter>
         <PeopleSection plan="FREE" people={LOGIN_ROWS.map((r) => ({ id: r.personId, name: r.personName }))} />
       </MemoryRouter>,
     );
-    const link = await screen.findByRole('link', { name: 'Unlock with Plus' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Sam' }));
+    const link = await screen.findByRole('link', { name: 'Enable login Unlock with Plus' });
     expect(link).toHaveAttribute('href', '/app/billing');
-    // Once, above the list -- not repeated on every row without a login.
-    expect(screen.getAllByRole('link', { name: 'Unlock with Plus' })).toHaveLength(1);
   });
 
   // A trainer at the band's ceiling in the App Store app: Billing sends them to the store's own
@@ -637,5 +641,86 @@ describe('the Pro card chooses its own interval', () => {
       await waitFor(() =>
         expect(createCheckoutSession).toHaveBeenCalledWith('YEAR', { plan: 'PRO', band: 'UNLIMITED' }));
     });
+  });
+});
+
+// PlusLock.jsx: a tap says what they came for, and an upgrade ends where they were (Nate, 2026-12-30).
+describe('arriving from a Plus lock', () => {
+  const FROM = { path: '/app/log', reopen: { sheet: 'add-person-bar', name: 'Riley', color: null } };
+  const LOCK = { pathname: '/app/billing', state: { feature: 'logins', from: FROM } };
+  const whereabouts = () => JSON.parse(screen.getByTestId('whereabouts').textContent);
+  function renderAt(entries) {
+    useAuth.mockReturnValue({ account: { id: 1, plan: 'FREE' }, refreshPeople: vi.fn().mockResolvedValue(), membership: OWNER });
+    getSubscription.mockResolvedValue(null);
+    return renderWithQuery(
+      <MemoryRouter initialEntries={entries}>
+        <Routes>
+          <Route path="/app/billing" element={<BillingTab />} />
+          <Route path="*" element={null} />
+        </Routes>
+        <Whereabouts />
+      </MemoryRouter>,
+    );
+  }
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    useBillingChannel.mockReturnValue('embedded');
+  });
+
+  it('puts the offer first, led by what was tapped', async () => {
+    renderAt([LOCK]);
+    await screen.findByRole('button', { name: 'Upgrade to Plus' });
+    expect(screen.queryByText('Your plan')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('A personal login for anyone in the household');
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('is the ordinary screen from the menu', async () => {
+    renderAt(['/app/billing']);
+    expect(await screen.findByText('Your plan')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Your whole history');
+  });
+
+  // Stripe loads the page again, so the way back waits in the tab.
+  it('ends a web checkout back on the sheet, name and all, and only that checkout', async () => {
+    createCheckoutSession.mockResolvedValue({ clientSecret: 's', publishableKey: 'p' });
+    const first = renderAt([LOCK]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Upgrade to Plus' }));
+    await screen.findByTestId('stripe-embedded-checkout');
+    first.unmount();
+
+    reconcileCheckout.mockResolvedValue({ plan: 'PLUS' });
+    const second = renderAt(['/app/billing?checkout=cs_1']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+    expect(whereabouts()).toEqual({ pathname: '/app/log', state: { reopen: FROM.reopen } });
+    second.unmount();
+
+    renderAt(['/app/billing?checkout=cs_2']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+    expect(whereabouts().pathname).toBe('/app/billing');
+  });
+
+  it('forgets an earlier way back when the upgrade starts from the menu', async () => {
+    keepPlusReturn(FROM);
+    createCheckoutSession.mockResolvedValue({ clientSecret: 's', publishableKey: 'p' });
+    renderAt(['/app/billing']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Upgrade to Plus' }));
+    await screen.findByTestId('stripe-embedded-checkout');
+    expect(takePlusReturn()).toBeNull();
+  });
+
+  // Asking to set up an AI app ends on setting one up, not at the button that asked.
+  it('goes on to what was unlocked where that is a page of its own', async () => {
+    useBillingChannel.mockReturnValue('store');
+    getStoreProducts.mockResolvedValue(OFFERED);
+    getProducts.mockResolvedValue(STORE_PRICES);
+    prepareStorePurchase.mockResolvedValue({ productId: 'huddle.plus.year', accountToken: 'token-1' });
+    purchase.mockResolvedValue(PURCHASED);
+    syncStorePurchases.mockResolvedValue({ plan: 'PLUS' });
+    renderAt([{ pathname: '/app/billing', state: { feature: 'ai', after: '/app/settings/ai', from: { path: '/app/settings/ai' } } }]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Upgrade to Plus' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+    expect(whereabouts().pathname).toBe('/app/settings/ai');
   });
 });

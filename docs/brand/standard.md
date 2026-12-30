@@ -55,8 +55,9 @@ Nate has chosen these. Don't change one without asking.
 | Name and line | "Huddle: Workout Tracker", "One screen, everyone's workout" | "Sets" in the line |
 | Tone | Never looks or sounds like a social app | "Community", "train together", "share" as a selling point |
 | Photos | Resistance training. The banner is all home workouts | Stretching, young children, stock poses |
+| What only Plus has (2.6) | The real field or button, softly dimmed, with a small lock and "Unlock with Plus", and what it is for under it. One quiet spot per feature. Import, a person's login, their email when adding them, and an AI app at the end of Trends | Pop-ups, anything during a workout, a lock over somebody's own workouts |
 
-Rows marked 2.4 or 2.5 arrive with that version. Until it ships, the app on `main` can still look different.
+Rows marked 2.4, 2.5 or 2.6 arrive with that version. Until it ships, the app on `main` can still look different.
 
 ## How the app already works
 

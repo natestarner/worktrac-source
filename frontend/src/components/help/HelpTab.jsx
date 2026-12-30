@@ -709,7 +709,7 @@ export default function HelpTab() {
 
         <h3 className="help-h3">Building one</h3>
         <p>
-          <T>Routines</T> tab &rarr; <T>New routine</T>. Name it (Push Day, Legs, Warm-up), then tap{' '}
+          <T>Routines</T> tab &rarr; <T>New routine</T> &rarr; <T>Routine</T>. Name it (Push Day, Legs, Warm-up), then tap{' '}
           <T>Add exercises</T>. Search, or browse <T>Favorites</T>, <T>Recent</T>, a muscle group or a
           kind of equipment; tick the exercises you want in the order you&rsquo;ll do them, and tap{' '}
           <T>Add</T>. Drag a step&rsquo;s handle to move it, and tap its arrow to see the muscles it
@@ -2276,7 +2276,7 @@ export default function HelpTab() {
           <T>Clients</T>.
         </p>
 
-        <Note title="Assigning a program is just copying a routine">
+        <Note title="Assigning a routine is just copying it">
           <p>
             Build the routine on yourself, then use <T>Copy to&hellip;</T> and pick as many clients
             as you like. It lands on their Routines tab labeled <em>From you</em>, and from that
@@ -2363,7 +2363,7 @@ export default function HelpTab() {
           logins that can log for everyone, and asking Claude, ChatGPT or Grok about your training (see{' '}
           <a href="#ai">Asking Claude, ChatGPT or Grok</a>). Pro is
           for personal trainers &mdash; it adds clients who can&rsquo;t see each other, assigned
-          programs and a roster.
+          routines and a roster.
         </p>
 
         <HelpTable
@@ -2372,7 +2372,7 @@ export default function HelpTab() {
             ['People in your household', 'Everyone', 'Everyone', 'You, plus the client places you pay for'],
             ['Workouts, sets and exercises', 'Unlimited', 'Unlimited', 'Unlimited'],
             ['Logging with no signal', 'Yes', 'Yes', 'Yes'],
-            ['PRs, routines, rest timer', 'Yes', 'Yes', 'Yes'],
+            ['PRs, routines, programs, rest timer', 'Yes', 'Yes', 'Yes'],
             ['Export all your data', 'Yes', 'Yes', 'Yes'],
             ['History, PRs and trends', 'Last 90 days', 'Everything', 'Everything'],
             ['Import past workouts', 'No', 'Yes', 'Yes'],
@@ -2977,7 +2977,8 @@ function Jump({ to, children }) {
 
 // `short` is for table cells, where the column header already says "Offline?" and the full
 // sentence would wrap every row.
-// Programs, for the households that have them (EARLY_ACCESS.PROGRAMS).
+// Programs, for every household since 2.6. Still behind its key (EARLY_ACCESS.PROGRAMS), which goes away with the feature
+// if it is ever turned off, and which keeps this out of what AI apps are told (helpExport.test.jsx has no household).
 function ProgramsHelp() {
   return (
     <>

@@ -33,6 +33,7 @@ import ProgramCard from './ProgramCard';
 import PeriodToggle from './PeriodToggle';
 import RoutinesCard from './RoutinesCard';
 import StreakSheet from './StreakSheet';
+import AskYourAi from './AskYourAi';
 import WorthALook from './WorthALook';
 import { periodWords } from './periodWords';
 import { trendsExercisePath, trendsRoutinePath } from './trendsRoutes';
@@ -259,6 +260,11 @@ function TrendsContent() {
           )}
         </div>
         <ConsistencyHeatmap workoutDays={overview.workoutDays} onOpenDay={(date) => openDates({ from: date, to: date })} />
+        <AskYourAi
+          personId={activePersonId}
+          exercise={catalogById.get(exercises[0]?.exerciseId)?.name}
+          onLeave={() => keepPlace({ pickedBar })}
+        />
       </div>
       {showingStreak && (
         <StreakSheet overview={overview} period={period} windowStart={windowStart} onClose={() => setShowingStreak(false)} />

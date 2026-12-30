@@ -148,7 +148,7 @@ test.describe('A member login when the household leaves Plus', () => {
     await expect(page).toHaveURL(/\/app\/log/);
     await expect(page.getByText(/Your login is paused/i)).toHaveCount(0);
 
-    // Sam is still here, and still shows as holding a login -- nothing was revoked.
+    // Sam is still here, and their login shows as paused, not gone -- nothing was revoked.
     //
     // ⚠️ Scoped to the People list, not a bare page-wide getByText: PersonPillBar renders every
     // person's name as its own button once a household has 2+ people (frontend-core.md's sticky
@@ -161,7 +161,8 @@ test.describe('A member login when the household leaves Plus', () => {
     // solve the identical ambiguity by scoping to `.app-chrome`.
     await openProfile(page);
     await expect(peopleList(page).getByText('Sam', { exact: true })).toBeVisible();
-    await expect(signedInRows(page)).toHaveCount(2);
+    await expect(peopleList(page).getByText('Login paused', { exact: true })).toBeVisible();
+    await expect(signedInRows(page)).toHaveCount(1);
   });
 
   /**

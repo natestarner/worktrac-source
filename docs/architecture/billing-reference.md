@@ -487,6 +487,33 @@ be sold Pro yearly.
   with an anchored regex (`/^Yearly/`). Pinned in `BillingTab.test.jsx`, `billingChannels.test.jsx`
   and `billing-pro-interval.spec.ts`.
 
+## Plus shown in place: the lock
+
+Nate, 2026-12-30: "throughout the app, there are things that only plus customers can do. We should tastefully make that
+obvious", with the email field on the add-a-person sheet, "greyed out and 'unlock with plus'", as the example. Before
+it, that field wasn't there on Free, and an AI app was only mentioned in App settings.
+
+`components/shared/PlusLock.jsx` is the one look: the real field or button at its own size, softly dimmed, with a small
+lock and "Unlock with Plus", like the padlocks on "It's all open". Today: Email when adding a person (the person bar
+and Profile), Enable login, Resend invite and a paused Login on a person's sheet, Import data, and Set up on the AI card
+at the end of Trends (`AskYourAi.jsx`).
+
+- **Never in the way.** The free part of the screen works in full beside it. No pop-up. While anyone in the household is
+  working out (`useWorkoutRunning`) the add sheet has no email row, the AI card isn't there, and a lock in settings
+  becomes "Part of Plus" with nothing to tap. The add sheet a finished workout opens never has it.
+- **Not on workouts.** History, PRs and Trends keep their own line (above): what they hold is the person's, and a padlock
+  on it would say otherwise.
+- **An upgrade ends where they were.** The tap puts what the sheet held (name, color) on that page's own history entry
+  (`hooks/useReopen.js`), so Back finds it as it was. Paying on the web loads the page again from Stripe, with no entry
+  to go back to, so from "Upgrade to Plus" the place waits in `sessionStorage` (`lib/plusReturn.js`), is read once, and
+  is cleared by an upgrade that starts anywhere else. AI goes on to setting an app up instead (`after`).
+- **Plan & billing leads with what was tapped**: the "Free" card is left out, and that benefit is first and in bold.
+- **The AI card** is for the owner on their own Trends, with an exercise to ask about. It stays away once an app is
+  connected or it is closed (per device), and until the server has said nothing is connected.
+
+Pinned by `PlusLock.test.jsx`, `AddPersonModal.test.jsx`, `AskYourAi.test.jsx`, `PeopleSection.test.jsx`,
+`billingChannels.test.jsx` ("arriving from a Plus lock") and `plus-locks.spec.ts`.
+
 ## "Start with Free, decide later" is for an arrival from sign-up only
 
 `BillingTab` shows it only when the screen was opened with `?intent=` (RegisterPage /
@@ -574,7 +601,7 @@ Full design: `docs/in-app-purchase-plan.md`. App Review rejected the US link-out
 | `store` | An app with a store plugin (iOS today) | `BillingTab` sells through `lib/native/purchases.js`: prepare, the store's sheet, `sync`, then `finish` |
 | `none` | An app with no store plugin (Android, until it has one) | **No** price, purchase button, "Go Plus" badge, "See Plus" link, portal or Pro upgrade |
 
-- **The gate lives INSIDE the surfaces** (`PlusUpsell`, `PlanBadge`, `BillingTab`, `PeopleSection`,
+- **The gate lives INSIDE the surfaces** (`PlusUpsell`, `PlusLock`, `PlanBadge`, `BillingTab`,
   `HistoryWindowModal`), never at their call sites; the others only ask "is it `none`?".
   `billingChannels.test.jsx` is where each channel's case belongs.
 - **The store prices; we never do.** `useStoreCatalog` asks our backend which product ids this

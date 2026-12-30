@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import SectionLabel from '../shared/SectionLabel';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
@@ -31,6 +31,7 @@ import { accountVocab } from '../../utils/accountVocab';
 import { isPaidPlan, planIncludes } from '../../utils/planFeatures';
 import BackLink from '../shared/BackLink';
 import PageTitle from '../shared/PageTitle';
+import { keepPlusReturn, takePlusReturn } from '../../lib/plusReturn';
 import { useGoBack } from '../../hooks/useGoBack';
 import { useBillingChannel } from '../../hooks/useBillingChannel';
 import {
@@ -65,6 +66,8 @@ export default function BillingTab() {
   const { releaseOnboarding, showToast } = useUI();
   const navigate = useNavigate();
   const goBack = useGoBack();
+  // Where a Plus lock was tapped, and for what (PlusLock.jsx). Absent from the menu and the badge.
+  const { feature = null, after = null, from = null } = useLocation().state ?? {};
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   // The PLUS card's interval. Pro has its own, below -- the two are deliberately not linked.
@@ -212,6 +215,7 @@ export default function BillingTab() {
       } catch {
         // The webhook is the backstop, so a failed reconcile is a delay rather than a lost payment.
         // Saying so beats a spinner that resolves into nothing.
+        keepPlusReturn(null);
         showToast('Payment received. Your plan will update shortly.', { tone: 'info' });
       } finally {
         // Strip the param so a reload or a shared link cannot replay it -- but only while Billing is
@@ -265,6 +269,11 @@ export default function BillingTab() {
   // Latched into state on the first render because the param is stripped immediately below: the
   // value has to outlive the URL it came from.
   const [wantedProOnArrival] = useState(() => searchParams.get('intent') === 'pro');
+  // The offer from its top, not as far down as the page they came from: the AI card is at the very end of Trends.
+  useLayoutEffect(() => {
+    if (feature) window.scrollTo(0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- on arriving
+  }, []);
   // Arriving with ANY ?intent= means arriving from sign-up with a plan in mind, still deciding.
   // Only then does "Start with Free, decide later" make sense; a household already on Free that
   // opened this screen from the menu or the Go Plus badge read it as a nonsense offer to start
@@ -309,6 +318,7 @@ export default function BillingTab() {
         return;
       }
       const { clientSecret, publishableKey } = await createCheckoutSession(chosen, { plan, band });
+      keepPlusReturn(from);
       setCheckout({ clientSecret, publishableKey });
     },
     {
@@ -470,6 +480,16 @@ export default function BillingTab() {
   function handleDismissCelebration() {
     setShowCelebration(false);
     releaseRef.current();
+    // Back to what they were doing, or on to what they unlocked. Stripe's page load has lost `from`, and left it in
+    // plusReturn; a purchase in the app still has it, and the page behind this one.
+    if (from) {
+      keepPlusReturn(null);
+      if (after) navigate(after, { replace: true });
+      else goBack();
+      return;
+    }
+    const place = takePlusReturn();
+    if (place) navigate(place.path, { replace: true, state: place.reopen ? { reopen: place.reopen } : null });
   }
 
   return (
@@ -531,6 +551,7 @@ export default function BillingTab() {
           pending={pending}
           onUpgrade={handleUpgrade}
           onStartFree={() => navigate('/app/log')}
+          feature={feature}
           offerStartFree={arrivedFromSignUp}
           proCardRef={proCardRef}
         />
@@ -755,7 +776,7 @@ function PaidSummary({
           <SectionLabel>Training clients?</SectionLabel>
           <div style={cardStyle}>
             <p style={{ ...mutedLineStyle, margin: 0 }}>
-              Huddle Pro gives each client a private login, with assistants, programs and a roster.
+              Huddle Pro gives each client a private login, with assistants, assigned routines and a roster.
               To switch, tap {manageLabel} above and choose a Pro plan.
             </p>
           </div>
@@ -860,6 +881,7 @@ function FreeSummary({
   prices = null,
   storeFinePrint = null,
   onRestore = null,
+  feature = null,
 }) {
   const planCard = (
     <div style={cardStyle}>
@@ -891,8 +913,13 @@ function FreeSummary({
 
   return (
     <>
-      <SectionLabel>Your plan</SectionLabel>
-      {planCard}
+      {/* Somebody who tapped a lock asked about Plus: that card would put what they have before it. */}
+      {!feature && (
+        <>
+          <SectionLabel>Your plan</SectionLabel>
+          {planCard}
+        </>
+      )}
       {notice && (
         <p role="status" style={{ ...mutedLineStyle, marginBottom: 'var(--space-5)' }}>
           {notice}
@@ -902,7 +929,7 @@ function FreeSummary({
       <SectionLabel>Upgrade to Plus</SectionLabel>
       <div style={cardStyle}>
         <PlanChooser value={interval} onChange={onIntervalChange} prices={prices} />
-        <BenefitList />
+        <BenefitList first={feature} />
         {/* The one variant="primary" on this screen. The header's own control is a quiet outlined
             badge labelled "Go Plus" precisely so it does not compete with this, and so the two
             never share an accessible name. */}

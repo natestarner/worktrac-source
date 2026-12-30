@@ -48,8 +48,6 @@ struct WatchPlan: Codable {
     struct Numbers: Codable {
         let last: [SetFacts]
         let today: [SetFacts]
-        /// The exercise they did after it last time.
-        let then: Int?
         /// What they wrote to themselves about it.
         var note: String?
     }
@@ -612,6 +610,12 @@ struct WatchWorkout: Codable {
     }
 
     /// "Set 2", or "Warm-up", which has no number, as on the Log screen.
+    /// Today's sets of an exercise as its page lists them: the newest at the top, as on the iPhone, each keeping the
+    /// name its order gave it, so "Set 3" is above "Set 1" (Nate, 2026-12-30: the Watch had them the other way up).
+    func listed(_ id: Int, _ exerciseId: Int) -> [(name: String, fact: WatchPlan.SetFacts)] {
+        today(id, exerciseId).reversed().map { (name(of: $0, id, exerciseId), $0) }
+    }
+
     func name(of fact: WatchPlan.SetFacts, _ id: Int, _ exerciseId: Int) -> String {
         if fact.warmup == true { return "Warm-up" }
         return "Set \((today(id, exerciseId).filter { $0.warmup != true }.firstIndex(of: fact) ?? 0) + 1)"
@@ -831,13 +835,6 @@ struct WatchWorkout: Codable {
 
     /// Whether what this Watch measures now belongs in its wearer's Apple Health.
     var wearerIsTraining: Bool { plan?.wearer.map(isTraining) ?? !training.isEmpty }
-
-    /// With no routine to say what is next: what they did after this one last time.
-    func suggestion(_ id: Int) -> WatchPlan.Exercise? {
-        guard routine(id) == nil, let step = step(id), let then = person(id)?.numbers[step.exerciseId]?.then,
-              !doneToday(id).contains(where: { $0.exerciseId == then }) else { return nil }
-        return exercise(then)
-    }
 
     func summary(_ id: Int, now: Double) -> Summary {
         let done = doneToday(id)

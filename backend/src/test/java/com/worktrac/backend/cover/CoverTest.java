@@ -104,10 +104,6 @@ class CoverTest extends AbstractIntegrationTest {
         JsonNode other = RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, franEmail, "Fran");
         fran = other.get("token").asText();
         franId = other.get("person").get("id").asLong();
-        for (String email : List.of(huddleEmail, franEmail)) {
-            mockMvc.perform(post("/api/auth/test/early-access").header("X-E2E-Test-Key", "local-dev-only-e2e-test-key-do-not-use-elsewhere")
-                    .param("email", email).param("feature", "programs").param("enabled", "true")).andExpect(status().isNoContent());
-        }
         press = id(ok(send(HttpMethod.POST, huddle, "/api/exercises",
                 Map.of("name", "Zorp Press", "idempotencyKey", UUID.randomUUID().toString()))));
         legs = routine("Legs");

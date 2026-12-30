@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
+import Whereabouts from '../../test/Whereabouts';
 
 vi.mock('../../api/people', () => ({ addPerson: vi.fn() }));
 vi.mock('../../api/logins', () => ({ addAndInviteLogin: vi.fn() }));
@@ -19,6 +20,8 @@ const showToast = vi.fn();
 vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast }) }));
 vi.mock('../../hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
+const running = vi.hoisted(() => ({ now: false }));
+vi.mock('../../hooks/useWorkoutRunning', () => ({ useWorkoutRunning: () => running.now }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 
 const renderInRouter = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>);
@@ -128,17 +131,9 @@ describe('AddPersonModal validation', () => {
     expect(queryClient.getQueryState(queryKeys.roster(undefined)).isInvalidated).toBe(true);
     expect(queryClient.getQueryState(queryKeys.subscription()).isInvalidated).toBe(true);
   });
-
-  // The person bar's quick add stays exactly what it was: a name and nothing else.
-  it('asks for no email unless a login is offered', () => {
-    render(<AddPersonModal onClose={vi.fn()} />);
-
-    expect(screen.queryByPlaceholderText('them@example.com')).not.toBeInTheDocument();
-  });
 });
 
-// From Profile's People list on a plan with member logins: an optional email turns the add into an
-// add-and-invite.
+// On a plan with member logins: an optional email turns the add into an add-and-invite.
 describe('AddPersonModal with a login offered', () => {
   let refreshPeople;
   let selectPerson;
@@ -154,7 +149,7 @@ describe('AddPersonModal with a login offered', () => {
   });
 
   it('adds a plain person when the email is left empty', async () => {
-    render(<AddPersonModal offerLogin onClose={vi.fn()} />);
+    render(<AddPersonModal sheet="add-person-profile" onClose={vi.fn()} />);
 
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Leo' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
@@ -169,10 +164,10 @@ describe('AddPersonModal with a login offered', () => {
   it('sends the name and the address together when an email is given', async () => {
     const onAdded = vi.fn();
     const onClose = vi.fn();
-    render(<AddPersonModal offerLogin onAdded={onAdded} onClose={onClose} />);
+    render(<AddPersonModal sheet="add-person-profile" onAdded={onAdded} onClose={onClose} />);
 
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Dana' } });
-    fireEvent.change(screen.getByPlaceholderText('them@example.com'), { target: { value: ' dana@example.com ' } });
+    fireEvent.change(screen.getByPlaceholderText('Email (optional)'), { target: { value: ' dana@example.com ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add and send invite' }));
 
     await waitFor(() => expect(addAndInviteLogin).toHaveBeenCalledWith('Dana', 'dana@example.com', 'terracotta'));
@@ -184,9 +179,11 @@ describe('AddPersonModal with a login offered', () => {
   });
 
   // The same promise the Profile screen, the invitation email and the privacy policy carry.
-  it('states the password promise beside the email field', () => {
-    render(<AddPersonModal offerLogin onClose={vi.fn()} />);
-
+  it('says what the email is for, and the password promise once there is one', () => {
+    render(<AddPersonModal sheet="add-person-profile" onClose={vi.fn()} />);
+    fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Riley' } });
+    expect(screen.getByText('So Riley can sign in on their own device.')).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText('Email (optional)'), { target: { value: 'riley@example.com' } });
     expect(screen.getByText(/never see or set their password/)).toBeInTheDocument();
   });
 });
@@ -222,5 +219,91 @@ describe('AddPersonModal on a full plan', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByText(/Your plan covers 5 clients/)).toBeInTheDocument();
     expect(showToast).not.toHaveBeenCalled();
+  });
+});
+
+// Nate, 2026-12-30: "when you click the add a new person pill at the top, it should show its name, color, and then
+// email address field greyed out and 'unlock with plus'".
+describe('AddPersonModal on Free', () => {
+  const selectPerson = vi.fn();
+  const lock = () => screen.queryByRole('link', { name: 'Email Unlock with Plus' });
+  function renderFree(props = {}, account = { plan: 'FREE' }) {
+    useAuth.mockReturnValue({ refreshPeople: vi.fn().mockResolvedValue(), account });
+    const onClose = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/app/log']}>
+        <AddPersonModal sheet="add-person-bar" onClose={onClose} {...props} />
+        <Whereabouts />
+      </MemoryRouter>,
+    );
+    return onClose;
+  }
+  beforeEach(() => {
+    vi.clearAllMocks();
+    running.now = false;
+    addPerson.mockResolvedValue({ id: 5 });
+    useAppState.mockReturnValue({ selectPerson });
+  });
+
+  it('shows the email resting behind the lock, and what it is for', () => {
+    renderFree();
+    expect(lock()).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /Email/ })).not.toBeInTheDocument();
+    expect(screen.getByText('So they can sign in on their own device.')).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Riley' } });
+    expect(screen.getByText('So Riley can sign in on their own device.')).toBeInTheDocument();
+  });
+
+  it('adds somebody exactly as before, lock or no lock', async () => {
+    const onClose = renderFree();
+    fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Riley' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(addPerson).toHaveBeenCalledWith('Riley', 'terracotta');
+    expect(selectPerson).toHaveBeenCalledWith(5);
+  });
+
+  it('leads to the plan with logins first, and takes the name and color along', () => {
+    const onClose = renderFree();
+    fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: 'Riley' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Change color' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Olive' }));
+    fireEvent.click(lock());
+    expect(onClose).toHaveBeenCalled();
+    expect(JSON.parse(screen.getByTestId('whereabouts').textContent)).toEqual({
+      pathname: '/app/billing',
+      state: {
+        feature: 'logins',
+        from: { path: '/app/log', reopen: { sheet: 'add-person-bar', name: 'Riley', color: 'olive' } },
+      },
+    });
+  });
+
+  it('opens with what was typed when they come back, on the email once Plus has it', () => {
+    renderFree({ left: { sheet: 'add-person-bar', name: 'Riley', color: 'olive' } }, { plan: 'PLUS' });
+    expect(screen.getByPlaceholderText('Name')).toHaveValue('Riley');
+    expect(screen.getByText('Olive')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Email (optional)')).toHaveFocus();
+    expect(lock()).not.toBeInTheDocument();
+  });
+
+  it('is the plain sheet while anyone is working out', () => {
+    running.now = true;
+    renderFree();
+    expect(screen.queryByText(/Plus/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Email')).not.toBeInTheDocument();
+  });
+
+  // The end-of-workout card's "add a person": no email, and no offer there.
+  it.each([['FREE'], ['PLUS']])('asks only for a name and a color at the end of a workout (%s)', (plan) => {
+    renderFree({ sheet: undefined }, { plan });
+    expect(screen.queryByText(/Plus/)).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Email (optional)')).not.toBeInTheDocument();
+  });
+
+  // A snapshot from before plans, or a tier newer than this build: never sell Plus to somebody who may have it.
+  it.each([[undefined], ['TEAM']])('shows no lock when the plan is %s', (plan) => {
+    renderFree({}, { plan });
+    expect(lock()).not.toBeInTheDocument();
   });
 });

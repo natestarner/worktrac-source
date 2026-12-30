@@ -923,10 +923,10 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content(on))
                 .andExpect(status().isNotFound());
 
-        // A RELEASED feature (both, since 2.0) has no switch in the portal's list: it is on for every
+        // A RELEASED feature (all three, since 2.6) has no switch in the portal's list: it is on for every
         // household. The admin's write is still accepted (harmless), so un-releasing it later finds
         // each household's switch where it was left.
-        assertFalse(earlyAccessRow(accountId).has("family_routines"));
+        assertTrue(earlyAccessRow(accountId).isEmpty());
         mockMvc.perform(put("/api/admin/accounts/" + accountId + "/early-access/family_routines")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON).content(on))
@@ -935,7 +935,8 @@ class AdminAuthorizationTest extends AbstractIntegrationTest {
         // ...and the household's app is told it is on, switch or no switch, on its /me.
         mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + ownerToken))
                 .andExpect(jsonPath("$.account.earlyAccess[0]").value("family_routines"))
-                .andExpect(jsonPath("$.account.earlyAccess[1]").value("timed_routines"));
+                .andExpect(jsonPath("$.account.earlyAccess[1]").value("timed_routines"))
+                .andExpect(jsonPath("$.account.earlyAccess[2]").value("programs"));
     }
 
     // What Huddle does when somebody reports what came with a shared routine (Nate, 2026-12-28): both are the admin's

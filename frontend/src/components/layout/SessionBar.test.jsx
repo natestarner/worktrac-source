@@ -34,7 +34,7 @@ vi.mock('../log/useExerciseScreen', () => ({ useExerciseScreen: () => ({ closeEx
 vi.mock('../../hooks/useAccountAccess', () => ({
   useAccountAccess: () => ({ canWritePerson: () => true, isMember: false, isOwner: true, selfPersonId: null, visiblePeople: [] }),
 }));
-vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn() }));
+vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn(), useLivePeople: () => new Set() }));
 // The timed routine player's run (phase 4). None unless a test plays one.
 let mockTimedPlay = null;
 vi.mock('../../context/TimedPlayContext', () => ({

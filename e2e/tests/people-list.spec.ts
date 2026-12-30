@@ -39,7 +39,7 @@ test.describe('The People list', () => {
     await peopleList(page).getByRole('button', { name: 'Add a person' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add a person' });
     await dialog.getByLabel('Name').fill('Dana');
-    await dialog.getByPlaceholder('them@example.com').fill('huddle+e2e-dana@starner.co');
+    await dialog.getByPlaceholder('Email (optional)').fill('huddle+e2e-dana@starner.co');
     await dialog.getByRole('button', { name: 'Add and send invite' }).click();
     await expect(dialog).toBeHidden();
 

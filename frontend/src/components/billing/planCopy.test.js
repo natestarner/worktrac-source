@@ -44,6 +44,12 @@ describe('planCopy', () => {
     }
   });
 
+  // Programs are free for everybody and can't be given to a client yet, so no plan sells one (the plan Nate approved,
+  // 2026-12-27: Pro's "program" meant one routine).
+  it('sells programs with no plan', () => {
+    expect(JSON.stringify(PLANS).toLowerCase()).not.toMatch(/\bprograms?\b/);
+  });
+
   // "What Pro includes" on a trainer's own billing screen must not sell them the family plan:
   // household logins, Trusted logins, or AI sharing they don't have (Pro test pass, 2026-12-05).
   it("describes a Pro practice without Plus's family lines", () => {

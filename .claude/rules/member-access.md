@@ -79,7 +79,8 @@ If the client can know, don't render it. If it can't, the refusal says why and w
 
 - `ExerciseDto.renamable` carries authorship AND in-use. The client fails open without it, so **the
   server's 403 and 409 stay**. `ConfigureExerciseModal` carries the "add your own instead" remedy.
-- On Free, `PeopleSection` shows "Unlock with Plus" in place of Enable login and Resend.
+- On Free, `PlusLock` stands in for Enable login, Resend and the add sheet's Email, and a paused login says "Login
+  paused", never "Signs in as".
 
 ## Profile's People list
 

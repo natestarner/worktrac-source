@@ -29,6 +29,8 @@ module Listing
                    "support_url" => 255, "marketing_url" => 255 }.freeze
   APP_TEXT = { "name" => 30, "subtitle" => 30, "privacy_policy_url" => 255 }.freeze
   NOTES_LIMIT = 4000
+  # What happens once Apple approves: live by itself, or held until someone releases it.
+  RELEASES = { "automatic" => "AFTER_APPROVAL", "hold" => "MANUAL" }.freeze
   PICTURE_SETS = %w[APP_IPHONE_61 APP_IPAD_PRO_3GEN_129 APP_WATCH_SERIES_10].freeze
 
   # Everything a step may change in App Store Connect. Filling in can't submit, submitting can't change the
@@ -103,10 +105,11 @@ module Listing
   # One version of the app. `log` gets short lines that are safe on a public run log: never the reviewer's
   # notes, contact details or login.
   class Page
-    def initialize(app:, version:, build:, log:, notes_file: nil, pictures: nil, folder: FOLDER)
+    def initialize(app:, version:, build:, release:, log:, notes_file: nil, pictures: nil, folder: FOLDER)
       @app = app or raise Problem, "This key can't see Huddle in App Store Connect."
       @number = version
       @build_number = build.to_s
+      @release = RELEASES[release] or raise Problem, "release must be automatic or hold, got #{release.inspect}."
       @log = log
       @words = Listing.text(version, folder: folder)
       @notes = read_notes(notes_file)
@@ -130,6 +133,8 @@ module Listing
       open_version # stops first if something is with Apple
       chosen = build
       page = open_version || create_version
+      page.update(attributes: { releaseType: @release }) unless page.release_type == @release
+      @log.call("Once Apple approves: #{after_approval}.")
 
       localization(page).update(attributes: @words.slice(*VERSION_TEXT.keys))
       app_localization(editable: true).update(attributes: @words.slice(*APP_TEXT.keys))
@@ -138,6 +143,24 @@ module Listing
       page.select_build(build_id: chosen.id)
       @log.call("Build #{@build_number} attached.")
       write_notes(page) if @notes
+    end
+
+    # Right after the upload, 2.5.0 had the 9 iPad pictures it should; minutes later a tenth had appeared. So
+    # keep looking until the page has shown exactly the folder's pictures for five minutes, and take out copies.
+    def settle_pictures(looks: 40, quiet: 10, wait: 30)
+      good = 0
+      looks.times do
+        extra_pictures.each do |picture|
+          picture.delete!
+          @log.call("Took out an extra copy of #{picture.file_name}.")
+        end
+        # Counts every picture, also one that is still arriving and has no checksum yet.
+        good = uploaded_pictures(open_version) == picture_files ? good + 1 : 0
+        return if good == quiet
+
+        Listing.pause(wait)
+      end
+      raise Problem, "The pictures on the #{@number} page never settled. Look at them in App Store Connect."
     end
 
     # Reads the page back. Raises unless it is complete and still asks the reviewer to sign in.
@@ -155,15 +178,18 @@ module Listing
         raise Problem, "The pictures on the #{@number} page aren't the ones in the private repository, or are in another order."
       end
 
-      @log.call("Once Apple approves: #{page.release_type == 'AFTER_APPROVAL' ? 'goes live by itself' : "waits (#{page.release_type})"}.")
+      @log.call("Once Apple approves: #{after_approval}.")
       page
     end
 
     private
 
+    def after_approval = @release == "MANUAL" ? "HELD until it is released by hand" : "goes live by itself"
+
     def finished_page
       page = open_version or raise Problem, "#{@number} has no page to check."
       wrong = differences(VERSION_TEXT, localization(page)) + differences(APP_TEXT, app_localization(editable: true))
+      wrong << "what happens after approval" unless page.release_type == @release
       wrong << "build" unless page.get_build&.version == @build_number
       wrong << "copyright" if page.copyright.to_s.empty?
       wrong.concat(describe_review(page))
@@ -202,9 +228,7 @@ module Listing
 
     def create_version
       Spaceship::ConnectAPI.post_app_store_version(app_id: @app.id, attributes: {
-        versionString: @number, platform: "IOS", copyright: latest_version.copyright,
-        # Live as soon as Apple approves, as every release so far. Change it on the page if a release must wait.
-        releaseType: Spaceship::ConnectAPI::AppStoreVersion::ReleaseType::AFTER_APPROVAL
+        versionString: @number, platform: "IOS", copyright: latest_version.copyright, releaseType: @release
       })
       @log.call("Created #{@number}.")
       Listing.patiently("the new page") { open_version }
@@ -278,6 +302,13 @@ module Listing
       end.reject { |_, list| list.empty? }
     end
 
+    # Second copies of a picture. Anything else that doesn't belong is left for a person to look at.
+    def extra_pictures
+      localization(open_version).get_app_screenshot_sets.flat_map do |set|
+        (set.app_screenshots || []).select(&:source_file_checksum).group_by(&:source_file_checksum).values.flat_map { |copies| copies.sort_by { |p| p.complete? ? 0 : 1 }.drop(1) }
+      end
+    end
+
     # Only the notes are sent, so the login, the contact and "sign-in required" stay as they are.
     def write_notes(version)
       detail = review_detail(version) or raise Problem, "The page has no review information to add the notes to."
@@ -317,13 +348,15 @@ module Listing
     end
   end
 
+  def self.pause(seconds) = sleep(seconds)
+
   # App Store Connect can take a moment to show what it was just asked to make.
   def self.patiently(what, tries: 6, wait: 10)
     tries.times do |attempt|
       found = yield
       return found if found
 
-      sleep(wait) unless attempt == tries - 1
+      pause(wait) unless attempt == tries - 1
     end
     raise Problem, "App Store Connect never showed #{what}."
   end

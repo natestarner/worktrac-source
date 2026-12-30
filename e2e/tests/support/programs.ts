@@ -1,5 +1,5 @@
 import { APIRequestContext, expect, Page } from '@playwright/test';
-import { registerHousehold, setEarlyAccess } from './auth';
+import { registerHousehold } from './auth';
 import { dismissPrCelebration, logSetAt } from './exercises';
 
 // Programs through the API: what a spec is about starts once there is one.
@@ -28,7 +28,7 @@ export interface SeededProgram {
   programId: number;
 }
 
-// A household with programs on, self-paced routines (name to exercises), and a program over them: `weeks` holds
+// A household, self-paced routines (name to exercises), and a program over them: `weeks` holds
 // routine names. Started, unless `started` is false.
 export async function householdWithProgram(
   page: Page,
@@ -37,8 +37,7 @@ export async function householdWithProgram(
   { name, routines, weeks, timesAround = 1, started = true }:
     { name: string; routines: Record<string, string[]>; weeks: string[][]; timesAround?: number; started?: boolean },
 ): Promise<SeededProgram> {
-  const email = await registerHousehold(page, request, person);
-  await setEarlyAccess(request, email, 'programs');
+  await registerHousehold(page, request, person);
   const signed = await signedIn(page, request);
   const personId = (await call(request, signed, 'get', '/api/people')).find((p: { name: string }) => p.name === person).id;
   const catalog: { id: number; name: string }[] = await call(request, signed, 'get', '/api/exercises');
