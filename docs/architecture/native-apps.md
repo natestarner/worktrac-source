@@ -220,7 +220,8 @@ own `@critical` tests against today's server; `older-app.yml` does so for every 
 Replaying recorded requests was the other choice, but a recording goes stale and says nothing about what the app
 does with the answer. `e2e/older-app/household-on-two-versions.spec.ts` covers what no version's own tests can: one
 person on today's app and another on an older one. Its first run found that 2.4.0, saving a routine with several
-circuits, removed each round's planned target. An old version's own test can fail because something was changed on
+circuits, removed each round's planned target. `newer-things-stay.spec.ts` beside it does the same for what 2.6 added
+(rep ranges, a plan's sets and reps, programs). An old version's own test can fail because something was changed on
 purpose; leave it out in `e2e/older-app/playwright.config.ts` with the reason.
 
 It is the version's web app in Chromium: not the iPhone's own parts, and not Safari's engine.

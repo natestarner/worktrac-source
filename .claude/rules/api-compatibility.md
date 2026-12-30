@@ -38,7 +38,7 @@ shows it happened.
 **Proof: `scripts/older-app.sh <version>`** runs the App Store versions in `e2e/older-app/versions.txt`, their own
 app and tests, against this server; `older-app.yml` does it on every backend PR. **A version going live in the
 App Store adds its line there.** Something new that an older app shows, saves or shares goes into
-`household-on-two-versions.spec.ts`.
+a spec in `e2e/older-app/`.
 
 - **An older app sends back what it was SHOWN.** Where it is shown less than there is (a routine with several
   circuits reads as one round), its save says nothing about the rest: leave that as it is, never read it as
