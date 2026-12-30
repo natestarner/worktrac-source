@@ -17844,6 +17844,27 @@ button.history-group-label--program {
   margin-block: 0 calc(-1 * var(--space-3));
 }
 
+/* Room for two: both are there, and there is nothing to page. With more, the row fades out where it goes on, as
+   Log's does, instead of ending in a cut card. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .player-finish .summary-card-page {
+    flex-basis: calc(50% - 26px);
+  }
+
+  .player-finish .summary-card-page:first-child:nth-last-child(2),
+  .player-finish .summary-card-page:first-child:nth-last-child(2) + .summary-card-page {
+    flex-basis: calc(50% - var(--space-3) / 2);
+  }
+
+  .player-finish .end-sheet-pager:has(.summary-card-page:first-child:nth-last-child(2)) .end-sheet-pager-dots {
+    display: none;
+  }
+
+  .player-finish .end-sheet-pager--more .summary-card-pager {
+    mask-image: linear-gradient(to left, transparent, #000 56px);
+  }
+}
+
 /* "Beat these next time", under a finished workout's card (BeatNextTime.jsx). */
 .end-sheet-card {
   margin-bottom: var(--space-4);

@@ -124,7 +124,8 @@ forEachConnectivityMode<Record<string, never>>('the end-workout sheet names a ne
     // ...and still there after the End, which is the half that needs the capture at the tap.
     const sheet = page.getByRole('dialog', { name: 'Workout done' });
     await expect(sheet.locator('.brand-card__headline')).toHaveText('A new best on Barbell Bench Press.');
-    // The X: a one-person household is asked "Who else trains with you?" in Done's place.
+    await expect(sheet.getByRole('heading', { name: 'Beat this next time' })).toBeVisible();
+    // The X, which closes it without answering "Who else trains with you?".
     await sheet.getByRole('button', { name: 'Close' }).click();
     await expect(sheet).toBeHidden();
   },
@@ -166,15 +167,16 @@ test.describe('The end-workout sheet asks who else trains with you', () => {
     const asking = page.getByRole('dialog', { name: 'End this workout?' });
     await page.getByRole('button', { name: 'End workout' }).click();
     await asking.getByRole('button', { name: 'End workout' }).click();
-    // Nothing left to ask, so the End closes the sheet.
-    await expect(asking).toBeHidden();
-    await expect(sheet).toHaveCount(0);
+    // What to beat next time, and nothing asked.
+    await expect(sheet.getByRole('heading', { name: 'Beat this next time' })).toBeVisible();
     await expect(page.getByText('Who else trains with you?', { exact: true })).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(sheet).toHaveCount(0);
   });
 
   // Someone who trains alone answers once, and is not asked again -- across a reload, because the
   // answer is stored, not held in memory.
-  test('"Just me" closes the sheet and stops the question', async ({ page, request }) => {
+  test('Done closes the sheet and stops the question', async ({ page, request }) => {
     await registerHousehold(page, request, 'Alone');
     const sheet = page.getByRole('dialog', { name: 'Workout done' });
 
@@ -184,7 +186,7 @@ test.describe('The end-workout sheet asks who else trains with you', () => {
     await expect(page.getByText('Set 1')).toBeVisible();
     await page.getByRole('button', { name: 'End workout' }).click();
     await page.getByRole('dialog', { name: 'End this workout?' }).getByRole('button', { name: 'End workout' }).click();
-    await sheet.getByRole('button', { name: 'Just me' }).click();
+    await sheet.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(sheet).toBeHidden();
 
     await page.reload();
@@ -195,10 +197,11 @@ test.describe('The end-workout sheet asks who else trains with you', () => {
     const asking = page.getByRole('dialog', { name: 'End this workout?' });
     await page.getByRole('button', { name: 'End workout' }).click();
     await asking.getByRole('button', { name: 'End workout' }).click();
-    // Nothing left to ask, so the End closes the sheet.
-    await expect(asking).toBeHidden();
-    await expect(sheet).toHaveCount(0);
+    // What to beat next time, and nothing asked.
+    await expect(sheet.getByRole('heading', { name: 'Beat this next time' })).toBeVisible();
     await expect(page.getByText('Who else trains with you?', { exact: true })).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(sheet).toHaveCount(0);
   });
 });
 

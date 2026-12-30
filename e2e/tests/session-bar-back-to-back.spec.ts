@@ -48,7 +48,7 @@ test('the session bar stays up when the next workout starts while the last one i
   await expect(page.getByText('Set 1')).toBeVisible();
   await page.getByRole('button', { name: 'End workout' }).click();
   await page.getByRole('dialog', { name: 'End this workout?' }).getByRole('button', { name: 'End workout' }).click();
-  await done.getByRole('button', { name: 'Just me' }).click();
+  await done.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(done).toBeHidden();
 
   // Straight into the next workout, with the End still in flight.

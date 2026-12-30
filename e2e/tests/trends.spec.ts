@@ -401,7 +401,7 @@ test.describe('Trends analytics', () => {
     // and crucially must NOT inherit Nate's 'Sets' choice as if it were a shared global.
     await personPill(page, 'Sam').click();
     await openTrends(page);
-    await expect(page.getByRole('heading', { name: 'Your first week' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sam’s first week' })).toBeVisible();
 
     // Back to Nate: still on Sets.
     await personPill(page, 'Nate').click();
