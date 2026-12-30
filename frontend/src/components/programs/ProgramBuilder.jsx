@@ -14,7 +14,7 @@ import { useGoBack } from '../../hooks/useGoBack';
 import { holdProgram, usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
-import { builtLengthText, pictureStep, weekTitle } from '../../utils/programWords';
+import { builtLengthText, pictureStep, timesText, weekTitle } from '../../utils/programWords';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
@@ -368,19 +368,22 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
         </Button>
       )}
 
-      <div className="program-builder-times">
-        <div>
-          <strong>Do it all</strong>
-          <span>{weeks === 0 ? 'How many times through.' : builtLengthText(weeks, draft.timesAround)}</span>
+      {/* Nothing to say about doing it again until there is something to do. */}
+      {weeks > 0 && (
+        <div className="program-builder-times">
+          <div>
+            <strong>Do this program</strong>
+            <span>{builtLengthText(weeks, draft.timesAround)}</span>
+          </div>
+          <div className="routine-rounds-stepper" role="group" aria-label="Times through the program">
+            <IconButton icon={IconMinus} label="Fewer times" disabled={draft.timesAround <= 1} onClick={() => onChange((d) => setTimesAround(d, d.timesAround - 1))} />
+            <span className="routine-rounds-value" aria-live="polite">
+              {timesText(draft.timesAround)}
+            </span>
+            <IconButton icon={IconPlus} label="More times" disabled={draft.timesAround >= MAX_TIMES_AROUND} onClick={() => onChange((d) => setTimesAround(d, d.timesAround + 1))} />
+          </div>
         </div>
-        <div className="routine-rounds-stepper" role="group" aria-label="Times through the program">
-          <IconButton icon={IconMinus} label="Fewer times" disabled={draft.timesAround <= 1} onClick={() => onChange((d) => setTimesAround(d, d.timesAround - 1))} />
-          <span className="routine-rounds-value" aria-live="polite">
-            {draft.timesAround}×
-          </span>
-          <IconButton icon={IconPlus} label="More times" disabled={draft.timesAround >= MAX_TIMES_AROUND} onClick={() => onChange((d) => setTimesAround(d, d.timesAround + 1))} />
-        </div>
-      </div>
+      )}
 
       {showNote ? (
         <TextArea
@@ -398,7 +401,7 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
           maxLength={FIELD_LIMITS.programNote}
         />
       ) : (
-        <Button variant="ghost" fullWidth onClick={() => setNoteOpen(true)}>
+        <Button variant="ghost" fullWidth className={weeks === 0 ? 'program-builder-add-week' : undefined} onClick={() => setNoteOpen(true)}>
           <IconPlus size={16} />
           Add a note
         </Button>

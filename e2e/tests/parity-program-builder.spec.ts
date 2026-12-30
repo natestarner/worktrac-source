@@ -66,5 +66,5 @@ async function expectWeeks(page: Page) {
   for (const week of ['Week 1', 'Week 2']) {
     await expect(builder(page).getByRole('group', { name: week }).locator('.routine-step-name')).toHaveText(['Leg Day', 'Push Day']);
   }
-  await expect(builder(page).getByText('2 weeks, 2 times: 4 weeks')).toBeVisible();
+  await expect(builder(page).getByText('4 weeks in all')).toBeVisible();
 }

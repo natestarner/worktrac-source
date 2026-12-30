@@ -65,7 +65,10 @@ afterEach(() => act(() => onlineManager.setOnline(true)));
 it('makes a program: ticks routines into a week, copies the week, and says how long it is', async () => {
   createProgram.mockResolvedValue({ ...PROGRAM, id: 5 });
   open('/app/routines/program/new');
-  fireEvent.click(await screen.findByRole('button', { name: 'Add workouts' }));
+  await screen.findByRole('button', { name: 'Add workouts' });
+  // Nothing to repeat yet.
+  expect(screen.queryByText('Do this program')).not.toBeInTheDocument();
+  fireEvent.click(button('Add workouts'));
   fireEvent.click(await screen.findByRole('button', { name: 'Push' }));
   fireEvent.click(button('Legs'));
   fireEvent.click(button('Add 2'));
@@ -73,8 +76,10 @@ it('makes a program: ticks routines into a week, copies the week, and says how l
 
   fireEvent.click(button('Week 1 options'));
   fireEvent.click(button(/^Duplicate/));
+  expect(screen.getByRole('group', { name: 'Times through the program' })).toHaveTextContent('Once');
   fireEvent.click(button('More times'));
-  expect(screen.getByText('2 weeks, 2 times: 4 weeks')).toBeInTheDocument();
+  expect(screen.getByRole('group', { name: 'Times through the program' })).toHaveTextContent('Twice');
+  expect(screen.getByText('4 weeks in all')).toBeInTheDocument();
 
   fireEvent.click(button('Save program'));
   expect(screen.getByText('Give this program a name.')).toBeInTheDocument();
