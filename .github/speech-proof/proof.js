@@ -715,6 +715,14 @@
 	window.log = log;
 	var t0 = performance.now();
 	var note = (...a) => log.push([Math.round(performance.now() - t0), ...a].join(" "));
+	var Real = window.AudioContext ?? window.webkitAudioContext;
+	if (Real) window.AudioContext = class extends Real {
+		constructor(...a) {
+			super(...a);
+			note("sound made:", this.state);
+			this.addEventListener("statechange", () => note("sound is", this.state, "session", navigator.audioSession?.type));
+		}
+	};
 	var synth = window.speechSynthesis;
 	if (synth) {
 		const real = synth.speak.bind(synth), c = synth.cancel.bind(synth);
@@ -764,6 +772,17 @@
 			primeCues();
 			primeSpeech();
 			later(30, () => speak("Get ready. Next: Push-up"));
+		},
+		cold: () => later(3e3, () => speak("No tap first")),
+		beepsthrough: () => {
+			primeCues();
+			speak("Next: Goblet squat");
+			for (const ms of [
+				300,
+				1300,
+				2300,
+				3300
+			]) later(ms, () => note("beep played:", playCue("tick")));
 		},
 		hush: () => {
 			primeCues();

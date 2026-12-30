@@ -5,27 +5,37 @@ on:
     paths: ['.github/workflows/speech-proof.yml', '.github/speech-proof/**']
 permissions:
   contents: read
+concurrency:
+  group: speech-proof
+  cancel-in-progress: true
 jobs:
   proof:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel, macos-15, macos-15-intel]
+        os: [macos-26-intel, macos-15-intel, macos-26]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - run: sudo safaridriver --enable
-      - name: Safari on the Mac
+      - name: Web view on the Mac
         if: always()
-        timeout-minutes: 6
-        run: node .github/speech-proof/drive.mjs
-      - name: Safari on the iPhone simulator
+        timeout-minutes: 5
+        run: |
+          swiftc -swift-version 5 -o /tmp/proof .github/speech-proof/main.swift && /tmp/proof "$PWD/.github/speech-proof"
+      - name: Web view on the iPhone simulator
         if: always()
-        timeout-minutes: 22
+        timeout-minutes: 20
         run: |
           source frontend/scripts/ios-simulator-lib.sh
-          udid="$(pick iPhone)"; echo "$udid"
-          xcrun simctl boot "$udid" || true; xcrun simctl bootstatus "$udid" -b | tail -1
+          app=/tmp/Proof.app; mkdir -p $app; cp .github/speech-proof/proof.js $app/
+          xcrun --sdk iphonesimulator swiftc -swift-version 5 -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -target "$(uname -m)-apple-ios16.0-simulator" -o $app/Proof .github/speech-proof/main.swift
+          cat > $app/Info.plist <<'P'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>fitness.huddle.proof</string><key>CFBundleExecutable</key><string>Proof</string><key>CFBundleName</key><string>Proof</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleVersion</key><string>1</string><key>CFBundleShortVersionString</key><string>1</string><key>UILaunchScreen</key><dict/><key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict></dict></plist>
+          P
+          codesign -s - $app
+          udid="$(pick iPhone)"; xcrun simctl boot "$udid" || true; xcrun simctl bootstatus "$udid" -b | tail -1
           open -a Simulator --args -CurrentDeviceUDID "$udid" || true
-          node .github/speech-proof/drive.mjs "$udid"
+          xcrun simctl install "$udid" $app
+          xcrun simctl launch --console-pty "$udid" fitness.huddle.proof 2>&1 | grep PROOF
