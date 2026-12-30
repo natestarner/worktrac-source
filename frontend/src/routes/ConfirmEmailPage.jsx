@@ -197,7 +197,7 @@ export default function ConfirmEmailPage() {
 
         <label htmlFor="verification-code" style={labelStyle}>Verification code</label>
         <CodeInput
-          autoFocus
+          autoFocus={window.__x !== 'nofocus'}
           ref={codeInputRef}
           id="verification-code"
           value={code}

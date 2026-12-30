@@ -1,0 +1,54 @@
+appId: com.apple.mobilesafari
+name: blur
+---
+- openLink: http://localhost:4321/register?x=blur
+- extendedWaitUntil:
+    visible: 'Create your account'
+    timeout: 90000
+- takeScreenshot: out/blur-1-page
+- tapOn: 'e.g. Alex'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: out/blur-2-name
+- inputText: 'Nate'
+- tapOn: 'you@example.com'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: out/blur-3-email
+- inputText: 'nate@example.com'
+- tapOn: 'At least 8 characters'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: out/blur-4-password
+- inputText: 'a-long-password'
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: 'Check your email'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: out/blur-5-code
+- pressKey: Home
+- waitForAnimationToEnd:
+    timeout: 3000
+- launchApp:
+    stopApp: false
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: out/blur-6-back
+- tapOn:
+    text: 'Verification code'
+    index: 1
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: out/blur-7-tap-once
+- tapOn:
+    text: 'Verification code'
+    index: 1
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: out/blur-8-tap-twice
+- tapOn: 'Paste'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: out/blur-9-pasted

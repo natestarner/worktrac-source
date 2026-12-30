@@ -49,13 +49,34 @@ export function keepPillLit(holder, card) {
 // The raised pill in the person bar, and never one standing in a picture.
 export const pillInBar = () => document.querySelector('.person-pill-scroll > .person-pill--on[data-person]');
 
+// Signing up from a field low on the page leaves a phone's page scrolled, its keyboard up. Both go while the account is
+// asked for, so the change to the code page starts from the top of a page that stands still. Resolves once it does.
+export function glideToTop() {
+  if (window.__x === 'old') return Promise.resolve();
+  if (window.__x !== 'keep') document.activeElement?.blur?.();
+  const seen = () => [window.scrollY, window.visualViewport?.height].join();
+  const settledBy = performance.now() + 1200;
+  return new Promise((done) => {
+    let [was, stillFor] = ['', 0];
+    const look = () => {
+      const now = seen();
+      stillFor = now === was ? stillFor + 1 : 0;
+      was = now;
+      // Safari drops a scroll asked for while its keyboard is closing, so it is asked again.
+      if (window.scrollY > 0 && stillFor % 8 === 0) window.scrollTo({ top: 0, behavior: canMove() ? 'smooth' : 'instant' });
+      if ((window.scrollY <= 0 && stillFor >= 4) || performance.now() > settledBy) done();
+      else requestAnimationFrame(look);
+    };
+    look();
+  });
+}
+
 // From one sign-up page to the next, or `back`: the pill stays just where it is while the page changes under it (Nate,
-// 2026-12-30: "could be smoother"). The page left behind dissolves into the one that has come, the sheet goes to its
-// new height, and what is written on it moves a little the way the person is going.
+// 2026-12-30: "could be smoother"). The page left behind dissolves into the one that has come, and what is
+// written on it moves a little the way the person is going.
 //
-// Called just before the page navigates. Both pages fit over the keyboard, so it can close, open or stay without moving
-// either. Where Safari has slid its view all the same (a small phone), the picture of the old page would have to chase
-// it, a frame late: it goes at once instead, and only the new page's own words move.
+// Called just before the page navigates, on a page that stands at its top with the keyboard gone (glideToTop). Nothing
+// here follows the keyboard or Safari's view: a script that did was a frame late (YouPill.jsx).
 const TURN = { d: 420, ease: OUT };
 const ASIDE = 28;
 
@@ -64,8 +85,7 @@ export function turnSignUpPage({ back = false } = {}) {
   const pill = page?.querySelector('[data-you-pill]');
   if (!pill || !canMove()) return;
   settle();
-  const slid = () => (window.visualViewport?.offsetTop ?? 0) > 1;
-  const [from, sheetFrom] = [pill.getBoundingClientRect(), page.querySelector('.auth-sheet').getBoundingClientRect().top];
+  const from = pill.getBoundingClientRect();
   const scale = from.height / pill.offsetHeight;
   const layer = pictureOf(page, pill, from);
   layer.classList.add('you-turn');
@@ -73,7 +93,6 @@ export function turnSignUpPage({ back = false } = {}) {
   const until = performance.now() + 1000;
   let settled = 0;
   const look = () => {
-    if (slid()) layer.style.display = 'none';
     const next = document.querySelector('.auth-page');
     const come = next !== page && next?.querySelector('[data-you-pill]');
     // Two frames more, for the page to be scrolled to its top and its pill to take its size.
@@ -90,32 +109,18 @@ export function turnSignUpPage({ back = false } = {}) {
         layer.remove();
       });
 
-      // The pill goes to where the new one stands: where it was, unless the form had been scrolled.
+      // The pill goes to where the new one stands: where it was, unless the page hadn't got to its top.
       const copy = layer.querySelector(':scope > .you-flight-pill');
       const goal = to.getBoundingClientRect();
-      if (!slid()) to.style.visibility = 'hidden';
+      to.style.visibility = 'hidden';
       play.tween(0, TURN.d, (p) => {
-        if (slid()) {
-          layer.style.display = 'none';
-          to.style.visibility = '';
-        }
         copy.style.transform = `translate(${(goal.left - from.left) * p}px,${(goal.top - from.top) * p}px) scale(${scale * (1 + (goal.height / from.height - 1) * p)})`;
       }, easeOut);
 
       const side = back ? -ASIDE : ASIDE;
       const old = layer.querySelector('.you-flight-page');
       const oldSheet = old.querySelector('.auth-sheet');
-      // Only where its edge was in sight: a form scrolled up under the head has none to move.
-      const [edge, edgeNow, head] = [sheetFrom, sheet.getBoundingClientRect().top, old.querySelector('.you').offsetHeight];
-      const rise = getComputedStyle(sheet).getPropertyValue('--sheet').trim() === 'drops' && edge > head - 2 ? edge - edgeNow : 0;
-      if (rise < 0) {
-        // On its way down it still reaches the bottom of the screen.
-        sheet.style.boxShadow = `0 ${-rise}px 0 var(--color-surface)`;
-        play.undo(() => { sheet.style.boxShadow = ''; });
-      }
       play.move(old, [{ opacity: 1 }, { opacity: 0 }], { d: 240, ease: 'ease-in-out', fill: 'both' });
-      play.move(oldSheet, [{ transform: 'none' }, { transform: `translateY(${-rise}px)` }], { ...TURN, fill: 'both' });
-      play.move(sheet, [{ transform: `translateY(${rise}px)` }, { transform: 'none' }], TURN);
       for (const part of oldSheet.children) play.move(part, [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-side / 2}px)`, opacity: 0 }], { d: 130, ease: 'ease-in', fill: 'both' });
       for (const part of sheet.children) play.from(part, { opacity: 0, transform: `translateX(${side}px)` }, { at: 110, d: 310 });
     });
