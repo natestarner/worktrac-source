@@ -467,10 +467,16 @@ export default function AppShell() {
           its header comment), and gating here is what keeps them alive for only the life of an
           actual tour instead of becoming a permanent observer History/PRs/Trends never asked
           for. */}
-      {showWelcome && <WelcomeModal onAccept={handleAcceptWelcome} onDismiss={handleDismissWelcome} />}
+      {showWelcome && <WelcomeModal name={ownName(people, selfPersonId)} onAccept={handleAcceptWelcome} onDismiss={handleDismissWelcome} />}
       {tour && <ProductTour />}
     </div>
   );
+}
+
+// Who just registered: the login's own person, else the household's first.
+function ownName(people, selfPersonId) {
+  const self = selfPersonId == null ? null : people.find((p) => String(p.id) === String(selfPersonId));
+  return (self ?? people.find((p) => p.isPrimary) ?? people[0])?.name?.trim();
 }
 
 // Publishes the sticky chrome's real height on the root element as --app-chrome-height, which

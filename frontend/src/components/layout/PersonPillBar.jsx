@@ -10,6 +10,7 @@ import AddPersonModal from '../shared/AddPersonModal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import { TOUR_ANCHORS } from '../onboarding/tourSteps';
 import UserMenu from './UserMenu';
+import { usePillGlide } from './usePillGlide';
 import PersonCircle from '../shared/PersonCircle';
 
 // The pill itself, with no data of its own: the person bar's pill (below) and the routine review's
@@ -33,6 +34,7 @@ export function PersonPillButton({ personId, name, active, onClick, ring = null,
       type="button"
       onClick={onClick}
       aria-pressed={active}
+      data-person={personId}
       title={name}
       className={`person-pill pressable${active ? ' person-pill--on' : ''}${className ? ` ${className}` : ''}`}
       {...rest}
@@ -143,6 +145,7 @@ export default function PersonPillBar({ withAccount = false }) {
     window.addEventListener('resize', showSelected);
     return () => window.removeEventListener('resize', showSelected);
   }, [pillRowRef, activePersonId, people.length]);
+  usePillGlide(pillRowRef, activePersonId);
 
   return (
     <>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -86,9 +86,12 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 // "My routines | Explore" (Duet loop 5, N7) switches between the person's list and Huddle's gallery.
 // It shows only while the gallery has a routine; someone with no routines of their own opens on
 // Explore, anyone with one on My routines. A list never held on this device (unavailable) is not "no
-// routines": it opens on My routines, which says it needs a connection.
+// routines": it opens on My routines, which says it needs a connection. The view somebody picks is kept with this
+// page's place in the browser's history, so a refresh, and Back from a card, come to the same one (Nate,
+// 2026-12-29); tapping the Routines tab opens on the landing again.
 export default function RoutinesTab() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { activePersonId, clearRoutineDraft, routineSort, setRoutineSort } = useAppState();
   // Start routine, and "Who's doing this?" for a family routine (phase 2b).
   const { startRoutine: handleStart, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
@@ -105,8 +108,19 @@ export default function RoutinesTab() {
   const { openMenu, sheets } = useRoutineMenu({ openBuilder, exerciseById, from: 'routines', onDeleted: () => newRoutineRef.current?.focus() });
   const [sortOpen, setSortOpen] = useState(false);
   const [query, setQuery] = useState('');
-  // 'mine' | 'explore': the person's choice, or the landing decided below; null = not decided yet.
+  // 'mine' | 'explore'. `picked` is the choice of the person on screen, never of whoever was before them; `view`
+  // is the landing decided below, null until it is.
+  const { routinesView } = location.state ?? {};
+  const picked = routinesView?.personId === activePersonId ? routinesView.view : null;
   const [view, setView] = useState(null);
+  function pickView(next) {
+    // Where the other view was scrolled to is not this one's place.
+    const { listScrollY: _, ...rest } = location.state ?? {};
+    navigate(`${location.pathname}${location.search}`, {
+      replace: true,
+      state: { ...rest, routinesView: { personId: activePersonId, view: next } },
+    });
+  }
   const gallery = useGallery();
   // Under 375px "Search 15 routines" no longer fits beside the two buttons, and a hint cut to "Search
   // 15 rou" reads as broken; the plain word does (Duet loop 4 round 2).
@@ -147,7 +161,9 @@ export default function RoutinesTab() {
   const rows = reordering ? draftOrder : routines;
   const shown = filterRoutines(sortRoutines(routines, routineSort), { query, familyWord, exerciseOf: (id) => exerciseById.get(id) });
   const filtering = query.trim() !== '';
-  const hasExplore = gallery.routines.length > 0 || gallery.programs?.length > 0;
+  // Refreshed on Explore, it is there from the first frame, before the gallery is read back.
+  const exploreArriving = picked === 'explore' && gallery.arriving === true;
+  const hasExplore = gallery.routines.length > 0 || gallery.programs?.length > 0 || exploreArriving;
   const noneOfTheirOwn = !loading && !unavailable && routines.length === 0;
   const showsPrograms = programs.length > 0 && !reordering && !filtering;
   // The landing (N7): someone with none of their own opens on Explore. A routine waiting in the
@@ -169,11 +185,11 @@ export default function RoutinesTab() {
   // person on Explore, where the step pointed at nothing). It doesn't hold the view: Explore is
   // still where they land once the tour is done.
   const touringNewRoutine = TOUR_STEPS[tour?.stepIndex]?.anchor === TOUR_ANCHORS.NEW_ROUTINE;
-  const showing = !hasExplore || reordering || touringNewRoutine ? 'mine' : (view ?? landing);
+  const showing = !hasExplore || reordering || touringNewRoutine ? 'mine' : (picked ?? view ?? landing);
   const unsavedTitle = unsavedName ?? 'New routine';
 
   // Back from a routine's page comes back to the same place in the list.
-  useRestoreListScroll(!loading && routines.length > 0);
+  useRestoreListScroll(showing === 'explore' ? !exploreArriving : !loading && routines.length > 0);
 
   // The draft describes THIS person's routines, so switching people has to abandon it rather
   // than carry one person's arrangement onto another's list. RoutinesTab is not remounted on a
@@ -307,7 +323,7 @@ export default function RoutinesTab() {
           fill
           className="routines-view-switch"
           value={showing}
-          onChange={setView}
+          onChange={pickView}
           options={[
             { label: 'My routines', value: 'mine' },
             { label: 'Explore', value: 'explore' },
@@ -350,7 +366,13 @@ export default function RoutinesTab() {
       )}
 
       {/* Explore (Duet loop 2, A): Huddle's own routines, the switch's second view (N7). */}
-      {!mine && <ExploreSection owned={routines} ownedPrograms={programs} />}
+      {!mine && (
+        <ExploreSection
+          owned={routines}
+          ownedPrograms={programs}
+          keep={{ routinesView: { personId: activePersonId, view: 'explore' } }}
+        />
+      )}
 
       {mine && showsPrograms && (
         <>

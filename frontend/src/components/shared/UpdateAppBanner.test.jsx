@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import UpdateAppBanner, { isBelowMinimum } from './UpdateAppBanner';
 import { useAuth } from '../../context/AuthContext';
@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 
 beforeEach(() => {
+  localStorage.clear();
   useAuth.mockReset();
 });
 
@@ -26,14 +27,39 @@ describe('isBelowMinimum', () => {
 });
 
 describe('UpdateAppBanner', () => {
-  it('says the app is out of date, and that nothing logged is lost', () => {
+  it('says a new version is ready', () => {
     useAuth.mockReturnValue({ client: { minSupportedNativeBuild: 57, appStoreUrl: '' } });
     render(<UpdateAppBanner build={40} />);
 
-    expect(screen.getByRole('status')).toHaveTextContent(/out of date/);
-    expect(screen.getByRole('status')).toHaveTextContent(/Nothing you’ve logged is lost/);
+    expect(screen.getByRole('status')).toHaveTextContent('A new version is ready');
     // No listing yet -> explain without a dead link.
     expect(screen.queryByRole('link', { name: 'Update' })).not.toBeInTheDocument();
+  });
+
+  it('stays closed on the next open, and comes back only for a later minimum', () => {
+    useAuth.mockReturnValue({ client: { minSupportedNativeBuild: 57, appStoreUrl: '' } });
+    const first = render(<UpdateAppBanner build={40} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide this message' }));
+    expect(first.container).toBeEmptyDOMElement();
+    first.unmount();
+
+    const { container, rerender } = render(<UpdateAppBanner build={40} />);
+    expect(container).toBeEmptyDOMElement();
+
+    useAuth.mockReturnValue({ client: { minSupportedNativeBuild: 60, appStoreUrl: '' } });
+    rerender(<UpdateAppBanner build={40} />);
+    expect(screen.getByRole('status')).toHaveTextContent('A new version is ready');
+  });
+
+  it('closes even where the device keeps nothing', () => {
+    const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    useAuth.mockReturnValue({ client: { minSupportedNativeBuild: 57, appStoreUrl: '' } });
+    const { container } = render(<UpdateAppBanner build={40} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Hide this message' }));
+    expect(container).toBeEmptyDOMElement();
+    blocked.mockRestore();
   });
 
   it('links to the store once the server knows where the listing is', () => {

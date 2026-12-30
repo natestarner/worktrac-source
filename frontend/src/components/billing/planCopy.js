@@ -136,8 +136,12 @@ export const PRO_BANDS = [
  * the handbook both want. FREE's is empty because everything Free gets is ungated -- the same
  * reason BillingPlan.FREE.features() is empty.
  *
- * `welcome` is the line under "Welcome to Huddle X" the instant a checkout completes, and it names
- * what THAT tier just unlocked. It lives here rather than in the celebration component because a
+ * `opened` is what the screen after a checkout shows (PlusCelebration): everything the tier opens, in a few
+ * words each, so nothing somebody just paid for goes unsaid (Nate, 2026-12-30: "I want them to feel like it
+ * was worth it"). `opens` names the PlanFeatures behind each, and PlusCelebration.test.jsx holds the whole
+ * list against planFeatures.js: a feature added to a plan fails there until it is said here. Only what the
+ * plan really turns on: copying a routine to somebody is free on every plan, and programs of several weeks
+ * aren't released. It lives here rather than in that component because a
  * trainer who has just paid for private clients and a roster being congratulated on unlocking
  * import is the same bug as the badge naming the wrong tier -- one map, or three surfaces free to
  * disagree. FREE has none: nobody celebrates arriving at Free.
@@ -150,7 +154,7 @@ export const PLANS = {
     blurb: 'Log workouts and add family members on a shared device. View the last 90 days of progress.',
     benefits: [],
     bands: null,
-    welcome: null,
+    opened: null,
   },
   PLUS: {
     id: 'PLUS',
@@ -159,8 +163,24 @@ export const PLANS = {
     blurb: 'Unlock complete workout history and give every family member their own login.',
     benefits: PLUS_BENEFITS,
     bands: null,
-    // Above the benefit list PlusCelebration draws, so it names none of them itself.
-    welcome: 'Thanks for keeping Huddle going. Here’s what’s unlocked:',
+    opened: {
+      tiles: [
+        { id: 'history', label: 'Full history', opens: ['FULL_HISTORY'] },
+        { id: 'records', label: 'All-time PRs', opens: ['FULL_HISTORY'] },
+        { id: 'logins', label: 'Personal logins', opens: ['MEMBER_LOGINS'] },
+        { id: 'trusted', label: 'Trusted logins', opens: ['MANAGER_ROLE'] },
+        {
+          id: 'ai',
+          label: 'Ask your AI',
+          // The picture shows their logos; this says it to a screen reader.
+          spoken: 'With Claude, ChatGPT or Grok',
+          opens: ['AI_CONNECTIONS', 'AI_HOUSEHOLD_SHARING'],
+        },
+        { id: 'import', label: 'Import workouts', opens: ['DATA_IMPORT'] },
+      ],
+      forWhom: 'For everyone in your household.',
+      forOne: 'For you, and anyone you add.',
+    },
   },
   PRO: {
     id: 'PRO',
@@ -171,7 +191,21 @@ export const PLANS = {
     // The whole list a Pro practice has (BillingTab's "What Pro includes"); see PRO_INCLUDED.
     included: PRO_INCLUDED,
     bands: PRO_BANDS,
-    welcome: 'Here’s what Pro adds for you and your clients:',
+    opened: {
+      tiles: [
+        { id: 'private', label: 'Client privacy', opens: ['PRIVATE_MEMBERS'] },
+        { id: 'client', label: 'Client logins', opens: ['MEMBER_LOGINS'] },
+        { id: 'roster', label: 'Client roster', opens: ['ROSTER'] },
+        { id: 'checkins', label: 'Client check-ins', opens: ['CHECK_INS'] },
+        { id: 'reminders', label: 'Client reminders', opens: ['CLIENT_REMINDERS'] },
+        { id: 'assistants', label: 'Assistants', opens: ['MANAGER_ROLE'] },
+      ],
+      // What Plus opens for a trainer too, in the one line under the headline: somebody coming from Free bought it as well.
+      also: {
+        text: 'Plus full history, imports, and AI for you.',
+        opens: ['FULL_HISTORY', 'DATA_IMPORT', 'AI_CONNECTIONS'],
+      },
+    },
   },
 };
 

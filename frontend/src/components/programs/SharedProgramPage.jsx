@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-
 import { useQueryClient } from '@tanstack/react-query';
 import { startProgram } from '../../api/programs';
 import { addSharedProgram } from '../../api/shared';
+import { leaveCover } from '../routines/addedMotion';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
@@ -269,6 +270,7 @@ function useAddProgram(code) {
       else if (started && !stayed) showToast(`Started ${copy.name}`);
       if (!stayed) return;
       const path = programPath(copy.id);
+      leaveCover();
       if (personId !== activePersonId) {
         // Started for somebody else: over to them, as adding a routine does (SharedRoutinePage's AddBar).
         setHandingOffTo(people.find((p) => p.id === personId)?.name);

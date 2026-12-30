@@ -112,7 +112,7 @@ test.describe('billing', () => {
     // rather than via a client-side search-param update.
     await page.goto('/app/billing?checkout=cs_test_fake_session_id');
 
-    await expect(page.getByText('Welcome to Huddle Plus')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Welcome to Huddle Plus' })).toBeVisible();
   });
 
   // The gates, from the outside. Both halves matter: the Plus feature is withheld, and the thing
