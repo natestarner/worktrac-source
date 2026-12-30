@@ -1,4 +1,5 @@
 import ExerciseThumb from '../shared/ExerciseThumb';
+import Skeleton from '../shared/Skeleton';
 import { hasExercisePicture } from '../../utils/exerciseImage';
 import { routineFacts } from '../../utils/routineCard';
 import { routineTags } from '../../utils/workoutType';
@@ -83,6 +84,13 @@ export function ProgramExploreCard({ opened, ...card }) {
       {...card}
     />
   );
+}
+
+// As tall as a card with a cover photo, so what is beneath stays where it is when the cards arrive.
+const WAITING_CARD = { flex: '0 0 min(250px, 78%)', aspectRatio: '16 / 9', boxSizing: 'content-box', paddingBottom: 117 };
+
+export function WaitingCards() {
+  return [0, 1].map((i) => <Skeleton key={i} height="auto" radius="var(--radius-xl)" style={WAITING_CARD} />);
 }
 
 export function drawnFirst(exercises, limit) {

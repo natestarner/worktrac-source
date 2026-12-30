@@ -151,7 +151,10 @@ export default function BillingTab() {
   // The entitlement answer, in preference order: the snapshot (always present, works offline),
   // then the query. Never `false` merely because a request has not come back yet -- that would be
   // the "unreachable server downgrades you" failure the contract forbids.
-  const isPlus = isPaidPlan(plan) || isPaidPlan(subscription?.plan);
+  // The server has just confirmed `celebratedPlan`, so while /me catches up the page under "It's all open" is already
+  // the paid one: Done must never lift away to "Free" and an offer to upgrade.
+  const paidPlan = [plan, subscription?.plan, celebratedPlan].find(isPaidPlan);
+  const isPlus = paidPlan != null;
 
   // Stripe returns the browser to /app/billing?checkout=cs_... The backend reads that session
   // directly and applies it, so the upgrade is visible immediately rather than waiting on a
@@ -491,7 +494,7 @@ export default function BillingTab() {
         </>
       ) : isPlus ? (
         <PaidSummary
-          plan={isPaidPlan(plan) ? plan : subscription?.plan}
+          plan={paidPlan}
           vocab={accountVocab(account?.vocab)}
           subscription={subscription}
           pending={pending}

@@ -71,6 +71,7 @@ describe('ExploreSection', () => {
     expect(image).toHaveAttribute('src', '/s.jpg');
     expect(withPhoto.querySelector('.explore-card-pictures')).toBeNull();
     fireEvent.error(image);
+    fireEvent.error(withPhoto.querySelector('.cover-picture img')); // asked for twice (CoverPicture.test.jsx)
     expect(withPhoto.querySelector('.cover-picture')).toBeNull();
     expect(withPhoto.querySelector('.explore-card-pictures')).not.toBeNull();
   });

@@ -243,14 +243,18 @@ export async function waitForOutboxDrain(page: Page, timeout = 15000) {
     // changes waiting to sync" as an example and Contact Us lists "Changes waiting to sync" in its
     // diagnostics, so a page-wide match on a spec that ends on either screen waited on prose that
     // never hides (the onboarding tour's hard-offline mode, ~1 run in 6).
-    await expect(anyChangesWaiting(page)).toBeHidden({ timeout });
-    await expect(savingRow(page)).toBeHidden({ timeout });
-    await expect
-      .poll(() => Math.min(api.quietForMs(), Date.now() - startedAt), {
-        timeout,
-        message: 'API traffic never went quiet -- a durable write is probably still in flight',
-      })
-      .toBeGreaterThanOrEqual(API_QUIET_MS);
+    // Looked at again once quiet: the banner says nothing about a first write on its first try, and one that
+    // fails is quiet while it waits to retry. Only then is it, and everything behind it, counted.
+    do {
+      await expect(anyChangesWaiting(page)).toBeHidden({ timeout });
+      await expect(savingRow(page)).toBeHidden({ timeout });
+      await expect
+        .poll(() => Math.min(api.quietForMs(), Date.now() - startedAt), {
+          timeout,
+          message: 'API traffic never went quiet -- a durable write is probably still in flight',
+        })
+        .toBeGreaterThanOrEqual(API_QUIET_MS);
+    } while (await anyChangesWaiting(page).isVisible());
   } finally {
     if (!writesOf.has(page)) api.stop();
   }

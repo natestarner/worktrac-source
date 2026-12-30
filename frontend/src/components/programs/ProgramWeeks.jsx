@@ -1,3 +1,4 @@
+import { useArrival } from '../../hooks/useArrival';
 import { DONE, SKIPPED } from '../../utils/programPlan';
 import { isWeekDone, pictureStep, slotName, weekLine, weekTitle } from '../../utils/programWords';
 import { routineFacts } from '../../utils/routineCard';
@@ -5,6 +6,7 @@ import Card from '../shared/Card';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import SectionLabel from '../shared/SectionLabel';
 import { IconCheck, IconChevronRight, IconPlay } from '../shared/icons';
+import { TICK_PACE, tickOff } from './tickMotion';
 
 // One week of a program open, its workouts (SlotRow) as `children`, and the others one tap away. `aside`: what is
 // left of it, for somebody doing it. `between`: what comes after that week and before the others.
@@ -40,9 +42,11 @@ export default function ProgramWeeks({ plan, week, onWeek, aside, between = null
   );
 }
 
-function StateMark({ state, isNext = false }) {
+// `ticks`: the key of the entry that did it, when its tick is still to be shown (tickMotion.js).
+function StateMark({ state, isNext = false, ticks = null }) {
+  const ref = useArrival((play, mark) => tickOff(play, mark, ticks), { slower: TICK_PACE, on: ticks != null });
   return (
-    <span className={`program-mark${state === DONE ? ' program-mark--done' : ''}${isNext ? ' program-mark--next' : ''}`} aria-hidden="true">
+    <span ref={ref} className={`program-mark${state === DONE ? ' program-mark--done' : ''}${isNext ? ' program-mark--next' : ''}`} aria-hidden="true">
       {state === DONE && <IconCheck size={14} />}
       {state === SKIPPED && <span className="program-mark-skipped" />}
     </span>
@@ -51,11 +55,11 @@ function StateMark({ state, isNext = false }) {
 
 // `isNext` null: a program nobody here is doing, so there is nothing to mark.
 // The name is the row's button, stretched over it (RoutineCard's way), so Start keeps its own taps.
-export function SlotRow({ slot, routine, exerciseById, isNext = null, text = null, onOpen, onStart = null }) {
+export function SlotRow({ slot, routine, exerciseById, isNext = null, justDone = false, text = null, onOpen, onStart = null }) {
   const step = pictureStep(routine);
   return (
     <div className="program-row">
-      {isNext !== null && <StateMark state={slot.state} isNext={isNext} />}
+      {isNext !== null && <StateMark state={slot.state} isNext={isNext} ticks={justDone ? slot.entry.key : null} />}
       <ExerciseThumb exercise={step ? (exerciseById.get(step.exerciseId) ?? { name: step.exerciseName }) : null} />
       <span className="program-row-text">
         <button type="button" className="program-row-open" onClick={onOpen}>{slotName(slot)}</button>

@@ -130,6 +130,36 @@ describe('your climb', () => {
 
   it('is left out, with the card kept, when History can’t be read', () => {
     const out = withGains(rows(), { set: lift(185, 5), unit: 'lb', history: 'nonsense', exerciseId: 7, current: { sets: [] }, priors: {} });
-    expect(out).toEqual({ prs: rows(), climb: null });
+    expect(out).toEqual({ prs: rows(), climb: null, arrival: null });
+  });
+});
+
+// What the card's arrival is drawn from (components/shared/prMotions.js).
+describe('how the card is told to arrive', () => {
+  const arrivalOf = ({ type = 'est1rm', set, sets = [set], prior, h = [], ...rest }) =>
+    withGains([{ type, valueText: '', caption: '' }], {
+      set, unit: 'lb', volumeKind: 'load', priors: { best: prior, heaviestLb: prior?.weight }, history: h, exerciseId: 7,
+      current: { sets, startedAt: '2026-06-01T10:00:00Z', past: false, sessionId: null }, ...rest,
+    }).arrival;
+
+  it('gives the old best and the new one, and how long the old one stood', () => {
+    const h = history(['2026-03-03T10:00:00Z', lift(155, 5)], ['2026-05-02T10:00:00Z', lift(150, 5)]);
+    expect(arrivalOf({ type: 'heaviest', set: lift(185, 5), prior: lift(155, 5), h })).toMatchObject({ kind: 'weight', was: 155, to: 185, days: 90, lowerIsBetter: false });
+  });
+
+  it('knows a best from earlier in this workout has stood no time, and one it can’t date has no age', () => {
+    const h = history(['2026-01-01T10:00:00Z', lift(155, 5)]);
+    expect(arrivalOf({ set: lift(190, 5), sets: [lift(185, 5), lift(190, 5)], prior: lift(185, 5), h }).days).toBe(0);
+    expect(arrivalOf({ set: lift(190, 5), prior: lift(185, 5) }).days).toBeNull();
+  });
+
+  it('has no old best when the two are different kinds of number', () => {
+    expect(arrivalOf({ set: lift(10, 5), prior: lift(0, 12) }).was).toBeNull();
+    expect(arrivalOf({ set: lift(180, 8), prior: null }).was).toBeNull();
+  });
+
+  it('carries a volume’s running total, set by set', () => {
+    const sets = [lift(100, 5), lift(100, 5), lift(100, 6)];
+    expect(arrivalOf({ type: 'sessionVolume', set: sets[2], sets, volumeAfter: 1600, priors: { volume: 1500 } }).totals).toEqual([500, 1000, 1600]);
   });
 });

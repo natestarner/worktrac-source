@@ -1290,6 +1290,9 @@ Plan: the "Loop 2" section of Duet's Claude Doc (B86xf6ABJsbj69rEHeaLwh). Notes:
   The WebP reader is named in code, not found by `ImageIO.read`: from the packaged jar ImageIO never
   finds it, so lower's first pictures fell back to the Huddle logo while every local check passed.
   iMessage shows only a card's title, site and picture; the description line is for other apps.
+- **The view picked on Routines (My routines or Explore) is in the history entry's state** (`RoutinesTab.jsx`'s
+  `routinesView`, with whose choice it was), so a refresh and Back from a card come to it, and tapping the tab, a new
+  entry, opens on the landing. Not a saved preference: somebody who looked at Explore last week opens on their own.
 - **Explore is the Huddle login's own routines that the admin switched on** (`routine_gallery`,
   `creators`). The login is one setting per environment, on the creators row (`creators.login_user_id`,
   set on the admin Explore page): no default, unset means Explore is hidden. A routine shows only
@@ -1326,5 +1329,11 @@ https://claude.ai/artifact/Dr8TR9o4TLCf5SkWdmcm78.
 - **Copies** hold the photo in a gallery row of their own with `shown = 0`, which Explore never reads. Add and "Update
   my copy" set it; "Keep mine" leaves it; the creator deleting, stopping or removing takes it from nobody. Only the
   creator's own routine gives its photo out by link: a copy shared on shows drawings.
+- **All of a photo or none of it** (`CoverPicture.jsx`; Nate, Dec 29: "one of the images won't load fully"). On one bar
+  of signal a download can stop partway without an error, and the browser leaves the strip it has. With the service
+  worker in front, a refresh was handed the same stuck download, so it stayed cut off (reproduced in Chromium with a
+  photo server that freezes). So a photo is invisible until its `load`, and one that is slow or fails is asked for once
+  more as `?again`: another address can't be joined to the stuck one. The first is kept, so a slow photo never starts
+  over. The worker's cache ignores what follows the `?`.
 - **Older apps** ignore the new fields. When only the photo changed, they open an update that lists nothing and can
   still take it.

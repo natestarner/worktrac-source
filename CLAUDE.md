@@ -176,6 +176,7 @@ a rule section you can't find in the rule means that file too.
 | History sync (fingerprinted months, the rowversion fingerprint) | `backend-history.md`, `frontend-cache.md` | `history-sync.md` |
 | Brand standard (look, patterns, words, photos; what Nate has decided) | `brand.md` | `docs/brand/standard.md` |
 | Design system (tokens, primitives, contrast, motion) | `frontend-styling.md` | `design-system.md` |
+| How the app moves at key moments (PRs, finishing, adding) | `frontend-styling.md` | `motion.md` |
 | Offline mode & the durable outbox | `offline-internals.md` | `offline-mode.md`, `offline-reference.md` |
 | Log screen, records, picker, timed player | `log-screen.md`, `log-entry.md`, `log-records.md`, `exercise-picker.md`, `timed-player.md` | `log-screen.md` |
 | Trends & stats (bodyweight lifts, ranges, chart rules) | `trends.md` | `trends.md`, `trends-reference.md` |

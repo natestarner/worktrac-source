@@ -1,6 +1,7 @@
-import { expect, Page, test } from '@playwright/test';
+import { expect, Page, Request, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { backToPicker, dismissPrCelebration, intoNextWorkout, pickExercise, prCelebration, setStepperPair } from './support/exercises';
+import { API_ONLY } from './support/faults';
 import { forEachConnectivityMode } from './support/parity';
 import { addPerson } from './support/people';
 import { openLogPastWorkout, pickWorkoutDay } from './support/history';
@@ -18,14 +19,28 @@ import { openLogPastWorkout, pickWorkoutDay } from './support/history';
 
 const BENCH = 'Barbell Bench Press';
 const NEW_PR = 'New PR!';
+const QUIET_MS = 400;
 
-// The summary request for the exercise about to be opened. Quiet needs its answer, and a spec that taps "Log set"
-// before then gets "New PR!" -- correct, but not what these tests are about. A real person takes longer than a
-// round trip to set the weight.
+// Opens the exercise and waits until every answer is in: its summary, and the person's History. Quiet needs both,
+// and a set logged before them gets "New PR!", or no card for a first set -- correct, but not what these tests are
+// about. A real person takes longer than a round trip to set the weight. Not one request by its address: the last
+// exercise's summary, read again after its set, looks the same (it was taken for this one's on a slow server).
+const reading = new WeakMap<Page, { open: Set<Request>; last: number }>();
+
+test.beforeEach(({ page }) => {
+  const state = { open: new Set<Request>(), last: Date.now() };
+  reading.set(page, state);
+  const done = (r: Request) => state.open.delete(r) && (state.last = Date.now());
+  page.on('request', (r) => API_ONLY.test(r.url()) && state.open.add(r));
+  page.on('requestfinished', done);
+  page.on('requestfailed', done);
+});
+
 async function openOnceAnswered(page: Page, exercise: string) {
-  const answered = page.waitForResponse((r) => /\/exercises\/[^/]+\/summary/.test(r.url()) && r.ok());
+  const state = reading.get(page)!;
   await pickExercise(page, exercise);
-  await answered;
+  await page.waitForTimeout(QUIET_MS); // its own requests have started
+  await expect.poll(() => state.open.size === 0 && Date.now() - state.last >= QUIET_MS, { timeout: 30_000 }).toBe(true);
 }
 
 async function logAt(page: Page, weight: number, reps: number) {

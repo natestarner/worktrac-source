@@ -18,6 +18,8 @@ const TEMP_PREFIX = 'optimistic-';
 
 const idbAvailable = typeof indexedDB !== 'undefined';
 let memory = new Map();
+// The other way round, for drawing: which temp id a saved set began as.
+let began = new Map();
 
 export function isTempSetId(id) {
   return typeof id === 'string' && id.startsWith(TEMP_PREFIX);
@@ -30,8 +32,15 @@ export function resolveSetId(id) {
   return id;
 }
 
+// What a set's row is keyed by on screen, for its whole life. The server's own list knows nothing of the temp id, so
+// keyed by what the row carries it was thrown away and drawn anew when that list came back, a moment after the tap.
+export function setRowKey(set) {
+  return set.tempId ?? began.get(String(set.id)) ?? set.id;
+}
+
 export function setSetIdMapping(tempId, realId) {
   memory.set(tempId, realId);
+  began.set(String(realId), tempId);
   if (idbAvailable) set(IDMAP_KEY, Object.fromEntries(memory)).catch(() => {});
 }
 
@@ -40,7 +49,9 @@ export async function loadSetIdMap() {
   if (!idbAvailable) return;
   try {
     const stored = await get(IDMAP_KEY);
-    if (stored) memory = new Map(Object.entries(stored));
+    if (!stored) return;
+    memory = new Map(Object.entries(stored));
+    began = new Map([...memory].map(([tempId, realId]) => [String(realId), tempId]));
   } catch {
     // best-effort
   }
@@ -48,6 +59,7 @@ export async function loadSetIdMap() {
 
 export function clearSetIdMap() {
   memory = new Map();
+  began = new Map();
   if (idbAvailable) return del(IDMAP_KEY).catch(() => {});
   return Promise.resolve();
 }
