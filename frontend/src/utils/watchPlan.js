@@ -103,7 +103,6 @@ function lastTimes(history, liveSessionId) {
     if (liveSessionId && session.id === liveSessionId) continue;
     (session.entries ?? []).forEach((entry, i) => {
       const id = resolveExerciseId(entry.exerciseId);
-      const then = session.entries[i + 1]?.exerciseId ?? null;
       const warmups = warmupsAsSets(entry.sets);
       if (!warmed.has(id) && warmups.some(setHasNumbers)) warmed.set(id, warmups);
       const known = found.get(id);
@@ -112,7 +111,7 @@ function lastTimes(history, liveSessionId) {
       if (own.some(setHasNumbers)) starts.set(id, own);
       const hasNumbers = sets.some(setHasNumbers);
       if (known && (known.hasNumbers || !hasNumbers)) return;
-      found.set(id, { exerciseId: entry.exerciseId, sets, hasNumbers, then });
+      found.set(id, { exerciseId: entry.exerciseId, sets, hasNumbers });
     });
   }
   for (const [id, sets] of starts) found.get(id).sets = sets;
@@ -152,11 +151,9 @@ function numbers({ history, liveSessionId, entries, unit, ids, notes, most, warm
   for (const id of wanted) {
     if (!last.has(id) && !today.has(id) && !notes.has(id)) continue;
     const before = last.get(id);
-    const then = before?.then ?? null;
     facts[id] = {
       last: before ? lastOf(id, before) : [],
       today: (today.get(id) ?? []).map(todayFacts(unit)),
-      then: then != null && known(then) ? resolveExerciseId(then) : null,
       ...noteOf(notes.get(id)),
     };
   }

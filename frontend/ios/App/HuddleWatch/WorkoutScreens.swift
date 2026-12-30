@@ -122,7 +122,7 @@ struct DetailView: View {
             if let exerciseId = exerciseId {
                 Text(step?.name ?? workout.exercise(exerciseId)?.name ?? timed?.step.name ?? "").font(.headline).padding(.horizontal, 6)
                 // First: a set to put right is what they mostly come here for.
-                if let step = step { sets(workout.today(person.id, step.exerciseId), of: step.exerciseId) }
+                if let step = step { sets(workout.listed(person.id, step.exerciseId)) }
                 if let image = workout.exercise(exerciseId)?.image {
                     Thumb(image: image, size: Fit.isSmall ? 92 : 110, radius: 22).frame(maxWidth: .infinity).padding(.vertical, 2)
                 }
@@ -138,11 +138,11 @@ struct DetailView: View {
     }
 
     @ViewBuilder
-    private func sets(_ sets: [WatchPlan.SetFacts], of exerciseId: Int) -> some View {
+    private func sets(_ sets: [(name: String, fact: WatchPlan.SetFacts)]) -> some View {
         if !sets.isEmpty {
-            Heading(sets.contains(where: \.canChange) ? "Tap a set to change it" : "Today")
-            ForEach(sets.indices, id: \.self) { i in row(sets[i], phone.workout.name(of: sets[i], person.id, exerciseId)) }
-            if sets.contains(where: { $0.waiting == true }) {
+            Heading(sets.contains(where: \.fact.canChange) ? "Tap a set to change it" : "Today")
+            ForEach(sets.indices, id: \.self) { i in row(sets[i].fact, sets[i].name) }
+            if sets.contains(where: { $0.fact.waiting == true }) {
                 Label("Waiting to sync", systemImage: Self.waiting).labelStyle(Tight())
                     .font(.footnote)
                     .foregroundStyle(Color.muted)
