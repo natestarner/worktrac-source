@@ -205,7 +205,7 @@ export default function LoginPage() {
         />
 
         {!signingUp && (
-          <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 'var(--space-5)' }}>
+          <div className="auth-other-way">
             {/* "Sign up", the usual partner of "Sign in" (2026-11-11). Not "with email": the sign-up
                 page offers Apple and Google too, and the buttons above already sign a new person up. */}
             New to Huddle?{' '}

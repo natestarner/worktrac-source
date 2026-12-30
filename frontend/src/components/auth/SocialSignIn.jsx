@@ -144,10 +144,8 @@ export default function SocialSignIn({
     <div>
       {overlay}
       {!onEmail && (
-        <div style={dividerStyle} aria-hidden="true">
-          <span style={dividerLineStyle} />
+        <div className="auth-or" aria-hidden="true">
           <span>or</span>
-          <span style={dividerLineStyle} />
         </div>
       )}
       <SignInError error={error} />
@@ -264,14 +262,3 @@ function SignInError({ error }) {
     </div>
   );
 }
-
-const dividerStyle = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 'var(--space-3)',
-  margin: 'var(--space-5) 0 var(--space-4)',
-  color: 'var(--color-muted)',
-  fontSize: 'var(--text-sm)',
-};
-
-const dividerLineStyle = { flex: 1, height: 1, background: 'var(--color-border)' };

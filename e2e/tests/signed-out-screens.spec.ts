@@ -87,6 +87,42 @@ test.describe('signed-out screens', () => {
     expect(form.x).toBeGreaterThan(scene.x + scene.width);
   });
 
+  // Nate, 2026-12-30: "The login page scrolls up and down, and I'm not sure if it needs to". 402x653 is what Brave leaves
+  // of an iPhone's screen with its bars showing; Apple's and Google's buttons are 44px each on the web.
+  test('sign-in fits an iPhone without scrolling, with Apple and Google on it', async ({ page }) => {
+    await page.addInitScript(() => Object.assign(window, { __huddleTestIdentityProvider: async () => ({}) }));
+    for (const [width, height] of [[402, 653], [390, 664], [402, 714]]) {
+      await open(page, '/login', width, height);
+      const provider = page.locator('.provider-button-slot');
+      await expect(provider).toHaveCount(1);
+      await provider.evaluate((slot) => {
+        slot.after(slot.cloneNode(true));
+        document.querySelectorAll<HTMLElement>('.provider-button-slot button').forEach((b) => { b.style.cssText += 'min-height:44px;height:44px'; });
+        // Only a dev build has this line.
+        [...document.querySelectorAll('a')].find((a) => a.textContent === 'Developer sign-in')?.parentElement?.remove();
+      });
+      expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), `${width}x${height}`).toBeLessThanOrEqual(0);
+    }
+  });
+
+  // "if someone clicks sign up when they are scrolled down, it takes them to the registration page also scrolled down
+  // when ideally it would be at the top" (Nate, the same day).
+  test('every signed-out page opens at its top, however far down the last one was', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 360 });
+    await page.goto('/login');
+    const follow = async (link: string, to: RegExp) => {
+      await page.getByRole('link', { name: link, exact: true }).scrollIntoViewIfNeeded();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(40);
+      await page.getByRole('link', { name: link, exact: true }).evaluate((a) => (a as HTMLAnchorElement).click());
+      await expect(page).toHaveURL(to);
+      expect(await page.evaluate(() => window.scrollY), link).toBe(0);
+    };
+    await follow('Sign up', /\/register$/);
+    await follow('Sign in', /\/login$/);
+    await follow('Forgot password?', /\/forgot-password$/);
+  });
+
   test('the whole sign-in form fits a small laptop without scrolling', async ({ page }) => {
     await open(page, '/login', 1366, 650);
     const form = (await page.locator('.auth-card').boundingBox())!;
