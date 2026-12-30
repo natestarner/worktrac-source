@@ -52,7 +52,8 @@ export const pillInBar = () => document.querySelector('.person-pill-scroll > .pe
 // Signing up from a field low on the page leaves a phone's page scrolled, its keyboard up. Both go while the account is
 // asked for, so the change to the code page starts from the top of a page that stands still. Resolves once it does.
 export function glideToTop() {
-  document.activeElement?.blur?.();
+  if (window.__x === 'old') return Promise.resolve();
+  if (window.__x !== 'keep') document.activeElement?.blur?.();
   const seen = () => [window.scrollY, window.visualViewport?.height].join();
   const settledBy = performance.now() + 1200;
   return new Promise((done) => {

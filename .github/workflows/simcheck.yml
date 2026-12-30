@@ -9,7 +9,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   safari:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -51,6 +55,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: simcheck
+          name: simcheck-${{ matrix.os }}
           path: out/
           retention-days: 3
