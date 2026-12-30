@@ -114,7 +114,7 @@ forEachConnectivityMode<SeededProgram>('skipping, undoing and repeating a week, 
 
   navigate: async (page) => {
     await openTab(page, 'Routines', /\/app\/routines$/);
-    await page.getByRole('button', { name: 'Zorp Strong' }).click();
+    await page.getByRole('button', { name: 'Zorp Strong', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Zorp Strong' })).toBeVisible();
   },
 
