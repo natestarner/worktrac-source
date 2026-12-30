@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { useArrival } from '../../hooks/useArrival';
 import { useSideScroll } from '../../hooks/useSideScroll';
+import { doneText } from '../../utils/programWords';
+import ProgramBar from '../programs/ProgramBar';
 import { usePlayPeople } from '../timed/playPeople';
 import lockupOnDark from '../../assets/huddle-lockup-horizontal-ondark.svg';
 import { FINISH_PACE, buildCard, dealCards } from './finishMotion';
@@ -28,8 +30,9 @@ function Headline({ text, emphasis }) {
 // index.css; the --brand-card-* tokens). The same object in light and dark mode, like the
 // home-screen icon it matches. The mark in its corner is HuddleMark, never a third copy of the
 // geometry (frontend-core.md), with its hairline pinned off: the ground is dark in both themes.
+// `program`: the one this workout is part of, and how far along it is with this one done (programs/WorkoutEndCard.jsx).
 // `arrives`: its numbers count in as it comes up (finishMotion.js).
-export default function WorkoutCard({ personName, date, tiles, headline, arrives = false }) {
+export default function WorkoutCard({ personName, date, tiles, headline, program = null, arrives = false }) {
   const ref = useArrival(buildCard, { slower: FINISH_PACE, on: arrives });
   return (
     <div ref={ref} className="brand-card">
@@ -53,6 +56,15 @@ export default function WorkoutCard({ personName, date, tiles, headline, arrives
           </div>
         ))}
       </div>
+      {program && (
+        <div className="brand-card__program">
+          <div className="brand-card__program-line">
+            <span>{program.name}</span>
+            <strong>{doneText(program)}</strong>
+          </div>
+          <ProgramBar plan={program} />
+        </div>
+      )}
     </div>
   );
 }

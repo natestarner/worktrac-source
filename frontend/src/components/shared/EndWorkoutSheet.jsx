@@ -14,7 +14,7 @@ import { localeFormat } from '../../utils/datetime';
 import { runElapsedMs, sessionElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
 import { workoutRecords } from '../../utils/workoutHeadline';
 import { nthTimeOf, ordinal } from '../../utils/routineRuns';
-import ProgramFinishedCard, { useProgramFinish } from '../programs/ProgramFinishedCard';
+import { WorkoutEndCard, useProgramAfter } from '../programs/WorkoutEndCard';
 import { usedRoutine } from '../routines/workoutDraft';
 import { fileAway } from './finishMotion';
 import AddPersonModal from './AddPersonModal';
@@ -23,7 +23,6 @@ import BeatNextTime from './BeatNextTime';
 import Button from './Button';
 import Modal from './Modal';
 import ReadOnlyWrap from './ReadOnlyWrap';
-import WorkoutCard from './WorkoutCard';
 import { IconClipboardList } from './icons';
 
 // What "End workout" on the session bar opens: ONE sheet that asks the question and shows the
@@ -58,7 +57,7 @@ import { IconClipboardList } from './icons';
 // routine's steps, and then the workout's own card after the choice, two sheets in a row.
 //
 // The one other card is a program's: the workout that finishes a program shows what the program came to in its
-// place (ProgramFinishedCard.jsx).
+// place (WorkoutEndCard.jsx).
 //
 // ## What follows the End
 //
@@ -170,7 +169,7 @@ export default function EndWorkoutSheet({
   sessionId,
   routine = null,
   canEndWorkout = true,
-  // Ended already, on the Apple Watch: `{ tiles, headline, toBeat, programFinish, reviewDue, at }` as captured there the
+  // Ended already, on the Apple Watch: `{ tiles, headline, toBeat, program, reviewDue, at }` as captured there the
   // moment before (components/watch/WatchFinish.jsx). The sheet opens on "Workout done", the state an End here
   // leaves it in, and everything after is the same.
   ended = null,
@@ -188,7 +187,7 @@ export default function EndWorkoutSheet({
   const { people } = useAuth();
   const compact = useMediaQuery('(max-width: 599px)');
   const sideways = useMediaQuery('(max-height: 520px)');
-  // `{ tiles, headline, toBeat, programFinish, reviewDue }` captured at the End tap while "Workout done" is on screen, or
+  // `{ tiles, headline, toBeat, program, reviewDue }` captured at the End tap while "Workout done" is on screen, or
   // null: the sheet is asking.
   const [done, setDone] = useState(ended);
   const [addingPerson, setAddingPerson] = useState(false);
@@ -215,8 +214,8 @@ export default function EndWorkoutSheet({
   // recap would be counting a workout that is not the one on screen.
   const reported = routine?.hadSets && run ? run : null;
   const nth = reported ? nthTimeOf(routines.find((r) => r.id === reported.routineId), reported.key) : null;
-  // The workout that finishes a program: that card stands in for the workout's.
-  const programFinish = useProgramFinish(personId, reported, stats);
+  // The program this workout is one of, for its card.
+  const program = useProgramAfter(personId, reported, stats);
   // Every exercise done, and a workout to end: the workout's own sheet (the header).
   const finished = !!routine?.finished && canEndWorkout && hasSets;
   const showsRecords = !!routine && !finished && canEndWorkout && hasSets;
@@ -235,7 +234,7 @@ export default function EndWorkoutSheet({
 
   function handleEnd({ saveAs = null } = {}) {
     // Captured first, while the workout is still live in every cache it is read from.
-    const captured = { tiles: asking?.tiles ?? tiles, headline, programFinish, toBeat };
+    const captured = { tiles: asking?.tiles ?? tiles, headline, program, toBeat };
     endWorkoutNow(personId, { clearRestTimer, clearAppRestTimer: () => setRestTimer({}) });
     // A softer tick than the PR's double tap: finishing is an acknowledgement, not a fanfare.
     tryHaptic('complete');
@@ -279,17 +278,19 @@ export default function EndWorkoutSheet({
     : routine && !finished
       ? { tiles: routineSheetTiles(recap, run), headline: records.length === 0 ? headline : null }
       : { tiles, headline };
-  const finishedProgram = done ? done.programFinish : programFinish;
   const card = done ?? asking;
   // It counts in when the sheet opens, never again on "Workout done".
   const arrives = !done || done === ended;
   const cardFor = ({ tiles, headline }) => (
     <div className="end-sheet-card">
-      {finishedProgram ? (
-        <ProgramFinishedCard result={finishedProgram} arrives={arrives} />
-      ) : (
-        <WorkoutCard personName={personName} date={today} tiles={tiles} headline={headline} arrives={arrives} />
-      )}
+      <WorkoutEndCard
+        program={done ? done.program : program}
+        personName={personName}
+        date={today}
+        tiles={tiles}
+        headline={headline}
+        arrives={arrives}
+      />
     </div>
   );
   const title = done

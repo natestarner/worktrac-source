@@ -1093,8 +1093,9 @@ save (phase 5), so in-player logging can later go through the same save path. It
   reason as the app-state snapshot); `timedPlay.js#catchUp` moves it on from timestamps, never by
   counting ticks, so a reload, a kill or a locked phone comes back where the clock says it is.
   `persistedCompatibility.test.js`'s `timedRunV1` freezes the shape.
-- **The large picture shows on a step and on Get ready** (Nate, 2026-12-26), where the first step's flight from
-  the Next bar is left out because its picture is already there. A rest has none: it is about resting.
+- **The large picture shows on a step, on Get ready and on a rest** (Nate, 2026-12-26 and 2026-12-30). Getting
+  ready and resting show the next step's, so its flight from the Next bar comes as the rest begins, and is left
+  out when the step starts because its picture is already there.
 - **A step left in its first 5 seconds is skipped** (`SKIP_FLOOR_MS`); after that End keeps the time it
   ran, on an Until done step too, whether or not anyone ticked their check. That is deliberate, so that
   ending needs no extra tap (Nate, 2026-12-26); PR 785 changed it for a few hours after a regression run

@@ -35,7 +35,8 @@ forEachConnectivityMode<SeededProgram>('the last workout of a program finishes i
       timesAround: 2,
     });
     const ask = await doNext(page, 'Zorp Strong', 'Push Day', 45);
-    await expect(ask.locator('.brand-card')).not.toContainText('Program finished');
+    // Which program, and how far along with this one done.
+    await expect(ask.locator('.brand-card')).toContainText(/Zorp Strong\s*1 of 2 done/);
     await endToTheLog(page);
     await expect(programOnLog(page, 'Zorp Strong')).toContainText('1 of 2 done');
     // On the device, so what it came to can be worked out without a signal.

@@ -147,14 +147,16 @@ test.describe('A phone on its side', () => {
       expect(target.y + target.height, at).toBeLessThanOrEqual(dock.y);
     }
 
-    // A rest has no picture: what is next stands beside its clock.
+    // A rest shows what is next the same way (Nate, 2026-12-30).
     await player.getByRole('button', { name: 'Skip step' }).click();
     await expect(player.getByRole('heading', { name: 'Barbell Bench Press' })).toBeVisible();
     await player.getByRole('button', { name: /done, continue to/i }).click();
     await expect(player.getByRole('heading', { name: 'Rest before round 2' })).toBeVisible();
     const target = (await player.getByRole('list', { name: 'Targets' }).boundingBox())!;
     const time = (await clock.boundingBox())!;
-    expect(target.x).toBeGreaterThanOrEqual(time.x + time.width);
+    const next = await box(page, '.player-hero-thumb .exercise-thumb');
+    expect(next.height).toBeGreaterThan(130);
+    expect(time.x).toBeGreaterThanOrEqual(next.x + next.width);
     expect(target.y + target.height).toBeLessThanOrEqual((await box(page, '.player-dock')).y);
   });
 

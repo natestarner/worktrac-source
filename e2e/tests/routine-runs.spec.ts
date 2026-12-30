@@ -93,7 +93,7 @@ test('a finished routine is counted, named in History and on its own page', asyn
 
   await routinesTab(page).click();
   await expect(page.getByText(/^Done today/)).toBeVisible();
-  // A card says "Done today" however many times; its page has the count.
+  // A card says "Done today" however many times, the last one stopped early or not; its page has the count.
   await chooseFromRoutineMenu(page, 'Push Day', 'View progress');
   await expect(routineCount(page)).toHaveText('2 times');
 });

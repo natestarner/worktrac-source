@@ -46,7 +46,7 @@ import { ProgramMenuSheet, SwapSheet, TrainingDaysSheet, WeekSheet, WorkoutSheet
 import { useOpenProgramBuilder } from './useOpenProgramBuilder';
 import { useProgramActions } from './useProgramActions';
 
-// A program's own page: where this person is in it, this week's workouts, and the other weeks one tap away.
+// A program's own page: where this person is in it, this week's workouts, and every week one tap away.
 // Everything is worked out from the lists this device already holds (utils/programPlan.js), so it reads and
 // works the same with no signal; only starting, stopping and choosing days need one (useProgramActions.js).
 const BACK_TO = { log: '← Log', routine: '← Routine', trends: '← Trends', history: '← History' };

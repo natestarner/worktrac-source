@@ -33,7 +33,7 @@ function RoutineRow({ entry, weeks, windowStart, catalogById, styles, unit, end,
         <span className="trends-row-text">
           <span className="trends-row-name">{entry.name}</span>{' '}
           <span className="trends-row-detail">
-            <Dotted parts={[<b key="times">{timesText(entry.inPeriod.length)}</b>, lastText(entry.inPeriod[0].startedAt)]} />
+            <Dotted parts={[<b key="times">{timesText(entry.inPeriod.length)}</b>, lastText(entry)]} />
           </span>
           {up && (
             <>

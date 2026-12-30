@@ -17,6 +17,9 @@ export function buildCard(play, card) {
     play.from(stat.querySelector('.brand-card__label'), { opacity: 0 }, { at: at + 40, d: 260 });
     countIn(play, value, { at, d: 380, least: 5 });
   });
+  // The program's bar fills to where this workout has brought it.
+  play.from(card.querySelector('.brand-card__program-line'), { opacity: 0 }, { at: 460, d: 300 });
+  play.from(card.querySelector('.program-bar > span'), { transform: 'scaleX(0)' }, { at: 520, d: 620 });
   // The words that carry the news light up last.
   card.querySelectorAll('.brand-card__headline em').forEach((words, i) => {
     const ink = { color: 'var(--brand-card-ink)' };

@@ -12,11 +12,11 @@ import { runElapsedMs, sessionRecapTiles } from '../../utils/sessionRecap';
 import { doneLines, exercisesIn, lineTakesReps, needsWeight, repsLogged, reviewWrites } from '../../utils/timedReview';
 import { WARMUP } from '../../utils/timedSteps';
 import { finishLine } from '../../utils/timedFinish';
-import ProgramFinishedCard, { useProgramFinish } from '../programs/ProgramFinishedCard';
+import { WorkoutEndCard, useProgramAfter } from '../programs/WorkoutEndCard';
 import AddPersonModal from '../shared/AddPersonModal';
 import AddPersonRow from '../shared/AddPersonRow';
 import Button from '../shared/Button';
-import WorkoutCard, { CardPager } from '../shared/WorkoutCard';
+import { CardPager } from '../shared/WorkoutCard';
 import { fileAwayFromPage } from '../shared/finishMotion';
 import { followPath } from './playRoutes';
 import { usePlayPeople } from './playPeople';
@@ -244,11 +244,11 @@ function FinishCard({ run, person, personName, lines, rows, arrives }) {
     () => ({ key: person.runKey, routineId: run.routineId, routineName: run.routineName, program: person.program ?? null }),
     [person.runKey, person.program, run.routineId, run.routineName],
   );
-  const programFinish = useProgramFinish(personId, person.program ? facts : null, card.stats);
-  if (programFinish) return <ProgramFinishedCard result={programFinish} arrives={arrives} />;
+  const program = useProgramAfter(personId, person.program ? facts : null, card.stats);
   const alone = sessionRecapTiles({ exerciseCount: exercisesIn(doneLines(lines)), setCount: setsDone(lines), elapsedMs: runElapsedMs(run) });
   return (
-    <WorkoutCard
+    <WorkoutEndCard
+      program={program}
       personName={personName}
       date={localeFormat(new Date(run.endedAt ?? openedAt), CARD_DATE)}
       tiles={(mine && card.tiles) || alone}

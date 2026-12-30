@@ -9,7 +9,7 @@ import { endWorkoutNow } from '../../lib/endWorkout';
 import { forgetWatchSets } from '../../lib/native';
 import { noteWorkoutEnded } from '../../lib/reviewPrompt';
 import { useExerciseScreen } from '../log/useExerciseScreen';
-import { useProgramFinish } from '../programs/ProgramFinishedCard';
+import { useProgramAfter } from '../programs/WorkoutEndCard';
 
 // A workout finished on the Apple Watch ends here, and the iPhone shows the card an End on the iPhone shows:
 // "It shouldn't matter where that finish or done tap came from" (Nate, 2026-12-29). No exceptions and no words
@@ -44,12 +44,12 @@ export default function WatchFinish({ finish, onDone }) {
   const { closeExercise } = useExerciseScreen();
   const { session } = useLiveSession(personId);
   const card = useWorkoutCard(personId, { sessionId: session?.id ?? null, now: endedAt, endedAt, startedBy: run?.startedBy ?? null });
-  // The workout that finishes a program: that card stands in for the workout's, as in the end sheet.
-  const programFinish = useProgramFinish(personId, run?.program && card.hasSets ? run : null, card.stats);
+  // The program this workout is one of, for its card, as in the end sheet.
+  const program = useProgramAfter(personId, run?.program && card.hasSets ? run : null, card.stats);
   const reading = useIsFetching({ queryKey: queryKeys.liveSession(personId) }) + useIsFetching({ queryKey: queryKeys.history(personId) });
 
   const latest = useRef();
-  latest.current = { card, programFinish, endSheet, activePersonId, clearRestTimer, setRestTimer, setEndSheet, closeExercise, onDone };
+  latest.current = { card, program, endSheet, activePersonId, clearRestTimer, setRestTimer, setEndSheet, closeExercise, onDone };
   const ended = useRef(false);
   const end = useRef();
   end.current = () => {
@@ -70,7 +70,7 @@ export default function WatchFinish({ finish, onDone }) {
     if (personId === now.activePersonId) now.closeExercise();
     // An empty workout has no card, and nothing is said. A sheet already showing what somebody else ended stays.
     const free = !now.endSheet || (!now.endSheet.ended && now.endSheet.personId === personId);
-    if (tiles && free) now.setEndSheet({ personId, ended: true, done: { tiles, headline, toBeat, programFinish: now.programFinish, reviewDue, at: endedAt } });
+    if (tiles && free) now.setEndSheet({ personId, ended: true, done: { tiles, headline, toBeat, program: now.program, reviewDue, at: endedAt } });
     now.onDone(key);
   };
 

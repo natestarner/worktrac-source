@@ -2,9 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RoutineCard from './RoutineCard';
 import { useAuth } from '../../context/AuthContext';
+import { useStatsFromHistory } from '../../hooks/useStatsFromHistory';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
+vi.mock('../../hooks/useStatsFromHistory', () => ({ useStatsFromHistory: vi.fn(() => ({ status: 'loading' })) }));
 vi.mock('../../hooks/useAccountAccess', () => ({ useAccountAccess: vi.fn() }));
 
 // The routines list hand-off (loop 1, Dec 20, 2026): one card for the Routines list and the Log page.
@@ -152,6 +154,21 @@ describe('RoutineCard', () => {
     expect(screen.getByText('Managed by Nate')).toBeInTheDocument();
     expect(container.querySelector('.routine-card-faces')).toBeNull();
     expect(container.querySelector('.routine-card-last')).toHaveTextContent(/^Done today$/);
+  });
+
+  it('says "Started today" when this person’s own workout stopped early, and "Done today" until History is here', () => {
+    const today = { ...pushDay, timesDone: 1, lastDoneAt: new Date().toISOString() };
+    const did = (...ids) => ({
+      status: 'ready',
+      history: [{ id: 1, startedAt: new Date().toISOString(), runs: [{ routineId: 1 }], entries: ids.map((exerciseId) => ({ exerciseId, sets: [{ reps: 5 }] })) }],
+    });
+    useStatsFromHistory.mockReturnValueOnce({ status: 'loading' });
+    expect(renderCard({ routine: today }).container.querySelector('.routine-card-last')).toHaveTextContent(/^Done today$/);
+    useStatsFromHistory.mockReturnValueOnce(did(1));
+    expect(renderCard({ routine: today }).container.querySelector('.routine-card-last')).toHaveTextContent(/^Started today$/);
+    useStatsFromHistory.mockReturnValueOnce(did(1, 2));
+    expect(renderCard({ routine: today }).container.querySelector('.routine-card-last')).toHaveTextContent(/^Done today$/);
+    expect(useStatsFromHistory).toHaveBeenLastCalledWith(7);
   });
 
   describe('the line above the name', () => {

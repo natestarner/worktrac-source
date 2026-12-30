@@ -86,15 +86,16 @@ function lastDoneWhen(lastDoneAt, now = new Date()) {
   return localeFormat(then, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-// The card's last line: { text, today }. "Not done yet"; "Done today" (shown green); "Done 12 times ·
+// The card's last line: { text, today }. "Not done yet"; "Done today" (shown green), or "Started today" when it was
+// stopped early (`startedOnly`, routineTrends.js#onlyStartedToday); "Done 12 times ·
 // last Mon"; "Done once · yesterday"; "Done once · last Dec 3, 2025" once it is over a year back. A count with no date (an
 // older server) is just the count.
-export function lastDoneLine(routine, now = new Date()) {
+export function lastDoneLine(routine, now = new Date(), startedOnly = false) {
   const times = Number(routine?.timesDone) || 0;
   if (times <= 0 || !routine?.lastDoneAt) {
     return { text: times > 0 ? timesText(times) : 'Not done yet', today: false };
   }
-  if (localDay(new Date(routine.lastDoneAt)) === localDay(now)) return { text: 'Done today', today: true };
+  if (localDay(new Date(routine.lastDoneAt)) === localDay(now)) return startedOnly ? { text: 'Started today', today: false } : { text: 'Done today', today: true };
   // "last Thu" / "last Dec 3, 2025" never splits at 320px, like the numbers (Duet, round 2).
   const last = lastWhen(routine.lastDoneAt, now).replace(/ /g, '\u00a0');
   return { text: `${keepNumbersWithWords(timesText(times))} · ${last}`, today: false };

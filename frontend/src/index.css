@@ -15664,6 +15664,40 @@ button.history-group-label--program {
   color: var(--brand-card-muted);
 }
 
+/* The program this workout is one of, and how far along it is. */
+.brand-card__program {
+  position: relative;
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--brand-card-rule);
+}
+.brand-card__program-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+.brand-card__program-line span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--weight-semibold);
+}
+.brand-card__program-line strong {
+  flex-shrink: 0;
+  color: var(--brand-card-muted);
+  font-weight: var(--weight-normal);
+  font-variant-numeric: tabular-nums;
+}
+.brand-card__program .program-bar {
+  margin-top: var(--space-2);
+  background: var(--brand-card-rule);
+}
+.brand-card__program .program-bar > span {
+  transform-origin: left;
+  background: var(--brand-card-highlight);
+}
+
 /* ─── The AI connector: app tiles, the consent page, Settings' app rows ───────────────────────────
    docs/architecture/ai-connector.md. The marks themselves are AiAppLogo.jsx. */
 
@@ -18000,9 +18034,12 @@ button.history-group-label--program {
     min-height: calc(100dvh - var(--safe-top) - var(--space-4) - env(safe-area-inset-bottom));
   }
 
+  /* The card can be taller than the room over the buttons, which hold still: these words stay above them. */
   .player-finish > .finish-head {
     grid-area: 1 / 1;
     align-self: end;
+    position: sticky;
+    bottom: calc(env(safe-area-inset-bottom) + 124px);
   }
 
   .player-finish > .finish-actions {
@@ -19304,43 +19341,6 @@ button.history-group-label--program {
     --player-clock-size: clamp(60px, 22dvh, 96px);
   }
 
-  /* A rest shows no picture: what comes next stands beside its clock, as a family's names do. */
-  .player:not(.player--crowd) .player-stage:not(.player-stage--hero):has(> .player-lanes) {
-    --player-clock-size: clamp(52px, 19dvh, 84px);
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: 1fr auto auto 1fr;
-    gap: 0 var(--space-5);
-  }
-
-  .player:not(.player--crowd) .player-stage:not(.player-stage--hero):has(> .player-lanes)
-    > :is(.player-hero, .player-stage-spacer) {
-    display: none;
-  }
-
-  .player:not(.player--crowd) .player-stage:not(.player-stage--hero):has(> .player-lanes)
-    > .player-now {
-    grid-area: 2 / 1;
-    justify-self: center;
-  }
-
-  .player:not(.player--crowd) .player-stage:not(.player-stage--hero):has(> .player-lanes)
-    .player-now-name {
-    font-size: var(--text-xl);
-  }
-
-  .player:not(.player--crowd) .player-stage:not(.player-stage--hero):has(> .player-lanes)
-    > .player-counter {
-    grid-area: 3 / 1;
-    margin: 0;
-  }
-
-  .player:not(.player--crowd) .player-stage:not(.player-stage--hero):has(> .player-lanes)
-    > .player-lanes {
-    grid-area: 1 / 2 / -1 / 3;
-    align-self: center;
-  }
-
   .player:not(.player--crowd) .player-stage--hero {
     position: relative;
     display: grid;
@@ -19411,8 +19411,13 @@ button.history-group-label--program {
     display: none;
   }
 
-  .player:not(.player--crowd) .player-stage--hero:has(> .player-lanes) {
+  .player:not(.player--crowd) .player-stage--hero:has(> :is(.player-lanes, .player-now-under)) {
     --player-clock-size: clamp(48px, 17dvh, 72px);
+  }
+
+  /* "Rest" beside the way to see how what's next is done, in the same column as the clock. */
+  .player:not(.player--crowd) .player-stage--hero .player-now-name--phase {
+    flex-basis: auto;
   }
 
   .player:not(.player--crowd) .player-stage--hero .player-now-name {
@@ -20672,6 +20677,16 @@ button.program-row {
   font-size: var(--text-sm);
 }
 
+.program-row[aria-current] .program-row-name,
+.program-row-open-now {
+  color: var(--color-accent-text);
+}
+
+.program-row-open-now {
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+}
+
 /* Done, skipped, next, or still to come. */
 .program-mark {
   display: inline-flex;
@@ -20874,7 +20889,7 @@ button.program-row {
   margin: var(--space-3) 0 var(--space-2);
 }
 
-/* The card a program ends on (ProgramFinishedCard.jsx), on the workout card's ground. */
+/* The card a program ends on (WorkoutEndCard.jsx), on the workout card's ground. */
 .program-builder-week {
   margin-top: var(--space-5);
 }

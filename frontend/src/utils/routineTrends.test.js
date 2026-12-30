@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { NOW, ZONE, dayAgo, digestsOf, hold, lift, routineRun, sessionsOf } from '../test/trendsHistory';
-import { averageSeconds, routineExercises, routinesDone, routinesInPeriod, setCount } from './routineTrends';
+import { averageSeconds, onlyStartedToday, routineExercises, routinesDone, routinesInPeriod, setCount, stoppedEarly } from './routineTrends';
 import { stepAsDone } from './stepAlternatives';
+import { COOLDOWN, ROUTINE_TIMED } from './timedSteps';
 import { trendsPeriod } from './trendsPeriod';
 
 const RANGE = { weeks: 12, zone: ZONE, now: NOW };
@@ -133,6 +134,49 @@ describe('routineExercises', () => {
     const planks = (sets) => exercises({ 1: { 4: sets } }, { 1: [push()] })[0].clocked;
     expect(planks([{ ...hold(40), clockTimed: true }])).toBe(true);
     expect(planks([hold(95)])).toBe(false);
+  });
+});
+
+// "Started today" (Nate, 2026-12-30): what History has of a time says whether it got to the routine's end.
+describe('stopped early', () => {
+  const step = (exerciseId, over) => ({ exerciseId, ...over });
+  const routine = (steps, over) => ({ exercises: steps, ...over });
+  const time = (sets, startedAt = new Date(NOW).toISOString()) => ({
+    startedAt,
+    entries: Object.entries(sets).map(([id, n]) => ({ exerciseId: Number(id), sets: Array.from({ length: n }, () => lift(100, 5)) })),
+  });
+  const four = [step(1), step(2), step(3), step(4)];
+
+  it('is one that never reached the last exercise', () => {
+    expect(stoppedEarly(routine(four), time({ 1: 3 }))).toBe(true);
+    expect(stoppedEarly(routine(four), time({ 1: 3, 2: 3, 3: 3 }))).toBe(true);
+    expect(stoppedEarly(routine(four), time({ 1: 3, 2: 3, 3: 3, 4: 1 }))).toBe(false);
+  });
+
+  it('is not one with an exercise skipped or swapped on the way, or without the cool-down', () => {
+    expect(stoppedEarly(routine(four), time({ 1: 3, 3: 3, 4: 3 }))).toBe(false);
+    expect(stoppedEarly(routine(four), time({ 1: 3, 2: 3, 3: 3, 99: 3 }))).toBe(false);
+    expect(stoppedEarly(routine([step(1), step(2, { alternatives: [{ exerciseId: 9 }] })]), time({ 1: 1, 9: 1 }))).toBe(false);
+    expect(stoppedEarly(routine([step(1), step(2), step(3, { section: COOLDOWN })]), time({ 1: 1, 2: 1 }))).toBe(false);
+  });
+
+  it('is the last one alone, done out of order', () => {
+    expect(stoppedEarly(routine(four), time({ 4: 3 }))).toBe(true);
+  });
+
+  it('counts the rounds where the clock plays them', () => {
+    const timed = routine([step(1), step(2)], { routineType: ROUTINE_TIMED, rounds: 2 });
+    expect(stoppedEarly(timed, time({ 1: 1, 2: 1 }))).toBe(true);
+    expect(stoppedEarly(timed, time({ 1: 2, 2: 2 }))).toBe(false);
+    expect(stoppedEarly(routine([step(1), step(2), step(1)]), time({ 1: 1, 2: 1 }))).toBe(true);
+  });
+
+  it('is over for the day once one of today’s got there', () => {
+    const now = new Date(NOW);
+    const yesterday = new Date(NOW - 864e5).toISOString();
+    expect(onlyStartedToday(routine(four), [time({ 1: 1 })], now)).toBe(true);
+    expect(onlyStartedToday(routine(four), [time({ 1: 1 }), time({ 1: 1, 2: 1, 3: 1, 4: 1 })], now)).toBe(false);
+    expect(onlyStartedToday(routine(four), [time({ 1: 1 }, yesterday)], now)).toBe(false);
   });
 });
 
