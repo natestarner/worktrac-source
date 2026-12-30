@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { registerHousehold, setEarlyAccess } from './support/auth';
+import { registerHousehold } from './support/auth';
 import { forEachConnectivityMode } from './support/parity';
 import { call, householdWithProgram, programOnLog, signedIn, type SeededProgram } from './support/programs';
 
@@ -18,9 +18,7 @@ interface Shared {
 
 // Fran on this page, and Pat's program, two weeks done twice, shared from another device.
 async function patShares(page: Page, request: Parameters<typeof signedIn>[1]): Promise<{ pat: SeededProgram; code: string }> {
-  const email = await registerHousehold(page, request, 'Fran');
-  await setEarlyAccess(request, email, 'programs');
-  await page.reload();
+  await registerHousehold(page, request, 'Fran');
   const device = await page.context().browser()!.newContext({ baseURL: new URL(page.url()).origin });
   const sharer = await device.newPage();
   const pat = await householdWithProgram(sharer, request, 'Pat', {

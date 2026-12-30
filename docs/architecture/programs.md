@@ -2,6 +2,10 @@
 
 Routines over several weeks. The invariants are in `.claude/rules/programs.md`; this is why.
 
+Everybody has them since 2.6, on every plan, making one included (Nate, 2026-12-27 and 2026-12-30). Before that a household was
+switched on from the admin portal. The gate stays (`EarlyAccessFeature.PROGRAMS`): setting it back stops new ones being made
+or added, and leaves the ones people have. Giving one to a trainer's client isn't built, so Pro's words say "routine".
+
 ## The shape
 
 A program is weeks, each an ordered list of routines, done `times_around` times. That is what the programs people

@@ -12,7 +12,9 @@ paths:
 
 # Programs
 
-Story, words and reasons: `docs/architecture/programs.md`. Behind `EarlyAccessFeature.PROGRAMS`.
+Story, words and reasons: `docs/architecture/programs.md`. Released in 2.6 for every household, free
+on every plan; `EarlyAccessFeature.PROGRAMS` stays as the kill switch. A trainer can't give one to a client yet, so Pro's words
+say "assign a routine".
 
 - **`utils/programPlan.js` is the ONE place that decides what is next**, what is done and when it ends. The server
   keeps facts (`program_entries`) and never says what is next, so another way of choosing is a change to that file.

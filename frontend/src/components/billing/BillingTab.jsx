@@ -755,7 +755,7 @@ function PaidSummary({
           <SectionLabel>Training clients?</SectionLabel>
           <div style={cardStyle}>
             <p style={{ ...mutedLineStyle, margin: 0 }}>
-              Huddle Pro gives each client a private login, with assistants, programs and a roster.
+              Huddle Pro gives each client a private login, with assistants, assigned routines and a roster.
               To switch, tap {manageLabel} above and choose a Pro plan.
             </p>
           </div>

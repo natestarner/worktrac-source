@@ -351,9 +351,6 @@ class PlanTargetTest extends AbstractIntegrationTest {
     private JsonNode household(String email, String name) throws Exception {
         JsonNode registered = RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, email, name);
         testSupport("/api/auth/test/billing-plan", "email", email, "plan", "PLUS");
-        for (String feature : List.of("programs", "family_routines")) {
-            testSupport("/api/auth/test/early-access", "email", email, "feature", feature, "enabled", "true");
-        }
         return registered;
     }
 

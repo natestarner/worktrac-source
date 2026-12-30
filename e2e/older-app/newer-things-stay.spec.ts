@@ -66,8 +66,7 @@ async function planned(call: Call) {
 }
 
 test('an older app saves a routine with rep ranges, used in a program, and nothing in either is lost @older-app', async ({ page, request }) => {
-  const email = await registerHousehold(page, request, 'Odile');
-  await setEarlyAccess(request, email, 'programs');
+  await registerHousehold(page, request, 'Odile');
   const call = await signedInApi(page, request);
   const [person] = await call('get', '/people');
   const people = `/people/${person.id}`;
@@ -105,8 +104,7 @@ test('an older app saves a routine with rep ranges, used in a program, and nothi
 });
 
 test("an older app opens every page on a workout from a program @older-app", async ({ page, request }) => {
-  const email = await registerHousehold(page, request, 'Odile');
-  await setEarlyAccess(request, email, 'programs');
+  await registerHousehold(page, request, 'Odile');
   const call = await signedInApi(page, request);
   const [person] = await call('get', '/people');
   const people = `/people/${person.id}`;

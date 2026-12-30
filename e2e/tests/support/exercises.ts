@@ -67,7 +67,13 @@ export async function startNewRoutine(page: Page) {
   await expect(async () => {
     await showMyRoutines(page);
     await page.getByRole('button', { name: 'New routine' }).click({ timeout: 5000 });
+    await pickRoutine(page);
   }).toPass({ timeout: 30000 });
+}
+
+// "New routine" asks which first: a routine, or a program of several weeks.
+export async function pickRoutine(page: Page) {
+  await page.getByRole('dialog', { name: 'Make something new' }).getByRole('button', { name: /^Routine/ }).click({ timeout: 5000 });
 }
 
 export function routineBuilder(page: Page) {
