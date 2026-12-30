@@ -52,8 +52,7 @@ export const pillInBar = () => document.querySelector('.person-pill-scroll > .pe
 // Signing up from a field low on the page leaves a phone's page scrolled, its keyboard up. Both go while the account is
 // asked for, so the change to the code page starts from the top of a page that stands still. Resolves once it does.
 export function glideToTop() {
-  if (window.__x === 'old') return Promise.resolve();
-  if (window.__x !== 'keep') document.activeElement?.blur?.();
+  document.activeElement?.blur?.();
   const seen = () => [window.scrollY, window.visualViewport?.height].join();
   const settledBy = performance.now() + 1200;
   return new Promise((done) => {
@@ -225,6 +224,6 @@ function leave(play, layer) {
     return;
   }
   play.move(page, [{ backgroundColor: getComputedStyle(page).backgroundColor }, { backgroundColor: 'transparent' }], { d: 420, ease: 'ease-in-out', fill: 'both' });
-  play.move(page.querySelector('.you'), [{ opacity: 1 }, { opacity: 0 }], { d: 320, ease: 'ease-in-out', fill: 'both' });
+  for (const behind of page.querySelectorAll('.you, .auth-scene')) play.move(behind, [{ opacity: 1 }, { opacity: 0 }], { d: 320, ease: 'ease-in-out', fill: 'both' });
   play.move(sheet, [{ transform: 'none' }, { transform: `translateY(${window.innerHeight - sheet.getBoundingClientRect().top + 40}px)` }], { d: 480, ease: 'cubic-bezier(.5,0,.8,.5)', fill: 'both' });
 }
