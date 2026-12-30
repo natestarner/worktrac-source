@@ -48,15 +48,14 @@ struct WorkoutView: View {
             HealthWorkout.shared.follow(phone.workout)
             nav.open()
         } label: {
-            ExerciseRow(image: phone.workout.exercise(row.exerciseId)?.image, name: row.name, detail: Self.detail(row), isDone: row.isDone)
+            let unit = phone.workout.plan?.unit ?? "lb"
+            ExerciseRow(
+                image: phone.workout.exercise(row.exerciseId)?.image, name: row.name, detail: row.progress, isDone: row.isDone,
+                sets: Say.each(row.done, unit: unit), setsSpoken: Say.setsSpoken(row.done, unit: unit))
         }
         .buttonStyle(Card(color: row.isCurrent ? .editing : .surface))
-    }
-
-    private static func detail(_ row: WatchWorkout.Row) -> String {
-        if let of = row.of, row.sets <= of { return "\(row.sets) of \(of) \(of == 1 ? "set" : "sets")" }
-        if row.sets > 0 { return "\(row.sets) \(row.sets == 1 ? "set" : "sets")" }
-        return row.isCurrent ? "Now" : "Not started"
+        // The one they are on is told apart by its color only.
+        .accessibilityAddTraits(row.isCurrent ? .isSelected : [])
     }
 
     private func steps(_ run: TimedRun, follows: Bool) -> some View {

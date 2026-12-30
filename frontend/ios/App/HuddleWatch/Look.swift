@@ -205,18 +205,50 @@ struct ExerciseRow: View {
     let name: String
     let detail: String?
     let isDone: Bool
+    /// Today's sets, in the workout's list: as many lines as they take, so none is cut off.
+    var sets: [String] = []
+    var setsSpoken: String?
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         HStack(spacing: 8) {
             Thumb(image: image).padding(.leading, -4)
             VStack(alignment: .leading, spacing: 0) {
-                Text(name).font(.callout.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(name).font(.callout.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
+                    // Beside the name, so the sets under it have the whole width: two to a line on the small Watch.
+                    if !sets.isEmpty {
+                        Spacer(minLength: 0)
+                        if isDone { check }
+                    }
+                }
+                if !sets.isEmpty {
+                    Group {
+                        if textSize.isAccessibilitySize {
+                            // Text this large: one set to a line, made smaller before it would break in the middle of a number.
+                            VStack(alignment: .leading, spacing: 0) {
+                                ForEach(sets.indices, id: \.self) { Text(sets[$0]).lineLimit(1).minimumScaleFactor(0.5) }
+                            }
+                        } else {
+                            Text(sets.joined(separator: "  ")).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .font(.footnote.monospacedDigit())
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(setsSpoken ?? sets.joined(separator: ", "))
+                }
                 if let detail = detail, !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.8) }
             }
-            Spacer(minLength: 0)
-            if isDone { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Color.good).accessibilityLabel("Done") }
+            if sets.isEmpty {
+                Spacer(minLength: 0)
+                if isDone { check }
+            }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private var check: some View {
+        Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Color.good).accessibilityLabel("Done")
     }
 }
 

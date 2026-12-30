@@ -131,7 +131,10 @@ association file, and `listenForAppLinks` → `AppLinkRouter`.
   Watch opened for one it doesn't have yet waits up to `WatchWorkout.openWait` instead of showing its list.
   It is opened once for a workout: not again at a routine's first set, and never for a routine started on the Watch.
 - **Today's sets on the Watch are listed newest first, keeping their numbers** (`WatchWorkout.listed`), as on the
-  iPhone. **The Watch puts no exercise forward as "next"**, and the plan no longer says what followed one last time
+  iPhone. That is the exercise's own page. **The workout's list has every set of the workout under its exercise's
+  name, oldest first** (`Row.done`, as the iPhone's list of today's): a step lists the sets its count is of, a set is
+  never under another exercise's name, and what was done outside the routine's steps has lines of its own below
+  them. Today's sets in the plan say their `step` for that. **The Watch puts no exercise forward as "next"**, and the plan no longer says what followed one last time
   (Nate, 2026-12-30).
 - **A finish on the Watch is ended by `WatchFinish.jsx`**, which first reads the card an End on the iPhone shows
   (`useWorkoutCard`) and opens the end sheet on "Workout done". Native keeps the finish until that End is queued.
