@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, dismissPrCelebration, tapLogSet, startNewRoutine, workoutBar } from './support/exercises';
+import { addExerciseToRoutine, dismissPrCelebration, logSetButton, tapLogSet, startNewRoutine, workoutBar } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 
 const BENCH = 'Barbell Bench Press';
@@ -71,7 +71,7 @@ forEachConnectivityMode<{ personName: string }>('ending a routine-only workout r
     await page.getByLabel('Sections').getByRole('link', { name: 'Routines' }).click();
     await page.getByRole('button', { name: /^Start / }).click();
     await expect(page.getByText('1 of 1', { exact: true })).toBeVisible();
-    await expect(page.getByText(/^Exercise history/)).toBeVisible();
+    await expect(logSetButton(page)).toBeVisible();
     await expect(page.getByText('Set 1', { exact: true })).toHaveCount(0);
   },
 

@@ -29,7 +29,7 @@ export function useTrendsOverview(personId, weeks) {
   const stats = useStatsFromHistory(personId);
   const { exercises: catalog } = useExercises();
   const styles = useDistanceStyles();
-  const { routines: mine } = useRoutines(personId);
+  const { everyRoutine: mine } = useRoutines(personId);
   const zone = useViewerZone();
   const { digests, history, live } = stats;
   const ready = stats.status === 'ready';

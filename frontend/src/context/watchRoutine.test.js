@@ -127,3 +127,18 @@ it('counts sets in a routine that was already running before an update', () => {
   expect(next.byPerson[7]).toMatchObject({ routineLoggedSteps: [2, 0], routineSets: [{ id: 'a', stepId: 11 }] });
   expect(reducer(old, { type: 'FORGET_ROUTINE_SET', id: 'a', index: 0 })).toBe(old);
 });
+
+// watchSim, 2026-12-29: taps made out of reach are sent again when the Watch is back, and a new tap overtakes them.
+it('keeps the Watch’s own newest move against an older one of its own that arrives after it', () => {
+  const newest = apply(state(here), { index: 3, movedAt: 9000 });
+  expect(newest.byPerson[7]).toMatchObject({ routineIndex: 3, routineMovedAt: 9000 });
+  const late = apply(newest, { index: 1, movedAt: 4000, loggedSteps: [0, 1] });
+  // The step it logged still counts.
+  expect(late.byPerson[7]).toMatchObject({ routineIndex: 3, routineLoggedSteps: [2, 0, 1], routineMovedAt: 9000 });
+  // Said again with nothing new in it: the time is still noted, and nothing else changes.
+  const same = apply(state({ ...here, routineIndex: 1, routineLoggedSteps: [0] }), { movedAt: 9000 });
+  expect(same.byPerson[7]).toMatchObject({ routineIndex: 1, routineMovedAt: 9000 });
+  expect(apply(same, { movedAt: 9000 })).toBe(same);
+  // A Watch app from before it said when: taken as before.
+  expect(apply(newest, { index: 1 }).byPerson[7].routineIndex).toBe(1);
+});

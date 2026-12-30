@@ -76,19 +76,23 @@ public class RoutineListOrder {
         return ordered;
     }
 
-    // ⚠️ Alternatives, circuits and tags are read by the routines' ids, never left to their own SUBSELECT:
-    // that repeats findListedFor's whole search inside each of them, which doubled what the list costs the
-    // database (RoutineListQueryCostTest). The three queries fill the collections of the routines above.
     private List<Routine> listed(AccountAccess access, Person person) {
-        List<Routine> listed = routineRepository.findListedFor(person.getId(), access.accountId(),
-                access.membersSeeEveryone());
-        if (!listed.isEmpty()) {
-            List<Long> ids = listed.stream().map(Routine::getId).toList();
+        return withCollections(routineRepository.findListedFor(person.getId(), access.accountId(),
+                access.membersSeeEveryone()));
+    }
+
+    // ⚠️ Alternatives, planned sets, circuits and tags are read by the routines' ids, never left to their own
+    // SUBSELECT: that repeats the whole search that found the routines inside each of them, which doubled what the
+    // list costs the database (RoutineListQueryCostTest). The queries fill the collections of the routines given.
+    List<Routine> withCollections(List<Routine> routines) {
+        if (!routines.isEmpty()) {
+            List<Long> ids = routines.stream().map(Routine::getId).toList();
             stepRepository.fetchAlternativesOf(ids);
+            stepRepository.fetchPlannedSetsOf(ids);
             routineRepository.fetchCircuitsOf(ids);
             routineRepository.fetchTagsOf(ids);
         }
-        return listed;
+        return routines;
     }
 
     /**
@@ -140,7 +144,7 @@ public class RoutineListOrder {
      * {@link #arrange} renumbers from 0. Gaps after a delete are equally harmless.
      */
     public int topOf(Person person) {
-        Integer ownHead = routineRepository.findFirstByPerson_IdOrderBySortOrderAsc(person.getId())
+        Integer ownHead = routineRepository.findFirstByPerson_IdAndProgramIdIsNullOrderBySortOrderAsc(person.getId())
                 .map(Routine::getSortOrder)
                 .orElse(null);
         Integer placedHead = positionRepository.findTopSortOrder(person.getId()).orElse(null);
@@ -156,8 +160,13 @@ public class RoutineListOrder {
      * routine they had just made themselves. Its own person's place is its sort_order, unchanged.
      * Anyone who already has a row keeps it (a repeat save). One statement for the rows already
      * there; then two small reads per person for their head, bounded by the household's size.
+     *
+     * <p>A routine that lives inside a program is on nobody's list, so it has no place in one.
      */
     public void placeForHousehold(Routine routine) {
+        if (routine.getProgramId() != null) {
+            return;
+        }
         Long ownerId = routine.getPerson().getId();
         Set<Long> alreadyPlaced = positionRepository.findByRoutineId(routine.getId()).stream()
                 .map(RoutineListPosition::getPersonId)
@@ -184,6 +193,10 @@ public class RoutineListOrder {
     void changeOwner(Routine routine, Person owner) {
         Person before = routine.getPerson();
         if (before.getId().equals(owner.getId())) {
+            return;
+        }
+        if (routine.getProgramId() != null) {
+            routine.moveTo(owner, routine.getSortOrder());
             return;
         }
         int placeBefore = routine.getSortOrder();

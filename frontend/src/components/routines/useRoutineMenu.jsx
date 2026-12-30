@@ -7,7 +7,9 @@ import { useUI } from '../../context/UIContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useRoutines } from '../../hooks/useRoutines';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
+import CoverSheet from '../covers/CoverSheet';
 import CopyRoutineModal from './CopyRoutineModal';
+import { RoutineExploreCard } from './ExploreCard';
 import RoutineMenuSheet from './RoutineMenuSheet';
 import ShareSheet from './ShareSheet';
 import { routineReportPath, sharedRoutinePath } from './routineRoutes';
@@ -16,19 +18,20 @@ import { useDeleteRoutine } from './useDeleteRoutine';
 // A routine's ⋯ menu and everything it opens, for the cards on the Routines tab and for the routine's own
 // page (Nate, 2026-12-28: Delete was only on the list). One menu, so the two can't drift apart.
 //
-// `openBuilder` is the screen's own (useOpenBuilder), `onDeleted` where it goes once the routine is gone.
-// Render `sheets` once; `openShare` is the page's Share button, which opens the menu's own sheet.
-export function useRoutineMenu({ openBuilder, onDeleted }) {
+// `openBuilder` and `exerciseById` are the screen's own, `onDeleted` where it goes once the routine is gone.
+// `from` names the screen, for the back link of a program opened from here. Render `sheets` once; `openShare` is the page's Share button, which opens the menu's own sheet.
+export function useRoutineMenu({ openBuilder, exerciseById, from, onDeleted }) {
   const navigate = useNavigate();
   const { activePersonId } = useAppState();
   const { account } = useAuth();
   const { showToast } = useUI();
   const { refetch } = useRoutines(activePersonId);
   const { run } = useGatedMutation();
-  const confirmDelete = useDeleteRoutine({ onDeleted });
+  const { confirmDelete, deleteSheet } = useDeleteRoutine({ from, onDeleted });
   const [menuRoutine, setMenuRoutine] = useState(null); // the routine whose ⋯ is open
   const [shareFor, setShareFor] = useState(null); // the routine whose share sheet is open
   const [copyRoutine, setCopyRoutine] = useState(null); // the routine being copied
+  const [coverFor, setCoverFor] = useState(null); // the routine whose cover photo is being chosen
 
   // The menu is about one person's routine: another person's screen never keeps it open.
   useEffect(() => {
@@ -65,6 +68,17 @@ export function useRoutineMenu({ openBuilder, onDeleted }) {
           onSeeOriginal={(r) => navigate(sharedRoutinePath(r.sourceShareCode))}
           onShare={setShareFor}
           onStopSharing={handleStopSharing}
+          onCover={setCoverFor}
+        />
+      )}
+      {coverFor && (
+        <CoverSheet
+          kind="routines"
+          id={coverFor.id}
+          personId={activePersonId}
+          cover={coverFor.cover}
+          card={(photo) => <RoutineExploreCard routine={coverFor} exerciseById={exerciseById} photo={photo} />}
+          onClose={() => setCoverFor(null)}
         />
       )}
       {shareFor && (
@@ -80,6 +94,7 @@ export function useRoutineMenu({ openBuilder, onDeleted }) {
       {copyRoutine && (
         <CopyRoutineModal routine={copyRoutine} personId={activePersonId} onClose={() => setCopyRoutine(null)} />
       )}
+      {deleteSheet}
     </>
   );
 

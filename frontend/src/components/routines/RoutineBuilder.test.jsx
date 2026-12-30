@@ -6,6 +6,7 @@ import { __routineStore } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useRoutines } from '../../hooks/useRoutines';
+import { routinesAnswer } from '../../test/mockRoutines';
 import { useExercises } from '../../hooks/useExercises';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useHistory } from '../../hooks/useHistory';
@@ -131,7 +132,7 @@ beforeEach(() => {
   showToast = vi.fn();
   useAuth.mockReturnValue({ account: { defaultUnit: 'lb' } });
   useUI.mockReturnValue({ openConfirm, showToast });
-  useRoutines.mockReturnValue({ routines: [push], loading: false, refetch: vi.fn() });
+  useRoutines.mockReturnValue(routinesAnswer({ routines: [push], loading: false, refetch: vi.fn() }));
   useExercises.mockReturnValue({ exercises: catalog, loading: false, unavailable: false, refetch: vi.fn() });
   usePersonExercises.mockReturnValue({ exercises: [{ id: 4, name: 'Cable Row', isFavorite: true }], refetch: vi.fn() });
   useHistory.mockReturnValue({ history: [] });
@@ -150,11 +151,11 @@ describe('RoutineBuilder: starting', () => {
   });
 
   it('starts an edit from the saved routine, a repeated exercise included', () => {
-    useRoutines.mockReturnValue({
+    useRoutines.mockReturnValue(routinesAnswer({
       routines: [{ ...push, exercises: [...push.exercises, { exerciseId: 1 }] }],
       loading: false,
       refetch: vi.fn(),
-    });
+    }));
     renderAt('/app/routines/9/edit');
     expect(screen.getByRole('heading', { name: 'Edit routine' })).toBeInTheDocument();
     expect(screen.getByLabelText('Routine name')).toHaveValue('Push day');
@@ -522,7 +523,7 @@ describe('RoutineBuilder: family routines', () => {
     managedByName: 'Nate',
     routineType: 'timed',
     exercises: [
-      { id: 51, exerciseId: 1, exerciseName: 'Barbell Bench Press', targetWeight: null, targetReps: 10, ownTarget: false },
+      { id: 51, exerciseId: 1, exerciseName: 'Barbell Bench Press', targetWeight: null, targetReps: 10, ownTarget: false, plan: { setCount: null, sets: [{ reps: 10, repsMax: null }] } },
       { id: 52, exerciseId: 3, exerciseName: 'Dumbbell Curl', targetWeight: 20, targetReps: 12, targetUnit: 'lb', ownTarget: true },
     ],
   };
@@ -537,15 +538,14 @@ describe('RoutineBuilder: family routines', () => {
 
   beforeEach(() => {
     saveRoutineTargets.mockResolvedValue([]);
-    useRoutines.mockReturnValue({ routines: [push, familyNight], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [push, familyNight], loading: false, refetch: vi.fn() }));
   });
 
   it('offers nothing new to a household without early access', () => {
     useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: household });
     renderAt('/app/routines/9/edit');
     expect(screen.queryByRole('switch', { name: 'Family' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Timed' })).not.toBeInTheDocument();
   });
 
   it('the Family switch is saved with the routine', async () => {
@@ -632,6 +632,7 @@ describe('RoutineBuilder: family routines', () => {
 
   it('clears a target on a timed routine too', () => {
     withEarlyAccess();
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [push, { ...familyNight, exercises: familyNight.exercises.map((e) => ({ ...e, plan: null })) }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/12/edit');
     fireEvent.click(screen.getAllByRole('button', { name: /^Details: / })[0]);
     if (!screen.queryByRole('button', { name: 'Clear targets' })) fireEvent.click(screen.getByRole('button', { name: /^Add your targets/ }));
@@ -647,7 +648,7 @@ describe('RoutineBuilder: family routines', () => {
 
   it('somebody else’s self-paced routine takes your own targets, with nothing of theirs in them', async () => {
     withEarlyAccess();
-    useRoutines.mockReturnValue({ routines: [push, { ...familyNight, routineType: 'standard' }], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [push, { ...familyNight, routineType: 'standard', exercises: familyNight.exercises.map((e) => ({ ...e, plan: null })) }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/12/edit');
     expect(screen.getByText('Nate manages this routine.', { exact: false })).toHaveTextContent('Open a step to set your targets.');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
@@ -657,13 +658,26 @@ describe('RoutineBuilder: family routines', () => {
     expect(saveRoutineTargets.mock.calls[0][2][0]).toMatchObject({ stepId: 51, targetReps: null, targetSetCount: 3 });
   });
 
-  it('saves only the person own targets, and the creator reps are never shown or saved', async () => {
+  it('clears your targets in a self-paced routine back to the plan’s, saving none of them as yours', () => {
+    withEarlyAccess();
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [push, { ...familyNight, routineType: 'standard' }], loading: false, refetch: vi.fn() }));
+    renderAt('/app/routines/12/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    const reps = () => screen.getByLabelText('Target reps: Barbell Bench Press (1 of 2)');
+    fireEvent.change(reps(), { target: { value: '6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear targets' }));
+    expect(reps()).toHaveValue('10');
+    expect(screen.queryByRole('button', { name: 'Clear targets' })).not.toBeInTheDocument();
+    expect(__routineStore.draft().rows[0]).toMatchObject({ targetWeight: null, targetReps: null });
+  });
+
+  it('shows the plan’s reps as the target, and saves only what the person typed', async () => {
     withEarlyAccess();
     renderAt('/app/routines/12/edit');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
     const group = screen.getByRole('group', { name: 'Your targets: Barbell Bench Press (1 of 2)' });
-    expect(within(group).getByText('Until you set your own, the player shows a dash here.')).toBeInTheDocument();
-    expect(within(group).getByLabelText('Target reps: Barbell Bench Press (1 of 2)')).not.toHaveAttribute('placeholder');
+    expect(within(group).getByText('The sets and reps are the plan’s. What you change here is only for you.')).toBeInTheDocument();
+    expect(within(group).getByLabelText('Target reps: Barbell Bench Press (1 of 2)')).toHaveValue('10');
     fireEvent.change(within(group).getByLabelText('Target weight: Barbell Bench Press (1 of 2)'), { target: { value: '42.5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saveRoutineTargets).toHaveBeenCalled());
@@ -675,9 +689,21 @@ describe('RoutineBuilder: family routines', () => {
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('Targets saved'));
   });
 
+  it('clears back to the plan, which stays the plan’s', () => {
+    withEarlyAccess();
+    renderAt('/app/routines/12/edit');
+    fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
+    expect(screen.queryByRole('button', { name: 'Clear targets' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Target reps: Barbell Bench Press (1 of 2)'), { target: { value: '6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear targets' }));
+    expect(screen.getByLabelText('Target reps: Barbell Bench Press (1 of 2)')).toHaveValue('10');
+    expect(screen.queryByRole('button', { name: 'Clear targets' })).not.toBeInTheDocument();
+    expect(__routineStore.draft().rows[0]).toMatchObject({ targetWeight: null, targetReps: null });
+  });
+
   it('plans a different weight and reps each round behind one switch, and saves them', async () => {
     withEarlyAccess();
-    useRoutines.mockReturnValue({ routines: [push, { ...familyNight, rounds: 3 }], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [push, { ...familyNight, rounds: 3 }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/12/edit');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Dumbbell Curl (2 of 2)' }));
     const group = screen.getByRole('group', { name: 'Your targets: Dumbbell Curl (2 of 2)' });
@@ -756,7 +782,7 @@ describe('RoutineBuilder: timed routines', () => {
 
   beforeEach(() => {
     useExercises.mockReturnValue({ exercises: timedCatalog, loading: false, unavailable: false, refetch: vi.fn() });
-    useRoutines.mockReturnValue({ routines: [push, intervals], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [push, intervals], loading: false, refetch: vi.fn() }));
   });
 
   const openStep = (position) => fireEvent.click(screen.getByRole('button', { name: `Details: ${position}` }));
@@ -773,11 +799,11 @@ describe('RoutineBuilder: timed routines', () => {
 
   it('turning Timed on gives every step its default, and saves a timed routine', async () => {
     withTimedAccess();
-    useRoutines.mockReturnValue({
+    useRoutines.mockReturnValue(routinesAnswer({
       routines: [{ ...push, exercises: [...push.exercises, { exerciseId: 5 }, { exerciseId: 6 }] }],
       loading: false,
       refetch: vi.fn(),
-    });
+    }));
     renderAt('/app/routines/9/edit');
     fireEvent.click(screen.getByRole('switch', { name: 'Timed' }));
     // Cardio 5:00, any other Time exercise 0:30, a rep exercise Until done; no rest.
@@ -858,6 +884,16 @@ describe('RoutineBuilder: timed routines', () => {
     expect(original).toMatchObject({ exerciseId: 5, stepMode: 'countdown', durationSeconds: 360, restAfterSeconds: 60, note: 'Easy pace' });
   });
 
+  it('Duplicate is there on a self-paced routine too, the targets copied', async () => {
+    renderAt('/app/routines/9/edit');
+    openStep('Barbell Bench Press (1 of 2)');
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate: Barbell Bench Press (1 of 2)' }));
+    expect(stepNames()).toEqual(['Barbell Bench Press', 'Barbell Bench Press', 'Dumbbell Curl']);
+    const request = await savedRequest();
+    expect(request.exercises[1]).toMatchObject({ exerciseId: 1, targetWeight: 185, targetReps: 5 });
+    expect(request.exercises[1]).not.toHaveProperty('id');
+  });
+
   it('turning Timed off hides the settings and keeps them', async () => {
     withTimedAccess();
     renderAt('/app/routines/20/edit');
@@ -905,7 +941,7 @@ describe('RoutineBuilder: rounds and sections', () => {
 
   beforeEach(() => {
     useAuth.mockReturnValue({ account: { defaultUnit: 'lb', earlyAccess: ['timed_routines'] } });
-    useRoutines.mockReturnValue({ routines: [circuit], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [circuit], loading: false, refetch: vi.fn() }));
   });
 
   it('draws each section in its own box, the Workout repeating, with the round rest and the total', () => {
@@ -966,11 +1002,11 @@ describe('RoutineBuilder: rounds and sections', () => {
 
   // Nate, Dec 28: a checkbox above a wheel at 0:00 was not the switch an exercise's own sheet has.
   it('switches the rest between rounds to a Countdown and back, and the X keeps neither (Duet, Dec 11)', () => {
-    useRoutines.mockReturnValue({
+    useRoutines.mockReturnValue(routinesAnswer({
       routines: [{ ...circuit, roundRestSeconds: null, roundRestUntilReady: true }],
       loading: false,
       refetch: vi.fn(),
-    });
+    }));
     renderAt('/app/routines/30/edit');
     openTiming();
     const open = () => {
@@ -1019,7 +1055,7 @@ describe('RoutineBuilder: rounds and sections', () => {
 
   // Its warm-up and cool-down show since Nate, 2026-12-28; its rounds still don't.
   it('shows no rounds on a standard routine, keeping what it had (Nate, Dec 13)', async () => {
-    useRoutines.mockReturnValue({ routines: [{ ...circuit, routineType: 'standard' }], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...circuit, routineType: 'standard' }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/30/edit');
     expect(screen.queryByRole('group', { name: /^Rounds/ })).not.toBeInTheDocument();
     expect(['Warm-up', 'Workout', 'Cool-down'].map((name) => screen.getByRole('group', { name }).querySelectorAll('li').length)).toEqual([1, 2, 1]);
@@ -1034,11 +1070,11 @@ describe('RoutineBuilder: rounds and sections', () => {
   });
 
   it('counts an untimed step every time it plays (Nate, Dec 13)', () => {
-    useRoutines.mockReturnValue({
+    useRoutines.mockReturnValue(routinesAnswer({
       routines: [{ ...circuit, exercises: circuit.exercises.map((e) => (e.id === 73 ? { ...e, stepMode: 'until_done' } : e)) }],
       loading: false,
       refetch: vi.fn(),
-    });
+    }));
     renderAt('/app/routines/30/edit');
     // The squat Until done over 3 rounds, plus the warm-up and cool-down once each.
     expect(screen.getByText('plus 5 untimed steps')).toBeInTheDocument();
@@ -1098,7 +1134,7 @@ describe('RoutineBuilder: circuits', () => {
     ],
   };
   const open = (routine) => {
-    useRoutines.mockReturnValue({ routines: [routine], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [routine], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/40/edit');
   };
   const press = (name, within_ = screen) => fireEvent.click(within_.getByRole('button', { name }));
@@ -1327,6 +1363,15 @@ describe('RoutineBuilder: circuits', () => {
     ]);
   });
 
+  it('duplicates a circuit in a self-paced routine too, right below it', async () => {
+    open({ ...two, routineType: 'standard' });
+    press('Edit Strength, 3 rounds');
+    press('Duplicate', within(screen.getByRole('dialog', { name: 'Strength' })));
+    const request = await saved();
+    expect(request.circuits.map((c) => [c.name, c.rounds])).toEqual([['Strength', 3], [null, 3], [null, 2]]);
+    expect(request.exercises.map((e) => [e.exerciseId, e.circuit])).toEqual([[1, 0], [2, 0], [1, 1], [2, 1], [3, 2], [4, 2]]);
+  });
+
   it('renames a circuit in the sheet’s title, and goes back to its own name when emptied', () => {
     open(two);
     press('Edit Strength, 3 rounds');
@@ -1347,6 +1392,7 @@ describe('RoutineBuilder: circuits', () => {
   it('says whose times change before one time goes to every exercise', async () => {
     open({ ...two, exercises: two.exercises.map((e) => (e.id === 2 ? { ...e, durationSeconds: 50 } : e)) });
     press('Edit Strength, 3 rounds');
+    expect(screen.getByRole('button', { name: /^Rest after each exercise/ })).toBeInTheDocument();
     press(/^Time per exercise/);
     const sheet = within(screen.getByRole('dialog', { name: 'Time per exercise' }));
     expect(sheet.getByText(/^This (also changes|replaces)/)).toBeInTheDocument();
@@ -1575,6 +1621,8 @@ describe('RoutineBuilder: tags', () => {
     renderAt('/app/routines/9/edit');
     expect(screen.queryByRole('button', { name: /^Tags/ })).toBeNull();
     openTags();
+    // They are tags like the rest (Nate, 2026-12-27), so the heading says so.
+    expect(within(sheet()).getByText('Workout type tags')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'More options' })).toBeNull();
     expect(chip('Upper body Suggested')).toHaveAttribute('aria-pressed', 'true');
     // The household's own are under Huddle's nine, which never show twice.
@@ -1611,7 +1659,7 @@ describe('RoutineBuilder: tags', () => {
 
   it('says so at 50 and keeps the name typed', () => {
     const tags = Array.from({ length: 49 }, (_, i) => `Tag ${i}`);
-    useRoutines.mockReturnValue({ routines: [{ ...push, tags }], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...push, tags }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/9/edit');
     openTags();
     fireEvent.change(within(sheet()).getByLabelText('New tag'), { target: { value: 'One more' } });
@@ -1622,7 +1670,7 @@ describe('RoutineBuilder: tags', () => {
   });
 
   it('is not there on a routine somebody else manages', () => {
-    useRoutines.mockReturnValue({ routines: [{ ...push, family: true, editable: false }], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...push, family: true, editable: false }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/9/edit');
     expect(screen.queryByRole('button', { name: /^Tags/ })).toBeNull();
   });
@@ -1637,7 +1685,7 @@ describe('RoutineBuilder: replacing an exercise', () => {
   });
 
   it('is not there on a routine somebody else manages', () => {
-    useRoutines.mockReturnValue({ routines: [{ ...push, family: true, editable: false }], loading: false, refetch: vi.fn() });
+    useRoutines.mockReturnValue(routinesAnswer({ routines: [{ ...push, family: true, editable: false }], loading: false, refetch: vi.fn() }));
     renderAt('/app/routines/9/edit');
     fireEvent.click(screen.getByRole('button', { name: 'Details: Barbell Bench Press (1 of 2)' }));
     expect(screen.queryByRole('button', { name: /^Replace/ })).toBeNull();

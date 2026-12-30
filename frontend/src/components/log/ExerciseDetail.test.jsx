@@ -171,6 +171,18 @@ describe('ExerciseDetail rest-timer live-vs-retroactive gating', () => {
     expect(startRestTimer).not.toHaveBeenCalled();
   });
 
+  it('stops the rest where a superset goes straight on to its next exercise', async () => {
+    const clearRestTimer = vi.fn();
+    useUI.mockReturnValue({ showCelebration: vi.fn(), showToast: vi.fn(), startRestTimer, clearRestTimer, openConfirm: vi.fn() });
+    renderExerciseDetail({ restsAfterSet: false });
+
+    fireEvent.click(await screen.findByText('Log set'));
+
+    await waitFor(() => expect(logLiveSet).toHaveBeenCalled());
+    expect(startRestTimer).not.toHaveBeenCalled();
+    expect(clearRestTimer).toHaveBeenCalledWith(7);
+  });
+
   // LogTab marks the routine step through this; see utils/routineProgress.js.
   it('reports each logged set through onSetLogged', async () => {
     const onSetLogged = vi.fn();
@@ -286,17 +298,43 @@ describe('ExerciseDetail with a self-paced target', () => {
   });
   const seeded = (numbers) => waitFor(() => expect(setDraft).toHaveBeenLastCalledWith(expect.objectContaining({ ...numbers, source: 'prefill' })));
 
-  it('starts each set at its own target, and one past the last from last time', async () => {
+  it('starts each set at its own target, and an extra set at the last one', async () => {
     const { unmount } = renderExerciseDetail({ target: each, targetSetsLogged: 1 });
     await seeded({ weight: 55, reps: 10 });
     unmount();
     renderExerciseDetail({ target: each, targetSetsLogged: 3 });
-    await seeded({ weight: 50, reps: 10 });
+    await seeded({ weight: 65, reps: 8 });
+  });
+
+  // Nate, 2026-12-29: both cards are there before the first set, so it doesn't push Log set down.
+  it('says "No sets yet" and "No PR yet" before the first set, but not on the smallest phones', async () => {
+    getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+    const { unmount } = renderExerciseDetail();
+    expect(await screen.findByText('No sets yet')).toBeInTheDocument();
+    expect(screen.getByText('No PR yet')).toBeInTheDocument();
+    unmount();
+    vi.stubGlobal('matchMedia', vi.fn((query) => ({ matches: query === '(max-width: 374px) and (max-height: 600px)' })));
+    const { container } = renderExerciseDetail();
+    await waitFor(() => expect(container.querySelector('.log-entry-card')).toHaveAttribute('data-ready', 'true'));
+    expect(screen.queryByText('No sets yet')).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it('takes a weight the target leaves blank from last time', async () => {
     renderExerciseDetail({ target: { count: 3, sets: [t(null, 12)], differ: false } });
     await seeded({ weight: 50, reps: 12 });
+  });
+
+  // Nate, 2026-12-28: "Log still starts at what each person last did, or at the plan's reps the first time."
+  it('shows a plan’s reps, and starts at last time, or at the plan’s the first time', async () => {
+    const plan = { count: 3, sets: [t(null, 6)], differ: false, plan: true };
+    const { unmount } = renderExerciseDetail({ target: plan });
+    expect(await screen.findByText('6 reps')).toBeInTheDocument();
+    await seeded({ weight: 50, reps: 10 });
+    unmount();
+    getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+    renderExerciseDetail({ target: plan });
+    await seeded({ weight: null, reps: 6 });
   });
 
   // Suggested weights (utils/suggestedTarget.js has the rule; LogTab moves the target).
@@ -393,11 +431,18 @@ describe('ExerciseDetail with a self-paced target', () => {
     expect(screen.getByText('Target').closest('.summary-card-page')).not.toHaveAttribute('aria-hidden');
   });
 
-  it('gives a target the row to itself until there is a best', async () => {
+  // Coming in with the first set, the record narrowed the pills into another row and moved Log set.
+  it('has the record beside a target from the start, but not on the smallest phones', async () => {
     getExerciseSummary.mockResolvedValue({ lastSession: null, best: null });
+    const { unmount } = renderExerciseDetail({ target: same });
+    expect(await screen.findByText('55 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
+    expect(screen.getByText('No PR yet')).toBeInTheDocument();
+    unmount();
+    vi.stubGlobal('matchMedia', vi.fn((query) => ({ matches: query === '(max-width: 374px) and (max-height: 600px)' })));
     renderExerciseDetail({ target: same });
     expect(await screen.findByText('55 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
     expect(screen.queryByText('No PR yet')).not.toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it('picks out the next set’s pill where the sets differ, and none once they are done', async () => {
@@ -833,19 +878,23 @@ describe('ExerciseDetail PR celebration payload', () => {
 // but only when the server has confirmed this person never logged it. Nate's rule is that an actual
 // PR is never missed, and "nothing on this device" is not proof (Free holds 90 days; offline the
 // summary may be from another day). Anything unconfirmed gets the full "New PR!" as before.
-// Only set 1 is quiet: set 2 of the same workout has set 1 folded into its priors, so beating it is
-// a full "New PR!". See prDetection.js#isCertainFirstEver.
-describe('ExerciseDetail first-time celebration: quiet only when certain', () => {
+// Confirmed, the whole of an exercise's first workout is quiet, and a person's very first set in Huddle gets
+// one card. See prDetection.js, "The first workout an exercise is done in is quiet".
+describe('ExerciseDetail first workout: quiet only when certain', () => {
   const NEVER_LOGGED = { lastSession: null, best: null, heaviestWeightLb: null, bestSessionVolume: null, volumeKind: null };
   let showCelebration;
   let draft;
+  let hiddenSessions;
+  let hasLogged;
 
   beforeEach(() => {
     vi.clearAllMocks();
     showCelebration = vi.fn();
+    hiddenSessions = 0;
+    hasLogged = false;
     draft = { weight: 135, reps: 8 };
     useAuth.mockReturnValue({ account: { defaultUnit: 'lb' }, people: [] });
-    useAppState.mockImplementation(() => typedDraft(draft));
+    useAppState.mockImplementation(() => ({ ...typedDraft(draft), hasLogged, recordHasLogged: () => { hasLogged = true; } }));
     useUI.mockReturnValue({ showCelebration, showToast: vi.fn(), startRestTimer: vi.fn(), openConfirm: vi.fn() });
     getExerciseSummary.mockResolvedValue(NEVER_LOGGED);
     getHistory.mockResolvedValue([]);
@@ -887,6 +936,8 @@ describe('ExerciseDetail first-time celebration: quiet only when certain', () =>
       expect(state?.fetchStatus).toBe('idle');
       expect(queryClient.getQueryState(queryKeys.history(7))?.status).toBe('success');
     });
+    // Warmed beside History in the app (offlineCacheWarm.js).
+    queryClient.setQueryData(queryKeys.historyWindow(7), { windowStart: null, hiddenSessions });
   }
 
   async function logSet() {
@@ -906,7 +957,7 @@ describe('ExerciseDetail first-time celebration: quiet only when certain', () =>
     fireEvent.click(screen.getByText('force render'));
   }
 
-  it('gives a confirmed first-ever set the quiet card: one starting-mark row, no records', async () => {
+  it('gives a person’s very first set its one card, holding the set and no records', async () => {
     const { queryClient } = renderWithQuery(<Harness />);
     await settled(queryClient);
 
@@ -917,7 +968,7 @@ describe('ExerciseDetail first-time celebration: quiet only when certain', () =>
       exerciseName: exercise.name,
       personFirstName: null,
       firstTime: true,
-      prs: [{ type: 'startingMark', valueText: '135 lb × 8', caption: 'Your starting mark' }],
+      prs: [{ type: 'startingMark', valueText: '135 lb × 8' }],
     });
   });
 
@@ -930,7 +981,7 @@ describe('ExerciseDetail first-time celebration: quiet only when certain', () =>
 
     await waitFor(() => expect(showCelebration).toHaveBeenCalledTimes(1));
     expect(lastCard().firstTime).toBe(true);
-    expect(lastCard().prs).toEqual([{ type: 'startingMark', valueText: '10 reps', caption: 'Your starting mark' }]);
+    expect(lastCard().prs).toEqual([{ type: 'startingMark', valueText: '10 reps' }]);
   });
 
   // Weighted bodyweight (a pull-up with a plate on) reads like any loaded set.
@@ -956,53 +1007,56 @@ describe('ExerciseDetail first-time celebration: quiet only when certain', () =>
     expect(lastCard()).toMatchObject({ firstTime: true, personFirstName: 'Sam' });
   });
 
-  // Option (c): set 1 is the starting mark, and anything that beats it -- even minutes later, in the
-  // same first workout -- is a real record with the full card. Nothing is held back for "day one".
-  it('celebrates a later set in the same first workout that beats the first as a full New PR', async () => {
-    // Set 1's write stays in flight, so it is on screen only as a not-yet-synced row -- the case
-    // where nothing on the server knows about it yet and only the local fold can stop set 2 being
-    // called "first" too. (This harness never feeds the live session back in, so a write that
-    // landed would drop off the screen in a way the real app's does not.)
+  // Set 1's write stays in flight, so it is on screen only as a not-yet-synced row and no summary knows of
+  // it. (This harness never feeds the live session back in, so a write that landed would drop off the
+  // screen in a way the real app's does not.)
+  it('shows no second card in that workout, and says "Best so far today" for a set that beats the first', async () => {
     logLiveSet.mockImplementation(() => new Promise(() => {}));
     const { queryClient } = renderWithQuery(<Harness />);
     await settled(queryClient);
-
     await logSet();
     await waitFor(() => expect(showCelebration).toHaveBeenCalledTimes(1));
-    expect(lastCard().firstTime).toBe(true);
 
     await retype({ weight: 155, reps: 6 });
+    expect(await screen.findByText('This would be your best today')).toBeInTheDocument();
     await logSet();
 
-    await waitFor(() => expect(showCelebration).toHaveBeenCalledTimes(2));
-    expect(lastCard().firstTime).toBe(false);
-    // 155 beats 135 on top weight, and 155x6 (186) beats 135x8 (171) on est. 1RM: both at once.
-    expect(lastCard().prs.map((pr) => pr.type)).toEqual(['heaviest', 'est1rm']);
-  });
-
-  it('shows nothing for a later set that does not beat the first', async () => {
-    // Set 1's write stays in flight, so it is on screen only as a not-yet-synced row -- the case
-    // where nothing on the server knows about it yet and only the local fold can stop set 2 being
-    // called "first" too. (This harness never feeds the live session back in, so a write that
-    // landed would drop off the screen in a way the real app's does not.)
-    logLiveSet.mockImplementation(() => new Promise(() => {}));
-    const { queryClient } = renderWithQuery(<Harness />);
-    await settled(queryClient);
-
-    await logSet();
-    await waitFor(() => expect(showCelebration).toHaveBeenCalledTimes(1));
-
+    expect(await screen.findByText('Best so far today')).toBeInTheDocument();
     await retype({ weight: 125, reps: 8 });
+    await waitFor(() => expect(screen.queryByText(/best (so far )?today/i)).not.toBeInTheDocument());
     await logSet();
     expect(await screen.findByText('125 lb × 8', { ignore: '.best-set' })).toBeInTheDocument();
-
     expect(showCelebration).toHaveBeenCalledTimes(1);
+  });
+
+  // The next exercise's first set, with History still on its way: the card is once per person.
+  it('shows no card for the first set of another exercise', async () => {
+    hasLogged = true;
+    const { queryClient } = renderWithQuery(<Harness />);
+    await settled(queryClient);
+    await logSet();
+    await waitFor(() => expect(logLiveSet).toHaveBeenCalled());
+    expect(showCelebration).not.toHaveBeenCalled();
+  });
+
+  it('never says "first set in Huddle" while Free hides an older workout', async () => {
+    hiddenSessions = 3;
+    const { queryClient } = renderWithQuery(<Harness />);
+    await settled(queryClient);
+    await logSet();
+    await waitFor(() => expect(logLiveSet).toHaveBeenCalled());
+    expect(showCelebration).not.toHaveBeenCalled();
   });
 
   // ⚠️ The Free case the safety rule exists for. Five months ago is outside a Free device's History
   // but not outside the summary, which reads everything. That is a SECOND workout, never a first.
   it('never calls a set "first" when the server knows of older history the device cannot see', async () => {
-    getExerciseSummary.mockResolvedValue({ ...NEVER_LOGGED, best: { weight: 135, reps: 8, unit: 'lb', est1rm: 171 }, heaviestWeightLb: 135 });
+    getExerciseSummary.mockResolvedValue({
+      ...NEVER_LOGGED,
+      lastSession: { sessionId: 5, startedAt: '2026-01-05T10:00:00Z', sets: [{ weight: 135, reps: 8, unit: 'lb' }], note: null },
+      best: { weight: 135, reps: 8, unit: 'lb', est1rm: 171 },
+      heaviestWeightLb: 135,
+    });
     draft = { weight: 155, reps: 6 };
     const { queryClient } = renderWithQuery(<Harness />);
     await settled(queryClient);
@@ -1283,6 +1337,21 @@ describe('ExerciseDetail Last time and prefill: an out-of-date summary and histo
 
     await waitFor(() => expect(screen.getByLabelText('Weight (lb)')).toHaveValue('185'));
     expect(screen.getByLabelText('Reps')).toHaveValue('3');
+  });
+
+  // A timed routine keeps its own, lighter weights (utils/nextWeights.js).
+  it('pre-fills from the last sets outside a timed routine, and still shows the routine as Last time', async () => {
+    const timed = { ...set(25, 12), elapsedSeconds: 40 };
+    getExerciseSummary.mockResolvedValue(summaryWith(summaryLast(2, '2026-09-22T12:00:00Z', [timed])));
+    getHistory.mockResolvedValue([workout(2, '2026-09-22T12:00:00Z', [timed]), workout(1, '2026-09-20T12:00:00Z', [set(45, 8)])]);
+    useAppState.mockReturnValue(prefillDraft());
+    const { queryClient } = renderExerciseDetail();
+
+    await bothLanded(queryClient);
+
+    await waitFor(() => expect(screen.getByLabelText('Weight (lb)')).toHaveValue('45'));
+    expect(screen.getByLabelText('Reps')).toHaveValue('8');
+    expect(screen.getByText(/25lb×12/)).toBeInTheDocument();
   });
 
   // Same workout, two copies fetched at different moments: neither can be shown to be fresher, so
@@ -1567,6 +1636,19 @@ describe('ExerciseDetail close-to-a-PR hint', () => {
     renderExerciseDetail();
 
     expect(await screen.findByText('2 more reps for an Est. 1RM PR')).toBeInTheDocument();
+  });
+
+  it("doesn't ask for more reps where a program's week has set the numbers, and still says a record is one", async () => {
+    bestOf135x10();
+    useAppState.mockReturnValue(typedDraft({ weight: 135, reps: 9 }));
+    const { unmount } = renderExerciseDetail({ weekPlanned: true });
+    await waitFor(() => expect(getExerciseSummary).toHaveBeenCalled());
+    await screen.findByText(/Est\. 1RM/);
+    expect(screen.queryByText(/more rep/)).toBeNull();
+    unmount();
+    useAppState.mockReturnValue(typedDraft({ weight: 135, reps: 12 }));
+    renderExerciseDetail({ weekPlanned: true });
+    expect(await screen.findByText('This would be an Est. 1RM PR')).toBeInTheDocument();
   });
 
   // 100 x 8 ties 95 x 10 at 126.7 with more on the bar, which logging it celebrates.
@@ -4034,7 +4116,9 @@ describe('ExerciseDetail after a workout saved without numbers', () => {
   it('shows no Last time card made of dashes', async () => {
     const { container } = renderExerciseDetail();
     await waitFor(() => expect(container.querySelector('.log-entry-card')).toHaveAttribute('data-ready', 'true'));
-    expect(screen.queryByText('Last time')).not.toBeInTheDocument();
+    // "No sets yet", as for an exercise never done.
+    expect(screen.getByText('No sets yet')).toBeInTheDocument();
+    expect(container.querySelector('.summary-card .set-pill')).toBeNull();
   });
 
   it('names the day a past workout is being added to', async () => {

@@ -4,6 +4,7 @@ import { AppStateProvider, useAppState } from './AppStateContext';
 import { useAuth } from './AuthContext';
 import { loadAppState } from '../lib/appStatePersistence';
 import { enqueueOutboxWrite } from '../lib/queryClient';
+import { finishProgramWorkout } from '../lib/programEntries';
 
 // Routine runs (phase 1d): the device names a run when a routine starts, and ONE watcher in the
 // provider queues its end whenever the run goes away, by whatever path ended the routine.
@@ -16,7 +17,9 @@ vi.mock('../lib/appStatePersistence', () => ({
 vi.mock('../lib/queryClient', () => ({
   END_ROUTINE_RUN_MUTATION_KEY: ['endRoutineRun'],
   enqueueOutboxWrite: vi.fn(),
+  queryClient: {},
 }));
+vi.mock('../lib/programEntries', () => ({ finishProgramWorkout: vi.fn() }));
 
 let api;
 function Harness() {
@@ -83,6 +86,16 @@ describe('routine runs in app state', () => {
 
     expect(api.routineRun).toBeNull();
     expect(endsQueued()).toEqual([{ personId: 7, key, routineName: 'Push Day', endedAt: expect.any(String) }]);
+  });
+
+  it('counts a run started from a program there when it ends, however it ended, only with something done', async () => {
+    const program = { programId: 3, lap: 1, week: 1, workoutId: 11 };
+    const run = { key: 'k-1', routineId: 4, routineName: 'Push Day', startedAt: '2026-12-04T10:00:00Z', program };
+    await mount({ 7: { activeRoutineId: 4, routineRun: run, routineLoggedSteps: [0] } });
+    act(() => api.startRoutine(5, { program }));
+    expect(finishProgramWorkout.mock.calls.map(([, id, ended]) => [id, ended.key])).toEqual([['7', 'k-1']]);
+    act(() => api.endRoutine());
+    expect(finishProgramWorkout).toHaveBeenCalledTimes(1);
   });
 
   it('ends the run when the routine is finished from Next', async () => {

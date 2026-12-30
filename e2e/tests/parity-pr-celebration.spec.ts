@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { endWorkout, logSetAt, pickExercise, prCelebration, setStepperPair, tapLogSet } from './support/exercises';
+import { endWorkout, intoNextWorkout, logSetAt, pickExercise, prCelebration, setStepperPair, tapLogSet } from './support/exercises';
 import { waitForOutboxDrain } from './support/offline';
 import { forEachConnectivityMode } from './support/parity';
 
@@ -33,7 +33,7 @@ forEachConnectivityMode<{ personName: string }>('a PR is celebrated the moment i
     const personName = 'Celeb';
     await registerHousehold(page, request, personName);
     // Establish a beatable baseline ONLINE, so the set logged inside the mode is a genuine record
-    // rather than a first-ever set (which is deliberately presented as a baseline, not a PR).
+    // rather than a first-ever set (which is a starting mark, not a PR).
     await pickExercise(page, 'Barbell Bench Press');
     await setStepperPair(page, 135, 5);
     await tapLogSet(page);
@@ -41,22 +41,11 @@ forEachConnectivityMode<{ personName: string }>('a PR is celebrated the moment i
     await expect(first).toBeVisible();
     await first.click({ force: true });
     await expect(first).toBeHidden();
-    // Back to the picker, then straight back in. Logging a set leaves the exercise screen open and
-    // `navigate` below searches the picker, so the trip out is needed either way -- but the trip
-    // BACK IN is what makes this deterministic: it refetches exerciseSummary and history ONLINE
-    // with the baseline in them.
-    //
-    // Without it the mode is entered with caches that may predate the baseline set (the write's
-    // invalidation races the mode switch), the prior best reads as absent, and the set logged
-    // in-mode is treated as a first-ever one. That is the app degrading honestly; it just is not
-    // what this spec means to measure. The control is "<- Log", not "Back" -- the App
-    // Settings screen is the one with a "Back".
-    await page.getByRole('button', { name: '← Log' }).click();
-    await pickExercise(page, 'Barbell Bench Press');
-    // The Best card, which is what proves exerciseSummary actually landed with the baseline in it.
-    // Not the "Last time" card: this workout is still live, so getLastSession excludes it and
-    // there is no previous session to show. 135 x (1 + 5/30) = 157.5.
-    await expect(page.locator('.best-set', { hasText: '135 lb × 5' })).toBeVisible();
+    // In a workout of its own: an exercise's first workout is quiet (first-time-celebration.spec.ts). Opening
+    // the exercise again is also what makes this deterministic: it refetches exerciseSummary and history
+    // ONLINE with the baseline in them. Without it the mode is entered with caches that may predate the
+    // baseline (the write's invalidation races the mode switch) and the set logged in-mode is judged a first.
+    await intoNextWorkout(page, 'Barbell Bench Press', '135lb×5');
     await page.getByRole('button', { name: '← Log' }).click();
     return { personName };
   },
@@ -187,13 +176,13 @@ forEachConnectivityMode<{ personName: string }>('a session-volume record fires o
 // Volume is measured in each exercise's own unit (utils/sessionVolume.js): total reps for an
 // unloaded exercise, which weight x reps used to flatten to a permanent 0 lb so the record could
 // never fire. And an exercise's FIRST workout is the volume baseline, never a volume record --
-// while its first set still gets a card, which is what makes the overlay appear in setup at all.
+// while a person's very first set still gets a card, which is what makes the overlay appear in setup at all.
 forEachConnectivityMode<{ personName: string }>('a bodyweight volume record counts reps, and a first workout claims none', {
   setup: async (page, request) => {
     const personName = 'BwVol';
     await registerHousehold(page, request, personName);
-    // Baseline: one workout of 10 chin-ups. The first-ever set gets a card (the quiet first-time
-    // one, or "New PR!" if its summary had not landed yet), and it must NOT list a volume record.
+    // Baseline: one workout of 10 chin-ups. The first-ever set gets a card ("Your first set in
+    // Huddle!", or "New PR!" if its summary had not landed yet), and it must NOT list a volume record.
     await pickExercise(page, 'Chin-up');
     await setStepperPair(page, 0, 10);
     await tapLogSet(page);

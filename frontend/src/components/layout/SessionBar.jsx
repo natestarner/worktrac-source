@@ -11,6 +11,7 @@ import { DEFAULT_REST_TARGET_SECONDS } from '../../utils/restTarget';
 import { formatRestTime } from '../../utils/datetime';
 import { askForReviewAfterWorkout } from '../../lib/reviewPrompt';
 import EndWorkoutSheet from '../shared/EndWorkoutSheet';
+import { useSaveAsRoutine } from '../routines/useSaveAsRoutine';
 import { useExerciseScreen } from '../log/useExerciseScreen';
 import { useTimedPlay } from '../../context/TimedPlayContext';
 import PlayingBar from '../timed/PlayingBar';
@@ -36,9 +37,11 @@ import WorkoutBar from './WorkoutBar';
 export default function SessionBar() {
   const { activePersonId, editingSession, endRoutine } = useAppState();
   const { closeExercise } = useExerciseScreen();
+  const saveAsRoutine = useSaveAsRoutine(activePersonId);
   const { session, refetch: refetchLiveSession } = useLiveSession(activePersonId);
   // The end-workout sheet: `{ personId, ended, routine }` while it is open, or null. `ended` flips
-  // at the End tap, after which the sheet outlives the bar it was opened from. In UIContext so the
+  // at the End tap, after which the sheet outlives the bar it was opened from. A workout finished on the
+  // Apple Watch opens it already ended, with the card captured there as `done` (watch/WatchFinish.jsx). In UIContext so the
   // routine card (LogTab) can open the same sheet as its routine question; it is still rendered,
   // and everything after it still handled, here.
   const { restTimers, showToast, endSheet, setEndSheet } = useUI();
@@ -135,10 +138,17 @@ export default function SessionBar() {
   // after the End: the App Store rating ask, and the forced update, which reloads the page -- at the
   // tap it took the sheet with it. Every exit after the End (End itself when nothing is asked, the
   // X, Escape, "Just me", the add-person dialog) is this one callback.
-  function handleClosedAfterEnd({ reviewDue }) {
+  //
+  // "End and save as a routine" goes on to the builder instead, so neither may land on top of it. The rating ask
+  // is missed, which costs nothing (reviewPrompt.js); the update has its next chance at the next screen.
+  function handleClosedAfterEnd({ reviewDue, saveAs }) {
     const sheet = endSheet;
     setEndSheet(null);
     if (!sheet) return;
+    if (saveAs) {
+      saveAsRoutine(saveAs);
+      return;
+    }
     askForReviewAfterWorkout({ due: reviewDue });
     // An explicit "I'm done with this session" signal -- one of the forced-reload trigger points
     // (guarded: a no-op if the END_WORKOUT write itself, or anything else for this person, is
@@ -165,6 +175,7 @@ export default function SessionBar() {
       routine={endSheet.routine}
       alsoEnds={endSheet.alsoEnds}
       canEndWorkout={visible || !!endSheet.ended}
+      ended={endSheet.done ?? null}
       onCancel={() => setEndSheet(null)}
       onEndRoutineOnly={handleEndRoutineOnly}
       onEnded={handleEnded}

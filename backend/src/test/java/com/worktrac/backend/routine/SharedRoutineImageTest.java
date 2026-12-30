@@ -27,24 +27,28 @@ class SharedRoutineImageTest {
     private static SharedRoutineDto routine(String... imageKeys) {
         return new SharedRoutineDto("abcdefghij", "Zorp", "timed", 1, null, false, "Pat S.", null,
                 Stream.of(imageKeys).map(key -> new SharedRoutineDto.Step("Zorp Press", "reps", "main", null, null,
-                        null, null, "none".equals(key) ? null : key, List.of(), List.of(), true, null, null)).toList(), List.of(), false, List.of());
+                        null, null, "none".equals(key) ? null : key, List.of(), List.of(), true, null, null, null, null)).toList(), List.of(), false, List.of(), null);
     }
 
     @Test
     @DisplayName("up to four different drawings; icons, missing and malformed keys are left out")
     void picksDrawings() {
-        assertThat(SharedRoutineImage.drawingKeys(routine("push-up", "none", "push-up", "icon-barbell", "../secret",
-                "squat", "plank", "run", "walk"))).containsExactly("push-up", "squat", "plank", "run");
-        assertThat(SharedRoutineImage.drawingKeys(routine("none", "icon-initials"))).isEmpty();
+        assertThat(SharedRoutineImage.drawingKeys(List.of(routine("push-up", "none", "push-up", "icon-barbell", "../secret",
+                "squat", "plank", "run", "walk")))).containsExactly("push-up", "squat", "plank", "run");
+        assertThat(SharedRoutineImage.drawingKeys(List.of(routine("none", "icon-initials")))).isEmpty();
     }
 
-    private static BufferedImage picture(int drawings, SharedRoutineImage.Facts facts) throws Exception {
+    private static BufferedImage picture(int drawings, SharedRoutineImage.Words words) throws Exception {
         File[] files = DRAWINGS.listFiles((dir, name) -> name.endsWith(".webp"));
         BufferedImage drawing = SharedRoutineImage.decode(Files.readAllBytes(files[0].toPath()));
-        byte[] jpeg = SharedRoutineImage.jpeg(SharedRoutineImage.draw(Collections.nCopies(drawings, drawing), facts));
+        byte[] jpeg = SharedRoutineImage.jpeg(SharedRoutineImage.draw(Collections.nCopies(drawings, drawing), words));
         // Well under the few hundred KB messaging apps stop reading at.
         assertThat(jpeg.length).isLessThan(250_000);
         return ImageIO.read(new ByteArrayInputStream(jpeg));
+    }
+
+    private static BufferedImage picture(int drawings, SharedRoutineImage.Facts facts) throws Exception {
+        return picture(drawings, facts.words());
     }
 
     // JPEG moves a colour a little.
@@ -107,6 +111,18 @@ class SharedRoutineImageTest {
             }
         }
         assertThat(new SharedRoutineImage.Facts(0, -1, 1)).isEqualTo(new SharedRoutineImage.Facts(null, null, null));
+    }
+
+    // A letter with no outline is an error, and the link then shows the plain Huddle picture instead.
+    @Test
+    @DisplayName("a program's picture says its weeks and workouts, whether there is one or many")
+    void drawsAProgramsWords() throws Exception {
+        for (int[] size : new int[][]{{1, 1}, {4, 12}, {52, 364}}) {
+            BufferedImage image = picture(0, SharedRoutineImage.Words.ofProgram(size[0], size[1]));
+            for (int y = 0; y < 630; y++) {
+                assertThat(near(image.getRGB(515, y), 0x14100E)).as("%d weeks at y %d", size[0], y).isTrue();
+            }
+        }
     }
 
     @Test

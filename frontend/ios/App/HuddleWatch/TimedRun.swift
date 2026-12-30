@@ -83,19 +83,22 @@ struct TimedRun: Codable {
         return times.filter { $0 > now }
     }
 
-    /// What it saves, one set for each step done, at the time it ended: the review's own rule, with its keys.
+    /// What it saves, one set for each step done, at the time it ended: the review's own rule, with its keys
+    /// (utils/timedReview.js#rowSet). A round their review on the iPhone turned off or on is saved or not as it says.
     func sets(for personId: Int, run: RoutineRun, timeZone: String? = nil) -> [WatchSet] {
         play.steps.indices.compactMap { i in
-            guard let result = state.results[i], !result.skipped, !result.saved else { return nil }
-            let step = play.steps[i]
+            let step = play.steps[i], result = state.results[i]
+            let did = result.map { !$0.skipped } ?? false
+            guard result?.saved != true, step.off != true, did || step.on == true else { return nil }
+            let seconds = did ? result?.seconds : nil
             var joined = run
             joined.stepId = step.stepId
             return WatchSet(
                 key: "review-\(run.key)-\(i)", personId: personId, exerciseId: step.exerciseId, exerciseName: step.name,
                 unit: step.unit, weight: step.weight, reps: step.reps,
-                durationSeconds: step.hold ? result.seconds ?? step.seconds : nil,
-                loggedAt: result.endedAt ?? state.endedAt ?? state.startedAt, routineRun: joined,
-                elapsedSeconds: step.hold ? nil : result.seconds, clockTimed: step.hold && result.clockTimed ? true : nil,
+                durationSeconds: step.hold ? (step.timeSet == true ? step.seconds : seconds ?? step.seconds) : nil,
+                loggedAt: result?.endedAt ?? state.endedAt ?? state.startedAt, routineRun: joined,
+                elapsedSeconds: step.hold ? nil : seconds, clockTimed: step.hold && did && result?.clockTimed == true ? true : nil,
                 weightNotRecorded: step.weightNotRecorded ? true : nil, repsNotRecorded: step.repsNotRecorded ? true : nil,
                 timeZone: timeZone, warmup: step.warmup == true ? true : nil)
         }

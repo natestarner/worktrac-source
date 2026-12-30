@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { registerHousehold } from './support/auth';
+import { registerHousehold, setBillingPlan } from './support/auth';
 import { addExercisesToRoutine, addExerciseToRoutine, startNewRoutine } from './support/exercises';
 import { goHardOffline, goOnline } from './support/offline';
+import { addPerson, switchToPerson } from './support/people';
 import { chooseFromRoutineMenu, routineCard } from './support/routineCards';
 
 // Share on a routine's own page (Nate, Dec 23), as well as in the card's ⋯ menu: the same sheet, the
@@ -112,4 +113,52 @@ test('the pictures on a shared routine stay inside its cover, all the same size'
     if (width === 402) expect(boxes[0].w).toBe(64);
   }
   await context.close();
+});
+
+// Nate, 2026-12-29: no "who is it for". Whoever is selected at the top is who it goes to, and one tap right after
+// puts it on everyone's list.
+test('a shared routine goes to the person at the top, and to the family in one more tap', async ({ page, request, browser }) => {
+  const email = await registerHousehold(page, request, 'Maya');
+  await setBillingPlan(request, email, 'PLUS');
+  await page.reload();
+  const origin = new URL(page.url()).origin;
+  await addPerson(page, 'Chris');
+
+  const device = await browser.newContext({ baseURL: origin });
+  const sharer = await device.newPage();
+  await registerHousehold(sharer, request, 'Pat');
+  await sharer.getByRole('link', { name: 'Routines' }).click();
+  await startNewRoutine(sharer);
+  await sharer.getByPlaceholder('Routine name (e.g. Push Day)').fill(NAME);
+  await addExerciseToRoutine(sharer, 'Barbell Bench Press');
+  await sharer.getByRole('button', { name: 'Save routine' }).click();
+  await routineCard(sharer, NAME).getByText(NAME, { exact: true }).click();
+  await sharer.getByRole('button', { name: 'Share', exact: true }).click();
+  const link = sharer.getByRole('dialog', { name: `Share ${NAME}` }).getByLabel('Routine link');
+  await expect(link).toHaveText(/\/r\/[A-Za-z0-9]{10}$/);
+  const path = (await link.textContent())!.match(/\/r\/\w+$/)![0];
+  await device.close();
+
+  await page.goto(path);
+  await switchToPerson(page, 'Maya');
+  await expect(page.getByRole('button', { name: `Add ${NAME} to Maya’s routines` })).toBeVisible();
+  // Picking Chris stays on the routine, and the button follows.
+  await switchToPerson(page, 'Chris');
+  await expect(page).toHaveURL(/\/app\/shared\//);
+  await page.getByRole('button', { name: `Add ${NAME} to Chris’s routines` }).click();
+  await expect(page).toHaveURL(/\/app\/routines\/\d+$/);
+
+  await page.getByRole('button', { name: 'Share with family' }).click();
+  await expect(page.getByText('On everyone’s list')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.getByText('Doing it together?')).toBeVisible();
+  await page.getByRole('button', { name: 'Share with family' }).click();
+  await expect(page.getByText('On everyone’s list')).toBeVisible();
+
+  // On Maya's list too, and only the page just added says any of this.
+  await switchToPerson(page, 'Maya');
+  await page.getByRole('link', { name: 'Routines' }).click();
+  await routineCard(page, NAME).getByText(NAME, { exact: true }).click();
+  await expect(page.getByRole('heading', { name: NAME })).toBeVisible();
+  await expect(page.getByText('On everyone’s list')).toHaveCount(0);
 });

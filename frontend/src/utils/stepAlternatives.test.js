@@ -35,6 +35,15 @@ describe('a step as its person does it', () => {
     expect(stepAsDone(own)).toMatchObject({ targetReps: 20, targetSetCount: 2 });
   });
 
+  // "Hands on the floor" under an incline push-up tells somebody the wrong thing.
+  it('has the tip written for that exercise, and keeps the step’s where there is none', () => {
+    const tipped = (over) => step({ note: '3 sets of 8. Hands on the floor', ...over });
+    expect(stepAsDone(tipped({ chosen: KNEE })).note).toBe('Easier');
+    expect(stepAsDone(tipped({ chosen: PLANK })).note).toBe('3 sets of 8. Hands on the floor');
+    expect(stepAsDone(tipped({ chosen: KNEE, alternatives: [{ ...KNEE, note: null }] })).note).toBe('3 sets of 8. Hands on the floor');
+    expect(stepAsDone(stepAsDone(tipped({ chosen: KNEE })), PUSH_UP).note).toBe('3 sets of 8. Hands on the floor');
+  });
+
   it("puts today's swap over what they do every time, and back again", () => {
     const once = routineAsDone({ id: 1, exercises: [step({ chosen: KNEE })] });
     expect(once.exercises[0].exerciseId).toBe(2);
@@ -73,6 +82,12 @@ describe('in the timed player', () => {
     expect(shownStep(most, 0, [7, 8, 9])).toMatchObject({ exerciseId: 2 });
     const asWritten = run();
     expect(shownStep(asWritten, 1, [7, 8])).toBe(asWritten.steps[1]);
+  });
+
+  it('shows the tip of the exercise it shows', () => {
+    const tipped = run({ steps: [round(1, { note: 'Hands on the floor', alternatives: [{ ...KNEE, note: 'Easier' }], chosen: { 8: KNEE } })] });
+    expect(shownStep(tipped, 0, [8]).note).toBe('Easier');
+    expect(shownStep(tipped, 0, [7, 8]).note).toBe('Hands on the floor');
   });
 
   it('swaps from this round on, and leaves the rounds already done and saved', () => {

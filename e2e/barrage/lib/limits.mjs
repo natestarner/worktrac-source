@@ -4,19 +4,24 @@
 // writes the answer at the top of report.md. YES means every check passed and every number a suite owes
 // arrived under its limit. A number that never arrived makes the answer INCOMPLETE, never YES.
 //
-// Two kinds of limit, and the report says which one it used:
+// Three kinds of limit, and the report says which one it used:
 //   last  what lower measured before (the slower of the 2026-11-02 and 2026-11-23 runs), times 1.5. Lower
 //         varies that much from day to day; a real scaling mistake is several times slower, not 1.3 times.
-//   feel  no earlier run measured it, so the limit is what a person waiting on that tap will put up with.
-//         Once a run on lower has a number, turn it into a `last`. Where a phone saves first and sends
-//         after (a start, a set), the limit is looser: nobody is kept waiting by it. Production's build
-//         (e1e2b40) passes them on a local stack slowed to lower's speed.
+//   scale the same for the scale suites, from their first runs on lower (2026-12-28: the slower of the two,
+//         except the lists, a routine with circuits saved and started, and the report, whose first run had
+//         the fault it found). At least 150 ms over, since many are tiny, and never past what a person
+//         will put up with, the last number.
+//   feel  what a person waiting on that tap will put up with, where no run has a number worth keeping. Turn
+//         it into the kind above once one does. Where a phone saves first and sends after (a start, a set),
+//         the limit is looser: nobody is kept waiting by it.
 //
 // These are LOWER's limits. A laptop is faster and its database has no 5-DTU cap, so a local run is only
 // judged against another local run: --against <that run's results.json>.
 const last = (suite, key, label, measured, unit = 'ms', times = 1.5) =>
   ({ suite, key, label, unit, basis: `last run ${measured} ${unit}`, max: Math.round(measured * times) });
-const feel = (suite, key, label, max, unit = 'ms') => ({ suite, key, label, unit, basis: 'first measured now', max });
+const scale = (suite, key, label, measured, ceiling, unit = 'ms') => ({ suite, key, label, unit, basis: `2026-12-28 ${measured} ${unit}`,
+  max: Math.min(ceiling, Math.round(unit === 'ms' ? Math.max(measured * 1.5, measured + 150) : measured * 1.5)) });
+const feel = (suite, key, label, max, unit = 'ms') => ({ suite, key, label, unit, basis: 'what a person will wait for', max });
 
 export const LIMITS = [
   last('api:bench', 'bench.full', 'five years of History, holding nothing', 3508),
@@ -42,29 +47,31 @@ export const LIMITS = [
   last('perf:stats', 'perf.trendsAll', 'phone: Trends, all time', 750, 'ms', 2),
   last('perf:stats', 'perf.reloadTrends', 'phone: app opened on Trends', 900, 'ms', 2),
 
-  feel('api:routines', 'routines.list', 'the list with 30 full routines', 1000),
-  feel('api:routines', 'routines.listCircuits', 'the list with 30 routines with circuits', 1000),
-  feel('api:routines', 'routines.listTogether', 'eight phones reading that list at once, p95', 5000),
-  feel('api:routines', 'routines.save', 'saving a routine', 2000),
-  feel('api:routines', 'routines.saveCircuits', 'saving one with circuits and tags', 2000),
-  feel('api:routines', 'routines.start', 'starting a routine the first time', 1500),
-  feel('api:routines', 'routines.startCircuits', 'starting one with circuits the first time', 1500),
-  feel('api:routines', 'routines.startAgain', 'starting it again', 1500),
-  feel('api:routines', 'routines.startEdited', 'starting it after an edit', 1500),
-  feel('api:routines', 'routines.set', 'a set inside a routine', 1000),
+  scale('api:routines', 'routines.list', 'the list with 30 full routines', 146, 1000),
+  scale('api:routines', 'routines.listCircuits', 'the list with 30 routines with circuits', 152, 1000),
+  scale('api:routines', 'routines.listTogether', 'eight phones reading that list at once, p95', 1904, 5000),
+  scale('api:routines', 'routines.save', 'saving a routine', 209, 2000),
+  scale('api:routines', 'routines.saveCircuits', 'saving one with circuits and tags', 220, 2000),
+  scale('api:routines', 'routines.start', 'starting a routine the first time', 107, 1500),
+  scale('api:routines', 'routines.startCircuits', 'starting one with circuits the first time', 91, 1500),
+  scale('api:routines', 'routines.startAgain', 'starting it again', 88, 1500),
+  scale('api:routines', 'routines.startEdited', 'starting it after an edit', 105, 1500),
+  scale('api:routines', 'routines.set', 'a set inside a routine', 302, 1000),
   feel('api:routines', 'routines.setVsPlain', 'a set inside a routine, against a plain one', 2, 'times'),
-  feel('api:routines', 'routines.choice', 'choosing an alternative', 1000),
-  feel('api:routines', 'routines.report', 'progress of a routine done 150 times', 2000),
-  feel('api:routines', 'routines.watchReads', 'the phone re-reading 8 exercises after the Watch', 2000),
-  feel('api:starts', 'starts.start', '16 people starting together, p95', 4000),
-  feel('api:starts', 'starts.set', 'their first set, p95', 5000),
-  feel('api:offline-burst', 'offline.write', '12 phones back online: each queued set, p95', 3000),
-  feel('api:offline-burst', 'offline.drain', '12 phones back online: all 360 sets saved', 120000),
-  feel('api:trainer', 'trainer.roster', 'the client list, 40 clients', 1500),
-  feel('api:trainer', 'trainer.open', 'three trainers opening the app together, slowest', 15000),
+  scale('api:routines', 'routines.choice', 'choosing an alternative', 61, 1000),
+  scale('api:routines', 'routines.report', 'progress of a routine done 150 times', 102, 2000),
+  scale('api:routines', 'routines.watchReads', 'the phone re-reading 8 exercises after the Watch', 124, 2000),
+  scale('api:starts', 'starts.start', '16 people starting together, p95', 2004, 4000),
+  scale('api:starts', 'starts.set', 'their first set, p95', 2148, 5000),
+  scale('api:offline-burst', 'offline.write', '12 phones back online: each queued set, p95', 1727, 3000),
+  scale('api:offline-burst', 'offline.drain', '12 phones back online: all 360 sets saved', 36529, 120000),
+  scale('api:trainer', 'trainer.roster', 'the client list, 40 clients', 221, 1500),
+  scale('api:trainer', 'trainer.open', 'three trainers opening the app together, slowest', 13218, 15000),
   feel('api:upgrade-wave', 'wave.today.giveUps', 'everyone re-downloading over a minute: phones that gave up', 0, 'phones'),
-  feel('api:upgrade-wave', 'wave.today.done', 'the same: last phone done', 180000),
-  feel('api:upgrade-wave', 'wave.today.set', 'the same: logging a set meanwhile, p95', 5000),
+  scale('api:upgrade-wave', 'wave.today.done', 'the same: last phone done', 59453, 180000),
+  scale('api:upgrade-wave', 'wave.today.set', 'the same: logging a set meanwhile, p95', 275, 5000),
+  // Over its limit on 2026-12-28 (402 s): lower's database was at its ceiling throughout. Kept as it is, because
+  // a new History format (HistoryEpoch) is what sends everyone at once, and that is worth a NO each time.
   feel('api:upgrade-wave', 'wave.rush.done', 'everyone re-downloading in 5 seconds: last phone done', 300000),
   feel('api:upgrade-wave', 'wave.rush.set', 'the same: logging a set meanwhile, p95', 20000),
 ];

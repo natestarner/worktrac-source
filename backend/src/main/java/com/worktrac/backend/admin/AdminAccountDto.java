@@ -129,5 +129,7 @@ public record AdminAccountDto(
          * {@code EarlyAccessFeature} appears there with no client change. Released features are left
          * out: they are on for everyone and there is nothing to switch.
          */
-        Map<String, Boolean> earlyAccess) {
+        Map<String, Boolean> earlyAccess,
+        /** Whether sharing is switched off for this household (V231). */
+        boolean sharingOff) {
 }

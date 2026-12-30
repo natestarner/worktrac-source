@@ -67,6 +67,10 @@ vi.mock('@capacitor/haptics', () => ({
 }));
 
 import {
+  askForReminders,
+  hasReminders,
+  remindersAllowed,
+  scheduleProgramReminders,
   saveFile,
   openExternal,
   openInBrowser,
@@ -82,6 +86,7 @@ import {
   ensureRestNotificationPermission,
   currentStoreSubscription,
 } from './index';
+import * as speech from './speech';
 
 beforeEach(() => {
   native.on = false;
@@ -303,6 +308,41 @@ describe('currentStoreSubscription', () => {
   });
 });
 
+describe("training days' reminders", () => {
+  const item = { personId: 7, at: Date.parse('2026-12-28T12:00:00Z'), title: 'Today: Legs', body: 'Week 1, workout 1.' };
+
+  it('do nothing on the web', async () => {
+    await scheduleProgramReminders([item]);
+    expect(hasReminders()).toBe(false);
+    expect(await askForReminders()).toBe(false);
+    expect(plugins.schedule).not.toHaveBeenCalled();
+    expect(plugins.checkPermissions).not.toHaveBeenCalled();
+  });
+
+  it('replace only their own, and never ask by themselves', async () => {
+    native.on = true;
+    plugins.getPending.mockResolvedValue({ notifications: [{ id: 680000003, extra: { kind: 'program' } }, { id: 700000001, extra: { kind: 'rest' } }] });
+    plugins.checkPermissions.mockResolvedValue({ display: 'granted' });
+    await scheduleProgramReminders([item]);
+    expect(plugins.schedule.mock.calls[0][0].notifications[0]).toMatchObject({ id: 680000000, title: 'Today: Legs', extra: { kind: 'program', personId: 7 } });
+    expect(plugins.cancel).toHaveBeenCalledWith({ notifications: [{ id: 680000003 }] });
+
+    plugins.schedule.mockClear();
+    plugins.checkPermissions.mockResolvedValue({ display: 'prompt' });
+    await scheduleProgramReminders([item]);
+    expect(plugins.schedule).not.toHaveBeenCalled();
+    expect(plugins.requestPermissions).not.toHaveBeenCalled();
+  });
+
+  it('ask iOS when somebody turns them on', async () => {
+    native.on = true;
+    plugins.checkPermissions.mockResolvedValue({ display: 'prompt' });
+    plugins.requestPermissions.mockResolvedValue({ display: 'granted' });
+    expect(await askForReminders()).toBe(true);
+    expect(await remindersAllowed()).toBe(false); // asked nothing: iOS still says 'prompt' here
+  });
+});
+
 describe('rest notifications', () => {
   const at = new Date('2026-10-21T12:01:30Z');
 
@@ -418,6 +458,14 @@ describe('step alerts (the timed routine player)', () => {
     expect(notifications).toEqual([
       expect.objectContaining({ title: 'Plank', body: '0:30', sound: 'step.wav', schedule: { at: new Date(at), allowWhileIdle: true }, extra: { kind: 'step', at, personId: 7, since: expect.any(Number) } }),
     ]);
+  });
+
+  it('carry their words as the sound once those are made, and the beep until then', async () => {
+    native.on = true;
+    const words = vi.spyOn(speech, 'speechFile').mockImplementation((text) => (text === 'Plank' ? 'say-1.wav' : null));
+    await scheduleStepAlerts([{ at, title: 'Plank', body: '', say: 'Plank' }, { at, title: 'Row', body: '', say: 'Row' }]);
+    expect(plugins.schedule.mock.calls[0][0].notifications.map((n) => n.sound)).toEqual(['say-1.wav', 'step.wav']);
+    words.mockRestore();
   });
 
   it('cancel only step alerts when the app comes back, and clear the one left on the Lock Screen', async () => {

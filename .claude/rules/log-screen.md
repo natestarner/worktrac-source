@@ -137,7 +137,8 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
   SessionBar doesn't auto-close the sheet.
 - On Finish, "skipped" counts every step not done; on an early End, the card's own count.
 - Labels contain each other ("End routine" ⊂ "End routine only"): scope test selectors to the dialog.
-- "← Log" and "Exercise history →" sit ABOVE the card and belong to `LogTab`, not `ExerciseDetail`.
+- "← Log" and "Progress & history →" sit ABOVE the card and belong to `LogTab`, not `ExerciseDetail`. The second
+  opens the exercise's page on Trends (Nate, 2026-12-29), and isn't there until the exercise has a set.
 
 ## Creating an exercise selects it SYNCHRONOUSLY
 
@@ -188,6 +189,15 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
   (`docs/incidents/2026-11-27-brave-keyboard-collapses-log-form.md`).
 - The empty sets column (`.log-sets-empty`) shows only in that layout and not while loading. A test
   for "the list is showing" looks for `.log-sets-list`, not the "This workout" heading.
+
+## "Working out now" (`WorkingOutNow.jsx`, `utils/workingOutNow.js`; Nate, 2026-12-29)
+
+- What the others on THIS phone have open, first on the Log page of somebody with nothing open. **Never with an
+  exercise, a routine or a past workout open**: two people taking turns must not see their own screen change.
+- **No numbers cross over**: "Join in" opens their own screen. Not said where people can't see each other
+  (`membersSeeEveryone`), for a timed routine (`JoinRow` has those), or an hour after somebody was last on screen.
+- Switching to somebody with nothing open starts at the top of the page (`AppShell`), where the card is.
+- Its `key` differs from the shelf's beside it: two siblings with one key left the last person's card up.
 
 ## Editing a past workout
 

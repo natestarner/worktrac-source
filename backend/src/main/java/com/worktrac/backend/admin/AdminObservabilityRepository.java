@@ -157,7 +157,7 @@ public class AdminObservabilityRepository {
 
     // Huddle's own households: an admin's, or one owned by a starner.co login (which covers the e2e
     // suite's addresses, TestDataCleanupService.CURRENT_EMAIL_PATTERN).
-    private static final String OWN_HOUSEHOLD = """
+    static final String OWN_HOUSEHOLD = """
             EXISTS (SELECT 1 FROM account_memberships m JOIN users u ON u.id = m.user_id
                     WHERE m.account_id = a.id AND m.account_role = 'OWNER'
                       AND (u.role = 'ADMIN' OR u.email LIKE '%@starner.co'))

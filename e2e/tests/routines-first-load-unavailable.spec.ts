@@ -11,7 +11,7 @@ import { failNetwork } from './support/faults';
 //
 // A second device, not the one that built the routine: the first already holds the list, and a
 // device that has ever held it shows what it holds (the ordinary offline case).
-const ROUTINES = /\/api\/people\/\d+\/routines$/;
+const ROUTINES = /\/api\/people\/\d+\/routines(\?|$)/;
 const NEED = 'Routines need a connection the first time.';
 
 test('routines on a new device with none held say they need a connection, never "no routines"', async ({ page, request, browser }) => {

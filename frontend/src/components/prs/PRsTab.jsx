@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { usePrs } from '../../hooks/usePrs';
@@ -8,6 +8,7 @@ import { distanceStyleOf } from '../../utils/distance';
 import { useHistoryWindow } from '../../hooks/useHistoryWindow';
 import { useExerciseTagMap } from '../../hooks/useExerciseTagMap';
 import { useExerciseFilter } from '../../hooks/useExerciseFilter';
+import { useKeepPlace, useRestoreListScroll } from '../../hooks/useListScroll';
 import { formatDateLabel, toLocalDateStr } from '../../utils/datetime';
 import { collectTagVocabulary, filterPrRows } from '../../utils/exerciseFilter';
 import { prSortOptions, resolvePrSort, sortPrRows } from '../../utils/prSort';
@@ -31,22 +32,32 @@ import HistoryWindowNotice, { HistoryWindowHeading } from '../shared/HistoryWind
 import ChartHelp from '../shared/ChartHelp';
 import Select from '../shared/Select';
 import SortSheet, { SortButton } from '../shared/SortControl';
-import Modal from '../shared/Modal';
 import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
-import { IconChevronRight, IconInfo, IconScroll, IconStar, IconTrendingUp } from '../shared/icons';
-import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
+import { IconChevronRight, IconStar } from '../shared/icons';
 import { windowLabel } from '../shared/historyWindowCopy';
 
 // Wrapper: same key={activePersonId} remount pattern as HistoryTab (see its header comment) --
-// isolates the filter across a person switch even though PRsTab has no deep-link seed of its own
-// to consume.
+// isolates the filter across a person switch. Its one seed is the board as it was left for an
+// exercise's page, for the way Back: consumed once and scrubbed, as HistoryTab does with its own, so a
+// reload doesn't bring a search back. The scroll place stays (useListScroll.js).
 export default function PRsTab() {
   const { activePersonId } = useAppState();
-  return <PRsTabContent key={activePersonId} />;
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [seed, setSeed] = useState(() => location.state?.prsFilter ?? null);
+  useEffect(() => {
+    if (!location.state?.prsFilter) return;
+    const { prsFilter: _taken, ...rest } = location.state;
+    navigate(location.pathname, { replace: true, state: rest });
+    setSeed(null);
+    // One-shot consume-on-mount, not a reactive sync against location.state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return <PRsTabContent key={activePersonId} initialFilter={seed} />;
 }
 
-function PRsTabContent() {
+function PRsTabContent({ initialFilter }) {
   const navigate = useNavigate();
   const { activePersonId, prsSort, setPrsSort, prsMeasure, setPrsMeasure } = useAppState();
   const { people, account } = useAuth();
@@ -59,13 +70,10 @@ function PRsTabContent() {
   const exerciseById = useMemo(() => new Map(catalog.map((e) => [e.id, e])), [catalog]);
   // "New" marks a record set in the last 7 days (N17). Read once per mount, like any "now" on screen.
   const [newSince] = useState(() => Date.now() - NEW_RECORD_MS);
-  const filter = useExerciseFilter();
-  // The row whose destination chooser is open, or null. ONE modal for the whole board rather than
-  // one per row -- a board can run to dozens of exercises.
-  const [navTarget, setNavTarget] = useState(null);
+  const filter = useExerciseFilter(initialFilter);
+  const keepPlace = useKeepPlace();
+  useRestoreListScroll(!loading && prs.length > 0);
   const [sortOpen, setSortOpen] = useState(false);
-  // The exercise whose muscles and video are open (the menu's "About this exercise").
-  const [preview, setPreview] = useState(null);
   const activePersonName = people.find((p) => p.id === activePersonId)?.name || '';
   const defaultUnit = account?.defaultUnit || 'lb';
   const hiddenFromView = historyWindow?.hiddenSessions ?? 0;
@@ -99,19 +107,10 @@ function PRsTabContent() {
     [prs, filter.text, filter.selectedTagIds, filter.exerciseFilter, tagsByExerciseId, prsSort, prsMeasure],
   );
 
-  // Both destinations are plain client-side navigations over caches these tabs already read --
-  // deliberately NOT gated on connectivity, and neither is a write.
-  //
-  // History reuses the same deep-link machinery as ExerciseDetail's "View exercise history"
-  // link (see HistoryTab.jsx), just without fromLog, since there's no exercise-logging screen to
-  // offer a "Back to" link for on this path.
-  function goHistory(pr) {
-    navigate('/app/history', {
-      state: { historyExerciseFilter: { exerciseId: pr.exerciseId, exerciseName: pr.exerciseName } },
-    });
-  }
-
-  function goProgress(pr) {
+  // Straight to the exercise's own page, which holds its chart, its records, its history and its muscles.
+  // It is read off the same History as this board, so it opens in every connectivity mode.
+  function openExercise(pr) {
+    keepPlace({ prsFilter: filter.snapshot });
     navigate(trendsExercisePath(pr.exerciseId), { state: { from: 'prs' } });
   }
 
@@ -211,7 +210,7 @@ function PRsTabContent() {
       {!loading && prs.length === 0 && hiddenFromView === 0 && (
         <EmptyState
           fan={EMPTY_FAN}
-          title={`No PRs yet for ${activePersonName}.`}
+          title={activePersonName ? `${activePersonName}’s best sets will show up here.` : 'Best sets will show up here.'}
           action={
             <Button variant="primary" onClick={() => navigate('/app/log')}>
               Log a set
@@ -257,7 +256,7 @@ function PRsTabContent() {
                 key={pr.exerciseId}
                 data-testid="pr-row"
                 className="pr-row pressable pressable-subtle"
-                onClick={() => setNavTarget(pr)}
+                onClick={() => openExercise(pr)}
               >
                 {/* The two columns live in their own nowrap row, separate from the button's own
                     flow. A long exercise name must SHRINK-AND-WRAP inside its column, not push the
@@ -357,37 +356,6 @@ function PRsTabContent() {
         <SortSheet title="Sort PRs" options={sortOptions} value={sort} onChange={setPrsSort} onClose={() => setSortOpen(false)} />
       )}
 
-      {/* A chooser rather than a straight jump, because a record now leads two useful places and
-          neither is obviously the default. It is also the extensible shape: another destination is
-          a row here, not another control competing for the same 390px. */}
-      {navTarget && (
-        <Modal title={navTarget.exerciseName} onClose={() => setNavTarget(null)} width={320}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-            <Button variant="primary" fullWidth onClick={() => goHistory(navTarget)}>
-              <IconScroll size={16} />
-              View this exercise&rsquo;s history
-            </Button>
-            <Button variant="secondary" fullWidth onClick={() => goProgress(navTarget)}>
-              <IconTrendingUp size={16} />
-              View progress
-            </Button>
-            {/* Muscles and the how-to video, the Log screen's "About this exercise" sheet. It
-                replaces this menu rather than stacking on it: one dialog at a time. */}
-            <Button
-              variant="secondary"
-              fullWidth
-              onClick={() => {
-                setPreview({ id: navTarget.exerciseId, name: navTarget.exerciseName });
-                setNavTarget(null);
-              }}
-            >
-              <IconInfo size={16} />
-              About this exercise
-            </Button>
-          </div>
-        </Modal>
-      )}
-      {preview && <ExercisePreviewSheet exerciseId={preview.id} exerciseName={preview.name} onClose={() => setPreview(null)} />}
     </div>
   );
 }

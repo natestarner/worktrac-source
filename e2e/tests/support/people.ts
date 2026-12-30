@@ -18,3 +18,8 @@ export async function addPerson(page: Page, name: string) {
   await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
 }
+
+// Picks somebody at the top. The pill, not their name anywhere else on the page.
+export async function switchToPerson(page: Page, name: string) {
+  await page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) }).click();
+}

@@ -142,6 +142,8 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
             Map.entry("login_activity_days.user_id", "cascade"),
             Map.entry("person_exercise.person_id", "cascade"),
             Map.entry("push_devices.user_id", "cascade"),
+            Map.entry("programs.person_id", "cascade"),
+            Map.entry("programs.created_by_user_id", "emptied for each login, before it goes"),
             Map.entry("routine_groups.account_id", "cascade"),
             Map.entry("routine_run_plans.person_id", "cascade"),
             Map.entry("routine_runs.person_id", "cascade"),
@@ -154,6 +156,8 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
             Map.entry("access_invalidations.user_id", "transient: AccessInvalidationLog prunes it within minutes"),
             Map.entry("ai_usage_daily.account_id", "cascades from its ai_connections row"),
             Map.entry("billing_events.account_id", "deleted per household"),
+            Map.entry("program_people.person_id", "cascades from its program (program_id)"),
+            Map.entry("program_workout_targets.person_id", "cascades from its program (program_workout_id)"),
             Map.entry("routine_list_positions.person_id", "cascades from its routine (routine_id)"),
             // A family routine followed on several phones (V149): the group cascades from its
             // household, its members from the group. No FK to users, so a test login that started
@@ -263,11 +267,21 @@ class TestDataCleanupSweepTest extends AbstractIntegrationTest {
                         .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("exerciseId", exerciseId, "weight", 135, "reps", 8))))
                 .andExpect(status().isOk());
-        mockMvc.perform(post("/api/people/" + personId + "/routines")
+        long routineId = objectMapper.readTree(mockMvc.perform(post("/api/people/" + personId + "/routines")
                         .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("name", "Sweep routine",
                                 "exercises", List.of(Map.of("exerciseId", exerciseId))))))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        // A program holding that routine, and one living inside it: the two tables point at each other.
+        jdbc.update("INSERT INTO programs (person_id, name, times_around, created_by_user_id, created_at)"
+                + " SELECT ?, 'Sweep program', 1, created_by_user_id, SYSUTCDATETIME() FROM routines WHERE id = ?", personId, routineId);
+        long programId = jdbc.queryForObject("SELECT id FROM programs WHERE person_id = ?", Long.class, personId);
+        jdbc.update("INSERT INTO program_workouts (program_id, week, position, routine_id) VALUES (?, 1, 0, ?)", programId, routineId);
+        jdbc.update("INSERT INTO program_workout_targets (program_workout_id, person_id, routine_step_id, position, target_reps)"
+                + " SELECT w.id, ?, s.id, 1, 8 FROM program_workouts w JOIN routine_exercises s ON s.routine_id = w.routine_id"
+                + " WHERE w.program_id = ?", personId, programId);
+        jdbc.update("INSERT INTO program_people (program_id, person_id, started_at) VALUES (?, ?, SYSUTCDATETIME())", programId, personId);
+        jdbc.update("UPDATE routines SET program_id = ? WHERE id = ?", programId, routineId);
         mockMvc.perform(put("/api/people/" + personId + "/body-weight-tracking")
                         .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("enabled", true, "adult", true))))

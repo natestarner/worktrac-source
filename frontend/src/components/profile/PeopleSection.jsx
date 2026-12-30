@@ -251,7 +251,7 @@ export default function PeopleSection({
   }
 
   function confirmRemovePerson(person) {
-    // A family routine belongs to the account holder, so it outlives whoever made it. Read from the list
+    // A family routine belongs to the account owner, so it outlives whoever made it. Read from the list
     // this device holds for them, and left unsaid when it holds none.
     const familyStays = (queryClient.getQueryData(queryKeys.routines(person.id)) ?? []).some((r) => r.family);
     // Their login goes with them (PersonRemovalService).

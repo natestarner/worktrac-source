@@ -64,6 +64,9 @@ class HandlerPermissionCoverageTest {
             // does not exist on lower or production (DevLoginProfileGateTest), and it signs in only
             // addresses matching application-local.yml's app.dev-login.email-pattern.
             "DevLoginController",
+            // @Profile("local") only: a folder of cover photos, public as Azure's storage is in a deployed
+            // environment, where the bean does not exist.
+            "FolderPhotoController",
             // permitAll POST /public/page-views: anonymous daily page counts, nothing household-owned.
             "PageViewController",
             // The AI connector's OAuth and discovery endpoints (/oauth/**, /.well-known/oauth-*),
@@ -77,6 +80,8 @@ class HandlerPermissionCoverageTest {
             // itself). Rate-limited per IP and globally. Add, POST /api/shared/{code}/add, lives in
             // RoutineShareController and carries an annotation.
             "SharedRoutineController",
+            // The same for a shared program, GET /api/shared-programs/{code}. Add is in ProgramShareController.
+            "SharedProgramController",
             // /api/admin/explore/**, gated to hasRole("ADMIN") at the filter chain like AdminController.
             "AdminExploreController");
 

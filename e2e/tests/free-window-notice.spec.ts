@@ -88,7 +88,7 @@ test.describe('The Free-tier window names the rest of your history', () => {
 
     await page.getByRole('link', { name: 'PRs' }).click();
     await expect(page.getByText(FULL_HISTORY)).toBeVisible();
-    await expect(page.getByText(/^No PRs yet/)).toHaveCount(0);
+    await expect(page.getByText(/will show up here/)).toHaveCount(0);
 
     await page.getByRole('link', { name: 'Trends' }).click();
     await expect(page.getByText(FULL_HISTORY)).toBeVisible();

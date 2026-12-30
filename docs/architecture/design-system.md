@@ -213,7 +213,7 @@ shell to leave out its hidden `h1`, so a page never has two.
 
 ## The signed-out screens
 
-Sign in, sign up, the code and password screens, invites and the household picker share one look, "Daylight"
+The welcome, sign in, sign up, the code and password screens, invites and the household picker share one look, "Daylight"
 (2.5, Nate picked it 2026-12-26): `.auth-page` and `.auth-card` in `index.css`, and `AuthScene` beside them.
 
 | Width | What shows |
@@ -224,6 +224,10 @@ Sign in, sign up, the code and password screens, invites and the household picke
 | 1200px and up | the line sits beside the whole phone, instead of above a phone that runs off the page |
 | 1800 x 900 and 2200 x 1200 | the form is drawn larger (`zoom`), so it doesn't look lost on a big monitor |
 
+- **`/welcome` is the first screen on a device nobody has signed in on** (Nate, 2026-12-27: "B with the logo"): the
+  brand's line, Apple, Google and email on one screen, and Sign in beneath. `ProtectedRoute` sends only an ordinary
+  visit there. A followed link, an invite, `/connect`, a reset and `/register?plan=pro` go where they always did, and
+  so does a device with a remembered way in (`usedSignInMethods`). The way on is `/register`, whose Back returns.
 - **The scene is decoration.** It is `aria-hidden` with an empty `alt`, the picture is lazy (a phone never
   downloads it), and if it can't load the phone goes away and the form is untouched. Nothing about the form
   may depend on it.

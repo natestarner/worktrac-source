@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatRunLength, groupByRoutine, nthTimeOf, ordinal, secondsBetween, timesDoneLabel } from './routineRuns';
+import { formatRunLength, groupByRoutine, nthTimeOf, ordinal, programOf, secondsBetween, timesDoneLabel } from './routineRuns';
 
 describe('routineRuns', () => {
   it('says how often a routine has been done, and nothing for never', () => {
@@ -105,5 +105,18 @@ describe('groupByRoutine', () => {
     const entries = [{ exerciseId: 1 }, { exerciseId: 2 }];
     expect(groupByRoutine({ routineName: 'Push Day', entries }, entries)).toEqual([{ kind: 'plain', name: 'Push Day', entries }]);
     expect(groupByRoutine({ routineName: 'Push Day' }, [])).toEqual([]);
+  });
+});
+
+describe('programOf', () => {
+  const program = { id: 3, name: 'Dumbbells at Home', week: 4 };
+  const session = { runs: [{ routineName: 'Core' }, { routineName: 'Full Body A', program }] };
+
+  it('is the program the group’s own routine was done in, and nothing for the rest', () => {
+    expect(programOf(session, { kind: 'routine', name: 'Full Body A' })).toEqual(program);
+    expect(programOf(session, { kind: 'routine', name: 'Core' })).toBeNull();
+    expect(programOf(session, { kind: 'added', name: null })).toBeNull();
+    // Older cached months carry no runs.
+    expect(programOf({}, { kind: 'routine', name: 'Core' })).toBeNull();
   });
 });

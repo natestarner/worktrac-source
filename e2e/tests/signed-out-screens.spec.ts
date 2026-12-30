@@ -1,10 +1,11 @@
 import { test, expect, Page } from '@playwright/test';
+import { registerHousehold } from './support/auth';
 
 // The signed-out screens' "Daylight" look (docs/architecture/design-system.md, "The signed-out screens"):
 // what only a real layout can show. The form is the point of these pages, so most of this is that the
 // picture beside it can never cost anyone the form.
 
-const PAGES = ['/login', '/register', '/forgot-password'];
+const PAGES = ['/welcome', '/login', '/register', '/forgot-password'];
 const phonePicture = /device-iphone.*\.jpg/;
 
 const sideways = (page: Page) =>
@@ -26,6 +27,42 @@ test.describe('signed-out screens', () => {
       }
     });
   }
+
+  // The first screen (Nate, 2026-12-27) is for a device nobody has signed in on, opened on its own.
+  test('a new device is welcomed, email is one tap away, and Sign in is one tap away', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/welcome$/);
+    await page.getByRole('button', { name: 'Continue with email' }).click();
+    await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Your name' })).toBeVisible();
+    await expect(page.getByLabel(/Household name|Account name/)).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('link', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
+  });
+
+  test('a device somebody has signed in on goes straight to Sign in', async ({ page, request }) => {
+    await registerHousehold(page, request, 'Ines', { throughScreens: true });
+    await page.evaluate(() => localStorage.removeItem('workout-tracker-token'));
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('a link opened on a new device goes to Sign in, not the welcome', async ({ page }) => {
+    await page.goto('/app/follow/abc');
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  // At 320x568 and on a phone held sideways, every way in is on the screen without scrolling.
+  test('the welcome fits the smallest phone, and a phone on its side', async ({ page }) => {
+    for (const [width, height] of [[320, 568], [852, 393]]) {
+      await open(page, '/welcome', width, height);
+      const foot = (await page.getByRole('link', { name: 'Sign in' }).boundingBox())!;
+      expect(foot.y + foot.height, `${width}x${height}`).toBeLessThanOrEqual(height);
+    }
+  });
 
   test('a phone gets the form alone and never downloads the picture', async ({ page }) => {
     const asked: string[] = [];

@@ -8,19 +8,19 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface RoutineRepository extends JpaRepository<Routine, Long> {
 
-    // Quota enforcement (QuotaService).
-    long countByPerson_Id(Long personId);
-
+    // Quota enforcement (QuotaService). A program's own routines are counted by the program instead.
+    long countByPerson_IdAndProgramIdIsNull(Long personId);
 
     // The head of a person's list, for placing a new routine at the top on create/copy. One row
     // rather than loading every routine just to read the first one's position.
-    Optional<Routine> findFirstByPerson_IdOrderBySortOrderAsc(Long personId);
+    Optional<Routine> findFirstByPerson_IdAndProgramIdIsNullOrderBySortOrderAsc(Long personId);
 
     Optional<Routine> findByIdAndPerson_Id(Long id, Long personId);
 
@@ -48,6 +48,7 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     // routine's steps (the Routines list, reorder's reply, copy's names): left lazy, that was one
     // SELECT per routine and one per exercise, on a list a client opens constantly (backend-core.md,
     // "A list that reads a lazy collection ... loads it in the list's own queries").
+    // A routine that lives inside a program is on nobody's list (V217).
     // RoutineListQueryCostTest pins it. The steps come in Routine.exercises' @OrderBy, which Hibernate
     // appends to the fetch; naming re.sortOrder here as well is a duplicate SQL Server refuses.
     String MADE_BY_THEM = "OR (:family = false AND r.family = true AND r.person.account.id = :accountId "
@@ -58,26 +59,26 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     // account and a login, so SQL Server read every household's routines, steps and people to find one
     // person's. And a statement each for households that share and those that don't, never one with a
     // :family switch: whichever kind asked first left a plan for the other that did the same.
-    // LOOP_JOIN: see there. RoutineListQueryCostTest pins all three.
+    // LOOP_JOIN: see there. RoutineListQueryCostTest pins all three, for the routines inside programs too.
+    String OWN_AND_SHARED = "(SELECT own.id FROM Routine own WHERE own.person.id = :personId "
+            + "UNION SELECT shared.id FROM Routine shared WHERE shared.family = true "
+            + "AND shared.person.account.id = :accountId) ";
+    String OWN_AND_MADE = "(SELECT own.id FROM Routine own WHERE own.person.id = :personId "
+            + "UNION SELECT made.id FROM Routine made WHERE made.family = true "
+            + "AND made.person.account.id = :accountId AND made.createdByUserId IN "
+            + "(SELECT m.user.id FROM AccountMembership m WHERE m.account.id = :accountId AND m.person.id = :personId)) ";
+    String WITH_STEPS = "SELECT r FROM Routine r LEFT JOIN FETCH r.exercises re LEFT JOIN FETCH re.exercise ";
+
     default List<Routine> findListedFor(Long personId, Long accountId, boolean family) {
         return family ? findOwnAndShared(personId, accountId) : findOwnAndMade(personId, accountId);
     }
 
     @QueryHints(@QueryHint(name = HibernateHints.HINT_QUERY_DATABASE, value = LOOP_JOIN + ", TABLE HINT(e1_0, FORCESEEK)"))
-    @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.exercises re LEFT JOIN FETCH re.exercise WHERE r.id IN ("
-            + "SELECT own.id FROM Routine own WHERE own.person.id = :personId "
-            + "UNION SELECT shared.id FROM Routine shared WHERE shared.family = true "
-            + "AND shared.person.account.id = :accountId) "
-            + "ORDER BY r.sortOrder ASC, r.id ASC")
+    @Query(WITH_STEPS + "WHERE r.programId IS NULL AND r.id IN " + OWN_AND_SHARED + "ORDER BY r.sortOrder ASC, r.id ASC")
     List<Routine> findOwnAndShared(@Param("personId") Long personId, @Param("accountId") Long accountId);
 
     @QueryHints(@QueryHint(name = HibernateHints.HINT_QUERY_DATABASE, value = LOOP_JOIN + ", TABLE HINT(e1_0, FORCESEEK)"))
-    @Query("SELECT r FROM Routine r LEFT JOIN FETCH r.exercises re LEFT JOIN FETCH re.exercise WHERE r.id IN ("
-            + "SELECT own.id FROM Routine own WHERE own.person.id = :personId "
-            + "UNION SELECT made.id FROM Routine made WHERE made.family = true "
-            + "AND made.person.account.id = :accountId AND made.createdByUserId IN "
-            + "(SELECT m.user.id FROM AccountMembership m WHERE m.account.id = :accountId AND m.person.id = :personId)) "
-            + "ORDER BY r.sortOrder ASC, r.id ASC")
+    @Query(WITH_STEPS + "WHERE r.programId IS NULL AND r.id IN " + OWN_AND_MADE + "ORDER BY r.sortOrder ASC, r.id ASC")
     List<Routine> findOwnAndMade(@Param("personId") Long personId, @Param("accountId") Long accountId);
 
     /** Fills in the circuits of routines already read, for a list of them (RoutineListOrder). */
@@ -134,8 +135,24 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
     // code that lost. SQL Server's row lock makes the second UPDATE wait and then match nothing. Returns
     // the rows changed (0 when another request got there first); read the code back after it.
     @Modifying(flushAutomatically = true)
-    @Query("UPDATE Routine r SET r.shareCode = :code, r.sharedAt = :at WHERE r.id = :id AND r.shareCode IS NULL")
-    int claimShareCode(@Param("id") Long id, @Param("code") String code, @Param("at") java.time.Instant at);
+    @Query("UPDATE Routine r SET r.shareCode = :code, r.sharedAt = :at, r.shareHasTargets = :targets "
+            + "WHERE r.id = :id AND r.shareCode IS NULL")
+    int claimShareCode(@Param("id") Long id, @Param("code") String code, @Param("at") Instant at,
+                       @Param("targets") boolean targets);
+
+    /** The link as it stands, whoever claimed it. */
+    interface ShareLink {
+        String getShareCode();
+
+        Instant getSharedAt();
+
+        boolean isShareHasTargets();
+    }
+
+    ShareLink findShareLinkById(Long id);
+
+    /** Whether anybody added this one from its link, or from a program's. */
+    boolean existsBySourceRoutineIdAndSourceVersionIsNotNull(Long sourceRoutineId);
 
     boolean existsByShareCode(String shareCode);
 
@@ -147,7 +164,7 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
      * The copies of a shared routine already on a person's list, oldest first: their own, or one that has
      * since been made a Family routine and so belongs to the account's primary person.
      */
-    @Query("SELECT r FROM Routine r WHERE r.sourceRoutineId = :sourceId AND (r.person.id = :personId "
+    @Query("SELECT r FROM Routine r WHERE r.sourceRoutineId = :sourceId AND r.programId IS NULL AND (r.person.id = :personId "
             + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId)) ORDER BY r.id ASC")
     List<Routine> findCopiesOnListOf(@Param("personId") Long personId, @Param("accountId") Long accountId,
                                      @Param("family") boolean family, @Param("sourceId") Long sourceId);
@@ -160,8 +177,77 @@ public interface RoutineRepository extends JpaRepository<Routine, Long> {
      * list's order: the Huddle login's routines on the admin Explore page.
      */
     @Query("SELECT r FROM Routine r, com.worktrac.backend.membership.AccountMembership m "
-            + "WHERE m.user.id = :userId AND r.person.id = m.person.id ORDER BY r.sortOrder ASC, r.id ASC")
+            + "WHERE m.user.id = :userId AND r.person.id = m.person.id AND r.programId IS NULL ORDER BY r.sortOrder ASC, r.id ASC")
     List<Routine> findInOwnListsOf(@Param("userId") Long userId);
+
+    // ── Programs (V215) ────────────────────────────────────────────────────────────────────────
+
+    /** Those of these routines this person can see, by {@link #findVisibleTo}'s rule, in one statement. */
+    @Query("SELECT r FROM Routine r WHERE r.id IN :ids AND (r.person.id = :personId "
+            + "OR (:family = true AND r.family = true AND r.person.account.id = :accountId) "
+            + MADE_BY_THEM + ")")
+    List<Routine> findAllVisibleTo(@Param("ids") Collection<Long> ids, @Param("personId") Long personId,
+                                   @Param("accountId") Long accountId, @Param("family") boolean family);
+
+    /** The routines that live inside the programs this person can see, found and read as the list is. */
+    default List<Routine> findInProgramsOf(Long personId, Long accountId, boolean family) {
+        return family ? findInOwnAndSharedPrograms(personId, accountId) : findInOwnAndMadePrograms(personId, accountId);
+    }
+
+    @QueryHints(@QueryHint(name = HibernateHints.HINT_QUERY_DATABASE, value = LOOP_JOIN + ", TABLE HINT(e1_0, FORCESEEK)"))
+    @Query(WITH_STEPS + "WHERE r.programId IS NOT NULL AND r.id IN " + OWN_AND_SHARED + "ORDER BY r.id ASC")
+    List<Routine> findInOwnAndSharedPrograms(@Param("personId") Long personId, @Param("accountId") Long accountId);
+
+    @QueryHints(@QueryHint(name = HibernateHints.HINT_QUERY_DATABASE, value = LOOP_JOIN + ", TABLE HINT(e1_0, FORCESEEK)"))
+    @Query(WITH_STEPS + "WHERE r.programId IS NOT NULL AND r.id IN " + OWN_AND_MADE + "ORDER BY r.id ASC")
+    List<Routine> findInOwnAndMadePrograms(@Param("personId") Long personId, @Param("accountId") Long accountId);
+
+    /** The programs a routine is in, and whose each one is: why it can't be deleted, or stop being Family. */
+    @Query("SELECT DISTINCT p.id AS id, p.name AS name, p.family AS family, p.createdByUserId AS createdByUserId, "
+            + "o.id AS personId, o.name AS personName "
+            + "FROM Program p JOIN p.person o JOIN p.workouts w WHERE w.routine.id = :routineId ORDER BY p.name, p.id")
+    List<ProgramUsing> findProgramsUsing(@Param("routineId") Long routineId);
+
+    interface ProgramUsing {
+        Long getId();
+
+        String getName();
+
+        boolean getFamily();
+
+        Long getCreatedByUserId();
+
+        Long getPersonId();
+
+        String getPersonName();
+    }
+
+    List<Routine> findByProgramId(Long programId);
+
+    /**
+     * What a routine holds is part of what the programs it is in hold, so their version moves with its own
+     * (V153's rule for a copy's "updated"). A copy added from a link is then an edited one, unless only the plan's
+     * sets and reps changed ({@link Routine#markPlanChanged}).
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Program p SET p.version = p.version + 1, "
+            + "p.editedSinceCopy = CASE WHEN :edited = false OR p.sourceProgramId IS NULL THEN p.editedSinceCopy ELSE true END "
+            + "WHERE p.id IN (SELECT w.program.id FROM ProgramWorkout w WHERE w.routine.id = :routineId)")
+    void markProgramsChanged(@Param("routineId") Long routineId, @Param("edited") boolean edited);
+
+    /** Every routine with this exercise in it, as a step or as an alternative of one. */
+    @Query("SELECT r FROM Routine r WHERE EXISTS (SELECT 1 FROM RoutineExercise s WHERE s.routine = r AND s.exercise.id = :exerciseId) "
+            + "OR EXISTS (SELECT 1 FROM RoutineStepAlternative a WHERE a.step.routine = r AND a.exercise.id = :exerciseId)")
+    List<Routine> findAllUsing(@Param("exerciseId") Long exerciseId);
+
+    @Query("SELECT COUNT(w) > 0 FROM ProgramWorkout w WHERE w.routine.id = :routineId AND w.program.shareCode IS NOT NULL")
+    boolean isInSharedProgram(@Param("routineId") Long routineId);
+
+    // Their steps, targets, circuits and tags cascade in the database, so this is one statement however long
+    // the program is.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "DELETE FROM routines WHERE program_id = :programId", nativeQuery = true)
+    void deleteAllOfProgram(@Param("programId") Long programId);
 
     /** Several routines by id with their steps and exercises, for Explore's cards in one statement. */
     @Query("SELECT DISTINCT r FROM Routine r LEFT JOIN FETCH r.exercises s LEFT JOIN FETCH s.exercise "

@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { onlineManager } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { queryClient, persistOptions, flushOutbox, saveScreensNow } from './lib/queryClient';
-import { attachOutboxPersistence, awaitOutboxRestore, restoreOutbox } from './lib/outboxPersistence';
+import { attachOutboxPersistence, restoreOutbox } from './lib/outboxPersistence';
 import { showQueuedChanges } from './lib/offlineSetEdits';
 // Side-effect import: applies a manually-pinned offline mode (see offlineMode.js) at module load,
 // before the persist provider or any query/mutation fires -- so a device that was pinned offline
@@ -15,6 +15,7 @@ import { AuthProvider } from './context/AuthContext';
 import { AppStateProvider } from './context/AppStateContext';
 import { UIProvider } from './context/UIContext';
 import LoginPage from './routes/LoginPage';
+import WelcomePage from './routes/WelcomePage';
 import RegisterPage from './routes/RegisterPage';
 import ConfirmEmailPage from './routes/ConfirmEmailPage';
 import ForgotPasswordPage from './routes/ForgotPasswordPage';
@@ -43,8 +44,12 @@ import HistoryTab from './components/history/HistoryTab';
 import PRsTab from './components/prs/PRsTab';
 import RoutinesTab from './components/routines/RoutinesTab';
 import RoutineBuilder from './components/routines/RoutineBuilder';
+import DoItAgainPage from './components/routines/DoItAgainPage';
 import RoutinePage from './components/routines/RoutinePage';
+import ProgramBuilder from './components/programs/ProgramBuilder';
+import ProgramPage from './components/programs/ProgramPage';
 import SharedRoutinePage from './components/routines/SharedRoutinePage';
+import SharedProgramPage from './components/programs/SharedProgramPage';
 import TrendsTab from './components/trends/TrendsTab';
 import TrendsExercisePage from './components/trends/TrendsExercisePage';
 import TrendsRoutinePage from './components/trends/TrendsRoutinePage';
@@ -53,6 +58,7 @@ import ProfileTab from './components/profile/ProfileTab';
 import RosterTab from './components/roster/RosterTab';
 import CheckInsTab from './components/checkins/CheckInsTab';
 import BodyWeightPage from './components/bodyweight/BodyWeightPage';
+import FamilyPage from './components/family/FamilyPage';
 import ContactTab from './components/contact/ContactTab';
 // Eagerly imported like every other route. React.lazy would trim ~6KB gzipped and add the app's
 // only Suspense boundary plus a second route-loading mechanism -- and in an app whose whole point
@@ -72,6 +78,7 @@ import AdminErrors from './routes/admin/AdminErrors';
 import AdminPending from './routes/admin/AdminPending';
 import AdminActivity from './routes/admin/AdminActivity';
 import AdminContact from './routes/admin/AdminContact';
+import AdminExercises from './routes/admin/AdminExercises';
 import AdminVideos from './routes/admin/AdminVideos';
 import AdminExplore from './routes/admin/AdminExplore';
 
@@ -93,7 +100,6 @@ export default function App() {
     // Start capturing queued writes to the durable outbox, and replay them the moment connectivity
     // returns. (Boot-time restore+flush happens in the persist provider's onSuccess below, after
     // the query cache -- and thus the optimistic rows -- has been rehydrated.)
-    awaitOutboxRestore();
     const detach = attachOutboxPersistence(queryClient);
     // No `if (online)` here -- flushOutbox self-gates on connectivity (and on the auth token).
     const unsubscribeOnline = onlineManager.subscribe(() => flushOutbox());
@@ -193,6 +199,8 @@ export default function App() {
             >
             <Routes>
             <Route path="/" element={<Navigate to="/app/log" replace />} />
+            {/* What "/" shows on a device nobody has signed in on (ProtectedRoute). */}
+            <Route path="/welcome" element={<WelcomePage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/confirm-email" element={<ConfirmEmailPage />} />
@@ -209,6 +217,8 @@ export default function App() {
             {/* A routine someone shared by link (Duet loop 2). Public: signed out it shows the routine
                 with Sign up / Sign in, which come back here; signed in it opens /app/shared/:code. */}
             <Route path="/r/:code" element={<SharedRoutinePage />} />
+            {/* A program shared by link: the same two doors. */}
+            <Route path="/p/:code" element={<SharedProgramPage />} />
             {/* Where Stripe's hosted checkout (the App Store app's US purchase) lands the BROWSER. */}
             <Route path="/checkout-complete" element={<CheckoutCompletePage />} />
             <Route path="/billing-done" element={<BillingDonePage />} />
@@ -248,8 +258,18 @@ export default function App() {
                 {/* A routine's own page (the routines list hand-off): read from the routine list this
                     device holds, so it opens offline and after a reload. */}
                 <Route path="routines/:routineId" element={<RoutinePage />} />
+                {/* A program's page (components/programs/programRoutes.js). */}
+                <Route path="routines/program/:programId" element={<ProgramPage />} />
+                {/* Making and editing one: one page across all four, as the routine builder is. */}
+                <Route path="routines/program/new" element={<ProgramBuilder />} />
+                <Route path="routines/program/new/add" element={<ProgramBuilder />} />
+                <Route path="routines/program/:programId/edit" element={<ProgramBuilder />} />
+                <Route path="routines/program/:programId/edit/add" element={<ProgramBuilder />} />
+                {/* "Do it again": the last workout, as the routine Start makes of it (the Log page's shelf). */}
+                <Route path="log/again/:sessionId" element={<DoItAgainPage />} />
                 {/* A shared routine inside the app: a /r/ link once signed in, and Explore's cards. */}
                 <Route path="shared/:code" element={<SharedRoutinePage inApp />} />
+                <Route path="shared/program/:code" element={<SharedProgramPage inApp />} />
                 <Route path="play" element={<TimedPlayer />} />
                 {/* Following a family routine on your own phone (phase 6): an invitation's push or
                     email, and a routine's Join, open the player in step from here. */}
@@ -266,6 +286,7 @@ export default function App() {
                 <Route path="roster" element={<RoleGate who="staff"><RosterTab /></RoleGate>} />
                 <Route path="check-ins" element={<CheckInsTab />} />
                 <Route path="body-weight" element={<BodyWeightPage />} />
+                <Route path="family" element={<FamilyPage />} />
                 <Route path="billing" element={<RoleGate who="owner"><BillingTab /></RoleGate>} />
                 <Route path="help" element={<HelpTab />} />
                 <Route path="contact" element={<ContactTab />} />
@@ -282,6 +303,7 @@ export default function App() {
                 <Route path="pending" element={<AdminPending />} />
                 <Route path="activity" element={<AdminActivity />} />
                 <Route path="contact" element={<AdminContact />} />
+                <Route path="exercises" element={<AdminExercises />} />
                 <Route path="videos" element={<AdminVideos />} />
                 <Route path="explore" element={<AdminExplore />} />
               </Route>

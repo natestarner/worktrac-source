@@ -12,6 +12,7 @@ import com.worktrac.backend.exercise.ExerciseRepository;
 import com.worktrac.backend.membership.AccountMembershipRepository;
 import com.worktrac.backend.membership.MembershipInviteRepository;
 import com.worktrac.backend.person.PersonRepository;
+import com.worktrac.backend.program.ProgramRepository;
 import com.worktrac.backend.routine.RoutineRepository;
 import com.worktrac.backend.tag.TagRepository;
 import com.worktrac.backend.user.UserRepository;
@@ -134,6 +135,7 @@ public class TestDataCleanupService {
     private final TagRepository tagRepository;
     private final AccountRepository accountRepository;
     private final RoutineRepository routineRepository;
+    private final ProgramRepository programRepository;
     private final UserRepository userRepository;
 
     // One sweep at a time in this JVM: the portal's button and the timer would otherwise pick the
@@ -150,7 +152,7 @@ public class TestDataCleanupService {
                                   AccountMembershipRepository membershipRepository,
                                   PersonRepository personRepository, ExerciseRepository exerciseRepository,
                                   TagRepository tagRepository, AccountRepository accountRepository,
-                                  RoutineRepository routineRepository, UserRepository userRepository) {
+                                  RoutineRepository routineRepository, ProgramRepository programRepository, UserRepository userRepository) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactionManager);
         this.stripeSubscriptionCanceller = stripeSubscriptionCanceller;
@@ -166,6 +168,7 @@ public class TestDataCleanupService {
         this.tagRepository = tagRepository;
         this.accountRepository = accountRepository;
         this.routineRepository = routineRepository;
+        this.programRepository = programRepository;
         this.userRepository = userRepository;
     }
 
@@ -247,6 +250,13 @@ public class TestDataCleanupService {
             transaction.executeWithoutResult(status -> deleteLogins(batch));
             logins += batch.size();
         }
+
+        // The creators specs made (TestSupportController), once their logins are gone and the daily sweep has
+        // cleared their photos (UnusedPhotos).
+        jdbc.update("DELETE c FROM creators c WHERE c.creator_key LIKE 'e2e-%' AND c.login_user_id IS NULL"
+                + " AND NOT EXISTS (SELECT 1 FROM creator_photos p WHERE p.creator_id = c.id)"
+                + " AND NOT EXISTS (SELECT 1 FROM routine_gallery r WHERE r.creator_id = c.id)"
+                + " AND NOT EXISTS (SELECT 1 FROM program_gallery g WHERE g.creator_id = c.id)");
 
         // 3. The tables keyed by email alone.
         long events = 0;
@@ -331,6 +341,7 @@ public class TestDataCleanupService {
         // keeps going and stops naming who sent or made it -- the same as AccountDeletionService.
         inviteRepository.clearInvitedByForUsers(userIds);
         routineRepository.clearCreatorForUsers(userIds);
+        programRepository.clearCreatorForUsers(userIds);
         // Apple/Google identities and login activity days cascade; check-in authors and routine
         // assigners are set null (V103, V112, the check_ins and routines FKs).
         userRepository.deleteAllByIdInBatch(userIds);

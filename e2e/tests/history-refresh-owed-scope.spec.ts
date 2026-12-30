@@ -29,7 +29,7 @@ function pastDay() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-const rowFor = (page: Page, exercise: string) => page.getByRole('button', { name: `View options for ${exercise}` });
+const rowFor = (page: Page, exercise: string) => page.getByRole('button', { name: `View progress for ${exercise}` });
 
 // Log opens on the picker or on the exercise last selected; wait for either before deciding.
 async function toExercise(page: Page, exercise: string) {

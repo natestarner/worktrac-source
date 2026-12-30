@@ -17,7 +17,7 @@ vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: C
 vi.mock('../../hooks/useStatsFromHistory', async (original) => ({ ...(await original()), useStatsFromHistory: vi.fn() }));
 
 let state;
-function renderPage(log, id, { metric = 'est1rm', weeks = 12, window: historyWindow = null, from, stats } = {}) {
+function renderPage(log, id, { metric = 'est1rm', weeks = 12, window: historyWindow = null, from, pickedWorkout, stats } = {}) {
   state = {
     activePersonId: 7,
     trendsRangeWeeks: weeks,
@@ -29,7 +29,7 @@ function renderPage(log, id, { metric = 'est1rm', weeks = 12, window: historyWin
   useHistoryWindow.mockReturnValue({ historyWindow });
   useStatsFromHistory.mockReturnValue({ ...statsReady(log, historyWindow), ...stats });
   return renderWithQuery(
-    <MemoryRouter initialEntries={[{ pathname: `/app/trends/exercise/${id}`, state: from ? { from } : null }]}>
+    <MemoryRouter initialEntries={[{ pathname: `/app/trends/exercise/${id}`, state: from ? { from, pickedWorkout } : null }]}>
       <Routes>
         <Route path="/app/trends/exercise/:exerciseId" element={<TrendsExercisePage />} />
         <Route path="*" element={null} />
@@ -132,9 +132,21 @@ describe('an exercise’s page on Trends', () => {
     ]);
   });
 
+  // trendsHistory.js numbers a workout 1000 less its days ago: Dec 11.
+  const SESSION = 985;
+  it('opened on one workout, reads it and sends its history to it', () => {
+    renderPage(BENCH, 1, { from: 'history', pickedWorkout: SESSION });
+    expect(chart().getByRole('heading', { name: /Dec 11/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'All 4 workouts' }));
+    expect(whereabouts().state).toEqual({
+      historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromTrends: true },
+      historyRevealSessionId: SESSION,
+    });
+  });
+
   it('goes to its history, and on to the next exercise', () => {
     const { unmount } = renderPage(BENCH, 1);
-    fireEvent.click(screen.getByRole('button', { name: 'Exercise history' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All 4 workouts' }));
     expect(whereabouts()).toEqual({
       pathname: '/app/history',
       state: { historyExerciseFilter: { exerciseId: 1, exerciseName: 'Bench Press', fromTrends: true } },
@@ -145,10 +157,44 @@ describe('an exercise’s page on Trends', () => {
     expect(whereabouts()).toEqual({ pathname: '/app/trends/exercise/3', state: { from: 'prs' } });
   });
 
+  // Nate, 2026-12-29: chart first, then the recent workouts, then the records.
+  it('lists the last three workouts under the chart, over the records, each opening its day', () => {
+    renderPage(BENCH, 1, { from: 'log' });
+    const recent = screen.getByTestId('recent-workouts');
+    const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(screen.getByTestId('exercise-progress'), recent)).toBe(true);
+    expect(follows(recent, screen.getByTestId('exercise-records'))).toBe(true);
+    const rows = within(recent).getAllByRole('listitem');
+    expect(rows.map((row) => row.querySelector('b').textContent)).toEqual(['Yesterday', 'Fri, Dec 18', 'Fri, Dec 11']);
+    expect(rows[0]).toHaveTextContent('150lb×5');
+    expect(rows[0]).toHaveTextContent('Belt on for the last one.');
+    expect(rows.map((row) => within(row).queryByRole('img', { name: 'New PR' }) != null)).toEqual([true, false, true]);
+    fireEvent.click(within(rows[1]).getByRole('button'));
+    expect(whereabouts().state).toEqual({ historyDates: { from: dayAgo(8), to: dayAgo(8), backTo: 'Bench Press' }, from: 'log' });
+  });
+
+  it('offers all of them only when there are more, and says so on Free', () => {
+    const { unmount } = renderPage(BENCH, 1, { window: { windowStart: dayAgo(90), hiddenCount: 0 } });
+    expect(screen.getByRole('button', { name: /^All 4 from the last 9[01] days$/ })).toBeInTheDocument();
+    unmount();
+    renderPage({ 2: { 1: [lift(100, 5)] }, 9: { 1: [lift(95, 5)] } }, 1);
+    expect(within(screen.getByTestId('recent-workouts')).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^All \d/ })).toBeNull();
+  });
+
+  it('keeps the recent workouts whatever the range', () => {
+    renderPage({ 200: { 1: [lift(100, 5)] } }, 1, { weeks: 4 });
+    expect(screen.getByText('Not done in the last 4 weeks')).toBeInTheDocument();
+    expect(within(screen.getByTestId('recent-workouts')).getAllByRole('listitem')).toHaveLength(1);
+  });
+
   it('names where Back goes', () => {
     const { unmount } = renderPage(BENCH, 1, { from: 'history' });
     expect(screen.getByRole('button', { name: /History$/ })).toBeInTheDocument();
     unmount();
+    const logging = renderPage(BENCH, 1, { from: 'log' });
+    expect(screen.getByRole('button', { name: '← Back to logging' })).toBeInTheDocument();
+    logging.unmount();
     renderPage(BENCH, 1);
     fireEvent.click(screen.getByRole('button', { name: /Trends$/ }));
     expect(whereabouts().pathname).toBe('/app/trends');

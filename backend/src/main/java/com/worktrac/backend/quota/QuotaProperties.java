@@ -49,6 +49,8 @@ public class QuotaProperties {
 
     private int routinesPerPerson = 100;
 
+    private int programsPerPerson = 20;
+
     private int customFieldsPerExercise = 20;
 
     // Checked ONLY on import, never on logging a set. See QuotaService.requireSetCapacity.
@@ -92,6 +94,14 @@ public class QuotaProperties {
 
     public void setRoutinesPerPerson(int routinesPerPerson) {
         this.routinesPerPerson = routinesPerPerson;
+    }
+
+    public int getProgramsPerPerson() {
+        return programsPerPerson;
+    }
+
+    public void setProgramsPerPerson(int programsPerPerson) {
+        this.programsPerPerson = programsPerPerson;
     }
 
     public int getCustomFieldsPerExercise() {

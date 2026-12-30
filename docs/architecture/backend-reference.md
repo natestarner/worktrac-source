@@ -80,7 +80,8 @@ one as a record literal.
   a 409, not a 403.** An exercise or tag is household-wide, so its name is the label on everyone's
   history; having created it does not make it yours forever. `ExerciseService.update` and
   `TagService.rename` check
-  `existsByExercise_IdAndPerson_IdNot` / `isTagAppliedByAnotherPerson` against
+  `isUsedByAnotherPerson` (which asks only about the household's own people, so it never reads everybody's sets) /
+  `isTagAppliedByAnotherPerson` against
   `AccountAccess.requireSelfPersonId()`.
   - **"Unused" means nobody OTHER than you** — deliberately not "no rows at all". Using your own
     exercise must not cost you the ability to fix your own typo; the harm is relabelling somebody
@@ -231,6 +232,22 @@ its own copy of everything in-process. Full plan: `docs/architecture/scaling.md`
   and only UPDATEs them afterwards, so a deleted row makes that job skip every tick until restart,
   silently. Expire it instead (`UPDATE shedlock SET lock_until = …past…`), as
   `ScheduledJobLockTest` does.
+
+### A new version opens the app itself before it takes traffic
+
+`FirstOpenWarmup` runs what the app asks for on opening, once, one statement at a time, and `readiness` waits
+for it: at most 60 s in production, 20 s on lower. The small database plans a statement again after a release or
+a restart, up to 15 s each, and one family's 30 requests then used every connection
+(`docs/incidents/2026-12-29-first-open-after-a-release.md`).
+
+- **It can't hold a release up.** Readiness turns UP at the limit whatever happened, a failing read is skipped,
+  no connection ends it at once (`FirstOpenWarmupLimitTest`). A readiness probe never restarts anything.
+- **It writes nothing**: read-only transactions, always rolled back.
+- **It reads as the busiest household active lately**, because SQL Server keeps the plan of whoever runs a
+  statement first. A made-up person with no data would leave everybody a plan for no data.
+- **A read added to `frontend/src/lib/offlineCacheWarm.js` is added there too.** `FirstOpenWarmupTest` opens
+  the app after a warm-up and fails on any statement the database still had to plan; add the read to its list.
+- `FIRST_OPEN_WARMUP_LIMIT=PT0S` turns it off.
 
 ## Concurrency — the local database must match Azure SQL
 

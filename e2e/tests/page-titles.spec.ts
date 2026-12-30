@@ -6,10 +6,12 @@ import { registerHousehold } from './support/auth';
 // Every page used to be just "Huddle" (1.5 test pass).
 
 test('the sign-in screens name themselves', async ({ page }) => {
+  await page.goto('/welcome');
+  await expect(page).toHaveTitle('Welcome · Huddle');
   await page.goto('/login');
   await expect(page).toHaveTitle('Sign in · Huddle');
   await page.goto('/register');
-  await expect(page).toHaveTitle('Create your household · Huddle');
+  await expect(page).toHaveTitle('Create your account · Huddle');
   await page.goto('/forgot-password');
   await expect(page).toHaveTitle('Reset your password · Huddle');
 });

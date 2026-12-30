@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { loadAppState, saveAppState } from '../lib/appStatePersistence';
-import { LOG_PATH, isLogScreenPath } from '../components/log/searchRoute';
+import { LOG_PATH, exerciseIdFromPath, isLogScreenPath } from '../components/log/searchRoute';
 import { isUsableDraft } from '../components/routines/routineDraft';
+import { isUsableProgramDraft } from '../components/programs/programDraft';
 import { newId } from '../utils/id';
-import { END_ROUTINE_RUN_MUTATION_KEY, enqueueOutboxWrite } from '../lib/queryClient';
+import { END_ROUTINE_RUN_MUTATION_KEY, enqueueOutboxWrite, queryClient } from '../lib/queryClient';
+import { finishProgramWorkout } from '../lib/programEntries';
 
 // Client-only navigation/draft state -- which exercise is selected, active routine progress,
 // in-flight weight/reps draft, current tab, etc. The server owns everything else (logged sets,
@@ -47,6 +49,9 @@ const PERSON_DEFAULTS = {
   // groupKey }, or null. `groupKey` (phase 2b) is shared by everyone a family routine was started for
   // together ("Who's doing this?"): each person keeps their OWN run and key, and the group key is
   // what records who took part. Absent for a routine started alone.
+  // `program` is the program workout it was started from (lib/programEntries.js#runSlot), which ending it with
+  // something logged marks as done. Only on a self-paced run: the timed player keeps its own, and its review
+  // says whether the workout was saved.
   // The DEVICE names the run with `key` when the routine starts, so starting one needs no signal:
   // every live set logged in it carries the run, and the server opens the run the first time it
   // sees the key. Ending it is one queued END_ROUTINE_RUN write, sent by the provider's watcher
@@ -111,6 +116,9 @@ const PERSON_DEFAULTS = {
   // /app/log) reopens it, as the persisted selection used to. Never the search: only a tap can
   // raise its keyboard.
   lastLogPath: '/app/log',
+  // When somebody else was last put on screen in their place (epoch ms): "Working out now" on Log forgets
+  // an exercise left open an hour ago (utils/workingOutNow.js).
+  leftScreenAt: null,
   trendsRangeWeeks: 12,
   // Which series the two Trends metric switchers are plotting. Per person like everything else
   // here: one person drilling into total reps must not retarget someone else's chart.
@@ -165,6 +173,9 @@ const PERSON_DEFAULTS = {
   // navigation that trip makes. One draft per person; cleared on a save or a Discard.
   routineDraft: null,
 
+  // The program being made or edited (components/programs/programDraft.js), kept for the same reasons.
+  programDraft: null,
+
   // Which body the muscle diagram draws for this person: 'male' | 'female', or null until they
   // choose. Null draws the male body (the About sheet and the Trends muscle map both fall back to
   // it); the About sheet's switch stores a choice. A display preference about the person looking,
@@ -205,6 +216,9 @@ const PERSON_DEFAULTS = {
   // numbers persisted before kinds existed are read as pounds by sessionVolume.js#latchedVolume,
   // which is exactly what they were, so this needs no SCHEMA_VERSION bump.
   volumePrCelebrated: {},
+  // Whether this person has logged a set on this device: "Your first set in Huddle!" shows once, and
+  // History can still be on its way when the second exercise's first set is logged.
+  hasLogged: false,
 };
 
 const initialState = {
@@ -303,6 +317,17 @@ export function selectActiveRoutinesByPerson(byPerson) {
   );
 }
 
+// The exercise each person has open on Log and when they were last on screen, for "Working out now"
+// (utils/workingOutNow.js): handing the phone over is when the next person wants to know. The fourth narrow
+// projection, and only the exercise: none of anybody's numbers.
+export function selectOpenExercisesByPerson(byPerson) {
+  return Object.fromEntries(
+    Object.entries(byPerson)
+      .map(([personId, slice]) => [personId, { exerciseId: exerciseIdFromPath(slice.lastLogPath ?? ''), leftScreenAt: slice.leftScreenAt ?? null }])
+      .filter(([, open]) => open.exerciseId != null && open.leftScreenAt != null),
+  );
+}
+
 // A past workout left open by this person, closed: their Log tab opens on the Log page next, not on an
 // exercise that was being added to that day.
 function closeEditor(state, personId) {
@@ -356,7 +381,8 @@ export function reducer(state, action) {
       const byPerson = state.byPerson[action.personId]
         ? state.byPerson
         : { ...state.byPerson, [action.personId]: { ...PERSON_DEFAULTS } };
-      const next = { ...state, activePersonId: action.personId, byPerson };
+      const left = updatePerson({ ...state, byPerson }, state.activePersonId, { leftScreenAt: action.at ?? null });
+      const next = { ...left, activePersonId: action.personId };
       // Both ends of the switch: a slice saved before the switch closed editors may still hold one.
       return [state.activePersonId, action.personId].reduce(closeEditor, next);
     }
@@ -396,6 +422,8 @@ export function reducer(state, action) {
       delete next[action.exerciseId];
       return updateActive(state, { volumePrCelebrated: next });
     }
+    case 'RECORD_HAS_LOGGED':
+      return state.byPerson[state.activePersonId]?.hasLogged ? state : updateActive(state, { hasLogged: true });
     // Merges rather than replaces -- one exercise's latch must never clear another's, and a
     // person can move between exercises freely within one workout.
     case 'RECORD_VOLUME_PR_CELEBRATED': {
@@ -541,7 +569,12 @@ export function reducer(state, action) {
       if (!run?.key || (slice.handedOffRuns ?? []).includes(run.key)) return state;
       if (slice.routineRun?.key === run.key) {
         const logged = [...new Set([...slice.routineLoggedSteps, ...loggedSteps])];
-        if (slice.routineIndex === index && logged.length === slice.routineLoggedSteps.length && newSwaps.length === 0) return state;
+        // The Watch's own move counts as the last one too. Without it, a tap made out of reach and delivered after a
+        // newer one was taken as news, and both devices went back to where it said (watchSim).
+        const heard = action.movedAt > (slice.routineMovedAt ?? 0);
+        if (slice.routineIndex === index && logged.length === slice.routineLoggedSteps.length && newSwaps.length === 0) {
+          return heard ? updatePerson(state, action.personId, { routineMovedAt: action.movedAt }) : state;
+        }
         const kept = slice.routineMovedFrom?.key === run.key ? slice.routineMovedFrom : null;
         const left = kept ?? { key: run.key, index: slice.routineIndex, path: slice.lastLogPath };
         const swapped = newSwaps.find((s) => s.index === left.index);
@@ -551,6 +584,7 @@ export function reducer(state, action) {
           ...(slice.routineIndex === index && !swapped ? {} : { routineMovedFrom: movedFrom }),
           routineLoggedSteps: logged,
           ...(newSwaps.length > 0 ? { routineSwaps } : {}),
+          ...(heard ? { routineMovedAt: action.movedAt } : {}),
         });
       }
       if (!action.startedOnWatch || (slice.watchRuns ?? []).includes(run.key)) return state;
@@ -702,6 +736,14 @@ export function reducer(state, action) {
     }
     case 'CLEAR_ROUTINE_DRAFT':
       return updateActive(state, { routineDraft: null });
+    case 'SET_PROGRAM_DRAFT':
+      return updateActive(state, { programDraft: action.draft ?? null });
+    case 'UPDATE_PROGRAM_DRAFT': {
+      const current = activeSlice(state)?.programDraft;
+      if (!isUsableProgramDraft(current)) return state;
+      const next = action.fn(current);
+      return next === current ? state : updateActive(state, { programDraft: next });
+    }
     default:
       return state;
   }
@@ -806,12 +848,14 @@ export function AppStateProvider({ children }) {
     }
     const runs = {};
     for (const [id, slice] of Object.entries(state.byPerson)) {
-      if (slice?.routineRun?.key) runs[id] = slice.routineRun;
+      if (slice?.routineRun?.key) {
+        runs[id] = { run: slice.routineRun, logged: slice.routineLoggedSteps?.length > 0 || slice.routineSets?.length > 0 };
+      }
     }
     const previous = previousRunsRef.current;
     previousRunsRef.current = { scopeKey, runs };
     if (!previous || previous.scopeKey !== scopeKey) return;
-    for (const [id, run] of Object.entries(previous.runs)) {
+    for (const [id, { run, logged }] of Object.entries(previous.runs)) {
       const slice = state.byPerson[id];
       if (!slice || slice.routineRun?.key === run.key) continue;
       if ((slice.handedOffRuns ?? []).includes(run.key)) continue;
@@ -823,6 +867,8 @@ export function AppStateProvider({ children }) {
         // saved (STAMP_ROUTINE_RUN_ENDED).
         endedAt: run.endedAt ?? new Date().toISOString(),
       });
+      // Its place in a program moves on, unless nothing was done in it.
+      if (run.program && logged) finishProgramWorkout(queryClient, id, run, run.endedAt);
     }
   }, [state.byPerson, status, hydrated, scopeKey]);
 
@@ -839,7 +885,7 @@ export function AppStateProvider({ children }) {
 
   const actions = useMemo(
     () => ({
-      selectPerson: (personId) => dispatch({ type: 'SELECT_PERSON', personId }),
+      selectPerson: (personId) => dispatch({ type: 'SELECT_PERSON', personId, at: Date.now() }),
       setLastTab: (path) => dispatch({ type: 'SET_LAST_TAB', path }),
       setLastLogPath: (path) => dispatch({ type: 'SET_LAST_LOG_PATH', path }),
       setTrendsRange: (weeks) => dispatch({ type: 'SET_TRENDS_RANGE', weeks }),
@@ -849,6 +895,7 @@ export function AppStateProvider({ children }) {
       setRoutineSort: (sort) => dispatch({ type: 'SET_ROUTINE_SORT', sort }),
       setPrsMeasure: (measure) => dispatch({ type: 'SET_PRS_MEASURE', measure }),
       setBodyFigure: (figure) => dispatch({ type: 'SET_BODY_FIGURE', figure }),
+      recordHasLogged: () => dispatch({ type: 'RECORD_HAS_LOGGED' }),
       recordVolumePrCelebrated: (exerciseId, latch) =>
         dispatch({ type: 'RECORD_VOLUME_PR_CELEBRATED', exerciseId, latch }),
       clearVolumePrCelebrated: (exerciseId) =>
@@ -875,7 +922,7 @@ export function AppStateProvider({ children }) {
       // A `groupKey` puts the run in a family run's group (someone joining it in the player).
       startRoutine: (
         routineId,
-        { routineName = null, freshWorkout = false, key = null, personId = null, startedAt = null, groupKey = null } = {},
+        { routineName = null, freshWorkout = false, key = null, personId = null, startedAt = null, groupKey = null, program = null } = {},
       ) =>
         dispatch({
           type: 'START_ROUTINE',
@@ -888,6 +935,7 @@ export function AppStateProvider({ children }) {
             startedAt: startedAt ?? new Date().toISOString(),
             freshWorkout,
             ...(groupKey ? { groupKey } : {}),
+            ...(program ? { program } : {}),
           },
         }),
       // Phase 2b: one Start for everyone ticked on "Who's doing this?". `people` is
@@ -907,11 +955,11 @@ export function AppStateProvider({ children }) {
           routineId,
           firstPath,
           activePersonId,
-          starts: people.map(({ personId, freshWorkout = false, key = null, firstPath: theirs }) => ({
+          starts: people.map(({ personId, freshWorkout = false, key = null, firstPath: theirs, program = null }) => ({
             personId,
             // Their own first exercise, where they do another one at the first step.
             ...(theirs ? { firstPath: theirs } : {}),
-            run: { key: key ?? newId(), routineId, routineName, startedAt: at, freshWorkout, groupKey: group },
+            run: { key: key ?? newId(), routineId, routineName, startedAt: at, freshWorkout, groupKey: group, ...(program ? { program } : {}) },
           })),
         });
       },
@@ -941,6 +989,9 @@ export function AppStateProvider({ children }) {
       setRoutineDraft: (draft) => dispatch({ type: 'SET_ROUTINE_DRAFT', draft }),
       updateRoutineDraft: (fn) => dispatch({ type: 'UPDATE_ROUTINE_DRAFT', fn }),
       clearRoutineDraft: () => dispatch({ type: 'CLEAR_ROUTINE_DRAFT' }),
+      setProgramDraft: (draft) => dispatch({ type: 'SET_PROGRAM_DRAFT', draft }),
+      updateProgramDraft: (fn) => dispatch({ type: 'UPDATE_PROGRAM_DRAFT', fn }),
+      clearProgramDraft: () => dispatch({ type: 'SET_PROGRAM_DRAFT', draft: null }),
     }),
     [],
   );
@@ -954,6 +1005,7 @@ export function AppStateProvider({ children }) {
   const restTimersByPerson = useMemo(() => selectRestTimersByPerson(state.byPerson), [state.byPerson]);
   const activeRoutinesByPerson = useMemo(() => selectActiveRoutinesByPerson(state.byPerson), [state.byPerson]);
   const routinePlacesByPerson = useMemo(() => selectRoutinePlacesByPerson(state.byPerson), [state.byPerson]);
+  const openExercisesByPerson = useMemo(() => selectOpenExercisesByPerson(state.byPerson), [state.byPerson]);
   const watchRunsByPerson = useMemo(() => selectWatchRunsByPerson(state.byPerson), [state.byPerson]);
 
   const value = useMemo(
@@ -964,10 +1016,11 @@ export function AppStateProvider({ children }) {
       activeRoutinesByPerson,
       routinePlacesByPerson,
       watchRunsByPerson,
+      openExercisesByPerson,
       ...active,
       ...actions,
     }),
-    [state.activePersonId, hydrated, restTimersByPerson, activeRoutinesByPerson, routinePlacesByPerson, watchRunsByPerson, active, actions],
+    [state.activePersonId, hydrated, restTimersByPerson, activeRoutinesByPerson, routinePlacesByPerson, watchRunsByPerson, openExercisesByPerson, active, actions],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

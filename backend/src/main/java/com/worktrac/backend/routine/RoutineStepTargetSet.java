@@ -37,6 +37,10 @@ public class RoutineStepTargetSet {
     @Column(name = "target_reps")
     private Integer targetReps;
 
+    // The top of a rep range (V221), targetReps being its bottom; null for one number.
+    @Column(name = "target_reps_max")
+    private Integer targetRepsMax;
+
     @Column(name = "target_unit", length = 2)
     private String targetUnit;
 
@@ -51,11 +55,12 @@ public class RoutineStepTargetSet {
     void set(TargetValues values) {
         this.targetWeight = values.weight();
         this.targetReps = values.reps();
+        this.targetRepsMax = values.repsMax();
         this.targetUnit = values.unit();
     }
 
     TargetValues values() {
-        return new TargetValues(targetWeight, targetReps, targetUnit);
+        return new TargetValues(targetWeight, targetReps, targetRepsMax, targetUnit);
     }
 
     int getPosition() {

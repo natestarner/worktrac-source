@@ -70,7 +70,7 @@ export async function login(page, app, creds) {
 }
 
 export async function dismiss(page) {
-  for (const name of ['Not now', 'Skip tour']) {
+  for (const name of ['Not now', 'Skip tour', 'Nice']) {
     const b = page.getByRole('button', { name });
     if (await b.isVisible().catch(() => false)) await b.click().catch(() => {});
   }
@@ -225,19 +225,7 @@ export const queuedWrites = (page) => page.evaluate(() => new Promise((resolve) 
       const store = open.result.transaction('keyval', 'readonly').objectStore('keyval');
       const keys = store.getAllKeys();
       keys.onsuccess = () => {
-        const outbox = keys.result.filter((k) => String(k).startsWith('worktrac-outbox:'));
-        if (!outbox.length) return resolve(0);
-        let n = 0;
-        let left = outbox.length;
-        for (const k of outbox) {
-          const g = store.get(k);
-          g.onsuccess = () => {
-            const v = typeof g.result === 'string' ? JSON.parse(g.result) : g.result;
-            n += v?.mutations?.length ?? 0;
-            if (--left === 0) resolve(n);
-          };
-          g.onerror = () => { if (--left === 0) resolve(n); };
-        }
+        resolve(keys.result.filter((k) => String(k).startsWith('worktrac-write:')).length);
       };
     } catch { resolve(-1); }
   };

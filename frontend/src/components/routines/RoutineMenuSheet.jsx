@@ -1,9 +1,11 @@
+import { COVER_HINT, canChooseCover } from '../covers/coverMenu';
 import Modal from '../shared/Modal';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import ReadOnlyWrap from '../shared/ReadOnlyWrap';
 import {
   IconClipboardList,
   IconCopy,
+  IconImage,
   IconLink,
   IconPencil,
   IconShare,
@@ -26,6 +28,7 @@ import {
 //
 // See original opens the routine a copy was made from, while it is still shared
 // (RoutineDto.sourceShareCode). A read, so it is never greyed.
+// Cover photo is for a creator, on what is theirs (RoutineDto.canAddCover).
 export default function RoutineMenuSheet({
   routine,
   personId,
@@ -38,6 +41,7 @@ export default function RoutineMenuSheet({
   onShare,
   onStopSharing,
   onSeeOriginal,
+  onCover,
 }) {
   const editable = routine.editable !== false;
   const canSetTargets = !editable && familyAccess;
@@ -81,7 +85,13 @@ export default function RoutineMenuSheet({
             <MenuItem icon={IconUnlink} onClick={pick(onStopSharing)}>Stop sharing</MenuItem>
           </OfflineDisabledWrap>
         )}
-        {editable && (
+        {routine.canAddCover === true && onCover && canChooseCover() && (
+          <OfflineDisabledWrap message="Changing a cover photo needs a connection.">
+            <MenuItem icon={IconImage} hint={COVER_HINT} onClick={pick(onCover)}>Cover photo</MenuItem>
+          </OfflineDisabledWrap>
+        )}
+        {/* One that lives inside a program goes when its program lets go of it. */}
+        {editable && routine.programId == null && (
           <OfflineDisabledWrap message="Deleting a routine needs a connection.">
             <ReadOnlyWrap personId={personId}>
               <MenuItem icon={IconTrash} danger separated onClick={pick(onDelete)}>
@@ -97,7 +107,7 @@ export default function RoutineMenuSheet({
 
 // A row of the sheet: an icon and its words, as in History's menu and the account menu. A disabled row says why under its label (the `title` a wrapper gave it, which a
 // phone never shows on its own).
-function MenuItem({ icon: ItemIcon, children, onClick, danger = false, separated = false, disabled, title, style }) {
+function MenuItem({ icon: ItemIcon, hint, children, onClick, danger = false, separated = false, disabled, title, style }) {
   const classes = ['routine-menu-item', 'pressable', danger && 'routine-menu-item--danger', separated && 'routine-menu-item--separated']
     .filter(Boolean)
     .join(' ');
@@ -107,7 +117,7 @@ function MenuItem({ icon: ItemIcon, children, onClick, danger = false, separated
         <ItemIcon size={18} />
         {children}
       </span>
-      {disabled && title && <small>{title}</small>}
+      {(disabled && title ? title : hint) && <small>{disabled && title ? title : hint}</small>}
     </button>
   );
 }
