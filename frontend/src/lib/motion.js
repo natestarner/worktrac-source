@@ -146,6 +146,17 @@ export function node(className, style = {}, dataset = {}) {
   return el;
 }
 
+// A picture of something as it stands, for the moment it takes to leave: nobody can touch it, read it or find it.
+const UNIQUE = ['id', 'role', 'aria-modal', 'aria-label', 'aria-labelledby', 'data-modal-panel', 'data-modal-header', 'data-scroll-lock', 'data-testid', 'data-autofocus'];
+
+export function still(el) {
+  const copy = el.cloneNode(true);
+  for (const part of [copy, ...copy.querySelectorAll('*')]) for (const name of UNIQUE) part.removeAttribute(name);
+  copy.setAttribute('aria-hidden', 'true');
+  copy.inert = true;
+  return copy;
+}
+
 // Where something sits inside `base`, in the page's own pixels.
 export function boxIn(el, base) {
   const a = el.getBoundingClientRect();

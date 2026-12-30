@@ -38,7 +38,22 @@ for a single movement that must outlive its moment. Don't call `element.animate`
 | Trends | `trends/chartMotion.js` | The line draws to today, the weeks grow |
 | A program's week | `programs/tickMotion.js` | The last workout ticks itself off |
 | Adding a shared routine or program | `routines/addedMotion.js` | The dark cover settles into the page of your copy, its pictures moving to their new places |
+| Right after registering: "Day 1" | `onboarding/dayOneMotion.js` | The 1 falls from the top of the screen and lands with its weight, the light comes on behind it, and on either button the card flies into Log. The tour offer is on the same card |
+| Right after upgrading: "Unlocks" | `billing/unlockMotion.js` | Four padlocks snap open one after the other and each tile lights up; the plan's name in the logo stays gray until the last. Done lifts the screen away |
 | Switching people | `layout/usePillGlide.js` | The raised pill glides over in a fifth of a second. Their screen is there at once and never fades: this happens many times in a workout |
+
+## The two special ones
+
+Nate called the welcome and the upgrade "two of the most special moments", and turned down several versions of each:
+circles that turn, "too jerky", confetti, little stories. They chose these from ten rough sketches (2026-12-30), and asked
+that both carry the Huddle logo. So, for both:
+
+- **The finished screen is what React draws** (`WelcomeModal.jsx`, `PlusCelebration.jsx`). The motion puts the padlocks on
+  and takes them off, so with Reduce Motion nobody sees a lock.
+- **Their buttons are there from the first frame, dimmed, and work.** A tap anywhere else only finishes the movement.
+- **Focus lands on the dialog, not on a button** (`hooks/useDialogFocus.js`). Coming from a typed code or a payment page,
+  the browser would otherwise draw a focus ring around that button through the whole moment.
+- They fit a 320 by 568 phone, a phone on its side and an iPad with the way out on the screen: `motion.spec.ts`.
 
 ## Easy to get wrong
 
@@ -51,4 +66,4 @@ for a single movement that must outlive its moment. Don't call `element.animate`
   from nothing after the glide.
 - **Judge it on a build** (`vite build`, `vite preview`). The dev server drops frames.
 
-Tests: `motion.test.js`, `prMotions.test.js`, `huddleMotion.test.js`, `tickMotion.test.js`, `e2e/tests/motion.spec.ts`.
+Tests: `motion.test.js`, `prMotions.test.js`, `huddleMotion.test.js`, `tickMotion.test.js`, `WelcomeModal.test.jsx`, `PlusCelebration.test.jsx`, `e2e/tests/motion.spec.ts`.

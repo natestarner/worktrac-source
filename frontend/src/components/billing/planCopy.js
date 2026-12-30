@@ -136,8 +136,9 @@ export const PRO_BANDS = [
  * the handbook both want. FREE's is empty because everything Free gets is ungated -- the same
  * reason BillingPlan.FREE.features() is empty.
  *
- * `welcome` is the line under "Welcome to Huddle X" the instant a checkout completes, and it names
- * what THAT tier just unlocked. It lives here rather than in the celebration component because a
+ * `opened` is what the screen after a checkout shows (PlusCelebration): four of the tier's own benefits,
+ * by their ids and in a few words each, a line under "It's all open", and the rest of what it adds in a
+ * sentence, so nothing somebody just paid for goes unsaid. It lives here rather than in that component because a
  * trainer who has just paid for private clients and a roster being congratulated on unlocking
  * import is the same bug as the badge naming the wrong tier -- one map, or three surfaces free to
  * disagree. FREE has none: nobody celebrates arriving at Free.
@@ -150,7 +151,7 @@ export const PLANS = {
     blurb: 'Log workouts and add family members on a shared device. View the last 90 days of progress.',
     benefits: [],
     bands: null,
-    welcome: null,
+    opened: null,
   },
   PLUS: {
     id: 'PLUS',
@@ -159,8 +160,17 @@ export const PLANS = {
     blurb: 'Unlock complete workout history and give every family member their own login.',
     benefits: PLUS_BENEFITS,
     bands: null,
-    // Above the benefit list PlusCelebration draws, so it names none of them itself.
-    welcome: 'Thanks for keeping Huddle going. Here’s what’s unlocked:',
+    opened: {
+      tiles: [
+        { id: 'history', label: 'Your whole history' },
+        { id: 'records', label: 'All-time records' },
+        { id: 'logins', label: 'A login for each person' },
+        { id: 'import', label: 'Import past workouts' },
+      ],
+      forWhom: 'For everyone in your household.',
+      forOne: 'Thanks for keeping Huddle going.',
+      also: { ids: ['trusted', 'ai'], text: 'Trusted logins and AI apps come with it too.' },
+    },
   },
   PRO: {
     id: 'PRO',
@@ -171,7 +181,17 @@ export const PLANS = {
     // The whole list a Pro practice has (BillingTab's "What Pro includes"); see PRO_INCLUDED.
     included: PRO_INCLUDED,
     bands: PRO_BANDS,
-    welcome: 'Here’s what Pro adds for you and your clients:',
+    opened: {
+      tiles: [
+        { id: 'private', label: 'Clients kept private' },
+        { id: 'assistants', label: 'Assistants who can log' },
+        { id: 'programs', label: 'Programs for clients' },
+        { id: 'roster', label: 'Your roster' },
+      ],
+      forWhom: 'For you and your clients.',
+      forOne: 'For you and your clients.',
+      also: { ids: ['checkins'], text: 'Check-ins for each client come with it too.' },
+    },
   },
 };
 

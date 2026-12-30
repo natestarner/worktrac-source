@@ -184,6 +184,75 @@ test('the raised pill glides to whoever is picked, however fast', async ({ page,
   await expect(row.locator('.person-pill--on')).toHaveText(/Sam/);
 });
 
+// Right after registering, and right after upgrading (Nate: "two of the most special moments").
+const dayOne = (page: Page) => page.getByRole('dialog', { name: 'Welcome to Huddle' });
+const unlocks = (page: Page) => page.getByRole('dialog', { name: 'Welcome to Huddle Plus' });
+async function upgraded(page: Page) {
+  await page.route('**/api/billing/checkout-session/*/reconcile', (route) => route.fulfill({ json: { plan: 'PLUS', status: 'ACTIVE' } }));
+  await page.goto('/app/billing?checkout=cs_test_fake_session_id');
+  await expect(unlocks(page)).toBeVisible();
+}
+
+test('Day 1 lands, says who it is for, and flies into Log on Not now', async ({ page, request }) => {
+  await registerHousehold(page, request, 'Mo', { keepWelcome: true });
+  await expect(dayOne(page)).toBeVisible();
+  await expect.poll(() => moving(page)).toBe(0);
+  await expect(dayOne(page).getByRole('heading', { name: 'Welcome, Mo' })).toBeInViewport({ ratio: 1 });
+  await expect(dayOne(page).getByRole('img', { name: 'Huddle' })).toBeVisible();
+  const flew = page.evaluate(() => new Promise((resolve) => {
+    new MutationObserver((_, watch) => {
+      if (document.querySelector('.file-away .day-one')) { watch.disconnect(); resolve(true); }
+    }).observe(document.body, { childList: true, subtree: true });
+  }));
+  await dayOne(page).getByRole('button', { name: 'Not now' }).click();
+  expect(await flew).toBe(true);
+  await expect(dayOne(page)).toHaveCount(0);
+  await pickExercise(page, BENCH);
+  await expect(page.locator('.file-away')).toHaveCount(0);
+});
+
+test('Show me around works while the 1 is still falling', async ({ page, request }) => {
+  await registerHousehold(page, request, 'Mo', { keepWelcome: true });
+  await expect(dayOne(page)).toBeVisible();
+  await dayOne(page).getByRole('button', { name: 'Show me around' }).evaluate((el: HTMLElement) => el.click());
+  await expect(dayOne(page)).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Everything starts on the Log tab' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue' }).click();
+});
+
+test('the four padlocks open, a tap finishes them early, and Done leaves nothing behind', async ({ page, request }) => {
+  await registerHousehold(page, request, 'Mo');
+  await upgraded(page);
+  await expect(page.locator('.unlocks-lock')).toHaveCount(4);
+  await unlocks(page).getByText('All-time records').last().click();
+  await expect(page.locator('.unlocks-lock')).toHaveCount(0, { timeout: 500 });
+  expect(await moving(page)).toBe(0);
+  await expect(unlocks(page).getByRole('heading', { name: 'It’s all open' })).toBeVisible();
+  await unlocks(page).getByRole('button', { name: 'Done' }).click();
+  await expect(unlocks(page)).toHaveCount(0);
+  await expect(page.locator('.unlocks')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Plan & billing' })).toBeInViewport();
+});
+
+// Small phone, phone on its side, iPad: the way out is on the screen, never below it.
+for (const [width, height] of [[320, 568], [667, 375], [1024, 1366]]) {
+  test(`with Reduce Motion both are simply there, and fit ${width} by ${height}`, async ({ page, request }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await registerHousehold(page, request, 'Mo', { keepWelcome: true });
+    await expect(dayOne(page)).toBeVisible();
+    expect(await moving(page)).toBe(0);
+    await expect(dayOne(page).getByRole('button', { name: 'Not now' })).toBeInViewport({ ratio: 1 });
+    await dayOne(page).getByRole('button', { name: 'Not now' }).click();
+    await expect(page.locator('.file-away')).toHaveCount(0);
+    await upgraded(page);
+    await expect(page.locator('.unlocks-lock')).toHaveCount(0);
+    await expect(unlocks(page).getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });
+    await unlocks(page).getByRole('button', { name: 'Done' }).click();
+    await expect(page.locator('.unlocks')).toHaveCount(0);
+  });
+}
+
 test('with Reduce Motion the first set, an added routine and a switch are simply there', async ({ page, request }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await addShared(page, request)).toBe(0);

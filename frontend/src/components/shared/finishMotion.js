@@ -1,4 +1,4 @@
-import { SOFT, boxIn, countIn, easeOut, node, playMotion, settle } from '../../lib/motion';
+import { SOFT, boxIn, countIn, easeOut, node, playMotion, settle, still } from '../../lib/motion';
 
 // Finishing a workout (EndWorkoutSheet.jsx): the card's numbers count in as the sheet comes up, a family's cards are
 // dealt out, and on End the card flies into the History tab, which is where the workout went. The sheet's buttons work
@@ -74,19 +74,55 @@ export function dealCards(play, pager, who) {
   play.move(strip, [{ opacity: 0 }, { opacity: 0, offset: 0.99 }, { opacity: 1 }], { d: 800, ease: 'linear' });
 }
 
-// The tab on screen now: along the bottom of a phone, across the top elsewhere, or none.
-function historyTab() {
-  const tab = document.querySelector('.tabs-nav-bar a[href="/app/history"]');
+// A tab's icon on screen now: along the bottom of a phone, across the top elsewhere, or none.
+function tabOf(path) {
+  const tab = document.querySelector(`.tabs-nav-bar a[href="${path}"]`);
   const icon = tab?.querySelector('.tab-icon');
   return [icon, tab].find((el) => el?.offsetWidth > 0) ?? null;
 }
 
-const UNIQUE = ['id', 'role', 'aria-modal', 'aria-labelledby', 'data-modal-panel', 'data-modal-header', 'data-scroll-lock', 'data-testid', 'data-autofocus'];
+// The layer a card flies on: over everything, and never touchable.
+export function flightLayer(play) {
+  const layer = node('file-away');
+  layer.setAttribute('aria-hidden', 'true');
+  layer.inert = true;
+  return play.add(document.body, layer);
+}
 
-// The sheet as it stood, for the moment it takes to leave: a picture nobody can touch, read or find.
+// What was at `from` (its place on the screen) lifts, shrinks and lands in a tab, which gives a little. Returns the
+// box that flies, for the caller to put the card's picture in. With no tab on screen it just lifts and is gone.
+export function flyIntoTab(play, layer, from, path, across = 'cubic-bezier(.3,0,.3,1)') {
+  const tab = tabOf(path);
+  const wide = node('file-away-cards', { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
+  const pile = node('file-away-pile');
+  wide.append(pile);
+  layer.append(wide);
+  if (!tab) {
+    play.move(pile, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-22px) scale(.94)', opacity: 0 }], { d: 300, fill: 'both' });
+    return pile;
+  }
+  const to = tab.getBoundingClientRect();
+  const [tx, ty] = [to.left + to.width / 2, to.top + to.height / 2];
+  const dx = tx - (from.left + from.width / 2);
+  const dy = ty - (from.top + from.height / 2);
+  play.move(wide, [{ transform: 'none' }, { transform: `translateX(${dx}px)` }], { d: 480, ease: across, fill: 'both' });
+  play.move(pile, [
+    { transform: 'none', opacity: 1 },
+    { transform: 'translateY(-22px) scale(.86)', opacity: 1, offset: 0.28, easing: 'cubic-bezier(.5,0,.8,.6)' },
+    { transform: `translateY(${dy}px) scale(.07)`, opacity: 1, offset: 0.97 },
+    { transform: `translateY(${dy}px) scale(.05)`, opacity: 0 },
+  ], { d: 480, ease: 'ease-out', fill: 'both' });
+  const land = 440;
+  play.move(tab, [{ transform: 'none' }, { transform: 'translateY(3px) scale(1.24)', offset: 0.35 }, { transform: 'none' }], { at: land, d: 300, ease: 'ease-out', fill: 'none' });
+  const halo = node('file-away-halo', { left: `${tx}px`, top: `${ty}px` });
+  layer.append(halo);
+  play.move(halo, [{ transform: 'scale(.4)', opacity: 0.5 }, { transform: 'scale(2.4)', opacity: 0 }], { at: land, d: 460, fill: 'forwards' });
+  return pile;
+}
+
+// The sheet as it stood, while it leaves.
 function leavingSheet(panel) {
-  const scrim = panel.parentElement.cloneNode(true);
-  for (const el of [scrim, ...scrim.querySelectorAll('*')]) for (const name of UNIQUE) el.removeAttribute(name);
+  const scrim = still(panel.parentElement);
   const copy = scrim.querySelector('.modal-panel');
   scrim.style.animation = copy.style.animation = 'none';
   scrim.style.zIndex = 0;
@@ -103,50 +139,24 @@ export function fileAway(sheet) {
   // An early End finds the numbers still counting: what flies is the finished card.
   settle();
   playMotion((play) => {
-    const tab = historyTab();
-    const layer = node('file-away');
-    layer.setAttribute('aria-hidden', 'true');
-    layer.inert = true;
     // Whichever card is up: a family's others are pages to its side.
     const up = panel.getBoundingClientRect();
     const seen = cards.find((c) => { const { left, width } = c.getBoundingClientRect(); return left + width / 2 > up.left && left + width / 2 < up.right; }) ?? cards[0];
     const from = seen.getBoundingClientRect();
     const { scrim, panel: leaving } = leavingSheet(panel);
-    const across = node('file-away-cards', { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
-    const down = node('file-away-pile');
-    across.append(down);
-    layer.append(scrim, across);
-    play.add(document.body, layer);
+    const layer = flightLayer(play);
+    layer.append(scrim);
     leaving.scrollTop = panel.scrollTop;
 
     const isSheet = up.bottom >= window.innerHeight - 1;
     play.move(scrim, [{ backgroundColor: getComputedStyle(panel.parentElement).backgroundColor }, { backgroundColor: 'rgba(28,27,25,0)' }], { d: 260, fill: 'both' });
     play.move(leaving, [{ transform: 'none', opacity: 1 }, isSheet ? { transform: 'translateY(105%)', opacity: 1 } : { transform: 'translateY(12px) scale(.97)', opacity: 0 }], { d: isSheet ? 260 : 180, ease: 'cubic-bezier(.4,0,1,.7)', fill: 'both' });
 
+    const pile = flyIntoTab(play, layer, from, '/app/history');
     [seen, ...cards.filter((c) => c !== seen)].slice(0, 4).forEach((card, i) => {
       const copy = picture(card);
-      down.prepend(copy);
+      pile.prepend(copy);
       if (i) play.move(copy, [{ transform: 'none' }, { transform: `translate(${i * 7}px,${-i * 7}px) rotate(${i * 2}deg)` }], { d: 160, fill: 'both' });
     });
-    const cx = from.left + from.width / 2;
-    const cy = from.top + from.height / 2;
-    if (!tab) {
-      play.move(down, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-22px) scale(.94)', opacity: 0 }], { d: 300, fill: 'both' });
-      return;
-    }
-    const to = tab.getBoundingClientRect();
-    const [tx, ty] = [to.left + to.width / 2, to.top + to.height / 2];
-    play.move(across, [{ transform: 'none' }, { transform: `translateX(${tx - cx}px)` }], { d: 480, ease: 'cubic-bezier(.3,0,.3,1)', fill: 'both' });
-    play.move(down, [
-      { transform: 'none', opacity: 1 },
-      { transform: 'translateY(-22px) scale(.86)', opacity: 1, offset: 0.28, easing: 'cubic-bezier(.5,0,.8,.6)' },
-      { transform: `translateY(${ty - cy}px) scale(.07)`, opacity: 1, offset: 0.97 },
-      { transform: `translateY(${ty - cy}px) scale(.05)`, opacity: 0 },
-    ], { d: 480, ease: 'ease-out', fill: 'both' });
-    const land = 440;
-    play.move(tab, [{ transform: 'none' }, { transform: 'translateY(3px) scale(1.24)', offset: 0.35 }, { transform: 'none' }], { at: land, d: 300, ease: 'ease-out', fill: 'none' });
-    const halo = node('file-away-halo', { left: `${tx}px`, top: `${ty}px` });
-    layer.append(halo);
-    play.move(halo, [{ transform: 'scale(.4)', opacity: 0.5 }, { transform: 'scale(2.4)', opacity: 0 }], { at: land, d: 460, fill: 'forwards' });
   }, { slower: FINISH_PACE });
 }

@@ -52,7 +52,8 @@ Never build on an old `pro` spelling that means Plus. Don't "finish" Team's iner
   over the list, the offer once at the end of History, a box in empty screens; never dismissible), from
   `GET /people/{id}/history-window`. The client never computes the window. Unknown plan, unanswered
   query or zero count render nothing.
-- **Copy says what the person HAS**: "show the last 90 days", never "hidden", "locked", "removed".
+- **Copy says what the person HAS**: "show the last 90 days", never "hidden", "locked", "removed". The padlocks
+  after an upgrade (`PlusCelebration.jsx`) are a picture Nate chose; its words don't say it either.
 - `PastSessionModal` warns, never blocks. `HistoryWindowModal` opens only from an explicit tap.
 - **`historyWindow` stays in the offline warm** (`offlineCacheWarm.js`), or a clamped screen looks
   complete offline.

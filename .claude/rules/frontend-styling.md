@@ -116,7 +116,7 @@ resting box only. The lockup SVGs have a cropped `viewBox`: read `docs/brand/REA
 
 - **`playMotion` / `useArrival` only**, never `element.animate` elsewhere. Rules and every moment: `motion.md`.
 - **Never delays a tap, never leaves anything behind, nothing with Reduce Motion.** One curve per thing that moves.
-- Nate chose each one. No turning, and confetti only for a PR (and today's Plus card).
+- Nate chose each one. No turning, and confetti only for a PR. "Day 1" and "Unlocks" keep the Huddle logo on them.
 
 ## Keyboard and scrolling: one mechanism (`lib/visibleViewport.js`)
 

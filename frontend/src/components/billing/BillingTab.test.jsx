@@ -235,14 +235,14 @@ describe('BillingTab', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('Welcome to Huddle Plus')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Welcome to Huddle Plus' })).toBeInTheDocument();
     expect(reconcileCheckout).toHaveBeenCalledWith('cs_test123');
     expect(releaseOnboarding).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByText('Welcome to Huddle Plus'));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     expect(releaseOnboarding).toHaveBeenCalled();
-    expect(screen.queryByText('Welcome to Huddle Plus')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Welcome to Huddle Plus' })).not.toBeInTheDocument();
   });
 
   // A real StrictMode double-invoke race (mount -> cleanup -> mount racing an in-flight
@@ -275,7 +275,7 @@ describe('BillingTab', () => {
       'Payment received. Your plan will update shortly.',
       { tone: 'info' },
     ));
-    expect(screen.queryByText('Welcome to Huddle Plus')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Welcome to Huddle Plus' })).not.toBeInTheDocument();
   });
 
   // The reconcile goes out to Stripe, so it can still be in flight when the person taps away. Its

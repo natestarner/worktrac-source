@@ -29,6 +29,7 @@ Nate has chosen these. Don't change one without asking.
 | Self-paced routine (2.4) | A row of pictures with names. On iPad and computer, a picture panel leads to the next exercise | Text pills, a large dark Next button |
 | Finishing a routine (2.4) | "End routine" becomes a softly tinted "Finish routine" | A progress ring with a peach glow |
 | How key moments move (2.6) | Short and physical, moving the app's own things: the number, the weights, the card. Each kind of PR has its own, picked at random. `docs/architecture/motion.md` | Circles that turn or orbit, a page that fades when people switch, numbers flying over Log set |
+| Right after registering, and right after upgrading (2.6) | "Day 1": a dark card, the 1 drops and lands, the card flies into Log. "Unlocks": a dark screen, four padlocks open and the tiles light up. The Huddle logo on both | Circles that turn, confetti, slow little stories |
 | Ending | One charcoal card, about this person's progress | Two cards in a row |
 | Warnings (2.4) | Soft sand (`--color-warning-*`), for real warnings only, with outlined buttons. A missing number is an empty box with one orange "Add" | Yellow panels, filled yellow rows and buttons |
 | History cards | The date is the divider, and the routine name is quieter. A soft orange line runs beside the exercises done in a routine, and nothing beside the others | Tinted heading strips, the routine in its own panel |
@@ -66,8 +67,8 @@ Rows marked 2.4 or 2.5 arrive with that version. Until it ships, the app on `mai
 - **Icons:** thin rounded Lucide lines, filled only when chosen. Never emoji.
 - **Exercise drawings:** Huddle's own, on the cream tile, which stays cream in dark mode.
 - **Movement:** 120ms for a press, 180ms for color, 280ms to enter or slide. It confirms something and
-  never makes anyone wait. Reduce Motion turns it off. Confetti is for a personal record, and once
-  when Plus starts.
+  never makes anyone wait. Reduce Motion turns it off. Confetti is for a personal record
+  and nothing else.
 - **Watch:** black ground, one number readable mid-set, one orange button at most, rest around the edge.
 - **Lock Screen card:** dark on any wallpaper, with no buttons.
 
