@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ProtectedRoute from './ProtectedRoute';
+import { keepPendingSignUp } from '../lib/pendingSignUp';
 import { useAuth } from '../context/AuthContext';
 import { useAppState } from '../context/AppStateContext';
 
@@ -21,6 +22,7 @@ function renderRoute(entry = '/app/log') {
         </Route>
         <Route path="/login" element={<div data-testid="login" />} />
         <Route path="/welcome" element={<div data-testid="welcome" />} />
+        <Route path="/confirm-email" element={<div data-testid="code" />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -134,5 +136,22 @@ describe('ProtectedRoute', () => {
     );
 
     expect(screen.getByTestId('tab')).toBeInTheDocument();
+  });
+
+  // A phone short of memory closes the app while the person is in their mail for the code.
+  describe('a sign-up still waiting for its emailed code', () => {
+    beforeEach(() => useAuth.mockReturnValue({ status: 'unauthenticated', bootStalled: false }));
+
+    it('comes back to where the code goes', () => {
+      keepPendingSignUp({ email: 'alex@example.com' });
+      renderRoute();
+      expect(screen.getByTestId('code')).toBeInTheDocument();
+    });
+
+    it('never stands in the way of somebody following a link', () => {
+      keepPendingSignUp({ email: 'alex@example.com' });
+      renderRoute('/app/follow/abcdefghijkl');
+      expect(screen.queryByTestId('code')).not.toBeInTheDocument();
+    });
   });
 });

@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ConfirmEmailPage from './ConfirmEmailPage';
 import { SIGNING_IN_ESCAPE_MS, SIGNING_IN_MIN_MS } from '../components/auth/useSigningIn';
+import { keepPendingSignUp } from '../lib/pendingSignUp';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
 
@@ -36,6 +37,7 @@ describe('ConfirmEmailPage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     confirmEmail = vi.fn().mockResolvedValue();
     resendCode = vi.fn().mockResolvedValue();
     useAuth.mockReturnValue({ confirmEmail, resendCode });
@@ -46,6 +48,16 @@ describe('ConfirmEmailPage', () => {
   it('redirects to /register when no email is in location state (e.g. after a page reload)', () => {
     renderWithEmail(null);
     expect(screen.getByText('Register page')).toBeInTheDocument();
+  });
+
+  it('opens again after the app was closed, with the name and color that were picked', async () => {
+    keepPendingSignUp({ email: 'alex@example.com', signUpKey: 'key-1', personName: 'Alex', color: 'violet' });
+    renderWithEmail(null);
+    expect(document.querySelector('[data-you-pill]')).toHaveTextContent('Alex');
+    fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
+    await waitFor(() => expect(confirmEmail).toHaveBeenCalledWith({
+      email: 'alex@example.com', code: '123456', signUpKey: 'key-1', color: 'violet',
+    }));
   });
 
   it('shows an inline error and does not call the API for a short code', async () => {

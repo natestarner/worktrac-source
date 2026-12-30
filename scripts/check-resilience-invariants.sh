@@ -327,7 +327,9 @@ SWALLOW_RE='catch[[:space:]]*\{|\.catch\(\(\)[[:space:]]*=>[[:space:]]*\{[[:spac
 # 103 with one record for each queued write: outboxPersistence.js lost the guards that kept its one list whole.
 # 106 with lib/motion.js (+3): movement drawn over a finished page. One that fails is stopped, and the page is as
 #   React drew it. No data, tap or request is involved.
-EXPECTED_LIB_SWALLOWS=106
+# 109 with lib/pendingSignUp.js (+3): a sign-up waiting for its emailed code, kept so a closed app returns to it.
+#   Storage refused or damaged means signing up again, as before; the code page itself never reads it while open.
+EXPECTED_LIB_SWALLOWS=109
 ACTUAL_LIB_SWALLOWS=$(count_where "$SWALLOW_RE" under "$SRC/lib/")
 if [ "$ACTUAL_LIB_SWALLOWS" -gt "$EXPECTED_LIB_SWALLOWS" ]; then
   fail "silently-swallowed errors in $SRC/lib is $ACTUAL_LIB_SWALLOWS, above the pinned $EXPECTED_LIB_SWALLOWS"

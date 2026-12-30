@@ -13,7 +13,7 @@ import CodeInput from '../components/auth/CodeInput';
 import AuthScene from '../components/auth/AuthScene';
 import YouPill from '../components/auth/YouPill';
 import { pillIntoApp } from '../components/auth/pillIntoApp';
-import { clearPendingSignUp, pendingSignUp } from '../lib/pendingSignUp';
+import { clearPendingSignUp, keepPendingSignUp, pendingSignUp } from '../lib/pendingSignUp';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -154,6 +154,7 @@ export default function ConfirmEmailPage() {
     setResending(true);
     try {
       await resendCode({ email });
+      keepPendingSignUp({ ...signUp, email, color }); // the new code starts its 15 minutes now
       setCooldown(RESEND_COOLDOWN_SECONDS);
       setJustSent(true);
       // The old code stops working the moment a new one is sent -- clear it so a leftover

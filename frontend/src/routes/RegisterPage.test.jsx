@@ -301,4 +301,18 @@ describe('RegisterPage — coming back from the confirm screen', () => {
       }),
     );
   });
+
+  // The pill in the app is the one filled in here (Nate, 2026-12-30).
+  it('shows the name on their pill as it is typed, and never keeps the password', async () => {
+    renderPage('/register');
+    const pill = () => document.querySelector('[data-you-pill]').textContent;
+    expect(pill()).toBe('You');
+    fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Mia' } });
+    expect(pill()).toBe('MMia');
+    fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'mia@example.com' } });
+    fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'secret-words' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(localStorage.getItem('huddle-pending-sign-up')).toContain('mia@example.com'));
+    expect(localStorage.getItem('huddle-pending-sign-up')).not.toContain('secret-words');
+  });
 });

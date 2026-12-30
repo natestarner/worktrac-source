@@ -87,6 +87,7 @@ export default function SocialSignIn({
         setSignUp({ provider, token });
         if (!you.name.trim()) you.change({ name: token.givenName ?? '' });
         onSignUpStep?.({ back: leaveSignUp });
+        window.scrollTo(0, 0); // from the foot of a sign-in form, the pill would be off the top
       } else {
         setSignUp(null);
         onSignUpStep?.(null);
