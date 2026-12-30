@@ -50,7 +50,7 @@ Narrative: `docs/marketing-site.md`. Guards: `scripts/check-marketing.sh` and `e
 ## Images, video and motion
 
 - **All screenshots come from `e2e/tools/marketing-demo-shots.mjs`** and the demo household, never a real
-  family or the reviewer's account. Sign-ins are capped at 20 an hour.
+  family or the reviewer's account (only the widgets and Watch screens come from CI). Sign-ins are capped at 20 an hour.
 - **After a re-take, bump `?v=<yyyymmdd>`** on every screenshot and `styles.css` URL, and update each
   `width`/`height`.
 - `<video>` needs its own `height: auto`, and each format a MIME type in `staticwebapp.config.json`. The
