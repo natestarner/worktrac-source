@@ -183,7 +183,11 @@ forEachConnectivityMode<{ routineId: number }>('a routine with a cover photo alw
     await expect(page.getByRole('heading', { name: NAME })).toBeVisible();
     await expect(page.getByText('Barbell Back Squat', { exact: true })).toBeVisible();
     await expect(async () => {
-      const photoShown = (await cover(page).count()) === 1 && (await drawn(page));
+      // Counted and read in one go. Once the photo has failed the drawings take its place, and drawn() would wait
+      // for a photo that is gone, for the rest of the test.
+      const photoShown = await cover(page).evaluateAll(
+        (images: HTMLImageElement[]) => images.length === 1 && images[0].complete && images[0].naturalWidth > 0,
+      );
       const drawings = await page.locator('.routine-page-strip').count();
       expect(photoShown || drawings === 1).toBe(true);
     }).toPass();
