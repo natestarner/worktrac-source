@@ -255,12 +255,12 @@ export default function ExercisePicker({
         <EmptyState
           icon={IconDumbbell}
           title="Let's find your first exercise"
-          body="Search the library above, or add your own at the bottom."
+          body={onAddExercise ? 'Search the library above, or add your own at the bottom.' : 'Search the library above.'}
         />
       )}
 
       {/* With favorites it is the grid's last cell instead; one button either way (the tour's anchor). */}
-      {!loading && favorites.length === 0 && (
+      {!loading && onAddExercise && favorites.length === 0 && (
         <Button onClick={() => onAddExercise('')} data-tour-anchor={TOUR_ANCHORS.ADD_EXERCISE} fullWidth>
           + Add your own exercise
         </Button>
@@ -330,24 +330,26 @@ function FavoriteGrid({ favorites, catalogById, expanded, onToggle, onSelectExer
             </button>
           );
         })}
-        <button
-          type="button"
-          className="favorite-tile favorite-tile--add pressable"
-          onClick={onAddExercise}
-          data-tour-anchor={TOUR_ANCHORS.ADD_EXERCISE}
-          // The drawn + is the icon; the name keeps the old button's "+ Add your own exercise",
-          // which specs, Maestro and the tour find it by (frontend-core.md: a restyled control
-          // keeps its name verbatim).
-          aria-label="+ Add your own exercise"
-        >
-          <span className="favorite-tile-plus" aria-hidden="true">
-            <IconPlus size={22} />
-          </span>
-          <span className="favorite-tile-text">
-            <span className="favorite-tile-name">New exercise</span>
-            <span className="favorite-tile-sub">Add your own</span>
-          </span>
-        </button>
+        {onAddExercise && (
+          <button
+            type="button"
+            className="favorite-tile favorite-tile--add pressable"
+            onClick={onAddExercise}
+            data-tour-anchor={TOUR_ANCHORS.ADD_EXERCISE}
+            // The drawn + is the icon; the name keeps the old button's "+ Add your own exercise",
+            // which specs, Maestro and the tour find it by (frontend-core.md: a restyled control
+            // keeps its name verbatim).
+            aria-label="+ Add your own exercise"
+          >
+            <span className="favorite-tile-plus" aria-hidden="true">
+              <IconPlus size={22} />
+            </span>
+            <span className="favorite-tile-text">
+              <span className="favorite-tile-name">New exercise</span>
+              <span className="favorite-tile-sub">Add your own</span>
+            </span>
+          </button>
+        )}
       </div>
       {overflowing && (
         <ListDisclosure

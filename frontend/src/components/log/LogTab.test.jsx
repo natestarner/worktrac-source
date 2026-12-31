@@ -79,7 +79,7 @@ vi.mock('./ExercisePicker', () => ({
       {routines?.map((r) => (
         <button key={r.id} onClick={() => onStartRoutine(r)}>{`mock-start ${r.name}`}</button>
       ))}
-      <button onClick={() => onAddExercise('Zercher Squat')}>mock-add-own</button>
+      {onAddExercise ? <button onClick={() => onAddExercise('Zercher Squat')}>mock-add-own</button> : <p>no adding an exercise</p>}
       <button onClick={onOpenSearch}>mock-open-search</button>
       <button onClick={() => onSelectExercise(1)}>mock-pick-bench</button>
     </div>
@@ -593,6 +593,7 @@ describe('LogTab routine nav button placement', () => {
     try {
       render(logRoutesFor());
       expect(screen.queryByRole('button', { name: 'mock-start Push Day' })).toBeNull();
+      expect(screen.getByText('no adding an exercise')).toBeInTheDocument();
     } finally {
       mockCanWrite = true;
     }

@@ -168,6 +168,8 @@ export default function LogTab() {
   const readyMade = useReadyMade({ enabled: offersRoutines, history, catalog });
   const showShelf = offersRoutines && !readyMade.empty;
   const [addExerciseName, setAddExerciseName] = useState(null); // null = closed; string = create modal prefilled with this name
+  // Not offered by a login that may only look at this person: it goes on their list, which only they can change.
+  const addOwn = canWriteActive ? (term) => setAddExerciseName((term || '').trim()) : null;
   const [swapping, setSwapping] = useState(false);
 
   // ---- The exercise search screen (ExerciseSearchScreen.jsx) ------------------------------------
@@ -965,7 +967,7 @@ export default function LogTab() {
               catalog={catalog}
               catalogLoading={catalogLoading}
               onSelectExercise={(id) => openExercise(id)}
-              onAddExercise={(term) => setAddExerciseName((term || '').trim())}
+              onAddExercise={addOwn}
               onOpenSearch={openSearch}
               onStartRoutine={handleStartRoutine}
               onOpenRoutine={openRoutinePage}
@@ -1066,7 +1068,7 @@ export default function LogTab() {
           loading={catalogLoading}
           unavailable={catalogUnavailable}
           onSelectExercise={leaveSearchForExercise}
-          onAddExercise={(term) => setAddExerciseName((term || '').trim())}
+          onAddExercise={addOwn}
           onCancel={cancelSearch}
           onTermChange={(term) => {
             searchTermRef.current = term;

@@ -856,7 +856,14 @@ export function registerOfflineMutationDefaults(client, { retry } = {}) {
         // Absent on every create a build before pictures queued; ignored by the server if unknown.
         imageKey: vars.imageKey,
       });
-      if (vars.personId) await favoriteExercise(vars.personId, created.id);
+      // The exercise is made by now, so a refusal to put it on this person's list ends there. Failing the whole
+      // write left the temp id unmapped, and every set waiting on it could never sync: a member adding one while
+      // looking at somebody else (found testing 2.6). A failure that can pass still retries both.
+      if (vars.personId) {
+        await favoriteExercise(vars.personId, created.id).catch((error) => {
+          if (!isDeadWrite({ status: 'error', errorStatus: error?.status, errorCode: error?.code, errorTerminal: error?.terminal })) throw error;
+        });
+      }
       return created;
     },
     retry: retry ?? shouldRetryWrite,
