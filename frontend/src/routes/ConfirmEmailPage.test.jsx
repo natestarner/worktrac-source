@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ConfirmEmailPage from './ConfirmEmailPage';
 import { SIGNING_IN_ESCAPE_MS, SIGNING_IN_MIN_MS } from '../components/auth/useSigningIn';
 import { keepPendingSignUp } from '../lib/pendingSignUp';
+import { ApiError, CANT_REACH } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
 
@@ -158,40 +159,64 @@ describe('ConfirmEmailPage', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it('resend calls the API and disables the button during cooldown', async () => {
-    renderWithEmail('alex@example.com');
+  // Nate picked "The letter", 2026-12-31. The first code has just been sent, and the server refuses another for a minute.
+  describe('a new code', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+    const pass = (seconds) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
+    const again = () => screen.queryByRole('button', { name: 'Send a new code' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Resend code' }));
+    it('can be had a minute after the last one, counted by the clock', async () => {
+      renderWithEmail();
+      expect(screen.getByText('Send a new code in 0:60')).toBeInTheDocument();
+      await pass(14);
+      expect(screen.getByText('Send a new code in 0:46')).toBeInTheDocument();
+      expect(again()).not.toBeInTheDocument();
+      vi.setSystemTime(Date.now() + 40_000); // in Mail, where a phone stops the page's timers
+      await pass(1);
+      expect(screen.getByText('Send a new code in 0:05')).toBeInTheDocument();
+      await pass(5);
+      expect(again()).toBeInTheDocument();
+    });
 
-    await waitFor(() => expect(resendCode).toHaveBeenCalledWith({ email: 'alex@example.com' }));
-    expect(await screen.findByRole('button', { name: 'Resend code (60s)' })).toBeDisabled();
-    expect(screen.getByText('New code sent.')).toBeInTheDocument();
+    it('is sent, empties the box, and says so for a moment', async () => {
+      renderWithEmail();
+      const field = screen.getByLabelText('Verification code');
+      fireEvent.change(field, { target: { value: '123' } });
+      await pass(60);
+      let sent;
+      resendCode.mockReturnValue(new Promise((resolve) => { sent = resolve; }));
+      fireEvent.click(again());
+      expect(screen.getByRole('button', { name: 'Sending a new code…' })).toBeDisabled();
+      expect(resendCode).toHaveBeenCalledWith({ email: 'alex@example.com' });
+      await act(async () => sent());
+      expect(field).toHaveValue('');
+      expect(screen.getByRole('status')).toHaveTextContent('New code sent. Use the newest one.');
+      await pass(5);
+      expect(screen.getByRole('status')).toHaveTextContent('');
+      expect(screen.getByText('Send a new code in 0:55')).toBeInTheDocument();
+    });
   });
 
-  it('clears a partially-typed code on resend, since the old code stops working', async () => {
-    renderWithEmail('alex@example.com');
-
-    const codeInput = screen.getByLabelText('Verification code');
-    fireEvent.change(codeInput, { target: { value: '123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Resend code' }));
-
-    await waitFor(() => expect(resendCode).toHaveBeenCalledWith({ email: 'alex@example.com' }));
-    expect(codeInput).toHaveValue('');
+  it('a refused code turns the boxes red, and the next digit starts a new one', async () => {
+    confirmEmail.mockRejectedValue(new ApiError(401, 'Incorrect code'));
+    renderWithEmail();
+    const field = screen.getByLabelText('Verification code');
+    fireEvent.change(field, { target: { value: '123456' } });
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('That code isn’t right. Try the newest email.'));
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(field, { target: { value: '1234569' } });
+    expect(field).toHaveValue('9');
+    expect(field).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
   });
 
-  it('disables the resend button and shows a spinner while the request is in flight', async () => {
-    let resolveResend;
-    resendCode.mockReturnValue(new Promise((resolve) => { resolveResend = resolve; }));
-    renderWithEmail('alex@example.com');
-
-    const resendButton = screen.getByRole('button', { name: 'Resend code' });
-    fireEvent.click(resendButton);
-
-    await waitFor(() => expect(resendButton).toBeDisabled());
-    expect(screen.queryByText('New code sent.')).not.toBeInTheDocument();
-
-    resolveResend();
-    expect(await screen.findByRole('button', { name: 'Resend code (60s)' })).toBeDisabled();
+  it('not reaching Huddle is not the code’s fault', async () => {
+    confirmEmail.mockRejectedValue(new ApiError(undefined, CANT_REACH));
+    renderWithEmail();
+    fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '123456' } });
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(CANT_REACH));
+    expect(screen.getByLabelText('Verification code')).not.toHaveAttribute('aria-invalid');
   });
 
   // Confirm creates the account AND signs in, so it gets the same full-screen overlay an Apple /
@@ -291,7 +316,7 @@ describe('ConfirmEmailPage', () => {
 });
 
 // A mistyped address used to be a dead end: Confirm and Resend both act on the wrong email, and
-// the App Store app has no browser Back button. "Use a different email" goes back to sign-up with
+// the App Store app has no browser Back button. "Change email" goes back to sign-up with
 // what was typed (never the password), keeping the plan a marketing link named. Its name must not
 // contain "Start over" -- the overlay's escape on this same screen is selected by that substring.
 describe('ConfirmEmailPage — a different email', () => {
@@ -303,12 +328,12 @@ describe('ConfirmEmailPage — a different email', () => {
 
   it('says where else the code might be', () => {
     renderWithEmail('alex@example.com');
-    expect(screen.getByText(/Check your spam or junk folder/)).toBeInTheDocument();
+    expect(screen.getByText('No email? Look in spam or junk.')).toBeInTheDocument();
   });
 
   it('goes back to sign-up with the name, household and email filled back in', () => {
     renderWithEmail('alx@example.com', { wantsPlan: null, personName: 'Alex', accountName: 'The Crew' });
-    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }));
     expect(mockNavigate).toHaveBeenCalledWith('/register', {
       replace: true,
       state: { startOver: { email: 'alx@example.com', personName: 'Alex', accountName: 'The Crew' }, fromWelcome: false },
@@ -317,13 +342,13 @@ describe('ConfirmEmailPage — a different email', () => {
 
   it('goes back to the sign-up without Apple and Google when that is the one they came from', () => {
     renderWithEmail('alx@example.com', { wantsPlan: null, personName: 'Alex', accountName: '', fromWelcome: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }));
     expect(mockNavigate).toHaveBeenCalledWith('/register', expect.objectContaining({ state: expect.objectContaining({ fromWelcome: true }) }));
   });
 
   it('keeps the plan a marketing link named', () => {
     renderWithEmail('sam@example.com', { wantsPlan: 'PRO', personName: 'Sam', accountName: '' });
-    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change email' }));
     expect(mockNavigate).toHaveBeenCalledWith('/register?plan=pro', expect.objectContaining({ replace: true }));
   });
 });

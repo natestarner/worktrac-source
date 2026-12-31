@@ -59,7 +59,7 @@ export default function RegisterPage() {
   // Everybody else gets "{name}'s Household" from the server and can change it on Profile
   // (Nate, 2026-12-27).
   const isProIntent = wantsPlan === 'PRO';
-  // "Use a different email" on the confirm screen comes back here with what was typed, so fixing
+  // "Change email" on the confirm screen comes back here with what was typed, so fixing
   // one letter of an address doesn't mean typing the whole form again. Never the password: it is
   // not carried through router state, and retyping it is the price of starting over.
   const location = useLocation();

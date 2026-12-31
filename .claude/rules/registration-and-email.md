@@ -96,4 +96,4 @@ address are limited too (`PasswordResetRateLimiter`), counted for unknown addres
 - **A CTA with its own path builds on `EmailService.appOrigin`**, never `appUrl`, which already has one.
 - **The default account name (`"{name}'s Household"`) is the server's.** Sign up doesn't ask for one, except from
   a Pro arrival (`RegisterPage.jsx`), which sends "'s Account". Renaming is `PUT /api/account/name`, from Profile.
-- "Use a different email" on the confirm screen must not contain "Start over".
+- "Change email" on the confirm screen must not contain "Start over".
