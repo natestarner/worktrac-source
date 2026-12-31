@@ -102,7 +102,10 @@ describe('RosterTab', () => {
     renderTab();
 
     expect(await screen.findByText(/3 weeks running/)).toBeInTheDocument();
-    expect(screen.getByText('Last trained 2 days ago')).toBeInTheDocument();
+    // The one with a streak says it after the same words; the one without says nothing more.
+    expect(screen.getByRole('button', { name: /^Streaky/ })).toHaveTextContent('Last trained 2 days ago · 3 weeks running');
+    expect(screen.getByRole('button', { name: /^Plain/ })).toHaveTextContent('Last trained 2 days ago');
+    expect(screen.getByRole('button', { name: /^Plain/ })).not.toHaveTextContent('·');
   });
 
   // A read with nothing cached behind it. A spinner over a request that will never succeed is the

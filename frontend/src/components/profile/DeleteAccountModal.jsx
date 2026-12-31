@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext';
 import { accountVocab } from '../../utils/accountVocab';
 import { deleteAccount } from '../../api/account';
 import { downloadAllPeopleZip } from '../../api/export';
+import FormError from '../shared/FormError';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
@@ -175,20 +176,7 @@ export default function DeleteAccountModal({ onClose }) {
         </div>
       )}
 
-      {error && (
-        <div
-          style={{
-            background: 'var(--color-highlight-bg)',
-            color: 'var(--color-danger)',
-            borderRadius: 'var(--radius-md)',
-            padding: '10px 14px',
-            fontSize: 13,
-            marginBottom: 16,
-          }}
-        >
-          {error}
-        </div>
-      )}
+      <FormError>{error}</FormError>
 
       <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
         Type <strong>{CONFIRMATION_WORD}</strong> to confirm

@@ -10,6 +10,7 @@ import logoDark from '../assets/huddle-lockup-vertical-ondark.svg';
 import { FIELD_LIMITS } from '../utils/fieldLimits';
 import AuthScene from '../components/auth/AuthScene';
 import AuthWayOut from '../components/auth/AuthWayOut';
+import FormError from '../components/shared/FormError';
 
 /**
  * Where the "This wasn't me: secure my account" link lands: the button in the notice mailed to a
@@ -111,7 +112,7 @@ export default function SecureAccountPage() {
           </>
         ) : checkError ? (
           <>
-            <div role="alert" style={errorBannerStyle}>{checkError}</div>
+            <FormError>{checkError}</FormError>
             {!unreachable && <AuthWayOut />}
             {unreachable && (
               <button
@@ -139,7 +140,7 @@ export default function SecureAccountPage() {
               device and connected AI app. Your workouts aren&rsquo;t touched.
             </p>
 
-            {error && <div role="alert" style={errorBannerStyle}>{error}</div>}
+            <FormError>{error}</FormError>
 
             {/* The address the password manager should save this password against. */}
             <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />

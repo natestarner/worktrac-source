@@ -147,16 +147,12 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
         {entries.map((entry, i) => (
           <div
             key={entry.exerciseId}
+            className="session-exercise"
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              padding: '14px 0',
               borderBottom: i < entries.length - 1 ? '1px solid var(--color-subtle-bg)' : 'none',
             }}
           >
-            <div style={{ minWidth: 0 }}>
+            <div className="session-exercise-main">
               <div className="session-exercise-head">
                 <ExerciseThumb exercise={catalogById.get(entry.exerciseId) ?? { id: entry.exerciseId }} />
                 {/* Leads the name, matching History's entry header -- glyph-only in its own pill
@@ -165,14 +161,14 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
                 {(prFlags?.sessionMarks.get(liveSessionPrFlagKey(sessionId, entry.exerciseId)) || []).map((type) => (
                   <span
                     key={type}
-                    style={{ flexShrink: 0 }}
+                    className="session-exercise-badge"
                     aria-label={`${prBadgeLabel([type])} for ${entry.exerciseName}`}
                     title={prEntryBadgeTitle(type)}
                   >
                     <PrBadge type={type} size={12} pill />
                   </span>
                 ))}
-                <div id={`session-exercise-${entry.exerciseId}`} style={{ fontSize: 15, fontWeight: 700, color: 'var(--color-text)', minWidth: 0, overflowWrap: 'anywhere' }}>
+                <div id={`session-exercise-${entry.exerciseId}`} className="session-exercise-name">
                   {entry.exerciseName}
                 </div>
               </div>
@@ -184,7 +180,7 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
                 "Remove" as the accessible name, so every e2e assertion that selects these by name
                 (`getByRole('button', { name: 'Edit' })` etc.) is unaffected. */}
             {canWrite && (
-              <div style={{ display: 'flex', gap: 'var(--space-1)', flexShrink: 0 }}>
+              <div className="session-exercise-actions">
                 {/* A deleted exercise has no page to open; its sets can still be removed. */}
                 {(!catalogById.size || catalogById.has(entry.exerciseId)) && (
                   <IconButton onClick={() => onSelectExercise(entry.exerciseId)} label="Edit" aria-describedby={`session-exercise-${entry.exerciseId}`} icon={IconPencil} tone="accent" />

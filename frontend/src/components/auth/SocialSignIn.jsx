@@ -13,9 +13,10 @@ import {
   rememberSignInMethod,
   usedSignInMethods,
 } from '../../lib/lastSignInMethod';
+import FormError from '../shared/FormError';
 import LegalLinks from '../shared/LegalLinks';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
-import { errorBannerStyle, fieldLabelStyle } from './authStyles';
+import { fieldLabelStyle } from './authStyles';
 
 /**
  * "Continue with Apple / Google" on the Login and Register pages, and everything after the
@@ -255,10 +256,5 @@ function providerErrorForScreen(err) {
 // The message first, in plain words; the code underneath, small, for anyone writing to support.
 function SignInError({ error }) {
   if (!error) return null;
-  return (
-    <div role="alert" style={errorBannerStyle}>
-      {error.message}
-      {error.code && <span className="sign-in-error-code">Error code: {error.code}</span>}
-    </div>
-  );
+  return <FormError code={error.code}>{error.message}</FormError>;
 }

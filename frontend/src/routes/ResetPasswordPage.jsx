@@ -3,12 +3,13 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { availableSignInProviders } from '../lib/native';
 import { describeSignInMethods } from '../lib/lastSignInMethod';
 import { useAuth } from '../context/AuthContext';
-import { errorBannerStyle, inputStyle, primaryButtonStyle } from '../components/auth/authStyles';
+import { inputStyle, primaryButtonStyle } from '../components/auth/authStyles';
 import Spinner from '../components/shared/Spinner';
 import { FIELD_LIMITS } from '../utils/fieldLimits';
 import PasswordInput from '../components/shared/PasswordInput';
 import CodeInput from '../components/auth/CodeInput';
 import AuthScene from '../components/auth/AuthScene';
+import FormError from '../components/shared/FormError';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -104,11 +105,7 @@ export default function ResetPasswordPage() {
           If an account exists for {email}, we've sent a 6-digit reset code. Enter it below with your new password.
         </div>
 
-        {error && (
-          <div role="alert" style={errorBannerStyle}>
-            {error}
-          </div>
-        )}
+        <FormError>{error}</FormError>
 
         <label htmlFor="reset-code" style={labelStyle}>Reset code</label>
         <CodeInput

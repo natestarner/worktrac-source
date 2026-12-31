@@ -201,10 +201,11 @@ function WeightChart({ entries, unit, today, action }) {
             {weightText(point.value)}
             <small> {unit}</small>
           </p>
-          <p className="body-weight-change">{changeText(points, at, unit)}</p>
         </div>
         {action}
       </div>
+      {/* On a line of its own: beside the button a longer one pushed the button down, and the chart with it. */}
+      <p className="body-weight-change">{changeText(points, at, unit)}</p>
       {points.length > 1 && (
         <ExerciseLine
           key={`${span} ${points.length}`}

@@ -9,6 +9,8 @@ import Skeleton from '../shared/Skeleton';
 import EmptyState from '../shared/EmptyState';
 import BackLink from '../shared/BackLink';
 import PageTitle from '../shared/PageTitle';
+import Facts from '../shared/Facts';
+import LongName from '../shared/LongName';
 import PersonCircle from '../shared/PersonCircle';
 import IconButton from '../shared/IconButton';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
@@ -131,7 +133,7 @@ function RosterRow({ entry, vocab, last, onOpen, onRemind }) {
     <div className="roster-row" style={{ borderBottom: last ? 'none' : undefined }}>
       <button
         type="button"
-        className="pressable"
+        className="roster-row-open pressable"
         onClick={onOpen}
         style={{
           flex: 1,
@@ -143,28 +145,21 @@ function RosterRow({ entry, vocab, last, onOpen, onRemind }) {
           font: 'inherit',
           cursor: 'pointer',
           minHeight: 44,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 'var(--space-3)',
           padding: 'var(--space-3)',
         }}
       >
         <PersonCircle personId={entry.personId} size={36} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 'var(--text-md)', fontWeight: 'var(--weight-semibold)' }}>
-            {entry.personName}
-          </div>
-          <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
-            {describeActivity(entry, vocab)}
-          </div>
+        <div className="roster-row-name">
+          <LongName name={entry.personName} />
+        </div>
+        <div className="roster-row-words">
+          <div><Facts parts={describeActivity(entry, vocab)} /></div>
           {/* In words too: the crossed-out bell said nothing when tapped (Duet, 2026-12-25). */}
           {onRemind && entry.remindersOff && (
-            <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>Turned off reminders</div>
+            <div>Turned off reminders</div>
           )}
           {onRemind && !entry.remindersOff && entry.daysSinceReminded != null && (
-            <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)', marginTop: 2 }}>
-              {describeReminder(entry.daysSinceReminded)}
-            </div>
+            <div>{describeReminder(entry.daysSinceReminded)}</div>
           )}
         </div>
         {/* The number a trainer scans down the column for. Rendered as its own element rather than

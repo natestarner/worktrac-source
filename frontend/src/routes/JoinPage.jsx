@@ -12,6 +12,7 @@ import PasswordInput from '../components/shared/PasswordInput';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
 import AuthScene from '../components/auth/AuthScene';
 import AuthWayOut from '../components/auth/AuthWayOut';
+import FormError from '../components/shared/FormError';
 
 /**
  * Where an invite link lands.
@@ -175,11 +176,7 @@ export default function JoinPage() {
         </h1>
         <title>{`${accountName ? `Join ${accountName}` : 'Join a household'} · Huddle`}</title>
 
-        {error && (
-          <div role="alert" style={errorBannerStyle}>
-            {error}
-          </div>
-        )}
+        <FormError>{error}</FormError>
 
         {linkIsIncomplete ? (
           // Missing halves of the link is not a server refusal, so it never reaches the API. Says
