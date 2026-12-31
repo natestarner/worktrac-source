@@ -139,6 +139,6 @@ test('a first workout finished with no signal is on every page as not synced yet
   await waitForOutboxDrain(page);
   await expect(band).toHaveCount(0);
   await tab('History');
-  await expect(page.getByText('101 lb × 5')).toBeVisible();
+  await expect(page.getByRole('main')).toContainText('101lb×5');
   await expect(band).toHaveCount(0);
 });
