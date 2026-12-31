@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchFor, searchTrigger } from './support/exercises';
+import { dismissPrCelebration, endWorkout, logSetButton, pickExercise, prCelebration, searchFor, searchTrigger, tapCelebrationAway, tapLogSet } from './support/exercises';
 import { goHardOffline, goOnline, offlineSavedLocallyBanner, outboxCountText, waitForOutboxDrain } from './support/offline';
 import { failNetwork } from './support/faults';
 
@@ -192,7 +192,7 @@ test.describe('Offline mode — PRs reads over the warmed cache', () => {
     await pickExercise(page, 'Barbell Bench Press');
     await tapLogSet(page);
     await expect(prCelebration(page)).toBeVisible();
-    await prCelebration(page).click({ force: true }); // dismiss (scrim click)
+    await tapCelebrationAway(page);
 
     await page.getByRole('link', { name: 'PRs' }).click();
     // toHaveURL as well as the name: "Barbell Bench Press" is ALSO the Log screen's own title, so
@@ -220,7 +220,7 @@ test.describe('Offline mode — PRs reads over the warmed cache', () => {
     await pickExercise(page, 'Barbell Bench Press');
     await tapLogSet(page);
     await expect(prCelebration(page)).toBeVisible();
-    await prCelebration(page).click({ force: true });
+    await tapCelebrationAway(page);
 
     await page.getByRole('link', { name: 'PRs' }).click();
     // toHaveURL + networkidle for the same two reasons as the hard-offline test above.
@@ -254,7 +254,7 @@ test.describe('Offline mode — Exercise Detail summary derived from warmed hist
     await setWeight(page, 45);
     await tapLogSet(page);
     await expect(prCelebration(page)).toBeVisible();
-    await prCelebration(page).click({ force: true }); // dismiss (scrim click)
+    await tapCelebrationAway(page);
     await endWorkout(page);
     // Ending a workout from the exercise screen returns you to the Log picker automatically.
     await expect(searchTrigger(page)).toBeVisible();

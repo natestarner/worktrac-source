@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExercisesToRoutine, startNewRoutine, tapLogSet } from './support/exercises';
+import { addExercisesToRoutine, startNewRoutine, tapCelebrationAway, tapLogSet } from './support/exercises';
 
 const EXERCISES = [
   'Barbell Bench Press',
@@ -58,7 +58,7 @@ test('the routine card fits every size, with one Next', async ({ page, request }
   // A phone on its side, mid-workout: the rest clock, Next and End workout share the bar, and the
   // exercise's name still has room.
   await tapLogSet(page);
-  await page.getByRole('button', { name: 'Nice' }).click();
+  await tapCelebrationAway(page, { nice: true });
   for (const [width, height] of [[667, 375], [874, 402]]) {
     await page.setViewportSize({ width, height });
     const bar = page.getByRole('region', { name: 'Workout in progress' });

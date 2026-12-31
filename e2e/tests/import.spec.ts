@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
-import { logSetAt, pickExercise, prCelebration, searchTrigger } from './support/exercises';
+import { dismissPrCelebration, logSetAt, pickExercise, searchTrigger } from './support/exercises';
 import { historyAction } from './support/history';
 import { openAppSetting } from './support/appSettings';
 import { leaveAccountPages } from './support/accountPages';
@@ -57,10 +57,7 @@ test.describe('CSV import', () => {
     await logSetAt(page, 135, 8);
     // logSetAt already waits for the Set row, so the celebration may or may not still be up by
     // now. Dismiss it only if it is, rather than waiting on a transient.
-    const celebration = prCelebration(page);
-    if (await celebration.isVisible().catch(() => false)) {
-      await celebration.click({ force: true });
-    }
+    await dismissPrCelebration(page);
 
     // Export Casey's data through the same button a person would use.
     await page.getByRole('link', { name: 'History' }).click();

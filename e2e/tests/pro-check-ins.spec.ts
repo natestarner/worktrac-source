@@ -58,7 +58,7 @@ test.describe('Pro — check-ins', () => {
     await writeCheckIn(page, 'Great session today');
 
     // The private one is marked, so the trainer can tell while reading which entries Dana can see.
-    await expect(page.getByText(/only you/)).toBeVisible();
+    await expect(page.getByText(/you and your assistants/)).toBeVisible();
 
     await loginAs(page, dana.email, dana.password);
     await openCheckIns(page);

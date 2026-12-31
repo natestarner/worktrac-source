@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, addExercisesToRoutine, dismissPrCelebration, prCelebration, routineBuilder, routinePicker, tapLogSet, logSetButton, startNewRoutine, showMyRoutines, workoutBar } from './support/exercises';
+import { addExercisesToRoutine, addExerciseToRoutine, dismissPrCelebration, logSetButton, routineBuilder, routinePicker, showMyRoutines, startNewRoutine, tapCelebrationAway, tapLogSet, workoutBar } from './support/exercises';
 import { chooseFromRoutineMenu } from './support/routineCards';
 
 // The header's account-holder dropdown trigger shows the primary person's name too, so
@@ -95,7 +95,7 @@ test.describe('Routines', () => {
     // rather than starting a fresh one -- that is the point of cycling back.
     await tapLogSet(page);
     await expect(page.getByText('Set 1', { exact: true })).toBeVisible();
-    await prCelebration(page).click({ force: true }); // dismiss (scrim click)
+    await tapCelebrationAway(page);
 
     await page.getByRole('button', { name: 'Next exercise' }).click();
     await expect(page.getByText('2 of 3', { exact: true })).toBeVisible();
