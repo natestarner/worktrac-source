@@ -148,6 +148,7 @@ import { mayDescribeExercise } from '../../utils/exerciseOwnership';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { useMuscleMap } from '../../hooks/useMuscleMap';
 import { useHeldDuringTap } from '../../hooks/useHeldDuringTap';
+import { useHeldTarget } from '../../hooks/useHeldTarget';
 import ExerciseVideoSheet from '../exercise/ExerciseVideoSheet';
 
 // How far from a record the nudge under the steppers is still worth showing. Past this it stops
@@ -218,8 +219,10 @@ export default function ExerciseDetail({
   // What this person aims for here in a self-paced routine (timedSteps.js#stepTarget), or null, and how many
   // sets they have logged at this step of this run. The next set starts from its target, and the target is
   // the summary card's first page.
-  target = null,
+  target: targetNow = null,
   targetSetsLogged = 0,
+  // The routine and its program are not being fetched just now (useHeldTarget).
+  targetSettled = true,
   // Moves that target ({ weight, reps, unit } from, to): a suggested weight taken, or its Undo. Null when
   // this login can't.
   onRaiseTarget = null,
@@ -614,6 +617,8 @@ export default function ExerciseDetail({
   const suggestsWeights = useSuggestedWeights(personId);
   // The suggested weight just taken here ({ personId, place, from, to }), for Undo.
   const [raised, setRaised] = useState(null);
+  // The last target they asked for here, by that tap or its Undo.
+  const [asked, setAsked] = useState(null);
 
   // Prefix-matches the registered defaults in queryClient.js (LOG_SET_MUTATION_KEY = ['logSet']),
   // so the mutationFn, retry policy, serial replay scope, and server-truth reconciliation (onSettled)
@@ -832,6 +837,13 @@ export default function ExerciseDetail({
   const assistedLoad = isAssistedLoad(loadType);
   const marked = (set) => (assistedLoad && set ? { ...set, assisted: true } : set);
   const displaySets = mergeSetsByTime(pendingBeforeSession, sessionSets).map(marked);
+  // As it was when this set came on screen: a routine changed on another phone meanwhile counts from the next one.
+  const target = useHeldTarget(targetNow, {
+    place: `${routineRun?.key}:${resolveExerciseId(exercise.id)}:${displaySets.length}`,
+    stepId: routineRun?.stepId ?? null,
+    settled: targetSettled,
+    isAsked: (now) => asked != null && isTargetNow(now, asked),
+  });
 
   // The best that the rows below are actually measured against. `summary.best` -- server or
   // derived-from-history -- cannot see a set that hasn't synced, so on its own it freezes for a
@@ -996,6 +1008,7 @@ export default function ExerciseDetail({
   const taken =
     raised?.personId === personId && raised.place === cardPlace && targetSetsLogged === 0 && isTargetNow(target, raised.to) ? raised : null;
   function moveTarget(from, to) {
+    setAsked(to);
     onRaiseTarget(from, to);
     // Numbers they had typed here give way to the ones they just asked for.
     if (userOwnsDraft) commitDraft({ weight: convertWeight(to.weight, to.unit, defaultUnit), reps: to.reps });
