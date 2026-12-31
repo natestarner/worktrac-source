@@ -19,7 +19,8 @@ vi.mock('../../api/programs', () => ({
 vi.mock('../../api/routines', async (original) => ({ ...(await original()), listRoutines: vi.fn() }));
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
-vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: vi.fn(), openConfirm: vi.fn() }) }));
+const mockOpenConfirm = vi.fn();
+vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast: vi.fn(), openConfirm: mockOpenConfirm }) }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [] }) }));
 vi.mock('../../hooks/useStatsFromHistory', async (original) => ({ ...(await original()), useStatsFromHistory: vi.fn() }));
 let mockCanWrite = true;
@@ -104,6 +105,35 @@ it('starts one from a chosen week for the people picked, naming what each is doi
   fireEvent.click(sheet().getByRole('button', { name: 'Start program' }));
   await waitFor(() => expect(startProgram).toHaveBeenCalledWith(7, 3, { personIds: [7, 8], startAt: { lap: 2, week: 1 }, trainingDays: 1 }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+it('leaves somebody already in this program where they are', async () => {
+  startProgram.mockResolvedValue(program());
+  open([program({ mine: null, family: true })]);
+  // Sam's list is asked for by the sheet.
+  listPrograms.mockImplementation(async (id) => [program({ family: true, ...(id === 7 && { mine: null }) })]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Start program' }));
+  const sheet = within(screen.getByRole('dialog'));
+  expect(await sheet.findByText('Doing this now')).toBeInTheDocument();
+  expect(sheet.getByRole('checkbox', { name: 'Sam' })).toBeDisabled();
+  fireEvent.click(sheet.getByRole('button', { name: 'Start program' }));
+  await waitFor(() => expect(startProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ personIds: [7] })));
+});
+
+it('asks before a week that would undo what was done, and only then', async () => {
+  const entries = [{ key: 'a', kind: 'DONE', lap: 1, workoutId: 11, routineName: 'Legs', happenedAt: '2026-12-21T10:00:00Z' }];
+  open([program({ mine: { ...program().mine, entries } })]);
+  const goTo = async (week) => {
+    fireEvent.click(await screen.findByRole('button', { name: /^More: / }));
+    fireEvent.click(screen.getByRole('button', { name: /^Go to another week/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: week }));
+  };
+  await goTo(/^Week 2/);
+  await waitFor(() => expect(recordProgramEntry).toHaveBeenCalledTimes(1));
+  expect(mockOpenConfirm).not.toHaveBeenCalled();
+  await goTo(/^Week 1/);
+  expect(mockOpenConfirm).toHaveBeenCalledWith('You start again from week 1. Your workouts stay in History.', expect.any(Function), expect.objectContaining({ title: 'Go to week 1?' }));
+  expect(recordProgramEntry).toHaveBeenCalledTimes(1);
 });
 
 it('says a program needs a connection only where this device never held them', async () => {

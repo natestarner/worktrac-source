@@ -37,6 +37,7 @@ function timesIn(session) {
         sessionId: session.id,
         startedAt: session.startedAt,
         seconds: run.seconds ?? null,
+        ...(run.program && { program: run.program }),
         entries,
       },
     };

@@ -28,28 +28,39 @@ export function planAfter(program, run, now = new Date()) {
 }
 
 // Every finished workout of the program, oldest first, with the sets done in it (`time`, routineTrends.js) where
-// History has them. One marked done somewhere else has none.
+// History has them. One marked done somewhere else has none. First by when it was done. A workout since moved to
+// another day in History (`moved`) is found by the program and week its run was started from, which History keeps.
 function timesOf(plan, routines) {
   const used = new Set();
   const times = [...routines.values()].flatMap(({ routineId, name, times: all }) => all.map((time) => ({ routineId, name, time })));
-  return plan.weeks
+  const fromHere = ({ program }) => program != null && program.id === plan.programId;
+  const pick = (slot, fits, order) => {
+    const found = times
+      .filter(({ routineId, name, time }) => !used.has(time) && (routineId === slot.workout.routineId || name === slot.entry.routineName) && fits(time))
+      .sort((a, b) => order(a.time) - order(b.time))[0]?.time ?? null;
+    if (found) used.add(found);
+    return found;
+  };
+  const done = plan.weeks
     .flatMap((w) => w.slots)
     .filter((s) => s.state === DONE)
     .map((slot) => ({ slot, at: Date.parse(slot.entry.happenedAt) }))
     .sort((a, b) => a.at - b.at)
     .map(({ slot, at }) => {
-      const found = times
-        .filter(({ routineId, name, time }) => {
-          const before = at - Date.parse(time.startedAt);
-          return (
-            !used.has(time) && before >= 0 && before <= SAME_WORKOUT_MS &&
-            (routineId === slot.workout.routineId || name === slot.entry.routineName)
-          );
-        })
-        .sort((a, b) => Date.parse(b.time.startedAt) - Date.parse(a.time.startedAt))[0]?.time ?? null;
-      used.add(found);
-      return { slot, at, time: found };
+      const before = (time) => at - Date.parse(time.startedAt);
+      const elsewhere = (time) => fromHere(time) && time.program.week != null && time.program.week !== slot.weekNumber;
+      return { slot, at, time: pick(slot, (time) => before(time) >= 0 && before(time) <= SAME_WORKOUT_MS && !elsewhere(time), before) };
     });
+  return done.map((d) => {
+    if (d.time) return d;
+    const time = pick(d.slot, (t) => fromHere(t) && t.program.week === d.slot.weekNumber, (t) => Math.abs(d.at - Date.parse(t.startedAt)));
+    return time ? { ...d, time, moved: true } : d;
+  });
+}
+
+// When the workouts moved to another day are now, by the key of what was recorded: the page says that day.
+export function movedTo(plan, routines) {
+  return new Map(timesOf(plan, routines ?? new Map()).filter((d) => d.moved).map((d) => [d.slot.entry.key, d.time.startedAt]));
 }
 
 // The sets done in one finished workout of it: its `time`, or null where History has none.

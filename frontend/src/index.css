@@ -1532,6 +1532,16 @@ button:not(.pressable):active:not(:disabled) {
   background: var(--color-accent-strong);
 }
 
+/* Ticked and not theirs to change here: somebody doing this program already. */
+.pick-circle:disabled,
+.who-picker-person:has(:disabled) {
+  cursor: default;
+}
+
+.pick-circle:disabled {
+  opacity: 0.45;
+}
+
 /* The check, from two borders of a turned box: no picture to load. */
 .pick-circle:checked::before {
   content: '';

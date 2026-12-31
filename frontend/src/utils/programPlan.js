@@ -58,7 +58,7 @@ export function weeksIn(program) {
  * @param program a program from the list (ProgramDto), `mine` included; a program nobody has started reads as at
  *                its beginning
  * @returns {{
- *   weeks: Array<{number, lap, week, name, note, slots, done, skipped, left}>, every week in order, each time around
+ *   programId, weeks: Array<{number, lap, week, name, note, slots, done, skipped, left}>, every week in order, each time around
  *   next: slot|null, current: the week `next` is in|null, done, left, total, finished, lastAt
  * }} a slot is { lap, week, weekNumber, place, of, workout, state: null|'done'|'skipped', entry }
  */
@@ -122,7 +122,7 @@ export function planOf(program) {
   const left = weeks.reduce((sum, w) => sum + w.left, 0);
   const current = weeks.find((w) => w.left > 0) ?? null;
   const next = current?.slots.find((s) => !s.state) ?? null;
-  return { weeks, next, current, done, left, total: done + left, finished: left === 0 && done > 0, lastAt };
+  return { programId: program.id, weeks, next, current, done, left, total: done + left, finished: left === 0 && done > 0, lastAt };
 }
 
 // The program this person is doing. Two at once can only come from two devices starting one each: the latest.

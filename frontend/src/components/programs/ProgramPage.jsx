@@ -47,6 +47,7 @@ import StartFor from './StartFor';
 import { ProgramMenuSheet, SwapSheet, TrainingDaysSheet, WeekSheet, WorkoutSheet } from './ProgramSheets';
 import { useOpenProgramBuilder } from './useOpenProgramBuilder';
 import { useOpenWeek } from './useOpenWeek';
+import { useMovedWorkouts } from '../../hooks/useProgramProgress';
 import { useProgramActions } from './useProgramActions';
 
 // A program's own page: where this person is in it, this week's workouts, and every week one tap away.
@@ -117,6 +118,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
   const canWrite = canWritePerson(activePersonId);
   const doing = program.mine != null && program.mine.endedAt == null;
   const plan = planOf(program);
+  const movedDays = useMovedWorkouts(activePersonId, program);
   const home = plan.current ?? plan.weeks[0];
   const openWeek = useOpenWeek(`${activePersonId}:${program.id}`, home.number);
   const week = plan.weeks.find((w) => w.number === openWeek.opened) ?? home;
@@ -251,7 +253,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
               exerciseById={exerciseById}
               isNext={doing && slot === plan.next}
               justDone={slot === justDone}
-              text={slot.state ? slotStateText(slot, week) : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
+              text={slot.state ? slotStateText(slot, week, undefined, movedDays.get(slot.entry.key)) : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
               onOpen={() => (slot.state === DONE || (doing && canWrite) ? setOpen(slot) : see(slot))}
               onStart={doing && canWrite && slot === plan.next && routineOf(slot) ? () => start(slot) : null}
             />
@@ -337,7 +339,16 @@ function Program({ program, programs, backTo, goBack, notices }) {
           onPick={(w) => {
             close();
             openWeek.close();
-            if (w.number !== plan.current?.number) actions.goTo(w);
+            if (w.number === plan.current?.number) return;
+            // From there on, what was done no longer counts, as with Start over: that is asked first.
+            if (!plan.weeks.some((other) => other.number >= w.number && other.done > 0)) actions.goTo(w);
+            else {
+              openConfirm(`You start again from week ${w.number}. Your workouts stay in History.`, () => actions.goTo(w), {
+                title: `Go to week ${w.number}?`,
+                confirmLabel: `Go to week ${w.number}`,
+                destructive: false,
+              });
+            }
           }}
         />
       )}
@@ -355,7 +366,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
           personId={activePersonId}
           program={program}
           slot={open}
-          day={slotStateText(open, plan.weeks.find((w) => w.number === open.weekNumber))}
+          day={slotStateText(open, plan.weeks.find((w) => w.number === open.weekNumber), undefined, movedDays.get(open.entry.key))}
           exerciseById={exerciseById}
           onClose={close}
           onSee={routineOf(open) ? seeDone : null}

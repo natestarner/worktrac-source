@@ -104,10 +104,12 @@ export function trainingDaysHint(days, remindedAt) {
   return `${trainingDaysText(days)}${remindedAt ? ` · Reminder at ${formatTime(new Date(`2000-01-01T${remindedAt}`))}` : ''}`;
 }
 
-// The line under a workout that is done or skipped: "Monday", "Sunday, done early", "Skipped".
-export function slotStateText(slot, week, now) {
+// The line under a workout that is done or skipped: "Monday", "Sunday, done early", "Skipped". `moved`: when it is
+// now, for one moved to another day in History (programResult.js#movedTo).
+export function slotStateText(slot, week, now, moved = null) {
   if (slot.state === SKIPPED) return 'Skipped';
   const early = week.slots.some((s) => s.place < slot.place && s.state !== SKIPPED && (!s.state || Date.parse(s.entry.happenedAt) > Date.parse(slot.entry.happenedAt)));
+  if (moved) return dayDone(moved, now);
   return `${dayDone(slot.entry.happenedAt, now)}${early ? ', done early' : ''}`;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ENTRY, planOf } from './programPlan';
-import { planAfter, programResult, sinceTheStart } from './programResult';
+import { movedTo, planAfter, programResult, sinceTheStart } from './programResult';
 import { routinesDone } from './routineTrends';
 
 const HOUR = 3_600_000;
@@ -127,5 +127,26 @@ describe('what went up since the start', () => {
 
   it('has nothing to say without History', () => {
     expect(sinceTheStart(planOf(program(entries)), null, 'lb')).toEqual({ week: null, up: 0, rows: [] });
+  });
+});
+
+// Its set stays with it, and the page says the day it is on now (2.6 test, PRG-F8 and JRN-F5).
+describe('a workout moved to another day in History', () => {
+  const inWeek = (session, week, id = 5) => ({ ...session, runs: session.runs.map((r) => ({ ...r, program: { id, name: 'Plan', week } })) });
+  const plan = planOf({ ...program([done(7, 1), done(9, 2)]), id: 5 });
+  const moved = (history) => [...movedTo(plan, routinesDone(history))];
+  const second = inWeek(workout(9, { Squat: [set(30)] }), 2);
+
+  it('is found by its program and week, earlier or later', () => {
+    const first = inWeek(workout(4, { Squat: [set(20)] }), 1);
+    expect(moved([second, first])).toEqual([['k7', at(4)]]);
+    expect(sinceTheStart(plan, routinesDone([second, first]), 'lb')).toMatchObject({ week: 1, up: 1, rows: [{ text: '20 → 30 lb' }] });
+    expect(moved([inWeek(workout(12, { Squat: [set(20)] }), 1), second])).toEqual([['k7', at(12)]]);
+  });
+
+  it('never takes the place of the one done that day, nor comes from another program', () => {
+    const ontoTheSecond = inWeek(workout(9, { Squat: [set(20)] }), 1);
+    expect(sinceTheStart(plan, routinesDone([ontoTheSecond, second]), 'lb').rows[0].text).toBe('20 → 30 lb');
+    expect(moved([second, inWeek(workout(4, { Squat: [set(20)] }), 1, 6)])).toEqual([]);
   });
 });

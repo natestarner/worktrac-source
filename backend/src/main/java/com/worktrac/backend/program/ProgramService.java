@@ -468,6 +468,10 @@ public class ProgramService {
             ProgramPerson row = programPersonRepository.findByProgramIdAndPersonId(program.getId(), each.getId())
                     .orElseGet(() -> new ProgramPerson(program.getId(), each.getId(), now));
             boolean isNew = row.getId() == null;
+            // Ticked along with whoever is starting it, though they are in it already: their place stays.
+            if (!isNew && row.isActive() && !each.getId().equals(person.getId())) {
+                continue;
+            }
             row.comeBack(now);
             row.setTrainingDays(request.trainingDays());
             programPersonRepository.saveAndFlush(row);

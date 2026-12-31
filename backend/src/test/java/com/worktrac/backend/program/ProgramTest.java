@@ -412,6 +412,21 @@ class ProgramTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("somebody already in the program keeps their place when another person starts it with them ticked")
+    void keepsTheirPlace() throws Exception {
+        JsonNode made = make("Plan");
+        start(nate, natePersonId, made, Map.of("personIds", List.of(natePersonId, samPersonId)));
+        done(nate, samPersonId, made, 0);
+        done(nate, natePersonId, made, 0);
+
+        start(nate, natePersonId, made, Map.of("personIds", List.of(natePersonId, samPersonId),
+                "startAt", Map.of("lap", 1, "week", 1)));
+
+        assertThat(texts(open(nate, samPersonId, made).get("mine").get("entries"), "kind")).containsExactly("DONE");
+        assertThat(texts(open(nate, natePersonId, made).get("mine").get("entries"), "kind")).containsExactly("DONE", "GO_TO");
+    }
+
+    @Test
     @DisplayName("a second person makes the program and its routines Family, each with their own progress")
     void together() throws Exception {
         JsonNode made = ok(send(HttpMethod.POST, nate, programs(samPersonId),

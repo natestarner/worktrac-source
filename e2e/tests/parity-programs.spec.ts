@@ -134,6 +134,7 @@ forEachConnectivityMode<SeededProgram>('skipping, undoing and repeating a week, 
     await page.getByRole('button', { name: 'More: Zorp Strong' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Go to another week' }).click();
     await page.getByRole('dialog').getByRole('button', { name: /^Week 1/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Go to week 1' }).click();
   },
 
   assert: async (page) => {

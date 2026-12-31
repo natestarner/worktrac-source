@@ -23,9 +23,11 @@ export default function StartFor({ program, onStart, ...sheet }) {
     queries: people.map((p) => ({ queryKey: queryKeys.programs(p.id), queryFn: () => listPrograms(p.id) })),
   });
   const doing = {};
+  const inThis = new Set();
   people.forEach((p, i) => {
     const active = activeProgram(lists[i].data);
-    if (active && active.id !== program.id) doing[p.id] = active.name;
+    if (active?.id === program.id) inThis.add(p.id);
+    else if (active) doing[p.id] = active.name;
   });
   const { login, reminders } = useProgramReminders();
   return (
@@ -34,6 +36,7 @@ export default function StartFor({ program, onStart, ...sheet }) {
       people={people}
       activePersonId={activePersonId}
       doing={doing}
+      inThis={inThis}
       reminder={reminders[activePersonId] ?? null}
       onStart={({ reminder, ...request }) => {
         // This device's own, so it never waits for the start, and does nothing until there is a program.

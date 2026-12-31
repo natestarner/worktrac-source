@@ -214,8 +214,9 @@ export function TrainingDaysSheet({ name, program, left, initial, reminder = nul
 }
 
 // Who, from where, and on which days: one sheet with everything already answered. `doing` names the program each
-// person is doing now, which this one stops (keeping their place). `reminder` goes back only if the days were opened.
-export function StartProgramSheet({ program, people, activePersonId, doing, reminder = null, onStart, onClose }) {
+// person is doing now, which this one stops (keeping their place). `inThis`: who is
+// in this very program already. They can't be picked, since starting it would put them back at its beginning. `reminder` goes back only if the days were opened.
+export function StartProgramSheet({ program, people, activePersonId, doing, inThis, reminder = null, onStart, onClose }) {
   const [picked, setPicked] = useState(() => new Set([activePersonId]));
   const [week, setWeek] = useState(null);
   const [days, setDays] = useState(null);
@@ -263,7 +264,7 @@ export function StartProgramSheet({ program, people, activePersonId, doing, remi
       if (!next.delete(id)) next.add(id);
       return next;
     });
-  const chosen = people.filter((p) => picked.has(p.id));
+  const chosen = people.filter((p) => picked.has(p.id) && !inThis?.has(p.id));
   return (
     <Modal title={`Start ${program.name}`} onClose={onClose} align="bottom" width={480}>
       {people.length > 1 && <p className="program-sheet-sub">Who&rsquo;s doing this?</p>}
@@ -274,15 +275,17 @@ export function StartProgramSheet({ program, people, activePersonId, doing, remi
               <input
                 type="checkbox"
                 className="pick-circle"
-                checked={picked.has(p.id)}
+                checked={picked.has(p.id) || inThis?.has(p.id) === true}
+                disabled={inThis?.has(p.id)}
                 onChange={() => toggle(p.id)}
                 aria-label={p.name}
-                aria-describedby={doing[p.id] ? `${hintId}-${p.id}` : undefined}
+                aria-describedby={doing[p.id] || inThis?.has(p.id) ? `${hintId}-${p.id}` : undefined}
               />
               <PersonCircle personId={p.id} size={30} />
               <span>
                 {p.name}
                 {doing[p.id] && <span id={`${hintId}-${p.id}`} className="who-picker-hint">Doing {doing[p.id]} now. It keeps their place.</span>}
+                {inThis?.has(p.id) && <span id={`${hintId}-${p.id}`} className="who-picker-hint">Doing this now</span>}
               </span>
             </label>
           ))}
