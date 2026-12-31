@@ -461,14 +461,39 @@ export function TimedPlayProvider({ children }) {
       Promise.resolve(sent).then((session) => {
         if (session?.id == null) return;
         const { key } = variables.routineRun;
+        // This phone can still show a workout they have since ended on their own: the one the server opened for this
+        // routine is this routine's, so Discard closes it.
+        const opened = Date.parse(session.startedAt) >= Date.parse(variables.startedAt) - 1000;
         update((run) =>
           run?.people.some((p) => p.runKey === key && p.sessionId !== session.id)
-            ? { ...run, people: run.people.map((p) => (p.runKey === key ? { ...p, sessionId: session.id } : p)) }
+            ? { ...run, people: run.people.map((p) => (p.runKey === key ? { ...p, sessionId: session.id, freshWorkout: p.freshWorkout || opened } : p)) }
             : run,
         );
       });
     },
     [queryClient, update],
+  );
+
+  // Starting a timed routine starts the workout, for everyone in it (phase 5, Nate Dec 7): one queued START_WORKOUT
+  // each, which opens or joins their live workout and ties their run to it, so the review's sets are saved there
+  // however late. A placeholder live session lights the session bar at once, exactly as a workout's first set does
+  // (ExerciseDetail's onMutate), and fetchLiveSession keeps it while the start is queued. One code path in every mode.
+  const openWorkoutFor = useCallback(
+    (person, { routineId, routineName }) => {
+      const { personId, runKey, groupKey, startedAt, timeZone } = person;
+      queryClient.setQueryData(
+        queryKeys.liveSession(personId),
+        (prev) => (prev && !isSessionEnded(personId, prev.id) ? prev : { id: null, startedAt }),
+      );
+      startWorkoutFor({
+        personId,
+        tempId: `start-${runKey}`,
+        startedAt,
+        timeZone,
+        routineRun: { key: runKey, routineId, routineName, startedAt, groupKey, ...programWorkoutOf(person) },
+      });
+    },
+    [queryClient, startWorkoutFor],
   );
 
   // Starts the player for a timed routine: everyone in `people` ([{ personId, freshWorkout }]), each
@@ -510,24 +535,7 @@ export function TimedPlayProvider({ children }) {
           groupKey,
         });
       }
-      // Starting a timed routine starts the workout, for everyone in it (phase 5, Nate Dec 7): one
-      // queued START_WORKOUT each, which opens or joins their live workout and ties their run to it,
-      // so the review's sets are saved there however late. A placeholder live session lights the
-      // session bar at once, exactly as a workout's first set does (ExerciseDetail's onMutate), and
-      // fetchLiveSession keeps it while the start is queued. One code path in every mode.
-      for (const p of withKeys) {
-        queryClient.setQueryData(
-          queryKeys.liveSession(p.personId),
-          (prev) => (prev && !isSessionEnded(p.personId, prev.id) ? prev : { id: null, startedAt }),
-        );
-        startWorkoutFor({
-          personId: p.personId,
-          tempId: `start-${p.runKey}`,
-          startedAt,
-          timeZone,
-          routineRun: { key: p.runKey, routineId: routine.id, routineName: routine.name, startedAt, groupKey, ...programWorkoutOf(p) },
-        });
-      }
+      for (const p of withKeys) openWorkoutFor(p, { routineId: routine.id, routineName: routine.name });
       update(() => {
         const created = createRun({
           key: groupKey ?? withKeys[0].runKey,
@@ -546,7 +554,7 @@ export function TimedPlayProvider({ children }) {
       });
       navigate(PLAY_PATH);
     },
-    [navigate, queryClient, startRoutine, startRoutineTogether, startWorkoutFor, update],
+    [navigate, openWorkoutFor, startRoutine, startRoutineTogether, update],
   );
 
   // The Apple Watch moved this run on while this page was frozen, or started one (components/watch/
@@ -618,17 +626,7 @@ export function TimedPlayProvider({ children }) {
         startedAt,
         groupKey: key,
       });
-      queryClient.setQueryData(
-        queryKeys.liveSession(personId),
-        (prev) => (prev && !isSessionEnded(personId, prev.id) ? prev : { id: null, startedAt }),
-      );
-      startWorkoutFor({
-        personId,
-        tempId: `start-${runKey}`,
-        startedAt,
-        timeZone,
-        routineRun: { key: runKey, routineId: snapshot.routineId, routineName: snapshot.routineName, startedAt, groupKey: key },
-      });
+      openWorkoutFor({ personId, runKey, groupKey: key, startedAt, timeZone }, snapshot);
       update(() =>
         followerRunFrom({
           snapshot,
@@ -647,7 +645,7 @@ export function TimedPlayProvider({ children }) {
       navigate(PLAY_PATH, { replace: true });
       return 'joined';
     },
-    [navigate, queryClient, startRoutine, startWorkoutFor, update],
+    [navigate, openWorkoutFor, queryClient, startRoutine, update],
   );
 
   const actions = useMemo(
@@ -663,8 +661,12 @@ export function TimedPlayProvider({ children }) {
       addTime: () => act((r, now) => addTimeTo(r, now)),
       end: () => act(endIn),
       // `steps`: buildPlaySteps for someone new alone, with their targets and the exercises they do.
-      addPerson: (person, steps = null) =>
-        act((r, now) => addPersonTo(steps ? withPersonSteps(r, person.personId, steps) : r, person, now)),
+      // `opens`: the routine, for somebody in it for the first time, whose workout begins here as the others' did at
+      // Start. Without it Done found none to end for them.
+      addPerson: (person, steps = null, opens = null) => {
+        if (opens) openWorkoutFor(person, opens);
+        act((r, now) => addPersonTo(steps ? withPersonSteps(r, person.personId, steps) : r, person, now));
+      },
       // Not `act`: on a phone following somebody else's run, what its own person does is still theirs.
       swap: (personId, index, instead) => update((r) => (r?.status === PLAYING ? swapIn(r, personId, index, instead, Date.now()) : r)),
       removePerson: (personId) => act((r, now) => removePersonFrom(r, personId, now)),
@@ -676,7 +678,7 @@ export function TimedPlayProvider({ children }) {
       // The starter's phone went quiet: this one runs the rest of the routine itself.
       continueOnOwn: () => update((r) => (r && isFollowing(r) ? goOwnWay(r) : r)),
     }),
-    [act, clear, update],
+    [act, clear, openWorkoutFor, update],
   );
 
   const value = useMemo(() => {

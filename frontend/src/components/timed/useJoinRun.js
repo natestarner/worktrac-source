@@ -26,6 +26,8 @@ export function useJoinRun() {
     const freshWorkout = existing?.freshWorkout ?? !(session && !isSessionEnded(personId, session.id));
     const program = existing ? existing.program : nextWorkoutAs(queryClient, personId, run.routineId);
     let steps = null;
+    // Theirs begins now, not when the others started.
+    const startedAt = existing?.startedAt ?? new Date().toISOString();
     if (!existing) {
       // Their own run in their own slice, in the same group, as if they had been ticked at Start.
       startRoutine(run.routineId, {
@@ -33,7 +35,7 @@ export function useJoinRun() {
         freshWorkout,
         key: runKey,
         personId,
-        startedAt: new Date(run.startedAt).toISOString(),
+        startedAt,
         groupKey,
       });
       // Their targets and the exercises they do, which the run was started without.
@@ -41,7 +43,11 @@ export function useJoinRun() {
       const theirs = (routinesOf(personId) ?? []).find((r) => r.id === run.routineId);
       steps = theirs ? buildPlaySteps(theirs, [personId], routinesOf, undefined, account?.defaultUnit) : null;
     }
-    play.addPerson({ personId, runKey, groupKey, freshWorkout, timeZone: deviceTimeZone(), ...(program ? { program } : {}) }, steps);
+    play.addPerson(
+      { personId, runKey, groupKey, freshWorkout, startedAt, timeZone: deviceTimeZone(), ...(program ? { program } : {}) },
+      steps,
+      existing ? null : { routineId: run.routineId, routineName: run.routineName },
+    );
   };
 }
 

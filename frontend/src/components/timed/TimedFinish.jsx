@@ -237,7 +237,7 @@ function FinishCard({ run, person, personName, lines, rows, arrives }) {
     sessionId: session?.id ?? null,
     now: openedAt,
     endedAt: workoutEndOf(queryClient, run, person),
-    startedBy: person.freshWorkout ? new Date(run.startedAt).toISOString() : null,
+    startedBy: person.freshWorkout ? (person.startedAt ?? new Date(run.startedAt).toISOString()) : null,
     unsaved,
   });
   const facts = useMemo(

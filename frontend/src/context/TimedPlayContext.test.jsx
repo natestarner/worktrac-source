@@ -218,6 +218,33 @@ describe('TimedPlayProvider', () => {
     expect(client.getQueryData(queryKeys.liveSession(8)).id).toBe(55);
   });
 
+  it('starts a workout, from now, for somebody brought in later, and not again for one who comes back', () => {
+    mount();
+    act(() => play.start({ routine: ROUTINE, steps: STEPS, people: [{ personId: 7, freshWorkout: true }], activePersonId: 7 }));
+    dispatchDurableWrite.mockClear();
+    vi.setSystemTime(new Date('2026-12-07T18:05:00Z'));
+    const lily = { personId: 9, runKey: 'lily-run', groupKey: null, freshWorkout: true, startedAt: '2026-12-07T18:05:00.000Z' };
+    act(() => play.addPerson(lily, null, { routineId: 6, routineName: 'Intervals' }));
+    expect(dispatchDurableWrite.mock.calls.map(([, key, vars]) => [key[0], vars.personId, vars.startedAt, vars.routineRun.key])).toEqual([
+      ['startWorkout', 9, '2026-12-07T18:05:00.000Z', 'lily-run'],
+    ]);
+    expect(client.getQueryData(queryKeys.liveSession(9))).toEqual({ id: null, startedAt: '2026-12-07T18:05:00.000Z' });
+    act(() => play.removePerson(9));
+    act(() => play.addPerson(lily));
+    expect(dispatchDurableWrite).toHaveBeenCalledTimes(1);
+  });
+
+  // Max had ended his own workout on his phone; this one still showed it, and Discard left the new one open for him.
+  it.each([
+    ['one the server opened for the routine', '2026-12-07T18:00:00.000Z', true],
+    ['one that was under way', '2026-12-07T17:30:00.000Z', false],
+  ])('knows %s, whatever this phone thought', async (_, startedAt, fresh) => {
+    dispatchDurableWrite.mockResolvedValueOnce({ id: 77, startedAt, endedAt: null });
+    mount();
+    await act(async () => play.start({ routine: ROUTINE, steps: STEPS, people: [{ personId: 8, freshWorkout: false }], activePersonId: 8 }));
+    expect(play.run.people[0]).toMatchObject({ sessionId: 77, freshWorkout: fresh });
+  });
+
   it('comes back after a reload where the wall clock says it is, not where it was left', () => {
     mount();
     startOne();
