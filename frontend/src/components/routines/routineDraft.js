@@ -373,6 +373,12 @@ export function isDraftDirty(draft) {
   return JSON.stringify(stepsOf(draft.rows, draft)) !== JSON.stringify(baseSteps(draft));
 }
 
+// Whether the routine, as it is now, still is what this draft was made from. Changed on another device meanwhile,
+// saving the draft would put those changes back without a word.
+export function changedSinceOpened(draft, routine) {
+  return isDraftDirty({ ...draftFromRoutine(routine), base: draft.base });
+}
+
 export function setDraftName(draft, name) {
   return { ...draft, name };
 }

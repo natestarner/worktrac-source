@@ -10,13 +10,13 @@ import { routinesAnswer } from '../../test/mockRoutines';
 import { useExercises } from '../../hooks/useExercises';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
 import { useHistory } from '../../hooks/useHistory';
-import { createRoutine, saveRoutineTargets, updateRoutine } from '../../api/routines';
+import { createRoutine, listRoutines, saveRoutineTargets, updateRoutine } from '../../api/routines';
 import { appendExercises, draftFromRoutine, setDraftName } from './routineDraft';
 
 // The REAL reducer behind a tiny store, so every change goes through the same code the app runs
 // (UPDATE_ROUTINE_DRAFT applying a function to the current draft), with none of the provider's
 // auth and persistence around it.
-vi.mock('@tanstack/react-query', async (importOriginal) => ({ ...(await importOriginal()), useQueryClient: () => ({ getQueryData: (key) => cachedLists.get(key[1]), invalidateQueries }) }));
+vi.mock('@tanstack/react-query', async (importOriginal) => ({ ...(await importOriginal()), useQueryClient: () => ({ getQueryData: (key) => cachedLists.get(key[1]), getMutationCache: () => ({ getAll: () => [] }), invalidateQueries }) }));
 const cachedLists = new Map();
 const invalidateQueries = vi.fn();
 vi.mock('../../context/AppStateContext', async (importOriginal) => {
@@ -61,7 +61,7 @@ vi.mock('../../hooks/usePersonExercises', () => ({ usePersonExercises: vi.fn() }
 vi.mock('../../hooks/useTags', () => ({ useTags: () => ({ tags: householdTags }) }));
 let householdTags = [];
 vi.mock('../../hooks/useHistory', () => ({ useHistory: vi.fn() }));
-vi.mock('../../api/routines', () => ({ createRoutine: vi.fn(), updateRoutine: vi.fn(), saveRoutineTargets: vi.fn() }));
+vi.mock('../../api/routines', () => ({ listRoutines: vi.fn(), createRoutine: vi.fn(), updateRoutine: vi.fn(), saveRoutineTargets: vi.fn() }));
 // The gate itself is useGatedMutation's own test; here a save just runs, and a failure is swallowed
 // the way the real one swallows it (after its toast).
 vi.mock('../../hooks/useGatedMutation', () => ({
@@ -141,6 +141,7 @@ beforeEach(() => {
   householdTags = [];
   createRoutine.mockResolvedValue({ id: 10 });
   updateRoutine.mockResolvedValue({ id: 9 });
+  listRoutines.mockResolvedValue([]);
 });
 
 describe('RoutineBuilder: starting', () => {
@@ -335,6 +336,27 @@ describe('RoutineBuilder: saving', () => {
     expect(showToast).toHaveBeenCalledWith('Routine saved');
     expect(screen.getByTestId('where')).toHaveTextContent('/app/log');
     expect(__routineStore.draft()).toBeNull();
+  });
+
+  // Edited on two devices, the later save quietly undid the earlier one (2.6 test, RTN-F9).
+  it('asks before saving over what another device changed meanwhile', async () => {
+    listRoutines.mockResolvedValue([{ ...push, exercises: [push.exercises[0], { ...push.exercises[1], note: 'Slowly' }] }]);
+    renderAt('/app/routines/9/edit');
+    fireEvent.change(screen.getByLabelText('Routine name'), { target: { value: 'Push day v2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(openConfirm).toHaveBeenCalledWith('This routine changed since you opened it.', expect.any(Function), expect.objectContaining({ title: 'Save yours anyway?' })));
+    expect(updateRoutine).not.toHaveBeenCalled();
+    await act(async () => openConfirm.mock.calls[0][1]());
+    expect(updateRoutine.mock.calls[0][2].name).toBe('Push day v2');
+  });
+
+  it('saves without a question when nothing else changed it', async () => {
+    listRoutines.mockResolvedValue([push]);
+    renderAt('/app/routines/9/edit');
+    fireEvent.change(screen.getByLabelText('Routine name'), { target: { value: 'Push day v2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(updateRoutine).toHaveBeenCalled());
+    expect(openConfirm).not.toHaveBeenCalled();
   });
 
   it('keeps the page and the draft when the save fails', async () => {
