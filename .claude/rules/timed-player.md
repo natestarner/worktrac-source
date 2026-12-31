@@ -65,7 +65,7 @@ routine", and `docs/architecture/follow-along.md`. Data rules for the save: `wor
   show the next step's.
 - **A name opens that person's sheet** (`PersonSheet`: their exercise with the alternatives behind Swap, Mark done, Drop out, Add someone); the check beside
   it is its own button. Dropped out, the tile stays in place, dimmed, and one tap rejoins, so it never needs a menu.
-  Somebody who checked the step first did it: dropping out never turns that into skipped.
+  Somebody who checked the step first is still at it when it ends, so it is saved for them.
 - **Swap in the player is today only, and covers the rounds still to come** (`swapFrom`, `run.swaps`). A round done
   keeps the exercise it was done with. Swaps live on the run, not the steps: a follower's steps are replaced each second.
 - The routine list is to read, never to jump: rows are not buttons. Its boxes are `RoutineSection`, shared with the
