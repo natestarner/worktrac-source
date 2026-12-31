@@ -100,11 +100,11 @@ public class SocialSignInService {
         // both doors rather than getting a fresh one at each.
         if (!loginRateLimiter.tryConsumePerIp(ipAddress)) {
             log.warn("{} sign-in blocked by per-IP rate limit from ip {}", provider, ipAddress);
-            throw new TooManyRequestsException("Too many sign-in attempts from this address -- please try again later.");
+            throw new TooManyRequestsException("Too many sign-in attempts from this address. Please try again later.");
         }
         if (!loginRateLimiter.tryConsumeGlobal()) {
             log.warn("{} sign-in blocked by global rate limit (ip {})", provider, ipAddress);
-            throw new TooManyRequestsException("We're seeing a lot of sign-in attempts right now -- please try again shortly.");
+            throw new TooManyRequestsException("We're seeing a lot of sign-in attempts right now. Please try again shortly.");
         }
 
         VerifiedIdentity identity = verifyForSignIn(provider, request.idToken(), request.nonce(), ipAddress);

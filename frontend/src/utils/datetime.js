@@ -89,8 +89,8 @@ export function formatDateLabel(localDateStr) {
   if (localDateStr === today) return 'Today';
   if (localDateStr === yesterday) return 'Yesterday';
   const [yy, mm, dd] = localDateStr.split('-').map(Number);
-  const d = new Date(yy, mm - 1, dd);
-  return localeFormat(d, MONTH_DAY);
+  const thisYear = yy === new Date().getFullYear();
+  return localeFormat(new Date(yy, mm - 1, dd), thisYear ? MONTH_DAY : MONTH_DAY_YEAR);
 }
 
 // A day in a sentence or under a chart, "Oct 1", with the year once it isn't this one. Never "Today" or

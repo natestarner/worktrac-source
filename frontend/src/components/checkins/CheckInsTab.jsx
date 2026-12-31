@@ -22,6 +22,9 @@ import { useGoBack } from '../../hooks/useGoBack';
 import { useCutText } from '../../hooks/useCutText';
 import TargetField from '../routines/TargetField';
 
+// Far over the heaviest anybody has been: only a slip of the finger is past it.
+const MOST_BODY_WEIGHT = { lb: 1500, kg: 700 };
+
 /**
  * Check-ins for the ACTIVE person: a weigh-in, a note, or both.
  *
@@ -81,6 +84,10 @@ export default function CheckInsTab() {
   const save = run(
     async () => {
       const weight = draft.bodyWeight === '' ? null : Number(draft.bodyWeight);
+      if (weight !== null && (weight <= 0 || weight > MOST_BODY_WEIGHT[account?.defaultUnit || 'lb'])) {
+        showToast('That can’t be a body weight. Check the number.', { tone: 'error' });
+        return;
+      }
       await addCheckIn(activePersonId, {
         bodyWeight: Number.isNaN(weight) ? null : weight,
         bodyWeightUnit: account?.defaultUnit || 'lb',
@@ -226,7 +233,7 @@ export default function CheckInsTab() {
                   {/* ⚠️ The trainer's own signal that this one is private. Without it a trainer
                       cannot tell, while reading, which entries their client can see -- and would
                       eventually write a private observation into the visible slot. */}
-                  {!entry.visibleToPerson && ' · only you'}
+                  {!entry.visibleToPerson && ' · you and your assistants'}
                 </div>
                 {entry.bodyWeight != null && (
                   <div style={{ fontSize: 'var(--text-md)', fontWeight: 'var(--weight-semibold)', marginTop: 2 }}>

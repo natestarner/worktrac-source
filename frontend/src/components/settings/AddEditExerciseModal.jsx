@@ -444,14 +444,14 @@ export default function AddEditExerciseModal({ exercise, personId, initialName =
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: 10 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
         <button onClick={onClose} style={cancelButtonStyle}>
           Cancel
         </button>
         <Button
           onClick={handleSave}
           disabled={saving}
-          style={{ flex: 1, padding: 14, background: 'var(--color-accent)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}
+          style={{ flex: 1, minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere', padding: 14, background: 'var(--color-accent)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}
         >
           {isEditing ? 'Save' : openTarget ? `Open ${openLabel}` : 'Add'}
         </Button>

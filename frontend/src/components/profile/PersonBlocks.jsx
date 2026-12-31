@@ -19,6 +19,8 @@ import { FIELD_LIMITS } from '../../utils/fieldLimits';
 export function NameBlock({ person, onRename }) {
   const [name, setName] = useState(person.name);
   const [nameError, setNameError] = useState(false);
+  // Return goes through Save itself, so it is held back without signal exactly as a tap is.
+  const saveRef = useRef(null);
   const changed = name.trim() !== person.name;
 
   function saveName() {
@@ -40,6 +42,10 @@ export function NameBlock({ person, onRename }) {
             className="input"
             value={name}
             maxLength={FIELD_LIMITS.personName}
+            enterKeyHint="done"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && changed) saveRef.current?.click();
+            }}
             onChange={(e) => {
               setName(e.target.value);
               if (nameError) setNameError(false);
@@ -49,7 +55,7 @@ export function NameBlock({ person, onRename }) {
           {nameError && <div style={fieldErrorStyle}>Enter a name.</div>}
         </div>
         <OfflineDisabledWrap message="Renaming a person needs a connection.">
-          <Button size="md" onClick={saveName} disabled={!changed}>
+          <Button ref={saveRef} size="md" onClick={saveName} disabled={!changed}>
             Save
           </Button>
         </OfflineDisabledWrap>

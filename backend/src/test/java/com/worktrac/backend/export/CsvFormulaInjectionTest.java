@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 // set of duplicate rows instead of being the no-op it is supposed to be.
 class CsvFormulaInjectionTest {
 
-    private final CsvImportParser parser = new CsvImportParser();
+    private final CsvImportParser parser = new CsvImportParser(java.time.Clock.systemUTC());
 
     private String roundTripExerciseName(String exportedCell) {
         ParsedImport parsed = parser.parse("Exercise,Date,Reps\n" + exportedCell + ",2026-01-15,5", "lb");

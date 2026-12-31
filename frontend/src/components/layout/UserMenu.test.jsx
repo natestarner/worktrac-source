@@ -521,3 +521,16 @@ describe('UserMenu', () => {
     });
   });
 });
+
+it('walks its items with the arrow keys, round the ends', () => {
+  renderMenu();
+  openMenu();
+  const items = screen.getAllByRole('menuitem').filter((el) => !el.disabled);
+  const key = (name) => fireEvent.keyDown(document.activeElement, { key: name });
+  key('End');
+  expect(items.at(-1)).toHaveFocus();
+  key('ArrowDown');
+  expect(items[0]).toHaveFocus();
+  key('ArrowUp');
+  expect(items.at(-1)).toHaveFocus();
+});

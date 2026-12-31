@@ -633,7 +633,8 @@ export function viewOf(run, now) {
     partIndex,
     stepInPart: Math.max(1, stepInPart),
     stepsInPart: part?.steps ?? run.steps.length,
-    checks: segment.kind === STEP && total == null ? (run.checks ?? []) : [],
+    // Someone who ticked and then dropped out is not one of those still in it ("3 of 2 done").
+    checks: segment.kind === STEP && total == null ? (run.checks ?? []).filter((id) => people.some((p) => String(p) === String(id))) : [],
     // Time worked so far: since the start, less any pause.
     workedMs: Math.max(0, (run.endedAt ?? run.pausedAt ?? now) - run.startedAt - (run.pausedMs ?? 0)),
   };

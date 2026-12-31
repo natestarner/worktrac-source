@@ -376,12 +376,15 @@ export default function RoutineBuilder() {
     else navigate(builderPath(routineId), { replace: true, state: { fromProgram: location.state?.fromProgram } });
   }
 
-  function handleAdd(exerciseIds, section, into) {
-    updateRoutineDraft((d) => {
-      const own = into === OWN || (into == null && !d.timed);
-      const [next, circuitId] = section !== MAIN ? [d, null] : into === NEW_CIRCUIT ? addCircuit(d) : own ? plainEnd(d) : endOf(d, into);
-      return withoutEmpty(appendExercises(next, exerciseIds, exerciseOf, section, circuitId));
-    });
+  // `groups`: [{ section, ids }], each exercise in the section it was ticked for. `into` is the Workout's circuit.
+  function handleAdd(groups, into) {
+    updateRoutineDraft((draftNow) =>
+      groups.reduce((d, { section, ids }) => {
+        const own = into === OWN || (into == null && !d.timed);
+        const [next, circuitId] = section !== MAIN ? [d, null] : into === NEW_CIRCUIT ? addCircuit(d) : own ? plainEnd(d) : endOf(d, into);
+        return withoutEmpty(appendExercises(next, ids, exerciseOf, section, circuitId));
+      }, draftNow),
+    );
     setExercisesError(null);
     closeAddScreen();
   }

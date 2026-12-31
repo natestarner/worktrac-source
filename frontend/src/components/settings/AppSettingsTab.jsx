@@ -9,7 +9,7 @@ import { refreshRoutineLists } from '../../hooks/useRoutines';
 import { setMemberVisibility, setMuscleMap, updateDefaultUnit } from '../../api/account';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
 import { getSubscription } from '../../api/billing';
-import { setBodyWeightTracking } from '../../api/bodyWeights';
+import { listBodyWeights, setBodyWeightTracking } from '../../api/bodyWeights';
 import { setRestTimerPreference, setStepperIncrements, setSuggestWeights } from '../../api/people';
 import { createTag, deleteTag } from '../../api/tags';
 import { downloadAllPeopleZip } from '../../api/export';
@@ -139,7 +139,14 @@ export default function AppSettingsTab() {
       queryFn: () => getHistoryWindow(person.id),
     })),
   });
+  const bodyWeightQueries = useQueries({
+    queries: (isMember ? [] : people.filter((person) => person.bodyWeightOn)).map((person) => ({
+      queryKey: queryKeys.bodyWeights(person.id),
+      queryFn: () => listBodyWeights(person.id),
+    })),
+  });
   const anyoneHasLoggedData =
+    bodyWeightQueries.some((q) => (q.data?.length ?? 0) > 0) ||
     historyQueries.some((q) => (q.data?.length ?? 0) > 0) ||
     historyWindowQueries.some((q) => (q.data?.hiddenSessions ?? 0) > 0);
 
@@ -275,7 +282,7 @@ export default function AppSettingsTab() {
     const count = subscription?.clientCount;
     const who = count > 2 ? `all ${count} ${vocab.member}s` : count === 2 ? `both ${vocab.member}s` : `${vocab.member}s`;
     openConfirm(
-      `Each ${vocab.member} will see everyone’s name, workouts and records, yours included. `
+      `Each ${vocab.member} will see everyone’s name, workouts, records and check-ins, yours included. `
         + 'Turning it back to Private hides them again.',
       change,
       { title: `Let ${who} see each other’s workouts?`, confirmLabel: 'Share', destructive: false },
@@ -680,7 +687,7 @@ export default function AppSettingsTab() {
         <Card size="dense">
           <div style={{ ...explainStyle, marginBottom: 16 }}>
             On an exercise with a bar, How-to shows which plates go on each side for the weight on screen. One
-            list for everyone on the {vocab.account}. Each person sets their own bar in the exercise&rsquo;s
+            list for everyone in the {vocab.account}. Each person sets their own bar in the exercise&rsquo;s
             Customize.
           </div>
           {isOwner ? <HouseholdPlates /> : ownerValue(platesValue)}
@@ -809,12 +816,14 @@ export default function AppSettingsTab() {
             <Button
               onClick={downloadAllPeopleZip}
               disabled={!anyoneHasLoggedData}
-              title={anyoneHasLoggedData ? undefined : 'Nothing to export yet.'}
               fullWidth
             >
               Export all data
             </Button>
           </OfflineDisabledWrap>
+          {!anyoneHasLoggedData && (
+            <div style={{ fontSize: 13, color: 'var(--color-muted)', marginTop: 8 }}>Nothing to export yet.</div>
+          )}
 
           <div style={{ fontSize: 14, color: 'var(--color-muted)', margin: '18px 0 12px' }}>
             Bring workouts in from a CSV or Excel file: one this app exported, or a spreadsheet of your

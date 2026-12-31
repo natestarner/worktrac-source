@@ -386,7 +386,10 @@ export default function ConfigureExerciseModal({
       {choosingPlates && (
         <>
           <p className="household-plates-note">One list for everyone here.</p>
-          <HouseholdPlates onSaved={closePlates} />
+          <HouseholdPlates />
+          <Button variant="dark" onClick={closePlates} fullWidth>
+            Done
+          </Button>
         </>
       )}
       <div hidden={choosingPlates}>

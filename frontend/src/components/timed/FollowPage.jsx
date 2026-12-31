@@ -122,7 +122,7 @@ export default function FollowPage() {
               Try again
             </Button>
             {ownReview && (
-              <Button variant="secondary" fullWidth onClick={toReview}>
+              <Button variant="secondary" fullWidth onClick={toReview} style={{ marginTop: 'var(--space-3)' }}>
                 Back to your review
               </Button>
             )}

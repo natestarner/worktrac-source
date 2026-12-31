@@ -65,7 +65,10 @@ export function useDeleteRoutine({ from, onDeleted } = {}) {
       keep(routine);
       return;
     }
-    openConfirm("This routine will be permanently deleted. This can't be undone.", () => handleDelete(routine), {
+    const question = routine.family
+      ? "It goes from everyone's list, and this can't be undone. Workouts already done are kept."
+      : "This routine will be permanently deleted. This can't be undone.";
+    openConfirm(question, () => handleDelete(routine), {
       title: `Delete "${routine.name}"?`,
     });
   }

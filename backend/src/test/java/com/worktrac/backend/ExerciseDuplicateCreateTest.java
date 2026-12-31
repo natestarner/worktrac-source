@@ -123,9 +123,9 @@ class ExerciseDuplicateCreateTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void theMatchIsCaseInsensitiveAndIgnoresSurroundingWhitespace() throws Exception {
+    void theMatchIsCaseInsensitiveAndIgnoresExtraSpaces() throws Exception {
         JsonNode first = add("Zorp Squat", "strength");
-        JsonNode second = add("  zorp SQUAT  ", "strength");
+        JsonNode second = add("  zorp   SQUAT  ", "strength");
 
         // Must agree with the client's own check, which lowercases for exactly this reason.
         assertEquals(first.get("id").asLong(), second.get("id").asLong());

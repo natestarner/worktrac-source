@@ -38,10 +38,10 @@ public class MembershipLoginController {
         this.currentUser = currentUser;
     }
 
-    public record InviteRequest(@NotBlank @Email String email) {
+    public record InviteRequest(@NotBlank @Email(message = "must look like you@example.com") String email) {
     }
 
-    public record AddAndInviteRequest(@NotBlank String personName, String color, @NotBlank @Email String email) {
+    public record AddAndInviteRequest(@NotBlank String personName, String color, @NotBlank @Email(message = "must look like you@example.com") String email) {
     }
 
     /**

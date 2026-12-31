@@ -902,7 +902,7 @@ export default function ExerciseDetail({
   // a useMemo keyed on it would never hit.
   const prMarksForSession = buildHistoryPrFlags(history, {
     exerciseId: exercise.id,
-    liveSession: { id: contextSessionId, startedAt: liveSession?.startedAt, entries: [{ exerciseId: exercise.id, sets: displaySets }] },
+    liveSession: { id: contextSessionId, startedAt: editingStartedAt ?? liveSession?.startedAt, entries: [{ exerciseId: exercise.id, sets: displaySets }] },
   }).setMarks.get(liveSessionPrFlagKey(contextSessionId, exercise.id)) || [];
 
   // What the DATA says this exercise should prefill to: the same set-index in the most recent
@@ -1731,7 +1731,10 @@ export default function ExerciseDetail({
   // The same pair `lastLabel` uses above -- toLocalDateStr first, because slicing a UTC ISO string
   // directly lands on the wrong day either side of midnight (see utils/datetime.js).
   const bestDateLabel = !hasDistanceRecord && effectiveBest?.sessionStartedAt
-    ? formatDateLabel(toLocalDateStr(effectiveBest.sessionStartedAt))
+    ? // A workout counts for the day it began, but the one still going is now, also just after midnight.
+      !editingSessionId && liveSession && Date.parse(effectiveBest.sessionStartedAt) === Date.parse(liveSession.startedAt)
+      ? 'Today'
+      : formatDateLabel(toLocalDateStr(effectiveBest.sessionStartedAt))
     : '';
 
   // In the unit being logged now, so the record and the box below it compare at a glance.
@@ -2173,7 +2176,9 @@ export default function ExerciseDetail({
                     middot dangling. Two pieces, so a narrow card breaks between them. */}
                 <div className="summary-record-label" style={cardLabelStyle}>
                   <span>{bestCardLabel}{bestDateLabel ? ' ·' : !effectiveBest && <Reserved> ·</Reserved>}</span>
-                  {bestDateLabel ? <span> {bestDateLabel}</span> : !effectiveBest && <Reserved> Today</Reserved>}
+                  {/* The space between them, not inside one: Safari can't break at a space it was told to hold. */}
+                  {' '}
+                  {bestDateLabel ? <span>{bestDateLabel}</span> : !effectiveBest && <Reserved>Today</Reserved>}
                 </div>
                 {distanceRecords ? (
                   <ul className="distance-records">
@@ -2858,6 +2863,7 @@ const sessionNoteStyle = {
   ...pinnedNoteStyle,
   borderLeft: '3px solid var(--color-accent)',
   color: 'var(--color-text)',
+  whiteSpace: 'pre-line',
 };
 
 const stepNoteStyle = { ...pinnedNoteStyle, margin: '0 0 var(--space-2)', cursor: 'default', whiteSpace: 'pre-line' };

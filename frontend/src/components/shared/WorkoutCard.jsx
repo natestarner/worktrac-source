@@ -7,6 +7,7 @@ import { usePlayPeople } from '../timed/playPeople';
 import lockupOnDark from '../../assets/huddle-lockup-horizontal-ondark.svg';
 import { FINISH_PACE, buildCard, dealCards } from './finishMotion';
 import HuddleMark from './HuddleMark';
+import { hideBroken } from '../../utils/missingPicture';
 
 // The sentence, with its `emphasis` (a substring of it, or null) set in the highlight colour.
 function Headline({ text, emphasis }) {
@@ -38,7 +39,7 @@ export default function WorkoutCard({ personName, date, tiles, headline, program
     <div ref={ref} className="brand-card">
       <HuddleMark size={112} hairline="transparent" className="brand-card__mark" />
       <div className="brand-card__top">
-        <img src={lockupOnDark} alt="Huddle" className="brand-card__lockup" />
+        <img src={lockupOnDark} alt="Huddle" className="brand-card__lockup" onError={hideBroken} />
         <div className="brand-card__who">
           {personName && <div className="brand-card__name">{personName}</div>}
           {date}

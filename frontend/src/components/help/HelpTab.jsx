@@ -103,15 +103,17 @@ export default function HelpTab() {
     });
   }, []);
 
+  // Every word on its own, in any order: "delete account" finds the section that says "Delete your account".
   useEffect(() => {
-    const term = query.trim().toLowerCase();
-    if (!term || !bodyRef.current) {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length || !bodyRef.current) {
       setMatches(null);
       return;
     }
     const found = new Set();
     for (const section of bodyRef.current.querySelectorAll('section.help-section')) {
-      if (section.textContent.toLowerCase().includes(term)) found.add(section.id);
+      const text = section.textContent.toLowerCase();
+      if (words.every((word) => text.includes(word))) found.add(section.id);
     }
     setMatches(found);
   }, [query]);
@@ -127,6 +129,16 @@ export default function HelpTab() {
     }
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // The same link a second time changes no hash, so nothing above hears it and its section stayed shut.
+  const openLinkedSection = useCallback((event) => {
+    const link = event.target.closest?.('a[href*="#"]');
+    if (!link || link.hash !== window.location.hash) return;
+    const id = sectionFromHash(link.hash);
+    if (!SECTIONS.some((s) => s.id === id)) return;
+    setOpenId(id);
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView?.());
   }, []);
   const { startTour } = useUI();
   const auth = useAuth();
@@ -181,7 +193,7 @@ export default function HelpTab() {
 
   return (
     <HelpFoldContext.Provider value={{ openId, toggle, matches }}>
-    <div className="help" ref={bodyRef}>
+    <div className="help" ref={bodyRef} onClick={openLinkedSection}>
       <PageTopbar onBack={goBack} title="Huddle Handbook" />
       <title>Huddle Handbook · Huddle</title>
       <p className="help-standfirst">
@@ -564,7 +576,7 @@ export default function HelpTab() {
           The bar at the bottom fills toward a <strong>{DEFAULT_REST_TARGET_SECONDS}-second target</strong>.
           When it&rsquo;s full, you&rsquo;re ready. Counting up rather than down is deliberate: a full
           bar is a stable &ldquo;go now&rdquo; that holds, and if you sit for four minutes the timer
-          says so instead of vanishing at zero. Anything past the target is shown in red beside it, as in <T>1:52 · 0:22 over</T>.
+          says so instead of vanishing at zero. Anything past the target is shown in gray, as in <T>1:52 · 0:22 over</T>.
         </p>
         <ul>
           <li>Every person has their own timer, running independently in the background.</li>
@@ -1123,7 +1135,7 @@ export default function HelpTab() {
           </p>
           <p>
             Minimize the player (top right) and the routine keeps going in the mini player at the bottom of every
-            page: a slim bar with the step, its time and one button. Tap it or swipe it up to open the player
+            tab: a slim bar with the step, its time and one button. Tap it or swipe it up to open the player
             again. Its button does what the moment needs: pause, <T>Done</T>, <T>Start</T> after a rest
             between rounds, or <T>Next</T>; on a family step it shows how many have checked in, and tapping
             it shows each person&rsquo;s check. The rest timer stays
@@ -1566,8 +1578,8 @@ export default function HelpTab() {
           Your <strong>very first set in Huddle</strong> gets a card of its own, to say you&rsquo;ve
           begun. After that, the <strong>first workout you do an exercise in</strong> sets your
           starting marks, so it stays quiet: when a set beats the ones before it, a line above the button says{' '}
-          <strong>Best so far today</strong> instead. Your best still shows on the exercise and in
-          History, and from the next workout on, beating it is a new PR.
+          <strong>Best so far today</strong> instead. Your best still shows on the exercise. History,
+          the Family page and the card at the end do mark a set that beats the ones before it, and from the next workout on, beating it is a new PR.
         </p>
         <p>
           Huddle stays quiet only once it has checked with the server that you really
@@ -1867,7 +1879,7 @@ export default function HelpTab() {
           muscles are still listed by name; only the drawings are left out.
         </p>
         <p>
-          Every exercise in Huddle&rsquo;s library also has a how-to video: the <T>How-to</T> button
+          Nearly every exercise in Huddle&rsquo;s library also has a how-to video: the <T>How-to</T> button
           beside <T>Note</T>. Tap it and the video opens on its own. You can{' '}
           <a href="#own" className="help-inline-link">add one to your own exercises</a>. When an exercise has no
           video, or its video was taken off YouTube, there&rsquo;s no{' '}
@@ -2303,13 +2315,13 @@ export default function HelpTab() {
         <Note title="Notes your client cannot see">
           <p>
             When you write a check-in about a client, <T>Keep this to myself</T> keeps it off their
-            screen entirely. They see everything you leave unticked, plus their own entries. A
+            screen entirely. You and your assistants can read it. They see everything you leave unticked, plus their own entries. A
             client writing their own check-in has no such box &mdash; nobody hides something from
             themselves.
           </p>
           <p>
             Tags have no such box. A client sees the tags on their own routines and exercises, and never the
-            rest of yours, so keep anything only you should read in a check-in instead.
+            rest of yours, so keep anything they shouldn&rsquo;t read in a check-in instead.
           </p>
         </Note>
 
@@ -2507,7 +2519,8 @@ export default function HelpTab() {
         <p>
           <strong>Dates and times are in UTC</strong>, both ways: an export writes them in UTC, and an
           import reads them as UTC. That is what lets an export come back exactly as it left, on any
-          device in any time zone. A file you made yourself in local time lands shifted by your time
+          device in any time zone. <strong>Date</strong> is when a set was saved: for the day of a workout you added or
+          moved afterwards, go by <strong>Session Start</strong>. A file you made yourself in local time lands shifted by your time
           zone&rsquo;s offset, so a late-evening set can show on the next day.
         </p>
         <p>
@@ -2550,8 +2563,8 @@ export default function HelpTab() {
             </li>
             <li>
               <strong>An import can be undone.</strong> <T>App settings</T> &rarr;{' '}
-              <T>Recent imports</T> &rarr; <T>Undo</T> removes exactly what that file added and puts
-              History back as it was.
+              <T>Recent imports</T> &rarr; <T>Undo</T> removes the workouts that file added and puts
+              History back as it was. Exercises, tags and notes that came with it stay.
             </li>
           </ul>
         </Note>
@@ -2744,7 +2757,7 @@ export default function HelpTab() {
             ],
             [
               'A button is grayed out',
-              "You're offline and it's one of the setup actions. Its tooltip says which.",
+              "You're offline, and it's one of the setup actions that need a connection. It works again once you're back online.",
             ],
             [
               'Forgotten password',

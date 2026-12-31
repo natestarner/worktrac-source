@@ -44,6 +44,10 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
   const owner = people.find((p) => p.id === personId);
   const listed = owner ? [owner, ...people.filter((p) => p.id !== personId)] : people;
 
+  // Their targets come from this one's (RoutineTargets.copyOnto), so it says so: "Weights are never shared" is about links.
+  const hasWeights = routine.exercises?.some((step) => step.targetWeight != null || step.targetSets?.some((set) => set.targetWeight != null));
+  const givesTargets = hasWeights && selectedIds.some((id) => id !== personId);
+
   function toggle(id) {
     setSelectedIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   }
@@ -94,6 +98,7 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
           </label>
         ))}
       </div>
+      {givesTargets && <p className="field-why">Your target weights are copied too. They can change them.</p>}
       {canBeTold && (
         <div className="copy-routine-notify">
           <div style={{ minWidth: 0 }}>

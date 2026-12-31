@@ -65,8 +65,8 @@ describe('RemindClientModal', () => {
     remindClient.mockRejectedValue(Object.assign(new Error('Casey already got a reminder in the last day. Try again tomorrow.'), { status: 429 }));
     open();
     fireEvent.click(screen.getByRole('button', { name: 'Send reminder' }));
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith(
-      'Casey already got a reminder in the last day. Try again tomorrow.', { tone: 'error' }));
+    // In the sheet itself: it covers a toast.
+    expect(await screen.findByText('Casey already got a reminder in the last day. Try again tomorrow.')).toBeInTheDocument();
     expect(onSent).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });

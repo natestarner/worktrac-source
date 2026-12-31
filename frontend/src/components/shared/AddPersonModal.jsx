@@ -223,6 +223,7 @@ export default function AddPersonModal({ onClose, stay = false, onAdded, sheet, 
               ? 'We\u2019ll email them a link to choose their own password. You\u2019ll see their workouts and can remove their login, but never see or set their password.'
               : loginFor}
           </p>
+          {inviting && <p className="field-why">If they&rsquo;re under 13, set this up with a parent or guardian.</p>}
         </>
       )}
       <div style={{ display: 'flex', gap: 10 }}>

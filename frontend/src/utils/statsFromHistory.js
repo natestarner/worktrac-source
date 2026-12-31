@@ -122,7 +122,7 @@ export function digestSessions(sessions) {
           name: entry.exerciseName, anyHold: false, anyLoaded: false, assisted: false,
           best: null, heaviest: null, bestSetVolume: null, bestEst1rm: null, mostReps: null, longestHold: null, heaviestLoadHeld: null,
           longestDistance: null, bestPace: null, distanceUnit: null,
-          totalSets: 0, totalReps: 0, totalHold: 0, totalLoad: 0,
+          totalSets: 0, workingSets: 0, totalReps: 0, totalHold: 0, totalLoad: 0,
           bestSession: { load: null, reps: null, seconds: null },
           sessions: [],
         };
@@ -138,6 +138,7 @@ export function digestSessions(sessions) {
         workout.hold += activeSeconds(set);
         if (!isWorkingSet(set)) continue;
         point.allSets += 1;
+        ex.workingSets += 1;
         workout.sets += 1;
         workout.reps += set.reps;
         // ...but one saved with no weight to use is in no record and no volume (StatsService#weighed).
@@ -328,6 +329,7 @@ export function combineExercise(digests, exerciseId) {
     ex.bestPace = betterDistanceBest('bestPace', ex.bestPace, part.bestPace);
     ex.distanceUnit = part.distanceUnit ?? ex.distanceUnit;
     ex.totalSets += part.totalSets;
+    ex.workingSets += part.workingSets;
     ex.totalReps += part.totalReps;
     ex.totalHold += part.totalHold;
     ex.totalLoad += part.totalLoad;

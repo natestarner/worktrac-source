@@ -177,6 +177,24 @@ export default function ResetPasswordPage() {
             </span>
           )}
         </button>
+        {/* As on the sign-up code page: a mistyped address is a one-letter fix. */}
+        <button
+          type="button"
+          onClick={() => navigate('/forgot-password', { replace: true, state: { email } })}
+          className="pressable"
+          style={{
+            width: '100%',
+            minHeight: 44,
+            padding: 'var(--space-3)',
+            background: 'transparent',
+            color: 'var(--color-muted)',
+            border: 'none',
+            fontSize: 'var(--text-sm)',
+            cursor: 'pointer',
+          }}
+        >
+          Use a different email
+        </button>
         {justSent && cooldown > 0 && (
           <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-muted)', textAlign: 'center', marginTop: 'var(--space-2)' }}>
             New code sent.

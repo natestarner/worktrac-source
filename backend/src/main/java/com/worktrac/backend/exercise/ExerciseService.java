@@ -239,7 +239,7 @@ public class ExerciseService {
         if (!Exercise.isValidTrackingType(trackingType)) {
             throw new IllegalArgumentException("Unknown tracking type: " + trackingType);
         }
-        String name = request.name().trim();
+        String name = oneSpaced(request.name());
 
         // Same name AND same measure already visible to this account -> return that exercise rather
         // than inserting a second one. The client (utils/exerciseDuplicates.js) applies the same
@@ -383,7 +383,7 @@ public class ExerciseService {
         // would confirm to a private client that another client's exercise exists (Duet loop 3, P1).
         Exercise exercise = visibility.requireUsable(access, access.selfPersonId(), exerciseId);
         if (exercise.isGlobal()) {
-            throw new ForbiddenException("Preloaded exercises can't be edited -- favorite it, or add your own");
+            throw new ForbiddenException("Preloaded exercises can't be edited. Favorite it, or add your own.");
         }
 
         // ⚠️ THIS IS THE ONLY THING STOPPING A MEMBER RENAMING THE WHOLE HOUSEHOLD'S CATALOG.
@@ -437,7 +437,7 @@ public class ExerciseService {
         // name, which must not stop a household saving the exercise it already had. Scoped to what
         // this login can see, like create's lookup. A 409 is safe here for the same reason as the
         // one above: rename is gated.
-        String newName = request.name().trim();
+        String newName = oneSpaced(request.name());
         Exercise taken = newName.equalsIgnoreCase(exercise.getName()) ? null
                 : dedupCandidates(access, newName, exercise.getTrackingType()).stream()
                         .filter(other -> !other.getId().equals(exercise.getId()))
@@ -463,7 +463,7 @@ public class ExerciseService {
     public void remove(Long accountId, Long exerciseId) {
         Exercise exercise = requireVisibleExercise(accountId, exerciseId);
         if (exercise.isGlobal()) {
-            throw new ForbiddenException("Preloaded exercises can't be deleted -- unfavorite it to remove it from your picker");
+            throw new ForbiddenException("Preloaded exercises can't be deleted. Unfavorite it to remove it from your picker.");
         }
         exercise.setDeleted(true);
     }
@@ -476,5 +476,10 @@ public class ExerciseService {
             throw new NotFoundException("We couldn't find that exercise.");
         }
         return exercise;
+    }
+
+    // "My  hip machine" and "My hip machine" look the same on every screen, so they are the same name.
+    private static String oneSpaced(String name) {
+        return name.trim().replaceAll("\\s+", " ");
     }
 }

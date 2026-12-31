@@ -12,7 +12,7 @@ import jakarta.validation.constraints.Size;
  * is required is the server's call (EmailChangeService), so both are optional here.
  */
 public record StartEmailChangeRequest(
-        @NotBlank @Email @Size(max = 255, message = "must be 255 characters or fewer") String newEmail,
+        @NotBlank @Email(message = "must look like you@example.com") @Size(max = 255, message = "must be 255 characters or fewer") String newEmail,
         @Size(max = 200) String currentPassword,
         @Valid Reconfirmation reconfirmation
 ) {

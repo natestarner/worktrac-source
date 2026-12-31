@@ -54,7 +54,7 @@ export default function PausedLoginScreen() {
   const { ownerName, selfPersonId } = useAccountAccess();
   const vocab = accountVocab(account?.vocab);
   const owner = ownerName || `The ${vocab.owner}`;
-  const { otherAccounts, switching, pendingSwitch, requestSwitch, confirmSwitch, cancelSwitch } =
+  const { otherAccounts, switching, switchError, pendingSwitch, requestSwitch, confirmSwitch, cancelSwitch } =
     useHouseholdSwitch();
   // Export is a gated (online-only) action like everywhere else it appears: no queue behind it, so a
   // failure has to be said out loud (the toast AppShell renders beside this screen).
@@ -113,6 +113,7 @@ export default function PausedLoginScreen() {
               {`Switch to ${other.accountName}`}
             </Button>
           ))}
+          {switchError && <p role="alert" style={bodyStyle}>{switchError}</p>}
 
           {pendingSwitch && (
             <div role="alertdialog" aria-label="Unsynced changes" style={confirmStyle}>

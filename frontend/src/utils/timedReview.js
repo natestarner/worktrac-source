@@ -1,6 +1,7 @@
 import { isBodyweightLoad, loadTypeOf } from './exerciseLoad';
 import { formatRestTime } from './datetime';
 import { programWorkoutOf } from './programPlan';
+import { count } from './programWords';
 import { asInstead, doingAt, noteFor, swapSteps } from './stepAlternatives';
 import { countsSetsIn } from './timedPlay';
 import { WARMUP, sectionOf } from './timedSteps';
@@ -236,7 +237,7 @@ export function lineText(line) {
     return { text: times, state };
   }
   if (lineTakesReps(line)) {
-    const did = (r) => (shownReps(r) == null ? formatRestTime(Math.max(1, Math.round(r.seconds))) : `${shownReps(r)} reps`);
+    const did = (r) => (shownReps(r) == null ? formatRestTime(Math.max(1, Math.round(r.seconds))) : count(shownReps(r), 'rep'));
     const [w] = weights;
     if (weights.length > 1) {
       return { text: rounds.map((r) => (on(r) ? `${withWeight(r, unit)} · ${did(r)}` : DASH)).join(', '), state: 'reps' };
@@ -247,7 +248,7 @@ export function lineText(line) {
   const reps = rounds.map((r) => (on(r) ? numberText(shownReps(r)) : DASH)).join(', ');
   if (weights.length === 1) {
     const [w] = weights;
-    if (w != null && Number(w) === 0 && line.bodyweight) return { text: `${reps} reps`, state };
+    if (w != null && Number(w) === 0 && line.bodyweight) return { text: count(reps, 'rep'), state };
     return { text: `${numberText(w)} ${unit} × ${reps}`, state };
   }
   const each = rounds

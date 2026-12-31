@@ -5,6 +5,7 @@ import com.worktrac.backend.workoutset.SetDistance;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -12,6 +13,7 @@ import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -85,10 +87,11 @@ public class CsvImportParser {
     // person would import 20 August and see 19 August. Noon is outside every real-world offset.
     private static final LocalTime DEFAULT_TIME = LocalTime.NOON;
 
+    // STRICT, with "uuuu" for the year it then needs: February 30 is refused, not read as the 28th.
     private static final List<DateTimeFormatter> DATE_FORMATS = List.of(
-            DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.US),
-            DateTimeFormatter.ofPattern("M/d/yyyy", Locale.US),
-            DateTimeFormatter.ofPattern("yyyy/M/d", Locale.US));
+            DateTimeFormatter.ofPattern("uuuu-MM-dd", Locale.US).withResolverStyle(ResolverStyle.STRICT),
+            DateTimeFormatter.ofPattern("M/d/uuuu", Locale.US).withResolverStyle(ResolverStyle.STRICT),
+            DateTimeFormatter.ofPattern("uuuu/M/d", Locale.US).withResolverStyle(ResolverStyle.STRICT));
 
     // "H" (not "HH"): a width-1 hour field still parses a zero-padded "01" fine, but a width-2 "HH"
     // REJECTS a bare "1" outright -- pattern letter count fixes the parse width, not just the
@@ -108,13 +111,21 @@ public class CsvImportParser {
     // failing duplicate detection on a cell that merely looks different. Same "H" vs "HH" reasoning
     // as TIME_FORMATS above for the embedded-time half of these.
     private static final List<DateTimeFormatter> DATE_TIME_FORMATS = List.of(
-            DateTimeFormatter.ofPattern("yyyy-MM-dd H:mm:ss", Locale.US),
-            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'H:mm:ss", Locale.US),
-            DateTimeFormatter.ofPattern("yyyy-MM-dd H:mm", Locale.US),
-            DateTimeFormatter.ofPattern("M/d/yyyy H:mm:ss", Locale.US),
-            DateTimeFormatter.ofPattern("M/d/yyyy h:mm:ss a", Locale.US),
-            DateTimeFormatter.ofPattern("M/d/yyyy h:mm a", Locale.US),
-            DateTimeFormatter.ofPattern("M/d/yyyy H:mm", Locale.US));
+            DateTimeFormatter.ofPattern("uuuu-MM-dd H:mm:ss", Locale.US).withResolverStyle(ResolverStyle.STRICT),
+            DateTimeFormatter.ofPattern("uuuu-MM-dd'T'H:mm:ss", Locale.US).withResolverStyle(ResolverStyle.STRICT),
+            DateTimeFormatter.ofPattern("uuuu-MM-dd H:mm", Locale.US).withResolverStyle(ResolverStyle.STRICT),
+            DateTimeFormatter.ofPattern("M/d/uuuu H:mm:ss", Locale.US).withResolverStyle(ResolverStyle.STRICT),
+            DateTimeFormatter.ofPattern("M/d/uuuu h:mm:ss a", Locale.US).withResolverStyle(ResolverStyle.STRICT),
+            DateTimeFormatter.ofPattern("M/d/uuuu h:mm a", Locale.US).withResolverStyle(ResolverStyle.STRICT),
+            DateTimeFormatter.ofPattern("M/d/uuuu H:mm", Locale.US).withResolverStyle(ResolverStyle.STRICT));
+
+    private static final int EARLIEST_YEAR = 1950;
+
+    private final Clock clock;
+
+    public CsvImportParser(Clock clock) {
+        this.clock = clock;
+    }
 
     public ParsedImport parse(String csv, String accountDefaultUnit) {
         if (csv == null || csv.isBlank()) {
@@ -178,6 +189,10 @@ public class CsvImportParser {
     }
 
     private void requireContract(Map<String, Integer> columns) {
+        if (columns.size() == 1 && columns.keySet().iterator().next().contains(";")) {
+            throw new IllegalArgumentException("That file has semicolons between its columns. Save it as an Excel"
+                    + " file (.xlsx), or as CSV with commas, and choose it again.");
+        }
         List<String> missing = new ArrayList<>();
         if (!columns.containsKey(EXERCISE)) {
             missing.add("Exercise");
@@ -262,6 +277,10 @@ public class CsvImportParser {
         LocalDate date = combined != null ? combined.toLocalDate() : tryParseDate(dateCell);
         if (date == null) {
             throw new RowRejected("Couldn't read the date \"" + dateCell.trim() + "\".");
+        }
+        // A year typed wrong would sit on top of History for years, or a century down. A day ahead is somebody's today.
+        if (date.isAfter(LocalDate.now(clock).plusDays(1)) || date.getYear() < EARLIEST_YEAR) {
+            throw new RowRejected("The date \"" + dateCell.trim() + "\" can't be right.");
         }
 
         // A Time column wins; failing that, a time embedded in the Date cell (which is what a

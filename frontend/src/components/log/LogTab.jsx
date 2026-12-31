@@ -468,9 +468,10 @@ export default function LogTab() {
   const sessionPrFlags = useMemo(
     () =>
       buildHistoryPrFlags(history, {
-        liveSession: { id: activeSessionId, startedAt: liveSession?.startedAt, entries: sessionEntries },
+        // A past workout being edited is judged on its own day, as History does.
+        liveSession: { id: activeSessionId, startedAt: (editingSession ?? liveSession)?.startedAt, entries: sessionEntries },
       }),
-    [history, activeSessionId, liveSession?.startedAt, sessionEntries],
+    [history, activeSessionId, editingSession, liveSession, sessionEntries],
   );
 
   useEffect(() => {
@@ -830,7 +831,7 @@ export default function LogTab() {
             <Card as="section" size="dense" className="routine-draft-card" aria-label="Routine to review">
               <div className="routine-draft-text">
                 <div className="routine-draft-label">
-                  Unsaved routine from {formatTime(new Date(timedPlay.run.startedAt).toISOString())}
+                  Unsaved routine from {formatTime(new Date(timedPlay.run.startedAt).toISOString()).replace(' ', '\u00a0')}
                 </div>
                 <div className="routine-draft-name">{timedPlay.run.routineName ?? 'Routine'}</div>
               </div>

@@ -2701,6 +2701,11 @@ p.routine-round-rest .routine-round-rest-value {
   pointer-events: none;
 }
 
+/* Under a builder's own bar, whose Cancel and Save it would cover for as long as Undo is offered. */
+body:has(.routine-builder-topbar) .toast {
+  top: calc(var(--safe-top) + 60px);
+}
+
 .toast--error {
   border-color: var(--color-danger-border);
   background: var(--color-danger-bg);
@@ -4885,13 +4890,6 @@ p.routine-round-rest .routine-round-rest-value {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   margin-bottom: var(--space-2);
-}
-
-/* A phone on its side has room for a row or two of them over Start. */
-@media (orientation: landscape) and (max-height: 500px) {
-  .who-picker-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 .who-picker-person {
@@ -12483,8 +12481,8 @@ p.household-plates-note + .household-plates {
        ("2,000", "1:52:30"), as `.stepper-pair--distance` does everywhere. The wider number gets the
        wider share. */
     .stepper-pair.stepper-pair--distance {
-      --pair-size: 28px;
-      --distance-share: 0.42;
+      --pair-size: 23px;
+      --distance-share: 0.44;
     }
 
     .stepper-pair.stepper-pair--distance.has-long {
@@ -12503,9 +12501,15 @@ p.household-plates-note + .household-plates {
       --distance-share: 0.49;
     }
 
-    /* A note under one of the two ("Up to 999,999") leaves them level. */
-    .stepper-pair--distance {
+    /* A note under one of the two ("Up to 999,999", "Numbers only") leaves them level, and wraps
+       inside its own half: it used to widen it and push the other box out of the card. */
+    .stepper-pair {
       align-items: flex-start;
+    }
+
+    .stepper-pair > .stepper-row > .stepper-cap-note {
+      width: 0;
+      min-width: 100%;
     }
 
     .stepper-pair--distance > .stepper-row {
@@ -12520,6 +12524,14 @@ p.household-plates-note + .household-plates {
   @container log-entry (min-width: 326px) {
     .stepper-pair {
       --stepper-btn: 44px;
+    }
+  }
+
+  /* The widest phones have room for "42.2" beside "10:00" at the full size. */
+  @container log-entry (min-width: 350px) {
+    .stepper-pair.stepper-pair--distance:not(.has-long, .has-hours, .has-longest) {
+      --pair-size: 28px;
+      --distance-share: 0.42;
     }
   }
 }
@@ -16255,8 +16267,24 @@ button.history-group-label--program {
   text-wrap: balance;
 }
 
+.player-step-count {
+  max-width: 100%;
+}
+
 .player-step-count > span {
   white-space: nowrap;
+}
+
+.player-step-place {
+  display: inline-flex;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+.player-step-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 @media (max-width: 599px) {
@@ -20778,6 +20806,11 @@ button.player-lane-open:active,
   white-space: pre-line;
 }
 
+/* In the builder it is inside the week's box, in line with the week's name. */
+.program-week .program-week-note {
+  margin: var(--space-3) var(--space-4);
+}
+
 /* Jumped to when another week is opened, on a program's own page and a shared one. */
 .program-weeks {
   scroll-margin-top: var(--sticky-chrome-clearance);
@@ -21242,6 +21275,13 @@ button.program-row {
 .routine-list .exercise-result {
   padding: 0 var(--space-4);
 }
+.program-finished-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
 .program-finished-kicker {
   color: var(--brand-card-highlight);
   font-size: var(--text-sm);

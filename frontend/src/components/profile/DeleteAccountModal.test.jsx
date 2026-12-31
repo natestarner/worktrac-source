@@ -69,7 +69,7 @@ describe('DeleteAccountModal', () => {
 
     await waitFor(() => expect(deleteAccount).toHaveBeenCalledWith('DELETE', 'password123'));
     expect(logout).toHaveBeenCalled();
-    expect(navigateMock).toHaveBeenCalledWith('/login');
+    expect(navigateMock).toHaveBeenCalledWith('/login', { state: { message: 'Your account was deleted.' } });
   });
 
   it('shows an inline error and does not log out or navigate when the request fails', async () => {

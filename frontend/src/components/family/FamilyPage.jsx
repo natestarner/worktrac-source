@@ -302,7 +302,7 @@ function Week({ week, onBack, onForward }) {
       </div>
       <ul className="sr-only">
         {week.rows.map(({ person, days }) => (
-          <li key={person.id}>{spokenWeek(person, days)}</li>
+          <li key={person.id}>{spokenWeek(person, days, thisWeek)}</li>
         ))}
       </ul>
       {week.bands.length > 0 && (
@@ -347,11 +347,13 @@ function runsOf(rows) {
 
 const timesTogether = (n) => (n === 1 ? 'Together once' : n === 2 ? 'Together twice' : `Together ${n} times`);
 
-function spokenWeek(person, days) {
+function spokenWeek(person, days, thisWeek) {
   const trained = days
     .map((day, at) => (day.trained ? `${DAY_NAMES[at]}${day.with.length ? ` with ${namesText(day.with)}` : ''}` : null))
     .filter(Boolean);
-  return trained.length ? `${person.name} trained ${namesText(trained)}.` : `${person.name} hasn’t trained this week.`;
+  return trained.length ? `${person.name} trained ${namesText(trained)}.` : thisWeek
+      ? `${person.name} hasn’t trained this week.`
+      : `${person.name} didn’t train that week.`;
 }
 
 // ── Since they started ────────────────────────────────────────────────────────────────────────

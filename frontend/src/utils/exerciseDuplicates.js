@@ -33,7 +33,7 @@ export function measureLabel(trackingType) {
 // let "bench press" past the client check and then resolve to the existing "Bench Press" on sync --
 // so the picker would show one row for an exercise the person was told they had just created.
 function normalizeName(name) {
-  return (name || '').trim().toLowerCase();
+  return (name || '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
 function trackingTypeOf(exercise) {

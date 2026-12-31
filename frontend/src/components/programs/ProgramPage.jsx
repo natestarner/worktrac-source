@@ -125,8 +125,12 @@ function Program({ program, programs, backTo, goBack, notices }) {
   const finish = doing ? finishText(program, plan) : null;
   const name = (id) => (people ?? []).find((p) => p.id === id)?.name;
   // What was done there can have been another routine: it is pictured by its name, the one thing kept of it.
-  const routineOf = (slot) =>
-    everyRoutine.find(slotName(slot) === slot.workout.name ? (r) => r.id === slot.workout.routineId : (r) => r.name === slotName(slot));
+  // The program's own first: one of the same name on the Routines tab is another routine.
+  const routineOf = (slot) => {
+    if (slotName(slot) === slot.workout.name) return everyRoutine.find((r) => r.id === slot.workout.routineId);
+    const named = everyRoutine.filter((r) => r.name === slotName(slot));
+    return named.find((r) => r.programId === program.id) ?? named[0];
+  };
   const canChange = canWrite && program.editable;
   const choicesFor = (slot) =>
     routineChoices({

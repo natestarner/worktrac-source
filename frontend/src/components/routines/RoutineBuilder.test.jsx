@@ -1196,6 +1196,17 @@ describe('RoutineBuilder: circuits', () => {
     ]);
   });
 
+  it('adds each exercise to the section it was ticked in', async () => {
+    open(list);
+    press('Add exercises');
+    press('Cable Row');
+    press('Cool-down', within(screen.getByRole('group', { name: 'Add to section' })));
+    press('Dumbbell Curl');
+    press('Add 1 to workout, 1 to cool-down');
+    expect(box('Cool-down').getAllByRole('listitem')).toHaveLength(1);
+    expect((await saved()).exercises.slice(-2).map((e) => [e.exerciseId, e.section])).toEqual([[4, 'main'], [3, 'cooldown']]);
+  });
+
   it('keeps the ways into a self-paced workout before its cool-down', () => {
     const [first, second, third] = gym.exercises;
     const loop = { ...gym, circuits: [{ id: 5, name: null, rounds: 3 }] };

@@ -68,6 +68,11 @@ import { addWorkoutsPath, programBuilderFromPath, programBuilderPath, programPat
 const FULL = `A program holds up to ${MAX_PROGRAM_WORKOUTS} routines.`;
 const UNDO_MS = 8000;
 
+// The builder as it was left for a routine's own page: { programId, opened, weekKey }. Only a place on a page, so a
+// reload forgetting it is fine.
+let leftAt = null;
+const weekElementId = (key) => `program-week-${key}`;
+
 // Making or editing a program: a length in weeks, and each week's routines. The routine builder's page
 // (RoutineBuilder.jsx) with weeks for boxes: the same top bar, rows, grips and add screen, and the same promise.
 // Everything on it is the person's DRAFT (programDraft.js, in AppStateContext), so nothing is lost to a refused
@@ -110,14 +115,20 @@ export default function ProgramBuilder() {
     else if (program?.editable) setProgramDraft(draftFromProgram(program));
   }, [route, draft, elsewhere, programDraft, programId, program, setProgramDraft, updateProgramDraft, navigate]);
 
+  // Making or changing a routine is another page. Back from it, the weeks that were open are open again and the one it
+  // was for is in sight.
+  const [cameBack] = useState(() => (draft && leftAt?.programId === programId ? leftAt : null));
   useLayoutEffect(() => {
+    leftAt = null;
     window.scrollTo(0, 0);
+    if (cameBack) document.getElementById(weekElementId(cameBack.weekKey))?.scrollIntoView?.({ block: 'center' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const [errors, setErrors] = useState({}); // { name, workouts }: the sentences
   const nameRef = useRef(null);
   const shortenedRef = useRef(null); // { draft, at }: before the first of several weeks went one after another
-  const [opened, setOpened] = useState(null); // weeks shown in full, by key; null is the first alone
+  const [opened, setOpened] = useState(cameBack?.opened ?? null); // weeks shown in full, by key; null is the first alone
 
   const save = run(
     async (request) => {
@@ -201,9 +212,11 @@ export default function ProgramBuilder() {
           closeAdd();
         }}
         // In place of this screen, so saving it comes back to the program. What was ticked so far joins now.
-        onMakeNew={(picked) =>
-          openBuilder(null, { replace: true, state: { fromProgram: { weekKey: draft.weeks[addingTo].key } } }, () => add(picked))
-        }
+        onMakeNew={(picked) => {
+          const weekKey = draft.weeks[addingTo].key;
+          leftAt = { programId, opened: [...new Set([...openWeeks, weekKey])], weekKey };
+          openBuilder(null, { replace: true, state: { fromProgram: { weekKey } } }, () => add(picked));
+        }}
         onCancel={closeAdd}
       />
     );
@@ -232,7 +245,10 @@ export default function ProgramBuilder() {
         else updateProgramDraft(change);
       }}
       // One of the person's own is changed for this program alone, with its save; the program's own at once.
-      onEditRoutine={(id) => openBuilder(id, { state: { fromProgram: listedIds.has(id) ? { forProgram: true } : {} } })}
+      onEditRoutine={(id, weekKey) => {
+        leftAt = { programId, opened: openWeeks, weekKey };
+        openBuilder(id, { state: { fromProgram: listedIds.has(id) ? { forProgram: true } : {} } });
+      }}
       // Undone from its toast, whatever else has changed since.
       onRemove={(name, remove, putBack) => {
         updateProgramDraft(remove);
@@ -435,6 +451,7 @@ function BuilderPage({ draft, routineById, choicesFor, canEdit, errors, nameRef,
                   </div>
                 )}
                 <WeekBox
+                  id={weekElementId(week.key)}
                   week={week}
                   number={i + 1}
                   names={week.rows.map(nameOf)}
@@ -497,7 +514,7 @@ function BuilderPage({ draft, routineById, choicesFor, canEdit, errors, nameRef,
           onReplace={() => setOpen({ replace: row.key })}
           onWeek={several ? () => setOpen({ move: row.key }) : null}
           onTargets={rowRoutine?.exercises.length > 0 ? () => setOpen({ targets: row.key }) : null}
-          onEdit={rowRoutine && canEdit(rowRoutine) ? () => onEditRoutine(row.routineId) : null}
+          onEdit={rowRoutine && canEdit(rowRoutine) ? () => onEditRoutine(row.routineId, draft.weeks[rowPlace.week].key) : null}
           onDuplicate={() => (several ? setOpen({ copyRow: row.key }) : (close(), onCopy((d) => copyWorkoutInto(d, row.key, [d.weeks[0].key]))))}
           onRemove={() => {
             close();

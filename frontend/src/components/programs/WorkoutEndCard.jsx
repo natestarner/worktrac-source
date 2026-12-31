@@ -30,17 +30,23 @@ export function useProgramAfter(personId, run, stats) {
 // The card a workout ends on, wherever it ended. One of a program's says which and how far along (Nate, 2026-12-30);
 // the one that finishes it shows what the program came to instead.
 export function WorkoutEndCard({ program, arrives, ...card }) {
-  if (program?.finished) return <ProgramFinishedCard result={program} arrives={arrives} />;
+  if (program?.finished) return <ProgramFinishedCard result={program} personName={card.personName} date={card.date} arrives={arrives} />;
   return <WorkoutCard program={program} arrives={arrives} {...card} />;
 }
 
 // Shown where the workout's own card would be (EndWorkoutSheet.jsx), on the same dark ground.
-function ProgramFinishedCard({ result, arrives = false }) {
+function ProgramFinishedCard({ result, personName, date, arrives = false }) {
   const ref = useArrival(buildProgramCard, { slower: FINISH_PACE, on: arrives });
   const time = result.seconds && formatWorkoutDuration(result.seconds * 1000);
   return (
     <div ref={ref} className="brand-card program-finished">
-      <div className="program-finished-kicker">Program finished</div>
+      <div className="program-finished-top">
+        <div className="program-finished-kicker">Program finished</div>
+        <div className="brand-card__who">
+          {personName && <div className="brand-card__name">{personName}</div>}
+          {date}
+        </div>
+      </div>
       <div className="program-finished-name">{result.name}</div>
       <p className="program-finished-facts">
         <strong>{count(result.workouts, 'workout')}</strong> in {count(result.weeks, 'week')}

@@ -44,7 +44,12 @@ const BUILTIN_DATE_FORMATS = new Set([14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46
 
 export async function workbookToCsv(file) {
   const { unzipSync } = await import('fflate');
-  const zip = unzipSync(new Uint8Array(await file.arrayBuffer()));
+  let zip;
+  try {
+    zip = unzipSync(new Uint8Array(await file.arrayBuffer()));
+  } catch {
+    throw new Error('That file is named .xlsx but isn’t an Excel file. Save it as .xlsx or CSV, then choose it again.');
+  }
 
   const sharedStrings = readSharedStrings(zip);
   const dateStyles = readDateStyles(zip);

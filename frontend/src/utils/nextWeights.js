@@ -5,6 +5,7 @@ import { formatSetSpaced, sameTarget } from './formatSet';
 import { formatDateLabel, toLocalDateStr } from './datetime';
 import { isWorkingSet, lbE7 } from './formulas';
 import { withPlan } from './planTargets';
+import { count } from './programWords';
 import { carriedTarget, writtenStep } from './stepAlternatives';
 import { DAY_MS, LONG_BREAK_DAYS, suggestTarget } from './suggestedTarget';
 import { editLine, shownReps, shownWeight } from './timedReview';
@@ -185,7 +186,7 @@ export function takeOffer(run, personId, line, offer) {
 
 // "Try 32.5 lb next time" and, taken, "32.5 lb next time".
 export function offerText({ weight, reps, unit }) {
-  return `${reps == null ? `${weight} ${unit}` : `${reps} reps`} next time`;
+  return `${reps == null ? `${weight} ${unit}` : count(reps, 'rep')} next time`;
 }
 
 // "You did 45 lb × 12 yesterday", or null for an offer that needs no reason: it goes by the sets above it.

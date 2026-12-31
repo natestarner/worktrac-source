@@ -33,8 +33,8 @@ describe('formatDateLabel', () => {
     expect(formatDateLabel(toLocalDateStr(y.toISOString()))).toBe('Yesterday');
   });
 
-  it('labels older dates with month/day', () => {
-    expect(formatDateLabel('2020-01-15')).toBe('Jan 15');
+  it('labels a date of another year with its year', () => {
+    expect(formatDateLabel('2020-01-15')).toBe('Jan 15, 2020');
   });
 });
 

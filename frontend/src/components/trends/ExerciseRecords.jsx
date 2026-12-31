@@ -114,7 +114,9 @@ const distanceBrief = (n) => (n < 100 ? formatDistanceNumber(Math.round(n * 10) 
 
 function totalsFor(progress, records, unit) {
   const time = { label: 'time', value: formatVolume(records.totalHoldSeconds, 'seconds', unit) };
-  const sets = { label: records.totalSets === 1 ? 'set' : 'sets', value: formatWhole(records.totalSets) };
+  // Every set done, a missed lift too, as Trends' own total counts them: the records' count is only those that rank.
+  const setCount = progress.setCount ?? records.totalSets;
+  const sets = { label: setCount === 1 ? 'set' : 'sets', value: formatWhole(setCount) };
   const reps = { label: 'reps', value: formatWhole(records.totalReps) };
   const workouts = { label: progress.workoutCount === 1 ? 'workout' : 'workouts', value: formatWhole(progress.workoutCount) };
   if (progress.totalDistance > 0) return [workouts, { label: progress.distanceUnit, value: distanceBrief(progress.totalDistance) }, time];

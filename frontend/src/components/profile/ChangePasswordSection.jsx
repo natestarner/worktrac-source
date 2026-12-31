@@ -137,7 +137,8 @@ function ChangePasswordModal({ onClose, onChanged, changeOwnPassword }) {
   function onSubmit(e) {
     e.preventDefault();
     if (!canSubmit) {
-      setLocalError('Fill in all three fields, with a new password of at least 8 characters.');
+      // The two under the fields say it themselves, so this is only for what they don't cover.
+      setLocalError(!currentPassword || !newPassword || !confirmPassword ? 'Fill in all three fields.' : null);
       return;
     }
     setLocalError(null);

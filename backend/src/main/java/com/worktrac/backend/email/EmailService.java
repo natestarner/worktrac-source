@@ -724,7 +724,7 @@ public class EmailService {
             case PRO -> new UpgradeCopy("Welcome to Huddle Pro",
                     "Your practice is open. Every client can have their own login, kept private from"
                             + " the others, and you see all of them. Assign a program with the weights"
-                            + " and reps you want hit, keep check-in notes only you can read, and open"
+                            + " and reps you want hit, keep check-in notes only you and your assistants can read, and open"
                             + " the roster to see who has stopped showing up.");
         };
     }

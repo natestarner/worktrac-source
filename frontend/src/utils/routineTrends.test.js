@@ -171,6 +171,11 @@ describe('stopped early', () => {
     expect(stoppedEarly(routine([step(1), step(2), step(1)]), time({ 1: 1, 2: 1 }))).toBe(true);
   });
 
+  it('counts two exercises that offer the same alternative as two', () => {
+    const alt = { alternatives: [{ exerciseId: 9 }] };
+    expect(stoppedEarly(routine([step(1, alt), step(2, alt)]), time({ 1: 3, 2: 1 }))).toBe(false);
+  });
+
   it('is over for the day once one of today’s got there', () => {
     const now = new Date(NOW);
     const yesterday = new Date(NOW - 864e5).toISOString();

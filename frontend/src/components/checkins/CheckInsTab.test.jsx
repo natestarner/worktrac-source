@@ -196,7 +196,7 @@ describe('CheckInsTab', () => {
     listCheckIns.mockResolvedValue([entry({ visibleToPerson: false, note: 'Knee still bothering her' })]);
     renderTab();
 
-    expect(await screen.findByText(/only you/)).toBeInTheDocument();
+    expect(await screen.findByText(/you and your assistants/)).toBeInTheDocument();
   });
 
   // jsdom lays nothing out, so how tall the note is against its six lines is stated here.

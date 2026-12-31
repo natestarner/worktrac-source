@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { setHouseholdPlates } from '../../api/account';
 import { useAuth } from '../../context/AuthContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
@@ -11,7 +11,6 @@ import {
   MAX_PAIRS,
   PLATE_SIZES,
 } from '../../utils/plates';
-import Button from '../shared/Button';
 import IconButton from '../shared/IconButton';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import { IconChevronDown, IconMinus, IconPlus } from '../shared/icons';
@@ -20,9 +19,10 @@ import { IconChevronDown, IconMinus, IconPlus } from '../shared/icons';
 // Shown in App settings and, from an exercise with a bar, inside Customize. Owner only (MANAGE_HOUSEHOLD),
 // so the caller doesn't offer it to anyone else.
 //
-// Changed here and saved together: a home gym's list is six counts, not six settings. Change
-// plates sit closed underneath, with either choice: few people have any, and a gym's set doesn't include them.
-export default function HouseholdPlates({ onSaved }) {
+// Each tap saves at once, as every other setting does: it waited for a Save button, and Back threw the change away
+// unsaid. Taps while one is on its way are sent together after it, so the last one always wins. Change plates sit
+// closed underneath, with either choice: few people have any, and a gym's set doesn't include them.
+export default function HouseholdPlates() {
   const { account, refreshPeople } = useAuth();
   const unit = account?.defaultUnit || 'lb';
   const savedPairs = householdPairs(account, unit);
@@ -30,29 +30,44 @@ export default function HouseholdPlates({ onSaved }) {
   // What they are changing it to: undefined for nothing yet, null for a full gym set.
   const [draft, setDraft] = useState(undefined);
   const [changeDraft, setChangeDraft] = useState(undefined);
-  const [saving, setSaving] = useState(false);
+  const waitingRef = useRef(null); // the list still to send
+  const sendingRef = useRef(false);
+  const ownedRef = useRef(savedPairs);
   const { online, run } = useGatedMutation({ errorMessage: 'Your plates didn’t save. Try again.' });
   const pairs = draft === undefined ? savedPairs : draft;
   const change = changeDraft ?? savedChange;
-  const changed = !same(pairs, savedPairs) || !same(change, savedChange);
-  const locked = !online || saving;
+  const locked = !online;
 
-  async function save() {
-    if (saving) return;
-    setSaving(true);
+  async function send() {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
     try {
-      const owned = Object.fromEntries(Object.entries(change).filter(([, count]) => count > 0));
-      const list = { ...pairs, ...owned };
-      await setHouseholdPlates(unit, Object.keys(list).length ? list : null);
-      await refreshPeople();
+      while (waitingRef.current) {
+        const next = waitingRef.current;
+        waitingRef.current = null;
+        const small = Object.fromEntries(Object.entries(next.change).filter(([, count]) => count > 0));
+        const list = { ...next.pairs, ...small };
+        await setHouseholdPlates(unit, Object.keys(list).length ? list : null);
+        if (!waitingRef.current) await refreshPeople();
+      }
+    } finally {
+      // Saved, or refused and said so: either way what is on screen is what is saved.
+      waitingRef.current = null;
+      sendingRef.current = false;
       setDraft(undefined);
       setChangeDraft(undefined);
-      onSaved?.();
-    } finally {
-      setSaving(false);
     }
   }
-  const guardedSave = run(save, { offlineMessage: 'Changing this needs a connection.' });
+  const guardedSend = run(send, { offlineMessage: 'Changing this needs a connection.' });
+
+  function save(nextPairs, nextChange) {
+    if (nextPairs) ownedRef.current = nextPairs;
+    if (same(nextPairs, pairs) && same(nextChange, change)) return;
+    setDraft(nextPairs);
+    setChangeDraft(nextChange);
+    waitingRef.current = { pairs: nextPairs, change: nextChange };
+    guardedSend();
+  }
 
   return (
     <div className="household-plates">
@@ -62,23 +77,18 @@ export default function HouseholdPlates({ onSaved }) {
         disabled={locked}
         value={pairs ? 'own' : 'gym'}
         // Back to "What we own" brings back what was there, not the starting list.
-        onChange={(next) => setDraft(next === 'gym' ? null : (savedPairs ?? HOME_GYM_PAIRS[unit]))}
+        onChange={(next) => save(next === 'gym' ? null : (ownedRef.current ?? HOME_GYM_PAIRS[unit]), change)}
         options={[
           { value: 'gym', label: 'Full gym set' },
           { value: 'own', label: 'What we own' },
         ]}
       />
       {pairs ? (
-        <PlateRows sizes={PLATE_SIZES[unit]} pairs={pairs} unit={unit} disabled={locked} onChange={setDraft} />
+        <PlateRows sizes={PLATE_SIZES[unit]} pairs={pairs} unit={unit} disabled={locked} onChange={(next) => save(next, change)} />
       ) : (
         <p className="household-plates-note">{FULL_SET[unit]}, as many as it takes.</p>
       )}
-      <ChangePlates unit={unit} pairs={change} disabled={locked} onChange={setChangeDraft} />
-      {changed && (
-        <Button variant="dark" onClick={guardedSave} disabled={!online} fullWidth>
-          Save plates
-        </Button>
-      )}
+      <ChangePlates unit={unit} pairs={change} disabled={locked} onChange={(next) => save(pairs, next)} />
     </div>
   );
 }

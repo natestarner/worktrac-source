@@ -71,7 +71,8 @@ describe('ImportDataModal', () => {
     previewImport.mockRejectedValue(Object.assign(new Error('That file has no Exercise column.'), { status: 400 }));
     renderModal();
     chooseFile();
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('That file has no Exercise column.', expect.anything()));
+    // In the sheet itself: it covers a toast.
+    expect(await screen.findByText('That file has no Exercise column.')).toBeInTheDocument();
   });
 
   it('states which columns are required before any file is chosen', () => {

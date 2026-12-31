@@ -144,11 +144,16 @@ export function valueAxis(values, { fromZero = false, step: least } = {}) {
   return { bottom, top, ticks };
 }
 
+// Done more often than the line shows, it says which ones the line is made of: a pull-up done four times and once with
+// weight on has one point.
+export const onTheLine = (progress) =>
+  progress.workoutCount > 1 ? ({ weight: ' with weight', distance: ' with a distance', time: ' with a time' }[progress.kind] ?? ' to compare') : '';
+
 // What a line in the list says about it: how the headline changed over the period.
 export function headline(progress, unit, style) {
   const [view] = exerciseViews(progress, unit, style);
   const series = progress.points.map(view.plot).filter((n) => n != null);
-  if (series.length < 2) return { series, text: 'One workout so far', note: true };
+  if (series.length < 2) return { series, text: `One workout${onTheLine(progress)} so far`, note: true };
   const change = changeWords(view, series[0], series[series.length - 1]);
   if (!change) return { series, text: 'No change', detail: sayText(view, series[series.length - 1]) };
   const moved = Math.abs(series[series.length - 1] - series[0]);

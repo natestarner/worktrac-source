@@ -118,9 +118,11 @@ export function stoppedEarly(routine, time) {
   const swappedIn = time.entries.filter((e) => !known.has(e.exerciseId)).length;
   const done = steps.filter((step) => setsAt(step) > 0).length + swappedIn;
   const last = steps[steps.length - 1];
-  // The same exercise can come up more than once on the way to the end.
+  // The same exercise can come up more than once on the way to the end. Its own, not the alternatives: two that both
+  // offer Bird Dog are still two exercises, and counting them as one asked for more sets than the routine has.
+  const own = (step) => [step.exerciseId, writtenStep(step).exerciseId];
   const plays = steps
-    .filter((step) => idsAt(step).some((id) => idsAt(last).includes(id)))
+    .filter((step) => own(step).some((id) => own(last).includes(id)))
     .reduce((sum, step) => sum + (isTimedRoutine(routine) ? roundsAt(routine, step) : 1), 0);
   if (setsAt(last) === 0) return done < steps.length;
   return setsAt(last) < plays || done < steps.length / 2;

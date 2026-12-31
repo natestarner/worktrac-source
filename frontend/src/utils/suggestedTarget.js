@@ -1,6 +1,7 @@
 import { isAssistedLoad } from './exerciseLoad';
 import { FIELD_LIMITS } from './fieldLimits';
 import { convertWeight, isWorkingSet, lbE7 } from './formulas';
+import { count } from './programWords';
 import { stepAsDone, stepOptions } from './stepAlternatives';
 import { stepTarget } from './timedSteps';
 
@@ -91,7 +92,7 @@ function reached(set, { weight, reps, unit }) {
 
 // "Try 162.5 lb", or "Try 11 reps" where only the reps go up.
 export function suggestionLabel({ from, to }) {
-  return isMoreWeight({ from, to }) ? `Try ${to.weight} ${to.unit}` : `Try ${to.reps} reps`;
+  return isMoreWeight({ from, to }) ? `Try ${to.weight} ${to.unit}` : `Try ${count(to.reps, 'rep')}`;
 }
 
 // How much it went up, for the tag beside the new target: "+2.5", "+1 rep".

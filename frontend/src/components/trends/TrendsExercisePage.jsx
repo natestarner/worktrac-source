@@ -37,7 +37,7 @@ import MetricTiles from './MetricTiles';
 import PeriodToggle from './PeriodToggle';
 import RepBests from './RepBests';
 import { exerciseTrendHelp } from './chartHelp';
-import { changeWords, exerciseViews, setWeight } from './exerciseChart';
+import { changeWords, exerciseViews, onTheLine, setWeight } from './exerciseChart';
 import { PROGRESS_FROM, TRENDS_PATH, exerciseIdFromParam } from './trendsRoutes';
 import { CHART_PACE, drawLine } from './chartMotion';
 
@@ -184,6 +184,7 @@ function ExercisePage({ personId, exerciseId }) {
           <Card as="section" size="dense" className="activity-card" data-testid="exercise-progress">
             {point ? (
               <ExerciseChart
+                measured={onTheLine(progress)}
                 points={points}
                 at={at}
                 view={view}
@@ -316,13 +317,13 @@ const RECORD_GLYPH = { distance: 'longestDistance', time: 'longestTime' };
 const figureWords = (view, unit) => `${unit ? ` ${unit}` : ''}${view.title === unit ? '' : ` ${view.title}`}`;
 
 // The line with its reading: the workout picked, how it compares with the first in view, its note, and the way to it.
-function ExerciseChart({ points, at, view, views, kind, unit, weeks, onPick, onView, onOpenDates }) {
+function ExerciseChart({ measured, points, at, view, views, kind, unit, weeks, onPick, onView, onOpenDates }) {
   const point = points[at];
   const first = points[0];
   const { value, unit: said } = view.say(point.value);
   const change = at > 0 ? changeWords(view, first.value, point.value) : null;
   let comparison;
-  if (points.length === 1) comparison = 'One workout here so far. Log it again to start the line.';
+  if (points.length === 1) comparison = `One workout${measured} here so far. Log ${measured ? 'one more' : 'it again'} to start the line.`;
   else if (at === 0) comparison = 'The first on the chart.';
   else if (!change) comparison = `Same as ${formatDay(first.date)}`;
   else {

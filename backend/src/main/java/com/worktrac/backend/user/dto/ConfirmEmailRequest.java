@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record ConfirmEmailRequest(
-        @NotBlank @Email String email,
+        @NotBlank @Email(message = "must look like you@example.com") String email,
 
         @NotBlank @Pattern(regexp = "\\d{6}", message = "must be a 6-digit code") String code,
 

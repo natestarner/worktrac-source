@@ -1,4 +1,5 @@
 import { exerciseImageSrc } from '../../utils/exerciseImage';
+import { hideBroken } from '../../utils/missingPicture';
 
 // A blank screen is where an app most needs to look deliberate, and where this one
 // previously did least: centre-aligned --color-faint text (2.07:1, effectively
@@ -16,7 +17,7 @@ export default function EmptyState({ icon: Icon, fan = null, title, body, action
       {fan && (
         <div className="empty-state-fan" aria-hidden="true">
           {fan.map((imageKey) => (
-            <img key={imageKey} src={exerciseImageSrc({ imageKey })} alt="" width={62} height={62} decoding="async" />
+            <img key={imageKey} src={exerciseImageSrc({ imageKey })} alt="" width={62} height={62} decoding="async" onError={hideBroken} />
           ))}
         </div>
       )}

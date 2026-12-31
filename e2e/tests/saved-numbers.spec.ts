@@ -334,7 +334,7 @@ for (const unit of ['lb', 'kg'] as const) {
         }
         owned[size] = i % 4;
       }
-      await page.getByRole('button', { name: 'Save plates' }).click();
+      await page.getByRole('button', { name: 'Done', exact: true }).click();
       await expect(page.getByRole('button', { name: /Household.s plates/ })).toContainText('What we own');
       await page.getByRole('button', { name: 'Done', exact: true }).click();
       await expect(page.getByRole('dialog')).toHaveCount(0);

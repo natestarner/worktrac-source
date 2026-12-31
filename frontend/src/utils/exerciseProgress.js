@@ -97,6 +97,7 @@ export function exerciseProgress(digests, exerciseId, { weeks, zone, now, window
     done,
     // Over everything held here, whatever the period, as its records are.
     workoutCount: workouts.size,
+    setCount: exercise.workingSets,
     longestDistance: exercise.longestDistance,
     bestPace: exercise.bestPace,
     totalDistance: [...workouts.values()]

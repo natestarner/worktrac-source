@@ -185,7 +185,10 @@ export default function SessionSummary({ entries, prFlags, loading, sessionId, p
                 (`getByRole('button', { name: 'Edit' })` etc.) is unaffected. */}
             {canWrite && (
               <div style={{ display: 'flex', gap: 'var(--space-1)', flexShrink: 0 }}>
-                <IconButton onClick={() => onSelectExercise(entry.exerciseId)} label="Edit" aria-describedby={`session-exercise-${entry.exerciseId}`} icon={IconPencil} tone="accent" />
+                {/* A deleted exercise has no page to open; its sets can still be removed. */}
+                {(!catalogById.size || catalogById.has(entry.exerciseId)) && (
+                  <IconButton onClick={() => onSelectExercise(entry.exerciseId)} label="Edit" aria-describedby={`session-exercise-${entry.exerciseId}`} icon={IconPencil} tone="accent" />
+                )}
                 {/* Removing an entry that may have server rows still needs a connection: the deletes
                     themselves are durable now, but enumerating which rows to delete needs a live
                     listSessionSets read (see mayHaveServerRows). An entry that is only offline-logged

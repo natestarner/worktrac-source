@@ -12,6 +12,8 @@ const openConfirm = vi.fn();
 const doneEditingSession = vi.fn();
 const clearVolumePrCelebrated = vi.fn();
 const navigate = vi.fn();
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ account: { plan: 'FREE' } }) }));
+vi.mock('../../hooks/useHistoryWindow', () => ({ useHistoryWindow: () => ({ historyWindow: null }) }));
 vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast, openConfirm }) }));
 vi.mock('../../context/AppStateContext', () => ({
   useAppState: () => ({ doneEditingSession, clearVolumePrCelebrated }),

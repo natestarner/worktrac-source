@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { isOfflineError } from '../api/client';
 import { queryClient } from '../lib/queryClient';
 import { getUnsyncedWriteCount } from './useOutboxCount';
 
@@ -36,6 +37,7 @@ export function useHouseholdSwitch({ onSwitched } = {}) {
   // The household a switch is waiting on, once the person has been told about unsynced work.
   const [pendingSwitch, setPendingSwitch] = useState(null);
   const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState(null); // said beside the button that did nothing
 
   const otherAccounts = (accounts ?? []).filter(
     (h) => String(h.accountId) !== String(account?.id),
@@ -44,14 +46,16 @@ export function useHouseholdSwitch({ onSwitched } = {}) {
   const runSwitch = useCallback(
     async (household) => {
       setPendingSwitch(null);
+      setSwitchError(null);
       setSwitching(true);
       try {
         await switchAccount(household.accountId);
         onSwitched?.();
         navigate('/app/log');
-      } catch {
+      } catch (error) {
         // Nothing was torn down, so the person is still in the household they were in. Trying
         // again is the whole recovery; see the header.
+        setSwitchError(isOfflineError(error) ? 'Switching households needs a connection.' : 'Couldn’t switch households. Try again.');
       } finally {
         setSwitching(false);
       }
@@ -77,11 +81,11 @@ export function useHouseholdSwitch({ onSwitched } = {}) {
 
   const cancelSwitch = useCallback(() => setPendingSwitch(null), []);
 
-  return { otherAccounts, switching, pendingSwitch, requestSwitch, confirmSwitch, cancelSwitch };
+  return { otherAccounts, switching, switchError, pendingSwitch, requestSwitch, confirmSwitch, cancelSwitch };
 }
 
 /** The confirm's sentence, shared so both screens say exactly the same thing. */
 export function unsyncedSwitchMessage(count) {
   const lead = count === 1 ? '1 change hasn’t' : `${count} changes haven’t`;
-  return `${lead} synced yet. They’ll stay saved here and sync when you switch back.`;
+  return `${lead} synced yet. ${count === 1 ? 'It’ll' : 'They’ll'} stay saved here and sync when you switch back.`;
 }

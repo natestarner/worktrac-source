@@ -25,22 +25,22 @@ const program = (id, name, routineIds, mine = null) => ({
   workouts: routineIds.map((routineId, i) => ({ id: id * 10 + i, week: 1, routineId, name: routineId === 1 ? 'Push Day' : 'Leg Day' })),
 });
 
-function Screen() {
+function Screen({ over }) {
   const { confirmDelete, deleteSheet } = useDeleteRoutine({ from: 'routine' });
   const { pathname, state } = useLocation();
   const { loading } = usePrograms(7);
   return (
     <>
-      <button disabled={loading} onClick={() => confirmDelete(push)}>Delete</button>
+      <button disabled={loading} onClick={() => confirmDelete({ ...push, ...over })}>Delete</button>
       <p data-testid="where">{`${pathname} ${state?.from}`}</p>
       {deleteSheet}
     </>
   );
 }
 
-async function tapDelete(held) {
+async function tapDelete(held, over) {
   listPrograms.mockResolvedValue(held);
-  renderWithQuery(<MemoryRouter><Screen /></MemoryRouter>);
+  renderWithQuery(<MemoryRouter><Screen over={over} /></MemoryRouter>);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 }
@@ -91,6 +91,12 @@ it('says the ordinary thing when the connection drops, and nothing about program
   await confirmIt();
   expect(ui.showToast).toHaveBeenCalledWith("Couldn't delete that routine.", { tone: 'error' });
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('says a family routine goes from everybody’s list, and what is kept', async () => {
+  await tapDelete([program(4, 'Leg Month', [2])], { family: true });
+  await waitFor(() => expect(ui.openConfirm).toHaveBeenCalled());
+  expect(ui.openConfirm.mock.calls[0][0]).toMatch(/everyone's list.*Workouts already done are kept/);
 });
 
 it('deletes one that is in no program', async () => {

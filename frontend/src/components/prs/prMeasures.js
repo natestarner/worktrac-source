@@ -5,6 +5,7 @@ import { bestInUnit } from '../../utils/distancePrHint';
 import { formatRestTime } from '../../utils/datetime';
 import { dtoVolumeKind, formatVolume, volumeKindOf } from '../../utils/sessionVolume';
 import { formatWhole } from '../../utils/formatSet';
+import { count } from '../../utils/programWords';
 
 // The PRs board's record picker: the ways one exercise's all-time best can be measured.
 //
@@ -247,11 +248,11 @@ export function formatPrMeasure(entry, measure, row, defaultUnit, distanceStyle)
     }
     if (entry.volumeKind === ASSISTED_KIND) {
       return entry.weightLb === 0
-        ? { value: `${entry.reps} reps`, caption: 'No help' }
+        ? { value: count(entry.reps, 'rep'), caption: 'No help' }
         : { value: `${w(entry.weightLb)} ${defaultUnit}`, caption: `of help × ${entry.reps}` };
     }
     if (entry.weightLb === 0) {
-      return { value: `${entry.reps} reps`, caption: 'Bodyweight' };
+      return { value: count(entry.reps, 'rep'), caption: 'Bodyweight' };
     }
     return {
       value: `${w(entry.value)} ${defaultUnit}`,
@@ -265,7 +266,7 @@ export function formatPrMeasure(entry, measure, row, defaultUnit, distanceStyle)
   // volume record with no detail is unreadable, and unreadable is what let ten junk sets of an
   // empty bar look identical to a genuine heavy day.
   if (key === 'totalReps') {
-    return { value: `${entry.value} reps`, caption: formatPrBreakdown(entry, defaultUnit) ?? 'One workout' };
+    return { value: count(entry.value, 'rep'), caption: formatPrBreakdown(entry, defaultUnit) ?? 'One workout' };
   }
 
   // In the exercise's own unit -- pounds, total reps for an unloaded exercise, total time for a

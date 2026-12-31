@@ -67,6 +67,8 @@ export default function ImportDataModal({ onClose }) {
         const converted = await workbookToCsv(chosen);
         text = converted.csv;
         sheet = converted.sheetName;
+      } else if (chosen.name.toLowerCase().endsWith('.xls')) {
+        throw new Error('That’s an older kind of Excel file. Save it as .xlsx or CSV, then choose it again.');
       } else {
         text = await chosen.text();
       }
@@ -93,6 +95,7 @@ export default function ImportDataModal({ onClose }) {
       offlineMessage: 'You need a connection to import data.',
       errorMessage: "Couldn't read that file.",
       showServerMessage: true, // it says what's wrong with the file, such as a missing column
+      onError: setFileError, // in the sheet, where it stays: a toast is under the dimmed page and goes away
     },
   );
 
@@ -101,6 +104,7 @@ export default function ImportDataModal({ onClose }) {
     setTargetPersonId(nextId);
     setPreview(null);
     setResult(null);
+    setFileError(null);
     if (csv) {
       await previewFor(nextId, csv, file?.name);
     }
@@ -108,6 +112,7 @@ export default function ImportDataModal({ onClose }) {
 
   const handleImport = run(
     async () => {
+      setFileError(null);
       const summary = await commitImport(targetPersonId, csv, file?.name);
       invalidateAfterImport(queryClient, targetPersonId);
       setResult(summary);
@@ -117,6 +122,7 @@ export default function ImportDataModal({ onClose }) {
       // The modal stays open on failure with everything still selected, so this costs a tap.
       errorMessage: "Couldn't import that file.",
       showServerMessage: true,
+      onError: setFileError,
     },
   );
 

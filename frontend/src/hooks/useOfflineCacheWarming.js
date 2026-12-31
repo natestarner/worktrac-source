@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useQueryClient, onlineManager, useIsRestoring } from '@tanstack/react-query';
+import { fetchPicturesAhead } from '../utils/missingPicture';
 import { warmOfflineCache } from '../lib/offlineCacheWarm';
 
 // Keeps other people's/tabs' data warm in the offline cache during a long session, on top of the
@@ -38,6 +39,7 @@ export function useOfflineCacheWarming(people, { selfPersonId = null, activePers
     // off disk rather than off the network, so it's the only one that passes afterRestore -- see
     // warmOfflineCache. The later triggers (online transition, visibility, interval) are looking
     // at a cache this page session already fetched, where the ordinary staleness check is right.
+    fetchPicturesAhead();
     warmOfflineCache(queryClient, people, { afterRestore: true, selfPersonId, activePersonId, programsOn });
 
     const unsubscribeOnline = onlineManager.subscribe((online) => {

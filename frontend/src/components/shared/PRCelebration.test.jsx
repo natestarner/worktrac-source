@@ -195,6 +195,21 @@ describe('PRCelebration', () => {
       expect(dismissCelebration.mock.calls.length).toBeGreaterThanOrEqual(3);
     });
 
+    it('stays when the second tap of a double tap on Log set lands on it', () => {
+      const dismiss = vi.fn();
+      const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+      useUI.mockReturnValue({ celebration: celebrate('Bench Press', [{ type: 'est1rm', label: 'Est. 1RM', valueText: '208 lb', caption: '185 lb × 5' }]), dismissCelebration: dismiss });
+      render(<PRCelebration />);
+      const nice = document.querySelector('[data-dismiss]');
+      now.mockReturnValue(1200);
+      fireEvent.click(nice, { detail: 2 });
+      expect(dismiss).not.toHaveBeenCalled();
+      now.mockReturnValue(1600);
+      fireEvent.click(nice, { detail: 1 });
+      expect(dismiss).toHaveBeenCalledTimes(1);
+      now.mockRestore();
+    });
+
     it('keeps the confetti, the record badge and "New PR!" for a genuine record', () => {
       useUI.mockReturnValue({
         celebration: celebrate('Overhead Press', [{ type: 'est1rm', label: 'Est. 1RM', valueText: '115 lb', caption: '105 lb × 3' }]),

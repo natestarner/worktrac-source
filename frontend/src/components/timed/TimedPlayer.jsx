@@ -302,7 +302,7 @@ function Playing() {
           <StepCount text={metaText(view)} roomForTwo={saysThreeThings(view)} />
         </div>
         <div className="player-top-side player-top-side--end">
-          <IconButton icon={IconMinimize} label="Minimize player" onClick={goBack} size={20} />
+          <IconButton icon={IconMinimize} label="Minimize player" onClick={goBack} disabled={locked} size={20} />
         </div>
       </header>
 
@@ -908,7 +908,11 @@ function StepCount({ text, roomForTwo }) {
   if (parts.length < 3) return <span className={className}>{phrasesKeptWhole(text)}</span>;
   return (
     <span className={className}>
-      {phrasesKeptWhole(parts.slice(0, -1).join(' · '))}
+      {/* A long name ends in dots, so this stays the two lines reserved for it. */}
+      <span className="player-step-place">
+        <span className="player-step-name">{parts[0]}</span>
+        <span>{`\u00a0· ${phrasesKeptWhole(parts.slice(1, -1).join(' · '))}`}</span>
+      </span>
       <span className="player-step-dot"> · </span>
       <span className="player-step-own">{parts[parts.length - 1]}</span>
     </span>

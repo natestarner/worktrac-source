@@ -34,12 +34,12 @@ export function rowOrWeek(args) {
  * One week. `open`: its routines show; a closed one names them, since twelve open weeks are a very long page.
  * `onToggle` is null where it can't close.
  */
-export function WeekBox({ week, number, names, open, canDrag, dropping, onToggle, onEdit, onAdd, children }) {
+export function WeekBox({ id, week, number, names, open, canDrag, dropping, onToggle, onEdit, onAdd, children }) {
   const { setNodeRef } = useDroppable({ id: `week-${week.key}` });
   const title = weekTitle({ number, name: week.name?.trim() });
   const holds = names.length > 0 ? (open ? count(names.length, 'routine') : names.join(', ')) : canDrag ? 'Drag routines here, or add new ones.' : 'No routines yet';
   return (
-    <div ref={setNodeRef} className={`routine-section routine-section--next program-week${dropping ? ' program-week--dropping' : ''}`} role="group" aria-label={`Week ${number}`}>
+    <div ref={setNodeRef} id={id} className={`routine-section routine-section--next program-week${dropping ? ' program-week--dropping' : ''}`} role="group" aria-label={`Week ${number}`}>
       <div className="routine-list">
         <div className="circuit-head circuit-head--once">
           <button type="button" className="circuit-head-text pressable" aria-label={`Edit ${title}, ${holds}`} onClick={onEdit}>

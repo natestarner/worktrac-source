@@ -356,7 +356,9 @@ function deriveBestSessionVolume(history, exerciseId, excludeSessionId, liveSess
     }
   }
   // Nor is there one to show on an assisted machine: more help makes more reps easy.
-  const none = sessionCount < 2 || allSets.some(isAssisted);
+  // And none while no earlier day has any: one set with weight turns a pull-up's measure to weight, every bodyweight day
+  // before it then counts 0, and the first of those was called the best.
+  const none = sessionCount < 2 || !(best > 0) || allSets.some(isAssisted);
   return { bestSessionVolume: best, volumeKind, bestVolumeSession: none ? null : bestSession };
 }
 

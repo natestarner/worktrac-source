@@ -451,15 +451,15 @@ public class AuthService {
         if (!loginRateLimiter.tryConsumePerEmail(email)) {
             log.warn("Login blocked by per-email rate limit (ip {})", ipAddress);
             throw new TooManyRequestsException(
-                    "Too many sign-in attempts -- please try again later, or reset your password.");
+                    "Too many sign-in attempts. Please try again later, or reset your password.");
         }
         if (!loginRateLimiter.tryConsumePerIp(ipAddress)) {
             log.warn("Login blocked by per-IP rate limit from ip {}", ipAddress);
-            throw new TooManyRequestsException("Too many sign-in attempts from this address -- please try again later.");
+            throw new TooManyRequestsException("Too many sign-in attempts from this address. Please try again later.");
         }
         if (!loginRateLimiter.tryConsumeGlobal()) {
             log.warn("Login blocked by global rate limit (ip {})", ipAddress);
-            throw new TooManyRequestsException("We're seeing a lot of sign-in attempts right now -- please try again shortly.");
+            throw new TooManyRequestsException("We're seeing a lot of sign-in attempts right now. Please try again shortly.");
         }
     }
 

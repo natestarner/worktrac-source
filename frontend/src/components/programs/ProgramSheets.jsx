@@ -14,13 +14,14 @@ import { daysMeaning, slotName, slotText, trainingDaysHint, trainingDaysText, we
 // A program's bottom sheets, in the routine menu's own rows (.routine-menu).
 
 // `opens`: it goes to another page.
-export function MenuRow({ label, hint, onClick, disabled, title, danger = false, checked = null, opens = false }) {
+export function MenuRow({ label, hint, onClick, disabled, title, style, danger = false, checked = null, opens = false }) {
   return (
     <button
       type="button"
       className={`routine-menu-item pressable${danger ? ' routine-menu-item--danger' : ''}`}
       onClick={onClick}
       disabled={disabled}
+      style={style}
       aria-current={checked ? 'true' : undefined}
     >
       <span className={checked ? 'program-menu-checked' : opens ? 'program-menu-opens' : undefined}>
@@ -122,7 +123,11 @@ export function ProgramMenuSheet({ program, plan, remindedAt, onDays, onRepeat, 
             <MenuRow label={program.shareCode ? 'Share link' : 'Share'} hint="Anyone with the link can add their own copy." onClick={pick(onShare)} />
           </OfflineDisabledWrap>
         )}
-        {onEdit && <MenuRow label="Edit program" hint="Its weeks, routines and name." onClick={pick(onEdit)} />}
+        {onEdit && (
+          <OfflineDisabledWrap message="Editing a program needs a connection.">
+            <MenuRow label="Edit program" hint="Its weeks, routines and name." onClick={pick(onEdit)} />
+          </OfflineDisabledWrap>
+        )}
         {onCover && canChooseCover() && (
           <OfflineDisabledWrap message="Changing a cover photo needs a connection.">
             <MenuRow label="Cover photo" hint={COVER_HINT} onClick={pick(onCover)} />

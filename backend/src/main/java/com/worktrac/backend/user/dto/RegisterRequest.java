@@ -17,7 +17,7 @@ import jakarta.validation.constraints.Size;
 public record RegisterRequest(
         @Size(max = 200, message = "must be 200 characters or fewer") String accountName,
 
-        @NotBlank @Email @Size(max = 255, message = "must be 255 characters or fewer") String email,
+        @NotBlank @Email(message = "must look like you@example.com") @Size(max = 255, message = "must be 255 characters or fewer") String email,
 
         @NotBlank @Size(min = 8, max = 200, message = "must be between 8 and 200 characters") String password,
 

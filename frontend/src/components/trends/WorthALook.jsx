@@ -2,6 +2,7 @@ import Card from '../shared/Card';
 import { IconChevronRight, IconClock, IconLevel } from '../shared/icons';
 import { formatDay } from '../../utils/dateRange';
 import { windowLabel } from '../shared/historyWindowCopy';
+import { count } from '../../utils/programWords';
 import { setWeight } from './exerciseChart';
 
 // "Worth a look": at most two plain facts nobody would find by scrolling (utils/worthALook.js has the rules). Facts,
@@ -17,7 +18,7 @@ function words(notice, unit, windowStart) {
     };
   }
   const { weightLb, reps, date } = notice.best;
-  const set = weightLb > 0 ? `${setWeight(weightLb, unit)} × ${reps}` : `${reps} reps`;
+  const set = weightLb > 0 ? `${setWeight(weightLb, unit)} × ${reps}` : count(reps, 'rep');
   return {
     title: `${notice.name} has been level for ${weeksText(notice.weeks)}`,
     detail: `${windowStart ? `Best in ${windowLabel(windowStart)}` : 'Your best'}: ${set} on ${formatDay(date)}`,

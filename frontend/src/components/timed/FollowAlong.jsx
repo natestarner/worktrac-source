@@ -36,7 +36,7 @@ export function FollowerControls({ play, view, now }) {
       ) : (
         <>
           <p className="player-follow-text">{followerStatusText(view, starter)}</p>
-          <p className="player-follow-note">{quiet ?? 'Leave anytime. You’ll go to your own review.'}</p>
+          <p className="player-follow-note">{quiet ?? 'Leave anytime. You’ll go to your own last page.'}</p>
         </>
       )}
     </div>

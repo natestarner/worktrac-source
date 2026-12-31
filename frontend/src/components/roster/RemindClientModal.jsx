@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { remindClient } from '../../api/reminders';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
@@ -17,12 +18,14 @@ export default function RemindClientModal({ client, onClose, onSent }) {
   const { showToast } = useUI();
   const { selfPersonId } = useAccountAccess();
   const { run } = useGatedMutation();
+  const [refusal, setRefusal] = useState(null);
 
   // The server signs it with the signed-in login's own person: the owner is the primary person, and an
   // assistant is their own.
   const sender = people?.find((p) => (selfPersonId == null ? p.isPrimary : String(p.id) === String(selfPersonId)));
 
   const handleSend = run(async () => {
+    setRefusal(null);
     await remindClient(client.personId);
     showToast(`Reminder sent to ${client.personName}`);
     onSent(client.personId);
@@ -31,6 +34,7 @@ export default function RemindClientModal({ client, onClose, onSent }) {
     offlineMessage: 'Sending a reminder needs a connection.',
     errorMessage: "Couldn't send that reminder.",
     showServerMessage: true,
+    onError: setRefusal, // in the sheet: a toast is under the dimmed page
   });
 
   return (
@@ -47,9 +51,10 @@ export default function RemindClientModal({ client, onClose, onSent }) {
       <p className="reminder-note">
         It goes to their iPhone if they allow notifications from Huddle, or to their email. You can send one a day.
       </p>
-      <div style={{ display: 'flex', gap: 'var(--space-3)' }}>
-        <Button variant="quiet" onClick={onClose} style={{ flex: 1 }}>Cancel</Button>
-        <Button variant="primary" onClick={handleSend} style={{ flex: 1 }}>Send reminder</Button>
+      {refusal && <p role="alert" className="reminder-note" style={{ color: 'var(--color-danger)' }}>{refusal}</p>}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-3)' }}>
+        <Button variant="quiet" onClick={onClose} style={{ flex: '1 1 auto' }}>Cancel</Button>
+        <Button variant="primary" onClick={handleSend} style={{ flex: '1 1 auto' }}>Send reminder</Button>
       </div>
     </Modal>
   );

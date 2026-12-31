@@ -24,6 +24,7 @@ import { keepRoutinesView, readRoutinesViews } from '../../lib/routinesView';
 import { useGallery } from '../../hooks/useGallery';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import { useExercises } from '../../hooks/useExercises';
+import { hideBroken } from '../../utils/missingPicture';
 import { exerciseImageSrc } from '../../utils/exerciseImage';
 import RoutineCard from './RoutineCard';
 import { useOpenBuilder } from './useOpenBuilder';
@@ -468,7 +469,7 @@ export default function RoutinesTab() {
         <div className="empty-state routines-empty">
           <div className="routines-empty-fan" aria-hidden="true">
             {EMPTY_FAN.map((imageKey) => (
-              <img key={imageKey} src={exerciseImageSrc({ imageKey })} alt="" width={62} height={62} decoding="async" />
+              <img key={imageKey} src={exerciseImageSrc({ imageKey })} alt="" width={62} height={62} decoding="async" onError={hideBroken} />
             ))}
           </div>
           <div className="empty-state-title routines-empty-title">{`No ${noun}s yet.`}</div>

@@ -128,8 +128,10 @@ public class StatsService {
             }
         }
         // A lone earlier session is a baseline, not a record -- no "best" to show beside it. An assisted
-        // machine never has one: more help makes more reps easy.
-        BestVolumeSessionDto bestVolumeSession = volumeByOtherSession.size() < 2 || all.get(0).isAssisted() ? null
+        // machine never has one: more help makes more reps easy. Nor is there one while every earlier session counts 0,
+        // bodyweight pull-ups before the first with weight: the first of them was called the best.
+        BestVolumeSessionDto bestVolumeSession = volumeByOtherSession.size() < 2 || all.get(0).isAssisted()
+                || bestSessionVolume == null || bestSessionVolume.signum() <= 0 ? null
                 : buildBestVolumeSession(all, bestVolumeSessionId);
         BigDecimal legacyBestSessionVolumeLb = loadVolumeByOtherSession.values().stream()
                 .max(BigDecimal::compareTo)

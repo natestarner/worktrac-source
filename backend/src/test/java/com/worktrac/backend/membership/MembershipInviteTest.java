@@ -218,6 +218,25 @@ class MembershipInviteTest extends AbstractIntegrationTest {
                     .containsExactlyInAnyOrderElementsOf(() -> unknownAddress.fieldNames());
         }
 
+        /** Accepted twice, the second link failed as "trouble reaching your data". */
+        @Test
+        void oneAddressIsForOnePersonOfAHousehold() throws Exception {
+            long alexPersonId = json(mockMvc.perform(post("/api/people")
+                    .header("Authorization", bearer(ownerToken))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(Map.of("name", "Alex")))))
+                    .get("id").asLong();
+            String shared = "shared-" + suffix + "@example.com";
+            invite(samPersonId, shared);
+
+            mockMvc.perform(post("/api/account/logins/" + alexPersonId + "/invite")
+                            .header("Authorization", bearer(ownerToken))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("email", shared))))
+                    .andExpect(status().isConflict());
+            assertThat(inviteRepository.findPendingFor(accountId, alexPersonId)).isEmpty();
+        }
+
         /**
          * ⚠️ The invitation is worthless if the email never leaves, and NOTHING ELSE IN THIS SUITE
          * would notice: every other test here reads the invite row (or plants its token) straight
@@ -1149,10 +1168,11 @@ class MembershipInviteTest extends AbstractIntegrationTest {
         // created rather than anything about the invited address.
         @Test
         void saysNothingAboutWhetherThatAddressAlreadyHasAnAccount() throws Exception {
-            String shared = "taken-" + suffix + "@example.com";
-            JsonNode stranger = json(addAndInvite("Dana", shared).andExpect(status().isOk()));
+            String taken = "taken-" + suffix + "@example.com";
+            RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, taken, "Robin");
+            JsonNode stranger = json(addAndInvite("Dana", "new-" + suffix + "@example.com").andExpect(status().isOk()));
 
-            JsonNode second = json(addAndInvite("Kim", shared).andExpect(status().isOk()));
+            JsonNode second = json(addAndInvite("Kim", taken).andExpect(status().isOk()));
 
             assertThat(second.get("status").asText()).isEqualTo(stranger.get("status").asText());
             assertThat(second.get("personId").asLong()).isNotEqualTo(stranger.get("personId").asLong());

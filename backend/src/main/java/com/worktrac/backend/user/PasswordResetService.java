@@ -114,10 +114,10 @@ public class PasswordResetService {
                 .orElseThrow(() -> new UnauthorizedException("Invalid or expired code"));
 
         if (resetCode.getExpiresAt().isBefore(clock.instant())) {
-            throw new ExpiredException("This code has expired -- request a new one");
+            throw new ExpiredException("This code has expired. Request a new one.");
         }
         if (resetCode.getAttemptCount() >= MAX_ATTEMPTS) {
-            throw new LockedException("Too many incorrect attempts -- request a new code");
+            throw new LockedException("Too many incorrect attempts. Request a new code.");
         }
         if (!passwordEncoder.matches(request.code(), resetCode.getCodeHash())) {
             resetCode.incrementAttemptCount();
@@ -166,7 +166,7 @@ public class PasswordResetService {
         }
         if (resetCode.getResendCount() >= MAX_RESENDS_PER_WINDOW
                 && resetCode.getLastSentAt().plus(RESEND_WINDOW).isAfter(now)) {
-            throw new TooManyRequestsException("Too many code requests -- please try again later");
+            throw new TooManyRequestsException("Too many code requests. Please try again later.");
         }
         checkSendAllowed(email, ipAddress);
 
@@ -189,13 +189,13 @@ public class PasswordResetService {
     // also use up somebody else's.
     private void checkSendAllowed(String email, String ipAddress) {
         if (!rateLimiter.tryConsumeGlobal()) {
-            throw new TooManyRequestsException("Too many emails sent recently -- please try again later");
+            throw new TooManyRequestsException("Too many emails sent recently. Please try again later.");
         }
         if (!rateLimiter.tryConsumePerIp(ipAddress)) {
-            throw new TooManyRequestsException("Too many requests from this address -- please try again later");
+            throw new TooManyRequestsException("Too many requests from this address. Please try again later.");
         }
         if (!resetRateLimiter.tryConsumePerEmail(email)) {
-            throw new TooManyRequestsException("Too many reset codes requested for this email -- please try again later");
+            throw new TooManyRequestsException("Too many reset codes requested for this email. Please try again later.");
         }
     }
 

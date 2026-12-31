@@ -94,6 +94,10 @@ export default function PlayingBar() {
       className="session-bar playing-bar"
       role="region"
       aria-label="Routine playing"
+      onClick={(event) => {
+        // Anywhere but its own buttons and the ticks, like a music app's mini player.
+        if (!event.target.closest('button, a, .playing-bar-checks')) play.openPlayer();
+      }}
       {...swipe}
     >
       {showChecks && (

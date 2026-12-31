@@ -305,9 +305,9 @@ export default function EndWorkoutSheet({
       title={title}
       onClose={done ? close : onCancel}
       align={compact ? 'bottom' : 'center'}
-      width={compact ? SHEET_MAX_WIDTH : sideways && done?.toBeat ? SIDEWAYS_WIDTH : DIALOG_WIDTH}
+      width={compact ? SHEET_MAX_WIDTH : sideways && (done ? done.toBeat : card?.tiles) ? SIDEWAYS_WIDTH : DIALOG_WIDTH}
     >
-      <div ref={content} className={done?.toBeat ? 'end-sheet-wide' : undefined}>
+      <div ref={content} className={(done ? done.toBeat : card?.tiles) ? 'end-sheet-wide' : undefined}>
         {routine && !done && (
           <>
             {!finished && (

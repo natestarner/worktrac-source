@@ -176,6 +176,8 @@ async function verifyNewSession(token) {
   return data;
 }
 
+const SIGNED_OUT_MEMBER = 'You were signed out. Ask the person who runs your household if you can’t sign in.';
+
 export function AuthProvider({ children }) {
   const navigate = useNavigate();
   const [state, setState] = useState(EMPTY);
@@ -187,6 +189,8 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      // A member whose login was taken away only ever saw Sign in, with no word why.
+      const wasMember = loadAuthSnapshot()?.membership?.accountRole === 'MEMBER';
       resetQueryCache();
       clearVoiceRoutines();
       clearWatch();
@@ -200,7 +204,7 @@ export function AuthProvider({ children }) {
       // the mutation cache, and the outbox account pointer (outboxPersistence.js) is untouched here
       // too -- previously resetQueryCache's queryClient.clear() silently wiped the outbox anyway.
       setState(SIGNED_OUT);
-      navigate('/login');
+      navigate('/login', wasMember ? { state: { message: SIGNED_OUT_MEMBER } } : undefined);
     });
   }, [navigate]);
 

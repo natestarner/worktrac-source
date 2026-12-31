@@ -541,6 +541,16 @@ describe('mergeLastSessionWithHistory', () => {
 describe('deriveExerciseSummaryFromHistory bestVolumeSession', () => {
   const lift = (weight, reps) => ({ weight, reps, durationSeconds: null, unit: 'lb' });
 
+  it('names none while every earlier one is zero', () => {
+    // One set with weight today turns a pull-up's measure to weight, and each bodyweight day before it counts 0.
+    const history = [
+      session(3, '2026-07-20T00:00:00Z', [entry(SQUAT, [lift(25, 5)])]),
+      session(2, '2026-07-13T00:00:00Z', [entry(SQUAT, [lift(0, 9)])]),
+      session(1, '2026-07-06T00:00:00Z', [entry(SQUAT, [lift(0, 8)])]),
+    ];
+    expect(deriveExerciseSummaryFromHistory(history, SQUAT, 3).bestVolumeSession).toBeNull();
+  });
+
   it('names the earlier session with the biggest total, with its sets, excluding the live one', () => {
     const history = [
       session(4, '2026-07-27T00:00:00Z', [entry(SQUAT, [lift(300, 10)])]), // live -- would win

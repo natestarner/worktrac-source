@@ -473,6 +473,17 @@ class TrendsControllerTest extends AbstractIntegrationTest {
         assertEquals(first, getSummary(today).get("bestVolumeSession").get("sessionId").asLong());
     }
 
+    // One set with weight today turns a pull-up's measure to weight, and each bodyweight day before it totals 0.
+    @Test
+    void noBestVolumeSessionWhileEveryEarlierOneIsZero() throws Exception {
+        logSet(createPastSession("2025-12-29T09:00:00Z"), 0, 9);
+        logSet(createPastSession("2026-01-05T09:00:00Z"), 0, 8);
+        long today = createPastSession("2026-01-05T11:00:00Z");
+        logSet(today, 25, 5);
+
+        assertTrue(getSummary(today).get("bestVolumeSession").isNull());
+    }
+
     // One earlier session is a baseline, not a record: no best-volume session to show beside it,
     // although its total is still the celebration's prior.
     @Test
