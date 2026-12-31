@@ -123,7 +123,7 @@ export default function LogTab() {
     fetchedAfterMount: routinesFetchedAfterMount,
   } = useRoutines(activePersonId);
   const canWriteActive = canWritePerson(activePersonId);
-  const { active: program, programs, loading: programsLoading, isFetching: programsFetching } = usePrograms(activePersonId);
+  const { active: program, programs, loading: programsLoading } = usePrograms(activePersonId);
   // A family routine running on someone else's phone that this person could join: Join above "Start a
   // routine", as on the Routines tab (Duet, 2026-12-18, F4). Asked only where there is a family routine
   // this person has, a program's own included (Duet, 2026-12-31, F04: on nobody's list, so nobody was offered
@@ -1050,7 +1050,6 @@ export default function LogTab() {
               // the picker has no target.
               target={openStep && !isTimedRoutine(activeRoutine) ? targetAt(activeRoutine, routineIndex, openStep, selectedRow) : null}
               targetSetsLogged={progress?.sets[routineIndex]?.logged ?? 0}
-              targetSettled={!routinesFetching && !programsFetching}
               // Not where the week sets the numbers: the plan says what comes next there, and how hard today is.
               weekPlanned={openStep?.weekTarget === true}
               onRaiseTarget={openStep?.id != null && !openStep.weekTarget && canWriteActive && isHeaviestStep(activeRoutine, routineIndex, openStep) ? handleRaiseTarget : null}
