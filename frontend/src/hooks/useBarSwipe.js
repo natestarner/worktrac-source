@@ -7,9 +7,11 @@ const CAPTURE_PX = 8; // moved this far, the bar keeps the pointer (onPointerMov
 // self-paced routine's bar (layout/RoutineBar.jsx). Returns the handlers for the bar's own box.
 export function useBarSwipe({ onUp, onDown }) {
   const swipeFrom = useRef(null);
+  const moved = useRef(false); // since the last press: the click that ends a mouse's swipe isn't a tap on the bar
 
   const onPointerDown = (e) => {
     swipeFrom.current = e.clientY;
+    moved.current = false;
   };
   // Once a finger or the mouse has moved, the bar keeps the pointer, so letting go above it still
   // ends the swipe here (Duet loop 4 round 2: a mouse drag up released off the bar and did nothing).
@@ -18,6 +20,7 @@ export function useBarSwipe({ onUp, onDown }) {
   const onPointerMove = (e) => {
     const from = swipeFrom.current;
     if (from == null || Math.abs(e.clientY - from) < CAPTURE_PX) return;
+    moved.current = true;
     if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onPointerCancel = () => {
@@ -32,5 +35,10 @@ export function useBarSwipe({ onUp, onDown }) {
     else if (dy >= SWIPE_PX) onDown?.();
   };
 
-  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel };
+  const onClickCapture = (e) => {
+    if (moved.current) e.stopPropagation();
+    moved.current = false;
+  };
+
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClickCapture };
 }

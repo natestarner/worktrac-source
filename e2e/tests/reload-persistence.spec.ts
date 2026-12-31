@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { addExerciseToRoutine, endWorkout, pickExercise, prCelebration, tapLogSet, startNewRoutine } from './support/exercises';
+import { addExerciseToRoutine, endWorkout, pickExercise, prCelebration, startNewRoutine, tapCelebrationAway, tapLogSet } from './support/exercises';
 
 function personPill(page, name: string) {
   return page.locator('.person-pill-scroll').getByRole('button', { name: new RegExp(name) });
@@ -63,7 +63,7 @@ test.describe('State survives reload and stays live without a full reload', () =
     await pickExercise(page, 'Barbell Bench Press');
     await tapLogSet(page);
     await expect(prCelebration(page)).toBeVisible();
-    await prCelebration(page).click({ force: true }); // dismiss (scrim click)
+    await tapCelebrationAway(page);
 
     await expect(liveSessionDot(page, 'Alex')).toBeVisible();
     await expect(liveSessionDot(page, 'Sam')).toHaveCount(0);

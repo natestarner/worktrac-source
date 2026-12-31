@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { endWorkout, intoNextWorkout, logSetAt, pickExercise, prCelebration, setStepperPair, tapLogSet } from './support/exercises';
+import { endWorkout, intoNextWorkout, logSetAt, pickExercise, prCelebration, setStepperPair, tapCelebrationAway, tapLogSet } from './support/exercises';
 import { waitForOutboxDrain } from './support/offline';
 import { forEachConnectivityMode } from './support/parity';
 
@@ -39,7 +39,7 @@ forEachConnectivityMode<{ personName: string }>('a PR is celebrated the moment i
     await tapLogSet(page);
     const first = prCelebration(page);
     await expect(first).toBeVisible();
-    await first.click({ force: true });
+    await tapCelebrationAway(page);
     await expect(first).toBeHidden();
     // In a workout of its own: an exercise's first workout is quiet (first-time-celebration.spec.ts). Opening
     // the exercise again is also what makes this deterministic: it refetches exerciseSummary and history
@@ -82,7 +82,7 @@ forEachConnectivityMode<{ personName: string }>('a PR is celebrated the moment i
     await expect(celebration).toBeVisible();
 
     // And every exit works. The button first, since it is the one a thumb finds.
-    await page.getByRole('button', { name: 'Nice' }).click();
+    await tapCelebrationAway(page, { nice: true });
     await expect(celebration).toBeHidden();
   },
 
@@ -113,7 +113,7 @@ forEachConnectivityMode<{ personName: string }>('a session-volume record fires o
     await tapLogSet(page);
     const first = prCelebration(page);
     await expect(first).toBeVisible();
-    await first.click({ force: true });
+    await tapCelebrationAway(page);
     await expect(first).toBeHidden();
     // End it, so the next workout is a new session and its volume starts from zero. The confirm
     // is scoped to the dialog -- the SessionBar's own button carries the same name.
@@ -154,8 +154,7 @@ forEachConnectivityMode<{ personName: string }>('a session-volume record fires o
         // the prior bests were not actually loaded and this spec is measuring nothing.
         await expect(page.getByRole('dialog')).toContainText('Volume');
         fired += 1;
-        await celebration.click({ force: true });
-        await expect(celebration).toBeHidden();
+        await tapCelebrationAway(page);
       }
       await expect(page.getByText(/^Set \d+$/)).toHaveCount(i + 1);
     }
@@ -189,7 +188,7 @@ forEachConnectivityMode<{ personName: string }>('a bodyweight volume record coun
     const first = prCelebration(page);
     await expect(first).toBeVisible();
     await expect(page.getByRole('dialog')).not.toContainText('Volume');
-    await first.click({ force: true });
+    await tapCelebrationAway(page);
     await expect(first).toBeHidden();
     await endWorkout(page);
     await expect(page.getByRole('button', { name: 'End workout' })).toHaveCount(0);
@@ -238,7 +237,7 @@ forEachConnectivityMode<{ personName: string }>('a bodyweight volume record coun
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Volume');
     await expect(dialog).toContainText('12 reps');
-    await page.getByText('New PR!').click({ force: true });
+    await tapCelebrationAway(page);
     await expect(page.getByText('New PR!')).toBeHidden();
   },
 });

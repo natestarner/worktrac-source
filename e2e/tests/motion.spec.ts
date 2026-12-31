@@ -1,6 +1,6 @@
 import { Page, expect, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { dismissPrCelebration, intoNextWorkout, logSetAt, pickExercise, prCelebration, setStepperPair, tapLogSet, workoutBar } from './support/exercises';
+import { dismissPrCelebration, intoNextWorkout, logSetAt, pickExercise, prCelebration, setStepperPair, tapCelebrationAway, tapLogSet, workoutBar } from './support/exercises';
 import { waitForOutboxDrain } from './support/offline';
 import { addPerson } from './support/people';
 import { call, signedIn } from './support/programs';
@@ -36,7 +36,7 @@ test('a new PR moves in, ends as the finished card, and Nice works while it move
   await expect.poll(() => moving(page)).toBe(0);
   await expect(page.locator('.pr-card-front .pr-card-digits')).toHaveText('180.8');
   await expect(page.locator('.pr-fx > *, .confetti-fall > *, .pr-fx-before')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Nice' }).click();
+  await tapCelebrationAway(page, { nice: true });
   await expect(scrim(page)).toHaveCount(0);
 
   // Heavier again: another version, closed while it is still moving.
@@ -44,7 +44,7 @@ test('a new PR moves in, ends as the finished card, and Nice works while it move
   await tapLogSet(page);
   await expect(prCelebration(page)).toBeVisible();
   expect(await scrim(page).getAttribute('data-motion')).not.toBe(first);
-  await page.getByRole('button', { name: 'Nice' }).click();
+  await tapCelebrationAway(page, { nice: true });
   await expect(scrim(page)).toHaveCount(0);
   await expect.poll(() => moving(page)).toBe(0);
 });
@@ -59,7 +59,7 @@ test('with Reduce Motion a PR is the finished card at once, and a workout ends w
   expect(await moving(page)).toBe(0);
   await expect(page.locator('.pr-card-front .pr-card-digits')).toHaveText('180.8');
   await expect(page.locator('.pr-card-still > span').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Nice' }).click();
+  await tapCelebrationAway(page, { nice: true });
 
   await workoutBar(page).getByRole('button', { name: 'End workout' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'End workout' }).click();
@@ -126,7 +126,7 @@ test('a first set ever: the mark comes together, Nice works at once, and nothing
   await expect.poll(() => moving(page)).toBe(0);
   await expect(card.locator('.huddle-dot, .huddle-glow')).toHaveCount(0);
   await expect(card.locator('.celebration-mark svg')).toBeVisible();
-  await card.getByRole('button', { name: 'Nice' }).click();
+  await tapCelebrationAway(page, { nice: true });
   await expect(scrim(page)).toHaveCount(0);
 });
 

@@ -1,6 +1,6 @@
 import { expect, Page, Request, test } from '@playwright/test';
 import { registerHousehold } from './support/auth';
-import { backToPicker, dismissPrCelebration, intoNextWorkout, pickExercise, prCelebration, setStepperPair } from './support/exercises';
+import { backToPicker, dismissPrCelebration, intoNextWorkout, pickExercise, prCelebration, setStepperPair, tapCelebrationAway } from './support/exercises';
 import { API_ONLY } from './support/faults';
 import { forEachConnectivityMode } from './support/parity';
 import { addPerson } from './support/people';
@@ -62,7 +62,7 @@ test.describe('First-time celebration', () => {
     await expect(first).toContainText(BENCH);
     await expect(first).toContainText('Today sets your starting marks. Beat one next time, and you’ll get the confetti.');
     await expect(first).not.toContainText('Est. 1RM'); // a starting mark claims no record
-    await first.getByRole('button', { name: 'Nice' }).click();
+    await tapCelebrationAway(page, { nice: true });
     await expect(first).toBeHidden();
 
     // The same workout: beating it is said in the line above Log set, with no card.
@@ -96,7 +96,7 @@ test.describe('First-time celebration', () => {
     const first = page.getByRole('dialog', { name: 'Sam’s first set in Huddle!' });
     await expect(first).toBeVisible();
     await expect(first).toContainText('Today sets Sam’s starting marks.');
-    await first.click({ force: true }); // a tap anywhere dismisses, as on every celebration
+    await tapCelebrationAway(page); // a tap anywhere dismisses, as on every celebration
     await expect(first).toBeHidden();
   });
 
@@ -159,7 +159,7 @@ forEachConnectivityMode<void>('a first set gets a card, and beating it is kept a
     await expect(card).toBeVisible();
     await expect(card).toContainText(BENCH);
     await expect(card).toContainText('135 lb × 8');
-    await card.getByRole('button', { name: 'Nice' }).click();
+    await tapCelebrationAway(page, { nice: true });
     await expect(card).toBeHidden();
 
     await logAt(page, 155, 6);

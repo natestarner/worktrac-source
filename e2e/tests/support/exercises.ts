@@ -342,11 +342,19 @@ export function prCelebration(page: Page) {
 //
 // Either card: "New PR!" or "Your first set in Huddle!" (prCelebration above).
 export async function dismissPrCelebration(page: Page) {
+  if (await prCelebration(page).isVisible()) await tapCelebrationAway(page);
+}
+
+// It takes no tap in its first half second, so a double tap on Log set doesn't close it unseen: tap again until
+// it has gone, as a person would. `nice`: by its button.
+export async function tapCelebrationAway(page: Page, { nice = false }: { nice?: boolean } = {}) {
   const celebration = prCelebration(page);
-  if (await celebration.isVisible()) {
-    await celebration.click({ force: true });
-    await expect(celebration).toBeHidden();
-  }
+  const target = nice ? celebration.getByRole('button', { name: 'Nice' }) : celebration;
+  await expect(celebration).toBeVisible();
+  await expect(async () => {
+    if (await celebration.isVisible()) await target.click({ force: !nice });
+    await expect(celebration).toBeHidden({ timeout: 400 });
+  }).toPass();
 }
 
 // Ends the active person's workout through the bar and its "End this workout?" sheet, then closes
@@ -475,10 +483,7 @@ export async function logHoldAt(page: Page, seconds: number, { expectPr = false 
   await page.getByRole('button', { name: /^(Log set|Add set to)/ }).click();
 
   if (expectPr) {
-    const celebration = prCelebration(page);
-    await expect(celebration).toBeVisible();
-    await celebration.click({ force: true });
-    await expect(celebration).toBeHidden();
+    await tapCelebrationAway(page);
   }
 
   await expect(setRows).toHaveCount(rowsBefore + 1);
