@@ -389,6 +389,9 @@ the tour and the account menu. `lib/sheetHistory.js` does it, under the router (
 - A replace from inside a sheet (`useKeepPlace`) can't reach the page's own entry, which is under the step. It is kept
   (in sessionStorage once the page is left) and written when that entry is landed on.
 - Closing a sheet with the X pops the step, which the browser answers a moment later. A navigation made in between waits.
+- **That step back is asked for once, however long the answer takes.** It was asked for again after a second, and a slow
+  phone answered both: the second one left the page (Nate, 2026-12-31, thrown out of a new routine while building a
+  program). If the browser never answers, the step stays, and costs one Back that does nothing.
 - Rejected: catching Back and going forward again, with no step. It can't work on the first page of a tab, where Back
   leaves Huddle, and Safari's swipe would show the wrong page.
 - Known and left: after a sheet is closed with the X, the browser's Forward is lit, and does nothing.
