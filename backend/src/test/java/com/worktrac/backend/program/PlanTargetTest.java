@@ -189,6 +189,9 @@ class PlanTargetTest extends AbstractIntegrationTest {
         JsonNode upper = send(nateToken, HttpMethod.POST, routines(nate), routine(false, step(bench, 135, 8, 0, 3), step(row, null, 10, 0, 3)));
         long stepId = upper.get("exercises").get(0).get("id").asLong();
         JsonNode made = send(nateToken, HttpMethod.POST, programs(nate), weeks(workout(null, 1, id(upper)), workout(null, 2, id(upper), at(stepId, 95, 6, 8, 2))));
+        // The program's own copy from here on.
+        upper = own(made);
+        stepId = upper.get("exercises").get(0).get("id").asLong();
         JsonNode link = send(nateToken, HttpMethod.POST, programs(nate) + "/" + id(made) + "/share", null);
         JsonNode page = send(null, HttpMethod.GET, "/api/shared-programs/" + link.get("code").asText(), null);
         assertThat(plans(page.get("routines").get(0))).containsExactly("3: 8", "3: 10");
@@ -230,6 +233,7 @@ class PlanTargetTest extends AbstractIntegrationTest {
     void routineInProgram() throws Exception {
         JsonNode upper = send(nateToken, HttpMethod.POST, routines(nate), routine(false, step(bench, 135, 8, 0, 3), step(row, null, 10, 0, 3)));
         JsonNode made = send(nateToken, HttpMethod.POST, programs(nate), weeks(workout(null, 1, id(upper))));
+        upper = own(made);
         JsonNode link = send(nateToken, HttpMethod.POST, programs(nate) + "/" + id(made) + "/share", null);
         JsonNode copy = send(franToken, HttpMethod.POST, "/api/shared-programs/" + link.get("code").asText() + "/add", Map.of("personId", fran)).get("program");
 
@@ -241,6 +245,16 @@ class PlanTargetTest extends AbstractIntegrationTest {
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
+
+    /** The program's own copy of the routine its first workout is. */
+    private JsonNode own(JsonNode program) throws Exception {
+        for (JsonNode routine : send(nateToken, HttpMethod.GET, routines(nate) + "?programs=true", null)) {
+            if (routine.get("id").equals(program.get("workouts").get(0).get("routineId"))) {
+                return routine;
+            }
+        }
+        throw new AssertionError("The program has no copy.");
+    }
 
     private JsonNode sams() throws Exception {
         return mine(nateToken, sam);
@@ -351,9 +365,6 @@ class PlanTargetTest extends AbstractIntegrationTest {
     private JsonNode household(String email, String name) throws Exception {
         JsonNode registered = RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, email, name);
         testSupport("/api/auth/test/billing-plan", "email", email, "plan", "PLUS");
-        for (String feature : List.of("programs", "family_routines")) {
-            testSupport("/api/auth/test/early-access", "email", email, "feature", feature, "enabled", "true");
-        }
         return registered;
     }
 

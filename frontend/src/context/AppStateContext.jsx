@@ -135,6 +135,7 @@ const PERSON_DEFAULTS = {
   // How this person's Routines list is ordered: 'own' (their own order, the default), 'recent' or
   // 'name' (utils/routineCard.js#ROUTINE_SORTS). Per person, on this device only (Duet, loop 1).
   routineSort: 'own',
+  programSort: 'doing', // the same for their programs (utils/programCard.js#PROGRAM_SORTS)
   // Which record the PRs board is showing -- the same five measures the Trends exercise chart
   // plots. Per person for the same reason as prsSort above, and separate from
   // trendsExerciseMetric on purpose: the two screens answer different questions ("what is my
@@ -405,6 +406,8 @@ export function reducer(state, action) {
       return updateActive(state, { prsSort: action.sort });
     case 'SET_ROUTINE_SORT':
       return updateActive(state, { routineSort: action.sort });
+    case 'SET_PROGRAM_SORT':
+      return updateActive(state, { programSort: action.sort });
     case 'SET_PRS_MEASURE':
       return updateActive(state, { prsMeasure: action.measure });
     case 'SET_BODY_FIGURE':
@@ -736,8 +739,11 @@ export function reducer(state, action) {
     }
     case 'CLEAR_ROUTINE_DRAFT':
       return updateActive(state, { routineDraft: null });
-    case 'SET_PROGRAM_DRAFT':
-      return updateActive(state, { programDraft: action.draft ?? null });
+    case 'SET_PROGRAM_DRAFT': {
+      // Changes to a routine for that program have nowhere to go without it (routineDraft.js#heldEdit).
+      const unfinished = !action.draft && activeSlice(state)?.routineDraft?.forProgram === true;
+      return updateActive(state, { programDraft: action.draft ?? null, ...(unfinished ? { routineDraft: null } : {}) });
+    }
     case 'UPDATE_PROGRAM_DRAFT': {
       const current = activeSlice(state)?.programDraft;
       if (!isUsableProgramDraft(current)) return state;
@@ -893,6 +899,7 @@ export function AppStateProvider({ children }) {
       setTrendsExerciseMetric: (metric) => dispatch({ type: 'SET_TRENDS_EXERCISE_METRIC', metric }),
       setPrsSort: (sort) => dispatch({ type: 'SET_PRS_SORT', sort }),
       setRoutineSort: (sort) => dispatch({ type: 'SET_ROUTINE_SORT', sort }),
+      setProgramSort: (sort) => dispatch({ type: 'SET_PROGRAM_SORT', sort }),
       setPrsMeasure: (measure) => dispatch({ type: 'SET_PRS_MEASURE', measure }),
       setBodyFigure: (figure) => dispatch({ type: 'SET_BODY_FIGURE', figure }),
       recordHasLogged: () => dispatch({ type: 'RECORD_HAS_LOGGED' }),

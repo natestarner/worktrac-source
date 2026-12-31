@@ -17,7 +17,9 @@ import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Entity
 @Table(name = "routine_exercises")
@@ -244,5 +246,18 @@ public class RoutineExercise {
 
     public void setSourceStepId(Long sourceStepId) {
         this.sourceStepId = sourceStepId;
+    }
+
+    /** Each of {@code source}'s steps, by id, as the step at the same place in its copy, where that is still the same exercise. */
+    static Map<Long, Long> stepsByPlace(Routine source, Routine copy) {
+        Map<Long, Long> steps = new HashMap<>();
+        for (int i = 0; i < Math.min(source.getExercises().size(), copy.getExercises().size()); i++) {
+            RoutineExercise from = source.getExercises().get(i);
+            RoutineExercise to = copy.getExercises().get(i);
+            if (from.getExercise().getId().equals(to.getExercise().getId())) {
+                steps.put(from.getId(), to.getId());
+            }
+        }
+        return steps;
     }
 }

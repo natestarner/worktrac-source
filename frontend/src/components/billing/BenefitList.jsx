@@ -30,13 +30,14 @@ function BenefitCheck() {
   );
 }
 
-export default function BenefitList({ benefits = PLUS_BENEFITS, style }) {
+// `first` is the benefit somebody came for (PlusLock's `feature`): it leads the list, in bold.
+export default function BenefitList({ benefits = PLUS_BENEFITS, style, first }) {
   return (
     <ul style={{ ...benefitListStyle, ...style }}>
-      {benefits.map((benefit) => (
+      {[...benefits].sort((a, b) => (b.id === first) - (a.id === first)).map((benefit) => (
         <li key={benefit.id} style={benefitItemStyle}>
           <BenefitCheck />
-          <span>{benefit.label}</span>
+          <span style={benefit.id === first ? { fontWeight: 700 } : undefined}>{benefit.label}</span>
         </li>
       ))}
     </ul>

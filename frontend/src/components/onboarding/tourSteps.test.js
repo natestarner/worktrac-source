@@ -16,8 +16,8 @@ const REAL_APP_ROUTES = [
 ];
 
 describe('TOUR_STEPS', () => {
-  it('has exactly nine steps', () => {
-    expect(TOUR_STEPS).toHaveLength(9);
+  it('has exactly eight steps', () => {
+    expect(TOUR_STEPS).toHaveLength(8);
   });
 
   it('gives every step a unique id, in a stable order', () => {
@@ -29,9 +29,8 @@ describe('TOUR_STEPS', () => {
       'exercise-search',
       'add-exercise',
       'set-entry',
-      'log-set',
       'customize-exercise',
-      'new-routine',
+      'routines',
       'account-menu',
     ]);
   });
@@ -52,20 +51,24 @@ describe('TOUR_STEPS', () => {
     }
   });
 
-  // The tour opens a weighted exercise for a brand-new person, where the weight is blank and Log set
-  // reads a disabled "Enter a weight" (#602). Steps 5-6 therefore carry a sample draft, so the
-  // spotlit button is a working "Log set" and step 6 may describe it as one (TestFlight 1.4,
-  // 2026-11-25; #613 had only changed the copy). Copy and sample have to stay true together.
-  it('puts a sample weight in on the steps that spotlight the steppers and Log set', () => {
+  // The tour opens a weighted exercise for a brand-new person, where the weight is blank over a disabled "Enter a
+  // weight" (TestFlight 1.4, 2026-11-25), so the steppers' step carries a sample draft.
+  it('puts a sample weight in on the step that spotlights the steppers', () => {
     const steps = Object.fromEntries(TOUR_STEPS.map((s) => [s.id, s]));
     expect(steps['set-entry'].screen.sampleDraft).toBe(true);
-    expect(steps['log-set'].screen.sampleDraft).toBe(true);
     expect(steps['customize-exercise'].screen.sampleDraft).toBeUndefined();
-    expect(steps['set-entry'].body).toMatch(/enter the weight/i);
-    expect(steps['log-set'].body).toMatch(/^This button starts the workout/);
+    expect(steps['set-entry'].body).toMatch(/enter your weight and reps, then tap Log set/i);
   });
 
-  // Mirrors chartHelp.test.js's mutual-non-containment check: "Step N of 9" is rendered beside the
+  // Nate, 2026-12-30: no step of its own for Log set, "because it is so obvious", and the routines step is about ready-made
+  // programs and routines, and making your own.
+  it('gives Log set no step of its own, and sends them to Explore for programs and routines', () => {
+    expect(TOUR_STEPS.map((s) => s.anchor)).not.toContain('log-set');
+    const { body } = TOUR_STEPS.find((s) => s.id === 'routines');
+    expect(body).toMatch(/explore programs and routines.*build your own/i);
+  });
+
+  // Mirrors chartHelp.test.js's mutual-non-containment check: "Step N of 8" is rendered beside the
   // title, so two titles that overlap as substrings would make a Playwright getByText/getByRole
   // selector for one step ambiguous with another.
   it('keeps every title mutually non-containing', () => {
@@ -77,10 +80,10 @@ describe('TOUR_STEPS', () => {
     }
   });
 
-  // Steps 5-7 (set-entry, log-set, customize-exercise) are the only ones that need an exercise
+  // Steps 5-6 (set-entry, customize-exercise) are the only ones that need an exercise
   // open on screen; every other step arranges the picker.
-  it('declares exercise: "open" for steps 5-7 only', () => {
-    const openIds = new Set(['set-entry', 'log-set', 'customize-exercise']);
+  it('declares exercise: "open" for steps 5-6 only', () => {
+    const openIds = new Set(['set-entry', 'customize-exercise']);
     for (const step of TOUR_STEPS) {
       expect(step.screen.exercise).toBe(openIds.has(step.id) ? 'open' : 'none');
     }

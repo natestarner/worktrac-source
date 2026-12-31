@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { addMemberLogin, loginAs, registerHousehold, setEarlyAccess } from './support/auth';
 import { addExercisesToRoutine, routineBuilder, startNewRoutine } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
+import { closeNumbers, finishPage, finishRoutine, numbersPage, openNumbers } from './support/timed';
 
 // Following a family routine on your own phone (phase 6). Nate starts a timed family routine for
 // himself and Sam; Sam, signed in to his own login on another device, taps Join on the routine and
@@ -121,9 +122,8 @@ forEachConnectivityMode<State>('a routine followed on your own phone carries on,
     await expect(player(page).getByRole('heading', { name: PRESS })).toBeVisible();
     await player(page).getByRole('button', { name: 'Leave', exact: true }).click();
     await page.getByRole('dialog', { name: `Leave ${NAME}?` }).getByRole('button', { name: 'Leave', exact: true }).click();
-    const review = page.getByRole('region', { name: 'Routine review' });
-    await expect(review.getByText(/^You left Nate’s routine/)).toBeVisible();
-    await review.getByRole('button', { name: 'Back to the routine' }).click();
+    await expect(finishPage(page).getByText(/^You left Nate’s routine/)).toBeVisible();
+    await finishPage(page).getByRole('button', { name: 'Back to the routine' }).click();
     await expect(page).toHaveURL(/\/app\/play$/);
     await expect(player(page).getByRole('heading', { name: PRESS })).toBeVisible({ timeout: 15000 });
     await expect(player(page).getByText('Waiting for Nate to tap Done', { exact: true })).toBeVisible();
@@ -157,12 +157,13 @@ forEachConnectivityMode<State>('a routine followed on your own phone carries on,
 
   // Mode-independent: this IS the parity claim.
   async assert(page) {
-    const review = page.getByRole('region', { name: 'Routine review' });
-    // Sam's own review, with the bench he did while following (never Skipped), and only Sam in it.
+    await openNumbers(page);
+    const review = numbersPage(page);
+    // Sam's own numbers, with the bench he did while following (never Skipped), and only Sam in it.
     await expect(review.getByRole('button', { name: new RegExp(`^${BENCH}, (?!Skipped)`) })).toBeVisible();
     await expect(review.getByText(/on their own phone/)).toHaveCount(0);
-    await review.getByRole('button', { name: 'Save', exact: true }).click();
-    await page.getByRole('dialog', { name: `End ${NAME}?` }).getByRole('button', { name: 'End routine & workout' }).click();
+    await closeNumbers(page);
+    await finishRoutine(page);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Routine to review' })).toHaveCount(0);
   },

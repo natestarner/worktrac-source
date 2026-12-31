@@ -54,6 +54,8 @@ vi.mock('../../context/AppStateContext', async (importOriginal) => {
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 vi.mock('../../hooks/useRoutines', () => ({ useRoutines: vi.fn() }));
+vi.mock('../../hooks/usePrograms', () => ({ refreshProgramLists: vi.fn(), usePrograms: () => ({ programs: mockPrograms }) }));
+let mockPrograms = [];
 vi.mock('../../hooks/useExercises', () => ({ useExercises: vi.fn() }));
 vi.mock('../../hooks/usePersonExercises', () => ({ usePersonExercises: vi.fn() }));
 vi.mock('../../hooks/useTags', () => ({ useTags: () => ({ tags: householdTags }) }));

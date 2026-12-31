@@ -8,8 +8,9 @@ import SectionLabel from '../shared/SectionLabel';
 import { IconCheck, IconChevronRight, IconPlay } from '../shared/icons';
 import { TICK_PACE, tickOff } from './tickMotion';
 
-// One week of a program open, its workouts (SlotRow) as `children`, and the others one tap away. `aside`: what is
-// left of it, for somebody doing it. `between`: what comes after that week and before the others.
+// One week of a program open, its workouts (SlotRow) as `children`, then the whole program to open another from, with
+// the open one marked: a list of "Other weeks" had a gap where it was (Nate, 2026-12-30). `aside`: what is left of the
+// open week, for somebody doing it. `between`: what comes after it and before the list.
 export default function ProgramWeeks({ plan, week, onWeek, aside, between = null, children }) {
   return (
     <>
@@ -23,16 +24,22 @@ export default function ProgramWeeks({ plan, week, onWeek, aside, between = null
 
       {plan.weeks.length > 1 && (
         <>
-          <SectionLabel className="program-week-head">Other weeks</SectionLabel>
+          <SectionLabel className="program-week-head">All {plan.weeks.length} weeks</SectionLabel>
           <Card className="program-list">
-            {plan.weeks.filter((w) => w !== week).map((w) => (
-              <button key={w.number} type="button" className="program-row pressable" onClick={() => onWeek(w.number)}>
+            {plan.weeks.map((w) => (
+              <button
+                key={w.number}
+                type="button"
+                className="program-row pressable"
+                aria-current={w === week ? 'true' : undefined}
+                onClick={() => onWeek(w.number)}
+              >
                 {isWeekDone(w) && <StateMark state={DONE} />}
                 <span className="program-row-text">
                   <span className="program-row-name">Week {w.number}</span>
                   <span className="program-row-sub">{weekLine(w)}</span>
                 </span>
-                <IconChevronRight size={18} />
+                {w === week ? <span className="program-row-open-now">Showing</span> : <IconChevronRight size={18} />}
               </button>
             ))}
           </Card>

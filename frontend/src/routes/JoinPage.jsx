@@ -11,6 +11,7 @@ import { FIELD_LIMITS } from '../utils/fieldLimits';
 import PasswordInput from '../components/shared/PasswordInput';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
 import AuthScene from '../components/auth/AuthScene';
+import AuthWayOut from '../components/auth/AuthWayOut';
 
 /**
  * Where an invite link lands.
@@ -46,6 +47,9 @@ export default function JoinPage() {
   const [passwordError, setPasswordError] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Huddle couldn't be reached to check the link, so asking again is the way on.
+  const [unreachable, setUnreachable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // What the invitation wants: null while loading, or { mode, accountName, personName, email }.
   const [invitation, setInvitation] = useState(null);
   // Set only when accepting left this credential in two or more households. Holds the five-minute
@@ -76,6 +80,7 @@ export default function JoinPage() {
       })
       .catch((err) => {
         if (cancelled) return;
+        setUnreachable(isOfflineError(err));
         // ⚠️ A link we could not CHECK is not a link we know to be bad. Saying "no longer valid"
         // for a cold start or a dead connection tells somebody holding a perfectly good invitation
         // to go ask for another one -- and lower's measured ~35s cold start against a 45s bound
@@ -85,7 +90,7 @@ export default function JoinPage() {
           : (err.message || 'That invitation link is no longer valid. Ask for a new one.'));
       });
     return () => { cancelled = true; };
-  }, [inviteId, token, linkIsIncomplete, previewInvite]);
+  }, [inviteId, token, linkIsIncomplete, previewInvite, attempt]);
 
   async function submit(withPassword) {
     setError('');
@@ -179,13 +184,29 @@ export default function JoinPage() {
         {linkIsIncomplete ? (
           // Missing halves of the link is not a server refusal, so it never reaches the API. Says
           // what to do rather than what is wrong with the URL.
-          <div role="alert" style={errorBannerStyle}>
-            This link is missing part of its address. Open the full link from your invitation email.
-          </div>
+          <>
+            <div role="alert" style={errorBannerStyle}>
+              This link is missing part of its address. Open the full link from your invitation email.
+            </div>
+            <AuthWayOut />
+          </>
         ) : !invitation ? (
-          // Nothing to ask until we know which question this is. The error above stands on its own
-          // when the check itself failed.
-          !error && (
+          // Nothing to ask until we know which question this is. When the check itself failed, the error
+          // above says so and this is the way on: ask again if Huddle couldn't be reached, else leave.
+          unreachable ? (
+            <button
+              type="button"
+              onClick={() => {
+                setUnreachable(false);
+                setAttempt((n) => n + 1);
+              }}
+              className="btn btn-primary btn-lg btn-full pressable"
+            >
+              Try again
+            </button>
+          ) : error ? (
+            <AuthWayOut />
+          ) : (
             <div style={{ display: 'flex', justifyContent: 'center', padding: 'var(--space-6)' }}>
               <Spinner />
             </div>

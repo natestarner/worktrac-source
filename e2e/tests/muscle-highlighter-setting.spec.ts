@@ -80,7 +80,7 @@ test('the owner turns the muscle highlighter on from the note, and the bodies ap
   await expect(highlighter).toHaveAttribute('aria-checked', 'true');
 
   // Back to Trends: the bodies are drawn.
-  await page.getByRole('button', { name: '← App settings' }).click();
+  await page.getByRole('button', { name: '← Back' }).click();
   await expect(page).toHaveURL(/\/app\/trends/);
   await expect(card.getByRole('img', { name: 'Front of the body, shaded by sets per muscle' })).toBeVisible();
   await expect(card.getByTestId('muscle-map-off')).toHaveCount(0);

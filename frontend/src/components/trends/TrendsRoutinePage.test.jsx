@@ -111,18 +111,17 @@ describe('a routine’s page on Trends', () => {
     expect(open(() => fireEvent.click(screen.getByRole('button', { name: 'Open this routine' })))).toEqual({ pathname: '/app/routines/3', state: { from: 'progress' } });
   });
 
-  it('changes to another routine from its name, staying under the tab it was opened from', () => {
+  // As on an exercise's page (Nate, 2026-12-30). Back is the way to another, to the tab it was opened from.
+  it('its name is only a name, with others to be had or not', () => {
     renderPage({ path: '/app/routines/3/report' });
     expect(screen.getByRole('button', { name: '← Routines' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Choose a routine' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose a routine' })).getByRole('button', { name: /^Legs/ }));
-    expect(whereabouts().pathname).toBe('/app/routines/5/report');
-    expect(screen.getByRole('heading', { name: 'Legs' })).toBeInTheDocument();
+    const name = screen.getByRole('heading', { name: 'Push Day' });
+    expect(name).not.toHaveClass('sr-only');
+    expect(name.closest('.exercise-head').querySelector('button')).toBeNull();
   });
 
-  it('is only a name when there is no other to change to', () => {
+  it('done once, says so', () => {
     renderPage({ log: { 1: LOG[1] }, runs: { 1: [push()] } });
-    expect(screen.queryByRole('button', { name: 'Choose a routine' })).not.toBeInTheDocument();
     expect(times().getByTestId('routine-count')).toHaveTextContent('1 time');
     expect(times().getByText('Do it again to see what changes')).toBeInTheDocument();
     expect(screen.queryByTestId('routine-each-time')).not.toBeInTheDocument();

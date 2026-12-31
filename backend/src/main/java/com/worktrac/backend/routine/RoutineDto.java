@@ -69,6 +69,7 @@ import java.util.List;
  * {@code canAddCover}: this login is a creator and may put one on it.
  *
  * <p>{@code programId} (V217): the program this routine lives inside, or null for one on the Routines list.
+ * {@code listedRoutineId}: on a program's own copy, the routine on the Routines list it was made from.
  */
 public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercises,
                          String assignedByName, Instant assignedAt,
@@ -79,7 +80,7 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                          boolean canShare, String shareCode, String sourceName,
                          String sourceShareCode, boolean updateAvailable,
                          List<String> tags, boolean suggestedTagOff, List<CircuitDto> circuits, Long programId,
-                         CoverDto cover, boolean canAddCover) {
+                         CoverDto cover, boolean canAddCover, Long listedRoutineId) {
 
     /**
      * @param steps          the steps, each carrying this person's targets ({@code RoutineExerciseDto.from})
@@ -125,6 +126,7 @@ public record RoutineDto(Long id, String name, List<RoutineExerciseDto> exercise
                 RoutineCircuits.of(routine).toDtos(),
                 routine.getProgramId(),
                 cover,
-                canAddCover);
+                canAddCover,
+                routine.isProgramsCopy() ? routine.getSourceRoutineId() : null);
     }
 }

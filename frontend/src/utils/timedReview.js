@@ -167,6 +167,11 @@ export function lineTakesReps(line) {
   return !lineNeeds(line) && line.rounds.some(needsReps);
 }
 
+// Whether somebody's own count is in it: the finish then stops asking as if nothing were (TimedFinish.jsx).
+export function repsLogged(line) {
+  return line.rounds.some((row) => !row.timed && row.ticked && row.reps > 0);
+}
+
 // "reps", "weight", or "weight and reps": what a line still wants, for its spoken label.
 export function askText(rows) {
   const reps = rows.some(needsReps);

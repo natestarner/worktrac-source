@@ -95,8 +95,10 @@ IS a new record (`beatsPrior`); top weight and trend dots stay strict `>`.
 - **The streak ignores the range**: every week trained, one rule for Trends, the roster and the
   end-of-workout line. On Free it may reach the window's edge: `streakMayBeLonger`, "13+ weeks".
 - Records say what they cover: "last 90 days" on Free, "All-time" on a paid plan.
+- **Free has 4 weeks and 90 days, no 12 weeks** (Nate, 2026-12-30). Read the pick through `useTrendsRange`, never
+  `trendsRangeWeeks`: its stored 12 means 90 days there.
 - **All starts at the first workout.** The period before is compared only when all of it is here (never on
-  All, nor Free's 12 weeks), and only its same days. Less is said plainly: never red, never a warning.
+  All, nor Free's 90 days), and only its same days. Less is said plainly: never red, never a warning.
 - The calendar (182 days), records and "Worth a look" ignore the range. **No `weeks` on the records endpoint or key.**
 - **`hasAnyHistory` is read BEFORE the Free clamp.** Three empty states: never trained, nothing in this
   range, nothing in range with more behind the window (`HistoryWindowNotice`).
@@ -106,8 +108,12 @@ IS a new record (`beatsPrior`); top weight and trend dots stay strict `>`.
   2026-12-26): only from three rep counts up.
 - **"Worth a look" states facts, never advice**, has no new bests, and goes away by itself. Its limits are in
   `worthALook.js`.
+- **Done is not charted**: only-warm-ups, or no reps or weight saved, has no point and no PRs row. An exercise's
+  page still names it, lists its workouts (`done`) and never says "Not done".
 - An exercise's progress is a PAGE (`trendsExercisePath`), never a sheet. Leaving Trends for a detail goes
-  through `useKeepPlace`, so Back returns to the same place and the same bar.
+  through `useKeepPlace`, so Back returns to the same place, the same bar and the sheet it was picked from (`useSheetPlace`).
+- **An exercise's or a routine's page has no way to another one** (Nate, 2026-12-30): its name is only a name, and no
+  "Next exercise". Back to the list is the way.
 - **An exercise on PRs or History opens that page straight away, never a menu**, and Back brings the list back as it
   was: the same search and the same place.
 

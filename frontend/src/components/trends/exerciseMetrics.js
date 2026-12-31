@@ -52,17 +52,20 @@ export const EXERCISE_METRICS = {
     title: 'est. 1RM',
     sortLabel: 'Best est. 1RM',
     pr: { scope: 'set', celebrates: true, badgeLabel: 'Est. 1RM' },
+    // The first thing its "?" says, on PRs and on an exercise's page (Nate, 2026-12-30): the name stays "Est. 1RM",
+    // so somebody who has never heard of one is told what it is before anything else.
+    about:
+      'Your 1RM (one-rep max) is the most weight you could lift once. Huddle estimates it from your best set ' +
+      'with the widely used Epley formula: 300\u00a0lb\u00a0×\u00a08 comes out at about 380\u00a0lb.',
     dotMeaning:
-      'Each dot is that workout’s best single set, scored by estimated 1RM: one number that ' +
-      'combines the weight and the reps, counting at most 12 reps. A bodyweight exercise has no ' +
-      'weight to estimate from, so it shows your rep count instead. An assisted machine shows the ' +
-      'help it gave you, and less is better.',
+      'Each dot is that workout’s best set, as an estimated 1RM. Only the first 12 reps of a set count, so a very ' +
+      'long light set can’t beat a heavy one. A bodyweight exercise shows your reps instead, and an assisted ' +
+      'machine the help it gave you, where less is better.',
+    // A new line is a new paragraph in the sheet; the handbook's table runs them together.
     recordMeaning:
-      'Your best single set ever, scored by estimated 1RM: one number that combines the weight ' +
-      'and the reps. Only the first 12 reps of a set count towards it, so a very long light set ' +
-      'cannot outrank a heavy one. A bodyweight exercise has no weight to estimate from, so the ' +
-      'row shows your rep count, until you add weight. A Time exercise has no estimate either, so the row shows its longest ' +
-      'time, or its longest distance if you log one. On an assisted machine the record is the least help.',
+      'Only the first 12 reps of a set count, so a very long light set can’t beat a heavy one.\n' +
+      'Some exercises have no weight to estimate from. A bodyweight exercise shows your most reps, a Time ' +
+      'exercise your longest time or distance, and an assisted machine the least help.',
   },
   heaviest: {
     label: 'Top weight',

@@ -4,6 +4,7 @@ import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercis
 import { forEachConnectivityMode } from './support/parity';
 import { addPerson } from './support/people';
 import { closePersonSheet, openPersonSheet, openProfile } from './support/peopleList';
+import { leaveAccountPages } from './support/accountPages';
 
 // The person pills (Duet loop 4): each person's circle is their own color, the selected pill is
 // raised, and another person's open workout and rest show on their pill while someone else holds the
@@ -34,8 +35,9 @@ forEachConnectivityMode<void>('the person pills show who is selected, and the ot
     await openProfile(page);
     const sheet = await openPersonSheet(page, 'Sam');
     await sheet.getByRole('button', { name: 'Plum', exact: true }).click();
-    await expect(avatar(page, 'Sam')).toHaveCSS('background-color', PLUM);
     await closePersonSheet(sheet);
+    await leaveAccountPages(page);
+    await expect(avatar(page, 'Sam')).toHaveCSS('background-color', PLUM);
     await page.getByLabel('Sections').getByRole('link', { name: 'Log' }).click();
     await pill(page, 'Nate').click();
     await expect(pill(page, 'Nate')).toHaveAttribute('aria-pressed', 'true');

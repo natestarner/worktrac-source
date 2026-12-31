@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { forEachConnectivityMode } from './support/parity';
-import { call, endFirstWorkout, finishRoutine, householdWithProgram, programOnLog, SeededProgram } from './support/programs';
+import { call, endToTheLog, finishRoutine, householdWithProgram, programOnLog, SeededProgram } from './support/programs';
 import { openTrends } from './support/trends';
 
 // Doing a program (docs/architecture/programs.md): what's next, what counts, and how it ends are worked out on the
@@ -35,8 +35,9 @@ forEachConnectivityMode<SeededProgram>('the last workout of a program finishes i
       timesAround: 2,
     });
     const ask = await doNext(page, 'Zorp Strong', 'Push Day', 45);
-    await expect(ask.locator('.brand-card')).not.toContainText('Program finished');
-    await endFirstWorkout(page);
+    // Which program, and how far along with this one done.
+    await expect(ask.locator('.brand-card')).toContainText(/Zorp Strong\s*1 of 2 done/);
+    await endToTheLog(page);
     await expect(programOnLog(page, 'Zorp Strong')).toContainText('1 of 2 done');
     // On the device, so what it came to can be worked out without a signal.
     await openTab(page, 'History', /\/app\/history$/);
@@ -54,7 +55,7 @@ forEachConnectivityMode<SeededProgram>('the last workout of a program finishes i
     await expect(card).toContainText('Program finished');
     await expect(card).toContainText('2 workouts in 1 week');
     await expect(card.getByRole('listitem')).toHaveText(/Barbell Bench Press45 .*50 lb/);
-    await ask.getByRole('button', { name: 'End workout' }).click();
+    await endToTheLog(page);
   },
 
   assert: async (page) => {
@@ -86,7 +87,7 @@ forEachConnectivityMode<SeededProgram>('the next workout counts from the Routine
   act: async (page) => {
     await page.getByRole('button', { name: 'Start Push Day' }).click();
     await finishRoutine(page);
-    await endFirstWorkout(page);
+    await endToTheLog(page);
   },
 
   assert: async (page) => {
@@ -113,7 +114,7 @@ forEachConnectivityMode<SeededProgram>('skipping, undoing and repeating a week, 
 
   navigate: async (page) => {
     await openTab(page, 'Routines', /\/app\/routines$/);
-    await page.getByRole('button', { name: 'Zorp Strong' }).click();
+    await page.getByRole('button', { name: 'Zorp Strong', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Zorp Strong' })).toBeVisible();
   },
 
@@ -158,9 +159,9 @@ forEachConnectivityMode<SeededProgram>('a program shows in History and Trends, i
       timesAround: 3,
     });
     await doNext(page, 'Zorp Strong', 'Push Day', 45);
-    await endFirstWorkout(page);
-    const ask = await doNext(page, 'Zorp Strong', 'Push Day', 50);
-    await ask.getByRole('button', { name: 'End workout' }).click();
+    await endToTheLog(page);
+    await doNext(page, 'Zorp Strong', 'Push Day', 50);
+    await endToTheLog(page);
     // Both on the device before any mode cuts the network.
     await openTab(page, 'History', /\/app\/history$/);
     await expect(page.locator('.history-group-label--program')).toHaveCount(2, { timeout: 15000 });
@@ -194,6 +195,9 @@ forEachConnectivityMode<SeededProgram>('a program shows in History and Trends, i
     await sheet.getByRole('button', { name: 'Open in History' }).click();
     await expect(page.locator('.history-group-label--program').last()).toContainText('Week 1');
     await page.getByRole('button', { name: '← Back to Zorp Strong' }).click();
+    // Still on the week it was opened from: one step back to the page, the next one out of it.
+    await expect(page.locator('.program-row-open')).toHaveText(['Push Day']);
+    await page.getByRole('button', { name: '← Week 3' }).click();
     await page.getByRole('button', { name: '← Trends' }).click();
     await expect(row).toBeVisible();
   },

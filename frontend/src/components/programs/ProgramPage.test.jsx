@@ -93,6 +93,8 @@ it('starts one from a chosen week for the people picked, naming what each is doi
   fireEvent.click(await screen.findByRole('button', { name: 'Start program' }));
   const sheet = () => within(screen.getByRole('dialog'));
   await waitFor(() => expect(sheet().getAllByText(/^Doing Other Plan now/)).toHaveLength(2));
+  // The words a routine's start asks with.
+  expect(sheet().getByText('Who’s doing this?')).toBeInTheDocument();
   fireEvent.click(sheet().getByRole('checkbox', { name: 'Sam' }));
   fireEvent.click(sheet().getByRole('button', { name: /^Start at/ }));
   fireEvent.click(sheet().getByRole('button', { name: /^Week 2/ }));
@@ -155,6 +157,24 @@ it('offers changing it only to whoever may', async () => {
   fireEvent.click(screen.getByRole('button', { name: /^More/ }));
   expect(screen.getByRole('button', { name: /^Start over/ })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^(Edit|Delete) program/ })).toBeNull();
+});
+
+// Nate, 2026-12-30, "Ok fix them": where a routine's own page has them.
+it('has Edit and Share on the page, under way or not, for whoever may', async () => {
+  const mine = { editable: true, canShare: true };
+  const { unmount } = open([program(mine)]);
+  expect(await screen.findByRole('button', { name: 'Share' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  unmount();
+  const again = open([program({ ...mine, mine: null, shareCode: 'abc' })]);
+  expect(await screen.findByRole('button', { name: 'Share link' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Start program' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  expect(screen.getByTestId('whereabouts')).toHaveTextContent('/app/routines/program/3/edit');
+  again.unmount();
+  open([program({ mine: null })]);
+  await screen.findByRole('button', { name: 'Start program' });
+  expect(screen.queryByRole('button', { name: /^(Edit|Share)/ })).toBeNull();
 });
 
 // Nate, 2026-12-29, version A: "Since week 1", three exercises and the rest on a tap.

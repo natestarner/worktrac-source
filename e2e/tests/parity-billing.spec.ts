@@ -1,6 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { registerHousehold, setBillingPlan } from './support/auth';
 import { goHardOffline } from './support/offline';
+import { leaveAccountPages } from './support/accountPages';
 import { forEachConnectivityMode } from './support/parity';
 
 // The account dropdown is reached by scoping to .account-menu rather than matching the account
@@ -60,7 +61,9 @@ forEachConnectivityMode<{ email: string }>('a Plus household reads as Plus', {
     // The upgrade offer must never appear for a household that already pays -- including when the
     // subscription request cannot complete, which is exactly what three of these four modes do.
     await expect(page.getByRole('button', { name: 'Upgrade to Plus' })).toHaveCount(0);
-    // exact:true -- "Plus" is a substring of "Profile" in the same header. A phone has no badge.
+    // Plan & billing is a full page with no header, so the badge is read after Back. exact:true: "Plus" is a
+    // substring of "Profile" in the same header. A phone has no badge.
+    await leaveAccountPages(page);
     if (!isPhone(page)) await expect(page.getByText('Plus', { exact: true }).first()).toBeVisible();
   },
 });

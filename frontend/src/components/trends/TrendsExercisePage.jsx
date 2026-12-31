@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
@@ -6,13 +6,13 @@ import { useArrival } from '../../hooks/useArrival';
 import { useCatalogById } from '../../hooks/useCatalogById';
 import { useExerciseProgress } from '../../hooks/useExerciseProgress';
 import { useGoBack } from '../../hooks/useGoBack';
-import { useHistoryWindow } from '../../hooks/useHistoryWindow';
+import { useTrendsRange } from '../../hooks/useTrendsRange';
 import { useKeepPlace, useOpensAtTop } from '../../hooks/useListScroll';
 import { resolveExerciseId } from '../../lib/exerciseIdMap';
 import { formatDay } from '../../utils/dateRange';
 import { formatDateLabel, formatRestTime } from '../../utils/datetime';
 import { formatDistance, hasDistance } from '../../utils/distance';
-import { distanceMeasure } from '../../utils/formulas';
+import { distanceMeasure, isWorkingSet } from '../../utils/formulas';
 import { exerciseMuscles, muscleName } from '../../utils/muscles';
 import { ALL_WEEKS } from '../../utils/trendsPeriod';
 import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
@@ -23,7 +23,6 @@ import Button from '../shared/Button';
 import Card from '../shared/Card';
 import ChartHelp from '../shared/ChartHelp';
 import EmptyState from '../shared/EmptyState';
-import ExerciseSelect from '../shared/ExerciseSelect';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import PrBadge from '../shared/PrBadge';
@@ -39,12 +38,15 @@ import PeriodToggle from './PeriodToggle';
 import RepBests from './RepBests';
 import { exerciseTrendHelp } from './chartHelp';
 import { changeWords, exerciseViews, setWeight } from './exerciseChart';
-import { PROGRESS_FROM, TRENDS_PATH, exerciseIdFromParam, trendsExercisePath } from './trendsRoutes';
+import { PROGRESS_FROM, TRENDS_PATH, exerciseIdFromParam } from './trendsRoutes';
 import { CHART_PACE, drawLine } from './chartMotion';
 
 // One exercise over time: a page of Trends. Opened from the list there, a muscle, "Worth a look", or a PRs or History
 // row. Everything on it is read off the History this device holds (useExerciseProgress), so it works
 // with no signal once History is here.
+//
+// The name is only a name, and there is no way from here to another exercise (Nate, 2026-12-30: the arrow beside it was
+// "really confusing"). Every screen that opens this page has a list, and Back returns to its place in it.
 export default function TrendsExercisePage() {
   const { activePersonId } = useAppState();
   const { exerciseId } = useParams();
@@ -79,7 +81,8 @@ function workoutParts({ sets, ...point }, kind, unit) {
 }
 
 function ExercisePage({ personId, exerciseId }) {
-  const { trendsRangeWeeks: weeks, setTrendsRange, trendsExerciseMetric, setTrendsExerciseMetric } = useAppState();
+  const { weeks, setTrendsRange, windowStart } = useTrendsRange(personId);
+  const { trendsExerciseMetric, setTrendsExerciseMetric } = useAppState();
   const { account } = useAuth();
   const unit = account?.defaultUnit || 'lb';
   const navigate = useNavigate();
@@ -88,10 +91,8 @@ function ExercisePage({ personId, exerciseId }) {
   const goBack = useGoBack(TRENDS_PATH);
   const keepPlace = useKeepPlace();
   const catalogById = useCatalogById();
-  const { historyWindow } = useHistoryWindow(personId);
-  const windowStart = historyWindow?.windowStart ?? null;
   const freePeriod = windowStart ? windowHeading(windowStart).toLowerCase() : null;
-  const { progress, recent, records, repBests, all, next, style, loading, unavailable, isFetching, updatedAt } = useExerciseProgress(
+  const { progress, charted, recent, records, repBests, style, loading, unavailable, isFetching, updatedAt } = useExerciseProgress(
     personId,
     exerciseId,
     weeks,
@@ -101,11 +102,6 @@ function ExercisePage({ personId, exerciseId }) {
   const [showingAbout, setShowingAbout] = useState(false);
 
   useOpensAtTop(progress != null);
-
-  const choices = useMemo(
-    () => all.map((row) => ({ ...catalogById.get(row.exerciseId), id: row.exerciseId, name: row.exerciseName })),
-    [all, catalogById],
-  );
 
   const back = (
     <BackLink onClick={from ? goBack : () => navigate(TRENDS_PATH, { replace: true })}>&larr; {from ?? 'Trends'}</BackLink>
@@ -149,8 +145,10 @@ function ExercisePage({ personId, exerciseId }) {
   const found = points.findIndex((p) => p.sessionId === picked);
   const at = found < 0 ? points.length - 1 : found;
   const point = points[at];
+  // With nothing on the line, the latest workout of it in the range all the same, if it was done.
+  const uncharted = point ? null : progress.done[progress.done.length - 1];
+  const rangeWords = weeks === ALL_WEEKS ? '5 years' : `${weeks} weeks`;
 
-  const openExercise = (nextId) => navigate(trendsExercisePath(nextId), { replace: true, state: location.state?.from ? { from: location.state.from } : null });
   function openHistory(state) {
     keepPlace({ pickedWorkout: picked });
     // From Log, History is still a look on the way back to it: a past workout being edited stays open there.
@@ -170,8 +168,7 @@ function ExercisePage({ personId, exerciseId }) {
         <div className={`exercise-head${name.length > 34 ? ' is-long' : ''}`}>
           <ExerciseThumb exercise={exercise ?? { id: exerciseId, name }} large />
           <div className="exercise-head-text">
-            <h2 className="sr-only">{name}</h2>
-            <ExerciseSelect exercises={choices} value={exerciseId} onChange={openExercise} />
+            <h2>{name}</h2>
             {worked.length > 0 && <p>{worked.join(', ')}</p>}
           </div>
         </div>
@@ -200,9 +197,18 @@ function ExercisePage({ personId, exerciseId }) {
               />
             ) : (
               <div className="trends-none">
-                <h2>Not done in the last {weeks === ALL_WEEKS ? '5 years' : `${weeks} weeks`}</h2>
-                <p>The last time was {formatDay(progress.lastWorkout)}.</p>
-                {weeks !== ALL_WEEKS && (
+                {uncharted ? (
+                  <>
+                    <h2>Nothing to chart {charted ? `in the last ${rangeWords}` : 'yet'}</h2>
+                    <p>{whyNotCharted(uncharted)}</p>
+                  </>
+                ) : (
+                  <>
+                    <h2>Not done in the last {rangeWords}</h2>
+                    <p>The last time was {formatDay(progress.lastWorkout)}.</p>
+                  </>
+                )}
+                {weeks !== ALL_WEEKS && (charted || !uncharted) && (
                   <Button variant="secondary" onClick={() => setTrendsRange(ALL_WEEKS)}>
                     {windowStart ? `See ${windowLabel(windowStart)}` : 'See everything'}
                   </Button>
@@ -242,16 +248,6 @@ function ExercisePage({ personId, exerciseId }) {
                 <IconChevronRight size={16} />
               </button>
             </Card>
-            {next && (
-              <button type="button" className="card trends-next pressable pressable-subtle" onClick={() => openExercise(next.exerciseId)}>
-                <ExerciseThumb exercise={catalogById.get(next.exerciseId) ?? { id: next.exerciseId, name: next.name }} />
-                <span className="trends-row-text">
-                  <span className="trends-card-title">Next exercise</span>{' '}
-                  <span className="trends-row-name">{next.name}</span>
-                </span>
-                <IconChevronRight size={18} />
-              </button>
-            )}
           </div>
         </div>
       </div>
@@ -303,6 +299,15 @@ function RecentWorkouts({ workouts, count, kind, style, period, onOpenDates, onO
       )}
     </Card>
   );
+}
+
+// Why a workout that was done has no place on the chart, by what its sets are missing.
+function whyNotCharted({ date, sets }) {
+  const working = sets.filter(isWorkingSet);
+  const day = formatDay(date);
+  if (working.length === 0) return `Last done ${day}, as a warm-up. Warm-ups aren’t charted.`;
+  const missing = working.some((s) => s.weightNotRecorded) ? 'weight' : 'reps';
+  return `Last done ${day}, with no ${missing} saved. Add ${missing === 'reps' ? 'them' : 'it'} to see progress here.`;
 }
 
 const RECORD_GLYPH = { distance: 'longestDistance', time: 'longestTime' };

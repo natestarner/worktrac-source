@@ -16,6 +16,10 @@ public final class SharedByName {
         if (personName == null || personName.isBlank()) {
             return "Someone";
         }
+        // Huddle's logo stands beside this name, so nobody else goes by it (TypeLine.jsx).
+        if (personName.trim().equalsIgnoreCase("Huddle")) {
+            return "Someone";
+        }
         String[] words = personName.trim().split("\\s+");
         String first = words[0];
         String label = first;

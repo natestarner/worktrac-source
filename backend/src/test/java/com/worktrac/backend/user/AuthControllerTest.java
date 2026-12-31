@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -220,6 +221,29 @@ class AuthControllerTest extends AbstractIntegrationTest {
 
         // Refusing it left the sign-up as it was: the form it belongs to still goes through.
         confirmSignUp(email, second).andExpect(status().isOk());
+    }
+
+    // The pill they filled in while signing up is the pill in the app (Nate, 2026-12-30).
+    @Test
+    void theColorPickedWhileSigningUpIsTheirs() throws Exception {
+        assertThat(colorAfterSigningUpWith("teal")).isEqualTo("teal");
+        assertThat(colorAfterSigningUpWith("not-a-color")).isEqualTo("terracotta");
+    }
+
+    private String colorAfterSigningUpWith(String color) throws Exception {
+        String email = uniqueEmail("color");
+        String key = startSignUp(email, "password123");
+        String confirmed = mockMvc.perform(post("/api/auth/confirm-email")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", email, "code", testCodeCache.get(email), "signUpKey", key, "color", color))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String people = mockMvc.perform(get("/api/people")
+                        .header("Authorization", "Bearer " + objectMapper.readTree(confirmed).get("token").asText()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(people).get(0).get("color").asText();
     }
 
     @Test

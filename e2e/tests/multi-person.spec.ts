@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { endWorkout, pickExercise, prCelebration, tapLogSet, logSetButton, searchTrigger, workoutBar } from './support/exercises';
+import { leaveAccountPages } from './support/accountPages';
 
 // The header's account-holder dropdown trigger shows the primary person's name too, so
 // an unscoped getByRole('button', { name: /Name/ }) can match both it and that person's
@@ -101,6 +102,7 @@ test.describe('Multi-person switching', () => {
     await expect(page).toHaveURL(/\/app\/trends/);
 
     // Log out and back in as the same household -- this IS a fresh login, not a reload.
+    await leaveAccountPages(page);
     await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);
@@ -164,6 +166,7 @@ test.describe('Multi-person switching', () => {
     await page.reload();
     await expect(page).toHaveURL(/\/app\/trends/);
 
+    await leaveAccountPages(page);
     await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);

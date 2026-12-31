@@ -44,7 +44,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class CreatorSharingTest extends AbstractIntegrationTest {
 
-    private static final String TEST_KEY = "local-dev-only-e2e-test-key-do-not-use-elsewhere";
     private static final String FLOW = "Zorp Landmine Flow";
     private static final String WALL = "Zorp Wall Drive";
     private static final String SLED = "Zorp Sled";
@@ -170,6 +169,8 @@ class CreatorSharingTest extends AbstractIntegrationTest {
         put(fran, person(fran) + "/routines/" + id(mine) + "/targets",
                 Map.of("targets", List.of(Map.of("stepId", stepId(mine, 0), "targetWeight", 65, "targetReps", 9, "targetUnit", "lb"))));
 
+        // The program's own copy is the one its link shows.
+        JsonNode strength = routineIn(riley, program, 0);
         // Another note, no alternative, a new own exercise in the circuit, which has another name and one more round. And the
         // exercises themselves: another picture, muscle, video and name for one, a first video for the other.
         put(riley, "/api/exercises/" + flow + "/picture", Map.of("imageKey", "landmine-press"));
@@ -263,8 +264,12 @@ class CreatorSharingTest extends AbstractIntegrationTest {
     }
 
     private JsonNode copyRoutine(JsonNode copy, int workout) throws Exception {
+        return routineIn(fran, copy, workout);
+    }
+
+    private JsonNode routineIn(Login who, JsonNode copy, int workout) throws Exception {
         long wanted = copy.get("workouts").get(workout).get("routineId").asLong();
-        return StreamSupport.stream(get(fran, person(fran) + "/routines?programs=true").spliterator(), false)
+        return StreamSupport.stream(get(who, person(who) + "/routines?programs=true").spliterator(), false)
                 .filter(r -> id(r) == wanted).findFirst().orElseThrow();
     }
 
@@ -329,9 +334,6 @@ class CreatorSharingTest extends AbstractIntegrationTest {
     private Login login(String name) throws Exception {
         String email = "creator-" + name.toLowerCase() + "-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
         JsonNode registered = RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, email, name);
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/auth/test/early-access")
-                .header("X-E2E-Test-Key", TEST_KEY).param("email", email).param("feature", "programs").param("enabled", "true"))
-                .andExpect(status().isNoContent());
         return new Login(registered.get("token").asText(), id(registered.get("person")));
     }
 

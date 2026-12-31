@@ -1274,13 +1274,24 @@ const SCREENS_KEY = 'worktrac-query-cache';
 // The saved screens belong to the login that saved them, and open for no other. Stamped as they are handed over,
 // not as they are written: that can be a second later (throttleTime). No stamp: a build up to 2.5 wrote it.
 const currentLogin = () => JSON.stringify(getOutboxScope());
+// What is read back counts as nothing fetched. TanStack saves each query's count of answers with it, and a screen
+// already up while the copy is read back would take that count for an answer of its own: `isFetchedAfterMount`, which
+// a routine is ended on (LogTab) and Routines opens on Explore on, was true for a copy the server had never seen.
+export function asNothingFetched(screens) {
+  const queries = screens.clientState?.queries?.map((query) => ({
+    ...query,
+    state: { ...query.state, dataUpdateCount: 0, errorUpdateCount: 0 },
+  }));
+  return queries ? { ...screens, clientState: { ...screens.clientState, queries } } : screens;
+}
+
 const screensPersister = createAsyncStoragePersister({
   storage: idbStorage,
   key: SCREENS_KEY,
   throttleTime: 1000,
   deserialize: (saved) => {
     const screens = JSON.parse(saved);
-    return [undefined, currentLogin()].includes(screens.login) ? screens : undefined;
+    return [undefined, currentLogin()].includes(screens.login) ? asNothingFetched(screens) : undefined;
   },
 });
 export const queryPersister = {

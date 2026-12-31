@@ -2,6 +2,7 @@ package com.worktrac.backend.program;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.worktrac.backend.email.EmailService;
 import com.worktrac.backend.support.AbstractIntegrationTest;
 import com.worktrac.backend.support.RegistrationTestSupport;
@@ -28,7 +29,6 @@ import java.util.UUID;
 import java.util.stream.LongStream;
 import java.util.stream.StreamSupport;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -43,7 +43,6 @@ import com.worktrac.backend.explore.ExploreService;
 @AutoConfigureMockMvc
 class ProgramShareTest extends AbstractIntegrationTest {
 
-    private static final String TEST_KEY = "local-dev-only-e2e-test-key-do-not-use-elsewhere";
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
@@ -89,9 +88,6 @@ class ProgramShareTest extends AbstractIntegrationTest {
         JsonNode other = RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, franEmail, "Fran");
         fran = other.get("token").asText();
         franId = other.get("person").get("id").asLong();
-        for (String email : List.of(nateEmail, franEmail)) {
-            testSupport("/api/auth/test/early-access", "email", email, "feature", "programs", "enabled", "true");
-        }
         press = exercise("Zorp Press");
         row = exercise("Zorp Row");
         legs = routine("Legs", press, row);
@@ -99,6 +95,12 @@ class ProgramShareTest extends AbstractIntegrationTest {
         // Week 1: Legs, Push. Week 2: Legs. Twice.
         original = ok(send(HttpMethod.POST, nate, programs(nateId), program("Strong at Home", 2,
                 workout(1, id(legs), null), workout(1, id(push), null), workout(2, id(legs), null))));
+        // From here on they are the program's own copies, which is what its link shows.
+        legs = original.get("workouts").get(0).deepCopy();
+        push = original.get("workouts").get(1).deepCopy();
+        for (JsonNode own : List.of(legs, push)) {
+            ((ObjectNode) own).set("id", own.get("routineId"));
+        }
     }
 
     // ── The link ────────────────────────────────────────────────────────────────────────────
@@ -180,9 +182,14 @@ class ProgramShareTest extends AbstractIntegrationTest {
     @DisplayName("a copy that can't be made leaves nothing behind")
     void addIsAllOrNothing() throws Exception {
         String code = share();
-        testSupport("/api/auth/test/early-access", "email", franEmail(), "feature", "programs", "enabled", "false");
-        send(HttpMethod.POST, fran, shared(code) + "/add", Map.of("personId", franId)).andExpect(status().isConflict());
-        assertThat(ok(send(HttpMethod.GET, fran, programs(franId), null))).isEmpty();
+        // As many programs as one person may have (QuotaProperties), so the copy is one too many.
+        long own = id(ok(send(HttpMethod.POST, fran, "/api/people/" + franId + "/routines",
+                Map.of("name", "Mine", "exercises", List.of(Map.of("exerciseId", libraryExercise()))))));
+        for (int i = 0; i < 20; i++) {
+            ok(send(HttpMethod.POST, fran, programs(franId), program("Mine " + i, 1, workout(1, own, null))));
+        }
+        send(HttpMethod.POST, fran, shared(code) + "/add", Map.of("personId", franId)).andExpect(status().isForbidden());
+        assertThat(texts(ok(send(HttpMethod.GET, fran, programs(franId), null)), "name")).hasSize(20).doesNotContain("Strong at Home");
     }
 
     // ── The creator's updates ───────────────────────────────────────────────────────────────
@@ -298,6 +305,36 @@ class ProgramShareTest extends AbstractIntegrationTest {
         send(HttpMethod.GET, fran, path(franId, copy) + "/update", null).andExpect(status().isNotFound());
     }
 
+    // A program from before 2026-12-30 named the routines on the Routines list, and so did what its followers have.
+    @Test
+    @DisplayName("a shared program from before gets its own copies: nothing is offered for that, and the next change is")
+    void sharedFromBefore() throws Exception {
+        jdbc.update("UPDATE w SET routine_id = r.source_routine_id FROM program_workouts w JOIN routines r ON r.id = w.routine_id "
+                + "WHERE w.program_id = ?", id(original));
+        jdbc.update("DELETE FROM routines WHERE program_id = ?", id(original));
+        long listed = jdbc.queryForObject("SELECT routine_id FROM program_workouts WHERE id = ?", Long.class, workoutId(original, 0));
+        long listedPush = jdbc.queryForObject("SELECT routine_id FROM program_workouts WHERE id = ?", Long.class, workoutId(original, 1));
+        JsonNode copy = add(share()).get("program");
+
+        JsonNode saved = ok(send(HttpMethod.PUT, nate, path(nateId, original), program("Strong at Home", 2,
+                workout(1, listed, workoutId(original, 0)), workout(1, listedPush, workoutId(original, 1)),
+                workout(2, listed, workoutId(original, 2)))));
+        assertThat(texts(saved.get("workouts"), "own")).containsOnly("true");
+        assertThat(open(fran, franId, copy).get("updateAvailable").asBoolean()).isFalse();
+
+        // The one on the list is no longer the program's.
+        ok(send(HttpMethod.PUT, nate, "/api/people/" + nateId + "/routines/" + listed, steps("Mine alone", row)));
+        assertThat(open(fran, franId, copy).get("updateAvailable").asBoolean()).isFalse();
+        ok(send(HttpMethod.PUT, nate, "/api/people/" + nateId + "/routines/" + routineId(saved, 0), steps("Legs", row, press)));
+        assertThat(open(fran, franId, copy).get("updateAvailable").asBoolean()).isTrue();
+        JsonNode changes = changes(copy);
+        assertThat(changes.get("workouts")).isEmpty();
+        assertThat(changes.get("routines")).hasSize(1);
+        assertThat(changes.get("routines").get(0).get("changes").get("moved").asInt()).isEqualTo(1);
+        assertThat(changes.get("routines").get(0).get("changes").get("added").asInt()).isZero();
+        assertThat(stepsOf(take(copy, changes).get("workouts").get(0))).containsExactly("Zorp Row", "Zorp Press");
+    }
+
     // ── Explore ─────────────────────────────────────────────────────────────────────────────
 
     @Test
@@ -350,10 +387,6 @@ class ProgramShareTest extends AbstractIntegrationTest {
     private JsonNode open(String token, long personId, JsonNode made) throws Exception {
         return StreamSupport.stream(ok(send(HttpMethod.GET, token, programs(personId), null)).spliterator(), false)
                 .filter(p -> p.get("id").equals(made.get("id"))).findFirst().orElseThrow();
-    }
-
-    private String franEmail() {
-        return nateEmail.replace("-nate-", "-fran-");
     }
 
     private long exercise(String name) throws Exception {
@@ -424,14 +457,6 @@ class ProgramShareTest extends AbstractIntegrationTest {
 
     private JsonNode ok(ResultActions actions) throws Exception {
         return json(actions.andExpect(status().isOk()));
-    }
-
-    private void testSupport(String path, String... params) throws Exception {
-        MockHttpServletRequestBuilder call = post(path).header("X-E2E-Test-Key", TEST_KEY);
-        for (int i = 0; i < params.length; i += 2) {
-            call.param(params[i], params[i + 1]);
-        }
-        mockMvc.perform(call).andExpect(status().isNoContent());
     }
 
     private JsonNode json(ResultActions actions) throws Exception {

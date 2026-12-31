@@ -7,6 +7,7 @@ import { createProgram, listPrograms, updateProgram } from '../../api/programs';
 import { listRoutines } from '../../api/routines';
 import { useAppState } from '../../context/AppStateContext';
 import { renderWithQuery } from '../../test/queryWrapper';
+import { readRoutinesViews } from '../../lib/routinesView';
 import ProgramBuilder from './ProgramBuilder';
 
 vi.mock('../../api/programs', () => ({ listPrograms: vi.fn(), createProgram: vi.fn(), updateProgram: vi.fn() }));
@@ -19,7 +20,7 @@ vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [
 
 const routine = (id, name) => ({ id, name, exercises: [{ id: id * 10, exerciseId: 1, exerciseName: 'Row' }], programId: null });
 const PROGRAM = {
-  id: 3, name: 'Strong at Home', note: 'Rest when you need to.', timesAround: 2, family: false, editable: true, people: [], mine: null,
+  id: 3, name: 'Strong at Home', note: 'Rest when you need to.', timesAround: 1, family: false, editable: true, people: [], mine: null,
   workouts: [{ id: 11, week: 1, routineId: 1, name: 'Legs' }, { id: 12, week: 2, routineId: 2, name: 'Push' }],
 };
 
@@ -51,30 +52,46 @@ function open(path) {
   );
 }
 const button = (name) => screen.getByRole('button', { name });
+const week = (n) => within(screen.getByRole('group', { name: `Week ${n}` }));
 const rows = () => screen.queryAllByRole('button', { name: /^Details: / }).map((b) => b.getAttribute('aria-label').slice(9));
 
 beforeEach(() => {
   vi.clearAllMocks();
   held = null;
+  sessionStorage.clear();
   window.scrollTo = vi.fn();
   listPrograms.mockResolvedValue([PROGRAM]);
   listRoutines.mockResolvedValue([routine(1, 'Legs'), routine(2, 'Push')]);
 });
 afterEach(() => act(() => onlineManager.setOnline(true)));
 
-it('makes a program: ticks routines into a week, copies the week, and says how long it is', async () => {
+it('makes a program: a length, routines ticked into a week, and that week duplicated into the rest', async () => {
   createProgram.mockResolvedValue({ ...PROGRAM, id: 5 });
   open('/app/routines/program/new');
-  fireEvent.click(await screen.findByRole('button', { name: 'Add workouts' }));
+  const add = await screen.findByRole('button', { name: 'Add routines to week 1' });
+  // Nate, 2026-12-30: a program is routines, and says so until it has one.
+  expect(screen.getByText('A program is a series of routines, week by week.')).toBeInTheDocument();
+  // Nate, 2026-12-30: one way to add, the routine builder's: "+ Add routines" at the foot of every week, and nowhere else.
+  expect(screen.getAllByRole('button', { name: /add/i }).map((b) => b.textContent)).toEqual(['NoteAdd', ...Array(4).fill('Add routines')]);
+  expect(screen.queryByRole('button', { name: /options/i })).not.toBeInTheDocument();
+  fireEvent.click(button('Fewer weeks'));
+  fireEvent.click(button('Fewer weeks'));
+  expect(screen.getByRole('group', { name: 'Program length' })).toHaveTextContent('2 weeks');
+  expect(showToast).not.toHaveBeenCalled(); // nothing was in them
+
+  fireEvent.click(add);
   fireEvent.click(await screen.findByRole('button', { name: 'Push' }));
   fireEvent.click(button('Legs'));
   fireEvent.click(button('Add 2'));
-  await waitFor(() => expect(rows()).toEqual(['Push (1 of 2)', 'Legs (2 of 2)']));
+  await waitFor(() => expect(rows()).toEqual(['Push (week 1, 1 of 2)', 'Legs (week 1, 2 of 2)']));
+  expect(screen.queryByText(/^A program is/)).not.toBeInTheDocument();
+  expect(week(2).getByText('Drag routines here, or add new ones.')).toBeInTheDocument();
 
-  fireEvent.click(button('Week 1 options'));
-  fireEvent.click(button(/^Duplicate/));
-  fireEvent.click(button('More times'));
-  expect(screen.getByText('2 weeks, 2 times: 4 weeks')).toBeInTheDocument();
+  fireEvent.click(button('Duplicate week 1 into week 2'));
+  // A closed week names what it holds.
+  expect(week(2).getByText('Push, Legs')).toBeInTheDocument();
+  fireEvent.click(button('Open week 2'));
+  expect(rows()).toHaveLength(4);
 
   fireEvent.click(button('Save program'));
   expect(screen.getByText('Give this program a name.')).toBeInTheDocument();
@@ -83,11 +100,12 @@ it('makes a program: ticks routines into a week, copies the week, and says how l
   fireEvent.click(button('Save program'));
   expect(await screen.findByText('The program page')).toBeInTheDocument();
   expect(createProgram).toHaveBeenCalledWith(7, {
-    name: 'Six weeks', note: null, timesAround: 2,
+    name: 'Six weeks', note: null, timesAround: 1,
     workouts: [{ week: 1, routineId: 2 }, { week: 1, routineId: 1 }, { week: 2, routineId: 2 }, { week: 2, routineId: 1 }],
     weeks: [],
   });
   expect(held).toBeNull();
+  expect(readRoutinesViews()).toEqual({ 7: 'programs' }); // where Back from it goes, after a relaunch too
 });
 
 it('names a week, and gives one workout targets of its own', async () => {
@@ -100,12 +118,12 @@ it('names a week, and gives one workout targets of its own', async () => {
   open('/app/routines/program/3/edit');
   await screen.findByRole('button', { name: 'Details: Legs (week 1, 1 of 1)' });
 
-  fireEvent.click(button('Week 1 options'));
+  fireEvent.click(button(/^Edit Week 1/));
   fireEvent.click(button('Rename Week 1'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Easy week ' } });
-  fireEvent.click(button(/^Add a note/));
+  fireEvent.click(button('Add a note'));
   fireEvent.change(screen.getByRole('textbox', { name: 'Note for this week' }), { target: { value: 'Leave two in the tank.' } });
-  fireEvent.click(button('Close'));
+  fireEvent.click(button('Done'));
   expect(screen.getByText('Week 1 · Easy week')).toBeInTheDocument();
 
   fireEvent.click(button('Details: Legs (week 1, 1 of 1)'));
@@ -119,7 +137,8 @@ it('names a week, and gives one workout targets of its own', async () => {
   fireEvent.click(button('Done'));
   expect(button('Details: Legs (week 1, 1 of 1)')).toHaveTextContent('Its own targets');
   fireEvent.click(button('Details: Legs (week 1, 1 of 1)'));
-  expect(button(/^Swap for another routine/)).toHaveTextContent('Its own targets are removed.');
+  fireEvent.click(button('Replace'));
+  expect(screen.getByText('Its own targets are removed.')).toBeInTheDocument();
   fireEvent.click(button('Close'));
 
   fireEvent.click(button('Save'));
@@ -188,10 +207,11 @@ it('keeps everything when a save is refused with no connection', async () => {
 it('changes a program, and each workout keeps what was done in it', async () => {
   updateProgram.mockResolvedValue(PROGRAM);
   open('/app/routines/program/3/edit');
-  await waitFor(() => expect(rows()).toEqual(['Legs (week 1, 1 of 1)', 'Push (week 2, 1 of 1)']));
+  fireEvent.click(await screen.findByRole('button', { name: 'Open week 2' }));
+  expect(rows()).toEqual(['Legs (week 1, 1 of 1)', 'Push (week 2, 1 of 1)']);
   fireEvent.keyDown(button(/^Reorder: Legs/), { key: 'ArrowDown' });
   expect(rows()).toEqual(['Legs (week 2, 1 of 2)', 'Push (week 2, 2 of 2)']);
-  expect(screen.getByText('Legs moved to week 2, workout 1.')).toBeInTheDocument();
+  expect(screen.getByText('Legs moved to week 2, routine 1.')).toBeInTheDocument();
 
   fireEvent.click(button(/^Details: Push/));
   fireEvent.click(button('Remove'));
@@ -201,15 +221,95 @@ it('changes a program, and each workout keeps what was done in it', async () => 
   await waitFor(() => expect(rows()).toHaveLength(2));
 
   fireEvent.click(button(/^Details: Push/));
-  fireEvent.click(button('Swap for another routine'));
+  fireEvent.click(button('Replace'));
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Legs' }));
   fireEvent.click(button('Save'));
+  fireEvent.click(button(/^Save as 1 week/)); // week 1 is empty now
   await waitFor(() => expect(held).toBeNull());
   expect(updateProgram.mock.calls[0][2].workouts).toEqual([{ id: 11, week: 2, routineId: 1 }, { id: 12, week: 2, routineId: 1 }]);
+});
+
+it('opens the week a routine is moved into with the grip’s arrow keys', async () => {
+  open('/app/routines/program/3/edit');
+  fireEvent.keyDown(await screen.findByRole('button', { name: /^Reorder: Legs/ }), { key: 'ArrowDown' });
+  expect(rows()).toEqual(['Legs (week 2, 1 of 2)', 'Push (week 2, 2 of 2)']);
+  expect(button(/^Reorder: Legs/)).toHaveFocus();
+});
+
+it('duplicates a week or one routine into the weeks picked, and says when it takes the place of something', async () => {
+  open('/app/routines/program/3/edit');
+  fireEvent.click(await screen.findByRole('button', { name: 'More weeks' }));
+  fireEvent.click(button(/^Edit Week 1/));
+  fireEvent.click(button('Duplicate'));
+  fireEvent.click(button('Week 3, No routines yet'));
+  expect(button('Duplicate into 1 week')).toBeInTheDocument();
+  fireEvent.click(button('Week 2, Push'));
+  expect(screen.getByText('Replaces what those weeks have now.')).toBeInTheDocument();
+  fireEvent.click(button('Replace 2 weeks'));
+  expect(week(2).getByText('Legs')).toBeInTheDocument();
+
+  fireEvent.click(button('Details: Legs (week 1, 1 of 1)'));
+  fireEvent.click(button('Duplicate'));
+  fireEvent.click(button('Week 3, Legs'));
+  fireEvent.click(button('Duplicate into 1 week'));
+  expect(week(3).getByText('Legs, Legs')).toBeInTheDocument();
+});
+
+it('takes weeks away with their routines in one Undo, however many taps', async () => {
+  open('/app/routines/program/3/edit');
+  fireEvent.click(await screen.findByRole('button', { name: 'More weeks' }));
+  fireEvent.click(button(/^Duplicate weeks 1–2 into 3/));
+  fireEvent.click(button('Fewer weeks'));
+  expect(showToast.mock.calls.at(-1)[0]).toBe('Removed week 3');
+  fireEvent.click(button('Fewer weeks'));
+  const [said, { action }] = showToast.mock.calls.at(-1);
+  expect(said).toBe('Removed weeks 2 and 3');
+  act(() => action.onClick());
+  expect(held.weeks.map((w) => w.rows.map((r) => r.name))).toEqual([['Legs'], ['Push'], ['Legs']]);
+});
+
+it('asks about weeks still empty before it saves', async () => {
+  updateProgram.mockResolvedValue(PROGRAM);
+  open('/app/routines/program/3/edit');
+  fireEvent.click(await screen.findByRole('button', { name: 'More weeks' }));
+  fireEvent.click(button('More weeks'));
+  fireEvent.click(button('Save'));
+  const sheet = within(screen.getByRole('dialog', { name: 'Weeks 3 and 4 are empty' }));
+  expect(updateProgram).not.toHaveBeenCalled();
+  expect(sheet.getByRole('button', { name: /^Duplicate weeks 1–2 into 3–4/ })).toBeInTheDocument();
+  fireEvent.click(sheet.getByRole('button', { name: /^Save as 2 weeks/ }));
+  await waitFor(() => expect(held).toBeNull());
+  expect(updateProgram.mock.calls[0][2].workouts).toHaveLength(2);
+});
+
+// Nate, 2026-12-30, on "Do it all 3×": "I don't understand this ... Wouldn't that just be week 2?"
+it('shows a program made to go around twice as the weeks it is, even in a draft kept from before', async () => {
+  listPrograms.mockResolvedValue([{ ...PROGRAM, timesAround: 2 }]);
+  const { unmount } = open('/app/routines/program/3/edit');
+  expect(await screen.findByRole('group', { name: 'Program length' })).toHaveTextContent('4 weeks');
+  expect(screen.queryByText(/times/)).not.toBeInTheDocument();
+  unmount();
+  held = { ...held, timesAround: 2, name: 'Kept', weeks: held.weeks.slice(0, 2) };
+  open('/app/routines/program/3/edit');
+  expect(await screen.findByRole('group', { name: 'Week 4' })).toBeInTheDocument();
+  expect(held).toMatchObject({ timesAround: 1, name: 'Kept' });
 });
 
 it('says so when the program is somebody else’s to change', async () => {
   listPrograms.mockResolvedValue([{ ...PROGRAM, editable: false }]);
   open('/app/routines/program/3/edit');
   expect(await screen.findByText('Only whoever manages this program can change it.')).toBeInTheDocument();
+});
+
+// Nate, 2026-12-30: a program always has its own copy of every routine, and any of them can go into another week.
+it('offers what the program has first, then the person’s own, each routine once', async () => {
+  const own = { ...routine(1, 'Legs'), programId: 3, listedRoutineId: 20 };
+  listRoutines.mockResolvedValue([own, routine(2, 'Push'), routine(20, 'Leg Day'), routine(21, 'Pull')]);
+  open('/app/routines/program/3/edit/add');
+  const has = async (group) => within(await screen.findByRole('region', { name: group })).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+  expect((await has('In this program')).map((t) => t.slice(0, 4))).toEqual(['Legs', 'Push']);
+  expect((await has('Your routines')).map((t) => t.slice(0, 4))).toEqual(['Pull']);
+  fireEvent.click(button(/^Legs/));
+  fireEvent.click(button('Add 1'));
+  await waitFor(() => expect(held.weeks[1].rows.map((r) => r.routineId)).toEqual([2, 1]));
 });

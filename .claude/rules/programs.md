@@ -12,7 +12,9 @@ paths:
 
 # Programs
 
-Story, words and reasons: `docs/architecture/programs.md`. Behind `EarlyAccessFeature.PROGRAMS`.
+Story, words and reasons: `docs/architecture/programs.md`. Released in 2.6 for every household, free
+on every plan; `EarlyAccessFeature.PROGRAMS` stays as the kill switch. A trainer can't give one to a client yet, so Pro's words
+say "assign a routine".
 
 - **`utils/programPlan.js` is the ONE place that decides what is next**, what is done and when it ends. The server
   keeps facts (`program_entries`) and never says what is next, so another way of choosing is a change to that file.
@@ -27,11 +29,17 @@ Story, words and reasons: `docs/architecture/programs.md`. Behind `EarlyAccessFe
 - `record` on the server refuses only what could never be right. A program deleted since is quietly nothing: a queued
   write must not block the queue.
 - **Nothing is ever late.** A training day only says which day the next workout falls on.
+- **The week somebody opened lives in the history entry** (`useOpenWeek`), one step however many weeks: Back, Forward
+  and a reload keep it. Not `useState`; leave a page that is gone through `leaveFor`.
 - One program at a time per person; starting another stops the first and keeps its place.
 - A routine inside a program (`routines.program_id`) is on nobody's list. `useRoutines` gives `routines` (the list) and
   `everyRoutine`: look a routine up by id in the second, or a program's workout "is gone" halfway through.
-- **A routine in any program can't be deleted**, a finished program or somebody else's included (Nate, 2026-12-28), nor stop
-  being Family while somebody else's program needs it. The server's refusal names every program; `useDeleteRoutine` says it first.
+- **A program always has its own copy of every routine** (Nate, 2026-12-30): the server takes listed ones in on any save
+  (`ProgramRoutines#takeIn`), and nothing done inside a program changes the Routines tab. Never save a workout that keeps a
+  listed routine. A routine changed before that save waits in the program's draft (`heldEdit`).
+- Compare a program's routine to a list by `listedRoutineId` too, or the same routine shows twice.
+- **A routine a program's weeks name can't be deleted**, a finished program or somebody else's included (Nate, 2026-12-28), nor
+  stop being Family while somebody else's program needs it. The server's refusal names every program; `useDeleteRoutine` says it first.
 - **Reminders belong to the device** (`lib/programReminders.js`), are set only by `ProgramReminders.jsx`, and name what `planOf` says
   is next. iPhone and iPad app only, off until turned on.
 - **A run keeps its program, name and week from when it opens** (V235), never updated: a rename, an edit or a delete
@@ -41,6 +49,8 @@ Story, words and reasons: `docs/architecture/programs.md`. Behind `EarlyAccessFe
 - The card that ends a program leaves out what History can't vouch for (`programResult.js`).
 - **Making one is a draft** (`programDraft` in `AppStateContext`, changed only by `programDraft.js`), as a routine's is:
   a refused save loses nothing. A row keeps its workout's `id` wherever it moves, or what people did in it is lost.
+- **The builder knows weeks, never "times"** (Nate, 2026-12-30): `asWeeks` writes them out and it saves `timesAround` 1.
+  A week is the superset's box, and "+ Add routines" at its foot is the only way to add.
 - A done workout is named by its entry (`slotName`): the program may hold another routine there by now.
 
 ## Week names and a week's own targets (V222, V223)

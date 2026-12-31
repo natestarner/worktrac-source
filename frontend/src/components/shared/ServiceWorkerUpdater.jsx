@@ -22,6 +22,8 @@ export default function ServiceWorkerUpdater() {
     <div
       role="dialog"
       aria-label="Update available"
+      // Waits while a sheet or dialog is open, or it sits on that sheet's Save (index.css, .update-notice).
+      className="update-notice"
       style={{
         position: 'fixed',
         left: 'var(--space-4)',
@@ -34,7 +36,6 @@ export default function ServiceWorkerUpdater() {
         bottom: 'calc(var(--bottom-chrome-height, 0px) + var(--space-4) + env(safe-area-inset-bottom))',
         margin: '0 auto',
         maxWidth: 420,
-        display: 'flex',
         alignItems: 'center',
         gap: 'var(--space-3)',
         padding: 'var(--space-3) var(--space-4)',

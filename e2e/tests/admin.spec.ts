@@ -3,17 +3,20 @@ import { registerHousehold } from './support/auth';
 import { addOwnExercise, pickExercise } from './support/exercises';
 import { openPersonSheet } from './support/peopleList';
 import { openAppSetting } from './support/appSettings';
+import { leaveAccountPages } from './support/accountPages';
 
 // App Settings and Profile are both reached via the account-holder dropdown in the
 // header, not a tab -- scope to .account-menu (the only button living there) rather than
 // matching on the primary account holder's name, which varies per test.
 // App settings is a list with a page per setting since Duet loop 5 (N14).
 async function openAppSettings(page, setting: string) {
+  await leaveAccountPages(page);
   await openAppSetting(page, setting);
 }
 
 // People management (edit/remove) lives on Profile, not App Settings.
 async function openProfile(page) {
+  await leaveAccountPages(page);
   await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Profile' }).click();
 }
@@ -41,16 +44,19 @@ test.describe('App Settings', () => {
     await expect(page.getByText('Conditioning')).toBeVisible();
 
     // Add a second person from the pill bar, then remove them from Profile.
+    await leaveAccountPages(page);
     await page.getByRole('button', { name: '+ Add person' }).click();
     await page.getByPlaceholder('Name', { exact: true }).fill('Sam');
     await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
     // Scope to the person pill bar: /Sam/ unscoped also matches the "Rest timer On/Off for Sam"
     // buttons on the Settings page, a strict-mode collision that flakes under parallel workers.
+    await leaveAccountPages(page);
     await expect(page.locator('.person-pill-scroll').getByRole('button', { name: /Sam/ })).toBeVisible();
 
     await openProfile(page);
     await (await openPersonSheet(page, 'Sam')).getByRole('button', { name: 'Remove Sam' }).click();
     await page.getByRole('dialog', { name: 'Remove Sam?' }).getByRole('button', { name: 'Remove' }).click();
+    await leaveAccountPages(page);
     await expect(page.locator('.person-pill-scroll').getByRole('button', { name: /Sam/ })).toHaveCount(0);
 
     // Switch default unit to kg.
@@ -77,7 +83,7 @@ test.describe('App Settings', () => {
     await page.getByRole('button', { name: '← Log' }).click();
     await pickExercise(page, 'Barbell Bench Press');
     await page.getByRole('button', { name: 'Customize this exercise' }).click();
-    await expect(page.getByRole('dialog').getByText('Preloaded exercise')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Comes with Huddle')).toBeVisible();
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Delete this exercise' })).toHaveCount(0);
     await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
 
@@ -92,9 +98,11 @@ test.describe('App Settings', () => {
     await expect(page.getByText('Mobility')).toHaveCount(0);
 
     // Person removal confirm text is explicit about what the cascade deletes.
+    await leaveAccountPages(page);
     await page.getByRole('button', { name: '+ Add person' }).click();
     await page.getByPlaceholder('Name', { exact: true }).fill('Sam');
     await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+    await leaveAccountPages(page);
     await openProfile(page);
     // In Sam's sheet, apart from the login controls -- the one remove there that deletes data.
     await (await openPersonSheet(page, 'Sam')).getByRole('button', { name: 'Remove Sam' }).click();
@@ -106,6 +114,7 @@ test.describe('App Settings', () => {
     // account button) for the same reason as the earlier /Sam/ checks in this file: an
     // unscoped match can also catch the account-holder dropdown trigger or a per-person
     // settings control showing the same name elsewhere on screen.
+    await leaveAccountPages(page);
     await expect(page.locator('.person-pill-scroll').getByRole('button', { name: /Sam/ })).toHaveCount(0);
   });
 

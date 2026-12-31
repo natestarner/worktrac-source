@@ -149,6 +149,17 @@ describe('AppShell and a past workout being edited', () => {
     expect(doneEditingSession).not.toHaveBeenCalled();
   });
 
+  // With them up it looked like logging a new workout, and a tap on either closed it (Nate, 2026-12-30).
+  it('hides the names and the tabs on the Log screens, and only there', () => {
+    const { container, navigate } = openEditor();
+    const shell = container.querySelector('.app-shell');
+    expect(shell).toHaveClass('app-shell--searching');
+    navigate('/app/log/exercise/42');
+    expect(shell).toHaveClass('app-shell--searching');
+    navigate('/app/trends/exercise/42', { state: { from: 'log' } });
+    expect(shell).not.toHaveClass('app-shell--searching');
+  });
+
   it('closes on any other screen', () => {
     openEditor().navigate('/app/billing');
     expect(doneEditingSession).toHaveBeenCalledTimes(1);
@@ -874,5 +885,11 @@ describe('pathOnSwitch', () => {
   it('never lands someone outside the run on the player', () => {
     expect(pathOnSwitch(playFor({ inRun: [7] }), 8, '/app/play', null)).toBe('/app/log');
     expect(pathOnSwitch(playFor({ inRun: [7] }), 8, '/app/trends', '/app/log')).toBe('/app/trends');
+  });
+
+  // Kept as a last tab before those pages lost their names: a tap on a name would open App settings.
+  it('never lands anyone on an account page', () => {
+    expect(pathOnSwitch(playFor({}), 8, '/app/settings/units', '/app/log/exercise/5')).toBe('/app/log/exercise/5');
+    expect(pathOnSwitch(playFor({}), 8, '/app/profile', null)).toBe('/app/log');
   });
 });

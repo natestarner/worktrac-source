@@ -3,6 +3,7 @@ import { registerHousehold, setBillingPlan } from './support/auth';
 import { logSetAt, pickExercise, prCelebration, searchTrigger } from './support/exercises';
 import { historyAction } from './support/history';
 import { openAppSetting } from './support/appSettings';
+import { leaveAccountPages } from './support/accountPages';
 
 // Import through the real UI: pick a person, pick a file, confirm what it says, and check the data
 // landed where it was supposed to and nowhere else.
@@ -128,6 +129,7 @@ test.describe('CSV import', () => {
     await page.getByRole('button', { name: 'Undo' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Undo import' }).click();
 
+    await leaveAccountPages(page);
     await page.getByRole('link', { name: 'History' }).click();
     await expect(page.getByText('No workouts logged yet for Casey.')).toBeVisible();
   });
@@ -166,6 +168,7 @@ test.describe('CSV import', () => {
     await expect(page.getByText('Import complete')).toBeVisible();
     await page.getByRole('button', { name: 'Done' }).click();
 
+    await leaveAccountPages(page);
     await page.getByRole('link', { name: 'Log' }).click();
     await pickExercise(page, 'Prowler Drive');
     await expect(

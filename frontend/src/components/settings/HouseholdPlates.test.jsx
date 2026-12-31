@@ -46,7 +46,7 @@ describe('HouseholdPlates', () => {
   it('keeps change plates closed and off, and adds them to a full gym set', async () => {
     render(<HouseholdPlates />);
     expect(screen.queryByText('0.25 lb')).toBeNull();
-    press(/^Change plates.*None/);
+    press(/^Small plates, under 2.5 lb.*None/);
     press('One pair more of 0.5 lb');
     press('One pair more of 1.25 lb');
     press('Save plates');
@@ -63,7 +63,7 @@ describe('HouseholdPlates', () => {
     // Nothing can be pressed until the save has finished.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Full gym set' })).toBeEnabled());
     press('Full gym set');
-    press(/^Change plates.*1 size/);
+    press(/^Small plates.*1 size/);
     press('One pair fewer of 0.5 kg');
     press('Save plates');
     await waitFor(() => expect(setHouseholdPlates).toHaveBeenLastCalledWith('kg', null));

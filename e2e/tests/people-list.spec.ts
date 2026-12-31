@@ -5,6 +5,7 @@ import { failNetwork } from './support/faults';
 import { goHardOffline, goOnline } from './support/offline';
 import { forEachConnectivityMode } from './support/parity';
 import { closePersonSheet, openPersonSheet, openProfile, peopleList, personTag, signedInRows } from './support/peopleList';
+import { leaveAccountPages } from './support/accountPages';
 
 // Profile's People list (PeopleSection.jsx): one row per person, with how they sign in and what
 // they may do readable without opening anything, and a sheet per person for changing it. It
@@ -39,7 +40,7 @@ test.describe('The People list', () => {
     await peopleList(page).getByRole('button', { name: 'Add a person' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add a person' });
     await dialog.getByLabel('Name').fill('Dana');
-    await dialog.getByPlaceholder('them@example.com').fill('huddle+e2e-dana@starner.co');
+    await dialog.getByPlaceholder('Email (optional)').fill('huddle+e2e-dana@starner.co');
     await dialog.getByRole('button', { name: 'Add and send invite' }).click();
     await expect(dialog).toBeHidden();
 
@@ -209,6 +210,7 @@ test.describe('The People list, by viewer and login state', () => {
 
     await expect(peopleList(page).getByRole('button', { name: 'Edit Samuel', exact: true })).toBeVisible();
     await expect(peopleList(page).getByRole('button', { name: 'Edit Sam', exact: true })).toHaveCount(0);
+    await leaveAccountPages(page);
     await expect(page.locator('.app-chrome').getByRole('button', { name: 'Samuel', exact: true })).toBeVisible();
   });
 });
@@ -264,6 +266,8 @@ test.describe('A person\u2019s color', () => {
     await expect(sheet.getByRole('button', { name: 'Terracotta, Nate has this' })).toBeVisible();
     await sheet.getByRole('button', { name: 'Olive', exact: true }).click();
     await expect(sheet.getByRole('button', { name: 'Olive, chosen' })).toBeVisible();
+    await closePersonSheet(sheet);
+    await leaveAccountPages(page);
     await expect(pillAvatar(page, 'Sam')).toHaveCSS('background-color', 'rgb(119, 120, 42)');
 
     await page.reload();

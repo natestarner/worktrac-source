@@ -37,7 +37,8 @@ Log set off and reading "Enter a weight".
 - **What blank means depends on `load_type`** (from the CATALOG row, passed in as `loadType`):
   - `bodyweight`: blank shows **0** under "Added"; Log set is one tap.
   - `external` (default, and any unknown value): em dash, highlighted box, **Log set disabled and
-    reading "Enter a weight"**, with "Enter 0 for bodyweight" under it. That hint is text below Log
+    reading "Enter a weight"**, with a hint under it (`emptyWeightHint`: "Enter 0 for bodyweight", but not on
+    a machine, cable or dumbbells, and "Count the bar too" on a barbell). It is text below Log
     set, outside its `ReadOnlyWrap`, so nothing moves when it goes.
   - Only blank is affected (`needsWeight`). 0 still means bodyweight downstream; records never read
     the load type.

@@ -3,6 +3,7 @@ import { registerHousehold } from './support/auth';
 import { pickExercise, prCelebration, tapLogSet } from './support/exercises';
 import { historyAction, closeHistoryMenu } from './support/history';
 import { openAppSetting } from './support/appSettings';
+import { leaveAccountPages } from './support/accountPages';
 
 test.describe('CSV export', () => {
   test('exporting data from History triggers a file download', async ({ page, request }) => {
@@ -38,6 +39,7 @@ test.describe('CSV export', () => {
     const settingsExport = page.getByRole('button', { name: 'Export all data' });
     await expect(settingsExport).toBeDisabled();
 
+    await leaveAccountPages(page);
     await page.getByRole('link', { name: 'Log' }).click();
     await pickExercise(page, 'Barbell Bench Press');
     await tapLogSet(page);

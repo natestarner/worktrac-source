@@ -116,6 +116,12 @@ public record RoutineRequest(
                 roundRestUntilReady, tags, suggestedTagOff, newCircuits);
     }
 
+    /** The same, with nothing to say about Family: inside a program, that is the program's. */
+    RoutineRequest withoutFamily() {
+        return new RoutineRequest(name, exercises, null, routineType, rounds, roundRestSeconds,
+                roundRestUntilReady, tags, suggestedTagOff, circuits);
+    }
+
     /** The ids alone, in order — what exercise resolution and favouriting need. */
     public List<Long> exerciseIds() {
         return exercises.stream().map(RoutineExerciseRequest::exerciseId).toList();

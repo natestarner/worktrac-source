@@ -1,4 +1,4 @@
-import { SOFT, boxIn, countIn, easeOut, node, playMotion, settle, still } from '../../lib/motion';
+import { SOFT, boxIn, canMove, countIn, easeOut, node, playMotion, settle, still } from '../../lib/motion';
 
 // Finishing a workout (EndWorkoutSheet.jsx): the card's numbers count in as the sheet comes up, a family's cards are
 // dealt out, and on End the card flies into the History tab, which is where the workout went. The sheet's buttons work
@@ -17,6 +17,9 @@ export function buildCard(play, card) {
     play.from(stat.querySelector('.brand-card__label'), { opacity: 0 }, { at: at + 40, d: 260 });
     countIn(play, value, { at, d: 380, least: 5 });
   });
+  // The program's bar fills to where this workout has brought it.
+  play.from(card.querySelector('.brand-card__program-line'), { opacity: 0 }, { at: 460, d: 300 });
+  play.from(card.querySelector('.program-bar > span'), { transform: 'scaleX(0)' }, { at: 520, d: 620 });
   // The words that carry the news light up last.
   card.querySelectorAll('.brand-card__headline em').forEach((words, i) => {
     const ink = { color: 'var(--brand-card-ink)' };
@@ -120,6 +123,53 @@ export function flyIntoTab(play, layer, from, path, across = 'cubic-bezier(.3,0,
   return pile;
 }
 
+// Whichever card is up inside `box`: a family's others are pages to its side.
+function cardUp(cards, box) {
+  return cards.find((c) => { const { left, width } = c.getBoundingClientRect(); return left + width / 2 > box.left && left + width / 2 < box.right; }) ?? cards[0];
+}
+
+function pileUp(play, pile, cards, seen) {
+  [seen, ...cards.filter((c) => c !== seen)].slice(0, 4).forEach((copy, i) => {
+    pile.prepend(copy);
+    if (i) play.move(copy, [{ transform: 'none' }, { transform: `translate(${i * 7}px,${-i * 7}px) rotate(${i * 2}deg)` }], { d: 160, fill: 'both' });
+  });
+}
+
+// The same from a page of its own, a timed routine's finish (timed/TimedFinish.jsx), which has no tabs to fly to.
+// Called just before the page is left: the card stays where it is, over the change of page, until History's tab is
+// there. If it never comes, the card is simply gone.
+const PAGE_WAIT_MS = 1500;
+
+export function fileAwayFromPage(page) {
+  const cards = [...(page?.querySelectorAll('.brand-card') ?? [])];
+  if (!canMove() || cards.length === 0) return;
+  settle();
+  const seen = cardUp(cards, page.getBoundingClientRect());
+  const from = seen.getBoundingClientRect();
+  const copies = new Map(cards.map((card) => [card, picture(card)]));
+  const held = node('file-away');
+  held.setAttribute('aria-hidden', 'true');
+  held.inert = true;
+  const place = node('file-away-cards', { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
+  place.append(picture(seen));
+  held.append(place);
+  document.body.append(held);
+  const until = performance.now() + PAGE_WAIT_MS;
+  const look = () => {
+    if (page.isConnected || !tabOf('/app/history')) {
+      if (performance.now() < until) requestAnimationFrame(look);
+      else held.remove();
+      return;
+    }
+    held.remove();
+    playMotion((play) => {
+      const pile = flyIntoTab(play, flightLayer(play), from, '/app/history');
+      pileUp(play, pile, [...copies.values()], copies.get(seen));
+    }, { slower: FINISH_PACE });
+  };
+  requestAnimationFrame(look);
+}
+
 // The sheet as it stood, while it leaves.
 function leavingSheet(panel) {
   const scrim = still(panel.parentElement);
@@ -139,9 +189,8 @@ export function fileAway(sheet) {
   // An early End finds the numbers still counting: what flies is the finished card.
   settle();
   playMotion((play) => {
-    // Whichever card is up: a family's others are pages to its side.
     const up = panel.getBoundingClientRect();
-    const seen = cards.find((c) => { const { left, width } = c.getBoundingClientRect(); return left + width / 2 > up.left && left + width / 2 < up.right; }) ?? cards[0];
+    const seen = cardUp(cards, up);
     const from = seen.getBoundingClientRect();
     const { scrim, panel: leaving } = leavingSheet(panel);
     const layer = flightLayer(play);
@@ -153,10 +202,6 @@ export function fileAway(sheet) {
     play.move(leaving, [{ transform: 'none', opacity: 1 }, isSheet ? { transform: 'translateY(105%)', opacity: 1 } : { transform: 'translateY(12px) scale(.97)', opacity: 0 }], { d: isSheet ? 260 : 180, ease: 'cubic-bezier(.4,0,1,.7)', fill: 'both' });
 
     const pile = flyIntoTab(play, layer, from, '/app/history');
-    [seen, ...cards.filter((c) => c !== seen)].slice(0, 4).forEach((card, i) => {
-      const copy = picture(card);
-      pile.prepend(copy);
-      if (i) play.move(copy, [{ transform: 'none' }, { transform: `translate(${i * 7}px,${-i * 7}px) rotate(${i * 2}deg)` }], { d: 160, fill: 'both' });
-    });
+    pile.append(picture(seen));
   }, { slower: FINISH_PACE });
 }

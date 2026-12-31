@@ -42,21 +42,24 @@ struct WorkoutView: View {
     private func exercise(_ row: WatchWorkout.Row) -> some View {
         Button {
             WKInterfaceDevice.current().play(.click)
-            phone.change { workout, now in
-                if let index = row.index { workout.go(to: index, for: person.id, now: now) } else { workout.pick(row.exerciseId, for: person.id, now: now) }
+            // Finished: its sets, to put one right. Nothing moves.
+            guard !row.opensSets else {
+                nav.path.append(.sets(row.line))
+                return
             }
+            phone.change { $0.go(row.line, for: person.id, now: $1) }
             HealthWorkout.shared.follow(phone.workout)
             nav.open()
         } label: {
-            ExerciseRow(image: phone.workout.exercise(row.exerciseId)?.image, name: row.name, detail: Self.detail(row), isDone: row.isDone)
+            let unit = phone.workout.plan?.unit ?? "lb"
+            ExerciseRow(
+                image: phone.workout.exercise(row.exerciseId)?.image, name: row.name, detail: row.progress, isDone: row.isDone,
+                sets: Say.each(row.done, unit: unit), setsSpoken: Say.setsSpoken(row.done, unit: unit))
         }
         .buttonStyle(Card(color: row.isCurrent ? .editing : .surface))
-    }
-
-    private static func detail(_ row: WatchWorkout.Row) -> String {
-        if let of = row.of, row.sets <= of { return "\(row.sets) of \(of) \(of == 1 ? "set" : "sets")" }
-        if row.sets > 0 { return "\(row.sets) \(row.sets == 1 ? "set" : "sets")" }
-        return row.isCurrent ? "Now" : "Not started"
+        // The one they are on is told apart by its color only.
+        .accessibilityAddTraits(row.isCurrent ? .isSelected : [])
+        .accessibilityHint(row.opensSets ? "Shows today’s sets" : "")
     }
 
     private func steps(_ run: TimedRun, follows: Bool) -> some View {
@@ -122,7 +125,7 @@ struct DetailView: View {
             if let exerciseId = exerciseId {
                 Text(step?.name ?? workout.exercise(exerciseId)?.name ?? timed?.step.name ?? "").font(.headline).padding(.horizontal, 6)
                 // First: a set to put right is what they mostly come here for.
-                if let step = step { sets(workout.today(person.id, step.exerciseId), of: step.exerciseId) }
+                if let step = step { TodaysSets(sets: workout.listed(person.id, step.exerciseId)) }
                 if let image = workout.exercise(exerciseId)?.image {
                     Thumb(image: image, size: Fit.isSmall ? 92 : 110, radius: 22).frame(maxWidth: .infinity).padding(.vertical, 2)
                 }
@@ -136,13 +139,19 @@ struct DetailView: View {
             }
         }
     }
+}
 
-    @ViewBuilder
-    private func sets(_ sets: [WatchPlan.SetFacts], of exerciseId: Int) -> some View {
+/// Today's sets of one exercise, the newest at the top. A tap on one opens it to be corrected or deleted.
+struct TodaysSets: View {
+    let sets: [(name: String, fact: WatchPlan.SetFacts)]
+    @EnvironmentObject private var phone: PhoneLink
+    @EnvironmentObject private var nav: Nav
+
+    var body: some View {
         if !sets.isEmpty {
-            Heading(sets.contains(where: \.canChange) ? "Tap a set to change it" : "Today")
-            ForEach(sets.indices, id: \.self) { i in row(sets[i], phone.workout.name(of: sets[i], person.id, exerciseId)) }
-            if sets.contains(where: { $0.waiting == true }) {
+            Heading(sets.contains(where: \.fact.canChange) ? "Tap a set to change it" : "Today")
+            ForEach(sets.indices, id: \.self) { i in row(sets[i].fact, sets[i].name) }
+            if sets.contains(where: { $0.fact.waiting == true }) {
                 Label("Waiting to sync", systemImage: Self.waiting).labelStyle(Tight())
                     .font(.footnote)
                     .foregroundStyle(Color.muted)
@@ -178,6 +187,44 @@ struct DetailView: View {
     }
 }
 
+/// What a tap on a finished exercise in the workout's list opens: its sets of today, to put one right, and the way
+/// to log another. They stay where they were in the workout until they tap that (Nate, 2026-12-30).
+struct SetsView: View {
+    let person: WatchPlan.Person
+    let line: WatchWorkout.Line
+    @EnvironmentObject private var phone: PhoneLink
+    @EnvironmentObject private var nav: Nav
+
+    var body: some View {
+        let workout = phone.workout
+        let step = workout.step(at: line, person.id)
+        Page {
+            if let step = step {
+                Text(step.name).font(.headline).padding(.horizontal, 6)
+                TodaysSets(sets: workout.listed(person.id, step.exerciseId))
+                Button(Self.logTitle(workout.nextSet(at: line, person.id))) {
+                    WKInterfaceDevice.current().play(.click)
+                    phone.change { $0.go(line, for: person.id, now: $1) }
+                    HealthWorkout.shared.follow(phone.workout)
+                    nav.open()
+                }
+                .buttonStyle(Pill(size: .callout))
+                .padding(.top, 4)
+            }
+        }
+        // The routine changed under it and the line is some other exercise now: back to the list, never a blank page.
+        .onChange(of: step == nil) { _, gone in
+            if gone { nav.path = [.workout] }
+        }
+    }
+
+    /// The words of the set screen's own button.
+    private static func logTitle(_ next: (number: Int, of: Int?)) -> String {
+        if let of = next.of { return "Log set \(next.number) of \(of)" }
+        return "Log set \(next.number)"
+    }
+}
+
 /// The same two numbers and the crown, for a set already logged.
 struct EditSetView: View {
     let person: WatchPlan.Person
@@ -187,7 +234,7 @@ struct EditSetView: View {
     @EnvironmentObject private var nav: Nav
     @State private var chosen: WatchWorkout.Draft.Field?
 
-    private var step: WatchPlan.Step? { phone.workout.step(person.id) }
+    private var step: WatchPlan.Step? { phone.workout.step(in: nav.line, person.id) }
     private var fact: WatchPlan.SetFacts? {
         step.flatMap { phone.workout.find(opened, person.id, $0.exerciseId) }
     }

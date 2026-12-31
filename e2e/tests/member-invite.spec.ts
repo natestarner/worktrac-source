@@ -4,6 +4,7 @@ import { loginAs, registerHousehold, setBillingPlan } from './support/auth';
 import { logSetAt, pickExercise } from './support/exercises';
 import { waitForOutboxDrain } from './support/offline';
 import { closePersonSheet, openPersonSheet, peopleList, personTag, signedInRows } from './support/peopleList';
+import { leaveAccountPages } from './support/accountPages';
 
 /**
  * The invite round trip, through the real UI: an owner enables a login, the invitee opens the link
@@ -38,6 +39,7 @@ async function addPerson(page: Page, name: string) {
 }
 
 async function openProfile(page: Page) {
+  await leaveAccountPages(page);
   await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Profile' }).click();
 }
@@ -55,6 +57,7 @@ async function logout(page: Page) {
   // `docs/incidents/2026-08-12-prefill-overwrites-typed-weight.md`, green locally and red only
   // against a deployed backend.
   await waitForOutboxDrain(page);
+  await leaveAccountPages(page);
   await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
@@ -424,6 +427,7 @@ test.describe('Enabling a member login', () => {
     // through establishSession this lands on /login -- signed out by their own success.
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).toHaveURL(/\/app\//);
+    await leaveAccountPages(page);
     await openProfile(page);
     await expect(page.getByText(/cannot see or set your password/)).toBeVisible();
 

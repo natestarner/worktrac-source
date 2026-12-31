@@ -6,7 +6,7 @@ import { useUI } from '../../context/UIContext';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useExercises } from '../../hooks/useExercises';
 import { useGoBack } from '../../hooks/useGoBack';
-import { useRestoreListScroll } from '../../hooks/useListScroll';
+import { useKeepPlace, useRestoreListScroll } from '../../hooks/useListScroll';
 import { useProgramReminders } from '../../hooks/useProgramReminders';
 import { usePrograms } from '../../hooks/usePrograms';
 import { setReminder } from '../../lib/programReminders';
@@ -20,11 +20,12 @@ import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
+import IconButton from '../shared/IconButton';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import RefreshIndicator from '../shared/RefreshIndicator';
 import Skeleton from '../shared/Skeleton';
-import { IconClipboardList, IconEllipsis } from '../shared/icons';
+import { IconClipboardList, IconEllipsis, IconShare } from '../shared/icons';
 import { routinePagePath } from '../routines/routineRoutes';
 import TypeLine from '../routines/TypeLine';
 import { useRoutineStart } from '../routines/useRoutineStart';
@@ -33,6 +34,7 @@ import { useSettledIn } from '../routines/addedMotion';
 import CoverPicture from '../covers/CoverPicture';
 import CoverSheet from '../covers/CoverSheet';
 import { ProgramExploreCard } from '../routines/ExploreCard';
+import { routineChoices } from './routineChoices';
 import FinishedWorkoutSheet from './FinishedWorkoutSheet';
 import ProgramBar from './ProgramBar';
 import ProgramNote from './ProgramNote';
@@ -44,9 +46,10 @@ import ProgramUpdateLine from './ProgramUpdate';
 import StartFor from './StartFor';
 import { ProgramMenuSheet, SwapSheet, TrainingDaysSheet, WeekSheet, WorkoutSheet } from './ProgramSheets';
 import { useOpenProgramBuilder } from './useOpenProgramBuilder';
+import { useOpenWeek } from './useOpenWeek';
 import { useProgramActions } from './useProgramActions';
 
-// A program's own page: where this person is in it, this week's workouts, and the other weeks one tap away.
+// A program's own page: where this person is in it, this week's workouts, and every week one tap away.
 // Everything is worked out from the lists this device already holds (utils/programPlan.js), so it reads and
 // works the same with no signal; only starting, stopping and choosing days need one (useProgramActions.js).
 const BACK_TO = { log: '← Log', routine: '← Routine', trends: '← Trends', history: '← History' };
@@ -55,6 +58,7 @@ const BACK_PATH = { log: '/app/log', trends: '/app/trends', history: '/app/histo
 export default function ProgramPage() {
   const { programId } = useParams();
   const { state } = useLocation();
+  const navigate = useNavigate();
   const backTo = BACK_TO[state?.from] ?? '← Routines';
   const goBack = useGoBack(BACK_PATH[state?.from] ?? ROUTINES_PATH);
   const { activePersonId } = useAppState();
@@ -74,7 +78,8 @@ export default function ProgramPage() {
         <Program key={`${activePersonId}:${program.id}`} program={program} programs={programs} backTo={backTo} goBack={goBack} notices={<><RefreshIndicator show={isFetching && !loading} /><OfflineDataNotice updatedAt={updatedAt} /></>} />
       ) : (
         <>
-          <BackLink onClick={goBack}>{backTo}</BackLink>
+          {/* A week somebody else had open is one step more, and the step before is this same page. */}
+          <BackLink onClick={state?.openWeek ? () => navigate(ROUTINES_PATH, { replace: true }) : goBack}>{backTo}</BackLink>
           {loading ? (
             <Card>
               <Skeleton width={200} height={22} style={{ marginBottom: 12 }} />
@@ -95,6 +100,7 @@ export default function ProgramPage() {
 
 function Program({ program, programs, backTo, goBack, notices }) {
   const navigate = useNavigate();
+  const keepPlace = useKeepPlace();
   const { activePersonId, programDraft, clearProgramDraft } = useAppState();
   const { account, people } = useAuth();
   const { canWritePerson } = useAccountAccess();
@@ -107,12 +113,13 @@ function Program({ program, programs, backTo, goBack, notices }) {
   const actions = useProgramActions(activePersonId, program);
   const { login, reminders } = useProgramReminders();
   const [open, setOpen] = useState(null); // the sheet: 'menu' | 'days' | 'week' | 'start' | 'share' | a slot | { swap: slot }
-  const [shownWeek, setShownWeek] = useState(null); // a week tapped open; null follows the one they are on
 
   const canWrite = canWritePerson(activePersonId);
   const doing = program.mine != null && program.mine.endedAt == null;
   const plan = planOf(program);
-  const week = plan.weeks.find((w) => w.number === shownWeek) ?? plan.current ?? plan.weeks[0];
+  const home = plan.current ?? plan.weeks[0];
+  const openWeek = useOpenWeek(`${activePersonId}:${program.id}`, home.number);
+  const week = plan.weeks.find((w) => w.number === openWeek.opened) ?? home;
   const justDone = freshlyDone(week);
   const day = doing ? nextDay(program) : null;
   const finish = doing ? finishText(program, plan) : null;
@@ -121,6 +128,13 @@ function Program({ program, programs, backTo, goBack, notices }) {
   const routineOf = (slot) =>
     everyRoutine.find(slotName(slot) === slot.workout.name ? (r) => r.id === slot.workout.routineId : (r) => r.name === slotName(slot));
   const canChange = canWrite && program.editable;
+  const choicesFor = (slot) =>
+    routineChoices({
+      inProgram: program.workouts.map((w) => w.routineId),
+      routineById: new Map(everyRoutine.map((r) => [r.id, r])),
+      routines,
+      except: slot.workout.routineId,
+    });
   const close = () => setOpen(null);
 
   function start(slot, routine = routineOf(slot)) {
@@ -130,24 +144,50 @@ function Program({ program, programs, backTo, goBack, notices }) {
   async function remove() {
     if (!(await actions.remove())) return;
     if (programDraft?.programId === program.id) clearProgramDraft(); // changes to it have nowhere to go
-    navigate(ROUTINES_PATH, { replace: true });
+    openWeek.leaveFor(ROUTINES_PATH);
     actions.refresh();
   }
 
   // As it is that week, with the week's own targets.
-  const see = (slot) => navigate(routinePagePath(slot.workout.routineId), { state: { slot: runSlot(program.id, slot) } });
+  function see(slot) {
+    keepPlace();
+    navigate(routinePagePath(slot.workout.routineId), { state: { slot: runSlot(program.id, slot) } });
+  }
 
   // What was done there: the routine it really was, on its own where it wasn't the program's.
   function seeDone(slot) {
     const routine = routineOf(slot);
-    if (routine.id === slot.workout.routineId) see(slot);
-    else navigate(routinePagePath(routine.id));
+    if (routine.id === slot.workout.routineId) return see(slot);
+    keepPlace();
+    navigate(routinePagePath(routine.id));
   }
 
-  function showWeek(number) {
-    setShownWeek(number);
-    window.scrollTo(0, 0);
-  }
+  // The routine page's own bar and tools (RoutinePage.jsx), so Edit and Share are where they are there (Nate, 2026-12-30).
+  const editButton = canChange && (
+    <OfflineDisabledWrap message="Editing a program needs a connection.">
+      <Button style={{ flex: 1 }} onClick={() => openProgramBuilder(program.id)}>Edit</Button>
+    </OfflineDisabledWrap>
+  );
+  const starts = canWrite && (doing ? (
+    plan.finished && <Button variant="primary" style={{ flex: 1 }} onClick={actions.startOver}>Do it again</Button>
+  ) : program.mine && !plan.finished ? (
+    <>
+      <OfflineDisabledWrap message="Starting a program needs a connection.">
+        <Button variant="primary" style={{ flex: 1 }} onClick={() => actions.start({ trainingDays: program.mine.trainingDays })}>
+          Carry on
+        </Button>
+      </OfflineDisabledWrap>
+      <OfflineDisabledWrap message="Starting a program needs a connection.">
+        <Button style={{ flex: 1 }} onClick={() => setOpen('start')}>Start again</Button>
+      </OfflineDisabledWrap>
+    </>
+  ) : (
+    <OfflineDisabledWrap explain message="Starting a program needs a connection.">
+      <Button variant="primary" style={{ flex: 1 }} onClick={() => setOpen('start')}>
+        {program.mine ? 'Do it again' : 'Start program'}
+      </Button>
+    </OfflineDisabledWrap>
+  ));
 
   // What went up is the news once it is finished, and comes after this week until then.
   const progress = <ProgramProgress personId={activePersonId} program={program} exerciseById={exerciseById} />;
@@ -158,13 +198,21 @@ function Program({ program, programs, backTo, goBack, notices }) {
         onClick={goBack}
         aside={
           ((doing && canWrite) || canChange) && (
-            <ForwardLink onClick={() => setOpen('menu')} aria-label={`More: ${program.name}`}>
-              <IconEllipsis size={22} />
-            </ForwardLink>
+            <div className="routine-page-tools">
+              {program.canShare === true && (
+                <OfflineDisabledWrap message="Sharing a program needs a connection.">
+                  <ForwardLink onClick={() => setOpen('share')}>
+                    <IconShare size={18} />
+                    {program.shareCode ? 'Share link' : 'Share'}
+                  </ForwardLink>
+                </OfflineDisabledWrap>
+              )}
+              <IconButton icon={IconEllipsis} label={`More: ${program.name}`} onClick={() => setOpen('menu')} />
+            </div>
           )
         }
       >
-        {backTo}
+        {openWeek.opened == null ? backTo : openWeek.opened === home.number ? '← Program' : `← Week ${home.number}`}
       </BackLink>
       {notices}
 
@@ -178,7 +226,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
       {program.mine ? (
         <>
           <div className="routine-page-meta">
-            {[doneText(plan), plan.finished ? 'Finished' : !doing ? 'Stopped' : finish && `Around ${finish}`].filter(Boolean).join(' · ')}
+            {[doneText(plan), plan.finished ? 'Finished' : !doing ? 'Stopped' : finish && `Finish around ${finish}`].filter(Boolean).join(' · ')}
           </div>
           <ProgramBar plan={plan} />
         </>
@@ -189,47 +237,28 @@ function Program({ program, programs, backTo, goBack, notices }) {
       <ProgramUpdateLine program={program} personId={activePersonId} />
 
       {plan.finished && progress}
-      <ProgramWeeks between={!plan.finished && progress} plan={plan} week={week} onWeek={showWeek} aside={doing && (week.left > 0 ? `${week.left} to go` : weekText(week))}>
-        {week.slots.map((slot) => (
-          <SlotRow
-            key={slot.workout.id}
-            slot={slot}
-            routine={routineOf(slot)}
-            exerciseById={exerciseById}
-            isNext={doing && slot === plan.next}
-            justDone={slot === justDone}
-            text={slot.state ? slotStateText(slot, week) : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
-            onOpen={() => (slot.state === DONE || (doing && canWrite) ? setOpen(slot) : see(slot))}
-            onStart={doing && canWrite && slot === plan.next && routineOf(slot) ? () => start(slot) : null}
-          />
-        ))}
-      </ProgramWeeks>
+      <div ref={openWeek.weeks} className="program-weeks">
+        <ProgramWeeks between={!plan.finished && progress} plan={plan} week={week} onWeek={openWeek.open} aside={doing && (week.left > 0 ? `${week.left} to go` : weekText(week))}>
+          {week.slots.map((slot) => (
+            <SlotRow
+              key={slot.workout.id}
+              slot={slot}
+              routine={routineOf(slot)}
+              exerciseById={exerciseById}
+              isNext={doing && slot === plan.next}
+              justDone={slot === justDone}
+              text={slot.state ? slotStateText(slot, week) : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
+              onOpen={() => (slot.state === DONE || (doing && canWrite) ? setOpen(slot) : see(slot))}
+              onStart={doing && canWrite && slot === plan.next && routineOf(slot) ? () => start(slot) : null}
+            />
+          ))}
+        </ProgramWeeks>
+      </div>
 
-      {!doing && canWrite && (
+      {(starts || editButton) && (
         <div className="routine-page-bar">
-          {program.mine && !plan.finished ? (
-            <>
-              <OfflineDisabledWrap message="Starting a program needs a connection.">
-                <Button variant="primary" style={{ flex: 1 }} onClick={() => actions.start({ trainingDays: program.mine.trainingDays })}>
-                  Carry on
-                </Button>
-              </OfflineDisabledWrap>
-              <OfflineDisabledWrap message="Starting a program needs a connection.">
-                <Button style={{ flex: 1 }} onClick={() => setOpen('start')}>Start again</Button>
-              </OfflineDisabledWrap>
-            </>
-          ) : (
-            <OfflineDisabledWrap explain message="Starting a program needs a connection.">
-              <Button variant="primary" style={{ flex: 1 }} onClick={() => setOpen('start')}>
-                {program.mine ? 'Do it again' : 'Start program'}
-              </Button>
-            </OfflineDisabledWrap>
-          )}
-        </div>
-      )}
-      {doing && plan.finished && canWrite && (
-        <div className="routine-page-bar">
-          <Button variant="primary" style={{ flex: 1 }} onClick={actions.startOver}>Do it again</Button>
+          {starts}
+          {editButton}
         </div>
       )}
 
@@ -303,7 +332,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
           onClose={close}
           onPick={(w) => {
             close();
-            setShownWeek(null);
+            openWeek.close();
             if (w.number !== plan.current?.number) actions.goTo(w);
           }}
         />
@@ -337,7 +366,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
           onStart={routineOf(open) ? start : null}
           onMarkDone={actions.markDone}
           onSkip={actions.skip}
-          onSwap={routines.some((r) => r.id !== open.workout.routineId) ? (slot) => setOpen({ swap: slot }) : null}
+          onSwap={Object.values(choicesFor(open)).some((list) => list.length > 0) ? (slot) => setOpen({ swap: slot }) : null}
           onUndo={actions.undo}
           onSee={see}
         />
@@ -345,7 +374,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
       {open?.swap && (
         <SwapSheet
           slot={open.swap}
-          routines={routines}
+          choices={choicesFor(open.swap)}
           onClose={close}
           weekTargets={program.workouts.some((w) => w.routineId === open.swap.workout.routineId && (w.targets?.length > 0 || w.plan?.length > 0))}
           onOnce={(routine) => start(open.swap, routine)}
@@ -360,7 +389,8 @@ function Program({ program, programs, backTo, goBack, notices }) {
 function deleteText(program, vocab) {
   return [
     program.family && `Everyone in the ${vocab.account} loses it.`,
-    program.workouts.some((w) => w.own) ? 'The routines that came with it go too.' : 'The routines in it stay on your list.',
+    program.workouts.some((w) => w.own) && 'Its routines go with it.',
+    'Your Routines tab stays as it is.',
     'Workouts you’ve done stay in History.',
   ]
     .filter(Boolean)

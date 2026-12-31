@@ -4,6 +4,7 @@ import { logSetAt, pickExercise, searchTrigger } from './support/exercises';
 import { forEachConnectivityMode } from './support/parity';
 import { closePersonSheet, openPersonSheet, personTag } from './support/peopleList';
 import { historyAction, closeHistoryMenu } from './support/history';
+import { leaveAccountPages } from './support/accountPages';
 
 // A "trusted" login (AccountRole.MANAGER, made assignable on Plus): a second adult sharing the iPad
 // who logs for themselves AND the kids, but never over the owner's own workouts. TrustedLoginTest
@@ -75,12 +76,14 @@ test.describe('Trusted logins', () => {
     await loginAs(page, jess.email, jess.password);
 
     // Profile names the role in the family's word.
+    await leaveAccountPages(page);
     await page.locator('.account-menu').getByRole('button', { name: /^Jess/ }).click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
     await expect(page.getByText('Trusted member', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /Back/ }).click();
 
     // Leo (no login): fully live, exactly as for Jess herself.
+    await leaveAccountPages(page);
     await switchTo(page, 'Leo');
     await page.getByRole('link', { name: 'History' }).click();
     // A positive signal before asserting an absence.

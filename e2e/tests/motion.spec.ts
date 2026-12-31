@@ -149,7 +149,7 @@ async function addShared(page: Page, request: Parameters<typeof registerHousehol
       if ((n as Element).classList?.contains('settling-cover')) seen.covers! += 1;
     }))).observe(document.body, { childList: true, subtree: true });
   });
-  await adder.getByRole('button', { name: 'Add Zorp Settles' }).click();
+  await adder.getByRole('button', { name: 'Add it for later' }).click();
   await expect(adder).toHaveURL(/\/app\/routines\/\d+$/);
   await expect.poll(() => moving(adder)).toBe(0);
   await expect(adder.locator('.settling-cover, [data-settling]')).toHaveCount(0);
@@ -193,7 +193,7 @@ async function upgraded(page: Page) {
   await expect(unlocks(page)).toBeVisible();
 }
 
-test('Day 1 lands, says who it is for, and flies into Log on Not now', async ({ page, request }) => {
+test('Day 1 lands, says who it is for, and flies into Log on Let’s go', async ({ page, request }) => {
   await registerHousehold(page, request, 'Mo', { keepWelcome: true });
   await expect(dayOne(page)).toBeVisible();
   await expect.poll(() => moving(page)).toBe(0);
@@ -204,7 +204,7 @@ test('Day 1 lands, says who it is for, and flies into Log on Not now', async ({ 
       if (document.querySelector('.file-away .day-one')) { watch.disconnect(); resolve(true); }
     }).observe(document.body, { childList: true, subtree: true });
   }));
-  await dayOne(page).getByRole('button', { name: 'Not now' }).click();
+  await dayOne(page).getByRole('button', { name: 'Let’s go' }).click();
   expect(await flew).toBe(true);
   await expect(dayOne(page)).toHaveCount(0);
   await pickExercise(page, BENCH);
@@ -242,8 +242,8 @@ for (const [width, height] of [[320, 568], [667, 375], [1024, 1366]]) {
     await registerHousehold(page, request, 'Mo', { keepWelcome: true });
     await expect(dayOne(page)).toBeVisible();
     expect(await moving(page)).toBe(0);
-    await expect(dayOne(page).getByRole('button', { name: 'Not now' })).toBeInViewport({ ratio: 1 });
-    await dayOne(page).getByRole('button', { name: 'Not now' }).click();
+    await expect(dayOne(page).getByRole('button', { name: 'Let’s go' })).toBeInViewport({ ratio: 1 });
+    await dayOne(page).getByRole('button', { name: 'Let’s go' }).click();
     await expect(page.locator('.file-away')).toHaveCount(0);
     await upgraded(page);
     await expect(page.locator('.unlocks-lock')).toHaveCount(0);

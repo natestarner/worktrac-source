@@ -25,6 +25,13 @@ class SharedByNameTest {
         assertThat(SharedByName.of("   ")).isEqualTo("Someone");
     }
 
+    // The app draws Huddle's logo beside "From Huddle".
+    @Test
+    void nobodyElseGoesByHuddle() {
+        assertThat(SharedByName.of(" huddle ")).isEqualTo("Someone");
+        assertThat(SharedByName.of("Huddle Fan")).isEqualTo("Huddle F.");
+    }
+
     @Test
     void aVeryLongFirstWordIsCut() {
         assertThat(SharedByName.of("x".repeat(300))).hasSize(SharedByName.MAX);

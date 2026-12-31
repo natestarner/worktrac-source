@@ -4,6 +4,7 @@ import { useAppState } from '../context/AppStateContext';
 import AppShellSkeleton from '../components/shared/AppShellSkeleton';
 import CriticalErrorFallback from '../components/shared/CriticalErrorFallback';
 import { rememberAfterSignIn } from '../lib/afterSignIn';
+import { pendingSignUp } from '../lib/pendingSignUp';
 import { usedSignInMethods } from '../lib/lastSignInMethod';
 import { useHeldDuringAnyTap } from '../hooks/useHeldDuringTap';
 
@@ -47,6 +48,8 @@ export default function ProtectedRoute() {
     // An invitation to follow a family routine opened signed out comes back here after signing in.
     // Anything else is ignored by rememberAfterSignIn (it accepts two exact shapes only).
     const followingLink = rememberAfterSignIn(location.pathname + location.search);
+    // The app was closed while they fetched the code from their mail: back to where the code goes.
+    if (!followingLink && pendingSignUp()) return <Navigate to="/confirm-email" replace />;
     // A device nobody has signed in on gets the welcome. Anyone on their way somewhere, and any device
     // that has signed in before, gets Sign in, as always.
     const firstTimeHere = !followingLink && usedSignInMethods().length === 0;

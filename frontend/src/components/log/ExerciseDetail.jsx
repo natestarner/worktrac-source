@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useTimedPlay } from '../../context/TimedPlayContext';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useHistoryWithSavedSets } from '../../hooks/useHistoryWithSavedSets';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useStepperIncrements } from '../../hooks/useStepperIncrements';
@@ -77,7 +78,7 @@ import {
   mergeLastSessionWithHistory,
   mergePriorWithHistory,
 } from '../../utils/exerciseSummaryFromHistory';
-import { deviceTimeZone, formatDateLabel, formatRestTime, MIN_HOLD_SECONDS, toLocalDateStr } from '../../utils/datetime';
+import { deviceTimeZone, editedWorkoutDay, formatDateLabel, formatRestTime, formatTime, isToday, MIN_HOLD_SECONDS, toLocalDateStr } from '../../utils/datetime';
 import {
   DISTANCE_MAX,
   METERS,
@@ -142,6 +143,7 @@ import { exerciseMuscles } from '../../utils/muscles';
 import ExerciseAboutStrip from '../exercise/ExerciseAboutStrip';
 import ExerciseAboutSheet from '../exercise/ExerciseAboutSheet';
 import OwnExerciseAboutSheet from '../exercise/OwnExerciseAboutSheet';
+import { emptyWeightHint } from '../../utils/exerciseEquipment';
 import { mayDescribeExercise } from '../../utils/exerciseOwnership';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { useMuscleMap } from '../../hooks/useMuscleMap';
@@ -172,6 +174,18 @@ function distancePairSize(distanceText, seconds) {
   return distanceText.length > 4 ? ' has-long' : '';
 }
 
+// The button of a past workout being edited: "Add set to Mon, Dec 28", or "Add set to 6:30 PM workout" for one of
+// today. The smallest phones leave out the last word there (index.css), where it would be cut off.
+function AddSetTo({ startedAt }) {
+  if (!isToday(startedAt)) return `Add set to ${editedWorkoutDay(startedAt)}`;
+  return (
+    <>
+      Add set to {formatTime(startedAt)}
+      <span className="log-set-label-last"> workout</span>
+    </>
+  );
+}
+
 export default function ExerciseDetail({
   exercise,
   personId,
@@ -181,7 +195,6 @@ export default function ExerciseDetail({
   // When the past workout being edited began, or null for today's: "Last time" is the workout before it.
   editingStartedAt = null,
   // The day a past workout's sets land on ("Thursday, Dec 24"), said under Log set; null when live.
-  goesInto = null,
   liveSession,
   refetchLiveSession,
   // Where to go once this exercise is deleted (back to where it was opened from). The "← Log" link
@@ -250,6 +263,7 @@ export default function ExerciseDetail({
   // The account-wide muscle highlighter switch: the strip's thumbnail and the About sheet's diagram.
   const muscleMap = useMuscleMap();
   const activePersonFirstName = people.length >= 2 ? shortPersonName(people.find((p) => p.id === personId), people) : null;
+  const setsHeading = editingSessionId ? 'Sets in this workout' : 'This workout';
   // The Target line, for a TIMED routine followed here rather than in the player:
   // "6:00 · 135 lb × 10 · rest 1:00 · Easy pace" (timedSteps.js#formatStepTarget).
   const targetLabel =
@@ -590,7 +604,7 @@ export default function ExerciseDetail({
     return () => clearTimeout(timer);
   }, [justAddedSetId]);
 
-  // Both step sizes are a per-person preference now (Settings -> Steppers), read off the /me people
+  // Both step sizes are a per-person preference now (App settings -> Plus and minus buttons), read off the /me people
   // list so they survive a cold offline boot in the auth snapshot. The old unit branch here
   // (kg ? 2.5 : 5) is gone: a step size is not a weight, so one number is right in either unit --
   // and the lb default moved to 2.5 to match kg, which is what removed the branch.
@@ -1165,6 +1179,7 @@ export default function ExerciseDetail({
   const repsBlank = !isDuration && (repsTyping === 'empty' || (shownReps == null && repsTyping == null));
   const needsReps = repsBlank && (blankIsKnown || cannotKnow || repsEmptied || repsTyping === 'empty');
   const missing = needsTime || repsBlank || weightBlank;
+  const weightHint = emptyWeightHint({ name: exercise.name, loadType });
   const missingLabel = needsWeight ? (assistedLoad ? 'Enter the help' : 'Enter a weight')
     : needsTime && (blankIsKnown || cannotKnow) ? 'Enter a time'
     : needsReps ? 'Enter reps'
@@ -1836,6 +1851,8 @@ export default function ExerciseDetail({
   const { shown: above, hold: holdAbove } = useHeldDuringTap({ prHint: calmPrHint, ready, hasCards, noCards: noneEarlier && !hasCards });
   const shownPrHint = above.prHint;
 
+  // The smallest phones stack the numbers, and the tour's card can't fit beside those and Log set both.
+  const tourNumbersOnly = useMediaQuery('(max-width: 374px) and (max-height: 639px)');
   // Which size the two numbers share on a phone (index.css, .stepper-pair--distance).
   const distancePairClass = !distanceStyle
     ? ''
@@ -2194,8 +2211,8 @@ export default function ExerciseDetail({
           {/* One raised card: the numbers and the button that logs them (Duet loop 4). `data-ready`
               is the moment the summary cards would draw (`ready`): e2e's tapLogSet waits on it,
               since the smallest phones draw no cards for a brand-new exercise. */}
-          <div className="log-entry-card" data-ready={ready ? 'true' : 'false'}>
-            <div className={`stepper-pair${isDuration ? ' stepper-pair--time' : ''}${distancePairClass}`} data-tour-anchor={TOUR_ANCHORS.SET_ENTRY}>
+          <div className="log-entry-card" data-ready={ready ? 'true' : 'false'} data-tour-anchor={tourNumbersOnly ? undefined : TOUR_ANCHORS.SET_ENTRY}>
+            <div className={`stepper-pair${isDuration ? ' stepper-pair--time' : ''}${distancePairClass}`} data-tour-anchor={tourNumbersOnly ? TOUR_ANCHORS.SET_ENTRY : undefined}>
               {/* A bodyweight move shows only its reps (or time) until "+ Add weight" below, or
                   until there is added weight to show (Duet loop 5, N32). */}
               {distanceStyle ? (
@@ -2373,11 +2390,10 @@ export default function ExerciseDetail({
               size="lg"
               fullWidth
               disabled={missing}
-              className="log-set-button"
-              data-tour-anchor={TOUR_ANCHORS.LOG_SET}
+              className={`log-set-button${missingLabel ? ' btn--asks' : ''}`}
             >
               <span className={`log-set-label${loggedNow ? ' log-set-label--logged' : ''}`}>
-                {missingLabel ?? (activePersonFirstName ? `Log set for ${activePersonFirstName}` : 'Log set')}
+                {missingLabel ?? (editingStartedAt ? <AddSetTo startedAt={editingStartedAt} /> : activePersonFirstName ? `Log set for ${activePersonFirstName}` : 'Log set')}
               </span>
               {/* For a second, the button says what it just did, where the eyes already are. Drawn over
                   its words and not read out: the button keeps its name, and the next set can be logged
@@ -2400,10 +2416,7 @@ export default function ExerciseDetail({
                 was a "No weight, just bodyweight" ghost button ABOVE it, which read as plain text
                 anyway (TestFlight 1.4) and, when it went away, moved Log set up under the thumb.
                 Below, it moves nothing above it; typing 0 is the same act as any other weight. */}
-            {needsWeight && <p className="first-set-weight-hint">{assistedLoad ? 'Enter 0 for no help' : 'Enter 0 for bodyweight'}</p>}
-            {/* The one thing that tells a past workout from today's at the moment of logging: the card
-                that names the day has scrolled away by here. */}
-            {goesInto && <p className="first-set-weight-hint">Goes into {goesInto}</p>}
+            {needsWeight && weightHint && <p className="first-set-weight-hint">{weightHint}</p>}
           </div>
         </div>
 
@@ -2417,7 +2430,7 @@ export default function ExerciseDetail({
               words, which tests look up, so this says something else. */}
           {displaySets.length === 0 && !sessionSetsQuery.isLoading && (
             <div className="log-sets-empty">
-              <div className="log-sets-heading">This workout</div>
+              <div className="log-sets-heading">{setsHeading}</div>
               <div className="log-sets-placeholder">
                 <span className="log-sets-placeholder-icon" aria-hidden="true">
                   <IconClipboardList size={18} />
@@ -2438,7 +2451,7 @@ export default function ExerciseDetail({
           {displaySets.length > 0 && (
             <>
               <div className="log-sets-heading">
-                <span>This workout</span>
+                <span>{setsHeading}</span>
                 {/* Until they have done it once on this device. Not over a hold or a run, which hardly ever has one. */}
                 {canWrite && !warmupsUsed && !isDuration && displaySets.every(isWorkingSet) && (
                   <span className="log-sets-hint">Warm-up? Tap its number</span>
@@ -2698,7 +2711,11 @@ export default function ExerciseDetail({
       {showSessionNoteModal && (
         <ExerciseNoteModal
           title="Note for this workout"
-          subtitle="Just for today's workout. It shows again next time, in your Last time card."
+          subtitle={
+            editingSessionId
+              ? `Just for ${exercise.name}, in this workout. It shows in History.`
+              : `Just for ${exercise.name} today. It shows again next time, in your Last time card.`
+          }
           initialNote={sessionNote || ''}
           onClose={() => setShowSessionNoteModal(false)}
           onSave={handleSaveSessionNote}

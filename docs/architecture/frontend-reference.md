@@ -44,6 +44,14 @@ Full reasoning: `docs/architecture/design-system.md`.
   them 17px tap targets. Its 40px target overhangs the text with a negative block margin so the row
   is only as tall as the words; don't "fix" that back into a plain 40px box, which reads as ~10px of
   extra margin above and below.
+- **An account page is a full page with a `PageTopbar`** (`screenTitle.js#isAccountPage`: Profile, App settings and its
+  settings, Plan & billing, Help, Contact us). Nate, 2026-12-30: with the row of names over it, Profile read as the
+  picked person's, so these work like the routine builder: `app-shell--searching` hides the names, the tabs and the
+  workout bar, and the sticky bar holds Back and the page's name. Three things follow. They are never kept as a person's
+  last tab (a tap on a name would open App settings). `--sticky-chrome-clearance` is the bar's height there. And the
+  sign-up pill has nowhere to land when a trainer's first page is billing, so it leaves with its page
+  (`pillIntoApp.js#leaveWith`). Pages about people (Family, Body weight, Check-ins, Clients) keep the names and
+  a `BackLink`.
 - **Anything interactive should carry `className="pressable"`** for the hover treatment and the
   colour/shadow transitions, and it must reach the 44px touch target (`sm` variants and `.icon-btn`
   at 40px for dense rows). This app is used on an iPad mid-workout.
@@ -274,13 +282,13 @@ bottom of the scroll.
     the tap.** At the tap, the forced update reloads the page out from under the sheet and Apple's
     sheet covers it. The rating COUNT stays at the tap (`noteWorkoutEnded`, synchronous) so a reload
     with the sheet open cannot lose it. Every exit after the End (End itself when nothing is asked,
-    X, Escape, "Just me", the add-person dialog's close) is the one `onClose`; Cancel and every exit
+    X, Escape, Done, the add-person dialog's close) is the one `onClose`; Cancel and every exit
     BEFORE the End are `onCancel`, which runs none of it.
   - **The sheet keeps one position in SessionBar's tree** (the fragment's second child, bar or no
     bar), because ending the workout is what removes the bar; a moved sheet remounts and drops its
     state. A sheet still ASKING when the workout ends elsewhere is closed by SessionBar. The card's
     `--brand-card-*` colours are deliberately not themed (like the home-screen icon), and the
-    household question's "Just me" is stored per account by `lib/householdAsk.js`.
+    household question's answer (Done with the offer on the page) is stored per account by `lib/householdAsk.js`.
   - **The card's headline (`utils/workoutHeadline.js`) is read from `useStatsFromHistory`'s fold
     while the workout is live, and captured with the numbers at the End tap.** After the End a
     finished workout's queued sets leave the live fold and History does not have them yet, so a

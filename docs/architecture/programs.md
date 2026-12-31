@@ -2,11 +2,14 @@
 
 Routines over several weeks. The invariants are in `.claude/rules/programs.md`; this is why.
 
+Everybody has them since 2.6, on every plan, making one included (Nate, 2026-12-27 and 2026-12-30). Before that a household was
+switched on from the admin portal. The gate stays (`EarlyAccessFeature.PROGRAMS`): setting it back stops new ones being made
+or added, and leaves the ones people have. Giving one to a trainer's client isn't built, so Pro's words say "routine".
+
 ## The shape
 
-A program is weeks, each an ordered list of routines, done `times_around` times. That is what the programs people
-follow look like: ten numbered workouts over two weeks, done two or three times, with rest days left to the person.
-A week that repeats is the same week, so there is a last time to beat.
+A program is weeks, each an ordered list of routines, with rest days left to the person. Older ones can also be done
+`times_around` times; the builder writes every week out instead ("Making one").
 
 | Table | Holds |
 |---|---|
@@ -60,6 +63,20 @@ The workout that finishes a program ends on the program's card instead of the wo
 got heavier between the first time and the last. It finds each workout's sets in History by routine and time, because
 History names a run's routine and not its key. Log then says "Program finished" until it is done again or closed.
 
+## Looking at another week, and Back
+
+A week tapped in the list is a place of its own (`useOpenWeek`, on a program's page and on a shared one). It is kept in
+the browser's history entry, not in the page, so a workout opened from week 4 and a reload both come back to week 4.
+
+- The first week opened adds one step, and other weeks take that step's place. So Back returns to the page as it was,
+  where the tap was, and the next Back leaves the program. Without the step, Back left the program from any week.
+- Huddle's own arrow says where that goes ("← Week 2"). Picking the page's own week goes back over the step.
+- A tapped week opens at its heading. At the top of the page a photo and an introduction fill a phone's screen, and
+  the tap looked as if it had done nothing.
+- When there is nothing to return to (the program was deleted, or a shared one became the person's own copy),
+  `leaveFor` takes the step away too.
+- The week is kept with whose program it is, so another person's page never opens on it.
+
 ## In History and on Trends
 
 Nate, 2026-12-29: "For 2.6, could we at least get #2 in?" (which program a workout belongs to), then version A on the card,
@@ -103,17 +120,36 @@ whenever what is next changes and whenever Huddle comes back on screen.
 
 ## Making one
 
-The Routines tab's + asks "Make something new": a routine or a program (only the first, without programs). The program
-builder is the routine builder's page with weeks for boxes, and shares its parts: the top bar, the compact rows with
-grips, the add screen, the draft that outlives a refused save, a reload and Cancel. `programDraft.js` holds every change
+The + under Programs on the Routines tab makes one, as the + under Routines makes a routine (one + that asked which was
+"misleading": Nate, 2026-12-30). The program builder is the routine builder's page with weeks for boxes, and shares its
+parts: the top bar, the compact rows with grips, the add screen, the draft that outlives a refused save, a reload and Cancel. `programDraft.js` holds every change
 as a pure function.
 
-- **"Do it all 3×"** repeats every week. That is how trainers write theirs (two weeks, three times), and it makes a
-  four-day gym plan one week long.
-- **The routines stay the person's own.** Changing one changes it everywhere it comes up. "Make a new routine" on the
+- **A length in weeks, and every week written out** (Nate, 2026-12-30: "how would you do week 1 twice? Wouldn't that just
+  be week 2?"). A new program opens with four. It used to say "Do it all 3×" (`times_around`), which kept a gym plan one
+  week long and which nobody could read; it also meant week 5 could never be lighter than week 1. The builder always
+  saves `timesAround` 1. The column, and `planOf`'s laps, stay for programs made before: one opens with its weeks
+  written out (`asWeeks`), the first time around keeping its workouts and what was done in them. Somebody already
+  past that would lose their place; only test accounts had such a program when this changed, before 2.6 was released.
+- **A week is a superset's box**, control for control (Nate, 2026-12-30: "Let's stay consistent with how we add
+  routines"): its name opens its sheet, "+ Add routines" is at its foot and is the only way to add, and there are no
+  three dots. Three things differ. Weeks close, because twelve open ones are a very long page, and a closed one names
+  its routines. Their heads are grey, since orange there means something repeats. Nothing ungroups.
+- **Filling the rest**: once the first weeks have routines and all later ones are empty, one button duplicates them into
+  the rest, in turn. Duplicate on a week or a routine asks which weeks; a week takes the place of what is there and the
+  button then says Replace.
+- **Empty weeks aren't saved**, so Save asks first: fill them, or save as fewer weeks. The server closes up the gaps.
+- **A program holds 364 workouts**, one a day for a year (it was 100, when a long one repeated). Measured on 2026-12-30
+  with targets in every one, on a development machine: 0.8 seconds to make, 0.3 to save, 328 KB in the list. Twelve
+  weeks of five is 60 KB.
+- **A program always has its own copy of every routine** (Nate, 2026-12-30: "If you edit a routine inside a program, it
+  just edits that specific program's instance of the routine, right?", then "Let's go with this"). See "Its own copies"
+  below. "Make a new routine" on the
   add screen opens the ordinary routine builder in its place (`fromProgram` in the navigation state); saving it puts it
   in that week and comes back. What was ticked before goes in with it.
-- **A routine in a program can't be deleted** (Nate, 2026-12-28): "we should tell the user that". Delete opens a sheet
+- **A routine a program's weeks name can't be deleted** (Nate, 2026-12-28): "we should tell the user that". Since
+  2026-12-30 that is only a routine in a program not saved since: the one on the Routines tab that a copy was made from can
+  go, and the copy's own menu has no Delete, because it is taken out in the program. Delete opens a sheet
   that names the programs in place of the question, each one a tap away (`useDeleteRoutine`). A finished program counts:
   its page still shows its weeks, and it can be done again. The app goes by this person's own list, which it keeps current. Another
   person's program comes from the server's refusal, after the question, because this device's copy of their list can be
@@ -124,6 +160,30 @@ as a pure function.
 - **Swap for another routine**, from a workout's sheet on the program's page. Just this time starts the other routine in
   this place, and its entry keeps that name, which is how the page then calls it (`slotName`). Every time changes the
   program, wherever that routine comes up in it.
+
+## Its own copies
+
+Nate, 2026-12-30. Before, a program from Explore or a link had its own routines and one a person built used theirs, so
+the same tap did different things in the two: an edit changed the routine everywhere, starting it with the family put its
+routines on everybody's list for good, and a deleted program left them behind. Asking at every save ("only in this program,
+or everywhere?") was turned down: it would still leave two kinds of program.
+
+- **The server takes them in, on any save** (`ProgramRoutines#takeIn`): each listed routine a week names becomes a routine
+  with this `program_id` and `source_routine_id`, once however many weeks have it. With it come its picture, its tags,
+  everybody's own targets and exercise choices, and the weeks' targets, moved step by step. `Routine#isProgramsCopy` tells it
+  from one that came by a link: no `source_version`. No table or column is new.
+- **An older program changes over the next time it is saved, or started with somebody else.** Its workouts keep their ids, so
+  nobody loses their place, their ticks or their history. Until then it works as it did.
+- **A routine can be changed before the program is saved.** The builder's Done sends nothing: the change waits in the
+  program's draft (`programDraft.js#changeRoutine`, `routineDraft.js#heldEdit`) and goes with its save (`routines` in
+  `ProgramRequest`), in one transaction. New steps have ids below 0 until then, so a week can already have targets for them.
+  Cancel in the program builder takes it all back.
+- **One history.** Sets belong to the exercise and the person, so weights, records and charts don't know the difference. Trends
+  can list both routines, when both were done.
+- **The one on the list is still the program's next workout when it is started** (`RoutineDto.listedRoutineId`), because to
+  whoever taps it that is the same workout. Siri and the Watch have the program's in its place, never both.
+- **The lists to pick from** show "In this program" first and then "Your routines" (`routineChoices.js`), so any
+  program, one from Explore too, can have one of its routines in another week.
 
 ## The note
 
@@ -182,7 +242,8 @@ The copy's page says "Huddle updated this program", and See what changed lists i
 takes it, and then:
 
 - what they have done stays done, and what comes next stays next. A workout added behind them is passed over, not owed;
-- a workout they put in themselves, or swapped for a routine of their own list, stays as they made it;
+- a workout they put in themselves, or swapped for a routine of their own list, stays as they made it
+  (`ProgramChanges#isTheirs`: the program's copy of one of theirs);
 - a routine they changed is replaced by the creator's version only if the creator changed that routine too, and the
   list says so beside it;
 - times around follows the creator. A name or note the person rewrote stays.

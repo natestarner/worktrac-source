@@ -5,11 +5,12 @@ import { useAppState } from '../../context/AppStateContext';
 import { useUI } from '../../context/UIContext';
 import { useExercises } from '../../hooks/useExercises';
 import { usePersonExercises } from '../../hooks/usePersonExercises';
+import { useBackCloses } from '../../hooks/useBackCloses';
 import { installFocusTrap } from '../../lib/focusTrap';
 import { TOUR_SAMPLE_DRAFT, TOUR_STEPS } from './tourSteps';
 import { pickTourExercise } from './tourExercise';
 import { useTourAnchor } from './useTourAnchor';
-import { computeTourFrame, VIEWPORT_MARGIN } from './tourPosition';
+import { computeTourFrame, SPOTLIGHT_PADDING, VIEWPORT_MARGIN } from './tourPosition';
 import { exercisePath } from '../log/searchRoute';
 import Button from '../shared/Button';
 
@@ -52,7 +53,7 @@ export default function ProductTour() {
   } = useAppState();
 
   // Mounted HERE, not in AppShell -- see the header comment. A brand-new household with an empty
-  // catalog degrades to pickTourExercise returning null, which in turn means steps 5-7 simply
+  // catalog degrades to pickTourExercise returning null, which in turn means steps 5-6 simply
   // never find their anchor (see the missing-anchor degrade below) rather than throwing.
   const { exercises: catalog } = useExercises();
   const { exercises: personExercises } = usePersonExercises(activePersonId);
@@ -121,7 +122,9 @@ export default function ProductTour() {
         });
       }
     }
-    if (pathnameRef.current !== target) navigate(target);
+    // In the place of the page the tour was started from, both here and in finishOrSkip: Back from Help after the
+    // tour is then the screen before Help, not the tour's last stop.
+    if (pathnameRef.current !== target) navigate(target, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, tourExerciseId]);
 
@@ -192,16 +195,38 @@ export default function ProductTour() {
       target = { top: rect.top, left: rect.left, width: rect.width, height: rect.height };
     }
 
-    setFrame(
-      computeTourFrame({
-        target,
-        card: { width: cardRect.width, height: cardRect.height },
-        viewport,
-        topInset,
-        bottomInset,
-      }),
-    );
+    const card = { width: cardRect.width, height: cardRect.height };
+    let next = computeTourFrame({ target, card, viewport, topInset, bottomInset });
+
+    // No room on any side (a 320px phone, a phone held sideways): the card would sit on the very thing
+    // it explains. Bring the anchor up under the chrome, which leaves the rest of the screen for the
+    // card. A page too short to scroll that far gets room under it until the step changes. Once there,
+    // this pass finds "below" and changes nothing, so the scroll it causes can't start another.
+    if (target && next.placement === 'centered') {
+      const el = targetRef.current;
+      const page = document.getElementById('main-content');
+      if (page) page.style.paddingBottom = `${Math.round(viewport.height)}px`;
+      const margin = el.style.scrollMarginTop;
+      el.style.scrollMarginTop = `${Math.ceil(topInset + SPOTLIGHT_PADDING)}px`;
+      el.scrollIntoView?.({ block: 'start', behavior: 'auto' });
+      el.style.scrollMarginTop = margin;
+      const rect = el.getBoundingClientRect();
+      const raised = { top: rect.top, left: rect.left, width: rect.width, height: rect.height };
+      next = computeTourFrame({ target: raised, card, viewport, topInset, bottomInset });
+    }
+
+    setFrame(next);
   }, []);
+
+  // The room made under a short page (above) belongs to one step: gone before the next is measured,
+  // and with the tour.
+  useLayoutEffect(
+    () => () => {
+      const page = document.getElementById('main-content');
+      if (page) page.style.paddingBottom = '';
+    },
+    [step],
+  );
 
   // The primary placement pass for this step: synchronous, before paint, so there is no frame at
   // the previous step's position (or the default fallback above) to flash.
@@ -233,7 +258,7 @@ export default function ProductTour() {
     vv?.addEventListener('scroll', scheduleRemeasure);
 
     // The non-obvious one: ExerciseDetail's summary cards swap from skeletons to real content,
-    // moving steps 5 and 6's anchors WITHOUT resizing them -- a plain resize/scroll listener
+    // moving their anchors WITHOUT resizing them -- a plain resize/scroll listener
     // would miss that entirely. The page's content column is watched as well as the body: the body
     // is held at least a screen tall, so content above an anchor GOING AWAY moves the anchor up
     // without resizing the body. On the smallest phones a brand-new exercise draws no summary
@@ -258,7 +283,7 @@ export default function ProductTour() {
   }, [measureAndPlace]);
 
   // --- Restore, in one handler ------------------------------------------------------------------
-  // Used by Escape, "Skip tour" AND "Got it" alike -- by the time step 9 is reached the app is
+  // Used by Escape, "Skip tour" AND "Got it" alike -- by the time step 8 is reached the app is
   // already arranged back on the Log picker as that step's OWN screen declaration, so "finishing"
   // and "skipping" both mean the same thing: put back whatever the tour disturbed to get here.
   const finishOrSkip = useCallback(() => {
@@ -277,7 +302,7 @@ export default function ProductTour() {
       setCount: snap.draftSetCount,
       source: snap.draftSource,
     });
-    if (pathnameRef.current !== snap.pathname) navigate(snap.pathname);
+    if (pathnameRef.current !== snap.pathname) navigate(snap.pathname, { replace: true });
     setLastLogPath(snap.lastLogPath);
     // lastTab needs no handling of its own -- AppShell rewrites it on this very navigation.
     if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, snap.scrollY);
@@ -297,6 +322,7 @@ export default function ProductTour() {
   // pattern is what keeps the escape listener from ever needing to reinstall.
   const finishOrSkipRef = useRef(finishOrSkip);
   finishOrSkipRef.current = finishOrSkip;
+  useBackCloses(finishOrSkip); // the browser's Back, like Escape
 
   // Installed once for the tour's whole lifetime, exactly like Modal -- both use the same
   // lib/focusTrap.js so this can never drift from what Modal does. The page's scroll lock is the

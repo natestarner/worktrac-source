@@ -42,7 +42,7 @@ export function useDeleteRoutine({ from, onDeleted } = {}) {
       async () => {
         await removeRoutine(activePersonId, routine.id);
         // Unsaved changes to a routine that no longer exists have nowhere to go.
-        if (routineDraft?.routineId === routine.id) clearRoutineDraft();
+        if (routineDraft?.routineId === routine.id && !routineDraft.forProgram) clearRoutineDraft();
         onDeleted?.();
         refetch();
         // Said out loud, as Copy to... already is (1.5 test pass: delete and save were silent).

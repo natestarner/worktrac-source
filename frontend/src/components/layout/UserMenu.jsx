@@ -4,6 +4,7 @@ import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { queryClient } from '../../lib/queryClient';
 import { getUnsyncedWriteCount } from '../../hooks/useOutboxCount';
+import { useBackCloses } from '../../hooks/useBackCloses';
 import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { useHouseholdSwitch, unsyncedSwitchMessage } from '../../hooks/useHouseholdSwitch';
 import { planIncludes } from '../../utils/planFeatures';
@@ -77,22 +78,20 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
     || 'Account';
 
   // No existing dropdown/click-outside primitive in the codebase (Modal.jsx is a
-  // full-screen scrim, not an anchored menu) -- close on outside click or Escape.
+  // full-screen scrim, not an anchored menu) -- close on outside click, Escape or the browser's Back.
+  const close = useCallback(() => {
+    setOpen(false);
+    setPendingLogoutCount(0);
+    cancelSwitch();
+  }, [cancelSwitch]);
+  useBackCloses(close, open);
   useEffect(() => {
     if (!open) return;
     function handleClick(e) {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setOpen(false);
-        setPendingLogoutCount(0);
-        cancelSwitch();
-      }
+      if (containerRef.current && !containerRef.current.contains(e.target)) close();
     }
     function handleKey(e) {
-      if (e.key === 'Escape') {
-        setOpen(false);
-        setPendingLogoutCount(0);
-        cancelSwitch();
-      }
+      if (e.key === 'Escape') close();
     }
     document.addEventListener('mousedown', handleClick);
     document.addEventListener('keydown', handleKey);
@@ -100,7 +99,7 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
       document.removeEventListener('mousedown', handleClick);
       document.removeEventListener('keydown', handleKey);
     };
-  }, [open, cancelSwitch]);
+  }, [open, close]);
 
   function go(path) {
     setOpen(false);
@@ -277,7 +276,7 @@ export default function UserMenu({ booting = false, compact = false, onAddPerson
               Playwright matches accessible names as a case-insensitive substring, so an
               overlapping label here breaks specs elsewhere on this screen. "Help" is also
               checked against the Trends "?" buttons, whose names are full sentences
-              ("What the consistency grid shows") and contain no "help". */}
+              ("What your calendar shows") and contain no "help". */}
           <MenuItem icon={IconHelp} label="Help" onClick={() => go('/app/help')} />
           <MenuItem icon={IconMail} label="Contact us" onClick={() => go('/app/contact')} />
           {/* The App Store's "write a review" page, always on hand beside Contact Us: praise goes

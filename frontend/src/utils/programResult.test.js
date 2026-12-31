@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ENTRY, planOf } from './programPlan';
-import { finishedBy, programResult, sinceTheStart } from './programResult';
+import { planAfter, programResult, sinceTheStart } from './programResult';
 import { routinesDone } from './routineTrends';
 
 const HOUR = 3_600_000;
@@ -19,19 +19,19 @@ const workout = (days, sets, { routineId = 1, routineName = 'Legs', seconds = 18
 const done = (days, lap, extra = {}) => ({ key: `k${days}`, kind: ENTRY.DONE, lap, workoutId: 11, routineName: 'Legs', happenedAt: at(days, 1), ...extra });
 const program = (entries) => ({ timesAround: 3, workouts: [{ id: 11, week: 1, routineId: 1, name: 'Legs' }], mine: { entries } });
 const run = (over = {}) => ({ key: 'last', routineName: 'Legs', program: { programId: 1, lap: 3, week: 1, workoutId: 11 }, ...over });
-const result = (entries, history) => programResult(finishedBy(program(entries), run(), new Date(at(14, 1))), routinesDone(history), Date.parse(at(14, 1)));
+const result = (entries, history) => programResult(planAfter(program(entries), run(), new Date(at(14, 1))), routinesDone(history), Date.parse(at(14, 1)));
 
-describe('whether a workout finishes the program', () => {
-  it('does when nothing is left after it, recorded yet or not', () => {
+describe('where a workout brings its program', () => {
+  it('counts it, recorded yet or not', () => {
     const entries = [done(0, 1), done(7, 2)];
-    expect(finishedBy(program(entries), run())).toMatchObject({ done: 3, left: 0 });
-    expect(finishedBy(program([...entries, done(14, 3, { key: 'last' })]), run())).toMatchObject({ done: 3 });
+    expect(planAfter(program([done(0, 1)]), run({ program: { programId: 1, lap: 2, week: 1, workoutId: 11 } }))).toMatchObject({ done: 2, total: 3, finished: false });
+    expect(planAfter(program(entries), run())).toMatchObject({ done: 3, left: 0, finished: true });
+    expect(planAfter(program([...entries, done(14, 3, { key: 'last' })]), run())).toMatchObject({ done: 3, finished: true });
   });
 
-  it('does not with some left, or from outside a program', () => {
-    expect(finishedBy(program([done(0, 1)]), run())).toBeNull();
-    expect(finishedBy(program([done(0, 1), done(7, 2)]), run({ program: undefined }))).toBeNull();
-    expect(finishedBy(undefined, run())).toBeNull();
+  it('is nothing from outside a program', () => {
+    expect(planAfter(program([done(0, 1), done(7, 2)]), run({ program: undefined }))).toBeNull();
+    expect(planAfter(undefined, run())).toBeNull();
   });
 });
 
@@ -58,7 +58,7 @@ describe('what it came to', () => {
   it('leaves the time out when a workout wasn’t done in Huddle, and says nothing without History', () => {
     const history = [workout(14, { Squat: [set(35)] }), workout(0, { Squat: [set(25)] })];
     expect(result(entries, history)).toMatchObject({ workouts: 3, seconds: null, lifts: [{ from: 25, to: 35 }] });
-    expect(programResult(finishedBy(program(entries), run()), null)).toMatchObject({ workouts: 3, seconds: null, lifts: [] });
+    expect(programResult(planAfter(program(entries), run()), null)).toMatchObject({ workouts: 3, seconds: null, lifts: [] });
   });
 
   it('counts only the program’s own workouts, never a warm-up or the help of a machine', () => {

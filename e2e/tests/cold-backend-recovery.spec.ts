@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
+import { leaveAccountPages } from './support/accountPages';
 
 // The white screen, and the state that made it permanent.
 // Full narrative: docs/incidents/2026-09-02-cold-backend-login-strands-the-device.md.
@@ -64,6 +65,7 @@ test.describe('Cold backend recovery', () => {
     request,
   }) => {
     const email = await registerHousehold(page, request, 'StrandedTokenTest');
+    await leaveAccountPages(page);
     await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);

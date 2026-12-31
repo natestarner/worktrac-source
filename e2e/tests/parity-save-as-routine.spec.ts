@@ -76,13 +76,14 @@ forEachConnectivityMode<void>('a workout in History can be saved as a routine', 
     await endWorkout(page);
     await waitForOutboxDrain(page);
     await page.getByRole('link', { name: 'History' }).click();
-    await expect(page.getByText('Barbell Overhead Press')).toBeVisible();
+    // The finished card names it too, for as long as it takes to close.
+    await expect(page.getByRole('main').getByText('Barbell Overhead Press')).toBeVisible();
     await page.getByRole('link', { name: 'Log' }).click();
   },
   act: async (page) => {
     await page.getByRole('link', { name: 'History' }).click();
     await page.getByRole('button', { name: 'More: Today' }).click();
-    await page.getByRole('dialog', { name: 'Today' }).getByRole('button', { name: /^Save as a routine/ }).click();
+    await page.getByRole('dialog', { name: "Today's workout" }).getByRole('button', { name: /^Save as a routine/ }).click();
   },
   assert: async (page) => {
     // Named after the kind of workout it was.

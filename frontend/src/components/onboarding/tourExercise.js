@@ -9,13 +9,13 @@ export const PREFERRED_TOUR_EXERCISES = ['Barbell Back Squat', 'Barbell Bench Pr
 //   - trackingType === 'duration' is excluded because the second stepper on that screen reads
 //     "Time" and a "Start timer" button appears there instead -- step 5's "weight and reps" copy
 //     is simply wrong for one of these.
-//   - a temp id (isTempExerciseId) is excluded because Customize is `disabled` for one -- step 7
+//   - a temp id (isTempExerciseId) is excluded because Customize is `disabled` for one -- step 6
 //     must never spotlight a dead control.
 function isEligible(exercise) {
   return exercise.trackingType !== 'duration' && !isTempExerciseId(exercise.id);
 }
 
-// Which exercise ProductTour opens for steps 5-7. Pure -- no hooks, no dispatch -- so it can be
+// Which exercise ProductTour opens for steps 5-6. Pure -- no hooks, no dispatch -- so it can be
 // unit tested with plain objects, and mounted straight inside ProductTour rather than AppShell (see
 // that component's own header comment on why History/PRs/Trends must not gain a permanent catalog
 // observer just for this). The tour writes nothing: whatever this returns is handed straight to

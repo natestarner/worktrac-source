@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import SocialSignIn, { SIGNING_IN_ESCAPE_MS, SIGNING_IN_MIN_MS, SIGNING_IN_SLOW_MS } from './SocialSignIn';
+import SocialSignInAlone, { SIGNING_IN_ESCAPE_MS, SIGNING_IN_MIN_MS, SIGNING_IN_SLOW_MS } from './SocialSignIn';
+import { useYou } from './useYou';
+import YouPill from './YouPill';
 import { useAuth } from '../../context/AuthContext';
 import { availableSignInProviders, signInWithProvider } from '../../lib/native';
 
@@ -19,6 +22,18 @@ const ALL_USED_KEY = 'huddle-sign-in-methods';
 
 function apiError(status, message, code) {
   return Object.assign(new Error(message), { status, code });
+}
+
+// As the pages use it: the name and color live in the page, and the name step brings the pill with its Back.
+function SocialSignIn(props) {
+  const you = useYou();
+  const [step, setStep] = useState(null);
+  return (
+    <>
+      {step && <YouPill name={you.name} color={you.color} onColor={(color) => you.change({ color })} onBack={step.back} />}
+      <SocialSignInAlone {...props} you={you} onSignUpStep={(next) => { setStep(next); props.onSignUpStep?.(next); }} />
+    </>
+  );
 }
 
 describe('SocialSignIn', () => {
@@ -238,7 +253,8 @@ describe('SocialSignIn', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue with Apple' }));
     const name = await screen.findByLabelText('Your name');
     expect(name).toHaveValue('Sam');
-    expect(onSignUpStep).toHaveBeenCalledWith(true);
+    expect(onSignUpStep).toHaveBeenCalledWith({ back: expect.any(Function) });
+    fireEvent.click(screen.getByRole('button', { name: 'Blue' }));
 
     fireEvent.change(name, { target: { value: 'Samantha' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
@@ -248,6 +264,7 @@ describe('SocialSignIn', () => {
       idToken: 'id-token',
       nonce: 'raw-nonce',
       personName: 'Samantha',
+      color: 'blue',
       accountName: undefined,
     });
   });

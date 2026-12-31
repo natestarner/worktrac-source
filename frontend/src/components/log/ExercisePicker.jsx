@@ -74,8 +74,9 @@ export default function ExercisePicker({
   // Their program's next workout (programs/ProgramNext.jsx), or null.
   programCard = null,
   // The routine that card starts, left out of the row below it: the same workout twice says nothing new (Nate,
-  // 2026-12-28). It is still on the Routines tab, so the counts here keep it.
-  programRoutineId = null,
+  // 2026-12-28), and so is the one of theirs it is a copy of. That is still on the Routines tab, so the counts here
+  // keep it.
+  programRoutine = null,
   // The ready-made workouts are above (ReadyMadeShelf): one exercise is then the other way to begin.
   hasShelf = false,
 }) {
@@ -104,7 +105,7 @@ export default function ExercisePicker({
     otherLogged.length > 0 ? { id: 'other', name: 'Previously Logged', noun: 'exercises', items: otherLogged } : null;
 
 
-  const rowRoutines = routines.filter((r) => r.id !== programRoutineId);
+  const rowRoutines = routines.filter((r) => r.id !== programRoutine?.id && r.id !== programRoutine?.listedRoutineId);
   // Joining somebody has no card of its own above, so it is offered for the program's routine too.
   const joinable = routines.filter((r) => joinableGroups.has(String(r.id)));
   const showRoutineQuickStart = !hasActiveRoutine && (rowRoutines.length > 0 || joinable.length > 0);

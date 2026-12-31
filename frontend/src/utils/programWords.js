@@ -29,10 +29,10 @@ export function lengthText(program) {
   return `${count(weeksIn(program) * program.timesAround, 'week')} · ${count(program.workouts.length * program.timesAround, 'workout')}`;
 }
 
-// "2 weeks, 3 times: 6 weeks", while one is being made.
-export function builtLengthText(weeks, timesAround) {
-  const each = count(weeks, 'week');
-  return timesAround === 1 ? `${each}, once` : `${each}, ${timesAround} times: ${count(weeks * timesAround, 'week')}`;
+// "week 3", "weeks 3 and 4", "weeks 3 to 6", while one is being made.
+export function weeksFromTo(from, to) {
+  if (from === to) return `week ${from}`;
+  return `weeks ${from} ${to === from + 1 ? 'and' : 'to'} ${to}`;
 }
 
 // The workout by its name; one already done by what was done, which can have been another routine that day, or

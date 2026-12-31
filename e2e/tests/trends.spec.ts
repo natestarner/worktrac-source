@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { registerHousehold } from './support/auth';
+import { registerHousehold, setBillingPlan } from './support/auth';
 import { pickExercise, logSetAt as logSet } from './support/exercises';
 import { activityCard, activityMetric, activityTotal, exerciseMetric, exerciseRecord, openExerciseTrends, openTrends } from './support/trends';
 
@@ -110,6 +110,44 @@ test.describe('Trends analytics', () => {
     await expect(page).toHaveURL(/\/app\/trends$/);
   });
 
+  // An exercise's page has no way to another one (Nate, 2026-12-30), so the list has to be there on the way Back.
+  test('Back from an exercise picked out of the whole list opens the list where it was', async ({ page, request }) => {
+    const email = await registerHousehold(page, request, 'Nate');
+    await setBillingPlan(request, email, 'PLUS'); // an import is Plus
+    const names = ['Barbell Bench Press', 'Barbell Back Squat', 'Pull-up', 'Push-up', 'Plank', 'Air Squat', 'Arnold Press', 'Air Bike', 'Glute Bridge', 'Back Extension', 'Ab Wheel Rollout', 'Archer Push-up'];
+    const day = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+    const { apiUrl } = await (await request.get('/config.json')).json();
+    const headers = { Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem('workout-tracker-token'))}` };
+    const personId = (await (await request.get(`${apiUrl}/api/people`, { headers })).json())[0].id;
+    const csv = `Exercise,Date,Time,Weight,Unit,Reps\n${names.map((name, i) => `${name},${day},12:${10 + i}:00,50,lb,5`).join('\n')}\n`;
+    const imported = await request.post(`${apiUrl}/api/people/${personId}/import`, { headers, data: { csv, filename: 'day.csv' } });
+    expect(imported.ok(), await imported.text()).toBe(true);
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.reload();
+    await openTrends(page);
+
+    await page.getByRole('button', { name: /^All \d+ exercises$/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Your exercises' });
+    await sheet.getByRole('button').last().scrollIntoViewIfNeeded();
+    const scrolled = () => sheet.evaluate((el) => el.scrollTop);
+    const place = await scrolled();
+    expect(place).toBeGreaterThan(100);
+    await sheet.getByRole('button').last().click();
+    await expect(page).toHaveURL(/\/app\/trends\/exercise\//);
+    await expect(page.locator('.exercise-head button')).toHaveCount(0);
+
+    await page.getByRole('button', { name: '← Trends' }).click();
+    await expect(sheet).toBeVisible();
+    await expect.poll(scrolled).toBe(place);
+    // The browser's Back closes it, and it stays closed.
+    await page.goBack();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/app\/trends$/);
+    await page.reload();
+    await expect(page.getByRole('button', { name: /^All \d+ exercises$/ })).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+  });
+
   test('a muscle lists the exercises that worked it', async ({ page, request }) => {
     await registerHousehold(page, request, 'Nate');
     await pickExercise(page, 'Barbell Bench Press');
@@ -117,7 +155,7 @@ test.describe('Trends analytics', () => {
     await openTrends(page);
     await page.getByRole('list', { name: 'Sets per muscle' }).getByRole('button', { name: 'Triceps' }).click();
     const sheet = page.getByRole('dialog', { name: 'Triceps' });
-    await expect(sheet.getByText('0.5 sets · last 12 weeks')).toBeVisible();
+    await expect(sheet.getByText('0.5 sets · last 90 days')).toBeVisible();
     await sheet.getByRole('button', { name: /^Barbell Bench Press/ }).click();
     await expect(page).toHaveURL(/\/app\/trends\/exercise\//);
     await expect(sheet).toHaveCount(0);
@@ -145,7 +183,7 @@ test.describe('Trends analytics', () => {
     }
 
     // The calendar says it ignores the period, which every other card follows.
-    await expect(await open('What the consistency grid shows')).toContainText(/always the last 6 months/);
+    await expect(await open('What your calendar shows')).toContainText(/always the last 6 months/);
     // The X is the visible way out (Escape is the keyboard one).
     await sheet.getByRole('button', { name: 'Close' }).click();
     await expect(sheet).toHaveCount(0);
@@ -162,7 +200,8 @@ test.describe('Trends analytics', () => {
     await expect(page.getByText(/One dot per workout/)).toBeHidden();
     await expect(await open('What the progress chart shows')).toContainText(/One dot per workout/);
     await expect(sheet).toContainText(/Two workouts in the same day give you two dots/);
-    await expect(sheet).toContainText(/best single set, scored by estimated 1RM/);
+    // What a 1RM is comes first (Nate, 2026-12-30: the name stays, and its "?" says what it means).
+    await expect(sheet).toContainText(/Your 1RM \(one-rep max\) is the most weight you could lift once\. Huddle estimates it .* Epley formula/);
     // The PR rule the chart gives no other clue about: a dot is judged on one measure whatever is drawn, so
     // it need not be the high point. It must NOT be described as an estimated 1RM: that measure is a rep
     // count for a bodyweight exercise and seconds for a hold (StatsService#comparableValue).
@@ -173,7 +212,7 @@ test.describe('Trends analytics', () => {
     // A TOTAL has to say so: reading "Volume" as a best set is the misunderstanding this exists to prevent.
     await exerciseMetric(page, 'Volume').click();
     await expect(await open('What the progress chart shows')).toContainText(/all your sets of this exercise, not just one/);
-    await expect(sheet).not.toContainText(/best single set, scored by estimated 1RM/);
+    await expect(sheet).not.toContainText(/one-rep max/);
     await close();
     await exerciseMetric(page, 'Top weight').click();
     await expect(await open('What the progress chart shows')).toContainText(/heaviest weight you touched that workout/);
@@ -253,7 +292,7 @@ test.describe('Trends analytics', () => {
     await expect(page.getByTestId('consistency-grid')).toBeVisible();
 
     const labels = [
-      'What the consistency grid shows',
+      'What your calendar shows',
       'What the activity chart shows',
       'What the changes beside your exercises mean',
       'What the muscle map counts',
@@ -370,14 +409,14 @@ test.describe('Trends analytics', () => {
 
     // A brand-new person with nothing logged gets the onboarding copy.
     await openTrends(page);
-    await expect(page.getByText(/progress will show up here/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your first week' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Log' }).click();
     await pickExercise(page, 'Barbell Back Squat');
     await logSet(page, 135, 5);
 
     await openTrends(page);
-    await expect(page.getByText(/progress will show up here/)).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Your first week' })).toBeHidden();
     await expect(page.getByTestId('consistency-grid')).toBeVisible();
   });
 
@@ -401,7 +440,7 @@ test.describe('Trends analytics', () => {
     // and crucially must NOT inherit Nate's 'Sets' choice as if it were a shared global.
     await personPill(page, 'Sam').click();
     await openTrends(page);
-    await expect(page.getByText(/progress will show up here/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sam’s first week' })).toBeVisible();
 
     // Back to Nate: still on Sets.
     await personPill(page, 'Nate').click();

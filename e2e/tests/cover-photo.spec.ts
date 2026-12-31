@@ -54,6 +54,7 @@ const cover = (page: Page) => page.getByTestId('cover-photo').locator('img');
 const drawn = (page: Page) => cover(page).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0);
 
 test('a creator adds, moves and removes a cover photo, and a copy follows only when its owner says so', async ({ page, request, browser }) => {
+  test.setTimeout(90_000); // two households and a dozen page loads: 30 s alone, past the usual 45 beside other tests
   const email = await registerHousehold(page, request, 'Pat');
   const pat = await signedIn(page, request);
   const { personId, routineId } = await routineOf(request, pat);
@@ -95,7 +96,7 @@ test('a creator adds, moves and removes a cover photo, and a copy follows only w
   await expect.poll(() => drawn(fran)).toBe(true);
   await registerHousehold(fran, request, 'Fran', { throughScreens: true });
   await fran.goto(`/app/shared/${code}`);
-  await fran.getByRole('button', { name: `Add ${NAME}` }).click();
+  await fran.getByRole('button', { name: 'Add it for later' }).click();
   await expect(fran).toHaveURL(/\/app\/routines\/\d+$/);
   await expect(fran.locator('[data-settling]')).toHaveCount(0); // the cover has settled into the page
   await expect.poll(() => drawn(fran)).toBe(true);
@@ -138,7 +139,7 @@ test('Save is in view in a short window, and the photo fills its page', async ({
   const { routineId } = await routineOf(request, await signedIn(page, request));
   const sheet = await openCoverSheet(page);
   await chooseIn(page, 'Choose a photo', await photo(page, 1600, 900));
-  await expect(sheet.getByText('Scroll to zoom, then drag')).toBeVisible();
+  await expect(sheet.getByText(/^(Scroll|Pinch) to zoom, then drag$/)).toBeVisible(); // Pinch on a touch screen
   const save = sheet.getByRole('button', { name: 'Save' });
   await expect(save).toBeInViewport({ ratio: 1 });
   await save.click();
@@ -183,7 +184,11 @@ forEachConnectivityMode<{ routineId: number }>('a routine with a cover photo alw
     await expect(page.getByRole('heading', { name: NAME })).toBeVisible();
     await expect(page.getByText('Barbell Back Squat', { exact: true })).toBeVisible();
     await expect(async () => {
-      const photoShown = (await cover(page).count()) === 1 && (await drawn(page));
+      // Counted and read in one go. Once the photo has failed the drawings take its place, and drawn() would wait
+      // for a photo that is gone, for the rest of the test.
+      const photoShown = await cover(page).evaluateAll(
+        (images: HTMLImageElement[]) => images.length === 1 && images[0].complete && images[0].naturalWidth > 0,
+      );
       const drawings = await page.locator('.routine-page-strip').count();
       expect(photoShown || drawings === 1).toBe(true);
     }).toPass();

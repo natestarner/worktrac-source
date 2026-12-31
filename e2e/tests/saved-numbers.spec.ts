@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { closeNumbers, finishRoutine, numbersPage, openNumbers } from './support/timed';
 import { registerHousehold, setEarlyAccess } from './support/auth';
 import { openBodyWeight, turnOnBodyWeight } from './support/bodyWeight';
 import {
@@ -243,13 +244,15 @@ for (const unit of ['lb', 'kg'] as const) {
       await player.getByRole('button', { name: /^Done/ }).click();
       await player.getByRole('button', { name: 'End', exact: true }).click();
       await page.getByRole('dialog', { name: 'End Zorp Rounds?' }).getByRole('button', { name: 'End' }).click();
-      const review = page.getByRole('region', { name: 'Routine review' });
+      await openNumbers(page);
+      const review = numbersPage(page);
       await review.getByRole('button', { name: new RegExp(`^${BENCH}`) }).click();
       const sheet = page.getByRole('dialog', { name: BENCH });
       await type(sheet.getByLabel(`Weight (${unit}), Round 2`), '48.13');
       await type(sheet.getByLabel('Reps, Round 2'), '9');
       await done(sheet);
-      await review.getByRole('button', { name: 'Save', exact: true }).click();
+      await closeNumbers(page);
+      await finishRoutine(page);
       await expect(page).toHaveURL(/\/app\/log$/);
       const sets = (await server.sets()).filter((s: { reps: number }) => s.reps > 0);
       expect(numbers(sets)).toEqual([[42.25, 12, unit], [48.13, 9, unit]]);
@@ -317,7 +320,7 @@ for (const unit of ['lb', 'kg'] as const) {
       expect(shown).toBeGreaterThan(17.25);
       await page.getByRole('button', { name: /Household.s plates/ }).click();
       await page.getByRole('button', { name: 'What we own' }).click();
-      await page.getByRole('button', { name: /Change plates/ }).click();
+      await page.getByRole('button', { name: /^Small plates/ }).click();
       // A different number of each, so a size saved as another would show.
       const rows = page.locator('.plate-row');
       const sizes = (await page.locator('.plate-row-size').allTextContents()).map((text) => text.replace(` ${unit}`, '').trim());

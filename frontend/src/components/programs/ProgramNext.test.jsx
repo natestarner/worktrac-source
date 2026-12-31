@@ -29,10 +29,20 @@ beforeEach(() => vi.clearAllMocks());
 
 it('is the next workout, started as its place in the program', () => {
   show([done(11, 1)]);
-  const card = screen.getByRole('button', { name: 'Push: Week 1, workout 2' });
+  const card = screen.getByRole('button', { name: 'Push: Week\u00a01, workout\u00a02' });
   expect(card).toHaveAttribute('data-quiet', 'false');
   fireEvent.click(card);
   expect(onStart).toHaveBeenCalledWith(routines[1], { slot: { programId: 3, lap: 1, week: 1, weekNumber: 1, workoutId: 12 }, people: [7, 8] });
+});
+
+// Nate, 2026-12-30: under the program's name alone, Start read as starting the program over.
+it('says it is the next one in the program, and only while there is one', () => {
+  const { unmount } = show([]);
+  expect(screen.getByText('Next in Strong at Home')).toBeInTheDocument();
+  unmount();
+  show([done(11, 2), done(12, 1)]);
+  expect(screen.getByText('Strong at Home')).toBeInTheDocument();
+  expect(screen.queryByText(/^Next in/)).toBeNull();
 });
 
 it('says the day it falls on, and goes quiet once today’s is done', () => {

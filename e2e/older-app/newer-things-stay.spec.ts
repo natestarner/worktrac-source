@@ -66,8 +66,7 @@ async function planned(call: Call) {
 }
 
 test('an older app saves a routine with rep ranges, used in a program, and nothing in either is lost @older-app', async ({ page, request }) => {
-  const email = await registerHousehold(page, request, 'Odile');
-  await setEarlyAccess(request, email, 'programs');
+  await registerHousehold(page, request, 'Odile');
   const call = await signedInApi(page, request);
   const [person] = await call('get', '/people');
   const people = `/people/${person.id}`;
@@ -91,22 +90,23 @@ test('an older app saves a routine with rep ranges, used in a program, and nothi
   await renameInTheOlderApp(page);
 
   expect(targetsOf(await routine())).toEqual(before);
-  const { workouts, weeks } = await programNow();
-  // The routine's new name is the only change.
-  expect(workouts).toEqual(programBefore.workouts.map((workout: any) => ({ ...workout, name: `${NAME} renamed` })));
-  expect(weeks).toEqual(programBefore.weeks);
-
-  // A routine in a program can't be deleted, and the app says so: 2.5 in the server's words, which name the
-  // program, and one from before it only that it couldn't.
+  // The program has its own copy of the routine (Nate, 2026-12-30), so neither the new name nor deleting the one on the
+  // list reaches it.
+  const programStays = async () => {
+    const { workouts, weeks } = await programNow();
+    expect(workouts).toEqual(programBefore.workouts);
+    expect(weeks).toEqual(programBefore.weeks);
+  };
+  await programStays();
   await chooseFromRoutineMenu(page, `${NAME} renamed`, 'Delete');
   await page.getByRole('dialog').getByRole('button', { name: /^Delete/ }).click();
-  await expect(page.getByText(/Zorp Eight Weeks|Couldn't delete that routine/)).toBeVisible();
-  expect(await routine(), 'it is still there').toBeTruthy();
+  await expect(routineCard(page, `${NAME} renamed`)).toHaveCount(0);
+  await expect.poll(routine, 'it is gone from the list').toBeUndefined();
+  await programStays();
 });
 
 test("an older app opens every page on a workout from a program @older-app", async ({ page, request }) => {
-  const email = await registerHousehold(page, request, 'Odile');
-  await setEarlyAccess(request, email, 'programs');
+  await registerHousehold(page, request, 'Odile');
   const call = await signedInApi(page, request);
   const [person] = await call('get', '/people');
   const people = `/people/${person.id}`;

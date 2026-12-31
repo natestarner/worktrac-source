@@ -6,6 +6,8 @@ import WatchKit
 @MainActor
 final class Nav: ObservableObject {
     enum Route: Hashable { case everyone, find(PickExercise.For), workout, log, detail, edit(WatchPlan.SetFacts), swap, healthOff, ask(Question)
+        /// Today's sets of a finished exercise, opened from the workout's list without going to it.
+        case sets(WatchWorkout.Line)
         /// Typing one number, of the set to log next or of one already logged.
         case pad(WatchWorkout.Draft.Field, of: WatchPlan.SetFacts?)
     }
@@ -26,6 +28,13 @@ final class Nav: ObservableObject {
     struct Chosen: Equatable {
         let spot: String
         let field: WatchWorkout.Draft.Field
+    }
+
+    /// The line of the workout's list whose sets are open. A set's screens then work on that exercise, not the one
+    /// they are on (WatchWorkout.step(in:)).
+    var line: WatchWorkout.Line? {
+        for route in path.reversed() { if case .sets(let line) = route { return line } }
+        return nil
     }
 
     /// The exercise they are on, with their workout one step back.
@@ -116,6 +125,7 @@ struct RootView: View {
                     case .workout: WorkoutView(person: person, finish: askToFinish)
                     case .log: ExerciseView(person: person, finish: askToFinish)
                     case .detail: DetailView(person: person)
+                    case .sets(let line): SetsView(person: person, line: line)
                     case .edit(let set): EditSetView(person: person, opened: set)
                     case .swap: PickExercise(person: person, reason: .swap)
                     case .healthOff: HealthOffView()
@@ -129,7 +139,7 @@ struct RootView: View {
 
     @ViewBuilder
     private func pad(_ field: WatchWorkout.Draft.Field, _ set: WatchPlan.SetFacts?, _ person: WatchPlan.Person) -> some View {
-        if let step = phone.workout.step(person.id) {
+        if let step = phone.workout.step(in: nav.line, person.id) {
             let from = set.map { nav.edited ?? WatchWorkout.Draft($0) } ?? phone.workout.numbers(person.id, nav.typed)
             #if DEBUG
             PadView(person: person, step: step, isLogged: set != nil, pad: Demo.typed(.init(field, from: from)))
@@ -157,7 +167,7 @@ struct RootView: View {
                 health.follow(phone.workout)
             }
         case .deleteSet(let set):
-            let name = phone.workout.step(person.id).map { phone.workout.name(of: set, person.id, $0.exerciseId).lowercased() } ?? "this set"
+            let name = phone.workout.step(in: nav.line, person.id).map { phone.workout.name(of: set, person.id, $0.exerciseId).lowercased() } ?? "this set"
             AskView(title: "Delete \(name)?", yes: "Delete", no: "Keep it", isLoss: true) { delete(set, person) }
         }
     }
@@ -171,8 +181,10 @@ struct RootView: View {
     }
 
     private func delete(_ set: WatchPlan.SetFacts, _ person: WatchPlan.Person) {
-        nav.path = [.workout, .log, .detail]
-        guard let step = phone.workout.step(person.id) else { return }
+        // Back to the list of sets it was in.
+        let line = nav.line
+        if let line = line { nav.path = [.workout, .sets(line)] } else { nav.path = [.workout, .log, .detail] }
+        guard let step = phone.workout.step(in: line, person.id) else { return }
         guard let now = phone.workout.find(set, person.id, step.exerciseId) else { return }
         WKInterfaceDevice.current().play(.click)
         phone.change { $0.change(now, of: step, for: person.id, to: nil, now: $1) }

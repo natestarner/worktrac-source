@@ -42,8 +42,9 @@ forEachConnectivityMode<void>('a routine added from a link has its sets and reps
     const steps = page.getByRole('region', { name: 'Steps' });
     await expect(steps).toContainText('4 sets · 6–8 reps');
     await expect(steps).not.toContainText('135');
-    await page.getByRole('button', { name: `Add ${NAME}` }).click();
-    await expect(page.getByRole('button', { name: /^Start/ }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Add it for later' }).click();
+    // Their own copy's page: the link's has Start too.
+    await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
     await page.reload();
     await page.getByRole('button', { name: /^Start/ }).first().click();
     await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();

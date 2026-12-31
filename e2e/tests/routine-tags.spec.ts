@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { addExercisesToRoutine, openRoutineTags, startNewRoutine } from './support/exercises';
 import { chooseFromRoutineMenu, routineCard } from './support/routineCards';
+import { leaveAccountPages } from './support/accountPages';
 
 const NAME = 'Zorp Day';
 
@@ -59,6 +60,7 @@ test('a tag deleted in App settings comes off its routine', async ({ page, reque
   await expect(page.getByText("It will be removed from every exercise and routine it's applied to.")).toBeVisible();
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Delete tag Hotel' })).toHaveCount(0);
+  await leaveAccountPages(page);
   await page.getByRole('link', { name: 'Routines' }).click();
   await expect(routineCard(page, NAME).locator('.type-line')).toHaveText('Core');
 });

@@ -2,6 +2,7 @@ package com.worktrac.backend.program;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.worktrac.backend.email.EmailService;
 import com.worktrac.backend.support.AbstractIntegrationTest;
 import com.worktrac.backend.support.RegistrationTestSupport;
@@ -85,7 +86,6 @@ class ProgramTest extends AbstractIntegrationTest {
         natePersonId = registered.get("person").get("id").asLong();
         samPersonId = json(send(HttpMethod.POST, nate, "/api/people", Map.of("name", "Sam"))).get("id").asLong();
         testSupport("/api/auth/test/billing-plan", "email", nateEmail, "plan", "PLUS");
-        testSupport("/api/auth/test/early-access", "email", nateEmail, "feature", "programs", "enabled", "true");
         testSupport("/api/auth/test/member", "ownerEmail", nateEmail, "personName", "Sam", "memberEmail", samEmail,
                 "password", "password123");
         sam = json(mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
@@ -94,7 +94,6 @@ class ProgramTest extends AbstractIntegrationTest {
         JsonNode other = RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, franEmail, "Fran");
         fran = other.get("token").asText();
         franPersonId = other.get("person").get("id").asLong();
-        testSupport("/api/auth/test/early-access", "email", franEmail, "feature", "programs", "enabled", "true");
         legs = routine(nate, natePersonId, "Legs");
         push = routine(nate, natePersonId, "Push");
     }
@@ -102,7 +101,7 @@ class ProgramTest extends AbstractIntegrationTest {
     // ── Making one ──────────────────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("a saved program comes back week by week, and its routines are still the person's own")
+    @DisplayName("a saved program comes back week by week, and the person's own routines are still on their list")
     void savesAndReads() throws Exception {
         JsonNode made = ok(send(HttpMethod.POST, nate, programs(natePersonId),
                 program(" Strong at Home ", 3, row(1, legs), row(1, push), row(2, legs))));
@@ -114,7 +113,10 @@ class ProgramTest extends AbstractIntegrationTest {
         assertThat(made.get("mine").isNull()).isTrue();
 
         assertThat(texts(list(nate, natePersonId), "name")).containsExactly("Strong at Home");
-        // Its routines are still the person's own.
+        // Nate, 2026-12-30: a program always has its own copy of every routine, one of each.
+        assertThat(texts(made.get("workouts"), "own")).containsOnly("true");
+        assertThat(texts(made.get("workouts"), "routineId")).doesNotContain(legs + "", push + "").hasSize(3).satisfies(ids ->
+                assertThat(ids.get(0)).isEqualTo(ids.get(2)));
         assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "Legs");
     }
 
@@ -152,8 +154,19 @@ class ProgramTest extends AbstractIntegrationTest {
         send(HttpMethod.POST, sam, program(natePersonId, made) + "/start", Map.of()).andExpect(status().isForbidden());
     }
 
+    // Nate, 2026-12-30: programs are for everybody in 2.6, and free (the plan they approved on 2026-12-27).
     @Test
-    @DisplayName("what a program can't be is refused: no workouts, too many weeks, too many programs, or a household without them")
+    @DisplayName("a household on Free, with nothing switched on for it, is told it has programs, and can make and start one")
+    void everyHouseholdHasThem() throws Exception {
+        assertThat(ok(send(HttpMethod.GET, fran, "/api/auth/me", null)).get("account").get("earlyAccess").toString())
+                .contains("\"programs\"");
+        long routine = routine(fran, franPersonId, "Legs");
+        JsonNode made = ok(send(HttpMethod.POST, fran, programs(franPersonId), program("Plan", 1, row(1, routine))));
+        ok(send(HttpMethod.POST, fran, program(franPersonId, made) + "/start", Map.of()));
+    }
+
+    @Test
+    @DisplayName("what a program can't be is refused: no workouts, too many weeks or too many programs")
     void refusals() throws Exception {
         send(HttpMethod.POST, nate, programs(natePersonId), program("Plan", 1)).andExpect(status().isBadRequest());
         send(HttpMethod.POST, nate, programs(natePersonId), program("Plan", 1, row(53, legs))).andExpect(status().isBadRequest());
@@ -161,18 +174,110 @@ class ProgramTest extends AbstractIntegrationTest {
             make("Plan " + i);
         }
         send(HttpMethod.POST, nate, programs(natePersonId), program("Plan", 1, row(1, legs))).andExpect(status().isForbidden());
-        testSupport("/api/auth/test/early-access", "email", nateEmail, "feature", "programs", "enabled", "false");
-        send(HttpMethod.POST, nate, programs(natePersonId), program("Plan", 1, row(1, legs))).andExpect(status().isConflict());
         assertThat(list(nate, natePersonId)).hasSize(3);
     }
 
-    // ── A routine in a program ──────────────────────────────────────────────────────────────
+    // ── The program's own copies ────────────────────────────────────────────────────────────
+
+    // Nate, 2026-12-30: "If you edit a routine inside a program, it just edits that specific program's instance of
+    // the routine, right?"
+    @Test
+    @DisplayName("changing a routine in one place leaves it as it was in the others, and the listed one can be deleted")
+    void changesOnePlace() throws Exception {
+        JsonNode home = make("Strong at Home");
+        JsonNode gym = make("At the Gym");
+        long own = home.get("workouts").get(0).get("routineId").asLong();
+
+        ok(send(HttpMethod.PUT, nate, routine(natePersonId, own), steps("Legs at Home")));
+        ok(send(HttpMethod.PUT, nate, routine(natePersonId, legs), steps("My Legs")));
+
+        assertThat(texts(open(nate, natePersonId, home).get("workouts"), "name")).containsExactly("Legs at Home", "Push");
+        assertThat(texts(open(nate, natePersonId, gym).get("workouts"), "name")).containsExactly("Legs", "Push");
+        assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "My Legs");
+        JsonNode inside = routineById(natePersonId, own);
+        assertThat(inside.get("listedRoutineId").asLong()).isEqualTo(legs);
+        assertThat(inside.get("programId").asLong()).isEqualTo(home.get("id").asLong());
+
+        send(HttpMethod.DELETE, nate, routine(natePersonId, legs), null).andExpect(status().isNoContent());
+        assertThat(texts(open(nate, natePersonId, gym).get("workouts"), "name")).containsExactly("Legs", "Push");
+    }
+
+    @Test
+    @DisplayName("a routine changed while the program is being built is changed only in the program, a new exercise's numbers for one week too")
+    void changedBeforeItIsSaved() throws Exception {
+        long exercise = json(send(HttpMethod.GET, nate, "/api/exercises", null)).get(1).get("id").asLong();
+        long step = routineById(natePersonId, legs).get("exercises").get(0).get("id").asLong();
+        Map<String, Object> changes = Map.of("name", "Legs and Core", "exercises", List.of(
+                Map.of("id", -1, "exerciseId", exercise, "targetReps", 12),
+                Map.of("id", step, "exerciseId", json(send(HttpMethod.GET, nate, "/api/exercises", null)).get(0).get("id").asLong())));
+        Map<String, Object> second = new HashMap<>(row(2, legs));
+        second.put("targets", List.of(Map.of("stepId", -1, "targetReps", 5), Map.of("stepId", step, "targetReps", 6)));
+        Map<String, Object> request = new HashMap<>(program("Plan", 1, row(1, legs), second));
+        request.put("routines", List.of(Map.of("routineId", legs, "changes", changes)));
+
+        JsonNode made = ok(send(HttpMethod.POST, nate, programs(natePersonId), request));
+
+        assertThat(texts(made.get("workouts"), "name")).containsExactly("Legs and Core", "Legs and Core");
+        JsonNode inside = routineById(natePersonId, made.get("workouts").get(0).get("routineId").asLong());
+        assertThat(inside.get("exercises")).hasSize(2);
+        assertThat(inside.get("exercises").get(0).get("targetReps").asInt()).isEqualTo(12);
+        JsonNode targets = made.get("workouts").get(1).get("targets");
+        assertThat(texts(targets, "targetReps")).containsExactly("5", "6");
+        assertThat(texts(targets, "stepId")).isEqualTo(texts(inside.get("exercises"), "id"));
+        assertThat(routineById(natePersonId, legs).get("exercises")).hasSize(1);
+        assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "Legs");
+    }
+
+    // Nate's test copy, 2026-12-30: "have to keep their place, ticks and history when they get their own copies".
+    @Test
+    @DisplayName("a program from before gets its copies with its next save: place, ticks and everybody's numbers stay, and it is no new version")
+    void olderProgram() throws Exception {
+        Map<String, Object> second = new HashMap<>(row(2, legs));
+        long step = routineById(natePersonId, legs).get("exercises").get(0).get("id").asLong();
+        second.put("targets", List.of(Map.of("stepId", step, "targetReps", 5, "targetSetCount", 4)));
+        JsonNode made = older(ok(send(HttpMethod.POST, nate, programs(natePersonId), program("Plan", 1, row(1, legs), second, row(2, push)))));
+        JsonNode sams = older(ok(send(HttpMethod.POST, nate, programs(samPersonId), program("Other", 1, row(1, routine(nate, samPersonId, "Sam's"))))));
+        long week2 = made.get("workouts").get(1).get("id").asLong();
+        jdbc.update("INSERT INTO program_workout_targets (program_workout_id, routine_step_id, person_id, position, target_reps, set_count) "
+                + "VALUES (?, ?, ?, 1, 15, 2)", week2, step, samPersonId);
+        start(nate, natePersonId, made, Map.of());
+        done(nate, natePersonId, made, 0);
+        assertThat(texts(open(nate, natePersonId, made).get("workouts"), "routineId")).containsExactly(legs + "", legs + "", push + "");
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        made.get("workouts").forEach(w -> rows.add(row(w.get("week").asInt(), w.get("routineId").asLong(), w.get("id").asLong())));
+        Map<String, Object> asItIs = Map.of("name", "Plan", "timesAround", 1, "workouts", rows);
+        JsonNode saved = ok(send(HttpMethod.PUT, nate, program(natePersonId, made), asItIs));
+
+        assertThat(texts(saved.get("workouts"), "own")).containsOnly("true");
+        assertThat(texts(saved.get("workouts"), "id")).isEqualTo(texts(made.get("workouts"), "id"));
+        assertThat(saved.get("version")).isEqualTo(made.get("version"));
+        assertThat(texts(saved.get("mine").get("entries"), "kind")).containsExactly("DONE");
+        long own = routineById(natePersonId, saved.get("workouts").get(1).get("routineId").asLong()).get("exercises").get(0).get("id").asLong();
+        assertThat(saved.get("workouts").get(1).get("targets").get(0).get("stepId").asLong()).isEqualTo(own);
+        assertThat(jdbc.queryForList("SELECT target_reps FROM program_workout_targets WHERE program_workout_id = ? AND routine_step_id = ? "
+                + "ORDER BY target_reps", Integer.class, week2, own)).containsExactly(5, 15);
+        assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "Legs");
+
+        // The same save again, its answer lost on the way: still one copy of each.
+        JsonNode again = ok(send(HttpMethod.PUT, nate, program(natePersonId, made), asItIs));
+        assertThat(texts(again.get("workouts"), "routineId")).isEqualTo(texts(saved.get("workouts"), "routineId"));
+        assertThat(again.get("version")).isEqualTo(made.get("version"));
+
+        // Starting one with family gives it its copies as well, so nothing lands on anybody's list.
+        JsonNode started = start(nate, samPersonId, sams, Map.of("personIds", List.of(samPersonId, natePersonId)));
+        assertThat(texts(started.get("workouts"), "own")).containsOnly("true");
+        assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "Legs");
+        assertThat(texts(routines(nate, samPersonId), "name")).containsExactly("Sam's");
+    }
+
+    // ── A listed routine in a program from before it had its own copies ─────────────────────
 
     @Test
     @DisplayName("a routine in programs can't be deleted, finished ones too, and the refusal names every one")
     void routineInUse() throws Exception {
-        JsonNode home = make("Strong at Home");
-        JsonNode gym = ok(send(HttpMethod.POST, nate, programs(natePersonId), program("At the Gym", 1, row(1, legs), row(2, legs))));
+        JsonNode home = older(make("Strong at Home"));
+        JsonNode gym = older(ok(send(HttpMethod.POST, nate, programs(natePersonId), program("At the Gym", 1, row(1, legs), row(2, legs)))));
         assertThat(refusedDelete(nate, natePersonId, legs)).isEqualTo("This routine is in the program \"At the Gym\" and "
                 + "the program \"Strong at Home\". Take it out of those programs first.");
 
@@ -183,7 +288,7 @@ class ProgramTest extends AbstractIntegrationTest {
         assertThat(refusedDelete(nate, natePersonId, legs))
                 .isEqualTo("This routine is in the program \"Strong at Home\". Take it out of that program first.");
 
-        // What it says to do is enough, and what they did in the program stays.
+        // Saving it is enough, since that gives it its own, and what they did in the program stays.
         ok(send(HttpMethod.PUT, nate, program(natePersonId, home), program("Strong at Home", 1,
                 row(1, push, home.get("workouts").get(0).get("id").asLong()),
                 row(2, push, home.get("workouts").get(1).get("id").asLong()))));
@@ -198,7 +303,7 @@ class ProgramTest extends AbstractIntegrationTest {
         Map<String, Object> family = new HashMap<>(steps("Legs"));
         family.put("family", true);
         ok(send(HttpMethod.PUT, nate, routine(natePersonId, legs), family));
-        JsonNode sams = ok(send(HttpMethod.POST, sam, programs(samPersonId), program("Sam's Four Weeks", 1, row(1, legs))));
+        JsonNode sams = older(ok(send(HttpMethod.POST, sam, programs(samPersonId), program("Sam's Four Weeks", 1, row(1, legs)))));
 
         assertThat(refusedDelete(nate, natePersonId, legs))
                 .isEqualTo("This routine is in Sam's program \"Sam's Four Weeks\". Take it out of that program first.");
@@ -221,13 +326,13 @@ class ProgramTest extends AbstractIntegrationTest {
         Map<String, Object> family = new HashMap<>(steps("Shared"));
         family.put("family", true);
         long shared = ok(send(HttpMethod.POST, sam, "/api/people/" + samPersonId + "/routines", family)).get("id").asLong();
-        ok(send(HttpMethod.POST, nate, programs(natePersonId), program("Private Plan", 1, row(1, shared))));
+        older(ok(send(HttpMethod.POST, nate, programs(natePersonId), program("Private Plan", 1, row(1, shared)))));
         testSupport("/api/auth/test/billing-plan", "email", nateEmail, "plan", "PRO");
         assertThat(refusedDelete(sam, samPersonId, shared))
                 .isEqualTo("This routine is in somebody else's program. Take it out of that program first.");
 
         long clients = routine(nate, samPersonId, "Client's");
-        ok(send(HttpMethod.POST, nate, programs(samPersonId), program("Client Plan", 1, row(1, clients))));
+        older(ok(send(HttpMethod.POST, nate, programs(samPersonId), program("Client Plan", 1, row(1, clients)))));
         assertThat(refusedDelete(nate, samPersonId, clients))
                 .isEqualTo("This routine is in the program \"Client Plan\". Take it out of that program first.");
     }
@@ -236,38 +341,37 @@ class ProgramTest extends AbstractIntegrationTest {
     @DisplayName("a routine that lives inside a program is on no list, comes only when asked for, and goes when the program lets go of it")
     void ownRoutines() throws Exception {
         JsonNode made = make("Plan");
-        jdbc.update("UPDATE routines SET program_id = ? WHERE id = ?", made.get("id").asLong(), push);
+        long own = made.get("workouts").get(1).get("routineId").asLong();
 
-        assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Legs");
+        assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "Legs");
         // The whole list still reorders without it.
-        ok(send(HttpMethod.PUT, nate, "/api/people/" + natePersonId + "/routines/order", Map.of("routineIds", List.of(legs))));
+        ok(send(HttpMethod.PUT, nate, "/api/people/" + natePersonId + "/routines/order", Map.of("routineIds", List.of(legs, push))));
         JsonNode all = ok(send(HttpMethod.GET, nate, "/api/people/" + natePersonId + "/routines?programs=true", null));
-        assertThat(texts(all, "name")).containsExactly("Legs", "Push");
-        assertThat(all.get(1).get("programId").asLong()).isEqualTo(made.get("id").asLong());
+        assertThat(texts(all, "name")).containsExactlyInAnyOrder("Legs", "Push", "Legs", "Push");
+        assertThat(routineById(natePersonId, own).get("programId").asLong()).isEqualTo(made.get("id").asLong());
         JsonNode open = open(nate, natePersonId, made);
         assertThat(open.get("workouts").get(1).get("own").asBoolean()).isTrue();
         // Another program can't use it.
-        send(HttpMethod.POST, nate, programs(natePersonId), program("Other", 1, row(1, push))).andExpect(status().isNotFound());
+        send(HttpMethod.POST, nate, programs(natePersonId), program("Other", 1, row(1, own))).andExpect(status().isNotFound());
         // A copy of it is an ordinary routine, under its own name.
-        ok(send(HttpMethod.POST, nate, routine(natePersonId, push) + "/copy", Map.of("targetPersonIds", List.of(natePersonId))));
-        assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "Legs");
+        ok(send(HttpMethod.POST, nate, routine(natePersonId, own) + "/copy", Map.of("targetPersonIds", List.of(natePersonId))));
+        assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "Legs", "Push");
 
         ok(send(HttpMethod.PUT, nate, program(natePersonId, made), program("Plan", 1, row(1, legs))));
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM routines WHERE id = ?", Integer.class, push)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM routines WHERE id = ?", Integer.class, own)).isZero();
     }
 
     @Test
     @DisplayName("deleting a program takes its own routines and what was done in it, and leaves the rest")
     void deletesWhole() throws Exception {
         JsonNode made = make("Plan");
-        jdbc.update("UPDATE routines SET program_id = ? WHERE id = ?", made.get("id").asLong(), push);
         start(nate, natePersonId, made, Map.of());
         done(nate, natePersonId, made, 0);
 
         send(HttpMethod.DELETE, nate, program(natePersonId, made), null).andExpect(status().isNoContent());
 
-        assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Legs");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM routines WHERE id = ?", Integer.class, push)).isZero();
+        assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "Legs");
+        assertThat(ok(send(HttpMethod.GET, nate, "/api/people/" + natePersonId + "/routines?programs=true", null))).hasSize(2);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM program_people WHERE program_id = ?", Integer.class,
                 made.get("id").asLong())).isZero();
     }
@@ -317,7 +421,9 @@ class ProgramTest extends AbstractIntegrationTest {
         assertThat(started.get("family").asBoolean()).isTrue();
         assertThat(started.get("people")).hasSize(2);
         assertThat(texts(list(nate, natePersonId), "name")).containsExactly("Plan");
-        assertThat(texts(routines(nate, natePersonId), "name")).contains("Sam's");
+        // Its routines come with it, and nobody's Routines list has them.
+        assertThat(texts(routines(nate, natePersonId), "name")).containsExactly("Push", "Legs");
+        assertThat(routineById(natePersonId, started.get("workouts").get(0).get("routineId").asLong()).get("family").asBoolean()).isTrue();
         done(nate, natePersonId, made, 0);
         assertThat(open(nate, natePersonId, made).get("mine").get("entries")).hasSize(1);
         assertThat(open(nate, samPersonId, made).get("mine").get("entries")).isEmpty();
@@ -467,6 +573,29 @@ class ProgramTest extends AbstractIntegrationTest {
             }
         }
         return programs;
+    }
+
+    /** As a program was saved before 2026-12-30: naming the routines on the Routines list, with none of its own. */
+    private JsonNode older(JsonNode made) throws Exception {
+        long id = made.get("id").asLong();
+        for (String table : List.of("program_workout_targets", "program_workout_plan")) {
+            jdbc.update("UPDATE t SET routine_step_id = l.id FROM " + table + " t JOIN routine_exercises s ON s.id = t.routine_step_id "
+                    + "JOIN routines r ON r.id = s.routine_id JOIN routine_exercises l ON l.routine_id = r.source_routine_id "
+                    + "AND l.sort_order = s.sort_order WHERE r.program_id = ?", id);
+        }
+        jdbc.update("UPDATE w SET routine_id = r.source_routine_id FROM program_workouts w JOIN routines r ON r.id = w.routine_id "
+                + "WHERE w.program_id = ?", id);
+        jdbc.update("DELETE FROM routines WHERE program_id = ?", id);
+        ObjectNode older = made.deepCopy();
+        older.get("workouts").forEach(workout -> ((ObjectNode) workout).put("routineId", jdbc.queryForObject(
+                "SELECT routine_id FROM program_workouts WHERE id = ?", Long.class, workout.get("id").asLong())));
+        return older;
+    }
+
+    /** Any of this person's, a program's own included. */
+    private JsonNode routineById(long personId, long routineId) throws Exception {
+        return StreamSupport.stream(ok(send(HttpMethod.GET, nate, "/api/people/" + personId + "/routines?programs=true", null))
+                .spliterator(), false).filter(r -> r.get("id").asLong() == routineId).findFirst().orElseThrow();
     }
 
     private JsonNode make(String name) throws Exception {

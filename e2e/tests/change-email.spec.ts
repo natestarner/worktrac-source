@@ -4,6 +4,7 @@ import { addMemberLogin, fetchPendingCode, loginAs, registerHousehold } from './
 import { addPerson } from './support/people';
 import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercises';
 import { goHardOffline, goOnline, outboxCountText, waitForOutboxDrain } from './support/offline';
+import { leaveAccountPages } from './support/accountPages';
 
 /**
  * Changing the email a login signs in with (Profile → Email → Change), and the "This wasn't me"
@@ -28,6 +29,7 @@ async function apiUrlOf(request: APIRequestContext): Promise<string> {
 }
 
 async function openProfile(page: Page) {
+  await leaveAccountPages(page);
   await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Profile' }).click();
 }
@@ -59,6 +61,7 @@ async function expectSignInRefused(page: Page, email: string, password: string) 
 
 async function logout(page: Page) {
   await waitForOutboxDrain(page);
+  await leaveAccountPages(page);
   await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);

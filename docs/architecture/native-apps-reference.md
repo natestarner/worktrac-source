@@ -668,6 +668,10 @@ an ordinary paste is the only way in besides typing and the phone's own suggesti
 - The flow that was meant to watch this never could: it tapped the LABEL, and Maestro's `setClipboard` left
   the phone's clipboard empty, so "no Paste menu on two taps" proved nothing for a month.
 - Only a real phone can show iOS offering the code from Mail above the keyboard.
+- Back for a night on 2026-12-30 (never released), in Safari on Nate's iPhone: sign-up's pill was held at the top of
+  the visible part by a script, which also scrolled the page for the field that took focus. The box moved, so no
+  Paste, and the pill jittered. Nothing on these pages may follow `visualViewport`; they are short enough not to need
+  it (`YouPill.jsx`, `verification-code-paste.spec.ts`).
 
 ## `mobile-flows.yml`: the app, signed in, on the simulator
 

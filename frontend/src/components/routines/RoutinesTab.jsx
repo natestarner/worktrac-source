@@ -9,20 +9,18 @@ import { useAuth } from '../../context/AuthContext';
 import { EARLY_ACCESS, hasEarlyAccess } from '../../utils/earlyAccess';
 import { useRoutines } from '../../hooks/useRoutines';
 import { usePrograms } from '../../hooks/usePrograms';
-import ProgramsSection from '../programs/ProgramsSection';
-import { MenuRow } from '../programs/ProgramSheets';
+import ProgramsList from '../programs/ProgramsList';
 import { programBuilderPath } from '../programs/programRoutes';
 import { useOpenProgramBuilder } from '../programs/useOpenProgramBuilder';
-import Modal from '../shared/Modal';
-import SectionLabel from '../shared/SectionLabel';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { reorderRoutines } from '../../api/routines';
 import ExploreSection from './ExploreSection';
 import { useJoinableGroups } from './useJoinableGroups';
 import JoinRow from './JoinRow';
 import { isTimedRoutine } from '../../utils/timedSteps';
-import { builderPath } from './routineRoutes';
+import { builderPath, builderState } from './routineRoutes';
 import { ROUTINE_SORTS, filterRoutines, routineSortLabel, sortRoutines } from '../../utils/routineCard';
+import { keepRoutinesView, readRoutinesViews } from '../../lib/routinesView';
 import { useGallery } from '../../hooks/useGallery';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import { useExercises } from '../../hooks/useExercises';
@@ -83,12 +81,10 @@ import { accountVocab, capitalize } from '../../utils/accountVocab';
 // Duet loop 5's N6 took the filter chips away) and the sort menu (Your order, Recently done, Name A–Z,
 // and Reorder routines, which opens the mode below).
 //
-// "My routines | Explore" (Duet loop 5, N7) switches between the person's list and Huddle's gallery.
-// It shows only while the gallery has a routine; someone with no routines of their own opens on
-// Explore, anyone with one on My routines. A list never held on this device (unavailable) is not "no
-// routines": it opens on My routines, which says it needs a connection. The view somebody picks is kept with this
-// page's place in the browser's history, so a refresh, and Back from a card, come to the same one (Nate,
-// 2026-12-29); tapping the Routines tab opens on the landing again.
+// "Routines | Programs | Explore": a tab each, built the same way, with a line that says what each is (Nate,
+// 2026-12-30). It opens on Programs while a program is under way, otherwise on Routines, and on Explore for somebody
+// with nothing of their own. A list never held on this device (unavailable) is not "no routines". What somebody picks
+// is kept while Huddle stays open (lib/routinesView.js). Explore is there only while the gallery has something.
 export default function RoutinesTab() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -99,7 +95,7 @@ export default function RoutinesTab() {
   // Where the focus goes after a delete: the deleted card's buttons are gone, and a focus left on
   // nothing falls to <body> (1.5 test pass). "New routine" is the one control always on the list.
   const newRoutineRef = useRef(null);
-  const { routines, loading, unavailable, isFetching, fetchedAfterMount, refetch, updatedAt } = useRoutines(activePersonId);
+  const { routines, everyRoutine, loading, unavailable, isFetching, fetchedAfterMount, refetch, updatedAt } = useRoutines(activePersonId);
   const { exercises: catalog } = useExercises();
   // The catalog row carries the drawing's key; a routine step carries only the exercise's id and name.
   const exerciseById = useMemo(() => new Map((catalog ?? []).map((e) => [e.id, e])), [catalog]);
@@ -108,18 +104,16 @@ export default function RoutinesTab() {
   const { openMenu, sheets } = useRoutineMenu({ openBuilder, exerciseById, from: 'routines', onDeleted: () => newRoutineRef.current?.focus() });
   const [sortOpen, setSortOpen] = useState(false);
   const [query, setQuery] = useState('');
-  // 'mine' | 'explore'. `picked` is the choice of the person on screen, never of whoever was before them; `view`
-  // is the landing decided below, null until it is.
-  const { routinesView } = location.state ?? {};
-  const picked = routinesView?.personId === activePersonId ? routinesView.view : null;
+  // 'mine' (routines) | 'programs' | 'explore'. `picked` is the choice of the person on screen, never of whoever was
+  // before them; `view` is the landing decided below, null until it is.
+  const [picks, setPicks] = useState(readRoutinesViews);
+  const picked = picks[activePersonId] ?? null;
   const [view, setView] = useState(null);
   function pickView(next) {
+    setPicks(keepRoutinesView(activePersonId, next));
     // Where the other view was scrolled to is not this one's place.
-    const { listScrollY: _, ...rest } = location.state ?? {};
-    navigate(`${location.pathname}${location.search}`, {
-      replace: true,
-      state: { ...rest, routinesView: { personId: activePersonId, view: next } },
-    });
+    const { listScrollY, ...rest } = location.state ?? {};
+    if (listScrollY != null) navigate(`${location.pathname}${location.search}`, { replace: true, state: rest });
   }
   const gallery = useGallery();
   // Under 375px "Search 15 routines" no longer fits beside the two buttons, and a hint cut to "Search
@@ -138,9 +132,16 @@ export default function RoutinesTab() {
 
   const { account } = useAuth();
   const { canWritePerson } = useAccountAccess();
-  const { programs, active: activeProgram, allowed: programsOn } = usePrograms(activePersonId);
+  const {
+    programs,
+    active: activeProgram,
+    allowed: programsOn,
+    loading: programsLoading,
+    unavailable: programsUnavailable,
+    isFetching: programsFetching,
+    updatedAt: programsUpdatedAt,
+  } = usePrograms(activePersonId);
   const { openProgramBuilder, discardUnsavedProgram, unsavedProgram, unsavedProgramName } = useOpenProgramBuilder(programs);
-  const [makingNew, setMakingNew] = useState(false); // "Make something new": a routine, or a program
   const familyAccess = hasEarlyAccess(account, EARLY_ACCESS.FAMILY_ROUTINES);
   const familyWord = capitalize(accountVocab(account?.vocab).group);
 
@@ -165,31 +166,38 @@ export default function RoutinesTab() {
   const exploreArriving = picked === 'explore' && gallery.arriving === true;
   const hasExplore = gallery.routines.length > 0 || gallery.programs?.length > 0 || exploreArriving;
   const noneOfTheirOwn = !loading && !unavailable && routines.length === 0;
-  const showsPrograms = programs.length > 0 && !reordering && !filtering;
-  // The landing (N7): someone with none of their own opens on Explore. A routine waiting in the
-  // builder is theirs too: Cancel keeps it for the Unsaved changes card here (N20). The landing is
-  // HELD so the screen never swaps under a tap. With no gallery on the device yet (it is warmed at
-  // boot, so usually it is) there is no switch and nothing to choose: My routines is held at once,
-  // even while their list is still loading (New routine is already on screen then), and the
-  // gallery arriving adds the switch without moving them. With one, it is held once their
-  // routines have settled (nothing in flight): back from saving a first routine, the list held is
-  // the empty one from before the save until its refetch lands, and holding that would keep them
-  // on Explore beside their new routine. Explore also waits for the server's own answer: while the
-  // app starts, the list is the copy restored from the device (or not restored yet), nothing is in
-  // flight, and an empty one held somebody with a routine on Explore (Dec 2026). Offline that answer
-  // never comes, and Explore shows without being held. A person switch clears it (the effect below).
-  const landing = hasExplore && noneOfTheirOwn && programs.length === 0 && !unsaved && !unsavedProgram ? 'explore' : 'mine';
-  const settled = !loading && !isFetching && (landing === 'mine' || fetchedAfterMount);
-  if (view === null && (!hasExplore || settled)) setView(landing);
-  // The tour's "New routine" step spotlights the button, which is My routines' (N7 landed a new
-  // person on Explore, where the step pointed at nothing). It doesn't hold the view: Explore is
-  // still where they land once the tour is done.
-  const touringNewRoutine = TOUR_STEPS[tour?.stepIndex]?.anchor === TOUR_ANCHORS.NEW_ROUTINE;
-  const showing = !hasExplore || reordering || touringNewRoutine ? 'mine' : (picked ?? view ?? landing);
+  const noPrograms = !programsLoading && !programsUnavailable && programs.length === 0;
+  // The landing: the program under way, then the list with something in it, then Explore (N7). Work waiting in a
+  // builder counts as something: Cancel keeps it for the Unsaved changes card on its list (N20). The landing is
+  // HELD so the screen never swaps under a tap. With no gallery on the device yet (it is warmed at boot, so usually
+  // it is), Routines is held at once, even while the list is still loading (New routine is already on screen then),
+  // and the gallery arriving adds Explore to the switch without moving them. Otherwise it is held once there is
+  // something of theirs to show, or their routines have settled (nothing in flight): back from saving a first
+  // routine, the list held is the empty one from before the save until its refetch lands, and holding that would keep
+  // them on Explore beside their new routine. Explore also waits for the server's own answer: while the app starts,
+  // the list is the copy restored from the device (or not restored yet), nothing is in flight, and an empty one held
+  // somebody with a routine on Explore (Dec 2026). Offline that answer never comes, and Explore shows without being
+  // held. A person switch clears it (the effect below).
+  const something = activeProgram ? 'programs' : unsaved ? 'mine' : unsavedProgram ? 'programs' : routines.length > 0 ? 'mine' : null;
+  const landing = something ?? (!noneOfTheirOwn ? 'mine' : programs.length > 0 ? 'programs' : hasExplore ? 'explore' : 'mine');
+  const settled = something != null || (!loading && !isFetching && (landing !== 'explore' || fetchedAfterMount));
+  if (view === null && !programsLoading && (!hasExplore || settled)) setView(landing);
+  const views = [
+    { label: 'Routines', value: 'mine' },
+    programsOn && { label: 'Programs', value: 'programs' },
+    hasExplore && { label: 'Explore', value: 'explore' },
+  ].filter(Boolean);
+  // The tour's routines step is about Explore, so it shows it to anyone, and holds nothing: after it they are where
+  // they would have been. It points at the first row of cards; at the switch on a screen too short for the cards and
+  // the tour's card both; at New routine with nothing on Explore.
+  const short = useMediaQuery('(max-height: 629px)');
+  const touring = TOUR_STEPS[tour?.stepIndex]?.anchor === TOUR_ANCHORS.ROUTINES;
+  const wanted = reordering ? 'mine' : touring ? 'explore' : (picked ?? view ?? landing);
+  const showing = views.some((v) => v.value === wanted) ? wanted : 'mine';
   const unsavedTitle = unsavedName ?? 'New routine';
 
   // Back from a routine's page comes back to the same place in the list.
-  useRestoreListScroll(showing === 'explore' ? !exploreArriving : !loading && routines.length > 0);
+  useRestoreListScroll({ mine: !loading && routines.length > 0, programs: programs.length > 0, explore: !exploreArriving }[showing]);
 
   // The draft describes THIS person's routines, so switching people has to abandon it rather
   // than carry one person's arrangement onto another's list. RoutinesTab is not remounted on a
@@ -286,24 +294,27 @@ export default function RoutinesTab() {
   // Nothing yet: the empty state carries "New routine" itself (the hand-off), so the top row steps
   // aside. One button either way: e2e and the tour find it by its name and anchor.
   const empty = mine && noneOfTheirOwn && !unsaved;
+  const onPrograms = showing === 'programs';
+  const emptyPrograms = onPrograms && noPrograms && !unsavedProgram;
 
-  // `compact`: the round orange + at the end of the search row (Duet loop 4), named "New routine"
-  // exactly as the full button is, so e2e and the tour find it either way.
-  // `filled`: the empty state's one button is the screen's primary (Duet loop 5, N21).
-  const newRoutineButton = (style, { compact = false, filled = false } = {}) => (
-    <OfflineDisabledWrap explain message="Creating a routine needs a connection.">
+  // The + that makes what this view lists. `compact`: the round orange one at the end of the search row (Duet
+  // loop 4), named exactly as the full button is, so e2e and the tour find it either way.
+  // `filled`: the empty state's button is the screen's primary (Duet loop 5, N21).
+  const noun = onPrograms ? 'program' : 'routine';
+  const newButton = (style, { compact = false, filled = false } = {}) => (
+    <OfflineDisabledWrap explain message={`Creating a ${noun} needs a connection.`}>
       <ReadOnlyWrap personId={activePersonId}>
         <Button
           ref={newRoutineRef}
-          onClick={() => (programsOn ? setMakingNew(true) : openBuilder(null))}
-          data-tour-anchor={TOUR_ANCHORS.NEW_ROUTINE}
+          onClick={() => (onPrograms ? openProgramBuilder(null) : openBuilder(null))}
+          data-tour-anchor={hasExplore || onPrograms ? undefined : TOUR_ANCHORS.ROUTINES}
           style={style}
           variant={compact || filled ? 'primary' : undefined}
           className={compact ? 'routines-new' : undefined}
-          aria-label={compact ? 'New routine' : undefined}
+          aria-label={compact ? `New ${noun}` : undefined}
         >
           <IconPlus size={compact ? 22 : 16} />
-          {!compact && 'New routine'}
+          {!compact && `New ${noun}`}
         </Button>
       </ReadOnlyWrap>
     </OfflineDisabledWrap>
@@ -317,34 +328,37 @@ export default function RoutinesTab() {
           "New routine" has the top row to itself; in reorder mode "Done" takes it as the only
           primary on screen. Reorder routines moved into the sort menu (the hand-off). */}
       {/* With a list, New routine is the + in the search row; this row is then only reorder's Done. */}
-      {hasExplore && !reordering && (
+      {views.length > 1 && !reordering && (
         <SegmentedToggle
-          ariaLabel="Routines or Explore"
+          ariaLabel="Show"
           fill
           className="routines-view-switch"
+          data-tour-anchor={short ? TOUR_ANCHORS.ROUTINES : undefined}
           value={showing}
           onChange={pickView}
-          options={[
-            { label: 'My routines', value: 'mine' },
-            { label: 'Explore', value: 'explore' },
-          ]}
+          options={views}
         />
       )}
 
-      {mine && !empty && (reordering || !hasList) && (
+      {/* What each is, for somebody who can't tell them apart. The empty list says it under its own heading. */}
+      {programsOn && !reordering && ((mine && !empty) || (onPrograms && !emptyPrograms)) && (
+        <p className="routines-what">{WHAT_IT_IS[showing]}</p>
+      )}
+
+      {((mine && !empty && (reordering || !hasList)) || (onPrograms && !emptyPrograms && programs.length === 0)) && (
         <div style={actionRowStyle}>
           {reordering ? (
             <Button variant="primary" onClick={handleDone} style={actionButtonStyle}>
               Done
             </Button>
           ) : (
-            newRoutineButton(actionButtonStyle)
+            newButton(actionButtonStyle)
           )}
         </div>
       )}
 
-      <RefreshIndicator show={isFetching && !loading} />
-      <OfflineDataNotice updatedAt={updatedAt} />
+      <RefreshIndicator show={onPrograms ? programsFetching && !programsLoading : isFetching && !loading} />
+      <OfflineDataNotice updatedAt={onPrograms ? programsUpdatedAt : updatedAt} />
 
       {/* Continue is NOT gated: going back to the builder is not a write, and the work is on this
           device. Its Save is what needs a connection. */}
@@ -353,10 +367,10 @@ export default function RoutinesTab() {
           label="Unsaved routine"
           title={unsavedTitle}
           onDiscard={discardUnsaved}
-          onContinue={() => navigate(builderPath(unsaved.routineId))}
+          onContinue={() => navigate(builderPath(unsaved.routineId), { state: builderState(unsaved) })}
         />
       )}
-      {mine && unsavedProgram && !reordering && (
+      {onPrograms && unsavedProgram && (
         <UnsavedCard
           label="Unsaved program"
           title={unsavedProgramName ?? 'New program'}
@@ -366,19 +380,28 @@ export default function RoutinesTab() {
       )}
 
       {/* Explore (Duet loop 2, A): Huddle's own routines, the switch's second view (N7). */}
-      {!mine && (
+      {showing === 'explore' && (
         <ExploreSection
           owned={routines}
           ownedPrograms={programs}
-          keep={{ routinesView: { personId: activePersonId, view: 'explore' } }}
+          tourAnchor={short ? undefined : TOUR_ANCHORS.ROUTINES}
         />
       )}
 
-      {mine && showsPrograms && (
-        <>
-          <ProgramsSection programs={programs} active={activeProgram} />
-          <SectionLabel className="routines-heading">Routines</SectionLabel>
-        </>
+      {onPrograms && (
+        <ProgramsList
+          key={activePersonId}
+          programs={programs}
+          active={activeProgram}
+          everyRoutine={everyRoutine}
+          exerciseById={exerciseById}
+          unavailable={programsUnavailable}
+          narrow={narrow}
+          newButton={newButton(undefined, { compact: true })}
+          playing={inPlayer}
+          onStart={canWritePerson(activePersonId) ? handleStart : null}
+          onOpenPlayer={timedPlay.openPlayer}
+        />
       )}
 
       {hasList && !reordering && (
@@ -396,7 +419,7 @@ export default function RoutinesTab() {
             {/* Icon only (Duet round 1: as text it cut the search hint to "Search 15 rou" at 390px);
                 the sort it names is in its name, and checked in its menu (N6: no label beside it). */}
             <SortButton label={routineSortLabel(routineSort)} onClick={() => setSortOpen(true)} />
-            {newRoutineButton(undefined, { compact: true })}
+            {newButton(undefined, { compact: true })}
           </div>
           {/* The count is in the search hint; "3 of 14" only while a search narrows it. The
               live region stays mounted, empty when idle, so a screen reader hears each change. */}
@@ -412,7 +435,7 @@ export default function RoutinesTab() {
         <SiriTip routineName={routines[0].name} />
       )}
 
-      {mine && loading && (
+      {((mine && loading) || (onPrograms && programsLoading)) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
           {Array.from({ length: 3 }).map((_, i) => (
             <Card key={i} className="routine-card routine-card--skeleton">
@@ -440,16 +463,20 @@ export default function RoutinesTab() {
         />
       )}
 
-      {/* The hand-off's empty state: three drawings fanned out, a heading, one line, New routine. */}
-      {empty && (
+      {/* The hand-off's empty state: three drawings fanned out, a heading, what it is, and the two ways to get one. */}
+      {(empty || emptyPrograms) && (
         <div className="empty-state routines-empty">
           <div className="routines-empty-fan" aria-hidden="true">
             {EMPTY_FAN.map((imageKey) => (
               <img key={imageKey} src={exerciseImageSrc({ imageKey })} alt="" width={62} height={62} decoding="async" />
             ))}
           </div>
-          <div className="empty-state-title routines-empty-title">No routines yet.</div>
-          {newRoutineButton(undefined, { filled: true })}
+          <div className="empty-state-title routines-empty-title">{`No ${noun}s yet.`}</div>
+          {programsOn && <p>{WHAT_IT_IS[showing]}</p>}
+          <div className="routines-empty-actions">
+            {newButton(undefined, { filled: true })}
+            {hasExplore && <Button onClick={() => pickView('explore')}>{`Explore ${noun}s`}</Button>}
+          </div>
         </div>
       )}
 
@@ -528,29 +555,6 @@ export default function RoutinesTab() {
         </div>
       )}
 
-      {makingNew && (
-        <Modal title="Make something new" onClose={() => setMakingNew(false)} align="bottom" width={480}>
-          <div className="routine-menu" role="group" aria-label="Make something new">
-            <MenuRow
-              label="Routine"
-              hint="One workout, ready to start."
-              onClick={() => {
-                setMakingNew(false);
-                openBuilder(null);
-              }}
-            />
-            <MenuRow
-              label="Program"
-              hint="Routines in order, over a few weeks."
-              onClick={() => {
-                setMakingNew(false);
-                openProgramBuilder(null);
-              }}
-            />
-          </div>
-        </Modal>
-      )}
-
       {sortOpen && (
         <SortSheet
           title="Sort routines"
@@ -577,6 +581,11 @@ export default function RoutinesTab() {
     </div>
   );
 }
+
+const WHAT_IT_IS = {
+  mine: 'A routine is one workout, ready to start.',
+  programs: 'A program is a series of routines, week by week.',
+};
 
 function countText(n) {
   return n === 1 ? '1 routine' : `${n} routines`;

@@ -13,7 +13,6 @@ import { trendsPeriod } from '../utils/trendsPeriod';
 //   inPeriod   its times in the range, newest first
 //   period     its own totals and bars for the range (utils/trendsPeriod.js)
 //   exercises  how each exercise went in it, in the range
-//   others     every routine done in the range, to change to another
 export function useRoutineTrends(personId, routineId, weeks) {
   const stats = useStatsFromHistory(personId);
   const styles = useDistanceStyles();

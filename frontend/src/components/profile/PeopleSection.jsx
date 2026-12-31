@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import SectionLabel from '../shared/SectionLabel';
 import { FamilySafetyLink } from '../shared/LegalLinks';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
 import AddPersonModal from '../shared/AddPersonModal';
+import PlusLock from '../shared/PlusLock';
 import PersonCircle from '../shared/PersonCircle';
 import { ColorBlock, NameBlock, sheetHeadingStyle } from './PersonBlocks';
 import { IconChevronRight, IconPlus } from '../shared/icons';
@@ -18,7 +18,10 @@ import { removePerson, updatePerson } from '../../api/people';
 import { planIncludes } from '../../utils/planFeatures';
 import { planCopy } from '../billing/planCopy';
 import { accountVocab, managerLabel } from '../../utils/accountVocab';
-import { useBillingChannel } from '../../hooks/useBillingChannel';
+import { useReopen } from '../../hooks/useReopen';
+
+const ADD_SHEET = 'add-person-profile';
+const PERSON_SHEET = 'person';
 
 /**
  * Profile's People list: everybody in the household, how each of them signs in, and what they may
@@ -38,8 +41,8 @@ import { useBillingChannel } from '../../hooks/useBillingChannel';
  * The old Logins section rendered nothing at all on a failed read -- fine for a section about one
  * feature, wrong for the household's only roster.
  *
- * `plan` (AccountDto.plan, chrome only -- billing.md) is what replaces Enable-login/Resend with a
- * link to Plus on Free instead of opening an invite that `MembershipInviteService.invite` can only
+ * `plan` (AccountDto.plan, chrome only -- billing.md) is what puts Enable-login/Resend behind the Plus
+ * lock on Free instead of opening an invite that `MembershipInviteService.invite` can only
  * refuse (member-access.md, bug #2). Fails OPEN on an unknown plan, same as `PlusUpsell`/`PlanBadge`.
  *
  * `isOwner` decides the controls only the OWNER may use: the Trusted toggle and Remove login on a
@@ -62,12 +65,14 @@ export default function PeopleSection({
   const [rows, setRows] = useState(undefined);
   const [openPersonId, setOpenPersonId] = useState(null);
   const [invitingPerson, setInvitingPerson] = useState(null);
-  const [addingPerson, setAddingPerson] = useState(false);
+  // What the add sheet opens with: {} for a fresh one, what was typed when they are back from its Plus lock.
+  const [addingPerson, setAddingPerson] = useState(null);
+  useReopen(ADD_SHEET, setAddingPerson);
+  useReopen(PERSON_SHEET, (left) => setOpenPersonId(left.personId));
   const { run } = useGatedMutation();
   // Its own, so only a removal under way reads "Removing": the other writes here share the one above.
   const { run: runRemoval, pending: removing } = useGatedMutation();
   const { showToast, openConfirm } = useUI();
-  const channel = useBillingChannel();
 
   const load = useCallback(async () => {
     try {
@@ -277,29 +282,14 @@ export default function PeopleSection({
       <div style={cardStyle} data-testid="people-list">
         <div style={introStyle}>
           <p style={{ margin: 0 }}>
-            Everyone here keeps their own workouts. Give someone a login so they can sign in on their
-            own device:{' '}
+            {/* On Free, in words only: the lock is on each person's own sheet, where the login would be. */}
+            Everyone here keeps their own workouts. {hasLogins ? 'Give' : 'With Plus, you can give'} someone a
+            login so they can sign in on their own device:{' '}
             {membersSeeEveryone === false
               ? 'they’ll see and change only their own workouts.'
               : 'they’ll see everyone’s workouts but change only their own.'}
             {canTrust && <> Make someone <strong>{roleWord}</strong> to let them log for everyone.</>}
           </p>
-          {/* One line for the whole list rather than an upsell on every row without a login: on Free
-              that is nearly every row, and the same link repeated down the list is noise. */}
-          {!hasLogins && (
-            channel === 'none' ? (
-              <p style={introNoteStyle}>Logins for other people are part of Plus.</p>
-            ) : (
-              <p style={introNoteStyle}>
-                Logins for other people are part of Plus.{' '}
-                {/* Not OfflineDisabledWrap'd: a navigation, not a write -- same as PlanBadge's
-                    "Go Plus". Reuses the header pill's own class rather than a one-off style. */}
-                <Link to="/app/billing" className="pressable plan-badge plan-badge--upgrade">
-                  Unlock with Plus
-                </Link>
-              </p>
-            )
-          )}
           {rows === null && (
             <p style={introNoteStyle}>Login details need a connection. Everyone is still listed.</p>
           )}
@@ -311,7 +301,7 @@ export default function PeopleSection({
               <button
                 className="btn btn-secondary btn-sm pressable"
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-1)' }}
-                onClick={() => setAddingPerson(true)}
+                onClick={() => setAddingPerson({})}
               >
                 <IconPlus size={14} aria-hidden="true" />
                 Add a person
@@ -330,6 +320,7 @@ export default function PeopleSection({
               person={person}
               login={login}
               roleWord={roleWord}
+              paused={isPausedByPlan(login, hasLogins)}
               onOpen={editable ? () => setOpenPersonId(person.id) : null}
             />
           );
@@ -345,7 +336,6 @@ export default function PeopleSection({
           loginsFailed={rows === null}
           can={permissionsFor(openPerson, loginFor(openPerson.id))}
           hasLogins={hasLogins}
-          channel={channel}
           roleWord={roleWord}
           accountNoun={accountNoun}
           onClose={() => setOpenPersonId(null)}
@@ -363,9 +353,10 @@ export default function PeopleSection({
       )}
       {addingPerson && (
         <AddPersonModal
-          offerLogin={hasLogins}
+          sheet={ADD_SHEET}
+          left={addingPerson.sheet ? addingPerson : undefined}
           onAdded={load}
-          onClose={() => setAddingPerson(false)}
+          onClose={() => setAddingPerson(null)}
         />
       )}
       {invitingPerson && (
@@ -400,8 +391,15 @@ function personTags(person, login, roleWord) {
   return tags;
 }
 
-function loginDetail(login) {
+// Logins are part of a plan, so when it ends everyone's but the owner's own pauses (the server's PAUSED_PLAN). The
+// login row still says ACTIVE: nothing was revoked.
+function isPausedByPlan(login, hasLogins) {
+  return !hasLogins && login?.status === 'ACTIVE' && !login.isSelf && login.role !== 'OWNER';
+}
+
+function loginDetail(login, paused) {
   if (!login) return null;
+  if (paused) return 'Login paused';
   // The address is shown back because the owner typed it -- without it they cannot tell which of
   // two similar addresses they used.
   if (login.status === 'ACTIVE') return `Signs in as ${login.email}`;
@@ -409,8 +407,8 @@ function loginDetail(login) {
   return 'No login';
 }
 
-function PersonRow({ person, login, roleWord, onOpen }) {
-  const detail = loginDetail(login);
+function PersonRow({ person, login, roleWord, onOpen, paused }) {
+  const detail = loginDetail(login, paused);
   const content = (
     <>
       <PersonCircle personId={person.id} size={40} />
@@ -471,7 +469,6 @@ function PersonSheet({
   loginsFailed,
   can,
   hasLogins,
-  channel,
   roleWord,
   accountNoun,
   onClose,
@@ -502,7 +499,6 @@ function PersonSheet({
           loginsFailed={loginsFailed}
           can={can}
           hasLogins={hasLogins}
-          channel={channel}
           roleWord={roleWord}
           accountNoun={accountNoun}
           onInvite={onInvite}
@@ -535,7 +531,6 @@ function LoginBlock({
   loginsFailed,
   can,
   hasLogins,
-  channel,
   roleWord,
   accountNoun,
   onInvite,
@@ -561,28 +556,26 @@ function LoginBlock({
     </OfflineDisabledWrap>
   );
 
-  // Not OfflineDisabledWrap'd: a navigation, not a write. In an app with no store to sell through
-  // there is nowhere to send them (billing channel 'none'): say why, link nothing.
-  const plusLink = channel === 'none' ? (
-    <span style={{ fontSize: 'var(--text-sm)', color: 'var(--color-muted)' }}>Part of Plus</span>
-  ) : (
-    <Link to="/app/billing" className="pressable plan-badge plan-badge--upgrade">
-      Unlock with Plus
-    </Link>
+  // Not OfflineDisabledWrap'd: a navigation, not a write.
+  const lock = (label) => (
+    <PlusLock label={label} feature="logins" reopen={{ sheet: PERSON_SHEET, personId: person.id }} />
   );
 
   if (login.status === 'NONE') {
     return (
       <>
         <p className="person-sheet__text">
-          {person.name} doesn&rsquo;t have a login, so their workouts are logged from a shared device.
+          {person.name} doesn&rsquo;t have a login
+          {hasLogins
+            ? ', so their workouts are logged from a shared device.'
+            : '. With one, they can sign in on their own device.'}
         </p>
         <div className="person-sheet__actions">
           {hasLogins ? (
             <OfflineDisabledWrap message="Sending an invite needs a connection.">
               <Button size="sm" onClick={() => onInvite(login)}>Enable login</Button>
             </OfflineDisabledWrap>
-          ) : plusLink}
+          ) : lock('Enable login')}
         </div>
       </>
     );
@@ -600,14 +593,34 @@ function LoginBlock({
             <OfflineDisabledWrap message="Sending an invite needs a connection.">
               <Button size="sm" onClick={() => onInvite(login)}>Resend</Button>
             </OfflineDisabledWrap>
-          ) : plusLink}
+          ) : lock('Resend invite')}
           {removeLoginButton}
         </div>
       </>
     );
   }
 
+  const removal = can.removeLogin && (
+    <>
+      <p className="person-sheet__text">
+        Removing the login keeps {person.name} and all of their workouts here.
+      </p>
+      <div className="person-sheet__actions">{removeLoginButton}</div>
+    </>
+  );
+
   // ACTIVE
+  if (isPausedByPlan(login, hasLogins)) {
+    return (
+      <>
+        <p className="person-sheet__text">
+          {person.name}&rsquo;s login is paused, and works again with Plus. Their workouts are all here.
+        </p>
+        <div className="person-sheet__actions">{lock('Login')}</div>
+        {removal}
+      </>
+    );
+  }
   return (
     <>
       <p className="person-sheet__text">
@@ -652,14 +665,7 @@ function LoginBlock({
           for everyone in the {accountNoun}.
         </p>
       )}
-      {can.removeLogin && (
-        <>
-          <p className="person-sheet__text">
-            Removing the login keeps {person.name} and all of their workouts here.
-          </p>
-          <div className="person-sheet__actions">{removeLoginButton}</div>
-        </>
-      )}
+      {removal}
     </>
   );
 }
@@ -711,6 +717,7 @@ function InviteModal({ person, plan, vocab, onCancel, onSend }) {
       />
 
       <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+        <Button variant="quiet" onClick={onCancel}>Cancel</Button>
         <button
           onClick={() => onSend(email.trim())}
           disabled={!email.trim()}
@@ -718,7 +725,6 @@ function InviteModal({ person, plan, vocab, onCancel, onSend }) {
         >
           Send invite
         </button>
-        <Button variant="quiet" onClick={onCancel}>Cancel</Button>
       </div>
     </Modal>
   );

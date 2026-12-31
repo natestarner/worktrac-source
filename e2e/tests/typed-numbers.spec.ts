@@ -12,6 +12,7 @@ import {
   startNewRoutine,
 } from './support/exercises';
 import { waitForOutboxDrain } from './support/offline';
+import { numbersPage, openNumbers } from './support/timed';
 
 // A press on Log set at `y` from its top, wherever the button is as the finger goes down.
 async function pressLogSet(page: Page, y: (height: number) => number) {
@@ -213,7 +214,8 @@ test.describe('Numbers typed on Log', () => {
     await page.waitForTimeout(6_000);
     await player.getByRole('button', { name: 'End', exact: true }).click();
     await page.getByRole('dialog', { name: 'End Zorp Typing?' }).getByRole('button', { name: 'End' }).click();
-    await page.getByRole('region', { name: 'Routine review' }).getByRole('button', { name: /^Barbell Bench Press, Skipped/ }).click();
+    await openNumbers(page);
+    await numbersPage(page).getByRole('button', { name: /^Barbell Bench Press, Skipped/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Barbell Bench Press' });
     await sheet.getByRole('button', { name: 'Save this after all' }).click();
     await replaces(sheet.getByRole('textbox', { name: /^Weight/ }));

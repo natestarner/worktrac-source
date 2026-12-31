@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 /**
  * One exercise in a routine, with an optional prescribed target.
@@ -86,6 +87,13 @@ public record RoutineExerciseRequest(
         return new RoutineExerciseRequest(exerciseId, targetWeight, targetReps, targetUnit, id, stepMode,
                 durationSeconds, restAfterSeconds, note, newSection, targetSets, targetSetCount, alternatives,
                 chosenExerciseId, alternativeTargets, newCircuit, targetRepsMax, replacesStepId);
+    }
+
+    /** This row for the steps of a copy, which are called something else there. */
+    RoutineExerciseRequest forSteps(Map<Long, Long> steps) {
+        return new RoutineExerciseRequest(exerciseId, targetWeight, targetReps, targetUnit, steps.getOrDefault(id, id), stepMode,
+                durationSeconds, restAfterSeconds, note, section, targetSets, targetSetCount, alternatives,
+                chosenExerciseId, alternativeTargets, circuit, targetRepsMax, steps.getOrDefault(replacesStepId, replacesStepId));
     }
 
     /** This row saying nothing about each round's target, which leaves the ones there are. */

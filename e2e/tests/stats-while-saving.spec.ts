@@ -68,7 +68,7 @@ test('a set is on the PRs board while it saves, and never drops off as History c
   // Still saving, and already on the board.
   await expect(page.getByTestId('pr-row').first()).toContainText('Barbell Bench Press');
 
-  const stop = await watchForEmpty(page, 'best sets will show up here');
+  const stop = await watchForEmpty(page, 'Where will you start?');
   const heldHistory = await landTheSaveWithHistoryHeld(page, heldSave);
   await expect(page.getByTestId('pr-row').first()).toContainText('Barbell Bench Press');
 
@@ -99,7 +99,7 @@ test('a set is in Trends while it saves, and never drops off as History catches 
   // Still saving, and already charted: the list only has an exercise with sets.
   await expect(charted).toBeVisible();
 
-  const stop = await watchForEmpty(page, 'progress will show up here');
+  const stop = await watchForEmpty(page, 'Your first week');
   const heldHistory = await landTheSaveWithHistoryHeld(page, heldSave);
   await expect(charted).toBeVisible();
 

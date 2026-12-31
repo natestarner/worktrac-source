@@ -1,3 +1,5 @@
+import HuddleMark from '../shared/HuddleMark';
+
 // The small line above a routine's name, on its card, its page, a shared link and Explore: its tags, then who
 // it is for or from (`others`). The first tag says what kind of workout it is and stands out; the rest are quiet.
 //
@@ -5,6 +7,10 @@
 // left (always one), and "+2" counts the ones not shown. A long tag of someone's own ends in "…". With two
 // others beside the tag (Family and From Huddle), a small phone or large text moves the last to a second line
 // rather than cutting the workout type short. Everywhere else it shows every tag and wraps.
+//
+// Whose it is has their picture before it: Huddle's mark today, the only creator with one (Nate, 2026-12-30).
+const FROM_HUDDLE = 'From Huddle';
+
 export default function TypeLine({ tags = [], others = [], fit = false, className = '' }) {
   const rest = others.filter(Boolean);
   if (tags.length === 0 && rest.length === 0) return null;
@@ -31,6 +37,7 @@ export default function TypeLine({ tags = [], others = [], fit = false, classNam
       {fit && !oneLine && tags.length > 0 ? <span className="type-line-lead">{head}</span> : head}
       {rest.map((other) => (
         <span key={other} className="type-line-other">
+          {other === FROM_HUDDLE && <HuddleMark size={16} className="type-line-mark" />}
           {other}
         </span>
       ))}

@@ -1,3 +1,4 @@
+import { leaveAccountPages } from './accountPages';
 import { expect, type Page } from '@playwright/test';
 import { leaveAppSettings, openAppSetting } from './appSettings';
 
@@ -10,6 +11,7 @@ export async function turnOnBodyWeight(page: Page, name: string) {
 }
 
 export async function openBodyWeight(page: Page) {
+  await leaveAccountPages(page);
   await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Body weight' }).click();
   await expect(page.getByRole('heading', { name: 'Body weight', exact: true })).toBeVisible();

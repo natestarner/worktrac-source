@@ -1,6 +1,7 @@
 import { Page, expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { backToPicker, logSetAt, logSetButton, pickExercise } from './support/exercises';
+import { waitForOutboxDrain } from './support/offline';
 import { forEachConnectivityMode } from './support/parity';
 
 // An exercise on PRs or in a workout on History opens its own page with one tap, and Back brings the
@@ -35,6 +36,8 @@ forEachConnectivityMode<void>('an exercise on PRs or History opens its page, and
     await backToPicker(page);
     await pickExercise(page, 'Barbell Bench Press');
     await logSetAt(page, 135, 5);
+    // History lists what the server has answered, so both sets are saved and read back before the signal goes.
+    await waitForOutboxDrain(page);
   },
   act: async (page) => {
     await thereAndBack(page, 'PRs');

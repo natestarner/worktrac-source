@@ -54,7 +54,7 @@ export function WorkoutSheet({ slot, nextName, onStart, onMarkDone, onSkip, onSw
         {slot.state && (
           <MenuRow label="Undo skip" hint="Puts it back in the week." onClick={pick(onUndo)} />
         )}
-        <MenuRow label="See the workout" onClick={pick(onSee)} />
+        <MenuRow label="See the routine" onClick={pick(onSee)} />
       </div>
     </Modal>
   );
@@ -62,14 +62,14 @@ export function WorkoutSheet({ slot, nextName, onStart, onMarkDone, onSkip, onSw
 
 // Another routine in place of this workout: which one, then for how long. `onEvery` is left out where the program
 // is somebody else's to change. `weekTargets`: a week has its own targets for this routine, which are for its
-// exercises and can't go to another's.
-export function SwapSheet({ slot, routines, weekTargets = false, onOnce, onEvery, onClose }) {
+// exercises and can't go to another's. `choices`: routineChoices.js, without this one.
+export function SwapSheet({ slot, choices, weekTargets = false, onOnce, onEvery, onClose }) {
   const [routine, setRoutine] = useState(null);
-  const { name, routineId } = slot.workout;
+  const { name } = slot.workout;
   if (!routine) {
     return (
       <Modal title={`Swap ${name}`} onClose={onClose} align="bottom" width={480} initialFocus="dialog">
-        <RoutinePickList routines={routines.filter((r) => r.id !== routineId)} onSelect={setRoutine} />
+        <RoutinePickList choices={choices} onSelect={setRoutine} />
       </Modal>
     );
   }
@@ -261,6 +261,7 @@ export function StartProgramSheet({ program, people, activePersonId, doing, remi
   const chosen = people.filter((p) => picked.has(p.id));
   return (
     <Modal title={`Start ${program.name}`} onClose={onClose} align="bottom" width={480}>
+      {people.length > 1 && <p className="program-sheet-sub">Who&rsquo;s doing this?</p>}
       {people.length > 1 && (
         <div className="program-people" role="group" aria-label="People starting this program">
           {people.map((p) => (

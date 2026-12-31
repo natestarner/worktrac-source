@@ -129,7 +129,7 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
   "End routine only" leaves the open exercise alone.
 - **Every exercise done (`finished`): it is the workout's own sheet instead** (Nate, 2026-12-26: the
   routine's was "the wrong card"): "End this workout?", its card and headline, "Keep logging" (ends
-  the routine only) and "End workout". A timed review's save follows the same rule.
+  the routine only) and "End workout". A timed routine never opens this sheet: it has its own page (`timed-player.md`).
 - That sheet always shows the WHOLE workout's card, its records (`workoutHeadline.js#workoutRecords`)
   and no steps card, so nothing follows it but a toast ("Workout done" only asks the household
   question). Two ending sheets in a row is what Nate rejected, twice.
@@ -203,9 +203,9 @@ nothing in it is gated on `selectedExercise`. `End routine` is reachable from st
 
 - **The wrapper `<section>` and body `<div>` always render; only classes toggle**, or the picker and
   exercise remount and lose state.
-- **The day says which workout this is**: `PastWorkoutHeader`'s date, never "Today", and
-  "Goes into {day}" under Log set. Keep both; the header scrolls away. With an exercise open the card is
-  one line (`slim`), so Log set is on a phone's screen.
+- **It is a page of its own under a dark bar** (Nate, 2026-12-30): no names, no tabs (`AppShell`'s `editingPast`),
+  "Editing Mon, Dec 28" and Done always in view (`PastWorkoutHeader`), never "Today", and "Add set to Mon, Dec 28"
+  on the button. A workout of today says its time. With an exercise open only the bar stays (`slim`).
 - `PastSessionTimes.jsx` (the Date and time sheet) is one gated write on Save. The day and Start
   move the whole workout; End moves only the end (`endIsoFor`). It saves nothing when half-typed
   (`validity.badInput`), which would clear the length. No End and no Delete while in progress.

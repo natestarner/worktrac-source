@@ -28,8 +28,12 @@ Nate has chosen these. Don't change one without asking.
 | Workout and routine bars (2.4) | One bar joined to the tabs. Self-paced and timed routines match | A second bar |
 | Self-paced routine (2.4) | A row of pictures with names. On iPad and computer, a picture panel leads to the next exercise | Text pills, a large dark Next button |
 | Finishing a routine (2.4) | "End routine" becomes a softly tinted "Finish routine" | A progress ring with a peach glow |
+| A ready-made workout (2.6) | "Start" is the one filled button and saves it too; "Add it for later" is quiet text under it | "Add to routines" first, then finding it to start |
+| The end of a timed routine (2.6) | One page: a card each, "Log reps" for who counted, Done. Then "Beat these next time" after lifting, three lifts at most | A celebration, a review and two questions in a row; "Add reps" |
 | How key moments move (2.6) | Short and physical, moving the app's own things: the number, the weights, the card. Each kind of PR has its own, picked at random. `docs/architecture/motion.md` | Circles that turn or orbit, a page that fades when people switch, numbers flying over Log set |
-| Right after registering, and right after upgrading (2.6) | "Day 1": a dark card like the PR card, the 1 drops and lands, the drawings hop, the card flies into Log. "Unlocks": a dark screen, a padlock opens for every major thing the plan turns on, and its tile lights up with a picture in several colors. The Huddle logo on both | Circles that turn, confetti, slow little stories |
+| PRs and Trends before anything is logged (2.6) | An easy first step, left-aligned like the page it becomes. PRs asks "Where will you start?" over six round drawings that open the exercise to log. Trends shows this week, Monday to Sunday, with today ringed and waiting | A made-up PR card and chart marked "Example"; a centered notice with a fan of drawings |
+| Creating an account (2.6) | The name fills in your own pill as you type. It is in sight while the phone's keyboard is up because the page is short, never because something holds it there, waits in the same place on the code page, and lands at the top of the app. Your color is a field of the form, under the name, one already picked. Only the pill wears it: behind it are the welcome screen's two circles at half strength, in the corners, the same whatever is picked | The colors under the pill, an almost black gradient behind the form, a background in the person's color, "Just you, or the whole family" |
+| Right after registering, and right after upgrading (2.6) | "Day 1": a dark card like the PR card, over an app that is only softly dimmed and easy to see, the 1 drops and lands, the drawings hop, the card flies into Log. "Unlocks": a dark screen, a padlock opens for every major thing the plan turns on, and its tile lights up with a picture in several colors. The Huddle logo on both | Circles that turn, confetti, slow little stories, a dark screen behind "Day 1", a light card in the person's color |
 | Ending | One charcoal card, about this person's progress | Two cards in a row |
 | Warnings (2.4) | Soft sand (`--color-warning-*`), for real warnings only, with outlined buttons. A missing number is an empty box with one orange "Add" | Yellow panels, filled yellow rows and buttons |
 | History cards | The date is the divider, and the routine name is quieter. A soft orange line runs beside the exercises done in a routine, and nothing beside the others | Tinted heading strips, the routine in its own panel |
@@ -39,7 +43,7 @@ Nate has chosen these. Don't change one without asking.
 | Tools on PRs, History and Routines (2.5) | Search first, then round buttons in the same row. History's record key is one line, "What the record badges mean" | Gray named menus above search, one button for everything |
 | The workout bar (2.5) | The last exercise: picture, name, "2 sets · since 9:41 AM", the rest clock and End. Drawn like the routine and timed bars | "Session in progress" with nothing about the workout |
 | Trends (2.5) | Muscle bars in the calendar's peach. Exercises are chosen from a sheet with pictures and search. On Free, headings say "last 90 days" | Near-black bars, the browser's own menu, "All-time" over 90 days of data |
-| Trends, the redesign (after 2.5) | One big chart leads, with its number above it and the period control always in view. An exercise or a routine opens its own page. "Worth a look" states facts, never advice, and is gone when there is nothing to say. Down is calm gray, never red | A control that changes charts below the screen, a stack of equal small charts, advice, a lone "0" |
+| Trends, the redesign (after 2.5) | One big chart leads, with its number above it and the period control always in view. An exercise or a routine opens its own page, whose name is only a name: Back is the way to another. "Worth a look" states facts, never advice, and is gone when there is nothing to say. Down is calm gray, never red | A control that changes charts below the screen, a stack of equal small charts, an arrow beside a page's name, "Next exercise", advice, a lone "0" |
 | Family (after 2.5) | Its own page, first in the account menu, with a house. Calm: time together, this week, each person's own progress, then a journal of the days. Nobody is ranked | A sixth tab, a chip in the row of names, a cluster of circles, a card after the update, a line in History, a widget |
 | Emails (2.5) | A soft charcoal band with the logo, a white body, fluid width, the code or button first. Footer: "One screen, everyone's workout." | A fixed 600px width, white on light orange, cream on cream |
 | Last time and record (2.5) | One white card: the sets on the left, the record as a large number on the right. A note runs along the bottom, two lines and then "More". Three rows of sets, then "+5 more" | Two boxes, a peach one that stretches with the note |
@@ -48,13 +52,17 @@ Nate has chosen these. Don't change one without asking.
 | The second strong button (2.5) | Soft charcoal, `--brand-card-top`: Start timer, slimmer than Log set and with a stopwatch, and Add and Save in Customize | Solid black, a round play button, an outline, a tinted block |
 | One word (2.5) | "Workout" | "Session" |
 | Getting in and out (2.5) | "Sign in", "Sign up" and "Sign out" everywhere | "Log in" |
-| Dead ends (2.5) | Every page has a way on, a shared link that stopped working included | A message with nothing to tap |
+| Account pages (2.6) | Profile, App settings, Plan & billing, Help and Contact us are full pages, like the routine builder: Back and the name in one bar | The row of names and the tabs over them, as if they were the picked person's |
+| Editing a past workout (2.6) | A page of its own under a dark bar: "Editing Mon, Dec 28", whose it is, and Done; the button says "Add set to Mon, Dec 28" | The names, the tabs and "Log set for Nate" over it, which read as logging a new workout |
+| Trends' periods on Free (2.6) | 4 weeks and 90 days | 12 weeks beside 90 days |
+| Dead ends (2.5) | Every page has a way on, a shared link that stopped working included, and an emailed one (`AuthWayOut`) | A message with nothing to tap |
 | Marketing | The Daylight look, below | The charcoal pictures |
 | Name and line | "Huddle: Workout Tracker", "One screen, everyone's workout" | "Sets" in the line |
 | Tone | Never looks or sounds like a social app | "Community", "train together", "share" as a selling point |
 | Photos | Resistance training. The banner is all home workouts | Stretching, young children, stock poses |
+| What only Plus has (2.6) | The real field or button, softly dimmed, with a small lock and "Unlock with Plus", and what it is for under it. One quiet spot per feature. Import, a person's login, their email when adding them, and an AI app at the end of Trends | Pop-ups, anything during a workout, a lock over somebody's own workouts |
 
-Rows marked 2.4 or 2.5 arrive with that version. Until it ships, the app on `main` can still look different.
+Rows marked 2.4, 2.5 or 2.6 arrive with that version. Until it ships, the app on `main` can still look different.
 
 ## How the app already works
 

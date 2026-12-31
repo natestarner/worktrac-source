@@ -1,4 +1,5 @@
 import { Page, test, expect } from '@playwright/test';
+import { leaveAccountPages } from './support/accountPages';
 import { registerHousehold } from './support/auth';
 import { pickExercise, searchFor, searchTrigger } from './support/exercises';
 
@@ -19,27 +20,25 @@ const ANCHOR = {
   exerciseSearch: '[data-tour-anchor="exercise-search"]',
   addExercise: '[data-tour-anchor="add-exercise"]',
   setEntry: '[data-tour-anchor="set-entry"]',
-  logSet: '[data-tour-anchor="log-set"]',
   customizeExercise: '[data-tour-anchor="customize-exercise"]',
-  newRoutine: '[data-tour-anchor="new-routine"]',
+  routines: '[data-tour-anchor="routines"]',
   accountMenu: '[data-tour-anchor="account-menu"]',
 };
 
-// Title + anchor for each of the nine steps, in order.
+// Title + anchor for each of the eight steps, in order.
 const STEPS: Array<{ title: string; anchor: string }> = [
   { title: 'Everything starts on the Log tab', anchor: ANCHOR.logTab },
   { title: 'Everyone on one account', anchor: ANCHOR.peopleBar },
   { title: 'Search the whole library', anchor: ANCHOR.exerciseSearch },
   { title: 'Your gym\u2019s odd machine', anchor: ANCHOR.addExercise },
-  { title: 'Weight and reps', anchor: ANCHOR.setEntry },
-  { title: 'One button per set', anchor: ANCHOR.logSet },
+  { title: 'Log each set', anchor: ANCHOR.setEntry },
   { title: 'Make it yours', anchor: ANCHOR.customizeExercise },
-  { title: 'A saved running order', anchor: ANCHOR.newRoutine },
+  { title: 'Follow a plan, or make your own', anchor: ANCHOR.routines },
   { title: 'Settings and help live here', anchor: ANCHOR.accountMenu },
 ];
 
 async function dismissWelcomeAndSearch(page: Page) {
-  await page.getByRole('button', { name: 'Not now' }).click();
+  await page.getByRole('button', { name: 'Let’s go' }).click();
   await expect(page.getByRole('dialog', { name: 'Welcome to Huddle' })).toBeHidden();
 }
 
@@ -54,7 +53,7 @@ async function clickContinue(page: Page) {
 }
 
 async function expectStep(page: Page, index: number) {
-  await expect(page.getByText(`Step ${index + 1} of 9`)).toBeVisible();
+  await expect(page.getByText(`Step ${index + 1} of 8`)).toBeVisible();
   await expect(page.getByText(STEPS[index].title, { exact: true })).toBeVisible();
 }
 
@@ -82,14 +81,14 @@ async function expectSpotlightContainsAnchor(page: Page, anchorSelector: string)
 }
 
 test.describe('Welcome modal', () => {
-  test('appears once on a fresh account, and Not now dismisses it for good', async ({ page, request }) => {
+  test('appears once on a fresh account, and Let’s go dismisses it for good', async ({ page, request }) => {
     await registerHousehold(page, request, 'Ellis', { keepWelcome: true });
 
     const modal = page.getByRole('dialog', { name: 'Welcome to Huddle' });
     await expect(modal).toBeVisible();
     await expect(page.getByText(/Help/)).toBeVisible(); // mentions it's replayable
 
-    await page.getByRole('button', { name: 'Not now' }).click();
+    await page.getByRole('button', { name: 'Let’s go' }).click();
     await expect(modal).toBeHidden();
 
     // Proves the flag was actually CLEARED, not merely that a component unmounted -- a reload
@@ -103,7 +102,7 @@ test.describe('Welcome modal', () => {
 test.describe('The full walk at portrait phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('Show me around walks all nine steps, genuinely arranging the app at each one', async ({ page, request }) => {
+  test('Show me around walks all eight steps, genuinely arranging the app at each one', async ({ page, request }) => {
     await registerHousehold(page, request, 'Priya', { keepWelcome: true });
     await page.getByRole('button', { name: 'Show me around' }).click();
 
@@ -130,20 +129,15 @@ test.describe('The full walk at portrait phone', () => {
 
     await clickContinue(page);
     await expectStep(page, 5);
-    await expect(page.locator(ANCHOR.logSet)).toBeVisible();
-    await expectSpotlightContainsAnchor(page, ANCHOR.logSet);
-
-    await clickContinue(page);
-    await expectStep(page, 6);
     await expectSpotlightContainsAnchor(page, ANCHOR.customizeExercise);
 
     await clickContinue(page);
-    await expectStep(page, 7);
+    await expectStep(page, 6);
     await expect(page).toHaveURL(/\/app\/routines/);
-    await expectSpotlightContainsAnchor(page, ANCHOR.newRoutine);
+    await expectSpotlightContainsAnchor(page, ANCHOR.routines);
 
     await clickContinue(page);
-    await expectStep(page, 8);
+    await expectStep(page, 7);
     await expect(page).toHaveURL(/\/app\/log/);
     await expect(searchTrigger(page)).toBeVisible(); // back on the picker
     await expectSpotlightContainsAnchor(page, ANCHOR.accountMenu);
@@ -152,27 +146,27 @@ test.describe('The full walk at portrait phone', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
   });
 
-  // A four-panel dimming implementation fails this: the "hole" over the anchor would be a
-  // genuine gap in the click-blocking, and this click would land on the real Log-set button
-  // underneath it.
-  test('the overlay blocks the app -- clicking through the spotlight at step 6 logs nothing', async ({ page, request }) => {
+  // The dimmed app takes no taps, the working "Log set" under it included (the tour's sample weight, TOUR_SAMPLE_DRAFT,
+  // makes it one), nor does the hole over the steppers.
+  test('the overlay blocks the app -- tapping what is under it at step 5 changes and logs nothing', async ({ page, request }) => {
     await registerHousehold(page, request, 'Marguerite', { keepWelcome: true });
     await page.getByRole('button', { name: 'Show me around' }).click();
-    for (let i = 0; i < 5; i++) await clickContinue(page);
-    await expectStep(page, 5);
-    // The spotlit button is a working "Log set" (the tour's sample weight, TOUR_SAMPLE_DRAFT), not a
-    // disabled "Enter a weight" -- which is also what makes the click below a real test again: from
-    // #602 until the sample, the button under the spotlight was disabled, so this passed vacuously.
-    const logSet = page.locator(ANCHOR.logSet).first();
+    for (let i = 0; i < 4; i++) await clickContinue(page);
+    await expectStep(page, 4);
+    const logSet = page.locator('.log-set-button');
     await expect(logSet).toHaveText(/^Log set/);
     await expect(logSet).toBeEnabled();
+    const weight = page.getByRole('textbox', { name: 'Weight (lb)', includeHidden: true });
+    await expect(weight).toHaveValue('95');
 
-    const box = await page.locator('.tour-spotlight').boundingBox();
-    expect(box).not.toBeNull();
-    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    for (const under of [logSet, page.locator('.stepper-pair').getByRole('button', { includeHidden: true }).first()]) {
+      const box = (await under.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    }
 
+    await expect(weight).toHaveValue('95');
     await expect(page.getByText(/^Set \d+$/)).toHaveCount(0);
-    await expectStep(page, 5); // the tour itself is unaffected -- still on the same step
+    await expectStep(page, 4); // the tour itself is unaffected -- still on the same step
 
     // Leaving the tour takes the sample away: the person's own (blank) draft is back.
     await page.getByRole('button', { name: 'Skip tour' }).click();
@@ -187,6 +181,7 @@ test.describe('The full walk at portrait phone', () => {
 // LAPTOP) lands in the same two-column middle row as a landscape phone, and why full-screen
 // desktop is the one case the app's single breakpoint MISSES.
 const GEOMETRY_VIEWPORTS = [
+  { name: 'smallest phone', width: 320, height: 568 },
   { name: 'landscape phone', width: 844, height: 390 },
   { name: 'laptop', width: 1440, height: 900 },
   { name: 'full-screen desktop', width: 1920, height: 1080 },
@@ -225,6 +220,9 @@ for (const viewport of GEOMETRY_VIEWPORTS) {
               const sessionBar = await page.locator('.session-bar').boundingBox();
               if (sessionBar && boxesOverlap(card, sessionBar)) return 'overlaps session bar';
             }
+            // The point of a step is what it points at: the card may touch the hole's padding, never the thing.
+            const anchor = await page.locator(STEPS[i].anchor).first().boundingBox();
+            if (anchor && boxesOverlap(card, anchor)) return 'covers what it explains';
             return 'ok';
           })
           .toBe('ok');
@@ -255,7 +253,7 @@ test.describe('Escape skips and restores', () => {
     await page.keyboard.press('Escape');
 
     await expect(page).toHaveURL(/\/app\/help/);
-    await page.getByRole('link', { name: 'Log', exact: true }).click();
+    await leaveAccountPages(page);
     await expect(page.getByText('Barbell Bench Press', { exact: true })).toBeVisible();
     await expect(page.locator(ANCHOR.setEntry)).toBeVisible();
   });

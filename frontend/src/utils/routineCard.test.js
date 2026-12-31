@@ -97,12 +97,21 @@ describe('lastDoneLine', () => {
     expect(lastDoneLine({ timesDone: 2, lastDoneAt: at(2026, 12, 20, 7) }, NOW)).toEqual({ text: 'Done today', today: true });
   });
 
+  it('says "Started today", in grey, when it was stopped early, and nothing else of another day', () => {
+    expect(lastDoneLine({ timesDone: 2, lastDoneAt: at(2026, 12, 20, 7) }, NOW, true)).toEqual({ text: 'Started today', today: false });
+    expect(lastDoneLine({ timesDone: 1, lastDoneAt: at(2026, 12, 19) }, NOW, true).text).toBe('Done once · yesterday');
+  });
+
   it('names the weekday within six days, the date this year, and the year before it', () => {
     expect(lastDoneLine({ timesDone: 12, lastDoneAt: at(2026, 12, 14) }, NOW).text).toBe(`Done 12${NBSP}times · last${NBSP}Mon`);
     expect(lastDoneLine({ timesDone: 1, lastDoneAt: at(2026, 12, 3) }, NOW).text).toBe(`Done once · last${NBSP}Dec${NBSP}3`);
     expect(lastDoneLine({ timesDone: 1, lastDoneAt: at(2025, 12, 3) }, NOW).text).toBe(
       `Done once · last${NBSP}Dec${NBSP}3,${NBSP}2025`,
     );
+  });
+
+  it('says yesterday, not the weekday it was', () => {
+    expect(lastDoneLine({ timesDone: 1, lastDoneAt: at(2026, 12, 19) }, NOW).text).toBe('Done once · yesterday');
   });
 
   // Duet, round 2: at 320px "last" wrapped away from its day.

@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -77,7 +78,6 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
         nate = registered.get("person").get("id").asLong();
         sam = send(HttpMethod.POST, "/api/people", Map.of("name", "Sam")).get("id").asLong();
         testSupport("/api/auth/test/billing-plan", "email", email, "plan", "PLUS");
-        testSupport("/api/auth/test/early-access", "email", email, "feature", "programs", "enabled", "true");
         exercises = new ArrayList<>();
         send(HttpMethod.GET, "/api/exercises", null).forEach(e -> exercises.add(e.get("id").asLong()));
         JsonNode made = send(HttpMethod.POST, routines(nate), upper(target("135", 8, null, 3), target("95", 10, null, 3)));
@@ -159,11 +159,14 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
                 // Not a step of this routine, and nothing planned: neither is kept.
                 workout(3, List.of(at(999_999L, target("50", 5, null, 5)), at(row, target(null, null, null, 0))))), null));
 
+        JsonNode listed = send(HttpMethod.GET, routines(nate), null).get(0);
+        inside(made);
         assertThat(made.get("workouts").get(0).get("targets").isNull()).isTrue();
         assertThat(made.get("workouts").get(2).get("targets").isNull()).isTrue();
         assertThat(numbers(made, 1)).containsExactly("5 sets 145.0 x 4-6", "3 sets 95.0 x 10-null");
-        // The routine itself is as it was.
-        assertThat(send(HttpMethod.GET, routines(nate), null).get(0).get("exercises").get(0).get("targetWeight").asInt()).isEqualTo(135);
+        // The routine itself is as it was, and the one on the Routines list as well.
+        assertThat(own(made).get("exercises").get(0).get("targetWeight").asInt()).isEqualTo(135);
+        assertThat(listed.get("exercises").get(0).get("targetWeight").asInt()).isEqualTo(135);
 
         // Said nothing of, they stay, and go with their workout to another week; said empty, they go.
         long second = made.get("workouts").get(1).get("id").asLong();
@@ -184,6 +187,7 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
         ladder.put("targetSets", List.of(target("135", 8, null, null), target("155", 6, null, null)));
         JsonNode made = send(HttpMethod.POST, programs(nate), program(List.of(workout(1, List.of(at(bench, ladder)))), null));
         assertThat(texts(made.get("workouts").get(0).get("targets").get(0).get("targetSets"), "targetReps")).containsExactly("8", "6");
+        inside(made);
         List<Long> ids = plannedRows(made);
 
         Map<String, Object> same = workout(1, List.of(at(bench, target("140", 8, null, 3))));
@@ -196,6 +200,7 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
     @DisplayName("somebody else doing it is shown the plan's sets and reps, never the weight, and has their own apart")
     void anotherPerson() throws Exception {
         JsonNode made = send(HttpMethod.POST, programs(nate), program(List.of(workout(1, List.of(at(bench, target("145", 4, 6, 5))))), null));
+        inside(made);
         send(HttpMethod.POST, program(nate, made) + "/start", Map.of("personIds", List.of(nate, sam)));
 
         JsonNode theirs = send(HttpMethod.GET, programs(sam), null).get(0);
@@ -220,9 +225,29 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("the program's copy has what each person aims for in the routine, and the listed one can change without it")
+    void everybodysNumbers() throws Exception {
+        Map<String, Object> family = new LinkedHashMap<>(upper(target("135", 8, null, 3), target("95", 10, null, 3)));
+        family.put("family", true);
+        send(HttpMethod.PUT, routines(nate) + "/" + upper, family);
+        send(HttpMethod.PUT, "/api/people/" + sam + "/routines/" + upper + "/targets",
+                Map.of("targets", List.of(at(bench, target("45", 12, null, 2)))));
+        JsonNode made = send(HttpMethod.POST, programs(nate), program(List.of(workout(1, null)), null));
+        send(HttpMethod.PUT, "/api/people/" + sam + "/routines/" + upper + "/targets",
+                Map.of("targets", List.of(at(bench, target("50", 12, null, 2)))));
+        inside(made);
+        send(HttpMethod.POST, program(nate, made) + "/start", Map.of("personIds", List.of(nate, sam)));
+
+        long workout = made.get("workouts").get(0).get("id").asLong();
+        assertThat(aimedFor(run(sam, workout), bench)).containsExactly("45.00 x 12-null");
+        assertThat(aimedFor(run(nate, workout), bench)).containsExactly("135.00 x 8-null");
+    }
+
+    @Test
     @DisplayName("a run started from the week keeps the week's numbers, and one started on its own the routine's")
     void keptForTheRun() throws Exception {
         JsonNode made = send(HttpMethod.POST, programs(nate), program(List.of(workout(1, List.of(at(bench, target("145", 4, 6, 5))))), null));
+        inside(made);
         long workout = made.get("workouts").get(0).get("id").asLong();
         send(HttpMethod.POST, program(nate, made) + "/start", Map.of("personIds", List.of(nate)));
 
@@ -242,6 +267,7 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
                 workout(1, List.of(at(bench, ladder), at(row, target("95", 8, null, 3)))),
                 workout(2, List.of(at(bench, target("95", 5, null, 2)))),
                 workout(3, List.of(at(bench, target("150", null, null, null))))), null));
+        inside(made);
         send(HttpMethod.POST, program(nate, made) + "/start", Map.of("personIds", List.of(nate, sam)));
 
         long incline = replace(bench, another("="));
@@ -299,6 +325,21 @@ class ProgramNumbersTest extends AbstractIntegrationTest {
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
+
+    /** The program's own copy of the routine its first workout is. */
+    private JsonNode own(JsonNode made) throws Exception {
+        JsonNode id = made.get("workouts").get(0).get("routineId");
+        return StreamSupport.stream(send(HttpMethod.GET, routines(nate) + "?programs=true", null).spliterator(), false)
+                .filter(routine -> routine.get("id").equals(id)).findFirst().orElseThrow();
+    }
+
+    /** From here on the routine and its steps are the program's own copy, as an app sees them after the save. */
+    private void inside(JsonNode made) throws Exception {
+        JsonNode copy = own(made);
+        upper = copy.get("id").asLong();
+        bench = copy.get("exercises").get(0).get("id").asLong();
+        row = copy.get("exercises").get(1).get("id").asLong();
+    }
 
     private int count(String sql, JsonNode program) {
         return jdbc.queryForObject(sql, Integer.class, program.get("id").asLong());

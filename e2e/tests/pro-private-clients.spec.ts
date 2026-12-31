@@ -3,6 +3,7 @@ import { addMemberLogin, loginAs, registerHousehold, setBillingPlan, setMemberVi
 import { addOwnExercise, logSetButton, searchFor } from './support/exercises';
 import { addPerson } from './support/people';
 import { historyAction, closeHistoryMenu } from './support/history';
+import { leaveAccountPages } from './support/accountPages';
 
 // Pro's promise -- the one printed on the pricing page -- is that a trainer's clients do not see
 // each other. The backend proves the route shapes (MemberPermissionsTest); what only a browser can
@@ -118,6 +119,7 @@ test.describe('Pro — private clients', () => {
     await expect(page.getByText(trainerTag)).toHaveCount(0);
     await expect(page.getByText(privateTag)).toHaveCount(0);
 
+    await leaveAccountPages(page);
     await page.locator('.account-menu').getByRole('button').click();
     await expect(page.getByRole('menuitem', { name: 'App settings' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Plan & billing' })).toHaveCount(0);

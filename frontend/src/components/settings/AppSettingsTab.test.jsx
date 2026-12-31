@@ -23,10 +23,12 @@ import { queryKeys } from '../../api/queryKeys';
 // App settings is a list with a page per setting (Duet loop 5, N14): renderTab(id) opens one, as
 // /app/settings/<id> does, and renderTab() is the list.
 const mockRoute = { section: undefined };
+vi.mock('../../hooks/useWorkoutRunning', () => ({ useWorkoutRunning: () => false }));
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  useLocation: () => ({ pathname: '/app/settings/data', search: '', state: null }),
   useParams: () => ({ section: mockRoute.section }),
-  Link: ({ to, children, ...rest }) => (
+  Link: ({ to, state: _, children, ...rest }) => (
     <a href={to} {...rest}>
       {children}
     </a>
@@ -222,7 +224,7 @@ describe('AppSettingsTab rest timer toggle', () => {
       people: [{ id: 7, name: 'Nate', suggestWeights: true }, { id: 8, name: 'Sam', suggestWeights: false }],
     });
     renderTab();
-    expect(await screen.findByRole('link', { name: /Suggested weights\s*1 of 2 on/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Suggested weights\s*On for 1 of 2/ })).toBeInTheDocument();
     cleanup();
     renderTab('suggestions');
     expect(screen.getByRole('switch', { name: 'Suggested weights for Nate' })).toBeChecked();
@@ -341,8 +343,7 @@ describe('AppSettingsTab offline gating', () => {
       renderTab('data');
 
       expect(screen.queryByRole('button', { name: 'Import data' })).not.toBeInTheDocument();
-      expect(screen.getByText(/Importing past workouts is part of Plus/)).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'See Plus' })).toHaveAttribute('href', '/app/billing');
+      expect(screen.getByRole('link', { name: 'Import data Unlock with Plus' })).toHaveAttribute('href', '/app/billing');
     });
 
     it('offers the real control on a Plus household', () => {
@@ -354,7 +355,7 @@ describe('AppSettingsTab offline gating', () => {
       renderTab('data');
 
       expect(screen.getByRole('button', { name: 'Import data' })).toBeInTheDocument();
-      expect(screen.queryByText(/part of Plus/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/with Plus/)).not.toBeInTheDocument();
     });
 
     // EXPORTING IS NOT GATED, on either plan. This is the assertion that stops someone "tidying"

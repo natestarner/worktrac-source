@@ -209,11 +209,12 @@ describe('ExerciseDetail tour anchors', () => {
     getSessionExerciseNote.mockResolvedValue(null);
   });
 
-  it('anchors the stepper pair, the Log-set button and the Customize button', () => {
+  it('anchors the numbers with Log set, and the Customize button', () => {
     const { container } = renderExerciseDetail();
 
-    expect(container.querySelector(`[data-tour-anchor="${TOUR_ANCHORS.SET_ENTRY}"]`)).not.toBeNull();
-    expect(container.querySelector(`[data-tour-anchor="${TOUR_ANCHORS.LOG_SET}"]`)).not.toBeNull();
+    const entry = container.querySelector(`[data-tour-anchor="${TOUR_ANCHORS.SET_ENTRY}"]`);
+    expect(entry).toContainElement(container.querySelector('.stepper-pair'));
+    expect(entry).toContainElement(container.querySelector('.log-set-button'));
     expect(container.querySelector(`[data-tour-anchor="${TOUR_ANCHORS.CUSTOMIZE_EXERCISE}"]`)).not.toBeNull();
   });
 });
@@ -1819,6 +1820,16 @@ describe('ExerciseDetail exercise notes', () => {
 
     expect(await screen.findByRole('button', { name: 'Edit note for this workout' })).toBeInTheDocument();
     expect(screen.getByText('Shoulder felt off today')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['today', {}, 'Just for Bench Press today. It shows again next time, in your Last time card.'],
+    ['in a past workout', { editingSessionId: 55 }, 'Just for Bench Press, in this workout. It shows in History.'],
+  ])('says which exercise a note is for, %s', async (_, props, words) => {
+    getSessionExerciseNote.mockResolvedValue(null);
+    renderExerciseDetail({ liveSession: { id: 101 }, ...props });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a note for this workout' }));
+    expect(screen.getByText(words)).toBeInTheDocument();
   });
 
   it('surfaces the previous session note in the Last time card', async () => {
@@ -4121,8 +4132,9 @@ describe('ExerciseDetail after a workout saved without numbers', () => {
     expect(container.querySelector('.summary-card .set-pill')).toBeNull();
   });
 
-  it('names the day a past workout is being added to', async () => {
-    renderExerciseDetail({ editingSessionId: 9, goesInto: 'Thursday, Dec 24' });
-    expect(await screen.findByText('Goes into Thursday, Dec 24')).toBeInTheDocument();
+  it('names the day a past workout is being added to, on the button that logs the set', async () => {
+    renderExerciseDetail({ editingSessionId: 9, editingStartedAt: '2025-09-30T18:00:00' });
+    expect(await screen.findByRole('button', { name: 'Add set to Sep 30, 2025' })).toBeInTheDocument();
+    expect(await screen.findByText('Sets in this workout')).toBeInTheDocument();
   });
 });

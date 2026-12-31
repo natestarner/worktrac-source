@@ -3,6 +3,7 @@ import { registerHousehold } from './support/auth';
 import { pickExercise } from './support/exercises';
 import { addPerson } from './support/people';
 import { leaveAppSettings, openAppSetting } from './support/appSettings';
+import { leaveAccountPages } from './support/accountPages';
 
 // How far one tap of the Log screen's +/- moves the weight and the time is a per-person preference,
 // configured for every person together in Settings -- the same shape as the rest timer, and for the
@@ -11,9 +12,10 @@ import { leaveAppSettings, openAppSetting } from './support/appSettings';
 //
 // The defaults are the numbers these steps were hardcoded to before they became a preference, so an
 // account that never opens this screen behaves exactly as it did.
-// Steppers is its own page in App settings since Duet loop 5 (N14).
+// Plus and minus buttons is its own page in App settings since Duet loop 5 (N14).
 async function openAppSettings(page) {
-  await openAppSetting(page, 'Steppers');
+  await leaveAccountPages(page);
+  await openAppSetting(page, 'Plus and minus buttons');
 }
 
 // Clicks a pill and waits for the write to actually land before returning. The pill is
@@ -63,6 +65,7 @@ test.describe('Stepper increments', () => {
     // A reload throws away every in-memory copy; the value has to come back from the server.
     // It reloads onto Settings, which is where we were, so step back out to the Log tab.
     await page.reload();
+    await leaveAccountPages(page);
     await page.getByRole('link', { name: 'Log', exact: true }).click();
 
     await pickExercise(page, 'Wall Sit');

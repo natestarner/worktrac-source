@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useCatalogById } from '../../hooks/useCatalogById';
 import { useDistanceStyles } from '../../hooks/useDistanceStyles';
-import { useHistoryWindow } from '../../hooks/useHistoryWindow';
+import { useTrendsRange } from '../../hooks/useTrendsRange';
 import { useKeepPlace, useRestoreListScroll } from '../../hooks/useListScroll';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useMuscleMap } from '../../hooks/useMuscleMap';
@@ -26,12 +26,14 @@ import { programPath } from '../programs/programRoutes';
 import ActivityCard from './ActivityCard';
 import ConsistencyHeatmap from './ConsistencyHeatmap';
 import ExerciseList from './ExerciseList';
+import FirstWeek from './FirstWeek';
 import MuscleMapCard from './MuscleMapCard';
 import MuscleSheet from './MuscleSheet';
 import ProgramCard from './ProgramCard';
 import PeriodToggle from './PeriodToggle';
 import RoutinesCard from './RoutinesCard';
 import StreakSheet from './StreakSheet';
+import AskYourAi from './AskYourAi';
 import WorthALook from './WorthALook';
 import { periodWords } from './periodWords';
 import { trendsExercisePath, trendsRoutinePath } from './trendsRoutes';
@@ -83,12 +85,11 @@ export default function TrendsTab() {
 }
 
 function TrendsContent() {
-  const { activePersonId, trendsRangeWeeks: weeks, setTrendsRange, trendsWeeklyMetric, setTrendsWeeklyMetric, bodyFigure } =
-    useAppState();
+  const { activePersonId, trendsWeeklyMetric, setTrendsWeeklyMetric, bodyFigure } = useAppState();
+  const { weeks, setTrendsRange, historyWindow, windowStart } = useTrendsRange(activePersonId);
   const { account, people } = useAuth();
   const unit = account?.defaultUnit || 'lb';
   const personName = people?.find((p) => String(p.id) === String(activePersonId))?.name;
-  const nothingLogged = personName ? `${personName}’s progress will show up here.` : 'Progress will show up here.';
   const muscleMap = useMuscleMap();
   const catalogById = useCatalogById();
   const styles = useDistanceStyles();
@@ -100,13 +101,26 @@ function TrendsContent() {
 
   const { overview, period, exercises, routines, muscleSets, notices, digests, loading, isFetching, isPaused, isError, updatedAt } =
     useTrendsOverview(activePersonId, weeks);
-  const { historyWindow } = useHistoryWindow(activePersonId);
-  const windowStart = historyWindow?.windowStart ?? null;
   const hiddenFromView = historyWindow?.hiddenSessions ?? 0;
 
   // The bar read under the chart, by its first day; the latest until one is picked.
   const [pickedBar, setPickedBar] = useState(() => location.state?.pickedBar ?? null);
-  const [muscle, setMuscle] = useState(null);
+  // The sheet a page was opened from, as it was left, unless the person was changed there. Taken once, so a reload
+  // doesn't open it again.
+  const [left] = useState(() => {
+    const sheet = location.state?.trendsSheet;
+    return sheet?.personId === activePersonId ? sheet : null;
+  });
+  useEffect(() => {
+    if (!location.state?.trendsSheet) return;
+    const { trendsSheet: _taken, ...rest } = location.state;
+    navigate(location.pathname, { replace: true, state: rest });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const placeIn = (list) => (left?.list === list ? left : null);
+  const [muscleSheet, setMuscleSheet] = useState(() => placeIn('muscle')); // { muscle, scroll }
+  const muscle = muscleSheet?.muscle ?? null;
+  const openMuscle = ({ code, name }) => setMuscleSheet({ muscle: { code, name } });
   const [showingStreak, setShowingStreak] = useState(false);
   const muscleExercises = useMemo(
     () =>
@@ -116,12 +130,13 @@ function TrendsContent() {
 
   useRestoreListScroll(overview != null);
 
-  function open(path, state) {
-    keepPlace({ pickedBar });
+  // `sheet` says which list it was opened from and how that stood; undefined clears one kept before.
+  function open(path, state, sheet) {
+    keepPlace({ pickedBar, trendsSheet: sheet && { ...sheet, personId: activePersonId } });
     navigate(path, { state });
   }
-  const openExercise = (exerciseId) => open(trendsExercisePath(exerciseId), { from: 'trends' });
-  const openRoutine = (routineId) => open(trendsRoutinePath(routineId), { from: 'trends' });
+  const openExercise = (exerciseId, sheet) => open(trendsExercisePath(exerciseId), { from: 'trends' }, sheet);
+  const openRoutine = (routineId, sheet) => open(trendsRoutinePath(routineId), { from: 'trends' }, sheet);
   const openProgram = (programId) => open(programPath(programId), { from: 'trends' });
   const openDates = (range) => open('/app/history', { historyDates: { ...range, backTo: 'Trends' } });
 
@@ -172,17 +187,7 @@ function TrendsContent() {
         </div>
       );
     }
-    return (
-      <EmptyState
-        fan={EMPTY_FAN}
-        title={nothingLogged}
-        action={
-          <Button variant="primary" onClick={() => navigate('/app/log')}>
-            Log a workout
-          </Button>
-        }
-      />
-    );
+    return <FirstWeek name={people?.length > 1 ? personName : null} zone={zone} />;
   }
 
   const words = periodWords(period, windowStart);
@@ -194,7 +199,7 @@ function TrendsContent() {
         {/* The control stays in view over what it changes, and lets go at the calendar, which it doesn't. */}
         <div className="trends-page">
           {toggle}
-          {/* 4 and 12 weeks are whole inside the Free window, so the heading names them; All is the window. */}
+          {/* 4 weeks is whole inside the Free window, so the heading names it; All is the window. */}
           <HistoryWindowHeading
             plan={account?.plan}
             historyWindow={historyWindow}
@@ -235,7 +240,8 @@ function TrendsContent() {
                     catalogById={catalogById}
                     styles={styles}
                     unit={unit}
-                    onOpen={openExercise}
+                    place={placeIn('exercises')}
+                    onOpen={(id, sheet) => openExercise(id, sheet && { ...sheet, list: 'exercises' })}
                   />
                   <RoutinesCard
                     routines={routines}
@@ -246,21 +252,22 @@ function TrendsContent() {
                     catalogById={catalogById}
                     styles={styles}
                     unit={unit}
-                    onOpen={openRoutine}
+                    place={placeIn('routines')}
+                    onOpen={(id, sheet) => openRoutine(id, sheet && { ...sheet, list: 'routines' })}
                   />
                   <WorthALook
                     notices={notices}
                     unit={unit}
                     windowStart={windowStart}
                     onOpenExercise={openExercise}
-                    onOpenMuscle={setMuscle}
+                    onOpenMuscle={openMuscle}
                   />
                 </div>
                 {/* The body the person chose in an exercise's About sheet; male until they choose. */}
                 <MuscleMapCard
                   muscleSets={muscleSets}
                   period={words}
-                  onOpenMuscle={setMuscle}
+                  onOpenMuscle={openMuscle}
                   gender={bodyFigure ?? 'male'}
                   muscleMap={muscleMap}
                 />
@@ -269,6 +276,11 @@ function TrendsContent() {
           )}
         </div>
         <ConsistencyHeatmap workoutDays={overview.workoutDays} onOpenDay={(date) => openDates({ from: date, to: date })} />
+        <AskYourAi
+          personId={activePersonId}
+          exercise={catalogById.get(exercises[0]?.exerciseId)?.name}
+          onLeave={() => keepPlace({ pickedBar })}
+        />
       </div>
       {showingStreak && (
         <StreakSheet overview={overview} period={period} windowStart={windowStart} onClose={() => setShowingStreak(false)} />
@@ -279,13 +291,11 @@ function TrendsContent() {
           exercises={muscleExercises}
           period={words}
           catalogById={catalogById}
-          onOpen={openExercise}
-          onClose={() => setMuscle(null)}
+          place={muscleSheet}
+          onOpen={(id, sheet) => openExercise(id, { ...sheet, list: 'muscle', muscle })}
+          onClose={() => setMuscleSheet(null)}
         />
       )}
     </div>
   );
 }
-
-// The empty Trends' drawings (N21).
-const EMPTY_FAN = ['barbell-back-squat', 'dumbbell-bicep-curl', 'push-up'];

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { emailProblem } from '../components/auth/emailProblem';
 import { errorBannerStyle, inputStyle, primaryButtonStyle } from '../components/auth/authStyles';
 import Spinner from '../components/shared/Spinner';
 import { availableSignInProviders } from '../lib/native';
@@ -24,7 +25,7 @@ export default function ForgotPasswordPage() {
   const { requestPasswordReset } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
-  const [emailError, setEmailError] = useState(false);
+  const [emailError, setEmailError] = useState(null); // what is wrong with it, in words
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [providerHint] = useState(() => describeSignInMethods(providersToPointBackAt()));
@@ -36,8 +37,9 @@ export default function ForgotPasswordPage() {
     const trimmedEmail = email.trim();
     // Was a bare `return`, which made an empty submit do nothing at all with no explanation --
     // the only auth form in the app that stayed silent. Every sibling shows an inline field error.
-    if (!trimmedEmail) {
-      setEmailError(true);
+    const problem = emailProblem(trimmedEmail);
+    if (problem) {
+      setEmailError(problem);
       return;
     }
 
@@ -58,6 +60,7 @@ export default function ForgotPasswordPage() {
       <AuthScene />
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="auth-card auth-card--narrow"
       >
         <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 'var(--weight-bold)', margin: '0 0 var(--space-1)', textAlign: 'center' }}>Reset your password</h1>
@@ -100,13 +103,13 @@ export default function ForgotPasswordPage() {
           value={email}
           onChange={(e) => {
             setEmail(e.target.value);
-            if (emailError) setEmailError(false);
+            if (emailError) setEmailError(null);
           }}
-          aria-invalid={emailError || undefined}
+          aria-invalid={emailError ? true : undefined}
           aria-describedby={emailError ? 'email-error' : undefined}
           className={`input ${emailError ? 'input-invalid' : ''}`} style={inputStyle}
         />
-        {emailError && <div id="email-error" style={fieldErrorStyle}>Enter your email address.</div>}
+        {emailError && <div id="email-error" style={fieldErrorStyle}>{emailError}</div>}
 
         <button type="submit" disabled={submitting} className="btn btn-primary btn-lg btn-full pressable" style={{ ...primaryButtonStyle, position: 'relative' }}>
           <span style={{ visibility: submitting ? 'hidden' : undefined }}>Send reset code</span>

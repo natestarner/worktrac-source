@@ -515,12 +515,16 @@ export function exerciseRecords(digests, exerciseId, { zone }) {
 // the sets filtered, as the server does -- but the device holds nothing behind it, so on Free a
 // dot can be marked a record against the window rather than the person's all-time best. Accepted
 // (docs/architecture/prs-trends-from-history.md, "Decisions"): the same gap History's badges have.
+export function trendStart({ weeks, zone, now, windowStart = null }) {
+  const effectiveWeeks = Math.min(Math.max(weeks, 1), MAX_WEEKS);
+  const start = mondayOf(localDay(now, zone)) - 7 * (effectiveWeeks - 1);
+  return windowStart ? Math.max(start, localDay(windowStart, zone)) : start;
+}
+
 export function exerciseTrend(digests, exerciseId, { weeks, zone, now, windowStart = null }) {
   const ex = combineExercise(digests, exerciseId);
   if (!ex) return [];
-  const effectiveWeeks = Math.min(Math.max(weeks, 1), MAX_WEEKS);
-  let rangeStart = mondayOf(localDay(now, zone)) - 7 * (effectiveWeeks - 1);
-  if (windowStart) rangeStart = Math.max(rangeStart, localDay(windowStart, zone));
+  const rangeStart = trendStart({ weeks, zone, now, windowStart });
 
   // A bodyweight day is held to the most reps at bodyweight, and any other to the best before it. The first
   // bodyweight day after weighted ones is a starting mark, as its set is (prDetection.js#beatsPrior).

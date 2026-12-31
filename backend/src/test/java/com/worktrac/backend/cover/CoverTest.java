@@ -104,10 +104,6 @@ class CoverTest extends AbstractIntegrationTest {
         JsonNode other = RegistrationTestSupport.registerAndConfirm(mockMvc, objectMapper, testCodeCache, franEmail, "Fran");
         fran = other.get("token").asText();
         franId = other.get("person").get("id").asLong();
-        for (String email : List.of(huddleEmail, franEmail)) {
-            mockMvc.perform(post("/api/auth/test/early-access").header("X-E2E-Test-Key", "local-dev-only-e2e-test-key-do-not-use-elsewhere")
-                    .param("email", email).param("feature", "programs").param("enabled", "true")).andExpect(status().isNoContent());
-        }
         press = id(ok(send(HttpMethod.POST, huddle, "/api/exercises",
                 Map.of("name", "Zorp Press", "idempotencyKey", UUID.randomUUID().toString()))));
         legs = routine("Legs");
@@ -199,6 +195,8 @@ class CoverTest extends AbstractIntegrationTest {
         exploreService.setProgramShown(id(program), true);
         assertThat(gallery().get("programs").get(0).get("cover").isNull()).isTrue();
         addCover(programPath(), jpeg(1600, 1000, Color.BLUE), 0.5, 0.5, 2);
+        // The program has its own Legs (Nate, 2026-12-30), so its photo is put there.
+        addCover(insidePath(), jpeg(1600, 1000, Color.GREEN), 0.5, 0.5, 1);
 
         JsonNode shown = gallery();
         assertThat(shown.get("routines").get(0).get("cover")).isEqualTo(mine().get("cover"));
@@ -207,7 +205,7 @@ class CoverTest extends AbstractIntegrationTest {
         assertThat(link.get("cover")).isEqualTo(mine().get("cover"));
         JsonNode programLink = ok(send(HttpMethod.GET, fran, "/api/shared-programs/" + shown.get("programs").get(0).get("code").asText(), null));
         assertThat(programLink.get("cover")).isEqualTo(shown.get("programs").get(0).get("cover"));
-        assertThat(programLink.get("routines").get(0).get("cover")).isEqualTo(mine().get("cover"));
+        assertThat(programLink.get("routines").get(0).get("cover")).isEqualTo(inside().get("cover")).isNotEqualTo(mine().get("cover"));
 
         send(HttpMethod.DELETE, huddle, routinePath(legs), null).andExpect(status().isNoContent());
         assertThat(gallery().get("routines").get(0).get("cover").isNull()).isTrue();
@@ -243,18 +241,29 @@ class CoverTest extends AbstractIntegrationTest {
     }
 
     @Test
+    @DisplayName("a program's own copy of a routine starts with the photo the routine has")
+    void takenIntoAProgram() throws Exception {
+        addCover(routinePath(legs), jpeg(1600, 1000, Color.RED), 0.5, 0.5, 1);
+        program = ok(send(HttpMethod.POST, huddle, "/api/people/" + huddleId + "/programs", Map.of("name", "With a photo",
+                "timesAround", 1, "workouts", List.of(Map.of("week", 1, "routineId", id(legs))))));
+        assertThat(inside().get("id")).isNotEqualTo(legs.get("id"));
+        assertThat(inside().get("cover")).isEqualTo(mine().get("cover"));
+        assertThat(inside().get("canAddCover").asBoolean()).isTrue();
+    }
+
+    @Test
     @DisplayName("a program brings its own photo and its routines' own, and updates carry both")
     void programCopyAndUpdate() throws Exception {
-        addCover(routinePath(legs), jpeg(1600, 1000, Color.RED), 0.5, 0.5, 1);
+        addCover(insidePath(), jpeg(1600, 1000, Color.RED), 0.5, 0.5, 1);
         addCover(programPath(), jpeg(1600, 1000, Color.BLUE), 0.5, 0.5, 1);
         String code = ok(send(HttpMethod.POST, huddle, "/api/people/" + huddleId + "/programs/" + id(program) + "/share", null)).get("code").asText();
         JsonNode copy = ok(send(HttpMethod.POST, fran, "/api/shared-programs/" + code + "/add", Map.of("personId", franId))).get("program");
         long legsCopy = copy.get("workouts").get(0).get("routineId").asLong();
         assertThat(copy.get("cover")).isEqualTo(programOf(huddle, huddleId, id(program)).get("cover"));
-        assertThat(inPrograms(legsCopy).get("cover")).isEqualTo(mine().get("cover"));
+        assertThat(inPrograms(legsCopy).get("cover")).isEqualTo(inside().get("cover"));
 
         send(HttpMethod.PUT, huddle, programPath(), framing(0.1, 0.1, 2)).andExpect(status().isNoContent());
-        addCover(routinePath(legs), jpeg(1800, 1200, Color.GREEN), 0.5, 0.5, 1);
+        addCover(insidePath(), jpeg(1800, 1200, Color.GREEN), 0.5, 0.5, 1);
         assertThat(programOf(fran, franId, id(copy)).get("updateAvailable").asBoolean()).isTrue();
         String update = "/api/people/" + franId + "/programs/" + id(copy) + "/update";
         JsonNode changes = ok(send(HttpMethod.GET, fran, update, null));
@@ -264,7 +273,7 @@ class CoverTest extends AbstractIntegrationTest {
 
         assertThat(programOf(fran, franId, id(copy)).get("cover")).isEqualTo(programOf(huddle, huddleId, id(program)).get("cover"));
         assertThat(inPrograms(programOf(fran, franId, id(copy)).get("workouts").get(0).get("routineId").asLong()).get("cover"))
-                .isEqualTo(mine().get("cover"));
+                .isEqualTo(inside().get("cover"));
         assertThat(programOf(fran, franId, id(copy)).get("updateAvailable").asBoolean()).isFalse();
     }
 
@@ -360,6 +369,16 @@ class CoverTest extends AbstractIntegrationTest {
 
     private JsonNode addRoutine(String code) throws Exception {
         return ok(send(HttpMethod.POST, fran, "/api/shared/" + code + "/add", Map.of("personId", franId))).get("routine");
+    }
+
+    /** The program's own Legs: made from the one on the Routines tab when the program was saved. */
+    private JsonNode inside() throws Exception {
+        long own = program.get("workouts").get(0).get("routineId").asLong();
+        return byId(ok(send(HttpMethod.GET, huddle, "/api/people/" + huddleId + "/routines?programs=true", null)), own);
+    }
+
+    private String insidePath() throws Exception {
+        return routinePath(inside());
     }
 
     private JsonNode mine() throws Exception {

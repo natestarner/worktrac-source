@@ -1,9 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { createProgram, updateProgram } from '../../api/programs';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
@@ -13,61 +12,63 @@ import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useGoBack } from '../../hooks/useGoBack';
 import { holdProgram, usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
+import { keepRoutinesView } from '../../lib/routinesView';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
-import { builtLengthText, pictureStep, weekTitle } from '../../utils/programWords';
+import { count, pictureStep, weeksFromTo } from '../../utils/programWords';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
-import ExerciseThumb from '../shared/ExerciseThumb';
 import IconButton from '../shared/IconButton';
 import Input from '../shared/Input';
-import Modal from '../shared/Modal';
-import SectionLabel from '../shared/SectionLabel';
-import SheetTitle from '../shared/SheetTitle';
 import Skeleton from '../shared/Skeleton';
 import TextArea from '../shared/TextArea';
 import { POINTER_SENSOR_OPTIONS, dragInstructions } from '../shared/dragRows';
-import { IconChevronRight, IconEllipsis, IconGripVertical, IconMinus, IconPlus } from '../shared/icons';
+import { IconChevronRight, IconCopy, IconMinus, IconPlus } from '../shared/icons';
 import { ROUTINES_PATH } from '../routines/routineRoutes';
+import { isDraftDirty } from '../routines/routineDraft';
 import { useOpenBuilder } from '../routines/useOpenBuilder';
 import AddWorkouts from './AddWorkouts';
-import { MenuRow } from './ProgramSheets';
-import RoutinePickList from './RoutinePickList';
+import { DuplicateInto, EmptyWeeks, MoveToWeek, ReplaceRoutine, RoutineOptions, WeekOptions } from './ProgramBuilderSheets';
+import { LiftedRow, WeekBox, WorkoutRow, rowOrWeek, weekDrop } from './ProgramBuilderWeeks';
 import WorkoutNumbers from './WorkoutNumbers';
 import {
   MAX_PROGRAM_WEEKS,
   MAX_PROGRAM_WORKOUTS,
-  MAX_TIMES_AROUND,
-  addWeek,
   addWorkouts,
-  canDuplicate,
+  asWeeks,
+  changedRoutines,
+  copyIntoRest,
+  copyWeekInto,
+  copyWorkoutInto,
   draftFromProgram,
   dropRow,
-  duplicateWeek,
   filledWeeks,
   hasOwnTargets,
   isProgramDraftDirty,
   isUsableProgramDraft,
+  isWaitingFor,
   moveToWeek,
-  moveWeek,
   placeOfRow,
   programRequest,
+  putBackLength,
   putBackWeek,
   putBackWorkout,
   removeWeek,
   removeWorkout,
   rowOf,
-  setTimesAround,
-  setWeekWords,
+  setWeekCount,
   setWorkoutTargets,
   stepRow,
   swapRow,
+  weeksToCopy,
   workoutCount,
 } from './programDraft';
+import { routineChoices } from './routineChoices';
 import { addWorkoutsPath, programBuilderFromPath, programBuilderPath, programPath } from './programRoutes';
 
-const FULL = `A program holds up to ${MAX_PROGRAM_WORKOUTS} workouts.`;
+const FULL = `A program holds up to ${MAX_PROGRAM_WORKOUTS} routines.`;
+const UNDO_MS = 8000;
 
-// Making or editing a program: weeks of routines, and how many times to go around. The routine builder's page
+// Making or editing a program: a length in weeks, and each week's routines. The routine builder's page
 // (RoutineBuilder.jsx) with weeks for boxes: the same top bar, rows, grips and add screen, and the same promise.
 // Everything on it is the person's DRAFT (programDraft.js, in AppStateContext), so nothing is lost to a refused
 // save, a reload or another tab; the Routines list offers it back. Saving needs a connection.
@@ -76,11 +77,11 @@ export default function ProgramBuilder() {
   const navigate = useNavigate();
   const goBack = useGoBack(ROUTINES_PATH);
   const route = programBuilderFromPath(location.pathname);
-  const { activePersonId, programDraft, setProgramDraft, updateProgramDraft, clearProgramDraft } = useAppState();
+  const { activePersonId, routineDraft, programDraft, setProgramDraft, updateProgramDraft, clearProgramDraft } = useAppState();
   const { programs, loading } = usePrograms(activePersonId);
   const { routines, everyRoutine } = useRoutines(activePersonId);
   const { openBuilder } = useOpenBuilder(everyRoutine);
-  const { showToast } = useUI();
+  const { openConfirm, showToast } = useUI();
   const { run } = useGatedMutation();
   const queryClient = useQueryClient();
 
@@ -101,11 +102,13 @@ export default function ProgramBuilder() {
   }, []);
 
   useEffect(() => {
-    if (leavingRef.current || !route || draft) return;
-    if (elsewhere) navigate(programBuilderPath(programDraft.programId), { replace: true });
+    if (leavingRef.current || !route) return;
+    if (draft) {
+      if (draft.timesAround > 1) updateProgramDraft(asWeeks); // kept from before every week was written out
+    } else if (elsewhere) navigate(programBuilderPath(programDraft.programId), { replace: true });
     else if (programId == null) setProgramDraft(draftFromProgram(null));
     else if (program?.editable) setProgramDraft(draftFromProgram(program));
-  }, [route, draft, elsewhere, programDraft, programId, program, setProgramDraft, navigate]);
+  }, [route, draft, elsewhere, programDraft, programId, program, setProgramDraft, updateProgramDraft, navigate]);
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -113,6 +116,8 @@ export default function ProgramBuilder() {
 
   const [errors, setErrors] = useState({}); // { name, workouts }: the sentences
   const nameRef = useRef(null);
+  const shortenedRef = useRef(null); // { draft, at }: before the first of several weeks went one after another
+  const [opened, setOpened] = useState(null); // weeks shown in full, by key; null is the first alone
 
   const save = run(
     async (request) => {
@@ -122,6 +127,7 @@ export default function ProgramBuilder() {
       await holdProgram(queryClient, activePersonId, saved);
       showToast('Program saved');
       if (!onScreenRef.current) return;
+      keepRoutinesView(activePersonId, 'programs'); // so Back from it finds it in its list
       if (programId == null) navigate(programPath(saved.id), { replace: true, state: { from: 'routines' } });
       else goBack();
     },
@@ -144,7 +150,9 @@ export default function ProgramBuilder() {
   // The week the add screen was opened for; the last one when that isn't known any more.
   const addingTo = Math.max(0, location.state?.weekKey == null ? draft.weeks.length - 1 : draft.weeks.findIndex((w) => w.key === location.state.weekKey));
 
+  const openWeeks = opened ?? [draft.weeks[0].key];
   function openAdd(weekKey) {
+    setOpened([...new Set([...openWeeks, weekKey])]);
     if (workoutCount(draft) >= MAX_PROGRAM_WORKOUTS) showToast(FULL);
     else navigate(addWorkoutsPath(programId), { state: { fromBuilder: true, weekKey } });
   }
@@ -159,11 +167,33 @@ export default function ProgramBuilder() {
     setErrors((e) => ({ ...e, workouts: undefined }));
   }
 
+  function sayRemoved(what, undo) {
+    showToast(`Removed ${what}`, { durationMs: UNDO_MS, action: { label: 'Undo', onClick: () => updateProgramDraft(undo) } });
+  }
+
+  // Several taps on Fewer are one change to undo.
+  function changeLength(n) {
+    updateProgramDraft((d) => setWeekCount(d, n));
+    if (!draft.weeks.slice(n).some((w) => w.rows.length > 0)) return;
+    const now = Date.now();
+    const was = shortenedRef.current && now - shortenedRef.current.at < UNDO_MS ? shortenedRef.current.draft : draft;
+    shortenedRef.current = { draft: was, at: now };
+    sayRemoved(weeksFromTo(n + 1, was.weeks.length), (d) => putBackLength(d, was));
+  }
+
+  // Each routine as it is in this program, one changed here and not saved yet too.
+  const routineById = new Map([...everyRoutine, ...changedRoutines(draft)].map((r) => [r.id, r]));
+  const listedIds = new Set(routines.map((r) => r.id));
+  const inProgram = [
+    ...draft.weeks.flatMap((w) => w.rows.map((r) => r.routineId)),
+    ...everyRoutine.filter((r) => programId != null && r.programId === programId).map((r) => r.id), // taken out of every week, and not saved
+  ];
+
   if (route.adding) {
     return (
       <AddWorkouts
         weekNumber={addingTo + 1}
-        routines={routines}
+        choices={routineChoices({ inProgram, routineById, routines })}
         room={MAX_PROGRAM_WORKOUTS - workoutCount(draft)}
         onFull={() => showToast(FULL)}
         onAdd={(picked) => {
@@ -182,8 +212,9 @@ export default function ProgramBuilder() {
   return (
     <BuilderPage
       draft={draft}
-      routineById={new Map(everyRoutine.map((r) => [r.id, r]))}
-      routines={routines}
+      routineById={routineById}
+      choicesFor={(except) => routineChoices({ inProgram, routineById, routines, except })}
+      canEdit={(routine) => listedIds.has(routine.id) || routine.editable !== false}
       errors={errors}
       nameRef={nameRef}
       onChange={updateProgramDraft}
@@ -192,11 +223,20 @@ export default function ProgramBuilder() {
         if (errors.name) setErrors((e) => ({ ...e, name: undefined }));
       }}
       onAdd={openAdd}
-      onEditRoutine={(id) => openBuilder(id, { state: { fromProgram: {} } })}
+      openWeeks={openWeeks}
+      onToggle={(key) => setOpened(openWeeks.includes(key) ? openWeeks.filter((k) => k !== key) : [...openWeeks, key])}
+      onLength={changeLength}
+      // `change` gives the same draft back when a program can't hold it.
+      onCopy={(change) => {
+        if (change(draft) === draft) showToast(FULL);
+        else updateProgramDraft(change);
+      }}
+      // One of the person's own is changed for this program alone, with its save; the program's own at once.
+      onEditRoutine={(id) => openBuilder(id, { state: { fromProgram: listedIds.has(id) ? { forProgram: true } : {} } })}
       // Undone from its toast, whatever else has changed since.
       onRemove={(name, remove, putBack) => {
         updateProgramDraft(remove);
-        showToast(`Removed ${name}`, { durationMs: 8000, action: { label: 'Undo', onClick: () => updateProgramDraft((d) => putBack(d, draft)) } });
+        sayRemoved(name, (d) => putBack(d, draft));
       }}
       onCancel={() => {
         // Cancel keeps what changed: the Routines list offers it back, and that is where it is discarded.
@@ -204,12 +244,24 @@ export default function ProgramBuilder() {
         if (!isProgramDraftDirty(draft)) clearProgramDraft();
         goBack();
       }}
-      onSave={() => {
+      onSave={(leaveOutEmpty) => {
         const request = programRequest(draft);
-        if (request.name && request.workouts.length > 0) return save(request);
+        if (request.name && request.workouts.length > 0) {
+          if (!leaveOutEmpty && filledWeeks(draft) < draft.weeks.length) return 'empty';
+          // Changes to one of its routines that were left with Cancel aren't in the program.
+          if (routineDraft?.forProgram && isDraftDirty(routineDraft) && isWaitingFor(draft, routineDraft.routineId)) {
+            openConfirm('They aren’t in the program until you tap Done on them.', () => save(request), {
+              title: `Save without your changes to ${routineDraft.name.trim() || 'a routine'}?`,
+              confirmLabel: 'Save program',
+              destructive: false,
+            });
+            return undefined;
+          }
+          return save(request);
+        }
         setErrors({
           name: request.name ? undefined : 'Give this program a name.',
-          workouts: request.workouts.length > 0 ? undefined : 'Add at least one workout.',
+          workouts: request.workouts.length > 0 ? undefined : 'Add at least one routine.',
         });
         if (!request.name) nameRef.current?.focus();
         return undefined;
@@ -218,16 +270,21 @@ export default function ProgramBuilder() {
   );
 }
 
-function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, onName, onAdd, onEditRoutine, onRemove, onCancel, onSave }) {
+function BuilderPage({ draft, routineById, choicesFor, canEdit, errors, nameRef, onChange, onName, onAdd, openWeeks, onToggle, onLength, onCopy, onEditRoutine, onRemove, onCancel, onSave }) {
   const { account } = useAuth();
   const { exercises } = useExercises();
   const exerciseById = new Map((exercises ?? []).map((e) => [e.id, e]));
-  const [open, setOpen] = useState(null); // { week } | { row } | { swap } | { move } | { targets }: whose sheet, by key
+  const [open, setOpen] = useState(null); // { [sheet]: whose, by key }: 'week', 'copyWeek', 'row', 'copyRow', 'replace', 'move', 'targets', 'empty'
   const [noteOpen, setNoteOpen] = useState(false);
   const [activeKey, setActiveKey] = useState(null);
+  const [overWeek, setOverWeek] = useState(null);
   const [liveMessage, setLiveMessage] = useState('');
   const sensors = useSensors(useSensor(PointerSensor, POINTER_SENSOR_OPTIONS));
   const close = () => setOpen(null);
+  const endDrag = () => {
+    setActiveKey(null);
+    setOverWeek(null);
+  };
 
   // A row that crosses into another week is drawn afresh there, and its grip takes the focus back.
   const refocusKey = useRef(null);
@@ -251,8 +308,10 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
     if (after === draft) return;
     const from = placeOfRow(draft, key);
     const to = placeOfRow(after, key);
-    setLiveMessage(`${nameOfKey(key)} moved to ${several ? `week ${to.week + 1}, ` : ''}workout ${to.row + 1}.`);
+    setLiveMessage(`${nameOfKey(key)} moved to ${several ? `week ${to.week + 1}, ` : ''}routine ${to.row + 1}.`);
     if (to.week !== from.week) refocusKey.current = key;
+    // Where it went is in sight.
+    if (to.week !== from.week && !openWeeks.includes(draft.weeks[to.week].key)) onToggle(draft.weeks[to.week].key);
     onChange(change);
   }
 
@@ -267,12 +326,16 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
   };
 
   const activeRow = activeKey == null ? null : rowOf(draft, activeKey);
-  const weekAt = open?.week == null ? -1 : draft.weeks.findIndex((w) => w.key === open.week);
-  const row = open == null ? null : rowOf(draft, open.row ?? open.swap ?? open.move ?? open.targets);
-  const rowWeek = row && placeOfRow(draft, row.key).week;
+  const [sheet, sheetKey] = Object.entries(open ?? {})[0] ?? [];
+  const weekAt = sheet === 'week' || sheet === 'copyWeek' ? draft.weeks.findIndex((w) => w.key === sheetKey) : -1;
+  const row = sheetKey == null || weekAt !== -1 ? null : rowOf(draft, sheetKey);
+  const rowPlace = row && placeOfRow(draft, row.key);
   const rowRoutine = row && routineById.get(row.routineId);
   const showNote = noteOpen || draft.note !== '';
   const weeks = filledWeeks(draft);
+  const toCopy = weeksToCopy(draft);
+  const copyWords = toCopy > 0 && `Duplicate ${weekSpan(1, toCopy)} into ${toCopy === 1 ? weekSpan(2, draft.weeks.length) : span(toCopy + 1, draft.weeks.length)}`;
+  const empties = draft.weeks.flatMap((w, i) => (w.rows.length === 0 ? [i + 1] : []));
 
   return (
     <section aria-label="Program builder" className="routine-builder">
@@ -281,7 +344,7 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
           Cancel
         </button>
         <h2 className="routine-builder-title">{draft.programId == null ? 'New program' : 'Edit program'}</h2>
-        <Button variant="primary" size="sm" className="routine-builder-save" aria-label={draft.programId == null ? 'Save program' : 'Save'} onClick={onSave}>
+        <Button variant="primary" size="sm" className="routine-builder-save" aria-label={draft.programId == null ? 'Save program' : 'Save'} onClick={() => onSave(false) === 'empty' && setOpen({ empty: true })}>
           Save
         </Button>
       </div>
@@ -300,89 +363,34 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
         {liveMessage}
       </div>
 
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        accessibility={accessibility}
-        onDragStart={({ active }) => setActiveKey(active.id)}
-        onDragEnd={({ active, over }) => {
-          setActiveKey(null);
-          if (over) move(active.id, (d) => dropRow(d, active.id, over.id));
-        }}
-        onDragCancel={() => setActiveKey(null)}
-      >
-        {/* One list through every week, so a workout can be dragged from one into another. */}
-        <SortableContext items={draft.weeks.flatMap((w) => w.rows.map((r) => r.key))} strategy={verticalListSortingStrategy}>
-          {draft.weeks.map((week, i) => (
-            <div key={week.key} className="program-builder-week" role="group" aria-label={`Week ${i + 1}`}>
-              <div className="program-builder-week-head">
-                <SectionLabel>{weekTitle({ number: i + 1, name: week.name?.trim() })}</SectionLabel>
-                {(several || week.rows.length > 0) && (
-                  <IconButton icon={IconEllipsis} label={`Week ${i + 1} options`} onClick={() => setOpen({ week: week.key })} />
-                )}
-              </div>
-              {week.note?.trim() && <p className="program-week-note">{week.note}</p>}
-              <div className="routine-list">
-                {week.rows.length > 0 && (
-                  <ol className="routine-steps">
-                    {week.rows.map((r, place) => (
-                      <WorkoutRow
-                        key={r.key}
-                        row={r}
-                        routine={routineById.get(r.routineId)}
-                        name={nameOf(r)}
-                        position={`${nameOf(r)} (${several ? `week ${i + 1}, ` : ''}${place + 1} of ${week.rows.length})`}
-                        exercise={pictureOf(r)}
-                        onOpen={() => setOpen({ row: r.key })}
-                        onStep={(dir) => move(r.key, (d) => stepRow(d, r.key, dir))}
-                      />
-                    ))}
-                  </ol>
-                )}
-                <button type="button" className="circuit-add pressable" aria-label={several ? `Add workouts to week ${i + 1}` : undefined} onClick={() => onAdd(week.key)}>
-                  <IconPlus size={16} />
-                  Add workouts
-                </button>
-              </div>
-              {errors.workouts && i === 0 && <div className="field-error">{errors.workouts}</div>}
-            </div>
-          ))}
-        </SortableContext>
-        <DragOverlay>
-          {activeRow ? (
-            <div className="routine-step routine-step--lifted">
-              <span className="routine-step-grip" aria-hidden="true">
-                <IconGripVertical />
-              </span>
-              <ExerciseThumb exercise={pictureOf(activeRow)} />
-              <span className="routine-step-name">{nameOf(activeRow)}</span>
-            </div>
-          ) : null}
-        </DragOverlay>
-      </DndContext>
+      {/* What a program is, until it has something in it (Nate, 2026-12-30). Here a routine is added; "workout" is
+          the word for doing one. */}
+      {weeks === 0 && <p className="program-builder-what">A program is a series of routines, week by week.</p>}
 
-      {draft.weeks.length < MAX_PROGRAM_WEEKS && workoutCount(draft) > 0 && (
-        <Button variant="ghost" fullWidth className="program-builder-add-week" onClick={() => onChange(addWeek)}>
-          <IconPlus size={16} />
-          Add a week
-        </Button>
-      )}
-
-      <div className="program-builder-times">
-        <div>
-          <strong>Do it all</strong>
-          <span>{weeks === 0 ? 'How many times through.' : builtLengthText(weeks, draft.timesAround)}</span>
-        </div>
-        <div className="routine-rounds-stepper" role="group" aria-label="Times through the program">
-          <IconButton icon={IconMinus} label="Fewer times" disabled={draft.timesAround <= 1} onClick={() => onChange((d) => setTimesAround(d, d.timesAround - 1))} />
-          <span className="routine-rounds-value" aria-live="polite">
-            {draft.timesAround}×
+      <div className="routine-builder-options program-builder-card">
+        <div className="routine-builder-switch-row">
+          <span>
+            <strong>Length</strong>
           </span>
-          <IconButton icon={IconPlus} label="More times" disabled={draft.timesAround >= MAX_TIMES_AROUND} onClick={() => onChange((d) => setTimesAround(d, d.timesAround + 1))} />
+          <div className="routine-rounds-stepper" role="group" aria-label="Program length">
+            <IconButton icon={IconMinus} label="Fewer weeks" disabled={draft.weeks.length <= 1} onClick={() => onLength(draft.weeks.length - 1)} />
+            <span className="routine-rounds-value" aria-live="polite">{count(draft.weeks.length, 'week')}</span>
+            <IconButton icon={IconPlus} label="More weeks" disabled={draft.weeks.length >= MAX_PROGRAM_WEEKS} onClick={() => onLength(draft.weeks.length + 1)} />
+          </div>
         </div>
+        {!showNote && (
+          <button type="button" className="routine-builder-switch-row tags-row" aria-label="Add a note" onClick={() => setNoteOpen(true)}>
+            <span>
+              <strong>Note</strong>
+            </span>
+            <span className="tags-row-action">
+              Add
+              <IconChevronRight size={18} />
+            </span>
+          </button>
+        )}
       </div>
-
-      {showNote ? (
+      {showNote && (
         <TextArea
           id="program-note"
           aria-label="Note"
@@ -391,58 +399,120 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
           value={draft.note}
           onChange={(e) => {
             const note = e.target.value;
-            setNoteOpen(true);
+            setNoteOpen(true); // it stays while it is being rewritten from nothing
             onChange((d) => ({ ...d, note }));
           }}
           placeholder="What it’s for, or how hard it should feel."
           maxLength={FIELD_LIMITS.programNote}
         />
-      ) : (
-        <Button variant="ghost" fullWidth onClick={() => setNoteOpen(true)}>
-          <IconPlus size={16} />
-          Add a note
-        </Button>
       )}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={rowOrWeek}
+        accessibility={accessibility}
+        onDragStart={({ active }) => setActiveKey(active.id)}
+        onDragOver={({ over }) => setOverWeek(over ? (weekDrop(over.id) ?? draft.weeks[placeOfRow(draft, over.id)?.week]?.key) : null)}
+        onDragEnd={({ active, over }) => {
+          endDrag();
+          if (!over) return;
+          const into = weekDrop(over.id);
+          move(active.id, (d) => (into == null ? dropRow(d, active.id, over.id) : moveToWeek(d, active.id, into)));
+        }}
+        onDragCancel={endDrag}
+      >
+        {/* One list through every week, so a workout can be dragged from one into another. */}
+        <SortableContext items={draft.weeks.flatMap((w) => w.rows.map((r) => r.key))} strategy={verticalListSortingStrategy}>
+          {draft.weeks.map((week, i) => {
+            const empty = week.rows.length === 0;
+            return (
+              <Fragment key={week.key}>
+                {toCopy > 0 && i === toCopy && (
+                  <div className="circuit-between">
+                    <button type="button" className="circuit-between-button pressable" onClick={() => onCopy(copyIntoRest)}>
+                      <IconCopy size={14} />
+                      {copyWords}
+                    </button>
+                  </div>
+                )}
+                <WeekBox
+                  week={week}
+                  number={i + 1}
+                  names={week.rows.map(nameOf)}
+                  open={empty || openWeeks.includes(week.key)}
+                  canDrag={weeks > 0}
+                  dropping={activeRow != null && overWeek === week.key && placeOfRow(draft, activeKey).week !== i}
+                  onToggle={several && !empty ? () => onToggle(week.key) : null}
+                  onEdit={() => setOpen({ week: week.key })}
+                  onAdd={() => onAdd(week.key)}
+                >
+                  {!empty && (
+                    <ol className="routine-steps">
+                      {week.rows.map((r, place) => (
+                        <WorkoutRow
+                          key={r.key}
+                          row={r}
+                          routine={routineById.get(r.routineId)}
+                          name={nameOf(r)}
+                          position={`${nameOf(r)} (${several ? `week ${i + 1}, ` : ''}${place + 1} of ${week.rows.length})`}
+                          exercise={pictureOf(r)}
+                          onOpen={() => setOpen({ row: r.key })}
+                          onStep={(dir) => move(r.key, (d) => stepRow(d, r.key, dir))}
+                        />
+                      ))}
+                    </ol>
+                  )}
+                </WeekBox>
+                {errors.workouts && i === 0 && <div className="field-error">{errors.workouts}</div>}
+              </Fragment>
+            );
+          })}
+        </SortableContext>
+        <DragOverlay>{activeRow ? <LiftedRow name={nameOf(activeRow)} exercise={pictureOf(activeRow)} /> : null}</DragOverlay>
+      </DndContext>
 
-      {weekAt !== -1 && (
+      {sheet === 'empty' && (
+        <EmptyWeeks empties={empties} filled={weeks} duplicate={copyWords} onDuplicate={() => onCopy(copyIntoRest)} onSave={() => onSave(true)} onClose={close} />
+      )}
+      {sheet === 'week' && weekAt !== -1 && (
         <WeekOptions
           draft={draft}
           at={weekAt}
           onClose={close}
           onChange={onChange}
-          onRemove={() => onRemove(`week ${weekAt + 1}`, (d) => removeWeek(d, open.week), (d, was) => putBackWeek(d, was, open.week))}
+          onDuplicate={() => setOpen({ copyWeek: sheetKey })}
+          onRemove={() => onRemove(`week ${weekAt + 1}`, (d) => removeWeek(d, sheetKey), (d, was) => putBackWeek(d, was, sheetKey))}
         />
       )}
-      {row && open.row != null && (
-        <Modal title={nameOf(row)} onClose={close} align="bottom" width={480}>
-          <div className="routine-menu" role="group" aria-label={`Options for ${nameOf(row)}`}>
-            <MenuRow
-              label="Swap for another routine"
-              hint={hasOwnTargets(row, rowRoutine) ? 'Its own targets are removed.' : null}
-              onClick={() => setOpen({ swap: row.key })}
-            />
-            {several && <MenuRow label="Move to another week" onClick={() => setOpen({ move: row.key })} />}
-            {rowRoutine?.exercises.length > 0 && (several || hasOwnTargets(row, rowRoutine)) && (
-              <MenuRow label={`Targets for week ${rowWeek + 1}`} hint="Sets, reps and weight, only here." onClick={() => setOpen({ targets: row.key })} />
-            )}
-            {rowRoutine && rowRoutine.editable !== false && (
-              <MenuRow label="Edit this routine" hint="It changes everywhere it comes up." onClick={() => onEditRoutine(row.routineId)} />
-            )}
-            <MenuRow
-              label="Remove"
-              danger
-              onClick={() => {
-                close();
-                onRemove(nameOf(row), (d) => removeWorkout(d, row.key), (d, was) => putBackWorkout(d, was, row.key));
-              }}
-            />
-          </div>
-        </Modal>
+      {sheet === 'copyWeek' && weekAt !== -1 && (
+        <DuplicateInto whole title={`Duplicate week ${weekAt + 1} into`} draft={draft} from={weekAt} nameOf={nameOf} onDuplicate={(into) => onCopy((d) => copyWeekInto(d, sheetKey, into))} onClose={close} />
       )}
-      {row && open.targets != null && rowRoutine && (
+      {row && sheet === 'row' && (
+        <RoutineOptions
+          name={nameOf(row)}
+          exercise={pictureOf(row)}
+          exerciseCount={rowRoutine?.exercises.length ?? 0}
+          ownTargets={hasOwnTargets(row, rowRoutine)}
+          place={rowPlace}
+          draft={draft}
+          onReplace={() => setOpen({ replace: row.key })}
+          onWeek={several ? () => setOpen({ move: row.key }) : null}
+          onTargets={rowRoutine?.exercises.length > 0 ? () => setOpen({ targets: row.key }) : null}
+          onEdit={rowRoutine && canEdit(rowRoutine) ? () => onEditRoutine(row.routineId) : null}
+          onDuplicate={() => (several ? setOpen({ copyRow: row.key }) : (close(), onCopy((d) => copyWorkoutInto(d, row.key, [d.weeks[0].key]))))}
+          onRemove={() => {
+            close();
+            onRemove(nameOf(row), (d) => removeWorkout(d, row.key), (d, was) => putBackWorkout(d, was, row.key));
+          }}
+          onClose={close}
+        />
+      )}
+      {row && sheet === 'copyRow' && (
+        <DuplicateInto title={`Duplicate ${nameOf(row)} into`} draft={draft} from={rowPlace.week} nameOf={nameOf} onDuplicate={(into) => onCopy((d) => copyWorkoutInto(d, row.key, into))} onClose={close} />
+      )}
+      {row && sheet === 'targets' && rowRoutine && (
         <WorkoutNumbers
           title={nameOf(row)}
-          weekName={`week ${rowWeek + 1}`}
+          weekName={`week ${rowPlace.week + 1}`}
           routine={rowRoutine}
           targets={row.targets}
           plan={row.planned}
@@ -452,136 +522,16 @@ function BuilderPage({ draft, routineById, routines, errors, nameRef, onChange, 
           onClose={close}
         />
       )}
-      {row && open.move != null && (
-        <Modal title="Move to another week" onClose={close} align="bottom" width={480}>
-          <div className="routine-menu" role="group" aria-label="Move to another week">
-            {draft.weeks.map((w, i) => (
-              <MenuRow
-                key={w.key}
-                label={weekTitle({ number: i + 1, name: w.name?.trim() })}
-                checked={w.rows.includes(row)}
-                onClick={() => {
-                  close();
-                  move(row.key, (d) => moveToWeek(d, row.key, w.key));
-                }}
-              />
-            ))}
-          </div>
-        </Modal>
-      )}
-      {row && open.swap != null && (
-        <Modal title={`Swap ${nameOf(row)}`} onClose={close} align="bottom" width={480} initialFocus="dialog">
-          <RoutinePickList
-            routines={routines.filter((r) => r.id !== row.routineId)}
-            onSelect={(routine) => {
-              close();
-              onChange((d) => swapRow(d, row.key, routine));
-            }}
-          />
-        </Modal>
+      {row && sheet === 'move' && <MoveToWeek draft={draft} row={row} onPick={(weekKey) => move(row.key, (d) => moveToWeek(d, row.key, weekKey))} onClose={close} />}
+      {row && sheet === 'replace' && (
+        <ReplaceRoutine name={nameOf(row)} choices={choicesFor(row.routineId)} losesTargets={hasOwnTargets(row, rowRoutine)} onPick={(routine) => onChange((d) => swapRow(d, row.key, routine))} onClose={close} />
       )}
     </section>
   );
 }
 
-// One workout: the routine builder's compact row. The grip carries the drag and the arrow keys; the rest of the
-// row is one button.
-function WorkoutRow({ row, routine, name, position, exercise, onOpen, onStep }) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: row.key });
-  return (
-    <li
-      ref={setNodeRef}
-      className="routine-step"
-      style={{ transform: CSS.Transform.toString(transform ? { ...transform, x: 0 } : transform), transition, opacity: isDragging ? 0.4 : 1 }}
-    >
-      <div className="routine-step-row">
-        <IconButton
-          {...attributes}
-          {...listeners}
-          ref={setActivatorNodeRef}
-          onKeyDown={(event) => {
-            const dir = { ArrowUp: -1, ArrowDown: 1 }[event.key];
-            if (!dir) return;
-            event.preventDefault();
-            onStep(dir);
-          }}
-          data-grip-key={row.key}
-          icon={IconGripVertical}
-          label={`Reorder: ${position}`}
-          style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
-        />
-        <button type="button" className="routine-step-open pressable" aria-label={`Details: ${position}`} onClick={onOpen}>
-          <ExerciseThumb exercise={exercise} />
-          <span className="routine-step-text">
-            <span className="routine-step-name">{name}</span>
-            {hasOwnTargets(row, routine) && <span className="routine-step-summary">Its own targets</span>}
-          </span>
-          <IconChevronRight size={18} className="routine-step-chevron" />
-        </button>
-      </div>
-    </li>
-  );
-}
+// "2–4", or "2" for one.
+const span = (from, to) => (from === to ? `${from}` : `${from}–${to}`);
+const weekSpan = (from, to) => `${from === to ? 'week' : 'weeks'} ${span(from, to)}`;
 
-function WeekOptions({ draft, at, onChange, onRemove, onClose }) {
-  const titleId = useId();
-  const { key, name = '', note = '', rows } = draft.weeks[at];
-  const [noteOpen, setNoteOpen] = useState(note !== '');
-  const pick = (action) => () => {
-    onClose();
-    action();
-  };
-  const title = weekTitle({ number: at + 1, name: name.trim() });
-  return (
-    <Modal
-      title={
-        <SheetTitle
-          id={titleId}
-          title={title}
-          value={name}
-          placeholder={`Name week ${at + 1}, like Easy week`}
-          maxLength={FIELD_LIMITS.programWeekName}
-          onRename={(to) => onChange((d) => setWeekWords(d, key, { name: to ?? '' }))}
-        />
-      }
-      labelledBy={titleId}
-      initialFocus="dialog"
-      onClose={onClose}
-      align="bottom"
-      width={480}
-    >
-      {noteOpen ? (
-        <TextArea
-          id="program-week-note"
-          aria-label="Note for this week"
-          rows={2}
-          autoFocus={note === ''}
-          value={note}
-          onChange={(e) => {
-            const text = e.target.value;
-            onChange((d) => setWeekWords(d, key, { note: text }));
-          }}
-          placeholder="How it should feel, or what changes."
-          maxLength={FIELD_LIMITS.programWeekNote}
-        />
-      ) : null}
-      <div className="routine-menu" role="group" aria-label={`Options for week ${at + 1}`}>
-        {!noteOpen && <MenuRow label="Add a note" hint="Shown under the week’s name." onClick={() => setNoteOpen(true)} />}
-        {rows.length > 0 && (
-          <MenuRow
-            label="Duplicate"
-            hint={`Adds week ${at + 2} with the same workouts.`}
-            disabled={!canDuplicate(draft, key)}
-            title={draft.weeks.length < MAX_PROGRAM_WEEKS ? FULL : `A program holds up to ${MAX_PROGRAM_WEEKS} weeks.`}
-            onClick={pick(() => onChange((d) => duplicateWeek(d, key)))}
-          />
-        )}
-        {at > 0 && <MenuRow label="Move up" onClick={pick(() => onChange((d) => moveWeek(d, key, -1)))} />}
-        {at < draft.weeks.length - 1 && <MenuRow label="Move down" onClick={pick(() => onChange((d) => moveWeek(d, key, 1)))} />}
-        {draft.weeks.length > 1 && <MenuRow label="Remove" danger onClick={pick(onRemove)} />}
-      </div>
-    </Modal>
-  );
-}
-
-const dndAccessibility = dragInstructions('workout');
+const dndAccessibility = dragInstructions('routine');

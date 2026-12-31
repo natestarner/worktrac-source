@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RegisterPage from './RegisterPage';
@@ -29,6 +29,16 @@ describe('RegisterPage validation', () => {
     useAuth.mockReturnValue({ register });
   });
 
+  it('says what is wrong with a mistyped email in its own words, not in the browser\u2019s bubble', async () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'alex@' } });
+    const button = screen.getByRole('button', { name: 'Create account' });
+    expect(button.closest('form')).toHaveAttribute('novalidate');
+    fireEvent.click(button);
+    expect(await screen.findByText(/^Check your email address\./)).toBeInTheDocument();
+    expect(register).not.toHaveBeenCalled();
+  });
+
   it('shows inline errors and does not submit when required fields are blank', async () => {
     renderPage();
 
@@ -38,6 +48,30 @@ describe('RegisterPage validation', () => {
     expect(screen.getByText('Enter your email address.')).toBeInTheDocument();
     expect(screen.getByText('Password must be at least 8 characters.')).toBeInTheDocument();
     expect(register).not.toHaveBeenCalled();
+  });
+
+  // Nate, 2026-12-30: "I don't like that the whole gradient/background changes color when you are selecting".
+  it('puts the picked color on the pill and its dot, and on nothing behind them', () => {
+    renderPage();
+    const behind = () => ['.auth-page', '.auth-card', '.you', '.auth-sheet'].map((part) => document.querySelector(part).cloneNode(false).outerHTML);
+    const [page, pill] = [behind(), document.querySelector('[data-you-pill]').outerHTML];
+    fireEvent.click(screen.getByRole('button', { name: 'Teal' }));
+    expect(document.querySelector('[data-you-pill]').outerHTML).not.toBe(pill);
+    expect(behind()).toEqual(page);
+  });
+
+  // Nate, 2026-12-30: the colors are "part of the form instead of directly under the pill".
+  it('asks for a color right under the name, with one already picked', () => {
+    renderPage();
+    const colors = screen.getByRole('group', { name: 'Your color' });
+    const follows = (x, y) => Boolean(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(colors.closest('form')).not.toBeNull();
+    expect(follows(screen.getByPlaceholderText('e.g. Alex'), colors)).toBe(true);
+    expect(follows(colors, screen.getByPlaceholderText('you@example.com'))).toBe(true);
+    expect(within(colors).getAllByRole('button', { pressed: true })).toHaveLength(1);
+
+    // A tap that took the focus from the name would close the phone's keyboard and move the page.
+    expect(fireEvent.mouseDown(within(colors).getByRole('button', { name: 'Teal' }))).toBe(false);
   });
 
   it('clears a field error once the user types', async () => {
@@ -65,9 +99,11 @@ describe('RegisterPage validation', () => {
         personName: 'Alex',
       }),
     );
-    expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
-      state: expect.objectContaining({ email: 'alex@example.com', signUpKey: 'key-1', wantsPlan: null }),
-    });
+    await waitFor(() =>
+      expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
+        state: expect.objectContaining({ email: 'alex@example.com', signUpKey: 'key-1', wantsPlan: null }),
+      }),
+    );
   });
 
   // marketing/index.html's "Go Plus" button links to /register?plan=plus. The parameter is a hint
@@ -180,7 +216,7 @@ describe('RegisterPage validation', () => {
     expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument();
     expect(screen.getAllByRole('textbox')).toHaveLength(2);
     expect(screen.queryByLabelText(/Household name|Account name/)).not.toBeInTheDocument();
-    expect(screen.getByText('Just you, or the whole family.')).toBeInTheDocument();
+    expect(screen.getByText('Work out on your own or with your family.')).toBeInTheDocument();
     expect(screen.getByText(/Invited by someone\?/)).toBeInTheDocument();
   });
 
@@ -291,13 +327,28 @@ describe('RegisterPage — coming back from the confirm screen', () => {
   it('hands the confirm screen what it needs to come back', async () => {
     renderPage('/register');
     fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: ' Alex ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Violet' }));
     fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'alex@example.com' } });
     fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'password123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
     await waitFor(() =>
       expect(mockNavigate).toHaveBeenCalledWith('/confirm-email', {
-        state: { email: 'alex@example.com', wantsPlan: null, fromWelcome: false, personName: 'Alex', accountName: '' },
+        state: { email: 'alex@example.com', wantsPlan: null, fromWelcome: false, personName: 'Alex', accountName: '', color: 'violet' },
       }),
     );
+  });
+
+  // The pill in the app is the one filled in here (Nate, 2026-12-30).
+  it('shows the name on their pill as it is typed, and never keeps the password', async () => {
+    renderPage('/register');
+    const pill = () => document.querySelector('[data-you-pill]').textContent;
+    expect(pill()).toBe('You');
+    fireEvent.change(screen.getByPlaceholderText('e.g. Alex'), { target: { value: 'Mia' } });
+    expect(pill()).toBe('MMia');
+    fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'mia@example.com' } });
+    fireEvent.change(screen.getByPlaceholderText('At least 8 characters'), { target: { value: 'secret-words' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(localStorage.getItem('huddle-pending-sign-up')).toContain('mia@example.com'));
+    expect(localStorage.getItem('huddle-pending-sign-up')).not.toContain('secret-words');
   });
 });

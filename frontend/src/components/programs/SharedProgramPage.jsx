@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { startProgram } from '../../api/programs';
 import { addSharedProgram } from '../../api/shared';
@@ -11,6 +11,7 @@ import { useAccountAccess } from '../../hooks/useAccountAccess';
 import { refreshExerciseLists } from '../../hooks/useExercises';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import { useGoBack } from '../../hooks/useGoBack';
+import { useKeepPlace } from '../../hooks/useListScroll';
 import { holdProgram, usePrograms } from '../../hooks/usePrograms';
 import { refreshRoutineLists } from '../../hooks/useRoutines';
 import { useSharedProgram } from '../../hooks/useSharedProgram';
@@ -22,12 +23,14 @@ import RoutineDrawings from '../routines/RoutineDrawings';
 import { PageBody } from '../routines/RoutinePage';
 import SharedCover from '../routines/SharedCover';
 import { CoverLogo, LinkTrouble, PublicPage, ReportSharedLink, SignUpBar, WhatIsHuddle } from '../routines/SharedLink';
+import { LOG_PATH } from '../log/searchRoute';
 import { ROUTINES_PATH } from '../routines/routineRoutes';
 import ProgramNote from './ProgramNote';
 import ProgramWeeks, { SlotRow } from './ProgramWeeks';
 import { ProgramUpdateSheet } from './ProgramUpdate';
 import StartFor from './StartFor';
 import { programPath, sharedProgramPath } from './programRoutes';
+import { useOpenWeek } from './useOpenWeek';
 import { withWeekTargets } from '../../utils/programNumbers';
 import { programFacts, programFromShared, programPicture } from './sharedProgram';
 
@@ -56,18 +59,21 @@ export default function SharedProgramPage({ inApp = false }) {
 function SharedProgram({ code, signedIn }) {
   const { program: shared, ...link } = useSharedProgram(code);
   const [search] = useSearchParams();
-  const goBack = useGoBack(ROUTINES_PATH);
+  // Opened from the Log page's shelf (log/ReadyMadeShelf.jsx), or from Explore or a link.
+  const location = useLocation();
+  const fromLog = location.state?.from === 'log';
+  const goBack = useGoBack(fromLog ? LOG_PATH : ROUTINES_PATH);
   const opened = shared && programFromShared(shared);
   const report = shared && <ReportSharedLink thing="program" name={shared.name} path={`/p/${code}`} signedIn={signedIn} />;
   // As it is that week, by the workout's place in the program.
   const slot = opened?.program.workouts[Number(search.get('workout') ?? NaN)];
   const workout = slot ? withWeekTargets(opened.routines[slot.routineId], slot) : null;
 
-  // The week stays open under a workout: Back comes to the same place.
-  const [weekNumber, setWeekNumber] = useState(1);
-  const place = useRef(0);
+  // The week stays open under a workout, and Back comes to the same place in it, after a reload too.
+  const openWeek = useOpenWeek(code, 1);
+  const keepPlace = useKeepPlace();
   useEffect(() => {
-    window.scrollTo(0, workout ? 0 : place.current);
+    window.scrollTo(0, workout ? 0 : (location.state?.listScrollY ?? 0));
   }, [code, slot?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -77,15 +83,15 @@ function SharedProgram({ code, signedIn }) {
         <SharedWorkout program={opened.program} routine={workout} exerciseById={opened.exerciseById} code={code} signedIn={signedIn} />
       ) : (
         <>
-          {signedIn && <BackLink onClick={goBack}>&larr; Routines</BackLink>}
+          {signedIn && <BackLink onClick={goBack}>&larr; {openWeek.opened != null ? 'Week 1' : fromLog ? 'Log' : 'Routines'}</BackLink>}
           {link.loading || !shared ? (
             <LinkTrouble link={link} signedIn={signedIn} thing="program" />
           ) : (
             <>
-              <Overview shared={shared} opened={opened} signedIn={signedIn} weekNumber={weekNumber} onWeek={setWeekNumber} onLeave={() => (place.current = window.scrollY)} />
+              <Overview shared={shared} opened={opened} signedIn={signedIn} openWeek={openWeek} onLeave={keepPlace} />
               {!signedIn && <WhatIsHuddle beside="programs like this one" />}
               {signedIn ? (
-                <SignedInBar code={code} program={opened.program} report={report} />
+                <SignedInBar code={code} program={opened.program} report={report} leaveFor={openWeek.leaveFor} />
               ) : (
                 <>
                   {report}
@@ -100,17 +106,11 @@ function SharedProgram({ code, signedIn }) {
   );
 }
 
-function Overview({ shared, opened, signedIn, weekNumber, onWeek, onLeave }) {
+function Overview({ shared, opened, signedIn, openWeek, onLeave }) {
   const [, setSearch] = useSearchParams();
-  // Another week opens from its top. After it is drawn: the browser keeps its own place while the list above changes.
-  const weeks = useRef(null);
-  const picked = useRef(false);
-  useEffect(() => {
-    if (picked.current) weeks.current?.scrollIntoView({ block: 'start' });
-  }, [weekNumber]);
   const { program, routines, exerciseById } = opened;
   const plan = planOf(program);
-  const week = plan.weeks.find((w) => w.number === weekNumber) ?? plan.weeks[0];
+  const week = plan.weeks.find((w) => w.number === openWeek.opened) ?? plan.weeks[0];
   const facts = programFacts(opened);
   return (
     <>
@@ -124,15 +124,8 @@ function Overview({ shared, opened, signedIn, weekNumber, onWeek, onLeave }) {
         facts={{ lead: facts.lead, rest: [...facts.rest, facts.equipment].filter(Boolean) }}
       />
       {shared.note && <ProgramNote note={shared.note} />}
-      <div ref={weeks} className="shared-program-weeks">
-        <ProgramWeeks
-          plan={plan}
-          week={week}
-          onWeek={(number) => {
-            picked.current = true;
-            onWeek(number);
-          }}
-        >
+      <div ref={openWeek.weeks} className="program-weeks">
+        <ProgramWeeks plan={plan} week={week} onWeek={openWeek.open}>
           {week.slots.map((slot) => (
             <SlotRow
               key={slot.workout.id}
@@ -157,7 +150,7 @@ function SharedWorkout({ program, routine, exerciseById, code, signedIn }) {
   return (
     <>
       <BackLink onClick={goBack}>&larr; {program.name}</BackLink>
-      <PageBody routine={routine} exerciseById={exerciseById} />
+      <PageBody routine={routine} exerciseById={exerciseById} shared="program" />
     </>
   );
 }
@@ -165,13 +158,13 @@ function SharedWorkout({ program, routine, exerciseById, code, signedIn }) {
 // Theirs already (their own, or a copy made from this link, whatever it is called now): Open, and what changed
 // since. Otherwise Start, or add it for later, which stays on screen until it is done: their list has the copy
 // before anything has opened. `report` stands over it, except on their own.
-function SignedInBar({ code, program, report }) {
+function SignedInBar({ code, program, report, leaveFor }) {
   const { activePersonId } = useAppState();
   const { canWritePerson } = useAccountAccess();
   const { allowed, programs } = usePrograms(activePersonId);
   const navigate = useNavigate();
   const [seeingChanges, setSeeingChanges] = useState(false);
-  const { add, adding, handingOffTo } = useAddProgram(code);
+  const { add, adding, handingOffTo } = useAddProgram(code, leaveFor);
   if (handingOffTo) {
     return (
       <div className="routine-page-bar shared-routine-bar">
@@ -224,8 +217,8 @@ function SignedInBar({ code, program, report }) {
 
 // Makes their own copy and starts it. `adding` is 'start' or 'later' while it is on its way, else null;
 // `handingOffTo` names somebody else it was started for, while the app goes over to them.
-function useAddProgram(code) {
-  const navigate = useNavigate();
+// `leaveFor` puts its page in this one's place (useOpenWeek.js).
+function useAddProgram(code, leaveFor) {
   const queryClient = useQueryClient();
   const { people } = useAuth();
   const { activePersonId, selectPerson, setLastTab } = useAppState();
@@ -277,10 +270,10 @@ function useAddProgram(code) {
         selectPerson(personId);
         setLastTab(path);
         // The switch alone keeps this page (AppShell.jsx).
-        navigate(path, { replace: true });
+        leaveFor(path);
         return;
       }
-      navigate(path, { replace: true });
+      leaveFor(path);
     },
     { offlineMessage: START_OFFLINE, errorMessage: "Couldn't add that program. Try again." },
   );
@@ -290,7 +283,7 @@ function useAddProgram(code) {
 function StartBar({ program, add, adding }) {
   const [starting, setStarting] = useState(false);
   return (
-    <div className="routine-page-bar shared-routine-bar">
+    <div className="routine-page-bar routine-page-bar--again">
       <OfflineDisabledWrap explain message={START_OFFLINE}>
         <Button variant="primary" onClick={() => setStarting(true)} disabled={!!adding} style={{ flex: 1 }}>
           {adding === 'start' ? 'Starting…' : 'Start this program'}

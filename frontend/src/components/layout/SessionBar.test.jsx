@@ -34,7 +34,7 @@ vi.mock('../log/useExerciseScreen', () => ({ useExerciseScreen: () => ({ closeEx
 vi.mock('../../hooks/useAccountAccess', () => ({
   useAccountAccess: () => ({ canWritePerson: () => true, isMember: false, isOwner: true, selfPersonId: null, visiblePeople: [] }),
 }));
-vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn() }));
+vi.mock('../../hooks/useLiveSession', () => ({ useLiveSession: vi.fn(), useLivePeople: () => new Set() }));
 // The timed routine player's run (phase 4). None unless a test plays one.
 let mockTimedPlay = null;
 vi.mock('../../context/TimedPlayContext', () => ({
@@ -616,10 +616,10 @@ describe('SessionBar end workout', () => {
   });
 
   // Without an answer that sticks, someone who trains alone was asked after every workout.
-  it('stops asking once the answer is "Just me", which closes the sheet like Done', async () => {
+  it('stops asking once a finished workout is closed with the offer on it', async () => {
     const { unmount } = render(<SessionBar />);
     await endTheWorkout();
-    fireEvent.click(await screen.findByRole('button', { name: 'Just me' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
 
     expect(screen.queryByRole('dialog', { name: 'Workout done' })).not.toBeInTheDocument();
     expect(tryForceUpdate).toHaveBeenCalledTimes(1);
@@ -629,16 +629,6 @@ describe('SessionBar end workout', () => {
     await endTheWorkout();
     expect(screen.queryByRole('dialog', { name: 'Workout done' })).not.toBeInTheDocument();
     expect(screen.queryByText('Who else trains with you?')).not.toBeInTheDocument();
-  });
-
-  // The question's nouns are the plan's: a trainer's account is a practice, not a household.
-  it('uses the account’s own word for the household', async () => {
-    useAuth.mockReturnValue({ people: [{ id: 7 }], account: { id: 1, vocab: { account: 'practice' } } });
-    render(<SessionBar />);
-    await endTheWorkout();
-
-    const sheet = within(await screen.findByRole('dialog', { name: 'Workout done' }));
-    expect(sheet.getByText(/Add them to your practice\./)).toBeInTheDocument();
   });
 
   // Adding a person swaps the sheet for the add-person dialog rather than stacking a second
@@ -806,22 +796,6 @@ describe('SessionBar end routine', () => {
     expect(tryForceUpdate).not.toHaveBeenCalled();
   });
 
-  // After a timed routine's review is saved there is no routine to go back to (Duet, Dec 16: Back
-  // left the old routine card on the Log page, at step 1 of a routine that was over).
-  it('after a saved review, offers no Back to routine, and closing it ends the routine only', () => {
-    const appState = baseAppState();
-    useAppState.mockReturnValue(appState);
-    mockUI(baseUI(), { ...routineSheet, routine: { ...routineSheet.routine, saved: true } });
-    render(<SessionBar />);
-
-    const sheet = within(screen.getByRole('dialog', { name: 'End Push Day?' }));
-    expect(sheet.queryByRole('button', { name: 'Back to routine' })).toBeNull();
-    expect(sheet.getByRole('button', { name: 'End routine only' })).toBeInTheDocument();
-    fireEvent.click(sheet.getByRole('button', { name: 'Close' }));
-    expect(appState.endRoutine).toHaveBeenCalledTimes(1);
-    expect(endWorkout).not.toHaveBeenCalled();
-  });
-
   // Exactly the End workout tap, with no second "are you sure?".
   it('"End routine & workout" with nothing in the routine ends both', async () => {
     const appState = baseAppState();
@@ -937,8 +911,7 @@ describe('SessionBar end routine', () => {
 
       const dialog = await screen.findByRole('dialog', { name: 'Workout done' });
       expect(within(dialog).getByText('Who else trains with you?')).toBeInTheDocument();
-      expect(within(dialog).queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Just me' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 

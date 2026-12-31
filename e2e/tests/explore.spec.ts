@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { registerHousehold } from './support/auth';
+import { showMyRoutines } from './support/exercises';
 import { call, signedIn } from './support/programs';
 
-// What Nate found in Explore on a phone, December 29, 2026: a refresh went back to My routines, and a cover photo
+// What Nate found in Explore on a phone, December 29, 2026: a refresh went back to Routines, and a cover photo
 // stopped partway and stayed that way.
 
 const PHOTOS = 'https://huddlephotoslower.blob.core.windows.net/photos';
@@ -19,7 +20,7 @@ async function openExplore(page: Page, request: Parameters<typeof signedIn>[1]) 
   const signed = await signedIn(page, request);
   const [{ id: personId }] = await call(request, signed, 'get', '/api/people');
   const [{ id: exerciseId }] = await call(request, signed, 'get', '/api/exercises');
-  // With a routine of their own, the tab opens on My routines.
+  // With a routine of their own, the tab opens on Routines.
   await call(request, signed, 'post', `/api/people/${personId}/routines`, { name: 'Zorp Mine', exercises: [{ exerciseId }] });
   await page.goto('/app/routines');
   await expect(page.getByText('Zorp Mine')).toBeVisible();
@@ -29,7 +30,7 @@ async function openExplore(page: Page, request: Parameters<typeof signedIn>[1]) 
 
 const card = (page: Page) => page.getByRole('button', { name: 'Zorp Core', exact: true });
 
-test('a refresh, and Back from a card, stay on Explore; the Routines tab opens on your own', async ({ page, request }) => {
+test('a refresh, Back from a card and another tab all come back to Explore', async ({ page, request }) => {
   await page.context().route(`${PHOTOS}/**`, (route) => route.abort());
   await openExplore(page, request);
   await page.reload();
@@ -42,7 +43,11 @@ test('a refresh, and Back from a card, stay on Explore; the Routines tab opens o
   await page.getByRole('button', { name: '← Routines' }).click();
   await expect(card(page)).toBeVisible();
 
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Routines' }).click();
+  const tab = (name: string) => page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name });
+  await tab('History').click();
+  await tab('Routines').click();
+  await expect(card(page)).toBeVisible();
+  await showMyRoutines(page);
   await expect(page.getByText('Zorp Mine')).toBeVisible();
   await expect(card(page)).toHaveCount(0);
 });

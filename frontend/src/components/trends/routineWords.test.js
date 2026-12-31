@@ -16,8 +16,12 @@ describe('the words for a routine over time', () => {
 
   it('says when it was last done', () => {
     const now = new Date(NOW);
-    expect(lastText(new Date(NOW - 36e5).toISOString(), now)).toBe('done today');
-    expect(lastText(new Date(NOW - 3 * 864e5).toISOString(), now)).toMatch(/^last /);
+    const routine = { exercises: [{ exerciseId: 1 }, { exerciseId: 3 }] };
+    const time = (ago, ...ids) => ({ startedAt: new Date(NOW - ago).toISOString(), entries: ids.map((exerciseId) => ({ exerciseId, sets: [lift(135, 5)] })) });
+    expect(lastText({ routine, inPeriod: [time(36e5, 1, 3)] }, now)).toBe('done today');
+    expect(lastText({ routine, inPeriod: [time(36e5, 1)] }, now)).toBe('started today');
+    expect(lastText({ routine: null, inPeriod: [time(36e5, 1)] }, now)).toBe('done today');
+    expect(lastText({ routine, inPeriod: [time(3 * 864e5, 1)] }, now)).toMatch(/^last /);
   });
 
   it('compares with the time before only when it was already being done then', () => {

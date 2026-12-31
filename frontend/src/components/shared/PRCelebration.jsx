@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useUI } from '../../context/UIContext';
+import { useBackCloses } from '../../hooks/useBackCloses';
 import { installFocusTrap } from '../../lib/focusTrap';
 import { playMotion } from '../../lib/motion';
 import { leadRecord } from '../../utils/prCard';
@@ -46,6 +47,7 @@ export default function PRCelebration() {
   const dismissRef = useRef(dismissCelebration);
   dismissRef.current = dismissCelebration;
   const open = !!celebration;
+  useBackCloses(dismissCelebration, open);
 
   // Escape, the focus trap, and moving focus INTO the panel. The trap only owns Tab/Shift+Tab
   // wraparound by design (lib/focusTrap.js), so Escape and autofocus are wired here -- the same

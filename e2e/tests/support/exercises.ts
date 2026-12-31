@@ -46,18 +46,24 @@ export async function closeSearch(page: Page) {
 // The routine builder page (2026-12-04): building or editing a routine is its own page, a region
 // named "Routine builder". Scope builder assertions to it -- its add screen reuses the Log search's
 // placeholder ("Search all exercises"), and the Routines list sits behind the same tab.
-// Someone with no routines of their own lands on Explore (Duet loop 5, N7), where there is no "New
-// routine": pick "My routines" whenever the switch is showing, even when it already looks picked. Until
-// their list has loaded that is only a guess, and an empty list moves them to Explore; choosing it holds
-// the tab there. With no switch yet, the tab already stays on My routines if the gallery arrives later.
-export async function showMyRoutines(page: Page) {
-  const mine = page
-    .getByRole('group', { name: 'Routines or Explore' })
-    .getByRole('button', { name: 'My routines', exact: true });
+// The Routines tab opens on Explore for someone with nothing of their own (Duet loop 5, N7), and on Programs while one
+// is under way: pick the view wanted, even when it already looks picked. Until their list has loaded where it opened
+// is only a guess, and choosing holds it there.
+async function showView(page: Page, view: 'Routines' | 'Programs', newButton: string) {
+  const picked = page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: view, exact: true });
   await expect(async () => {
-    if (await mine.isVisible()) await mine.click();
-    await expect(page.getByRole('button', { name: 'New routine' })).toBeVisible({ timeout: 1000 });
+    // The switch is always there with programs, and its button can show before it on that guess alone.
+    if (view === 'Programs' || (await picked.isVisible())) await picked.click({ timeout: 1000 });
+    await expect(page.getByRole('button', { name: newButton, exact: true })).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 20000 });
+}
+
+export async function showMyRoutines(page: Page) {
+  await showView(page, 'Routines', 'New routine');
+}
+
+export async function showMyPrograms(page: Page) {
+  await showView(page, 'Programs', 'New program');
 }
 
 // Opens the routine builder for a new routine from the Routines tab. The tap is part of the retry: on a
@@ -67,6 +73,7 @@ export async function startNewRoutine(page: Page) {
   await expect(async () => {
     await showMyRoutines(page);
     await page.getByRole('button', { name: 'New routine' }).click({ timeout: 5000 });
+    await expect(routineBuilder(page)).toBeVisible({ timeout: 5000 });
   }).toPass({ timeout: 30000 });
 }
 
@@ -154,11 +161,11 @@ export async function addExerciseToRoutine(page: Page, name: string) {
   await addExercisesToRoutine(page, [name]);
 }
 
-// The exercise screen's one big button, whatever it reads: "Log set" (or "Log set for Sam"), or
+// The exercise screen's one big button, whatever it reads: "Log set" (or "Log set for Sam", or "Add set to Mon, Dec 28" in a past workout), or
 // "Enter a weight" on the first set of an exercise that expects one. For "is the exercise screen
 // open?" checks; tap it with tapLogSet.
 export function logSetButton(page: Page) {
-  return page.getByRole('button', { name: /^(Log set|Enter (a weight|reps|a time))/ });
+  return page.getByRole('button', { name: /^(Log set|Add set to|Enter (a weight|reps|a time))/ });
 }
 
 // Taps Log set for whatever is on screen, the way every spec did before load types (2026-11-24).
@@ -178,7 +185,7 @@ export async function tapLogSet(page: Page) {
   await expect(page.locator('.log-entry-card[data-ready="true"]')).toBeVisible();
   const asking = page.getByRole('button', { name: 'Enter a weight' });
   const weight = page.getByRole('textbox', { name: /^Weight \(/ });
-  const logSet = page.getByRole('button', { name: /^Log set/ });
+  const logSet = page.getByRole('button', { name: /^(Log set|Add set to)/ });
   // Polled, not checked once: on a just-created exercise under lie-fi the cards can draw a beat
   // before the device's History answers, and only then does the screen know to ask.
   await expect
@@ -197,7 +204,7 @@ export async function tapLogSet(page: Page) {
 // /app/log is a no-op when you are already there, and the picker only renders while
 // `selectedExerciseId` is null -- so the tab link leaves you on the exercise you were already on.
 export async function backToPicker(page: Page) {
-  await page.getByRole('button', { name: '← Log' }).click();
+  await page.getByRole('button', { name: /^← (Log|Workout)$/ }).click();
   await expect(searchTrigger(page)).toBeVisible();
 }
 
@@ -343,11 +350,11 @@ export async function dismissPrCelebration(page: Page) {
 }
 
 // Ends the active person's workout through the bar and its "End this workout?" sheet, then closes
-// the sheet if it stays open to ask "Who else trains with you?".
+// the sheet if it stays open with "Beat these next time" or "Who else trains with you?".
 //
 // USE THIS RATHER THAN CLICKING "End workout" TWICE. The sheet is a Modal, so until it closes every
 // click on the page behind it is intercepted -- the same trap as the PR celebration above. After
-// the End it either closes, or (a one-person household that hasn't answered "Just me") stays open
+// the End it either closes, or (something to beat next time, or a one-person household not asked yet) stays open
 // retitled "Workout done". The End tap renders either outcome in the same commit, so once the
 // "End this workout?" title is gone, whether the "Workout done" one is there is already settled.
 export async function endWorkout(page: Page) {
@@ -394,7 +401,7 @@ export async function logSetAt(page: Page, weight: number, reps: number) {
   const rowsBefore = await setRows.count();
 
   await setStepperPair(page, weight, reps);
-  await page.getByRole('button', { name: 'Log set' }).click();
+  await page.getByRole('button', { name: /^(Log set|Add set to)/ }).click();
 
   // Wait for this set's own row before returning, so the prefill re-seed that THIS write triggers
   // has already fired by the time the next call starts typing -- otherwise the race just moves to
@@ -465,7 +472,7 @@ export async function logHoldAt(page: Page, seconds: number, { expectPr = false 
   const rowsBefore = await setRows.count();
 
   await setHoldSeconds(page, seconds);
-  await page.getByRole('button', { name: 'Log set' }).click();
+  await page.getByRole('button', { name: /^(Log set|Add set to)/ }).click();
 
   if (expectPr) {
     const celebration = prCelebration(page);

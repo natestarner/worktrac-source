@@ -73,7 +73,8 @@ import { ExercisePreviewSheet } from '../exercise/ExercisePreview';
 import StepAlternatives from './StepAlternatives';
 import { SetTargets, TimedTargets } from './StepTargets';
 import { MAX_ROUTINE_EXERCISES, routineFullMessage } from './routineLimits';
-import { addWorkouts, carryReplaced } from '../programs/programDraft';
+import { refreshProgramLists, usePrograms } from '../../hooks/usePrograms';
+import { addWorkouts, carryReplaced, changeRoutine, isWaitingFor } from '../programs/programDraft';
 import RoutineExercisePicker from './RoutineExercisePicker';
 import { duplicateRow, moveRow, moveRowBetween, moveRowByOne, placeRow, removeRow, setRowSets, ungroupCircuit } from './draftItems';
 import {
@@ -105,7 +106,9 @@ import {
   clearRowTarget,
   copyRestSummary,
   copyRestToSection,
+  draftForProgram,
   draftFromRoutine,
+  heldEdit,
   replaceRowExercise,
   replacedSteps,
   hasUnsavedExercise,
@@ -129,7 +132,7 @@ import {
 } from './routineDraft';
 import { canShareWithFamily } from '../../utils/familyRoutines';
 import { suggestedType } from '../../utils/workoutType';
-import { ROUTINES_PATH, addExercisesPath, builderPath, builderRouteFromPath } from './routineRoutes';
+import { ROUTINES_PATH, addExercisesPath, builderPath, builderRouteFromPath, builderState } from './routineRoutes';
 
 // The routine builder: building or editing a routine is its own PAGE (Nate, Dec 3), and adding
 // exercises is a second screen of it (RoutineExercisePicker), reached by "+ Add exercises" and left
@@ -184,20 +187,24 @@ export default function RoutineBuilder() {
   const navigate = useNavigate();
   const goBack = useGoBack(ROUTINES_PATH);
   const route = builderRouteFromPath(location.pathname);
-  const { activePersonId, routineDraft, setRoutineDraft, updateRoutineDraft, clearRoutineDraft, updateProgramDraft } = useAppState();
+  const { activePersonId, routineDraft, setRoutineDraft, updateRoutineDraft, clearRoutineDraft, programDraft, updateProgramDraft } = useAppState();
   const { account, people } = useAuth();
   const { selfPersonId } = useAccountAccess();
   const { showToast } = useUI();
-  const { everyRoutine: routines, loading: routinesLoading, refetch: refetchRoutines } = useRoutines(activePersonId);
+  const { routines: listed, everyRoutine: routines, loading: routinesLoading, refetch: refetchRoutines } = useRoutines(activePersonId);
   const { exercises: catalog, loading: catalogLoading, unavailable: catalogUnavailable, refetch: refetchCatalog } = useExercises();
   const { exercises: personExercises, refetch: refetchPersonExercises } = usePersonExercises(activePersonId);
+  const { programs } = usePrograms(activePersonId);
   const { run } = useGatedMutation();
   const queryClient = useQueryClient();
 
   const routineId = route?.routineId ?? null;
   const routine = routineId == null ? null : routines.find((r) => r.id === routineId) ?? null;
   const usable = isUsableDraft(routineDraft);
-  const draftHere = usable && routineDraft.routineId === routineId;
+  // Changing a routine of the person's own for the program being built. It is that program's copy that changes, with
+  // the program's save, so nothing here goes to the server, and it is another draft than the routine's own.
+  const forProgram = location.state?.fromProgram?.forProgram === true && isWaitingFor(programDraft, routineId);
+  const draftHere = usable && routineDraft.routineId === routineId && (routineDraft.forProgram === true) === forProgram;
   const draftElsewhereDirty = usable && !draftHere && isDraftDirty(routineDraft);
   const draft = draftHere ? routineDraft : null;
 
@@ -222,12 +229,14 @@ export default function RoutineBuilder() {
   useEffect(() => {
     if (leavingRef.current || !route || draftHere || draftElsewhereDirty) return;
     if (routineId == null) setRoutineDraft(draftFromRoutine(null));
-    else if (routine) setRoutineDraft(draftFromRoutine(routine));
-  }, [route, draftHere, draftElsewhereDirty, routineId, routine, setRoutineDraft]);
+    else if (!routine) return;
+    else if (forProgram) setRoutineDraft(programDraft.changed?.[routineId]?.draft ?? draftForProgram(routine));
+    else setRoutineDraft(draftFromRoutine(routine));
+  }, [route, draftHere, draftElsewhereDirty, routineId, routine, forProgram, programDraft, setRoutineDraft]);
 
   useEffect(() => {
     if (leavingRef.current || !draftElsewhereDirty) return;
-    navigate(builderPath(routineDraft.routineId), { replace: true });
+    navigate(builderPath(routineDraft.routineId), { replace: true, state: builderState(routineDraft) });
   }, [draftElsewhereDirty, routineDraft, navigate]);
 
   // An exercise made offline gets its real id when it is saved, and the catalog's row changes to it then: the
@@ -266,14 +275,20 @@ export default function RoutineBuilder() {
       showToast(routineFullMessage(request.exercises.length - MAX_ROUTINE_EXERCISES));
       return;
     }
+    if (forProgram) {
+      if (isDraftDirty(draft)) updateProgramDraft((d) => changeRoutine(d, heldEdit(withSavedExercises(draft), routine, account?.defaultUnit, exerciseOf)));
+      leave();
+      return;
+    }
     return save(request);
   }
 
   // Back to the list at its top, where a new routine lands. The page kept the builder's scroll, so a
   // long list opened partway down with the routine just saved out of sight (Duet, Dec 13).
   function leaveForRoutines() {
-    // Opened from the program being built: back to it, not to the list (ProgramBuilder.jsx).
-    if (location.state?.fromProgram) {
+    // Opened from the program being built: back to it, not to the list (ProgramBuilder.jsx). A program's own routine
+    // is on no list, so that goes back to where it was opened too.
+    if (location.state?.fromProgram || routine?.programId != null) {
       goBack();
       return;
     }
@@ -297,6 +312,7 @@ export default function RoutineBuilder() {
       leavingRef.current = true;
       clearRoutineDraft();
       refetchRoutines(saved);
+      if (programs.some((p) => p.workouts.some((w) => w.routineId === saved.id))) refreshProgramLists(queryClient); // each workout says its routine's name
       queryClient.invalidateQueries({ queryKey: queryKeys.tags() }); // a tag made here joins the household's list
       showToast('Routine saved');
       if (onScreenRef.current) leaveForRoutines();
@@ -352,12 +368,12 @@ export default function RoutineBuilder() {
   function openAddScreen(into = {}) {
     // `fromBuilder` says this entry was pushed from here, so leaving the add screen can pop back to
     // it instead of piling a second builder entry on top (RoutineExercisePicker#close).
-    navigate(addExercisesPath(builderPath(routineId)), { state: { fromBuilder: true, ...into } });
+    navigate(addExercisesPath(builderPath(routineId)), { state: { fromBuilder: true, fromProgram: location.state?.fromProgram, ...into } });
   }
 
   function closeAddScreen() {
     if (location.state?.fromBuilder) navigate(-1);
-    else navigate(builderPath(routineId), { replace: true });
+    else navigate(builderPath(routineId), { replace: true, state: { fromProgram: location.state?.fromProgram } });
   }
 
   function handleAdd(exerciseIds, section, into) {
@@ -469,15 +485,22 @@ export default function RoutineBuilder() {
   const familyNeedsShared =
     familyRoutines && (people?.length ?? 0) >= 2 && account?.membersSeeEveryone === false && !draft.family;
 
+  // Inside a program: whose, and the person's own routine that this leaves alone.
+  const programName = forProgram ? programDraft.name.trim() || 'this program' : routine?.programId == null ? null : (programs.find((p) => p.id === routine.programId)?.name ?? null);
+  const original = programName && (forProgram ? routine : listed.find((r) => r.id === routine.listedRoutineId));
+
   return (
     <BuilderPage
       draft={draft}
+      inProgram={programName && { name: programName, staysAsIs: original?.name ?? null }}
+      saveLabel={forProgram ? 'Done' : 'Save'}
       targetsLabel={targetsLabel}
       // Already Family stays switchable off, wherever the household now stands.
-      showFamilySwitch={draft.editable !== false && (canShare || !!draft.family)}
+      // Inside a program that is the program's.
+      showFamilySwitch={draft.editable !== false && !programName && (canShare || !!draft.family)}
       // Already Timed stays switchable off, like Family.
       showTimedSwitch={draft.editable !== false && (timedRoutines || !!draft.timed)}
-      familyNeedsShared={draft.editable !== false && familyNeedsShared}
+      familyNeedsShared={draft.editable !== false && !programName && familyNeedsShared}
       // Rounds and sections ride on the timed-routines early access (the hand-off: no new flag), and stay on a
       // routine that already has them. A self-paced one has a warm-up and cool-down too (Nate, 2026-12-28), and
       // supersets instead of rounds: its own from when it was timed stay hidden (Nate, Dec 13).
@@ -539,8 +562,12 @@ export default function RoutineBuilder() {
 // card per step), one box per section and circuit (BuilderBoxes.jsx). Tapping a step opens its editor, a
 // bottom sheet. Cancel and Save sit in a bar at the top (Duet loop 5, N20); the total stays in a bar at the
 // bottom of the page.
+//
+// `inProgram`: { name, staysAsIs } for a routine inside a program, which says what changing it changes.
 function BuilderPage({
   draft,
+  inProgram,
+  saveLabel,
   targetsLabel,
   showFamilySwitch,
   familyNeedsShared,
@@ -774,9 +801,9 @@ function BuilderPage({
           size="sm"
           onClick={onSave}
           className="routine-builder-save"
-          aria-label={isEditing ? 'Save' : 'Save routine'}
+          aria-label={isEditing ? saveLabel : 'Save routine'}
         >
-          Save
+          {saveLabel}
         </Button>
       </div>
 
@@ -804,6 +831,12 @@ function BuilderPage({
             error={nameError ? 'Give this routine a name.' : undefined}
             autoComplete="off"
           />
+          {inProgram && (
+            <p className="routine-builder-where">
+              Changes every week of <strong>{inProgram.name}</strong>.
+              {inProgram.staysAsIs && ` ${inProgram.staysAsIs} on your Routines tab stays as it is.`}
+            </p>
+          )}
           {/* One card of rows (N20): its tags, once the person has some of their own (until then they are under
               More options), then the switches, each with its hint and the Switch on the right; the privacy
               line sits in it as muted text with an info icon. */}

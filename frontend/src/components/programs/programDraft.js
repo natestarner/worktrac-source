@@ -2,7 +2,10 @@
 // gives the next one, or the same object when nothing changes, so it can run inside the reducer.
 //
 //   { programId, name, note, timesAround, weeks: [{ key, name, note, rows: [{ key, id, routineId, name, targets,
-//     planned }] }], nextKey, base }
+//     planned }] }], changed, nextKey, base }
+//
+// Every week is written out: `timesAround` is 1 here, whatever the program was made with (`asWeeks`). "Two weeks, three
+// times" confused people, and a week that repeats can't differ (Nate, 2026-12-30).
 //
 // It is the person's DRAFT in AppStateContext (`programDraft`), kept on the device as the routine builder's is:
 // saving is refused without a connection, and nothing built may be lost to that. A row keeps the `id` of the
@@ -13,16 +16,23 @@
 // this device held before it knew of them. `planned` is the sets and reps somebody else planned there
 // (utils/planTargets.js): shown under theirs, and sent only with a copy of the workout, which the server can't know
 // is one. A week's `name` and `note` are '' for none, and undefined in the same way.
+//
+// A program always has its own copy of every routine (Nate, 2026-12-30). A row's `routineId` is one of those, or a
+// routine from the person's list, which the server copies when the program is saved. One of those can be changed
+// before that, and the change is the program's alone: it waits in `changed`, by the listed routine's id, as
+// routineDraft.js#heldEdit gives it, and goes with the save. A step new in it has an id below 0.
 
 import { planBeneath } from '../../utils/planTargets';
 import { carriedTarget } from '../../utils/stepAlternatives';
 
-export const MAX_PROGRAM_WORKOUTS = 100;
+export const MAX_PROGRAM_WORKOUTS = 364; // seven a week (Program.WORKOUTS_MAX)
 export const MAX_PROGRAM_WEEKS = 52;
-export const MAX_TIMES_AROUND = 10;
+const NEW_PROGRAM_WEEKS = 4; // so a new one shows what it is: weeks to fill
 
-// From a program in the list, or null for a new one: a week with nothing in it yet.
-export function draftFromProgram(program) {
+// From a program in the list, or null for a new one: weeks with nothing in them yet.
+export const draftFromProgram = (program) => asWeeks(draftOf(program));
+
+function draftOf(program) {
   const rows = (program?.workouts ?? []).map((w, i) => ({
     week: w.week,
     key: i + 1,
@@ -37,7 +47,7 @@ export function draftFromProgram(program) {
     const week = program?.weeks.find((w) => w.week === n);
     return { name: week?.name ?? '', note: week?.note ?? '' };
   };
-  const weekCount = Math.max(1, ...rows.map((r) => r.week));
+  const weekCount = program ? Math.max(1, ...rows.map((r) => r.week)) : NEW_PROGRAM_WEEKS;
   const weeks = [];
   for (let n = 1; n <= weekCount; n += 1) {
     weeks.push({ key: rows.length + n, ...words(n), rows: rows.filter((r) => r.week === n).map(({ week: _week, ...row }) => row) });
@@ -52,6 +62,27 @@ export function draftFromProgram(program) {
   };
   return { ...draft, base: contentOf(draft) };
 }
+
+/**
+ * A program done several times around, with every week written out: the first time around keeps its workouts, and what
+ * people did in them; the others are new ones. As much of it as fits. A draft kept from before this opens the same way.
+ */
+export function asWeeks(draft) {
+  if (draft.timesAround <= 1) return draft;
+  const { weeks } = draft;
+  const fits = Math.min(Math.floor(MAX_PROGRAM_WEEKS / weeks.length), Math.floor(MAX_PROGRAM_WORKOUTS / Math.max(1, workoutCount(draft))));
+  const laps = Math.max(1, Math.min(draft.timesAround, fits));
+  let next = { ...draft, timesAround: 1 };
+  for (let lap = 2; lap <= laps; lap += 1) {
+    for (const { key: _key, rows, ...words } of weeks) {
+      next = { ...withWeeks(next, [...next.weeks, { ...words, key: next.nextKey, rows: copies(rows, next.nextKey + 1) }]), nextKey: next.nextKey + 1 + rows.length };
+    }
+  }
+  return isProgramDraftDirty(draft) ? next : { ...next, base: contentOf(next) };
+}
+
+// The same workouts again, as new ones: nobody has done anything in them.
+const copies = (rows, firstKey) => rows.map((r, i) => ({ ...r, key: firstKey + i, id: null }));
 
 // A workout's plan at the steps where it is somebody else's (utils/planTargets.js#planBeneath).
 function plannedIn({ plan, targets }) {
@@ -75,8 +106,37 @@ export function isUsableProgramDraft(draft) {
   );
 }
 
-function contentOf({ name, note, timesAround, weeks }) {
-  return JSON.stringify([name, note, timesAround, weeks.map((w) => [w.name?.trim() || null, w.note?.trim() || null, w.rows.map((r) => [r.id, r.routineId, r.targets ?? null])])]);
+function contentOf(draft) {
+  const { name, note, timesAround, weeks } = draft;
+  const changes = changesOf(draft);
+  return JSON.stringify([
+    name,
+    note,
+    timesAround,
+    weeks.map((w) => [w.name?.trim() || null, w.note?.trim() || null, w.rows.map((r) => [r.id, r.routineId, r.targets ?? null])]),
+    ...(changes.length > 0 ? [changes] : []),
+  ]);
+}
+
+const usesRoutine = (draft, routineId) => draft.weeks.some((w) => w.rows.some((r) => r.routineId === routineId));
+
+// The changes to routines that are still in the program, as a save sends them.
+const changesOf = (draft) =>
+  Object.values(draft.changed ?? {})
+    .filter(({ routine }) => usesRoutine(draft, routine.id))
+    .map(({ routine, request }) => ({ routineId: routine.id, changes: request }));
+
+/** Whether this is a listed routine being made the program's own here, whose changes wait for the program's save. */
+export const isWaitingFor = (draft, routineId) => isUsableProgramDraft(draft) && usesRoutine(draft, routineId);
+
+/** Listed routines changed in this draft, as they will be in the program. */
+export const changedRoutines = (draft) => Object.values(draft?.changed ?? {}).map(({ routine }) => routine);
+
+/** The builder's changes to a listed routine, kept for the program's save. `held`: routineDraft.js#heldEdit. */
+export function changeRoutine(draft, held) {
+  const { id, name } = held.routine;
+  const renamed = withWeeks(draft, draft.weeks.map((w) => ({ ...w, rows: w.rows.map((r) => (r.routineId === id ? { ...r, name } : r)) })));
+  return carryReplaced({ ...renamed, changed: { ...draft.changed, [id]: held } }, id, held.replaced);
 }
 
 export function isProgramDraftDirty(draft) {
@@ -108,6 +168,7 @@ export function programRequest(draft) {
       })),
     ),
     ...(draft.weeks.some((w) => w.name !== undefined) ? { weeks: weekWords(draft) } : {}),
+    ...(changesOf(draft).length > 0 ? { routines: changesOf(draft) } : {}),
   };
 }
 
@@ -116,8 +177,6 @@ const weekWords = (draft) =>
     .map((w, i) => ({ week: i + 1, name: w.name?.trim() || null, note: w.note?.trim() || null, empty: w.rows.length === 0 }))
     .filter((w) => !w.empty && (w.name || w.note))
     .map(({ week, name, note }) => ({ week, name, note }));
-
-export const setTimesAround = (draft, n) => ({ ...draft, timesAround: Math.min(MAX_TIMES_AROUND, Math.max(1, n)) });
 
 const withWeeks = (draft, weeks) => ({ ...draft, weeks });
 
@@ -176,23 +235,71 @@ export function addWorkouts(draft, weekKey, routines) {
   return { ...inWeek(draft, weekKey, (rows) => [...rows, ...added]), nextKey: draft.nextKey + added.length };
 }
 
-export function addWeek(draft) {
-  if (draft.weeks.length >= MAX_PROGRAM_WEEKS) return draft;
-  return { ...withWeeks(draft, [...draft.weeks, { key: draft.nextKey, name: '', note: '', rows: [] }]), nextKey: draft.nextKey + 1 };
+/** Longer adds empty weeks at the end; shorter takes the last ones away, with what is in them. */
+export function setWeekCount(draft, n) {
+  const count = Math.min(MAX_PROGRAM_WEEKS, Math.max(1, n));
+  if (count === draft.weeks.length) return draft;
+  if (count < draft.weeks.length) return withWeeks(draft, draft.weeks.slice(0, count));
+  const added = Array.from({ length: count - draft.weeks.length }, (_, i) => ({ key: draft.nextKey + i, name: '', note: '', rows: [] }));
+  return { ...withWeeks(draft, [...draft.weeks, ...added]), nextKey: draft.nextKey + added.length };
 }
 
-// A copy right after it, name, targets and all: new workouts, with nothing done in them.
-export function duplicateWeek(draft, weekKey) {
-  const at = draft.weeks.findIndex((w) => w.key === weekKey);
-  if (at === -1 || !canDuplicate(draft, weekKey)) return draft;
-  const { rows, ...words } = draft.weeks[at];
-  const copy = { ...words, key: draft.nextKey, rows: rows.map((r, i) => ({ ...r, key: draft.nextKey + 1 + i, id: null })) };
-  return { ...withWeeks(draft, insertAt(draft.weeks, at + 1, copy)), nextKey: draft.nextKey + 1 + rows.length };
+// Undoing a shorter length: the weeks it took go back to the end, in place of any empty ones added since.
+export function putBackLength(draft, was) {
+  const lost = was.weeks.filter((w) => !draft.weeks.some((d) => d.key === w.key));
+  const kept = [...draft.weeks];
+  while (kept.length > 1 && kept.length + lost.length > was.weeks.length && kept[kept.length - 1].rows.length === 0) kept.pop();
+  return lost.length === 0 ? draft : withWeeks(draft, [...kept, ...lost].slice(0, MAX_PROGRAM_WEEKS));
 }
 
-export function canDuplicate(draft, weekKey) {
-  const week = draft.weeks.find((w) => w.key === weekKey);
-  return !!week && draft.weeks.length < MAX_PROGRAM_WEEKS && workoutCount(draft) + week.rows.length <= MAX_PROGRAM_WORKOUTS;
+const fits = (draft) => workoutCount(draft) <= MAX_PROGRAM_WORKOUTS;
+
+/**
+ * One week as it is, in place of what other weeks have: new workouts, with nothing done in them, and its name and note
+ * where the other has none of its own. The same draft when a program can't hold them.
+ */
+export function copyWeekInto(draft, weekKey, intoKeys) {
+  const source = draft.weeks.find((w) => w.key === weekKey);
+  if (!source) return draft;
+  let { nextKey } = draft;
+  const weeks = draft.weeks.map((w) => {
+    if (w === source || !intoKeys.includes(w.key)) return w;
+    const rows = copies(source.rows, nextKey);
+    nextKey += rows.length;
+    return { ...w, name: w.name || source.name, note: w.note || source.note, rows };
+  });
+  const next = { ...withWeeks(draft, weeks), nextKey };
+  return fits(next) ? next : draft;
+}
+
+/** One workout again, last in each of these weeks. The same draft when a program can't hold them. */
+export function copyWorkoutInto(draft, key, intoKeys) {
+  const row = rowOf(draft, key);
+  if (!row) return draft;
+  let { nextKey } = draft;
+  const weeks = draft.weeks.map((w) => (intoKeys.includes(w.key) ? { ...w, rows: [...w.rows, ...copies([row], nextKey++)] } : w));
+  const next = { ...withWeeks(draft, weeks), nextKey };
+  return fits(next) ? next : draft;
+}
+
+/** How many weeks can be copied into the ones after them: the first ones, all with routines, when every later one is empty. */
+export function weeksToCopy(draft) {
+  const firstEmpty = draft.weeks.findIndex((w) => w.rows.length === 0);
+  if (firstEmpty < 1 || draft.weeks.slice(firstEmpty).some((w) => w.rows.length > 0)) return 0;
+  return firstEmpty;
+}
+
+/** Those weeks, over and over, to the end. */
+export function copyIntoRest(draft) {
+  const from = weeksToCopy(draft);
+  if (!from) return draft;
+  let next = draft;
+  for (let i = from; i < draft.weeks.length; i += 1) {
+    const copied = copyWeekInto(next, draft.weeks[i % from].key, [draft.weeks[i].key]);
+    if (copied === next) return draft;
+    next = copied;
+  }
+  return next;
 }
 
 export function moveWeek(draft, weekKey, dir) {
@@ -285,6 +392,6 @@ export function swapRow(draft, key, routine) {
 
 // The program with one routine swapped for another everywhere it comes up (the program page's Swap).
 export function swapRequest(program, fromRoutineId, toRoutineId) {
-  const request = programRequest(draftFromProgram(program));
+  const request = programRequest(draftOf(program)); // its length stays as it is, however it was made
   return { ...request, workouts: request.workouts.map((w) => (w.routineId === fromRoutineId ? { id: w.id, week: w.week, routineId: toRoutineId } : w)) };
 }

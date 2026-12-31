@@ -28,11 +28,11 @@ import RefreshIndicator from '../shared/RefreshIndicator';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
 import ExerciseFilterBar from '../shared/ExerciseFilterBar';
 import EmptyState from '../shared/EmptyState';
+import WhereToStart from './WhereToStart';
 import HistoryWindowNotice, { HistoryWindowHeading } from '../shared/HistoryWindowNotice';
 import ChartHelp from '../shared/ChartHelp';
 import Select from '../shared/Select';
 import SortSheet, { SortButton } from '../shared/SortControl';
-import Button from '../shared/Button';
 import ExerciseThumb from '../shared/ExerciseThumb';
 import { IconChevronRight, IconStar } from '../shared/icons';
 import { windowLabel } from '../shared/historyWindowCopy';
@@ -61,7 +61,7 @@ function PRsTabContent({ initialFilter }) {
   const navigate = useNavigate();
   const { activePersonId, prsSort, setPrsSort, prsMeasure, setPrsMeasure } = useAppState();
   const { people, account } = useAuth();
-  const { prs, status, loading, isFetching, updatedAt } = usePrs(activePersonId);
+  const { prs, trained, status, loading, isFetching, updatedAt } = usePrs(activePersonId);
   const { historyWindow } = useHistoryWindow(activePersonId);
   const { tagsByExerciseId } = useExerciseTagMap(activePersonId);
   // Each row's drawing (N17). The catalog is already on the device; an exercise it doesn't hold yet
@@ -206,17 +206,8 @@ function PRsTabContent({ initialFilter }) {
         />
       )}
 
-      {/* Duet loop 5, N21: the drawings, one line, one filled button to the Log. */}
       {!loading && prs.length === 0 && hiddenFromView === 0 && (
-        <EmptyState
-          fan={EMPTY_FAN}
-          title={activePersonName ? `${activePersonName}’s best sets will show up here.` : 'Best sets will show up here.'}
-          action={
-            <Button variant="primary" onClick={() => navigate('/app/log')}>
-              Log a set
-            </Button>
-          }
-        />
+        <WhereToStart name={people.length > 1 ? activePersonName : null} trained={trained} />
       )}
 
       {!loading && prs.length > 0 && filteredPrs.length === 0 && (
@@ -394,6 +385,3 @@ const rowMainStyle = {
 };
 
 const NEW_RECORD_MS = 7 * 24 * 60 * 60 * 1000;
-
-// The empty board's drawings (N21).
-const EMPTY_FAN = ['pull-up', 'barbell-bench-press', 'kettlebell-swing'];

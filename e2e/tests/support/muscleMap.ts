@@ -9,6 +9,6 @@ import { setSwitch } from './appSettings';
 export async function turnOnMuscleHighlighter(page: Page): Promise<void> {
   await page.goto('/app/settings/muscles');
   await setSwitch(page, 'Muscle highlighter', true);
-  await page.getByRole('link', { name: 'Log', exact: true }).click();
+  await page.goto('/app/log');
   await expect(page).toHaveURL(/\/app\/log/);
 }

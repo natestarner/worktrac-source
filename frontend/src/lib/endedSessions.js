@@ -25,7 +25,8 @@ const CREATES_KEY_PREFIX = 'worktrac-ended-creates:';
 // fetched back -- a session stops being "live" on the server the moment its end lands -- so this
 // just has to outlast a burst of end/start cycles made offline and replayed together.
 const MAX_REMEMBERED = 10;
-const MAX_REMEMBERED_CREATES = 50;
+// Sets, not workouts: a timed routine saves every one of its rounds at its finish, sixty of them in a long one.
+const MAX_REMEMBERED_CREATES = 200;
 
 function keyFor(personId) {
   return `${KEY_PREFIX}${personId}`;

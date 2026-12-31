@@ -21,11 +21,12 @@ Full story, measurements and tests: `docs/architecture/frontend-reference.md` (s
 - **A `Button` mid-action is `aria-disabled` + `aria-busy`, never `disabled`**, and its label goes
   transparent, never `visibility: hidden`: otherwise focus drops out of the dialog and Escape dies.
 - **A child never sets `visibility: visible`**: it shows through a hidden ancestor.
-- **A page no tab names has a `PageTitle`** (add it to `showsItsTitle`). Cancel buttons are `quiet`.
+- **A page no tab names has a `PageTitle`** (add it to `showsItsTitle`), or, about the login and not a person, a
+  `PageTopbar` with no names or tabs (`isAccountPage`). Cancel buttons are `quiet`.
 - **A new device opens on `/welcome`; everything else signed out goes to Sign in** (`ProtectedRoute`).
 - **Signed-out screens use `.auth-page`, `<AuthScene />` and `.auth-card`.** The scene is decoration: the form
   never depends on it. Its picture must stay the website's (`design-system.md`, "The signed-out screens").
-- **"← Back" is `BackLink` with `useGoBack()`**, never a bare `navigate(-1)`.
+- **"← Back" is `BackLink` (or `PageTopbar`) with `useGoBack()`**, never a bare `navigate(-1)`.
 - App settings pages are `/app/settings/<id>`; the ids are addresses, so don't rename them.
 - **Interactive things carry `className="pressable"`** and reach 44px (40px in dense rows). Press
   feedback and the focus ring are global.
@@ -98,7 +99,10 @@ resting box only. The lockup SVGs have a cropped `viewBox`: read `docs/brand/REA
 ## Modals
 
 - **Every dialog goes through `Modal.jsx` and never closes on a backdrop tap.** Exits: X, a footer
-  button, Escape. Every modal has a title and a way to close. `onClose` drives X and Escape.
+  button, Escape, the browser's Back. Every modal has a title and a way to close. `onClose` drives X, Escape and Back.
+- **Back closes what is open before it leaves the page** (Nate, 2026-12-30): `useBackCloses`, already in `Modal`. Anything
+  else that opens over a page calls it. Never write a history entry for a sheet yourself; how: `lib/sheetHistory.js`.
+- **The app's router is `HuddleRouter`**, not `BrowserRouter`: a navigation made any other way misses the open sheet's step.
 - `openConfirm`: the title asks the question, the message states only the consequence.
 - The X is named "Close"; no other control in the dialog may contain that word.
 - **The page is locked by CSS** (`body:has([data-scroll-lock])`); never write `overflow` on the body.

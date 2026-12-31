@@ -54,7 +54,7 @@ export function fullHistorySentence(hiddenSessions) {
 }
 
 // Whether a Trends range reaches back past the window -- i.e. whether the range toggle is currently
-// promising more than the charts can show. 4wk and 12wk sit inside a 90-day window and are
+// promising more than the charts can show. 4 weeks sits inside a 90-day window and is
 // therefore complete; "All" is not.
 export function rangeReachesPastWindow(weeks, windowStart, now = Date.now()) {
   const days = windowDays(windowStart, now);

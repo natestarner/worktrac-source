@@ -6,6 +6,7 @@ import { listLogins, inviteLogin, revokeLogin, unlockLogin, setLoginRole } from 
 import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 import { removePerson, updatePerson } from '../../api/people';
+import Whereabouts from '../../test/Whereabouts';
 
 vi.mock('../../api/logins', () => ({
   listLogins: vi.fn(),
@@ -50,11 +51,11 @@ vi.mock('../shared/Modal', () => ({
     </div>
   ),
 }));
-// The add modal has its own tests (AddPersonModal.test.jsx); here only whether it is offered, and
-// with or without the login field.
+// The add modal has its own tests (AddPersonModal.test.jsx); here only whether it is offered.
 vi.mock('../shared/AddPersonModal', () => ({
-  default: ({ offerLogin }) => <div role="dialog" aria-label="Add a person" data-offer-login={String(offerLogin)} />,
+  default: ({ left }) => <div role="dialog" aria-label="Add a person" data-name={left?.name ?? ''} />,
 }));
+vi.mock('../../hooks/useWorkoutRunning', () => ({ useWorkoutRunning: () => false }));
 
 const ROWS = [
   { personId: 1, personName: 'Nate', status: 'ACTIVE', email: 'nate@example.com', isSelf: true, role: 'OWNER' },
@@ -66,10 +67,11 @@ const ROWS = [
 // The roster always comes from `people` (the auth snapshot); the login rows are layered on.
 const peopleFor = (rows) => rows.map((r) => ({ id: r.personId, name: r.personName, isPrimary: r.personId === 1 }));
 
-function renderSection(props = {}, rows = ROWS) {
+function renderSection(props = {}, rows = ROWS, reopen) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: '/app/profile', state: reopen ? { reopen } : null }]}>
       <PeopleSection people={peopleFor(rows)} refreshPeople={vi.fn().mockResolvedValue()} {...props} />
+      <Whereabouts />
     </MemoryRouter>,
   );
 }
@@ -120,18 +122,11 @@ describe('PeopleSection', () => {
     expect(showToast).not.toHaveBeenCalled();
   });
 
-  it('offers to add a person, with a login field when the plan includes logins', async () => {
+  it('offers to add a person', async () => {
     renderSection({ plan: 'PLUS' });
     fireEvent.click(await screen.findByRole('button', { name: 'Add a person' }));
 
-    expect(screen.getByRole('dialog', { name: 'Add a person' })).toHaveAttribute('data-offer-login', 'true');
-  });
-
-  it('offers no login field when adding a person on Free', async () => {
-    renderSection({ plan: 'FREE' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Add a person' }));
-
-    expect(screen.getByRole('dialog', { name: 'Add a person' })).toHaveAttribute('data-offer-login', 'false');
+    expect(screen.getByRole('dialog', { name: 'Add a person' })).toHaveAttribute('data-name', '');
   });
 
   // ── Enable login / Resend ───────────────────────────────────────────────────────────────────
@@ -159,23 +154,46 @@ describe('PeopleSection', () => {
   // `MembershipInviteService.invite` refuses on Free with a 409, so offering Enable-login/Resend is
   // exactly the "control the server will refuse" case member-access.md forbids.
 
-  it('says once, above the list, that logins are part of Plus', async () => {
+  it('says in the introduction that logins come with Plus, with nothing to tap there', async () => {
     renderSection({ plan: 'FREE' });
 
-    await screen.findByText('Signs in as nate@example.com');
-    const links = screen.getAllByRole('link', { name: 'Unlock with Plus' });
-    expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute('href', '/app/billing');
+    expect(await screen.findByText(/With Plus, you can give someone a login/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Plus/ })).not.toBeInTheDocument();
   });
 
-  it('offers Plus instead of Enable login/Resend inside the sheet on Free', async () => {
+  // One look for every Plus control (Nate, 2026-12-30): its own name, a lock, "Unlock with Plus".
+  it.each([['Sam', 'Enable login'], ['Alex', 'Resend invite']])('locks %s’s "%s" on Free', async (name, label) => {
     renderSection({ plan: 'FREE' });
-    const sheet = await openSheet('Sam');
+    const sheet = await openSheet(name);
 
-    expect(within(sheet).getByRole('link', { name: 'Unlock with Plus' })).toHaveAttribute('href', '/app/billing');
     expect(within(sheet).queryByRole('button', { name: /Enable login|Resend/ })).not.toBeInTheDocument();
-    fireEvent.click(within(sheet).getByRole('link', { name: 'Unlock with Plus' }));
+    fireEvent.click(within(sheet).getByRole('link', { name: `${label} Unlock with Plus` }));
     expect(inviteLogin).not.toHaveBeenCalled();
+    const { pathname, state } = JSON.parse(screen.getByTestId('whereabouts').textContent);
+    expect(pathname).toBe('/app/billing');
+    expect(state.feature).toBe('logins');
+    expect(state.from.reopen).toEqual({ sheet: 'person', personId: ROWS.find((r) => r.personName === name).personId });
+  });
+
+  // When Plus ends, everyone's login but the owner's pauses. "Signs in as" was still said about them.
+  it('says a login is paused on Free, offers Plus for it, and can still remove it', async () => {
+    renderSection({ plan: 'FREE' });
+
+    await waitFor(() => expect(within(rowOf('Robin')).getByText('Login paused')).toBeInTheDocument());
+    expect(within(rowOf('Nate')).getByText('Signs in as nate@example.com')).toBeInTheDocument();
+    const sheet = await openSheet('Robin');
+    expect(sheet).toHaveTextContent('Robin’s login is paused, and works again with Plus. Their workouts are all here.');
+    expect(within(sheet).getByRole('link', { name: 'Login Unlock with Plus' })).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Remove login' }));
+    await waitFor(() => expect(revokeLogin).toHaveBeenCalledWith(4));
+  });
+
+  it('opens what was left for Plan & billing again: a person’s sheet, or the add sheet with its name', async () => {
+    const { unmount } = renderSection({}, ROWS, { sheet: 'person', personId: 2 });
+    expect(await screen.findByRole('dialog', { name: 'Sam' })).toBeInTheDocument();
+    unmount();
+    renderSection({}, ROWS, { sheet: 'add-person-profile', name: 'Riley' });
+    expect(await screen.findByRole('dialog', { name: 'Add a person' })).toHaveAttribute('data-name', 'Riley');
   });
 
   // ── The invite modal ────────────────────────────────────────────────────────────────────────

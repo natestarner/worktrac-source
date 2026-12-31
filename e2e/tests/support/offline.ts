@@ -1,3 +1,4 @@
+import { leaveAccountPages } from './accountPages';
 import { Page, Request, expect } from '@playwright/test';
 import { API_ONLY } from './faults';
 import { openAppSetting, setSwitch } from './appSettings';
@@ -87,11 +88,13 @@ export async function pinOfflineViaBanner(page: Page) {
 export async function pinOfflineViaSettings(page: Page) {
   await openAppSetting(page, 'Offline mode');
   await setSwitch(page, 'Offline mode', true);
+  await leaveAccountPages(page);
 }
 
 export async function unpinOfflineViaSettings(page: Page) {
   await openAppSetting(page, 'Offline mode');
   await setSwitch(page, 'Offline mode', false);
+  await leaveAccountPages(page);
 }
 
 export function goBackOnlineButton(page: Page) {

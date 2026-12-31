@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom';
 import Button from '../shared/Button';
 import Card from '../shared/Card';
 import Input from '../shared/Input';
-import PageTitle from '../shared/PageTitle';
 import SegmentedToggle from '../shared/SegmentedToggle';
 import TextArea from '../shared/TextArea';
 import OfflineDisabledWrap from '../shared/OfflineDisabledWrap';
@@ -15,7 +14,7 @@ import { useOutboxCount } from '../../hooks/useOutboxCount';
 import { clearClientError, formatClientError, readClientError } from '../../lib/lastClientError';
 import { clearBootFailure, formatBootFailure, readBootFailure } from '../../lib/bootFailure';
 import { APP_BUILD } from '../../lib/appBuild';
-import BackLink from '../shared/BackLink';
+import PageTopbar from '../shared/PageTopbar';
 import { useGoBack } from '../../hooks/useGoBack';
 
 const CATEGORIES = [
@@ -23,6 +22,13 @@ const CATEGORIES = [
   { label: 'Bug', value: 'BUG' },
   { label: 'Other', value: 'OTHER' },
 ];
+
+// The example in each box fits what the message is about: a suggestion isn't something that happened.
+const EXAMPLES = {
+  SUGGESTION: { subject: 'e.g. Show my best set on the Log screen', message: 'What would you like Huddle to do, and when would you use it?' },
+  BUG: { subject: 'e.g. Rest timer resets when I switch tabs', message: 'What happened, and what did you expect instead?' },
+  OTHER: { subject: 'e.g. A question about my plan', message: 'Tell us what’s on your mind.' },
+};
 
 const SUBJECT_MAX = 150;
 const MESSAGE_MAX = 4000;
@@ -54,6 +60,7 @@ export default function ContactTab() {
   const [report, setReport] = useState(() => (location.state?.report ? { category: 'OTHER', ...location.state.report } : null));
   const draft = report ?? contactDraft;
   const category = draft?.category ?? 'SUGGESTION';
+  const examples = EXAMPLES[category] ?? EXAMPLES.OTHER;
   const subject = draft?.subject ?? '';
   const message = draft?.message ?? '';
 
@@ -128,8 +135,7 @@ export default function ContactTab() {
   if (sent) {
     return (
       <div>
-        <BackLink onClick={goBack}>&larr; Back</BackLink>
-        <PageTitle>Contact us</PageTitle>
+        <PageTopbar onBack={goBack} title="Contact us" />
         <Card>
           <div role="status" style={sentPanelStyle}>
             <div style={{ fontSize: 'var(--text-xl)', fontWeight: 'var(--weight-bold)' }}>Message sent</div>
@@ -147,8 +153,7 @@ export default function ContactTab() {
 
   return (
     <div>
-      <BackLink onClick={goBack}>&larr; Back</BackLink>
-      <PageTitle>Contact us</PageTitle>
+      <PageTopbar onBack={goBack} title="Contact us" />
 
       <Card style={{ marginBottom: 'var(--space-6)' }}>
         <p style={introStyle}>
@@ -174,7 +179,7 @@ export default function ContactTab() {
             id="contact-subject"
             value={subject}
             maxLength={SUBJECT_MAX}
-            placeholder="e.g. Rest timer resets when I switch tabs"
+            placeholder={examples.subject}
             error={subjectError}
             onChange={(e) => {
               patchDraft({ subject: e.target.value });
@@ -192,7 +197,7 @@ export default function ContactTab() {
             value={message}
             rows={7}
             maxLength={MESSAGE_MAX}
-            placeholder="What happened, and what did you expect instead?"
+            placeholder={examples.message}
             error={messageError}
             onChange={(e) => {
               patchDraft({ message: e.target.value });

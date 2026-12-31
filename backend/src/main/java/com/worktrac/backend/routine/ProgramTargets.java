@@ -296,6 +296,35 @@ public class ProgramTargets {
         }
     }
 
+    /**
+     * A program's workouts hold its own copy of a routine now, so what everybody aims for in each of them, and what
+     * the plan asks for, belong to the copy's steps. Before the next save writes them: it drops what names no step.
+     */
+    void moveSteps(Long programId, Map<Long, Long> steps) {
+        for (String table : List.of("program_workout_targets", "program_workout_plan")) {
+            steps.forEach((from, to) -> jdbc.update("UPDATE t SET routine_step_id = :to FROM program_workouts w JOIN " + table
+                    + " t ON t.program_workout_id = w.id WHERE w.program_id = :program AND t.routine_step_id = :from",
+                    Map.of("program", programId, "from", from, "to", to)));
+        }
+    }
+
+    /**
+     * Whoever added this program has copies made from the routines that were in it. They are now copies of the
+     * program's own: nothing has changed for them, and the next change is still offered.
+     */
+    void moveCopies(Long programId, Routine from, Routine to, Map<Long, Long> steps) {
+        String theirs = " FROM programs p JOIN routines r ON r.program_id = p.id";
+        for (Map.Entry<Long, Long> step : steps.entrySet()) {
+            jdbc.update("UPDATE s SET source_step_id = :to" + theirs + " JOIN routine_exercises s ON s.routine_id = r.id"
+                            + " WHERE p.source_program_id = :program AND r.source_routine_id = :routine AND s.source_step_id = :from",
+                    Map.of("program", programId, "routine", from.getId(), "from", step.getKey(), "to", step.getValue()));
+        }
+        jdbc.update("UPDATE r SET source_routine_id = :to, update_dismissed_version = NULL,"
+                        + " source_version = CASE WHEN r.source_version >= :version THEN :now ELSE :now - 1 END" + theirs
+                        + " WHERE p.source_program_id = :program AND r.source_routine_id = :routine AND r.source_version IS NOT NULL",
+                Map.of("program", programId, "routine", from.getId(), "to", to.getId(), "version", from.getVersion(), "now", to.getVersion()));
+    }
+
     private static String stepRows(String table, String step) {
         return " FROM program_workouts w JOIN " + table + " t ON t.program_workout_id = w.id"
                 + " WHERE w.routine_id = :routine AND t.routine_step_id = " + step;

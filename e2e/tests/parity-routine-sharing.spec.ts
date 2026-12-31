@@ -6,10 +6,10 @@ import { chooseFromRoutineMenu, routineCard } from './support/routineCards';
 
 // Sharing a routine by link, and adding one (Duet loop 2).
 //
-// Share, Stop sharing and Add are online-only writes (useGatedMutation: a copy is not idempotent on
+// Share, Stop sharing, Start and Add it for later are online-only writes (useGatedMutation: a copy is not idempotent on
 // replay, and the link must come from the server), so they happen online: Share in setup, Add after
 // reconnecting. What must hold in every mode is the page in between: a shared routine this device
-// has opened once is there to read again, with its Add offered, never a blank page, an "isn't
+// has opened once is there to read again, with its Start offered, never a blank page, an "isn't
 // active" for a link we could not check, or a spinner. And once connected, Add makes exactly one
 // copy, which the page then knows about.
 
@@ -75,18 +75,18 @@ forEachConnectivityMode<{ code: string }>('a shared routine opened once reads th
     await expect(page.getByText(BENCH, { exact: true })).toBeVisible();
     // The cover (Duet loop 4) draws its exercises in every mode: the pictures are app files.
     await expect(page.getByTestId('routine-drawings').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: `Add ${NAME}` })).toBeVisible();
+    await expect(page.getByRole('button', { name: `Start ${NAME}` })).toBeVisible();
     await expect(page.getByText("This link isn't active")).toHaveCount(0);
-    // Add is online-only, and says so in words where the app knows it is offline (useOnlineStatus:
+    // Starting it saves it first, which is online-only, and says so in words where the app knows it is offline (useOnlineStatus:
     // never under lie-fi, where the server may still answer).
     const offline = mode === 'hard-offline' || mode === 'pinned-offline';
-    await expect(page.getByText('Adding a routine needs a connection.', { exact: true })).toHaveCount(offline ? 1 : 0);
+    await expect(page.getByText('Saving a routine needs a connection.', { exact: true })).toHaveCount(offline ? 1 : 0);
   },
 
   // Connected again: Add makes the copy and opens it; a second Add opens the same one; the list holds
   // exactly one; the page now says it is in your routines.
   async afterReconnect(page, { code }) {
-    const add = page.getByRole('button', { name: `Add ${NAME}` });
+    const add = page.getByRole('button', { name: 'Add it for later' });
     await expect(add).toBeEnabled({ timeout: 15000 });
     await add.click();
     await expect(page).toHaveURL(/\/app\/routines\/\d+$/, { timeout: 15000 });

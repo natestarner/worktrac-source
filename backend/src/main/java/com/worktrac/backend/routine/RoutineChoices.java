@@ -79,4 +79,13 @@ public class RoutineChoices {
         }
         write(target, copy, chosen);
     }
+
+    /** Everybody's choices on {@code source}, on the same steps of {@code copy}. */
+    void copyForEveryone(Routine source, Routine copy) {
+        Map<Long, Long> steps = RoutineExercise.stepsByPlace(source, copy);
+        for (RoutineStepChoice from : repository.findForRoutine(source.getId())) {
+            repository.save(new RoutineStepChoice(steps.get(from.getStepId()), from.getPersonId(), from.getExercise()));
+        }
+        repository.flush();
+    }
 }

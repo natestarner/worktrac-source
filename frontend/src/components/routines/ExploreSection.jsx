@@ -13,7 +13,7 @@ import { isCopyOf, routineFromShared } from './sharedRoutine';
 import { sharedRoutinePath } from './routineRoutes';
 
 // Explore (Duet loop 2, A): Huddle's own programs and routines. Since Duet loop 5 (N7) it is the Routines tab's
-// second view, behind its "My routines | Explore" switch, which shows only while the gallery has
+// second view, behind its "Yours | Explore" switch, which shows only while the gallery has
 // anything switched on (GET /api/gallery answers with none), so a household never sees an empty shelf.
 //
 // A small "From Huddle" line (the mark and the creator's name) heads the cards. A card opens the
@@ -27,13 +27,14 @@ import { sharedRoutinePath } from './routineRoutes';
 //
 // Programs come first, on a shelf of their own; each shelf is named only while there are both.
 //
-// `keep` goes with this page's place in the browser's history, so Back from a card comes to Explore again, where it was.
-export default function ExploreSection({ owned = [], ownedPrograms = [], keep }) {
+// `tourAnchor` marks the first row of cards for the guided tour.
+//
+export default function ExploreSection({ owned = [], ownedPrograms = [], tourAnchor }) {
   const { creator, routines, programs = [], arriving } = useGallery();
   const navigate = useNavigate();
   const keepPlace = useKeepPlace();
   const open = (path) => {
-    keepPlace(keep);
+    keepPlace();
     navigate(path);
   };
   // A refresh on Explore, before this device has read back what it held.
@@ -55,7 +56,7 @@ export default function ExploreSection({ owned = [], ownedPrograms = [], keep })
       <h2 className="sr-only">Explore</h2>
       {both && from}
       {programs.length > 0 && (
-        <Shelf noun="programs" count={programs.length} head={both ? <SectionLabel>Programs</SectionLabel> : from}>
+        <Shelf tourAnchor={tourAnchor} noun="programs" count={programs.length} head={both ? <SectionLabel>Programs</SectionLabel> : from}>
           {programs.map((shared) => (
             <ProgramExploreCard
               key={shared.code}
@@ -67,7 +68,7 @@ export default function ExploreSection({ owned = [], ownedPrograms = [], keep })
         </Shelf>
       )}
       {routines.length > 0 && (
-        <Shelf noun="routines" count={routines.length} head={both ? <SectionLabel>Routines</SectionLabel> : from}>
+        <Shelf tourAnchor={programs.length > 0 ? undefined : tourAnchor} noun="routines" count={routines.length} head={both ? <SectionLabel>Routines</SectionLabel> : from}>
           {routines.map((shared) => (
             <RoutineExploreCard
               key={shared.code}
@@ -84,7 +85,7 @@ export default function ExploreSection({ owned = [], ownedPrograms = [], keep })
 
 // One row of cards that scrolls sideways under its head. No scrollbar, and a fade at the right edge while there
 // is more to see, as a routine card's drawings do (RoutineDrawings).
-function Shelf({ head, noun, count, children }) {
+function Shelf({ head, noun, count, tourAnchor, children }) {
   const rowRef = useRef(null);
   const scroll = useSideScroll(rowRef, count);
   return (
@@ -93,7 +94,7 @@ function Shelf({ head, noun, count, children }) {
         {head}
         <ScrollArrows scroll={scroll} noun={noun} />
       </div>
-      <div className={`explore-row-frame${scroll.right ? ' explore-row-frame--fade' : ''}`}>
+      <div className={`explore-row-frame${scroll.right ? ' explore-row-frame--fade' : ''}`} data-tour-anchor={tourAnchor}>
         <div ref={rowRef} className="explore-row">
           {children}
         </div>

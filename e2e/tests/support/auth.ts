@@ -185,7 +185,7 @@ async function signUpThroughScreens(
   // version is the deterministic one, and it encodes the invariant rather than merely working
   // around it.
   if (!keepWelcome) {
-    await page.getByRole('button', { name: 'Not now' }).click();
+    await page.getByRole('button', { name: 'Let’s go' }).click();
     await expect(page.getByRole('dialog', { name: 'Welcome to Huddle' })).toBeHidden();
   }
 }

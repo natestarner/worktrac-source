@@ -737,11 +737,17 @@ function HistoryTabContent({ initialFilter, initialReveal = null, initialBackTo 
   );
 }
 
+// "Today's workout": the sheet says what it is about, not only which day.
+function workoutTitle(iso) {
+  const day = formatDayHeading(toLocalDateStr(iso));
+  return day === 'Today' || day === 'Yesterday' ? `${day}'s workout` : `Workout on ${day}`;
+}
+
 // A workout's own ··· menu. Not greyed out offline: it only opens the builder (useSaveAsRoutine).
 function WorkoutMenu({ session, personId, onClose }) {
   const saveAsRoutine = useSaveAsRoutine(personId);
   return (
-    <Modal title={formatDayHeading(toLocalDateStr(session.startedAt))} onClose={onClose} align="bottom" width={480}>
+    <Modal title={workoutTitle(session.startedAt)} onClose={onClose} align="bottom" width={480}>
       <div className="routine-menu">
         <button
           type="button"

@@ -70,9 +70,15 @@ function localDay(date) {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// When it was last done, in a few words: "Mon" within the week, "Dec 3" this year, "Dec 3, 2025"
+// When it was last done, as it reads after a count: "yesterday", "last Mon", "last Dec 3".
+export function lastWhen(lastDoneAt, now = new Date()) {
+  const days = Math.round((localDay(now) - localDay(new Date(lastDoneAt))) / DAY_MS);
+  return days === 1 ? 'yesterday' : `last ${lastDoneWhen(lastDoneAt, now)}`;
+}
+
+// The day alone, in a few words: "Mon" within the week, "Dec 3" this year, "Dec 3, 2025"
 // before it. Today is said by the caller ("Done today").
-export function lastDoneWhen(lastDoneAt, now = new Date()) {
+function lastDoneWhen(lastDoneAt, now = new Date()) {
   const then = new Date(lastDoneAt);
   const days = Math.round((localDay(now) - localDay(then)) / DAY_MS);
   if (days >= 1 && days <= 6) return localeFormat(then, { weekday: 'short' });
@@ -80,17 +86,18 @@ export function lastDoneWhen(lastDoneAt, now = new Date()) {
   return localeFormat(then, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-// The card's last line: { text, today }. "Not done yet"; "Done today" (shown green); "Done 12 times ·
-// last Mon"; "Done once · last Dec 3, 2025" once it is over a year back. A count with no date (an
+// The card's last line: { text, today }. "Not done yet"; "Done today" (shown green), or "Started today" when it was
+// stopped early (`startedOnly`, routineTrends.js#onlyStartedToday); "Done 12 times ·
+// last Mon"; "Done once · yesterday"; "Done once · last Dec 3, 2025" once it is over a year back. A count with no date (an
 // older server) is just the count.
-export function lastDoneLine(routine, now = new Date()) {
+export function lastDoneLine(routine, now = new Date(), startedOnly = false) {
   const times = Number(routine?.timesDone) || 0;
   if (times <= 0 || !routine?.lastDoneAt) {
     return { text: times > 0 ? timesText(times) : 'Not done yet', today: false };
   }
-  if (localDay(new Date(routine.lastDoneAt)) === localDay(now)) return { text: 'Done today', today: true };
+  if (localDay(new Date(routine.lastDoneAt)) === localDay(now)) return startedOnly ? { text: 'Started today', today: false } : { text: 'Done today', today: true };
   // "last Thu" / "last Dec 3, 2025" never splits at 320px, like the numbers (Duet, round 2).
-  const last = `last ${lastDoneWhen(routine.lastDoneAt, now)}`.replace(/ /g, '\u00a0');
+  const last = lastWhen(routine.lastDoneAt, now).replace(/ /g, '\u00a0');
   return { text: `${keepNumbersWithWords(timesText(times))} · ${last}`, today: false };
 }
 
@@ -147,7 +154,7 @@ export function routineSortLabel(sort) {
   return (ROUTINE_SORTS.find((s) => s.value === sort) ?? ROUTINE_SORTS[0]).label;
 }
 
-const byName = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+export const byName = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
 // `routines` arrives in the person's own order. Recently done puts never-done routines last, in their
 // own order; Name A to Z ignores case and reads numbers as numbers ("Day 2" before "Day 10").
@@ -161,17 +168,19 @@ export function sortRoutines(routines, sort) {
   return list;
 }
 
+// Text as a search compares it: no accents, no capitals.
+export const fold = (s) =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLocaleLowerCase();
+
 // The search (Duet loop 5, N6: it replaced the Family / Timed / From a trainer chips). It matches the
 // name and the words on a card's tags, ignoring case and accents: "timed", "self-paced", the
 // household's word for a family routine ("Family", or "Group" on Pro, passed in) and "family" itself,
 // a trainer's name on a routine they assigned, and its tags, Huddle's suggested type included where the caller
 // has the exercises (`exerciseOf`).
 export function filterRoutines(routines, { query = '', familyWord = 'Family', exerciseOf = () => undefined } = {}) {
-  const fold = (s) =>
-    String(s ?? '')
-      .normalize('NFD')
-      .replace(/\p{M}/gu, '')
-      .toLocaleLowerCase();
   const needle = fold(query.trim());
   if (!needle) return [...(routines ?? [])];
   return (routines ?? []).filter((r) => {

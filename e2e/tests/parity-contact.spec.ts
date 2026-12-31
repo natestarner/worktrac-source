@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { registerHousehold } from './support/auth';
 import { forEachConnectivityMode } from './support/parity';
+import { leaveAccountPages } from './support/accountPages';
 
 // WHAT IS AND ISN'T A PARITY CLAIM HERE.
 //
@@ -39,6 +40,7 @@ forEachConnectivityMode<void>('the contact form is reachable and keeps its draft
   // The action under test IS the navigation -- opening Contact Us from the profile dropdown -- so
   // it belongs in `act` rather than `navigate`.
   act: async (page) => {
+    await leaveAccountPages(page);
     await page.locator('.account-menu').getByRole('button').click();
     await page.getByRole('menuitem', { name: 'Contact us' }).click();
   },

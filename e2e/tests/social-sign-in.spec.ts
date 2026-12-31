@@ -6,6 +6,7 @@ import {
   testProviderConfigured,
   type TestIdentity,
 } from './support/socialSignIn';
+import { leaveAccountPages } from './support/accountPages';
 
 // Sign in with Apple / Google, end to end, with the backend's test identity provider standing in
 // for both (support/socialSignIn.ts). docs/architecture/social-sign-in.md has the rules.
@@ -14,6 +15,7 @@ import {
 // flag (worktrac-deploy). Where it does not, this skips with that reason rather than failing.
 
 async function openProfile(page: Page) {
+  await leaveAccountPages(page);
   await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Profile' }).click();
 }
@@ -25,6 +27,7 @@ async function openDeleteAccount(page: Page) {
 }
 
 async function logout(page: Page) {
+  await leaveAccountPages(page);
   await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
@@ -52,7 +55,7 @@ test.describe('sign in with Apple or Google', () => {
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).toHaveURL(/\/app\/log/);
     // A brand-new household gets the first-run welcome, as a password registration does.
-    await page.getByRole('button', { name: 'Not now' }).click();
+    await page.getByRole('button', { name: 'Let’s go' }).click();
 
     await logout(page);
     await page.getByRole('button', { name: PROVIDER_BUTTON }).click();
@@ -86,6 +89,7 @@ test.describe('sign in with Apple or Google', () => {
     await page.getByRole('button', { name: PROVIDER_BUTTON }).click();
     await expect(page).toHaveURL(/\/app\/log/);
 
+    await leaveAccountPages(page);
     await openProfile(page);
     await page.getByRole('button', { name: 'Disconnect Test provider' }).click();
     await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
@@ -103,7 +107,7 @@ test.describe('sign in with Apple or Google', () => {
     await page.getByRole('button', { name: PROVIDER_BUTTON }).click();
     await page.getByLabel('Your name').fill('Jordan');
     await page.getByRole('button', { name: 'Create account' }).click();
-    await page.getByRole('button', { name: 'Not now' }).click();
+    await page.getByRole('button', { name: 'Let’s go' }).click();
 
     await openProfile(page);
     await expect(page.getByText('No password yet')).toBeVisible();
@@ -122,7 +126,7 @@ test.describe('sign in with Apple or Google', () => {
     await page.getByRole('button', { name: PROVIDER_BUTTON }).click();
     await page.getByLabel('Your name').fill('Avery');
     await page.getByRole('button', { name: 'Create account' }).click();
-    await page.getByRole('button', { name: 'Not now' }).click();
+    await page.getByRole('button', { name: 'Let’s go' }).click();
 
     await openProfile(page);
     await openDeleteAccount(page);
@@ -290,7 +294,7 @@ test.describe('sign in with Apple or Google', () => {
     await page.getByLabel('Your name').fill('Avery');
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).toHaveURL(/\/app\/log/);
-    await page.getByRole('button', { name: 'Not now' }).click();
+    await page.getByRole('button', { name: 'Let’s go' }).click();
     await logout(page);
 
     // The caption is under the button the person used, and the button keeps its name.

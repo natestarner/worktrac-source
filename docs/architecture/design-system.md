@@ -29,7 +29,7 @@ every string was bold, so the eye had no path through a screen.
 | Tokens | `frontend/src/index.css` `:root` | Every value the UI draws with |
 | Interaction states | `index.css`, `.pressable` + `:focus-visible` | Hover, press, focus, reduced motion |
 | Component classes | `index.css` component layer | `.btn-*`, `.card`, `.input`, `.select-*`, `.seg`, `.chip`, `.icon-btn` |
-| React primitives | `components/shared/` | `Button`, `Card`, `Input`, `PasswordInput` (every password field: the show / hide eye), `Select` (a few short choices), `ExerciseSelect` (one of a person's own exercises: pictures and a search), `IconButton`, `SectionLabel`, `EmptyState`, `BackLink` |
+| React primitives | `components/shared/` | `Button`, `Card`, `Input`, `PasswordInput` (every password field: the show / hide eye), `Select` (a few short choices), `IconButton`, `SectionLabel`, `EmptyState`, `BackLink` |
 | Icons | `components/shared/icons.jsx` | Vendored Lucide paths |
 
 ## The brand mark
@@ -206,9 +206,10 @@ was ~35px and the Trends switchers ~28px before this.
 
 ## Page titles
 
-A page the bottom tabs don't name says its own name at the top: `PageTitle` (App settings and the pages
-inside it, Profile, Plan & billing, Clients, a client's check-ins, Contact us; 2.5, Nate's yes). A tab's own
-page has none, because the lit tab says it. Where one is drawn, `screenTitle.js#showsItsTitle` tells the
+A page the bottom tabs don't name says its own name at the top (2.5, Nate's yes). About people, under a back link:
+`PageTitle` (Clients, a client's check-ins, Body weight, Family). About the login, in the page's own bar beside Back,
+with no names and no tabs: `PageTopbar` (Profile, App settings and the pages inside it, Plan & billing, Help, Contact
+us; 2.6, Nate). A tab's own page has none, because the lit tab says it. Where one is drawn, `screenTitle.js#showsItsTitle` tells the
 shell to leave out its hidden `h1`, so a page never has two.
 
 ## The signed-out screens
@@ -238,6 +239,11 @@ The welcome, sign in, sign up, the code and password screens, invites and the ho
 - **The phone's CSS is the website's** (`.device--iphone` in `marketing/styles.css`). Change the two together.
 - **The form is 400px wide beside the scene** because Google's own button can't be wider, so Sign in, Apple
   and Google line up. In a short window (760px and under) the logo shrinks, so the form fits 1366 x 650.
+- **On a phone, sign-in fits without scrolling, Apple and Google included** (Nate, 2026-12-30), at 402 x 653, which is
+  what Brave leaves of an iPhone with its bars showing. Two things hold it: `.auth-page` is as tall as what is on the
+  screen (`100dvh`; `100vh` is the screen with the bars gone, so even a short page scrolled over an empty band), and
+  the phone's logo and gaps are small. An iPhone SE in Safari still scrolls a little.
+- **Each of them opens at its top**, however far down the last was: `AuthScene` asks for it (`openAtTop`).
 - **A photo or a short video could take the phone's place**: replace `PhonePicture` in `AuthScene.jsx` alone.
   Nate would like one, but good pictures of people training together are hard to find. Stock ones were
   turned down on 2026-12-26.
@@ -364,12 +370,28 @@ dismissal rework — the header row.
 **It does not close on a backdrop tap, and that is the deliberate part.** The app is used
 one-handed on an iPad mid-set. A stray thumb on the scrim discarded a half-built routine or an
 unsaved note, with no confirmation, no undo, and no way to tell it had happened until you looked
-back at the list. The three remaining exits are all deliberate acts: the header X, a footer
-button, and Escape.
+back at the list. The remaining exits are all deliberate acts: the header X, a footer
+button, Escape, and the browser's Back.
 
 Escape survives the removal on purpose. `Modal` installs a focus trap, so without it a keyboard
 user has no exit at all — and unlike a mis-tap on a scrim, pressing Escape is never accidental.
 It is also moot on the iPad, which is where the mis-taps happened.
+
+**The browser's Back closes what is open before it leaves the page** (Nate, 2026-12-30, on best practice: people see an
+overlay as a page of its own, so they expect Back to close it). It does what the X does, typed text included.
+`hooks/useBackCloses.js` asks for it: `Modal` does, and so do `useDialogFocus` (Day 1, the Plus card), `PRCelebration`,
+the tour and the account menu. `lib/sheetHistory.js` does it, under the router (`HuddleRouter`):
+
+- While anything is open there is one extra history entry on top of the page's, a "step". Back pops it, and the top sheet
+  closes. If something is still open (a sheet on a sheet, one that asks first), the step is put back.
+- React Router never hears about steps, and neither does any screen. A navigation from inside a sheet takes the step's
+  place; `navigate(-1)` counts from the page; the step has the page's own `idx`, so `useGoBack` reads it right.
+- A replace from inside a sheet (`useKeepPlace`) can't reach the page's own entry, which is under the step. It is kept
+  (in sessionStorage once the page is left) and written when that entry is landed on.
+- Closing a sheet with the X pops the step, which the browser answers a moment later. A navigation made in between waits.
+- Rejected: catching Back and going forward again, with no step. It can't work on the first page of a tab, where Back
+  leaves Huddle, and Safari's swipe would show the wrong page.
+- Known and left: after a sheet is closed with the X, the browser's Forward is lit, and does nothing.
 
 The header is `position: sticky` with negative margins cancelling the panel's own padding. The
 panel is capped at `min(80dvh, 100%)` (`.modal-panel`) -- never taller than the part of the screen the keyboard

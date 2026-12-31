@@ -3,6 +3,7 @@ import { addMemberLogin, loginAs, registerHousehold } from './support/auth';
 import { anyChangesWaiting, outboxCountText, waitForOutboxDrain } from './support/offline';
 import { failNetwork } from './support/faults';
 import { dismissPrCelebration, pickExercise, tapLogSet } from './support/exercises';
+import { leaveAccountPages } from './support/accountPages';
 
 // The write endpoint, blocked on its own rather than by taking the whole browser offline.
 //
@@ -24,6 +25,7 @@ async function addPerson(page: Page, name: string) {
 }
 
 async function logout(page: Page) {
+  await leaveAccountPages(page);
   await page.locator('.account-menu').getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);

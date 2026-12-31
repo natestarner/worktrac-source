@@ -370,8 +370,9 @@ struct PadView: View {
         .padding(.bottom, Fit.bottom - 4)
         .ignoresSafeArea(edges: .bottom)
         .navigationBarTitleDisplayMode(.inline)
-        // Moved on from the iPhone: the number was for the exercise before.
-        .onChange(of: phone.workout.spot(person.id)) { nav.back() }
+        // Moved on from the iPhone: the number was for the exercise before. Not when it is for a set of a line of
+        // the workout's list, which isn't the exercise they are on.
+        .onChange(of: phone.workout.spot(person.id)) { if nav.line == nil { nav.back() } }
     }
 
     private var unit: String {

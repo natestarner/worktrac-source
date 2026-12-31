@@ -4,7 +4,8 @@ import { useKeepPlace } from '../../hooks/useListScroll';
 import { useSideScroll } from '../../hooks/useSideScroll';
 import { exercisesText, keepNumbersWithWords } from '../../utils/routineCard';
 import { setsLabel } from '../../utils/timedSteps';
-import ExploreCard, { drawnFirst, RoutineExploreCard, WaitingCards } from '../routines/ExploreCard';
+import { sharedProgramPath } from '../programs/programRoutes';
+import ExploreCard, { drawnFirst, ProgramExploreCard, RoutineExploreCard, WaitingCards } from '../routines/ExploreCard';
 import TypeLine from '../routines/TypeLine';
 import { doItAgainPath, workoutWhen } from '../routines/lastWorkout';
 import { NEW_ROUTINE_PATH, sharedRoutinePath } from '../routines/routineRoutes';
@@ -17,16 +18,19 @@ import { IconClose } from '../shared/icons';
 // the shelf"): Explore's ready-made workouts, led by their own last workout from the day after it, and the way to
 // make one of their own. Gone for good once they have a routine, or close it (LogTab). `shelf` is useReadyMade's.
 export default function ReadyMadeShelf({ shelf, personId, onDismiss }) {
-  const { again, readyMade, pending } = shelf;
+  const { again, readyMade, program, pending } = shelf;
   const navigate = useNavigate();
   const keepPlace = useKeepPlace();
   const rowRef = useRef(null);
-  const scroll = useSideScroll(rowRef, readyMade.length + (again ? 1 : 0), `log-shelf:${personId}`);
+  const scroll = useSideScroll(rowRef, readyMade.length + (again ? 1 : 0) + (program ? 1 : 0), `log-shelf:${personId}`);
   const open = (path) => {
     keepPlace();
     navigate(path, { state: { from: 'log' } });
   };
-  const title = !again ? 'Try a ready-made workout' : readyMade.length > 0 ? 'Do it again, or try another' : 'Do it again';
+  const card = (shared) => (
+    <RoutineExploreCard key={shared.code} {...routineFromShared(shared)} onOpen={() => open(sharedRoutinePath(shared.code))} />
+  );
+  const title = !again ? 'Try a ready-made workout' : readyMade.length > 0 || program ? 'Do it again, or try another' : 'Do it again';
 
   return (
     <section className="log-shelf" aria-labelledby="log-shelf-title">
@@ -51,9 +55,9 @@ export default function ReadyMadeShelf({ shelf, personId, onDismiss }) {
               onOpen={() => open(doItAgainPath(again.session.id))}
             />
           )}
-          {readyMade.map((shared) => (
-            <RoutineExploreCard key={shared.code} {...routineFromShared(shared)} onOpen={() => open(sharedRoutinePath(shared.code))} />
-          ))}
+          {readyMade.slice(0, 1).map(card)}
+          {program && <ProgramExploreCard key={program.code} opened={program.opened} onOpen={() => open(sharedProgramPath(program.code))} />}
+          {readyMade.slice(1).map(card)}
           {pending && <WaitingCards />}
         </div>
       </div>

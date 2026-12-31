@@ -102,6 +102,21 @@ describe('what Siri is given', () => {
     expect(setVoiceRoutines.mock.lastCall[0].map((r) => r.name)).toEqual(['Upper Push']);
   });
 
+  // Nate, 2026-12-30: "Ok fix them". One routine for a name, the program's, so it counts there.
+  it("has their program's next workout first, in place of the routine it was made from", () => {
+    const workouts = [{ id: 11, week: 1, routineId: 60, name: 'Upper Pull' }, { id: 12, week: 1, routineId: 61, name: 'Legs' }];
+    const program = { id: 3, name: 'Strong Start', timesAround: 1, workouts, mine: { startedAt: '2026-12-20T10:00:00Z', entries: [] } };
+    const own = [{ ...PULL, id: 60, programId: 3, listedRoutineId: PULL.id }, { ...PUSH, id: 61, name: 'Legs', programId: 3 }];
+    const names = () => setVoiceRoutines.mock.lastCall[0].map((r) => [r.id, r.name]);
+    queryClient.setQueryData(queryKeys.programs(7), [program]);
+    hold(7, [PUSH, PULL, ...own]);
+    render(tree());
+    expect(names()).toEqual([[60, 'Upper Pull'], [5, 'Upper Push']]);
+    const done = { key: 'a', kind: 'DONE', lap: 1, week: 1, workoutId: 11, happenedAt: '2026-12-21T10:00:00Z' };
+    act(() => queryClient.setQueryData(queryKeys.programs(7), [{ ...program, mine: { ...program.mine, entries: [done] } }]));
+    expect(names()).toEqual([[61, 'Legs'], [5, 'Upper Push'], [6, 'Upper Pull']]);
+  });
+
   it('keeps what it has while the list has not loaded, but not across a person switch', () => {
     const { rerender } = render(tree());
     expect(setVoiceRoutines).not.toHaveBeenCalled();

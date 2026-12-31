@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { startProgram } from '../../api/programs';
 import { addSharedProgram } from '../../api/shared';
 import { useAppState } from '../../context/AppStateContext';
@@ -127,7 +127,23 @@ describe('SharedProgramPage', () => {
     expect(where()).toBe(`/app/shared/program/${CODE}`);
   });
 
+  // Nate, 2026-12-30: under the exercise's name alone, nobody could tell what the list was.
+  it('says a step\'s alternatives are alternatives, and when one can be chosen', () => {
+    const push = routine('Push', 'Superman');
+    push.exercises[0].alternatives = [{ exerciseName: 'Bird Dog', trackingType: 'strength', imageKey: null, note: 'Easier on the back' }];
+    useSharedProgram.mockReturnValue(read({ program: { ...STRONG, routines: [push, STRONG.routines[1]] } }));
+    renderAt(`/app/shared/program/${CODE}?workout=0`);
+    expect(screen.getByText('1 exercise has alternatives. Choose yours once the program is saved.')).toBeInTheDocument();
+    press(/or Bird Dog/);
+    const sheet = within(screen.getByRole('dialog', { name: 'Alternatives to Superman' }));
+    expect(sheet.getByText('Add the program, then choose the one you do.')).toBeInTheDocument();
+    expect(sheet.getAllByRole('listitem')).toHaveLength(1);
+    expect(sheet.getByText('Bird Dog')).toBeInTheDocument();
+  });
+
   it('opens every workout to look at, and comes back to the week it was on', () => {
+    onTestFinished(() => window.history.replaceState(null, ''));
+    window.history.replaceState({ idx: 1 }, ''); // came from Explore: ← goes back
     renderAt(`/app/shared/program/${CODE}`);
     press(/^Week 2/);
     press(/Legs/);
@@ -136,6 +152,8 @@ describe('SharedProgramPage', () => {
     expect(screen.queryByRole('button', { name: 'Start this program' })).not.toBeInTheDocument();
     press('← Strong at Home');
     expect(screen.getByRole('button', { name: /Legs/ })).toBeInTheDocument();
+    press('← Week 1');
+    expect(screen.getByRole('button', { name: /Push/ })).toBeInTheDocument();
   });
 
   it('adds a copy, starts it and opens it', async () => {

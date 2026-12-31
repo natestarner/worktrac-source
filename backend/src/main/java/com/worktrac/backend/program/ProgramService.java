@@ -20,6 +20,7 @@ import com.worktrac.backend.routine.ProgramStepTarget;
 import com.worktrac.backend.routine.ProgramTargets;
 import com.worktrac.backend.routine.Routine;
 import com.worktrac.backend.routine.RoutineExercise;
+import com.worktrac.backend.routine.RoutineRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -51,8 +52,9 @@ import java.util.stream.Collectors;
  *
  * <h2>A routine in a program is still a routine</h2>
  *
- * Steps, targets, the timed player, runs and reports are the routine's own. A program only names it, and
- * {@link ProgramRoutines} is the one way from here to routines.
+ * Steps, targets, the timed player, runs and reports are the routine's own. The program has its own copy of each, so
+ * changing one inside a program changes that program alone (Nate, 2026-12-30), and {@link ProgramRoutines} is the one
+ * way from here to routines.
  */
 @Service
 public class ProgramService {
@@ -173,9 +175,12 @@ public class ProgramService {
         quotaService.requireProgramCapacity(access.accountId(), person.getId(),
                 programRepository.countByPerson_Id(person.getId()));
         Program program = new Program(person, request.name().trim(), access.userId(), clock.instant());
-        List<ProgramWorkout> rows = write(access, person, program, request);
+        // Its routines live in it, so it has to be there first.
         programRepository.saveAndFlush(program);
-        writeTargets(person, program, request, rows, Set.of());
+        ProgramRoutines.Taken taken = takeIn(access, person, program, request);
+        List<ProgramWorkout> rows = write(program, request, taken);
+        programRepository.flush();
+        writeTargets(person, program, request, taken, rows, Set.of());
         return single(access, person, program);
     }
 
@@ -238,15 +243,18 @@ public class ProgramService {
         Person person = personService.requireWritablePerson(personId, access);
         Program program = requireVisible(access, person, programId);
         requireMayChange(access, program, "Only whoever manages this family program can change it.");
-        String before = contentOf(program);
         Set<Long> workoutsBefore = workoutIds(program);
-        List<ProgramWorkout> rows = write(access, person, program, request);
-        boolean contentChanged = !before.equals(contentOf(program));
+        ProgramRoutines.Taken taken = takeIn(access, person, program, request);
+        // The same routine by another id is no change.
+        nameOwn(program, taken);
+        String before = contentOf(program);
+        List<ProgramWorkout> rows = write(program, request, taken);
+        boolean contentChanged = taken.edited() || !before.equals(contentOf(program));
         if (contentChanged) {
             program.markContentChanged();
         }
         saveChanged(access, program, workoutsBefore);
-        if (writeTargets(person, program, request, rows, workoutsBefore) && !contentChanged) {
+        if (writeTargets(person, program, request, taken, rows, workoutsBefore) && !contentChanged) {
             program.markPlanChanged();
         }
         return single(access, person, program);
@@ -300,24 +308,45 @@ public class ProgramService {
         programRepository.deleteProgram(program.getId());
     }
 
+    private ProgramRoutines.Taken takeIn(AccountAccess access, Person person, Program program, ProgramRequest request) {
+        Map<Long, Routine> asked = programRoutines.requireUsable(access, person, program.getId(),
+                request.workouts().stream().map(ProgramRequest.Workout::routineId).collect(Collectors.toSet()));
+        Map<Long, RoutineRequest> edits = new HashMap<>();
+        if (request.routines() != null) {
+            request.routines().forEach(routine -> edits.putIfAbsent(routine.routineId(), routine.changes()));
+        }
+        Map<Long, Routine> copied = new HashMap<>();
+        for (ProgramRequest.Workout row : request.workouts()) {
+            program.getWorkouts().stream().filter(workout -> workout.getId().equals(row.id())).map(ProgramWorkout::getRoutine)
+                    .filter(routine -> routine.isProgramsCopy() && routine.getSourceRoutineId().equals(row.routineId()))
+                    .forEach(routine -> copied.put(row.routineId(), routine));
+        }
+        return programRoutines.takeIn(access, person, program.getPerson(), program.getId(), program.isFamily(), asked.values(),
+                copied, edits, routinesOf(program).stream().map(Routine::getId).collect(Collectors.toSet()));
+    }
+
+    // A program from before it had its own copies names routines on the Routines list: from here on, its copies.
+    private static void nameOwn(Program program, ProgramRoutines.Taken taken) {
+        program.getWorkouts().stream().filter(workout -> taken.of(workout.getRoutine().getId()) != null)
+                .forEach(workout -> workout.setRoutine(taken.of(workout.getRoutine().getId())));
+    }
+
     // The rows keep their workouts by id, whatever week or place they move to, so what people did stays
     // with them (RoutineService#keepSteps does the same for a routine's steps).
     //
     // Answers each of the request's rows as the workout it is now, in the request's order.
-    private List<ProgramWorkout> write(AccountAccess access, Person person, Program program, ProgramRequest request) {
+    private List<ProgramWorkout> write(Program program, ProgramRequest request, ProgramRoutines.Taken taken) {
         program.setName(request.name().trim());
         program.setNote(request.note());
         program.setTimesAround(request.timesAround());
 
-        Map<Long, Routine> routines = programRoutines.requireUsable(access, person, program.getId(),
-                request.workouts().stream().map(ProgramRequest.Workout::routineId).collect(Collectors.toSet()));
         Map<Long, ProgramWorkout> unclaimed = program.getWorkouts().stream()
                 .collect(Collectors.toMap(ProgramWorkout::getId, workout -> workout));
         List<ProgramWorkout> added = new ArrayList<>();
         List<ProgramWorkout> rows = new ArrayList<>();
         int place = 0;
         for (ProgramRequest.Workout row : request.workouts()) {
-            Routine routine = routines.get(row.routineId());
+            Routine routine = taken.of(row.routineId());
             ProgramWorkout workout = row.id() == null ? null : unclaimed.remove(row.id());
             if (workout == null) {
                 workout = new ProgramWorkout(program, routine, null);
@@ -341,14 +370,16 @@ public class ProgramService {
     // This person's own numbers for each workout that says any (V223), once the workouts have their ids. What they
     // aim for is the plan's (V227) wherever they are the one planning, by RoutineService#update's rules. Whether the
     // plan changed.
-    private boolean writeTargets(Person person, Program program, ProgramRequest request, List<ProgramWorkout> rows,
-                                 Set<Long> workoutsBefore) {
+    private boolean writeTargets(Person person, Program program, ProgramRequest request, ProgramRoutines.Taken taken,
+                                 List<ProgramWorkout> rows, Set<Long> workoutsBefore) {
         Map<Long, Map<Long, PlanTarget>> before = programTargets.setsAndReps(person.getId(), program.getId());
         Map<Long, List<ProgramStepTarget>> sent = new HashMap<>();
         Map<Long, Set<Long>> steps = new HashMap<>();
         for (int i = 0; i < rows.size(); i++) {
-            List<ProgramStepTarget> targets = request.workouts().get(i).targets();
-            if (targets != null) {
+            ProgramRequest.Workout row = request.workouts().get(i);
+            if (row.targets() != null) {
+                List<ProgramStepTarget> targets = row.targets().stream()
+                        .map(target -> target.at(taken.step(row.routineId(), target.stepId()))).toList();
                 sent.put(rows.get(i).getId(), targets);
                 steps.put(rows.get(i).getId(), targets.isEmpty() ? Set.of() : rows.get(i).getRoutine().getExercises().stream()
                         .map(RoutineExercise::getId).collect(Collectors.toSet()));
@@ -368,7 +399,7 @@ public class ProgramService {
             if (!isNew && !(workout.getSourceWorkoutId() == null ? plans : plansCopied)) {
                 continue;
             }
-            Map<Long, PlanTarget> copied = isNew ? copied(request.workouts().get(i).plan()) : held.getOrDefault(id, Map.of());
+            Map<Long, PlanTarget> copied = isNew ? copied(request.workouts().get(i), taken) : held.getOrDefault(id, Map.of());
             Map<Long, PlanTarget> planned = new LinkedHashMap<>();
             for (RoutineExercise step : workout.getRoutine().getExercises()) {
                 PlanTarget plan = PlanTarget.after(copied.get(step.getId()), before.getOrDefault(id, Map.of()).get(step.getId()),
@@ -384,11 +415,11 @@ public class ProgramService {
     }
 
     // A workout that is a copy of another in the same program brings the plan's numbers with it.
-    private static Map<Long, PlanTarget> copied(List<ProgramTargets.PlanStep> sent) {
+    private static Map<Long, PlanTarget> copied(ProgramRequest.Workout row, ProgramRoutines.Taken taken) {
         Map<Long, PlanTarget> plan = new HashMap<>();
-        for (ProgramTargets.PlanStep step : sent == null ? List.<ProgramTargets.PlanStep>of() : sent) {
+        for (ProgramTargets.PlanStep step : row.plan() == null ? List.<ProgramTargets.PlanStep>of() : row.plan()) {
             if (step.plan() != null) {
-                plan.putIfAbsent(step.stepId(), step.plan());
+                plan.putIfAbsent(taken.step(row.routineId(), step.stepId()), step.plan());
             }
         }
         return plan;
@@ -429,7 +460,7 @@ public class ProgramService {
                 : new LinkedHashSet<>(request.personIds()).stream()
                         .map(id -> personService.requireWritablePerson(id, access)).toList();
         if (!program.isFamily() && starting.stream().anyMatch(p -> !p.getId().equals(program.getPerson().getId()))) {
-            shareWithFamily(access, program);
+            shareWithFamily(access, person, program);
         }
         Instant now = clock.instant();
         for (Person each : starting) {
@@ -450,11 +481,15 @@ public class ProgramService {
         return single(access, person, program);
     }
 
-    private void shareWithFamily(AccountAccess access, Program program) {
+    private void shareWithFamily(AccountAccess access, Person person, Program program) {
         if (!access.membersSeeEveryone()) {
             throw new ConflictException("People here can't see each other's training, so a program can't be shared between them.");
         }
         requireMayChange(access, program, "Only whoever manages this program can share it with the family.");
+        // Its own copies, never what is on somebody's Routines list: that would put them on everybody's.
+        Set<Routine> routines = routinesOf(program);
+        nameOwn(program, programRoutines.takeIn(access, person, program.getPerson(), program.getId(), false, routines,
+                Map.of(), Map.of(), routines.stream().map(Routine::getId).collect(Collectors.toSet())));
         programRoutines.shareWithFamily(access, routinesOf(program));
         program.shareWithFamily(programRoutines.primaryPersonOf(program.getPerson()));
         programRepository.saveAndFlush(program);
@@ -545,8 +580,8 @@ public class ProgramService {
         }
     }
 
-    // Before release, only households switched on from the admin portal. Making and starting are what it
-    // gates; a program already there keeps working whatever the household now has.
+    // Released, so every household passes; un-releasing it (EarlyAccessFeature) is the kill switch. Making one and adding
+    // a shared one are what it gates; a program already there keeps working whatever the household now has.
     private void requireAllowed(AccountAccess access) {
         Account account = accountRepository.findById(access.accountId())
                 .orElseThrow(() -> new NotFoundException("We couldn't find that household."));

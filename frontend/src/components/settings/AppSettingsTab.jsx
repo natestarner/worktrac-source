@@ -40,7 +40,7 @@ import HealthSection, { healthValue, useHealthAccess } from './HealthSection';
 import { useVoiceStartAppName } from '../../hooks/useVoiceStartAppName';
 import { useHealthSaving } from '../../hooks/useHealthSaving';
 import { useTrainerMessages } from '../../hooks/useTrainerMessages';
-import PlusUpsell from '../shared/PlusUpsell';
+import PlusLock from '../shared/PlusLock';
 import LegalLinks, { FamilySafetyLink } from '../shared/LegalLinks';
 import RestAlertLog from './RestAlertLog';
 import SpokenSwitch from '../timed/SpokenSwitch';
@@ -50,14 +50,20 @@ import { APP_BUILD } from '../../lib/appBuild';
 import { invalidateAfterImport } from '../../lib/queryClient';
 import Card from '../shared/Card';
 import { planIncludes } from '../../utils/planFeatures';
-import BackLink from '../shared/BackLink';
-import PageTitle from '../shared/PageTitle';
+import PageTopbar from '../shared/PageTopbar';
 import { useGoBack } from '../../hooks/useGoBack';
 
 // Every setting here is household-wide -- nothing is scoped to whichever person happens to be
 // active. Units and the shared tag vocabulary are account-level; the rest timer is a per-person
 // preference but shown for EVERY person at once so the whole household is configured from one
 // screen (not one toggle that depends on who's selected).
+// Who a per-person switch is on for, in words: "3 of 3 on" read as a count of something.
+function onFor(count, people) {
+  if (!count) return 'Off';
+  if (people === 1) return 'On';
+  return count === people ? 'On for everyone' : `On for ${count} of ${people}`;
+}
+
 export default function AppSettingsTab() {
   const goBack = useGoBack();
   const { section: sectionId } = useParams();
@@ -463,8 +469,8 @@ export default function AppSettingsTab() {
             </SwitchRow>
           )}
           <div style={explainStyle}>
-            Shades the muscles each exercise works on a drawing of the human body, front and back: in
-            About this exercise, in exercise previews and on Trends. It&rsquo;s off by default so each{' '}
+            Shades the muscles each exercise works on a drawing of the human body, front and back: when
+            you tap its muscles on Log, in exercise previews and on Trends. It&rsquo;s off by default so each{' '}
             {vocab.account} can decide whether to show anatomy drawings, which some people prefer to
             leave out. The muscle names are listed either way.
           </div>
@@ -499,7 +505,7 @@ export default function AppSettingsTab() {
     {
       id: 'rest',
       title: 'Rest timer',
-      value: writablePeople.length === 1 ? (restOn ? 'On' : 'Off') : `${restOn} of ${writablePeople.length} on`,
+      value: onFor(restOn, writablePeople.length),
       body: (
         <Card size="dense">
           <div style={{ ...explainStyle, marginBottom: 16 }}>
@@ -553,7 +559,7 @@ export default function AppSettingsTab() {
     },
     {
       id: 'steppers',
-      title: 'Steppers',
+      title: 'Plus and minus buttons',
       value:
         writablePeople.length === 1
           ? `${Number(writablePeople[0].weightIncrement ?? DEFAULT_WEIGHT_INCREMENT)} ${unit} · ${Number(writablePeople[0].durationIncrementSeconds ?? DEFAULT_DURATION_INCREMENT_SECONDS)}s`
@@ -613,12 +619,12 @@ export default function AppSettingsTab() {
     !trainersCall && {
       id: 'suggestions',
       title: 'Suggested weights',
-      value: writablePeople.length === 1 ? (suggestOn ? 'On' : 'Off') : `${suggestOn} of ${writablePeople.length} on`,
+      value: onFor(suggestOn, writablePeople.length),
       body: (
         <Card size="dense">
           <div style={{ ...explainStyle, marginBottom: 16 }}>
             When you hit every set of a target in your last workout, Log offers one step more, using your
-            weight step from Steppers. For light weights it offers one more rep. It never changes a number
+            weight step from Plus and minus buttons. For light weights it offers one more rep. It never changes a number
             until you tap it, and never suggests going down.
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -642,7 +648,7 @@ export default function AppSettingsTab() {
     bodyWeightPeople.length > 0 && {
       id: 'body-weight',
       title: 'Body weight',
-      value: bodyWeightPeople.length === 1 ? (bodyWeightCount ? 'On' : 'Off') : `${bodyWeightCount} of ${bodyWeightPeople.length} on`,
+      value: onFor(bodyWeightCount, bodyWeightPeople.length),
       body: (
         <Card size="dense">
           <div style={{ ...explainStyle, marginBottom: 16 }}>
@@ -824,7 +830,7 @@ export default function AppSettingsTab() {
               </Button>
             </OfflineDisabledWrap>
           ) : (
-            <PlusUpsell plan={plan}>Importing past workouts is part of Plus.</PlusUpsell>
+            <PlusLock label="Import data" feature="import" />
           )}
 
           {imports.length > 0 && (
@@ -867,14 +873,12 @@ export default function AppSettingsTab() {
       {open ? (
         // A setting's own page: back to the list, its name, then its control and explanation.
         <>
-          <BackLink onClick={goBack}>&larr; App settings</BackLink>
-          <PageTitle as="h2">{open.title}</PageTitle>
+          <PageTopbar onBack={goBack} title={open.title} as="h2" />
           {open.body}
         </>
       ) : (
         <>
-          <BackLink onClick={goBack}>&larr; Back</BackLink>
-          <PageTitle>App settings</PageTitle>
+          <PageTopbar onBack={goBack} title="App settings" />
           {/* An unknown address (a link to a page this login doesn't get, like Data for a member)
               lands here, on the list, rather than on a blank page. */}
           <nav aria-label="App settings" className="settings-list">

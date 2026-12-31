@@ -28,13 +28,18 @@ final class ProgramChanges {
 
         /** The person does something else here, and keeps doing it. */
         boolean swappedByThem() {
-            return row != null && row.getRoutine().getProgramId() == null;
+            return row != null && isTheirs(row.getRoutine());
         }
 
         boolean replaced() {
             return row != null && !swappedByThem()
                     && !Objects.equals(row.getRoutine().getSourceRoutineId(), source.getRoutine().getId());
         }
+    }
+
+    /** Not one that came with the program: from their Routines list, or the program's own copy of one from there. */
+    static boolean isTheirs(Routine routine) {
+        return routine.getProgramId() == null || routine.getSourceVersion() == null;
     }
 
     private final Program copy;
@@ -60,7 +65,7 @@ final class ProgramChanges {
         }
         return new ProgramChanges(copy, source,
                 source.getWorkouts().stream().map(theirs -> new Slot(theirs, bySource.get(theirs.getId()))).toList(),
-                living.stream().filter(routine -> routine.getSourceRoutineId() != null)
+                living.stream().filter(routine -> !isTheirs(routine))
                         .collect(Collectors.toMap(Routine::getSourceRoutineId, Function.identity(), (a, b) -> a)));
     }
 

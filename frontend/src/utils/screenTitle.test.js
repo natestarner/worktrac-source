@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screenTitleFor, showsItsTitle } from './screenTitle';
+import { isAccountPage, screenTitleFor, showsItsTitle } from './screenTitle';
 
 describe('screenTitleFor', () => {
   it('names each tab', () => {
@@ -45,6 +45,16 @@ describe('screenTitleFor', () => {
     expect(showsItsTitle('/app/billing/')).toBe(true);
     expect(showsItsTitle('/app/settings/units')).toBe(false);
     expect(showsItsTitle('/app/log')).toBe(false);
+  });
+
+  // Nate, 2026-12-30: Profile and the like are full pages without the names; a page about people keeps them.
+  it('knows the account pages, their own pages included, from the ones about people', () => {
+    for (const page of ['/app/profile', '/app/settings', '/app/settings/units', '/app/billing', '/app/help', '/app/contact']) {
+      expect(isAccountPage(page)).toBe(true);
+    }
+    for (const page of ['/app/log', '/app/family', '/app/body-weight', '/app/check-ins', '/app/roster', '/app/helpful', undefined]) {
+      expect(isAccountPage(page)).toBe(false);
+    }
   });
 
   it('resolves a nested route to its section', () => {

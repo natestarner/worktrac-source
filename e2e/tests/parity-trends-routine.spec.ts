@@ -59,7 +59,7 @@ forEachConnectivityMode<void>('a routine’s progress reads the same in any mode
     await doRoutine(page, 135);
     await page.getByRole('region', { name: /^Routine: / }).getByRole('button', { name: /routine$/ }).last().click();
     await page.getByRole('dialog').getByRole('button', { name: 'End workout' }).click();
-    await page.getByRole('dialog', { name: 'Workout done' }).getByRole('button', { name: 'Just me' }).click();
+    await page.getByRole('dialog', { name: 'Workout done' }).getByRole('button', { name: 'Done', exact: true }).click();
     await openTrends(page);
     await expect(routinesCard(page)).toContainText('Once');
     await page.waitForLoadState('networkidle');

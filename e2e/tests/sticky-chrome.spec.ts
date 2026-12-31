@@ -1,5 +1,6 @@
 import { test, expect, Page, Locator } from '@playwright/test';
 import { registerHousehold } from './support/auth';
+import { pickExercise } from './support/exercises';
 
 // What survives a scroll at the top of the screen, and what doesn't.
 //
@@ -24,14 +25,10 @@ const tabs = (page: Page) => page.locator('.tabs-nav-bar');
 // A newly-registered person's Log tab is a nearly-empty picker -- roughly half a screen, with
 // nothing to scroll, which would make every assertion below pass vacuously. It used to be filled
 // with search results, until search moved into a full-screen layer (#626) and stopped lengthening
-// the page. The Help handbook is long on any screen and sits under the same chrome. Its height
-// keeps settling after the first paint, so wait for it to hold still before scrolling.
+// the page. Then it was the Help handbook, until that became a full page with no chrome over it. So the
+// page is simply made long. It keeps settling after the first paint, so wait for it to hold still.
 async function openLongTab(page: Page) {
-  if (!/\/app\/help/.test(page.url())) {
-    await page.locator('.account-menu').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'Help' }).click();
-    await expect(page).toHaveURL(/\/app\/help/);
-  }
+  await page.locator('#main-content').evaluate((main) => { main.style.minHeight = '2400px'; });
   await expect
     .poll(() =>
       page.evaluate(async () => {
@@ -184,9 +181,8 @@ test.describe('Phone chrome', () => {
 
   test('the tabs go while a field is being typed in, and nothing moves', async ({ page, request }) => {
     await registerHousehold(page, request, 'Alex');
-    await page.locator('.account-menu').getByRole('button').click();
-    await page.getByRole('menuitem', { name: 'Contact us' }).click();
-    const field = page.locator('#main-content textarea').first();
+    await pickExercise(page, 'Barbell Bench Press');
+    const field = page.locator('#main-content input').first();
     await expect(field).toBeVisible();
     const before = (await field.boundingBox())!.y;
 
@@ -269,4 +265,31 @@ test.describe('Tab bar: every tab fits at every width', () => {
       .evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(navOverflow, `the tab bar needs ${navOverflow}px of horizontal scroll under a wider font`).toBeLessThanOrEqual(1);
   });
+});
+
+// Nate, 2026-12-30: with the names over it, Profile read as the picked person's. The pages about the login are full
+// pages, like the routine builder's, so their own bar has to stay: it is the only way out.
+test.describe('an account page', () => {
+  for (const [size, viewport] of [['a phone', { width: 390, height: 664 }], ['a tablet', { width: 834, height: 900 }]] as const) {
+    test(`has no names and no tabs, and keeps Back in reach, on ${size}`, async ({ page, request }) => {
+      await page.setViewportSize(viewport);
+      await registerHousehold(page, request, 'Alex');
+      await page.getByRole('link', { name: 'Routines', exact: true }).click();
+      for (const name of ['Profile', 'App settings', 'Help', 'Contact us']) {
+        await page.locator('.account-menu').getByRole('button').click();
+        await page.getByRole('menuitem', { name }).click();
+        const back = page.getByRole('button', { name: '← Back' });
+        await expect(back).toBeVisible();
+        await expect(personBar(page)).toBeHidden();
+        await expect(tabs(page)).toBeHidden();
+        if (name === 'Help') {
+          await scrollToBottom(page);
+          expect(await topOf(page.locator('.page-topbar'))).toBeCloseTo(0, 0);
+        }
+        await back.click();
+        await expect(page).toHaveURL(/\/app\/routines/);
+        await expect(personBar(page)).toBeVisible();
+      }
+    });
+  }
 });

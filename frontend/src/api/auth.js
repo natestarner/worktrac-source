@@ -15,8 +15,8 @@ export function register({ accountName, email, password, personName }) {
 
 // Only this call actually creates the account and returns the login token/user/account/person
 // shape that register() used to return directly.
-export function confirmEmail({ email, code, signUpKey }) {
-  return apiClient.post('/api/auth/confirm-email', { email, code, signUpKey }, { timeoutMs: AUTH_TIMEOUT_MS });
+export function confirmEmail({ email, code, signUpKey, color }) {
+  return apiClient.post('/api/auth/confirm-email', { email, code, signUpKey, color }, { timeoutMs: AUTH_TIMEOUT_MS });
 }
 
 export function resendCode({ email }) {

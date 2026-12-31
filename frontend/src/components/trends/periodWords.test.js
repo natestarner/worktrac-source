@@ -15,7 +15,7 @@ const bench = (weight = 100) => ({ 1: [lift(weight, 10)] });
 describe('the period in words', () => {
   it('names All by the first workout, and Free’s by its window', () => {
     expect(rangeOptions(null).map((o) => o.label)).toEqual(['4 weeks', '12 weeks', 'All']);
-    expect(rangeOptions(freeFloor).map((o) => o.label)).toEqual(['4 weeks', '12 weeks', '90 days']);
+    expect(rangeOptions(freeFloor).map((o) => o.label)).toEqual(['4 weeks', '90 days']);
     expect(periodWords(period({ 1: bench() }), null)).toBe('last 4 weeks');
     expect(periodWords(period({ 1: bench(), 60: bench() }, ALL_WEEKS), null)).toBe('since Oct 2026');
     expect(periodWords(period({ 1: bench() }, ALL_WEEKS), freeFloor)).toBe('last 90 days');

@@ -37,15 +37,11 @@ const tabPanel = (page: Page) => page.locator('.tab-panel');
 
 // A newly-registered person's Log tab is a nearly-empty picker with nothing to scroll.
 // A tab far longer than the screen. It was the Log picker with a search typed, until search moved
-// into a full-screen layer (#626) and stopped lengthening the page; the Help handbook is long on
-// any screen.
+// into a full-screen layer (#626) and stopped lengthening the page, then the Help handbook, until that
+// became a full page with no bar over it. So the page on screen is simply made long.
 async function openLongTab(page: Page) {
-  await page.locator('.account-menu').getByRole('button').click();
-  await page.getByRole('menuitem', { name: 'Help' }).click();
-  await expect(page).toHaveURL(/\/app\/help/);
-  // Its sections fold (Duet loop 5, N18): open the longest one so the page is long on any screen.
-  await page.getByRole('button', { name: 'Routines', exact: true }).click();
-  // The handbook keeps laying out after its first paint, so wait until its height holds still:
+  await page.locator('#main-content').evaluate((main) => { main.style.minHeight = '2400px'; });
+  // It keeps laying out after its first paint, so wait until its height holds still:
   // measuring the bottom of a page that is still growing measures nothing.
   await expect
     .poll(() =>
