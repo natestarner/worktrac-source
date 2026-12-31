@@ -91,6 +91,9 @@ function plannedIn({ plan, targets }) {
   return planned.length > 0 ? { planned } : {};
 }
 
+// Whether the program, as it is now, still is what this draft was made from (routineDraft.js#changedSinceOpened).
+export const changedSinceOpened = (draft, program) => draftFromProgram(program).base !== draft.base;
+
 // Kept on the device, so it can come from an older or a newer build.
 export function isUsableProgramDraft(draft) {
   return (

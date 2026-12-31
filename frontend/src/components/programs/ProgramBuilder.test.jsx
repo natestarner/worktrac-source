@@ -15,7 +15,8 @@ vi.mock('../../api/routines', async (original) => ({ ...(await original()), list
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ account: { id: 1, earlyAccess: ['programs'] }, people: [{ id: 7, name: 'Nora' }] }) }));
 const showToast = vi.fn();
-vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast, openConfirm: vi.fn() }) }));
+const mockOpenConfirm = vi.fn();
+vi.mock('../../context/UIContext', () => ({ useUI: () => ({ showToast, openConfirm: mockOpenConfirm }) }));
 vi.mock('../../hooks/useExercises', () => ({ useExercises: () => ({ exercises: [] }) }));
 
 const routine = (id, name) => ({ id, name, exercises: [{ id: id * 10, exerciseId: 1, exerciseName: 'Row' }], programId: null });
@@ -312,4 +313,16 @@ it('offers what the program has first, then the person’s own, each routine onc
   fireEvent.click(button(/^Legs/));
   fireEvent.click(button('Add 1'));
   await waitFor(() => expect(held.weeks[1].rows.map((r) => r.routineId)).toEqual([2, 1]));
+});
+
+it('asks before saving over what another device changed meanwhile', async () => {
+  updateProgram.mockResolvedValue(PROGRAM);
+  open('/app/routines/program/3/edit');
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Program name' }), { target: { value: 'Mine' } });
+  listPrograms.mockResolvedValue([{ ...PROGRAM, name: 'Theirs' }]);
+  fireEvent.click(button('Save'));
+  await waitFor(() => expect(mockOpenConfirm).toHaveBeenCalledWith('This program changed since you opened it.', expect.any(Function), expect.objectContaining({ title: 'Save yours anyway?' })));
+  expect(updateProgram).not.toHaveBeenCalled();
+  await act(async () => mockOpenConfirm.mock.calls[0][1]());
+  expect(updateProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ name: 'Mine' }));
 });

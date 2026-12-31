@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { createProgram, updateProgram } from '../../api/programs';
+import { createProgram, listPrograms, updateProgram } from '../../api/programs';
 import { useAppState } from '../../context/AppStateContext';
 import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
@@ -35,6 +35,7 @@ import {
   MAX_PROGRAM_WORKOUTS,
   addWorkouts,
   asWeeks,
+  changedSinceOpened,
   changedRoutines,
   copyIntoRest,
   copyWeekInto,
@@ -130,8 +131,21 @@ export default function ProgramBuilder() {
   const shortenedRef = useRef(null); // { draft, at }: before the first of several weeks went one after another
   const [opened, setOpened] = useState(cameBack?.opened ?? null); // weeks shown in full, by key; null is the first alone
 
+  const sentRef = useRef(false); // RoutineBuilder.jsx's: a save whose answer was lost isn't somebody else's change
   const save = run(
-    async (request) => {
+    async (request, { anyway = sentRef.current } = {}) => {
+      if (programId != null && !anyway) {
+        const now = (await listPrograms(activePersonId)).find((p) => p.id === programId);
+        if (now && changedSinceOpened(draft, now)) {
+          openConfirm('This program changed since you opened it.', () => save(request, { anyway: true }), {
+            title: 'Save yours anyway?',
+            confirmLabel: 'Save mine',
+            destructive: false,
+          });
+          return;
+        }
+      }
+      sentRef.current = true;
       const saved = programId == null ? await createProgram(activePersonId, request) : await updateProgram(activePersonId, programId, request);
       leavingRef.current = true;
       clearProgramDraft();
@@ -266,7 +280,7 @@ export default function ProgramBuilder() {
           if (!leaveOutEmpty && filledWeeks(draft) < draft.weeks.length) return 'empty';
           // Changes to one of its routines that were left with Cancel aren't in the program.
           if (routineDraft?.forProgram && isDraftDirty(routineDraft) && isWaitingFor(draft, routineDraft.routineId)) {
-            openConfirm('They aren’t in the program until you tap Done on them.', () => save(request), {
+            openConfirm('They aren’t in the program until you tap Done on them.', () => void save(request), { // not waited for: it can ask a question of its own
               title: `Save without your changes to ${routineDraft.name.trim() || 'a routine'}?`,
               confirmLabel: 'Save program',
               destructive: false,

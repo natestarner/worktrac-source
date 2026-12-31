@@ -102,6 +102,7 @@ import {
   appendExercises,
   aimedRow,
   checkedExerciseId,
+  changedSinceOpened,
   chooseRowExercise,
   clearRowTarget,
   copyRestSummary,
@@ -131,6 +132,7 @@ import {
   withSavedExercises,
 } from './routineDraft';
 import { canShareWithFamily } from '../../utils/familyRoutines';
+import { fetchRoutines } from '../../lib/routineList';
 import { suggestedType } from '../../utils/workoutType';
 import { ROUTINES_PATH, addExercisesPath, builderPath, builderRouteFromPath, builderState } from './routineRoutes';
 
@@ -190,7 +192,7 @@ export default function RoutineBuilder() {
   const { activePersonId, routineDraft, setRoutineDraft, updateRoutineDraft, clearRoutineDraft, programDraft, updateProgramDraft } = useAppState();
   const { account, people } = useAuth();
   const { selfPersonId } = useAccountAccess();
-  const { showToast } = useUI();
+  const { showToast, openConfirm } = useUI();
   const { routines: listed, everyRoutine: routines, loading: routinesLoading, refetch: refetchRoutines } = useRoutines(activePersonId);
   const { exercises: catalog, loading: catalogLoading, unavailable: catalogUnavailable, refetch: refetchCatalog } = useExercises();
   const { exercises: personExercises, refetch: refetchPersonExercises } = usePersonExercises(activePersonId);
@@ -296,9 +298,24 @@ export default function RoutineBuilder() {
     window.scrollTo(0, 0);
   }
 
+  // Sent once already: the routine may hold that save, its answer lost, and isn't somebody else's change then.
+  const sentRef = useRef(false);
+
   const save = run(
-    async (request) => {
+    async (request, { anyway = sentRef.current } = {}) => {
       const isNew = draft.routineId == null;
+      if (!isNew && !anyway) {
+        const now = (await fetchRoutines(queryClient, activePersonId)).find((r) => r.id === draft.routineId);
+        if (now && changedSinceOpened(draft, now)) {
+          openConfirm('This routine changed since you opened it.', () => save(request, { anyway: true }), {
+            title: 'Save yours anyway?',
+            confirmLabel: 'Save mine',
+            destructive: false,
+          });
+          return;
+        }
+      }
+      sentRef.current = true;
       const saved = isNew ? await createRoutine(activePersonId, request) : await updateRoutine(activePersonId, draft.routineId, request);
       if (isNew) {
         // Made for a week of a program: it joins that week.
