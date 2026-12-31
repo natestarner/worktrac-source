@@ -61,10 +61,14 @@ describe('HouseholdPlates', () => {
 
   it('keeps their change plates when they go back to a full gym set, and can take the last one off', async () => {
     auth.current.account = { defaultUnit: 'kg', plates: { kg: { 20: 3, 0.5: 1 } } };
+    // The account answers with what was saved, as it does in the app, before the next tap.
+    auth.current.refreshPeople.mockImplementation(async () => {
+      auth.current.account = { defaultUnit: 'kg', plates: { kg: lastSaved()[1] } };
+    });
     render(<HouseholdPlates />);
     press('Full gym set');
-    await waitFor(() => expect(lastSaved()).toEqual(['kg', { 0.5: 1 }]));
-    press('Full gym set');
+    await waitFor(() => expect(auth.current.refreshPeople).toHaveBeenCalled());
+    expect(lastSaved()).toEqual(['kg', { 0.5: 1 }]);
     press(/^Small plates.*1 size/);
     press('One pair fewer of 0.5 kg');
     await waitFor(() => expect(lastSaved()).toEqual(['kg', null]));
