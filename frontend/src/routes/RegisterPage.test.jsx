@@ -304,7 +304,7 @@ describe('RegisterPage validation', () => {
   });
 });
 
-// The confirm screen's "Use a different email" returns here with what was typed, so fixing an
+// The confirm screen's "Change email" returns here with what was typed, so fixing an
 // address is a one-letter edit. The password is never carried, and is the one field left blank.
 describe('RegisterPage — coming back from the confirm screen', () => {
   beforeEach(() => {

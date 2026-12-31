@@ -15,7 +15,7 @@ async function apiUrl(page: Page) {
 
 test.describe('a mistyped email at sign-up', () => {
   // The confirm screen offered only Confirm and Resend, both acting on the wrong address, and the
-  // App Store app has no browser Back button. "Use a different email" goes back with the form
+  // App Store app has no browser Back button. "Change email" goes back with the form
   // filled in (never the password), and the corrected address signs up normally.
   test('can be fixed from the confirm screen without retyping the form', async ({ page, request }) => {
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -28,9 +28,9 @@ test.describe('a mistyped email at sign-up', () => {
     await page.getByPlaceholder('At least 8 characters').fill('password123');
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).toHaveURL(/\/confirm-email/);
-    await expect(page.getByText(/Check your spam or junk folder/)).toBeVisible();
+    await expect(page.getByText('No email? Look in spam or junk.')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Use a different email' }).click();
+    await page.getByRole('button', { name: 'Change email' }).click();
     await expect(page).toHaveURL(/\/register$/);
     await expect(page.getByPlaceholder('e.g. Alex')).toHaveValue('Jordan');
     await expect(page.getByPlaceholder('you@example.com')).toHaveValue(wrong);

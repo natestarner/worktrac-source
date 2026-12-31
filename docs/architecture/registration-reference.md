@@ -535,9 +535,9 @@ word "household", which a client then reads back verbatim in their own invite em
 (`MembershipInviteIssuedEvent.accountNoun` only fixes the *noun* sentence; the account's own NAME is this field).
 `RegisterPage.jsx`'s placeholder promises that same default, so the two move together.
 
-## A mistyped address has a way back ("Use a different email")
+## A mistyped address has a way back ("Change email")
 
-`ConfirmEmailPage` offers it under Resend: back to `/register` (with `?plan=` kept) carrying the
+`ConfirmEmailPage` offers it on the letter, under the address: back to `/register` (with `?plan=` kept) carrying the
 name, a trainer's account name and email in router state, never the password. Nothing is undone on the
 server: no account exists until a code is confirmed, and the pending sign-up for the wrong
 address expires on its own. Before it, the confirm screen had no exit, and the App Store app has
