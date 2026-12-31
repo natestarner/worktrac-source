@@ -57,6 +57,8 @@ export function createSheetHistory(window = globalThis.window) {
   let reportAs = null;
   let stepScroll = 0; // where the page was when the step was made, which the browser puts back on the way to it
 
+  // The browser takes no go() from a page it is still loading: HuddleRouter checks again once it has.
+  const loaded = () => window.document.readyState === 'complete';
   const onStep = () => browser.state?.step != null;
 
   function moved() {
@@ -77,7 +79,7 @@ export function createSheetHistory(window = globalThis.window) {
         stepScroll = window.scrollY;
         browser.pushState({ ...browser.state, step: { over: browser.state?.key ?? null } }, '');
         moved();
-      } else if (!closes && onStep() && !asked) {
+      } else if (!closes && onStep() && !asked && loaded()) {
         asked = true;
         leaving = { waiting: [], scroll: window.scrollY, timer: setTimeout(left, LANDS_WITHIN_MS) };
         browser.go(-1);
@@ -193,6 +195,8 @@ export function createSheetHistory(window = globalThis.window) {
   });
 
   const go = whenSettled((delta) => {
+    // Cancel tapped again because nothing had moved yet: the same Back, not one more.
+    if (going && delta < 0) return;
     // The sheet it was asked from may close before the browser has moved: the step is on its way out already.
     clearTimeout(going);
     going = setTimeout(() => {

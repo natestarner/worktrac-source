@@ -34,6 +34,7 @@ function Page({ name }) {
       <p data-testid="how">{how}</p>
       <p data-testid="kept">{location.state?.kept ?? 'nothing'}</p>
       {button('Next page', () => navigate('/next'))}
+      {button('Cancel', () => navigate(-1))}
       {button('Open', () => setSheet('Menu'))}
       {button('Open one that asks', () => setSheet('Asks'))}
       {button('Open one that is busy', () => setSheet('Busy'))}
@@ -216,6 +217,15 @@ describe('a browser slow to answer', () => {
     expect(shown()).toBe('page');
   });
 
+  it('goes back one page for a Cancel tapped twice', async () => {
+    act(() => history.push('/next'));
+    await settle();
+    await press('Cancel');
+    await press('Cancel');
+    await answered();
+    expect(shown()).toBe('page');
+  });
+
   it('keeps a sheet opened in the meantime', async () => {
     await press('Open');
     await press('Close');
@@ -251,6 +261,20 @@ describe('what a page keeps in its entry', () => {
     expect(page()).toBe('/page');
     expect(screen.getByTestId('kept')).toHaveTextContent('the place');
   });
+});
+
+it('asks for nothing while the page still loads, and puts it right after', async () => {
+  const state = vi.spyOn(document, 'readyState', 'get').mockReturnValue('interactive');
+  const go = vi.spyOn(window.history, 'go');
+  await press('Open');
+  await press('Close');
+  expect(go).not.toHaveBeenCalled();
+  state.mockReturnValue('complete');
+  history.check(); // HuddleRouter, on load
+  await settle();
+  expect(window.history.state.step).toBeUndefined();
+  expect(shown()).toBe('page');
+  vi.restoreAllMocks();
 });
 
 it('puts a page loaded again with a sheet open right', async () => {
