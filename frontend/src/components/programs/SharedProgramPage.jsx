@@ -181,7 +181,7 @@ function SignedInBar({ code, program, report, leaveFor }) {
         <div className="routine-page-bar shared-routine-bar">
           <p className="shared-routine-bar-hint">{yours ? 'This is your program.' : 'In your programs.'}</p>
           <div className="shared-routine-bar-buttons">
-            <Button variant="primary" onClick={() => navigate(programPath(have.id))} style={{ flex: 1 }}>
+            <Button variant="primary" onClick={() => navigate(programPath(have.id), { state: { from: 'shared' } })} style={{ flex: 1 }}>
               Open
             </Button>
             {have.updateAvailable === true && (
@@ -222,6 +222,8 @@ function useAddProgram(code, leaveFor) {
   const queryClient = useQueryClient();
   const { people } = useAuth();
   const { activePersonId, selectPerson, setLastTab } = useAppState();
+  // The copy's page takes this one's place, so its Back goes where this one's would.
+  const from = useLocation().state?.from === 'log' ? 'log' : 'routines';
   const { showToast } = useUI();
   const { pending, run } = useGatedMutation({ showServerMessage: true });
   const [kind, setKind] = useState(null);
@@ -273,7 +275,7 @@ function useAddProgram(code, leaveFor) {
         leaveFor(path);
         return;
       }
-      leaveFor(path);
+      leaveFor(path, { from });
     },
     { offlineMessage: START_OFFLINE, errorMessage: "Couldn't add that program. Try again." },
   );

@@ -316,8 +316,13 @@ and the colour/shadow transitions on top. The split follows what each rule needs
 The general form: **a replacement for a browser default must have the same reach as the default it
 replaced.** An opt-in replacement for a global removal will always drift, and this one did.
 
-Two things are easy to get wrong:
+Three things are easy to get wrong:
 
+- **A button stretched over its row or card by `::after` must not scale.** A transform makes the button itself what
+  `::after` is measured from, so the press shrinks the tap area to the name, and the finger lifts off outside it: no
+  click, except on the name (Nate, 2026-12-31; the cards on the Routines tab had it since 2.5). Add such a button to
+  the rule in `index.css` that says `transform: none`. `click()` in a test lands on the name and never sees it:
+  `program-page-taps.spec.ts` presses beside it.
 - **Guard `:hover` with `@media (hover: hover)`.** Without it iOS applies `:hover` on tap and leaves
   the control lit until you touch something else.
 - **`prefers-reduced-motion` reduces animations to one instantaneous frame rather than removing

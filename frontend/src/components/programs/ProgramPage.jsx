@@ -10,6 +10,7 @@ import { useKeepPlace, useRestoreListScroll } from '../../hooks/useListScroll';
 import { useProgramReminders } from '../../hooks/useProgramReminders';
 import { usePrograms } from '../../hooks/usePrograms';
 import { setReminder } from '../../lib/programReminders';
+import { keepRoutinesView } from '../../lib/routinesView';
 import { useRoutines } from '../../hooks/useRoutines';
 import { runSlot } from '../../lib/programEntries';
 import { accountVocab, capitalize } from '../../utils/accountVocab';
@@ -52,16 +53,22 @@ import { useProgramActions } from './useProgramActions';
 // A program's own page: where this person is in it, this week's workouts, and every week one tap away.
 // Everything is worked out from the lists this device already holds (utils/programPlan.js), so it reads and
 // works the same with no signal; only starting, stopping and choosing days need one (useProgramActions.js).
-const BACK_TO = { log: '← Log', routine: '← Routine', trends: '← Trends', history: '← History' };
+const BACK_TO = { log: '← Log', routines: '← Routines', routine: '← Routine', trends: '← Trends', history: '← History', shared: '← Back' };
 const BACK_PATH = { log: '/app/log', trends: '/app/trends', history: '/app/history' };
 
 export default function ProgramPage() {
   const { programId } = useParams();
   const { state } = useLocation();
   const navigate = useNavigate();
-  const backTo = BACK_TO[state?.from] ?? '← Routines';
-  const goBack = useGoBack(BACK_PATH[state?.from] ?? ROUTINES_PATH);
   const { activePersonId } = useAppState();
+  // Its own list, unless it was opened from somewhere else. The app opened again on this page has nothing to go back
+  // to, and the Routines tab would open on its routines: so it is told which list was meant.
+  const backTo = BACK_TO[state?.from] ?? '← Programs';
+  const back = useGoBack(BACK_PATH[state?.from] ?? ROUTINES_PATH);
+  const goBack = () => {
+    if (!BACK_TO[state?.from]) keepRoutinesView(activePersonId, 'programs');
+    back();
+  };
   const { programs, loading, unavailable, isFetching, updatedAt } = usePrograms(activePersonId);
   const program = programs.find((p) => String(p.id) === programId) ?? null;
 
@@ -245,7 +252,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
               slot={slot}
               routine={routineOf(slot)}
               exerciseById={exerciseById}
-              isNext={doing && slot === plan.next}
+              isNext={program.mine ? doing && slot === plan.next : null}
               justDone={slot === justDone}
               text={slot.state ? slotStateText(slot, week) : doing && slot === plan.next ? ['Next', day && dayAhead(day)].filter(Boolean).join(' · ') : null}
               onOpen={() => (slot.state === DONE || (doing && canWrite) ? setOpen(slot) : see(slot))}

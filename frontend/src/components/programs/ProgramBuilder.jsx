@@ -128,7 +128,7 @@ export default function ProgramBuilder() {
       showToast('Program saved');
       if (!onScreenRef.current) return;
       keepRoutinesView(activePersonId, 'programs'); // so Back from it finds it in its list
-      if (programId == null) navigate(programPath(saved.id), { replace: true, state: { from: 'routines' } });
+      if (programId == null) navigate(programPath(saved.id), { replace: true, state: { from: 'programs' } });
       else goBack();
     },
     { offlineMessage: 'Saving a program needs a connection.', errorMessage: "Couldn't save that program.", showServerMessage: true },

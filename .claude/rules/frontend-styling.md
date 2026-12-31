@@ -29,7 +29,8 @@ Full story, measurements and tests: `docs/architecture/frontend-reference.md` (s
 - **"← Back" is `BackLink` (or `PageTopbar`) with `useGoBack()`**, never a bare `navigate(-1)`.
 - App settings pages are `/app/settings/<id>`; the ids are addresses, so don't rename them.
 - **Interactive things carry `className="pressable"`** and reach 44px (40px in dense rows). Press
-  feedback and the focus ring are global.
+  feedback and the focus ring are global. A name stretched over its card by `::after` joins the `transform: none` rule
+  in `index.css`, or only the name can be tapped.
 - Vertical gaps follow the rhythm table in `design-system.md`. Shared components have no outer margin.
 - **Accents:** `--color-accent-text` for text, `--color-accent-strong` for small filled buttons,
   `--color-accent` only for fills behind large bold text, borders, icons and focus ring (it fails AA

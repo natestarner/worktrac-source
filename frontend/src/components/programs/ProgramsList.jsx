@@ -22,7 +22,7 @@ import { programPicture } from './sharedProgram';
 // `newButton` is the tab's own +; `onStart` is null for somebody who may only look.
 export default function ProgramsList({ programs, active, everyRoutine, exerciseById, unavailable, narrow, newButton, playing, onStart, onOpenPlayer }) {
   const { programSort, setProgramSort } = useAppState();
-  const open = useOpenProgram('routines');
+  const open = useOpenProgram('programs');
   const [query, setQuery] = useState('');
   const [sortOpen, setSortOpen] = useState(false);
 

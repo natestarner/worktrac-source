@@ -810,6 +810,18 @@ button:not(.pressable):active:not(:disabled) {
   transition: transform var(--dur-fast) var(--ease-out);
 }
 
+/* A name stretched over its card or row by ::after never moves: a transform makes the button itself what ::after is
+   measured from, so the press shrank the whole card's tap area to the name, and a tap beside it did nothing (Nate,
+   2026-12-31). The card or row dims instead (a muscle's row is .pressable itself). */
+button:is(.routine-card-open, .program-row-open, .muscle-map-name):active:not(:disabled) {
+  transform: none;
+}
+
+.routine-card:has(.routine-card-open:active),
+.program-row:has(.program-row-open:active) {
+  opacity: 0.7;
+}
+
 /* Inline text link to an external page (currently just Terms/Privacy on huddle.fitness --
    components/shared/LegalLinks.jsx). Same shape as .help-back/.help-contents-link: no underline
    at rest, hover-only per the touch-device guard above, so a tap doesn't leave it stuck underlined. */
