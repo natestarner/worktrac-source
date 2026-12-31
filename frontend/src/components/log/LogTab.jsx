@@ -136,7 +136,7 @@ export default function LogTab() {
   // through this hook, so Back is the browser's own (useExerciseScreen.js).
   const { exerciseId: selectedExerciseId, openExercise, switchExercise, closeExercise, leaveDeletedExercise } =
     useExerciseScreen();
-  const { session: liveSession, refetch: refetchLiveSession } = useLiveSession(activePersonId);
+  const { session: liveSession, refetch: refetchLiveSession } = useLiveSession(activePersonId, { openExercise: selectedExerciseId });
   const activeSessionId = editingSession?.id || liveSession?.id || null;
   // A provisional offline liveSession ({ id: null }, seeded in ExerciseDetail.jsx while genuinely
   // offline) has no server id to key history on, but it IS an active session -- the summary list

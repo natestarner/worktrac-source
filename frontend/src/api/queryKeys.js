@@ -8,6 +8,12 @@
 // fetched once, not per person. Everything else is scoped by personId (and, where relevant, by
 // the session/exercise it belongs to) so switching people reads a different entry and Person
 // A's data can never render under Person B.
+// The keys below whose second part is a person's id: what this device keeps of that person.
+export const PERSON_KEYS = new Set([
+  'live-session', 'person-exercises', 'history', 'history-window', 'routines', 'programs', 'routine-update', 'program-update',
+  'routine-report', 'check-ins', 'body-weights', 'exercise-summary', 'custom-fields',
+]);
+
 export const queryKeys = {
   // Account-shared (no personId).
   exercises: () => ['exercises'],

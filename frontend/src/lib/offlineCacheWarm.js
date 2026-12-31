@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { queryKeys } from '../api/queryKeys';
+import { PERSON_KEYS, queryKeys } from '../api/queryKeys';
 import { listExercises, listPersonExercises } from '../api/exercises';
 import { listTags } from '../api/tags';
 import { listPrograms } from '../api/programs';
@@ -136,12 +136,30 @@ export function peopleToWarm(people, { selfPersonId = null, activePersonId = nul
 // `afterRestore` is set only by the boot warm (see useOfflineCacheWarming), which runs once the
 // persisted cache has finished hydrating. It downgrades staleTime to 0 for the
 // refreshAfterRestore keys above, so they refetch rather than being skipped as still-fresh.
+// What this device kept of people this login no longer sees (Shared turned off, or somebody removed) goes from
+// it too. No screen showed it, but it stayed in the phone's saved copy. Only what no screen is reading; the
+// next warm takes the rest.
+export function forgetUnseenPeople(queryClient, people) {
+  const seen = new Set(people.map((p) => String(p.id)));
+  const unseen = ({ queryKey }) => PERSON_KEYS.has(queryKey[0]) && queryKey[1] != null && !seen.has(String(queryKey[1]));
+  const cache = queryClient.getQueryCache();
+  const sessions = new Set(
+    cache
+      .findAll({ predicate: (q) => q.queryKey[0] === 'live-session' && unseen(q) })
+      .map((q) => q.state.data?.id)
+      .filter((id) => id != null),
+  );
+  const theirs = (q) => unseen(q) || (/^session-(sets|exercise-note)$/.test(q.queryKey[0]) && sessions.has(q.queryKey[1]));
+  queryClient.removeQueries({ type: 'inactive', predicate: theirs });
+}
+
 export async function warmOfflineCache(
   queryClient,
   people,
   { afterRestore = false, selfPersonId = null, activePersonId = null, programsOn = false } = {},
 ) {
   if (!onlineManager.isOnline() || !people || people.length === 0) return;
+  forgetUnseenPeople(queryClient, people);
 
   const targets = [
     { queryKey: queryKeys.exercises(), queryFn: listExercises },

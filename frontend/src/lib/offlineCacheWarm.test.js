@@ -81,6 +81,22 @@ describe('warmOfflineCache', () => {
     expect(client.getQueryData(queryKeys.exercises())).toEqual([{ id: 1, name: 'Squat' }]);
   });
 
+  // Shared turned off: the person is gone from the list, and their data stayed in this phone's saved copy.
+  it('forgets what it kept of people this login no longer sees', async () => {
+    const theirs = [queryKeys.history(3), queryKeys.routines(3), queryKeys.liveSession(3), queryKeys.sessionSets(55, 1), queryKeys.exerciseSummary(3, 1, null)];
+    theirs.forEach((key) => client.setQueryData(key, []));
+    client.setQueryData(queryKeys.liveSession(3), { id: 55 });
+    client.setQueryData(queryKeys.sessionSets(56, 1), []);
+    client.setQueryData(queryKeys.customFields(2, 1), []);
+
+    await warmOfflineCache(client, PEOPLE);
+
+    theirs.forEach((key) => expect(client.getQueryState(key), key.join()).toBeUndefined());
+    expect(client.getQueryState(queryKeys.sessionSets(56, 1))).toBeDefined();
+    expect(client.getQueryState(queryKeys.customFields(2, 1))).toBeDefined();
+    expect(client.getQueryState(queryKeys.history(1))).toBeDefined();
+  });
+
   it('does NOT warm session-scoped exercise-detail keys', async () => {
     await warmOfflineCache(client, PEOPLE);
 

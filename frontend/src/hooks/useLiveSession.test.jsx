@@ -277,3 +277,30 @@ describe('useLiveSession keeps a workout whose first set has not synced', () => 
     await waitFor(() => expect(result.current.session).toBeNull());
   });
 });
+
+// An iPad left open on Log while the workout began on the phone: its "no workout" was minutes old.
+describe('useLiveSession looks again when an exercise opens', () => {
+  const at = (age) => {
+    vi.clearAllMocks();
+    getLiveSession.mockResolvedValue({ id: 9, startedAt: '2026-12-30T10:00:00Z' });
+    const client = new QueryClient();
+    client.setQueryData(queryKeys.liveSession(7), null);
+    const hook = renderHook(({ openExercise }) => useLiveSession(7, { openExercise }), {
+      initialProps: { openExercise: null },
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    client.setQueryData(queryKeys.liveSession(7), null, { updatedAt: Date.now() - age });
+    vi.clearAllMocks();
+    hook.rerender({ openExercise: 4 });
+    return hook;
+  };
+
+  it('finds the workout begun on another device', async () => {
+    const { result } = at(-1); // written during this page, so fresh
+    expect(getLiveSession).not.toHaveBeenCalled();
+    expect(result.current.session).toBeNull();
+
+    const later = at(60_000);
+    await waitFor(() => expect(later.result.current.session?.id).toBe(9));
+  });
+});
