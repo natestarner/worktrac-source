@@ -6,6 +6,7 @@ import Modal from '../shared/Modal';
 import Button from '../shared/Button';
 import AddPersonModal from '../shared/AddPersonModal';
 import PlusLock from '../shared/PlusLock';
+import LongName from '../shared/LongName';
 import PersonCircle from '../shared/PersonCircle';
 import { ColorBlock, NameBlock, sheetHeadingStyle } from './PersonBlocks';
 import { IconChevronRight, IconPlus } from '../shared/icons';
@@ -414,7 +415,7 @@ function PersonRow({ person, login, roleWord, onOpen, paused }) {
       <PersonCircle personId={person.id} size={40} />
       <span className="person-row__main">
         <span className="person-row__name">
-          <span>{person.name}</span>
+          <span className="person-row__who"><LongName name={person.name} /></span>
           {personTags(person, login, roleWord).map((tag) => (
             <span key={tag.key} className={`person-tag${tag.tone ? ` person-tag--${tag.tone}` : ''}`}>
               {tag.label}

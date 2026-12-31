@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useUI } from '../../context/UIContext';
 import { useGatedMutation } from '../../hooks/useGatedMutation';
 import Modal from '../shared/Modal';
+import LongName from '../shared/LongName';
 import PersonCircle from '../shared/PersonCircle';
 import { cancelButtonStyle } from '../shared/ConfirmDialog';
 import Button from '../shared/Button';
@@ -87,8 +88,8 @@ export default function CopyRoutineModal({ routine, personId, onClose }) {
               aria-describedby={p.id === personId ? hintId : undefined}
             />
             <PersonCircle personId={p.id} size={30} />
-            <span>
-              {p.name}
+            <span className="who-picker-name">
+              <LongName name={p.name} />
               {p.id === personId && (
                 <span id={hintId} className="who-picker-hint">
                   Another copy in this list
