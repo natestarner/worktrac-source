@@ -23,12 +23,6 @@ it('sends each thing done as its own fact, with its own key', () => {
   expect(sent().key).not.toBe(first.key);
 });
 
-it('names a workout of the week it goes to, so the week is found if somebody moves it before this is sent', () => {
-  client.setQueryData(['programs', 7], [{ id: 3, workouts: [{ id: 11, week: 1 }, { id: 21, week: 2 }, { id: 22, week: 2 }] }]);
-  goToWeek(client, { personId: 7, programId: 3, lap: 1, week: 2 });
-  expect(sent()).toMatchObject({ kind: 'GO_TO', week: 2, workoutId: 21 });
-});
-
 it('names a finished workout by its run, so ending it twice counts once', () => {
   const run = { key: 'run-1', routineName: 'Legs', program: runSlot(3, slot) };
   finishProgramWorkout(client, '7', run, '2026-12-27T10:00:00.000Z');

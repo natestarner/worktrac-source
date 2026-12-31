@@ -4,9 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,48 +37,6 @@ class ProgramPlaceTest {
         assertThat(behind(entry("DONE", 1, 4L), goTo(1, 1))).isEmpty();
     }
 
-    // ── Where they are once the weeks have other numbers. Four weeks of one workout each, 1 to 4 ──
-
-    private static final ProgramPlace.Layout FOUR = layout(1, 2, 3, 4);
-
-    @Test
-    @DisplayName("somebody who jumped to a week stays in it, whatever number an edit gives it")
-    void staysInTheWeek() {
-        assertThat(kept(layout(2, 3, 4), goTo(1, 3))).isEqualTo("1.2 []");
-        assertThat(kept(layout(3, 1, 2, 4), goTo(1, 3))).isEqualTo("1.1 []");
-        // Theirs is gone: the one that came after it, or past the last (programPlan.js ends that in the last week).
-        assertThat(kept(layout(1, 2, 4), goTo(1, 3))).isEqualTo("1.3 []");
-        assertThat(kept(layout(1, 2, 3), goTo(1, 4))).isEqualTo("2.1 []");
-        // Every workout of it replaced: still that week.
-        assertThat(kept(layout(1, 9, 3, 4), goTo(1, 2))).isEqualTo("1.2 []");
-        // They have gone on since, and the week they are in now went to the front.
-        assertThat(kept(layout(4, 1, 2, 3), goTo(1, 2), entry("DONE", 1, 2L), entry("DONE", 1, 3L))).isEqualTo("1.1 []");
-    }
-
-    @Test
-    @DisplayName("what a jump forgot stays forgotten, and what it kept stays kept")
-    void whatAJumpForgot() {
-        ProgramPlace.Layout swapped = layout(2, 1, 3, 4);
-        assertThat(kept(swapped, entry("DONE", 1, 1L), entry("DONE", 1, 3L), goTo(1, 2))).isEqualTo("1.1 [3]");
-        // Done again since: nothing to take back.
-        assertThat(kept(swapped, entry("DONE", 1, 3L), goTo(1, 2), entry("DONE", 1, 3L))).isEqualTo("1.1 []");
-        assertThat(ProgramPlace.keep(FOUR, swapped, List.of(entry("DONE", 1, 1L)))).isNull();
-    }
-
-    private static String kept(ProgramPlace.Layout now, ProgramEntry... entries) {
-        ProgramPlace.Kept kept = ProgramPlace.keep(FOUR, now, List.of(entries));
-        return kept.lap() + "." + kept.week() + " " + kept.forgotten().stream().map(ProgramPlace.Slot::workoutId).toList();
-    }
-
-    // The workout each week holds, in order.
-    private static ProgramPlace.Layout layout(long... workouts) {
-        Map<Long, Integer> weekOf = new HashMap<>();
-        for (long workout : workouts) {
-            weekOf.put(workout, weekOf.size() + 1);
-        }
-        return new ProgramPlace.Layout(weekOf, workouts.length, 1);
-    }
-
     private List<String> behind(ProgramEntry... entries) {
         return ProgramPlace.behind(workouts, List.of(entries), BEFORE).stream()
                 .map(b -> b.workout().getId() + " in " + b.lap()).toList();
@@ -96,7 +52,6 @@ class ProgramPlaceTest {
     private static ProgramEntry entry(String kind, int lap, Long workoutId) {
         ProgramEntry entry = mock(ProgramEntry.class);
         when(entry.getKind()).thenReturn(kind);
-        when(entry.isJump()).thenReturn("GO_TO".equals(kind));
         when(entry.getLap()).thenReturn(lap);
         when(entry.getProgramWorkoutId()).thenReturn(workoutId);
         return entry;

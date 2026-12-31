@@ -326,3 +326,31 @@ it('asks before saving over what another device changed meanwhile', async () => 
   await act(async () => mockOpenConfirm.mock.calls[0][1]());
   expect(updateProgram).toHaveBeenCalledWith(7, 3, expect.objectContaining({ name: 'Mine' }));
 });
+
+// A jump is kept as a week's number, which moving the weeks changes (Duet, 2026-12-31, F05; Nate: warn).
+describe('moving weeks somebody is partway through', () => {
+  const entries = [{ key: 'a', kind: 'GO_TO', lap: 1, week: 2, happenedAt: '2026-12-21T10:00:00Z' }];
+  const mine = { startedAt: '2026-12-20T10:00:00Z', endedAt: null, trainingDays: null, entries: [] };
+  const removeWeek1 = async (over) => {
+    updateProgram.mockResolvedValue(PROGRAM);
+    listPrograms.mockResolvedValue([{ ...PROGRAM, ...over }]);
+    open('/app/routines/program/3/edit');
+    fireEvent.click(await screen.findByRole('button', { name: /^Edit Week 1/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
+    await act(async () => fireEvent.click(button('Save')));
+  };
+
+  it('says so before it saves, to somebody who jumped to a week', async () => {
+    await removeWeek1({ mine: { ...mine, entries } });
+    expect(mockOpenConfirm).toHaveBeenCalledWith(expect.stringMatching(/^You are partway/), expect.any(Function), expect.objectContaining({ title: 'Save with the weeks moved?' }));
+    expect(updateProgram).not.toHaveBeenCalled();
+    await act(async () => mockOpenConfirm.mock.calls[0][1]());
+    expect(updateProgram).toHaveBeenCalled();
+  });
+
+  it('asks nothing of somebody whose place is read off the workouts alone', async () => {
+    await removeWeek1({ mine });
+    expect(mockOpenConfirm).not.toHaveBeenCalled();
+    expect(updateProgram).toHaveBeenCalled();
+  });
+});

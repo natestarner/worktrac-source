@@ -14,6 +14,8 @@ import { holdProgram, usePrograms } from '../../hooks/usePrograms';
 import { useRoutines } from '../../hooks/useRoutines';
 import { keepRoutinesView } from '../../lib/routinesView';
 import { FIELD_LIMITS } from '../../utils/fieldLimits';
+import { namesText } from '../../utils/groupRun';
+import { ENTRY } from '../../utils/programPlan';
 import { count, pictureStep, weeksFromTo } from '../../utils/programWords';
 import BackLink from '../shared/BackLink';
 import Button from '../shared/Button';
@@ -48,6 +50,7 @@ import {
   isUsableProgramDraft,
   isWaitingFor,
   moveToWeek,
+  movesWeeks,
   placeOfRow,
   programRequest,
   putBackLength,
@@ -82,6 +85,7 @@ export default function ProgramBuilder() {
   const { programs, loading } = usePrograms(activePersonId);
   const { routines, everyRoutine } = useRoutines(activePersonId);
   const { openBuilder } = useOpenBuilder(everyRoutine);
+  const { people } = useAuth();
   const { openConfirm, showToast } = useUI();
   const { run } = useGatedMutation();
   const queryClient = useQueryClient();
@@ -147,6 +151,21 @@ export default function ProgramBuilder() {
     },
     { offlineMessage: 'Saving a program needs a connection.', errorMessage: "Couldn't save that program.", showServerMessage: true },
   );
+
+  // Somebody can be in it at a week they jumped to, which is kept as its number: with other numbers they can find
+  // themselves elsewhere. Said, not prevented and not worked around (Nate, 2026-12-31).
+  function saveOnceTold(request) {
+    const jumped = program?.mine?.entries.some((e) => e.kind === ENTRY.GO_TO);
+    const others = (people ?? []).filter((p) => p.id !== activePersonId && program?.people?.includes(p.id)).map((p) => p.name);
+    if ((!jumped && others.length === 0) || !movesWeeks(program, request)) return save(request);
+    const who = namesText([...(program.mine ? ['You'] : []), ...others]);
+    openConfirm(`${who} ${who === others[0] ? 'is' : 'are'} partway through this program. What’s next, and what counts as done, may change. If it does, pick the right week with “Go to another week”.`, () => void save(request), {
+      title: 'Save with the weeks moved?',
+      confirmLabel: 'Save program',
+      destructive: false,
+    });
+    return undefined;
+  }
 
   if (!route) return null;
   if (!draft) {
@@ -264,14 +283,14 @@ export default function ProgramBuilder() {
           if (!leaveOutEmpty && filledWeeks(draft) < draft.weeks.length) return 'empty';
           // Changes to one of its routines that were left with Cancel aren't in the program.
           if (routineDraft?.forProgram && isDraftDirty(routineDraft) && isWaitingFor(draft, routineDraft.routineId)) {
-            openConfirm('They aren’t in the program until you tap Done on them.', () => void save(request), { // not waited for: it can ask a question of its own
+            openConfirm('They aren’t in the program until you tap Done on them.', () => void saveOnceTold(request), { // not waited for: it can ask a question of its own
               title: `Save without your changes to ${routineDraft.name.trim() || 'a routine'}?`,
               confirmLabel: 'Save program',
               destructive: false,
             });
             return undefined;
           }
-          return save(request);
+          return saveOnceTold(request);
         }
         setErrors({
           name: request.name ? undefined : 'Give this program a name.',

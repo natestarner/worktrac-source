@@ -26,12 +26,9 @@ export function markSlot(client, { personId, programId, slot, kind }) {
   record(client, { personId, programId, kind, lap: slot.lap, week: slot.week, workoutId: slot.workout.id, routineName: slot.workout.name });
 }
 
-// Does a week again, jumps to one, or (the first) starts over. It names the week's first workout as well: sent after
-// somebody moved the weeks, the number would be another week's.
+// Does a week again, jumps to one, or (the first) starts over.
 export function goToWeek(client, { personId, programId, lap, week }) {
-  const program = (client.getQueryData(queryKeys.programs(personId)) ?? []).find((p) => p.id === programId);
-  const workoutId = program?.workouts?.find((w) => w.week === week)?.id ?? null;
-  record(client, { personId, programId, kind: ENTRY.GO_TO, lap, week, workoutId });
+  record(client, { personId, programId, kind: ENTRY.GO_TO, lap, week });
 }
 
 // A workout started from a program is over, with something done in it. Named by its run, so whichever screen says
