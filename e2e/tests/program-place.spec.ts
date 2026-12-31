@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { call, householdWithProgram } from './support/programs';
+import { call, endToTheLog, finishRoutine, householdWithProgram } from './support/programs';
 
 const PROGRAM = 'Zorp Plan';
 const DAYS = { 'Day A': ['Barbell Bench Press'], 'Day B': ['Barbell Back Squat'], 'Day C': ['Barbell Row'], 'Day D': ['Plank'] };
@@ -32,4 +32,22 @@ test('removing a week leaves you in the week you were in, with what you have don
   await expect(page.getByRole('button', { name: 'Start Day D' })).toBeVisible();
   await expect(page.getByText('1 of 2 done')).toBeVisible();
   await expect(page.locator('.program-week-head').first()).toContainText('Week 3');
+});
+
+// Started on its own, it counted for nothing in the program (Duet, 2026-12-31, F10).
+test('the first workout of a program you have not started starts the program first', async ({ page, request }) => {
+  const { programId } = await householdWithProgram(page, request, 'Nora', {
+    name: PROGRAM, routines: DAYS, weeks: [['Day A', 'Day B']], started: false,
+  });
+  await page.goto(`/app/routines/program/${programId}`);
+  await page.getByRole('button', { name: 'Day A', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Day A' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start Day A' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Start program' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Start program' }).click();
+  await page.getByRole('button', { name: 'Start Day A' }).click();
+  await finishRoutine(page);
+  await endToTheLog(page);
+  await expect(page.getByRole('region', { name: PROGRAM, exact: true })).toContainText('1 of 2 done');
+  await expect(page.getByRole('region', { name: PROGRAM, exact: true })).toContainText('Day B');
 });

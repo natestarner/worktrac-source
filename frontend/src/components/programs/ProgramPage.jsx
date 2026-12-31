@@ -47,7 +47,7 @@ import ProgramWeeks, { SlotRow } from './ProgramWeeks';
 import { freshlyDone } from './tickMotion';
 import ShareProgramSheet from './ShareProgramSheet';
 import ProgramUpdateLine from './ProgramUpdate';
-import StartFor from './StartFor';
+import StartProgram from './StartProgram';
 import { ProgramMenuSheet, SwapSheet, TrainingDaysSheet, WeekSheet, WorkoutSheet } from './ProgramSheets';
 import { useOpenProgramBuilder } from './useOpenProgramBuilder';
 import { useOpenWeek } from './useOpenWeek';
@@ -122,7 +122,7 @@ function Program({ program, programs, backTo, goBack, notices }) {
   const { startRoutine, whoSheet } = useRoutineStart({ goToLogWhenEmpty: true });
   const actions = useProgramActions(activePersonId, program);
   const { login, reminders } = useProgramReminders();
-  const [open, setOpen] = useState(null); // the sheet: 'menu' | 'days' | 'week' | 'start' | 'share' | a slot | { swap: slot }
+  const [open, setOpen] = useState(null); // the sheet: 'menu' | 'days' | 'week' | 'share' | a slot | { swap: slot }
 
   const canWrite = canWritePerson(activePersonId);
   const doing = program.mine != null && program.mine.endedAt == null;
@@ -186,23 +186,8 @@ function Program({ program, programs, backTo, goBack, notices }) {
   );
   const starts = canWrite && (doing ? (
     plan.finished && <Button variant="primary" style={{ flex: 1 }} onClick={actions.startOver}>Do it again</Button>
-  ) : program.mine && !plan.finished ? (
-    <>
-      <OfflineDisabledWrap message="Starting a program needs a connection.">
-        <Button variant="primary" style={{ flex: 1 }} onClick={() => actions.start({ trainingDays: program.mine.trainingDays })}>
-          Carry on
-        </Button>
-      </OfflineDisabledWrap>
-      <OfflineDisabledWrap message="Starting a program needs a connection.">
-        <Button style={{ flex: 1 }} onClick={() => setOpen('start')}>Start again</Button>
-      </OfflineDisabledWrap>
-    </>
   ) : (
-    <OfflineDisabledWrap explain message="Starting a program needs a connection.">
-      <Button variant="primary" style={{ flex: 1 }} onClick={() => setOpen('start')}>
-        {program.mine ? 'Do it again' : 'Start program'}
-      </Button>
-    </OfflineDisabledWrap>
+    <StartProgram program={program} personId={activePersonId} />
   ));
 
   // What went up is the news once it is finished, and comes after this week until then.
@@ -358,15 +343,6 @@ function Program({ program, programs, backTo, goBack, notices }) {
             close();
             openWeek.close();
             if (w.number !== plan.current?.number) actions.goTo(w);
-          }}
-        />
-      )}
-      {open === 'start' && (
-        <StartFor
-          program={program}
-          onClose={close}
-          onStart={async (request) => {
-            if (await actions.start(request)) close();
           }}
         />
       )}
