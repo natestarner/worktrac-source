@@ -93,10 +93,12 @@ test.describe('signed-out screens', () => {
     await page.addInitScript(() => Object.assign(window, { __huddleTestIdentityProvider: async () => ({}) }));
     for (const [width, height] of [[402, 653], [390, 664], [402, 714]]) {
       await open(page, '/login', width, height);
-      const provider = page.locator('.provider-button-slot');
-      await expect(provider).toHaveCount(1);
-      await provider.evaluate((slot) => {
-        slot.after(slot.cloneNode(true));
+      const providers = page.locator('.provider-button-slot');
+      await expect(providers).not.toHaveCount(0);
+      await providers.evaluateAll((slots: HTMLElement[]) => {
+        // Apple's and Google's: a local server has neither, only the tests' own, and lower has all three.
+        if (slots.length === 1) slots[0].after(slots[0].cloneNode(true));
+        slots.slice(2).forEach((slot) => { slot.style.display = 'none'; });
         document.querySelectorAll<HTMLElement>('.provider-button-slot button').forEach((b) => { b.style.cssText += 'min-height:44px;height:44px'; });
         // Only a dev build has this line.
         [...document.querySelectorAll('a')].find((a) => a.textContent === 'Developer sign-in')?.parentElement?.remove();
