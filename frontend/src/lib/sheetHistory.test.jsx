@@ -187,6 +187,52 @@ describe('a sheet closed another way', () => {
   });
 });
 
+// Nate, 2026-12-31, on an iPhone: picked "Superset/circuit" from a sheet, began to drag, and was thrown out of the new
+// routine. The step back was asked for again after a second, and the browser answered both.
+describe('a browser slow to answer', () => {
+  const SLOW = 1300;
+  const answered = () => act(() => new Promise((resolve) => setTimeout(resolve, SLOW * 2 + 300)));
+  beforeEach(() => {
+    const quick = window.history.go.bind(window.history);
+    vi.spyOn(window.history, 'go').mockImplementation((steps) => void setTimeout(() => quick(steps), SLOW));
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('stays on the page when a sheet is closed', async () => {
+    await press('Open');
+    await press('Close');
+    await answered();
+    expect(shown()).toBe('page');
+    expect(window.history.state.step).toBeUndefined();
+    expect(window.history.go).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes back one page, not two, from inside a sheet', async () => {
+    act(() => history.push('/next'));
+    await settle();
+    await press('Open');
+    await press('Back out');
+    await answered();
+    expect(shown()).toBe('page');
+  });
+
+  it('keeps a sheet opened in the meantime', async () => {
+    await press('Open');
+    await press('Close');
+    await press('Open');
+    await answered();
+    expect(sheets()).toEqual(['Menu']);
+  });
+
+  it('goes on to a page tapped in the meantime, and stays there', async () => {
+    await press('Open');
+    await press('Close');
+    await press('Next page');
+    await answered();
+    expect(page()).toBe('/next');
+  });
+});
+
 describe('what a page keeps in its entry', () => {
   it('is there after Back closed the sheet', async () => {
     await press('Open');
