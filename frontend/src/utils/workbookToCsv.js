@@ -194,7 +194,9 @@ function readCell(cell, sharedStrings, dateStyles) {
   if (Number.isNaN(numeric)) return raw;
 
   const style = Number(cell.getAttribute('s') || 0);
-  return dateStyles.has(style) ? excelSerialToDate(numeric) : numeric;
+  if (!dateStyles.has(style)) return numeric;
+  // A time with no date is a part of a day: Excel would write day 0, which is 1899.
+  return numeric >= 0 && numeric < 1 ? excelTimeOfDay(numeric) : excelSerialToDate(numeric);
 }
 
 // Excel counts days from 1899-12-30 in the 1900 date system -- 25569 days before the Unix epoch.
@@ -202,6 +204,12 @@ function readCell(cell, sharedStrings, dateStyles) {
 // onwards, which is everything a workout log could contain.
 function excelSerialToDate(serial) {
   return new Date(Math.round((serial - 25569) * 86400 * 1000));
+}
+
+function excelTimeOfDay(fraction) {
+  // Never 24:00:00: a hair under a day is still 23:59:59.
+  const seconds = Math.min(Math.round(fraction * 86400), 86399);
+  return [seconds / 3600, (seconds / 60) % 60, seconds % 60].map((n) => String(Math.floor(n)).padStart(2, '0')).join(':');
 }
 
 // "BC12" -> 54. Only the letters matter; the row number is ignored.

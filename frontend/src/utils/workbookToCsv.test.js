@@ -187,15 +187,21 @@ describe('workbookToCsv', () => {
     await expect(workbookToCsv(notAWorkbook)).rejects.toThrow();
   });
 
-  // A time-only cell has no date part; Excel stores it against 1899-12-30.
-  it('handles a time-only cell without inventing a date', async () => {
+  // A time-only cell has no date part. Written as Excel's day 0, "1899-12-30 09:14:32", the server refused every row
+  // of an export opened and saved in Excel.
+  it.each([
+    [0.3850925925925926, '09:14:32'],
+    [0, '00:00:00'],
+    [0.5, '12:00:00'],
+    [0.999999, '23:59:59'],
+  ])('writes a time-only cell (%s) as the time alone', async (part, time) => {
     const file = buildXlsx(
       [
         {
           name: 'Sheet1',
           rows: [
             [str(0), str(1), str(2), str(3)],
-            [dateCell(46254), timeCell(0.3850925925925926), str(4), num(8)],
+            [dateCell(46254), timeCell(part), str(4), num(8)],
           ],
         },
       ],
@@ -204,6 +210,6 @@ describe('workbookToCsv', () => {
 
     const { csv } = await workbookToCsv(file);
 
-    expect(csv.split('\n')[1]).toBe('2026-08-20,1899-12-30 09:14:32,Pull-up,8');
+    expect(csv.split('\n')[1]).toBe(`2026-08-20,${time},Pull-up,8`);
   });
 });
