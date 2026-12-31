@@ -10,6 +10,7 @@ import {
   pickExercise,
   routineBuilder,
   setHoldSeconds,
+  showMyPrograms,
   startNewRoutine,
 } from './support/exercises';
 import { closeNumbers, finishRoutine, numbersPage, openNumbers } from './support/timed';
@@ -263,8 +264,11 @@ test.describe('What a number box shows is what is saved', () => {
       await sheet.getByRole('button', { name: 'Done', exact: true }).click();
       return numbers;
     };
+    // The program's own Zorp Push, which every week does.
     await page.getByRole('link', { name: 'Routines' }).click();
-    await page.getByText('Zorp Push', { exact: true }).click();
+    await showMyPrograms(page);
+    await page.getByRole('button', { name: 'Zorp Weeks', exact: true }).click();
+    await page.getByRole('button', { name: 'Zorp Push', exact: true }).first().click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await routineBuilder(page).getByRole('button', { name: /^Details: Barbell Bench Press/ }).click();
     const step = page.getByRole('dialog', { name: 'Barbell Bench Press' });
@@ -274,9 +278,9 @@ test.describe('What a number box shows is what is saved', () => {
     const routine = await sent(page, 'PUT', /\/routines\/\d+$/, () => routineBuilder(page).getByRole('button', { name: 'Save', exact: true }).click());
     expect(routine.exercises[0]).toMatchObject({ ...usual, targetSetCount: 3 });
 
-    await page.getByRole('button', { name: 'Zorp Weeks', exact: true }).click();
-    await page.getByRole('button', { name: 'More: Zorp Weeks' }).click();
-    await page.getByRole('button', { name: /^Edit program/ }).click();
+    await page.getByRole('button', { name: '← Program' }).click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: 'Open week 2' }).click();
     await page.getByRole('button', { name: /^Details: Zorp Push \(week 2/ }).click();
     await page.getByRole('button', { name: /^Targets for week 2/ }).click();
     await page.getByRole('button', { name: /^Barbell Bench Press.*95 lb × 10–12/ }).click();
