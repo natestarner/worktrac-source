@@ -325,6 +325,16 @@ describe('TimedReview, on your own', () => {
     expect(edits[2]).toEqual({ 7: { 1: { ticked: false } } });
   });
 
+  it('reps typed for a skipped exercise count as doing it, and clearing the box does not', () => {
+    setRun([person(7)], { ...results, 1: { 7: { seconds: 2, skipped: true, endedAt: T0 + 120_000 } } });
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Goblet Squat, Skipped. Edit' }));
+    fireEvent.change(screen.getByLabelText('Reps'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Reps'), { target: { value: '6' } });
+    const edits = play.replace.mock.calls.map(([fn]) => fn(play.run).review[7][1]);
+    expect(edits).toEqual([{ reps: null }, { reps: 6, ticked: true }]);
+  });
+
   it('a step already saved during the run shows as saved and is not logged again', () => {
     setRun([person(7)], { ...results, 1: { 7: did(45, 120_000, { set: { tempId: 'optimistic-a', weight: 45, reps: 10 } }) } });
     mount();
