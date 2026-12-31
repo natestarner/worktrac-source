@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { emailProblem } from '../components/auth/emailProblem';
-import { errorBannerStyle, inputStyle, primaryButtonStyle } from '../components/auth/authStyles';
+import { inputStyle, primaryButtonStyle } from '../components/auth/authStyles';
 import Spinner from '../components/shared/Spinner';
 import { availableSignInProviders } from '../lib/native';
 import { describeSignInMethods, usedSignInMethods } from '../lib/lastSignInMethod';
 import AuthScene from '../components/auth/AuthScene';
+import FormError from '../components/shared/FormError';
 
 // The Apple / Google ways in this device has used, but only on a device that has never signed in
 // with a password. Someone here may have joined with Apple's "Hide My Email": their account is under
@@ -82,11 +83,7 @@ export default function ForgotPasswordPage() {
           </p>
         )}
 
-        {error && (
-          <div role="alert" style={errorBannerStyle}>
-            {error}
-          </div>
-        )}
+        <FormError>{error}</FormError>
 
         <label htmlFor="email" style={labelStyle}>Email</label>
         {/* Carries no `required`, deliberately: it hands an empty submit to the browser's native

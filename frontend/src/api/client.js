@@ -61,13 +61,15 @@ export function setUnauthorizedHandler(handler) {
   onUnauthorized = handler;
 }
 
+export const CANT_REACH = 'Couldn’t reach Huddle. Check your connection and try again.';
+
 class ApiError extends Error {
   // `code` is the server's optional machine-readable reason (ApiError.java), set only where the client
   // acts on it. MEMBER_LOGIN_PAUSED's 403 means the OPPOSITE of every other for a queued write:
   // recoverable, not definitive (isDeadWrite). READ_ONLY_PERSON's ends a queued edit or delete
   // (useLostEditNotice).
-  constructor(status, message, code) {
-    super(message);
+  constructor(status, message, code, cause) {
+    super(message, { cause });
     this.status = status;
     this.code = code;
   }
@@ -125,16 +127,11 @@ async function request(path, { method = 'GET', body, isFormData = false, timeout
     });
   } catch (error) {
     reachabilityMonitor.recordFailure();
-    // A timed-out request rejects with the AbortController's own DOMException, whose message is
-    // "signal is aborted without reason". Anything that shows a caught error's `.message` to a
-    // person -- LoginPage's error banner does, and it is exactly where a cold-start timeout lands
-    // -- then renders that string verbatim. Re-throw as an ApiError with no status, which is the
-    // shape isOfflineError and shouldRetryWrite already classify as transient, so the failure
-    // taxonomy is unchanged and only the wording a human sees is different.
-    if (error?.name === 'AbortError') {
-      throw new ApiError(undefined, 'Couldn’t reach Huddle. Check your connection and try again.');
-    }
-    throw error;
+    // What a rejected fetch says of itself is the browser's own ("Failed to fetch", "Load failed", or for a timeout
+    // "signal is aborted without reason"), and anything that shows a caught error's `.message` renders it verbatim.
+    // Re-thrown with no status, the shape isOfflineError and shouldRetryWrite classify as transient, so only the
+    // wording a person sees is different.
+    throw new ApiError(undefined, CANT_REACH, undefined, error);
   } finally {
     clearTimeout(timeoutId);
   }
@@ -201,13 +198,7 @@ export const apiClient = {
       response = await fetch(getApiUrl(path), { headers, signal: controller.signal });
     } catch (error) {
       reachabilityMonitor.recordFailure();
-      // Same mapping as `request` above, for the same reason: an export that times out otherwise
-      // surfaces the AbortController's own "signal is aborted without reason" to whoever is
-      // reading the failure. Statusless either way, so the failure taxonomy is unchanged.
-      if (error?.name === 'AbortError') {
-        throw new ApiError(undefined, 'Couldn’t reach Huddle. Check your connection and try again.');
-      }
-      throw error;
+      throw new ApiError(undefined, CANT_REACH, undefined, error); // as in `request`
     } finally {
       clearTimeout(timeoutId);
     }

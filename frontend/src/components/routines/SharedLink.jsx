@@ -6,6 +6,7 @@ import logoLight from '../../assets/huddle-lockup-vertical-onlight.svg';
 import logoDark from '../../assets/huddle-lockup-vertical-ondark.svg';
 import { authPageStyle } from '../auth/authStyles';
 import Button from '../shared/Button';
+import CantReach from '../shared/CantReach';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
 import ReportLink from '../shared/ReportLink';
@@ -45,10 +46,10 @@ function PublicLogo() {
 // A link with nothing to show yet, or at all (`link`: useSharedLink's answer). `thing`: what it was sent as.
 export function LinkTrouble({ link, signedIn, thing }) {
   const navigate = useNavigate();
-  const tryAgain = <Button onClick={() => link.refetch()}>Try again</Button>;
+  const unreached = !link.loading && !link.inactive && !link.busy;
   return (
     <>
-      {!signedIn && <PublicLogo />}
+      {!signedIn && !unreached && <PublicLogo />}
       {link.loading ? (
         <Card>
           <Skeleton width={200} height={22} style={{ marginBottom: 12 }} />
@@ -63,14 +64,18 @@ export function LinkTrouble({ link, signedIn, thing }) {
           action={signedIn && <Button onClick={() => navigate(ROUTINES_PATH)}>Go to your routines</Button>}
         />
       ) : link.busy ? (
-        <EmptyState icon={IconClipboardList} title="Too many opens from this network" body="Try again in a minute." action={tryAgain} />
-      ) : (
         <EmptyState
           icon={IconClipboardList}
-          title={`Opening a shared ${thing} needs a connection`}
-          body="Once it has opened here, it opens without one too."
-          action={tryAgain}
+          title="Too many opens from this network"
+          body="Try again in a minute."
+          action={<Button onClick={() => link.refetch()}>Try again</Button>}
         />
+      ) : (
+        <CantReach title="Couldn’t reach Huddle" body={`This shared ${thing} needs a connection the first time. After that it opens without one.`}>
+          <Button variant="primary" size="lg" fullWidth onClick={() => link.refetch()}>
+            Try again
+          </Button>
+        </CantReach>
       )}
       {link.inactive && !signedIn && (
         <>

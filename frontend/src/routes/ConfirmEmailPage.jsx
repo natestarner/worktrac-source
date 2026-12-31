@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
 import { returningToSharedLink, takeAfterSignIn } from '../lib/afterSignIn';
-import { errorBannerStyle, inputStyle, primaryButtonStyle } from '../components/auth/authStyles';
+import { inputStyle, primaryButtonStyle } from '../components/auth/authStyles';
 import Spinner from '../components/shared/Spinner';
 import { rememberSignInMethod } from '../lib/lastSignInMethod';
 import SigningInOverlay from '../components/auth/SigningInOverlay';
@@ -14,6 +14,7 @@ import AuthScene from '../components/auth/AuthScene';
 import YouPill from '../components/auth/YouPill';
 import { pillIntoApp, turnSignUpPage } from '../components/auth/pillIntoApp';
 import { clearPendingSignUp, keepPendingSignUp, pendingSignUp } from '../lib/pendingSignUp';
+import FormError from '../components/shared/FormError';
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -193,11 +194,7 @@ export default function ConfirmEmailPage() {
           Enter the 6-digit code we sent to {email}. Not there? Check your spam or junk folder.
         </div>
 
-        {error && (
-          <div role="alert" style={errorBannerStyle}>
-            {error}
-          </div>
-        )}
+        <FormError>{error}</FormError>
 
         <label htmlFor="verification-code" style={labelStyle}>Verification code</label>
         <CodeInput

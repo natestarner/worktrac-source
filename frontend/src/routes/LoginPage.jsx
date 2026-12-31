@@ -5,7 +5,6 @@ import AccountPicker from '../components/auth/AccountPicker';
 import SigningInOverlay from '../components/auth/SigningInOverlay';
 import { useSigningIn } from '../components/auth/useSigningIn';
 import {
-  errorBannerStyle,
   fieldLabelStyle,
   successBannerStyle,
 } from '../components/auth/authStyles';
@@ -18,6 +17,7 @@ import { rememberSignInMethod } from '../lib/lastSignInMethod';
 import { takeAfterSignIn } from '../lib/afterSignIn';
 import PasswordInput from '../components/shared/PasswordInput';
 import AuthScene from '../components/auth/AuthScene';
+import FormError from '../components/shared/FormError';
 
 export default function LoginPage() {
   const { login, chooseAccount } = useAuth();
@@ -142,11 +142,7 @@ export default function LoginPage() {
           </div>
         )}
 
-        {error && (
-          <div role="alert" style={errorBannerStyle}>
-            {error}
-          </div>
-        )}
+        <FormError>{error}</FormError>
 
         {/* This page had no labels at all, only placeholders -- which vanish the moment you
             start typing, and leave a screen reader announcing an unlabelled field. Now the label

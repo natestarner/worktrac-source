@@ -1,7 +1,7 @@
 import logoLight from '../../assets/huddle-lockup-vertical-onlight.svg';
 import logoDark from '../../assets/huddle-lockup-vertical-ondark.svg';
-import { errorBannerStyle } from './authStyles';
 import AuthScene from './AuthScene';
+import FormError from '../shared/FormError';
 
 /**
  * "Which household?" — shown between a proved credential and a live session.
@@ -53,11 +53,7 @@ export default function AccountPicker({
           {intro}
         </p>
 
-        {error && (
-          <div role="alert" style={errorBannerStyle}>
-            {error}
-          </div>
-        )}
+        <FormError>{error}</FormError>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
           {accounts.map((account) => (

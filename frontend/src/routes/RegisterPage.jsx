@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { emailProblem } from '../components/auth/emailProblem';
-import { errorBannerStyle, inputStyle, primaryButtonStyle } from '../components/auth/authStyles';
+import { inputStyle, primaryButtonStyle } from '../components/auth/authStyles';
 import Spinner from '../components/shared/Spinner';
 import LegalLinks from '../components/shared/LegalLinks';
 import { FIELD_LIMITS } from '../utils/fieldLimits';
@@ -17,6 +17,7 @@ import { pillIntoApp, turnSignUpPage } from '../components/auth/pillIntoApp';
 import YouColors from '../components/auth/YouColors';
 import YouPill from '../components/auth/YouPill';
 import { useYou } from '../components/auth/useYou';
+import FormError from '../components/shared/FormError';
 
 // Every paid plan a marketing CTA is allowed to name on the way in. marketing/index.html's
 // "Go Plus" button links here as /register?plan=plus, and every CTA on
@@ -201,11 +202,7 @@ export default function RegisterPage() {
             : 'Work out on your own or with your family.'}
         </p>
 
-        {error && (
-          <div role="alert" style={errorBannerStyle}>
-            {error}
-          </div>
-        )}
+        <FormError>{error}</FormError>
 
         <label htmlFor="person-name" style={labelStyle}>Your name</label>
         <input

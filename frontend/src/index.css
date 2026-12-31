@@ -6699,6 +6699,60 @@ button.search-trigger:active {
   overflow: hidden;
 }
 
+/* Huddle can't be reached, or can't go on (CantReach.jsx): the still mark, what happened, and one thing to do. */
+.cant-reach {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 70dvh;
+  padding: var(--space-6) var(--space-5);
+  text-align: center;
+}
+
+.cant-reach-title {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--text-xl);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.cant-reach-body {
+  max-width: 300px;
+  margin: 0 0 var(--space-6);
+  color: var(--color-muted);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.cant-reach-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 260px;
+}
+
+/* A form that couldn't reach Huddle (FormError.jsx). */
+.form-note {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-align: left;
+}
+
+.form-note b {
+  display: block;
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
 .empty-state {
   display: flex;
   flex-direction: column;
