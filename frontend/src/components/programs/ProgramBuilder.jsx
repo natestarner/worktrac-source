@@ -161,7 +161,7 @@ export default function ProgramBuilder() {
     const who = namesText([...(program.mine ? ['You'] : []), ...others]);
     openConfirm(`${who} ${who === others[0] ? 'is' : 'are'} partway through this program. What’s next, and what counts as done, may change. If it does, pick the right week with “Go to another week”.`, () => void save(request), {
       title: 'Save with the weeks moved?',
-      confirmLabel: 'Save program',
+      confirmLabel: 'Save',
       destructive: false,
     });
     return undefined;
