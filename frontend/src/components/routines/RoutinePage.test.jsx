@@ -187,7 +187,7 @@ describe('RoutinePage', () => {
   it('lists every step, names only, on a standard routine', () => {
     renderPage(7);
     expect(screen.getByRole('heading', { name: 'Strongman Odds' })).toBeInTheDocument();
-    expect(screen.getByText('5 exercises · Self-paced')).toBeInTheDocument();
+    expect(document.querySelector('.routine-page-meta')).toHaveTextContent('5 exercises · Self-paced');
     const steps = screen.getByRole('region', { name: 'Steps' });
     expect(steps.querySelectorAll('li')).toHaveLength(5);
     expect(screen.queryByText('Until done')).toBeNull();

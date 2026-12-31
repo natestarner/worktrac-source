@@ -17,6 +17,7 @@ import { routineFacts, routineMeta, routineMetaExtra, routineWho } from '../../u
 import { routineTags, sameTag } from '../../utils/workoutType';
 import BackLink, { ForwardLink } from '../shared/BackLink';
 import Button from '../shared/Button';
+import Facts from '../shared/Facts';
 import Card from '../shared/Card';
 import EmptyState from '../shared/EmptyState';
 import OfflineDataNotice from '../shared/OfflineDataNotice';
@@ -268,7 +269,7 @@ export function PageBody({ routine, exerciseById, familyWord = 'Family', sharedB
         others={[routine.family === true && familyWord, ...(who?.split(' · ') ?? []), routine.shareCode && 'Shared']}
       />
       <h1 className="routine-page-title">{routine.name}</h1>
-      <div className="routine-page-meta">{routineMeta(routine)}</div>
+      <div className="routine-page-meta"><Facts parts={routineMeta(routine)} /></div>
       {/* The untimed steps and rests until ready, on a smaller second line (N22). */}
       {extra && <div className="routine-page-meta-extra">{extra}</div>}
       {notice}

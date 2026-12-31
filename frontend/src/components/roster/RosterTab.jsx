@@ -9,6 +9,7 @@ import Skeleton from '../shared/Skeleton';
 import EmptyState from '../shared/EmptyState';
 import BackLink from '../shared/BackLink';
 import PageTitle from '../shared/PageTitle';
+import Facts from '../shared/Facts';
 import LongName from '../shared/LongName';
 import PersonCircle from '../shared/PersonCircle';
 import IconButton from '../shared/IconButton';
@@ -152,7 +153,7 @@ function RosterRow({ entry, vocab, last, onOpen, onRemind }) {
           <LongName name={entry.personName} />
         </div>
         <div className="roster-row-words">
-          <div>{describeActivity(entry, vocab)}</div>
+          <div><Facts parts={describeActivity(entry, vocab)} /></div>
           {/* In words too: the crossed-out bell said nothing when tapped (Duet, 2026-12-25). */}
           {onRemind && entry.remindersOff && (
             <div>Turned off reminders</div>

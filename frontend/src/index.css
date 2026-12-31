@@ -2795,24 +2795,62 @@ body:has(.routine-builder-topbar) .toast {
   color: var(--color-faint);
 }
 
-/* More than one line where it has to: each thing stays whole, with the "·" at its end. */
+/* More than one line where it has to: each thing stays whole, with the "·" in front of it. The one that starts a
+   line stands left of the edge, cut off, so none hangs at an end or a start (as .facts below). */
+.type-line--wrap {
+  --dot: 0.8em;
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+}
+
 .type-line--wrap > * {
-  display: inline-block;
+  position: relative;
   max-width: 100%;
+  margin: 0 var(--dot) 0 calc(-1 * var(--dot));
+  padding-left: var(--dot);
   overflow-wrap: anywhere;
 }
 
-.type-line--wrap > :not(:last-child)::after {
-  content: '\a0·';
-  margin-right: 5px;
+.type-line--wrap > :not(.type-line-more)::before {
+  content: '·';
+  position: absolute;
+  left: 0;
+  width: var(--dot);
   color: var(--color-faint);
   font-weight: var(--weight-normal);
+  text-align: center;
 }
 
 .type-line--wrap > .type-line-lead {
   display: inline-flex;
-  vertical-align: bottom;
   white-space: nowrap;
+}
+
+/* A line of facts, "About 8 min · Timed" (shared/Facts.jsx). */
+.facts {
+  --dot: 0.8em;
+  display: block;
+  overflow: hidden;
+}
+
+.facts-line {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: calc(-1 * var(--dot));
+}
+
+.fact {
+  position: relative;
+  max-width: 100%;
+  padding-left: var(--dot);
+}
+
+.fact-dot {
+  position: absolute;
+  left: 0;
+  width: var(--dot);
+  text-align: center;
 }
 
 .type-line-lead > .type-line-type {
@@ -4117,7 +4155,13 @@ body:has(.routine-builder-topbar) .toast {
   }
 }
 
+/* Its button goes under the question when a long name leaves no room beside it, never over it. */
 .shared-routine-bar-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: var(--space-1);
   margin: 0;
   color: var(--color-muted);
   font-size: var(--text-sm);
@@ -4464,8 +4508,9 @@ body:has(.routine-builder-topbar) .toast {
 /* "Already have Huddle? Sign in": a text link with a 44px target. */
 .shared-routine-signin {
   min-height: 44px;
-  margin: -12px 0;
-  padding: 0 var(--space-1);
+  margin: -8px 0;
+  padding: var(--space-2) var(--space-1);
+  text-wrap: balance;
   border: none;
   background: none;
   color: var(--color-accent-text);
@@ -4911,6 +4956,19 @@ body:has(.routine-builder-topbar) .toast {
   font-size: var(--text-sm);
   color: var(--color-muted);
   line-height: 1.4;
+}
+
+/* As wide as their words on the smallest phones, where two equal halves pushed "Send reminder" to the edge. */
+.reminder-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.reminder-buttons > .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: var(--space-3);
 }
 
 .reminder-note {
@@ -7924,8 +7982,9 @@ button.person-row {
   padding-top: 0;
 }
 
+/* In line with the other cards' titles, 20px in. */
 .trends-list > .trends-card-head {
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-5);
 }
 
 .trends-rows {
@@ -7944,7 +8003,7 @@ button.person-row {
   gap: var(--space-3);
   width: 100%;
   min-height: 60px;
-  padding: 10px var(--space-4);
+  padding: 10px var(--space-5);
   border: none;
   background: none;
   color: inherit;
@@ -10182,10 +10241,9 @@ button.person-row {
   margin: 0;
 }
 
-/* On the narrowest phones the button takes a line of its own, rather than breaking the number's. */
+/* The day and the number, with the button beside them on every day: a button that moves takes the chart with it. */
 .body-weight-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
@@ -10194,6 +10252,12 @@ button.person-row {
 
 .body-weight-head > .btn {
   flex: 0 1 auto;
+}
+
+@media (max-width: 350px) {
+  .body-weight-head > .btn {
+    padding-inline: var(--space-3);
+  }
 }
 
 .body-weight-change,
