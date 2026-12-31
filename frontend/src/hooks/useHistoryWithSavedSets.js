@@ -77,7 +77,7 @@ function queuedWorkouts(personId, sets, ends, known) {
   });
 }
 
-// History for one exercise, plus the sets it does not hold yet: those the server has saved since it was
+// History for one exercise (`exerciseId` null: for all of them), plus the sets it does not hold yet: those the server has saved since it was
 // last fetched, and those still queued from a workout already ended.
 //
 // Every save refreshes History, but that refresh is a second request and it can fail on its own: the
@@ -105,10 +105,11 @@ export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
     filters: {
       mutationKey: LOG_SET_MUTATION_KEY,
       status: 'success',
-      predicate: isSetOfExercise(personId, exerciseId),
+      predicate: exerciseId != null ? isSetOfExercise(personId, exerciseId) : (m) => m.state.variables?.personId === personId,
     },
     select: (m) => ({
       tempId: m.state.variables?.tempId,
+      exerciseId: m.state.variables?.exerciseId,
       set: m.state.data?.set,
       session: m.state.data?.session,
     }),
@@ -152,7 +153,6 @@ export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
     }),
   });
   const { exercises } = useExercises();
-  const assisted = isAssistedLoad(exercises?.find((e) => resolveExerciseId(e.id) === resolveExerciseId(exerciseId))?.loadType);
   // An edit or delete of one of those sets, by either id it can be queued under (offlineSetEdits.js).
   const selectChange = (m) => ({
     setId: m.state.variables?.setId,
@@ -169,38 +169,43 @@ export function useHistoryWithSavedSets(personId, exerciseId, exceptSessionId) {
 
   const merged = useMemo(() => {
     const isFor = (s) => (change) => !change.dead && (change.setId === s.tempId || change.setId === s.set.id);
-    const exercise = resolveExerciseId(exerciseId);
     const fetchedAt = updatedAt ?? 0;
-    const inHistory = setsHeld(history, exercise);
-    const savedHere = saved.filter((s) => s.set && s.session?.id != null);
-    const unsaved = queuedWorkouts(personId, queued, ends, [...(history || []), ...savedHere.map((s) => s.session)])
-      .filter((s) => resolveExerciseId(s.exerciseId) === exercise)
-      .map((s) => (assisted ? { ...s, set: { ...s.set, assisted: true } } : s));
-    const missing = savedHere
-      .filter((s) => {
-        // Confirmed after History was fetched doesn't mean missing from it: a save whose answer was lost
-        // is in History before a retry confirms it here. History's sets carry no id, so each saved set
-        // claims one that reads the same.
-        return !inHistory.claim(s) && (setConfirmedAt(s.tempId) ?? -Infinity) > fetchedAt;
-      })
-      // One still queued can be in History too, its save's answer lost: claimed after the saved ones.
-      .concat(unsaved.filter((s) => !inHistory.claim(s)))
-      .filter((s) => s.session.id !== exceptSessionId)
-      .filter((s) => !deletes.some(isFor(s)))
-      .map((s) => {
-        // The latest one. (Not findLast, which iOS has only since 15.4; the app supports 15.0.)
-        const its = edits.filter(isFor(s));
-        const edit = its[its.length - 1];
-        if (!edit) return { session: s.session, set: s.set };
-        const { weight, reps, durationSeconds, distance, distanceUnit } = edit;
-        // No distance on the edit leaves the set's own, as the server does.
-        const went = distance != null ? { distance: distance || null, distanceUnit: distance ? distanceUnit : null } : {};
-        // Nor does one that says nothing of a warm-up take the mark off.
-        const warmup = its.filter((e) => e.warmup != null).pop()?.warmup ?? s.set.warmup;
-        return { session: s.session, set: { ...s.set, weight, reps, durationSeconds, ...went, warmup } };
-      });
-    return historyWithSavedSets(history, exercise, missing);
-  }, [personId, history, updatedAt, saved, queued, ends, assisted, edits, deletes, exerciseId, exceptSessionId]);
+    const landed = saved.filter((s) => s.set && s.session?.id != null);
+    const waiting = queuedWorkouts(personId, queued, ends, [...(history || []), ...landed.map((s) => s.session)]);
+    const wanted =
+      exerciseId != null ? [resolveExerciseId(exerciseId)] : [...new Set([...landed, ...waiting].map((s) => resolveExerciseId(s.exerciseId)))];
+    return wanted.reduce((held, exercise) => {
+      const isHere = (s) => resolveExerciseId(s.exerciseId) === exercise;
+      const row = exercises?.find((e) => resolveExerciseId(e.id) === exercise);
+      const inHistory = setsHeld(history, exercise);
+      const savedHere = landed.filter(isHere);
+      const unsaved = waiting.filter(isHere).map((s) => (isAssistedLoad(row?.loadType) ? { ...s, set: { ...s.set, assisted: true } } : s));
+      const missing = savedHere
+        .filter((s) => {
+          // Confirmed after History was fetched doesn't mean missing from it: a save whose answer was lost
+          // is in History before a retry confirms it here. History's sets carry no id, so each saved set
+          // claims one that reads the same.
+          return !inHistory.claim(s) && (setConfirmedAt(s.tempId) ?? -Infinity) > fetchedAt;
+        })
+        // One still queued can be in History too, its save's answer lost: claimed after the saved ones.
+        .concat(unsaved.filter((s) => !inHistory.claim(s)))
+        .filter((s) => s.session.id !== exceptSessionId)
+        .filter((s) => !deletes.some(isFor(s)))
+        .map((s) => {
+          // The latest one. (Not findLast, which iOS has only since 15.4; the app supports 15.0.)
+          const its = edits.filter(isFor(s));
+          const edit = its[its.length - 1];
+          if (!edit) return { session: s.session, set: s.set };
+          const { weight, reps, durationSeconds, distance, distanceUnit } = edit;
+          // No distance on the edit leaves the set's own, as the server does.
+          const went = distance != null ? { distance: distance || null, distanceUnit: distance ? distanceUnit : null } : {};
+          // Nor does one that says nothing of a warm-up take the mark off.
+          const warmup = its.filter((e) => e.warmup != null).pop()?.warmup ?? s.set.warmup;
+          return { session: s.session, set: { ...s.set, weight, reps, durationSeconds, ...went, warmup } };
+        });
+      return historyWithSavedSets(held, exercise, missing, row?.name);
+    }, history);
+  }, [personId, history, updatedAt, saved, queued, ends, exercises, edits, deletes, exerciseId, exceptSessionId]);
 
   return { history, historyWithSaved: merged, loading };
 }

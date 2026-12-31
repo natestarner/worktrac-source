@@ -69,6 +69,18 @@ describe('useHistoryWithSavedSets', () => {
     expect(repsShown(other)).toEqual([[20, [10]]]);
   });
 
+  // For the end card: a lighter workout after one still waiting here was "A new best".
+  it('holds every exercise when asked for none in particular', () => {
+    const client = newClient();
+    saved(client, 'm', 1, 12);
+    saved(client, 'n', 2, 30, { exerciseId: 99 });
+    const { result } = renderHook(() => useHistoryWithSavedSets(PERSON, null, null), {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    expect(result.current.historyWithSaved[0].entries.map((e) => [e.exerciseId, e.sets.map((x) => x.reps)])).toEqual([[BENCH, [12]], [99, [30]]]);
+    expect(result.current.historyWithSaved).toHaveLength(2);
+  });
+
   // A save whose answer was lost: History, fetched meanwhile, already holds it when a retry confirms it.
   it('counts a set once when History got it before this phone heard it was saved', () => {
     const client = newClient();

@@ -23,6 +23,9 @@ import { queryClient } from '../../lib/queryClient';
 import { queryKeys } from '../../api/queryKeys';
 
 vi.mock('../../context/AppStateContext', () => ({ useAppState: vi.fn() }));
+// Nothing waits here from a finished workout; both read History itself.
+const mockNoHistory = [];
+vi.mock('../../hooks/useHistoryWithSavedSets', () => ({ useHistoryWithSavedSets: () => ({ history: mockNoHistory, historyWithSaved: mockNoHistory }) }));
 vi.mock('../../context/UIContext', () => ({ useUI: vi.fn() }));
 // The exercise screen is a route; leaving it is useExerciseScreen's job (and its own test's). Here
 // it is only "was the person sent back to their Log page".

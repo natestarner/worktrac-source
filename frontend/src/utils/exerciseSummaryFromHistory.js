@@ -28,7 +28,7 @@ export function deriveExerciseSummaryFromHistory(history, exerciseId, excludeSes
 //
 // Hands back `history` itself when there is nothing to add, so the usual case recomputes nothing, and
 // never writes to it: it is the query cache's own value.
-export function historyWithSavedSets(history, exerciseId, saved) {
+export function historyWithSavedSets(history, exerciseId, saved, exerciseName) {
   if (!saved?.length) return history;
   const bySession = new Map();
   for (const { session, set } of saved) {
@@ -41,11 +41,11 @@ export function historyWithSavedSets(history, exerciseId, saved) {
     bySession.delete(session.id);
     const entries = findEntry(session, exerciseId)
       ? session.entries.map((e) => (e.exerciseId === exerciseId ? { ...e, sets: [...e.sets, ...added.sets] } : e))
-      : [...session.entries, { exerciseId, sets: added.sets, note: null }];
+      : [...session.entries, { exerciseId, exerciseName, sets: added.sets, note: null }];
     return { ...session, entries };
   });
   for (const { session, sets } of bySession.values()) {
-    const row = { id: session.id, startedAt: session.startedAt, entries: [{ exerciseId, sets, note: null }] };
+    const row = { id: session.id, startedAt: session.startedAt, entries: [{ exerciseId, exerciseName, sets, note: null }] };
     const at = merged.findIndex((s) => Date.parse(s.startedAt) < Date.parse(session.startedAt));
     merged.splice(at === -1 ? merged.length : at, 0, row);
   }

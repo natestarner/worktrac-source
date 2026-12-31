@@ -900,7 +900,8 @@ export default function ExerciseDetail({
   //
   // Not memoized, for the same reason effectiveBest isn't: displaySets is rebuilt every render, so
   // a useMemo keyed on it would never hit.
-  const prMarksForSession = buildHistoryPrFlags(history, {
+  // historyWithSaved: a finished workout still waiting on this phone counts, or a lighter one after it got the badges.
+  const prMarksForSession = buildHistoryPrFlags(historyWithSaved, {
     exerciseId: exercise.id,
     liveSession: { id: contextSessionId, startedAt: editingStartedAt ?? liveSession?.startedAt, entries: [{ exerciseId: exercise.id, sets: displaySets }] },
   }).setMarks.get(liveSessionPrFlagKey(contextSessionId, exercise.id)) || [];
